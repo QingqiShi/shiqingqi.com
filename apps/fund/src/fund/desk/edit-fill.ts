@@ -1,0 +1,82 @@
+import { runTransaction } from "@tuja/server-db/run-transaction";
+import { eq } from "drizzle-orm";
+import type { FundDb } from "#src/db/types.ts";
+import { fills, journalEntries, orders } from "../fund-schema.ts";
+import { MARKET_TIME_ZONE } from "../guardrails.ts";
+import type { ReportLanguage } from "../journal/say-in.ts";
+import { checkBook } from "../ledger/check-book.ts";
+import { lockBook } from "../ledger/lock-book.ts";
+import { exchangeDate } from "../market/exchange-date.ts";
+import type { Fill, Order } from "../types.ts";
+import { DeskError } from "./desk-error.ts";
+import { deskText } from "./desk-text.ts";
+import { entryKey } from "./entry-key.ts";
+import {
+  checkFill,
+  fillLine,
+  markFilled,
+  type FillValues,
+} from "./record-fill.ts";
+import { rewriteBookLines } from "./rewrite-book-lines.ts";
+
+export const NO_SUCH_FILL = deskText(({ say }) =>
+  say("There is no such fill.", "没有这笔成交。"),
+);
+
+/** The fill `fillId` and its order, read for update inside the caller's transaction. */
+export async function fillForUpdate(
+  tx: FundDb,
+  fillId: string,
+): Promise<{ fill: Fill; order: Order }> {
+  const fill = (
+    await tx.select().from(fills).where(eq(fills.id, fillId)).for("update")
+  ).at(0);
+  if (!fill) throw new DeskError(404, NO_SUCH_FILL);
+  const order = (
+    await tx
+      .select()
+      .from(orders)
+      .where(eq(orders.id, fill.orderId))
+      .for("update")
+  ).at(0);
+  if (!order) throw new DeskError(404, NO_SUCH_FILL);
+  return { fill, order };
+}
+
+/**
+ * Changes the shares, the price, the commission and the date of a recorded
+ * fill, with the record's own checks. The fill keeps its id, the order
+ * stays filled, and the fill's journal line is changed in place.
+ */
+export async function editFill(
+  db: FundDb,
+  {
+    fillId,
+    language = "zh",
+    now = new Date(),
+    ...values
+  }: FillValues & { fillId: string; language?: ReportLanguage; now?: Date },
+): Promise<void> {
+  const today = exchangeDate(now, MARKET_TIME_ZONE);
+  await runTransaction(db, async (tx) => {
+    await lockBook(tx);
+    const { fill, order } = await fillForUpdate(tx, fillId);
+    await checkFill(tx, order, values, { today, editing: fill.id });
+    await tx.update(fills).set(values).where(eq(fills.id, fill.id));
+    await markFilled(tx, order, values, {
+      language,
+      now: order.resolvedAt ?? now,
+    });
+    await tx
+      .update(journalEntries)
+      .set(fillLine(language, order, values))
+      .where(eq(journalEntries.entryKey, entryKey.fill(fill.id)));
+    if (
+      values.quantity !== fill.quantity ||
+      values.filledOn !== fill.filledOn
+    ) {
+      await checkBook(tx);
+      await rewriteBookLines(tx, { language, today });
+    }
+  });
+}

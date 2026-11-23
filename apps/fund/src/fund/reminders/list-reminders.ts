@@ -1,0 +1,22 @@
+import { and, asc, eq, type SQL } from "drizzle-orm";
+import type { FundDb } from "#src/db/types.ts";
+import { reminders } from "../fund-schema.ts";
+import type { Reminder } from "../types.ts";
+
+/** Reminders by due date; only pending ones unless `status` says otherwise. */
+export async function listReminders(
+  db: FundDb,
+  {
+    seat,
+    status = "pending",
+  }: { seat?: string; status?: Reminder["status"] | "all" } = {},
+): Promise<Reminder[]> {
+  const conditions: SQL[] = [];
+  if (seat !== undefined) conditions.push(eq(reminders.seat, seat));
+  if (status !== "all") conditions.push(eq(reminders.status, status));
+  return db
+    .select()
+    .from(reminders)
+    .where(and(...conditions))
+    .orderBy(asc(reminders.dueOn), asc(reminders.createdAt));
+}

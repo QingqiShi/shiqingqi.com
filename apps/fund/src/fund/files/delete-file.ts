@@ -1,0 +1,22 @@
+import type { FundDb } from "#src/db/types.ts";
+import { PlatformError } from "../platform-error.ts";
+import { addFileVersion, type FileChange } from "./add-file-version.ts";
+import { noSuchFile, type FileVersionInfo } from "./file-version-info.ts";
+
+/** Deletes a file: a new version marks it deleted, and the older versions stay readable. */
+export async function deleteFile(
+  db: FundDb,
+  change: FileChange,
+): Promise<FileVersionInfo> {
+  return addFileVersion(db, change, (latest) => {
+    if (!latest) throw noSuchFile(change.path);
+    if (latest.deleted) {
+      throw new PlatformError(
+        409,
+        "file_deleted",
+        `${change.path} is already deleted (version ${String(latest.version)}).`,
+      );
+    }
+    return { content: "", deleted: true };
+  });
+}

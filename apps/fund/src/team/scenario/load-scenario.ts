@@ -1,0 +1,148 @@
+import { readFileSync } from "node:fs";
+import { z } from "zod";
+import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
+import { scenarioPricesSchema } from "#src/scenario/scenario-marker.ts";
+
+const day = z.iso.date();
+
+const actionSchema = z.union([
+  /**
+   * The chair speaks to the table and gives the floor to `next`. `to` is
+   * the form of older scenario files: the chair gives the floor to each
+   * one named in turn, with the same words.
+   */
+  z.strictObject({
+    speak: z.strictObject({
+      message: z.string().min(1),
+      next: z.string().min(1).optional(),
+      to: z.array(z.string()).min(1).optional(),
+    }),
+  }),
+  /** A file of the team's folder, by its path in that folder. */
+  z.strictObject({
+    write: z.strictObject({ path: z.string().min(1), text: z.string() }),
+  }),
+  /** A file of the seat's own folder, by its path in that folder. */
+  z.strictObject({
+    writeOwn: z.strictObject({ path: z.string().min(1), text: z.string() }),
+  }),
+  z.strictObject({ propose: RUNNER_TOOL_INPUTS.propose_order.input }),
+  z.strictObject({
+    signOff: z.strictObject({
+      symbol: z.string().min(1),
+      verdict: z.enum(["approve", "veto"]),
+      note: z.string(),
+    }),
+  }),
+  z.strictObject({ remind: RUNNER_TOOL_INPUTS.set_reminder.input }),
+]);
+
+/**
+ * One turn of a seat in a past meeting: what the seat does with its tools,
+ * then what it writes at the end. `on` is what the turn answers: the
+ * chair's message that starts the day, the agenda, the floor given by the
+ * chair, the sign-off request, its result, or the request for minutes. A
+ * script may leave out the turn that starts the day.
+ */
+const turnSchema = z.strictObject({
+  seat: z.string().min(1),
+  on: z.enum([
+    "opening",
+    "agenda",
+    "reply",
+    "signOff",
+    "afterSignOff",
+    "minutes",
+  ]),
+  actions: z.array(actionSchema).default([]),
+  say: z.string().min(1),
+});
+
+/** A fill the owner records after the meeting, for the open order of `symbol`. */
+const fillSchema = z.strictObject({
+  symbol: z.string().min(1),
+  quantity: z.number().int().positive(),
+  price: z.number().positive(),
+  fee: z.number().nonnegative(),
+  filledOn: day,
+});
+
+const meetingSchema = z.strictObject({
+  date: day,
+  turns: z.array(turnSchema).min(1),
+  fills: z.array(fillSchema).default([]),
+});
+
+/** A made-up article: a headline in `news` for its symbols, a search result for its keywords, and a page at its URL. */
+const articleSchema = z.strictObject({
+  url: z.url(),
+  outlet: z.string().min(1),
+  title: z.string().min(1),
+  publishedAt: z.iso.datetime(),
+  summary: z.string().min(1),
+  body: z.string().min(1),
+  symbols: z.array(z.string().min(1)),
+  /** Words of a search that find it, such as the company's name; a phrase matches when the search has all its words. */
+  keywords: z.array(z.string().min(1)).min(1),
+});
+
+/** An analyst of a made-up team, by the id its script names. */
+const analystSchema = z.strictObject({
+  id: z.string().regex(/^analyst-[a-z0-9-]+$/),
+  name: z.string().min(1),
+  brief: z.string().min(1),
+});
+
+/** The six sector analysts that the scenario files written before hiring name by these ids. */
+const SECTOR_ANALYSTS: readonly z.infer<typeof analystSchema>[] = [
+  [
+    "analyst-tech",
+    "Technology and Communications Analyst",
+    "Information Technology and Communication Services",
+  ],
+  ["analyst-health", "Health Care Analyst", "Health Care"],
+  [
+    "analyst-financials",
+    "Financials and Real Estate Analyst",
+    "Financials and Real Estate",
+  ],
+  [
+    "analyst-consumer",
+    "Consumer Analyst",
+    "Consumer Discretionary and Consumer Staples",
+  ],
+  [
+    "analyst-industrials",
+    "Industrials and Materials Analyst",
+    "Industrials and Materials",
+  ],
+  ["analyst-energy", "Energy and Utilities Analyst", "Energy and Utilities"],
+].map(([id, name, sectors]) => ({
+  id,
+  name,
+  brief: `Cover the ${sectors} names in the S&P 500. Screen them, work the best ideas up into memos, and keep me posted on anything that moves what we hold.`,
+}));
+
+const scenarioSchema = z.strictObject({
+  name: z.string().min(1),
+  /** The analysts the made-up past starts with; the six sector analysts when the file names none. */
+  analysts: z.array(analystSchema).default(() => [...SECTOR_ANALYSTS]),
+  /** The team's folder for this scenario, in place of the real one. */
+  teamDir: z.string().startsWith("/"),
+  /** The meeting the scenario is for. */
+  meetingDate: day,
+  prices: scenarioPricesSchema,
+  articles: z.array(articleSchema),
+  /** The past meetings, oldest first, each played with scripted seats. */
+  history: z.array(meetingSchema).min(1),
+});
+
+export type Scenario = z.infer<typeof scenarioSchema>;
+export type ScenarioArticle = Scenario["articles"][number];
+export type ScenarioMeeting = Scenario["history"][number];
+export type ScenarioTurn = ScenarioMeeting["turns"][number];
+export type ScenarioAction = ScenarioTurn["actions"][number];
+
+export function loadScenario(file: string): Scenario {
+  return scenarioSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+}

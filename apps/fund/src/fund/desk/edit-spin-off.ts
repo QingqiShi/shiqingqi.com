@@ -1,0 +1,106 @@
+import { runTransaction } from "@tuja/server-db/run-transaction";
+import { and, eq } from "drizzle-orm";
+import type { FundDb } from "#src/db/types.ts";
+import { cashEntries, journalEntries, spinOffs } from "../fund-schema.ts";
+import { MARKET_TIME_ZONE } from "../guardrails.ts";
+import { checkBook } from "../ledger/check-book.ts";
+import { lockBook } from "../ledger/lock-book.ts";
+import { exchangeDate } from "../market/exchange-date.ts";
+import { DeskError, type DeskText } from "./desk-error.ts";
+import { deskText } from "./desk-text.ts";
+import { entryKey } from "./entry-key.ts";
+import {
+  checkSpinOffValues,
+  prepareSpinOff,
+  spinOffCashKey,
+  storeSpinOff,
+  type RecordedSpinOff,
+  type RecordSpinOffInput,
+} from "./record-spin-off.ts";
+import { rewriteBookLines } from "./rewrite-book-lines.ts";
+
+export interface EditSpinOffInput extends RecordSpinOffInput {
+  /** The recorded spin-off that the new values replace. */
+  was: { parentSymbol: string; date: string; newSymbol: string };
+}
+
+export function noSuchSpinOff(was: EditSpinOffInput["was"]): DeskText {
+  return deskText(({ say, day }) =>
+    say(
+      `No spin-off of ${was.newSymbol} from ${was.parentSymbol} on ${day(was.date)} is recorded.`,
+      `没有录入过 ${was.parentSymbol} 在 ${day(was.date)} 分拆出 ${was.newSymbol} 的记录。`,
+    ),
+  );
+}
+
+/**
+ * Replaces a recorded spin-off with new values, the parent too: the old
+ * one and its cash leave the book, and the new ones enter it through the
+ * record's own checks and its part of the cost, in one transaction. The
+ * same journal line then says the new values.
+ */
+export async function editSpinOff(
+  db: FundDb,
+  input: EditSpinOffInput,
+): Promise<RecordedSpinOff> {
+  const {
+    parentSymbol,
+    was,
+    date,
+    newSymbol,
+    provider,
+    language = "zh",
+    now = new Date(),
+  } = input;
+  const today = exchangeDate(now, MARKET_TIME_ZONE);
+  checkSpinOffValues(input, today);
+  const oldKey = entryKey.spinOff(was.parentSymbol, was.date, was.newSymbol);
+  await prepareSpinOff(db, {
+    parentSymbol,
+    date,
+    newSymbol,
+    provider,
+    now,
+  });
+  return runTransaction(db, async (tx) => {
+    await lockBook(tx);
+    const removed = await tx
+      .delete(spinOffs)
+      .where(
+        and(
+          eq(spinOffs.parentSymbol, was.parentSymbol),
+          eq(spinOffs.date, was.date),
+          eq(spinOffs.newSymbol, was.newSymbol),
+        ),
+      )
+      .returning({ date: spinOffs.date });
+    if (removed.length === 0) {
+      throw new DeskError(404, noSuchSpinOff(was));
+    }
+    await tx
+      .delete(cashEntries)
+      .where(
+        eq(
+          cashEntries.dedupeKey,
+          spinOffCashKey(was.parentSymbol, was.date, was.newSymbol),
+        ),
+      );
+    const { line, ...recorded } = await storeSpinOff(tx, input, {
+      today,
+      language,
+      now,
+    });
+    await tx
+      .update(journalEntries)
+      .set({
+        date,
+        symbol: newSymbol,
+        entryKey: entryKey.spinOff(parentSymbol, date, newSymbol),
+        ...line,
+      })
+      .where(eq(journalEntries.entryKey, oldKey));
+    await checkBook(tx);
+    await rewriteBookLines(tx, { language, today });
+    return recorded;
+  });
+}

@@ -1,0 +1,298 @@
+{
+  "cik": 21076,
+  "entityName": "THE CLOROX COMPANY",
+  "facts": {
+    "dei": {
+      "EntityCommonStockSharesOutstanding": {
+        "label": "Entity Common Stock, Shares Outstanding",
+        "description": "Indicate number of shares or other units outstanding of each of registrant's classes of capital or common stock or other ownership interests, if and as stated on cover of related periodic report. Where multiple classes or units exist define each class/interest by adding class of stock items such as Common Class A [Member], Common Class B [Member] or Partnership Interest [Member] onto the Instrument [Domain] of the Entity Listings, Instrument.",
+        "units": {
+          "shares": [
+            {
+              "end": "2026-04-16",
+              "val": 120921351,
+              "accn": "0000021076-26-000019",
+              "fy": 2026,
+              "fp": "Q3",
+              "form": "10-Q",
+              "filed": "2026-04-30",
+              "frame": "CY2026Q1I"
+            },
+            {
+              "end": "2026-10-19",
+              "val": 121147396,
+              "accn": "0000021076-26-000046",
+              "fy": 2027,
+              "fp": "Q1",
+              "form": "10-Q",
+              "filed": "2026-11-02",
+              "frame": "CY2026Q3I"
+            }
+          ]
+        }
+      }
+    },
+    "us-gaap": {
+      "Revenues": {
+        "label": "Revenues",
+        "description": "Amount of revenue recognized from goods sold, services rendered, insurance premiums, or other activities that constitute an earning process. Includes, but is not limited to, investment and interest income before deduction of interest expense when recognized as a component of revenue, and sales and trading gain (loss).",
+        "units": {
+          "USD": [
+            {
+              "start": "2018-07-01",
+              "end": "2018-09-30",
+              "val": 1563000000,
+              "accn": "0000021076-18-000015",
+              "fy": 2019,
+              "fp": "Q1",
+              "form": "10-Q",
+              "filed": "2018-10-31",
+              "frame": "CY2018Q3"
+            },
+            {
+              "start": "2018-07-01",
+              "end": "2018-12-31",
+              "val": 3036000000,
+              "accn": "0000021076-19-000004",
+              "fy": 2019,
+              "fp": "Q2",
+              "form": "10-Q",
+              "filed": "2019-02-04"
+            },
+            {
+              "start": "2018-10-01",
+              "end": "2018-12-31",
+              "val": 1473000000,
+              "accn": "0000021076-19-000004",
+              "fy": 2019,
+              "fp": "Q2",
+              "form": "10-Q",
+              "filed": "2019-02-04",
+              "frame": "CY2018Q4"
+            }
+          ]
+        }
+      },
+      "RevenueFromContractWithCustomerExcludingAssessedTax": {
+        "label": "Revenue from Contract with Customer, Excluding Assessed Tax",
+        "description": "Amount, excluding tax collected from customer, of revenue from satisfaction of performance obligation by transferring promised good or service to customer. Tax collected from customer is tax assessed by governmental authority that is both imposed on and concurrent with specific revenue-producing transaction, including, but not limited to, sales, use, value added and excise.",
+        "units": {
+          "USD": [
+            {
+              "start": "2025-07-01",
+              "end": "2025-09-30",
+              "val": 1429000000,
+              "accn": "0000021076-26-000046",
+              "fy": 2027,
+              "fp": "Q1",
+              "form": "10-Q",
+              "filed": "2026-11-02",
+              "frame": "CY2025Q3"
+            },
+            {
+              "start": "2025-07-01",
+              "end": "2025-12-31",
+              "val": 3102000000,
+              "accn": "0000021076-26-000010",
+              "fy": 2026,
+              "fp": "Q2",
+              "form": "10-Q",
+              "filed": "2026-02-03"
+            },
+            {
+              "start": "2025-10-01",
+              "end": "2025-12-31",
+              "val": 1673000000,
+              "accn": "0000021076-26-000010",
+              "fy": 2026,
+              "fp": "Q2",
+              "form": "10-Q",
+              "filed": "2026-02-03",
+              "frame": "CY2025Q4"
+            },
+            {
+              "start": "2025-07-01",
+              "end": "2026-03-31",
+              "val": 4772000000,
+              "accn": "0000021076-26-000019",
+              "fy": 2026,
+              "fp": "Q3",
+              "form": "10-Q",
+              "filed": "2026-04-30"
+            },
+            {
+              "start": "2026-01-01",
+              "end": "2026-03-31",
+              "val": 1670000000,
+              "accn": "0000021076-26-000019",
+              "fy": 2026,
+              "fp": "Q3",
+              "form": "10-Q",
+              "filed": "2026-04-30",
+              "frame": "CY2026Q1"
+            },
+            {
+              "start": "2026-07-01",
+              "end": "2026-09-30",
+              "val": 1905000000,
+              "accn": "0000021076-26-000046",
+              "fy": 2027,
+              "fp": "Q1",
+              "form": "10-Q",
+              "filed": "2026-11-02",
+              "frame": "CY2026Q3"
+            }
+          ]
+        }
+      },
+      "EarningsPerShareDiluted": {
+        "label": "Earnings Per Share, Diluted",
+        "description": "The amount of net income (loss) for the period available to each share of common stock or common unit outstanding during the reporting period and to each share or unit that would have been outstanding assuming the issuance of common shares or units for all dilutive potential common shares or units outstanding during the reporting period.",
+        "units": {
+          "pure": [
+            {
+              "start": "2009-10-01",
+              "end": "2009-12-31",
+              "val": 0.77,
+              "accn": "0001206774-10-001891",
+              "fy": 2010,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2010-08-26",
+              "frame": "CY2009Q4"
+            },
+            {
+              "start": "2010-01-01",
+              "end": "2010-03-31",
+              "val": 1.16,
+              "accn": "0001206774-10-001891",
+              "fy": 2010,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2010-08-26",
+              "frame": "CY2010Q1"
+            },
+            {
+              "start": "2009-07-01",
+              "end": "2010-06-30",
+              "val": 4.24,
+              "accn": "0001206774-10-001891",
+              "fy": 2010,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2010-08-26",
+              "frame": "CY2010"
+            },
+            {
+              "start": "2010-04-01",
+              "end": "2010-06-30",
+              "val": 1.2,
+              "accn": "0001206774-10-001891",
+              "fy": 2010,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2010-08-26",
+              "frame": "CY2010Q2"
+            }
+          ],
+          "USD/shares": [
+            {
+              "start": "2025-10-01",
+              "end": "2025-12-31",
+              "val": 1.29,
+              "accn": "0000021076-26-000010",
+              "fy": 2026,
+              "fp": "Q2",
+              "form": "10-Q",
+              "filed": "2026-02-03",
+              "frame": "CY2025Q4"
+            },
+            {
+              "start": "2025-07-01",
+              "end": "2026-03-31",
+              "val": 3.47,
+              "accn": "0000021076-26-000019",
+              "fy": 2026,
+              "fp": "Q3",
+              "form": "10-Q",
+              "filed": "2026-04-30"
+            },
+            {
+              "start": "2026-01-01",
+              "end": "2026-03-31",
+              "val": 1.54,
+              "accn": "0000021076-26-000019",
+              "fy": 2026,
+              "fp": "Q3",
+              "form": "10-Q",
+              "filed": "2026-04-30",
+              "frame": "CY2026Q1"
+            },
+            {
+              "start": "2026-07-01",
+              "end": "2026-09-30",
+              "val": 1.39,
+              "accn": "0000021076-26-000046",
+              "fy": 2027,
+              "fp": "Q1",
+              "form": "10-Q",
+              "filed": "2026-11-02",
+              "frame": "CY2026Q3"
+            }
+          ]
+        }
+      },
+      "NetIncomeLoss": {
+        "label": "Net Income (Loss) Attributable to Parent",
+        "description": "The portion of profit or loss for the period, net of income taxes, which is attributable to the parent.",
+        "units": {
+          "USD": [
+            {
+              "start": "2025-07-01",
+              "end": "2026-03-31",
+              "val": 424000000,
+              "accn": "0000021076-26-000019",
+              "fy": 2026,
+              "fp": "Q3",
+              "form": "10-Q",
+              "filed": "2026-04-30"
+            },
+            {
+              "start": "2026-01-01",
+              "end": "2026-03-31",
+              "val": 187000000,
+              "accn": "0000021076-26-000019",
+              "fy": 2026,
+              "fp": "Q3",
+              "form": "10-Q",
+              "filed": "2026-04-30",
+              "frame": "CY2026Q1"
+            },
+            {
+              "start": "2025-07-01",
+              "end": "2026-06-30",
+              "val": 601000000,
+              "accn": "0001552781-26-000516",
+              "fy": null,
+              "fp": null,
+              "form": "DEF 14A",
+              "filed": "2026-10-07",
+              "frame": "CY2026"
+            },
+            {
+              "start": "2026-07-01",
+              "end": "2026-09-30",
+              "val": 170000000,
+              "accn": "0000021076-26-000046",
+              "fy": 2027,
+              "fp": "Q1",
+              "form": "10-Q",
+              "filed": "2026-11-02",
+              "frame": "CY2026Q3"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

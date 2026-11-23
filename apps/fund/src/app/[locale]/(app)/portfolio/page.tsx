@@ -1,0 +1,283 @@
+import { ChartLineIcon } from "@phosphor-icons/react/dist/ssr/ChartLine";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/ssr/ClockCounterClockwise";
+import { CoinsIcon } from "@phosphor-icons/react/dist/ssr/Coins";
+import { HourglassIcon } from "@phosphor-icons/react/dist/ssr/Hourglass";
+import { t } from "@tuja/i18n";
+import { getLocalePath } from "@tuja/i18n/get-locale-path";
+import type { PageProps } from "@tuja/i18n/types";
+import { validateLocale } from "@tuja/i18n/validate-locale";
+import { Button } from "@tuja/ui/components/button";
+import { Card } from "@tuja/ui/components/card";
+import { Columns } from "@tuja/ui/components/columns";
+import { EmptyState } from "@tuja/ui/components/empty-state";
+import { List } from "@tuja/ui/components/list";
+import { ListRow } from "@tuja/ui/components/list-row";
+import { NavigationStack } from "@tuja/ui/components/navigation-stack";
+import { PageHeader } from "@tuja/ui/components/page-header";
+import { Section } from "@tuja/ui/components/section";
+import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
+import type { Metadata } from "next";
+import { requirePageSession } from "#src/auth/require-page-session.ts";
+import { getFundDb } from "#src/db/get-fund-db.ts";
+import { GUARDRAILS } from "#src/fund/guardrails.ts";
+import { displayDate } from "#src/fund/ui/display-date.ts";
+import { formatMoney } from "#src/fund/ui/format-money.ts";
+import { formatPercent } from "#src/fund/ui/format-percent.ts";
+import { FundHeadline } from "#src/fund/ui/fund-headline.tsx";
+import { NavChart } from "#src/fund/ui/nav-chart.tsx";
+import { OrderRows } from "#src/fund/ui/order-rows.tsx";
+import { LotList, PositionsView } from "#src/fund/ui/positions-view.tsx";
+import { SignedMoney } from "#src/fund/ui/signed-money.tsx";
+import { SpinOffButton } from "#src/fund/ui/spin-off-button.tsx";
+import { loadFundState } from "#src/fund/views/load-fund-state.ts";
+import { loadPortfolio } from "#src/fund/views/load-portfolio.ts";
+
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  validateLocale((await props.params).locale);
+  return { title: t({ en: "Portfolio", zh: "持仓" }) };
+}
+
+export default async function Page({ params }: PageProps) {
+  const locale = validateLocale((await params).locale);
+  await requirePageSession(locale, "/portfolio");
+  const db = getFundDb();
+  const state = await loadFundState(db);
+  const view = await loadPortfolio(db, state);
+  const { portfolio, deposit } = state;
+  const started = deposit !== null;
+
+  return (
+    <NavigationStack
+      label={t({ en: "Portfolio", zh: "持仓" })}
+      css={pageColumn.report}
+    >
+      <PageHeader
+        size="sm"
+        title={t({ en: "Portfolio", zh: "持仓" })}
+        description={t({
+          en: "What the fund owns, what it is worth at the last close, and how it compares with the benchmark.",
+          zh: "基金持有什么、按最近收盘价值多少，以及与基准相比表现如何。",
+        })}
+      />
+      <FundHeadline state={state} locale={locale} />
+      <Section
+        level={2}
+        look="heading"
+        title={t({ en: "Fund against benchmark", zh: "基金与基准对比" })}
+      >
+        <Card>
+          {state.history.length >= 2 ? (
+            <NavChart points={state.history} />
+          ) : (
+            <EmptyState
+              icon={<ChartLineIcon weight="bold" />}
+              title={t({ en: "No history yet", zh: "还没有走势" })}
+              description={
+                started
+                  ? t({
+                      en: "The line starts after the fund's second close.",
+                      zh: "基金有两个收盘价之后，走势线就会出现。",
+                    })
+                  : t({
+                      en: "Once the first meeting puts the {amount} in, converted to USD, the fund is valued at every close and drawn against the S&P 500.",
+                      zh: "第一次会议存入 {amount} 并换成美元之后，基金按每个收盘价估值，并与标普 500 对比画出走势。",
+                    }).replace(
+                      "{amount}",
+                      `£${GUARDRAILS.startingCapitalGbp.toLocaleString("en-GB")}`,
+                    )
+              }
+            />
+          )}
+        </Card>
+      </Section>
+      <Section
+        level={2}
+        look="heading"
+        title={t({ en: "Positions", zh: "持仓" })}
+        actions={
+          view.positions.length > 0 ? (
+            <SpinOffButton
+              held={view.positions.map(({ symbol, name }) => ({
+                symbol,
+                name,
+              }))}
+              today={state.today}
+            />
+          ) : undefined
+        }
+        description={
+          view.positions.length > 0
+            ? t({
+                en: "Each lot must be held {n} days before it can be sold.",
+                zh: "每批股票须持有 {n} 天后才能卖出。",
+              }).replace("{n}", String(GUARDRAILS.minHoldDays))
+            : undefined
+        }
+      >
+        {view.positions.length > 0 ? (
+          <PositionsView positions={view.positions} />
+        ) : (
+          <EmptyState
+            icon={<CoinsIcon weight="bold" />}
+            title={t({ en: "All in cash", zh: "全部为现金" })}
+            description={t({
+              en: "The fund holds no stock yet.",
+              zh: "基金还没有持有股票。",
+            })}
+            action={
+              <Button
+                href={getLocalePath("/", locale)}
+                look="outline"
+                size="sm"
+              >
+                {t({ en: "Go to the Desk", zh: "前往交易台" })}
+              </Button>
+            }
+          />
+        )}
+      </Section>
+      {view.lots.length === 0 ? null : (
+        <Section
+          level={3}
+          title={t({ en: "Lots and when they unlock", zh: "每批股票的解锁日" })}
+          description={t({
+            en: "Each buy is a lot. A lot can be sold from {n} days after the day it was bought.",
+            zh: "每次买入是一批。每批从买入那天起满 {n} 天后才能卖出。",
+          }).replace("{n}", String(GUARDRAILS.minHoldDays))}
+        >
+          <LotList lots={view.lots} />
+        </Section>
+      )}
+      <Columns>
+        <Section
+          level={2}
+          look="heading"
+          title={t({ en: "Cash and income", zh: "现金与收益" })}
+        >
+          <List>
+            <ListRow
+              value={started ? formatMoney(portfolio.cash) : "—"}
+              detail={t({
+                en: "{pct} of the fund",
+                zh: "占基金 {pct}",
+              }).replace(
+                "{pct}",
+                formatPercent(started ? portfolio.cashWeightPct : 100, {
+                  digits: 1,
+                }),
+              )}
+            >
+              {t({ en: "Cash", zh: "现金" })}
+            </ListRow>
+            {deposit === null ? null : (
+              <ListRow
+                wrap
+                value={formatMoney(deposit.amountUsd)}
+                detail={
+                  deposit.gbpAmount === null || deposit.gbpUsd === null
+                    ? displayDate(deposit.date, locale, "dayYear")
+                    : t({
+                        en: "{gbp} at {rate} USD per GBP, {date}",
+                        zh: "{gbp}，按 1 英镑兑 {rate} 美元换算，{date}",
+                      })
+                        .replace(
+                          "{gbp}",
+                          `£${deposit.gbpAmount.toLocaleString("en-GB")}`,
+                        )
+                        .replace(
+                          "{rate}",
+                          deposit.gbpUsd.toLocaleString("en-US", {
+                            minimumFractionDigits: 4,
+                            maximumFractionDigits: 4,
+                          }),
+                        )
+                        .replace(
+                          "{date}",
+                          displayDate(deposit.date, locale, "dayYear"),
+                        )
+                }
+              >
+                {t({ en: "Starting deposit", zh: "起始资金" })}
+              </ListRow>
+            )}
+            <ListRow
+              value={<SignedMoney amount={portfolio.realisedPnl} look="body" />}
+              detail={t({
+                en: "From shares sold, after commissions",
+                zh: "来自已卖出的股票，已扣手续费",
+              })}
+            >
+              {t({ en: "Realised profit", zh: "已实现盈亏" })}
+            </ListRow>
+            <ListRow
+              value={formatMoney(portfolio.dividends)}
+              detail={t({
+                en: "After US withholding tax, as you recorded them",
+                zh: "扣除美国预扣税后，按你的录入",
+              })}
+            >
+              {t({ en: "Dividends", zh: "股息" })}
+            </ListRow>
+            <ListRow
+              value={formatMoney(portfolio.dividendTaxWithheld)}
+              detail={t({
+                en: "{rate} of each dividend, kept by the US",
+                zh: "每笔股息的 {rate}，由美国预扣",
+              }).replace(
+                "{rate}",
+                `${String(Math.round(GUARDRAILS.dividendWithholdingTax * 100))}%`,
+              )}
+            >
+              {t({ en: "Withholding tax", zh: "预扣税" })}
+            </ListRow>
+            <ListRow
+              value={formatMoney(portfolio.fees)}
+              detail={t({
+                en: "Commissions on every fill",
+                zh: "每笔成交的手续费",
+              })}
+            >
+              {t({ en: "Fees paid", zh: "已付手续费" })}
+            </ListRow>
+          </List>
+        </Section>
+        <Section
+          level={2}
+          look="heading"
+          title={t({ en: "Open orders", zh: "挂单" })}
+        >
+          {view.openOrders.length > 0 ? (
+            <OrderRows kind="open" orders={view.openOrders} />
+          ) : (
+            <EmptyState
+              icon={<HourglassIcon weight="bold" />}
+              title={t({ en: "No open orders", zh: "没有挂单" })}
+              description={t({
+                en: "Orders from a meeting stay open until you say they filled or their last day passes.",
+                zh: "会议定下的订单会一直挂着，直到你确认成交或到期。",
+              })}
+            />
+          )}
+        </Section>
+      </Columns>
+      <Section
+        level={2}
+        look="heading"
+        title={t({ en: "Fills", zh: "成交记录" })}
+      >
+        {view.fills.length > 0 ? (
+          <OrderRows kind="fills" fills={view.fills} />
+        ) : (
+          <EmptyState
+            icon={<ClockCounterClockwiseIcon weight="bold" />}
+            title={t({ en: "No fills yet", zh: "还没有成交" })}
+            description={t({
+              en: "Each fill you record on the Desk is listed, newest first.",
+              zh: "你在交易台记录的每笔成交都会列出，最新的在前。",
+            })}
+          />
+        )}
+      </Section>
+    </NavigationStack>
+  );
+}

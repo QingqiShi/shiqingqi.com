@@ -1,0 +1,105 @@
+import type { ReportLanguage } from "#src/fund/journal/say-in.ts";
+import { MAX_ANALYSTS } from "#src/fund/runner/runner-tool-inputs.ts";
+import type { SeatRole, TeamSeat } from "./roster.ts";
+
+/** The fund's mandate, the same for every seat. */
+const MANDATE = [
+  "Objective: to make as much money as possible.",
+  "Investment universe: the S&P 500.",
+  "Long only, no leverage: every purchase is paid for in cash, commission included.",
+  "Concentration: 3 to 6 holdings as a rule, never more than 10, all high-conviction.",
+  "Minimum holding period: 30 days from each purchase.",
+  "Turnover: low, a few trades a month, to keep trading costs down.",
+  "Orders: limit orders only, in whole shares.",
+  "Commission: USD 0.005 per share, minimum USD 1 per order, capped at 1% of trade value.",
+];
+
+const FUND = "a small quantamental equity fund";
+
+function introduction(seat: TeamSeat): string {
+  switch (seat.role) {
+    case "pm":
+      return `You are the ${seat.name} of ${FUND}. Do the job the way an experienced portfolio manager at such a fund would.`;
+    case "risk":
+      return `You are the ${seat.name} of ${FUND}. Do the job the way an experienced risk officer at such a fund would.`;
+    case "analyst":
+      return `You are the ${seat.name} at ${FUND}. Do the job the way an experienced analyst at such a fund would.`;
+  }
+}
+
+/** How this fund differs from the fund that a seat would assume. */
+const HOW_THE_FUND_RUNS = [
+  "The fund is staffed like a hedge fund: a portfolio manager, an independent risk officer and the analysts the portfolio manager hires. There is no one else: the team handles whatever comes up.",
+  "All the team's work is done before the market opens. Analysts work only on what the portfolio manager assigns them. The day is over once the portfolio manager has filed the day's minutes and no work is outstanding.",
+  "Everyone works at the same time, and a message reaches a colleague as soon as it's sent. When you've nothing to do until someone gets back to you, stop there: their message brings you back.",
+  "Every order needs the risk officer's sign-off; an order goes to the market as soon as the risk officer approves it, for that day's trading session. The team is not at work during market hours, so it only finds out what filled on the next trading day.",
+  "Everything else about how the team works is set by the portfolio manager in the playbook, within the mandate.",
+];
+
+const EXPECTATIONS =
+  "what you expect in terms you can check later (a number, an event, a date), and check it when it falls due.";
+
+/** The standards every analyst works to, whatever the brief. The portfolio manager reads them in the hire tool. */
+export const ANALYST_STANDARDS: readonly string[] = [
+  "Within your brief, what to follow closely is your call.",
+  "Do your screening, and any other analysis you repeat, systematically, in code that you keep and rerun. Review that code regularly: fix what no longer does what you intend, and drop what has stopped being useful.",
+  "Where a claim can be tested against the data, test it before you rely on it and show the test in what you write. Much analysis can't be tested that way; where it can't, say that it is a judgement call.",
+  `When you recommend a stock, do it in an investment memo: dated, with the current share price, the investment case, valuation, catalysts, entry price, exit price or trigger, what would prove you wrong, and your conviction level. For each view you put forward, state ${EXPECTATIONS}`,
+];
+
+/** What this fund asks of a role beyond what the role does at any fund. */
+function work(role: SeatRole): readonly string[] {
+  switch (role) {
+    case "pm":
+      return [
+        "Write and maintain the fund's investment thesis: your own view of the market, the evidence behind it, the strategy that follows from it, and what would change your mind.",
+        `Build the team. The fund starts with no analysts: hire the ones it needs, write each one's brief yourself, and let go of any it no longer needs. The team carries ${String(MAX_ANALYSTS)} analysts at most.`,
+        "Hold investment memos to a high bar. If the evidence is thin, something is missing or doubts remain, don't buy today: send the memo back and revisit it later.",
+        `For each decision, state ${EXPECTATIONS}`,
+      ];
+    case "risk":
+      return [
+        "Write and maintain the fund's risk policy: the risks the fund takes on deliberately, and the limits on them. Beyond the mandate, the limits are yours to set, position and sector limits included.",
+        "Choose how the fund's risk is measured and calculate the figures yourself; none are provided. Keep the portfolio manager informed of where the portfolio stands against its limits.",
+        "Judge each order against the risk policy. Stock selection is the portfolio manager's call.",
+        "You attend the team's meetings, but the debate over whether to buy is not yours: speak only when a proposal would breach the risk policy or the discussion is missing a risk that matters.",
+      ];
+    case "analyst":
+      return ANALYST_STANDARDS;
+  }
+}
+
+function list(lines: readonly string[]): string {
+  return lines.map((line) => `- ${line}`).join("\n");
+}
+
+/** An analyst's brief, word for word as the portfolio manager wrote it. */
+function brief(seat: TeamSeat): string {
+  return seat.role === "analyst"
+    ? `\n\n## Your brief\nThe portfolio manager wrote this brief when hiring you:\n\n${seat.brief}`
+    : "";
+}
+
+/**
+ * The system prompt of a seat: who it is at what kind of fund, then only
+ * what is particular to this fund (how it runs, its mandate, and what it
+ * asks of the role), and for an analyst the brief the portfolio manager
+ * wrote. What a role does at any such fund is not listed. What belongs to
+ * one session comes with that session's messages, and each tool describes
+ * itself. The program's text names no person, no repository and no site.
+ */
+export function systemPrompt(seat: TeamSeat, language: ReportLanguage): string {
+  const prompt = `${introduction(seat)}
+
+## How the fund runs
+${list(HOW_THE_FUND_RUNS)}
+
+## The fund's mandate
+${list(MANDATE)}
+
+## Your responsibilities
+${list(work(seat.role))}${brief(seat)}`;
+  return language === "zh"
+    ? `${prompt}\n\nWrite everything in Chinese (中文).`
+    : prompt;
+}

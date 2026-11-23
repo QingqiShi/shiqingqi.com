@@ -1,0 +1,85 @@
+import "server-only";
+import type { FundDb } from "#src/db/types.ts";
+import { fileHistory } from "../files/file-history.ts";
+import { readFile } from "../files/read-file.ts";
+import { MARKET_TIME_ZONE } from "../guardrails.ts";
+import { exchangeDate } from "../market/exchange-date.ts";
+import { PlatformError } from "../platform-error.ts";
+
+export interface FileVersionView {
+  version: number;
+  deleted: boolean;
+  reason: string;
+  /** A seat or `owner`; null when the runner did not see which seat made the change. */
+  author: string | null;
+  /** With no author: the seats of which one made the change. */
+  authorAmong: readonly string[];
+  /** The version whose content the owner put back with this one. */
+  restoredFrom: number | null;
+  /** The New York date it was written. */
+  writtenOn: string;
+}
+
+export interface VersionedFileView {
+  path: string;
+  /** The version on screen, with its content: the newest that is not a delete, unless one was asked for. */
+  shown: FileVersionView & { content: string };
+  latestVersion: number;
+  /** The newest version deletes the file. */
+  deletedNow: boolean;
+  /** Newest first. */
+  versions: FileVersionView[];
+}
+
+function view(row: {
+  version: number;
+  deleted: boolean;
+  reason: string;
+  author: string | null;
+  authorAmong: string[] | null;
+  restoredFrom: number | null;
+  createdAt: Date;
+}): FileVersionView {
+  return {
+    version: row.version,
+    deleted: row.deleted,
+    reason: row.reason,
+    author: row.author,
+    authorAmong: row.authorAmong ?? [],
+    restoredFrom: row.restoredFrom,
+    writtenOn: exchangeDate(row.createdAt, MARKET_TIME_ZONE),
+  };
+}
+
+/**
+ * A file of the team with its history, or null when there is no such file,
+ * version or path. A version that deletes the file has no content of its
+ * own, so the page shows the version before it.
+ */
+export async function loadVersionedFile(
+  db: FundDb,
+  path: string,
+  version?: number,
+): Promise<VersionedFileView | null> {
+  try {
+    const history = await fileHistory(db, { path });
+    const latest = history[0];
+    const wanted =
+      version ?? history.find((row) => !row.deleted)?.version ?? null;
+    if (wanted === null) return null;
+    let row = await readFile(db, { path, version: wanted });
+    if (row.deleted && wanted > 1) {
+      row = await readFile(db, { path, version: wanted - 1 });
+    }
+    return {
+      path,
+      shown: { ...view(row), content: row.content },
+      latestVersion: latest.version,
+      deletedNow: latest.deleted,
+      versions: history.map(view),
+    };
+  } catch (error) {
+    if (error instanceof PlatformError) return null;
+    throw error;
+  }
+}

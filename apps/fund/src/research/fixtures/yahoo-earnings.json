@@ -1,0 +1,167 @@
+{
+  "earnings": {
+    "maxAge": 86400,
+    "earningsChart": {
+      "quarterly": [
+        {
+          "date": "4Q2025",
+          "actual": 1.62,
+          "estimate": 1.53812,
+          "fiscalQuarter": "4Q2026",
+          "calendarQuarter": "4Q2025",
+          "difference": "0.08",
+          "surprisePct": "5.32",
+          "periodEndDate": "2026-01-31T00:00:00.000Z",
+          "reportedDate": "2026-02-25T21:31:25.000Z"
+        },
+        {
+          "date": "1Q2026",
+          "actual": 1.87,
+          "estimate": 1.77191,
+          "fiscalQuarter": "1Q2027",
+          "calendarQuarter": "1Q2026",
+          "difference": "0.1",
+          "surprisePct": "5.54",
+          "periodEndDate": "2026-04-30T00:00:00.000Z",
+          "reportedDate": "2026-05-20T20:20:00.000Z"
+        },
+        {
+          "date": "2Q2026",
+          "actual": 2.22,
+          "estimate": 2.09113,
+          "fiscalQuarter": "2Q2027",
+          "calendarQuarter": "2Q2026",
+          "difference": "0.13",
+          "surprisePct": "6.16",
+          "periodEndDate": "2026-07-31T00:00:00.000Z",
+          "reportedDate": "2026-08-26T20:20:00.000Z"
+        },
+        {
+          "date": "3Q2026",
+          "actual": 2.68,
+          "estimate": 2.47313,
+          "fiscalQuarter": "3Q2027",
+          "calendarQuarter": "3Q2026",
+          "difference": "0.21",
+          "surprisePct": "8.36",
+          "periodEndDate": "2026-10-31T00:00:00.000Z",
+          "reportedDate": "2026-11-17T21:20:00.000Z"
+        }
+      ],
+      "currentQuarterEstimate": 2.88028,
+      "currentQuarterEstimateDate": "4Q",
+      "currentCalendarQuarter": "4Q2026",
+      "currentQuarterEstimateYear": 2026,
+      "currentFiscalQuarter": "4Q2027",
+      "currentPeriodEndDate": "2027-01-31T00:00:00.000Z",
+      "earningsDate": [],
+      "isEarningsDateEstimate": false
+    },
+    "financialsChart": {
+      "yearly": [
+        {
+          "date": 2023,
+          "revenue": 26974000000,
+          "earnings": 4368000000,
+          "profitMargin": 0.16193372
+        },
+        {
+          "date": 2024,
+          "revenue": 60922000000,
+          "earnings": 29760000000,
+          "profitMargin": 0.4884935
+        },
+        {
+          "date": 2025,
+          "revenue": 130497000000,
+          "earnings": 72880000000,
+          "profitMargin": 0.55848026
+        },
+        {
+          "date": 2026,
+          "revenue": 215938000000,
+          "earnings": 120067000000,
+          "profitMargin": 0.5560253
+        }
+      ],
+      "quarterly": [
+        {
+          "date": "4Q2025",
+          "fiscalQuarter": "4Q2026",
+          "revenue": 68127000000,
+          "earnings": 42960000000,
+          "profitMargin": 0.630587
+        },
+        {
+          "date": "1Q2026",
+          "fiscalQuarter": "1Q2027",
+          "revenue": 81615000000,
+          "earnings": 58321000000,
+          "profitMargin": 0.71458673
+        },
+        {
+          "date": "2Q2026",
+          "fiscalQuarter": "2Q2027",
+          "revenue": 96221000000,
+          "earnings": 59688000000,
+          "profitMargin": 0.6203219
+        },
+        {
+          "date": "3Q2026",
+          "fiscalQuarter": "3Q2027",
+          "revenue": 115844000000,
+          "earnings": 65287000000,
+          "profitMargin": 0.5635769
+        }
+      ]
+    },
+    "financialCurrency": "USD",
+    "defaultMethodology": "nongaap"
+  },
+  "earningsHistory": {
+    "history": [
+      {
+        "maxAge": 1,
+        "epsActual": 1.62,
+        "epsEstimate": 1.53812,
+        "epsDifference": 0.08,
+        "surprisePercent": 0.053200003,
+        "quarter": "2026-01-31T00:00:00.000Z",
+        "currency": "USD",
+        "period": "-4q"
+      },
+      {
+        "maxAge": 1,
+        "epsActual": 1.87,
+        "epsEstimate": 1.77191,
+        "epsDifference": 0.1,
+        "surprisePercent": 0.0554,
+        "quarter": "2026-04-30T00:00:00.000Z",
+        "currency": "USD",
+        "period": "-3q"
+      },
+      {
+        "maxAge": 1,
+        "epsActual": 2.22,
+        "epsEstimate": 2.09113,
+        "epsDifference": 0.13,
+        "surprisePercent": 0.0616,
+        "quarter": "2026-07-31T00:00:00.000Z",
+        "currency": "USD",
+        "period": "-2q"
+      },
+      {
+        "maxAge": 1,
+        "epsActual": 2.68,
+        "epsEstimate": 2.47313,
+        "epsDifference": 0.21,
+        "surprisePercent": 0.0836,
+        "quarter": "2026-10-31T00:00:00.000Z",
+        "currency": "USD",
+        "period": "-1q"
+      }
+    ],
+    "defaultMethodology": "nongaap",
+    "maxAge": 86400
+  }
+}
