@@ -1,0 +1,50 @@
+"use client";
+
+import { t } from "@tuja/i18n";
+import { useLocale } from "@tuja/i18n/use-locale";
+import { Disclosure } from "@tuja/ui/components/disclosure";
+import { List } from "@tuja/ui/components/list";
+import { ListRow } from "@tuja/ui/components/list-row";
+import type { TradeLogItem } from "../views/load-journal.ts";
+import { displayDate } from "./display-date.ts";
+import { EditButton } from "./edit-button.tsx";
+import { MarkdownText } from "./markdown-text.tsx";
+import { TradeLogKindBadge } from "./trade-log-kind-badge.tsx";
+
+function TradeLogRow({ entry }: { entry: TradeLogItem }) {
+  const locale = useLocale();
+  return (
+    <ListRow
+      wrap
+      detail={displayDate(entry.date, locale, "dayYear")}
+      trailing={<TradeLogKindBadge kind={entry.kind} />}
+      actions={
+        entry.edit === null ? undefined : <EditButton edit={entry.edit} />
+      }
+      below={
+        entry.rationale.trim() === "" ? undefined : (
+          <Disclosure summary={t({ en: "Details", zh: "详情" })}>
+            <MarkdownText>{entry.rationale}</MarkdownText>
+          </Disclosure>
+        )
+      }
+    >
+      {entry.summary}
+    </ListRow>
+  );
+}
+
+/** Each decision about an order and each thing that happened to an order or a holding. */
+export function TradeLogList({
+  entries,
+}: {
+  entries: readonly TradeLogItem[];
+}) {
+  return (
+    <List>
+      {entries.map((entry) => (
+        <TradeLogRow key={entry.id} entry={entry} />
+      ))}
+    </List>
+  );
+}

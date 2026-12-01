@@ -43,6 +43,9 @@ const restrictedPlugin = {
     "assistant-dynamic-import": noRestrictedSyntax,
     "pool-transaction": noRestrictedSyntax,
     "vercel-observability": builtinRules.get("no-restricted-imports"),
+    "fund-research": builtinRules.get("no-restricted-imports"),
+    "fund-team": builtinRules.get("no-restricted-imports"),
+    "fund-platform": builtinRules.get("no-restricted-imports"),
   },
 };
 
@@ -392,6 +395,7 @@ export default defineConfig([
       "apps/assistant/src/**",
       "apps/buddy/src/**",
       "apps/trip-planner/src/**",
+      "apps/fund/src/**",
       "packages/auth-ui/src/**",
       "packages/ui/src/**",
     ],
@@ -402,6 +406,7 @@ export default defineConfig([
       "apps/assistant/src/testing/**",
       "apps/buddy/src/testing/**",
       "apps/trip-planner/src/testing/**",
+      "apps/fund/src/testing/**",
       "packages/ui/src/test-setup.ts",
       "packages/ui/src/test-support/**",
     ],
@@ -441,6 +446,7 @@ export default defineConfig([
       "apps/assistant/src/**/*.{ts,tsx}",
       "apps/buddy/src/**/*.{ts,tsx}",
       "apps/trip-planner/src/**/*.{ts,tsx}",
+      "apps/fund/src/**/*.{ts,tsx}",
     ],
     ignores: ["**/*.test.{ts,tsx}", "**/test-setup.ts"],
     rules: {
@@ -651,6 +657,7 @@ export default defineConfig([
       "apps/assistant/src/**/*.stylex.ts",
       "apps/buddy/src/**/*.stylex.ts",
       "apps/trip-planner/src/**/*.stylex.ts",
+      "apps/fund/src/**/*.stylex.ts",
     ],
     rules: {
       "@tuja/only-stylex-exports": "error",
@@ -881,7 +888,7 @@ export default defineConfig([
   // Dev tools, import scripts and the IndexedDB of Finance are not in scope.
   {
     files: [
-      "apps/{trip-planner,buddy,finance}/src/**/*.{ts,tsx}",
+      "apps/{trip-planner,buddy,finance,fund}/src/**/*.{ts,tsx}",
       "apps/assistant/src/assistant/{auth,db}/**/*.ts",
       "apps/assistant/src/assistant/http/{assistant-proxy,make-user-cron-handler}.ts",
       "apps/assistant/src/app/api/cron/*/route.ts",
@@ -1181,6 +1188,66 @@ export default defineConfig([
     // can only reach it with a relative path.
     files: ["apps/*/next.config.js"],
     rules: { "import-x/no-relative-packages": "off" },
+  },
+  // The research tools of Paper Fund keep their data in files, not in the
+  // database, and run outside the site. So they reach no database, no Next
+  // and none of the platform's code but a few pure helpers.
+  {
+    files: ["apps/fund/src/research/**/*.ts"],
+    rules: {
+      "restricted/fund-research": [
+        "error",
+        {
+          patterns: [
+            {
+              regex:
+                "^pg$|^drizzle-orm(/|$)|^drizzle-kit(/|$)|^@electric-sql/|^next(/|$)|^server-only$|^@tuja/server-|^#src/(?!research/)|/db/|^(\\.\\./)+fund/(?!market/(with-retries|map-limited|exchange-date|universe)\\.ts$|ledger/add-days\\.ts$)",
+              message:
+                "The research tools reach no database, no Next and no platform code. Share only a pure helper: `with-retries`, `map-limited`, `exchange-date`, `universe` or `add-days`.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // The runner of Paper Fund (`src/team`) talks to the platform only over
+  // HTTP, so it reaches no database, no Next and no platform code but the
+  // tool inputs and a few pure helpers. The platform never imports it.
+  {
+    files: ["apps/fund/src/team/**/*.ts"],
+    rules: {
+      "restricted/fund-team": [
+        "error",
+        {
+          patterns: [
+            {
+              regex:
+                "^pg$|^drizzle-orm(/|$)|^drizzle-kit(/|$)|^@electric-sql/|^next(/|$)|^server-only$|^@tuja/server-|^#src/(?!research/|team/|fund/runner/runner-(tool-inputs|headers)\\.ts$|fund/journal/say-in\\.ts$|fund/ledger/add-days\\.ts$|fund/market/(exchange-date|add-sessions|is-session|submit-universe)\\.ts$|fund/files/check-file-path\\.ts$|fund/record/empty-body\\.ts$|db/dev/local-(runner-secret|db-dir)\\.ts$|scenario/scenario-marker\\.ts$)",
+              message:
+                "The runner talks to the platform only over HTTP: it reaches no database, no Next and no platform code but the runner's tool inputs, a scenario's marker and a few pure helpers.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["apps/fund/src/**/*.{ts,tsx}"],
+    ignores: ["apps/fund/src/team/**"],
+    rules: {
+      "restricted/fund-platform": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^#src/team/|(^|/)team/",
+              message:
+                "The platform does not import the runner (`src/team`), which runs on the owner's computer.",
+            },
+          ],
+        },
+      ],
+    },
   },
   // Tooling ESM files — disable type-checked rules and add Node globals.
   {

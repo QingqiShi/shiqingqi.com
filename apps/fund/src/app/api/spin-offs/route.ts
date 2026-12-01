@@ -1,0 +1,41 @@
+import { z } from "zod";
+import { json, signedInRoute } from "#src/auth/signed-in-route.ts";
+import { getFundDb } from "#src/db/get-fund-db.ts";
+import { DeskError } from "#src/fund/desk/desk-error.ts";
+import { deskRefusal } from "#src/fund/desk/desk-refusal.ts";
+import { recordSpinOff } from "#src/fund/desk/record-spin-off.ts";
+import { reportLanguageFromEnv } from "#src/fund/journal/say-in.ts";
+import { yahooMarketProvider } from "#src/fund/market/yahoo-market-provider.ts";
+
+const ticker = z
+  .string()
+  .trim()
+  .min(1)
+  .transform((value) => value.toUpperCase());
+
+const bodySchema = z.object({
+  parentSymbol: ticker,
+  date: z.iso.date(),
+  newSymbol: ticker,
+  /** Whole shares of the new company. */
+  shares: z.number().int().nonnegative(),
+  /** USD the broker paid for the part of a share. */
+  cashUsd: z.number().nonnegative(),
+});
+
+/** The owner records a spin-off as the broker shows it. */
+export async function POST(request: Request) {
+  return signedInRoute(bodySchema, async (body) => {
+    try {
+      const recorded = await recordSpinOff(getFundDb(), {
+        ...body,
+        provider: yahooMarketProvider(),
+        language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
+      });
+      return json({ ok: true, ...recorded });
+    } catch (error) {
+      if (error instanceof DeskError) return deskRefusal(error);
+      throw error;
+    }
+  })(request);
+}

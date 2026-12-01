@@ -1,0 +1,67 @@
+{
+  "cik": "0001045810",
+  "entityType": "operating",
+  "sic": "3674",
+  "sicDescription": "Semiconductors & Related Devices",
+  "name": "NVIDIA CORP",
+  "tickers": ["NVDA"],
+  "exchanges": ["Nasdaq"],
+  "fiscalYearEnd": "0131",
+  "filings": {
+    "recent": {
+      "accessionNumber": [
+        "0001045810-26-000084",
+        "0001045810-26-000062",
+        "0001045810-26-000042",
+        "0002100119-26-000017",
+        "0000102909-26-000426"
+      ],
+      "filingDate": [
+        "2026-11-16",
+        "2026-07-20",
+        "2026-05-15",
+        "2026-04-28",
+        "2026-03-26"
+      ],
+      "reportDate": ["2026-09-30", "", "2026-03-31", "", ""],
+      "acceptanceDateTime": [
+        "2026-11-16T21:41:59.000Z",
+        "2026-07-20T21:00:07.000Z",
+        "2026-05-15T20:08:31.000Z",
+        "2026-04-28T14:51:13.000Z",
+        "2026-03-26T15:52:04.000Z"
+      ],
+      "act": ["34", "", "34", "34", "34"],
+      "form": [
+        "13F-HR",
+        "SCHEDULE 13G",
+        "13F-HR",
+        "SCHEDULE 13G",
+        "SCHEDULE 13G/A"
+      ],
+      "fileNumber": ["028-23915", "", "028-23915", "005-56649", "005-56649"],
+      "filmNumber": ["261562098", "", "26987284", "26904518", "26795559"],
+      "items": ["", "", "", "", ""],
+      "core_type": [
+        "13F-HR",
+        "SCHEDULE 13G",
+        "13F-HR",
+        "SCHEDULE 13G",
+        "SCHEDULE 13G/A"
+      ],
+      "size": [6860, 8766, 6455, 7516, 7264],
+      "isXBRL": [0, 0, 0, 0, 0],
+      "isInlineXBRL": [0, 0, 0, 0, 0],
+      "isXBRLNumeric": [0, 0, 0, 0, null],
+      "primaryDocument": [
+        "xslForm13F_X02/primary_doc.xml",
+        "xslSCHEDULE_13G_X01/primary_doc.xml",
+        "xslForm13F_X02/primary_doc.xml",
+        "xslSCHEDULE_13G_X02/primary_doc.xml",
+        "xslSCHEDULE_13G_X02/primary_doc.xml"
+      ],
+      "primaryDocDescription": ["", "", "", "", ""]
+    },
+    "files": []
+  }
+}

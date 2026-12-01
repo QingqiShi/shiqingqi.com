@@ -1,0 +1,282 @@
+import { z } from "zod";
+
+/** The most analysts the team has at one time; the fixed seats do not count. */
+export const MAX_ANALYSTS = 6;
+
+const day = z.iso.date();
+const symbols = z.array(z.string().min(1)).min(1);
+const orderStatus = z.enum([
+  "proposed",
+  "withdrawn",
+  "vetoed",
+  "dropped",
+  "open",
+  "filled",
+  "expired",
+  "cancelled",
+]);
+
+/**
+ * Given when the runner did not see which seat changed a file: the seats of
+ * which one did, none when it cannot narrow it. The version then has no author.
+ */
+const authorAmong = z.array(z.string().min(1)).optional();
+/** The version of the file that the runner's folder took from the platform. */
+const folderHolds = z.number().int().positive().optional();
+
+export interface RunnerToolInput {
+  /** What the tool does, for the model that calls it. */
+  description: string;
+  input: z.ZodObject;
+}
+
+/**
+ * The input of each tool of the runner interface, with what it does. The
+ * route checks a call against it, and the runner gives it to the seats, so
+ * this file reaches no database code.
+ */
+export const RUNNER_TOOL_INPUTS = {
+  open_meeting: {
+    description:
+      "Opens the meeting of a date with the fixed seats of the roster, or resumes it when it is open or interrupted, and gives back the team on it. An analyst in the roster is added once and never changed: analysts join when the portfolio manager hires them.",
+    input: z.strictObject({
+      date: day,
+      roster: z
+        .array(
+          z.strictObject({
+            id: z.string().min(1),
+            role: z.string().min(1),
+            name: z.string().optional(),
+            brief: z.string().optional(),
+          }),
+        )
+        .min(1),
+    }),
+  },
+  interrupt_meeting: {
+    description:
+      "Marks the meeting as cut off. Run the meeting again on the same date to resume it.",
+    input: z.strictObject({ note: z.string().default("") }),
+  },
+  close_meeting: {
+    description:
+      "Ends the meeting: the proposals the risk officer has not signed are dropped. Approvals, vetoes and cancellations took effect when they were made. minutes is the portfolio manager's minutes file, or null when it wrote none. unsolved lists each seat that could not work and was still down at the end, with the reason.",
+    input: z.strictObject({
+      minutes: z.string().nullable(),
+      usage: z.json().optional(),
+      unsolved: z
+        .array(
+          z.strictObject({
+            seatId: z.string().min(1),
+            reason: z.string().min(1),
+          }),
+        )
+        .default([]),
+    }),
+  },
+  list_meetings: {
+    description:
+      "Lists every meeting of the fund, oldest first, with its date, status and minutes. read_record gives what was said at a meeting.",
+    input: z.strictObject({}),
+  },
+  submit_universe: {
+    description:
+      "Gives the platform the day's holdings file of the S&P 500 fund SPY, as read, with the address it came from; or failure, the reason the file could not be fetched or read. The platform checks the list and, when it is good and newer than the list in force, makes it the investment universe.",
+    input: z
+      .strictObject({
+        sourceUrl: z.url().optional(),
+        holdings: z
+          .strictObject({
+            fundName: z.string(),
+            fundTicker: z.string(),
+            asOf: z.string(),
+            members: z.array(
+              z.strictObject({
+                symbol: z.string(),
+                name: z.string(),
+                cusip: z.string(),
+              }),
+            ),
+          })
+          .optional(),
+        failure: z.string().min(1).optional(),
+      })
+      .refine(
+        (input) =>
+          input.failure === undefined
+            ? input.holdings !== undefined && input.sourceUrl !== undefined
+            : input.holdings === undefined && input.sourceUrl === undefined,
+        "Give either holdings with sourceUrl, or failure alone",
+      ),
+  },
+  refresh_data: {
+    description:
+      "Fetches the latest prices, dividends and stock splits, either for everything in the portfolio or for the symbols you name.",
+    input: z.strictObject({ symbols: symbols.optional() }),
+  },
+  add_to_record: {
+    description:
+      "Adds an entry to the record of this meeting. Entries cannot be changed or removed afterwards.",
+    input: z.strictObject({
+      kind: z.string(),
+      body: z.string(),
+      toSeats: z.array(z.string().min(1)).optional(),
+      toEveryone: z.boolean().optional(),
+    }),
+  },
+  read_record: {
+    description:
+      "Returns the record of a meeting, every entry in order: today's by default, or another meeting's by its id.",
+    input: z.strictObject({ meetingId: z.uuid().optional() }),
+  },
+  read_all_files: {
+    description: "Returns the latest version of every team file.",
+    input: z.strictObject({}),
+  },
+  write_file: {
+    description:
+      "Saves a new version of a team file. thesis.md is the fund's investment thesis and playbook.md the playbook, and only the portfolio manager can write them; risk-policy.md is the risk policy and can be written only by the risk officer. Name any other file as you see fit, for example research/AAPL.md. Every version is kept.",
+    input: z.strictObject({
+      path: z.string(),
+      content: z.string(),
+      reason: z.string().default(""),
+      authorAmong,
+      folderHolds,
+    }),
+  },
+  delete_file: {
+    description: "Deletes a team file. Its earlier versions remain readable.",
+    input: z.strictObject({
+      path: z.string(),
+      reason: z.string().default(""),
+      authorAmong,
+      folderHolds,
+    }),
+  },
+  set_reminder: {
+    description:
+      "Sets a reminder for a date, for yourself or a colleague. It comes up on the first trading day on or after that date; the portfolio manager sees every reminder that is due.",
+    input: z.strictObject({
+      seat: z.string().min(1).optional(),
+      dueOn: day,
+      body: z.string(),
+    }),
+  },
+  cancel_reminder: {
+    description: "Cancels a reminder. Give the reason.",
+    input: z.strictObject({ id: z.uuid(), note: z.string() }),
+  },
+  get_status: {
+    description:
+      "Returns where the fund stands now: the date, cash, each holding with its lots (cost, market value and the date from which each lot can be sold), stock splits not yet applied to the holdings, every order that is open or was proposed today (one line each, with its id and status), and your pending reminders.",
+    input: z.strictObject({}),
+  },
+  get_orders: {
+    description:
+      "Returns orders, filtered by status, meeting or symbol, each with its estimated commission.",
+    input: z.strictObject({
+      status: z.array(orderStatus).optional(),
+      meetingId: z.uuid().optional(),
+      symbol: z.string().min(1).optional(),
+    }),
+  },
+  get_trade_log: {
+    description:
+      "Returns the trade log: fills, unfilled orders, dividends, stock splits, and decisions with their reasons.",
+    input: z.strictObject({
+      symbol: z.string().min(1).optional(),
+      from: day.optional(),
+      before: day.optional(),
+    }),
+  },
+  get_universe: {
+    description:
+      "Lists the companies in the fund's investment universe (the S&P 500) with symbol, name, sector and industry. Give a sector to list only that sector.",
+    input: z.strictObject({ sector: z.string().min(1).optional() }),
+  },
+  get_bars: {
+    description:
+      "Returns daily price bars (open, high, low, close, volume) for the symbols you name, as traded on each date, together with their stock splits. By default the data runs up to the previous trading day.",
+    input: z.strictObject({
+      symbols,
+      from: day.optional(),
+      before: day.optional(),
+      sessions: z.number().int().positive().optional(),
+    }),
+  },
+  get_dividends: {
+    description:
+      "Returns the dividends of the symbols you name, as paid on each date.",
+    input: z.strictObject({
+      symbols,
+      from: day.optional(),
+      before: day.optional(),
+    }),
+  },
+  correct_data: {
+    description:
+      "Corrects a price bar, dividend or stock split that is wrong in the data; give your evidence. The original value is kept, and the correction applies everywhere, including the valuation of the portfolio.",
+    input: z.strictObject({
+      kind: z.enum(["bar", "dividend", "split"]),
+      symbol: z.string().min(1),
+      date: day,
+      field: z.string().min(1),
+      value: z.number(),
+      basis: z.string(),
+    }),
+  },
+  list_corrections: {
+    description:
+      "Lists the corrections made to the data. Filter by kind, symbol and status.",
+    input: z.strictObject({
+      kind: z.enum(["bar", "dividend", "split"]).optional(),
+      symbols: symbols.optional(),
+      status: z.enum(["active", "revoked", "all"]).optional(),
+    }),
+  },
+  propose_order: {
+    description:
+      "Proposes a limit order. Give the side, the number of whole shares, the limit price, the expiry date, what you will do if it does not fill, and your rationale. An order cannot be amended once proposed, only cancelled. It goes to the risk officer: it is live as soon as they approve it, and any order they have not approved by the end of the day lapses.",
+    input: z.strictObject({
+      symbol: z.string().min(1),
+      side: z.enum(["buy", "sell"]),
+      quantity: z.number(),
+      limitPrice: z.number(),
+      validUntil: day,
+      unfilledPlan: z.string(),
+      rationale: z.string(),
+    }),
+  },
+  sign_off: {
+    description:
+      "Approves or vetoes an order proposed today; give your reasons. An order you approve is live at once. Any order you have not approved by the end of the day lapses.",
+    input: z.strictObject({
+      orderId: z.uuid(),
+      verdict: z.enum(["approve", "veto"]),
+      note: z.string().default(""),
+    }),
+  },
+  hire_analyst: {
+    description:
+      "Hires an analyst onto the team; they start work straight away. name is what the team will call them, usually their job title. brief is their job description, written to them in your own words: what they cover, what you want from them and how they work with you. They get it word for word, alongside the fund's mandate and the standards every analyst here works to.",
+    input: z.strictObject({
+      name: z.string().min(1).max(100),
+      brief: z.string().min(1),
+    }),
+  },
+  dismiss_analyst: {
+    description:
+      "Lets an analyst go, effective at once: they take on no more work and can't be messaged. Their files and everything they wrote stay on file. Give their id and the reason.",
+    input: z.strictObject({
+      analyst: z.string().min(1),
+      reason: z.string().min(1),
+    }),
+  },
+  cancel_order: {
+    description:
+      "Cancels an order at once: one proposed today, whether or not the risk officer has approved it, or an open order from an earlier day. Give the reason.",
+    input: z.strictObject({ orderId: z.uuid(), reason: z.string() }),
+  },
+} satisfies Record<string, RunnerToolInput>;
+
+export type RunnerToolName = keyof typeof RUNNER_TOOL_INPUTS;

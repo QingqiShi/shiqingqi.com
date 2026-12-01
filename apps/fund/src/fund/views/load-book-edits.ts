@@ -1,0 +1,177 @@
+import { eq } from "drizzle-orm";
+import "server-only";
+import type { FundDb } from "#src/db/types.ts";
+import { entryKey } from "../desk/entry-key.ts";
+import { cashEntries, confirmedSplits, spinOffs } from "../fund-schema.ts";
+import { addDays } from "../ledger/add-days.ts";
+import { derivePortfolio } from "../ledger/derive-portfolio.ts";
+import { optionalInstrumentOf } from "../ledger/instrument-of.ts";
+import { loadLedger } from "../ledger/load-ledger.ts";
+import { replayLedger, splitShares } from "../ledger/replay-ledger.ts";
+import { roundCents } from "../ledger/round-cents.ts";
+import { getSplits } from "../market/get-splits.ts";
+import type { Instrument } from "../types.ts";
+import type { FillFormOrder } from "./fill-form-order.ts";
+import type { FillEdit } from "./load-fill-edits.ts";
+
+/** A recorded dividend as its edit form starts. USD. */
+export interface DividendEdit {
+  symbol: string;
+  exDate: string;
+  gross: number;
+  tax: number;
+  receivedOn: string;
+  /** The last day the form takes. */
+  today: string;
+}
+
+/** A split answer as its edit form starts: the data's split and the shares the book held, with the owner's answer. */
+export interface SplitEdit {
+  symbol: string;
+  date: string;
+  /** The data's ratio. */
+  numerator: number;
+  denominator: number;
+  sharesBefore: number;
+  /** The whole shares the data's ratio makes of them. */
+  sharesAfter: number;
+  fractionalShares: number;
+  answer: "applied" | "notAtBroker";
+  /** The cash recorded for a part of a share. */
+  cashUsd: number;
+}
+
+/** A recorded spin-off as its edit form starts. */
+export interface SpinOffEdit {
+  parentSymbol: string;
+  date: string;
+  newSymbol: string;
+  /** The new company's name. */
+  name: string;
+  /** True when the new company is in the universe. */
+  inUniverse: boolean;
+  shares: number;
+  cashUsd: number;
+  /** The stocks the parent can be: the recorded one, and the ones the fund holds. */
+  parents: { symbol: string; name: string }[];
+  /** The last day the form takes. */
+  today: string;
+}
+
+/** How the owner changes what a journal line says, with the form of its kind. */
+export type EntryEdit =
+  | { kind: "fill"; fill: FillEdit }
+  | { kind: "lateFill"; order: FillFormOrder }
+  | { kind: "dividend"; dividend: DividendEdit }
+  | { kind: "split"; split: SplitEdit }
+  | { kind: "spinOff"; spinOff: SpinOffEdit };
+
+/** The edit form of each recorded dividend, split answer and spin-off, by the `entryKey` of its journal line. */
+export async function loadBookEdits(
+  db: FundDb,
+  { today, instruments }: { today: string; instruments: Instrument[] },
+): Promise<Map<string, EntryEdit>> {
+  const edits = new Map<string, EntryEdit>();
+  for (const row of await db
+    .select()
+    .from(cashEntries)
+    .where(eq(cashEntries.kind, "dividend"))) {
+    if (row.symbol === null || row.exDate === null) continue;
+    const tax = row.taxWithheldUsd ?? 0;
+    edits.set(entryKey.dividend(row.symbol, row.exDate), {
+      kind: "dividend",
+      dividend: {
+        symbol: row.symbol,
+        exDate: row.exDate,
+        gross: roundCents(row.amountUsd + tax),
+        tax,
+        receivedOn: row.date,
+        today,
+      },
+    });
+  }
+
+  const answers = await db.select().from(confirmedSplits);
+  if (answers.length > 0) {
+    const { splitOutcomes } = replayLedger({
+      ...(await loadLedger(db)),
+      cashEntries: [],
+      asOf: today,
+    });
+    const dataSplits = await getSplits(
+      db,
+      [...new Set(answers.map((answer) => answer.symbol))],
+      { before: addDays(today, 1) },
+    );
+    for (const answer of answers) {
+      const data = dataSplits.find(
+        (split) => split.symbol === answer.symbol && split.date === answer.date,
+      );
+      if (!data) continue;
+      const sharesBefore =
+        splitOutcomes.find(
+          (split) =>
+            split.symbol === answer.symbol && split.date === answer.date,
+        )?.sharesBefore ?? 0;
+      const { whole, fraction } = splitShares(
+        sharesBefore,
+        data.numerator / data.denominator,
+      );
+      edits.set(entryKey.split(answer.symbol, answer.date), {
+        kind: "split",
+        split: {
+          symbol: answer.symbol,
+          date: answer.date,
+          numerator: data.numerator,
+          denominator: data.denominator,
+          sharesBefore,
+          sharesAfter: whole,
+          fractionalShares: fraction,
+          answer:
+            answer.numerator === answer.denominator &&
+            data.numerator !== data.denominator
+              ? "notAtBroker"
+              : "applied",
+          cashUsd: answer.cashUsd,
+        },
+      });
+    }
+  }
+
+  const instrumentFor = optionalInstrumentOf(instruments);
+  const spinOffRows = await db.select().from(spinOffs);
+  const held =
+    spinOffRows.length === 0
+      ? []
+      : derivePortfolio({
+          ...(await loadLedger(db)),
+          cashEntries: [],
+          asOf: today,
+        }).positions.map((position) => position.symbol);
+  for (const spinOff of spinOffRows) {
+    const instrument = instrumentFor(spinOff.newSymbol);
+    edits.set(
+      entryKey.spinOff(spinOff.parentSymbol, spinOff.date, spinOff.newSymbol),
+      {
+        kind: "spinOff",
+        spinOff: {
+          parentSymbol: spinOff.parentSymbol,
+          date: spinOff.date,
+          newSymbol: spinOff.newSymbol,
+          name: instrument?.name ?? spinOff.newSymbol,
+          inUniverse: instrument?.active ?? false,
+          shares: spinOff.shares,
+          cashUsd: spinOff.cashUsd,
+          parents: [...new Set([spinOff.parentSymbol, ...held])]
+            .filter((symbol) => symbol !== spinOff.newSymbol)
+            .map((symbol) => ({
+              symbol,
+              name: instrumentFor(symbol)?.name ?? symbol,
+            })),
+          today,
+        },
+      },
+    );
+  }
+  return edits;
+}

@@ -1,0 +1,17 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<rss version="2.0">
+    <channel>
+        <title>FRB: Press Release - Monetary Policy</title>
+        <link><![CDATA[https://www.federalreserve.gov/feeds/feeds.htm]]></link>
+        <description><![CDATA[Press releases about monetary policy from the Federal Reserve Board]]></description>
+        <language>en</language>
+        <item>
+            <title>Minutes of the Federal Open Market Committee, October 27-28, 2026</title>
+            <link><![CDATA[https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm]]></link>
+            <guid><![CDATA[https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm]]></guid>
+            <description><![CDATA[Minutes of the Federal Open Market Committee, October 27-28, 2026]]></description>
+            <category>Monetary Policy</category>
+            <pubDate><![CDATA[Wed, 18 Nov 2026 19:00:00 GMT]]></pubDate>    
+        </item>
+        </channel>
+</rss>

@@ -1,0 +1,108 @@
+import { MARKET_TIME_ZONE } from "../guardrails.ts";
+import { parseDay } from "../ledger/add-days.ts";
+import { exchangeDate } from "../market/exchange-date.ts";
+import type { MarketProvider, RawBar } from "../market/types.ts";
+import type { Split } from "../types.ts";
+
+const HOUR_MS = 3_600_000;
+
+export interface FakeMarket {
+  /** As traded on each date, by symbol. Open is the close, the high 2% above it, the low 2% below. */
+  closes?: Record<string, readonly (readonly [string, number])[]>;
+  splits?: Record<string, readonly Omit<Split, "symbol">[]>;
+  /** Cash per share as paid on the ex-date. */
+  dividends?: Record<string, readonly { exDate: string; amount: number }[]>;
+  /** Symbols for which every call fails, as when the source does not answer. */
+  failing?: readonly string[];
+}
+
+export interface ProviderCall {
+  kind: "prices";
+  symbol: string;
+  from?: string;
+  to: Date;
+}
+
+/** The UTC instant of `hour` (fractional) in New York on `date`. */
+function newYorkTime(date: string, hour: number): string {
+  const noon = new Date(parseDay(date) + 12 * HOUR_MS);
+  const newYorkNoon = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: MARKET_TIME_ZONE,
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(noon),
+  );
+  const offset = 12 - newYorkNoon;
+  return new Date(parseDay(date) + (hour + offset) * HOUR_MS).toISOString();
+}
+
+/**
+ * A market data source for tests, with the call log in `calls`. As Yahoo
+ * does, it divides every price before a split by the split's ratio once
+ * the split has happened by `to`, and gives only the splits and dividends
+ * inside the range asked for.
+ */
+export function fakeMarketProvider(
+  market: FakeMarket = {},
+): MarketProvider & { calls: ProviderCall[] } {
+  const calls: ProviderCall[] = [];
+  const fail = (symbol: string) => {
+    if (market.failing?.includes(symbol)) {
+      throw new Error("The source did not answer (test)");
+    }
+  };
+  return {
+    source: "test",
+    calls,
+    priceHistory: (symbol, { from, to }) => {
+      calls.push({ kind: "prices", symbol, from, to });
+      fail(symbol);
+      const last = exchangeDate(to, MARKET_TIME_ZONE);
+      const inRange = (date: string) => date >= from && date <= last;
+      const splits = market.splits?.[symbol] ?? [];
+      const restated = (date: string) =>
+        splits
+          .filter((split) => split.date > date && split.date <= last)
+          .reduce((factor, s) => factor * (s.numerator / s.denominator), 1);
+      const bars: RawBar[] = (market.closes?.[symbol] ?? [])
+        .filter(([date]) => inRange(date))
+        .map(([date, close]) => {
+          const factor = restated(date);
+          const price = close / factor;
+          return {
+            time: newYorkTime(date, 9.5),
+            open: price,
+            high: price * 1.02,
+            low: price * 0.98,
+            close: price,
+            adjClose: price,
+            volume: 800_000 * factor,
+          };
+        });
+      return Promise.resolve({
+        quoteCurrency: "USD",
+        timeZone: MARKET_TIME_ZONE,
+        regularSession: {
+          start: newYorkTime(last, 9.5),
+          end: newYorkTime(last, 16),
+        },
+        bars,
+        dividends: (market.dividends?.[symbol] ?? [])
+          .filter(({ exDate }) => inRange(exDate))
+          .map(({ exDate, amount }) => ({
+            time: newYorkTime(exDate, 9.5),
+            amount: amount / restated(exDate),
+          })),
+        splits: splits
+          .filter((split) => inRange(split.date))
+          .map(({ date, numerator, denominator }) => ({
+            time: newYorkTime(date, 9.5),
+            numerator,
+            denominator,
+          })),
+      });
+    },
+    profile: () => Promise.resolve(null),
+  };
+}

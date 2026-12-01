@@ -1,0 +1,257 @@
+"use client";
+
+import { ArrowsSplitIcon } from "@phosphor-icons/react/dist/ssr/ArrowsSplit";
+import { GitForkIcon } from "@phosphor-icons/react/dist/ssr/GitFork";
+import { LockSimpleIcon } from "@phosphor-icons/react/dist/ssr/LockSimple";
+import { LockSimpleOpenIcon } from "@phosphor-icons/react/dist/ssr/LockSimpleOpen";
+import { t } from "@tuja/i18n";
+import { useLocale } from "@tuja/i18n/use-locale";
+import { Badge } from "@tuja/ui/components/badge";
+import { List } from "@tuja/ui/components/list";
+import { ListRow } from "@tuja/ui/components/list-row";
+import { Table } from "@tuja/ui/components/table";
+import { TableBody } from "@tuja/ui/components/table-body";
+import { TableCell } from "@tuja/ui/components/table-cell";
+import { TableHead } from "@tuja/ui/components/table-head";
+import { TableHeaderCell } from "@tuja/ui/components/table-header-cell";
+import { TableRow } from "@tuja/ui/components/table-row";
+import { Text } from "@tuja/ui/components/text";
+import { align } from "@tuja/ui/primitives/flex.stylex";
+import { show } from "@tuja/ui/primitives/show.stylex";
+import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
+import { GUARDRAILS } from "../guardrails.ts";
+import type { LotView, PositionView } from "../views/load-portfolio.ts";
+import { displayDate } from "./display-date.ts";
+import { formatMoney } from "./format-money.ts";
+import { formatPercent } from "./format-percent.ts";
+import { LockBadge } from "./lock-badge.tsx";
+import { SignedMoney } from "./signed-money.tsx";
+
+/** Says that a split waits for the owner's confirmation, so the shares shown are the ones before it. */
+function SplitWaitsBadge({ kind }: { kind: PositionView["splitWaits"] }) {
+  if (kind === null) return null;
+  return (
+    <Badge size="sm" intent="warning" icon={<ArrowsSplitIcon weight="bold" />}>
+      {kind === "reverse"
+        ? t({
+            en: "Reverse split waits for confirmation",
+            zh: "合股待确认",
+          })
+        : t({ en: "Split waits for confirmation", zh: "拆股待确认" })}
+    </Badge>
+  );
+}
+
+/** Says that a spin-off gave the shares, and that the fund may sell but not buy a stock outside the universe. */
+function SpinOffBadges({ position }: { position: PositionView }) {
+  const locale = useLocale();
+  return (
+    <>
+      {position.fromSpinOff === null ? null : (
+        <Badge size="sm" intent="info" icon={<GitForkIcon weight="bold" />}>
+          {t({
+            en: "Spin-off of {parent}, {date}",
+            zh: "{parent} 分拆所得，{date}",
+          })
+            .replace("{parent}", position.fromSpinOff.parent)
+            .replace(
+              "{date}",
+              displayDate(position.fromSpinOff.date, locale, "dayYear"),
+            )}
+        </Badge>
+      )}
+      {position.sellOnly ? (
+        <Badge size="sm" intent="neutral">
+          {t({ en: "Can be sold, not bought", zh: "可卖出，不能买入" })}
+        </Badge>
+      ) : null}
+    </>
+  );
+}
+
+function PositionRow({ position }: { position: PositionView }) {
+  const facts = t({
+    en: "{n} shares · {weight} · avg {cost} · last {last}",
+    zh: "{n} 股 · {weight} · 均价 {cost} · 现价 {last}",
+  })
+    .replace("{n}", position.quantity.toLocaleString("en-GB"))
+    .replace("{weight}", formatPercent(position.weightPct))
+    .replace("{cost}", position.averageCostText)
+    .replace("{last}", position.lastText);
+  return (
+    <ListRow
+      wrap
+      detail={position.name}
+      value={formatMoney(position.value)}
+      valueDetail={
+        <SignedMoney
+          amount={position.pnl}
+          pct={position.pnlPct}
+          look="caption"
+        />
+      }
+      extra={
+        <>
+          <Text as="span" look="caption" tone="muted" numeric>
+            {facts}
+          </Text>
+          <span css={cluster.tight}>
+            <LockBadge {...position} />
+            <SplitWaitsBadge kind={position.splitWaits} />
+            <SpinOffBadges position={position} />
+          </span>
+        </>
+      }
+    >
+      {position.symbol}
+    </ListRow>
+  );
+}
+
+function PositionTableRow({ position }: { position: PositionView }) {
+  return (
+    <TableRow>
+      <TableHeaderCell scope="row">
+        <span css={stack.text}>
+          <Text as="span" look="bodySmall" weight="semibold">
+            {position.symbol}
+          </Text>
+          <Text as="span" look="caption" tone="muted">
+            {position.name}
+          </Text>
+        </span>
+      </TableHeaderCell>
+      <TableCell numeric>{position.quantity.toLocaleString("en-GB")}</TableCell>
+      <TableCell numeric>{position.averageCostText}</TableCell>
+      <TableCell numeric>{position.lastText}</TableCell>
+      <TableCell numeric>{formatMoney(position.value)}</TableCell>
+      <TableCell numeric>{formatPercent(position.weightPct)}</TableCell>
+      <TableCell numeric>
+        <SignedMoney amount={position.pnl} pct={position.pnlPct} />
+      </TableCell>
+      <TableCell>
+        <span css={[stack.tight, align.start]}>
+          <LockBadge {...position} />
+          <SplitWaitsBadge kind={position.splitWaits} />
+          <SpinOffBadges position={position} />
+        </span>
+      </TableCell>
+    </TableRow>
+  );
+}
+
+/** The positions: a table where the view is wide, a list of rows where it is narrow. */
+export function PositionsView({
+  positions,
+}: {
+  positions: readonly PositionView[];
+}) {
+  const caption = t({ en: "Positions", zh: "持仓" });
+  return (
+    <>
+      <div css={show.wide}>
+        <Table caption={caption}>
+          <TableHead>
+            <TableRow>
+              <TableHeaderCell scope="col">
+                {t({ en: "Stock", zh: "股票" })}
+              </TableHeaderCell>
+              <TableHeaderCell scope="col" numeric>
+                {t({ en: "Shares", zh: "股数" })}
+              </TableHeaderCell>
+              <TableHeaderCell scope="col" numeric>
+                {t({ en: "Avg cost", zh: "均价" })}
+              </TableHeaderCell>
+              <TableHeaderCell scope="col" numeric>
+                {t({ en: "Last", zh: "现价" })}
+              </TableHeaderCell>
+              <TableHeaderCell scope="col" numeric>
+                {t({ en: "Value", zh: "市值" })}
+              </TableHeaderCell>
+              <TableHeaderCell scope="col" numeric>
+                {t({ en: "Weight", zh: "权重" })}
+              </TableHeaderCell>
+              <TableHeaderCell scope="col" numeric>
+                {t({ en: "Profit/loss", zh: "盈亏" })}
+              </TableHeaderCell>
+              <TableHeaderCell scope="col">
+                {t({ en: "{n}-day hold", zh: "{n} 天持有期" }).replace(
+                  "{n}",
+                  String(GUARDRAILS.minHoldDays),
+                )}
+              </TableHeaderCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {positions.map((position) => (
+              <PositionTableRow key={position.symbol} position={position} />
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <div css={show.narrow}>
+        <List aria-label={caption}>
+          {positions.map((position) => (
+            <PositionRow key={position.symbol} position={position} />
+          ))}
+        </List>
+      </div>
+    </>
+  );
+}
+
+function LotRow({ lot }: { lot: LotView }) {
+  const locale = useLocale();
+  return (
+    <ListRow
+      wrap
+      detail={(lot.spinOffParent === null
+        ? t({
+            en: "Bought {date} · {cost} a share",
+            zh: "{date} 买入 · 每股成本 {cost}",
+          })
+        : t({
+            en: "Spin-off of {parent} bought {date} · {cost} a share",
+            zh: "{date} 买入的 {parent} 分拆所得 · 每股成本 {cost}",
+          }).replace("{parent}", lot.spinOffParent)
+      )
+        .replace("{date}", displayDate(lot.openedOn, locale, "dayYear"))
+        .replace("{cost}", lot.costText)}
+      trailing={
+        lot.locked ? (
+          <Badge
+            size="sm"
+            intent="neutral"
+            icon={<LockSimpleIcon weight="bold" />}
+          >
+            {t({ en: "Sellable from {date}", zh: "{date} 起可卖" }).replace(
+              "{date}",
+              displayDate(lot.unlockOn, locale, "dayYear"),
+            )}
+          </Badge>
+        ) : (
+          <Badge
+            size="sm"
+            intent="success"
+            icon={<LockSimpleOpenIcon weight="bold" />}
+          >
+            {t({ en: "Can be sold", zh: "可卖出" })}
+          </Badge>
+        )
+      }
+    >
+      {`${lot.quantity.toLocaleString("en-GB")} × ${lot.symbol}`}
+    </ListRow>
+  );
+}
+
+/** Each lot the fund holds, with the first date it may be sold. */
+export function LotList({ lots }: { lots: readonly LotView[] }) {
+  return (
+    <List aria-label={t({ en: "Lots", zh: "批次" })}>
+      {lots.map((lot) => (
+        <LotRow key={lot.key} lot={lot} />
+      ))}
+    </List>
+  );
+}

@@ -1,0 +1,190 @@
+"use client";
+
+import { t } from "@tuja/i18n";
+import { useLocale } from "@tuja/i18n/use-locale";
+import { Badge } from "@tuja/ui/components/badge";
+import { Button } from "@tuja/ui/components/button";
+import { Callout } from "@tuja/ui/components/callout";
+import { Card } from "@tuja/ui/components/card";
+import { List } from "@tuja/ui/components/list";
+import { ListRow } from "@tuja/ui/components/list-row";
+import { MetaLine } from "@tuja/ui/components/meta-line";
+import { Section } from "@tuja/ui/components/section";
+import { TabViewLink } from "@tuja/ui/components/tab-view";
+import { Text } from "@tuja/ui/components/text";
+import { stack } from "@tuja/ui/primitives/stack.stylex";
+import type { SeatNames } from "../views/load-seat-names.ts";
+import type {
+  FileVersionView,
+  VersionedFileView,
+} from "../views/load-versioned-file.ts";
+import { displayDate } from "./display-date.ts";
+import { MarkdownText } from "./markdown-text.tsx";
+import { RestoreVersion } from "./restore-version.tsx";
+import { useAuthorName } from "./use-author-name.ts";
+
+const MARKDOWN_PATH = /(\.md|\.markdown|\.txt|\/[^./]+|^[^./]+)$/i;
+
+/**
+ * The content as markdown. A file whose name says it is something else, such
+ * as `.py` or `.json`, shows as a block of code, so that markdown does not
+ * change it.
+ */
+function asMarkdown(path: string, content: string): string {
+  if (MARKDOWN_PATH.test(path)) return content;
+  const longestRun = Math.max(
+    0,
+    ...(content.match(/`+/g) ?? []).map((run) => run.length),
+  );
+  const fence = "`".repeat(Math.max(3, longestRun + 1));
+  return `${fence}text\n${content}\n${fence}`;
+}
+
+function VersionRow({
+  version,
+  href,
+  current,
+  seatNames,
+}: {
+  version: FileVersionView;
+  href: string;
+  current: boolean;
+  seatNames: SeatNames;
+}) {
+  const locale = useLocale();
+  const authorName = useAuthorName(seatNames);
+  return (
+    <ListRow
+      wrap
+      href={href}
+      linkComponent={TabViewLink}
+      aria-current={current ? "page" : undefined}
+      detail={
+        version.restoredFrom === null
+          ? version.reason
+          : t({
+              en: "Set back to version {n}",
+              zh: "恢复成第 {n} 版",
+            }).replace("{n}", String(version.restoredFrom))
+      }
+      trailing={
+        version.deleted ? (
+          <Badge size="sm" intent="neutral">
+            {t({ en: "Deleted", zh: "删除" })}
+          </Badge>
+        ) : undefined
+      }
+      extra={
+        <MetaLine
+          facts={[
+            authorName(version),
+            displayDate(version.writtenOn, locale, "dayYear"),
+          ]}
+        />
+      }
+    >
+      {t({ en: "Version {n}", zh: "第 {n} 版" }).replace(
+        "{n}",
+        String(version.version),
+      )}
+    </ListRow>
+  );
+}
+
+/**
+ * A file of the team: the version on screen rendered, who wrote it and
+ * when, and every version, with its reason when it has one. Each version
+ * opens at `{href}?version={n}`. On an older version, or the last content
+ * of a deleted file, the owner can set the file back to it.
+ */
+export function VersionedFile({
+  file,
+  href,
+  seatNames,
+}: {
+  file: VersionedFileView;
+  /** The page of the file, without a query. */
+  href: string;
+  seatNames: SeatNames;
+}) {
+  const locale = useLocale();
+  const authorName = useAuthorName(seatNames);
+  const { shown } = file;
+  const isLatest =
+    shown.version >= file.latestVersion - (file.deletedNow ? 1 : 0);
+  return (
+    <div css={stack.group}>
+      {file.deletedNow ? (
+        <Callout intent="warning">
+          {t({
+            en: "The team deleted this file in version {n}. Its last content is below.",
+            zh: "团队在第 {n} 版删除了这个文件。下面是它最后的内容。",
+          }).replace("{n}", String(file.latestVersion))}
+        </Callout>
+      ) : null}
+      {isLatest ? null : (
+        <Callout
+          intent="info"
+          action={
+            <Button href={href} look="outline" size="sm">
+              {t({ en: "Show the latest", zh: "看最新版" })}
+            </Button>
+          }
+        >
+          {t({
+            en: "You are reading version {n} of {latest}, an older one.",
+            zh: "你在看第 {n} 版（共 {latest} 版），这是旧版本。",
+          })
+            .replace("{n}", String(shown.version))
+            .replace("{latest}", String(file.latestVersion))}
+        </Callout>
+      )}
+      <Card>
+        <div css={stack.item}>
+          <Text as="p" look="caption" tone="muted">
+            <MetaLine
+              facts={[
+                t({ en: "Version {n}", zh: "第 {n} 版" }).replace(
+                  "{n}",
+                  String(shown.version),
+                ),
+                authorName(shown),
+                displayDate(shown.writtenOn, locale, "dayYear"),
+              ]}
+            />
+          </Text>
+          <MarkdownText>{asMarkdown(file.path, shown.content)}</MarkdownText>
+        </div>
+      </Card>
+      {isLatest && !file.deletedNow ? null : (
+        <div>
+          <RestoreVersion
+            path={file.path}
+            version={shown.version}
+            href={href}
+          />
+        </div>
+      )}
+      <Section
+        level={3}
+        title={t({ en: "Versions", zh: "修改记录" })}
+        description={t({
+          en: "Every change is kept, with who made it and when.",
+          zh: "每次修改都会保留，并注明是谁、在什么时候改的。",
+        })}
+      >
+        <List>
+          {file.versions.map((version) => (
+            <VersionRow
+              key={version.version}
+              version={version}
+              href={`${href}?version=${String(version.version)}`}
+              current={version.version === shown.version}
+              seatNames={seatNames}
+            />
+          ))}
+        </List>
+      </Section>
+    </div>
+  );
+}

@@ -1,0 +1,104 @@
+import { runTransaction } from "@tuja/server-db/run-transaction";
+import { eq } from "drizzle-orm";
+import type { FundDb } from "#src/db/types.ts";
+import { journalEntries, orders } from "../fund-schema.ts";
+import { journalText } from "../journal/journal-text.ts";
+import type { ReportLanguage } from "../journal/say-in.ts";
+import { lockOpenMeeting } from "../meetings/lock-meeting.ts";
+import { PlatformError, requireText } from "../platform-error.ts";
+import { requireRole } from "../seats/require-role.ts";
+import type { Order, Seat } from "../types.ts";
+import { lockOrder, requireProposedHere } from "./lock-order.ts";
+
+/**
+ * The risk officer's sign-off of a proposed order, once. It binds to the
+ * order as proposed, which cannot change after. An approval makes the order
+ * live (`open`) at once and a veto ends it; each decision goes into the
+ * trade log when it is made.
+ */
+export async function signOff(
+  db: FundDb,
+  {
+    risk,
+    meetingId,
+    orderId,
+    verdict,
+    note,
+    language = "zh",
+    now = new Date(),
+  }: {
+    risk: Pick<Seat, "id" | "role">;
+    meetingId: string;
+    orderId: string;
+    verdict: "approve" | "veto";
+    note: string;
+    language?: ReportLanguage;
+    now?: Date;
+  },
+): Promise<Order> {
+  requireRole(risk, "risk", "sign off an order");
+  const text =
+    verdict === "veto"
+      ? requireText(note, "note that says why the order is vetoed")
+      : note.trim();
+  const words = journalText(language);
+  return runTransaction(db, async (tx) => {
+    const meeting = await lockOpenMeeting(tx, meetingId);
+    const order = await lockOrder(tx, orderId);
+    if (order.meetingId === meetingId && order.signedBy !== null) {
+      throw new PlatformError(
+        409,
+        "already_signed",
+        `${order.signedBy} already signed this order (${order.signoffVerdict ?? ""}). A sign-off is given once; to change the order, the portfolio manager cancels it and proposes a new one.`,
+      );
+    }
+    requireProposedHere(order, meetingId);
+    const signoffNote = text === "" ? null : text;
+    const [row] = await tx
+      .update(orders)
+      .set({
+        signedBy: risk.id,
+        signedAt: now,
+        signoffVerdict: verdict,
+        signoffNote,
+        ...(verdict === "veto"
+          ? { status: "vetoed", resolvedAt: now }
+          : { status: "open" }),
+      })
+      .where(eq(orders.id, orderId))
+      .returning();
+    await tx.insert(journalEntries).values(
+      verdict === "veto"
+        ? {
+            meetingId,
+            date: meeting.date,
+            symbol: order.symbol,
+            kind: "vetoed",
+            orderId: order.id,
+            summary: words.vetoed(order),
+            rationale: [
+              `**${words.signOff}**\n\n${text}`,
+              `**${words.whyPlaced}**\n\n${order.rationale}`,
+            ].join("\n\n"),
+          }
+        : {
+            meetingId,
+            date: meeting.date,
+            symbol: order.symbol,
+            kind: order.side,
+            orderId: order.id,
+            summary: words.placed(order),
+            rationale: [
+              order.rationale,
+              `**${words.unfilledPlan}**\n\n${order.unfilledPlan}`,
+              signoffNote === null
+                ? ""
+                : `**${words.signOff}** (${risk.id})\n\n${signoffNote}`,
+            ]
+              .filter(Boolean)
+              .join("\n\n"),
+          },
+    );
+    return row;
+  });
+}

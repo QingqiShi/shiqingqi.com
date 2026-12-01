@@ -1,0 +1,98 @@
+import { z } from "zod";
+import type { RunnerToolName } from "#src/fund/runner/runner-tool-inputs.ts";
+import { PlatformClient, type PlatformAnswer } from "../platform-client.ts";
+import type { RecordLine } from "../unheard.ts";
+
+export const DATE = "2026-11-27";
+export const MEETING = "meeting-1";
+
+const addSchema = z.object({
+  kind: z.string(),
+  body: z.string(),
+  toSeats: z.array(z.string()),
+  toEveryone: z.boolean(),
+});
+const statusSchema = z.object({ status: z.array(z.string()).optional() });
+
+interface Order {
+  id: string;
+  status: string;
+  signedBy: string | null;
+  symbol?: string;
+  side?: string;
+  quantity?: number;
+  limitPrice?: number;
+}
+
+const proposeSchema = z.object({
+  symbol: z.string(),
+  side: z.string(),
+  quantity: z.number(),
+  limitPrice: z.number(),
+});
+const closeSchema = z.object({
+  minutes: z.string().nullable(),
+  unsolved: z.array(z.object({ seatId: z.string(), reason: z.string() })),
+});
+
+/** The platform's answers that the team's tests need, kept in memory. */
+export class FakePlatform extends PlatformClient {
+  entries: RecordLine[] = [];
+  orders: Order[] = [];
+  status: "refuse" | "throw" = "throw";
+  closed: z.infer<typeof closeSchema> | undefined;
+
+  constructor() {
+    super("http://platform.invalid", "not-a-secret");
+    this.meetingId = MEETING;
+  }
+
+  override call(
+    tool: RunnerToolName,
+    input: unknown,
+    seatId: string,
+  ): Promise<PlatformAnswer> {
+    const ok = (body: unknown) => Promise.resolve({ ok: true as const, body });
+    if (tool === "read_record") {
+      return ok({
+        meeting: { id: MEETING, date: DATE },
+        entries: this.entries,
+      });
+    }
+    if (tool === "add_to_record") {
+      const position = this.entries.length + 1;
+      this.entries.push({ position, seat: seatId, ...addSchema.parse(input) });
+      return ok({ position });
+    }
+    if (tool === "get_orders") {
+      const { status } = statusSchema.parse(input);
+      return ok({
+        orders: this.orders.filter(
+          (order) => status === undefined || status.includes(order.status),
+        ),
+      });
+    }
+    if (tool === "propose_order") {
+      const id = `o${String(this.orders.length + 1)}`;
+      this.orders.push({
+        id,
+        status: "proposed",
+        signedBy: null,
+        ...proposeSchema.parse(input),
+      });
+      return ok({ id });
+    }
+    if (tool === "close_meeting") {
+      this.closed = closeSchema.parse(input);
+      return ok({ live: [], dropped: [], vetoed: [], cancelled: [] });
+    }
+    if (tool === "get_status" && this.status === "refuse") {
+      return Promise.resolve({
+        ok: false,
+        status: 409,
+        body: { error: { code: "busy", message: "Not now." } },
+      });
+    }
+    return Promise.reject(new Error(`The platform does not answer ${tool}.`));
+  }
+}

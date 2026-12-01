@@ -1,0 +1,68 @@
+import { t } from "@tuja/i18n";
+import type { SupportedLocale } from "@tuja/i18n/types";
+import { Stat, StatGroup } from "@tuja/ui/components/stat";
+import { GUARDRAILS } from "../guardrails.ts";
+import type { FundState } from "../views/load-fund-state.ts";
+import { displayDate } from "./display-date.ts";
+import { formatMoney } from "./format-money.ts";
+import { formatPercent } from "./format-percent.ts";
+import { toneOf } from "./tone-of.ts";
+
+const startingCapital = `£${GUARDRAILS.startingCapitalGbp.toLocaleString("en-GB")}`;
+
+/** The fund at a glance: its value, its return against the S&P 500 and its cash, in USD. */
+export function FundHeadline({
+  state,
+  locale,
+}: {
+  state: FundState;
+  locale: SupportedLocale;
+}) {
+  const { portfolio, deposit, returnPct, benchmarkReturnPct } = state;
+  const benchmarkText =
+    benchmarkReturnPct === null
+      ? null
+      : t({ en: "S&P 500 {pct}", zh: "标普 500 {pct}" }).replace(
+          "{pct}",
+          formatPercent(benchmarkReturnPct, { signed: true }),
+        );
+
+  return (
+    <StatGroup>
+      <Stat
+        label={t({ en: "Fund value", zh: "基金净值" })}
+        value={deposit === null ? "—" : formatMoney(portfolio.nav)}
+        detail={
+          deposit === null
+            ? t({
+                en: "{amount} goes in at the first meeting, converted to USD that day",
+                zh: "{amount} 在第一次会议时存入，并按当天汇率换成美元",
+              }).replace("{amount}", startingCapital)
+            : t({ en: "Started {date}", zh: "{date} 起步" }).replace(
+                "{date}",
+                displayDate(deposit.date, locale, "dayYear"),
+              )
+        }
+      />
+      <Stat
+        label={t({ en: "Return since start", zh: "起步以来收益" })}
+        value={
+          returnPct === null ? "—" : formatPercent(returnPct, { signed: true })
+        }
+        intent={returnPct === null ? "default" : toneOf(returnPct, 1)}
+        detail={
+          benchmarkText ??
+          t({ en: "Counts from the first deposit", zh: "从首笔入金开始计算" })
+        }
+      />
+      <Stat
+        label={t({ en: "Cash", zh: "现金" })}
+        value={deposit === null ? "—" : formatMoney(portfolio.cash)}
+        detail={t({ en: "{pct} of the fund", zh: "占基金 {pct}" }).replace(
+          "{pct}",
+          formatPercent(deposit === null ? 100 : portfolio.cashWeightPct),
+        )}
+      />
+    </StatGroup>
+  );
+}
