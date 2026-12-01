@@ -1,5 +1,5 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
-import { and, eq, or } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { orders } from "../fund-schema.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
@@ -59,7 +59,6 @@ export async function proposeOrder(
       validUntil: input.validUntil,
     };
     const check = checkOrder(terms, {
-      meetingId: meeting.id,
       cash: book.cash,
       positions: book.positions,
       instruments: await getInstruments(tx),
@@ -70,15 +69,7 @@ export async function proposeOrder(
       orders: await tx
         .select()
         .from(orders)
-        .where(
-          or(
-            eq(orders.status, "open"),
-            and(
-              eq(orders.status, "proposed"),
-              eq(orders.meetingId, meeting.id),
-            ),
-          ),
-        ),
+        .where(inArray(orders.status, ["open", "proposed"])),
     });
     if (!check.ok) {
       throw new PlatformError(

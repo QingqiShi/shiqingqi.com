@@ -84,6 +84,10 @@ export function journalText(language: ReportLanguage) {
         `Expired: its last day, ${validUntil}, has passed.`,
         `到期：最后一天 ${validUntil} 已过。`,
       ),
+    expiredUnsigned: say(
+      "Expired: the risk officer never signed it, and its last day has passed.",
+      "已到期：风控一直没有签字，最后一天已过。",
+    ),
     signOff: say("The risk officer's sign-off", "风控签字"),
     unfilledPlan: say("The plan for an unfilled order", "未成交时的计划"),
     whyPlaced: say("Why the order was placed", "下单理由"),

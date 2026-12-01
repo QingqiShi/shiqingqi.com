@@ -39,8 +39,9 @@ const errorSchema = z.object({
  * buys of `--symbol` (AAPL by default), shows each refusal the platform must
  * give, cancels one proposal, and closes with one approved buy of
  * `--quantity` shares (1 by default) and one unsigned order, after it lets
- * the analyst go. It exits with 1 when a
- * refusal does not happen or a valid step fails.
+ * the analyst go. An unsigned order of an earlier day still waits at the
+ * close, with the new one. It exits with 1 when a refusal does not happen
+ * or a valid step fails.
  */
 async function main() {
   const values = readCliOptions({
@@ -169,6 +170,22 @@ async function main() {
     .safeParse(opened.body);
   for (const failure of fetchFailures.data?.fetchFailures ?? []) {
     console.log(`         ${failure.note}`);
+  }
+  const waitingAtOpen = z
+    .object({
+      waitingOrders: z.array(
+        z.object({
+          id: z.string(),
+          symbol: z.string(),
+          proposedOn: z.string(),
+        }),
+      ),
+    })
+    .parse(opened.body).waitingOrders;
+  for (const order of waitingAtOpen) {
+    console.log(
+      `         still waiting for a sign-off: ${order.symbol} (${order.id}), proposed on ${order.proposedOn}`,
+    );
   }
 
   const hire = {
@@ -424,7 +441,7 @@ async function main() {
   const closed = z
     .object({
       live: z.array(z.object({ id: z.string() })),
-      dropped: z.array(z.object({ id: z.string() })),
+      waiting: z.array(z.object({ id: z.string() })),
     })
     .safeParse(
       ok(
@@ -444,6 +461,22 @@ async function main() {
     console.log(
       `FAILED   the day should end with exactly one live order, not ${String(closed.data.live.length)}`,
     );
+  }
+  if (closed.success) {
+    const waitingIds = new Set(closed.data.waiting.map((order) => order.id));
+    if (
+      closed.data.waiting.length !== waitingAtOpen.length + 1 ||
+      waitingAtOpen.some((order) => !waitingIds.has(order.id))
+    ) {
+      failures.push("the unsigned orders wait");
+      console.log(
+        `FAILED   the day should end with ${String(waitingAtOpen.length + 1)} order(s) waiting for a sign-off, the earlier ones among them, not ${String(closed.data.waiting.length)}`,
+      );
+    } else {
+      console.log(
+        `ok       ${String(closed.data.waiting.length)} unsigned order(s) still wait for a sign-off`,
+      );
+    }
   }
 
   const live = z

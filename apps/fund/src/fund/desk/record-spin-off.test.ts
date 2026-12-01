@@ -354,7 +354,6 @@ describe("a spin-off of a stock held in two lots", () => {
         validUntil: "2026-06-29",
       },
       {
-        meetingId,
         cash: 10_000,
         positions: derivePortfolio({ ...ledger, asOf: "2026-06-29" }).positions,
         instruments: await getInstruments(db),

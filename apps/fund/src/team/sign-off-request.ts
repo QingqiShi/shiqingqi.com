@@ -11,21 +11,21 @@ function json(value: unknown): string {
   return JSON.stringify(value, null, 1);
 }
 
-/** The risk officer's sign-off request, with the orders that wait for it and that it was not shown. */
+/** The risk officer's sign-off request, with the orders that wait for it and that it was not shown, of today or an earlier day. */
 export function signOffRequest(waiting: unknown): string {
-  return `Risk sign-off. The portfolio manager has proposed the orders below; please approve or veto each one. An order goes live the moment you approve it.
+  return `Risk sign-off. The orders below, proposed by the portfolio manager, wait for your decision; please approve or veto each one. An order goes live the moment you approve it.
 
 ${json(waiting)}`;
 }
 
-/** Today's orders, for the portfolio manager after a decision of the risk officer. */
+/** Today's orders and those that wait for a sign-off, for the portfolio manager after a decision of the risk officer. */
 export function signOffResult(after: unknown): string {
-  return `After the risk officer's sign-off, today's orders stand as follows:
+  return `After the risk officer's sign-off, today's orders and those still waiting stand as follows:
 
 ${json(after)}`;
 }
 
-/** Today's orders that the risk officer has decided on. */
+/** The orders that the risk officer has decided on. */
 export function decidedOrders(body: unknown): string[] {
   return waitingSchema
     .parse(body)
@@ -34,8 +34,9 @@ export function decidedOrders(body: unknown): string[] {
 }
 
 /**
- * The sign-off request for the proposed orders that wait and are not in
- * `shown`, with their ids; undefined when there are none.
+ * The sign-off request for the proposed orders that wait, of today or an
+ * earlier day, and are not in `shown`, with their ids; undefined when
+ * there are none.
  */
 export async function signOffRequestFor(
   platform: PlatformClient,
@@ -43,11 +44,7 @@ export async function signOffRequestFor(
   shown: ReadonlySet<string>,
 ): Promise<{ text: string; ids: string[] } | undefined> {
   const { orders } = waitingSchema.parse(
-    await platform.must(
-      "get_orders",
-      { status: ["proposed"], meetingId: platform.meetingId },
-      seatId,
-    ),
+    await platform.must("get_orders", { status: ["proposed"] }, seatId),
   );
   const waiting = orders.filter(
     (order) => order.signedBy === null && !shown.has(order.id),
@@ -59,14 +56,14 @@ export async function signOffRequestFor(
   };
 }
 
-/** The sign-off result with today's orders as they stand now, and the ids of those decided on. */
+/** The sign-off result with today's orders and those that wait as they stand now, and the ids of those decided on. */
 export async function signOffResultFor(
   platform: PlatformClient,
   seatId: string,
 ): Promise<{ text: string; decided: string[] }> {
   const body = await platform.must(
     "get_orders",
-    { meetingId: platform.meetingId },
+    { ofMeeting: platform.meetingId },
     seatId,
   );
   return { text: signOffResult(body), decided: decidedOrders(body) };
@@ -85,9 +82,10 @@ const ordersSchema = z.object({
 });
 
 /**
- * What a resumed day owes from today's orders: the sign-off request when an
- * order waits that the risk officer was not asked (`asked`), and the result
- * when the chair was not shown a decision (`told`).
+ * What the day owes from its orders at the start of a run: the sign-off
+ * request when an order waits, of today or an earlier day, that the risk
+ * officer was not asked today (`asked`), and the result when the chair was
+ * not shown a decision of today (`told`).
  */
 export async function duesOnResume(
   platform: PlatformClient,
@@ -97,7 +95,7 @@ export async function duesOnResume(
 ): Promise<{ signOff: boolean; signOffResult: boolean }> {
   const body = await platform.must(
     "get_orders",
-    { meetingId: platform.meetingId },
+    { ofMeeting: platform.meetingId },
     seatId,
   );
   const { orders } = ordersSchema.parse(body);
@@ -137,17 +135,13 @@ export interface UnsignedOrder {
   limitPrice: number;
 }
 
-/** Today's proposed orders that have neither an approval nor a veto. */
+/** The proposed orders, of today or an earlier day, that have neither an approval nor a veto. */
 export async function unsignedOrders(
   platform: PlatformClient,
   seatId: string,
 ): Promise<UnsignedOrder[]> {
   const { orders } = unsignedSchema.parse(
-    await platform.must(
-      "get_orders",
-      { status: ["proposed"], meetingId: platform.meetingId },
-      seatId,
-    ),
+    await platform.must("get_orders", { status: ["proposed"] }, seatId),
   );
   return orders
     .filter((order) => order.signedBy === null)
@@ -169,6 +163,6 @@ export function unsignedLine(orders: readonly UnsignedOrder[]): string {
   return [
     `The risk officer hasn't signed off on ${orders.length === 1 ? "this order" : "these orders"} yet:`,
     ...lines,
-    "You can chase the risk officer or cancel. An order that is still unsigned when the day ends won't go live.",
+    "You can chase the risk officer or cancel. An unsigned order waits for the risk officer until it is signed, you cancel it or its expiry date passes.",
   ].join("\n");
 }

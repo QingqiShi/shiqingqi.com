@@ -41,7 +41,8 @@ export type FillValues = Pick<
 /**
  * The statuses of an order that was live at the broker and can have filled:
  * an open order, and one that expired or that the PM cancelled, since a day
- * that counted as not filled can have filled after all.
+ * that counted as not filled can have filled after all. An order that the
+ * risk officer never approved was never at the broker.
  */
 const LIVED: readonly Order["status"][] = ["open", "expired", "cancelled"];
 
@@ -56,7 +57,10 @@ export async function checkFill(
   { quantity, price, fee, filledOn }: FillValues,
   { today, editing }: { today: string; editing?: string },
 ): Promise<void> {
-  if (editing === undefined && !LIVED.includes(order.status)) {
+  if (
+    editing === undefined &&
+    (!LIVED.includes(order.status) || order.signoffVerdict !== "approve")
+  ) {
     throw new DeskError(409, orderNotOpen(order));
   }
   if (!Number.isInteger(quantity) || quantity < 1) {

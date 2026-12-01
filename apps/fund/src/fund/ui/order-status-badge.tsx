@@ -10,7 +10,7 @@ export function OrderStatusBadge({ status }: { status: Order["status"] }) {
     case "proposed":
       return (
         <Badge size="sm" intent="neutral">
-          {t({ en: "Proposed, not live", zh: "提议中，未生效" })}
+          {t({ en: "Waiting for sign-off", zh: "等风控签字" })}
         </Badge>
       );
     case "withdrawn":

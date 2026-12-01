@@ -9,8 +9,8 @@ import { checkBook } from "../ledger/check-book.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { addSessions } from "../market/add-sessions.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import { isSession } from "../market/is-session.ts";
 import { sessionEnded } from "../market/session-ended.ts";
+import { sessionOnOrBefore } from "../market/session-on-or-before.ts";
 import type { Order } from "../types.ts";
 import { fillForUpdate } from "./edit-fill.ts";
 import { entryKey } from "./entry-key.ts";
@@ -20,7 +20,7 @@ import { rewriteBookLines } from "./rewrite-book-lines.ts";
 
 /** The last session up to `day` whose trading is over at `now`. */
 function lastEndedSession(day: string, now: Date): string {
-  const session = isSession(day) ? day : addSessions(day, -1);
+  const session = sessionOnOrBefore(day);
   return sessionEnded(session, now) ? session : addSessions(session, -1);
 }
 

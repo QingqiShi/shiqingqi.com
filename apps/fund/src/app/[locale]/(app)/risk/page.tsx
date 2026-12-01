@@ -71,13 +71,13 @@ function HardRules() {
       <ListRow
         wrap
         detail={t({
-          en: "The team decides before the open; you place the orders and enter what filled.",
-          zh: "团队在开盘前做决定；由你下单，并录入成交结果。",
+          en: "You place the orders with your broker and enter what filled.",
+          zh: "由你在券商处下单，并录入成交结果。",
         })}
       >
         {t({
-          en: "Decide before the open, fill by hand",
-          zh: "开盘前决定，成交手动录入",
+          en: "You place the orders and enter the fills",
+          zh: "下单和成交录入由你来做",
         })}
       </ListRow>
       <ListRow

@@ -1,3 +1,4 @@
+import { sessionOnOrBefore } from "../market/session-on-or-before.ts";
 import type { Order } from "../types.ts";
 
 /**
@@ -11,6 +12,7 @@ export function answerableThrough(
 ): string | null {
   if (today < order.placedFor) return null;
   const through = order.validUntil < today ? order.validUntil : today;
+  if (sessionOnOrBefore(through) < order.placedFor) return null;
   if (order.checkedThrough !== null && order.checkedThrough >= through) {
     return null;
   }

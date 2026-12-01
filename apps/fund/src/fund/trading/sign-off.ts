@@ -8,13 +8,14 @@ import { lockOpenMeeting } from "../meetings/lock-meeting.ts";
 import { PlatformError, requireText } from "../platform-error.ts";
 import { requireRole } from "../seats/require-role.ts";
 import type { Order, Seat } from "../types.ts";
-import { lockOrder, requireProposedHere } from "./lock-order.ts";
+import { lockOrder, requireWaiting } from "./lock-order.ts";
 
 /**
- * The risk officer's sign-off of a proposed order, once. It binds to the
- * order as proposed, which cannot change after. An approval makes the order
- * live (`open`) at once and a veto ends it; each decision goes into the
- * trade log when it is made.
+ * The risk officer's sign-off of a proposed order, once, in the meeting of
+ * its day or of any later day while it waits. It binds to the order as
+ * proposed, which cannot change after. An approval makes the order live
+ * (`open`) at once, from the date of this meeting, and a veto ends it; each
+ * decision goes into the trade log when it is made.
  */
 export async function signOff(
   db: FundDb,
@@ -45,14 +46,14 @@ export async function signOff(
   return runTransaction(db, async (tx) => {
     const meeting = await lockOpenMeeting(tx, meetingId);
     const order = await lockOrder(tx, orderId);
-    if (order.meetingId === meetingId && order.signedBy !== null) {
+    if (order.signedBy !== null) {
       throw new PlatformError(
         409,
         "already_signed",
         `${order.signedBy} already signed this order (${order.signoffVerdict ?? ""}). A sign-off is given once; to change the order, the portfolio manager cancels it and proposes a new one.`,
       );
     }
-    requireProposedHere(order, meetingId);
+    requireWaiting(order);
     const signoffNote = text === "" ? null : text;
     const [row] = await tx
       .update(orders)
@@ -63,7 +64,7 @@ export async function signOff(
         signoffNote,
         ...(verdict === "veto"
           ? { status: "vetoed", resolvedAt: now }
-          : { status: "open" }),
+          : { status: "open", placedFor: meeting.date }),
       })
       .where(eq(orders.id, orderId))
       .returning();

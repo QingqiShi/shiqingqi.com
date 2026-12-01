@@ -14,18 +14,19 @@ export async function lockOrder(tx: FundDb, orderId: string): Promise<Order> {
     throw new PlatformError(
       404,
       "no_such_order",
-      "There is no order with this id. get_status lists the open orders and the orders proposed today.",
+      "There is no order with this id. get_status lists the open orders, the orders that wait for the risk officer's sign-off and today's orders.",
     );
   }
   return order;
 }
 
-export function requireProposedHere(order: Order, meetingId: string): void {
-  if (order.meetingId !== meetingId || order.status !== "proposed") {
+/** Refuses an order that no longer waits for the risk officer's sign-off. */
+export function requireWaiting(order: Order): void {
+  if (order.status !== "proposed") {
     throw new PlatformError(
       409,
-      "not_proposed_here",
-      `The order is ${seatStatus(order.status)}${order.meetingId === meetingId ? "" : " and was proposed on an earlier day"}; only an order proposed today can be signed.`,
+      "not_waiting",
+      `The order is ${seatStatus(order.status)}; only an order that waits for the risk officer's sign-off can be signed.`,
     );
   }
 }

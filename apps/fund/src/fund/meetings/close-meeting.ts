@@ -9,6 +9,7 @@ import {
   appendToRecord,
   PLATFORM_SPEAKER,
 } from "../record/append-to-record.ts";
+import { ofMeeting } from "../trading/get-orders.ts";
 import type { Meeting, Order } from "../types.ts";
 import { lockOpenMeeting } from "./lock-meeting.ts";
 
@@ -19,10 +20,11 @@ type OrderLine = Pick<
 
 export interface ClosedMeeting {
   meeting: Pick<Meeting, "id" | "date" | "status">;
-  /** Approved by the risk officer, and so live since the sign-off, and not cancelled. */
+  /** Approved by the risk officer in this meeting, and so live since the sign-off, and not cancelled. */
   live: OrderLine[];
-  /** Proposed with no sign-off. */
-  dropped: OrderLine[];
+  /** Proposed, of this day or an earlier one, with no sign-off yet: each waits for the risk officer. */
+  waiting: OrderLine[];
+  /** Vetoed in this meeting. */
   vetoed: OrderLine[];
   /** Orders that were live, of this meeting or an earlier one, that the PM cancelled in this one. */
   cancelled: OrderLine[];
@@ -46,11 +48,13 @@ function line(order: Order): OrderLine {
 }
 
 /**
- * Ends the meeting in one transaction: each proposal with no sign-off is
- * dropped. The other decisions took effect when they were made: an
- * approval made its order live, and a veto or a cancellation ended its
- * order, each with its line in the trade log. Each seat in `unsolved` goes on the record as an entry of the
- * kind `unsolved`, addressed to that seat, with the runner's reason.
+ * Ends the meeting in one transaction. The decisions took effect when they
+ * were made: an approval made its order live, and a veto or a cancellation
+ * ended its order, each with its line in the trade log. A proposal with no
+ * sign-off stays as it is, and waits for the risk officer in a later
+ * meeting until it is signed, withdrawn or its last day passes. Each seat
+ * in `unsolved` goes on the record as an entry of the kind `unsolved`,
+ * addressed to that seat, with the runner's reason.
  */
 export async function closeMeeting(
   db: FundDb,
@@ -78,9 +82,8 @@ export async function closeMeeting(
     const own = await tx
       .select()
       .from(orders)
-      .where(eq(orders.meetingId, meetingId))
-      .orderBy(asc(orders.createdAt))
-      .for("update");
+      .where(ofMeeting(tx, meetingId))
+      .orderBy(asc(orders.createdAt));
     const cancelled = await tx
       .select()
       .from(orders)
@@ -90,25 +93,10 @@ export async function closeMeeting(
     const result: ClosedMeeting = {
       meeting: { id: meeting.id, date: meeting.date, status: "closed" },
       live: own.filter((order) => order.status === "open").map(line),
-      dropped: [],
+      waiting: own.filter((order) => order.status === "proposed").map(line),
       vetoed: own.filter((order) => order.status === "vetoed").map(line),
       cancelled: cancelled.map(line),
     };
-    for (const order of own) {
-      if (order.status !== "proposed" || order.signedBy !== null) continue;
-      await tx
-        .update(orders)
-        .set({
-          status: "dropped",
-          resolvedAt: now,
-          statusNote: say(
-            "Dropped: the risk officer had not signed it by the end of the day.",
-            "已放弃：当天结束时风控没有签字。",
-          ),
-        })
-        .where(eq(orders.id, order.id));
-      result.dropped.push(line(order));
-    }
 
     await tx
       .update(meetings)
@@ -132,8 +120,8 @@ export async function closeMeeting(
       seat: PLATFORM_SPEAKER,
       kind: "closed",
       body: say(
-        `The day ended. Live orders: ${String(result.live.length)}. Dropped without a sign-off: ${String(result.dropped.length)}. Vetoed: ${String(result.vetoed.length)}. Cancelled: ${String(result.cancelled.length)}.`,
-        `当天结束。生效订单 ${String(result.live.length)} 笔；未签字放弃 ${String(result.dropped.length)} 笔；被否决 ${String(result.vetoed.length)} 笔；撤单 ${String(result.cancelled.length)} 笔。`,
+        `The day ended. Live orders: ${String(result.live.length)}. Waiting for the risk officer's sign-off: ${String(result.waiting.length)}. Vetoed: ${String(result.vetoed.length)}. Cancelled: ${String(result.cancelled.length)}.`,
+        `当天结束。生效订单 ${String(result.live.length)} 笔；等风控签字 ${String(result.waiting.length)} 笔；被否决 ${String(result.vetoed.length)} 笔；撤单 ${String(result.cancelled.length)} 笔。`,
       ),
     });
     return result;

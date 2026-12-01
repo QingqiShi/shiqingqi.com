@@ -509,7 +509,8 @@ export class Team {
   /**
    * Every attempt of the turn failed: what it was shown and given waits
    * again, and the seat is down. The chair is told of a colleague; when
-   * the chair is down, no turn starts any more and the day ends.
+   * the chair is down, no turn starts any more and the run interrupts the
+   * day once the turns at work have ended (`finishDay`).
    */
   #seatDown(turn: Turn, error: SeatDownError): void {
     const { seat } = turn;

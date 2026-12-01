@@ -41,7 +41,7 @@ export interface MeetingView {
   cancelled: MeetingOrder[];
 }
 
-function meetingOrder(order: Order): MeetingOrder {
+export function meetingOrder(order: Order): MeetingOrder {
   return {
     id: order.id,
     side: order.side,

@@ -119,14 +119,33 @@ describe("openMeeting", () => {
     );
   });
 
-  it("refuses a date with no session: a weekend or a holiday", async () => {
-    // A Saturday and Memorial Day.
-    for (const date of ["2026-05-30", "2026-05-25"]) {
-      await expect(open(date)).rejects.toMatchObject({
-        code: "not_a_session",
+  it("opens a day with no session, and counts no session from before an order made on it", async () => {
+    // A Saturday.
+    const saturday = await open("2026-06-06");
+    const live = (validUntil: string) =>
+      seed.order(db, {
+        meetingId: saturday.meeting.id,
+        symbol: "AAPL",
+        side: "buy",
+        quantity: 1,
+        limitPrice: 190,
+        placedFor: "2026-06-06",
+        validUntil,
       });
-    }
-    expect((await open(FIRST_DAY)).meeting.date).toBe(FIRST_DAY);
+    const intoTheWeek = await live("2026-06-10");
+    const saturdayOnly = await live("2026-06-06");
+    await closeMeeting(db, saturday.meeting.id, { minutes: "Two buys." });
+
+    const monday = await open("2026-06-08");
+    expect(monday.unrecordedOrders).toEqual([]);
+    expect(monday.expiredOrders.map((o) => o.id)).toEqual([saturdayOnly.id]);
+    expect((await orderNow(intoTheWeek.id)).checkedThrough).toBeNull();
+    await closeMeeting(db, monday.meeting.id, { minutes: "Nothing new." });
+
+    const tuesday = await open("2026-06-09");
+    expect(tuesday.unrecordedOrders.map((o) => [o.id, o.through])).toEqual([
+      [intoTheWeek.id, "2026-06-08"],
+    ]);
   });
 
   it("opens with no answer for earlier sessions, counts them as not filled, and expires an order whose last day passed", async () => {
@@ -206,21 +225,60 @@ describe("openMeeting", () => {
     expect((await orderNow(proposed.id)).status).toBe("proposed");
   });
 
-  it("abandons an older meeting that never closed, drops its unsigned proposals and keeps its approved orders live", async () => {
+  it("abandons an older meeting that never closed, and keeps its approved orders live and its unsigned proposals waiting", async () => {
     const { meeting } = await open(FIRST_DAY);
     const approved = await proposeOrder(db, buyAapl(meeting.id));
     await approve(meeting.id, approved.id);
     const unsigned = await proposal(meeting.id);
     const next = await open("2026-06-02");
-    expect(next.abandoned).toEqual([
-      { id: meeting.id, date: FIRST_DAY, droppedOrders: 1 },
-    ]);
+    expect(next.abandoned).toEqual([{ id: meeting.id, date: FIRST_DAY }]);
     expect((await meetingNow(meeting.id)).status).toBe("abandoned");
-    expect((await orderNow(unsigned.id)).status).toBe("dropped");
+    expect((await orderNow(unsigned.id)).status).toBe("proposed");
+    expect(next.waitingOrders.map((order) => order.id)).toEqual([unsigned.id]);
     expect((await orderNow(approved.id)).status).toBe("open");
     await expect(
       closeMeeting(db, meeting.id, { minutes: "Too late." }),
     ).rejects.toMatchObject({ code: "meeting_not_open" });
+  });
+
+  it("keeps an unsigned proposal waiting on a later day, where the risk officer signs it or the PM withdraws it, until its last day passes", async () => {
+    const first = (await open(FIRST_DAY)).meeting;
+    const signedLater = await proposal(first.id);
+    const withdrawnLater = await proposal(first.id);
+    const lapses = await proposal(first.id, { validUntil: FIRST_DAY });
+    await closeMeeting(db, first.id, { minutes: null });
+
+    const second = await open("2026-06-02");
+    expect(second.expiredOrders.map((order) => order.id)).toEqual([lapses.id]);
+    expect((await orderNow(lapses.id)).status).toBe("expired");
+    await expect(
+      recordFill(db, {
+        orderId: lapses.id,
+        quantity: 1,
+        price: 189,
+        fee: 1,
+        filledOn: FIRST_DAY,
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(second.waitingOrders.map((order) => order.id)).toEqual([
+      signedLater.id,
+      withdrawnLater.id,
+    ]);
+
+    expect(await approve(second.meeting.id, signedLater.id)).toMatchObject({
+      status: "open",
+      placedFor: "2026-06-02",
+    });
+    expect(
+      await cancelOrder(db, {
+        pm: PM,
+        meetingId: second.meeting.id,
+        orderId: withdrawnLater.id,
+        reason: "The idea is stale.",
+      }),
+    ).toMatchObject({ status: "withdrawn" });
+    const closed = await closeMeeting(db, second.meeting.id, { minutes: null });
+    expect(closed.live.map((order) => order.id)).toEqual([signedLater.id]);
   });
 
   it("names a live buy order of a stock that has left the universe", async () => {
@@ -283,7 +341,7 @@ describe("openMeeting and the market data", () => {
 });
 
 describe("closeMeeting", () => {
-  it("drops only the unsigned proposals: approvals, vetoes and every cancellation took effect when made", async () => {
+  it("leaves the unsigned proposals waiting: approvals, vetoes and every cancellation took effect when made", async () => {
     const earlier = (await open(FIRST_DAY)).meeting;
     const working = await seed.order(db, {
       meetingId: earlier.id,
@@ -344,11 +402,11 @@ describe("closeMeeting", () => {
       usage: { tokens: 1 },
     });
     expect(closed.live.map((o) => o.id)).toEqual([approved.id]);
-    expect(closed.dropped.map((o) => o.id)).toEqual([unsigned.id]);
+    expect(closed.waiting.map((o) => o.id)).toEqual([unsigned.id]);
     expect(closed.cancelled.map((o) => o.id).sort()).toEqual(
       [working.id, withdrawnLater.id].sort(),
     );
-    expect((await orderNow(unsigned.id)).status).toBe("dropped");
+    expect((await orderNow(unsigned.id)).status).toBe("proposed");
     expect(await meetingNow(meeting.id)).toMatchObject({
       status: "closed",
       minutes: "One buy goes out.",

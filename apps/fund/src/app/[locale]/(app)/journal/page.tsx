@@ -47,8 +47,8 @@ export default async function Page({ params }: PageProps) {
             icon={<NotebookIcon weight="bold" />}
             title={t({ en: "No meetings yet", zh: "还没有开过会" })}
             description={t({
-              en: "The team meets on your computer before each trading day's open. This tab keeps the minutes of each and everything said at it.",
-              zh: "团队在每个交易日开盘前于你的电脑上开会。每次会议的会议纪要和完整的发言记录都会留在这里。",
+              en: "The team meets on your computer. This tab keeps the minutes of each meeting and everything said at it.",
+              zh: "团队在你的电脑上开会。每次会议的会议纪要和完整的发言记录都会留在这里。",
             })}
           />
         ) : (

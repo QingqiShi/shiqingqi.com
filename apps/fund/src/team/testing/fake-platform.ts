@@ -41,6 +41,7 @@ export class FakePlatform extends PlatformClient {
   orders: Order[] = [];
   status: "refuse" | "throw" = "throw";
   closed: z.infer<typeof closeSchema> | undefined;
+  interruptNote: string | undefined;
 
   constructor() {
     super("http://platform.invalid", "not-a-secret");
@@ -84,7 +85,11 @@ export class FakePlatform extends PlatformClient {
     }
     if (tool === "close_meeting") {
       this.closed = closeSchema.parse(input);
-      return ok({ live: [], dropped: [], vetoed: [], cancelled: [] });
+      return ok({ live: [], waiting: [], vetoed: [], cancelled: [] });
+    }
+    if (tool === "interrupt_meeting") {
+      this.interruptNote = z.object({ note: z.string() }).parse(input).note;
+      return ok({ id: MEETING, date: DATE, status: "interrupted" });
     }
     if (tool === "get_status" && this.status === "refuse") {
       return Promise.resolve({

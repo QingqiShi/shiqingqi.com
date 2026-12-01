@@ -3,8 +3,15 @@ import {
   PLAYBOOK_PATH,
   privateOwner,
 } from "#src/fund/files/check-file-path.ts";
+import { addSessions } from "#src/fund/market/add-sessions.ts";
+import { isSession } from "#src/fund/market/is-session.ts";
 import { cutOffMeeting, cutOffStarts } from "./cut-off-meeting.ts";
-import { finishDay, writtenMinutes } from "./finish-day.ts";
+import {
+  finishDay,
+  PmDownError,
+  pmDownNote,
+  writtenMinutes,
+} from "./finish-day.ts";
 import {
   ownPrefix,
   type KeptFolders,
@@ -25,7 +32,7 @@ export {
   signOffResult,
   unsignedLine,
 } from "./sign-off-request.ts";
-export { finishDay, wrapUpLine } from "./finish-day.ts";
+export { finishDay, PmDownError, wrapUpLine } from "./finish-day.ts";
 export {
   EARLIER_HEADING,
   RESUME_LINE,
@@ -106,9 +113,18 @@ const openedSchema = z.object({
       gbpUsd: z.number().nullable(),
     })
     .nullable(),
-  abandoned: z.array(z.object({ date: z.string(), droppedOrders: z.number() })),
+  abandoned: z.array(z.object({ date: z.string() })),
   unrecordedOrders: z.array(orderRef.extend({ through: z.string() })),
   expiredOrders: z.array(orderRef),
+  waitingOrders: z
+    .array(
+      orderRef.extend({
+        quantity: z.number(),
+        limitPrice: z.number(),
+        proposedOn: z.string(),
+      }),
+    )
+    .default([]),
   reminders: z.record(
     z.string(),
     z.array(
@@ -236,6 +252,13 @@ export function longDate(date: string): string {
   }).format(new Date(`${date}T00:00:00Z`));
 }
 
+/** The date as the first line of a seat's day, and on a day with no session that the market is closed and when it trades next. */
+export function dateLine(date: string): string {
+  return isSession(date)
+    ? longDate(date)
+    : `${longDate(date)}\nThe market is closed today. The next trading day is ${longDate(addSessions(date, 1))}.`;
+}
+
 /** What every seat is told of the playbook in its first message of the day; `files` is the team's folder. */
 export function playbookLine(files: string): string {
   return `The fund's playbook is at ${files}/playbook.md. Read it before you start today.`;
@@ -300,7 +323,7 @@ function seatNote(
 ): string {
   const reminders = opened.reminders[seat.id] ?? [];
   return [
-    longDate(opened.meeting.date),
+    dateLine(opened.meeting.date),
     ...(playbook === undefined ? [] : [playbook]),
     ...setBackLines(opened, seat),
     ...(reminders.length > 0
@@ -330,9 +353,7 @@ export function notesForToday(opened: Opened, roster: Roster): string[] {
     );
   }
   for (const old of opened.abandoned) {
-    notes.push(
-      `Work on ${old.date} was never finished${old.droppedOrders > 0 ? ", so the orders proposed that day were dropped" : ""}.`,
-    );
+    notes.push(`Work on ${old.date} was never finished.`);
   }
   for (const order of opened.unrecordedOrders) {
     notes.push(
@@ -342,6 +363,11 @@ export function notesForToday(opened: Opened, roster: Roster): string[] {
   for (const order of opened.expiredOrders) {
     notes.push(
       `The ${order.symbol} ${order.side} order (${order.id}) has expired.`,
+    );
+  }
+  for (const order of opened.waitingOrders) {
+    notes.push(
+      `The ${order.symbol} ${order.side} order for ${String(order.quantity)} ${order.quantity === 1 ? "share" : "shares"} at USD ${order.limitPrice.toFixed(2)} (${order.id}), proposed on ${order.proposedOn}, still waits for the risk officer's sign-off.`,
     );
   }
   for (const split of opened.waitingSplits) {
@@ -386,7 +412,7 @@ export function openingMessage(
   playbook: string | undefined,
 ): string {
   return [
-    longDate(opened.meeting.date),
+    dateLine(opened.meeting.date),
     playbook,
     notesBlock(notesForToday(opened, roster)),
   ]
@@ -462,7 +488,7 @@ export async function runMeeting(
       seats.noteFor(
         pm.id,
         paragraphs(
-          longDate(date),
+          dateLine(date),
           playbook,
           notesBlock(notesForToday(opened, roster)),
         ),
@@ -488,7 +514,7 @@ export async function runMeeting(
     if (run) await deps.records.addOperationsRun(date, run);
     await deps.records.meetingEnded();
     log(
-      `Closed. Live orders: ${String(closed.live.length)}, dropped: ${String(closed.dropped.length)}, vetoed: ${String(closed.vetoed.length)}, cancelled: ${String(closed.cancelled.length)}.`,
+      `Closed. Live orders: ${String(closed.live.length)}, waiting for a sign-off: ${String(closed.waiting.length)}, vetoed: ${String(closed.vetoed.length)}, cancelled: ${String(closed.cancelled.length)}.`,
     );
     for (const order of closed.live) log(`  live: ${json(order)}`);
   } catch (error) {
@@ -501,9 +527,9 @@ export async function runMeeting(
 }
 
 /**
- * Marks the meeting as interrupted, adds the run to the operations log
- * when `operations` is given, and writes the records again, as far as the
- * platform answers.
+ * Marks the meeting as interrupted, with a note that says why, adds the
+ * run to the operations log when `operations` is given, and writes the
+ * records again, as far as the platform answers.
  */
 export async function interruptMeeting(
   deps: Pick<MeetingDeps, "platform" | "records" | "log"> &
@@ -519,7 +545,12 @@ export async function interruptMeeting(
   try {
     const interrupted = await platform.call(
       "interrupt_meeting",
-      { note: `Today's work was interrupted (${name}).` },
+      {
+        note:
+          error instanceof PmDownError
+            ? pmDownNote(error.reason)
+            : `Today's work was interrupted (${name}).`,
+      },
       pmId,
     );
     if (interrupted.ok) {

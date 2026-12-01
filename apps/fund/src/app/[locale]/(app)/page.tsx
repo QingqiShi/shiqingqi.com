@@ -26,6 +26,7 @@ import { displayDate } from "#src/fund/ui/display-date.ts";
 import { DividendCard } from "#src/fund/ui/dividend-card.tsx";
 import { FundHeadline } from "#src/fund/ui/fund-headline.tsx";
 import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
+import { MeetingOrderList } from "#src/fund/ui/meeting-order-list.tsx";
 import { OrderTicket } from "#src/fund/ui/order-ticket.tsx";
 import { PendingOrderCard } from "#src/fund/ui/pending-order-card.tsx";
 import { SignOutButton } from "#src/fund/ui/sign-out-button.tsx";
@@ -84,8 +85,8 @@ function LatestMeeting({
             </Text>
             <Text as="p" look="bodySmall" measure="none">
               {t({
-                en: "An order goes live as soon as the risk officer approves it, and then shows under Orders to place. Until the team's day ends, the portfolio manager can still withdraw it.",
-                zh: "订单一经风控批准就生效，并列在“要下的订单”里。在团队当天的工作结束前，基金经理仍可以撤回。",
+                en: "An order goes live as soon as the risk officer approves it, and then shows under Orders to place. The portfolio manager can still cancel it later.",
+                zh: "订单一经风控批准就生效，并列在“要下的订单”里。之后基金经理仍可以撤单。",
               })}
             </Text>
           </div>
@@ -107,8 +108,8 @@ function LatestMeeting({
             )}
             <Text as="p" look="bodySmall" measure="none">
               {t({
-                en: "The orders the risk officer approved before the cut are live, and are listed under Orders to place. The meeting can carry on later the same day; until the team's day ends, the portfolio manager can still withdraw one.",
-                zh: "中断前风控已批准的订单已经生效，列在“要下的订单”里。同一天之内可以接着开；在团队当天的工作结束前，基金经理仍可以撤回已批准的订单。",
+                en: "The orders the risk officer approved before the cut are live, and are listed under Orders to place. The meeting can carry on later the same day, and the portfolio manager can still cancel an approved order later.",
+                zh: "中断前风控已批准的订单已经生效，列在“要下的订单”里。同一天之内可以接着开；之后基金经理仍可以撤掉已批准的订单。",
               })}
             </Text>
           </div>
@@ -130,8 +131,8 @@ function LatestMeeting({
                 zh: "这次会议没有下单。",
               })
             : t({
-                en: "The orders the risk officer had approved stayed live; the proposals with no sign-off were dropped.",
-                zh: "风控已批准的订单仍然有效；没有签字的提议已放弃。",
+                en: "The orders the risk officer had approved stayed live; the proposals with no sign-off still wait for the risk officer.",
+                zh: "风控已批准的订单仍然有效；没有签字的提议继续等风控签字。",
               })}
         </Callout>
       );
@@ -286,8 +287,8 @@ export default async function Page({ params }: PageProps) {
                 zh: "团队还没有开过会",
               })}
               description={t({
-                en: "The meeting runs on your computer before the open; this site does not start it. The first meeting puts the {amount} in, converted to USD that day. Then the Desk shows the team's decisions, the orders to place and the minutes.",
-                zh: "会议在开盘前于你的电脑上进行，网站不会启动会议。第一次会议会存入 {amount}，按当天汇率换成美元。之后团队的决定、要下的订单和会议纪要都会显示在这里。",
+                en: "The meeting runs on your computer; this site does not start it. The first meeting puts the {amount} in, converted to USD that day. Then the Desk shows the team's decisions, the orders to place and the minutes.",
+                zh: "会议在你的电脑上进行，网站不会启动会议。第一次会议会存入 {amount}，按当天汇率换成美元。之后团队的决定、要下的订单和会议纪要都会显示在这里。",
               }).replace(
                 "{amount}",
                 `£${GUARDRAILS.startingCapitalGbp.toLocaleString("en-GB")}`,
@@ -304,8 +305,8 @@ export default async function Page({ params }: PageProps) {
                   })}
                 >
                   {t({
-                    en: "The team's day starts on your computer before the open. It does not start while the computer is off or asleep.",
-                    zh: "团队在开盘前于你的电脑上开工。电脑关着或睡着时不会开工。",
+                    en: "The team's day starts on your computer. It does not start while the computer is off or asleep.",
+                    zh: "团队在你的电脑上开工。电脑关着或睡着时不会开工。",
                   })}
                 </Callout>
               ) : null}
@@ -401,8 +402,8 @@ export default async function Page({ params }: PageProps) {
                   zh: "来自{date}的会议。请在券商处按所列股数和限价，把每笔下成限价单。",
                 })
               : t({
-                  en: "From the meeting for {date}, which has not ended. Each order is live from the risk officer's approval: place it as a limit order with your broker, for exactly the shares and the limit shown. Until the team's day ends, the portfolio manager can still withdraw one, and more can come.",
-                  zh: "来自{date}的会议，会议还没有结束。每笔订单在风控批准时生效：请在券商处按所列股数和限价下成限价单。在团队当天的工作结束前，基金经理仍可以撤回订单，也可能还有新的订单。",
+                  en: "From the meeting for {date}, which has not ended. Each order is live from the risk officer's approval: place it as a limit order with your broker, for exactly the shares and the limit shown. The portfolio manager can still cancel one later, and more can come.",
+                  zh: "来自{date}的会议，会议还没有结束。每笔订单在风控批准时生效：请在券商处按所列股数和限价下成限价单。之后基金经理仍可以撤单，也可能还有新的订单。",
                 })
             ).replace(
               "{date}",
@@ -462,6 +463,21 @@ export default async function Page({ params }: PageProps) {
                 <CancelledOrderCard key={order.id} order={order} />
               ))}
             </div>
+          </Section>
+        )}
+        {desk.waiting.length === 0 ? null : (
+          <Section
+            level={3}
+            title={t({
+              en: "Waiting for the risk officer",
+              zh: "等风控签字的订单",
+            })}
+            description={t({
+              en: "These orders are not live yet, so do not place them. Each waits until the risk officer approves or vetoes it, the portfolio manager withdraws it, or its last day passes. Once approved, it shows under Orders to place.",
+              zh: "这些订单还没有生效，先不要下单。每笔都会一直等着，直到风控批准或否决、基金经理撤回，或者过了最后一天。批准后会列在“要下的订单”里。",
+            })}
+          >
+            <MeetingOrderList orders={desk.waiting} seatNames={seatNames} />
           </Section>
         )}
         {desk.stillWorking.length === 0 ? null : (

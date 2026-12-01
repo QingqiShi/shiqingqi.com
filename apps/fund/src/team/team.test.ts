@@ -6,11 +6,12 @@ import { z } from "zod";
 import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
 import { cutOffMeeting } from "./cut-off-meeting.ts";
 import { seatDownLine } from "./down-seats.ts";
+import { pmDownNote } from "./finish-day.ts";
 import { OperationsLog } from "./operations-log.ts";
 import { Records } from "./records.ts";
 import { FLOOR_LINE, handsLine, MEETING_ENDED, NO_HANDS } from "./room.ts";
 import { analystSeat, fixedSeat, Roster } from "./roster.ts";
-import { finishDay } from "./run-meeting.ts";
+import { finishDay, interruptMeeting, PmDownError } from "./run-meeting.ts";
 import { SeatMarks } from "./seat-marks.ts";
 import {
   signOffRequest,
@@ -467,7 +468,7 @@ describe("Team", () => {
     expect(team.unsolved()).toEqual([]);
   });
 
-  it("closes the day with no minutes when the portfolio manager fails every attempt, and names it as unsolved", async () => {
+  it("interrupts the day, and does not close it, when the portfolio manager fails every attempt", async () => {
     let techDone = false;
     const team = await openTeam({
       [pm.id]: () =>
@@ -482,13 +483,24 @@ describe("Team", () => {
     });
     team.begin(pm.id, "[opening]");
     team.begin(tech.id, "[go]");
-    await finish(team);
+    const error = await finish(team).catch((thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(PmDownError);
     expect(techDone).toBe(true);
     expect(promptsOf(pm.id).slice(1)).toEqual([RETRY_LINE, RETRY_LINE]);
-    expect(platform.closed).toEqual({
-      minutes: null,
-      unsolved: [{ seatId: pm.id, reason: "error_during_execution: down" }],
-    });
+    expect(platform.closed).toBeUndefined();
+
+    await interruptMeeting(
+      {
+        platform,
+        records: new Records(platform, folders, pm.id, roster.nameOf, () => {}),
+        log: () => {},
+      },
+      pm.id,
+      error,
+    );
+    expect(platform.interruptNote).toBe(
+      pmDownNote("error_during_execution: down"),
+    );
   });
 
   it("tells the portfolio manager once, when the day is quiet, of an order that the risk officer has not answered", async () => {
