@@ -149,7 +149,10 @@ describe("layoutLiquid", () => {
   });
 
   it("follows a held drag that moves on after the finger has paused", () => {
-    const control = threeSegments();
+    // Round segments give the body the fewest particles, and each step costs
+    // the square of that count. The pause is about twice the time after which
+    // the old fault made the held body settle.
+    const control = threeSegments(32);
     const run = createRun(control);
     run({ ...rest, position: 0 });
     const holdFor = (seconds: number, drag: number) => {
@@ -159,9 +162,9 @@ describe("layoutLiquid", () => {
       }
       return laid;
     };
-    holdFor(2, 0.5);
+    holdFor(1.25, 0.5);
 
-    const moved = holdFor(2, 2);
+    const moved = holdFor(1, 2);
 
     expect(mean(moved.state.body.x)).toBeCloseTo(control.stops[2].target, 0);
   });

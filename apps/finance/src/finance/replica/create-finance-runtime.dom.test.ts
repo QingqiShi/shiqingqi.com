@@ -12,7 +12,10 @@ import {
 } from "vitest";
 import type { FinanceSession } from "../auth/types.ts";
 import { createTestDb, type TestDb } from "../db/testing/create-test-db.ts";
-import { seedTestHousehold } from "../db/testing/seed-test-household.ts";
+import {
+  seedTestHousehold,
+  type SeededHousehold,
+} from "../db/testing/seed-test-household.ts";
 import { makeSyncHandlers } from "../sync/make-sync-handlers.ts";
 import { REPLICA_ROW_SHAPE } from "../sync/replica-row-shape.ts";
 import { createFinanceRuntime } from "./create-finance-runtime.ts";
@@ -158,6 +161,13 @@ describe("tabs that run code of different row shapes", () => {
 
 describe("a tab that opens beside the tab that syncs", () => {
   let db: TestDb;
+  let home: SeededHousehold;
+
+  beforeEach(async () => {
+    db = await createTestDb();
+    home = await seedTestHousehold(db);
+    householdId = home.householdId;
+  });
 
   afterEach(async () => {
     await db.close();
@@ -166,9 +176,6 @@ describe("a tab that opens beside the tab that syncs", () => {
   // The second tab showed "Not synced yet" until the first tab synced again,
   // which a hidden first tab never did.
   it("shows the last sync of the leader without waiting for the next one", async () => {
-    db = await createTestDb();
-    const home = await seedTestHousehold(db);
-    householdId = home.householdId;
     const session: FinanceSession = {
       sessionId: randomUUID(),
       userId: randomUUID(),

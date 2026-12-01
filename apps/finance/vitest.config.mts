@@ -45,6 +45,7 @@ export default defineConfig({
     // runner can need far more than the 10 s default.
     testTimeout: 30_000,
     hookTimeout: 120_000,
+    globalSetup: ["./src/testing/migrate-test-db.ts"],
     exclude: [
       "src/**/*.eval.ts",
       "**/node_modules/**",

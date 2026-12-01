@@ -335,7 +335,7 @@ function substep(
     const j = pairJ[p];
     const dx = x[j] - x[i];
     const dy = y[j] - y[i];
-    const distance = Math.hypot(dx, dy);
+    const distance = Math.sqrt(dx * dx + dy * dy);
     if (distance < 1e-6) {
       continue;
     }
@@ -367,7 +367,7 @@ function substep(
   for (let p = 0; p < moved; p++) {
     const i = pairI[p];
     const j = pairJ[p];
-    const distance = Math.hypot(x[j] - x[i], y[j] - y[i]);
+    const distance = Math.sqrt((x[j] - x[i]) ** 2 + (y[j] - y[i]) ** 2);
     const q = 1 - distance / reach;
     density[i] += q * q;
     density[j] += q * q;
@@ -380,7 +380,7 @@ function substep(
     const j = pairJ[p];
     const dx = x[j] - x[i];
     const dy = y[j] - y[i];
-    const distance = Math.hypot(dx, dy);
+    const distance = Math.sqrt(dx * dx + dy * dy);
     if (distance < 1e-6) {
       continue;
     }
