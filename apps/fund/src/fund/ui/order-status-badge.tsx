@@ -34,7 +34,7 @@ export function OrderStatusBadge({ status }: { status: Order["status"] }) {
     case "open":
       return (
         <Badge size="sm" intent="info">
-          {t({ en: "Working", zh: "挂单中" })}
+          {t({ en: "Open", zh: "开着" })}
         </Badge>
       );
     case "filled":

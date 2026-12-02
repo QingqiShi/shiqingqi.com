@@ -1,12 +1,13 @@
-import { count, desc } from "drizzle-orm";
+import { count, desc, eq } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { parseEntryKey } from "../desk/entry-key.ts";
-import { meetings, orders } from "../fund-schema.ts";
+import { meetings, orderNotes, orders } from "../fund-schema.ts";
+import { journalText } from "../journal/journal-text.ts";
 import { reportLanguageFromEnv } from "../journal/say-in.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import { getTradeLog } from "../trading/get-trade-log.ts";
-import type { JournalEntry, Meeting } from "../types.ts";
+import type { JournalEntry, Meeting, Order } from "../types.ts";
 import { loadBookEdits, type EntryEdit } from "./load-book-edits.ts";
 import { loadFillEdits, loadLateFills } from "./load-fill-edits.ts";
 import { marketToday } from "./market-today.ts";
@@ -20,11 +21,22 @@ export interface MeetingListItem extends Pick<
 
 export type TradeLogItem = Pick<
   JournalEntry,
-  "id" | "date" | "kind" | "symbol" | "summary" | "rationale" | "meetingId"
+  "id" | "date" | "symbol" | "summary" | "rationale" | "meetingId"
 > & {
+  /** A kind of the trade log, or `note`: a note the owner left on an order. */
+  kind: JournalEntry["kind"] | "note";
   /** How the owner changes what the line says; null when it is not the owner's to change. */
   edit: EntryEdit | null;
 };
+
+/** The order a note is on, in one line of the report language. */
+function orderLine(
+  order: Pick<Order, "side" | "symbol" | "quantity" | "limitPrice">,
+): string {
+  return journalText(
+    reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
+  ).placedShort(order);
+}
 
 export interface JournalView {
   /** Newest first. */
@@ -33,42 +45,55 @@ export interface JournalView {
   tradeLog: TradeLogItem[];
 }
 
-/** The sessions and the trade log, for the Journal tab. */
+/** The sessions and the trade log with the owner's notes on orders, for the Journal tab. */
 export async function loadJournal(db: FundDb): Promise<JournalView> {
   const now = new Date();
   const today = marketToday(now);
-  const [meetingRows, orderCounts, log, instruments] = await Promise.all([
-    db
-      .select({
-        id: meetings.id,
-        date: meetings.date,
-        status: meetings.status,
-        minutes: meetings.minutes,
-        openedAt: meetings.openedAt,
-      })
-      .from(meetings)
-      .orderBy(desc(meetings.openedAt), desc(meetings.id)),
-    db
-      .select({ meetingId: orders.meetingId, n: count() })
-      .from(orders)
-      .groupBy(orders.meetingId),
-    getTradeLog(
-      db,
-      {},
-      {
-        now,
-        language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
-      },
-    ),
-    getInstruments(db),
-  ]);
-  // The log is newest first: the first answer of an order that it meets
-  // is the order's last one, which a fill can take the place of.
+  const [meetingRows, orderCounts, log, instruments, notes] = await Promise.all(
+    [
+      db
+        .select({
+          id: meetings.id,
+          date: meetings.date,
+          status: meetings.status,
+          minutes: meetings.minutes,
+          openedAt: meetings.openedAt,
+        })
+        .from(meetings)
+        .orderBy(desc(meetings.openedAt), desc(meetings.id)),
+      db
+        .select({ meetingId: orders.meetingId, n: count() })
+        .from(orders)
+        .groupBy(orders.meetingId),
+      getTradeLog(
+        db,
+        {},
+        {
+          now,
+          language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
+        },
+      ),
+      getInstruments(db),
+      db
+        .select({
+          id: orderNotes.id,
+          body: orderNotes.body,
+          createdAt: orderNotes.createdAt,
+          symbol: orders.symbol,
+          side: orders.side,
+          quantity: orders.quantity,
+          limitPrice: orders.limitPrice,
+        })
+        .from(orderNotes)
+        .innerJoin(orders, eq(orders.id, orderNotes.orderId)),
+    ],
+  );
+  // A late fill is recorded from the line that says the order expired.
   const lastAnswer = new Map<string, string>();
   for (const entry of log) {
     if (
       entry.orderId !== null &&
-      (entry.kind === "not_filled" || entry.kind === "expired") &&
+      entry.kind === "expired" &&
       !lastAnswer.has(entry.orderId)
     ) {
       lastAnswer.set(entry.orderId, entry.id);
@@ -93,20 +118,42 @@ export async function loadJournal(db: FundDb): Promise<JournalView> {
     return bookEdits.get(entry.entryKey) ?? null;
   };
   const ordersOf = new Map(orderCounts.map((row) => [row.meetingId, row.n]));
+  const lines = [
+    ...log.map((entry) => ({
+      at: entry.createdAt,
+      item: {
+        id: entry.id,
+        date: entry.date,
+        kind: entry.kind,
+        symbol: entry.symbol,
+        summary: entry.summary,
+        rationale: entry.rationale,
+        meetingId: entry.meetingId,
+        edit: editOf(entry),
+      } satisfies TradeLogItem,
+    })),
+    ...notes.map((note) => ({
+      at: note.createdAt,
+      item: {
+        id: `note-${note.id}`,
+        date: marketToday(note.createdAt),
+        kind: "note",
+        symbol: note.symbol,
+        summary: note.body,
+        rationale: orderLine(note),
+        meetingId: null,
+        edit: null,
+      } satisfies TradeLogItem,
+    })),
+  ].sort(
+    (a, b) =>
+      b.item.date.localeCompare(a.item.date) || b.at.getTime() - a.at.getTime(),
+  );
   return {
     meetings: meetingRows.map((meeting) => ({
       ...meeting,
       orders: ordersOf.get(meeting.id) ?? 0,
     })),
-    tradeLog: log.map((entry) => ({
-      id: entry.id,
-      date: entry.date,
-      kind: entry.kind,
-      symbol: entry.symbol,
-      summary: entry.summary,
-      rationale: entry.rationale,
-      meetingId: entry.meetingId,
-      edit: editOf(entry),
-    })),
+    tradeLog: lines.map((line) => line.item),
   };
 }

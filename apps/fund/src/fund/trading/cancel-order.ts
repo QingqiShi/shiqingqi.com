@@ -8,6 +8,7 @@ import type { ReportLanguage } from "../journal/say-in.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { lockOpenMeeting } from "../meetings/lock-meeting.ts";
 import { statusNow } from "../orders/status-now.ts";
+import { termsNow } from "../orders/terms-now.ts";
 import { PlatformError, requireText } from "../platform-error.ts";
 import { requireRole } from "../seats/require-role.ts";
 import type { Order, Seat } from "../types.ts";
@@ -52,7 +53,9 @@ export async function cancelOrder(
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   return runTransaction(db, async (tx) => {
     await lockOpenMeeting(tx, meetingId);
-    const order = await lockOrder(tx, orderId);
+    const stored = await lockOrder(tx, orderId);
+    const terms = await termsNow(tx, stored);
+    const order = { ...stored, ...terms };
     const status = statusNow(order, today);
     if (status === "proposed") {
       const [row] = await tx
@@ -60,7 +63,7 @@ export async function cancelOrder(
         .set({ status: "withdrawn", resolvedAt: now, statusNote: why })
         .where(eq(orders.id, orderId))
         .returning();
-      return row;
+      return { ...row, ...terms };
     }
     if (status !== "open") throw nothingToCancel(status);
     const [row] = await tx
@@ -83,6 +86,6 @@ export async function cancelOrder(
       summary: journalText(language).cancelled(order),
       rationale: why,
     });
-    return row;
+    return { ...row, ...terms };
   });
 }

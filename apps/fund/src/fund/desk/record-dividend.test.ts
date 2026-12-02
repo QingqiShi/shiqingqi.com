@@ -4,12 +4,13 @@ import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { cashEntries, fills, journalEntries } from "../fund-schema.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
 import { seed } from "../testing/seed.ts";
-import { changeFillToNoFill } from "./change-fill-to-no-fill.ts";
 import { editDividend } from "./edit-dividend.ts";
 import { editFill } from "./edit-fill.ts";
+import { entryKey } from "./entry-key.ts";
 import { recordDividend } from "./record-dividend.ts";
 import { recordFill } from "./record-fill.ts";
 import { removeDividend } from "./remove-dividend.ts";
+import { removeFill } from "./remove-fill.ts";
 
 let db: TestDb;
 const NOW = new Date("2026-06-15T20:00:00Z");
@@ -77,6 +78,35 @@ describe("recordDividend", () => {
     );
     expect(await loadWaitingDividends(db, { asOf: "2026-06-15" })).toEqual([]);
   });
+  it("books a dividend the data lacks or gives another amount for, saying so in its line, and refuses one of a day the fund held no shares", async () => {
+    const record = (exDate: string, gross: number) =>
+      recordDividend(db, {
+        symbol: "AAPL",
+        exDate,
+        gross,
+        tax: 0,
+        receivedOn: "2026-06-12",
+        language: "en",
+        now: NOW,
+      });
+    await expect(record("2026-06-01", 3)).rejects.toMatchObject({
+      status: 409,
+    });
+    await record("2026-06-11", 3);
+    await record("2026-06-10", 2.6);
+    const rationaleOf = async (exDate: string) =>
+      (
+        await db
+          .select()
+          .from(journalEntries)
+          .where(eq(journalEntries.entryKey, entryKey.dividend("AAPL", exDate)))
+      )[0].rationale;
+    expect(await rationaleOf("2026-06-11")).toContain("2026-06-10");
+    expect(await rationaleOf("2026-06-10")).toContain("$2.50");
+    expect(
+      (await db.select().from(cashEntries)).map((entry) => entry.amountUsd),
+    ).toEqual(expect.arrayContaining([3, 2.6]));
+  });
 });
 
 describe("editDividend", () => {
@@ -110,9 +140,11 @@ describe("editDividend", () => {
         date: "2026-06-11",
         amountUsd: 2.55,
         taxWithheldUsd: 0.45,
-        note: "10 × $0.25",
       }),
     ]);
+    const noteNow = async () => (await db.select().from(cashEntries))[0].note;
+    expect(await noteNow()).toMatch(/\b10\b/);
+    expect(await noteNow()).toContain("0.30");
     const [edited] = await dividendLine();
     expect(edited).toMatchObject({ id: line.id, date: "2026-06-11" });
     expect(edited.summary).toContain("$3.00");
@@ -130,8 +162,10 @@ describe("editDividend", () => {
     expect(after.summary).toBe(edited.summary);
     expect(after.rationale).toContain("8");
     expect(await db.select().from(cashEntries)).toEqual([
-      expect.objectContaining({ amountUsd: 2.55, note: "8 × $0.25" }),
+      expect.objectContaining({ amountUsd: 2.55 }),
     ]);
+    expect(await noteNow()).toMatch(/\b8\b/);
+    expect(await noteNow()).toContain("0.375");
   });
 });
 
@@ -163,7 +197,7 @@ describe("removeDividend", () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  it("comes first when the buy that it rests on is changed to not filled", async () => {
+  it("comes first when the fill of the buy that it rests on is taken out", async () => {
     await recordDividend(db, {
       symbol: "AAPL",
       exDate: "2026-06-10",
@@ -175,12 +209,12 @@ describe("removeDividend", () => {
     const [fill] = await db.select().from(fills);
 
     await expect(
-      changeFillToNoFill(db, { fillId: fill.id, now: NOW }),
+      removeFill(db, { fillId: fill.id, now: NOW }),
     ).rejects.toMatchObject({ status: 409 });
     expect(await db.select().from(fills)).toHaveLength(1);
 
     await removeDividend(db, { symbol: "AAPL", exDate: "2026-06-10" });
-    await changeFillToNoFill(db, { fillId: fill.id, now: NOW });
+    await removeFill(db, { fillId: fill.id, now: NOW });
     expect(await db.select().from(fills)).toEqual([]);
   });
 });

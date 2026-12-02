@@ -48,7 +48,12 @@ function providerWith(history: PriceHistory): MarketProvider {
     source: "yahoo",
     priceHistory: (symbol) =>
       Promise.resolve(symbol === "NVDA" ? history : empty),
-    profile: () => Promise.resolve(null),
+    profile: (symbol) =>
+      Promise.resolve(
+        symbol === "NVDA"
+          ? { name: "NVIDIA", sector: null, industry: null }
+          : null,
+      ),
   };
 }
 

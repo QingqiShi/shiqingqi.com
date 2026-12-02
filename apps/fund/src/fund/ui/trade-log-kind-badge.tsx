@@ -4,8 +4,12 @@ import { t } from "@tuja/i18n";
 import { Badge } from "@tuja/ui/components/badge";
 import type { JournalEntry } from "../types.ts";
 
-/** What a line of the trade log records. */
-export function TradeLogKindBadge({ kind }: { kind: JournalEntry["kind"] }) {
+/** What a line of the trade log records, or `note` for the owner's note on an order. */
+export function TradeLogKindBadge({
+  kind,
+}: {
+  kind: JournalEntry["kind"] | "note";
+}) {
   switch (kind) {
     case "buy":
       return (
@@ -37,10 +41,10 @@ export function TradeLogKindBadge({ kind }: { kind: JournalEntry["kind"] }) {
           {t({ en: "Filled", zh: "成交" })}
         </Badge>
       );
-    case "not_filled":
+    case "note":
       return (
-        <Badge size="sm" intent="neutral">
-          {t({ en: "Not filled", zh: "未成交" })}
+        <Badge size="sm" intent="warning">
+          {t({ en: "Your note", zh: "你的留言" })}
         </Badge>
       );
     case "expired":

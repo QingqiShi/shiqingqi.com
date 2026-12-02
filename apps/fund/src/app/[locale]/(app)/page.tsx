@@ -7,6 +7,7 @@ import { validateLocale } from "@tuja/i18n/validate-locale";
 import { Button } from "@tuja/ui/components/button";
 import { Callout } from "@tuja/ui/components/callout";
 import { Card } from "@tuja/ui/components/card";
+import { Disclosure } from "@tuja/ui/components/disclosure";
 import { EmptyState } from "@tuja/ui/components/empty-state";
 import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { PageHeader } from "@tuja/ui/components/page-header";
@@ -28,7 +29,6 @@ import { FundHeadline } from "#src/fund/ui/fund-headline.tsx";
 import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
 import { MeetingOrderList } from "#src/fund/ui/meeting-order-list.tsx";
 import { OrderTicket } from "#src/fund/ui/order-ticket.tsx";
-import { PendingOrderCard } from "#src/fund/ui/pending-order-card.tsx";
 import { sessionLabel } from "#src/fund/ui/session-label.ts";
 import { SignOutButton } from "#src/fund/ui/sign-out-button.tsx";
 import { SplitCard } from "#src/fund/ui/split-card.tsx";
@@ -86,8 +86,8 @@ function LatestMeeting({
             </Text>
             <Text as="p" look="bodySmall" measure="none">
               {t({
-                en: "An order goes live as soon as the risk officer approves it, and then shows under Orders to place. The portfolio manager can still cancel it later.",
-                zh: "订单一经风控批准就生效，并列在“要下的订单”里。之后基金经理仍可以撤单。",
+                en: "An order goes live as soon as the risk officer approves it, and then shows under Open orders. The portfolio manager can still cancel it later.",
+                zh: "订单一经风控批准就生效，并列在“开着的订单”里。之后基金经理仍可以撤单。",
               })}
             </Text>
           </div>
@@ -109,8 +109,8 @@ function LatestMeeting({
             )}
             <Text as="p" look="bodySmall" measure="none">
               {t({
-                en: "The orders the risk officer approved before the cut are live, and are listed under Orders to place. A start by hand carries this session on, and the daily start begins a new one; the portfolio manager can still cancel an approved order later.",
-                zh: "中断前风控已批准的订单已经生效，列在“要下的订单”里。手动开工会接着这次继续，每天的定时开工则开始新的一次；之后基金经理仍可以撤掉已批准的订单。",
+                en: "The orders the risk officer approved before the cut are live, and are listed under Open orders. A start by hand carries this session on, and the daily start begins a new one; the portfolio manager can still cancel an approved order later.",
+                zh: "中断前风控已批准的订单已经生效，列在“开着的订单”里。手动开工会接着这次继续，每天的定时开工则开始新的一次；之后基金经理仍可以撤掉已批准的订单。",
               })}
             </Text>
           </div>
@@ -148,41 +148,36 @@ function LatestMeeting({
   }
 }
 
-function UniverseProblemCallout({
-  problem,
+function StartFailureCallout({
+  failure,
   locale,
 }: {
-  problem: NonNullable<DeskView["universeProblem"]>;
+  failure: NonNullable<DeskView["startFailure"]>;
   locale: SupportedLocale;
 }) {
   return (
     <Callout
       intent="warning"
       title={t({
-        en: "The S&P 500 list could not be updated",
-        zh: "标普 500 成分股名单没能更新",
-      })}
+        en: "The team started at {when} and did not get to work",
+        zh: "团队在 {when} 启动了，但没有开成工",
+      }).replace(
+        "{when}",
+        sessionLabel({ openedAt: failure.reportedAt }, locale),
+      )}
     >
       <div css={stack.item}>
-        <Text as="p" look="bodySmall" measure="none">
-          {problem.asOfInForce === null
-            ? t({
-                en: "The fund still uses its starting list.",
-                zh: "基金仍在使用初始名单。",
-              })
-            : t({
-                en: "The fund still uses the list as of {date}.",
-                zh: "基金仍在使用截至{date}的名单。",
-              }).replace(
-                "{date}",
-                displayDate(problem.asOfInForce, locale, "dayYear"),
-              )}
-        </Text>
-        <Text as="p" look="bodySmall" measure="none">
+        <Text as="p" look="bodySmall" measure="none" verbatim>
           {t({ en: "Reason: {reason}", zh: "原因：{reason}" }).replace(
             "{reason}",
-            () => problem.reason,
+            () => failure.reason,
           )}
+        </Text>
+        <Text as="p" look="bodySmall" measure="none">
+          {t({
+            en: "This notice stays until a session begins or carries on.",
+            zh: "等到有一次工作开始或接着进行，这条提示才会消失。",
+          })}
         </Text>
       </div>
     </Callout>
@@ -233,7 +228,7 @@ export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
   await requirePageSession(locale, "/");
   const desk = await loadDesk(getFundDb());
-  const { state, latestMeeting, placingMeeting, seatNames } = desk;
+  const { state, latestMeeting, seatNames } = desk;
 
   return (
     <NavigationStack
@@ -247,11 +242,8 @@ export default async function Page({ params }: PageProps) {
       />
       <FundHeadline state={state} locale={locale} />
       <div css={stack.group}>
-        {desk.universeProblem === null ? null : (
-          <UniverseProblemCallout
-            problem={desk.universeProblem}
-            locale={locale}
-          />
+        {desk.startFailure === null ? null : (
+          <StartFailureCallout failure={desk.startFailure} locale={locale} />
         )}
         <Section
           level={2}
@@ -266,8 +258,8 @@ export default async function Page({ params }: PageProps) {
                 zh: "团队还没有开过工",
               })}
               description={t({
-                en: "The team works on your computer; this site does not start it. Its first session puts the {amount} in, converted to USD that day. Then the Desk shows the team's decisions, the orders to place and the minutes.",
-                zh: "团队在你的电脑上工作，网站不会让它开工。第一次开工会存入 {amount}，按当天汇率换成美元。之后团队的决定、要下的订单和会议纪要都会显示在这里。",
+                en: "The team works on your computer; this site does not start it. Its first session puts the {amount} in, converted to USD that day. Then the Desk shows the team's decisions, the open orders and the minutes.",
+                zh: "团队在你的电脑上工作，网站不会让它开工。第一次开工会存入 {amount}，按当天汇率换成美元。之后团队的决定、开着的订单和会议纪要都会显示在这里。",
               }).replace(
                 "{amount}",
                 `£${GUARDRAILS.startingCapitalGbp.toLocaleString("en-GB")}`,
@@ -286,7 +278,7 @@ export default async function Page({ params }: PageProps) {
                   })}
                 >
                   {t({
-                    en: "The team's day starts on your computer. It does not start while the computer is off or asleep.",
+                    en: "The team starts work on your computer. It does not start while the computer is off or asleep.",
                     zh: "团队在你的电脑上开工。电脑关着或睡着时不会开工。",
                   })}
                 </Callout>
@@ -300,23 +292,6 @@ export default async function Page({ params }: PageProps) {
             </div>
           )}
         </Section>
-        {desk.pending.length > 0 ? (
-          <Section
-            level={2}
-            look="heading"
-            title={t({ en: "Did these fill?", zh: "这些订单成交了吗？" })}
-            description={t({
-              en: "Record what happened at your broker. If you do not answer before the next meeting, the order counts as not filled on those days, and the portfolio manager decides whether to keep it or cancel it.",
-              zh: "请按券商的结果录入。如果下次会议前没有回答，这些交易日按未成交处理，由基金经理决定继续挂单还是撤单。",
-            })}
-          >
-            <div css={stack.item}>
-              {desk.pending.map((order) => (
-                <PendingOrderCard key={order.id} order={order} />
-              ))}
-            </div>
-          </Section>
-        ) : null}
         {desk.splits.length > 0 ? (
           <Section
             level={2}
@@ -372,48 +347,28 @@ export default async function Page({ params }: PageProps) {
             </div>
           </Section>
         ) : null}
-        {placingMeeting === null ? null : (
+        {latestMeeting === null ? null : (
           <Section
             level={2}
             look="heading"
-            title={t({ en: "Orders to place", zh: "要下的订单" })}
-            description={(placingMeeting.status === "closed"
-              ? t({
-                  en: "From the meeting that began {date}. Place each as a limit order with your broker, for exactly the shares and the limit shown.",
-                  zh: "来自 {date} 开始的会议。请在券商处按所列股数和限价，把每笔下成限价单。",
-                })
-              : t({
-                  en: "From the meeting that began {date}, which has not ended. Each order is live from the risk officer's approval: place it as a limit order with your broker, for exactly the shares and the limit shown. The portfolio manager can still cancel one later, and more can come.",
-                  zh: "来自 {date} 开始的会议，会议还没有结束。每笔订单在风控批准时生效：请在券商处按所列股数和限价下成限价单。之后基金经理仍可以撤单，也可能还有新的订单。",
-                })
-            ).replace("{date}", sessionLabel(placingMeeting, locale))}
+            title={t({ en: "Open orders", zh: "开着的订单" })}
+            description={t({
+              en: "Newest approval first. Each order is live from the risk officer's approval until all of it fills, its last day passes or the portfolio manager cancels it, for the shares and the limit shown. Record each fill when your broker shows it: an order with no fill recorded has not filled, and a part fill leaves the rest open.",
+              zh: "最近批准的在前。每笔订单从风控批准起，按所列股数和限价生效，直到全部成交、过了最后一天，或被基金经理撤单。券商显示成交后，在这里录入每一笔成交：没有录入成交的订单就是没有成交，部分成交后其余部分继续开着。",
+            })}
           >
-            {desk.tickets.length === 0 ? (
-              placingMeeting.status === "closed" ? (
-                <EmptyState
-                  icon={<ReceiptIcon weight="bold" />}
-                  title={t({ en: "Nothing to place", zh: "没有要下的订单" })}
-                  description={t({
-                    en: "No order of that meeting still waits for you.",
-                    zh: "那次会议没有还需要你去下的订单。",
-                  })}
-                />
-              ) : (
-                <EmptyState
-                  icon={<ReceiptIcon weight="bold" />}
-                  title={t({
-                    en: "Nothing to place yet",
-                    zh: "还没有要下的订单",
-                  })}
-                  description={t({
-                    en: "No order of this meeting is approved and waiting for you yet.",
-                    zh: "这次会议还没有已批准、需要你去下的订单。",
-                  })}
-                />
-              )
+            {desk.open.length === 0 ? (
+              <EmptyState
+                icon={<ReceiptIcon weight="bold" />}
+                title={t({ en: "No open orders", zh: "没有开着的订单" })}
+                description={t({
+                  en: "No approved order has shares with no fill recorded.",
+                  zh: "没有哪笔已批准的订单还有未录入成交的股数。",
+                })}
+              />
             ) : (
               <div css={stack.item}>
-                {desk.tickets.map((ticket) => (
+                {desk.open.map((ticket) => (
                   <OrderTicket
                     key={ticket.id}
                     ticket={ticket}
@@ -432,8 +387,8 @@ export default async function Page({ params }: PageProps) {
               zh: "生效后被撤的订单",
             })}
             description={t({
-              en: "The portfolio manager cancelled these orders after the risk officer approved them. If you placed one at your broker, cancel it there. If it already filled, record the fill as usual.",
-              zh: "这些订单经风控批准后，又被基金经理撤单。如果你已经在券商处下了单，请在那里撤单；如果已经成交，照常录入成交。",
+              en: "The portfolio manager cancelled these orders after the risk officer approved them. If you placed one at your broker, cancel it there. If some of it filled before the cancel, record the fill as usual.",
+              zh: "这些订单经风控批准后，又被基金经理撤单。如果你已经在券商处下了单，请在那里撤单；如果撤单前已经有成交，照常录入成交。",
             })}
           >
             <div css={stack.item}>
@@ -451,34 +406,41 @@ export default async function Page({ params }: PageProps) {
               zh: "等风控签字的订单",
             })}
             description={t({
-              en: "These orders are not live yet, so do not place them. Each waits until the risk officer approves or vetoes it, the portfolio manager withdraws it, or its last day passes. Once approved, it shows under Orders to place.",
-              zh: "这些订单还没有生效，先不要下单。每笔都会一直等着，直到风控批准或否决、基金经理撤回，或者过了最后一天。批准后会列在“要下的订单”里。",
+              en: "These orders are not live yet, so do not place them. Each waits until the risk officer approves or vetoes it, the portfolio manager withdraws it, or its last day passes. Once approved, it shows under Open orders.",
+              zh: "这些订单还没有生效，先不要下单。每笔都会一直等着，直到风控批准或否决、基金经理撤回，或者过了最后一天。批准后会列在“开着的订单”里。",
             })}
           >
             <MeetingOrderList orders={desk.waiting} seatNames={seatNames} />
           </Section>
         )}
-        {desk.stillWorking.length === 0 ? null : (
+        {desk.pastLastDay.length === 0 ? null : (
           <Section
             level={3}
             title={t({
-              en: "Still working from earlier meetings",
-              zh: "早前会议仍在挂着的订单",
+              en: "Past their last day",
+              zh: "已过最后一天的订单",
             })}
             description={t({
-              en: "Leave these in place at your broker until they fill or lapse. When one fills, record it on its card.",
-              zh: "请在券商处保留这些订单，直到成交或到期。成交了就在它的卡片上录入。",
+              en: "These no longer work at your broker. If one filled before its end and you have not recorded it, record the fill. An order stays on the Desk while it has shares with no fill recorded.",
+              zh: "这些订单在券商处已经失效。如果到期前有成交还没录入，可以补录。只要还有股数没录入成交，订单就留在这里。",
             })}
           >
-            <div css={stack.item}>
-              {desk.stillWorking.map((ticket) => (
-                <OrderTicket
-                  key={ticket.id}
-                  ticket={ticket}
-                  seatNames={seatNames}
-                />
-              ))}
-            </div>
+            <Disclosure
+              summary={t({
+                en: "{count} orders, newest last day first",
+                zh: "{count} 笔订单，最后一天最近的在前",
+              }).replace("{count}", String(desk.pastLastDay.length))}
+            >
+              <div css={stack.item}>
+                {desk.pastLastDay.map((ticket) => (
+                  <OrderTicket
+                    key={ticket.id}
+                    ticket={ticket}
+                    seatNames={seatNames}
+                  />
+                ))}
+              </div>
+            </Disclosure>
           </Section>
         )}
         {desk.corrections.length === 0 ? null : (

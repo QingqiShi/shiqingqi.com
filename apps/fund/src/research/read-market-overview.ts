@@ -1,13 +1,15 @@
-import { UNIVERSE } from "../fund/market/universe.ts";
 import { parseQuotes } from "./parse-quotes.ts";
 import { readDocuments, type ReadDocument } from "./read-documents.ts";
+import { readIndexMembers } from "./read-index-members.ts";
+import { readIndexSectors } from "./read-index-sectors.ts";
 import { ResearchError } from "./research-error.ts";
 import { researchFile, symbolKey } from "./research-file.ts";
+import { SECTOR_FUNDS } from "./sector-funds.ts";
 import type { SourceFailure } from "./source-failure.ts";
-import type { ResearchContext, UniverseStock } from "./types.ts";
+import type { ResearchContext } from "./types.ts";
 
 const QUOTE_SOURCE = "yahoo_quote";
-const UNIVERSE_KEY = "universe";
+const INDEX_KEY = "sp500";
 const QUOTES_FOLDER = ["yahoo", "quotes"];
 
 const DEFAULT_OVERVIEW_FIELDS = [
@@ -33,7 +35,7 @@ const DEFAULT_OVERVIEW_FIELDS = [
 ];
 
 const NOTE =
-  "Each value is the provider's own, with its own field name. The price is the provider's snapshot at regularMarketTime, not a session close: orders and valuation use the daily price bars (prices). A field the provider did not give for a stock is null. sector is the stock's sector in the universe (the S&P 500), null for a symbol outside it or a stock with no known sector. fetchedAt is the time of the oldest snapshot the answer uses.";
+  "Each value is the provider's own, with its own field name. The price is the provider's snapshot at regularMarketTime, not a session close: orders and valuation use the daily price bars (prices). A field the provider did not give for a stock is null. sector is the stock's GICS sector: that of the Select Sector SPDR fund that holds it, null for a stock that none of them holds. fetchedAt is the time of the oldest snapshot the answer uses.";
 
 type Quotes = Map<string, Record<string, unknown>>;
 
@@ -52,13 +54,13 @@ export interface MarketOverview {
 }
 
 /**
- * The provider's quotes of the stocks of the universe, from one batched
- * call that `fetchDue` or `refresh` allows and stores as one file, or of
- * `symbols`: a symbol outside the universe has a file of its own. The
- * filters apply when it is read.
+ * The provider's quotes of the S&P 500 companies, from one batched call
+ * that `fetchDue` or `refresh` allows and stores as one file, or of
+ * `symbols`, each in a file of its own; each with its sector, and only
+ * those of `sector` when it is given.
  */
 export async function readMarketOverview(
-  { dir, provider, now, universe: universeInForce }: ResearchContext,
+  context: ResearchContext,
   {
     refresh,
     sector,
@@ -71,20 +73,28 @@ export async function readMarketOverview(
     fields?: readonly string[];
   },
 ): Promise<MarketOverview> {
-  const universe: readonly UniverseStock[] = universeInForce
-    ? await universeInForce()
-    : UNIVERSE;
-  const sectors = new Map(
-    universe.map((stock) => [stock.symbol, stock.sector]),
+  const { dir, provider, now } = context;
+  const wantedSector = sector?.trim().toLowerCase();
+  if (
+    wantedSector !== undefined &&
+    !SECTOR_FUNDS.some((fund) => fund.sector.toLowerCase() === wantedSector)
+  ) {
+    throw new ResearchError(
+      "unknown_sector",
+      `There is no sector ${sector ?? ""}. The sectors are: ${SECTOR_FUNDS.map((fund) => fund.sector).join(", ")}.`,
+    );
+  }
+  const index = symbols ? null : await readIndexMembers(context, { refresh });
+  const indexSectors = await readIndexSectors(context, { refresh });
+  const sectorOf = (symbol: string) => indexSectors.sectors.get(symbol) ?? null;
+  const members = index?.holdings.members.map((member) => member.symbol) ?? [];
+  const wanted = symbols ? [...new Set(symbols)] : members;
+  const shown = wanted.filter(
+    (symbol) =>
+      wantedSector === undefined ||
+      sectorOf(symbol)?.toLowerCase() === wantedSector,
   );
-  const wanted = symbols
-    ? [...new Set(symbols)]
-    : universe.map((stock) => stock.symbol);
-  const outside = wanted.filter((symbol) => !sectors.has(symbol));
-  const keys = [
-    ...(wanted.some((symbol) => sectors.has(symbol)) ? [UNIVERSE_KEY] : []),
-    ...outside,
-  ];
+  const keys = index ? [INDEX_KEY] : wanted;
   const { documents, fetchFailures } = await readDocuments(
     { dir, now },
     {
@@ -93,24 +103,26 @@ export async function readMarketOverview(
       file: (key) =>
         researchFile(
           QUOTES_FOLDER,
-          `${key === UNIVERSE_KEY ? UNIVERSE_KEY : symbolKey(key)}.json`,
+          `${key === INDEX_KEY ? INDEX_KEY : symbolKey(key)}.json`,
         ),
       refresh,
-      fetch: (key) =>
-        provider.quotes(
-          key === UNIVERSE_KEY ? universe.map((stock) => stock.symbol) : [key],
-        ),
+      fetch: (key) => provider.quotes(key === INDEX_KEY ? members : [key]),
       parse: parseQuotes,
       what: (key) =>
-        key === UNIVERSE_KEY
-          ? "the quotes of the universe"
+        key === INDEX_KEY
+          ? "the quotes of the S&P 500 companies"
           : `the quote of ${key}`,
       retry: () => "ask for quotes with refresh: true",
     },
   );
   const read = [...documents.values()];
+  const failures = [
+    ...(index?.fetchFailure ? [index.fetchFailure] : []),
+    ...indexSectors.fetchFailures,
+    ...fetchFailures,
+  ];
   const documentOf = (symbol: string): ReadDocument<Quotes> | undefined =>
-    documents.get(sectors.has(symbol) ? UNIVERSE_KEY : symbol);
+    documents.get(index ? INDEX_KEY : symbol);
   const availableFields = [
     ...new Set(
       read.flatMap((document) =>
@@ -118,7 +130,7 @@ export async function readMarketOverview(
       ),
     ),
   ].sort();
-  // Every row of the answer has the sector, so a request for it is not an error.
+  // Every row has the sector, so a request for it is not an error.
   const wantedFields =
     fields?.filter((field) => field !== "sector") ?? DEFAULT_OVERVIEW_FIELDS;
   const available = new Set(availableFields);
@@ -130,12 +142,6 @@ export async function readMarketOverview(
       { availableFields },
     );
   }
-  const wantedSector = sector?.trim().toLowerCase();
-  const shown = wanted.filter(
-    (symbol) =>
-      wantedSector === undefined ||
-      sectors.get(symbol)?.toLowerCase() === wantedSector,
-  );
   const missing = shown
     .filter((symbol) => !documentOf(symbol)?.data.has(symbol))
     .map((symbol): [string, string] => [
@@ -147,7 +153,11 @@ export async function readMarketOverview(
     fetchedAt: read
       .map((document) => document.fetchedAt)
       .reduce((oldest, time) => (time < oldest ? time : oldest)),
-    files: read.map((document) => document.file),
+    files: [
+      ...(index ? [index.file] : []),
+      ...indexSectors.files,
+      ...read.map((document) => document.file),
+    ],
     note: NOTE,
     availableFields,
     stocks: shown.flatMap((symbol) => {
@@ -156,7 +166,7 @@ export async function readMarketOverview(
       return [
         {
           symbol,
-          sector: sectors.get(symbol) ?? null,
+          sector: sectorOf(symbol),
           ...Object.fromEntries(
             wantedFields.map((field) => [field, quote[field] ?? null]),
           ),
@@ -164,6 +174,6 @@ export async function readMarketOverview(
       ];
     }),
     ...(missing.length === 0 ? {} : { missing: Object.fromEntries(missing) }),
-    ...(fetchFailures.length === 0 ? {} : { fetchFailures }),
+    ...(failures.length === 0 ? {} : { fetchFailures: failures }),
   };
 }

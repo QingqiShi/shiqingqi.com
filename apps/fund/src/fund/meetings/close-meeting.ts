@@ -16,7 +16,11 @@ import {
   recordUnsolved,
   type UnsolvedSeat,
 } from "../record/unsolved-at-end.ts";
-import { ofMeeting } from "../trading/get-orders.ts";
+import {
+  loadOrderExtras,
+  ofMeeting,
+  orderInUnitsNow,
+} from "../trading/get-orders.ts";
 import type { Meeting, Order } from "../types.ts";
 import { lockOpenMeeting } from "./lock-meeting.ts";
 
@@ -37,7 +41,7 @@ export interface ClosedMeeting {
   cancelled: OrderLine[];
 }
 
-function line(order: Order): OrderLine {
+function orderLine(order: Order): OrderLine {
   return {
     id: order.id,
     symbol: order.symbol,
@@ -93,6 +97,11 @@ export async function closeMeeting(
       .from(orders)
       .where(eq(orders.cancelInMeetingId, meetingId))
       .orderBy(asc(orders.resolvedAt));
+    const extras = await loadOrderExtras(
+      tx,
+      [...own, ...cancelled].map((order) => order.id),
+    );
+    const line = (order: Order) => orderLine(orderInUnitsNow(order, extras));
 
     const result: ClosedMeeting = {
       meeting: { id: meeting.id, date: meeting.date, status: "closed" },

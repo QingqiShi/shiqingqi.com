@@ -31,6 +31,7 @@ function useKindName(): (kind: string) => string {
     unsolved: t({ en: "Could not work", zh: "没能工作" }),
     hired: t({ en: "Hired", zh: "聘用" }),
     dismissed: t({ en: "Let go", zh: "辞退" }),
+    reminder_cancelled: t({ en: "Cancelled a reminder", zh: "取消提醒" }),
   };
   return (kind) => names[kind] ?? kind;
 }

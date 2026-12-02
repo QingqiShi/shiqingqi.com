@@ -1,23 +1,22 @@
 import { z } from "zod";
 import { json, signedInRoute } from "#src/auth/signed-in-route.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
-import { changeFillToNoFill } from "#src/fund/desk/change-fill-to-no-fill.ts";
 import { DeskError } from "#src/fund/desk/desk-error.ts";
 import { deskRefusal } from "#src/fund/desk/desk-refusal.ts";
-import { NO_SUCH_FILL } from "#src/fund/desk/edit-fill.ts";
+import { removeSplit } from "#src/fund/desk/remove-split.ts";
 import { reportLanguageFromEnv } from "#src/fund/journal/say-in.ts";
 
-/** The owner changes the answer about an order from a fill to "not filled". */
-export async function POST(
-  request: Request,
-  ctx: RouteContext<"/api/fills/[id]/no-fill">,
-) {
-  const id = z.uuid().safeParse((await ctx.params).id);
-  return signedInRoute(z.object({}), async () => {
+const bodySchema = z.object({
+  symbol: z.string().min(1),
+  date: z.iso.date(),
+});
+
+/** The owner takes a split answer out of the book. */
+export async function POST(request: Request) {
+  return signedInRoute(bodySchema, async (body) => {
     try {
-      if (!id.success) throw new DeskError(404, NO_SUCH_FILL);
-      await changeFillToNoFill(getFundDb(), {
-        fillId: id.data,
+      await removeSplit(getFundDb(), {
+        ...body,
         language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
       });
     } catch (error) {

@@ -37,8 +37,8 @@ export function FundHeadline({
         detail={
           deposit === null ? (
             t({
-              en: "{amount} goes in at the first meeting, converted to USD that day",
-              zh: "{amount} 在第一次会议时存入，并按当天汇率换成美元",
+              en: "{amount} goes in at the first session, converted to USD that day",
+              zh: "{amount} 在第一次开工时存入，并按当天汇率换成美元",
             }).replace("{amount}", startingCapital)
           ) : (
             <>

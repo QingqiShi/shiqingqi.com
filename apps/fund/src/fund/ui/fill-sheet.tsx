@@ -9,11 +9,12 @@ import { DateField } from "@tuja/ui/components/date-field";
 import { FormFooter } from "@tuja/ui/components/form-footer";
 import { Sheet } from "@tuja/ui/components/sheet";
 import { TextField } from "@tuja/ui/components/text-field";
+import { Textarea } from "@tuja/ui/components/textarea";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { commission } from "../ledger/commission.ts";
-import type { FillFormOrder } from "../views/fill-form-order.ts";
+import type { FillFormOrder } from "../views/fill-form.ts";
 import { displayDate } from "./display-date.ts";
 import { useRefusalText } from "./use-refusal-text.ts";
 
@@ -29,10 +30,10 @@ export interface FillFormEdit {
 }
 
 /**
- * The form in which the owner says how an order filled, prefilled with the
- * order's quantity and limit. With `edit` it changes a recorded fill: it
- * starts with what was recorded, and can also change the answer to "not
- * filled".
+ * The form in which the owner records a fill of an order, prefilled with
+ * the shares still open and the limit, with an optional note for the team.
+ * With `edit` it changes a recorded fill: it starts with what was
+ * recorded, and can also take the fill out.
  */
 export function FillForm({
   order,
@@ -54,9 +55,10 @@ export function FillForm({
   const [feeText, setFeeText] = useState<string | null>(
     edit === undefined ? null : edit.fee.toFixed(2),
   );
-  const [saving, setSaving] = useState<"fill" | "noFill" | null>(null);
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState<"fill" | "remove" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const send = (which: "fill" | "noFill", route: string, body: object = {}) => {
+  const send = (which: "fill" | "remove", route: string, body: object = {}) => {
     setSaving(which);
     setError(null);
     postJson(route, body)
@@ -76,7 +78,7 @@ export function FillForm({
     quantityValue !== null &&
     Number.isInteger(quantityValue) &&
     quantityValue > 0 &&
-    quantityValue <= order.quantity;
+    quantityValue <= order.open;
   const priceValid = priceValue !== null && priceValue > 0;
   const estimatedFee =
     quantityValid && priceValid ? commission(quantityValue, priceValue) : null;
@@ -106,24 +108,33 @@ export function FillForm({
             price: priceValue,
             fee: feeValue,
             filledOn,
+            ...(edit === undefined && note.trim() !== ""
+              ? { note: note.trim() }
+              : {}),
           },
         );
       }}
     >
       <TextField
         label={t({ en: "Shares that filled", zh: "成交股数" })}
-        description={t({
-          en: "At most {n}. A part fill ends the order: the rest lapses.",
-          zh: "最多 {n} 股。部分成交后订单即结束，其余部分作废。",
-        }).replace("{n}", order.quantity.toLocaleString("en-GB"))}
+        description={(order.open === order.quantity
+          ? t({
+              en: "At most {n}. If only a part filled, the rest stays open.",
+              zh: "最多 {n} 股。只成交了一部分的话，其余部分继续挂着。",
+            })
+          : t({
+              en: "At most {n}, the shares of the order not yet recorded as filled.",
+              zh: "最多 {n} 股，即这笔订单还没有录入成交的股数。",
+            })
+        ).replace("{n}", order.open.toLocaleString("en-GB"))}
         inputMode="numeric"
         value={quantity}
         error={
           quantityValid
             ? undefined
             : t({
-                en: "Enter a whole number of shares, up to the order's size.",
-                zh: "请输入不超过订单数量的整数股数。",
+                en: "Enter a whole number of shares, up to the shares still open.",
+                zh: "请输入不超过剩余股数的整数股数。",
               })
         }
         onChange={(event) => {
@@ -203,6 +214,20 @@ export function FillForm({
               })
         }
       />
+      {edit === undefined ? (
+        <Textarea
+          label={t({ en: "Note for the team", zh: "给团队的留言" })}
+          description={t({
+            en: "Optional. Such as an obstacle at the broker, or a wrong price in the order.",
+            zh: "可以不填。例如在券商处遇到的阻碍，或者订单里算错的价格。",
+          })}
+          value={note}
+          autoGrow
+          onChange={(event) => {
+            setNote(event.target.value);
+          }}
+        />
+      ) : null}
       {error === null ? null : <Callout intent="destructive">{error}</Callout>}
       <FormFooter>
         <Button look="ghost" type="button" onClick={onClose}>
@@ -212,13 +237,13 @@ export function FillForm({
           <Button
             look="outline"
             type="button"
-            loading={saving === "noFill"}
+            loading={saving === "remove"}
             disabled={saving !== null}
             onClick={() => {
-              send("noFill", `/api/fills/${edit.fillId}/no-fill`);
+              send("remove", `/api/fills/${edit.fillId}/remove`);
             }}
           >
-            {t({ en: "Change to not filled", zh: "改为未成交" })}
+            {t({ en: "Take out this fill", zh: "删除这笔成交" })}
           </Button>
         )}
         <Button

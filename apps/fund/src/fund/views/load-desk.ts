@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import type { JsonValue } from "../corrections/correction-fields.ts";
@@ -9,66 +9,65 @@ import { instrumentOf } from "../ledger/instrument-of.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
 import type { WaitingDividend } from "../ledger/waiting-dividends.ts";
 import type { WaitingSplit } from "../ledger/waiting-splits.ts";
-import { addSessions } from "../market/add-sessions.ts";
-import {
-  loadUniverseProblem,
-  type UniverseProblem,
-} from "../market/load-universe-problem.ts";
-import { sessionEnded } from "../market/session-ended.ts";
-import { ordersNeedingCheck } from "../orders/orders-needing-check.ts";
+import { latestStartFailure } from "../meetings/latest-start-failure.ts";
 import { pastLastDay, statusNowIn } from "../orders/status-now.ts";
 import { unsolvedAtEnd } from "../record/unsolved-at-end.ts";
-import { ofMeeting } from "../trading/get-orders.ts";
+import {
+  loadOrderExtras,
+  ofMeeting,
+  orderInUnitsNow,
+} from "../trading/get-orders.ts";
 import type { Meeting, Order } from "../types.ts";
-import { answerableThrough } from "./answerable-through.ts";
-import { fillFormOrder, type FillFormOrder } from "./fill-form-order.ts";
+import { fillForm, type FillFormOrder } from "./fill-form.ts";
 import { loadFundState, type FundState } from "./load-fund-state.ts";
-import { meetingOrder, type MeetingOrder } from "./load-meeting.ts";
+import {
+  meetingOrder,
+  noteViews,
+  type MeetingOrder,
+  type OrderNoteView,
+} from "./load-meeting.ts";
 import { loadSeatNames, type SeatNames } from "./load-seat-names.ts";
 import { marketToday } from "./market-today.ts";
 import { orderView, type OrderView } from "./order-view.ts";
 
-/**
- * An open order with what the owner's answer about it may cover. A fill
- * can be on any session from its first one, also on one recorded as not
- * filled.
- */
-export interface OutcomeOrder extends FillFormOrder {
-  placedFor: string;
-  /** The last session that is over, for the answer "not filled"; null while the first open session still runs. */
-  noFillThrough: string | null;
+/** A fill of an order as a card lists it. */
+export interface FillView {
+  quantity: number;
+  price: number;
+  filledOn: string;
 }
 
-export interface PendingOrderView extends OutcomeOrder {
-  /** Its last day has passed: it no longer works at the broker. */
-  expired: boolean;
-  checkedThrough: string | null;
-  /** As `TicketView.lateFill`. */
-  lateFill: FillFormOrder | null;
+/** What the owner can do about an order: record a fill and leave a note. */
+export interface OrderActions {
+  /** The fills recorded so far, oldest first. */
+  fills: FillView[];
+  /** The shares of `fills`. */
+  filled: number;
+  /** The owner's notes on the order, oldest first. */
+  notes: OrderNoteView[];
+  /** The fill form, for the shares still open; null when none are. */
+  fill: FillFormOrder | null;
 }
 
-export interface TicketView extends OrderView {
+export interface TicketView extends OrderView, OrderActions {
   placedFor: string;
-  /** The owner has said what happened in every session up to this date. */
-  checkedThrough: string | null;
+  /** When the risk officer approved it, an ISO instant; null when that was not stored. */
+  approvedAt: string | null;
   unfilledPlan: string;
   rationale: string;
   signedBy: string | null;
   signoffNote: string | null;
+  /** The value at the limit of the shares still open. */
   value: number;
-  /** The broker's commission if all of it fills at the limit. */
+  /** The broker's commission if the shares still open fill at the limit. */
   commission: number;
-  /** Null before the order's first session, or once the owner has answered through today. */
-  outcome: OutcomeOrder | null;
-  /** The fill form from the order's first session, to change a day recorded as not filled to a fill. */
-  lateFill: FillFormOrder | null;
+  /** Its last day has passed: it no longer works at the broker. */
+  expired: boolean;
 }
 
 /** An order that was live and that the PM cancelled in the latest session, which the owner may have to take off at the broker. */
-export interface CancelledOrderView extends OrderView {
+export interface CancelledOrderView extends OrderView, OrderActions {
   reason: string | null;
-  /** The fill form up to the day of the cancel; null before the order's first session. */
-  fill: FillFormOrder | null;
 }
 
 /** A correction in force of a close that the valuation of a holding uses. */
@@ -102,12 +101,10 @@ export interface DeskView {
         unsolved: { seatId: string; role: string | null; reason: string }[];
       })
     | null;
-  /** The latest session when it worked today (began, was carried on or ended), of any status; its live orders are the ones to place. */
-  placingMeeting: Pick<Meeting, "id" | "openedAt" | "status"> | null;
-  pending: PendingOrderView[];
-  tickets: TicketView[];
-  /** Open orders from before today that still work at the broker, oldest first. */
-  stillWorking: TicketView[];
+  /** Every open order, newest approval first. */
+  open: TicketView[];
+  /** Approved orders whose last day passed with shares not recorded as filled, newest last day first: a fill made before the end can still be recorded. */
+  pastLastDay: TicketView[];
   /** The orders that were live and that the PM cancelled in the latest session, in the order cancelled. */
   cancelled: CancelledOrderView[];
   /** The proposals of any session that still wait for the risk officer's sign-off, oldest first. */
@@ -117,15 +114,8 @@ export interface DeskView {
   /** Dividends the data says the fund is owed, oldest first, that wait for the owner's record. */
   dividends: (WaitingDividend & { name: string })[];
   corrections: ValuationCorrection[];
-  /** The newest attempt to update the universe from SPY's holdings file, when it was refused or failed. */
-  universeProblem: UniverseProblem | null;
-}
-
-/** The first session an open order can still have filled in. */
-function firstUnchecked(order: Order): string {
-  return order.checkedThrough === null
-    ? order.placedFor
-    : addSessions(order.checkedThrough, 1);
+  /** The runner's latest report of a start that made no session, while no session has begun or been carried on after it. */
+  startFailure: { reportedAt: Date; reason: string } | null;
 }
 
 const meetingColumns = {
@@ -137,23 +127,18 @@ const meetingColumns = {
   updatedAt: meetings.updatedAt,
 };
 
-/** What the Desk shows: the latest session, the orders that wait for the owner, and the orders to place. */
+/** What the Desk shows: the latest session, the orders to place and to record fills on, and what waits for the owner. */
 export async function loadDesk(db: FundDb): Promise<DeskView> {
   const now = new Date();
   const today = marketToday(now);
-  const noFillThrough = (order: Order, through: string): string | null => {
-    const ended = sessionEnded(through, now)
-      ? through
-      : addSessions(through, -1);
-    return ended >= firstUnchecked(order) ? ended : null;
-  };
   const [
     state,
     seatNames,
     openOrders,
+    expiredRows,
     latestRows,
     dividends,
-    universeProblem,
+    startFailure,
     waitingOrders,
   ] = await Promise.all([
     loadFundState(db, { today }),
@@ -161,15 +146,30 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
     db
       .select()
       .from(orders)
-      .where(eq(orders.status, "open"))
-      .orderBy(asc(orders.placedFor), asc(orders.symbol)),
+      .where(statusNowIn(["open"], today))
+      .orderBy(
+        sql`${orders.signedAt} desc nulls last`,
+        desc(orders.placedFor),
+        asc(orders.symbol),
+      ),
+    db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          inArray(orders.status, ["open", "expired"]),
+          eq(orders.signoffVerdict, "approve"),
+          lt(orders.validUntil, today),
+        ),
+      )
+      .orderBy(desc(orders.validUntil), asc(orders.symbol)),
     db
       .select(meetingColumns)
       .from(meetings)
       .orderBy(desc(meetings.openedAt), desc(meetings.id))
       .limit(1),
     loadWaitingDividends(db, { asOf: today }),
-    loadUniverseProblem(db),
+    latestStartFailure(db),
     db
       .select()
       .from(orders)
@@ -246,65 +246,6 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
   }));
 
   const instrumentFor = instrumentOf(state.instruments);
-  const needing = ordersNeedingCheck(openOrders, today);
-  const pendingIds = new Set(needing.map(({ order }) => order.id));
-
-  const lateFillOf = (order: Order): FillFormOrder | null =>
-    order.checkedThrough === null
-      ? null
-      : fillFormOrder(order, instrumentFor(order.symbol), {
-          today,
-          prefill: { filledOn: order.checkedThrough },
-        });
-
-  const pending = needing.map(({ order, through }): PendingOrderView => ({
-    ...orderView(order, instrumentFor(order.symbol)),
-    placedFor: order.placedFor,
-    from: order.placedFor,
-    through,
-    noFillThrough: noFillThrough(order, through),
-    expired: pastLastDay(order, today),
-    checkedThrough: order.checkedThrough,
-    lateFill: lateFillOf(order),
-    prefill: {
-      quantity: order.quantity,
-      price: order.limitPrice,
-      filledOn: through,
-    },
-  }));
-
-  const outcomeOf = (order: Order): OutcomeOrder | null => {
-    const through = answerableThrough(order, today);
-    if (through === null) return null;
-    return {
-      ...orderView(order, instrumentFor(order.symbol)),
-      placedFor: order.placedFor,
-      from: order.placedFor,
-      through,
-      noFillThrough: noFillThrough(order, through),
-      prefill: {
-        quantity: order.quantity,
-        price: order.limitPrice,
-        filledOn: through,
-      },
-    };
-  };
-  const ticket = (order: Order): TicketView => ({
-    ...orderView(order, instrumentFor(order.symbol)),
-    placedFor: order.placedFor,
-    checkedThrough: order.checkedThrough,
-    unfilledPlan: order.unfilledPlan,
-    rationale: order.rationale,
-    signedBy: order.signedBy,
-    signoffNote: order.signoffNote,
-    value: order.quantity * order.limitPrice,
-    commission: commission(order.quantity, order.limitPrice),
-    outcome: outcomeOf(order),
-    lateFill: lateFillOf(order),
-  });
-  const notPending = openOrders.filter(
-    (order) => !pendingIds.has(order.id) && !pastLastDay(order, today),
-  );
   const cancelledRows =
     latest === undefined
       ? []
@@ -318,15 +259,72 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
             ),
           )
           .orderBy(asc(orders.resolvedAt));
+  const extras = await loadOrderExtras(
+    db,
+    [...openOrders, ...expiredRows, ...cancelledRows, ...waitingOrders].map(
+      (order) => order.id,
+    ),
+  );
   const cancelledOn = await cancelDates(db, cancelledRows);
-  const cancelled = cancelledRows.map((order): CancelledOrderView => ({
-    ...orderView(order, instrumentFor(order.symbol)),
-    reason: order.cancelReason,
-    fill: fillFormOrder(order, instrumentFor(order.symbol), {
-      today,
-      cancelledOn: cancelledOn.get(order.id) ?? today,
-    }),
-  }));
+  // Each order reads in the share units of now (`orderInUnitsNow`).
+  const inUnits = (stored: Order): Order => {
+    const { filledQuantity, openQuantity, ...order } = orderInUnitsNow(
+      stored,
+      extras,
+    );
+    return order;
+  };
+  const actionsOf = (stored: Order): OrderActions & { open: number } => {
+    const orderFills = extras.fillsOf.get(stored.id) ?? [];
+    const {
+      filledQuantity: filled,
+      openQuantity: open,
+      ...order
+    } = orderInUnitsNow(stored, extras);
+    return {
+      fills: orderFills.map(({ quantity, price, filledOn }) => ({
+        quantity,
+        price,
+        filledOn,
+      })),
+      filled,
+      notes: noteViews(extras.notesOf.get(order.id)),
+      open,
+      fill:
+        open === 0
+          ? null
+          : fillForm(order, instrumentFor(order.symbol), {
+              today,
+              open,
+              cancelledOn: cancelledOn.get(order.id) ?? null,
+            }),
+    };
+  };
+  const ticket = (stored: Order): TicketView => {
+    const order = inUnits(stored);
+    const { open, ...actions } = actionsOf(stored);
+    return {
+      ...orderView(order, instrumentFor(order.symbol)),
+      ...actions,
+      placedFor: order.placedFor,
+      approvedAt: order.signedAt?.toISOString() ?? null,
+      unfilledPlan: order.unfilledPlan,
+      rationale: order.rationale,
+      signedBy: order.signedBy,
+      signoffNote: order.signoffNote,
+      value: open * order.limitPrice,
+      commission: open > 0 ? commission(open, order.limitPrice) : 0,
+      expired: pastLastDay(order, today) || order.status === "expired",
+    };
+  };
+  const cancelled = cancelledRows.map((order): CancelledOrderView => {
+    const { open: _open, ...actions } = actionsOf(order);
+    return {
+      ...orderView(inUnits(order), instrumentFor(order.symbol)),
+      ...actions,
+      reason: order.cancelReason,
+    };
+  });
 
   const held = new Set(
     state.portfolio.positions.map((position) => position.symbol),
@@ -364,17 +362,10 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
           unsolved,
         }
       : null,
-    placingMeeting:
-      latest !== undefined && marketToday(latest.updatedAt) >= today
-        ? { id: latest.id, openedAt: latest.openedAt, status: latest.status }
-        : null,
-    pending,
-    tickets: notPending.filter((order) => order.placedFor >= today).map(ticket),
-    stillWorking: notPending
-      .filter((order) => order.placedFor < today)
-      .map(ticket),
+    open: openOrders.map(ticket),
+    pastLastDay: expiredRows.map(ticket).filter((order) => order.fill !== null),
     cancelled,
-    waiting: waitingOrders.map(meetingOrder),
+    waiting: waitingOrders.map((order) => meetingOrder(order, extras)),
     splits: state.waitingSplits.map((split) => ({
       ...split,
       name: instrumentFor(split.symbol).name,
@@ -387,6 +378,6 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
       (a, b) =>
         b.date.localeCompare(a.date) || a.symbol.localeCompare(b.symbol),
     ),
-    universeProblem,
+    startFailure,
   };
 }

@@ -12,6 +12,7 @@ import type { MeetingOrder } from "../views/load-meeting.ts";
 import type { SeatNames } from "../views/load-seat-names.ts";
 import { displayDate } from "./display-date.ts";
 import { MarkdownText } from "./markdown-text.tsx";
+import { NoteButton, OrderNotes } from "./order-notes.tsx";
 import { OrderStatusBadge } from "./order-status-badge.tsx";
 import { SideBadge } from "./side-badge.tsx";
 import { useSeatName } from "./use-seat-name.ts";
@@ -57,6 +58,16 @@ function OrderRow({
               {order.statusNote}
             </Text>
           )}
+          {order.filled === 0 || order.status === "filled" ? null : (
+            <Text as="span" look="caption" tone="muted">
+              {t({
+                en: "{filled} of {quantity} shares filled",
+                zh: "{quantity} 股中成交了 {filled} 股",
+              })
+                .replace("{filled}", order.filled.toLocaleString("en-GB"))
+                .replace("{quantity}", order.quantity.toLocaleString("en-GB"))}
+            </Text>
+          )}
           {order.cancelReason === null ? null : (
             <Text as="span" look="caption" tone="muted" verbatim>
               {t({
@@ -87,6 +98,22 @@ function OrderRow({
               <MarkdownText>{order.signoffNote}</MarkdownText>
             </Disclosure>
           )}
+          <OrderNotes notes={order.notes} />
+          <div>
+            <NoteButton
+              orderId={order.id}
+              title={(order.side === "buy"
+                ? t({
+                    en: "Note on the buy of {symbol}",
+                    zh: "留言：买入 {symbol}",
+                  })
+                : t({
+                    en: "Note on the sell of {symbol}",
+                    zh: "留言：卖出 {symbol}",
+                  })
+              ).replace("{symbol}", order.symbol)}
+            />
+          </div>
         </div>
       }
     >

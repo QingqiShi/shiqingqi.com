@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type ReportLanguage, sayIn } from "#src/fund/journal/say-in.ts";
 import type { MeetingDeps } from "./run-meeting.ts";
 import { readTeamFiles } from "./sandboxed-folder.ts";
 import { unsignedLine, unsignedOrders } from "./sign-off-request.ts";
@@ -29,8 +30,11 @@ export class PmDownError extends Error {
 }
 
 /** The note on the record when the session is interrupted because the portfolio manager could not work. */
-export function pmDownNote(reason: string): string {
-  return `Work stopped because the portfolio manager could not work (${reason}).`;
+export function pmDownNote(reason: string, language: ReportLanguage): string {
+  return sayIn(language)(
+    `Work stopped because the portfolio manager could not work (${reason}).`,
+    `基金经理无法工作（${reason}），工作停了下来。`,
+  );
 }
 
 /**

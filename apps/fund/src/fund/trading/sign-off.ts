@@ -7,17 +7,20 @@ import { journalText } from "../journal/journal-text.ts";
 import type { ReportLanguage } from "../journal/say-in.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { lockOpenMeeting } from "../meetings/lock-meeting.ts";
+import { termsNow } from "../orders/terms-now.ts";
 import { PlatformError, requireText } from "../platform-error.ts";
 import { requireRole } from "../seats/require-role.ts";
 import type { Order, Seat } from "../types.ts";
 import { lockOrder, requireWaiting } from "./lock-order.ts";
+import { requireHardRules } from "./propose-order.ts";
 
 /**
  * The risk officer's sign-off of a proposed order, once, in any session
  * while it waits. It binds to the order as proposed, which cannot change
  * after. An approval makes the order live (`open`) at once, from today's
- * New York date, and a veto ends it; each decision goes into the trade log
- * when it is made, dated today.
+ * New York date, so it checks the owner's hard rules again on that date,
+ * as a proposal does: cash and shares may have changed since. A veto ends
+ * it. Each decision goes into the trade log when it is made, dated today.
  */
 export async function signOff(
   db: FundDb,
@@ -48,7 +51,9 @@ export async function signOff(
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   return runTransaction(db, async (tx) => {
     await lockOpenMeeting(tx, meetingId);
-    const order = await lockOrder(tx, orderId);
+    const stored = await lockOrder(tx, orderId);
+    const terms = await termsNow(tx, stored);
+    const order = { ...stored, ...terms };
     if (order.signedBy !== null) {
       throw new PlatformError(
         409,
@@ -57,6 +62,21 @@ export async function signOff(
       );
     }
     requireWaiting(order, today);
+    if (verdict === "approve") {
+      await requireHardRules(
+        tx,
+        {
+          id: order.id,
+          symbol: order.symbol,
+          side: order.side,
+          quantity: order.quantity,
+          limitPrice: order.limitPrice,
+          placedFor: today,
+          validUntil: order.validUntil,
+        },
+        "approved: it still waits, and the portfolio manager can withdraw it and propose a new one",
+      );
+    }
     const signoffNote = text === "" ? null : text;
     const [row] = await tx
       .update(orders)
@@ -103,6 +123,6 @@ export async function signOff(
               .join("\n\n"),
           },
     );
-    return row;
+    return { ...row, ...terms };
   });
 }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getBook } from "../book/get-book.ts";
 import { getStatus } from "../book/get-status.ts";
-import { cashEntries, journalEntries } from "../fund-schema.ts";
+import { cashEntries, fills, journalEntries } from "../fund-schema.ts";
 import { BENCHMARK_SYMBOL } from "../guardrails.ts";
 import { bookStartingDeposit } from "../ledger/book-starting-deposit.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
@@ -12,10 +12,12 @@ import { openMeeting } from "../meetings/open-meeting.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { PM, readyFund, ROSTER } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
+import { getOrders } from "../trading/get-orders.ts";
 import { proposeOrder } from "../trading/propose-order.ts";
 import { editSplit } from "./edit-split.ts";
 import { recordFill } from "./record-fill.ts";
 import { recordSplit } from "./record-split.ts";
+import { removeSplit } from "./remove-split.ts";
 
 let db: TestDb;
 let meetingId: string;
@@ -206,6 +208,7 @@ describe("a forward split", () => {
         validUntil: "2026-06-15",
         unfilledPlan: "Try again tomorrow.",
         rationale: "Take profit.",
+        provider: fakeMarketProvider(),
         now: NOW,
       }),
     ).rejects.toThrow(
@@ -305,6 +308,82 @@ describe("a forward split", () => {
       ],
     });
   });
+  describe("an order proposed before it, with a part filled before it and the rest after", () => {
+    const spanning = (side: "buy" | "sell", quantity: number, limit: number) =>
+      seed.order(db, {
+        meetingId,
+        symbol: "NVDA",
+        side,
+        quantity,
+        limitPrice: limit,
+        placedFor: "2026-06-08",
+        validUntil: "2026-06-19",
+      });
+    const fill = (
+      orderId: string,
+      quantity: number,
+      price: number,
+      filledOn: string,
+    ) =>
+      recordFill(db, { orderId, quantity, price, fee: 0, filledOn, now: NOW });
+    const asRead = async (id: string) =>
+      (await getOrders(db, { symbol: "NVDA" }, { now: NOW })).find(
+        (order) => order.id === id,
+      );
+
+    it("reads a buy in the new shares once the owner confirms the split, and fills the rest in them", async () => {
+      const order = await spanning("buy", 8, 200);
+      await fill(order.id, 2, 200, "2026-06-09");
+      expect(await asRead(order.id)).toMatchObject({
+        quantity: 8,
+        limitPrice: 200,
+        filledQuantity: 2,
+      });
+
+      await confirm("NVDA", 0);
+      expect(await asRead(order.id)).toMatchObject({
+        quantity: 32,
+        limitPrice: 50,
+        filledQuantity: 8,
+        status: "open",
+      });
+      await expect(fill(order.id, 25, 50, "2026-06-11")).rejects.toMatchObject({
+        status: 400,
+      });
+      await expect(fill(order.id, 24, 51, "2026-06-11")).rejects.toMatchObject({
+        status: 400,
+      });
+      await fill(order.id, 24, 50, "2026-06-11");
+      expect(await asRead(order.id)).toMatchObject({
+        status: "filled",
+        filledQuantity: 32,
+      });
+      expect((await positionOn("NVDA", "2026-06-12"))?.quantity).toBe(72);
+    });
+
+    it("reads a sell in the new shares once the owner confirms the split, and fills the rest in them", async () => {
+      // Moves the deposit and the buy to 1 May, so the shares are out of their 30-day hold by the sale.
+      await db.update(cashEntries).set({ date: "2026-05-01" });
+      await db.update(fills).set({ filledOn: "2026-05-01" });
+      const order = await spanning("sell", 6, 210);
+      await fill(order.id, 2, 210, "2026-06-09");
+      await confirm("NVDA", 0);
+      expect(await asRead(order.id)).toMatchObject({
+        quantity: 24,
+        limitPrice: 52.5,
+        filledQuantity: 8,
+      });
+      await expect(fill(order.id, 16, 52, "2026-06-11")).rejects.toMatchObject({
+        status: 400,
+      });
+      await fill(order.id, 16, 52.5, "2026-06-11");
+      expect(await asRead(order.id)).toMatchObject({
+        status: "filled",
+        filledQuantity: 24,
+      });
+      expect((await positionOn("NVDA", "2026-06-12"))?.quantity).toBe(16);
+    });
+  });
 });
 
 describe("a reverse split", () => {
@@ -395,4 +474,44 @@ it("refuses to confirm a split of shares the fund bought after it", async () => 
       now: NOW,
     }),
   ).rejects.toMatchObject({ status: 404 });
+});
+
+it("enters a split the data does not show at the owner's ratio, counts a later dividend on the new shares, and takes it out again", async () => {
+  await buy("AAPL", 10, 200, "2026-06-01");
+  await closesAround("AAPL", 200, 200);
+  const enter = (symbol: string) =>
+    recordSplit(db, {
+      symbol,
+      date: SPLIT_DAY,
+      cashUsd: 0,
+      ratio: { numerator: 2, denominator: 1 },
+      language: "en",
+      now: NOW,
+    });
+  await expect(enter("MSFT")).rejects.toMatchObject({ status: 409 });
+  await enter("AAPL");
+  expect((await positionOn("AAPL", "2026-06-12"))?.quantity).toBe(20);
+  expect(
+    await db
+      .select()
+      .from(journalEntries)
+      .where(eq(journalEntries.kind, "split")),
+  ).toEqual([expect.objectContaining({ symbol: "AAPL", date: SPLIT_DAY })]);
+  await seed.dividend(db, {
+    symbol: "AAPL",
+    exDate: "2026-06-11",
+    amount: 0.1,
+  });
+  expect(await loadWaitingDividends(db, { asOf: "2026-06-12" })).toMatchObject([
+    { symbol: "AAPL", shares: 20, gross: 2 },
+  ]);
+
+  await removeSplit(db, { symbol: "AAPL", date: SPLIT_DAY, now: NOW });
+  expect((await positionOn("AAPL", "2026-06-12"))?.quantity).toBe(10);
+  expect(
+    await db
+      .select()
+      .from(journalEntries)
+      .where(eq(journalEntries.kind, "split")),
+  ).toEqual([]);
 });

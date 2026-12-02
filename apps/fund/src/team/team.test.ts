@@ -497,12 +497,13 @@ describe("Team", () => {
         platform,
         records: new Records(platform, folders, pm.id, roster.nameOf, () => {}),
         log: () => {},
+        language: "zh",
       },
       pm.id,
       error,
     );
     expect(platform.interruptNote).toBe(
-      pmDownNote("error_during_execution: down"),
+      pmDownNote("error_during_execution: down", "zh"),
     );
   });
 

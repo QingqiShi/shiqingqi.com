@@ -8,8 +8,6 @@ import { deskText, notAStock, unknownTicker } from "./desk-text.ts";
 export interface ResolvedTicker {
   symbol: string;
   name: string;
-  /** True when the stock is in the universe, so the fund may also buy it. */
-  inUniverse: boolean;
 }
 
 /** The company a ticker names: the fund's instrument, or else what the market data source says. */
@@ -25,7 +23,7 @@ export async function resolveTicker(
     if (known.kind !== "stock") {
       throw new DeskError(400, notAStock(symbol));
     }
-    return { symbol, name: known.name, inUniverse: known.active };
+    return { symbol, name: known.name };
   }
   const profile = await provider.profile(symbol).catch(() => {
     throw new DeskError(
@@ -41,5 +39,5 @@ export async function resolveTicker(
   if (profile === null) {
     throw new DeskError(404, unknownTicker(symbol));
   }
-  return { symbol, name: profile.name, inUniverse: false };
+  return { symbol, name: profile.name };
 }

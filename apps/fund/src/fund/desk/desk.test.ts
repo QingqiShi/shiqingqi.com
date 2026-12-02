@@ -1,11 +1,18 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
-import { fills, journalEntries, orders } from "../fund-schema.ts";
+import { getStatus } from "../book/get-status.ts";
+import { fills, journalEntries, meetings, orders } from "../fund-schema.ts";
+import { derivePortfolio } from "../ledger/derive-portfolio.ts";
+import { loadLedger } from "../ledger/load-ledger.ts";
+import { RUNNER_TOOL_INPUTS } from "../runner/runner-tool-inputs.ts";
 import { seed } from "../testing/seed.ts";
+import { getOrders } from "../trading/get-orders.ts";
 import type { Order } from "../types.ts";
+import { addOrderNote } from "./add-order-note.ts";
+import { editFill } from "./edit-fill.ts";
 import { recordFill } from "./record-fill.ts";
-import { recordNoFill } from "./record-no-fill.ts";
+import { removeFill } from "./remove-fill.ts";
 
 let db: TestDb;
 let meetingId: string;
@@ -69,36 +76,27 @@ describe("recordFill", () => {
     expect(await db.select().from(fills)).toEqual([]);
   });
 
-  it("ends the rest of a partial fill and keeps new shares locked for 30 days", async () => {
-    await recordFill(db, {
-      orderId: buy.id,
-      quantity: 8,
-      price: 198.5,
-      fee: 1,
-      filledOn: "2026-11-03",
-    });
-    const partial = await orderNow(buy.id);
-    expect(partial).toMatchObject({
-      status: "filled",
-      checkedThrough: "2026-11-03",
-    });
-    expect(partial.statusNote).not.toBeNull();
-    expect(await db.select().from(fills)).toEqual([
-      expect.objectContaining({
-        quantity: 8,
-        price: 198.5,
-        filledOn: "2026-11-03",
-      }),
-    ]);
-    await expect(
+  it("leaves the rest of a partial fill open, takes fills up to the order's quantity, and keeps new shares locked for 30 days", async () => {
+    const fill = (quantity: number, filledOn: string) =>
       recordFill(db, {
         orderId: buy.id,
-        quantity: 2,
-        price: 198,
+        quantity,
+        price: 198.5,
         fee: 1,
-        filledOn: "2026-11-04",
-      }),
-    ).rejects.toMatchObject({ status: 409 });
+        filledOn,
+        now: AFTER_SELLS,
+      });
+    await fill(8, "2026-11-03");
+    expect(await orderNow(buy.id)).toMatchObject({
+      status: "open",
+      resolvedAt: null,
+    });
+    await expect(fill(3, "2026-11-04")).rejects.toMatchObject({ status: 400 });
+    await fill(2, "2026-11-04");
+    expect(await orderNow(buy.id)).toMatchObject({ status: "filled" });
+    expect(
+      (await db.select().from(fills)).map((row) => row.quantity).sort(),
+    ).toEqual([2, 8]);
 
     const early = await sellOrder("2026-12-02", 1);
     await expect(
@@ -111,10 +109,10 @@ describe("recordFill", () => {
         now: AFTER_SELLS,
       }),
     ).rejects.toMatchObject({ status: 409 });
-    const unlocked = await sellOrder("2026-12-03", 8);
+    const unlocked = await sellOrder("2026-12-04", 10);
     await recordFill(db, {
       orderId: unlocked.id,
-      quantity: 8,
+      quantity: 10,
       price: 195,
       fee: 1,
       filledOn: unlocked.placedFor,
@@ -124,51 +122,208 @@ describe("recordFill", () => {
       .select()
       .from(journalEntries)
       .where(eq(journalEntries.kind, "filled"));
-    expect(filled).toHaveLength(2);
+    expect(filled).toHaveLength(3);
+  });
+
+  it("takes a fill after the order's last day, and reads the order as expired until it is full", async () => {
+    const after = new Date("2026-11-06T22:00:00Z");
+    const expiredIds = async () =>
+      (await getOrders(db, { status: ["expired"] }, { now: after })).map(
+        (order) => order.id,
+      );
+    expect(await expiredIds()).toEqual([buy.id]);
+    await recordFill(db, {
+      orderId: buy.id,
+      quantity: 4,
+      price: 198,
+      fee: 1,
+      filledOn: "2026-11-04",
+      now: after,
+    });
+    expect(await expiredIds()).toEqual([buy.id]);
+    await recordFill(db, {
+      orderId: buy.id,
+      quantity: 6,
+      price: 198,
+      fee: 1,
+      filledOn: "2026-11-04",
+      now: after,
+    });
+    expect(await expiredIds()).toEqual([]);
   });
 });
 
-describe("recordNoFill", () => {
-  it("refuses while the session it answers for still runs", async () => {
-    // 11:00 in New York on the order's first day.
-    await expect(
-      recordNoFill(db, {
-        orderId: buy.id,
-        through: "2026-11-02",
-        now: new Date("2026-11-02T16:00:00Z"),
-      }),
-    ).rejects.toMatchObject({ status: 409 });
-    expect(await orderNow(buy.id)).toMatchObject({ checkedThrough: null });
-  });
-
-  it("keeps the order open until its last session, then expires it with its plan", async () => {
-    await expect(
-      recordNoFill(db, { orderId: buy.id, through: "2026-11-01" }),
-    ).rejects.toMatchObject({ status: 400 });
-    await recordNoFill(db, { orderId: buy.id, through: "2026-11-02" });
+describe("removeFill", () => {
+  it("only deletes the fill: the order is open again for its shares and nothing else is written", async () => {
+    await recordFill(db, {
+      orderId: buy.id,
+      quantity: 10,
+      price: 198,
+      fee: 1,
+      filledOn: "2026-11-03",
+      now: AFTER_SELLS,
+    });
+    const [fill] = await db.select().from(fills);
+    await removeFill(db, { fillId: fill.id, now: AFTER_SELLS });
+    expect(await db.select().from(fills)).toEqual([]);
     expect(await orderNow(buy.id)).toMatchObject({
       status: "open",
-      checkedThrough: "2026-11-02",
+      resolvedAt: null,
     });
-    await recordNoFill(db, {
+    expect(
+      await db
+        .select()
+        .from(journalEntries)
+        .where(eq(journalEntries.orderId, buy.id)),
+    ).toEqual([]);
+  });
+
+  it("gives back the cash and takes the shares off the holding, and a fill edited past the order's quantity is refused", async () => {
+    const book = async () =>
+      derivePortfolio({ ...(await loadLedger(db)), asOf: "2026-11-30" });
+    const record = (quantity: number) =>
+      recordFill(db, {
+        orderId: buy.id,
+        quantity,
+        price: 198,
+        fee: 1,
+        filledOn: "2026-11-03",
+        now: AFTER_SELLS,
+      });
+    const before = await book();
+    await record(8);
+    const { fillId } = await record(2);
+    await expect(
+      editFill(db, {
+        fillId,
+        quantity: 3,
+        price: 198,
+        fee: 1,
+        filledOn: "2026-11-03",
+        now: AFTER_SELLS,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    await removeFill(db, { fillId, now: AFTER_SELLS });
+    const after = await book();
+    expect(after.positions).toMatchObject([{ symbol: "AAPL", quantity: 8 }]);
+    expect(after.cash).toBeCloseTo(before.cash - (8 * 198 + 1), 6);
+    expect(await orderNow(buy.id)).toMatchObject({ status: "open" });
+    expect(
+      (await getOrders(db, { status: ["expired"] }, { now: AFTER_SELLS })).map(
+        (order) => [order.id, order.filledQuantity],
+      ),
+    ).toEqual([[buy.id, 8]]);
+  });
+});
+
+describe("order notes", () => {
+  it("keeps a note on an order with or without a fill, gives it to the team, and counts the notes since the previous session began", async () => {
+    const at = (iso: string) => new Date(iso);
+    const [previous] = await db
+      .insert(meetings)
+      .values({
+        date: "2026-11-03",
+        status: "closed",
+        openedAt: at("2026-11-03T12:00:00Z"),
+      })
+      .returning();
+    await addOrderNote(db, {
       orderId: buy.id,
-      through: "2026-11-09",
-      language: "en",
+      body: "Before the previous session.",
+      now: at("2026-11-03T11:00:00Z"),
     });
-    expect(await orderNow(buy.id)).toMatchObject({
-      status: "expired",
-      checkedThrough: "2026-11-04",
+    await recordFill(db, {
+      orderId: buy.id,
+      quantity: 4,
+      price: 198,
+      fee: 1,
+      filledOn: "2026-11-03",
+      note: "The broker filled only part of it.",
+      now: at("2026-11-03T21:00:00Z"),
     });
-    const entries = await db
-      .select()
-      .from(journalEntries)
-      .where(eq(journalEntries.orderId, buy.id));
-    expect(entries.map((e) => e.kind).sort()).toEqual([
-      "expired",
-      "not_filled",
+    await addOrderNote(db, {
+      orderId: buy.id,
+      body: "  Leave the rest working.  ",
+      now: at("2026-11-04T01:00:00Z"),
+    });
+    await expect(
+      addOrderNote(db, { orderId: buy.id, body: "  " }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    const [current] = await db
+      .insert(meetings)
+      .values({
+        date: "2026-11-04",
+        status: "open",
+        openedAt: at("2026-11-04T12:00:00Z"),
+      })
+      .returning();
+    const [order] = await getOrders(db, {}, { now: AFTER_SELLS });
+    expect(order.notesFromTheTradingDesk.map((n) => n.note)).toEqual([
+      "Before the previous session.",
+      "The broker filled only part of it.",
+      "Leave the rest working.",
     ]);
-    expect(entries.find((e) => e.kind === "expired")?.rationale).toContain(
-      "Let it lapse and look again.",
+    const counted = (meetingId: string | null) =>
+      getStatus(db, { seat: { id: "pm" }, meetingId, now: AFTER_SELLS }).then(
+        (status) => status.notesFromTheTradingDeskSincePreviousSession,
+      );
+    expect(await counted(current.id)).toBe(2);
+    expect(await counted(previous.id)).toBe(3);
+  });
+
+  it("shows through get_orders with no filter every note the index counts, on a filled order and on one past its last day", async () => {
+    await recordFill(db, {
+      orderId: buy.id,
+      quantity: 10,
+      price: 198,
+      fee: 1,
+      filledOn: "2026-11-03",
+      now: AFTER_SELLS,
+    });
+    const lapsed = await seed.order(db, {
+      meetingId,
+      symbol: "MSFT",
+      side: "buy",
+      quantity: 1,
+      limitPrice: 400,
+      placedFor: "2026-11-02",
+      validUntil: "2026-11-02",
+    });
+    await addOrderNote(db, {
+      orderId: buy.id,
+      body: "Filled at the open.",
+      now: AFTER_SELLS,
+    });
+    await addOrderNote(db, {
+      orderId: lapsed.id,
+      body: "The broker never took it.",
+      now: AFTER_SELLS,
+    });
+    const status = await getStatus(db, {
+      seat: { id: "pm" },
+      meetingId: null,
+      now: AFTER_SELLS,
+    });
+    const orders = await getOrders(
+      db,
+      RUNNER_TOOL_INPUTS.get_orders.input.parse({}),
+      { now: AFTER_SELLS },
     );
+    expect(
+      orders.map((order) => [
+        order.status,
+        order.notesFromTheTradingDesk.length,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["filled", 1],
+        ["expired", 1],
+      ]),
+    );
+    expect(
+      orders.flatMap((order) => order.notesFromTheTradingDesk),
+    ).toHaveLength(status.notesFromTheTradingDeskSincePreviousSession);
   });
 });

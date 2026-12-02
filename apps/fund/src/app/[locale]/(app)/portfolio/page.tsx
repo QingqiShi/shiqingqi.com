@@ -16,16 +16,19 @@ import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { PageHeader } from "@tuja/ui/components/page-header";
 import { Section } from "@tuja/ui/components/section";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
+import { cluster } from "@tuja/ui/primitives/stack.stylex";
 import type { Metadata } from "next";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { GUARDRAILS } from "#src/fund/guardrails.ts";
 import { displayDate } from "#src/fund/ui/display-date.ts";
+import { RecordDividendButton } from "#src/fund/ui/dividend-card.tsx";
 import { formatMoney } from "#src/fund/ui/format-money.ts";
 import { formatPercent } from "#src/fund/ui/format-percent.ts";
 import { FundHeadline } from "#src/fund/ui/fund-headline.tsx";
 import { NavChart } from "#src/fund/ui/nav-chart.tsx";
 import { OrderRows } from "#src/fund/ui/order-rows.tsx";
+import { RecordSplitButton } from "#src/fund/ui/own-split-form.tsx";
 import { LotList, PositionsView } from "#src/fund/ui/positions-view.tsx";
 import { SignedMoney } from "#src/fund/ui/signed-money.tsx";
 import { SpinOffButton } from "#src/fund/ui/spin-off-button.tsx";
@@ -43,6 +46,7 @@ export default async function Page({ params }: PageProps) {
   const db = getFundDb();
   const state = await loadFundState(db);
   const view = await loadPortfolio(db, state);
+  const held = view.positions.map(({ symbol, name }) => ({ symbol, name }));
   const { portfolio, deposit } = state;
   const started = deposit !== null;
 
@@ -79,8 +83,8 @@ export default async function Page({ params }: PageProps) {
                       zh: "基金有两个收盘价之后，走势线就会出现。",
                     })
                   : t({
-                      en: "Once the first meeting puts the {amount} in, converted to USD, the fund is valued at every close and drawn against the S&P 500.",
-                      zh: "第一次会议存入 {amount} 并换成美元之后，基金按每个收盘价估值，并与标普 500 对比画出走势。",
+                      en: "Once the first session puts the {amount} in, converted to USD, the fund is valued at every close and drawn against the S&P 500.",
+                      zh: "第一次开工存入 {amount} 并换成美元之后，基金按每个收盘价估值，并与标普 500 对比画出走势。",
                     }).replace(
                       "{amount}",
                       `£${GUARDRAILS.startingCapitalGbp.toLocaleString("en-GB")}`,
@@ -96,13 +100,14 @@ export default async function Page({ params }: PageProps) {
         title={t({ en: "Positions", zh: "持仓" })}
         actions={
           view.positions.length > 0 ? (
-            <SpinOffButton
-              held={view.positions.map(({ symbol, name }) => ({
-                symbol,
-                name,
-              }))}
-              today={state.today}
-            />
+            <div css={cluster.tight}>
+              <RecordSplitButton
+                held={held}
+                waiting={view.waitingSplits}
+                today={state.today}
+              />
+              <SpinOffButton held={held} today={state.today} />
+            </div>
           ) : undefined
         }
         description={
@@ -153,6 +158,15 @@ export default async function Page({ params }: PageProps) {
           level={2}
           look="heading"
           title={t({ en: "Cash and income", zh: "现金与收益" })}
+          actions={
+            view.everHeld.length > 0 ? (
+              <RecordDividendButton
+                stocks={view.everHeld}
+                waiting={view.waitingDividends}
+                today={state.today}
+              />
+            ) : undefined
+          }
         >
           <List>
             <ListRow
@@ -244,17 +258,17 @@ export default async function Page({ params }: PageProps) {
         <Section
           level={2}
           look="heading"
-          title={t({ en: "Open orders", zh: "挂单" })}
+          title={t({ en: "Open orders", zh: "开着的订单" })}
         >
           {view.openOrders.length > 0 ? (
             <OrderRows kind="open" orders={view.openOrders} />
           ) : (
             <EmptyState
               icon={<HourglassIcon weight="bold" />}
-              title={t({ en: "No open orders", zh: "没有挂单" })}
+              title={t({ en: "No open orders", zh: "没有开着的订单" })}
               description={t({
-                en: "Orders from a meeting stay open until you say they filled or their last day passes.",
-                zh: "会议定下的订单会一直挂着，直到你确认成交或到期。",
+                en: "An approved order stays open until all of it fills, its last day passes or the portfolio manager cancels it. A part fill leaves the rest open.",
+                zh: "已批准的订单会一直开着，直到全部成交、过了最后一天，或被基金经理撤单。部分成交后，其余部分继续开着。",
               })}
             />
           )}

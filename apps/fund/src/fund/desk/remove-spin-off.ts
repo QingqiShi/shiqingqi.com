@@ -7,6 +7,7 @@ import type { ReportLanguage } from "../journal/say-in.ts";
 import { checkBook } from "../ledger/check-book.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
+import { removeNoSplitOfSpinOff } from "./confirm-no-split.ts";
 import { DeskError } from "./desk-error.ts";
 import { noSuchSpinOff, type EditSpinOffInput } from "./edit-spin-off.ts";
 import { entryKey } from "./entry-key.ts";
@@ -15,8 +16,9 @@ import { rewriteBookLines } from "./rewrite-book-lines.ts";
 
 /**
  * Deletes a spin-off that the owner recorded and that did not happen: its
- * shares, its cash and its journal line leave the book, and the parent
- * has all its cost again. It is refused while a recorded sale needs the
+ * shares, its cash and its journal line leave the book, the parent has all
+ * its cost again, and the answer "no split" it gave to a split of the data
+ * goes with it, so that split waits again. It is refused while a recorded sale needs the
  * shares.
  */
 export async function removeSpinOff(
@@ -41,7 +43,7 @@ export async function removeSpinOff(
           eq(spinOffs.newSymbol, newSymbol),
         ),
       )
-      .returning({ date: spinOffs.date });
+      .returning({ recordedAt: spinOffs.recordedAt });
     if (removed.length === 0) {
       throw new DeskError(
         404,
@@ -56,6 +58,11 @@ export async function removeSpinOff(
           spinOffCashKey(parentSymbol, date, newSymbol),
         ),
       );
+    await removeNoSplitOfSpinOff(tx, {
+      parentSymbol,
+      date,
+      recordedAt: removed[0].recordedAt,
+    });
     await tx
       .delete(journalEntries)
       .where(

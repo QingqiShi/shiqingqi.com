@@ -1,12 +1,11 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { desc, eq, gte, lt, sql } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { markNotFilled } from "../desk/mark-not-filled.ts";
 import {
   tellOwnerRestores,
   type RestoredFile,
 } from "../files/tell-owner-restores.ts";
-import { meetings, orders, runnerRequests } from "../fund-schema.ts";
+import { meetings, runnerRequests } from "../fund-schema.ts";
 import { FX_SYMBOL, MARKET_TIME_ZONE } from "../guardrails.ts";
 import { journalText } from "../journal/journal-text.ts";
 import type { ReportLanguage } from "../journal/say-in.ts";
@@ -17,7 +16,6 @@ import { ensurePrices } from "../market/ensure-prices.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { upsertInstruments } from "../market/upsert-instruments.ts";
-import { ordersNeedingCheck } from "../orders/orders-needing-check.ts";
 import {
   appendToRecord,
   PLATFORM_SPEAKER,
@@ -44,16 +42,6 @@ export interface OpenedMeeting {
     CashEntry,
     "date" | "amountUsd" | "gbpAmount" | "gbpUsd"
   > | null;
-  /**
-   * Open orders with no result recorded for sessions before today: those
-   * sessions now count as not filled, through `through`.
-   */
-  unrecordedOrders: {
-    id: string;
-    symbol: string;
-    side: string;
-    through: string;
-  }[];
   /** The files that the owner set back to an earlier version since the team was last told. */
   restoredFiles: RestoredFile[];
   /** The team now: the fixed seats and every analyst who has not been let go. */
@@ -89,11 +77,10 @@ async function lockStarts(tx: FundDb): Promise<void> {
  * It upserts the roster and the instruments, and deletes the kept answers
  * of runner calls older than two days. The first session of the fund books
  * the starting deposit, fetching the exchange rate first when it is not
- * stored. An open order with sessions before today that the owner did not
- * answer for counts as not filled in them, as the owner decided. Nothing
- * else is done at a start: it fetches no prices but the rate the deposit
- * needs, an order past its last day reads as expired, and a reminder is
- * due from its date.
+ * stored. Nothing else is done at a start: it fetches no prices but the
+ * rate the deposit needs, writes nothing about orders (an order with no
+ * fill recorded did not fill, and one past its last day reads as expired),
+ * and a reminder is due from its date.
  *
  * A start of the daily job gives `dailyStartAt`, the instant of its time
  * today: when a session began at or after it, the start does nothing
@@ -211,27 +198,6 @@ export async function openMeeting(
             .returning()
         )[0];
 
-    const openOrders = await tx
-      .select()
-      .from(orders)
-      .where(eq(orders.status, "open"))
-      .for("update");
-    const unrecordedOrders: OpenedMeeting["unrecordedOrders"] = [];
-    for (const { order, through } of ordersNeedingCheck(openOrders, today)) {
-      const marked = await markNotFilled(tx, order, through, {
-        language,
-        now,
-        unrecorded: true,
-      });
-      if (marked === null) continue;
-      unrecordedOrders.push({
-        id: order.id,
-        symbol: order.symbol,
-        side: order.side,
-        through: marked.checked,
-      });
-    }
-
     await appendToRecord(tx, meeting.id, {
       seat: PLATFORM_SPEAKER,
       kind: carryOn ? "resumed" : "opened",
@@ -256,7 +222,6 @@ export async function openMeeting(
         gbpAmount: deposit.gbpAmount,
         gbpUsd: deposit.gbpUsd,
       },
-      unrecordedOrders,
       restoredFiles: await tellOwnerRestores(tx, meeting.id),
       ...(await loadTeam(tx)),
     };

@@ -15,3 +15,11 @@ export function formatUsd(amount: number): string {
     maximumFractionDigits: 2,
   })}`;
 }
+
+/** A number of shares, whole or with a part of a share to at most 6 decimals, such as `1250` or `4.333333`. */
+export function formatShares(shares: number): string {
+  return shares.toLocaleString("en-US", {
+    maximumFractionDigits: 6,
+    useGrouping: false,
+  });
+}

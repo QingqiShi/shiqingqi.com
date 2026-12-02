@@ -42,7 +42,7 @@ function SplitWaitsBadge({ kind }: { kind: PositionView["splitWaits"] }) {
   );
 }
 
-/** Says that a spin-off gave the shares, and that the fund may sell but not buy a stock outside the universe. */
+/** Says that a spin-off gave the shares. */
 function SpinOffBadges({ position }: { position: PositionView }) {
   const locale = useLocale();
   return (
@@ -60,11 +60,6 @@ function SpinOffBadges({ position }: { position: PositionView }) {
             )}
         </Badge>
       )}
-      {position.sellOnly ? (
-        <Badge size="sm" intent="neutral">
-          {t({ en: "Can be sold, not bought", zh: "可卖出，不能买入" })}
-        </Badge>
-      ) : null}
     </>
   );
 }

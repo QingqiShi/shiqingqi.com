@@ -15,7 +15,7 @@ export async function instrumentFor(
     throw new PlatformError(
       404,
       "unknown_symbol",
-      `${symbol} is not an instrument of the fund: only the stocks of the investment universe (the S&P 500) and the stocks the fund holds or held are. Use the Yahoo form of a symbol, such as BRK-B.`,
+      `The fund has no prices of ${symbol}: it does not hold it, and no one has asked for its prices. Use the Yahoo form of a symbol, such as BRK-B.`,
     );
   }
   return instrument;

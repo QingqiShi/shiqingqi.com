@@ -271,7 +271,6 @@ export async function prepareSpinOff(
         name: profile.name,
         sector: profile.sector,
         industry: profile.industry,
-        active: false,
       })
       .onConflictDoNothing();
   }
@@ -304,7 +303,8 @@ export type StoredSpinOff = Pick<
 /**
  * What the journal line of a spin-off says: what the owner entered, the
  * parent's shares that the book held at the open of the date, and the part
- * of the cost that moved, which was fixed when it was recorded.
+ * of the cost that moved, from the first closes on or after the date
+ * (`loadSpinOffs`).
  */
 export function spinOffLine(
   language: ReportLanguage,
@@ -338,8 +338,8 @@ export function spinOffLine(
             `${parentSymbol} 成本的 ${pct} 转给了分拆所得：所得 ${formatUsd(roundCents(received))}（${String(shares)} × ${formatPrice(newClose ?? 0)}${cashUsd > 0 ? ` + 现金 ${formatUsd(cashUsd)}` : ""}），${parentSymbol} 市值 ${formatUsd(roundCents(parentValue))}（${String(parentShares)} × ${formatPrice(parentClose)}），按 ${date} 当天或之后的第一个收盘价。`,
           )
         : text.say(
-            `No close of ${parentClose === null ? parentSymbol : newSymbol} on or after ${date} was stored, so no cost moved: ${newSymbol} is in the book at zero cost and ${parentSymbol} keeps all its cost.`,
-            `没有存下 ${parentClose === null ? parentSymbol : newSymbol} 在 ${date} 当天或之后的收盘价，所以成本没有转移：${newSymbol} 按零成本入账，${parentSymbol} 保留全部成本。`,
+            `When this line was written, no close of ${parentClose === null ? parentSymbol : newSymbol} on or after ${date} was stored. Until the first closes on or after ${date} are stored, ${newSymbol} is in the book at zero cost and ${parentSymbol} keeps all its cost; from then on, the part of the cost that moves is worked out from them.`,
+            `写下这一行时，还没有存下 ${parentClose === null ? parentSymbol : newSymbol} 在 ${date} 当天或之后的收盘价。在 ${date} 当天或之后的第一个收盘价存下之前，${newSymbol} 按零成本入账，${parentSymbol} 保留全部成本；存下之后，按这些收盘价算出转移的成本比例。`,
           ),
     ].join("\n\n"),
   };
@@ -420,9 +420,8 @@ export async function storeSpinOff(
  * parent with their dates, and `cashUsd` for the part of a share enters
  * cash on that date. A part of the parent's cost moves to what the
  * spin-off gave, in proportion to its value at the first closes on or
- * after the date; it is fixed now, and stays so. A stock outside the
- * universe becomes an inactive instrument: the fund can hold and sell it,
- * and never buy it. When the data shows the spin-off as a split of the
+ * after the date; it is fixed now, and stays so. The new company becomes
+ * an instrument of the fund when it is not one. When the data shows the spin-off as a split of the
  * parent on the date, that split is answered as no split. This is the only
  * way a spin-off enters the book, and each one enters once.
  */

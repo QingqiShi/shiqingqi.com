@@ -9,12 +9,18 @@ import {
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { journalText } from "../journal/journal-text.ts";
 import type { ReportLanguage } from "../journal/say-in.ts";
+import { addDays } from "../ledger/add-days.ts";
 import { checkBook } from "../ledger/check-book.ts";
+import { loadLedger } from "../ledger/load-ledger.ts";
 import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
 import { lockBook } from "../ledger/lock-book.ts";
+import { splitShares } from "../ledger/replay-ledger.ts";
+import { sharesHeldAtOpen } from "../ledger/waiting-dividends.ts";
 import type { WaitingSplit } from "../ledger/waiting-splits.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
+import { getSplits } from "../market/get-splits.ts";
 import { formatUsd } from "../orders/format-price.ts";
+import type { Split } from "../types.ts";
 import { DeskError } from "./desk-error.ts";
 import {
   deskText,
@@ -22,6 +28,7 @@ import {
   SPLIT_ALREADY_CONFIRMED,
 } from "./desk-text.ts";
 import { entryKey } from "./entry-key.ts";
+import { settleOrdersOf } from "./record-fill.ts";
 import { rewriteBookLines } from "./rewrite-book-lines.ts";
 
 export interface RecordSplitInput {
@@ -32,8 +39,29 @@ export interface RecordSplitInput {
   cashUsd: number;
   /** True when the broker shows no split: the book keeps its shares, and the split stops waiting. */
   notAtBroker?: boolean;
+  /**
+   * The ratio of a split that the owner enters as the broker shows it,
+   * whether or not the data shows it: new shares for old.
+   */
+  ratio?: SplitRatio;
   language?: ReportLanguage;
   now?: Date;
+}
+
+export interface SplitRatio {
+  numerator: number;
+  denominator: number;
+}
+
+/** True when `data` is a split with the same ratio as `ratio`. */
+export function sameRatio(
+  ratio: SplitRatio,
+  data: SplitRatio | undefined,
+): boolean {
+  return (
+    data !== undefined &&
+    data.numerator * ratio.denominator === ratio.numerator * data.denominator
+  );
 }
 
 export function splitCashKey(symbol: string, date: string): string {
@@ -99,9 +127,42 @@ export interface SplitShares {
   fraction: number;
 }
 
+/** What the data says of a split that the owner entered. */
+export interface SplitData {
+  /** The data's ratio on that date; undefined when the data shows no split then. */
+  ratio: SplitRatio | undefined;
+  /** The dates of the other splits of the stock that the data shows and the owner has not answered. */
+  otherDates: string[];
+}
+
+function splitDataNote(
+  text: ReturnType<typeof journalText>,
+  symbol: string,
+  { ratio, otherDates }: SplitData,
+): string {
+  if (ratio !== undefined) {
+    return text.say(
+      ` The market data shows ${String(ratio.numerator)} new for ${String(ratio.denominator)} old on this date.`,
+      `市场数据显示这一天是每 ${String(ratio.denominator)} 股旧股换 ${String(ratio.numerator)} 股新股。`,
+    );
+  }
+  const others = otherDates.join(", ");
+  return otherDates.length === 0
+    ? text.say(
+        ` The market data shows no split of ${symbol} on this date.`,
+        `市场数据里没有 ${symbol} 在这一天的拆股。`,
+      )
+    : text.say(
+        ` The market data shows no split of ${symbol} on this date; it shows one on ${others}.`,
+        `市场数据里没有 ${symbol} 在这一天的拆股；它显示的是 ${others} 的拆股。`,
+      );
+}
+
 /**
  * What the journal line of a split answer and its cash entry say: the
- * owner's answer and cash, the data's ratio, and the shares the book held.
+ * owner's answer and cash, the ratio, and the shares the book held; for a
+ * split the owner entered with a ratio the data does not show, what the
+ * data shows (`data`).
  */
 export function splitLine(
   language: ReportLanguage,
@@ -115,16 +176,18 @@ export function splitLine(
   }: {
     symbol: string;
     date: string;
-    /** The data's ratio. */
+    /** The data's ratio, or the owner's for a split the owner entered. */
     numerator: number;
     denominator: number;
     cashUsd: number;
     notAtBroker: boolean;
   },
   shares: SplitShares,
+  data?: SplitData,
 ): { summary: string; rationale: string; cashNote: string } {
   const text = journalText(language);
   const ratio = { numerator, denominator };
+  const dataNote = data === undefined ? "" : splitDataNote(text, symbol, data);
   const cashNote = `${shares.fraction.toFixed(4)} of a share`;
   if (notAtBroker) {
     return {
@@ -139,10 +202,11 @@ export function splitLine(
   const withCash = shares.fraction > 0 || cashUsd > 0;
   return {
     summary: text.splitConfirmed(symbol, date, ratio, shares, cashUsd),
-    rationale: text.say(
-      `${String(shares.before)} shares held at the open of ${date}, ${String(numerator)} new for ${String(denominator)} old, as the fund's brokerage account shows it${withCash ? `, with ${formatUsd(cashUsd)} for ${shares.fraction.toFixed(4)} of a share` : ""}.`,
-      `${date} 开盘时持有 ${String(shares.before)} 股，每 ${String(denominator)} 股旧股换 ${String(numerator)} 股新股，与基金的券商账户一致${withCash ? `，${shares.fraction.toFixed(4)} 股零股折现 ${formatUsd(cashUsd)}` : ""}。`,
-    ),
+    rationale:
+      text.say(
+        `${String(shares.before)} shares held at the open of ${date}, ${String(numerator)} new for ${String(denominator)} old, as the fund's brokerage account shows it${withCash ? `, with ${formatUsd(cashUsd)} for ${shares.fraction.toFixed(4)} of a share` : ""}.`,
+        `${date} 开盘时持有 ${String(shares.before)} 股，每 ${String(denominator)} 股旧股换 ${String(numerator)} 股新股，与基金的券商账户一致${withCash ? `，${shares.fraction.toFixed(4)} 股零股折现 ${formatUsd(cashUsd)}` : ""}。`,
+      ) + dataNote,
     cashNote,
   };
 }
@@ -209,12 +273,217 @@ export async function storeSplitAnswer(
   return line;
 }
 
+/** Answers the split of the data that waits on `date`: applied at the data's ratio, or not at the broker. */
+async function answerWaitingSplit(
+  tx: FundDb,
+  {
+    symbol,
+    date,
+    cashUsd,
+    notAtBroker,
+    language,
+    today,
+    now,
+  }: {
+    symbol: string;
+    date: string;
+    cashUsd: number;
+    notAtBroker: boolean;
+    language: ReportLanguage;
+    today: string;
+    now: Date;
+  },
+): Promise<{
+  line: { summary: string; rationale: string };
+  sharesAfter: number;
+}> {
+  const waiting = await splitToAnswer(tx, { symbol, date, today });
+  const { summary, rationale } = await storeSplitAnswer(tx, waiting, {
+    cashUsd,
+    notAtBroker,
+    language,
+    now,
+  });
+  return {
+    line: { summary, rationale },
+    sharesAfter: notAtBroker ? waiting.sharesBefore : waiting.sharesAfter,
+  };
+}
+
+/** Refuses a ratio that no split has. */
+function checkSplitRatio({ numerator, denominator }: SplitRatio): void {
+  if (
+    !Number.isInteger(numerator) ||
+    !Number.isInteger(denominator) ||
+    numerator <= 0 ||
+    denominator <= 0 ||
+    numerator === denominator
+  ) {
+    throw new DeskError(
+      400,
+      deskText(({ say }) =>
+        say(
+          "A split gives a whole number of new shares for a whole number of old ones, and the two differ.",
+          "拆股是用整数股旧股换整数股新股，两个数不能相同。",
+        ),
+      ),
+    );
+  }
+}
+
+/** What the data says of a split of `symbol` on `date`, and the data's other splits of it that no answer covers. */
+async function splitData(
+  tx: FundDb,
+  { symbol, date, today }: { symbol: string; date: string; today: string },
+): Promise<SplitData> {
+  const answered = new Set(
+    (
+      await tx
+        .select({ date: confirmedSplits.date })
+        .from(confirmedSplits)
+        .where(eq(confirmedSplits.symbol, symbol))
+    ).map((answer) => answer.date),
+  );
+  const data = await getSplits(tx, [symbol], { before: addDays(today, 1) });
+  return dataOfSplit(data, { symbol, date, answered });
+}
+
+/** What the data's splits say of a split of `symbol` on `date`; `answered` holds the dates of the stock's answered splits. */
+export function dataOfSplit(
+  data: readonly Split[],
+  {
+    symbol,
+    date,
+    answered,
+  }: { symbol: string; date: string; answered: ReadonlySet<string> },
+): SplitData {
+  const same = data.find(
+    (split) => split.symbol === symbol && split.date === date,
+  );
+  return {
+    ratio:
+      same === undefined
+        ? undefined
+        : { numerator: same.numerator, denominator: same.denominator },
+    otherDates: data
+      .filter(
+        (split) =>
+          split.symbol === symbol &&
+          split.date !== date &&
+          !answered.has(split.date),
+      )
+      .map((split) => split.date),
+  };
+}
+
 /**
- * Confirms a split that waits for the owner, as the broker shows it: the
- * book splits the position from the open of the split's date, at the
- * ratio of the data, and the cash for the part of a share enters on that
- * date. This is the only way a split enters the book, and each one enters
- * once.
+ * Stores a split that the owner entered with its ratio, as the broker shows
+ * it: on a stock the fund held at the open of its date, up to today, after
+ * any earlier split of the stock that waits. The data may show none, or
+ * another ratio; the line says so. Returns the line and the shares after.
+ */
+export async function storeOwnSplit(
+  tx: FundDb,
+  {
+    symbol,
+    date,
+    ratio,
+    cashUsd,
+    language,
+    today,
+    now,
+  }: {
+    symbol: string;
+    date: string;
+    ratio: SplitRatio;
+    cashUsd: number;
+    language: ReportLanguage;
+    today: string;
+    now: Date;
+  },
+): Promise<{
+  line: { summary: string; rationale: string };
+  sharesAfter: number;
+}> {
+  checkSplitRatio(ratio);
+  if (date > today) {
+    throw new DeskError(
+      400,
+      deskText(({ say, day }) =>
+        say(
+          `A split's date can be today, ${day(today)}, at the latest.`,
+          `拆股日期最晚是今天 ${day(today)}。`,
+        ),
+      ),
+    );
+  }
+  const earlier = (await loadWaitingSplits(tx, { asOf: today })).find(
+    (split) => split.symbol === symbol && split.date < date,
+  );
+  if (earlier) {
+    throw new DeskError(
+      409,
+      deskText(({ say, day }) =>
+        say(
+          `The split of ${symbol} on ${day(earlier.date)} comes first. Answer it on the Desk, then enter this one.`,
+          `${symbol} 在 ${day(earlier.date)} 的拆股在前。请先在交易台回答它，再录入这一次。`,
+        ),
+      ),
+    );
+  }
+  const before = sharesHeldAtOpen(await loadLedger(tx), symbol, date);
+  if (before <= 0) {
+    throw new DeskError(
+      409,
+      deskText(({ say, day }) =>
+        say(
+          `The fund held no ${symbol} at the open of ${day(date)}, so it had no shares to split.`,
+          `${day(date)} 开盘时基金没有持有 ${symbol}，没有可拆的股份。`,
+        ),
+      ),
+    );
+  }
+  const { whole, fraction } = splitShares(
+    before,
+    ratio.numerator / ratio.denominator,
+  );
+  const data = await splitData(tx, { symbol, date, today });
+  const line = splitLine(
+    language,
+    { symbol, date, ...ratio, cashUsd, notAtBroker: false },
+    { before, after: whole, fraction },
+    sameRatio(ratio, data.ratio) ? undefined : data,
+  );
+  const inserted = await tx
+    .insert(confirmedSplits)
+    .values({ symbol, date, ...ratio, cashUsd, recordedAt: now })
+    .onConflictDoNothing()
+    .returning({ symbol: confirmedSplits.symbol });
+  if (inserted.length === 0) {
+    throw new DeskError(409, SPLIT_ALREADY_CONFIRMED);
+  }
+  if (cashUsd > 0) {
+    await tx.insert(cashEntries).values({
+      date,
+      kind: "split_cash",
+      amountUsd: cashUsd,
+      symbol,
+      dedupeKey: splitCashKey(symbol, date),
+      note: line.cashNote,
+    });
+  }
+  return {
+    line: { summary: line.summary, rationale: line.rationale },
+    sharesAfter: whole,
+  };
+}
+
+/**
+ * Confirms a split that waits for the owner, as the broker shows it, or
+ * enters one with the owner's `ratio`: the book splits the position from
+ * the open of the split's date, at the ratio of the data or the owner's,
+ * and the cash for the part of a share enters on that date. This is the
+ * only way a split enters the book, and each one enters once.
  */
 export async function recordSplit(
   db: FundDb,
@@ -223,6 +492,7 @@ export async function recordSplit(
     date,
     cashUsd,
     notAtBroker = false,
+    ratio,
     language = "zh",
     now = new Date(),
   }: RecordSplitInput,
@@ -240,13 +510,26 @@ export async function recordSplit(
       throw new DeskError(409, SPLIT_ALREADY_CONFIRMED);
     }
     const today = exchangeDate(now, MARKET_TIME_ZONE);
-    const waiting = await splitToAnswer(tx, { symbol, date, today });
-    const line = await storeSplitAnswer(tx, waiting, {
-      cashUsd,
-      notAtBroker,
-      language,
-      now,
-    });
+    const { line, sharesAfter } =
+      ratio === undefined
+        ? await answerWaitingSplit(tx, {
+            symbol,
+            date,
+            cashUsd,
+            notAtBroker,
+            language,
+            today,
+            now,
+          })
+        : await storeOwnSplit(tx, {
+            symbol,
+            date,
+            ratio,
+            cashUsd,
+            language,
+            today,
+            now,
+          });
     await tx.insert(journalEntries).values({
       meetingId: null,
       date,
@@ -256,10 +539,9 @@ export async function recordSplit(
       entryKey: entryKey.split(symbol, date),
       ...line,
     });
+    await settleOrdersOf(tx, symbol, { now });
     await checkBook(tx);
     await rewriteBookLines(tx, { language, today });
-    return {
-      sharesAfter: notAtBroker ? waiting.sharesBefore : waiting.sharesAfter,
-    };
+    return { sharesAfter };
   });
 }

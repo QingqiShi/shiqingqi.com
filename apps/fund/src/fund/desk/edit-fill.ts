@@ -14,7 +14,7 @@ import { entryKey } from "./entry-key.ts";
 import {
   checkFill,
   fillLine,
-  markFilled,
+  settleOrder,
   type FillValues,
 } from "./record-fill.ts";
 import { rewriteBookLines } from "./rewrite-book-lines.ts";
@@ -45,8 +45,9 @@ export async function fillForUpdate(
 
 /**
  * Changes the shares, the price, the commission and the date of a recorded
- * fill, with the record's own checks. The fill keeps its id, the order
- * stays filled, and the fill's journal line is changed in place.
+ * fill, with the record's own checks. The fill keeps its id, the order's
+ * status follows its fills again, and the fill's journal line is changed
+ * in place.
  */
 export async function editFill(
   db: FundDb,
@@ -61,15 +62,15 @@ export async function editFill(
   await runTransaction(db, async (tx) => {
     await lockBook(tx);
     const { fill, order } = await fillForUpdate(tx, fillId);
-    await checkFill(tx, order, values, { today, editing: fill.id });
-    await tx.update(fills).set(values).where(eq(fills.id, fill.id));
-    await markFilled(tx, order, values, {
-      language,
-      now: order.resolvedAt ?? now,
+    const units = await checkFill(tx, order, values, {
+      today,
+      editing: fill.id,
     });
+    await tx.update(fills).set(values).where(eq(fills.id, fill.id));
+    await settleOrder(tx, order, { now });
     await tx
       .update(journalEntries)
-      .set(fillLine(language, order, values))
+      .set(fillLine(language, order, units, values))
       .where(eq(journalEntries.entryKey, entryKey.fill(fill.id)));
     if (
       values.quantity !== fill.quantity ||

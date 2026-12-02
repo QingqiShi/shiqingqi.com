@@ -60,8 +60,8 @@ export default async function Page({
         size="sm"
         title={t({ en: "Thesis", zh: "投资逻辑" })}
         description={t({
-          en: "The fund's long-term view: what it looks for and why. The portfolio manager checks it at every meeting and writes a new version only when the evidence changes.",
-          zh: "基金的长期看法：找什么样的机会、为什么。基金经理每次开会都会检验它，只有证据变了才写新版本。",
+          en: "The fund's long-term view: what it looks for and why. The portfolio manager checks it in every session and writes a new version only when the evidence changes.",
+          zh: "基金的长期看法：找什么样的机会、为什么。基金经理每次工作都会检验它，只有证据变了才写新版本。",
         })}
       />
       {thesis === null ? (
@@ -69,8 +69,8 @@ export default async function Page({
           icon={<LightbulbIcon weight="bold" />}
           title={t({ en: "No thesis yet", zh: "还没有投资逻辑" })}
           description={t({
-            en: "The portfolio manager writes it at the first meeting. Every later version is kept.",
-            zh: "基金经理会在第一次会议时写下它。之后的每一版都会留在这里。",
+            en: "The portfolio manager writes it. Every version is kept.",
+            zh: "由基金经理撰写。每一版都会留在这里。",
           })}
         />
       ) : (
@@ -87,12 +87,12 @@ export default async function Page({
         description={
           otherFiles === 0
             ? t({
-                en: "Research and notes the team keeps between meetings. There are none yet.",
-                zh: "团队在会议之间保存的研究档案和笔记。目前还没有。",
+                en: "Research and notes the team keeps between sessions. There are none yet.",
+                zh: "团队在每次工作之间保存的研究档案和笔记。目前还没有。",
               })
             : t({
-                en: "Research and notes the team keeps between meetings: {n} files.",
-                zh: "团队在会议之间保存的研究档案和笔记，共 {n} 个文件。",
+                en: "Research and notes the team keeps between sessions: {n} files.",
+                zh: "团队在每次工作之间保存的研究档案和笔记，共 {n} 个文件。",
               }).replace("{n}", String(otherFiles))
         }
       >

@@ -103,6 +103,11 @@ export function fakeMarketProvider(
           })),
       });
     },
-    profile: () => Promise.resolve(null),
+    profile: (symbol) =>
+      Promise.resolve(
+        market.closes?.[symbol] === undefined
+          ? null
+          : { name: `${symbol} Inc.`, sector: null, industry: null },
+      ),
   };
 }

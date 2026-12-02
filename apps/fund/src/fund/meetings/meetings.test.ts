@@ -4,8 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getStatus } from "../book/get-status.ts";
+import { editFill } from "../desk/edit-fill.ts";
 import { recordFill } from "../desk/record-fill.ts";
-import { journalEntries, meetings, orders } from "../fund-schema.ts";
+import { removeFill } from "../desk/remove-fill.ts";
+import {
+  instruments,
+  journalEntries,
+  meetings,
+  orders,
+} from "../fund-schema.ts";
 import { BENCHMARK_SYMBOL, FX_SYMBOL } from "../guardrails.ts";
 import { addToRecord } from "../record/add-to-record.ts";
 import { cancelReminder } from "../reminders/cancel-reminder.ts";
@@ -32,8 +39,10 @@ import { loadDesk } from "../views/load-desk.ts";
 import { loadMeeting } from "../views/load-meeting.ts";
 import { closeMeeting } from "./close-meeting.ts";
 import { interruptMeeting } from "./interrupt-meeting.ts";
+import { latestStartFailure } from "./latest-start-failure.ts";
 import { listMeetings } from "./list-meetings.ts";
 import { openMeeting } from "./open-meeting.ts";
+import { reportStartFailure } from "./report-start-failure.ts";
 
 let db: TestDb;
 
@@ -97,6 +106,7 @@ const buyAapl = (meetingId: string) => ({
   validUntil: "2026-06-05",
   unfilledPlan: "Look again on Thursday.",
   rationale: "A test buy.",
+  provider: fakeMarketProvider(),
 });
 
 const approve = (meetingId: string, orderId: string) =>
@@ -180,8 +190,7 @@ describe("openMeeting", () => {
     await closeMeeting(db, meeting.id, { minutes: null });
     const desk = await loadDesk(db);
     expect(desk.latestMeeting?.workedToday).toBe(true);
-    expect(desk.placingMeeting?.id).toBe(meeting.id);
-    expect(desk.tickets.map((ticket) => ticket.id)).toEqual([proposed.id]);
+    expect(desk.open.map((ticket) => ticket.id)).toEqual([proposed.id]);
   });
 
   it("lets a start of the daily job begin one session a day: a new one after a cut-off session, which ends as it stands, and none once a session began after its time", async () => {
@@ -257,64 +266,16 @@ describe("openMeeting", () => {
     expect(
       (await getTradeLog(db)).filter((line) => line.kind === "expired"),
     ).toMatchObject([{ orderId: saturdayOnly.id, date: "2026-06-06" }]);
-    expect(
-      (await loadDesk(db)).stillWorking.map((ticket) => ticket.id),
-    ).toEqual([intoTheWeek.id]);
+    expect((await loadDesk(db)).open.map((ticket) => ticket.id)).toEqual([
+      intoTheWeek.id,
+    ]);
 
     const monday = await start("2026-06-08");
-    expect(monday.unrecordedOrders).toEqual([]);
-    expect((await stored(intoTheWeek.id)).checkedThrough).toBeNull();
     await closeMeeting(db, monday.meeting.id, { minutes: "Nothing new." });
 
-    const tuesday = await start("2026-06-09");
-    expect(tuesday.unrecordedOrders.map((o) => [o.id, o.through])).toEqual([
-      [intoTheWeek.id, "2026-06-08"],
-    ]);
-  });
-
-  it("counts the sessions before today with no answer as not filled, and writes no expiry", async () => {
-    const first = await start(FIRST_DAY);
-    const live = (validUntil: string) =>
-      seed.order(db, {
-        meetingId: first.meeting.id,
-        symbol: "AAPL",
-        side: "buy",
-        quantity: 1,
-        limitPrice: 190,
-        placedFor: FIRST_DAY,
-        validUntil,
-      });
-    const stillValid = await live("2026-06-05");
-    const lastDayPassed = await live(FIRST_DAY);
-    await closeMeeting(db, first.meeting.id, { minutes: "Two buys." });
-
-    const second = await start("2026-06-02");
-    expect(second.unrecordedOrders.map((o) => [o.id, o.through])).toEqual(
-      expect.arrayContaining([
-        [stillValid.id, FIRST_DAY],
-        [lastDayPassed.id, FIRST_DAY],
-      ]),
-    );
-    expect(await stored(stillValid.id)).toMatchObject({
-      status: "open",
-      checkedThrough: FIRST_DAY,
-    });
-    expect((await stored(lastDayPassed.id)).status).toBe("open");
-    expect(
-      (await getOrders(db, { status: ["expired"] })).map((o) => o.id),
-    ).toEqual([lastDayPassed.id]);
-    expect(await kindsOf(stillValid.id)).toEqual(["not_filled"]);
-    expect(await kindsOf(lastDayPassed.id)).toEqual(["not_filled"]);
-
-    await recordFill(db, {
-      orderId: stillValid.id,
-      quantity: 1,
-      price: 189,
-      fee: 1,
-      filledOn: FIRST_DAY,
-    });
-    expect((await stored(stillValid.id)).status).toBe("filled");
-    expect(await kindsOf(stillValid.id)).toEqual(["filled"]);
+    await start("2026-06-09");
+    expect(await stored(intoTheWeek.id)).toMatchObject({ status: "open" });
+    expect(await kindsOf(intoTheWeek.id)).toEqual([]);
   });
 
   it("keeps an unsigned proposal waiting in later sessions, where the risk officer signs it or the PM withdraws it, until its last day passes", async () => {
@@ -380,6 +341,20 @@ describe("openMeeting", () => {
     expect(await due("2026-06-03")).toEqual([]);
   });
 
+  it("shows a start that made no session until a session begins or carries on after it", async () => {
+    const first = await start(FIRST_DAY);
+    await interruptMeeting(db, first.meeting.id, "Stopped.");
+    await reportStartFailure(db, {
+      reason: "The open was refused.",
+      now: inNewYork("2026-06-02", "08:00"),
+    });
+    expect(await latestStartFailure(db)).toMatchObject({
+      reason: "The open was refused.",
+    });
+    await start("2026-06-02", { at: "09:00" });
+    expect(await latestStartFailure(db)).toBeNull();
+  });
+
   it("starts while the market data source fails, with the rate it has", async () => {
     setNewYorkClock(FIRST_DAY);
     const opened = await openMeeting(db, {
@@ -395,7 +370,10 @@ describe("a fund that worked under the rule of one meeting a day", () => {
   // The rows that the program of that rule wrote over three days, run on
   // its own code: a deposit, a buy that expired and its "not filled" lines,
   // proposals it dropped, a day it abandoned, a delivered reminder and a
-  // fill. `nav` is its book's NAV on the fourth day.
+  // fill. `nav` is its book's NAV on the fourth day. Shaped by hand on what
+  // that program wrote, and counted in `nav`: the two `universe_updates`
+  // rows, the inactive stock, and a buy of which 1 of 2 shares filled, which
+  // that program stored as filled with the rest ended.
   const fixture = z
     .object({
       nav: z.number(),
@@ -411,7 +389,7 @@ describe("a fund that worked under the rule of one meeting a day", () => {
     );
   const ids = (rows: readonly { id: string }[]) => rows.map((row) => row.id);
 
-  it("reads the same after the migration, shows no order twice as expired, and starts a session on the next day", async () => {
+  it("reads the same after the migrations, keeps no not-filled line, shows no order twice as expired, and starts a session on the next day", async () => {
     const old = await createTestDb({
       before: {
         through: "0000_initial",
@@ -442,15 +420,22 @@ describe("a fund that worked under the rule of one meeting a day", () => {
       const now = inNewYork("2026-06-04");
       const status = await getStatus(db, { seat: PM, now });
       expect(status.nav).toBe(fixture.nav);
+      expect(status.cash).toBe(25_000 - (2 * 198 + 1) - (199 + 1));
+      expect(
+        status.positions.map((position) => [position.symbol, position.shares]),
+      ).toEqual([["AAPL", 3]]);
       expect(status.orders).toEqual([]);
 
+      const storedStatus = new Map(
+        z
+          .array(z.object({ id: z.string(), status: z.string() }))
+          .parse(fixture.rows.orders)
+          .map((order) => [order.id, order.status]),
+      );
       const all = await getOrders(db, {}, { now });
-      expect(all.map((order) => order.status).toSorted()).toEqual([
-        "dropped",
-        "dropped",
-        "expired",
-        "filled",
-      ]);
+      expect(new Map(all.map((order) => [order.id, order.status]))).toEqual(
+        storedStatus,
+      );
       const expired = await getOrders(db, { status: ["expired"] }, { now });
       expect(ids(expired)).toEqual(
         ids(all.filter((order) => order.status === "expired")),
@@ -461,8 +446,17 @@ describe("a fund that worked under the rule of one meeting a day", () => {
           .filter((entry) => entry.orderId === expired[0]?.id)
           .map((entry) => entry.kind)
           .toSorted(),
-      ).toEqual(["buy", "expired", "not_filled", "not_filled"]);
-      expect(log).toHaveLength(7);
+      ).toEqual(["buy", "expired"]);
+      expect(log.map((entry) => entry.kind).toSorted()).toEqual([
+        "buy",
+        "buy",
+        "expired",
+        "filled",
+        "filled",
+      ]);
+      expect(
+        (await db.select().from(instruments)).map((row) => row.symbol).sort(),
+      ).toEqual(["AAPL", BENCHMARK_SYMBOL, FX_SYMBOL, "WBA"].sort());
 
       expect(
         (await teamReminders(db, { today: "2026-06-04", due: true })).map(
@@ -470,11 +464,26 @@ describe("a fund that worked under the rule of one meeting a day", () => {
         ),
       ).toEqual(["Check the earnings date."]);
 
+      // The order that program ended after a part fill stays ended when
+      // the owner edits or takes out that fill.
+      const ended = "7e2c4f1a-5d3b-4c8e-9a61-2b7d0c9e4f10";
+      const endedFill = "7e2c4f1a-5d3b-4c8e-9a61-2b7d0c9e4f11";
+      await editFill(db, {
+        fillId: endedFill,
+        quantity: 1,
+        price: 198.5,
+        fee: 1,
+        filledOn: "2026-06-03",
+        now,
+      });
+      expect((await stored(ended)).status).toBe("filled");
+      await removeFill(db, { fillId: endedFill, now });
+      expect((await stored(ended)).status).toBe("filled");
+
       const opened = await start("2026-06-04");
       expect(opened).toMatchObject({
         resumed: false,
         deposit: null,
-        unrecordedOrders: [],
         meeting: { date: "2026-06-04", key: "2026-06-04" },
       });
       expect((await loadDesk(db)).latestMeeting?.id).toBe(opened.meeting.id);
@@ -496,7 +505,6 @@ describe("closeMeeting", () => {
       limitPrice: 180,
       placedFor: FIRST_DAY,
       validUntil: "2026-06-05",
-      checkedThrough: FIRST_DAY,
     });
     await closeMeeting(db, earlier.id, { minutes: null });
     const { meeting } = await start("2026-06-02");

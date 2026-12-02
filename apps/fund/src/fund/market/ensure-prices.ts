@@ -3,6 +3,7 @@ import type { FundDb } from "#src/db/types.ts";
 import { dailyBars, instruments, marketCoverage } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { PlatformError } from "../platform-error.ts";
+import { addInstruments } from "./add-instruments.ts";
 import { dataFailure, type DataFailure } from "./data-failure.ts";
 import { defaultReadStart } from "./default-read-start.ts";
 import { fetchPrices, type PricesAdded } from "./fetch-prices.ts";
@@ -82,8 +83,9 @@ async function loadCoverage(
  * the sessions since the coverage ends. The coverage, not the last bar,
  * decides, so a holiday or a company listed after `from` does not fetch
  * again. `force` fetches the recent sessions even when the coverage is
- * current. A symbol that fails does not stop the others: it is in
- * `failures`. Never call it inside a transaction.
+ * current. A symbol with no instrument gets one first (`addInstruments`).
+ * A symbol that fails does not stop the others: it is in `failures`.
+ * Never call it inside a transaction.
  */
 export async function ensurePrices(
   db: FundDb,
@@ -113,14 +115,20 @@ export async function ensurePrices(
         .where(inArray(instruments.symbol, symbols))
     ).map((row) => row.symbol),
   );
-  const unknown = symbols.filter((symbol) => !known.has(symbol));
-  if (unknown.length > 0) {
+  const failures: DataFailure[] = [];
+  const lookups = await addInstruments(db, provider, {
+    symbols: symbols.filter((symbol) => !known.has(symbol)),
+  });
+  if (lookups.unknown.length > 0) {
+    const unknown = lookups.unknown;
     throw new PlatformError(
       404,
       "unknown_symbol",
-      `${unknown.join(", ")} ${unknown.length === 1 ? "is not an instrument" : "are not instruments"} of the fund, so no data of ${unknown.length === 1 ? "it" : "them"} is fetched. Prices are kept for the stocks of the investment universe (the S&P 500), the stocks the fund holds or held, and the benchmark. Use the Yahoo form of a symbol, such as BRK-B.`,
+      `The market data source knows no ${unknown.length === 1 ? "symbol" : "symbols"} ${unknown.join(", ")}, so no data of ${unknown.length === 1 ? "it" : "them"} is fetched. Use the Yahoo form of a symbol, such as BRK-B.`,
     );
   }
+  failures.push(...lookups.failures);
+  const notAdded = new Set(lookups.failures.map((failure) => failure.symbol));
   const coverage = await loadCoverage(db, symbols);
   const lastBars = new Map(
     (
@@ -132,9 +140,9 @@ export async function ensurePrices(
     ).map((row) => [row.symbol, row.date ?? undefined]),
   );
   const ended = lastEndedSession(now);
-  const failures: DataFailure[] = [];
 
   await mapLimited(merged, CONCURRENCY, async (want) => {
+    if (notAdded.has(want.symbol)) return;
     const dayBefore =
       want.before === undefined ? ended : addDays(want.before, -1);
     const target = dayBefore < ended ? dayBefore : ended;

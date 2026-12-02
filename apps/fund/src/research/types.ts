@@ -17,6 +17,8 @@ export interface SourceProvider {
   fundamentals: (symbol: string, now: Date) => Promise<string>;
   /** The text a server answers to a GET of `url`. It throws on an HTTP error. */
   get: (url: string) => Promise<string>;
+  /** The bytes a server answers to a GET of `url`, such as a spreadsheet. It throws on an HTTP error. */
+  getBytes: (url: string) => Promise<Uint8Array>;
   /** The text a server answers to a POST of `body` as JSON. It throws on an HTTP error. */
   postJson: (url: string, body: unknown) => Promise<string>;
   /**
@@ -33,24 +35,12 @@ export interface SourceProvider {
   secDownload: ((url: string, file: string) => Promise<void>) | null;
 }
 
-/** A stock of the investment universe, with its sector. */
-export interface UniverseStock {
-  symbol: string;
-  sector: string | null;
-}
-
 /** What a research tool runs with. */
 export interface ResearchContext {
   /** The absolute path of the research folder. */
   dir: string;
   provider: SourceProvider;
   now: Date;
-  /**
-   * The universe in force, as the platform's `get_universe` gives it.
-   * Without it, the tools use the starting list of `universe.json`, which
-   * can be out of date.
-   */
-  universe?: () => Promise<readonly UniverseStock[]>;
 }
 
 /** Which raw file an answer used. */

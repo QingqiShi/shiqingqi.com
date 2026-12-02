@@ -1,11 +1,36 @@
 import { asc } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { spinOffs } from "../fund-schema.ts";
+import { fills, spinOffs } from "../fund-schema.ts";
+import { getBars } from "../market/get-bars.ts";
 import type { SpinOff } from "../types.ts";
+import { loadConfirmedSplits } from "./load-confirmed-splits.ts";
+import { sharesHeldAtOpen } from "./waiting-dividends.ts";
 
-/** The spin-offs the owner recorded, oldest first: the book replays each one. */
+const AFTER_EVERY_CLOSE = "9999-12-31";
+
+/** The first close on or after `date`, as traded then; null when none is stored. */
+async function firstCloseFrom(
+  db: FundDb,
+  symbol: string,
+  date: string,
+): Promise<number | null> {
+  const bar = (
+    await getBars(db, [symbol], { from: date, before: AFTER_EVERY_CLOSE })
+  )
+    .get(symbol)
+    ?.at(0);
+  return bar && bar.close > 0 ? bar.close : null;
+}
+
+/**
+ * The spin-offs the owner recorded, oldest first: the book replays each one.
+ * A spin-off recorded before the first closes on or after its date were
+ * stored moves its part of the parent's cost once they are: it is worked
+ * out here, on each read, from those closes and the parent's shares at the
+ * open of the date, as the record would have.
+ */
 export async function loadSpinOffs(db: FundDb): Promise<SpinOff[]> {
-  return db
+  const rows = await db
     .select()
     .from(spinOffs)
     .orderBy(
@@ -13,4 +38,40 @@ export async function loadSpinOffs(db: FundDb): Promise<SpinOff[]> {
       asc(spinOffs.parentSymbol),
       asc(spinOffs.newSymbol),
     );
+  const unpriced = (row: SpinOff) =>
+    row.parentClose === null || (row.shares > 0 && row.newClose === null);
+  if (!rows.some(unpriced)) return rows;
+  const holdings = {
+    fills: await db.select().from(fills),
+    splits: await loadConfirmedSplits(db),
+    spinOffs: rows,
+  };
+  const loaded: SpinOff[] = [];
+  for (const row of rows) {
+    if (!unpriced(row)) {
+      loaded.push(row);
+      continue;
+    }
+    const parentClose =
+      row.parentClose ?? (await firstCloseFrom(db, row.parentSymbol, row.date));
+    const newClose =
+      row.shares === 0
+        ? row.newClose
+        : (row.newClose ?? (await firstCloseFrom(db, row.newSymbol, row.date)));
+    if (parentClose === null || (row.shares > 0 && newClose === null)) {
+      loaded.push(row);
+      continue;
+    }
+    const parentValue =
+      sharesHeldAtOpen(holdings, row.parentSymbol, row.date) * parentClose;
+    const received = row.shares * (newClose ?? 0) + row.cashUsd;
+    loaded.push({
+      ...row,
+      parentClose,
+      newClose,
+      costShare: received / (received + parentValue),
+      cashCostShare: received > 0 ? row.cashUsd / received : 0,
+    });
+  }
+  return loaded;
 }

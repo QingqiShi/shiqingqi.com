@@ -6,10 +6,8 @@ import { readAllFiles } from "../files/read-all-files.ts";
 import { requireFileWriter } from "../files/require-file-writer.ts";
 import { writeFile } from "../files/write-file.ts";
 import { addDays } from "../ledger/add-days.ts";
-import { acceptUniverse } from "../market/accept-universe.ts";
 import { getBars } from "../market/get-bars.ts";
 import { getDividends } from "../market/get-dividends.ts";
-import { getInstruments } from "../market/get-instruments.ts";
 import { getSplits } from "../market/get-splits.ts";
 import { pricesForRead, type ReadCoverage } from "../market/prices-for-read.ts";
 import { refreshMarketData } from "../market/refresh-market-data.ts";
@@ -18,9 +16,11 @@ import { closeMeeting } from "../meetings/close-meeting.ts";
 import { interruptMeeting } from "../meetings/interrupt-meeting.ts";
 import { listMeetings } from "../meetings/list-meetings.ts";
 import { openMeeting } from "../meetings/open-meeting.ts";
+import { reportStartFailure } from "../meetings/report-start-failure.ts";
 import { PlatformError } from "../platform-error.ts";
 import { addToRecord } from "../record/add-to-record.ts";
 import { readRecord } from "../record/read-record.ts";
+import { sessionWork } from "../record/session-work.ts";
 import { cancelReminder } from "../reminders/cancel-reminder.ts";
 import { setReminder } from "../reminders/set-reminder.ts";
 import { teamReminders } from "../reminders/team-reminders.ts";
@@ -123,10 +123,21 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     { reads: true },
   ),
 
-  submit_universe: tool(
-    RUNNER_TOOL_INPUTS.submit_universe.input,
+  session_work: tool(
+    RUNNER_TOOL_INPUTS.session_work.input,
     (ctx, input) =>
-      acceptUniverse(ctx.db, input, { provider: ctx.provider(), now: ctx.now }),
+      sessionWork(ctx.db, {
+        meetingId: input.meetingId,
+        seatId: seatOf(ctx).id,
+        now: ctx.now,
+      }),
+    { reads: true },
+  ),
+
+  report_start_failure: tool(
+    RUNNER_TOOL_INPUTS.report_start_failure.input,
+    (ctx, input) =>
+      reportStartFailure(ctx.db, { reason: input.reason, now: ctx.now }),
     { knownSeat: false },
   ),
 
@@ -201,12 +212,28 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
 
   cancel_reminder: tool(
     RUNNER_TOOL_INPUTS.cancel_reminder.input,
-    (ctx, input) => cancelReminder(ctx.db, input),
+    (ctx, input) =>
+      cancelReminder(ctx.db, {
+        ...input,
+        by:
+          ctx.meeting === null
+            ? undefined
+            : {
+                seatId: seatOf(ctx).id,
+                meetingId: ctx.meeting.id,
+                language: ctx.language,
+              },
+      }),
   ),
 
   get_status: tool(
     RUNNER_TOOL_INPUTS.get_status.input,
-    (ctx) => getStatus(ctx.db, { seat: seatOf(ctx), now: ctx.now }),
+    (ctx) =>
+      getStatus(ctx.db, {
+        seat: seatOf(ctx),
+        meetingId: ctx.meeting?.id ?? null,
+        now: ctx.now,
+      }),
     { reads: true },
   ),
 
@@ -237,27 +264,6 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         language: ctx.language,
       }),
     }),
-    { reads: true },
-  ),
-
-  get_universe: tool(
-    RUNNER_TOOL_INPUTS.get_universe.input,
-    async (ctx, input) => {
-      const wanted = input.sector?.trim().toLowerCase();
-      const stocks = (await getInstruments(ctx.db, { kind: "stock" })).filter(
-        (stock) =>
-          stock.active &&
-          (wanted === undefined || stock.sector?.toLowerCase() === wanted),
-      );
-      return {
-        stocks: stocks.map(({ symbol, name, sector, industry }) => ({
-          symbol,
-          name,
-          sector,
-          industry,
-        })),
-      };
-    },
     { reads: true },
   ),
 
@@ -337,6 +343,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         await proposeOrder(ctx.db, {
           pm: seatOf(ctx),
           meetingId: meetingOf(ctx).id,
+          provider: ctx.provider(),
           now: ctx.now,
           ...input,
         }),

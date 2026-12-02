@@ -1,17 +1,28 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
-import { and, eq, gte, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { fills, journalEntries, orders } from "../fund-schema.ts";
+import { fills, journalEntries, orderNotes, orders } from "../fund-schema.ts";
 import { GUARDRAILS, MARKET_TIME_ZONE } from "../guardrails.ts";
 import { journalText } from "../journal/journal-text.ts";
 import type { ReportLanguage } from "../journal/say-in.ts";
 import { checkBook } from "../ledger/check-book.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
+import { loadConfirmedSplits } from "../ledger/load-confirmed-splits.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
 import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import { formatPrice, formatUsd } from "../orders/format-price.ts";
+import {
+  formatPrice,
+  formatShares,
+  formatUsd,
+} from "../orders/format-price.ts";
+import {
+  orderUnits,
+  type OrderUnits,
+  type UnitsFill,
+} from "../orders/order-units.ts";
+import { statusNow } from "../orders/status-now.ts";
 import type { Order } from "../types.ts";
 import { cancelDates } from "./cancel-dates.ts";
 import { DeskError } from "./desk-error.ts";
@@ -29,6 +40,8 @@ export interface RecordFillInput {
   /** The broker's commission for the fill, in USD, as the owner saw it. */
   fee: number;
   filledOn: string;
+  /** A note for the team that the owner leaves with the fill. */
+  note?: string;
   language?: ReportLanguage;
   now?: Date;
 }
@@ -40,24 +53,43 @@ export type FillValues = Pick<
 >;
 
 /**
- * The statuses of an order that was live at the broker and can have filled:
- * an open order, and one that expired or that the PM cancelled, since a day
- * that counted as not filled can have filled after all. An order that the
- * risk officer never approved was never at the broker.
+ * The statuses of an order that was live at the broker and can still take
+ * a fill: an open order, and one that expired or that the PM cancelled,
+ * since the owner can record a fill made before the end late. An order that
+ * the risk officer never approved was never at the broker.
  */
 const LIVED: readonly Order["status"][] = ["open", "expired", "cancelled"];
 
+/** The order's fills, less the fill `except`. */
+async function orderFills(
+  tx: FundDb,
+  orderId: string,
+  except?: string,
+): Promise<UnitsFill[]> {
+  return tx
+    .select({ quantity: fills.quantity, filledOn: fills.filledOn })
+    .from(fills)
+    .where(
+      and(
+        eq(fills.orderId, orderId),
+        except === undefined ? undefined : ne(fills.id, except),
+      ),
+    );
+}
+
 /**
  * Refuses a fill that the order cannot have had. `editing` is the id of the
- * order's own fill that the values replace: the order is then filled by it,
- * and a sell's shares are counted without it.
+ * order's own fill that the values replace: the shares still open and a
+ * sell's shares are then counted without it. The fill is in the share
+ * units of its date, so the order is read in them (`orderUnits`), and
+ * gives them back.
  */
 export async function checkFill(
   tx: FundDb,
   order: Order,
   { quantity, price, fee, filledOn }: FillValues,
   { today, editing }: { today: string; editing?: string },
-): Promise<void> {
+): Promise<OrderUnits> {
   if (
     editing === undefined &&
     (!LIVED.includes(order.status) || order.signoffVerdict !== "approve")
@@ -75,14 +107,26 @@ export async function checkFill(
       ),
     );
   }
-  if (quantity > order.quantity) {
+  const units = orderUnits(
+    order,
+    await orderFills(tx, order.id, editing),
+    await loadConfirmedSplits(tx),
+    filledOn,
+  );
+  const { filled, open } = units;
+  if (quantity > open) {
     throw new DeskError(
       400,
       deskText(({ say, count }) =>
-        say(
-          `The order is for ${count(order.quantity)} shares; a fill cannot be larger.`,
-          `这笔订单是 ${count(order.quantity)} 股，成交股数不能更多。`,
-        ),
+        filled === 0
+          ? say(
+              `The order is for ${count(units.quantity)} shares; a fill cannot be larger.`,
+              `这笔订单是 ${count(units.quantity)} 股，成交股数不能更多。`,
+            )
+          : say(
+              `${count(filled)} of the order's ${count(units.quantity)} shares are already recorded as filled, so this fill can be at most ${count(open)}.`,
+              `这笔订单 ${count(units.quantity)} 股里已经录入成交 ${count(filled)} 股，这笔成交最多 ${count(open)} 股。`,
+            ),
       ),
     );
   }
@@ -145,20 +189,20 @@ export async function checkFill(
   }
   const worse =
     order.side === "buy"
-      ? price > order.limitPrice * (1 + PRICE_TOLERANCE)
-      : price < order.limitPrice * (1 - PRICE_TOLERANCE);
+      ? price > units.limitPrice * (1 + PRICE_TOLERANCE)
+      : price < units.limitPrice * (1 - PRICE_TOLERANCE);
   if (worse) {
     throw new DeskError(
       400,
       deskText(({ say, side }) =>
         say(
-          `A limit order to ${side(order.side)} at ${formatPrice(order.limitPrice)} cannot fill at ${formatPrice(price)}.`,
-          `限价 ${formatPrice(order.limitPrice)} 的${side(order.side)}单不可能以 ${formatPrice(price)} 成交。`,
+          `A limit order to ${side(order.side)} at ${formatPrice(units.limitPrice)} cannot fill at ${formatPrice(price)}.`,
+          `限价 ${formatPrice(units.limitPrice)} 的${side(order.side)}单不可能以 ${formatPrice(price)} 成交。`,
         ),
       ),
     );
   }
-  if (order.side === "buy") return;
+  if (order.side === "buy") return units;
 
   const waitingSplit = (await loadWaitingSplits(tx, { asOf: today })).find(
     (split) => split.symbol === order.symbol && split.date <= filledOn,
@@ -193,6 +237,7 @@ export async function checkFill(
       ),
     );
   }
+  return units;
 }
 
 /** The date of the PM's cancel of the order (`cancelDates`); null when no one cancelled it. */
@@ -203,7 +248,7 @@ export async function cancelDate(
   return (await cancelDates(tx, [order])).get(order.id) ?? null;
 }
 
-/** What the order says after a fill of `quantity`: a note when only a part filled. */
+/** A note when the fill is only a part of the order, in the units of the fill's date. */
 function partialNote(
   language: ReportLanguage,
   order: Pick<Order, "quantity">,
@@ -211,18 +256,24 @@ function partialNote(
 ): string | null {
   if (quantity >= order.quantity) return null;
   return journalText(language).say(
-    `Partial fill: ${String(quantity)} of ${String(order.quantity)} shares. The rest of the order ended.`,
-    `部分成交：${String(order.quantity)} 股中成交 ${String(quantity)} 股，其余部分已终止。`,
+    `A part of the order: ${formatShares(quantity)} of its ${formatShares(order.quantity)} shares.`,
+    `订单的一部分：${formatShares(order.quantity)} 股中的 ${formatShares(quantity)} 股。`,
   );
 }
 
-/** The journal line of a fill, from the order and the values the owner entered. */
+/** The journal line of a fill, from the order in the units of the fill's date (`checkFill`) and the values the owner entered. */
 export function fillLine(
   language: ReportLanguage,
-  order: Order,
+  stored: Order,
+  units: Pick<OrderUnits, "quantity" | "limitPrice">,
   { quantity, price, fee, filledOn }: FillValues,
 ): { date: string; summary: string; rationale: string } {
   const text = journalText(language);
+  const order = {
+    ...stored,
+    quantity: units.quantity,
+    limitPrice: units.limitPrice,
+  };
   return {
     date: filledOn,
     summary: text.filled(order, quantity, price, fee, filledOn),
@@ -240,41 +291,87 @@ export function fillLine(
 }
 
 /**
- * Makes the order filled by a fill on `filledOn`, and deletes its lines
- * that said it did not fill on that day or later, because the team reads
- * the trade log as what the book holds. The PM's cancellation stays.
+ * Sets the order's status from its fills: filled once they add up to its
+ * quantity, and then its written expiry goes, because the team reads the
+ * trade log as what the book holds; else cancelled when the PM cancelled
+ * it, else as it was live (open, or a stored expiry), which reads as
+ * expired once its last day has passed. An order that an earlier version
+ * ended after a part fill is stored filled with a note (this version
+ * writes no note on a filled order), and stays ended whatever is edited.
  */
-export async function markFilled(
+export async function settleOrder(
   tx: FundDb,
   order: Order,
-  { quantity, filledOn }: Pick<FillValues, "quantity" | "filledOn">,
-  { language, now }: { language: ReportLanguage; now: Date },
-): Promise<void> {
+  { now }: { now: Date },
+): Promise<Order["status"]> {
+  if (order.status === "filled" && order.statusNote !== null) return "filled";
+  const recorded = await orderFills(tx, order.id);
+  const full =
+    recorded.length > 0 &&
+    orderUnits(order, recorded, await loadConfirmedSplits(tx)).open === 0;
+  const status: Order["status"] = full
+    ? "filled"
+    : order.cancelInMeetingId !== null
+      ? "cancelled"
+      : order.status === "expired"
+        ? "expired"
+        : "open";
+  if (status === order.status) return status;
   await tx
     .update(orders)
     .set({
-      status: "filled",
-      checkedThrough: filledOn,
-      resolvedAt: now,
-      statusNote: partialNote(language, order, quantity),
+      status,
+      resolvedAt: status === "open" ? null : (order.resolvedAt ?? now),
+      statusNote: status === "cancelled" ? order.cancelReason : null,
     })
     .where(eq(orders.id, order.id));
-  await tx
-    .delete(journalEntries)
+  if (full) {
+    await tx
+      .delete(journalEntries)
+      .where(
+        and(
+          eq(journalEntries.orderId, order.id),
+          eq(journalEntries.kind, "expired"),
+        ),
+      );
+  }
+  return status;
+}
+
+/**
+ * Sets again the status of each order of `symbol` that has a fill, after
+ * the owner changed its splits: a split can leave nothing open of an
+ * order that a part fill left open, and taking the split out opens it again.
+ * A cancelled or expired order has ended and stays as it is.
+ */
+export async function settleOrdersOf(
+  tx: FundDb,
+  symbol: string,
+  { now }: { now: Date },
+): Promise<void> {
+  const withFills = await tx
+    .select()
+    .from(orders)
     .where(
       and(
-        eq(journalEntries.orderId, order.id),
-        inArray(journalEntries.kind, ["not_filled", "expired"]),
-        gte(journalEntries.date, filledOn),
+        eq(orders.symbol, symbol),
+        inArray(orders.id, tx.select({ id: fills.orderId }).from(fills)),
       ),
     );
+  const today = exchangeDate(now, MARKET_TIME_ZONE);
+  for (const order of withFills) {
+    const status = statusNow(order, today);
+    if (status === "cancelled" || status === "expired") continue;
+    await settleOrder(tx, order, { now });
+  }
 }
 
 /**
  * Records that an order traded, with the commission the owner enters: an
- * open order, or one that expired or was cancelled, on a session in which
- * it was live. A quantity below the order's is a partial fill, and the rest
- * of the order ends with it.
+ * open order, or one that expired or was cancelled, on a day on which it
+ * was live. A fill of fewer shares than are still open leaves the rest of
+ * the order open, for more fills until it is full, expires or is
+ * cancelled. A note that comes with it is stored with the order.
  */
 export async function recordFill(
   db: FundDb,
@@ -284,6 +381,7 @@ export async function recordFill(
     price,
     fee,
     filledOn,
+    note,
     language = "zh",
     now = new Date(),
   }: RecordFillInput,
@@ -296,7 +394,7 @@ export async function recordFill(
       await tx.select().from(orders).where(eq(orders.id, orderId)).for("update")
     ).at(0);
     if (!order) throw new DeskError(404, NO_SUCH_ORDER);
-    await checkFill(tx, order, values, { today });
+    const units = await checkFill(tx, order, values, { today });
 
     const [fill] = await tx
       .insert(fills)
@@ -307,14 +405,19 @@ export async function recordFill(
         ...values,
       })
       .returning({ id: fills.id });
-    await markFilled(tx, order, values, { language, now });
+    await settleOrder(tx, order, { now });
+    if (note !== undefined && note.trim() !== "") {
+      await tx
+        .insert(orderNotes)
+        .values({ orderId, body: note.trim(), createdAt: now });
+    }
     await tx.insert(journalEntries).values({
       meetingId: null,
       symbol: order.symbol,
       kind: "filled",
       orderId,
       entryKey: entryKey.fill(fill.id),
-      ...fillLine(language, order, values),
+      ...fillLine(language, order, units, values),
     });
     await checkBook(tx);
     await rewriteBookLines(tx, { language, today });

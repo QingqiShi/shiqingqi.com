@@ -4,13 +4,13 @@ import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
 import { releaseFeedSchema } from "#src/research/release-feeds.ts";
 import { ResearchError } from "#src/research/research-error.ts";
 import { researchToolNamed } from "#src/research/research-tools.ts";
-import type { ResearchContext, UniverseStock } from "#src/research/types.ts";
+import type { ResearchContext } from "#src/research/types.ts";
 import type { PlatformAnswer } from "./platform-client.ts";
 
 /** What `get_data` reaches the platform with: `PlatformClient` or a test's stand-in. */
 export interface PlatformCaller {
   call: (
-    tool: "get_bars" | "get_dividends" | "refresh_data" | "get_universe",
+    tool: "get_bars" | "get_dividends" | "refresh_data",
     input: unknown,
     seatId: string,
   ) => Promise<PlatformAnswer>;
@@ -30,7 +30,6 @@ export const DATA_FIELDS = {
   from: text.optional(),
   to: text.optional(),
   refresh: z.boolean().optional(),
-  sector: text.optional(),
   fields: texts.optional(),
   source: text.optional(),
   month: text.optional(),
@@ -179,22 +178,6 @@ function platformBody(answer: PlatformAnswer): unknown {
 
 const objectBody = z.record(z.string(), z.unknown());
 
-const universeBody = z.object({
-  stocks: z.array(
-    z.object({ symbol: z.string(), sector: z.string().nullable() }),
-  ),
-});
-
-/** The stocks of the universe in force, as the platform's `get_universe` gives them. */
-export async function universeInForce(
-  platform: PlatformCaller,
-  seatId: string,
-): Promise<readonly UniverseStock[]> {
-  return universeBody.parse(
-    platformBody(await platform.call("get_universe", {}, seatId)),
-  ).stocks;
-}
-
 const prices: DataSet = {
   about:
     "daily price bars with dividends and stock splits, unadjusted (as traded on each date).",
@@ -260,8 +243,8 @@ export const DATA_SETS: Record<DataSetName, DataSet> = {
   quotes: research(
     "get_market_overview",
     "a once-a-day snapshot of price, valuation, 52-week range and volume for the S&P 500, or for any symbols you name.",
-    "sector, symbols and fields are optional filters. fields takes the data provider's own field names, such as regularMarketPrice, forwardPE, fiftyTwoWeekHigh, marketCap and dividendYield; without it you get a default set, and the result lists every field available. It has no cash-flow, debt or margin figures: those are in financials.",
-    ["sector", "symbols", "fields", "refresh"],
+    "symbols and fields are optional filters. fields takes the data provider's own field names, such as regularMarketPrice, forwardPE, fiftyTwoWeekHigh, marketCap and dividendYield; without it you get a default set, and the result lists every field available. It has no cash-flow, debt or margin figures: those are in financials.",
+    ["symbols", "fields", "refresh"],
     undefined,
     YAHOO,
   ),

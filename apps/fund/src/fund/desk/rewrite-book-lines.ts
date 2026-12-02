@@ -4,7 +4,6 @@ import {
   cashEntries,
   confirmedSplits,
   journalEntries,
-  spinOffs,
 } from "../fund-schema.ts";
 import type { ReportLanguage } from "../journal/say-in.ts";
 import { addDays } from "../ledger/add-days.ts";
@@ -15,9 +14,14 @@ import { roundCents } from "../ledger/round-cents.ts";
 import { sharesHeldAtOpen } from "../ledger/waiting-dividends.ts";
 import { getSplits } from "../market/get-splits.ts";
 import { entryKey } from "./entry-key.ts";
-import { dividendLine } from "./record-dividend.ts";
+import { dividendData, dividendLine } from "./record-dividend.ts";
 import { spinOffLine } from "./record-spin-off.ts";
-import { splitCashKey, splitLine } from "./record-split.ts";
+import {
+  dataOfSplit,
+  sameRatio,
+  splitCashKey,
+  splitLine,
+} from "./record-split.ts";
 
 /**
  * Writes again, from the current book, the journal lines of every recorded
@@ -73,10 +77,8 @@ export async function rewriteBookLines(
     for (const row of dividendRows) {
       const { symbol, exDate } = row;
       if (symbol === null || exDate === null) continue;
-      const perShare = basis.dividends.find(
-        (dividend) => dividend.symbol === symbol && dividend.exDate === exDate,
-      )?.amount;
-      if (perShare === undefined) continue;
+      const shares = sharesHeldAtOpen(basis.holdings, symbol, exDate);
+      if (shares <= 0) continue;
       const tax = row.taxWithheldUsd ?? 0;
       const line = dividendLine(
         language,
@@ -87,7 +89,7 @@ export async function rewriteBookLines(
           tax,
           receivedOn: row.date,
         },
-        { shares: sharesHeldAtOpen(basis.holdings, symbol, exDate), perShare },
+        { shares, data: dividendData(basis, { symbol, exDate, today }) },
       );
       await rewrite(entryKey.dividend(symbol, exDate), line);
       await setNote(row, line.note);
@@ -135,6 +137,17 @@ export async function rewriteBookLines(
           after: outcome?.sharesAfter ?? 0,
           fraction: outcome?.fractionalShares ?? 0,
         },
+        notAtBroker || sameRatio(answer, data)
+          ? undefined
+          : dataOfSplit(dataSplits, {
+              symbol,
+              date,
+              answered: new Set(
+                answers
+                  .filter((other) => other.symbol === symbol)
+                  .map((other) => other.date),
+              ),
+            }),
       );
       await rewrite(entryKey.split(symbol, date), line);
       const cash = cashRows.find(
@@ -144,7 +157,7 @@ export async function rewriteBookLines(
     }
   }
 
-  for (const spinOff of await tx.select().from(spinOffs)) {
+  for (const spinOff of ledger.spinOffs) {
     await rewrite(
       entryKey.spinOff(spinOff.parentSymbol, spinOff.date, spinOff.newSymbol),
       spinOffLine(

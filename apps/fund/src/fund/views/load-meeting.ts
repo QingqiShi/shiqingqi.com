@@ -6,6 +6,12 @@ import { orderNow } from "../orders/status-now.ts";
 import { PlatformError } from "../platform-error.ts";
 import { readRecord } from "../record/read-record.ts";
 import { unsolvedAtEnd } from "../record/unsolved-at-end.ts";
+import {
+  loadOrderExtras,
+  orderInUnitsNow,
+  type DeskNote,
+  type OrderExtras,
+} from "../trading/get-orders.ts";
 import type { Meeting, Order, RecordEntry } from "../types.ts";
 import { marketToday } from "./market-today.ts";
 
@@ -26,7 +32,24 @@ export type MeetingOrder = Pick<
   | "signoffNote"
   | "statusNote"
   | "cancelReason"
->;
+> & {
+  /** The shares recorded as filled. */
+  filled: number;
+  /** The owner's notes on the order, oldest first. */
+  notes: OrderNoteView[];
+};
+
+/** A note that the owner left on an order, as a page shows it. */
+export interface OrderNoteView {
+  body: string;
+  /** An ISO instant. */
+  at: string;
+}
+
+/** The notes of an order as a page shows them. */
+export function noteViews(notes: readonly DeskNote[] = []): OrderNoteView[] {
+  return notes.map((note) => ({ body: note.note, at: note.at.toISOString() }));
+}
 
 export interface MeetingView {
   meeting: Pick<Meeting, "id" | "date" | "status" | "minutes" | "openedAt">;
@@ -44,8 +67,12 @@ export interface MeetingView {
   cancelled: MeetingOrder[];
 }
 
-export function meetingOrder(order: Order): MeetingOrder {
+/** An order as the pages show it, in the share units of now (`orderInUnitsNow`). */
+export function meetingOrder(stored: Order, extras: OrderExtras): MeetingOrder {
+  const order = orderInUnitsNow(stored, extras);
   return {
+    filled: order.filledQuantity,
+    notes: noteViews(extras.notesOf.get(order.id)),
     id: order.id,
     side: order.side,
     quantity: order.quantity,
@@ -89,6 +116,10 @@ export async function loadMeeting(
         )
         .orderBy(asc(orders.createdAt)),
     ]);
+    const extras = await loadOrderExtras(
+      db,
+      [...own, ...cancelled].map((order) => order.id),
+    );
     const unsolvedIds = unsolvedAtEnd(entries).map((seat) => seat.seatId);
     const pmCouldNotWork =
       unsolvedIds.length > 0 &&
@@ -115,8 +146,8 @@ export async function loadMeeting(
         toEveryone: line.toEveryone,
         body: line.body,
       })),
-      orders: own.map((order) => meetingOrder(orderNow(order, today))),
-      cancelled: cancelled.map(meetingOrder),
+      orders: own.map((order) => meetingOrder(orderNow(order, today), extras)),
+      cancelled: cancelled.map((order) => meetingOrder(order, extras)),
     };
   } catch (error) {
     if (error instanceof PlatformError) return null;

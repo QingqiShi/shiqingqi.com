@@ -92,8 +92,8 @@ function HardRules() {
       <ListRow
         wrap
         detail={t({
-          en: "A buy that the cash cannot pay for, commission included, with every other buy proposed or working, is refused.",
-          zh: "现金不够支付这笔买单及其手续费（连同其他已提议或挂着的买单）时，买单会被拒绝。",
+          en: "A buy that the cash cannot pay for, commission included, with what has not filled of every other buy proposed or working, is refused, when it is proposed and again when the risk officer approves it.",
+          zh: "现金不够支付这笔买单及其手续费（连同其他已提议或挂着的买单中尚未成交的部分）时，买单会被拒绝；提议时检查一次，风控批准时再检查一次。",
         })}
       >
         {t({ en: "No leverage", zh: "不加杠杆" })}
@@ -131,8 +131,8 @@ function HardRules() {
       <ListRow
         wrap
         detail={t({
-          en: "The next meeting still runs, and the portfolio manager decides whether to keep the order or cancel it.",
-          zh: "下次会议照常开，由基金经理决定继续挂单还是撤单。",
+          en: "The platform never records a result you did not enter. An order stays open until it fills, its last day passes or the portfolio manager cancels it; a part fill leaves the rest open.",
+          zh: "平台不会替你记录你没有录入的结果。订单一直挂着，直到成交、过了最后一天或被基金经理撤单；部分成交后，其余部分继续挂着。",
         })}
       >
         {t({
@@ -141,15 +141,6 @@ function HardRules() {
         })}
       </ListRow>
       <ListRow wrap>{t({ en: "Whole shares only", zh: "只买整数股" })}</ListRow>
-      <ListRow
-        wrap
-        detail={t({
-          en: "Before a buy, an analyst who does not cover the company must argue against it.",
-          zh: "买入之前，必须有一位不负责这家公司的分析师唱反调。",
-        })}
-      >
-        {t({ en: "A case against every buy", zh: "每笔买入都要有反方意见" })}
-      </ListRow>
       <ListRow
         wrap
         detail={t({
@@ -202,8 +193,8 @@ export default async function Page({
         look="heading"
         title={t({ en: "Risk policy", zh: "风险政策" })}
         description={t({
-          en: "Written by the risk officer, who is independent of the portfolio manager: limits such as how much one stock or one sector may take. It is checked at every meeting.",
-          zh: "由独立于基金经理的风控官制定，例如单只股票、单个行业最多占多少。每次开会都会检验。",
+          en: "Written by the risk officer, who is independent of the portfolio manager: limits such as how much one stock or one sector may take. It is checked in every session.",
+          zh: "由独立于基金经理的风控官制定，例如单只股票、单个行业最多占多少。每次工作都会检验。",
         })}
       >
         {policy === null ? (
@@ -211,8 +202,8 @@ export default async function Page({
             icon={<ShieldCheckIcon weight="bold" />}
             title={t({ en: "No risk policy yet", zh: "还没有风险政策" })}
             description={t({
-              en: "The risk officer writes it at the first meeting. Every later version is kept.",
-              zh: "风控官会在第一次会议时写下它。之后的每一版都会留在这里。",
+              en: "The risk officer writes it. Every version is kept.",
+              zh: "由风控官撰写。每一版都会留在这里。",
             })}
           />
         ) : (

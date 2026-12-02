@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { readNextDevEnv } from "@tuja/dev-tools/read-next-dev-env";
+import { z } from "zod";
 import { LOCAL_RUNNER_SECRET_FILE } from "#src/db/dev/local-runner-secret.ts";
 import { RUNNER_HEADERS } from "#src/fund/runner/runner-headers.ts";
 import type { RunnerToolName } from "#src/fund/runner/runner-tool-inputs.ts";
@@ -194,11 +195,25 @@ export class PlatformClient {
     seatId: string,
   ): Promise<unknown> {
     const answer = await this.call(tool, input, seatId);
-    if (!answer.ok) {
-      throw new Error(
-        `${tool} failed with ${String(answer.status)}: ${JSON.stringify(answer.body).slice(0, 500)}`,
-      );
-    }
+    if (!answer.ok) throw new PlatformRefusal(tool, answer.status, answer.body);
     return answer.body;
+  }
+}
+
+const refusalSchema = z.object({ error: z.object({ code: z.string() }) });
+
+export class PlatformRefusal extends Error {
+  readonly tool: RunnerToolName;
+  readonly status: number;
+  /** The platform's code for the refusal, when it gave one. */
+  readonly code: string | undefined;
+
+  constructor(tool: RunnerToolName, status: number, body: unknown) {
+    super(
+      `${tool} failed with ${String(status)}: ${JSON.stringify(body).slice(0, 500)}`,
+    );
+    this.tool = tool;
+    this.status = status;
+    this.code = refusalSchema.safeParse(body).data?.error.code;
   }
 }

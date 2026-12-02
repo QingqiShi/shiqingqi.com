@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { EntryEdit } from "../views/load-book-edits.ts";
 import { DividendForm } from "./dividend-card.tsx";
 import { FillSheet } from "./fill-sheet.tsx";
+import { OwnSplitForm } from "./own-split-form.tsx";
 import { SpinOffForm } from "./spin-off-form.tsx";
 import { SplitForm } from "./split-card.tsx";
 
@@ -61,6 +62,20 @@ function EditSheet({
         </Sheet>
       );
     }
+    case "ownSplit":
+      return (
+        <Sheet
+          isOpen={isOpen}
+          onClose={onClose}
+          closeLabel={closeLabel}
+          title={(edit.split.numerator < edit.split.denominator
+            ? t({ en: "{symbol} reverse split", zh: "{symbol} 合股" })
+            : t({ en: "{symbol} split", zh: "{symbol} 拆股" })
+          ).replace("{symbol}", edit.split.symbol)}
+        >
+          <OwnSplitForm edit={edit.split} onClose={onClose} />
+        </Sheet>
+      );
     case "spinOff":
       return (
         <Sheet
@@ -77,8 +92,9 @@ function EditSheet({
 
 /**
  * A quiet way for the owner to change an entry recorded on the site: a
- * button that opens the form of its kind with what was recorded. On a
- * "not filled" or an expiry it opens the fill form of that order.
+ * button that opens the form of its kind with what was recorded. On an
+ * expiry it opens the fill form of that order, for a fill made before the
+ * end.
  */
 export function EditButton({ edit }: { edit: EntryEdit }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -94,7 +110,9 @@ export function EditButton({ edit }: { edit: EntryEdit }) {
           setIsOpen(true);
         }}
       >
-        {t({ en: "Edit", zh: "改" })}
+        {edit.kind === "lateFill"
+          ? t({ en: "Record a fill", zh: "录入成交" })
+          : t({ en: "Edit", zh: "改" })}
       </Button>
       {edit.kind === "fill" ? (
         <FillSheet

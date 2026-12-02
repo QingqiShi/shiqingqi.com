@@ -13,6 +13,13 @@ const bodySchema = z.object({
   cashUsd: z.number().nonnegative(),
   /** True when the broker shows no split. */
   notAtBroker: z.boolean().optional(),
+  /** The owner's ratio, new shares for old, for a split the owner enters. */
+  ratio: z
+    .object({
+      numerator: z.number().int().positive(),
+      denominator: z.number().int().positive(),
+    })
+    .optional(),
 });
 
 /** The owner changes the answer about a split. */

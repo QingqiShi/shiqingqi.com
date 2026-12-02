@@ -3,6 +3,7 @@ import {
   PLAYBOOK_PATH,
   privateOwner,
 } from "#src/fund/files/check-file-path.ts";
+import { type ReportLanguage, sayIn } from "#src/fund/journal/say-in.ts";
 import { addSessions } from "#src/fund/market/add-sessions.ts";
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
 import { isSession } from "#src/fund/market/is-session.ts";
@@ -16,7 +17,12 @@ import {
 import type { OperationsLog } from "./operations-log.ts";
 import type { PlatformClient } from "./platform-client.ts";
 import type { Records } from "./records.ts";
-import { earlierToday, resumeLine, seatResumeLine } from "./resume-line.ts";
+import {
+  earlierToday,
+  resumeLine,
+  seatResumeLine,
+  earlierWork,
+} from "./resume-line.ts";
 import type { Roster, TeamSeat } from "./roster.ts";
 import { makeSeatFolders, type TeamFolders } from "./team-folders.ts";
 import { timelineLines } from "./timeline.ts";
@@ -80,6 +86,8 @@ export interface MeetingDeps {
   /** What this run did, for `records/operations/<key>.json`. */
   operations: OperationsLog;
   log: (line: string) => void;
+  /** The language of what the runner writes on the record. */
+  language: ReportLanguage;
 }
 
 const filesSchema = z.object({
@@ -103,14 +111,6 @@ const openedSchema = z.object({
       gbpUsd: z.number().nullable(),
     })
     .nullable(),
-  unrecordedOrders: z.array(
-    z.object({
-      id: z.string(),
-      symbol: z.string(),
-      side: z.string(),
-      through: z.string(),
-    }),
-  ),
   restoredFiles: z
     .array(z.object({ path: z.string(), seat: z.string().nullable() }))
     .default([]),
@@ -308,6 +308,7 @@ const indexSchema = z.object({
     positions: z.array(z.unknown()),
     waitingSplits: z.array(z.unknown()),
     orders: z.array(z.object({ status: z.string() })),
+    notesFromTheTradingDeskSincePreviousSession: z.number(),
   }),
   reminders: z.object({ reminders: z.array(z.unknown()) }),
 });
@@ -322,6 +323,7 @@ export interface SessionIndex {
   waitingOrders: number;
   dueReminders: number;
   waitingSplits: number;
+  deskNotes: number;
 }
 
 /** Reads the index as the portfolio manager's `get_status` and `get_reminders` answer now. */
@@ -345,6 +347,7 @@ export async function loadIndex(
     waitingOrders: count("proposed"),
     dueReminders: reminders.reminders.length,
     waitingSplits: status.waitingSplits.length,
+    deskNotes: status.notesFromTheTradingDeskSincePreviousSession,
   };
 }
 
@@ -383,6 +386,10 @@ export function indexLines(index: SessionIndex): string[] {
     ...counted(
       index.waitingSplits,
       `Splits not yet applied to the holdings: ${String(index.waitingSplits)} (get_status).`,
+    ),
+    ...counted(
+      index.deskNotes,
+      `Notes from the trading desk: ${String(index.deskNotes)} (get_orders).`,
     ),
   ];
 }
@@ -462,11 +469,15 @@ export async function runMeeting(
       opened.meeting.id,
     );
     await seats.open();
+    const workOf = (seat: TeamSeat) =>
+      opened.resumed
+        ? earlierWork(platform, opened.meeting.id, seat, roster)
+        : Promise.resolve(undefined);
     const noteOnFirstTurn = (seat: TeamSeat) => {
       let noted = false;
-      seats.beforeTurn(seat.id, () => {
-        if (noted) return Promise.resolve();
-        noted = true;
+      seats.beforeTurn(seat.id, async () => {
+        if (noted) return;
+        const work = await workOf(seat);
         seats.noteFor(
           seat.id,
           paragraphs(
@@ -482,9 +493,10 @@ export async function runMeeting(
                   ),
                 ]
               : []),
+            work,
           ),
         );
-        return Promise.resolve();
+        noted = true;
       });
     };
     seats.onHire(noteOnFirstTurn);
@@ -510,6 +522,7 @@ export async function runMeeting(
               ),
             ]
           : []),
+        await workOf(pm),
       ),
     );
     seats.begin(pm.id);
@@ -540,13 +553,13 @@ export async function runMeeting(
  * records again, as far as the platform answers.
  */
 export async function interruptMeeting(
-  deps: Pick<MeetingDeps, "platform" | "records" | "log"> &
+  deps: Pick<MeetingDeps, "platform" | "records" | "log" | "language"> &
     Partial<Pick<MeetingDeps, "operations">>,
   pmId: string,
   error: unknown,
   unsolved: readonly { seatId: string; reason: string }[] = [],
 ): Promise<void> {
-  const { platform, records, operations, log } = deps;
+  const { platform, records, operations, log, language } = deps;
   if (platform.meetingId === undefined) return;
   // The run ends: a wait for the platform would keep it from ending.
   platform.stopWaiting();
@@ -557,8 +570,11 @@ export async function interruptMeeting(
       {
         note:
           error instanceof PmDownError
-            ? pmDownNote(error.reason)
-            : `This session's work was interrupted (${name}).`,
+            ? pmDownNote(error.reason, language)
+            : sayIn(language)(
+                `This session's work was interrupted (${name}).`,
+                `这段工作被打断了（${name}）。`,
+              ),
         unsolved,
       },
       pmId,

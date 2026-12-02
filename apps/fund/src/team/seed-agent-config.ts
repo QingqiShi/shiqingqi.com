@@ -32,16 +32,29 @@ const NEUTRAL_FIELDS = [
   "claudeCodeTrialDurationDays",
 ] as const;
 
-function readOwnerAccount(): z.infer<typeof ownerAccountSchema> {
-  const file = path.join(homedir(), ".claude.json");
-  const parsed = z
-    .object({ oauthAccount: ownerAccountSchema })
-    .safeParse(JSON.parse(readFileSync(file, "utf8")));
-  if (!parsed.success) {
-    throw new Error(
-      "The subscription login's account settings lack a field the runner needs. Sign in to Claude Code again, then rerun.",
+/** The subscription login's account settings cannot be read, or lack a field the runner needs. */
+export class AccountSettingsError extends Error {
+  constructor() {
+    super(
+      "The subscription login's account settings cannot be read or lack a field the runner needs. Sign in to Claude Code again, then rerun.",
     );
   }
+}
+
+function readOwnerAccount(): z.infer<typeof ownerAccountSchema> {
+  const file = path.join(homedir(), ".claude.json");
+  // A parse error quotes the file, which holds the email address: the
+  // error says only that the settings cannot be read.
+  let settings: unknown;
+  try {
+    settings = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    throw new AccountSettingsError();
+  }
+  const parsed = z
+    .object({ oauthAccount: ownerAccountSchema })
+    .safeParse(settings);
+  if (!parsed.success) throw new AccountSettingsError();
   return parsed.data.oauthAccount;
 }
 

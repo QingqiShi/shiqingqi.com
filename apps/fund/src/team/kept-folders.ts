@@ -138,7 +138,7 @@ export class KeptFolders implements FolderSync {
 
   /**
    * Keeps the seat's own folder, from the next `open`. Each seat on the
-   * team joins before the open; a seat that was let go during the day
+   * team joins before `open`; a seat that was let go during the session
    * stays, because a turn of it may still be running.
    */
   join(seat: SandboxSeat): void {

@@ -1,4 +1,6 @@
+import { z } from "zod";
 import type { cutOffMeeting } from "./cut-off-meeting.ts";
+import type { PlatformClient } from "./platform-client.ts";
 import type { Roster, TeamSeat } from "./roster.ts";
 import {
   hears,
@@ -80,4 +82,86 @@ export function resumeLine(
       ? []
       : [`The ${holder.name} had the floor and had not yet spoken.`]),
   ].join(" ");
+}
+
+const workOrderSchema = z.object({
+  id: z.string(),
+  symbol: z.string(),
+  side: z.enum(["buy", "sell"]),
+  quantity: z.number(),
+  limitPrice: z.number(),
+  status: z.string(),
+});
+
+/** What `session_work` gives: what the book shows that a seat did in the session. */
+export const sessionWorkSchema = z.object({
+  proposed: z.array(workOrderSchema),
+  cancelled: z.array(workOrderSchema),
+  signedOff: z.array(
+    workOrderSchema.extend({ verdict: z.enum(["approve", "veto"]) }),
+  ),
+  remindersSet: z.array(
+    z.object({
+      id: z.string(),
+      seat: z.string(),
+      dueOn: z.string(),
+      body: z.string(),
+      status: z.enum(["pending", "cancelled"]),
+    }),
+  ),
+  remindersCancelled: z.array(z.string()),
+});
+
+export const WORK_HEADING =
+  "What the fund's records show you did earlier in this session:";
+
+/**
+ * What the book shows that the seat did before the interruption: the
+ * orders it proposed, cancelled from earlier sessions and signed off,
+ * with their status now, and the
+ * reminders it set and cancelled. Undefined when it did none of these.
+ */
+export function sessionWorkNote(
+  work: z.infer<typeof sessionWorkSchema>,
+  roster: Roster,
+): string | undefined {
+  const terms = (order: z.infer<typeof workOrderSchema>) =>
+    `${order.side} ${String(order.quantity)} ${order.symbol} at a limit of $${String(order.limitPrice)} (${order.id})`;
+  const lines = [
+    ...work.proposed.map(
+      (order) =>
+        `- You proposed: ${terms(order)}; status now: ${order.status}.`,
+    ),
+    ...work.cancelled.map(
+      (order) =>
+        `- You cancelled, from an earlier session: ${terms(order)}; status now: ${order.status}.`,
+    ),
+    ...work.signedOff.map(
+      (order) =>
+        `- You ${order.verdict === "approve" ? "approved" : "vetoed"}: ${terms(order)}; status now: ${order.status}.`,
+    ),
+    ...work.remindersSet.map(
+      (reminder) =>
+        `- You set a reminder for the ${roster.nameOf(reminder.seat)}, due ${reminder.dueOn} (${reminder.id}${reminder.status === "cancelled" ? ", cancelled since" : ""}): ${reminder.body}`,
+    ),
+    ...work.remindersCancelled.map(
+      (body) => `- You cancelled a reminder: ${body}`,
+    ),
+  ];
+  return lines.length === 0 ? undefined : [WORK_HEADING, ...lines].join("\n");
+}
+
+/** `sessionWorkNote` of the seat, read from the platform. */
+export async function earlierWork(
+  platform: Pick<PlatformClient, "must">,
+  meetingId: string,
+  seat: TeamSeat,
+  roster: Roster,
+): Promise<string | undefined> {
+  return sessionWorkNote(
+    sessionWorkSchema.parse(
+      await platform.must("session_work", { meetingId }, seat.id),
+    ),
+    roster,
+  );
 }
