@@ -44,7 +44,7 @@
     "@tuja/server-db": "workspace:*",
     "@tuja/server-email": "workspace:*",
     "@tuja/ui": "workspace:*",
-    "@vercel/functions": "^3.11.4",
+    "@vercel/functions": "^3.12.0",
     "ai": "^7.0.183",
     "drizzle-orm": "^0.45.4",
     "esm-env": "catalog:",
