@@ -414,7 +414,7 @@ export class Room {
   speak(seat: TeamSeat): SeatTool {
     return tool(
       "speak",
-      "Speaks to the whole team at a meeting, once the portfolio manager has given you the floor. Everyone hears what you say at once, and the floor then returns to the portfolio manager. At a meeting, only what you say through this tool is heard; nothing else you write is shown to anyone.",
+      "Speaks to the whole team at a meeting, once the portfolio manager has given you the floor. Everyone hears what you say at once, and the floor then returns to the portfolio manager. At a meeting, only what you say through this tool is heard.",
       { message: z.string().min(1) },
       async ({ message }) => {
         const floor = this.#floor;

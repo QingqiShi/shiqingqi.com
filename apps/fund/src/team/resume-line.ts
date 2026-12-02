@@ -58,6 +58,11 @@ export function earlierToday(
       return line.toSeats.map((id) => `You let ${nameOf(id)} go: ${line.body}`);
     }
     if (isSpeech(line)) return [`You at a meeting: ${line.body}`];
+    if (line.kind === "report") {
+      return [
+        `You at the end of a turn, as your report to ${listOf(line.toSeats.map(nameOf))}: ${line.body}`,
+      ];
+    }
     return line.kind === "note"
       ? [`You at the end of a turn: ${line.body}`]
       : [];

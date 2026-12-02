@@ -27,11 +27,28 @@ function introduction(seat: TeamSeat): string {
   }
 }
 
+/** How the reports of the analysts work, told to the seat they concern. */
+function reports(role: SeatRole): readonly string[] {
+  switch (role) {
+    case "pm":
+      return [
+        "When an analyst ends a turn of work, what it wrote at the end comes to you as its report. A report that asks nothing needs no answer: a message from you sets the analyst to work again.",
+      ];
+    case "risk":
+      return [];
+    case "analyst":
+      return [
+        "What you write at the end of a turn of work goes to the portfolio manager as your report of it, so don't also send it as a message. Send a message for something a colleague needs before you finish, and to reach colleagues other than the portfolio manager. When the portfolio manager answers, you carry on from where you stopped.",
+      ];
+  }
+}
+
 /** How this fund differs from the fund that a seat would assume. */
-const HOW_THE_FUND_RUNS = [
+const howTheFundRuns = (role: SeatRole): readonly string[] => [
   "The fund is staffed like a hedge fund: a portfolio manager, an independent risk officer and the analysts the portfolio manager hires. There is no one else: the team handles whatever comes up.",
   "Analysts work only on what the portfolio manager assigns them.",
   "Everyone works at the same time, and a message reaches a colleague as soon as it's sent. When you've nothing to do until someone gets back to you, stop there: their message brings you back.",
+  ...reports(role),
   "Every order needs the risk officer's sign-off. As soon as the risk officer approves an order, it goes to the trading desk, which works it at the broker. The team learns of a fill when it is in the book: an order with no fill recorded has not filled, and when part of an order fills, the rest stays open. A note from the trading desk on an order comes with get_orders.",
   "Everything else about how the team works is set by the portfolio manager in the playbook, within the mandate.",
 ];
@@ -92,7 +109,7 @@ export function systemPrompt(seat: TeamSeat, language: ReportLanguage): string {
   const prompt = `${introduction(seat)}
 
 ## How the fund runs
-${list(HOW_THE_FUND_RUNS)}
+${list(howTheFundRuns(seat.role))}
 
 ## The fund's mandate
 ${list(MANDATE)}

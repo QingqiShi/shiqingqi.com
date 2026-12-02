@@ -37,7 +37,8 @@ import {
 import { dismissedAnswer, hiredAnswer, joinedLine } from "./staffing.ts";
 import { REPO_DIR, teamFolders } from "./team-folders.ts";
 import { Team } from "./team.ts";
-import { MEANWHILE } from "./turn-messages.ts";
+import { atWorkName, MEANWHILE } from "./turn-messages.ts";
+import { reportLine } from "./unheard.ts";
 import { failureReason, RETRY_LINE } from "./with-retries.ts";
 
 /** What no seat may see: the owner, the repository, the site, any address, and anyone outside the team. */
@@ -189,6 +190,8 @@ const MESSAGES = [
   ]),
   FLOOR_LINE,
   MEANWHILE,
+  reportLine(hire.name, "Done."),
+  atWorkName({ name: hire.name, sent: false, reported: true }),
   MEETING_ENDED,
   handsLine(SEATS.map((seat) => seat.name)),
   ...SEATS.map(didNotSpeak),

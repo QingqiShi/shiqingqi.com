@@ -3,6 +3,9 @@ import type { SeatTool, Turn } from "./types.ts";
 /** The tools that only show that a seat wants to speak: calling them is still listening. */
 const HAND_TOOLS = new Set(["raise_hand", "lower_hand"]);
 
+/** The tools of the meeting: calling only these is no work of the seat's own. */
+const MEETING_TOOLS = new Set(["speak", ...HAND_TOOLS]);
+
 /** The tool calls of the program that run now, by seat. */
 export class RunningToolCalls {
   readonly #calls = new Map<string, Set<Promise<unknown>>>();
@@ -37,6 +40,8 @@ export interface WrapDeps {
   called: (name: string) => void;
   /** The turn has gone off to work: the room's moment to react is over for it. */
   calledWork: (turn: Turn | undefined) => void;
+  /** The turn called a tool other than the meeting's. */
+  worked: (turn: Turn | undefined) => void;
   /** The answer with what the seat was not shown yet under `Meanwhile:`. */
   meanwhile: <T extends { content: unknown[] }>(
     turn: Turn,
@@ -62,6 +67,7 @@ export function wrapTool(
       const attempt = turn?.failedAttempts;
       deps.called(given.name);
       if (!hand) deps.calledWork(turn);
+      if (!MEETING_TOOLS.has(given.name)) deps.worked(turn);
       try {
         const result = await deps.calls.track(
           seatId,

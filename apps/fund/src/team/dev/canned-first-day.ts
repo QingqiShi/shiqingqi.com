@@ -73,6 +73,7 @@ export function cannedFirstDay({
   async function chair(
     prompt: string,
     tool: CannedTool,
+    pollFor: (...marks: string[]) => Promise<void>,
   ): Promise<string | undefined> {
     const { run } = now();
     const opening = prompt.includes(playbookLine(folders.files));
@@ -132,9 +133,17 @@ export function cannedFirstDay({
       await tool("bash", {
         command: writeMinutes(date, "[canned] a draft of the minutes"),
       });
+      await pollFor(
+        "[report-health-d1]",
+        "[report-tech-d1]",
+        "[report-fin-d1]",
+        "[report-energy-d1]",
+        "[report-util-d1]",
+      );
       return "[note-pm-d1-1] Everyone has work.";
     }
     if (prompt.includes("[msg-cons-pm]")) {
+      await pollFor("[report-cons-d1]");
       await tool("bash", { command: writeMinutes(date) });
       return "[note-pm-d1-mail] Noted; the minutes are written.";
     }
@@ -156,7 +165,7 @@ export function cannedFirstDay({
     if (now().run === RUN.day1Cut) {
       if (id === ideaAnalyst.id && seen("[msg-pm-tech-d1a]")) {
         await keep();
-        return "[note-tech-d1a] Started on technology.";
+        return "[report-tech-d1a] Started on technology.";
       }
       if (id === otherAnalyst.id && seen("[msg-pm-health-d1]")) {
         await until(
@@ -172,32 +181,34 @@ export function cannedFirstDay({
     if (id === otherAnalyst.id && seen("[msg-pm-health-d1]")) {
       answers.set("health-d1-resume", call.prompt);
       await keep();
-      return "[note-health-d1] Started on health care.";
+      // Its report comes after the chair's hires, whose answers the checks compare whole.
+      await until(() => answers.has("hire-refused"), "the chair's hires");
+      return "[report-health-d1] Started on health care.";
     }
     if (id === ideaAnalyst.id && seen("[msg-pm-tech-d1]")) {
       answers.set("tech-d1-resume", call.prompt);
       await keep();
-      return "[note-tech-d1] Nothing new since this morning.";
+      return "[report-tech-d1] Nothing new since this morning.";
     }
     if (id === consumer.id && seen("[msg-pm-cons-d1]")) {
       await until(() => !running(pm.id), "the chair's turn ends");
       await keep();
       await send(tool, pm.id, "[msg-cons-pm] No change.");
-      return "[note-cons-d1] No change.";
+      return "[report-cons-d1] No change.";
     }
     if (id === againstAnalyst.id && seen("[msg-pm-fin-d1]")) {
       await keep();
-      return "[note-fin-d1] Started on the banks.";
+      return "[report-fin-d1] Started on the banks.";
     }
     if (id === reminded.id && seen("[msg-pm-energy]")) {
       await keep();
-      return "[note-energy-d1] The refiners look fine.";
+      return "[report-energy-d1] The refiners look fine.";
     }
     if (id === leaver.id && seen("[msg-pm-util-d1]")) {
       answers.set("leaver-d1-first", call.prompt);
       await tool("bash", { command: writeCommand(leaverFile, leaverText) });
       await keep();
-      return "[note-util-d1] My notes are in my folder.";
+      return "[report-util-d1] My notes are in my folder.";
     }
     throw new Error(`No canned turn for ${id} on the first day.`);
   }

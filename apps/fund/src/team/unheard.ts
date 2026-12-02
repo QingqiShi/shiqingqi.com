@@ -6,10 +6,16 @@ export const EVERYONE = "everyone";
 
 /**
  * The kinds of what the seats put in the record: `said` to the whole table
- * at a meeting, a `message` to colleagues, a seat's working `note`, and a
- * hand raised (`hand`) or lowered (`hand_down`).
+ * at a meeting, a `message` to colleagues, an analyst's `report` to the
+ * portfolio manager (what it wrote at the end of a turn of work), a seat's
+ * working `note` (what any other turn wrote at its end), and a hand raised
+ * (`hand`) or lowered (`hand_down`).
  */
-export type SpokenKind = "said" | "message" | "note" | "hand" | "hand_down";
+export type SpokenKind =
+  "said" | "message" | "report" | "note" | "hand" | "hand_down";
+
+/** What reaches only its addressees: messages and reports. */
+const ADDRESSED = new Set(["message", "report"]);
 
 /** What everyone hears: speech at the meeting, with the kinds of older records. */
 const SPEECH = new Set(["said", "statement", "reply"]);
@@ -32,17 +38,22 @@ export function isSpeech(line: Pick<RecordLine, "kind">): boolean {
   return SPEECH.has(line.kind);
 }
 
+/** True for a message or a report: an entry that reaches only its addressees. */
+export function isAddressed(line: Pick<RecordLine, "kind">): boolean {
+  return ADDRESSED.has(line.kind);
+}
+
 /**
- * True when `seatId` may hear the entry: a message only its addressees,
- * speech everyone, and nothing else anyone. A seat never hears its own
- * entries: it said them.
+ * True when `seatId` may hear the entry: a message or a report only its
+ * addressees, speech everyone, and nothing else anyone. A seat never hears
+ * its own entries: it said them.
  */
 export function hears(
   line: Pick<RecordLine, "seat" | "kind" | "toSeats">,
   seatId: string,
 ): boolean {
   if (line.seat === PLATFORM_SPEAKER || line.seat === seatId) return false;
-  if (line.kind === "message") return line.toSeats.includes(seatId);
+  if (isAddressed(line)) return line.toSeats.includes(seatId);
   return isSpeech(line);
 }
 
@@ -100,12 +111,18 @@ export function addressLine(
   return `${speaker} (to ${listOf(["you", ...others])}):`;
 }
 
-/** An entry as `hearer` gets it: a message with its address line, speech as it was said. */
+/** How the portfolio manager hears an analyst's report. */
+export function reportLine(analyst: string, body: string): string {
+  return `${analyst} (finished; report to you): ${body}`;
+}
+
+/** An entry as `hearer` gets it: a message with its address line, a report as such, speech as it was said. */
 function heardLine(
   line: RecordLine,
   hearer: string,
   nameOf: (seatId: string) => string,
 ): string {
+  if (line.kind === "report") return reportLine(nameOf(line.seat), line.body);
   if (line.kind !== "message") return spokenLine(line, nameOf);
   return `${addressLine(nameOf(line.seat), line, hearer, nameOf)} ${line.body}`;
 }
@@ -125,8 +142,9 @@ export function heardPart(
 }
 
 /**
- * Entries under their headings: `Messages for you:`, then `Said at the
- * meeting:` with the speech, which ends with `hands` when it is given.
+ * Entries under their headings: `Messages for you:` with the messages and
+ * reports, then `Said at the meeting:` with the speech, which ends with
+ * `hands` when it is given.
  */
 export function heardBlock({
   messages,
@@ -160,8 +178,8 @@ export function unheardBlock(
   if (lines.length === 0) return undefined;
   const text = (line: RecordLine) => heardLine(line, hearer, nameOf);
   return heardBlock({
-    messages: lines.filter((line) => line.kind === "message").map(text),
-    speech: lines.filter((line) => line.kind !== "message").map(text),
+    messages: lines.filter(isAddressed).map(text),
+    speech: lines.filter((line) => !isAddressed(line)).map(text),
   }).join("\n\n");
 }
 

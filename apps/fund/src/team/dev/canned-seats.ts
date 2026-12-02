@@ -173,8 +173,10 @@ export function cannedSeats({
         unfilledPlan: "[canned] try again next week",
         rationale: "[canned] a small first position",
       });
-    const pollFor = async (mark: string) => {
-      while (!turn.answers.some((answer) => answer.includes(mark))) {
+    // The chair works on until it has been shown every mark, so that the
+    // analysts' reports it waits for never start a turn of their own.
+    const pollFor = async (...marks: string[]) => {
+      while (!marks.every((mark) => textOf(turn).includes(mark))) {
         await tool("get_status", {});
       }
     };
@@ -184,7 +186,7 @@ export function cannedSeats({
       tool("send_message", { to: [to], message });
 
     if (day === 0) {
-      const wrote = await firstDay.chair(prompt, tool);
+      const wrote = await firstDay.chair(prompt, tool, pollFor);
       if (wrote !== undefined) return wrote;
     }
     if (day === 1) {
@@ -218,7 +220,12 @@ export function cannedSeats({
         await tool("bash", {
           command: writeMinutes(dates[0], unawareEdit),
         });
-        await pollFor("[msg-energy-pm]");
+        await pollFor(
+          "[msg-energy-pm]",
+          "[report-energy-d2]",
+          "[report-util-d2]",
+          "[report-ind-d2]",
+        );
         return "[note-pm-d2-1] A quiet day.";
       }
       if (wrapUp) {
@@ -300,6 +307,7 @@ export function cannedSeats({
         message: "[msg-pm-tech-2] Check the supply chain before we meet again.",
       });
       answers.set("pm-meeting-1", textOf(turn));
+      await pollFor("[report-health-2]");
       return "[note-pm-3] The first meeting is held.";
     }
     if (
@@ -309,6 +317,7 @@ export function cannedSeats({
     ) {
       await until(() => !running(risk.id), "the risk officer is idle");
       await order("MSFT", 100);
+      await pollFor("[report-tech-3]");
       return "[note-pm-4] MSFT goes to the risk officer.";
     }
     if (
@@ -365,7 +374,7 @@ export function cannedSeats({
           to: [pm.id],
           message: "[msg-energy-pm] The energy filings are checked.",
         });
-        return close("[note-energy-d2] The reminder is done.");
+        return close("[report-energy-d2] The reminder is done.");
       }
       if (id === leaver.id && seen(turn, "[msg-pm-util-d2]")) {
         await until(() => answers.has("dismissed-at"), "the dismissal");
@@ -375,11 +384,11 @@ export function cannedSeats({
             command: writeCommand(handoverFile, handoverText),
           }),
         );
-        return close("[note-util-d2] My handover notes are in my folder.");
+        return close("[report-util-d2] My handover notes are in my folder.");
       }
       if (id === industrials.id && seen(turn, "[msg-pm-ind-d2]")) {
         answers.set("ind-d2-first", call.prompt);
-        return close("[note-ind-d2] Started on freight.");
+        return close("[report-ind-d2] Started on freight.");
       }
       throw new Error(`No canned turn for ${id} on the second day.`);
     }
@@ -409,7 +418,7 @@ export function cannedSeats({
       }
       if (id === consumer.id && seen(turn, "[msg-pm-cons-2]")) {
         answers.set("consumer-second", call.prompt);
-        return close("[note-cons-1] The consumer names are checked.");
+        return close("[report-cons-1] The consumer names are checked.");
       }
       if (id === ideaAnalyst.id && seen(turn, "[msg-pm-tech]")) {
         await until(() => running(otherAnalyst.id), "the health analyst works");
@@ -419,7 +428,7 @@ export function cannedSeats({
           message: "[msg-tech-pm] NVDA, buy below 100.",
         });
         return close(
-          "[note-tech-1] The idea is worked up; the memo stays in my folder.",
+          "[report-tech-1] The idea is worked up; the memo stays in my folder.",
         );
       }
       if (id === otherAnalyst.id && seen(turn, "[msg-pm-health]")) {
@@ -476,7 +485,7 @@ export function cannedSeats({
           to: [pm.id],
           message: "[msg-tech-pm-2] The supply chain holds; MSFT is cheaper.",
         });
-        return close("[note-tech-3] The supply chain is checked.");
+        return close("[report-tech-3] The supply chain is checked.");
       }
       if (seen(turn, FLOOR_LINE) && seen(turn, "[say-pm-5]")) {
         await tool("speak", {
@@ -500,7 +509,7 @@ export function cannedSeats({
       await tool("speak", {
         message: "[say-health-1] Nothing to buy in health care.",
       });
-      return close("[note-health-2] The sector is reviewed.");
+      return close("[report-health-2] The sector is reviewed.");
     }
     if (id === againstAnalyst.id) {
       if (seen(turn, FLOOR_LINE)) {

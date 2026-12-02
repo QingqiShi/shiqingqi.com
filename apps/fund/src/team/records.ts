@@ -84,7 +84,8 @@ function entryHeading(
 /**
  * The record of one session as a Markdown file that every seat can read:
  * the minutes, if any, then the platform's entries and what was said at its
- * meetings, in order. Messages, working notes and raised hands stay out.
+ * meetings, in order. Messages, reports, working notes and raised hands
+ * stay out.
  */
 export function meetingRecord(
   { meeting, entries }: MeetingRecord,
