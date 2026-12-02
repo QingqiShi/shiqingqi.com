@@ -25,6 +25,7 @@ import type { RoomSeat } from "../views/load-live-record.ts";
 import type { RecordLine } from "../views/load-meeting.ts";
 import type { SeatNames } from "../views/load-seat-names.ts";
 import { fetchLiveRecord } from "./fetch-live-record.ts";
+import { memberLooks } from "./member-looks.ts";
 import { RecordList, useKindName } from "./record-list.tsx";
 import { roomOf } from "./room-of.ts";
 import { SessionRoom } from "./session-room.tsx";
@@ -282,7 +283,14 @@ export function LiveSession({
       <div ref={roomRef}>
         <Card>
           <div css={stack.item}>
-            <SessionRoom seats={team} room={room} now={now} working={working} />
+            <SessionRoom
+              seats={team}
+              looks={memberLooks(seats)}
+              room={room}
+              now={now}
+              working={working}
+              activityKnown={activity !== null && !quiet && !ended}
+            />
             <Text
               as="p"
               look="bodySmall"
