@@ -126,18 +126,10 @@ export class PlatformClient {
     input: unknown,
     seatId: string,
   ): Promise<PlatformAnswer> {
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${this.#secret}`,
-      "Content-Type": "application/json",
-      [RUNNER_HEADERS.seat]: seatId,
+    const headers = {
+      ...this.#headers(seatId),
       [RUNNER_HEADERS.request]: randomUUID(),
     };
-    if (this.meetingId !== undefined) {
-      headers[RUNNER_HEADERS.meeting] = this.meetingId;
-    }
-    if (this.#clock !== undefined) {
-      headers[RUNNER_HEADERS.clock] = this.#clock().toISOString();
-    }
     const body = JSON.stringify(input ?? {});
     for (
       let pause = FIRST_PAUSE_MS;
@@ -159,15 +151,51 @@ export class PlatformClient {
     }
   }
 
+  /**
+   * Sends the call one time, with no request id, and waits at most
+   * `limitMs` for the answer: it rejects on a network error and when the
+   * time is over. For a call that the run does not depend on.
+   */
+  once(
+    tool: RunnerToolName,
+    input: unknown,
+    seatId: string,
+    limitMs: number,
+  ): Promise<PlatformAnswer> {
+    return this.#send(
+      tool,
+      this.#headers(seatId),
+      JSON.stringify(input ?? {}),
+      AbortSignal.timeout(limitMs),
+    );
+  }
+
+  #headers(seatId: string): Record<string, string> {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.#secret}`,
+      "Content-Type": "application/json",
+      [RUNNER_HEADERS.seat]: seatId,
+    };
+    if (this.meetingId !== undefined) {
+      headers[RUNNER_HEADERS.meeting] = this.meetingId;
+    }
+    if (this.#clock !== undefined) {
+      headers[RUNNER_HEADERS.clock] = this.#clock().toISOString();
+    }
+    return headers;
+  }
+
   async #send(
     tool: RunnerToolName,
     headers: Record<string, string>,
     body: string,
+    signal?: AbortSignal,
   ): Promise<PlatformAnswer> {
     const response = await this.#fetch(`${this.#baseUrl}/api/runner/${tool}`, {
       method: "POST",
       headers,
       body,
+      signal,
     });
     const text = await response.text();
     let parsed: unknown = text;

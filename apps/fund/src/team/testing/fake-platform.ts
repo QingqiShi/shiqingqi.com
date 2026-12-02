@@ -53,6 +53,10 @@ export class FakePlatform extends PlatformClient {
     this.meetingId = MEETING;
   }
 
+  override once(): Promise<PlatformAnswer> {
+    return Promise.resolve({ ok: true, body: {} });
+  }
+
   override call(
     tool: RunnerToolName,
     input: unknown,

@@ -22,6 +22,13 @@
       "when": 1796186287969,
       "tag": "0002_broker_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796214695120,
+      "tag": "0003_timeline_events",
+      "breakpoints": true
     }
   ]
 }

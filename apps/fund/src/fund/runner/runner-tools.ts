@@ -25,6 +25,7 @@ import { cancelReminder } from "../reminders/cancel-reminder.ts";
 import { setReminder } from "../reminders/set-reminder.ts";
 import { teamReminders } from "../reminders/team-reminders.ts";
 import { dismissAnalyst, hireAnalyst } from "../seats/hire-analyst.ts";
+import { reportTimeline } from "../timeline/report-timeline.ts";
 import { cancelOrder } from "../trading/cancel-order.ts";
 import { getOrders, withEstimatedCommission } from "../trading/get-orders.ts";
 import { getTradeLog } from "../trading/get-trade-log.ts";
@@ -138,6 +139,12 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     (ctx, input) =>
       reportStartFailure(ctx.db, { reason: input.reason, now: ctx.now }),
     { knownSeat: false },
+  ),
+
+  report_timeline: tool(
+    RUNNER_TOOL_INPUTS.report_timeline.input,
+    (ctx, input) => reportTimeline(ctx.db, meetingOf(ctx).id, input),
+    { meeting: "required", knownSeat: false },
   ),
 
   refresh_data: tool(RUNNER_TOOL_INPUTS.refresh_data.input, (ctx, input) =>
