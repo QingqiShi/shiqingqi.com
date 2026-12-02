@@ -104,9 +104,9 @@ export class Team {
       platform: options.platform,
       timeline: () => this.#timeline,
       nameOf: options.roster.nameOf,
-      analystsAtWork: (except) =>
+      analystsAtWork: () =>
         options.roster.seats
-          .filter((seat) => seat.role === "analyst" && !except.has(seat.id))
+          .filter((seat) => seat.role === "analyst")
           .filter((seat) => {
             const turn = this.#current.get(seat.id);
             return turn !== undefined && turn.collected && !this.#hearing(turn);

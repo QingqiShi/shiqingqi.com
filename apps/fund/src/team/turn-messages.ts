@@ -48,15 +48,25 @@ interface TurnMessagesDeps {
   platform: PlatformClient;
   timeline: () => Timeline;
   nameOf: (seatId: string) => string;
-  /** The analysts in a turn of their own work now, but for `except`. */
-  analystsAtWork: (except: ReadonlySet<string>) => string[];
+  /** The analysts in a turn of their own work now. */
+  analystsAtWork: () => string[];
 }
 
-/** The line the portfolio manager gets with its messages: who else is still at work. */
-export function atWorkLine(names: readonly string[]): string {
-  return names.length > 0
-    ? `Other analysts still at work: ${names.join(", ")}`
-    : "No other analyst is at work.";
+/** An analyst at work, and whether a message of theirs is among those just shown. */
+export interface AtWork {
+  name: string;
+  sent: boolean;
+}
+
+export function atWorkName({ name, sent }: AtWork): string {
+  return sent ? `${name} (sent a message above)` : name;
+}
+
+/** The line the portfolio manager gets with its messages: who is at work, the senders of those messages included. */
+export function atWorkLine(atWork: readonly AtWork[]): string {
+  return atWork.length > 0
+    ? `Analysts at work: ${atWork.map(atWorkName).join(", ")}`
+    : "No analyst is at work.";
 }
 
 /**
@@ -242,14 +252,16 @@ export class TurnMessages {
     const speech = entries.filter((line) => line.kind !== "message");
     const text = (line: RecordLine) => heardPart(line, seatId, nameOf).text;
     const hands = room.handsFor(seatId, speech.length > 0);
+    const senders = new Set(messages.map((line) => line.seat));
     const heard = heardBlock({
       messages: messages.map(text),
       atWork:
         turn.seat.role === "pm"
           ? atWorkLine(
-              this.#deps
-                .analystsAtWork(new Set(messages.map((line) => line.seat)))
-                .map(nameOf),
+              this.#deps.analystsAtWork().map((id) => ({
+                name: nameOf(id),
+                sent: senders.has(id),
+              })),
             )
           : undefined,
       speech: speech.map(text),

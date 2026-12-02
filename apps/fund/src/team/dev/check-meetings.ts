@@ -15,7 +15,7 @@ import {
   wrapUpLine,
 } from "../run-meeting.ts";
 import type { TeamFolders } from "../team-folders.ts";
-import { MEANWHILE } from "../turn-messages.ts";
+import { atWorkName, MEANWHILE } from "../turn-messages.ts";
 import {
   againstAnalyst,
   consumer,
@@ -85,6 +85,15 @@ export async function checkMeetings({
         `${pm.name} (to you): [msg-pm-health]`,
       ),
     pmResume.slice(-300),
+  );
+  const healthReport =
+    turnsOf(resumed, pm.id)
+      .map(textOf)
+      .find((text) => text.includes("[msg-health-pm]")) ?? "";
+  checks.check(
+    "4. the chair is told that an analyst who sent it a message and works on is at work",
+    healthReport.includes(atWorkName({ name: otherAnalyst.name, sent: true })),
+    healthReport.slice(-300),
   );
   const techResume = turnsOf(resumed, ideaAnalyst.id).at(0)?.prompt ?? "";
   checks.check(

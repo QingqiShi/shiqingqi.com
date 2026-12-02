@@ -356,43 +356,31 @@ describe("Team", () => {
     expect(later).toContain(NO_HANDS);
   });
 
-  it("tells the portfolio manager, with a message, which other analysts are still at work", async () => {
+  it("tells the portfolio manager that an analyst who sent it a message and works on is still at work", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
-          await use("send_message", {
-            to: [tech.id, health.id],
-            message: "[go]",
-          });
+          await use("send_message", { to: [tech.id], message: "[go]" });
         }
         return "";
       },
       [tech.id]: async (call, use) => {
-        if (call.prompt.includes("[go]")) {
-          await sleep(20);
-          await use("send_message", { to: [pm.id], message: "[t]" });
-        }
-        return "";
-      },
-      [health.id]: async (call, use) => {
         if (!call.prompt.includes("[go]")) return "";
+        await sleep(20);
+        await use("send_message", { to: [pm.id], message: "[progress]" });
         for (let i = 0; i < 400; i++) {
-          if (promptsOf(pm.id).some((prompt) => prompt.includes("[t]"))) break;
+          if (promptsOf(pm.id).some((prompt) => prompt.includes("[progress]")))
+            break;
           await sleep(5);
         }
-        await sleep(20);
-        await use("send_message", { to: [pm.id], message: "[h]" });
         return "";
       },
     });
     team.begin(pm.id, "[opening]");
     await team.settle();
-    const withTech = promptsOf(pm.id).find((prompt) => prompt.includes("[t]"));
-    const withHealth = promptsOf(pm.id).find((prompt) =>
-      prompt.includes("[h]"),
-    );
-    expect(withTech).toContain(atWorkLine([health.name]));
-    expect(withHealth).toContain(atWorkLine([]));
+    expect(
+      promptsOf(pm.id).find((prompt) => prompt.includes("[progress]")),
+    ).toContain(atWorkLine([{ name: tech.name, sent: true }]));
     expect(promptsOf(tech.id).join("\n")).not.toContain("at work");
   });
 
