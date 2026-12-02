@@ -51,16 +51,31 @@ export function noteViews(notes: readonly DeskNote[] = []): OrderNoteView[] {
   return notes.map((note) => ({ body: note.note, at: note.at.toISOString() }));
 }
 
+/** An entry of a session's record, as a page shows it. */
+export type RecordLine = Pick<
+  RecordEntry,
+  "id" | "position" | "seat" | "kind" | "toSeats" | "toEveryone" | "body"
+>;
+
+export function recordLine(entry: RecordEntry): RecordLine {
+  return {
+    id: entry.id,
+    position: entry.position,
+    seat: entry.seat,
+    kind: entry.kind,
+    toSeats: entry.toSeats,
+    toEveryone: entry.toEveryone,
+    body: entry.body,
+  };
+}
+
 export interface MeetingView {
   meeting: Pick<Meeting, "id" | "date" | "status" | "minutes" | "openedAt">;
   /** Why the session stopped, while it is interrupted. */
   interruptNote: string | null;
   /** True when the portfolio manager's turns kept failing to the end of the session's last run. */
   pmCouldNotWork: boolean;
-  record: Pick<
-    RecordEntry,
-    "id" | "seat" | "kind" | "toSeats" | "toEveryone" | "body"
-  >[];
+  record: RecordLine[];
   /** The orders proposed in the session, in the order they were proposed, each with its status as it stands now. */
   orders: MeetingOrder[];
   /** Earlier orders the portfolio manager cancelled in this session. */
@@ -138,14 +153,7 @@ export async function loadMeeting(
           ? (entries.findLast((entry) => entry.kind === "interrupted")?.body ??
             null)
           : null,
-      record: entries.map((line) => ({
-        id: line.id,
-        seat: line.seat,
-        kind: line.kind,
-        toSeats: line.toSeats,
-        toEveryone: line.toEveryone,
-        body: line.body,
-      })),
+      record: entries.map(recordLine),
       orders: own.map((order) => meetingOrder(orderNow(order, today), extras)),
       cancelled: cancelled.map((order) => meetingOrder(order, extras)),
     };
