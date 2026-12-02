@@ -453,7 +453,7 @@ export class Room {
   chairSpeak(chair: TeamSeat, others: readonly TeamSeat[]): SeatTool {
     return tool(
       "speak",
-      `Addresses the whole team: this is how you hold a meeting. Everyone hears what you say at once, and a colleague who wants to speak raises a hand. To give a colleague the floor, put their id in next: only they can speak, and the floor returns to you when they have spoken. The result gives what they said and whose hands are up. At a meeting, only what you say through this tool is heard; nothing else you write is shown to anyone. Your colleagues: ${others.map(colleagueLine).join("; ")}.`,
+      `Addresses the whole team: this is how you hold a meeting. Everyone hears what you say at once, and a colleague who wants to speak raises a hand. To give a colleague the floor, put their id in next: only they can speak, and the floor returns to you when they have spoken. The result gives what they said and whose hands are up. A colleague who is in the middle of their own work when a meeting starts does not stop for it: they hear what is said between the steps of that work, or when it ends, and carry on. Given the floor while at work, they learn of it the same way, and the result comes once they have spoken or have finished that work without speaking. At a meeting, only what you say through this tool is heard; nothing else you write is shown to anyone. Your colleagues: ${others.map(colleagueLine).join("; ")}.`,
       {
         message: z.string().min(1),
         next: z.string().min(1).optional(),

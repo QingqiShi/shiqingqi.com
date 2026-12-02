@@ -135,7 +135,7 @@ export function heardBlock({
   hands,
 }: {
   messages: readonly string[];
-  /** For the portfolio manager, after the messages: who else is still at work. */
+  /** For the portfolio manager, after the messages: who is at work. */
   atWork?: string;
   speech: readonly string[];
   hands?: string;
