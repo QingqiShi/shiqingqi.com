@@ -5,7 +5,12 @@ export interface Point {
 
 const SIDE_MARGIN = 50;
 const TOP_MARGIN = 26;
-const BOTTOM_MARGIN = 44;
+const BOTTOM_MARGIN = 58;
+
+/** The middle of the table that the seats stand around. */
+export function tableCentre(width: number, height: number): Point {
+  return { x: width / 2, y: (TOP_MARGIN + height - BOTTOM_MARGIN) / 2 };
+}
 
 /** The places of `count` seats around a table in a box, clockwise from the top centre. */
 export function seatPoints(
@@ -13,8 +18,7 @@ export function seatPoints(
   width: number,
   height: number,
 ): Point[] {
-  const centreX = width / 2;
-  const centreY = (TOP_MARGIN + height - BOTTOM_MARGIN) / 2;
+  const { x: centreX, y: centreY } = tableCentre(width, height);
   const radiusX = width / 2 - SIDE_MARGIN;
   const radiusY = (height - BOTTOM_MARGIN - TOP_MARGIN) / 2;
   return Array.from({ length: count }, (_, index) => {

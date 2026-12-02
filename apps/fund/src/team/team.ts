@@ -172,7 +172,7 @@ export class Team {
     const key = await this.#record.read(this.#chair().id);
     this.#key = key;
     this.#shown.load(new SeatMarks(folders, key, meetingId));
-    this.#timeline = Timeline.open(folders, key, meetingId);
+    this.#timeline = Timeline.open(this.#options, key, meetingId);
     this.#timeline.event("day_open", undefined, {
       meeting: meetingId,
       resumed: this.#shown.resumed,
@@ -189,10 +189,10 @@ export class Team {
     if (due.signOffResult) this.#messages.addDue(chair, "signOffResult");
   }
 
-  /** Marks the end of the day in the timeline, and waits until what each seat was shown is saved. */
+  /** Marks the end of the day in the timeline, and waits until what each seat was shown is saved and the site has the timeline, or cannot be given it. */
   async closed(ended: "closed" | "interrupted"): Promise<void> {
     this.#timeline.event("day_close", undefined, { ended });
-    await this.#persist();
+    await Promise.all([this.#persist(), this.#timeline.close()]);
   }
 
   /**

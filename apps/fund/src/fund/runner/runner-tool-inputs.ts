@@ -99,6 +99,33 @@ export const RUNNER_TOOL_INPUTS = {
       "Tells the site that the program started and no session came of it, with the reason, so that the Desk shows it until a session begins or is carried on.",
     input: z.strictObject({ reason: z.string().min(1) }),
   },
+  report_timeline: {
+    description:
+      "Gives the site lines of the program's timeline of this session (turns, tool calls and the floor, with no text), so that the page of a running session shows who is at work. run is the instant at which this run of the program started its timeline, and line the number of the line in the run, from 0. A line the site already has is left as it is.",
+    input: z.strictObject({
+      run: z.iso.datetime({ offset: true }),
+      lines: z
+        .array(
+          z.strictObject({
+            line: z.number().int().min(0).max(2_147_483_647),
+            at: z.iso.datetime({ offset: true }),
+            seat: z.string().min(1).max(200).optional(),
+            event: z.string().min(1).max(64),
+            fields: z.record(
+              z.string().max(64),
+              z.union([
+                z.string().max(200),
+                z.number(),
+                z.boolean(),
+                z.array(z.union([z.string().max(200), z.number()])).max(5_000),
+              ]),
+            ),
+          }),
+        )
+        .min(1)
+        .max(500),
+    }),
+  },
   refresh_data: {
     description:
       "Fetches the latest prices, dividends and stock splits, either for everything in the portfolio or for the symbols you name.",

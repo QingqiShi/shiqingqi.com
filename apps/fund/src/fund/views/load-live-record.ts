@@ -4,6 +4,7 @@ import type { FundDb } from "#src/db/types.ts";
 import { meetings, orders, seats } from "../fund-schema.ts";
 import { recordEntriesOf } from "../record/read-record.ts";
 import type { Meeting, Seat } from "../types.ts";
+import { loadLiveActivity, type LiveActivity } from "./load-live-activity.ts";
 import { recordLine, type RecordLine } from "./load-meeting.ts";
 
 /** A seat as the room of a live session draws it. */
@@ -11,13 +12,15 @@ export type RoomSeat = Pick<Seat, "id" | "role" | "name"> & {
   dismissed: boolean;
 };
 
-/** What a live session page polls for: the session's status, the entries after a position, and the team now. */
+/** What a live session page polls for: the session's status, the entries after a position, the team now, and who is at work. */
 export interface LiveRecord {
   status: Meeting["status"];
   record: RecordLine[];
   seats: RoomSeat[];
   /** Changes whenever an order of the session is proposed, signed, cancelled or filled. */
   orders: string;
+  /** Null when the session's runner reports no timeline. */
+  activity: LiveActivity | null;
 }
 
 /** Every seat, oldest first, with whether it was let go. */
@@ -61,21 +64,24 @@ export async function loadLiveRecord(
   meetingId: string,
   after: number,
 ): Promise<LiveRecord | null> {
-  const [meeting, entries, roomSeats, ordersStamp] = await Promise.all([
-    db
-      .select({ status: meetings.status })
-      .from(meetings)
-      .where(eq(meetings.id, meetingId))
-      .then((rows) => rows.at(0)),
-    recordEntriesOf(db, meetingId, after),
-    loadRoomSeats(db),
-    loadOrdersStamp(db, meetingId),
-  ]);
+  const [meeting, entries, roomSeats, ordersStamp, activity] =
+    await Promise.all([
+      db
+        .select({ status: meetings.status })
+        .from(meetings)
+        .where(eq(meetings.id, meetingId))
+        .then((rows) => rows.at(0)),
+      recordEntriesOf(db, meetingId, after),
+      loadRoomSeats(db),
+      loadOrdersStamp(db, meetingId),
+      loadLiveActivity(db, meetingId),
+    ]);
   if (meeting === undefined) return null;
   return {
     status: meeting.status,
     record: entries.map(recordLine),
     seats: roomSeats,
     orders: ordersStamp,
+    activity,
   };
 }

@@ -5,7 +5,11 @@ config({ path: ".env.local", quiet: true });
 
 export default defineConfig({
   dialect: "postgresql",
-  schema: ["./src/db/auth-schema.ts", "./src/fund/fund-schema.ts"],
+  schema: [
+    "./src/db/auth-schema.ts",
+    "./src/fund/fund-schema.ts",
+    "./src/fund/timeline/timeline-schema.ts",
+  ],
   out: "./drizzle",
   dbCredentials: {
     url:

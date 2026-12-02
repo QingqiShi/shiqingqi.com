@@ -20,6 +20,7 @@ import { row, stack } from "@tuja/ui/primitives/stack.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { LiveActivity } from "../views/load-live-activity.ts";
 import type { RoomSeat } from "../views/load-live-record.ts";
 import type { RecordLine } from "../views/load-meeting.ts";
 import type { SeatNames } from "../views/load-seat-names.ts";
@@ -36,6 +37,8 @@ const NOW_MS = 5_000;
 const BACKLOG = 6;
 const REFRESH_AGAIN_MS = 10_000;
 const ROOM_IN_VIEW = 0.5;
+const QUIET_S = 60;
+const NO_ONE: ReadonlyMap<string, string | null> = new Map();
 const ROLE_ORDER = ["pm", "risk"];
 
 const styles = stylex.create({
@@ -47,6 +50,22 @@ const styles = stylex.create({
 function roleRank(seat: RoomSeat): number {
   const rank = ROLE_ORDER.indexOf(seat.role);
   return rank === -1 ? ROLE_ORDER.length : rank;
+}
+
+/** Who is at work, and for how many whole minutes the runner has reported nothing. */
+interface Activity {
+  quietMinutes: number;
+  working: LiveActivity["working"];
+}
+
+function activityOf(live: LiveActivity | null): Activity | null {
+  return live === null
+    ? null
+    : {
+        quietMinutes:
+          live.quietFor < QUIET_S ? 0 : Math.floor(live.quietFor / 60),
+        working: live.working.toSorted((a, b) => a.seat.localeCompare(b.seat)),
+      };
 }
 
 function sameTeam(a: readonly RoomSeat[], b: readonly RoomSeat[]): boolean {
@@ -70,6 +89,7 @@ export function LiveSession({
   record,
   seats: firstSeats,
   orders,
+  activity: firstActivity,
   seatNames,
   children,
 }: {
@@ -78,6 +98,8 @@ export function LiveSession({
   seats: RoomSeat[];
   /** The stamp of the session's orders that the page was rendered with. */
   orders: string;
+  /** Who is at work as the runner reports it; null when it reports nothing. */
+  activity: LiveActivity | null;
   seatNames: SeatNames;
   /** What stands between the room and the record. */
   children?: ReactNode;
@@ -86,6 +108,7 @@ export function LiveSession({
   const [shown, setShown] = useState(record);
   const [seats, setSeats] = useState(firstSeats);
   const [now, setNow] = useState<RecordLine | null>(null);
+  const [activity, setActivity] = useState(() => activityOf(firstActivity));
   const [held, setHeld] = useState(0);
   const [ended, setEnded] = useState(false);
   const reducedMotion = useReducedMotion();
@@ -118,6 +141,10 @@ export function LiveSession({
       }
       const team = answer.seats;
       setSeats((current) => (sameTeam(current, team) ? current : team));
+      const heard = activityOf(answer.activity);
+      setActivity((current) =>
+        JSON.stringify(current) === JSON.stringify(heard) ? current : heard,
+      );
       state.ended = answer.status !== "open";
       setEnded(state.ended);
       if (answer.orders !== state.orders) {
@@ -206,6 +233,15 @@ export function LiveSession({
     en: "The session has ended",
     zh: "这次工作已结束",
   });
+  const quietText = t({
+    en: "The team's program has reported nothing for {minutes} min. It may have stopped.",
+    zh: "团队程序已有 {minutes} 分钟没有消息，可能已经停下。",
+  });
+  const quiet = !ended && activity !== null && activity.quietMinutes > 0;
+  const working =
+    activity === null || quiet || ended
+      ? NO_ONE
+      : new Map(activity.working.map(({ seat, tool }) => [seat, tool]));
   const toRoom = () => {
     roomRef.current?.scrollIntoView({
       block: "center",
@@ -246,7 +282,7 @@ export function LiveSession({
       <div ref={roomRef}>
         <Card>
           <div css={stack.item}>
-            <SessionRoom seats={team} room={room} now={now} />
+            <SessionRoom seats={team} room={room} now={now} working={working} />
             <Text
               as="p"
               look="bodySmall"
@@ -257,6 +293,11 @@ export function LiveSession({
             >
               {caption}
             </Text>
+            {quiet ? (
+              <Text as="p" look="bodySmall" tone="warning" align="center">
+                {quietText.replace("{minutes}", String(activity.quietMinutes))}
+              </Text>
+            ) : null}
           </div>
         </Card>
       </div>

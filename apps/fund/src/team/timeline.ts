@@ -7,6 +7,8 @@ import {
 import path from "node:path";
 import { z } from "zod";
 import type { TeamFolders } from "./team-folders.ts";
+import { TimelineReporter } from "./timeline-reporter.ts";
+import type { TeamOptions } from "./types.ts";
 
 /** The events of a session's timeline. */
 export type TimelineEvent =
@@ -41,6 +43,13 @@ export const timelineLineSchema = z
   })
   .loose();
 
+const REPORT_LIMIT_MS = 5_000;
+
+type TimelineOptions = Pick<
+  TeamOptions,
+  "folders" | "platform" | "roster" | "log"
+>;
+
 function holdsMeeting(line: string | undefined, meetingId: string): boolean {
   try {
     return (
@@ -70,19 +79,39 @@ export function timelineLines(folders: TeamFolders, key: string): string[] {
  */
 export class Timeline {
   readonly #file: string | undefined;
+  readonly #reporter: TimelineReporter | undefined;
 
-  constructor(file: string | undefined) {
+  constructor(file: string | undefined, reporter?: TimelineReporter) {
     this.#file = file;
+    this.#reporter = reporter;
   }
 
-  /** The session's timeline; starts the file again when it holds another session. */
-  static open(folders: TeamFolders, key: string, meetingId: string): Timeline {
+  /**
+   * The session's timeline; starts the file again when it holds another
+   * session. Each line also goes to the platform, which the run never
+   * waits for.
+   */
+  static open(
+    { folders, platform, roster, log }: TimelineOptions,
+    key: string,
+    meetingId: string,
+  ): Timeline {
     const file = timelineFile(folders, key);
     const first = existsSync(file)
       ? readFileSync(file, "utf8").split("\n", 1)[0]
       : "";
     if (!holdsMeeting(first, meetingId)) writeFileSync(file, "");
-    return new Timeline(file);
+    const reporter = new TimelineReporter({
+      send: (report) =>
+        platform.once(
+          "report_timeline",
+          report,
+          roster.chair().id,
+          REPORT_LIMIT_MS,
+        ),
+      log,
+    });
+    return new Timeline(file, reporter);
   }
 
   event(
@@ -91,12 +120,19 @@ export class Timeline {
     fields: TimelineFields = {},
   ): void {
     if (this.#file === undefined) return;
+    const t = new Date().toISOString();
     const line = {
-      t: new Date().toISOString(),
+      t,
       ...(seat === undefined ? {} : { seat }),
       event,
       ...fields,
     };
     appendFileSync(this.#file, `${JSON.stringify(line)}\n`);
+    this.#reporter?.add(t, seat, event, fields);
+  }
+
+  /** Gives the site the lines it does not have yet, for a few seconds at most, and reports no more. */
+  async close(): Promise<void> {
+    await this.#reporter?.close();
   }
 }

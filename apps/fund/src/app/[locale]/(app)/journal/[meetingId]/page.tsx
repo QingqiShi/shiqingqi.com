@@ -26,6 +26,7 @@ import { MeetingStatusBadge } from "#src/fund/ui/meeting-status-badge.tsx";
 import { RecordList } from "#src/fund/ui/record-list.tsx";
 import { displayTime, sessionDate } from "#src/fund/ui/session-label.ts";
 import { loadDeskStamp } from "#src/fund/views/load-desk-stamp.ts";
+import { loadLiveActivity } from "#src/fund/views/load-live-activity.ts";
 import {
   loadOrdersStamp,
   loadRoomSeats,
@@ -64,7 +65,11 @@ export default async function Page({
   const began = displayTime(meeting.openedAt, locale);
   const live =
     meeting.status === "open"
-      ? await Promise.all([loadRoomSeats(db), loadOrdersStamp(db, id.data)])
+      ? await Promise.all([
+          loadRoomSeats(db),
+          loadOrdersStamp(db, id.data),
+          loadLiveActivity(db, id.data),
+        ])
       : null;
   const cutOffStamp = meeting.status === "interrupted" ? deskStamp : null;
   const cancelledOrders =
@@ -195,6 +200,7 @@ export default async function Page({
           record={view.record}
           seats={live[0]}
           orders={live[1]}
+          activity={live[2]}
           seatNames={seatNames}
         >
           {view.orders.length === 0 ? null : (

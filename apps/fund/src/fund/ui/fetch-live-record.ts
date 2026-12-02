@@ -22,6 +22,14 @@ const liveRecordSchema = z.object({
     }),
   ),
   orders: z.string(),
+  activity: z
+    .object({
+      quietFor: z.number(),
+      working: z.array(
+        z.object({ seat: z.string(), tool: z.string().nullable() }),
+      ),
+    })
+    .nullable(),
 });
 
 export type FetchedLiveRecord = z.infer<typeof liveRecordSchema>;
