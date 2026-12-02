@@ -136,8 +136,8 @@ function HardRules() {
         })}
       >
         {t({
-          en: "An order with no recorded result counts as not filled",
-          zh: "没有录入结果的订单按未成交处理",
+          en: "An order with no fill recorded has not filled",
+          zh: "没有录入成交的订单就是没有成交",
         })}
       </ListRow>
       <ListRow wrap>{t({ en: "Whole shares only", zh: "只买整数股" })}</ListRow>
@@ -193,8 +193,8 @@ export default async function Page({
         look="heading"
         title={t({ en: "Risk policy", zh: "风险政策" })}
         description={t({
-          en: "Written by the risk officer, who is independent of the portfolio manager: limits such as how much one stock or one sector may take. It is checked in every session.",
-          zh: "由独立于基金经理的风控官制定，例如单只股票、单个行业最多占多少。每次工作都会检验。",
+          en: "Written by the risk officer, who is independent of the portfolio manager: limits such as how much one stock or one sector may take.",
+          zh: "由独立于基金经理的风控官制定，例如单只股票、单个行业最多占多少。",
         })}
       >
         {policy === null ? (

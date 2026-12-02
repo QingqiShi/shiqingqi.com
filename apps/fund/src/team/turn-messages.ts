@@ -220,7 +220,7 @@ export class TurnMessages {
       ? await signOffRequestFor(platform, seatId, session.orders)
       : undefined;
     const result = has("signOffResult")
-      ? await signOffResultFor(platform, seatId)
+      ? await signOffResultFor(platform, seatId, shown.day(seatId).decisions)
       : undefined;
     const consumed = (item: Due) =>
       due.has(item) &&
@@ -228,6 +228,14 @@ export class TurnMessages {
     // A sign-off request with no order left to show has nothing to give.
     if (has("signOff") && request === undefined && consumed("signOff")) {
       due.delete("signOff");
+    }
+    // Likewise a result with no decision left that the seat was not shown.
+    if (
+      has("signOffResult") &&
+      result === undefined &&
+      consumed("signOffResult")
+    ) {
+      due.delete("signOffResult");
     }
 
     const messages = entries.filter((line) => line.kind === "message");

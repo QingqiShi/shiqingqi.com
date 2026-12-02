@@ -45,8 +45,7 @@ const ORDER_ACTIONS = new Set<RunnerToolName>([
   "sign_off",
 ]);
 
-const STATUS_NOTE =
-  " The full text of each order is in orders.json in the records folder.";
+const STATUS_NOTE = " get_orders gives the full text of each order.";
 
 /** The platform's tools of a seat with `role`, the same in every working turn. */
 export function platformToolsFor(role: TeamSeat["role"]): RunnerToolName[] {

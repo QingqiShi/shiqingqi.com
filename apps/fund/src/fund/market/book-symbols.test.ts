@@ -7,6 +7,8 @@ import { FRIDAY_BEFORE, readyFund } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
 import { bookSymbols } from "./book-symbols.ts";
 
+const THURSDAY = new Date("2026-06-04T16:00:00Z");
+
 let db: TestDb;
 
 beforeEach(async () => {
@@ -20,7 +22,9 @@ afterEach(async () => {
 
 describe("bookSymbols", () => {
   it("has the benchmark and GBPUSD from the first meeting of an empty fund", async () => {
-    expect(await bookSymbols(db, { firstMeeting: "2026-06-01" })).toEqual([
+    expect(
+      await bookSymbols(db, { firstMeeting: "2026-06-01", now: THURSDAY }),
+    ).toEqual([
       { symbol: BENCHMARK_SYMBOL, since: "2026-06-01" },
       { symbol: FX_SYMBOL, since: "2026-06-01" },
     ]);
@@ -77,8 +81,20 @@ describe("bookSymbols", () => {
     await order("NVDA", "proposed");
     await order("JPM", "open");
     await order("XOM", "expired");
+    await seed.order(db, {
+      meetingId: meeting.id,
+      symbol: "XOM",
+      side: "buy",
+      quantity: 1,
+      limitPrice: 100,
+      placedFor: "2026-05-29",
+      validUntil: "2026-06-03",
+      status: "open",
+    });
 
-    expect(await bookSymbols(db, { firstMeeting: FRIDAY_BEFORE })).toEqual([
+    expect(
+      await bookSymbols(db, { firstMeeting: FRIDAY_BEFORE, now: THURSDAY }),
+    ).toEqual([
       { symbol: BENCHMARK_SYMBOL, since: "2026-06-01" },
       { symbol: "AAPL", since: "2026-06-02" },
       { symbol: "HON", since: "2026-06-05" },

@@ -36,7 +36,7 @@ export async function refreshMarketData(
   await upsertInstruments(db);
   const firstMeeting = exchangeDate(now, MARKET_TIME_ZONE);
   const bookStart = new Map(
-    (await bookSymbols(db, { firstMeeting })).map(({ symbol, since }) => [
+    (await bookSymbols(db, { firstMeeting, now })).map(({ symbol, since }) => [
       symbol,
       priceWindowStart(since),
     ]),

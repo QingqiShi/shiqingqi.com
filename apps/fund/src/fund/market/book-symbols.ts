@@ -1,4 +1,4 @@
-import { eq, inArray, min } from "drizzle-orm";
+import { and, eq, gte, inArray, min } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import {
   cashEntries,
@@ -7,8 +7,13 @@ import {
   orders,
   spinOffs,
 } from "../fund-schema.ts";
-import { BENCHMARK_SYMBOL, FX_SYMBOL } from "../guardrails.ts";
+import {
+  BENCHMARK_SYMBOL,
+  FX_SYMBOL,
+  MARKET_TIME_ZONE,
+} from "../guardrails.ts";
 import { DEPOSIT_KEY } from "../ledger/book-starting-deposit.ts";
+import { exchangeDate } from "./exchange-date.ts";
 
 export interface BookSymbol {
   symbol: string;
@@ -19,14 +24,16 @@ export interface BookSymbol {
 /**
  * The symbols whose prices the book reads: every stock it has held (a
  * stock sold out can still owe a dividend), the parents and the new
- * companies of its spin-offs, every stock of a proposed or open order, the
- * benchmark, and the GBPUSD rate until the starting deposit is booked.
+ * companies of its spin-offs, every stock of an order that is open or waits
+ * for a sign-off at `now` (one past its last day is expired and no longer
+ * counts), the benchmark, and the GBPUSD rate until the starting deposit is booked.
  * `firstMeeting` is the date of the first meeting when none is stored yet.
  */
 export async function bookSymbols(
   db: FundDb,
-  { firstMeeting }: { firstMeeting: string },
+  { firstMeeting, now }: { firstMeeting: string; now: Date },
 ): Promise<BookSymbol[]> {
+  const today = exchangeDate(now, MARKET_TIME_ZONE);
   const since = new Map<string, string>();
   const need = (symbol: string, date: string) => {
     const seen = since.get(symbol);
@@ -45,7 +52,12 @@ export async function bookSymbols(
   for (const row of await db
     .select({ symbol: orders.symbol, date: min(orders.placedFor) })
     .from(orders)
-    .where(inArray(orders.status, ["proposed", "open"]))
+    .where(
+      and(
+        inArray(orders.status, ["proposed", "open"]),
+        gte(orders.validUntil, today),
+      ),
+    )
     .groupBy(orders.symbol)) {
     if (row.date !== null) need(row.symbol, row.date);
   }

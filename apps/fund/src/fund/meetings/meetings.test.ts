@@ -278,6 +278,26 @@ describe("openMeeting", () => {
     expect(await kindsOf(intoTheWeek.id)).toEqual([]);
   });
 
+  it("keeps an order the PM cancelled after it went live on the Desk in later sessions, until its last day has passed", async () => {
+    const first = (await start(FIRST_DAY)).meeting;
+    const order = await proposeOrder(db, buyAapl(first.id));
+    await approve(first.id, order.id);
+    await cancelOrder(db, {
+      pm: PM,
+      meetingId: first.id,
+      orderId: order.id,
+      reason: "The thesis changed.",
+    });
+    await closeMeeting(db, first.id, { minutes: null });
+
+    const second = (await start("2026-06-02")).meeting;
+    expect(second.id).not.toBe(first.id);
+    expect((await loadDesk(db)).cancelled.map((o) => o.id)).toEqual([order.id]);
+
+    setNewYorkClock("2026-06-06");
+    expect((await loadDesk(db)).cancelled).toEqual([]);
+  });
+
   it("keeps an unsigned proposal waiting in later sessions, where the risk officer signs it or the PM withdraws it, until its last day passes", async () => {
     const first = (await start(FIRST_DAY)).meeting;
     const signedLater = await proposal(first.id);
