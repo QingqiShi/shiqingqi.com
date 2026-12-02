@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { meetings, recordEntries, seats } from "../fund-schema.ts";
 import { loadSessionKey } from "../meetings/session-keys.ts";
@@ -36,11 +36,7 @@ export async function readRecord(
     );
   }
   const meeting = { ...row, key: await loadSessionKey(db, row) };
-  const entries = await db
-    .select()
-    .from(recordEntries)
-    .where(eq(recordEntries.meetingId, meeting.id))
-    .orderBy(asc(recordEntries.position));
+  const entries = await recordEntriesOf(db, meeting.id);
   const named = [
     ...new Set(entries.flatMap((entry) => [entry.seat, ...entry.toSeats])),
   ];
@@ -53,4 +49,22 @@ export async function readRecord(
           .where(inArray(seats.id, named))
           .orderBy(asc(seats.createdAt), asc(seats.id));
   return { meeting, entries, seats: seatsNamed };
+}
+
+/** The entries of a session's record in order, those after the position `after` when it is given. */
+export function recordEntriesOf(
+  db: FundDb,
+  meetingId: string,
+  after = 0,
+): Promise<RecordEntry[]> {
+  return db
+    .select()
+    .from(recordEntries)
+    .where(
+      and(
+        eq(recordEntries.meetingId, meetingId),
+        gt(recordEntries.position, after),
+      ),
+    )
+    .orderBy(asc(recordEntries.position));
 }

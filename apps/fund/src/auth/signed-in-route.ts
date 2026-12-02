@@ -34,6 +34,20 @@ export async function requireUserId(
   return (await sessionUserId(request)) ?? json({ error: "unauthorized" }, 401);
 }
 
+/**
+ * The user id of a signed-in read that a page of this app sent, or the
+ * refusal. A browser sends no `Origin` on a same-origin GET, so a read is
+ * known by `Sec-Fetch-Site`, which every browser of the owner sends.
+ */
+export async function requireReader(
+  request: Request,
+): Promise<string | Response> {
+  if (request.headers.get("Sec-Fetch-Site") !== "same-origin") {
+    return json({ error: "forbidden" }, 403);
+  }
+  return (await sessionUserId(request)) ?? json({ error: "unauthorized" }, 401);
+}
+
 /** A route for a signed-in user: `run` gets the body that `schema` read, and the request. */
 export function signedInRoute<T>(
   schema: z.ZodType<T>,

@@ -23,6 +23,7 @@ import { GUARDRAILS } from "#src/fund/guardrails.ts";
 import { isSession } from "#src/fund/market/is-session.ts";
 import { CancelledOrderCard } from "#src/fund/ui/cancelled-order-card.tsx";
 import { CorrectionList } from "#src/fund/ui/correction-list.tsx";
+import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { DividendCard } from "#src/fund/ui/dividend-card.tsx";
 import { FundHeadline } from "#src/fund/ui/fund-headline.tsx";
@@ -32,6 +33,7 @@ import { OrderTicket } from "#src/fund/ui/order-ticket.tsx";
 import { sessionLabel } from "#src/fund/ui/session-label.ts";
 import { SignOutButton } from "#src/fund/ui/sign-out-button.tsx";
 import { SplitCard } from "#src/fund/ui/split-card.tsx";
+import { loadDeskStamp } from "#src/fund/views/load-desk-stamp.ts";
 import { loadDesk, type DeskView } from "#src/fund/views/load-desk.ts";
 import type { SeatNames } from "#src/fund/views/load-seat-names.ts";
 
@@ -54,9 +56,11 @@ function LatestMeeting({
       look="outline"
       size="sm"
     >
-      {meeting.status === "closed" && meeting.minutes !== null
-        ? t({ en: "Read the minutes", zh: "看会议纪要" })
-        : t({ en: "Read the record", zh: "看发言记录" })}
+      {meeting.status === "open"
+        ? t({ en: "Watch the team work", zh: "看团队工作" })
+        : meeting.status === "closed" && meeting.minutes !== null
+          ? t({ en: "Read the minutes", zh: "看会议纪要" })
+          : t({ en: "Read the record", zh: "看发言记录" })}
     </Button>
   );
   switch (meeting.status) {
@@ -227,7 +231,8 @@ function UnsolvedSeats({
 export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
   await requirePageSession(locale, "/");
-  const desk = await loadDesk(getFundDb());
+  const db = getFundDb();
+  const [desk, stamp] = await Promise.all([loadDesk(db), loadDeskStamp(db)]);
   const { state, latestMeeting, seatNames } = desk;
 
   return (
@@ -240,6 +245,7 @@ export default async function Page({ params }: PageProps) {
         eyebrow={displayDate(state.today, locale, "long")}
         title={t({ en: "Desk", zh: "交易台" })}
       />
+      <DeskWatcher stamp={stamp} />
       <FundHeadline state={state} locale={locale} />
       <div css={stack.group}>
         {desk.startFailure === null ? null : (

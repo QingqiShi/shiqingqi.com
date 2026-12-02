@@ -17,12 +17,19 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
+import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
+import { LiveSession } from "#src/fund/ui/live-session.tsx";
 import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
 import { MeetingOrderList } from "#src/fund/ui/meeting-order-list.tsx";
 import { MeetingStatusBadge } from "#src/fund/ui/meeting-status-badge.tsx";
 import { RecordList } from "#src/fund/ui/record-list.tsx";
 import { displayTime, sessionDate } from "#src/fund/ui/session-label.ts";
+import { loadDeskStamp } from "#src/fund/views/load-desk-stamp.ts";
+import {
+  loadOrdersStamp,
+  loadRoomSeats,
+} from "#src/fund/views/load-live-record.ts";
 import { loadMeeting } from "#src/fund/views/load-meeting.ts";
 import { loadSeatNames } from "#src/fund/views/load-seat-names.ts";
 
@@ -44,6 +51,9 @@ export default async function Page({
   const id = z.uuid().safeParse(meetingId);
   if (!id.success) notFound();
   const db = getFundDb();
+  // Read before the session, so that a carry-on between the two reads still
+  // changes the stamp that the cut-off page watches.
+  const deskStamp = await loadDeskStamp(db);
   const [view, seatNames] = await Promise.all([
     loadMeeting(db, id.data),
     loadSeatNames(db),
@@ -52,6 +62,28 @@ export default async function Page({
   const { meeting } = view;
   const date = displayDate(sessionDate(meeting), locale, "long");
   const began = displayTime(meeting.openedAt, locale);
+  const live =
+    meeting.status === "open"
+      ? await Promise.all([loadRoomSeats(db), loadOrdersStamp(db, id.data)])
+      : null;
+  const cutOffStamp = meeting.status === "interrupted" ? deskStamp : null;
+  const cancelledOrders =
+    view.cancelled.length === 0 ? null : (
+      <Section
+        level={3}
+        title={t({
+          en: "Earlier orders it cancelled",
+          zh: "这次工作撤掉的旧订单",
+        })}
+      >
+        <MeetingOrderList orders={view.cancelled} seatNames={seatNames} />
+      </Section>
+    );
+  const ordersTitle = t({ en: "Orders", zh: "订单" });
+  const ordersDescription = t({
+    en: "What the portfolio manager proposed, and what came of it.",
+    zh: "基金经理提议的订单，以及它们的结果。",
+  });
 
   return (
     <NavigationStack
@@ -71,6 +103,7 @@ export default async function Page({
           zh: "美东时间 {when} 开始",
         }).replace("{when}", began)}
       />
+      {cutOffStamp === null ? null : <DeskWatcher stamp={cutOffStamp} />}
       {meeting.status === "interrupted" ? (
         <Callout
           intent="warning"
@@ -88,14 +121,7 @@ export default async function Page({
             </Text>
           </div>
         </Callout>
-      ) : meeting.status === "open" ? (
-        <Callout intent="info">
-          {t({
-            en: "The team is at work. An order goes live as soon as the risk officer approves it.",
-            zh: "团队正在工作。订单一经风控批准就生效。",
-          })}
-        </Callout>
-      ) : meeting.minutes === null ? (
+      ) : meeting.status === "open" ? null : meeting.minutes === null ? (
         <Callout intent="neutral">
           {view.pmCouldNotWork
             ? t({
@@ -122,57 +148,68 @@ export default async function Page({
           </Card>
         </Section>
       )}
-      <Section
-        level={2}
-        look="heading"
-        title={t({ en: "Orders", zh: "订单" })}
-        description={t({
-          en: "What the portfolio manager proposed, and what came of it.",
-          zh: "基金经理提议的订单，以及它们的结果。",
-        })}
-      >
-        {view.orders.length === 0 ? (
-          <EmptyState
-            icon={<ReceiptIcon weight="bold" />}
-            title={t({ en: "No orders", zh: "没有订单" })}
+      {live === null ? (
+        <>
+          <Section
+            level={2}
+            look="heading"
+            title={ordersTitle}
+            description={ordersDescription}
+          >
+            {view.orders.length === 0 ? (
+              <EmptyState
+                icon={<ReceiptIcon weight="bold" />}
+                title={t({ en: "No orders", zh: "没有订单" })}
+                description={t({
+                  en: "No order was proposed in this session.",
+                  zh: "这次工作没有提议订单。",
+                })}
+              />
+            ) : (
+              <MeetingOrderList orders={view.orders} seatNames={seatNames} />
+            )}
+          </Section>
+          {cancelledOrders}
+          <Section
+            level={2}
+            look="heading"
+            title={t({ en: "Record", zh: "发言记录" })}
             description={t({
-              en: "No order was proposed in this session.",
-              zh: "这次工作没有提议订单。",
+              en: "Every message, work note and raised hand of the session, and everything said at its meetings, in order. Nothing is ever removed.",
+              zh: "这次工作的每条消息、工作小结和举手，以及会上说的每一句话，按顺序记录，从不删改。",
             })}
-          />
-        ) : (
-          <MeetingOrderList orders={view.orders} seatNames={seatNames} />
-        )}
-      </Section>
-      {view.cancelled.length === 0 ? null : (
-        <Section
-          level={3}
-          title={t({
-            en: "Earlier orders it cancelled",
-            zh: "这次工作撤掉的旧订单",
-          })}
+          >
+            {view.record.length === 0 ? (
+              <EmptyState
+                icon={<ChatsIcon weight="bold" />}
+                title={t({ en: "Nothing said yet", zh: "还没有发言" })}
+              />
+            ) : (
+              <RecordList entries={view.record} seatNames={seatNames} />
+            )}
+          </Section>
+        </>
+      ) : (
+        <LiveSession
+          meetingId={meeting.id}
+          record={view.record}
+          seats={live[0]}
+          orders={live[1]}
+          seatNames={seatNames}
         >
-          <MeetingOrderList orders={view.cancelled} seatNames={seatNames} />
-        </Section>
+          {view.orders.length === 0 ? null : (
+            <Section
+              level={2}
+              look="heading"
+              title={ordersTitle}
+              description={ordersDescription}
+            >
+              <MeetingOrderList orders={view.orders} seatNames={seatNames} />
+            </Section>
+          )}
+          {cancelledOrders}
+        </LiveSession>
       )}
-      <Section
-        level={2}
-        look="heading"
-        title={t({ en: "Record", zh: "发言记录" })}
-        description={t({
-          en: "Every message, work note and raised hand of the session, and everything said at its meetings, in order. Nothing is ever removed.",
-          zh: "这次工作的每条消息、工作小结和举手，以及会上说的每一句话，按顺序记录，从不删改。",
-        })}
-      >
-        {view.record.length === 0 ? (
-          <EmptyState
-            icon={<ChatsIcon weight="bold" />}
-            title={t({ en: "Nothing said yet", zh: "还没有发言" })}
-          />
-        ) : (
-          <RecordList entries={view.record} seatNames={seatNames} />
-        )}
-      </Section>
     </NavigationStack>
   );
 }

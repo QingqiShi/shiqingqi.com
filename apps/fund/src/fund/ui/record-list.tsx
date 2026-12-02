@@ -14,7 +14,7 @@ import { MarkdownText } from "./markdown-text.tsx";
 import { useSeatName } from "./use-seat-name.ts";
 
 /** The kind of an entry of the record in plain words; a kind the runner made up shows as it is. */
-function useKindName(): (kind: string) => string {
+export function useKindName(): (kind: string) => string {
   const names: Record<string, string> = {
     statement: t({ en: "Statement", zh: "发言" }),
     said: t({ en: "At the meeting", zh: "会上发言" }),
