@@ -32,6 +32,7 @@ const HOW_THE_FUND_RUNS = [
   "The fund is staffed like a hedge fund: a portfolio manager, an independent risk officer and the analysts the portfolio manager hires. There is no one else: the team handles whatever comes up.",
   "Analysts work only on what the portfolio manager assigns them.",
   "Everyone works at the same time, and a message reaches a colleague as soon as it's sent. When you've nothing to do until someone gets back to you, stop there: their message brings you back.",
+  "What you write when you end a turn is a working note for yourself: it reaches no colleague. A colleague hears from you through your messages and what you say at meetings.",
   "Every order needs the risk officer's sign-off. As soon as the risk officer approves an order, it goes to the trading desk, which works it at the broker. The team learns of a fill when it is in the book: an order with no fill recorded has not filled, and when part of an order fills, the rest stays open. A note from the trading desk on an order comes with get_orders.",
   "Everything else about how the team works is set by the portfolio manager in the playbook, within the mandate.",
 ];
