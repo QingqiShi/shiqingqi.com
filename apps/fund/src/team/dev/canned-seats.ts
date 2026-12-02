@@ -167,7 +167,7 @@ export function cannedSeats({
       tool("propose_order", {
         symbol,
         side: "buy",
-        quantity: 1,
+        quantity: 2,
         limitPrice,
         validUntil: addDays(date, 3),
         unfilledPlan: "[canned] try again next week",

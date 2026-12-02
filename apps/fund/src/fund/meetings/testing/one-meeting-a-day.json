@@ -1,5 +1,5 @@
 {
-  "nav": 25011,
+  "nav": 25015,
   "rows": {
     "instruments": [
       {
@@ -25,6 +25,14 @@
         "sector": "Information Technology",
         "industry": "Technology Hardware, Storage & Peripherals",
         "active": true
+      },
+      {
+        "symbol": "WBA",
+        "kind": "stock",
+        "name": "Walgreens Boots Alliance",
+        "sector": "Consumer Staples",
+        "industry": "Drug Retail",
+        "active": false
       }
     ],
     "daily_bars": [
@@ -389,6 +397,29 @@
         "status_note": null,
         "created_at": "2026-12-02T03:41:56.218+00:00",
         "resolved_at": "2026-12-02T03:41:56.247+00:00"
+      },
+      {
+        "id": "7e2c4f1a-5d3b-4c8e-9a61-2b7d0c9e4f10",
+        "meeting_id": "b896271f-2bca-4a30-a85b-b53fb000e89d",
+        "symbol": "AAPL",
+        "side": "buy",
+        "quantity": 2,
+        "limit_price": 199,
+        "placed_for": "2026-06-02",
+        "valid_until": "2026-06-04",
+        "unfilled_plan": "Look again.",
+        "rationale": "A partial fill of the history.",
+        "status": "filled",
+        "signed_by": "risk",
+        "signed_at": "2026-12-02T03:41:56.221+00:00",
+        "signoff_verdict": "approve",
+        "signoff_note": "Within the policy.",
+        "checked_through": "2026-06-03",
+        "cancel_in_meeting_id": null,
+        "cancel_reason": null,
+        "status_note": "Partial fill: 1 of 2 shares. The rest of the order ended.",
+        "created_at": "2026-12-02T03:41:56.218+00:00",
+        "resolved_at": "2026-12-02T03:41:56.247+00:00"
       }
     ],
     "fills": [
@@ -399,6 +430,17 @@
         "side": "buy",
         "quantity": 2,
         "price": 198,
+        "fee": 1,
+        "filled_on": "2026-06-03",
+        "created_at": "2026-12-02T03:41:56.247+00:00"
+      },
+      {
+        "id": "7e2c4f1a-5d3b-4c8e-9a61-2b7d0c9e4f11",
+        "order_id": "7e2c4f1a-5d3b-4c8e-9a61-2b7d0c9e4f10",
+        "symbol": "AAPL",
+        "side": "buy",
+        "quantity": 1,
+        "price": 199,
         "fee": 1,
         "filled_on": "2026-06-03",
         "created_at": "2026-12-02T03:41:56.247+00:00"
@@ -488,6 +530,42 @@
         "order_id": "5b4dd1ed-2b2c-4c5e-b138-e3dfca0d6c9a",
         "entry_key": "fill:b1bfed03-3d73-440c-8544-a84deda6a78d",
         "created_at": "2026-12-02T03:41:56.247+00:00"
+      },
+      {
+        "id": "7e2c4f1a-5d3b-4c8e-9a61-2b7d0c9e4f12",
+        "meeting_id": null,
+        "date": "2026-06-03",
+        "symbol": "AAPL",
+        "kind": "filled",
+        "summary": "Bought 1 AAPL at $199.00 on 2026-06-03, commission $1.00",
+        "rationale": "Limit $199.00, filled at $199.00, commission $1.00. Partial fill: 1 of 2 shares. The rest of the order ended.\n\n**Why the order was placed**\n\nA partial fill of the history.",
+        "order_id": "7e2c4f1a-5d3b-4c8e-9a61-2b7d0c9e4f10",
+        "entry_key": "fill:7e2c4f1a-5d3b-4c8e-9a61-2b7d0c9e4f11",
+        "created_at": "2026-12-02T03:41:56.247+00:00"
+      }
+    ],
+    "universe_updates": [
+      {
+        "id": "0d7f1d0e-3b8a-4d55-9a57-1f0c3f6f1a01",
+        "attempted_at": "2026-06-02T11:30:00+00:00",
+        "outcome": "accepted",
+        "as_of": "2026-06-01",
+        "source": "https://www.ssga.com/us/en/intermediary/library-content/products/fund-data/etfs/us/holdings-daily-us-en-spy.xlsx",
+        "reason": null,
+        "member_count": 503,
+        "added": [],
+        "removed": ["WBA"]
+      },
+      {
+        "id": "0d7f1d0e-3b8a-4d55-9a57-1f0c3f6f1a02",
+        "attempted_at": "2026-06-03T11:30:00+00:00",
+        "outcome": "failed",
+        "as_of": null,
+        "source": "https://www.ssga.com/us/en/intermediary/library-content/products/fund-data/etfs/us/holdings-daily-us-en-spy.xlsx",
+        "reason": "The holdings file could not be fetched: www.ssga.com answered HTTP 503",
+        "member_count": null,
+        "added": [],
+        "removed": []
       }
     ]
   }

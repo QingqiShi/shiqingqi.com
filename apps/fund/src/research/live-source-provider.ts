@@ -40,6 +40,17 @@ class HttpStatusError extends Error {
   }
 }
 
+async function sendForBytes(url: string): Promise<Uint8Array> {
+  const response = await fetch(url, {
+    headers: { "User-Agent": USER_AGENT },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new HttpStatusError(new URL(url).host, response.status);
+  }
+  return new Uint8Array(await response.arrayBuffer());
+}
+
 async function send(
   url: string,
   { userAgent, json }: { userAgent: string; json?: unknown },
@@ -193,6 +204,7 @@ export function liveSourceProvider({
       isSecUrl(url)
         ? sec(url)
         : withRetries(() => send(url, { userAgent: USER_AGENT })),
+    getBytes: (url) => withRetries(() => sendForBytes(url)),
     // Do not retry a POST: the BLS keyless interface counts each request
     // against a small daily limit, also a request that fails.
     postJson: (url, body) => send(url, { userAgent: USER_AGENT, json: body }),

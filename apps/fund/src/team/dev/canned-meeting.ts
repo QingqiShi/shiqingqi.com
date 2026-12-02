@@ -235,6 +235,7 @@ async function main() {
           usage,
           log,
           operations,
+          language: "en",
           seats: newTeam(),
         }),
         watchdog,
@@ -535,9 +536,12 @@ async function main() {
     problemsWithTools.slice(0, 5).join("; "),
   );
   await checkPlaybook({ platform, pmId: pm.id, folders, runs, checks });
-  await checkLateFill(platform, pm.id, d3, checks);
+  const nextOpening = await checkLateFill(platform, pm.id, d3, checks);
   if (values.transcript !== undefined) {
-    writeFileSync(values.transcript, JSON.stringify(runs, null, 1));
+    writeFileSync(
+      values.transcript,
+      JSON.stringify({ runs, nextOpening }, null, 1),
+    );
   }
 
   // The canned file in the seat's own folder is not the seat's work.

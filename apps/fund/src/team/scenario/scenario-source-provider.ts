@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { spdrHoldingsUrl } from "#src/research/read-spdr-holdings.ts";
+import { SECTOR_FUNDS } from "#src/research/sector-funds.ts";
 import type { SourceProvider } from "#src/research/types.ts";
 import type { ScenarioBar } from "#src/scenario/scenario-marker.ts";
 import type { Scenario } from "./load-scenario.ts";
@@ -212,12 +215,15 @@ function newsAnswer(
   return JSON.stringify({ ...answer, news: [...stories, ...kept] });
 }
 
+const holdingsFunds = ["spy", ...SECTOR_FUNDS.map(({ fund }) => fund)];
+
 /**
  * The research source with a scenario in it: the quotes and the
  * statements' prices of the scenario's symbols follow its last bar by
  * now, and their news is the scenario's stories with the source's stories
- * from before the scenario's first date. Everything else is the source's
- * answer as it is.
+ * from before the scenario's first date. The S&P 500 list and the sectors
+ * are the scenario's own holdings files, never today's. Everything else is
+ * the source's answer as it is.
  */
 export function scenarioSourceProvider(
   real: SourceProvider,
@@ -227,6 +233,14 @@ export function scenarioSourceProvider(
   const overridden = (symbol: string) => Object.hasOwn(scenario.prices, symbol);
   return {
     ...real,
+    async getBytes(url) {
+      const fund = holdingsFunds.find((name) => spdrHoldingsUrl(name) === url);
+      if (fund === undefined) return real.getBytes(url);
+      if (!Object.hasOwn(scenario.spdrHoldingsFiles, fund)) {
+        throw new Error(`This made-up past has no holdings of ${fund}`);
+      }
+      return new Uint8Array(await readFile(scenario.spdrHoldingsFiles[fund]));
+    },
     async quotes(symbols) {
       const body = await real.quotes(symbols);
       const quotes: unknown = JSON.parse(body);

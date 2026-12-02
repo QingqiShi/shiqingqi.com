@@ -12,8 +12,8 @@ import { deskText } from "./desk-text.ts";
 import { entryKey } from "./entry-key.ts";
 import {
   checkDividendAmounts,
+  dividendBasisOf,
   dividendLine,
-  owedDividend,
   type RecordDividendInput,
 } from "./record-dividend.ts";
 
@@ -55,16 +55,15 @@ export async function editDividend(
     if (recorded.length === 0) {
       throw new DeskError(404, noSuchDividend(symbol, exDate));
     }
-    const waiting = await owedDividend(tx, {
-      symbol,
-      exDate,
-      today,
-      leaveOut: dedupeKey,
-    });
     const line = dividendLine(
       language,
       { symbol, exDate, gross, tax, receivedOn },
-      waiting,
+      await dividendBasisOf(tx, {
+        symbol,
+        exDate,
+        today,
+        leaveOut: dedupeKey,
+      }),
     );
     await tx
       .update(cashEntries)

@@ -2,6 +2,7 @@ import type { FundDb } from "#src/db/types.ts";
 import {
   dailyBars,
   dividends,
+  instruments,
   meetings,
   orders,
   splits,
@@ -9,9 +10,38 @@ import {
 import { upsertInstruments } from "../market/upsert-instruments.ts";
 import type { Bar, Meeting, Order } from "../types.ts";
 
+const TEST_STOCKS = [
+  "AAPL",
+  "NVDA",
+  "MSFT",
+  "HON",
+  "WDC",
+  "SNDK",
+  "INTC",
+  "JPM",
+  "XOM",
+  "BRK-B",
+  "BF-B",
+];
+
 /** Test data, written straight to the tables as a refresh or a meeting would. */
 export const seed = {
-  instruments: (db: FundDb) => upsertInstruments(db),
+  /** The benchmark, the GBPUSD rate and the stocks the tests trade, as their first price reads add them. */
+  instruments: async (db: FundDb) => {
+    await upsertInstruments(db);
+    await db
+      .insert(instruments)
+      .values(
+        TEST_STOCKS.map((symbol) => ({
+          symbol,
+          kind: "stock" as const,
+          name: `${symbol} Inc.`,
+          sector: null,
+          industry: null,
+        })),
+      )
+      .onConflictDoNothing();
+  },
 
   /** Bars whose open, high, low and close are all the close given. */
   closes: async (

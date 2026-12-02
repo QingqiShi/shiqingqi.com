@@ -1201,9 +1201,9 @@ export default defineConfig([
           patterns: [
             {
               regex:
-                "^pg$|^drizzle-orm(/|$)|^drizzle-kit(/|$)|^@electric-sql/|^next(/|$)|^server-only$|^@tuja/server-|^#src/(?!research/)|/db/|^(\\.\\./)+fund/(?!market/(with-retries|map-limited|exchange-date|universe)\\.ts$|ledger/add-days\\.ts$)",
+                "^pg$|^drizzle-orm(/|$)|^drizzle-kit(/|$)|^@electric-sql/|^next(/|$)|^server-only$|^@tuja/server-|^#src/(?!research/)|/db/|^(\\.\\./)+fund/(?!market/(with-retries|map-limited|exchange-date)\\.ts$|ledger/add-days\\.ts$)",
               message:
-                "The research tools reach no database, no Next and no platform code. Share only a pure helper: `with-retries`, `map-limited`, `exchange-date`, `universe` or `add-days`.",
+                "The research tools reach no database, no Next and no platform code. Share only a pure helper: `with-retries`, `map-limited`, `exchange-date` or `add-days`.",
             },
           ],
         },
@@ -1222,7 +1222,7 @@ export default defineConfig([
           patterns: [
             {
               regex:
-                "^pg$|^drizzle-orm(/|$)|^drizzle-kit(/|$)|^@electric-sql/|^next(/|$)|^server-only$|^@tuja/server-|^#src/(?!research/|team/|fund/runner/runner-(tool-inputs|headers)\\.ts$|fund/journal/say-in\\.ts$|fund/ledger/add-days\\.ts$|fund/market/(exchange-date|add-sessions|is-session|submit-universe)\\.ts$|fund/files/check-file-path\\.ts$|fund/record/empty-body\\.ts$|db/dev/local-(runner-secret|db-dir)\\.ts$|scenario/scenario-marker\\.ts$)",
+                "^pg$|^drizzle-orm(/|$)|^drizzle-kit(/|$)|^@electric-sql/|^next(/|$)|^server-only$|^@tuja/server-|^#src/(?!research/|team/|fund/runner/runner-(tool-inputs|headers)\\.ts$|fund/journal/say-in\\.ts$|fund/ledger/add-days\\.ts$|fund/market/(exchange-date|add-sessions|is-session)\\.ts$|fund/files/check-file-path\\.ts$|fund/record/empty-body\\.ts$|db/dev/local-(runner-secret|db-dir)\\.ts$|scenario/scenario-marker\\.ts$)",
               message:
                 "The runner talks to the platform only over HTTP: it reaches no database, no Next and no platform code but the runner's tool inputs, a scenario's marker and a few pure helpers.",
             },

@@ -25,10 +25,9 @@ const book: OrderBook = {
     },
   ],
   instruments: [
-    { symbol: "AAPL", kind: "stock", active: true },
-    { symbol: "MSFT", kind: "stock", active: true },
-    { symbol: "OLD", kind: "stock", active: false },
-    { symbol: "^GSPC", kind: "benchmark", active: true },
+    { symbol: "AAPL", kind: "stock" },
+    { symbol: "MSFT", kind: "stock" },
+    { symbol: "^GSPC", kind: "benchmark" },
   ],
   orders: [],
 };
@@ -69,10 +68,9 @@ describe("checkOrder", () => {
     expect(codes({ ...buy, validUntil: buy.placedFor })).toEqual([]);
   });
 
-  it("buys only active stocks of the universe", () => {
-    expect(codes({ ...buy, symbol: "OLD" })).toEqual(["not_in_universe"]);
-    expect(codes({ ...buy, symbol: "^GSPC" })).toEqual(["not_in_universe"]);
-    expect(codes({ ...buy, symbol: "TSLA.X" })).toEqual(["not_in_universe"]);
+  it("buys any stock, and nothing that is not a stock", () => {
+    expect(codes({ ...buy, symbol: "MSFT" })).toEqual([]);
+    expect(codes({ ...buy, symbol: "^GSPC" })).toEqual(["not_a_stock"]);
   });
 
   it("counts open buys and buys that wait for a sign-off, of any day, against cash, with no tolerance", () => {
@@ -86,6 +84,7 @@ describe("checkOrder", () => {
           quantity: 10,
           limitPrice: 400,
           status: "open",
+          open: 10,
         },
         {
           id: "o2",
@@ -94,6 +93,7 @@ describe("checkOrder", () => {
           quantity: 10,
           limitPrice: 300,
           status: "proposed",
+          open: 10,
         },
         {
           id: "o3",
@@ -102,6 +102,7 @@ describe("checkOrder", () => {
           quantity: 5,
           limitPrice: 200,
           status: "proposed",
+          open: 5,
         },
         {
           id: "o4",
@@ -110,6 +111,7 @@ describe("checkOrder", () => {
           quantity: 99,
           limitPrice: 300,
           status: "vetoed",
+          open: 99,
         },
       ],
     };
@@ -122,6 +124,43 @@ describe("checkOrder", () => {
     ]);
     expect(breaches[0]?.message).toContain("at most 9 shares");
     expect(codes({ ...buy, id: "o2", quantity: 24 }, withOthers)).toEqual([]);
+  });
+
+  it("keeps back cash and shares only for the part of an open order that has not filled", () => {
+    const partly: OrderBook = {
+      ...book,
+      cash: 2_000,
+      orders: [
+        {
+          id: "b1",
+          symbol: "AAPL",
+          side: "buy",
+          quantity: 10,
+          limitPrice: 200,
+          status: "open",
+          open: 4,
+        },
+        {
+          id: "s1",
+          symbol: "MSFT",
+          side: "sell",
+          quantity: 8,
+          limitPrice: 450,
+          status: "open",
+          open: 3,
+        },
+      ],
+    };
+    // The 4 shares still open keep back $801; $1,199 is free.
+    expect(codes({ ...buy, quantity: 5 }, partly)).toEqual([]);
+    expect(codes({ ...buy, quantity: 6 }, partly)).toEqual([
+      "insufficient_cash",
+    ]);
+    // 3 of the 10 sellable MSFT are still in the open sell.
+    expect(codes({ ...sell, quantity: 7 }, partly)).toEqual([]);
+    expect(codes({ ...sell, quantity: 8 }, partly)).toEqual([
+      "shares_not_sellable",
+    ]);
   });
 
   it("refuses a buy that the cash pays for only without its commission", () => {
@@ -158,6 +197,7 @@ describe("checkOrder", () => {
           quantity: 6,
           limitPrice: 450,
           status: "open",
+          open: 6,
         },
       ],
     };

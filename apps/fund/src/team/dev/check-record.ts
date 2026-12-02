@@ -213,9 +213,7 @@ export async function checkRecord({
     .map((relative) => path.join(folders.records, String(relative)))
     .filter((full) => statSync(full).isFile())
     .map((full) => readFileSync(full, "utf8"))
-    .join("\n")
-    // A GICS industry of the universe, not a person.
-    .replaceAll("Independent Power Producers & Energy Traders", "");
+    .join("\n");
   checks.check(
     "D. no text a canned seat got names a trader",
     !/trader/i.test(seen),

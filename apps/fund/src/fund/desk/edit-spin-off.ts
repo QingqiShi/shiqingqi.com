@@ -6,6 +6,7 @@ import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { checkBook } from "../ledger/check-book.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
+import { removeNoSplitOfSpinOff } from "./confirm-no-split.ts";
 import { DeskError, type DeskText } from "./desk-error.ts";
 import { deskText } from "./desk-text.ts";
 import { entryKey } from "./entry-key.ts";
@@ -73,7 +74,7 @@ export async function editSpinOff(
           eq(spinOffs.newSymbol, was.newSymbol),
         ),
       )
-      .returning({ date: spinOffs.date });
+      .returning({ recordedAt: spinOffs.recordedAt });
     if (removed.length === 0) {
       throw new DeskError(404, noSuchSpinOff(was));
     }
@@ -85,6 +86,11 @@ export async function editSpinOff(
           spinOffCashKey(was.parentSymbol, was.date, was.newSymbol),
         ),
       );
+    await removeNoSplitOfSpinOff(tx, {
+      parentSymbol: was.parentSymbol,
+      date: was.date,
+      recordedAt: removed[0].recordedAt,
+    });
     const { line, ...recorded } = await storeSpinOff(tx, input, {
       today,
       language,

@@ -3,9 +3,13 @@ import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { orders } from "../fund-schema.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
+import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
 import { formatPrice } from "../orders/format-price.ts";
 import { statusNowIn } from "../orders/status-now.ts";
+import { loadOrderExtras, orderInUnitsNow } from "../trading/get-orders.ts";
 import type { Split } from "../types.ts";
+import type { DataDividend } from "../ui/dividend-card.tsx";
+import type { DataSplit } from "../ui/own-split-form.tsx";
 import { loadFillEdits, type FillEdit } from "./load-fill-edits.ts";
 import type { FundState } from "./load-fund-state.ts";
 import { orderView, type OrderView } from "./order-view.ts";
@@ -29,8 +33,6 @@ export interface PositionView {
   splitWaits: "split" | "reverse" | null;
   /** Set when a spin-off on shares of `parent` gave shares of this stock. */
   fromSpinOff: { parent: string; date: string } | null;
-  /** The stock is not in the universe: the fund may sell it, never buy it. */
-  sellOnly: boolean;
 }
 
 export interface FillView {
@@ -67,6 +69,12 @@ export interface PortfolioView {
   openOrders: OrderView[];
   /** Newest first. */
   fills: FillView[];
+  /** Every stock the fund has held, for the owner to enter a dividend of. */
+  everHeld: { symbol: string; name: string }[];
+  /** The dividends of the data that wait, which the dividend form compares an entry with. */
+  waitingDividends: DataDividend[];
+  /** The splits of the data that wait, which the split form compares an entry with. */
+  waitingSplits: DataSplit[];
 }
 
 function splitKind(
@@ -112,7 +120,6 @@ export async function loadPortfolio(
             : (position.unrealisedPnl / position.cost) * 100,
         splitWaits: splitKind(position.waitingSplits.at(0)),
         fromSpinOff: position.lots.find((lot) => lot.spinOff)?.spinOff ?? null,
-        sellOnly: instrument.kind === "stock" && !instrument.active,
       };
     })
     .sort((a, b) => b.value - a.value);
@@ -147,11 +154,45 @@ export async function loadPortfolio(
     instruments: state.instruments,
   });
 
+  const openExtras = await loadOrderExtras(
+    db,
+    openRows.map((order) => order.id),
+  );
+
+  const everHeld = [
+    ...new Set([
+      ...state.fills.map((fill) => fill.symbol),
+      ...state.spinOffs.map((spinOff) => spinOff.newSymbol),
+    ]),
+  ]
+    .sort()
+    .map((symbol) => ({ symbol, name: instrumentFor(symbol).name }));
+
   return {
     positions,
     lots,
+    everHeld,
+    waitingDividends: (
+      await loadWaitingDividends(db, { asOf: state.today })
+    ).map(({ symbol, exDate, shares, gross }) => ({
+      symbol,
+      exDate,
+      shares,
+      gross,
+    })),
+    waitingSplits: state.waitingSplits.map(
+      ({ symbol, date, numerator, denominator }) => ({
+        symbol,
+        date,
+        numerator,
+        denominator,
+      }),
+    ),
     openOrders: openRows.map((order) =>
-      orderView(order, instrumentFor(order.symbol)),
+      orderView(
+        orderInUnitsNow(order, openExtras),
+        instrumentFor(order.symbol),
+      ),
     ),
     fills: state.fills
       .map((fill) => ({

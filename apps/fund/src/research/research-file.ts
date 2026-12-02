@@ -84,13 +84,13 @@ export function partName(file: string): string {
  */
 export async function writeAtomically(
   file: string,
-  body: string,
+  body: string | Uint8Array,
   fetchedAt: Date,
 ): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true });
   const part = partName(file);
   try {
-    await writeFile(part, body, "utf8");
+    await writeFile(part, body);
     await utimes(part, fetchedAt, fetchedAt);
     await rename(part, file);
   } finally {

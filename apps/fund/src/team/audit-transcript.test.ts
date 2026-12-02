@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auditTranscript } from "./audit-transcript.ts";
+import { auditTranscript, withoutOwnerTraces } from "./audit-transcript.ts";
 
 const owner = {
   home: "/Users/owner",
@@ -45,5 +45,20 @@ describe("auditTranscript", () => {
       userName: 0,
       cutAnswers: 0,
     });
+  });
+});
+
+describe("withoutOwnerTraces", () => {
+  it("leaves nothing the audit finds, nor the account's words or the login name", () => {
+    const text =
+      "EACCES: /Users/owner/repos/owner-site/apps/fund and /Users/owner/.claude.json for someone@owner-site.example (Some One), token runner-secret-value, Owner-Site.example, user owner";
+    const scrubbed = withoutOwnerTraces(text, owner);
+    expect(auditTranscript(scrubbed, owner)).toEqual({
+      leaks: [],
+      userName: 0,
+      cutAnswers: 0,
+    });
+    for (const word of owner.account) expect(scrubbed).not.toContain(word);
+    expect(scrubbed).toContain("~/.claude.json");
   });
 });

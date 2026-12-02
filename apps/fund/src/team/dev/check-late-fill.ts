@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PlatformClient } from "../platform-client.ts";
+import { loadIndex, openingMessage } from "../run-meeting.ts";
 import type { Checks } from "./checks.ts";
 import { ownerPosts } from "./owner-sets-back.ts";
 
@@ -12,25 +13,22 @@ const ordersSchema = z.object({
       quantity: z.number(),
       limitPrice: z.number(),
       placedFor: z.string(),
-    }),
-  ),
-});
-const logSchema = z.object({
-  entries: z.array(
-    z.object({
-      orderId: z.string().nullable(),
-      kind: z.string(),
-      date: z.string(),
+      filledQuantity: z.number(),
+      notesFromTheTradingDesk: z.array(z.object({ note: z.string() })),
     }),
   ),
 });
 
+const PARTIAL_NOTE = "[canned] The broker filled only a part of it.";
+const LATER_NOTE = "[canned] The rest filled the next morning.";
+
 /**
- * A fill that the owner records on the site for a day that the owner first
- * answered "not filled", after the canned days: an open order is answered
- * "not filled" for the last canned day, and then a fill of that day is
- * recorded. The trade log that the PM reads then holds the fill and no line
- * that says the order did not fill on that day.
+ * Fills that the owner records on the site after the canned days, as the
+ * broker reports them: a part of an open order with a note, then a note on
+ * the order alone, then the rest. The order stays open after the part and
+ * is filled after the rest; the PM's `get_orders` gives both fills and both
+ * notes, and the index of its next first message counts the notes.
+ * Gives that first message.
  */
 export async function checkLateFill(
   platform: PlatformClient,
@@ -38,40 +36,55 @@ export async function checkLateFill(
   /** The last canned day, whose orders are open. */
   lastDay: string,
   checks: Checks,
-): Promise<void> {
+): Promise<string | undefined> {
   const post = ownerPosts();
-  const open = ordersSchema
-    .parse(await platform.must("get_orders", {}, pmId))
-    .orders.filter(
-      ({ status, placedFor }) => status === "open" && placedFor <= lastDay,
-    );
+  const ordersNow = async () =>
+    ordersSchema.parse(await platform.must("get_orders", {}, pmId)).orders;
+  const open = (await ordersNow()).filter(
+    ({ status, placedFor, quantity }) =>
+      status === "open" && placedFor <= lastDay && quantity >= 2,
+  );
   const order = open.find(({ side }) => side === "buy") ?? open.at(0);
   if (order === undefined) {
-    checks.check("L. the canned days leave an open order", false);
-    return;
+    checks.check(
+      "L. the canned days leave an open order of at least 2 shares",
+      false,
+    );
+    return undefined;
   }
-  await post(`/api/orders/${order.id}/no-fill`, { through: lastDay }, "/");
-  await post(
-    `/api/orders/${order.id}/fill`,
-    {
-      quantity: order.quantity,
-      price: order.limitPrice,
-      fee: 1,
-      filledOn: lastDay,
-    },
-    "/journal",
-  );
-  const lines = logSchema
-    .parse(await platform.must("get_trade_log", {}, pmId))
-    .entries.filter((entry) => entry.orderId === order.id);
+  const part = Math.floor(order.quantity / 2);
+  const fill = (quantity: number, note?: string) =>
+    post(
+      `/api/orders/${order.id}/fill`,
+      {
+        quantity,
+        price: order.limitPrice,
+        fee: 1,
+        filledOn: lastDay,
+        ...(note === undefined ? {} : { note }),
+      },
+      "/",
+    );
+  await fill(part, PARTIAL_NOTE);
+  const afterPart = (await ordersNow()).find(({ id }) => id === order.id);
+  await post(`/api/orders/${order.id}/notes`, { body: LATER_NOTE }, "/");
+  await fill(order.quantity - part);
+  const afterAll = (await ordersNow()).find(({ id }) => id === order.id);
   checks.check(
-    "L. a fill that the owner records for a day answered as not filled: the trade log holds the fill and no line that says the order did not fill that day",
-    lines.some((line) => line.kind === "filled" && line.date === lastDay) &&
-      !lines.some(
-        (line) =>
-          (line.kind === "not_filled" || line.kind === "expired") &&
-          line.date >= lastDay,
-      ),
-    lines.map((line) => `${line.kind} ${line.date}`).join(", "),
+    "L. a part fill leaves the order open with the rest, the rest fills it, and get_orders gives the PM every fill and the notes from the trading desk",
+    afterPart?.status === "open" &&
+      afterPart.filledQuantity === part &&
+      afterAll?.status === "filled" &&
+      afterAll.filledQuantity === order.quantity &&
+      afterAll.notesFromTheTradingDesk.map(({ note }) => note).join("|") ===
+        `${PARTIAL_NOTE}|${LATER_NOTE}`,
+    JSON.stringify({ afterPart, afterAll }),
   );
+  const opening = openingMessage(await loadIndex(platform, pmId), undefined);
+  checks.check(
+    "L. the index of the PM's next first message counts the notes from the trading desk",
+    opening.includes("\n- Notes from the trading desk: 2 (get_orders)."),
+    opening,
+  );
+  return opening;
 }

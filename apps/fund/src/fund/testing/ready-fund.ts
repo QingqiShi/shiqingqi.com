@@ -27,7 +27,7 @@ export const HEALTH = {
 
 export const ROSTER: RosterSeat[] = [PM, RISK, TECH, MEDIA, HEALTH];
 
-/** The universe, a GBPUSD rate of 1.25 and an AAPL close of $200, both on the Friday before `FIRST_DAY`. */
+/** The instruments, a GBPUSD rate of 1.25 and an AAPL close of $200, both on the Friday before `FIRST_DAY`. */
 export async function readyFund(db: FundDb): Promise<void> {
   await seed.instruments(db);
   await seed.closes(db, FX_SYMBOL, [[FRIDAY_BEFORE, 1.25]]);

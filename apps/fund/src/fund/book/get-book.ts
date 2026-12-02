@@ -34,9 +34,7 @@ export interface BookPosition {
   lots: (Omit<Lot, "id"> & { marketValue: number })[];
   /** Set when a spin-off on shares of `parent` on `date` gave shares of this stock; those lots keep the dates of the parent's lots. */
   fromSpinOff?: { parent: string; date: string };
-  /** True when the stock is not in the universe: the fund may sell these shares but cannot buy more. */
-  sellOnly?: true;
-  /** Says what `fromSpinOff`, `sellOnly` or a missing price mean for this position. */
+  /** Says what `fromSpinOff` or a missing price mean for this position. */
   note?: string;
   /** Only while a split of the stock waits for the owner's confirmation: which units the shares are in. */
   waitingSplitNote?: string;
@@ -159,14 +157,10 @@ export async function getBook(
     positions: valued.positions.map((position) => {
       const instrument = bySymbol.get(position.symbol);
       const fromSpinOff = position.lots.find((lot) => lot.spinOff)?.spinOff;
-      const sellOnly = instrument?.kind === "stock" && !instrument.active;
       const notes = [
         fromSpinOff === undefined
           ? ""
           : `A spin-off of ${fromSpinOff.parent} on ${fromSpinOff.date} gave these shares. Each lot from it keeps the dates of the ${fromSpinOff.parent} lot it came from, and so the same ${String(GUARDRAILS.minHoldDays)}-day hold.`,
-        sellOnly
-          ? `${position.symbol} is not in the universe: the fund may sell these shares, but it cannot buy more.`
-          : "",
         position.price === null
           ? `No close of ${position.symbol} is stored before ${date}, so the position counts at its cost. Ask for the prices of ${position.symbol}: that fetches the ones that are not stored.`
           : "",
@@ -188,7 +182,6 @@ export async function getBook(
           marketValue: position.lotValues[index],
         })),
         ...(fromSpinOff === undefined ? {} : { fromSpinOff }),
-        ...(sellOnly ? { sellOnly: true as const } : {}),
         ...(notes.length === 0 ? {} : { note: notes.join(" ") }),
         ...(position.waitingSplits.length === 0
           ? {}

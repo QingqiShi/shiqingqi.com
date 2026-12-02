@@ -78,7 +78,6 @@ export function SpinOffForm(props: SpinOffFormProps) {
       : {
           symbol: edit.newSymbol,
           name: edit.name,
-          inUniverse: edit.inUniverse,
         },
   );
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -223,19 +222,7 @@ export function SpinOffForm(props: SpinOffFormProps) {
           autoCapitalize="characters"
           autoComplete="off"
           spellCheck={false}
-          status={
-            isTickerResolved
-              ? resolved.inUniverse
-                ? t({
-                    en: "{name}: in the S&P 500, so the fund may also buy more.",
-                    zh: "{name}：属于标普 500，基金之后也可以加仓。",
-                  }).replace("{name}", resolved.name)
-                : t({
-                    en: "{name}: not in the S&P 500, so the fund may sell it and never buy it.",
-                    zh: "{name}：不在标普 500 内，基金可以卖出，不能买入。",
-                  }).replace("{name}", resolved.name)
-              : ""
-          }
+          status={isTickerResolved ? resolved.name : ""}
           error={
             lookupError ??
             (ticker !== "" && ticker === parentSymbol

@@ -12,6 +12,7 @@ import { CardHeader } from "@tuja/ui/components/card-header";
 import { CardTitle } from "@tuja/ui/components/card-title";
 import { DateField } from "@tuja/ui/components/date-field";
 import { FormFooter } from "@tuja/ui/components/form-footer";
+import { Select } from "@tuja/ui/components/select";
 import { Sheet } from "@tuja/ui/components/sheet";
 import { Text } from "@tuja/ui/components/text";
 import { TextField } from "@tuja/ui/components/text-field";
@@ -34,28 +35,115 @@ function parseCents(text: string): number | null {
   return Math.abs(value * 100 - Math.round(value * 100)) < 1e-6 ? value : null;
 }
 
+/** A dividend of the data that waits, as the form compares the owner's entry with it. */
+export type DataDividend = Pick<
+  DividendView,
+  "symbol" | "exDate" | "shares" | "gross"
+>;
+
+/**
+ * What the market data says of the dividend the owner enters, when it
+ * differs from the entry; null when it agrees, or when nothing is known.
+ */
+function DataNote({
+  symbol,
+  exDate,
+  gross,
+  waiting,
+}: {
+  symbol: string;
+  exDate: string;
+  gross: number | null;
+  waiting: readonly DataDividend[];
+}) {
+  const locale = useLocale();
+  if (symbol === "" || exDate === "") return null;
+  const data = waiting.find(
+    (row) => row.symbol === symbol && row.exDate === exDate,
+  );
+  const others = waiting
+    .filter((row) => row.symbol === symbol && row.exDate !== exDate)
+    .map((row) => displayDate(row.exDate, locale, "weekday"))
+    .join(", ");
+  let note: string;
+  if (data === undefined) {
+    note =
+      others === ""
+        ? t({
+            en: "The market data shows no dividend of {symbol} with this ex-date.",
+            zh: "市场数据里没有 {symbol} 在这个除息日的股息。",
+          }).replace("{symbol}", symbol)
+        : t({
+            en: "The market data shows no dividend of {symbol} with this ex-date. It shows one with the ex-date {dates}, which waits on the Desk.",
+            zh: "市场数据里没有 {symbol} 在这个除息日的股息。它显示的是除息日为 {dates} 的股息，在交易台上等待录入。",
+          })
+            .replace("{symbol}", symbol)
+            .replace("{dates}", others);
+  } else if (gross !== null && gross !== data.gross) {
+    note = t({
+      en: "The market data gives {gross} before tax on {shares} shares.",
+      zh: "市场数据给出的是 {shares} 股税前合计 {gross}。",
+    })
+      .replace("{gross}", formatMoney(data.gross))
+      .replace("{shares}", data.shares.toLocaleString("en-GB"));
+  } else {
+    return null;
+  }
+  return (
+    <Callout intent="info">
+      <div css={stack.text}>
+        <Text as="p" look="bodySmall" measure="none">
+          {note}
+        </Text>
+        <Text as="p" look="bodySmall" measure="none">
+          {t({
+            en: "It is recorded as you enter it, and its line in the journal says so.",
+            zh: "仍按你填写的录入，日志里这一行会注明。",
+          })}
+        </Text>
+      </div>
+    </Callout>
+  );
+}
+
 /**
  * The form in which the owner records a dividend as the broker shows it,
  * filled in from the data. With `receivedOn` it changes a recorded dividend,
- * and starts with what was recorded.
+ * and starts with what was recorded. With `choose` the owner enters a
+ * dividend that the data may not show: the stock and the ex-date too.
  */
 export function DividendForm({
   dividend,
   today,
   receivedOn: recordedOn,
+  choose,
   onClose,
 }: {
-  dividend: Pick<DividendView, "symbol" | "exDate" | "gross" | "tax">;
+  dividend: Pick<DividendView, "symbol" | "exDate" | "gross" | "tax"> & {
+    /** The shares of the data's dividend, which the form names when the amount entered differs. */
+    shares?: number;
+  };
   today: string;
   receivedOn?: string;
+  /** The stocks the fund has held, and the dividends of the data that wait. */
+  choose?: {
+    stocks: readonly { symbol: string; name: string }[];
+    waiting: readonly DataDividend[];
+  };
   onClose: () => void;
 }) {
   const editing = recordedOn !== undefined;
   const router = useRouter();
   const refusalText = useRefusalText();
   const locale = useLocale();
-  const [grossText, setGrossText] = useState(dividend.gross.toFixed(2));
-  const [taxText, setTaxText] = useState(dividend.tax.toFixed(2));
+  const [symbol, setSymbol] = useState(dividend.symbol);
+  const [exDate, setExDate] = useState(dividend.exDate);
+  const [grossText, setGrossText] = useState(
+    choose === undefined ? dividend.gross.toFixed(2) : "",
+  );
+  const [taxText, setTaxText] = useState(
+    choose === undefined ? dividend.tax.toFixed(2) : "",
+  );
   const [receivedOn, setReceivedOn] = useState(recordedOn ?? today);
   const [saving, setSaving] = useState<"save" | "remove" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,8 +165,12 @@ export function DividendForm({
   const tax = parseCents(taxText);
   const grossValid = gross !== null && gross > 0;
   const taxValid = tax !== null && tax >= 0 && (gross === null || tax <= gross);
+  const exDateValid = exDate !== "" && exDate <= today;
   const dateValid =
-    receivedOn !== "" && receivedOn >= dividend.exDate && receivedOn <= today;
+    exDateValid &&
+    receivedOn !== "" &&
+    receivedOn >= exDate &&
+    receivedOn <= today;
   const net =
     gross !== null && tax !== null && grossValid && taxValid
       ? roundCents(gross - tax)
@@ -91,14 +183,47 @@ export function DividendForm({
         event.preventDefault();
         if (!grossValid || !taxValid || !dateValid) return;
         send("save", editing ? "/api/dividends/edit" : "/api/dividends", {
-          symbol: dividend.symbol,
-          exDate: dividend.exDate,
+          symbol,
+          exDate,
           gross,
           tax,
           receivedOn,
         });
       }}
     >
+      {choose === undefined ? null : (
+        <>
+          <Select
+            label={t({ en: "Stock", zh: "股票" })}
+            options={choose.stocks.map((stock) => ({
+              value: stock.symbol,
+              label: `${stock.symbol} · ${stock.name}`,
+            }))}
+            value={symbol}
+            onChange={(event) => {
+              setSymbol(event.target.value);
+            }}
+          />
+          <DateField
+            label={t({ en: "Ex-date", zh: "除息日" })}
+            description={t({
+              en: "As your broker shows it. The fund must have held the stock at the open of that day.",
+              zh: "以券商显示的为准。基金在那天开盘时必须持有这只股票。",
+            })}
+            max={today}
+            value={exDate}
+            onValueChange={setExDate}
+            error={
+              exDate === "" || exDateValid
+                ? undefined
+                : t({
+                    en: "Pick a day up to today.",
+                    zh: "请选择今天或更早的一天。",
+                  })
+            }
+          />
+        </>
+      )}
       <TextField
         label={t({ en: "Dividend before tax", zh: "税前股息" })}
         description={t({
@@ -109,7 +234,7 @@ export function DividendForm({
         value={grossText}
         leading="$"
         error={
-          grossValid
+          grossValid || (choose !== undefined && grossText.trim() === "")
             ? undefined
             : t({
                 en: "Enter the amount in USD, above zero.",
@@ -127,10 +252,15 @@ export function DividendForm({
               en: "As recorded. The usual rate is {rate} of the amount before tax.",
               zh: "这是录入时的金额。通常为税前金额的 {rate}。",
             })
-          : t({
-              en: "Filled in at {rate} of the amount before tax. If the broker withheld another amount, enter that.",
-              zh: "已按税前金额的 {rate} 算好。如果券商实际预扣的金额不同，请改成实际金额。",
-            })
+          : choose !== undefined
+            ? t({
+                en: "As the broker shows it. The usual rate is {rate} of the amount before tax.",
+                zh: "以券商显示的为准。通常为税前金额的 {rate}。",
+              })
+            : t({
+                en: "Filled in at {rate} of the amount before tax. If the broker withheld another amount, enter that.",
+                zh: "已按税前金额的 {rate} 算好。如果券商实际预扣的金额不同，请改成实际金额。",
+              })
         ).replace(
           "{rate}",
           `${String(Math.round(GUARDRAILS.dividendWithholdingTax * 100))}%`,
@@ -139,7 +269,7 @@ export function DividendForm({
         value={taxText}
         leading="$"
         error={
-          taxValid
+          taxValid || (choose !== undefined && taxText.trim() === "")
             ? undefined
             : t({
                 en: "Enter the tax in USD, from zero up to the amount before tax.",
@@ -155,13 +285,16 @@ export function DividendForm({
         description={t({
           en: "From the ex-date, {from}, to today.",
           zh: "从除息日 {from} 到今天。",
-        }).replace("{from}", displayDate(dividend.exDate, locale, "weekday"))}
-        min={dividend.exDate}
+        }).replace(
+          "{from}",
+          exDate === "" ? "—" : displayDate(exDate, locale, "weekday"),
+        )}
+        min={exDate === "" ? undefined : exDate}
         max={today}
         value={receivedOn}
         onValueChange={setReceivedOn}
         error={
-          dateValid
+          dateValid || (choose !== undefined && !exDateValid)
             ? undefined
             : t({
                 en: "Pick a day from the ex-date to today.",
@@ -169,6 +302,16 @@ export function DividendForm({
               })
         }
       />
+      {editing ? null : (
+        <DataNote
+          symbol={symbol}
+          exDate={exDate}
+          gross={grossValid ? gross : null}
+          waiting={
+            choose?.waiting ?? [{ ...dividend, shares: dividend.shares ?? 0 }]
+          }
+        />
+      )}
       <Text as="p" look="body" weight="semibold" numeric>
         {t({ en: "Into cash: {net}", zh: "计入现金：{net}" }).replace(
           "{net}",
@@ -200,7 +343,13 @@ export function DividendForm({
           look="primary"
           type="submit"
           loading={saving === "save"}
-          disabled={!grossValid || !taxValid || !dateValid || saving !== null}
+          disabled={
+            !grossValid ||
+            !taxValid ||
+            !dateValid ||
+            symbol === "" ||
+            saving !== null
+          }
         >
           {editing
             ? t({ en: "Save", zh: "保存" })
@@ -208,6 +357,57 @@ export function DividendForm({
         </Button>
       </FormFooter>
     </form>
+  );
+}
+
+/**
+ * Opens the form for a dividend that the owner enters as the broker shows
+ * it, which the data may not show, so no card on the Desk asks for it.
+ */
+export function RecordDividendButton({
+  stocks,
+  waiting,
+  today,
+}: {
+  stocks: readonly { symbol: string; name: string }[];
+  waiting: readonly DataDividend[];
+  today: string;
+}) {
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const close = () => {
+    setSheetOpen(false);
+  };
+  return (
+    <>
+      <Button
+        look="ghost"
+        size="sm"
+        icon={<CoinsIcon weight="bold" />}
+        onClick={() => {
+          setSheetOpen(true);
+        }}
+      >
+        {t({ en: "Record a dividend", zh: "录入股息" })}
+      </Button>
+      <Sheet
+        isOpen={sheetOpen}
+        onClose={close}
+        closeLabel={t({ en: "Close", zh: "关闭" })}
+        title={t({ en: "Record a dividend", zh: "录入股息" })}
+      >
+        <DividendForm
+          dividend={{
+            symbol: stocks.at(0)?.symbol ?? "",
+            exDate: "",
+            gross: 0,
+            tax: 0,
+          }}
+          today={today}
+          choose={{ stocks, waiting }}
+          onClose={close}
+        />
+      </Sheet>
+    </>
   );
 }
 

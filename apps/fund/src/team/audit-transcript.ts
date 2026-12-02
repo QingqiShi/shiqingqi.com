@@ -45,12 +45,15 @@ function repositoryNames(): string[] {
  * that no seat may get: the runner secret, and the identity the program
  * gives the SEC, whole and its address alone.
  */
-export function ownerTraces(secrets: readonly string[]): OwnerTraces {
+export function ownerTraces(
+  secrets: readonly string[],
+  account: () => string[] = ownerAccountTraces,
+): OwnerTraces {
   return {
     home: homedir(),
     repo: REPO_DIR,
     userName: userInfo().username,
-    account: ownerAccountTraces(),
+    account: account(),
     names: repositoryNames(),
     secrets: secrets.flatMap((secret) => {
       const address = ADDRESS.exec(secret)?.[0];
@@ -100,6 +103,41 @@ export function auditTranscript(
       count(text, "exceeds maximum allowed tokens") +
       count(text, "<persisted-output>"),
   };
+}
+
+function withoutAnyCase(text: string, part: string): string {
+  const lower = text.toLowerCase();
+  let kept = "";
+  let from = 0;
+  for (
+    let at = lower.indexOf(part);
+    at !== -1;
+    at = lower.indexOf(part, from)
+  ) {
+    kept += `${text.slice(from, at)}…`;
+    from = at + part.length;
+  }
+  return kept + text.slice(from);
+}
+
+/**
+ * A text for the site with every trace of the owner and of the host
+ * program taken out: what the audit of a transcript looks for, and the
+ * account's email address and names and the login name besides, which a
+ * seat may see but the site must not show.
+ */
+export function withoutOwnerTraces(text: string, owner: OwnerTraces): string {
+  const exact = [...owner.secrets, ...owner.account]
+    .filter((part) => part !== "")
+    .sort((a, b) => b.length - a.length);
+  const paths = exact
+    .reduce((rest, part) => rest.split(part).join("…"), text)
+    .split(owner.repo)
+    .join("…")
+    .split(owner.home)
+    .join("~");
+  const named = owner.names.reduce(withoutAnyCase, paths);
+  return owner.userName === "" ? named : named.split(owner.userName).join("…");
 }
 
 function findTranscript(home: string, sessionId: string): string | undefined {

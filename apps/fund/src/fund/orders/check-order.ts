@@ -1,7 +1,7 @@
 import { GUARDRAILS } from "../guardrails.ts";
 import { commission } from "../ledger/commission.ts";
 import type { Instrument, Order, Position, Split } from "../types.ts";
-import { formatUsd } from "./format-price.ts";
+import { formatShares, formatUsd } from "./format-price.ts";
 
 /** The terms of an order that the PM proposes. USD. */
 export type OrderTerms = Pick<
@@ -18,21 +18,24 @@ export interface OrderBook {
   cash: number;
   /** Each position with its lots. */
   positions: readonly Pick<Position, "symbol" | "lots">[];
-  instruments: readonly Pick<Instrument, "symbol" | "kind" | "active">[];
+  instruments: readonly Pick<Instrument, "symbol" | "kind">[];
   /** Splits of the data on held shares that wait for the owner's confirmation; the lots are still in the units before them. */
   waitingSplits?: readonly Split[];
-  /** Orders of any status; only `open` ones and `proposed` ones, of any day, count. */
-  orders: readonly Pick<
+  /** Orders of any status; only `open` ones and `proposed` ones, of any day, count, for the shares not yet filled. */
+  orders: readonly (Pick<
     Order,
     "id" | "symbol" | "side" | "quantity" | "limitPrice" | "status"
-  >[];
+  > & {
+    /** The whole shares of the order still open. */
+    open: number;
+  })[];
 }
 
 export type BreachCode =
   | "quantity_not_whole"
   | "limit_not_positive"
   | "valid_until_before_placed_for"
-  | "not_in_universe"
+  | "not_a_stock"
   | "insufficient_cash"
   | "shares_not_sellable";
 
@@ -45,7 +48,7 @@ export interface Breach {
 export type OrderCheck = { ok: true } | { ok: false; breaches: Breach[] };
 
 function shares(count: number): string {
-  return `${String(count)} share${count === 1 ? "" : "s"}`;
+  return `${formatShares(count)} share${count === 1 ? "" : "s"}`;
 }
 
 /** What a buy takes from cash at its limit: its value and its commission there. */
@@ -87,27 +90,23 @@ export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {
     });
   }
 
-  const counted = book.orders.filter(
-    (other) =>
-      other.id !== order.id &&
-      (other.status === "open" || other.status === "proposed"),
-  );
+  const counted = book.orders
+    .filter(
+      (other) =>
+        other.id !== order.id &&
+        (other.status === "open" || other.status === "proposed"),
+    )
+    .map((other) => ({
+      ...other,
+      quantity: other.open,
+    }));
 
   if (order.side === "buy") {
     const instrument = book.instruments.find((i) => i.symbol === order.symbol);
-    if (!instrument || instrument.kind !== "stock" || !instrument.active) {
-      const heldLots =
-        book.positions.find((position) => position.symbol === order.symbol)
-          ?.lots ?? [];
-      const spinOff = heldLots.find((lot) => lot.spinOff)?.spinOff;
+    if (instrument !== undefined && instrument.kind !== "stock") {
       breaches.push({
-        code: "not_in_universe",
-        message:
-          spinOff !== undefined
-            ? `${order.symbol} is not a stock of the universe (the S&P 500). The fund holds it from the spin-off of ${spinOff.parent} on ${spinOff.date}: it may sell these shares, but it cannot buy more.`
-            : heldLots.length > 0
-              ? `${order.symbol} is not a stock of the universe (the S&P 500) any more. The fund may sell the shares it holds, but it cannot buy more.`
-              : `${order.symbol} is not a stock of the universe (the S&P 500), so the fund cannot buy it.`,
+        code: "not_a_stock",
+        message: `${order.symbol} is not a stock, so the fund cannot buy it.`,
       });
     }
     const valid =
@@ -129,7 +128,7 @@ export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {
       if (cost > free + 1e-9) {
         breaches.push({
           code: "insufficient_cash",
-          message: `The buy costs ${formatUsd(cost)} at its limit, ${formatUsd(fee)} of commission included, but only ${formatUsd(free)} of cash is free: ${formatUsd(book.cash)} in the book less ${formatUsd(reserved)} for other buys that are open or wait for a sign-off, their commissions included. At this limit the fund can buy at most ${shares(mostShares(free, order.limitPrice))}.`,
+          message: `The buy costs ${formatUsd(cost)} at its limit, ${formatUsd(fee)} of commission included, but only ${formatUsd(free)} of cash is free: ${formatUsd(book.cash)} in the book less ${formatUsd(reserved)} for the shares not yet filled of other buys that are open or wait for a sign-off, their commissions included. At this limit the fund can buy at most ${shares(mostShares(free, order.limitPrice))}.`,
         });
       }
     }

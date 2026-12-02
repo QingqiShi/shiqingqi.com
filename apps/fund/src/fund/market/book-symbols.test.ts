@@ -64,7 +64,6 @@ describe("bookSymbols", () => {
       symbol: "SOLS",
       kind: "stock",
       name: "Solstice Advanced Materials",
-      active: false,
     });
     await db.insert(spinOffs).values({
       parentSymbol: "HON",

@@ -28,7 +28,6 @@
     "fund:runner-secret": "tsx src/db/dev/runner-secret-cli.ts",
     "fund:rehearsal": "tsx src/fund/dev/rehearsal-cli.ts",
     "fund:refresh": "tsx src/fund/market/dev/refresh-cli.ts",
-    "fund:seed-universe": "tsx src/fund/market/dev/rebuild-seed-universe.ts",
     "fund:research": "tsx src/research/research-cli.ts",
     "fund:meeting": "tsx src/team/meeting-cli.ts",
     "fund:schedule": "tsx src/team/schedule-cli.ts",

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getStatus } from "../book/get-status.ts";
+import { recordFill } from "../desk/record-fill.ts";
 import { closeMeeting } from "../meetings/close-meeting.ts";
 import { openMeeting } from "../meetings/open-meeting.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
@@ -12,8 +13,10 @@ import {
   ROSTER,
   TECH,
 } from "../testing/ready-fund.ts";
+import { seed } from "../testing/seed.ts";
 import { setNewYorkClock } from "../testing/set-new-york-clock.ts";
 import { cancelOrder } from "./cancel-order.ts";
+import { getOrders } from "./get-orders.ts";
 import { proposeOrder } from "./propose-order.ts";
 import { signOff } from "./sign-off.ts";
 
@@ -47,6 +50,7 @@ const buyAapl = (quantity = 10) => ({
   validUntil: "2026-06-03",
   unfilledPlan: "Look again on Thursday.",
   rationale: "A test buy.",
+  provider: fakeMarketProvider(),
 });
 
 describe("the risk gate", () => {
@@ -140,6 +144,64 @@ describe("the risk gate", () => {
       details: {
         breaches: [expect.objectContaining({ code: "shares_not_sellable" })],
       },
+    });
+  });
+
+  it("takes a buy of any symbol that the market data source prices, and refuses one it does not know", async () => {
+    const order = await proposeOrder(db, {
+      ...buyAapl(),
+      symbol: "PLTR",
+      limitPrice: 30,
+      provider: fakeMarketProvider({ closes: { PLTR: [["2026-05-29", 30]] } }),
+    });
+    expect(order).toMatchObject({ status: "proposed", symbol: "PLTR" });
+    await expect(
+      proposeOrder(db, { ...buyAapl(), symbol: "ZZZZ" }),
+    ).rejects.toMatchObject({ status: 404, code: "unknown_symbol" });
+  });
+
+  it("checks the rules again at the approval: a late fill of a cancelled order can leave too little cash, and the refused order keeps waiting", async () => {
+    // The deposit is $25,000; each buy is 100 AAPL at $195.
+    const cancelled = await seed.order(db, {
+      meetingId,
+      symbol: "AAPL",
+      side: "buy",
+      quantity: 100,
+      limitPrice: 195,
+      placedFor: FIRST_DAY,
+      validUntil: FIRST_DAY,
+      status: "cancelled",
+      cancelInMeetingId: meetingId,
+    });
+    const waiting = await proposeOrder(db, buyAapl(100));
+    await recordFill(db, {
+      orderId: cancelled.id,
+      quantity: 100,
+      price: 195,
+      fee: 1,
+      filledOn: FIRST_DAY,
+    });
+    await expect(
+      signOff(db, {
+        risk: RISK,
+        meetingId,
+        orderId: waiting.id,
+        verdict: "approve",
+        note: "Within the policy.",
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: "hard_rule",
+      details: {
+        breaches: [expect.objectContaining({ code: "insufficient_cash" })],
+      },
+    });
+    const [stillWaiting] = await getOrders(db, { status: ["proposed"] });
+    expect(stillWaiting).toMatchObject({
+      id: waiting.id,
+      status: "proposed",
+      signedBy: null,
+      signoffVerdict: null,
     });
   });
 });

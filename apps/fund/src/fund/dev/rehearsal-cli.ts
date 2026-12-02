@@ -8,7 +8,6 @@ import { RISK_POLICY_PATH, THESIS_PATH } from "../files/check-file-path.ts";
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import { UNIVERSE } from "../market/universe.ts";
 import { RUNNER_HEADERS } from "../runner/runner-headers.ts";
 import { MAX_ANALYSTS } from "../runner/runner-tool-inputs.ts";
 import {
@@ -37,7 +36,7 @@ const errorSchema = z.object({
 /**
  * Plays a runner against a running server through the real HTTP interface,
  * with canned text and no model: it starts a session, hires an analyst for
- * the sector of `--symbol`, fills the team with stand-ins to show that a
+ * `--symbol` (any symbol the market data source knows), fills the team with stand-ins to show that a
  * further hire is refused and lets them go (on a full team it shows only
  * the refusal), writes files, proposes buys of `--symbol` (AAPL by
  * default), shows each refusal the platform must give, cancels one
@@ -62,14 +61,6 @@ async function main() {
   const buyQuantity = Number(values.quantity ?? "1");
   if (!Number.isInteger(buyQuantity) || buyQuantity < 1) {
     console.log("--quantity must be a whole number of at least 1.");
-    process.exitCode = 1;
-    return;
-  }
-  const stock = UNIVERSE.find((entry) => entry.symbol === symbol);
-  if (stock === undefined) {
-    console.log(
-      `${symbol} is not a stock of the starting list of the universe (universe.json).`,
-    );
     process.exitCode = 1;
     return;
   }
@@ -187,7 +178,7 @@ async function main() {
   }
 
   const hire = {
-    name: `${stock.sector ?? "Generalist"} Analyst`,
+    name: `${symbol} Analyst`,
     brief: `${MARK} Cover ${symbol} and its sector, and bring me your best idea.`,
   };
   refused(

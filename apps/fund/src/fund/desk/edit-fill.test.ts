@@ -7,10 +7,9 @@ import { loadLedger } from "../ledger/load-ledger.ts";
 import { seed } from "../testing/seed.ts";
 import { getTradeLog } from "../trading/get-trade-log.ts";
 import type { Order } from "../types.ts";
-import { changeFillToNoFill } from "./change-fill-to-no-fill.ts";
 import { editFill } from "./edit-fill.ts";
 import { recordFill } from "./record-fill.ts";
-import { recordNoFill } from "./record-no-fill.ts";
+import { removeFill } from "./remove-fill.ts";
 
 let db: TestDb;
 let meetingId: string;
@@ -66,7 +65,7 @@ const fillBuy = async (filledOn = "2026-06-03", quantity = 10) =>
   ).fillId;
 
 describe("editFill", () => {
-  it("changes the fill and its one journal line in place, and the book follows", async () => {
+  it("changes the fill and its one journal line in place, the book follows, and a smaller fill leaves the rest of the order open", async () => {
     const fillId = await fillBuy();
     const [line] = await linesOfBuy();
 
@@ -93,13 +92,18 @@ describe("editFill", () => {
     ]);
     expect((await book()).cash).toBe(20000 - 1132.5);
     const lines = await linesOfBuy();
-    expect(lines).toMatchObject([
-      { id: line.id, kind: "filled", date: "2026-06-04", fee: 1.5 },
+    expect(lines.filter((entry) => entry.kind === "filled")).toMatchObject([
+      { id: line.id, date: "2026-06-04", fee: 1.5 },
     ]);
-    expect(lines[0].summary).not.toBe(line.summary);
+    expect(lines.find((entry) => entry.id === line.id)?.summary).not.toBe(
+      line.summary,
+    );
+    expect(lines.filter((entry) => entry.kind === "expired")).toMatchObject([
+      { date: "2026-06-05" },
+    ]);
     expect(await orderNow()).toMatchObject({
-      status: "filled",
-      checkedThrough: "2026-06-04",
+      status: "open",
+      resolvedAt: null,
     });
   });
 
@@ -138,57 +142,36 @@ describe("editFill", () => {
   });
 });
 
-describe("a fill on a day recorded as not filled", () => {
-  it("takes the place of that answer on an order that expired: the order is filled and no line says it did not fill", async () => {
-    await recordNoFill(db, {
+describe("a late fill", () => {
+  it("fills an order that an earlier version stored as expired, and its expiry line goes", async () => {
+    await db
+      .update(orders)
+      .set({ status: "expired", resolvedAt: NOW })
+      .where(eq(orders.id, buy.id));
+    await db.insert(journalEntries).values({
+      date: "2026-06-05",
+      symbol: "AAPL",
+      kind: "expired",
       orderId: buy.id,
-      through: "2026-06-05",
-      now: NOW,
+      summary: "Expired unfilled on 2026-06-05.",
+      rationale: "",
     });
+
+    await fillBuy("2026-06-03", 4);
     expect(await orderNow()).toMatchObject({ status: "expired" });
+    await fillBuy("2026-06-04", 6);
 
-    await fillBuy("2026-06-03");
-
-    expect(await orderNow()).toMatchObject({
-      status: "filled",
-      checkedThrough: "2026-06-03",
-    });
-    expect((await linesOfBuy()).map((line) => line.kind)).toEqual(["filled"]);
+    expect(await orderNow()).toMatchObject({ status: "filled" });
+    expect((await linesOfBuy()).map((line) => line.kind)).toEqual([
+      "filled",
+      "filled",
+    ]);
     expect((await book()).positions).toMatchObject([
       { symbol: "AAPL", quantity: 10 },
     ]);
   });
 
-  it("changes back to not filled: the fill and its line go, and the order expires on the owner's answer", async () => {
-    await recordNoFill(db, {
-      orderId: buy.id,
-      through: "2026-06-02",
-      now: NOW,
-    });
-    const fillId = await fillBuy("2026-06-03");
-
-    await changeFillToNoFill(db, { fillId, now: NOW });
-
-    expect(await db.select().from(fills)).toEqual([]);
-    expect((await book()).positions).toEqual([]);
-    expect(await orderNow()).toMatchObject({
-      status: "expired",
-      checkedThrough: "2026-06-05",
-    });
-    const kinds = await db
-      .select({ kind: journalEntries.kind, date: journalEntries.date })
-      .from(journalEntries)
-      .where(eq(journalEntries.orderId, buy.id));
-    expect(kinds).toEqual(
-      expect.arrayContaining([
-        { kind: "not_filled", date: "2026-06-02" },
-        { kind: "expired", date: "2026-06-05" },
-      ]),
-    );
-    expect(kinds).toHaveLength(2);
-  });
-
-  it("on an order that the PM cancelled: a fill is taken up to the day that cancelled it, and changed back it ends cancelled", async () => {
+  it("on an order that the PM cancelled: a fill is taken up to the day that cancelled it, and taken out it ends cancelled", async () => {
     const cancelling = await seed.meeting(db, "2026-06-03");
     await db
       .update(orders)
@@ -203,12 +186,11 @@ describe("a fill on a day recorded as not filled", () => {
     const fillId = await fillBuy("2026-06-03");
     expect(await orderNow()).toMatchObject({ status: "filled" });
 
-    await changeFillToNoFill(db, { fillId, now: NOW });
+    await removeFill(db, { fillId, now: NOW });
 
     expect((await book()).positions).toEqual([]);
     expect(await orderNow()).toMatchObject({
       status: "cancelled",
-      checkedThrough: "2026-06-03",
       statusNote: "The thesis changed.",
     });
   });

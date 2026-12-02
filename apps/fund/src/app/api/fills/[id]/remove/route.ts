@@ -3,24 +3,21 @@ import { json, signedInRoute } from "#src/auth/signed-in-route.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { DeskError } from "#src/fund/desk/desk-error.ts";
 import { deskRefusal } from "#src/fund/desk/desk-refusal.ts";
-import { NO_SUCH_ORDER } from "#src/fund/desk/desk-text.ts";
-import { recordNoFill } from "#src/fund/desk/record-no-fill.ts";
+import { NO_SUCH_FILL } from "#src/fund/desk/edit-fill.ts";
+import { removeFill } from "#src/fund/desk/remove-fill.ts";
 import { reportLanguageFromEnv } from "#src/fund/journal/say-in.ts";
 
-const bodySchema = z.object({ through: z.iso.date() });
-
-/** The owner says an order did not trade in any session up to `through`. */
+/** The owner takes a recorded fill out of the book. */
 export async function POST(
   request: Request,
-  ctx: RouteContext<"/api/orders/[id]/no-fill">,
+  ctx: RouteContext<"/api/fills/[id]/remove">,
 ) {
   const id = z.uuid().safeParse((await ctx.params).id);
-  return signedInRoute(bodySchema, async ({ through }) => {
-    if (!id.success) return deskRefusal(new DeskError(404, NO_SUCH_ORDER));
+  return signedInRoute(z.object({}), async () => {
     try {
-      await recordNoFill(getFundDb(), {
-        orderId: id.data,
-        through,
+      if (!id.success) throw new DeskError(404, NO_SUCH_FILL);
+      await removeFill(getFundDb(), {
+        fillId: id.data,
         language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
       });
     } catch (error) {

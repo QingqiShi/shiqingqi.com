@@ -153,6 +153,7 @@ const index: SessionIndex = {
   waitingOrders: 1,
   dueReminders: 2,
   waitingSplits: 1,
+  deskNotes: 2,
 };
 
 /** What the program says to the seats; the playbook's text is the team's, not the program's. */
@@ -181,7 +182,8 @@ const MESSAGES = [
       3,
     ),
   ),
-  pmDownNote("error_during_execution: no answer"),
+  pmDownNote("error_during_execution: no answer", "en"),
+  pmDownNote("error_during_execution: no answer", "zh"),
   unsignedLine([
     { id: "o4", symbol: "AAPL", side: "buy", quantity: 3, limitPrice: 210 },
   ]),

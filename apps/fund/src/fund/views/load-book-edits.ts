@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { entryKey } from "../desk/entry-key.ts";
+import { sameRatio } from "../desk/record-split.ts";
 import { cashEntries, confirmedSplits, spinOffs } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
@@ -11,7 +12,7 @@ import { replayLedger, splitShares } from "../ledger/replay-ledger.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { getSplits } from "../market/get-splits.ts";
 import type { Instrument } from "../types.ts";
-import type { FillFormOrder } from "./fill-form-order.ts";
+import type { FillFormOrder } from "./fill-form.ts";
 import type { FillEdit } from "./load-fill-edits.ts";
 
 /** A recorded dividend as its edit form starts. USD. */
@@ -41,6 +42,18 @@ export interface SplitEdit {
   cashUsd: number;
 }
 
+/** A split the owner entered with its own ratio, as its edit form starts. */
+export interface OwnSplitEdit {
+  symbol: string;
+  date: string;
+  numerator: number;
+  denominator: number;
+  /** The cash recorded for a part of a share. */
+  cashUsd: number;
+  /** The last day the form takes. */
+  today: string;
+}
+
 /** A recorded spin-off as its edit form starts. */
 export interface SpinOffEdit {
   parentSymbol: string;
@@ -48,8 +61,6 @@ export interface SpinOffEdit {
   newSymbol: string;
   /** The new company's name. */
   name: string;
-  /** True when the new company is in the universe. */
-  inUniverse: boolean;
   shares: number;
   cashUsd: number;
   /** The stocks the parent can be: the recorded one, and the ones the fund holds. */
@@ -64,6 +75,7 @@ export type EntryEdit =
   | { kind: "lateFill"; order: FillFormOrder }
   | { kind: "dividend"; dividend: DividendEdit }
   | { kind: "split"; split: SplitEdit }
+  | { kind: "ownSplit"; split: OwnSplitEdit }
   | { kind: "spinOff"; spinOff: SpinOffEdit };
 
 /** The edit form of each recorded dividend, split answer and spin-off, by the `entryKey` of its journal line. */
@@ -107,12 +119,29 @@ export async function loadBookEdits(
       const data = dataSplits.find(
         (split) => split.symbol === answer.symbol && split.date === answer.date,
       );
-      if (!data) continue;
       const sharesBefore =
         splitOutcomes.find(
           (split) =>
             split.symbol === answer.symbol && split.date === answer.date,
         )?.sharesBefore ?? 0;
+      const notAtBroker =
+        data !== undefined &&
+        answer.numerator === answer.denominator &&
+        data.numerator !== data.denominator;
+      if (data === undefined || (!notAtBroker && !sameRatio(answer, data))) {
+        edits.set(entryKey.split(answer.symbol, answer.date), {
+          kind: "ownSplit",
+          split: {
+            symbol: answer.symbol,
+            date: answer.date,
+            numerator: answer.numerator,
+            denominator: answer.denominator,
+            cashUsd: answer.cashUsd,
+            today,
+          },
+        });
+        continue;
+      }
       const { whole, fraction } = splitShares(
         sharesBefore,
         data.numerator / data.denominator,
@@ -127,11 +156,7 @@ export async function loadBookEdits(
           sharesBefore,
           sharesAfter: whole,
           fractionalShares: fraction,
-          answer:
-            answer.numerator === answer.denominator &&
-            data.numerator !== data.denominator
-              ? "notAtBroker"
-              : "applied",
+          answer: notAtBroker ? "notAtBroker" : "applied",
           cashUsd: answer.cashUsd,
         },
       });
@@ -159,7 +184,6 @@ export async function loadBookEdits(
           date: spinOff.date,
           newSymbol: spinOff.newSymbol,
           name: instrument?.name ?? spinOff.newSymbol,
-          inUniverse: instrument?.active ?? false,
           shares: spinOff.shares,
           cashUsd: spinOff.cashUsd,
           parents: [...new Set([spinOff.parentSymbol, ...held])]

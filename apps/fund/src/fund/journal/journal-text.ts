@@ -1,4 +1,8 @@
-import { formatPrice, formatUsd } from "../orders/format-price.ts";
+import {
+  formatPrice,
+  formatShares,
+  formatUsd,
+} from "../orders/format-price.ts";
 import type { Order } from "../types.ts";
 import { sayIn, type ReportLanguage } from "./say-in.ts";
 
@@ -17,21 +21,8 @@ export function journalText(language: ReportLanguage) {
       date: string,
     ) =>
       say(
-        `${o.side === "buy" ? "Bought" : "Sold"} ${String(quantity)} ${o.symbol} at ${formatPrice(price)} on ${date}, commission ${formatUsd(fee)}`,
-        `成交：${side(o.side)} ${o.symbol} ${String(quantity)} 股，价格 ${formatPrice(price)}，手续费 ${formatUsd(fee)}（${date}）`,
-      ),
-    notRecorded: (
-      o: Pick<Order, "side" | "symbol" | "limitPrice">,
-      through: string,
-    ) =>
-      say(
-        `No result recorded through ${through}, so it counts as not filled: ${side(o.side)} ${o.symbol} at ${formatPrice(o.limitPrice)}`,
-        `截至 ${through} 没有录入结果，按未成交处理：${side(o.side)} ${o.symbol}，限价 ${formatPrice(o.limitPrice)}`,
-      ),
-    notRecordedNote: (through: string) =>
-      say(
-        `No result was recorded for the sessions through ${through} before today's work began, so they count as not filled. If the order is still live, keep it or cancel it.`,
-        `当天工作开始前没有截至 ${through} 的结果记录，这些交易日按未成交处理。如果订单仍然有效，请决定继续挂单还是撤单。`,
+        `${o.side === "buy" ? "Bought" : "Sold"} ${formatShares(quantity)} ${o.symbol} at ${formatPrice(price)} on ${date}, commission ${formatUsd(fee)}`,
+        `成交：${side(o.side)} ${o.symbol} ${formatShares(quantity)} 股，价格 ${formatPrice(price)}，手续费 ${formatUsd(fee)}（${date}）`,
       ),
     dividend: (
       symbol: string,
@@ -42,21 +33,22 @@ export function journalText(language: ReportLanguage) {
         `Dividend of ${symbol} (ex-date ${exDate}): ${formatUsd(amounts.gross)} gross, ${formatUsd(amounts.tax)} US withholding tax, ${formatUsd(amounts.net)} net`,
         `${symbol} 股息（除息日 ${exDate}）：税前 ${formatUsd(amounts.gross)}，美国预扣税 ${formatUsd(amounts.tax)}，税后 ${formatUsd(amounts.net)}`,
       ),
-    notFilled: (
-      o: Pick<Order, "side" | "symbol" | "limitPrice">,
-      through: string,
-    ) =>
-      say(
-        `Not filled through ${through}: ${side(o.side)} ${o.symbol} at ${formatPrice(o.limitPrice)}`,
-        `截至 ${through} 未成交：${side(o.side)} ${o.symbol}，限价 ${formatPrice(o.limitPrice)}`,
-      ),
     expired: (
-      o: Pick<Order, "side" | "symbol" | "limitPrice" | "validUntil">,
+      o: Pick<
+        Order,
+        "side" | "symbol" | "quantity" | "limitPrice" | "validUntil"
+      >,
+      filledQuantity = 0,
     ) =>
-      say(
-        `Expired unfilled on ${o.validUntil}: ${side(o.side)} ${o.symbol} at ${formatPrice(o.limitPrice)}`,
-        `到期未成交（${o.validUntil}）：${side(o.side)} ${o.symbol}，限价 ${formatPrice(o.limitPrice)}`,
-      ),
+      filledQuantity === 0
+        ? say(
+            `Expired unfilled on ${o.validUntil}: ${side(o.side)} ${o.symbol} at ${formatPrice(o.limitPrice)}`,
+            `到期未成交（${o.validUntil}）：${side(o.side)} ${o.symbol}，限价 ${formatPrice(o.limitPrice)}`,
+          )
+        : say(
+            `Expired on ${o.validUntil} with ${formatShares(filledQuantity)} of ${formatShares(o.quantity)} shares filled: ${side(o.side)} ${o.symbol} at ${formatPrice(o.limitPrice)}`,
+            `到期（${o.validUntil}），${formatShares(o.quantity)} 股中成交了 ${formatShares(filledQuantity)} 股：${side(o.side)} ${o.symbol}，限价 ${formatPrice(o.limitPrice)}`,
+          ),
     placed: (
       o: Pick<
         Order,
@@ -64,20 +56,27 @@ export function journalText(language: ReportLanguage) {
       >,
     ) =>
       say(
-        `${o.side === "buy" ? "Buy" : "Sell"} ${String(o.quantity)} ${o.symbol} at a limit of ${formatPrice(o.limitPrice)}, valid until ${o.validUntil}`,
-        `${side(o.side)} ${o.symbol} ${String(o.quantity)} 股，限价 ${formatPrice(o.limitPrice)}，有效至 ${o.validUntil}`,
+        `${o.side === "buy" ? "Buy" : "Sell"} ${formatShares(o.quantity)} ${o.symbol} at a limit of ${formatPrice(o.limitPrice)}, valid until ${o.validUntil}`,
+        `${side(o.side)} ${o.symbol} ${formatShares(o.quantity)} 股，限价 ${formatPrice(o.limitPrice)}，有效至 ${o.validUntil}`,
+      ),
+    placedShort: (
+      o: Pick<Order, "side" | "symbol" | "quantity" | "limitPrice">,
+    ) =>
+      say(
+        `On the order to ${side(o.side)} ${formatShares(o.quantity)} ${o.symbol} at a limit of ${formatPrice(o.limitPrice)}.`,
+        `留在这笔订单上：${side(o.side)} ${o.symbol} ${formatShares(o.quantity)} 股，限价 ${formatPrice(o.limitPrice)}。`,
       ),
     vetoed: (o: Pick<Order, "side" | "symbol" | "quantity" | "limitPrice">) =>
       say(
-        `Vetoed by the risk officer: ${side(o.side)} ${String(o.quantity)} ${o.symbol} at ${formatPrice(o.limitPrice)}`,
-        `风控否决：${side(o.side)} ${o.symbol} ${String(o.quantity)} 股，限价 ${formatPrice(o.limitPrice)}`,
+        `Vetoed by the risk officer: ${side(o.side)} ${formatShares(o.quantity)} ${o.symbol} at ${formatPrice(o.limitPrice)}`,
+        `风控否决：${side(o.side)} ${o.symbol} ${formatShares(o.quantity)} 股，限价 ${formatPrice(o.limitPrice)}`,
       ),
     cancelled: (
       o: Pick<Order, "side" | "symbol" | "quantity" | "limitPrice">,
     ) =>
       say(
-        `Cancelled by the PM: ${side(o.side)} ${String(o.quantity)} ${o.symbol} at ${formatPrice(o.limitPrice)}`,
-        `基金经理撤单：${side(o.side)} ${o.symbol} ${String(o.quantity)} 股，限价 ${formatPrice(o.limitPrice)}`,
+        `Cancelled by the PM: ${side(o.side)} ${formatShares(o.quantity)} ${o.symbol} at ${formatPrice(o.limitPrice)}`,
+        `基金经理撤单：${side(o.side)} ${o.symbol} ${formatShares(o.quantity)} 股，限价 ${formatPrice(o.limitPrice)}`,
       ),
     expiredUnchecked: (validUntil: string) =>
       say(

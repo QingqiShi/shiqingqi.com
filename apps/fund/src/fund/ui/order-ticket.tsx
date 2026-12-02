@@ -15,8 +15,9 @@ import type { SeatNames } from "../views/load-seat-names.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
 import { MarkdownText } from "./markdown-text.tsx";
-import { NoFillNote } from "./no-fill-note.tsx";
-import { OutcomeButtons } from "./outcome-buttons.tsx";
+import { OrderActionsRow } from "./order-actions-row.tsx";
+import { OrderStatusBadge } from "./order-status-badge.tsx";
+import { sessionLabel } from "./session-label.ts";
 import { SideBadge } from "./side-badge.tsx";
 import { useSeatName } from "./use-seat-name.ts";
 
@@ -33,6 +34,10 @@ const styles = stylex.create({
   },
   value: {
     margin: 0,
+  },
+  badges: {
+    display: "flex",
+    gap: rhythm.tight,
   },
   headline: {
     display: "flex",
@@ -53,9 +58,10 @@ function Term({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * One order for the owner to place with the broker: side, shares, symbol,
- * limit and last day, who signed it, what happens if it does not fill, and
- * why, one tap away.
+ * One order for the owner to place with the broker or to record fills on:
+ * side, shares, symbol, limit and last day, who signed it and when, what happens if
+ * it does not fill, and why, one tap away; the fills and notes so far, and
+ * the buttons to record a fill and leave a note.
  */
 export function OrderTicket({
   ticket,
@@ -78,7 +84,8 @@ export function OrderTicket({
               {ticket.name}
             </Text>
           </div>
-          <span>
+          <span css={styles.badges}>
+            {ticket.expired ? <OrderStatusBadge status="expired" /> : null}
             <SideBadge side={ticket.side} />
           </span>
         </div>
@@ -91,17 +98,36 @@ export function OrderTicket({
             label={t({ en: "Good through", zh: "有效至" })}
             value={displayDate(ticket.validUntil, locale, "weekday")}
           />
-          <Term
-            label={t({ en: "About", zh: "约合" })}
-            value={formatMoney(ticket.value, { whole: true })}
-          />
-          <Term
-            label={t({ en: "Commission, about", zh: "手续费约" })}
-            value={formatMoney(ticket.commission)}
-          />
+          {ticket.fill === null ? null : (
+            <>
+              <Term
+                label={
+                  ticket.filled === 0
+                    ? t({ en: "About", zh: "约合" })
+                    : t({ en: "Still open, about", zh: "未成交部分约合" })
+                }
+                value={formatMoney(ticket.value, { whole: true })}
+              />
+              <Term
+                label={t({ en: "Commission, about", zh: "手续费约" })}
+                value={formatMoney(ticket.commission)}
+              />
+            </>
+          )}
           <Term
             label={t({ en: "Signed by", zh: "签字" })}
             value={ticket.signedBy === null ? "—" : seatName(ticket.signedBy)}
+          />
+          <Term
+            label={t({ en: "Approved", zh: "批准于" })}
+            value={
+              ticket.approvedAt === null
+                ? "—"
+                : sessionLabel(
+                    { openedAt: new Date(ticket.approvedAt) },
+                    locale,
+                  )
+            }
           />
         </dl>
         <Text as="p" look="bodySmall" tone="muted" measure="none" verbatim>
@@ -120,34 +146,7 @@ export function OrderTicket({
             <MarkdownText>{ticket.signoffNote}</MarkdownText>
           </Disclosure>
         )}
-        {ticket.checkedThrough === null ? null : (
-          <NoFillNote
-            checkedThrough={ticket.checkedThrough}
-            lateFill={ticket.lateFill}
-          />
-        )}
-        {ticket.outcome === null &&
-        ticket.checkedThrough !== null ? null : ticket.outcome === null ? (
-          <Text as="p" look="caption" tone="muted" measure="none">
-            {t({
-              en: "You can record how it went from its first session, {date}.",
-              zh: "从第一个交易日 {date} 起可以录入结果。",
-            }).replace(
-              "{date}",
-              displayDate(ticket.placedFor, locale, "weekday"),
-            )}
-          </Text>
-        ) : (
-          <>
-            <Text as="p" look="caption" tone="muted" measure="none">
-              {t({
-                en: "Record the fill when your broker shows it. If it has not filled by the close, say that it did not.",
-                zh: "券商显示成交后，在这里录入。到收盘仍未成交，再点“未成交”。",
-              })}
-            </Text>
-            <OutcomeButtons order={ticket.outcome} />
-          </>
-        )}
+        <OrderActionsRow order={ticket} />
       </div>
     </Card>
   );

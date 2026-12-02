@@ -120,7 +120,7 @@ function yearsBefore(date: string, years: number): string {
 export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   researchTool(
     "get_market_overview",
-    "Returns a snapshot of quotes for the S&P 500 companies, or for any symbols you name (including ones outside the index): price, valuation, 52-week range, volume and more. The snapshot is taken once per New York day. Filter by sector, symbols or fields.",
+    "Returns a snapshot of quotes for the S&P 500 companies, or for any symbols you name (including ones outside the index): price, valuation, 52-week range, volume and more. The snapshot is taken once per New York day. The list of the S&P 500 companies is the daily holdings of the SPDR S&P 500 ETF (SPY), and each stock's sector that of the Select Sector SPDR fund that holds it. Filter by sector, symbols or fields.",
     z.strictObject({
       sector: z.string().min(1).optional(),
       symbols: symbols.optional(),

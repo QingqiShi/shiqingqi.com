@@ -1,11 +1,13 @@
+import { and, count, desc, eq, gte, lt } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
+import { meetings, orderNotes } from "../fund-schema.ts";
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { navClose } from "../ledger/nav-close.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { listReminders } from "../reminders/list-reminders.ts";
-import { getOrders } from "../trading/get-orders.ts";
+import { getOrders, type SeatOrder } from "../trading/get-orders.ts";
 import { seatStatus } from "../trading/seat-status.ts";
 import type { Order, Seat } from "../types.ts";
 import { getBook } from "./get-book.ts";
@@ -16,18 +18,21 @@ export interface StatusOrder {
   symbol: string;
   side: Order["side"];
   quantity: number;
+  /** The shares recorded as filled so far. */
+  filledQuantity: number;
   limitPrice: number;
   validUntil: string;
   status: string;
   riskOfficer: "approved" | "vetoed" | "none";
 }
 
-function statusOrder(order: Order): StatusOrder {
+function statusOrder(order: SeatOrder): StatusOrder {
   return {
     id: order.id,
     symbol: order.symbol,
     side: order.side,
     quantity: order.quantity,
+    filledQuantity: order.filledQuantity,
     limitPrice: order.limitPrice,
     validUntil: order.validUntil,
     status: seatStatus(order.status),
@@ -41,14 +46,62 @@ function statusOrder(order: Order): StatusOrder {
 }
 
 /**
+ * The notes from the trading desk left since the session before
+ * `meetingId` began, or since the latest session began when there is no
+ * `meetingId`; all of them when there is no such session.
+ */
+async function notesSincePreviousSession(
+  db: FundDb,
+  meetingId: string | null,
+): Promise<number> {
+  const current =
+    meetingId === null
+      ? undefined
+      : (
+          await db
+            .select({ openedAt: meetings.openedAt })
+            .from(meetings)
+            .where(eq(meetings.id, meetingId))
+        ).at(0);
+  const previous = (
+    await db
+      .select({ openedAt: meetings.openedAt })
+      .from(meetings)
+      .where(
+        current === undefined
+          ? undefined
+          : lt(meetings.openedAt, current.openedAt),
+      )
+      .orderBy(desc(meetings.openedAt))
+      .limit(1)
+  ).at(0);
+  const [row] = await db
+    .select({ n: count() })
+    .from(orderNotes)
+    .where(
+      and(
+        previous === undefined
+          ? undefined
+          : gte(orderNotes.createdAt, previous.openedAt),
+      ),
+    );
+  return row.n;
+}
+
+/**
  * Where the fund stands now, for one seat, in short: the book as of now
  * (the closes up to today), its NAV and the close it is as of, every order
- * that is open or waits for the risk officer's sign-off, and the seat's own
- * reminders, each marked when it is due.
+ * that is open or waits for the risk officer's sign-off, how many notes
+ * the trading desk left on orders since the previous session began, and
+ * the seat's own reminders, each marked when it is due.
  */
 export async function getStatus(
   db: FundDb,
-  { seat, now = new Date() }: { seat: Pick<Seat, "id">; now?: Date },
+  {
+    seat,
+    meetingId = null,
+    now = new Date(),
+  }: { seat: Pick<Seat, "id">; meetingId?: string | null; now?: Date },
 ) {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   const book = await getBook(db, { date: addDays(today, 1), asOf: today });
@@ -84,6 +137,8 @@ export async function getStatus(
       cashForFraction: split.cashUsd,
     })),
     orders: orders.toReversed().map(statusOrder),
+    notesFromTheTradingDeskSincePreviousSession:
+      await notesSincePreviousSession(db, meetingId),
     reminders: reminders.map((reminder) => ({
       id: reminder.id,
       dueOn: reminder.dueOn,

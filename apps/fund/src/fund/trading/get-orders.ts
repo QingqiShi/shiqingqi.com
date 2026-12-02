@@ -1,9 +1,22 @@
-import { and, desc, eq, inArray, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lt,
+  or,
+  type SQL,
+} from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { fills, journalEntries, orders } from "../fund-schema.ts";
+import { fills, journalEntries, orderNotes, orders } from "../fund-schema.ts";
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { commission } from "../ledger/commission.ts";
+import { loadConfirmedSplits } from "../ledger/load-confirmed-splits.ts";
+import type { LedgerSplit } from "../ledger/replay-ledger.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
+import { inUnitsNow, type UnitsOrder } from "../orders/order-units.ts";
 import { orderNow, statusNowIn } from "../orders/status-now.ts";
 import type { Fill, Order } from "../types.ts";
 
@@ -13,6 +26,10 @@ export interface OrderFilter {
   meetingId?: string;
   /** The orders of that meeting as its seats see them (`ofMeeting`). */
   ofMeeting?: string;
+  /** The live orders that the PM cancelled in that meeting. */
+  cancelledIn?: string;
+  /** The proposals withdrawn from `from` until `before`: a withdrawal keeps no meeting, only its time. */
+  withdrawnBetween?: { from: Date; before?: Date };
   symbol?: string;
 }
 
@@ -44,12 +61,23 @@ export function ofMeeting(
   );
 }
 
+/** A note that the trading desk left on an order. */
+export interface DeskNote {
+  note: string;
+  /** When it was left. */
+  at: Date;
+}
+
 /** An order as a seat reads it, with what trading it costs. USD. */
 export type SeatOrder = Order & {
   /** For a proposed or open order: the commission if all of it fills at the limit. */
   estimatedCommission: number | null;
-  /** For a filled order: the fill, with the commission paid. */
-  fill: Pick<Fill, "quantity" | "price" | "fee" | "filledOn"> | null;
+  /** Every fill recorded, oldest first, each with the commission paid. An order with no fill recorded did not fill. */
+  fills: Pick<Fill, "quantity" | "price" | "fee" | "filledOn">[];
+  /** The shares of `fills`. */
+  filledQuantity: number;
+  /** Each note from the trading desk on the order, oldest first. */
+  notesFromTheTradingDesk: DeskNote[];
 };
 
 export function withEstimatedCommission<T extends Order>(
@@ -67,7 +95,14 @@ export function withEstimatedCommission<T extends Order>(
 /** Orders, newest first, each with its status as it stands now. */
 export async function getOrders(
   db: FundDb,
-  { status, meetingId, ofMeeting: of, symbol }: OrderFilter = {},
+  {
+    status,
+    meetingId,
+    ofMeeting: of,
+    cancelledIn,
+    withdrawnBetween,
+    symbol,
+  }: OrderFilter = {},
   { now = new Date() }: { now?: Date } = {},
 ): Promise<SeatOrder[]> {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
@@ -77,6 +112,17 @@ export async function getOrders(
   }
   if (meetingId !== undefined) conditions.push(eq(orders.meetingId, meetingId));
   if (of !== undefined) conditions.push(ofMeeting(db, of, today));
+  if (cancelledIn !== undefined) {
+    conditions.push(eq(orders.cancelInMeetingId, cancelledIn));
+  }
+  if (withdrawnBetween !== undefined) {
+    const { from, before } = withdrawnBetween;
+    conditions.push(
+      eq(orders.status, "withdrawn"),
+      gte(orders.resolvedAt, from),
+      before === undefined ? undefined : lt(orders.resolvedAt, before),
+    );
+  }
   if (symbol !== undefined) conditions.push(eq(orders.symbol, symbol));
   const rows = (
     await db
@@ -85,32 +131,78 @@ export async function getOrders(
       .where(and(...conditions))
       .orderBy(desc(orders.createdAt))
   ).map((order) => orderNow(order, today));
-  const filled = rows.filter((order) => order.status === "filled");
-  const fillRows =
-    filled.length === 0
-      ? []
-      : await db
-          .select()
-          .from(fills)
-          .where(
-            inArray(
-              fills.orderId,
-              filled.map((order) => order.id),
-            ),
-          );
-  const fillOf = new Map(fillRows.map((fill) => [fill.orderId, fill]));
-  return rows.map((order) => {
-    const fill = fillOf.get(order.id);
+  const extras = await loadOrderExtras(
+    db,
+    rows.map((order) => order.id),
+  );
+  return rows.map((stored) => {
+    const { filledQuantity, ...order } = orderInUnitsNow(stored, extras);
     return {
       ...withEstimatedCommission(order),
-      fill: fill
-        ? {
-            quantity: fill.quantity,
-            price: fill.price,
-            fee: fill.fee,
-            filledOn: fill.filledOn,
-          }
-        : null,
+      fills: extras.fillsOf.get(order.id) ?? [],
+      filledQuantity,
+      notesFromTheTradingDesk: extras.notesOf.get(order.id) ?? [],
     };
   });
+}
+
+/** What `loadOrderExtras` gives. */
+export interface OrderExtras {
+  fillsOf: Map<string, SeatOrder["fills"]>;
+  notesOf: Map<string, DeskNote[]>;
+  /** The splits the owner confirmed, which an order reads in the units of (`orderInUnitsNow`). */
+  splits: LedgerSplit[];
+}
+
+/**
+ * The order with its shares and limit in the units of now, as a broker
+ * adjusts it for the splits the owner confirmed since its proposal, and
+ * the shares filled and open in them (`orderUnits`).
+ */
+export function orderInUnitsNow<T extends UnitsOrder & { id: string }>(
+  order: T,
+  extras: OrderExtras,
+): T & { filledQuantity: number; openQuantity: number } {
+  return inUnitsNow(order, extras.fillsOf.get(order.id) ?? [], extras.splits);
+}
+
+/** The fills and the trading desk's notes of each order of `ids`, oldest first, by order id, and the confirmed splits. */
+export async function loadOrderExtras(
+  db: FundDb,
+  ids: readonly string[],
+): Promise<OrderExtras> {
+  const fillsOf = new Map<string, SeatOrder["fills"]>();
+  const notesOf = new Map<string, DeskNote[]>();
+  if (ids.length === 0) return { fillsOf, notesOf, splits: [] };
+  const [fillRows, noteRows, splits] = await Promise.all([
+    db
+      .select()
+      .from(fills)
+      .where(inArray(fills.orderId, [...ids]))
+      .orderBy(asc(fills.filledOn), asc(fills.createdAt)),
+    db
+      .select()
+      .from(orderNotes)
+      .where(inArray(orderNotes.orderId, [...ids]))
+      .orderBy(asc(orderNotes.createdAt)),
+    loadConfirmedSplits(db),
+  ]);
+  for (const fill of fillRows) {
+    fillsOf.set(fill.orderId, [
+      ...(fillsOf.get(fill.orderId) ?? []),
+      {
+        quantity: fill.quantity,
+        price: fill.price,
+        fee: fill.fee,
+        filledOn: fill.filledOn,
+      },
+    ]);
+  }
+  for (const row of noteRows) {
+    notesOf.set(row.orderId, [
+      ...(notesOf.get(row.orderId) ?? []),
+      { note: row.body, at: row.createdAt },
+    ]);
+  }
+  return { fillsOf, notesOf, splits };
 }

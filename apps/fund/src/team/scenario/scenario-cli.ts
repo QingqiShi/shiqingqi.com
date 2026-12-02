@@ -247,6 +247,7 @@ async function build(file: string, playbookFile: string): Promise<void> {
       usage: new UsageReport(),
       operations,
       log,
+      language: reportLanguageFromEnv(env.FUND_REPORT_LANGUAGE),
     });
     sessions.checkDone();
     platform.meetingId = undefined;
@@ -358,7 +359,6 @@ async function main() {
     research,
     web: standInWeb(scenario.articles),
     dryRun: values["dry-run"] === true,
-    fetchUniverse: false,
     clock,
     log,
   });

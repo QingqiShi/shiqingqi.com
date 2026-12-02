@@ -5,15 +5,19 @@ import { cashEntries, journalEntries } from "../fund-schema.ts";
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { journalText } from "../journal/journal-text.ts";
 import type { ReportLanguage } from "../journal/say-in.ts";
-import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
+import {
+  loadDividendBasis,
+  type DividendBasis,
+} from "../ledger/load-waiting-dividends.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import {
   dividendKey,
-  type WaitingDividend,
+  sharesHeldAtOpen,
+  waitingDividends,
 } from "../ledger/waiting-dividends.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import { formatPrice } from "../orders/format-price.ts";
+import { formatPrice, formatUsd } from "../orders/format-price.ts";
 import { DeskError } from "./desk-error.ts";
 import { deskText } from "./desk-text.ts";
 import { entryKey } from "./entry-key.ts";
@@ -86,12 +90,28 @@ export function checkDividendAmounts(
   }
 }
 
+/** What the data says of a dividend that the owner records. */
+export interface DividendData {
+  /** The data's amount a share with this ex-date; undefined when the data has none. */
+  perShare: number | undefined;
+  /** The ex-dates of the other dividends of the stock that the data shows and the owner has not recorded. */
+  otherExDates: string[];
+}
+
+/** The shares of a dividend as the book reads them, and what the data says of it. */
+export interface DividendBasisOf {
+  /** Shares held at the open of the ex-date. */
+  shares: number;
+  data: DividendData;
+}
+
 /**
- * The dividend of the data that the fund is owed, as the record of it
- * reads it. `leaveOut` is the key of a recorded dividend that counts as not
- * recorded: an edit checks its own dividend so.
+ * The shares the fund held at the open of a dividend's ex-date, and what
+ * the data says of the dividend. Refuses only when the fund held none of
+ * the stock then. `leaveOut` is the key of a recorded dividend that counts
+ * as not recorded: an edit reads its own dividend so.
  */
-export async function owedDividend(
+export async function dividendBasisOf(
   tx: FundDb,
   {
     symbol,
@@ -99,25 +119,49 @@ export async function owedDividend(
     today,
     leaveOut,
   }: { symbol: string; exDate: string; today: string; leaveOut?: string },
-): Promise<WaitingDividend> {
-  const waiting = (
-    await loadWaitingDividends(tx, { asOf: today, leaveOut })
-  ).find((row) => row.symbol === symbol && row.exDate === exDate);
-  if (!waiting) {
+): Promise<DividendBasisOf> {
+  const basis = await loadDividendBasis(tx, { asOf: today });
+  if (leaveOut !== undefined) basis.recordedKeys.delete(leaveOut);
+  const shares = sharesHeldAtOpen(basis.holdings, symbol, exDate);
+  if (shares <= 0) {
     throw new DeskError(
-      404,
+      409,
       deskText(({ say, day }) =>
         say(
-          `The data shows no dividend of ${symbol} with the ex-date ${day(exDate)} on shares the fund held.`,
-          `数据里没有基金所持 ${symbol} 在除息日 ${day(exDate)} 的股息。`,
+          `The fund held no ${symbol} at the open of ${day(exDate)}, the ex-date, so it is owed no dividend of that day.`,
+          `除息日 ${day(exDate)} 开盘时基金没有持有 ${symbol}，所以没有那天的股息。`,
         ),
       ),
     );
   }
-  return waiting;
+  return { shares, data: dividendData(basis, { symbol, exDate, today }) };
 }
 
-/** What a recorded dividend's journal line and cash entry say, from the amounts the owner entered and the shares the book held. */
+/** What the data says of the dividend of `symbol` with `exDate`, from the book's dividend basis up to `today`. */
+export function dividendData(
+  { holdings, dividends, recordedKeys }: DividendBasis,
+  { symbol, exDate, today }: { symbol: string; exDate: string; today: string },
+): DividendData {
+  return {
+    perShare: dividends.find(
+      (dividend) => dividend.symbol === symbol && dividend.exDate === exDate,
+    )?.amount,
+    otherExDates: waitingDividends({
+      ...holdings,
+      dividends: dividends.filter(
+        (dividend) => dividend.symbol === symbol && dividend.exDate !== exDate,
+      ),
+      recordedKeys,
+      asOf: today,
+    }).map((dividend) => dividend.exDate),
+  };
+}
+
+/**
+ * What a recorded dividend's journal line and cash entry say, from the
+ * amounts the owner entered and the shares the book held. When the data
+ * shows no such dividend, or another amount, the line says so.
+ */
 export function dividendLine(
   language: ReportLanguage,
   {
@@ -130,27 +174,55 @@ export function dividendLine(
     RecordDividendInput,
     "symbol" | "exDate" | "gross" | "tax" | "receivedOn"
   >,
-  { shares, perShare }: Pick<WaitingDividend, "shares" | "perShare">,
+  { shares, data }: DividendBasisOf,
 ): { summary: string; rationale: string; note: string } {
   const text = journalText(language);
+  const dataGross =
+    data.perShare === undefined
+      ? undefined
+      : roundCents(shares * data.perShare);
+  const perShare =
+    data.perShare !== undefined && dataGross === gross
+      ? data.perShare
+      : gross / shares;
+  const others = data.otherExDates.join(", ");
+  const dataNote =
+    dataGross === undefined
+      ? data.otherExDates.length === 0
+        ? text.say(
+            ` The market data shows no dividend of ${symbol} with this ex-date.`,
+            `市场数据里没有 ${symbol} 在这个除息日的股息。`,
+          )
+        : text.say(
+            ` The market data shows no dividend of ${symbol} with this ex-date; it shows one with the ex-date ${others}.`,
+            `市场数据里没有 ${symbol} 在这个除息日的股息；它显示的是除息日为 ${others} 的股息。`,
+          )
+      : dataGross === gross
+        ? ""
+        : text.say(
+            ` The market data gives ${formatPrice(data.perShare ?? 0)} a share, ${formatUsd(dataGross)} before tax on these shares.`,
+            `市场数据给出的是每股 ${formatPrice(data.perShare ?? 0)}，这些股份税前合计 ${formatUsd(dataGross)}。`,
+          );
   return {
     summary: text.dividend(symbol, exDate, {
       gross,
       tax,
       net: roundCents(gross - tax),
     }),
-    rationale: text.say(
-      `${String(shares)} shares held at the open of ${exDate}, ${formatPrice(perShare)} a share. Received on ${receivedOn}.`,
-      `除息日 ${exDate} 开盘时持有 ${String(shares)} 股，每股 ${formatPrice(perShare)}。到账日期 ${receivedOn}。`,
-    ),
+    rationale:
+      text.say(
+        `${String(shares)} shares held at the open of ${exDate}, ${formatPrice(perShare)} a share. Received on ${receivedOn}.`,
+        `除息日 ${exDate} 开盘时持有 ${String(shares)} 股，每股 ${formatPrice(perShare)}。到账日期 ${receivedOn}。`,
+      ) + dataNote,
     note: `${String(shares)} × ${formatPrice(perShare)}`,
   };
 }
 
 /**
- * Records a dividend that the data says the fund is owed, as the owner saw
- * it at the broker: the net, gross less tax, enters cash on `receivedOn`.
- * This is the only way a dividend enters the book, and each one enters once.
+ * Records a dividend as the owner saw it at the broker, on a stock the fund
+ * held at the open of its ex-date, whether or not the data shows it: the
+ * net, gross less tax, enters cash on `receivedOn`. This is the only way a
+ * dividend enters the book, and each one enters once.
  */
 export async function recordDividend(
   db: FundDb,
@@ -176,11 +248,10 @@ export async function recordDividend(
     if (recorded.length > 0) {
       throw new DeskError(409, ALREADY_RECORDED);
     }
-    const waiting = await owedDividend(tx, { symbol, exDate, today });
     const line = dividendLine(
       language,
       { symbol, exDate, gross, tax, receivedOn },
-      waiting,
+      await dividendBasisOf(tx, { symbol, exDate, today }),
     );
     const inserted = await tx
       .insert(cashEntries)

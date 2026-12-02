@@ -14,6 +14,8 @@ const bodySchema = z.object({
   /** The broker's commission, in USD. */
   fee: z.number().nonnegative(),
   filledOn: z.iso.date(),
+  /** A note for the team, left with the fill. */
+  note: z.string().optional(),
 });
 
 /** The owner says an order traded. */
@@ -31,6 +33,7 @@ export async function POST(
         price: body.price,
         fee: body.fee,
         filledOn: body.filledOn,
+        note: body.note,
         language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
       });
     } catch (error) {

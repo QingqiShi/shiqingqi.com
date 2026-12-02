@@ -89,35 +89,15 @@ export const RUNNER_TOOL_INPUTS = {
       "Lists every session of the team's work, in the order they began, with its id, date, start time, status, name in the files (key) and minutes. read_record gives its record.",
     input: z.strictObject({}),
   },
-  submit_universe: {
+  session_work: {
     description:
-      "Gives the platform the day's holdings file of the S&P 500 fund SPY, as read, with the address it came from; or failure, the reason the file could not be fetched or read. The platform checks the list and, when it is good and newer than the list in force, makes it the investment universe.",
-    input: z
-      .strictObject({
-        sourceUrl: z.url().optional(),
-        holdings: z
-          .strictObject({
-            fundName: z.string(),
-            fundTicker: z.string(),
-            asOf: z.string(),
-            members: z.array(
-              z.strictObject({
-                symbol: z.string(),
-                name: z.string(),
-                cusip: z.string(),
-              }),
-            ),
-          })
-          .optional(),
-        failure: z.string().min(1).optional(),
-      })
-      .refine(
-        (input) =>
-          input.failure === undefined
-            ? input.holdings !== undefined && input.sourceUrl !== undefined
-            : input.holdings === undefined && input.sourceUrl === undefined,
-        "Give either holdings with sourceUrl, or failure alone",
-      ),
+      "Returns what the book shows that the calling seat did in a session: the orders it proposed, with their status now, the orders it signed off, the reminders it set, with their status now, and the reminders it cancelled.",
+    input: z.strictObject({ meetingId: z.uuid() }),
+  },
+  report_start_failure: {
+    description:
+      "Tells the site that the program started and no session came of it, with the reason, so that the Desk shows it until a session begins or is carried on.",
+    input: z.strictObject({ reason: z.string().min(1) }),
   },
   refresh_data: {
     description:
@@ -178,7 +158,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_status: {
     description:
-      "Returns where the fund stands now: the date in New York, the net asset value (nav) and the close it is as of, cash, each holding with its lots (cost, market value and the date from which each lot can be sold), stock splits not yet applied to the holdings, every order that is open or waits for the risk officer's sign-off (one line each, with its id and status), and your reminders, each marked when it is due.",
+      "Returns where the fund stands now: the date in New York, the net asset value (nav) and the close it is as of, cash, each holding with its lots (cost, market value and the date from which each lot can be sold), stock splits not yet applied to the holdings, every order that is open or waits for the risk officer's sign-off (one line each, with its id, status and the shares filled so far), how many notes the trading desk has left on orders since the previous session began (get_orders has them), and your reminders, each marked when it is due.",
     input: z.strictObject({}),
   },
   get_reminders: {
@@ -188,7 +168,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_orders: {
     description:
-      "Returns orders with their full rationale, plan if unfilled and the risk officer's decision, newest first, each with its estimated commission and, once filled, its fill. Filter by status, symbol or session: meetingId gives the orders proposed in that session; ofMeeting gives those, the orders of earlier sessions that the risk officer decided in it, and every order that waits for a sign-off. An order whose expiry date has passed is expired.",
+      "Returns orders with their full rationale, plan if unfilled and the risk officer's decision, newest first, each with its estimated commission, its fills so far and every note from the trading desk on it. An open order can fill in parts: what has not filled stays open until it fills, its expiry date passes or it is cancelled. An order with no fill recorded has not filled. Filter by status, symbol or session: meetingId gives the orders proposed in that session; ofMeeting gives those, the orders of earlier sessions that the risk officer decided in it, and every order that waits for a sign-off. An order whose expiry date has passed is expired.",
     input: z.strictObject({
       status: z.array(orderStatus).optional(),
       meetingId: z.uuid().optional(),
@@ -198,17 +178,12 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_trade_log: {
     description:
-      "Returns the trade log, newest first: fills, unfilled and expired orders, dividends, stock splits and spin-offs, data corrections, and decisions with their reasons. Filter by symbol and by date (from, before).",
+      "Returns the trade log, newest first: fills, expired orders, dividends, stock splits and spin-offs, data corrections, and decisions with their reasons. Filter by symbol and by date (from, before).",
     input: z.strictObject({
       symbol: z.string().min(1).optional(),
       from: day.optional(),
       before: day.optional(),
     }),
-  },
-  get_universe: {
-    description:
-      "Lists the companies in the fund's investment universe (the S&P 500) with symbol, name, sector and industry. Give a sector to list only that sector.",
-    input: z.strictObject({ sector: z.string().min(1).optional() }),
   },
   get_bars: {
     description:
@@ -252,7 +227,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   propose_order: {
     description:
-      "Proposes a limit order. Give the side, the number of whole shares, the limit price, the expiry date, what you will do if it does not fill, and your rationale. An order cannot be amended once proposed, only cancelled. It goes to the risk officer and is live as soon as they approve it; until then it waits for them, until they sign it, you cancel it or its expiry date passes.",
+      "Proposes a limit order. Give the side, the number of whole shares, the limit price, the expiry date, what you will do if it does not fill, and your rationale. A buy needs a price of the symbol from the market data source. An order cannot be amended once proposed, only cancelled. It goes to the risk officer and is live as soon as they approve it; until then it waits for them, until they sign it, you cancel it or its expiry date passes.",
     input: z.strictObject({
       symbol: z.string().min(1),
       side: z.enum(["buy", "sell"]),
@@ -265,7 +240,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   sign_off: {
     description:
-      "Approves or vetoes an order that waits for your sign-off, whenever it was proposed; give your reasons. An order you approve is live at once. An order waits for you until you sign it, the portfolio manager cancels it or its expiry date passes.",
+      "Approves or vetoes an order that waits for your sign-off, whenever it was proposed; give your reasons. An order you approve is live at once, so an approval is checked against the fund's rules again, on today's cash and holdings. An order waits for you until you sign it, the portfolio manager cancels it or its expiry date passes.",
     input: z.strictObject({
       orderId: z.uuid(),
       verdict: z.enum(["approve", "veto"]),

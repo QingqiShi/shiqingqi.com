@@ -12,6 +12,8 @@ export interface FakeSources {
   fundamentals?: Record<string, string>;
   /** Recorded answers to a GET, a POST or a request to the SEC, by URL. */
   urls?: Record<string, string>;
+  /** Recorded answers to a GET of bytes, by URL. */
+  bytes?: Record<string, Uint8Array>;
   /** Files of the SEC to download, by URL. */
   downloads?: Record<string, Uint8Array>;
   /** When true, there is no identity for the SEC, as when `FUND_SEC_USER_AGENT` is not set. */
@@ -57,6 +59,8 @@ export function fakeSourceProvider(
         sources.fundamentals?.[symbol],
       ),
     get: (url) => answer({ kind: "get", target: url }, sources.urls?.[url]),
+    getBytes: (url) =>
+      answer({ kind: "getBytes", target: url }, sources.bytes?.[url]),
     postJson: (url) =>
       answer({ kind: "postJson", target: url }, sources.urls?.[url]),
     sec: sources.noSecIdentity

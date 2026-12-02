@@ -30,52 +30,20 @@ function fetchedAt() {
 }
 
 /**
- * Everything the fund can price: the stocks of the universe, the S&P 500
- * benchmark and the GBPUSD rate of the starting deposit. `symbol` is the
- * Yahoo symbol. The active stocks are the universe in force.
+ * Everything the fund has prices of: each stock that something asked the
+ * data source about, the S&P 500 benchmark and the GBPUSD rate of the
+ * starting deposit. `symbol` is the Yahoo symbol. A stock gets its row the
+ * first time its prices are fetched, with the name the source gives.
  */
 export const instruments = pgTable("instruments", {
   symbol: text("symbol").primaryKey(),
   kind: text("kind", { enum: ["stock", "benchmark", "fx"] }).notNull(),
   name: text("name").notNull(),
-  /** A GICS sector name: from the seed, or Yahoo's sector named as in GICS. */
+  /** A GICS sector name, or the source's sector named as in GICS. */
   sector: text("sector"),
-  /** The GICS sub-industry from the seed, or Yahoo's industry for a stock added later. */
+  /** A GICS sub-industry, or the source's industry. */
   industry: text("industry"),
-  active: boolean("active").notNull().default(true),
 });
-
-/**
- * Each attempt to update the universe from SPY's daily holdings file.
- * `accepted` made the file's list the universe in force; `unchanged` had
- * the as-of date in force; `rejected` failed a check of the platform;
- * `failed` is the runner's report that it could not fetch or read the file.
- * The list in force is the active stocks of `instruments`.
- */
-export const universeUpdates = pgTable(
-  "universe_updates",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    attemptedAt: timestamp("attempted_at", { withTimezone: true }).notNull(),
-    outcome: text("outcome", {
-      enum: ["accepted", "unchanged", "rejected", "failed"],
-    }).notNull(),
-    /** The holdings date of the file; null when there was no file or no date. */
-    asOf: day("as_of"),
-    source: text("source"),
-    reason: text("reason"),
-    memberCount: integer("member_count"),
-    added: text("added")
-      .array()
-      .notNull()
-      .default(sql`'{}'::text[]`),
-    removed: text("removed")
-      .array()
-      .notNull()
-      .default(sql`'{}'::text[]`),
-  },
-  (t) => [index("universe_updates_attempted_at_idx").on(t.attemptedAt)],
-);
 
 /**
  * One finished trading session, exactly as the source gave it, in USD. The
@@ -413,10 +381,11 @@ export const reminders = pgTable(
  * A limit order. Its terms are fixed once proposed. It waits for the risk
  * officer's sign-off, in any session, until it is signed, the PM withdraws
  * it or its last day passes; it goes live (`open`) when the risk officer
- * approves it, and stays open until the owner records what happened, its
- * last day passes or the PM cancels it. An order stored as `open` or
- * `proposed` whose last day has passed reads as `expired`
- * (`status-now.ts`): nothing writes that.
+ * approves it, and stays open, also after a part of it filled, until the
+ * owner's fills add up to its quantity (`filled`), its last day passes or
+ * the PM cancels it. An order stored as `open` or `proposed` whose last
+ * day has passed reads as `expired` (`status-now.ts`): nothing writes that.
+ * An order with no fill recorded did not fill.
  */
 export const orders = pgTable(
   "orders",
@@ -454,12 +423,6 @@ export const orders = pgTable(
     signedAt: timestamp("signed_at", { withTimezone: true }),
     signoffVerdict: text("signoff_verdict", { enum: ["approve", "veto"] }),
     signoffNote: text("signoff_note"),
-    /**
-     * The owner has said what happened in every session up to this date; a
-     * start counts the sessions before it that the owner did not answer for
-     * as not filled.
-     */
-    checkedThrough: day("checked_through"),
     /** The session in which the PM cancelled this live order. A fill can be on a session up to the date of the cancel, since the order may still have been working at the broker that day. */
     cancelInMeetingId: uuid("cancel_in_meeting_id").references(
       () => meetings.id,
@@ -515,7 +478,6 @@ export const journalEntries = pgTable(
         "cancel_order",
         "vetoed",
         "filled",
-        "not_filled",
         "expired",
         "split",
         "spin_off",
@@ -541,6 +503,42 @@ export const journalEntries = pgTable(
     index("journal_entries_meeting_id_idx").on(t.meetingId),
     index("journal_entries_entry_key_idx").on(t.entryKey),
   ],
+);
+
+/**
+ * A note that the owner leaves on an order, with or without a fill, for the
+ * team: an obstacle at the broker, a wrong price in the proposal. The seats
+ * read it with the order as a note from the trading desk.
+ */
+export const orderNotes = pgTable(
+  "order_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("order_notes_order_id_idx").on(t.orderId),
+    check("order_notes_body_check", sql`btrim(${t.body}) <> ''`),
+  ],
+);
+
+/**
+ * The runner's report that it started and no session came of it, with the
+ * reason. The Desk shows the latest one until a session begins or is
+ * carried on after it.
+ */
+export const startReports = pgTable(
+  "start_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reportedAt: timestamp("reported_at", { withTimezone: true }).notNull(),
+    reason: text("reason").notNull(),
+  },
+  (t) => [index("start_reports_reported_at_idx").on(t.reportedAt)],
 );
 
 /**
@@ -582,5 +580,6 @@ export const fundSchema = {
   fills,
   journalEntries,
   runnerRequests,
-  universeUpdates,
+  orderNotes,
+  startReports,
 };

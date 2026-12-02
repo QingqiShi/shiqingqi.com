@@ -129,6 +129,16 @@ const scenarioSchema = z.strictObject({
   analysts: z.array(analystSchema).default(() => [...SECTOR_ANALYSTS]),
   /** The team's folder for this scenario, in place of the real one. */
   teamDir: z.string().startsWith("/"),
+  /**
+   * State Street's holdings files of the made-up past, by fund: `spy` for
+   * the S&P 500 list and the Select Sector funds (`xlk`…) for the sectors,
+   * which the market overview reads in place of today's. Without `spy` it
+   * answers only for the symbols named; a stock of a sector with no file
+   * has no sector.
+   */
+  spdrHoldingsFiles: z
+    .record(z.string(), z.string().startsWith("/"))
+    .default(() => ({})),
   /** The meeting the scenario is for. */
   meetingDate: day,
   prices: scenarioPricesSchema,

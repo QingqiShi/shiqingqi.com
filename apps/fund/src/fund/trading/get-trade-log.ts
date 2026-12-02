@@ -8,13 +8,15 @@ import type { ReportLanguage } from "../journal/say-in.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { requireDay } from "../platform-error.ts";
 import type { JournalEntry } from "../types.ts";
+import { loadOrderExtras, orderInUnitsNow } from "./get-orders.ts";
 
 /** A line of the trade log; a fill's line carries the commission paid, in USD. */
 export type TradeLogEntry = JournalEntry & { fee: number | null };
 
 /**
  * The line of each live order whose last day has passed by `today`: it
- * expired unfilled on that day. Nothing writes it; it is read so.
+ * expired on that day, unfilled or with the shares filled before. Nothing
+ * writes it; it is read so.
  */
 async function expiredLines(
   db: FundDb,
@@ -40,18 +42,25 @@ async function expiredLines(
     .select()
     .from(orders)
     .where(and(...where));
-  return lapsed.map((order) => ({
-    id: `expired-${order.id}`,
-    meetingId: null,
-    date: order.validUntil,
-    symbol: order.symbol,
-    kind: "expired",
-    summary: text.expired(order),
-    rationale: `**${text.unfilledPlan}**\n\n${order.unfilledPlan}`,
-    orderId: order.id,
-    entryKey: null,
-    createdAt: order.createdAt,
-  }));
+  const extras = await loadOrderExtras(
+    db,
+    lapsed.map((order) => order.id),
+  );
+  return lapsed.map((stored) => {
+    const order = orderInUnitsNow(stored, extras);
+    return {
+      id: `expired-${order.id}`,
+      meetingId: null,
+      date: order.validUntil,
+      symbol: order.symbol,
+      kind: "expired",
+      summary: text.expired(order, order.filledQuantity),
+      rationale: `**${text.unfilledPlan}**\n\n${order.unfilledPlan}`,
+      orderId: order.id,
+      entryKey: null,
+      createdAt: order.createdAt,
+    };
+  });
 }
 
 /**

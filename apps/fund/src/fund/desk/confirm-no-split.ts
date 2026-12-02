@@ -1,5 +1,6 @@
+import { and, eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { journalEntries } from "../fund-schema.ts";
+import { confirmedSplits, journalEntries } from "../fund-schema.ts";
 import type { ReportLanguage } from "../journal/say-in.ts";
 import type { WaitingSplit } from "../ledger/waiting-splits.ts";
 import { entryKey } from "./entry-key.ts";
@@ -35,4 +36,35 @@ export async function confirmNoSplit(
     entryKey: entryKey.split(split.symbol, split.date),
     ...line,
   });
+}
+
+/**
+ * Takes out the answer "no split" that a spin-off gave to a split of the
+ * data of its parent on its date, with its journal line: the answer stored
+ * with the spin-off, at the same time. Call it inside the caller's
+ * transaction when the spin-off leaves the book.
+ */
+export async function removeNoSplitOfSpinOff(
+  tx: FundDb,
+  {
+    parentSymbol,
+    date,
+    recordedAt,
+  }: { parentSymbol: string; date: string; recordedAt: Date },
+): Promise<void> {
+  const removed = await tx
+    .delete(confirmedSplits)
+    .where(
+      and(
+        eq(confirmedSplits.symbol, parentSymbol),
+        eq(confirmedSplits.date, date),
+        eq(confirmedSplits.numerator, confirmedSplits.denominator),
+        eq(confirmedSplits.recordedAt, recordedAt),
+      ),
+    )
+    .returning({ symbol: confirmedSplits.symbol });
+  if (removed.length === 0) return;
+  await tx
+    .delete(journalEntries)
+    .where(eq(journalEntries.entryKey, entryKey.split(parentSymbol, date)));
 }

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getBook } from "../book/get-book.ts";
@@ -197,7 +197,6 @@ describe("a spin-off of a stock held in two lots", () => {
     expect(child).toMatchObject({
       quantity: 2,
       fromSpinOff: { parent: "HON", date: SPIN_OFF_DAY },
-      sellOnly: true,
       lots: [
         { quantity: 1, openedOn: "2026-06-01", unlockOn: "2026-07-01" },
         { quantity: 1, openedOn: "2026-06-15", unlockOn: "2026-07-15" },
@@ -224,9 +223,7 @@ describe("a spin-off of a stock held in two lots", () => {
     ).toMatchObject([{ numerator: 1, denominator: 1 }]);
     expect(
       await db.select().from(instruments).where(eq(instruments.symbol, "SOLS")),
-    ).toMatchObject([
-      { kind: "stock", active: false, name: "Solstice Advanced Materials" },
-    ]);
+    ).toMatchObject([{ kind: "stock", name: "Solstice Advanced Materials" }]);
     expect(
       await db
         .select({ kind: journalEntries.kind })
@@ -291,8 +288,11 @@ describe("a spin-off of a stock held in two lots", () => {
       await db
         .select()
         .from(journalEntries)
-        .where(eq(journalEntries.kind, "spin_off")),
+        .where(inArray(journalEntries.kind, ["spin_off", "split"])),
     ).toEqual([]);
+    expect(await loadWaitingSplits(db, { asOf: "2026-06-23" })).toMatchObject([
+      { symbol: "HON", date: SPIN_OFF_DAY },
+    ]);
   });
 
   it("refuses a second record of the same spin-off", async () => {
@@ -316,10 +316,14 @@ describe("a spin-off of a stock held in two lots", () => {
     const portfolio = await loadPortfolio(db, state);
     expect(portfolio.positions.find((p) => p.symbol === "SOLS")).toMatchObject({
       lastText: "—",
-      sellOnly: true,
       fromSpinOff: { parent: "HON" },
     });
     await loadDesk(db);
+
+    await seed.closes(db, "SOLS", [["2026-06-22", 50]]);
+    const priced = await positionOn("SOLS", "2026-06-26");
+    expect(priced?.cost).toBeGreaterThan(0);
+    expect((await positionOn("HON", "2026-06-26"))?.cost).toBeLessThan(1650);
   });
 
   it("prepares a later dividend and a later split of the new company as cards", async () => {
@@ -343,32 +347,28 @@ describe("a spin-off of a stock held in two lots", () => {
     ]);
   });
 
-  it("refuses a buy of the new company outside the universe, with the reason", async () => {
+  it("takes a buy of the new company as of any other stock", async () => {
     await spinOff();
     const ledger = await loadLedger(db);
-    const check = checkOrder(
-      {
-        symbol: "SOLS",
-        side: "buy",
-        quantity: 1,
-        limitPrice: 50,
-        placedFor: "2026-06-29",
-        validUntil: "2026-06-29",
-      },
-      {
-        cash: 10_000,
-        positions: derivePortfolio({ ...ledger, asOf: "2026-06-29" }).positions,
-        instruments: await getInstruments(db),
-        orders: [],
-      },
-    );
-    expect(check).toMatchObject({
-      ok: false,
-      breaches: [{ code: "not_in_universe" }],
-    });
-    expect(check.ok ? "" : check.breaches[0].message).toContain(
-      "spin-off of HON",
-    );
+    expect(
+      checkOrder(
+        {
+          symbol: "SOLS",
+          side: "buy",
+          quantity: 1,
+          limitPrice: 50,
+          placedFor: "2026-06-29",
+          validUntil: "2026-06-29",
+        },
+        {
+          cash: 10_000,
+          positions: derivePortfolio({ ...ledger, asOf: "2026-06-29" })
+            .positions,
+          instruments: await getInstruments(db),
+          orders: [],
+        },
+      ),
+    ).toMatchObject({ ok: true });
   });
 
   it("sells the new shares of a parent lot past its hold, and refuses the shares of a younger one", async () => {
@@ -401,6 +401,7 @@ describe("a spin-off of a stock held in two lots", () => {
         validUntil: "2026-07-06",
         unfilledPlan: "Try again tomorrow.",
         rationale: "No reason to keep the spin-off.",
+        provider: fakeMarketProvider(),
       });
     await expect(sell(2)).rejects.toMatchObject({ code: "hard_rule" });
     const order = await sell(1);
@@ -456,7 +457,7 @@ describe("a spin-off of a stock held in two lots", () => {
   });
 });
 
-it("lets the fund buy more of a new company that is in the universe", async () => {
+it("lets the fund buy more of a new company", async () => {
   await buy("WDC", 3, 100, "2026-06-01");
   await seed.closes(db, "WDC", [["2026-06-22", 90]]);
   await seed.closes(db, "SNDK", [
@@ -472,9 +473,6 @@ it("lets the fund buy more of a new company that is in the universe", async () =
     provider: fakeProvider(),
     now: NOW,
   });
-  expect(
-    await db.select().from(instruments).where(eq(instruments.symbol, "SNDK")),
-  ).toMatchObject([{ active: true, sector: "Information Technology" }]);
   setNewYorkClock("2026-06-29");
   const meeting = (
     await openMeeting(db, {
@@ -493,11 +491,12 @@ it("lets the fund buy more of a new company that is in the universe", async () =
       validUntil: "2026-06-29",
       unfilledPlan: "Look again.",
       rationale: "Add to the spin-off.",
+      provider: fakeMarketProvider(),
     }),
   ).resolves.toMatchObject({ status: "proposed" });
 });
 
-it("keeps a held stock outside the universe inactive and refreshes it", async () => {
+it("refreshes the new company with the rest of the holdings", async () => {
   await buy("HON", 4, 200, "2026-06-01");
   await seed.closes(db, "HON", [["2026-06-22", 190]]);
   await spinOff({ shares: 1, cashUsd: 0 });
@@ -507,7 +506,4 @@ it("keeps a held stock outside the universe inactive and refreshes it", async ()
     provider: fakeProvider({ fetched }),
   });
   expect(fetched).toContain("SOLS");
-  expect(
-    await db.select().from(instruments).where(eq(instruments.symbol, "SOLS")),
-  ).toMatchObject([{ active: false, name: "Solstice Advanced Materials" }]);
 });

@@ -63,13 +63,21 @@ export async function loadDividendBasis(
   const dataSplits = await getSplits(db, symbols, {
     before: addDays(asOf, 1),
   });
+  const inData = new Set(
+    dataSplits.map((split) => `${split.symbol}:${split.date}`),
+  );
   return {
     holdings: {
       fills: fillRows,
       spinOffs,
-      splits: dataSplits.map(
-        (split) => confirmed.get(`${split.symbol}:${split.date}`) ?? split,
-      ),
+      splits: [
+        ...dataSplits.map(
+          (split) => confirmed.get(`${split.symbol}:${split.date}`) ?? split,
+        ),
+        ...[...confirmed.entries()].flatMap(([key, split]) =>
+          inData.has(key) ? [] : [split],
+        ),
+      ],
     },
     dividends: await getDividends(db, symbols, { before: addDays(asOf, 1) }),
     recordedKeys,

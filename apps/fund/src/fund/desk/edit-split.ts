@@ -10,13 +10,15 @@ import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { checkBook } from "../ledger/check-book.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import { DeskError } from "./desk-error.ts";
+import { DeskError, type DeskText } from "./desk-error.ts";
 import { deskText } from "./desk-text.ts";
 import { entryKey } from "./entry-key.ts";
+import { settleOrdersOf } from "./record-fill.ts";
 import {
   checkSplitCash,
   splitCashKey,
   splitToAnswer,
+  storeOwnSplit,
   storeSplitAnswer,
   type RecordSplitInput,
 } from "./record-split.ts";
@@ -25,8 +27,18 @@ import { rewriteBookLines } from "./rewrite-book-lines.ts";
 /**
  * Changes the owner's answer to a split, with the answer's own checks: the
  * split applied at the data's ratio with the cash for a part of a share,
- * or no split at the broker. Its journal line is changed in place.
+ * no split at the broker, or the owner's own ratio (`ratio`). Its journal
+ * line is changed in place.
  */
+export function noSuchSplitAnswer(symbol: string, date: string): DeskText {
+  return deskText(({ say, day }) =>
+    say(
+      `No answer about the split of ${symbol} on ${day(date)} is recorded.`,
+      `没有录入过 ${symbol} 在 ${day(date)} 拆股的回答。`,
+    ),
+  );
+}
+
 export async function editSplit(
   db: FundDb,
   {
@@ -34,6 +46,7 @@ export async function editSplit(
     date,
     cashUsd,
     notAtBroker = false,
+    ratio,
     language = "zh",
     now = new Date(),
   }: RecordSplitInput,
@@ -49,30 +62,34 @@ export async function editSplit(
       )
       .returning({ symbol: confirmedSplits.symbol });
     if (removed.length === 0) {
-      throw new DeskError(
-        404,
-        deskText(({ say, day }) =>
-          say(
-            `No answer about the split of ${symbol} on ${day(date)} is recorded.`,
-            `没有录入过 ${symbol} 在 ${day(date)} 拆股的回答。`,
-          ),
-        ),
-      );
+      throw new DeskError(404, noSuchSplitAnswer(symbol, date));
     }
     await tx
       .delete(cashEntries)
       .where(eq(cashEntries.dedupeKey, splitCashKey(symbol, date)));
-    const waiting = await splitToAnswer(tx, { symbol, date, today });
-    const line = await storeSplitAnswer(tx, waiting, {
-      cashUsd,
-      notAtBroker,
-      language,
-      now,
-    });
+    const line =
+      ratio === undefined
+        ? await storeSplitAnswer(
+            tx,
+            await splitToAnswer(tx, { symbol, date, today }),
+            { cashUsd, notAtBroker, language, now },
+          )
+        : (
+            await storeOwnSplit(tx, {
+              symbol,
+              date,
+              ratio,
+              cashUsd,
+              language,
+              today,
+              now,
+            })
+          ).line;
     await tx
       .update(journalEntries)
-      .set(line)
+      .set({ summary: line.summary, rationale: line.rationale })
       .where(eq(journalEntries.entryKey, entryKey.split(symbol, date)));
+    await settleOrdersOf(tx, symbol, { now });
     await checkBook(tx);
     await rewriteBookLines(tx, { language, today });
   });
