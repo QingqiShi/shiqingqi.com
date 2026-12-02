@@ -16,6 +16,22 @@ const order = (
 });
 
 describe("ordersNeedingCheck", () => {
+  it("has nothing to ask of an order made on a Saturday until the Monday is over", () => {
+    const madeOnSaturday = order("2026-11-21", "2026-11-25", null);
+    expect(ordersNeedingCheck([madeOnSaturday], MONDAY)).toEqual([]);
+    expect(ordersNeedingCheck([madeOnSaturday], "2026-11-24")).toEqual([
+      { order: madeOnSaturday, through: MONDAY },
+    ]);
+  });
+
+  it("has nothing to ask of an order that lived only through a weekend", () => {
+    const saturdayOnly = order("2026-11-21", "2026-11-21", null);
+    const toSunday = order("2026-11-21", "2026-11-22", null);
+    expect(ordersNeedingCheck([saturdayOnly, toSunday], "2026-11-24")).toEqual(
+      [],
+    );
+  });
+
   it("waits for each session before the meeting, the Friday before a Monday", () => {
     const checkedFriday = order("2026-11-19", "2026-11-25", "2026-11-20");
     const checkedThursday = order("2026-11-19", "2026-11-25", "2026-11-19");

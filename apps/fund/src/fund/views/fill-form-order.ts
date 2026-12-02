@@ -1,3 +1,4 @@
+import { sessionOnOrBefore } from "../market/session-on-or-before.ts";
 import type { Instrument, Order } from "../types.ts";
 import { orderView, type OrderView } from "./order-view.ts";
 
@@ -13,7 +14,8 @@ export interface FillFormOrder extends OrderView {
 /**
  * An order for the fill form, from its first session to the last day it
  * can have filled on up to `today`: its last day, or the day that
- * cancelled it. Null when no such day has come.
+ * cancelled it. Null when no such day has come, or no session yet since
+ * the order was made.
  */
 export function fillFormOrder(
   order: Order,
@@ -34,7 +36,7 @@ export function fillFormOrder(
       ? order.validUntil
       : cancelledOn;
   const through = lastLive < today ? lastLive : today;
-  if (through < order.placedFor) return null;
+  if (sessionOnOrBefore(through) < order.placedFor) return null;
   const filledOn = prefill?.filledOn ?? through;
   return {
     ...orderView(order, instrument),

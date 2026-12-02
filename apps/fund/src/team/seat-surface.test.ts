@@ -6,6 +6,7 @@ import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
 import { RESEARCH_TOOLS } from "#src/research/research-tools.ts";
 import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
 import { seatDownLine } from "./down-seats.ts";
+import { pmDownNote } from "./finish-day.ts";
 import { OperationsLog } from "./operations-log.ts";
 import { PlatformClient } from "./platform-client.ts";
 import { Records } from "./records.ts";
@@ -145,11 +146,21 @@ const opened: Opened = {
   meeting: { id: "00000000-0000-4000-8000-000000000000", date: "2026-11-25" },
   resumed: true,
   deposit: { amountUsd: 25_000, gbpAmount: 20_000, gbpUsd: 1.25 },
-  abandoned: [{ date: "2026-11-24", droppedOrders: 1 }],
+  abandoned: [{ date: "2026-11-24" }],
   unrecordedOrders: [
     { id: "o1", symbol: "AAPL", side: "buy", through: "2026-11-25" },
   ],
   expiredOrders: [{ id: "o2", symbol: "MSFT", side: "sell" }],
+  waitingOrders: [
+    {
+      id: "o6",
+      symbol: "AAPL",
+      side: "buy",
+      quantity: 1,
+      limitPrice: 200,
+      proposedOn: "2026-11-24",
+    },
+  ],
   reminders: Object.fromEntries(
     SEATS.map((seat) => [
       seat.id,
@@ -209,6 +220,7 @@ const MESSAGES = [
       3,
     ),
   ),
+  pmDownNote("error_during_execution: no answer"),
   unsignedLine([
     { id: "o4", symbol: "AAPL", side: "buy", quantity: 3, limitPrice: 210 },
   ]),

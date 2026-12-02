@@ -15,10 +15,12 @@ import {
 } from "../market/load-universe-problem.ts";
 import { sessionEnded } from "../market/session-ended.ts";
 import { ordersNeedingCheck } from "../orders/orders-needing-check.ts";
+import { ofMeeting } from "../trading/get-orders.ts";
 import type { Meeting, Order } from "../types.ts";
 import { answerableThrough } from "./answerable-through.ts";
 import { fillFormOrder, type FillFormOrder } from "./fill-form-order.ts";
 import { loadFundState, type FundState } from "./load-fund-state.ts";
+import { meetingOrder, type MeetingOrder } from "./load-meeting.ts";
 import { loadSeatNames, type SeatNames } from "./load-seat-names.ts";
 import { marketToday } from "./market-today.ts";
 import { orderView, type OrderView } from "./order-view.ts";
@@ -83,9 +85,9 @@ export interface DeskView {
   /** The newest meeting of any status. */
   latestMeeting:
     | (Pick<Meeting, "id" | "date" | "status" | "minutes"> & {
-        /** Its orders that wait for the risk officer's sign-off. */
+        /** The orders that wait for the risk officer's sign-off, of this meeting or an earlier one. */
         waiting: number;
-        /** Its orders that the risk officer approved, which went live then, less those the PM cancelled. */
+        /** The orders that the risk officer approved in it, of its day or an earlier one, which went live then, less those the PM cancelled. */
         approved: number;
         /** Why the meeting stopped, while it is interrupted. */
         interruptNote: string | null;
@@ -101,6 +103,8 @@ export interface DeskView {
   stillWorking: TicketView[];
   /** The orders that were live and that the PM cancelled in the latest meeting, in the order cancelled. */
   cancelled: CancelledOrderView[];
+  /** The proposals of any day that wait for the risk officer's sign-off, oldest first. */
+  waiting: MeetingOrder[];
   /** Splits of the data on shares the fund held, oldest first, that wait for the owner's confirmation. */
   splits: (WaitingSplit & { name: string })[];
   /** Dividends the data says the fund is owed, oldest first, that wait for the owner's record. */
@@ -134,23 +138,35 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
       : addSessions(through, -1);
     return ended >= firstUnchecked(order) ? ended : null;
   };
-  const [state, seatNames, openOrders, latestRows, dividends, universeProblem] =
-    await Promise.all([
-      loadFundState(db, { today }),
-      loadSeatNames(db),
-      db
-        .select()
-        .from(orders)
-        .where(eq(orders.status, "open"))
-        .orderBy(asc(orders.placedFor), asc(orders.symbol)),
-      db
-        .select(meetingColumns)
-        .from(meetings)
-        .orderBy(desc(meetings.date))
-        .limit(1),
-      loadWaitingDividends(db, { asOf: today }),
-      loadUniverseProblem(db),
-    ]);
+  const [
+    state,
+    seatNames,
+    openOrders,
+    latestRows,
+    dividends,
+    universeProblem,
+    waitingOrders,
+  ] = await Promise.all([
+    loadFundState(db, { today }),
+    loadSeatNames(db),
+    db
+      .select()
+      .from(orders)
+      .where(eq(orders.status, "open"))
+      .orderBy(asc(orders.placedFor), asc(orders.symbol)),
+    db
+      .select(meetingColumns)
+      .from(meetings)
+      .orderBy(desc(meetings.date))
+      .limit(1),
+    loadWaitingDividends(db, { asOf: today }),
+    loadUniverseProblem(db),
+    db
+      .select()
+      .from(orders)
+      .where(eq(orders.status, "proposed"))
+      .orderBy(asc(orders.createdAt)),
+  ]);
   const latest = latestRows.at(0);
   const ownOrders =
     latest === undefined
@@ -161,10 +177,7 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
             signoffVerdict: orders.signoffVerdict,
           })
           .from(orders)
-          .where(eq(orders.meetingId, latest.id));
-  const waiting = ownOrders.filter(
-    (order) => order.status === "proposed",
-  ).length;
+          .where(ofMeeting(db, latest.id));
   const approved = ownOrders.filter(
     (order) =>
       order.signoffVerdict === "approve" && order.status !== "cancelled",
@@ -326,7 +339,13 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
     state,
     seatNames,
     latestMeeting: latest
-      ? { ...latest, waiting, approved, interruptNote, unsolved }
+      ? {
+          ...latest,
+          waiting: waitingOrders.length,
+          approved,
+          interruptNote,
+          unsolved,
+        }
       : null,
     placingMeeting:
       latest !== undefined && latest.date >= today
@@ -338,6 +357,7 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
       .filter((order) => order.placedFor < today)
       .map(ticket),
     cancelled,
+    waiting: waitingOrders.map(meetingOrder),
     splits: state.waitingSplits.map((split) => ({
       ...split,
       name: instrumentFor(split.symbol).name,

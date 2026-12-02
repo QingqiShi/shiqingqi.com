@@ -38,8 +38,9 @@ function statusOrder(order: Order): StatusOrder {
 
 /**
  * Where the fund stands at the open of the meeting, for one seat, in short:
- * the book, the open orders and the orders of this meeting, and the seat's
- * own pending reminders.
+ * the book, the open orders, the orders of this meeting with the proposals
+ * that wait for a sign-off (`ofMeeting`), and the seat's own pending
+ * reminders.
  */
 export async function getStatus(
   db: FundDb,
@@ -49,12 +50,12 @@ export async function getStatus(
   }: { meeting: Pick<Meeting, "id" | "date">; seat: Pick<Seat, "id"> },
 ) {
   const book = await getBook(db, { date: meeting.date });
-  const [open, proposedHere] = await Promise.all([
+  const [open, ofThisMeeting] = await Promise.all([
     getOrders(db, { status: ["open"] }),
-    getOrders(db, { meetingId: meeting.id }),
+    getOrders(db, { ofMeeting: meeting.id }),
   ]);
   const byId = new Map(
-    [...proposedHere, ...open].map((order) => [order.id, order]),
+    [...ofThisMeeting, ...open].map((order) => [order.id, order]),
   );
   const reminders = await listReminders(db, { seat: seat.id });
   return {

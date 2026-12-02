@@ -103,7 +103,7 @@ describe("the risk gate", () => {
     // A day on which the portfolio manager wrote no minutes closes all the same.
     const closed = await closeMeeting(db, meetingId, { minutes: null });
     expect(closed.live.map((live) => live.id)).toEqual([order.id]);
-    expect(closed.dropped.map((dropped) => dropped.id)).toEqual([unsigned.id]);
+    expect(closed.waiting.map((waiting) => waiting.id)).toEqual([unsigned.id]);
   });
 
   it("cancels an order proposed today at once, and refuses to cancel it again", async () => {

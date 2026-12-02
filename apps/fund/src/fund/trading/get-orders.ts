@@ -1,13 +1,39 @@
-import { and, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, or, type SQL } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { fills, orders } from "../fund-schema.ts";
+import { fills, journalEntries, orders } from "../fund-schema.ts";
 import { commission } from "../ledger/commission.ts";
 import type { Fill, Order } from "../types.ts";
 
 export interface OrderFilter {
   status?: readonly Order["status"][];
   meetingId?: string;
+  /** The orders of that meeting as its seats see them (`ofMeeting`). */
+  ofMeeting?: string;
   symbol?: string;
+}
+
+/**
+ * The orders of a meeting as its seats see them: those proposed in it,
+ * those of earlier days that the risk officer decided in it, and every
+ * proposal that still waits for a sign-off, of any day.
+ */
+export function ofMeeting(db: FundDb, meetingId: string): SQL | undefined {
+  return or(
+    eq(orders.meetingId, meetingId),
+    eq(orders.status, "proposed"),
+    inArray(
+      orders.id,
+      db
+        .select({ id: journalEntries.orderId })
+        .from(journalEntries)
+        .where(
+          and(
+            eq(journalEntries.meetingId, meetingId),
+            inArray(journalEntries.kind, ["buy", "sell", "vetoed"]),
+          ),
+        ),
+    ),
+  );
 }
 
 /** An order as a seat reads it, with what trading it costs. USD. */
@@ -33,13 +59,14 @@ export function withEstimatedCommission<T extends Order>(
 /** Orders, newest first. */
 export async function getOrders(
   db: FundDb,
-  { status, meetingId, symbol }: OrderFilter = {},
+  { status, meetingId, ofMeeting: of, symbol }: OrderFilter = {},
 ): Promise<SeatOrder[]> {
-  const conditions: SQL[] = [];
+  const conditions: (SQL | undefined)[] = [];
   if (status !== undefined && status.length > 0) {
     conditions.push(inArray(orders.status, [...status]));
   }
   if (meetingId !== undefined) conditions.push(eq(orders.meetingId, meetingId));
+  if (of !== undefined) conditions.push(ofMeeting(db, of));
   if (symbol !== undefined) conditions.push(eq(orders.symbol, symbol));
   const rows = await db
     .select()

@@ -60,7 +60,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   close_meeting: {
     description:
-      "Ends the meeting: the proposals the risk officer has not signed are dropped. Approvals, vetoes and cancellations took effect when they were made. minutes is the portfolio manager's minutes file, or null when it wrote none. unsolved lists each seat that could not work and was still down at the end, with the reason.",
+      "Ends the meeting. Approvals, vetoes and cancellations took effect when they were made; a proposal the risk officer has not signed waits for a later meeting. minutes is the portfolio manager's minutes file, or null when it wrote none. unsolved lists each seat that could not work and was still down at the end, with the reason.",
     input: z.strictObject({
       minutes: z.string().nullable(),
       usage: z.json().optional(),
@@ -168,15 +168,16 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_status: {
     description:
-      "Returns where the fund stands now: the date, cash, each holding with its lots (cost, market value and the date from which each lot can be sold), stock splits not yet applied to the holdings, every order that is open or was proposed today (one line each, with its id and status), and your pending reminders.",
+      "Returns where the fund stands now: the date, cash, each holding with its lots (cost, market value and the date from which each lot can be sold), stock splits not yet applied to the holdings, every order that is open, waits for the risk officer's sign-off or was proposed or decided today (one line each, with its id and status), and your pending reminders.",
     input: z.strictObject({}),
   },
   get_orders: {
     description:
-      "Returns orders, filtered by status, meeting or symbol, each with its estimated commission.",
+      "Returns orders, filtered by status, meeting or symbol, each with its estimated commission. meetingId gives the orders proposed in that meeting; ofMeeting gives those, the orders of earlier days that the risk officer decided in it, and every order that waits for a sign-off.",
     input: z.strictObject({
       status: z.array(orderStatus).optional(),
       meetingId: z.uuid().optional(),
+      ofMeeting: z.uuid().optional(),
       symbol: z.string().min(1).optional(),
     }),
   },
@@ -236,7 +237,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   propose_order: {
     description:
-      "Proposes a limit order. Give the side, the number of whole shares, the limit price, the expiry date, what you will do if it does not fill, and your rationale. An order cannot be amended once proposed, only cancelled. It goes to the risk officer: it is live as soon as they approve it, and any order they have not approved by the end of the day lapses.",
+      "Proposes a limit order. Give the side, the number of whole shares, the limit price, the expiry date, what you will do if it does not fill, and your rationale. An order cannot be amended once proposed, only cancelled. It goes to the risk officer and is live as soon as they approve it; until then it waits for them, until they sign it, you cancel it or its expiry date passes.",
     input: z.strictObject({
       symbol: z.string().min(1),
       side: z.enum(["buy", "sell"]),
@@ -249,7 +250,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   sign_off: {
     description:
-      "Approves or vetoes an order proposed today; give your reasons. An order you approve is live at once. Any order you have not approved by the end of the day lapses.",
+      "Approves or vetoes an order that waits for your sign-off, whether it was proposed today or on an earlier day; give your reasons. An order you approve is live at once. An order waits for you until you sign it, the portfolio manager cancels it or its expiry date passes.",
     input: z.strictObject({
       orderId: z.uuid(),
       verdict: z.enum(["approve", "veto"]),
@@ -274,7 +275,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   cancel_order: {
     description:
-      "Cancels an order at once: one proposed today, whether or not the risk officer has approved it, or an open order from an earlier day. Give the reason.",
+      "Cancels an order at once, of today or an earlier day: one that waits for the risk officer's sign-off, or one that is open. Give the reason.",
     input: z.strictObject({ orderId: z.uuid(), reason: z.string() }),
   },
 } satisfies Record<string, RunnerToolInput>;

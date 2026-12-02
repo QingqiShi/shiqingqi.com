@@ -46,9 +46,11 @@ function OrderRow({
       trailing={<OrderStatusBadge status={order.status} />}
       extra={
         <>
-          <Text as="span" look="caption" tone="muted">
-            {signoff}
-          </Text>
+          {order.status === "proposed" ? null : (
+            <Text as="span" look="caption" tone="muted">
+              {signoff}
+            </Text>
+          )}
           {order.statusNote === null ||
           order.statusNote === order.cancelReason ? null : (
             <Text as="span" look="caption" tone="muted" verbatim>

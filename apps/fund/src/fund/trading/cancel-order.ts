@@ -15,16 +15,15 @@ function nothingToCancel(order: Order): PlatformError {
   return new PlatformError(
     409,
     "not_cancellable",
-    order.status === "proposed"
-      ? "The order was proposed on an earlier day that was never finished, so it never went live and nothing needs to be done."
-      : `The order is ${seatStatus(order.status)}, so it is no longer live and nothing needs to be done.`,
+    `The order is ${seatStatus(order.status)}, so it is no longer live and nothing needs to be done.`,
   );
 }
 
 /**
- * The PM cancels an order, at once. A proposal of this meeting with no
- * sign-off is withdrawn. An open order, of this meeting or an earlier one,
- * ends cancelled in this meeting, with its line in the trade log.
+ * The PM cancels an order, at once. A proposal with no sign-off, of this
+ * meeting or an earlier one, is withdrawn. An open order, of this meeting
+ * or an earlier one, ends cancelled in this meeting, with its line in the
+ * trade log.
  */
 export async function cancelOrder(
   db: FundDb,
@@ -49,7 +48,7 @@ export async function cancelOrder(
   return runTransaction(db, async (tx) => {
     const meeting = await lockOpenMeeting(tx, meetingId);
     const order = await lockOrder(tx, orderId);
-    if (order.status === "proposed" && order.meetingId === meetingId) {
+    if (order.status === "proposed") {
       const [row] = await tx
         .update(orders)
         .set({ status: "withdrawn", resolvedAt: now, statusNote: why })

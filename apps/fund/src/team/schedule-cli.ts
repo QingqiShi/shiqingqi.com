@@ -14,7 +14,6 @@ import {
   DAILY_START_LABEL,
   launchdPlist,
   parseStartTime,
-  startTimes,
   type DailyStart,
 } from "./launchd-plist.ts";
 import { appEnv } from "./platform-client.ts";
@@ -191,9 +190,8 @@ function install(job: DailyStart): void {
   execFileSync("launchctl", ["bootstrap", domain(), PLIST_FILE], {
     stdio: "inherit",
   });
-  const [first, second] = startTimes(job.at).map(clock);
   console.log(
-    `Installed. Monday to Friday at ${first} of this Mac's clock the team starts the day on the live models against ${job.baseUrl}; at ${second} a day that was cut off carries on. A start that the Mac sleeps through runs when it wakes, and does nothing once the market has opened or on a later morning before the first start. The Mac must be on, with this user logged in. Log: ${job.logFile}`,
+    `Installed. Monday to Friday at ${clock(job.at)} of this Mac's clock the team starts the day on the live models against ${job.baseUrl}. A start that the Mac sleeps through runs when it wakes, and does nothing unless that is a weekday within two hours of ${clock(job.at)}. The job starts a day once: a day that is cut off after that carries on only when someone runs it by hand. The Mac must be on, with this user logged in. Log: ${job.logFile}`,
   );
 }
 

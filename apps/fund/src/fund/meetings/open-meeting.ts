@@ -6,7 +6,6 @@ import {
   gt,
   inArray,
   isNotNull,
-  isNull,
   lt,
   lte,
   notInArray,
@@ -35,7 +34,6 @@ import type { WaitingSplit } from "../ledger/waiting-splits.ts";
 import { addSessions } from "../market/add-sessions.ts";
 import type { DataFailure } from "../market/data-failure.ts";
 import { fetchBookPrices } from "../market/fetch-book-prices.ts";
-import { isSession } from "../market/is-session.ts";
 import { sessionEnded } from "../market/session-ended.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { upsertInstruments } from "../market/upsert-instruments.ts";
@@ -51,7 +49,7 @@ import {
 } from "../record/append-to-record.ts";
 import { loadTeam, type TeamMember } from "../seats/load-team.ts";
 import { upsertRoster, type RosterSeat } from "../seats/upsert-roster.ts";
-import type { CashEntry, Meeting, Reminder } from "../types.ts";
+import type { CashEntry, Meeting, Order, Reminder } from "../types.ts";
 import { notOpenMessage } from "./lock-meeting.ts";
 
 /** How long the answers of runner calls are kept for a resend. */
@@ -66,8 +64,8 @@ export interface OpenedMeeting {
     CashEntry,
     "date" | "amountUsd" | "gbpAmount" | "gbpUsd"
   > | null;
-  /** Earlier meetings that never closed, with the proposals with no sign-off that they dropped. */
-  abandoned: { id: string; date: string; droppedOrders: number }[];
+  /** Earlier meetings that never closed. Their proposals with no sign-off still wait for the risk officer. */
+  abandoned: { id: string; date: string }[];
   /**
    * Open orders with no result recorded for sessions before this date: those
    * sessions now count as not filled, through `through`. An order that is
@@ -79,8 +77,13 @@ export interface OpenedMeeting {
     side: string;
     through: string;
   }[];
-  /** Open orders whose last day has passed. */
+  /** Open orders, and proposals the risk officer never signed, whose last day has passed. */
   expiredOrders: { id: string; symbol: string; side: string }[];
+  /** Proposals of earlier days that still wait for the risk officer's sign-off. */
+  waitingOrders: (Pick<
+    Order,
+    "id" | "symbol" | "side" | "quantity" | "limitPrice" | "validUntil"
+  > & { proposedOn: string })[];
   /** The reminders due by this date, by the seat they are for. */
   reminders: Record<
     string,
@@ -148,13 +151,6 @@ export async function openMeeting(
       lt(runnerRequests.claimedAt, new Date(now.getTime() - KEEP_ANSWERS_MS)),
     );
 
-  if (!isSession(date)) {
-    throw new PlatformError(
-      409,
-      "not_a_session",
-      `The New York Stock Exchange does not trade on ${date}, a weekend or a market holiday, so open the meeting for the next session, ${addSessions(date, 1)}.`,
-    );
-  }
   const previousSession = addSessions(date, -1);
   if (!sessionEnded(previousSession, now)) {
     throw new PlatformError(
@@ -246,37 +242,15 @@ export async function openMeeting(
         .update(meetings)
         .set({ status: "abandoned", updatedAt: now })
         .where(eq(meetings.id, old.id));
-      const dropped = await tx
-        .update(orders)
-        .set({
-          status: "dropped",
-          resolvedAt: now,
-          statusNote: say(
-            `Dropped: the risk officer had not signed it when work on ${old.date} stopped, and work for ${date} began.`,
-            `已放弃：${old.date} 的工作停下时风控还没有签字，${date} 的工作已开始。`,
-          ),
-        })
-        .where(
-          and(
-            eq(orders.meetingId, old.id),
-            eq(orders.status, "proposed"),
-            isNull(orders.signedBy),
-          ),
-        )
-        .returning({ id: orders.id });
       await appendToRecord(tx, old.id, {
         seat: PLATFORM_SPEAKER,
         kind: "abandoned",
         body: say(
-          `Work for this day was never finished, and it was abandoned when work for ${date} began. The orders the risk officer approved stay live; the proposals with no sign-off were dropped.`,
-          `${date} 的工作已开始，当天没有结束的工作作废。风控批准的订单仍然有效；没有签字的提议已放弃。`,
+          `Work for this day was never finished, and it was abandoned when work for ${date} began. The orders the risk officer approved stay live; the proposals with no sign-off still wait for the risk officer.`,
+          `${date} 的工作已开始，当天没有结束的工作作废。风控批准的订单仍然有效；没有签字的提议继续等风控签字。`,
         ),
       });
-      abandoned.push({
-        id: old.id,
-        date: old.date,
-        droppedOrders: dropped.length,
-      });
+      abandoned.push({ id: old.id, date: old.date });
     }
 
     const openOrders = await tx
@@ -299,6 +273,16 @@ export async function openMeeting(
         through: marked.checked,
       });
     }
+
+    const unsignedLapsed = await tx
+      .update(orders)
+      .set({
+        status: "expired",
+        resolvedAt: now,
+        statusNote: text.expiredUnsigned,
+      })
+      .where(and(eq(orders.status, "proposed"), lt(orders.validUntil, date)))
+      .returning();
 
     const lapsed = await tx
       .select()
@@ -332,6 +316,12 @@ export async function openMeeting(
         rationale: `**${text.unfilledPlan}**\n\n${order.unfilledPlan}`,
       });
     }
+
+    const waitingOrders = await tx
+      .select()
+      .from(orders)
+      .where(and(eq(orders.status, "proposed"), lt(orders.placedFor, date)))
+      .orderBy(asc(orders.createdAt));
 
     const meeting = existing
       ? (
@@ -405,10 +395,19 @@ export async function openMeeting(
       },
       abandoned,
       unrecordedOrders,
-      expiredOrders: lapsed.map((order) => ({
+      expiredOrders: [...unsignedLapsed, ...lapsed].map((order) => ({
         id: order.id,
         symbol: order.symbol,
         side: order.side,
+      })),
+      waitingOrders: waitingOrders.map((order) => ({
+        id: order.id,
+        symbol: order.symbol,
+        side: order.side,
+        quantity: order.quantity,
+        limitPrice: order.limitPrice,
+        validUntil: order.validUntil,
+        proposedOn: order.placedFor,
       })),
       reminders: bySeat,
       waitingSplits: await loadWaitingSplits(tx, { asOf: date }),

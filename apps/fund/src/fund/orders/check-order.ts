@@ -14,8 +14,6 @@ export type OrderTerms = Pick<
 
 /** What the hard rules check an order against. */
 export interface OrderBook {
-  /** The meeting that proposes the order. */
-  meetingId: string;
   /** USD in the book now. */
   cash: number;
   /** Each position with its lots. */
@@ -23,16 +21,10 @@ export interface OrderBook {
   instruments: readonly Pick<Instrument, "symbol" | "kind" | "active">[];
   /** Splits of the data on held shares that wait for the owner's confirmation; the lots are still in the units before them. */
   waitingSplits?: readonly Split[];
-  /** Orders of any status; only `open` ones and `proposed` ones of this meeting count. */
+  /** Orders of any status; only `open` ones and `proposed` ones, of any day, count. */
   orders: readonly Pick<
     Order,
-    | "id"
-    | "meetingId"
-    | "symbol"
-    | "side"
-    | "quantity"
-    | "limitPrice"
-    | "status"
+    "id" | "symbol" | "side" | "quantity" | "limitPrice" | "status"
   >[];
 }
 
@@ -98,8 +90,7 @@ export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {
   const counted = book.orders.filter(
     (other) =>
       other.id !== order.id &&
-      (other.status === "open" ||
-        (other.status === "proposed" && other.meetingId === book.meetingId)),
+      (other.status === "open" || other.status === "proposed"),
   );
 
   if (order.side === "buy") {
@@ -138,7 +129,7 @@ export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {
       if (cost > free + 1e-9) {
         breaches.push({
           code: "insufficient_cash",
-          message: `The buy costs ${formatUsd(cost)} at its limit, ${formatUsd(fee)} of commission included, but only ${formatUsd(free)} of cash is free: ${formatUsd(book.cash)} in the book less ${formatUsd(reserved)} for other buys that are open or proposed today, their commissions included. At this limit the fund can buy at most ${shares(mostShares(free, order.limitPrice))}.`,
+          message: `The buy costs ${formatUsd(cost)} at its limit, ${formatUsd(fee)} of commission included, but only ${formatUsd(free)} of cash is free: ${formatUsd(book.cash)} in the book less ${formatUsd(reserved)} for other buys that are open or wait for a sign-off, their commissions included. At this limit the fund can buy at most ${shares(mostShares(free, order.limitPrice))}.`,
         });
       }
     }
@@ -168,7 +159,7 @@ export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {
         `The fund can sell at most ${shares(free)} of ${order.symbol} on ${order.placedFor}, not ${shares(order.quantity)}.`,
         `It holds ${shares(held)}; ${shares(sellable)} are past the ${String(GUARDRAILS.minHoldDays)}-day hold`,
         reserved > 0
-          ? `and ${shares(reserved)} are already in other sells that are open or proposed today.`
+          ? `and ${shares(reserved)} are already in other sells that are open or wait for a sign-off.`
           : "and none are in other sells.",
         nextUnlock === undefined ? "" : `More shares unlock on ${nextUnlock}.`,
         ...(book.waitingSplits ?? [])

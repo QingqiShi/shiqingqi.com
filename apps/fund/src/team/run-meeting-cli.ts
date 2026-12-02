@@ -1,14 +1,13 @@
 import { readFileSync } from "node:fs";
 import { reportLanguageFromEnv } from "#src/fund/journal/say-in.ts";
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
-import { isSession } from "#src/fund/market/is-session.ts";
 import type { SourceProvider } from "#src/research/types.ts";
 import { AgentSessions } from "./agent-sessions.ts";
 import { ownerTraces } from "./audit-transcript.ts";
 import { KeptFolders } from "./kept-folders.ts";
 import { modelPlan } from "./model-plans.ts";
 import { OperationsLog } from "./operations-log.ts";
-import { overStatus } from "./over-status.ts";
+import { outsideStartWindow } from "./outside-start-window.ts";
 import {
   localBaseUrl,
   PlatformClient,
@@ -25,7 +24,6 @@ import {
 import { seedAgentConfig } from "./seed-agent-config.ts";
 import { makeTeamFolders, type TeamFolders } from "./team-folders.ts";
 import { Team, type SeatTool } from "./team.ts";
-import { beforeLocalTime, tooLateFor } from "./too-late-for.ts";
 import { updateUniverse } from "./update-universe.ts";
 import { UsageReport } from "./usage-report.ts";
 
@@ -37,10 +35,8 @@ export interface MeetingCliOptions {
     "base-url"?: string;
     /** `live` for the owner's choice of stronger models; Haiku for every seat without it. */
     models?: string;
-    /** For a start that nobody watches: starts the day only when it is not over and the market has not opened. */
-    "before-open"?: boolean;
-    /** With `before-open`: no start before this time (`HH:MM`) of this computer's clock. */
-    "not-before"?: string;
+    /** The daily job started this run, for this time (`HH:MM`) of this computer's clock: it works only on a weekday from that time to two hours after it. */
+    "scheduled-for"?: string;
     /** A file that holds the runner secret, in place of the environment's. */
     "secret-file"?: string;
   };
@@ -59,8 +55,10 @@ export interface MeetingCliOptions {
 /**
  * What `pnpm fund:meeting` does: the day of the date, or one turn of the
  * seat `values.seat` and no other.
- * On a date with no trading session it makes no call and ends. A scenario runs it with its own folders,
- * research source and web tools.
+ * A run by hand works at any time. A run that the daily job started ends
+ * before it touches a folder or the platform when it is not one of the
+ * job's starts. A scenario runs it with its own folders, research source
+ * and web tools.
  */
 export async function runMeetingCli({
   values,
@@ -72,6 +70,14 @@ export async function runMeetingCli({
   fetchUniverse = true,
   log,
 }: MeetingCliOptions): Promise<void> {
+  const scheduledFor = values["scheduled-for"];
+  if (scheduledFor !== undefined) {
+    const outside = outsideStartWindow(scheduledFor, new Date());
+    if (outside !== null) {
+      log(`Not a start of the daily job: ${outside}. The team did not work.`);
+      return;
+    }
+  }
   makeTeamFolders(
     folders,
     FIXED_SEATS.map((seat) => seat.id),
@@ -144,29 +150,6 @@ export async function runMeetingCli({
     return;
   }
 
-  if (!isSession(date)) {
-    log(`${date} is not a trading day: the team does not work.`);
-    return;
-  }
-  if (values["before-open"]) {
-    const notBefore = values["not-before"];
-    if (notBefore !== undefined && beforeLocalTime(notBefore, new Date())) {
-      log(`It is before ${notBefore} on this computer: nothing to start yet.`);
-      return;
-    }
-    const over = await overStatus(platform, date, pm.id);
-    if (over !== null) {
-      log(`The day of ${date} is over (${over}): nothing to start.`);
-      return;
-    }
-    const late = tooLateFor(date, new Date());
-    if (late !== null) {
-      log(
-        `Too late to start the day of ${date}: ${late}. The team did not work.`,
-      );
-      return;
-    }
-  }
   log(
     `Models: ${(["pm", "risk", "analyst"] as const).map((role) => `${role} ${plan.models[role]}`).join(", ")}${plan.effort === undefined ? "" : `; effort ${plan.effort}`}.`,
   );

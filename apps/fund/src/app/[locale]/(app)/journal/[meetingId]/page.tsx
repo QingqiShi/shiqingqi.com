@@ -79,8 +79,8 @@ export default async function Page({
             )}
             <Text as="p" look="bodySmall" measure="none">
               {t({
-                en: "The orders the risk officer approved are live; the proposals with no sign-off wait for the meeting to carry on, later the same day.",
-                zh: "风控已批准的订单已经生效；没有签字的提议要等同一天晚些时候会议接着开。",
+                en: "The orders the risk officer approved are live; the proposals with no sign-off wait for the risk officer.",
+                zh: "风控已批准的订单已经生效；没有签字的提议继续等风控签字。",
               })}
             </Text>
           </div>
@@ -88,8 +88,8 @@ export default async function Page({
       ) : meeting.status === "abandoned" ? (
         <Callout intent="neutral">
           {t({
-            en: "The meeting did not finish before the next one opened. The orders the risk officer had approved stayed live; the proposals with no sign-off were dropped.",
-            zh: "这次会议在下一次会议开始前没有开完。风控已批准的订单仍然有效；没有签字的提议已放弃。",
+            en: "The meeting did not finish before the next one opened. The orders the risk officer had approved stayed live; the proposals with no sign-off still wait for the risk officer.",
+            zh: "这次会议在下一次会议开始前没有开完。风控已批准的订单仍然有效；没有签字的提议继续等风控签字。",
           })}
         </Callout>
       ) : meeting.status === "open" ? (

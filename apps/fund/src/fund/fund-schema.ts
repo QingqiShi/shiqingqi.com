@@ -404,8 +404,10 @@ export const reminders = pgTable(
 );
 
 /**
- * A limit order. It is immutable once proposed; it goes live (`open`) when
- * the risk officer approves it, and stays open until the owner records what
+ * A limit order. Its terms are fixed once proposed. It waits for the risk
+ * officer's sign-off, on its day or a later one, until it is signed, the PM
+ * withdraws it or its last day passes; it goes live (`open`) when the risk
+ * officer approves it, and stays open until the owner records what
  * happened, its last day passes or the PM cancels it.
  */
 export const orders = pgTable(
@@ -422,7 +424,7 @@ export const orders = pgTable(
     quantity: integer("quantity").notNull(),
     /** USD per share. */
     limitPrice: doublePrecision("limit_price").notNull(),
-    /** The first session the order is live in: the date of its meeting. */
+    /** The first session the order is live in: the date of the meeting in which the risk officer approved it; until then, that of the meeting that proposed it. */
     placedFor: day("placed_for").notNull(),
     /** The last session the order is live in. */
     validUntil: day("valid_until").notNull(),

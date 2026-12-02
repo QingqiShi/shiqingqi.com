@@ -18,8 +18,7 @@ async function main() {
     prompt: { type: "string" },
     "base-url": { type: "string" },
     models: { type: "string" },
-    "before-open": { type: "boolean" },
-    "not-before": { type: "string" },
+    "scheduled-for": { type: "string" },
     "secret-file": { type: "string" },
   });
   const env = appEnv();

@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkOrder, type OrderBook, type OrderTerms } from "./check-order.ts";
 
-const MEETING = "meeting-today";
-
 const book: OrderBook = {
-  meetingId: MEETING,
   cash: 10_000,
   positions: [
     {
@@ -78,13 +75,12 @@ describe("checkOrder", () => {
     expect(codes({ ...buy, symbol: "TSLA.X" })).toEqual(["not_in_universe"]);
   });
 
-  it("counts open buys and buys proposed in this meeting against cash, with no tolerance", () => {
+  it("counts open buys and buys that wait for a sign-off, of any day, against cash, with no tolerance", () => {
     const withOthers: OrderBook = {
       ...book,
       orders: [
         {
           id: "o1",
-          meetingId: "earlier",
           symbol: "MSFT",
           side: "buy",
           quantity: 10,
@@ -93,7 +89,6 @@ describe("checkOrder", () => {
         },
         {
           id: "o2",
-          meetingId: MEETING,
           symbol: "AAPL",
           side: "buy",
           quantity: 10,
@@ -102,16 +97,14 @@ describe("checkOrder", () => {
         },
         {
           id: "o3",
-          meetingId: "earlier",
           symbol: "AAPL",
           side: "buy",
-          quantity: 99,
-          limitPrice: 300,
+          quantity: 5,
+          limitPrice: 200,
           status: "proposed",
         },
         {
           id: "o4",
-          meetingId: MEETING,
           symbol: "AAPL",
           side: "buy",
           quantity: 99,
@@ -120,15 +113,15 @@ describe("checkOrder", () => {
         },
       ],
     };
-    // 10,000 less 4,001 and 3,001, each with its $1 commission, leaves 2,998.
-    expect(codes({ ...buy, quantity: 14 }, withOthers)).toEqual([]);
-    const over = checkOrder({ ...buy, quantity: 15 }, withOthers);
+    // 10,000 less 4,001, 3,001 and 1,001, each with its $1 commission, leaves 1,997.
+    expect(codes({ ...buy, quantity: 9 }, withOthers)).toEqual([]);
+    const over = checkOrder({ ...buy, quantity: 10 }, withOthers);
     const breaches = over.ok ? [] : over.breaches;
     expect(breaches.map((breach) => breach.code)).toEqual([
       "insufficient_cash",
     ]);
-    expect(breaches[0]?.message).toContain("at most 14 shares");
-    expect(codes({ ...buy, id: "o2", quantity: 29 }, withOthers)).toEqual([]);
+    expect(breaches[0]?.message).toContain("at most 9 shares");
+    expect(codes({ ...buy, id: "o2", quantity: 24 }, withOthers)).toEqual([]);
   });
 
   it("refuses a buy that the cash pays for only without its commission", () => {
@@ -160,7 +153,6 @@ describe("checkOrder", () => {
       orders: [
         {
           id: "s1",
-          meetingId: "earlier",
           symbol: "MSFT",
           side: "sell",
           quantity: 6,
