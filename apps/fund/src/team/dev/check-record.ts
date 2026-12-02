@@ -11,6 +11,7 @@ import {
   onRecordFile,
   PLATFORM_SPEAKER,
 } from "../unheard.ts";
+import { pm, risk } from "./canned-team.ts";
 import { count, markerOf, type Checks } from "./checks.ts";
 
 export const ordersSchema = z.object({
@@ -197,14 +198,14 @@ export async function checkRecord({
   );
   const leaked = expected
     .filter(([, kind]) =>
-      ["message", "note", "hand", "hand_down"].includes(kind),
+      ["message", "report", "note", "hand", "hand_down"].includes(kind),
     )
     .map(([, , , mark]) => mark)
     .filter((mark) => mark !== minutesMark && file.includes(`[${mark}]`));
   const numbered = file.match(/^## \d+\. /gm)?.length ?? 0;
   const onFile = record.entries.filter(onRecordFile).length;
   checks.check(
-    "P. the record file that every seat reads holds no message, note or raised hand",
+    "P. the record file that every seat reads holds no message, report, note or raised hand",
     leaked.length === 0 && numbered === onFile,
     `${leaked.join(" ")} ${String(numbered)} numbered headings for ${String(onFile)} entries`,
   );
@@ -226,10 +227,12 @@ export async function checkRecord({
 
 /**
  * Checks one run's turns: a seat hears an entry of the others only when
- * the rule lets it, and then at most once; what a seat wrote at the end of
- * a turn reaches no one else, unless the record keeps it as speech; and,
- * with `complete`, every seat that worked in the run hears every entry it
- * may hear.
+ * the rule lets it, and then at most once; what an analyst wrote at the end
+ * of a turn of work is its report, which reaches the chair and no one else,
+ * and what any other turn wrote at its end (the chair's, the risk
+ * officer's, an analyst's whose only doing was at the meeting) reaches no
+ * one; and, with `complete`, every seat that worked in the run hears every
+ * entry it may hear.
  */
 export function checkHearing({
   received,
@@ -267,17 +270,27 @@ export function checkHearing({
     wrong.join(" "),
   );
 
-  const recorded = new Set(expected.map(([, , , mark]) => mark));
+  const kindOf = new Map(expected.map(([, kind, , mark]) => [mark, kind]));
   const strayed = received.flatMap((turn) => {
     const mark = turn.wrote === undefined ? undefined : markerOf(turn.wrote);
-    if (mark === undefined || recorded.has(mark)) return [];
-    return seats
-      .filter((other) => other !== turn.seat)
-      .filter((other) => textOf(other).includes(`[${mark}]`))
-      .map((other) => `${mark} reached ${other}`);
+    if (mark === undefined || turn.failed === true) return [];
+    const report = kindOf.get(mark) === "report";
+    const reaches = report ? [pm.id] : [];
+    return [
+      ...(report && (turn.seat === pm.id || turn.seat === risk.id)
+        ? [`${mark} of ${turn.seat} is a report`]
+        : []),
+      ...seats
+        .filter((other) => other !== turn.seat && !reaches.includes(other))
+        .filter((other) => textOf(other).includes(`[${mark}]`))
+        .map((other) => `${mark} reached ${other}`),
+      ...(complete && report && !textOf(pm.id).includes(`[${mark}]`)
+        ? [`${mark} did not reach ${pm.id}`]
+        : []),
+    ];
   });
   checks.check(
-    `${label}: what a seat writes at the end of a turn reaches no one else`,
+    `${label}: what an analyst writes at the end of a turn of work reaches the chair and no one else; what the chair, the risk officer or an analyst whose only doing was at the meeting writes at the end of a turn reaches no one`,
     strayed.length === 0,
     strayed.join(" "),
   );
@@ -294,6 +307,13 @@ export const note = (seat: string, mark = "(no note)"): Expected => [
   seat,
   "note",
   [],
+  mark,
+];
+/** What an analyst wrote at the end of a turn of work: its report to the chair. */
+export const report = (seat: string, mark: string): Expected => [
+  seat,
+  "report",
+  [pm.id],
   mark,
 ];
 export const message = (seat: string, to: string, mark: string): Expected => [

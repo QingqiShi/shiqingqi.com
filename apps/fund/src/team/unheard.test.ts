@@ -49,11 +49,13 @@ const day = [
 ];
 
 describe("who hears what", () => {
-  it("lets a message reach only its addressees, speech everyone else, and nothing else anyone", () => {
+  it("lets a message or a report reach only its addressees, speech everyone else, and nothing else anyone (a note of an older record included)", () => {
     const hearers = (entry: RecordLine) =>
       ROSTER.filter((seat) => hears(entry, seat.id)).map((s) => s.id);
     expect(hearers(line(1, "pm", "message", ["tech"]))).toEqual(["tech"]);
+    expect(hearers(line(1, "tech", "report", ["pm"]))).toEqual(["pm"]);
     expect(hearers(line(1, "pm", "note"))).toEqual([]);
+    expect(hearers(line(1, "tech", "note"))).toEqual([]);
     expect(hearers(line(1, "tech", "hand"))).toEqual([]);
     expect(hearers(line(1, "tech", "hand_down"))).toEqual([]);
     for (const kind of ["said", "statement", "reply"]) {

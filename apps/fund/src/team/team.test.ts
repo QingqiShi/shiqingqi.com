@@ -1,15 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
+import { describe, expect, it } from "vitest";
 import { cutOffMeeting } from "./cut-off-meeting.ts";
 import { seatDownLine } from "./down-seats.ts";
 import { pmDownNote } from "./finish-day.ts";
-import { OperationsLog } from "./operations-log.ts";
 import { Records } from "./records.ts";
 import { FLOOR_LINE, handsLine, MEETING_ENDED, NO_HANDS } from "./room.ts";
-import { analystSeat, fixedSeat, Roster } from "./roster.ts";
+import { Roster } from "./roster.ts";
 import {
   finishDay,
   interruptMeeting,
@@ -22,127 +17,32 @@ import {
   signOffResult,
   unsignedLine,
 } from "./sign-off-request.ts";
-import type { TeamFolders } from "./team-folders.ts";
-import { Team, type SessionCall } from "./team.ts";
-import { DATE, FakePlatform, MEETING } from "./testing/fake-platform.ts";
+import type { Team } from "./team.ts";
+import { DATE, MEETING } from "./testing/fake-platform.ts";
+import {
+  clearPrompts,
+  folders,
+  health,
+  openTeam,
+  platform,
+  pm,
+  promptsOf,
+  risk,
+  roster,
+  sleep,
+  tech,
+  replaceRoster,
+  freshTeamEachTest,
+} from "./testing/open-team.ts";
 import { timelineLines } from "./timeline.ts";
 import { atWorkLine } from "./turn-messages.ts";
 import { UsageReport } from "./usage-report.ts";
-import { RETRY_LINE, SessionFailure, withRetries } from "./with-retries.ts";
+import { RETRY_LINE, SessionFailure } from "./with-retries.ts";
 
 const SIGN_OFF = signOffRequest([]).split("\n\n")[0];
 const SIGN_OFF_RESULT = signOffResult([]).split("\n\n")[0];
 
-const pm = fixedSeat("pm");
-const risk = fixedSeat("risk");
-const tech = analystSeat({
-  id: "analyst-tech",
-  name: "Tech Analyst",
-  brief: "Cover the tech names.",
-});
-const health = analystSeat({
-  id: "analyst-health",
-  name: "Health Care Analyst",
-  brief: "Cover the health care names.",
-});
-
-type Use = (name: string, input?: Record<string, unknown>) => Promise<string>;
-type Script = (call: SessionCall, use: Use) => Promise<string>;
-
-const sleep = (ms: number) =>
-  new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });
-
-let folders: TeamFolders;
-let platform: FakePlatform;
-let prompts: { seat: string; prompt: string }[];
-let roster: Roster;
-
-beforeEach(() => {
-  const root = mkdtempSync(path.join(tmpdir(), "team-test-"));
-  folders = {
-    root,
-    research: path.join(root, "research"),
-    files: path.join(root, "files"),
-    records: path.join(root, "records"),
-    private: path.join(root, "private"),
-    seats: path.join(root, "seats"),
-    agentHome: path.join(root, "agent-home"),
-    hidden: [],
-  };
-  mkdirSync(folders.seats, { recursive: true });
-  platform = new FakePlatform();
-  prompts = [];
-  roster = new Roster();
-  roster.join(tech);
-  roster.join(health);
-});
-
-afterEach(() => {
-  rmSync(folders.root, { recursive: true, force: true });
-});
-
-async function openTeam(
-  scripts: Partial<Record<string, Script>>,
-): Promise<Team> {
-  const team = new Team({
-    folders,
-    roster,
-    platform,
-    research: fakeSourceProvider({}),
-    sessions: {
-      run: (call) =>
-        withRetries(
-          call.seat.id,
-          call.prompt,
-          (prompt) => {
-            prompts.push({ seat: call.seat.id, prompt });
-            const use: Use = async (
-              name,
-              input: Record<string, unknown> = {},
-            ) => {
-              const found = call.tools.find((given) => given.name === name);
-              if (!found) throw new Error(`No tool ${name}.`);
-              const result = await found.handler(input, {});
-              return result.content
-                .map((part) => (part.type === "text" ? part.text : ""))
-                .join("");
-            };
-            return (scripts[call.seat.id] ?? (() => Promise.resolve("")))(
-              { ...call, prompt },
-              use,
-            );
-          },
-          {
-            pauses: [0, 0],
-            wait: () => Promise.resolve(),
-            stopped: () => undefined,
-            afterFailedAttempt: call.afterFailedAttempt,
-          },
-        ),
-      stop: () => {},
-    },
-    files: {
-      beforeCommand: (_seatId, command) => ({ start: Date.now(), command }),
-      afterCommand: () => Promise.resolve(),
-      afterTurn: () => Promise.resolve(),
-      hire: () => Promise.resolve(),
-    },
-    records: new Records(
-      { meetingId: undefined, must: () => Promise.resolve({}) },
-      folders,
-      pm.id,
-      roster.nameOf,
-      () => {},
-    ),
-    language: "en",
-    operations: new OperationsLog(DATE),
-    log: () => {},
-  });
-  await team.open();
-  return team;
-}
+freshTeamEachTest();
 
 const savedMarks = () => new SeatMarks(folders, DATE, MEETING).load();
 
@@ -170,9 +70,6 @@ const seen = (positions: number[], orders: string[], decisions: string[]) => ({
   decisions: new Set(decisions),
 });
 
-const promptsOf = (seatId: string) =>
-  prompts.filter((given) => given.seat === seatId).map((given) => given.prompt);
-
 describe("Team", () => {
   it("counts nothing as shown or started for a turn whose session never ran", async () => {
     platform.entries.push({
@@ -195,7 +92,7 @@ describe("Team", () => {
     expect(marks.started.has(pm.id)).toBe(false);
     expect(marks.seen.get(pm.id)?.positions.has(1)).not.toBe(true);
 
-    prompts = [];
+    clearPrompts();
     const resumed = await openTeam({});
     expect(resumed.started(pm.id)).toBe(false);
     resumed.begin(pm.id, "[opening]");
@@ -276,7 +173,7 @@ describe("Team", () => {
     ]);
 
     platform.orders.push({ id: "o4", status: "proposed", signedBy: null });
-    prompts = [];
+    clearPrompts();
     await (await openTeam({})).settle();
     expect(promptsOf(pm.id)).toEqual([]);
     expect(promptsOf(risk.id)).toHaveLength(1);
@@ -354,34 +251,6 @@ describe("Team", () => {
     team.give(pm.id, "[again]");
     await team.settle();
     expect(later).toContain(NO_HANDS);
-  });
-
-  it("tells the portfolio manager that an analyst who sent it a message and works on is still at work", async () => {
-    const team = await openTeam({
-      [pm.id]: async (call, use) => {
-        if (call.prompt.includes("[opening]")) {
-          await use("send_message", { to: [tech.id], message: "[go]" });
-        }
-        return "";
-      },
-      [tech.id]: async (call, use) => {
-        if (!call.prompt.includes("[go]")) return "";
-        await sleep(20);
-        await use("send_message", { to: [pm.id], message: "[progress]" });
-        for (let i = 0; i < 400; i++) {
-          if (promptsOf(pm.id).some((prompt) => prompt.includes("[progress]")))
-            break;
-          await sleep(5);
-        }
-        return "";
-      },
-    });
-    team.begin(pm.id, "[opening]");
-    await team.settle();
-    expect(
-      promptsOf(pm.id).find((prompt) => prompt.includes("[progress]")),
-    ).toContain(atWorkLine([{ name: tech.name, sent: true }]));
-    expect(promptsOf(tech.id).join("\n")).not.toContain("at work");
   });
 
   it("runs a failed turn again in the same session, and the team sees one turn", async () => {
@@ -554,7 +423,7 @@ describe("Team", () => {
   });
 
   it("runs and closes a day with no analysts on the team", async () => {
-    roster = new Roster();
+    replaceRoster(new Roster());
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {

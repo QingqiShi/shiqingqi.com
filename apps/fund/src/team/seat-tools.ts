@@ -60,9 +60,14 @@ function sendMessage(
   others: readonly TeamSeat[],
   { options, send }: SeatToolsDeps,
 ): SeatTool {
+  // An analyst's text at the end of a turn of work is its report, which its system prompt states.
+  const only =
+    seat.role === "analyst"
+      ? ""
+      : " Outside a meeting this is the only way to reach a colleague: nothing else you write is shown to anyone.";
   return tool(
     "send_message",
-    `Sends a message to one or more colleagues; it reaches them at once. Outside a meeting this is the only way to reach a colleague: nothing else you write is shown to anyone. Your colleagues: ${others.map(colleagueLine).join("; ")}.`,
+    `Sends a message to one or more colleagues; it reaches them at once.${only} Your colleagues: ${others.map(colleagueLine).join("; ")}.`,
     {
       to: z.array(z.string().min(1)).min(1),
       message: z.string().min(1),

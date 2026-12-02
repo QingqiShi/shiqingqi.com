@@ -11,6 +11,7 @@ import {
   heardBlock,
   heardPart,
   hears,
+  isAddressed,
   MAX_SPOKEN_BYTES,
   unheard,
   type RecordLine,
@@ -52,13 +53,17 @@ interface TurnMessagesDeps {
   analystsAtWork: () => string[];
 }
 
-/** An analyst at work, and whether a message of theirs is among those just shown. */
+/** An analyst at work, and whether a message or a report of theirs is among those just shown. */
 export interface AtWork {
   name: string;
   sent: boolean;
+  /** Their report is above, and they are at work again in a new turn. */
+  reported?: boolean;
 }
 
-export function atWorkName({ name, sent }: AtWork): string {
+export function atWorkName({ name, sent, reported }: AtWork): string {
+  if (reported === true)
+    return `${name} (at work again since the report above)`;
   return sent ? `${name} (sent a message above)` : name;
 }
 
@@ -248,11 +253,16 @@ export class TurnMessages {
       due.delete("signOffResult");
     }
 
-    const messages = entries.filter((line) => line.kind === "message");
-    const speech = entries.filter((line) => line.kind !== "message");
+    const messages = entries.filter(isAddressed);
+    const speech = entries.filter((line) => !isAddressed(line));
     const text = (line: RecordLine) => heardPart(line, seatId, nameOf).text;
     const hands = room.handsFor(seatId, speech.length > 0);
-    const senders = new Set(messages.map((line) => line.seat));
+    const from = (kind: string) =>
+      new Set(
+        messages.filter((line) => line.kind === kind).map((line) => line.seat),
+      );
+    const senders = from("message");
+    const reporters = from("report");
     const heard = heardBlock({
       messages: messages.map(text),
       atWork:
@@ -261,6 +271,7 @@ export class TurnMessages {
               this.#deps.analystsAtWork().map((id) => ({
                 name: nameOf(id),
                 sent: senders.has(id),
+                reported: reporters.has(id),
               })),
             )
           : undefined,
@@ -310,17 +321,18 @@ export class TurnMessages {
         room.floorShown(seatId, turn);
         this.#deps.timeline().event("floor", seatId, { shown: true });
       }
+      if (messages.length > 0) turn.addressed = true;
       if (!opening) return;
       turn.collected = true;
       turn.start = start;
-      turn.speechOnly =
-        entries.some((line) => line.kind !== "message") &&
-        !entries.some((line) => line.kind === "message") &&
-        !floor &&
+      turn.byMeeting =
+        (speech.length > 0 || floor) &&
+        messages.length === 0 &&
         request === undefined &&
         result === undefined &&
         !start &&
         given.length === 0;
+      turn.speechOnly = turn.byMeeting && !floor;
     };
     return { lead, heard, lines, take };
   }

@@ -105,8 +105,14 @@ export interface Turn {
   start: boolean;
   /** It started with nothing but meeting speech. */
   speechOnly: boolean;
+  /** It started with nothing but the meeting: speech, the floor, or both. */
+  byMeeting: boolean;
+  /** It was shown a message or a report to its seat, at its start or under `Meanwhile:`. */
+  addressed: boolean;
   /** It called a tool other than the hand tools. */
   calledWork: boolean;
+  /** It called a tool other than the meeting's (`speak` and the hand tools). */
+  worked: boolean;
   /** The session has returned or failed. */
   sessionDone: boolean;
   /** Time spent inside the chair's `speak` waiting for others. */

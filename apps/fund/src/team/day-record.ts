@@ -58,7 +58,9 @@ export class DayRecord {
   ): Promise<T> {
     const platform = this.#platform;
     const add = this.#appending.then(async () => {
-      const text = body.trim() === "" ? EMPTY_BODY[kind] : body;
+      // A blank report is never written: its turn writes a note instead.
+      const text =
+        body.trim() === "" && kind !== "report" ? EMPTY_BODY[kind] : body;
       let position = (this.#lines.at(-1)?.position ?? 0) + 1;
       if (platform.meetingId !== undefined) {
         position = addedSchema.parse(

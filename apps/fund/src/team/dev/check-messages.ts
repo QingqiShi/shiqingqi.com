@@ -102,7 +102,7 @@ export function checkMessages({
   );
 }
 
-const MARK = /\[(?:msg|say)-[a-z0-9-]+\]/g;
+const MARK = /\[(?:msg|say|report)-[a-z0-9-]+\]/g;
 
 /** What a message gives as new: everything from its first heading of what colleagues sent or said. */
 function shownAsNew(prompt: string): string {

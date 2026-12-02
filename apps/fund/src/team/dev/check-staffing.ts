@@ -168,7 +168,7 @@ function checkDismissal({
       .join(" | "),
   );
   checks.check(
-    "H. a turn of the analyst that runs when it is let go simply ends: its tools still work for it, and its note is recorded",
+    "H. a turn of the analyst that runs when it is let go simply ends: its tools still work for it, and what it wrote at the end reaches the chair as its report",
     turnsOf(day2, leaver.id).some(
       (turn) =>
         turn.start < at(answers, "dismissed-at") &&
@@ -284,7 +284,7 @@ async function checkNothingDeleted({
       onDisk.get(leaverFile)?.toString("utf8") === `${leaverText}\n` &&
       existsSync(seatPrivateDir(folders, leaver.id)) &&
       entries.some(
-        (entry) => entry.seat === leaver.id && entry.kind === "note",
+        (entry) => entry.seat === leaver.id && entry.kind === "report",
       ) &&
       entries.some(
         (entry) =>

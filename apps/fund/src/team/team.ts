@@ -1,7 +1,7 @@
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
 import { DayRecord } from "./day-record.ts";
 import { DownSeats, seatDownLine } from "./down-seats.ts";
-import { newTurn } from "./new-turn.ts";
+import { atWork, hearing, newTurn, reports } from "./new-turn.ts";
 import { OrderDues } from "./order-dues.ts";
 import { Room } from "./room.ts";
 import type { Roster, TeamSeat } from "./roster.ts";
@@ -31,8 +31,8 @@ export { BUILT_IN_TOOLS, SERVER } from "./seat-tools.ts";
 /**
  * The seats of one run, each with one session and never two turns at
  * once; different seats work at the same time. A seat that is idle starts
- * a turn as soon as something it may hear arrives (a message to it, speech
- * at a meeting), or the program has something for it (the start of the
+ * a turn as soon as something it may hear arrives (a message or a report to
+ * it, speech at a meeting), or the program has something for it (the start of the
  * day, the floor, a sign-off request or result, a line of the day); a seat
  * that is busy is shown it under `Meanwhile:` in the answer of its next
  * call of a tool of the program, or in a new turn when it calls none. The
@@ -107,10 +107,7 @@ export class Team {
       analystsAtWork: () =>
         options.roster.seats
           .filter((seat) => seat.role === "analyst")
-          .filter((seat) => {
-            const turn = this.#current.get(seat.id);
-            return turn !== undefined && turn.collected && !this.#hearing(turn);
-          })
+          .filter((seat) => atWork(this.#current.get(seat.id)))
           .map((seat) => seat.id),
     });
     this.#staffing = new Staffing({
@@ -390,10 +387,6 @@ export class Team {
     return said;
   }
 
-  #hearing(turn: Turn): boolean {
-    return turn.speechOnly && !turn.calledWork;
-  }
-
   /** A turn: from the moment the program decided on it to the end of the seat's work. */
   async #runTurn(turn: Turn): Promise<void> {
     const { seat } = turn;
@@ -425,8 +418,9 @@ export class Team {
           onBuiltInTool: (name) => {
             this.#timeline.event("tool", seat.id, { name });
             this.#calledWork(turn);
+            turn.worked = true;
           },
-          hearing: () => this.#hearing(turn),
+          hearing: () => hearing(turn),
           afterFailedAttempt: async () => {
             turn.failedAttempts += 1;
             await this.#toolCalls.ended(seat.id);
@@ -453,11 +447,11 @@ export class Team {
     }
     if (ran && failure === undefined) this.#down.back(seat.id);
     if (ran) {
-      const hearing = failure === undefined && this.#hearing(turn);
-      if (hearing) this.#hearingTurns += 1;
+      const heard = failure === undefined && hearing(turn);
+      if (heard) this.#hearingTurns += 1;
       operations.turn(
         seat.id,
-        hearing,
+        heard,
         Date.now() - turn.started - turn.blockedMs,
       );
     } else {
@@ -466,7 +460,7 @@ export class Team {
     if (this.#room.heldIn(turn)) {
       this.#room.end(failure !== undefined || this.#error !== undefined);
     }
-    if (ran && !this.#hearing(turn)) await files.afterTurn(seat.id);
+    if (ran && !hearing(turn)) await files.afterTurn(seat.id);
     if (!ran && failure === undefined && !turn.collected) {
       this.#giveBack(turn);
     }
@@ -498,15 +492,19 @@ export class Team {
   }
 
   /**
-   * What the seat wrote at the end of a turn is its note, and nothing when
-   * the turn only heard speech. It is never speech: a seat that held the
-   * floor in this turn and said nothing with `speak` did not speak.
+   * What the seat wrote at the end of a turn: nothing when the turn only
+   * heard speech, an analyst's report to the chair (`reports`), else its
+   * note. It is never speech: a seat that held the floor in this turn and
+   * said nothing with `speak` did not speak.
    */
   async #close(turn: Turn, wrote: string): Promise<void> {
     this.#closing.set(turn.seat.id, wrote);
     this.#room.floorUnused(turn);
-    if (this.#hearing(turn)) return;
-    await this.#say(turn.seat.id, "note", wrote);
+    if (hearing(turn)) return;
+    const report = reports(turn, wrote);
+    await this.#say(turn.seat.id, report ? "report" : "note", wrote, {
+      toSeats: report ? [this.#chair().id] : [],
+    });
   }
 
   /**
@@ -586,6 +584,9 @@ export class Team {
         },
         calledWork: (turn) => {
           this.#calledWork(turn);
+        },
+        worked: (turn) => {
+          if (turn !== undefined) turn.worked = true;
         },
         meanwhile: (turn, result) => this.#messages.meanwhile(turn, result),
         fail: (error) => {
