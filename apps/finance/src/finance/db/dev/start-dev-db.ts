@@ -1,5 +1,5 @@
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { openPglite } from "@tuja/dev-tools/open-pglite";
 import { servePglite } from "@tuja/dev-tools/serve-pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -22,7 +22,7 @@ export async function startDevDb({
   port: number;
   dataDir?: string;
 }): Promise<DevDb> {
-  const client = await PGlite.create(dataDir);
+  const client = await openPglite(dataDir);
   await migrate(drizzle({ client }), {
     migrationsFolder: FINANCE_MIGRATIONS_FOLDER,
   });

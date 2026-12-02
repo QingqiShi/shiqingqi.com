@@ -60,7 +60,7 @@
     "@babel/preset-env": "catalog:",
     "@babel/preset-react": "catalog:",
     "@babel/preset-typescript": "catalog:",
-    "@electric-sql/pglite": "0.5.16",
+    "@electric-sql/pglite": "0.6.1",
     "@playwright/test": "^1.65.1",
     "@serwist/cli": "catalog:",
     "@stylexjs/postcss-plugin": "^0.19.2",
