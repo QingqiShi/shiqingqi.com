@@ -83,12 +83,9 @@ export default async function Page({ params }: PageProps) {
                       zh: "基金有两个收盘价之后，走势线就会出现。",
                     })
                   : t({
-                      en: "Once the first session puts the {amount} in, converted to USD, the fund is valued at every close and drawn against the S&P 500.",
-                      zh: "第一次开工存入 {amount} 并换成美元之后，基金按每个收盘价估值，并与标普 500 对比画出走势。",
-                    }).replace(
-                      "{amount}",
-                      `£${GUARDRAILS.startingCapitalGbp.toLocaleString("en-GB")}`,
-                    )
+                      en: "The fund has no cash yet.",
+                      zh: "基金还没有资金。",
+                    })
               }
             />
           )}
@@ -124,7 +121,11 @@ export default async function Page({ params }: PageProps) {
         ) : (
           <EmptyState
             icon={<CoinsIcon weight="bold" />}
-            title={t({ en: "All in cash", zh: "全部为现金" })}
+            title={
+              started
+                ? t({ en: "All in cash", zh: "全部为现金" })
+                : t({ en: "No holdings", zh: "还没有持仓" })
+            }
             description={t({
               en: "The fund holds no stock yet.",
               zh: "基金还没有持有股票。",
@@ -171,15 +172,17 @@ export default async function Page({ params }: PageProps) {
           <List>
             <ListRow
               value={started ? formatMoney(portfolio.cash) : "—"}
-              detail={t({
-                en: "{pct} of the fund",
-                zh: "占基金 {pct}",
-              }).replace(
-                "{pct}",
-                formatPercent(started ? portfolio.cashWeightPct : 100, {
-                  digits: 1,
-                }),
-              )}
+              detail={
+                started
+                  ? t({
+                      en: "{pct} of the fund",
+                      zh: "占基金 {pct}",
+                    }).replace(
+                      "{pct}",
+                      formatPercent(portfolio.cashWeightPct, { digits: 1 }),
+                    )
+                  : undefined
+              }
             >
               {t({ en: "Cash", zh: "现金" })}
             </ListRow>

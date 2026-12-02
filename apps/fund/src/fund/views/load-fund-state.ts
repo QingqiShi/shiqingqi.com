@@ -1,7 +1,7 @@
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { addDays } from "../ledger/add-days.ts";
-import { DEPOSIT_KEY } from "../ledger/book-starting-deposit.ts";
+import { DEPOSIT_KEY } from "../ledger/deposit-key.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
 import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";

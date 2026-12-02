@@ -32,21 +32,8 @@ export async function generateMetadata(props: {
 
 function HardRules() {
   const days = String(GUARDRAILS.minHoldDays);
-  const capital = `£${GUARDRAILS.startingCapitalGbp.toLocaleString("en-GB")}`;
   return (
     <List>
-      <ListRow
-        wrap
-        detail={t({
-          en: "Converted to USD once, on the day the fund starts, at that day's rate. After that the fund has only USD.",
-          zh: "在基金开始的那一天按当天汇率一次性换成美元，之后只有美元。",
-        })}
-      >
-        {t({
-          en: "Starting capital: {amount}",
-          zh: "起始资金：{amount}",
-        }).replace("{amount}", capital)}
-      </ListRow>
       <ListRow
         wrap
         detail={t({

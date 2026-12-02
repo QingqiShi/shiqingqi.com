@@ -5,7 +5,6 @@ import { getBook } from "../book/get-book.ts";
 import { getStatus } from "../book/get-status.ts";
 import { cashEntries, fills, journalEntries } from "../fund-schema.ts";
 import { BENCHMARK_SYMBOL } from "../guardrails.ts";
-import { bookStartingDeposit } from "../ledger/book-starting-deposit.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
 import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
 import { openMeeting } from "../meetings/open-meeting.ts";
@@ -40,7 +39,6 @@ const BEFORE_SPLIT = new Date("2026-06-09T22:00:00Z");
 beforeEach(async () => {
   db = await createTestDb();
   await readyFund(db);
-  await bookStartingDeposit(db, "2026-06-01");
   meetingId = (await seed.meeting(db, "2026-06-01")).id;
   await seed.closes(
     db,
@@ -191,7 +189,6 @@ describe("a forward split", () => {
   it("lists the waiting split for the seats before the confirmation, and says so when a sell is refused", async () => {
     const opened = await openMeeting(db, {
       roster: ROSTER,
-      provider: fakeMarketProvider(),
       now: NOW,
     });
     expect((await getStatus(db, { seat: PM, now: NOW })).waitingSplits).toEqual(

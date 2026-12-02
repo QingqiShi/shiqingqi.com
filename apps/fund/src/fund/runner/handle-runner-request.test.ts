@@ -4,7 +4,6 @@ import { POST } from "#src/app/api/runner/[tool]/route.ts";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { FIRST_DAY, readyFund, ROSTER } from "../testing/ready-fund.ts";
-import { seed } from "../testing/seed.ts";
 import { inNewYork } from "../testing/set-new-york-clock.ts";
 import { handleRunnerRequest } from "./handle-runner-request.ts";
 import { RUNNER_HEADERS } from "./runner-headers.ts";
@@ -235,13 +234,5 @@ describe("the runner interface", () => {
     expect(
       ((await orders.json()) as { orders: unknown[] }).orders,
     ).toHaveLength(1);
-  });
-
-  it("keeps the roster of a first open that has no exchange rate yet, so that a seat can refresh the data", async () => {
-    await seed.instruments(db);
-    expect(
-      await errorOf(await call("open_meeting", { roster: ROSTER })),
-    ).toMatchObject({ status: 409, body: { error: { code: "no_fx_rate" } } });
-    expect((await call("list_meetings", {})).status).toBe(200);
   });
 });

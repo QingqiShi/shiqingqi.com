@@ -1,6 +1,6 @@
 import type { FundDb } from "#src/db/types.ts";
-import { FX_SYMBOL } from "../guardrails.ts";
 import type { RosterSeat } from "../seats/upsert-roster.ts";
+import { MADE_UP_DEPOSIT, putStartingDeposit } from "./put-starting-deposit.ts";
 import { seed } from "./seed.ts";
 
 /** A Monday. The fixture's closes are of the Friday before it. */
@@ -27,9 +27,13 @@ export const HEALTH = {
 
 export const ROSTER: RosterSeat[] = [PM, RISK, TECH, MEDIA, HEALTH];
 
-/** The instruments, a GBPUSD rate of 1.25 and an AAPL close of $200, both on the Friday before `FIRST_DAY`. */
+/**
+ * The instruments, an AAPL close of $200 on the Friday before `FIRST_DAY`,
+ * and a starting deposit of $25,000 (20,000 GBP at 1.25) on `FIRST_DAY`, as
+ * the owner puts it in before the first session.
+ */
 export async function readyFund(db: FundDb): Promise<void> {
   await seed.instruments(db);
-  await seed.closes(db, FX_SYMBOL, [[FRIDAY_BEFORE, 1.25]]);
   await seed.closes(db, "AAPL", [[FRIDAY_BEFORE, 200]]);
+  await putStartingDeposit(db, { date: FIRST_DAY, ...MADE_UP_DEPOSIT });
 }

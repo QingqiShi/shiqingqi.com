@@ -82,7 +82,6 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
           name: seat.name ?? seat.id,
           brief: seat.brief,
         })),
-        provider: ctx.provider(),
         language: ctx.language,
         dailyStartAt:
           input.dailyStartAt === undefined

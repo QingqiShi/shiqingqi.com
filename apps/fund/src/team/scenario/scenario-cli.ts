@@ -18,6 +18,7 @@ import {
   writeScenarioMarker,
 } from "#src/scenario/scenario-marker.ts";
 import { putLocalPlaybook } from "../dev/put-local-playbook.ts";
+import { putMadeUpDeposit } from "../dev/put-made-up-deposit.ts";
 import { KeptFolders } from "../kept-folders.ts";
 import { OperationsLog } from "../operations-log.ts";
 import {
@@ -45,7 +46,7 @@ import { ScriptedSessions } from "./scripted-sessions.ts";
 import { standInWeb } from "./stand-in-web.ts";
 
 const USAGE = `Usage:
-  pnpm fund:scenario build --file <scenario.json> --playbook <playbook.md>   plays the past meetings on an empty local fund, which gets the playbook first
+  pnpm fund:scenario build --file <scenario.json> --playbook <playbook.md>   plays the past meetings on an empty local fund, which gets the playbook and a made-up deposit first
   pnpm fund:scenario check                          the dry run, with no model
   pnpm fund:scenario meeting [--date YYYY-MM-DD] [--dry-run] [--seat <id> --prompt <text>]`;
 
@@ -193,6 +194,7 @@ async function build(file: string, playbookFile: string): Promise<void> {
       ? "Put the playbook into the local fund."
       : "The local fund has a playbook already: left as it is.",
   );
+  log(putMadeUpDeposit(scenario.history[0].date));
   writeScenarioMarker(LOCAL_DB_DIR, {
     file: scenarioFile,
     prices: scenario.prices,

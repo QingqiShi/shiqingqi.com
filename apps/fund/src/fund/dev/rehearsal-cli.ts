@@ -3,13 +3,17 @@ import { readCliOptions } from "@tuja/dev-tools/read-cli-options";
 import { readNextDevEnv } from "@tuja/dev-tools/read-next-dev-env";
 import { z } from "zod";
 import { localRunnerSecret } from "#src/db/dev/local-runner-secret.ts";
-import { worktreePort } from "#src/db/dev/open-local-db.ts";
+import { openLocalDb, worktreePort } from "#src/db/dev/open-local-db.ts";
 import { RISK_POLICY_PATH, THESIS_PATH } from "../files/check-file-path.ts";
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { RUNNER_HEADERS } from "../runner/runner-headers.ts";
 import { MAX_ANALYSTS } from "../runner/runner-tool-inputs.ts";
+import {
+  MADE_UP_DEPOSIT,
+  putStartingDeposit,
+} from "../testing/put-starting-deposit.ts";
 import {
   openedSchema,
   rehearseSessions,
@@ -35,7 +39,9 @@ const errorSchema = z.object({
 
 /**
  * Plays a runner against a running server through the real HTTP interface,
- * with canned text and no model: it starts a session, hires an analyst for
+ * with canned text and no model: on the local server of `pnpm dev`, it
+ * first puts a made-up starting deposit into a fund that has none; it
+ * starts a session, hires an analyst for
  * `--symbol` (any symbol the market data source knows), fills the team with stand-ins to show that a
  * further hire is refused and lets them go (on a full team it shows only
  * the refusal), writes files, proposes buys of `--symbol` (AAPL by
@@ -150,6 +156,27 @@ async function main() {
   }
 
   console.log(`Rehearsal of a session of ${date} against ${baseUrl}\n`);
+
+  if (
+    values["base-url"] === undefined &&
+    readNextDevEnv(APP_DIR).FUND_DATABASE_URL === undefined
+  ) {
+    const local = await openLocalDb({
+      cli: "fund:rehearsal",
+      maxConnections: 1,
+    });
+    try {
+      const { deposit, put } = await putStartingDeposit(local.db, {
+        date,
+        ...MADE_UP_DEPOSIT,
+      });
+      console.log(
+        `${put ? "put" : "kept"}     the starting deposit, USD ${String(deposit.amountUsd)} on ${deposit.date}`,
+      );
+    } finally {
+      await local.close();
+    }
+  }
 
   const opened = await call("open_meeting", { roster }, "pm");
   if (opened.status !== 200) {

@@ -4,7 +4,6 @@ import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getBook } from "../book/get-book.ts";
 import { cashEntries, fills, journalEntries } from "../fund-schema.ts";
 import { BENCHMARK_SYMBOL } from "../guardrails.ts";
-import { bookStartingDeposit } from "../ledger/book-starting-deposit.ts";
 import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import { checkOrder } from "../orders/check-order.ts";
@@ -30,7 +29,6 @@ const BEFORE_SPLIT = new Date("2026-06-09T22:00:00Z");
 beforeEach(async () => {
   db = await createTestDb();
   await readyFund(db);
-  await bookStartingDeposit(db, "2026-06-01");
   meetingId = (await seed.meeting(db, "2026-06-01")).id;
   await seed.closes(
     db,

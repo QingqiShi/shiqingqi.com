@@ -8,9 +8,8 @@ import { refreshMarketData } from "../refresh-market-data.ts";
  * Fetches now, from Yahoo Finance (or the scenario of the local database)
  * into the local database of `pnpm dev`,
  * the bars, dividends and splits that the book reads: the stocks it holds
- * or has held, the stocks of its proposed and open orders, the benchmark,
- * and GBPUSD until the deposit is booked. `--symbols A,B` fetches those
- * instead.
+ * or has held, the stocks of its proposed and open orders, and the
+ * benchmark. `--symbols A,B` fetches those instead.
  */
 async function main() {
   const values = readCliOptions({ symbols: { type: "string" } });

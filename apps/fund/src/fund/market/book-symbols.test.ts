@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { fills, instruments, spinOffs } from "../fund-schema.ts";
-import { BENCHMARK_SYMBOL, FX_SYMBOL } from "../guardrails.ts";
-import { bookStartingDeposit } from "../ledger/book-starting-deposit.ts";
+import { BENCHMARK_SYMBOL } from "../guardrails.ts";
 import { FRIDAY_BEFORE, readyFund } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
 import { bookSymbols } from "./book-symbols.ts";
@@ -21,17 +20,13 @@ afterEach(async () => {
 });
 
 describe("bookSymbols", () => {
-  it("has the benchmark and GBPUSD from the first meeting of an empty fund", async () => {
+  it("has only the benchmark from the first meeting of an empty fund", async () => {
     expect(
       await bookSymbols(db, { firstMeeting: "2026-06-01", now: THURSDAY }),
-    ).toEqual([
-      { symbol: BENCHMARK_SYMBOL, since: "2026-06-01" },
-      { symbol: FX_SYMBOL, since: "2026-06-01" },
-    ]);
+    ).toEqual([{ symbol: BENCHMARK_SYMBOL, since: "2026-06-01" }]);
   });
 
-  it("has every stock held or sold out, both sides of a spin-off and the stocks of proposed and open orders, but no GBPUSD once the deposit is booked", async () => {
-    await bookStartingDeposit(db, "2026-06-01");
+  it("has every stock held or sold out, both sides of a spin-off and the stocks of proposed and open orders", async () => {
     const meeting = await seed.meeting(db, "2026-06-01");
     const order = (symbol: string, status: "open" | "proposed" | "expired") =>
       seed.order(db, {

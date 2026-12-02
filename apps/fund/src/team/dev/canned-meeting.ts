@@ -73,6 +73,7 @@ import { checkTimeline } from "./check-timeline.ts";
 import { Checks, labelled } from "./checks.ts";
 import { ownerSetsBack } from "./owner-sets-back.ts";
 import { putCannedPlaybook } from "./put-local-playbook.ts";
+import { putMadeUpDeposit } from "./put-made-up-deposit.ts";
 import { toolProblems } from "./tool-problems.ts";
 
 const minutesListSchema = z.object({
@@ -126,6 +127,7 @@ async function main() {
     values.date ??
     addSessions(addDays(exchangeDate(new Date(), "America/New_York"), 1), -2);
   const dates = cannedDates(lastDate);
+  log(putMadeUpDeposit(dates[0]));
   let roster = new Roster();
   let files = new KeptFolders(folders, platform, log);
   let records = new Records(platform, folders, pm.id, roster.nameOf, log);

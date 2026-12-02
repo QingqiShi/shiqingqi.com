@@ -2,8 +2,11 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getBook } from "../book/get-book.ts";
 import { recordFill } from "../desk/record-fill.ts";
-import { BENCHMARK_SYMBOL, FX_SYMBOL } from "../guardrails.ts";
-import { bookStartingDeposit } from "../ledger/book-starting-deposit.ts";
+import { BENCHMARK_SYMBOL } from "../guardrails.ts";
+import {
+  MADE_UP_DEPOSIT,
+  putStartingDeposit,
+} from "../testing/put-starting-deposit.ts";
 import { seed } from "../testing/seed.ts";
 import { loadFundState } from "./load-fund-state.ts";
 
@@ -20,10 +23,9 @@ afterEach(async () => {
 
 it("values a position bought on the fund's first day, before that day has a close", async () => {
   const start = "2026-11-24";
-  await seed.closes(db, FX_SYMBOL, [["2026-11-23", 1.25]]);
   await seed.closes(db, BENCHMARK_SYMBOL, [["2026-11-23", 6000]]);
   await seed.closes(db, "AAPL", [["2026-11-23", 200]]);
-  await bookStartingDeposit(db, start);
+  await putStartingDeposit(db, { date: start, ...MADE_UP_DEPOSIT });
   const meeting = await seed.meeting(db, start);
   const order = await seed.order(db, {
     meetingId: meeting.id,

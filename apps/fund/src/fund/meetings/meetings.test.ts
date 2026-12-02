@@ -8,12 +8,13 @@ import { editFill } from "../desk/edit-fill.ts";
 import { recordFill } from "../desk/record-fill.ts";
 import { removeFill } from "../desk/remove-fill.ts";
 import {
+  cashEntries,
   instruments,
   journalEntries,
   meetings,
   orders,
 } from "../fund-schema.ts";
-import { BENCHMARK_SYMBOL, FX_SYMBOL } from "../guardrails.ts";
+import { BENCHMARK_SYMBOL } from "../guardrails.ts";
 import { addToRecord } from "../record/add-to-record.ts";
 import { cancelReminder } from "../reminders/cancel-reminder.ts";
 import { setReminder } from "../reminders/set-reminder.ts";
@@ -61,7 +62,6 @@ const start = (on: string, { at = "08:00" }: { at?: string } = {}) => {
   setNewYorkClock(on, at);
   return openMeeting(db, {
     roster: ROSTER,
-    provider: fakeMarketProvider(),
   });
 };
 
@@ -119,19 +119,17 @@ const approve = (meetingId: string, orderId: string) =>
   });
 
 describe("openMeeting", () => {
-  it("books the deposit at the first session only, and dates each new session by the New York date of its start, any number on one date", async () => {
+  it("dates each new session by the New York date of its start, any number on one date", async () => {
     const first = await start(FIRST_DAY);
     expect(first).toMatchObject({
       resumed: false,
       meeting: { date: FIRST_DAY, key: FIRST_DAY },
-      deposit: { amountUsd: 25_000, gbpAmount: 20_000, gbpUsd: 1.25 },
     });
     await closeMeeting(db, first.meeting.id, { minutes: "Nothing yet." });
 
     const second = await start(FIRST_DAY, { at: "10:30" });
     expect(second).toMatchObject({
       resumed: false,
-      deposit: null,
       meeting: { date: FIRST_DAY, key: `${FIRST_DAY}-2`, status: "open" },
     });
     expect(second.meeting.id).not.toBe(first.meeting.id);
@@ -154,6 +152,21 @@ describe("openMeeting", () => {
       `${FIRST_DAY}-3`,
       "2026-06-02",
     ]);
+  });
+
+  it("books no cash: a fund with no deposit starts with USD 0 and refuses a buy for lack of cash", async () => {
+    await db.delete(cashEntries);
+    const { meeting } = await start(FIRST_DAY);
+    expect(await getStatus(db, { seat: PM })).toMatchObject({
+      nav: 0,
+      cash: 0,
+    });
+    await expect(proposeOrder(db, buyAapl(meeting.id))).rejects.toMatchObject({
+      code: "hard_rule",
+      details: {
+        breaches: [expect.objectContaining({ code: "insufficient_cash" })],
+      },
+    });
   });
 
   it("carries on the latest session when it did not close, on any date, with its proposals still proposed", async () => {
@@ -198,7 +211,6 @@ describe("openMeeting", () => {
       setNewYorkClock(on, at);
       return openMeeting(db, {
         roster: ROSTER,
-        provider: fakeMarketProvider(),
         dailyStartAt: inNewYork(on, dailyAt),
       });
     };
@@ -374,16 +386,6 @@ describe("openMeeting", () => {
     await start("2026-06-02", { at: "09:00" });
     expect(await latestStartFailure(db)).toBeNull();
   });
-
-  it("starts while the market data source fails, with the rate it has", async () => {
-    setNewYorkClock(FIRST_DAY);
-    const opened = await openMeeting(db, {
-      roster: ROSTER,
-      provider: fakeMarketProvider({ failing: [BENCHMARK_SYMBOL, FX_SYMBOL] }),
-    });
-    expect(opened.meeting.status).toBe("open");
-    expect(opened.deposit?.gbpUsd).toBe(1.25);
-  });
 });
 
 describe("a fund that worked under the rule of one meeting a day", () => {
@@ -476,7 +478,7 @@ describe("a fund that worked under the rule of one meeting a day", () => {
       ]);
       expect(
         (await db.select().from(instruments)).map((row) => row.symbol).sort(),
-      ).toEqual(["AAPL", BENCHMARK_SYMBOL, FX_SYMBOL, "WBA"].sort());
+      ).toEqual(["AAPL", BENCHMARK_SYMBOL, "GBPUSD=X", "WBA"].sort());
 
       expect(
         (await teamReminders(db, { today: "2026-06-04", due: true })).map(
@@ -503,7 +505,6 @@ describe("a fund that worked under the rule of one meeting a day", () => {
       const opened = await start("2026-06-04");
       expect(opened).toMatchObject({
         resumed: false,
-        deposit: null,
         meeting: { date: "2026-06-04", key: "2026-06-04" },
       });
       expect((await loadDesk(db)).latestMeeting?.id).toBe(opened.meeting.id);

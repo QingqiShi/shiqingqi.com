@@ -8,7 +8,6 @@ import {
   journalEntries,
 } from "../fund-schema.ts";
 import { BENCHMARK_SYMBOL } from "../guardrails.ts";
-import { bookStartingDeposit } from "../ledger/book-starting-deposit.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
@@ -97,7 +96,6 @@ function fakeProvider({
 beforeEach(async () => {
   db = await createTestDb();
   await readyFund(db);
-  await bookStartingDeposit(db, "2026-06-01");
   meetingId = (await seed.meeting(db, "2026-06-01")).id;
   await seed.closes(
     db,
@@ -387,7 +385,6 @@ describe("a spin-off of a stock held in two lots", () => {
     const meeting = (
       await openMeeting(db, {
         roster: ROSTER,
-        provider: fakeMarketProvider(),
       })
     ).meeting.id;
     const sell = (quantity: number) =>
@@ -477,7 +474,6 @@ it("lets the fund buy more of a new company", async () => {
   const meeting = (
     await openMeeting(db, {
       roster: ROSTER,
-      provider: fakeMarketProvider(),
     })
   ).meeting.id;
   await expect(

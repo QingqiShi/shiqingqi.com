@@ -26,7 +26,6 @@ afterEach(async () => {
 it("gives each seat what the book shows it did in the session, also a reminder it cancelled and the earlier orders the PM cancelled or withdrew", async () => {
   const { meeting } = await openMeeting(db, {
     roster: ROSTER,
-    provider: fakeMarketProvider(),
     now: NOW,
   });
   const order = await proposeOrder(db, {

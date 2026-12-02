@@ -1,18 +1,7 @@
-import { and, eq, gte, inArray, min } from "drizzle-orm";
+import { and, gte, inArray, min } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import {
-  cashEntries,
-  fills,
-  meetings,
-  orders,
-  spinOffs,
-} from "../fund-schema.ts";
-import {
-  BENCHMARK_SYMBOL,
-  FX_SYMBOL,
-  MARKET_TIME_ZONE,
-} from "../guardrails.ts";
-import { DEPOSIT_KEY } from "../ledger/book-starting-deposit.ts";
+import { fills, meetings, orders, spinOffs } from "../fund-schema.ts";
+import { BENCHMARK_SYMBOL, MARKET_TIME_ZONE } from "../guardrails.ts";
 import { exchangeDate } from "./exchange-date.ts";
 
 export interface BookSymbol {
@@ -26,7 +15,7 @@ export interface BookSymbol {
  * stock sold out can still owe a dividend), the parents and the new
  * companies of its spin-offs, every stock of an order that is open or waits
  * for a sign-off at `now` (one past its last day is expired and no longer
- * counts), the benchmark, and the GBPUSD rate until the starting deposit is booked.
+ * counts), and the benchmark.
  * `firstMeeting` is the date of the first meeting when none is stored yet.
  */
 export async function bookSymbols(
@@ -65,11 +54,6 @@ export async function bookSymbols(
     (await db.select({ date: min(meetings.date) }).from(meetings)).at(0)
       ?.date ?? firstMeeting;
   need(BENCHMARK_SYMBOL, started);
-  const deposit = await db
-    .select({ id: cashEntries.id })
-    .from(cashEntries)
-    .where(eq(cashEntries.dedupeKey, DEPOSIT_KEY));
-  if (deposit.length === 0) need(FX_SYMBOL, started);
   return [...since]
     .map(([symbol, date]) => ({ symbol, since: date }))
     .sort((a, b) => a.symbol.localeCompare(b.symbol));

@@ -26,7 +26,7 @@ const TEST_STOCKS = [
 
 /** Test data, written straight to the tables as a refresh or a meeting would. */
 export const seed = {
-  /** The benchmark, the GBPUSD rate and the stocks the tests trade, as their first price reads add them. */
+  /** The benchmark and the stocks the tests trade, as their first price reads add them. */
   instruments: async (db: FundDb) => {
     await upsertInstruments(db);
     await db

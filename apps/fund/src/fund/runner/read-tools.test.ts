@@ -149,7 +149,7 @@ describe("the read tools", () => {
 });
 
 describe("a first session on an empty database", () => {
-  it("books the deposit at the last exchange rate before its date, and reads prices with only the data it fetches itself", async () => {
+  it("opens, and reads prices with only the data it fetches itself", async () => {
     clock = new Date("2026-06-01T12:00:00Z");
     const seeded = db;
     const bare = await createTestDb();
@@ -157,16 +157,12 @@ describe("a first session on an empty database", () => {
     try {
       setMarket({
         closes: {
-          "GBPUSD=X": closesFrom("2026-05-26", "2026-11-24"),
           "^GSPC": closesFrom("2026-05-26", "2026-11-24"),
           AAPL: closesFrom("2026-05-26", "2026-11-24"),
         },
       });
       const opened = await call("open_meeting", { roster: ROSTER });
-      expect(opened).toMatchObject({
-        status: 200,
-        body: { deposit: { date: "2026-06-01", gbpUsd: 103 } },
-      });
+      expect(opened.status).toBe(200);
       const meetingId = z
         .object({ meeting: z.object({ id: z.string() }) })
         .parse(opened.body).meeting.id;

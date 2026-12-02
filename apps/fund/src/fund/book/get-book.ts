@@ -1,6 +1,6 @@
 import type { FundDb } from "#src/db/types.ts";
 import { GUARDRAILS } from "../guardrails.ts";
-import { DEPOSIT_KEY } from "../ledger/book-starting-deposit.ts";
+import { DEPOSIT_KEY } from "../ledger/deposit-key.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
