@@ -1,11 +1,21 @@
 import { BUILT_IN_TOOLS, SERVER, type SessionCall } from "../team.ts";
 
 const ORDER_TOOLS = ["propose_order", "cancel_order", "sign_off"];
+/** What every seat reads for itself. */
+const READ_TOOLS = [
+  "get_status",
+  "get_orders",
+  "get_trade_log",
+  "get_reminders",
+  "list_corrections",
+  "list_sessions",
+  "read_session",
+];
 
 /**
  * What is wrong with the tools of a turn: the tools of the seat's role,
- * the names that the session may call, the agent process's own tools, and
- * no tool that returns the record.
+ * the read tools every seat has, the names that the session may call, the
+ * agent process's own tools, and no tool that returns the whole record.
  */
 export function toolProblems(call: SessionCall): string[] {
   const problems: string[] = [];
@@ -27,8 +37,10 @@ export function toolProblems(call: SessionCall): string[] {
     problem(`the agent process shows ${call.builtInTools.join(", ")}`);
   }
   if (names.some((name) => ["read_record", "list_meetings"].includes(name))) {
-    problem("a tool returns the record");
+    problem("a tool returns the whole record");
   }
+  const missing = READ_TOOLS.filter((name) => !names.includes(name));
+  if (missing.length > 0) problem(`no ${missing.join(", ")}`);
   const isChair = call.seat.role === "pm";
   const orderTools = names.filter((name) => ORDER_TOOLS.includes(name));
   const wantedOrderTools = isChair

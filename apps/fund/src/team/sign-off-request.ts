@@ -11,16 +11,16 @@ function json(value: unknown): string {
   return JSON.stringify(value, null, 1);
 }
 
-/** The risk officer's sign-off request, with the orders that wait for it and that it was not shown, of today or an earlier day. */
+/** The risk officer's sign-off request, with the orders that wait for it and that it was not shown, of this session or an earlier one. */
 export function signOffRequest(waiting: unknown): string {
   return `Risk sign-off. The orders below, proposed by the portfolio manager, wait for your decision; please approve or veto each one. An order goes live the moment you approve it.
 
 ${json(waiting)}`;
 }
 
-/** Today's orders and those that wait for a sign-off, for the portfolio manager after a decision of the risk officer. */
+/** This session's orders and those that wait for a sign-off, for the portfolio manager after a decision of the risk officer. */
 export function signOffResult(after: unknown): string {
-  return `After the risk officer's sign-off, today's orders and those still waiting stand as follows:
+  return `After the risk officer's sign-off, this session's orders and those still waiting stand as follows:
 
 ${json(after)}`;
 }
@@ -34,8 +34,8 @@ export function decidedOrders(body: unknown): string[] {
 }
 
 /**
- * The sign-off request for the proposed orders that wait, of today or an
- * earlier day, and are not in `shown`, with their ids; undefined when
+ * The sign-off request for the proposed orders that wait, of this session
+ * or an earlier one, and are not in `shown`, with their ids; undefined when
  * there are none.
  */
 export async function signOffRequestFor(
@@ -56,7 +56,7 @@ export async function signOffRequestFor(
   };
 }
 
-/** The sign-off result with today's orders and those that wait as they stand now, and the ids of those decided on. */
+/** The sign-off result with this session's orders and those that wait as they stand now, and the ids of those decided on. */
 export async function signOffResultFor(
   platform: PlatformClient,
   seatId: string,
@@ -82,32 +82,34 @@ const ordersSchema = z.object({
 });
 
 /**
- * What the day owes from its orders at the start of a run: the sign-off
- * request when an order waits, of today or an earlier day, that the risk
- * officer was not asked today (`asked`), and the result when the chair was
- * not shown a decision of today (`told`).
+ * What a carried-on session still owes from its own orders at the start of
+ * a run: the sign-off request when an order proposed in this session waits
+ * and the risk officer was not shown it (`asked`), and the result when the
+ * chair was not shown a decision of this session (`told`). A proposal of an
+ * earlier session brings nothing: the chair's index counts it.
  */
 export async function duesOnResume(
   platform: PlatformClient,
   seatId: string,
-  asked: ReadonlySet<string> | undefined,
+  asked: ReadonlySet<string>,
   told: ReadonlySet<string>,
 ): Promise<{ signOff: boolean; signOffResult: boolean }> {
+  const proposedHere = ordersSchema.parse(
+    await platform.must(
+      "get_orders",
+      { meetingId: platform.meetingId, status: ["proposed"] },
+      seatId,
+    ),
+  ).orders;
   const body = await platform.must(
     "get_orders",
     { ofMeeting: platform.meetingId },
     seatId,
   );
-  const { orders } = ordersSchema.parse(body);
   return {
-    signOff:
-      asked !== undefined &&
-      orders.some(
-        (order) =>
-          order.status === "proposed" &&
-          order.signedBy === null &&
-          !asked.has(order.id),
-      ),
+    signOff: proposedHere.some(
+      (order) => order.signedBy === null && !asked.has(order.id),
+    ),
     signOffResult: decidedOrders(body).some((id) => !told.has(id)),
   };
 }
@@ -135,7 +137,7 @@ export interface UnsignedOrder {
   limitPrice: number;
 }
 
-/** The proposed orders, of today or an earlier day, that have neither an approval nor a veto. */
+/** The proposed orders, of this session or an earlier one, that have neither an approval nor a veto. */
 export async function unsignedOrders(
   platform: PlatformClient,
   seatId: string,
@@ -154,7 +156,7 @@ export async function unsignedOrders(
     }));
 }
 
-/** What the portfolio manager is told, when the day is quiet, of orders that the risk officer has not answered. */
+/** What the portfolio manager is told, when no one has work left, of orders that the risk officer has not answered. */
 export function unsignedLine(orders: readonly UnsignedOrder[]): string {
   const lines = orders.map(
     (order) =>

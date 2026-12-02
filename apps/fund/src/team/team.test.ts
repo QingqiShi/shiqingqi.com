@@ -1,8 +1,7 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { z } from "zod";
 import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
 import { cutOffMeeting } from "./cut-off-meeting.ts";
 import { seatDownLine } from "./down-seats.ts";
@@ -11,7 +10,12 @@ import { OperationsLog } from "./operations-log.ts";
 import { Records } from "./records.ts";
 import { FLOOR_LINE, handsLine, MEETING_ENDED, NO_HANDS } from "./room.ts";
 import { analystSeat, fixedSeat, Roster } from "./roster.ts";
-import { finishDay, interruptMeeting, PmDownError } from "./run-meeting.ts";
+import {
+  finishDay,
+  interruptMeeting,
+  PmDownError,
+  wrapUpLine,
+} from "./run-meeting.ts";
 import { SeatMarks } from "./seat-marks.ts";
 import {
   signOffRequest,
@@ -140,28 +144,13 @@ async function openTeam(
   return team;
 }
 
-const marksSchema = z.object({
-  seen: z.record(
-    z.string(),
-    z.object({
-      positions: z.array(z.number()),
-      orders: z.array(z.string()),
-      decisions: z.array(z.string()),
-    }),
-  ),
-  started: z.array(z.string()),
-});
+const savedMarks = () => new SeatMarks(folders, DATE, MEETING).load();
 
-function savedMarks() {
-  return marksSchema.parse(
-    JSON.parse(
-      readFileSync(path.join(folders.seats, `shown-${DATE}.json`), "utf8"),
-    ),
-  );
-}
-
-/** The close of the day, with no minutes file. */
-const finish = (team: Team) =>
+/** The end of the session, with the minutes file that `minutes` gives, by default none. */
+const finish = (
+  team: Team,
+  minutes: () => string | undefined = () => undefined,
+) =>
   finishDay(
     {
       seats: team,
@@ -170,11 +159,16 @@ const finish = (team: Team) =>
       roster,
       usage: new UsageReport(),
       log: () => {},
-      readMinutes: () => Promise.resolve(undefined),
+      readMinutes: () => Promise.resolve(minutes()),
     },
     DATE,
-    () => undefined,
   );
+
+const seen = (positions: number[], orders: string[], decisions: string[]) => ({
+  positions: new Set(positions),
+  orders: new Set(orders),
+  decisions: new Set(decisions),
+});
 
 const promptsOf = (seatId: string) =>
   prompts.filter((given) => given.seat === seatId).map((given) => given.prompt);
@@ -198,10 +192,8 @@ describe("Team", () => {
     await expect(team.settle()).rejects.toThrow("boom");
     expect(promptsOf(pm.id)).toEqual([]);
     const marks = savedMarks();
-    expect(marks.started).not.toContain(pm.id);
-    expect(
-      new Map(Object.entries(marks.seen)).get(pm.id)?.positions ?? [],
-    ).not.toContain(1);
+    expect(marks.started.has(pm.id)).toBe(false);
+    expect(marks.seen.get(pm.id)?.positions.has(1)).not.toBe(true);
 
     prompts = [];
     const resumed = await openTeam({});
@@ -209,7 +201,7 @@ describe("Team", () => {
     resumed.begin(pm.id, "[opening]");
     await resumed.settle();
     expect(promptsOf(pm.id)[0]).toContain("[msg-to-pm]");
-    expect(savedMarks().started).toContain(pm.id);
+    expect(savedMarks().started.has(pm.id)).toBe(true);
   });
 
   it("stops the day when a turn that holds the floor fails, and the timeline keeps the meeting it cut off", async () => {
@@ -246,21 +238,26 @@ describe("Team", () => {
     expect(refused).toContain("busy");
   });
 
-  it("on a resume, gives each seat the orders and decisions it was not shown", async () => {
+  it("on a resume, gives each seat only the messages, orders and decisions of the session it was not shown, and nothing for a proposal of an earlier session", async () => {
+    platform.entries = [1, 2].map((position) => ({
+      position,
+      seat: pm.id,
+      kind: "message",
+      toSeats: [tech.id],
+      toEveryone: false,
+      body: `[msg-${String(position)}]`,
+    }));
     platform.orders = [
+      { id: "o0", meetingId: "meeting-0", status: "proposed", signedBy: null },
       { id: "o1", status: "proposed", signedBy: null },
       { id: "o2", status: "approved", signedBy: risk.id },
       { id: "o3", status: "vetoed", signedBy: risk.id },
     ];
-    const seen = (orders: string[], decisions: string[]) => ({
-      positions: new Set<number>(),
-      orders: new Set(orders),
-      decisions: new Set(decisions),
-    });
     await new SeatMarks(folders, DATE, MEETING).save({
       seen: new Map([
-        [risk.id, seen(["o1"], [])],
-        [pm.id, seen([], ["o3"])],
+        [risk.id, seen([], ["o1"], [])],
+        [pm.id, seen([1, 2], [], ["o3"])],
+        [tech.id, seen([1], [], [])],
       ]),
       started: new Set([pm.id, risk.id, tech.id, health.id]),
     });
@@ -268,9 +265,15 @@ describe("Team", () => {
     await team.settle();
     await team.closed("closed");
     expect(promptsOf(risk.id)).toEqual([]);
+    expect(promptsOf(tech.id)).toHaveLength(1);
+    expect(promptsOf(tech.id)[0]).toContain("[msg-2]");
+    expect(promptsOf(tech.id)[0]).not.toContain("[msg-1]");
     expect(promptsOf(pm.id)).toHaveLength(1);
     expect(promptsOf(pm.id)[0]).toContain(SIGN_OFF_RESULT);
-    expect(savedMarks().seen[pm.id].decisions).toEqual(["o2", "o3"]);
+    expect([...(savedMarks().seen.get(pm.id)?.decisions ?? [])]).toEqual([
+      "o2",
+      "o3",
+    ]);
 
     platform.orders.push({ id: "o4", status: "proposed", signedBy: null });
     prompts = [];
@@ -520,6 +523,44 @@ describe("Team", () => {
         prompt.includes(unsignedLine([order])),
       ),
     ).toHaveLength(1);
+    expect(platform.closed?.minutes).toBeNull();
+  });
+
+  it("ends a session with minutes as soon as no one has work left", async () => {
+    const team = await openTeam({});
+    team.begin(pm.id, "[opening]");
+    await finish(team, () => "Nothing to do today.");
+    expect(
+      promptsOf(pm.id).filter((prompt) =>
+        prompt.includes("No one has work left"),
+      ),
+    ).toEqual([]);
+    expect(platform.closed?.minutes).toBe("Nothing to do today.");
+  });
+
+  it("reminds the portfolio manager once of the minutes, then ends the session without them", async () => {
+    const team = await openTeam({
+      [pm.id]: async (call, use) => {
+        if (call.prompt.includes(wrapUpLine(folders.files, DATE))) {
+          await use("send_message", { to: [tech.id], message: "[one more]" });
+        }
+        return "";
+      },
+      [tech.id]: async (call, use) => {
+        if (call.prompt.includes("[one more]")) {
+          await use("send_message", { to: [pm.id], message: "[done]" });
+        }
+        return "";
+      },
+    });
+    team.begin(pm.id, "[opening]");
+    await finish(team);
+    expect(
+      promptsOf(pm.id).filter((prompt) =>
+        prompt.includes(wrapUpLine(folders.files, DATE)),
+      ),
+    ).toHaveLength(1);
+    expect(promptsOf(tech.id).at(-1)).toContain("[one more]");
     expect(platform.closed?.minutes).toBeNull();
   });
 

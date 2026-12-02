@@ -1,14 +1,16 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
-import { inArray } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { orders } from "../fund-schema.ts";
+import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
 import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
+import { exchangeDate } from "../market/exchange-date.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import { instrumentFor } from "../market/instrument-for.ts";
 import { lockOpenMeeting } from "../meetings/lock-meeting.ts";
 import { checkOrder } from "../orders/check-order.ts";
+import { statusNowIn } from "../orders/status-now.ts";
 import { PlatformError, requireDay, requireText } from "../platform-error.ts";
 import { requireRole } from "../seats/require-role.ts";
 import type { Order, Seat } from "../types.ts";
@@ -24,11 +26,13 @@ export interface ProposeOrderInput {
   validUntil: string;
   unfilledPlan: string;
   rationale: string;
+  now?: Date;
 }
 
 /**
- * The PM proposes a limit order in an open meeting. It must pass the owner's
- * hard rules. The order is then fixed: a change is a cancellation and a new
+ * The PM proposes a limit order in an open session. Its first day is the
+ * New York date on which it is proposed. It must pass the owner's hard
+ * rules. The order is then fixed: a change is a cancellation and a new
  * proposal. It goes live when the risk officer approves it.
  */
 export async function proposeOrder(
@@ -45,7 +49,7 @@ export async function proposeOrder(
   return runTransaction(db, async (tx) => {
     const meeting = await lockOpenMeeting(tx, input.meetingId);
     await instrumentFor(tx, input.symbol);
-    const placedFor = meeting.date;
+    const placedFor = exchangeDate(input.now ?? new Date(), MARKET_TIME_ZONE);
     const book = derivePortfolio({
       ...(await loadLedger(tx)),
       asOf: placedFor,
@@ -69,7 +73,7 @@ export async function proposeOrder(
       orders: await tx
         .select()
         .from(orders)
-        .where(inArray(orders.status, ["open", "proposed"])),
+        .where(statusNowIn(["open", "proposed"], placedFor)),
     });
     if (!check.ok) {
       throw new PlatformError(

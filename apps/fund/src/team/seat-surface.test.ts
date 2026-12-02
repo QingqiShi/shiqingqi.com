@@ -22,7 +22,7 @@ import {
 } from "./room.ts";
 import { analystSeat, Roster } from "./roster.ts";
 import {
-  longDate,
+  dateTimeLine,
   openingMessage,
   playbookLine,
   resumeLine,
@@ -32,7 +32,7 @@ import {
   signOffResult,
   unsignedLine,
   wrapUpLine,
-  type Opened,
+  type SessionIndex,
 } from "./run-meeting.ts";
 import { dismissedAnswer, hiredAnswer, joinedLine } from "./staffing.ts";
 import { REPO_DIR, teamFolders } from "./team-folders.ts";
@@ -103,7 +103,7 @@ const team = new Team({
   },
   records: new Records(platform, folders, "pm", roster.nameOf, () => {}),
   language: "zh",
-  operations: new OperationsLog("2026-11-25"),
+  operations: new OperationsLog("2026-11-25-2"),
   log: () => {},
 });
 
@@ -129,6 +129,8 @@ const TOOL_NAMES = [
   "get_data",
   "ask_colleague",
   "speak_to",
+  "list_sessions",
+  "read_session",
   "send_message",
   "raise_hand",
   "lower_hand",
@@ -142,63 +144,23 @@ function namedTools(text: string, allowed: ReadonlySet<string>): string[] {
   );
 }
 
-const opened: Opened = {
-  meeting: { id: "00000000-0000-4000-8000-000000000000", date: "2026-11-25" },
-  resumed: true,
-  deposit: { amountUsd: 25_000, gbpAmount: 20_000, gbpUsd: 1.25 },
-  abandoned: [{ date: "2026-11-24" }],
-  unrecordedOrders: [
-    { id: "o1", symbol: "AAPL", side: "buy", through: "2026-11-25" },
-  ],
-  expiredOrders: [{ id: "o2", symbol: "MSFT", side: "sell" }],
-  waitingOrders: [
-    {
-      id: "o6",
-      symbol: "AAPL",
-      side: "buy",
-      quantity: 1,
-      limitPrice: 200,
-      proposedOn: "2026-11-24",
-    },
-  ],
-  reminders: Object.fromEntries(
-    SEATS.map((seat) => [
-      seat.id,
-      [{ dueOn: "2026-11-25", body: "Check the filing.", createdBy: seat.id }],
-    ]),
-  ),
-  waitingSplits: [
-    {
-      symbol: "NVDA",
-      date: "2026-11-20",
-      numerator: 4,
-      denominator: 1,
-      sharesBefore: 10,
-      sharesAfter: 40,
-    },
-  ],
-  fetchFailures: [{ symbol: "AAPL" }],
-  buysOutsideUniverse: [
-    {
-      id: "o5",
-      symbol: "OLDC",
-      quantity: 2,
-      limitPrice: 40,
-      validUntil: "2026-11-27",
-    },
-  ],
-  restoredFiles: [
-    { path: "playbook.md", seat: "pm" },
-    { path: "private/pm/notes.md", seat: "pm" },
-  ],
-  team: SEATS.map(({ id, role, name, brief }) => ({ id, role, name, brief })),
-  formerAnalysts: [],
+const index: SessionIndex = {
+  at: new Date("2026-11-25T13:15:00Z"),
+  nav: 25_310.5,
+  navAsOfClose: "2026-11-24",
+  holdings: 3,
+  openOrders: 2,
+  waitingOrders: 1,
+  dueReminders: 2,
+  waitingSplits: 1,
 };
 
 /** What the program says to the seats; the playbook's text is the team's, not the program's. */
 const MESSAGES = [
-  longDate("2026-11-25"),
-  openingMessage(opened, roster, playbookLine(folders.files)),
+  dateTimeLine(new Date("2026-11-28T14:00:00Z")),
+  openingMessage(index, playbookLine(folders.files), [
+    "playbook.md has been set back to an earlier version.",
+  ]),
   resumeLine({ floor: SEATS.at(-1)?.id }, roster),
   seatResumeLine({ floor: undefined }),
   EARLIER_HEADING,
@@ -208,7 +170,6 @@ const MESSAGES = [
   RETRY_LINE,
   joinedLine(hire),
   hiredAnswer(hire),
-  hiredAnswer(hire, false),
   dismissedAnswer(hire),
   noLongerWithFund(hire),
   ...SEATS.map((seat) =>
@@ -281,11 +242,17 @@ describe.each(SEATS.map((seat) => seat.id))("what %s sees", (seatId) => {
     );
   });
 
-  it("gives no tool that returns the record of a meeting", () => {
+  it("gives no tool that returns a colleague's messages or working notes", () => {
     const allowed = new Set([
       "bash",
       "get_data",
+      "list_sessions",
+      "read_session",
       "get_status",
+      "get_orders",
+      "get_trade_log",
+      "get_reminders",
+      "list_corrections",
       "set_reminder",
       "cancel_reminder",
       "correct_data",

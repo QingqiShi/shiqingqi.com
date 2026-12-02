@@ -5,8 +5,8 @@ import { noLongerWithFund } from "../seats/load-team.ts";
 import type { Reminder } from "../types.ts";
 
 /**
- * Asks the platform to remind `seat` of `body` at the first meeting on or
- * after `dueOn`. A seat may remind itself or another seat.
+ * A reminder for `seat` of `body`, due from `dueOn` until a seat cancels
+ * it. A seat may remind itself or another seat.
  */
 export async function setReminder(
   db: FundDb,

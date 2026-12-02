@@ -5,6 +5,7 @@ import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { FIRST_DAY, readyFund, ROSTER } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
+import { inNewYork } from "../testing/set-new-york-clock.ts";
 import { handleRunnerRequest } from "./handle-runner-request.ts";
 import { RUNNER_HEADERS } from "./runner-headers.ts";
 
@@ -55,6 +56,7 @@ function call(
       db: () => db,
       provider: () => fakeMarketProvider(),
       language: "en",
+      now: () => inNewYork(FIRST_DAY),
     },
   );
 }
@@ -91,19 +93,11 @@ describe("the runner interface", () => {
       body: { error: { code: "unknown_seat" } },
     });
     expect(
-      (
-        await call(
-          "open_meeting",
-          { date: FIRST_DAY, roster: ROSTER },
-          { seat: "stranger" },
-        )
-      ).status,
+      (await call("open_meeting", { roster: ROSTER }, { seat: "stranger" }))
+        .status,
     ).toBe(403);
 
-    const opened = await call("open_meeting", {
-      date: FIRST_DAY,
-      roster: ROSTER,
-    });
+    const opened = await call("open_meeting", { roster: ROSTER });
     expect(opened.status).toBe(200);
     const { meeting } = (await opened.json()) as { meeting: { id: string } };
 
@@ -150,10 +144,7 @@ describe("the runner interface", () => {
 
   it("lets only the portfolio manager write the thesis and the playbook, only the risk officer the risk policy, and only a seat its own folder", async () => {
     await readyFund(db);
-    const opened = await call("open_meeting", {
-      date: FIRST_DAY,
-      roster: ROSTER,
-    });
+    const opened = await call("open_meeting", { roster: ROSTER });
     const { meeting } = (await opened.json()) as { meeting: { id: string } };
     const write = (path: string, seat: string) =>
       call(
@@ -217,10 +208,7 @@ describe("the runner interface", () => {
 
   it("gives a resent call the first answer, also while the first send still runs, and proposes its order once", async () => {
     await readyFund(db);
-    const opened = await call("open_meeting", {
-      date: FIRST_DAY,
-      roster: ROSTER,
-    });
+    const opened = await call("open_meeting", { roster: ROSTER });
     const { meeting } = (await opened.json()) as { meeting: { id: string } };
     const requestId = crypto.randomUUID();
     const send = () =>
@@ -252,9 +240,7 @@ describe("the runner interface", () => {
   it("keeps the roster of a first open that has no exchange rate yet, so that a seat can refresh the data", async () => {
     await seed.instruments(db);
     expect(
-      await errorOf(
-        await call("open_meeting", { date: FIRST_DAY, roster: ROSTER }),
-      ),
+      await errorOf(await call("open_meeting", { roster: ROSTER })),
     ).toMatchObject({ status: 409, body: { error: { code: "no_fx_rate" } } });
     expect((await call("list_meetings", {})).status).toBe(200);
   });

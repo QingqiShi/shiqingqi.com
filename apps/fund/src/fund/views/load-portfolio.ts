@@ -1,9 +1,10 @@
-import { asc, eq } from "drizzle-orm";
+import { asc } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { orders } from "../fund-schema.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
 import { formatPrice } from "../orders/format-price.ts";
+import { statusNowIn } from "../orders/status-now.ts";
 import type { Split } from "../types.ts";
 import { loadFillEdits, type FillEdit } from "./load-fill-edits.ts";
 import type { FundState } from "./load-fund-state.ts";
@@ -119,7 +120,7 @@ export async function loadPortfolio(
   const openRows = await db
     .select()
     .from(orders)
-    .where(eq(orders.status, "open"))
+    .where(statusNowIn(["open"], state.today))
     .orderBy(asc(orders.validUntil), asc(orders.symbol));
 
   const lots = state.portfolio.positions

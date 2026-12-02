@@ -11,7 +11,9 @@ import { teamFolders } from "../team-folders.ts";
 import { timelineFile, timelineLineSchema } from "../timeline.ts";
 
 const meetingsSchema = z.object({
-  meetings: z.array(z.object({ id: z.string(), date: z.string() })),
+  meetings: z.array(
+    z.object({ id: z.string(), key: z.string(), date: z.string() }),
+  ),
 });
 const recordSchema = z.object({
   meeting: z.object({
@@ -60,18 +62,20 @@ const WAITS_ON: Record<string, string> = {
 };
 
 /**
- * Writes one JSON file for a replay of a day: the lines of the day's
- * timeline as they were written, the day's record entries, the roster, and
- * each order of the day in one line. Usage:
- * `pnpm exec tsx src/team/dev/read-timeline.ts <date> <output.json>`.
+ * Writes one JSON file for a replay of a session: the lines of its
+ * timeline as they were written, its record entries, the roster, and each
+ * order proposed in it in one line. The session is named as in the runner's
+ * files: its date, or `<date>-2`, `<date>-3`… for a later session of the
+ * date. Usage:
+ * `pnpm exec tsx src/team/dev/read-timeline.ts <session> <output.json>`.
  * It reads the record through the platform's runner route with the runner
  * secret, which stays in this process, and prints only counts.
  */
 async function main() {
-  const [date, output] = process.argv.slice(2).filter((arg) => arg !== "--");
-  if (!date || !output) {
+  const [key, output] = process.argv.slice(2).filter((arg) => arg !== "--");
+  if (!key || !output) {
     throw new Error(
-      "Usage: pnpm exec tsx src/team/dev/read-timeline.ts <YYYY-MM-DD> <output.json>",
+      "Usage: pnpm exec tsx src/team/dev/read-timeline.ts <YYYY-MM-DD[-n]> <output.json>",
     );
   }
   const env = appEnv();
@@ -79,8 +83,8 @@ async function main() {
   const pm = fixedSeat("pm");
   const meeting = meetingsSchema
     .parse(await platform.must("list_meetings", {}, pm.id))
-    .meetings.find((candidate) => candidate.date === date);
-  if (meeting === undefined) throw new Error(`There is no day ${date}.`);
+    .meetings.find((candidate) => candidate.key === key);
+  if (meeting === undefined) throw new Error(`There is no session ${key}.`);
   const record = recordSchema.parse(
     await platform.must("read_record", { meetingId: meeting.id }, pm.id),
   );
@@ -92,7 +96,7 @@ async function main() {
       status: order.status,
       signedBy: order.signedBy,
     }));
-  const file = timelineFile(teamFolders(env), date);
+  const file = timelineFile(teamFolders(env), key);
   const timeline = existsSync(file)
     ? readFileSync(file, "utf8")
         .split("\n")
@@ -120,7 +124,8 @@ async function main() {
     output,
     `${JSON.stringify(
       {
-        date,
+        date: meeting.date,
+        session: key,
         meeting: {
           id: record.meeting.id,
           status: record.meeting.status,

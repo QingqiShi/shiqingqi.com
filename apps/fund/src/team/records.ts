@@ -19,6 +19,7 @@ export interface RecordsPlatform {
 
 const meetingSchema = z.object({
   id: z.string(),
+  key: z.string(),
   date: z.string(),
   status: z.string(),
   minutes: z.string().nullable(),
@@ -43,11 +44,11 @@ export type MeetingRecord = z.infer<typeof recordSchema>;
 const operationsSchema = z.object({ runs: z.array(z.unknown()) });
 
 const PLATFORM_ENTRY: Record<string, string> = {
-  opened: "Opened",
-  resumed: "Resumed",
+  opened: "Work began",
+  resumed: "Work carried on",
   interrupted: "Interrupted",
   abandoned: "Abandoned",
-  closed: "Closed",
+  closed: "Ended",
 };
 
 /**
@@ -64,7 +65,7 @@ function entryHeading(
 ): string {
   const number = `${String(index + 1)}.`;
   if (entry.seat === PLATFORM_SPEAKER && entry.kind === "unsolved") {
-    return `## ${number} Could not work at the close: ${entry.toSeats.map(nameOf).join(", ")}`;
+    return `## ${number} Could not work when work stopped: ${entry.toSeats.map(nameOf).join(", ")}`;
   }
   if (entry.seat === PLATFORM_SPEAKER) {
     return `## ${number} ${PLATFORM_ENTRY[entry.kind] ?? entry.kind}`;
@@ -81,16 +82,16 @@ function entryHeading(
 }
 
 /**
- * The record of one meeting as a Markdown file that every seat can read:
- * the minutes, if any, then the platform's entries and what was said at the
- * meeting, in order. Messages, working notes and raised hands stay out.
+ * The record of one session as a Markdown file that every seat can read:
+ * the minutes, if any, then the platform's entries and what was said at its
+ * meetings, in order. Messages, working notes and raised hands stay out.
  */
 export function meetingRecord(
   { meeting, entries }: MeetingRecord,
   nameOf: (seatId: string) => string,
 ): string {
   return [
-    `# ${meeting.date} (${meeting.status})`,
+    `# ${meeting.key} (${meeting.status})`,
     "",
     ...(meeting.minutes === null ? [] : [meeting.minutes, ""]),
     ...entries
@@ -105,10 +106,10 @@ export function meetingRecord(
 }
 
 /**
- * The `records/` folder: what the platform holds of the meetings, the
+ * The `records/` folder: what the platform holds of the sessions, the
  * orders, the trade log, the corrections and the universe, and the
- * operations log of each day, for the seats to read. Only the host writes
- * it.
+ * operations log of each session, for the seats to read. Only the host
+ * writes it.
  */
 export class Records {
   readonly #platform: RecordsPlatform;
@@ -154,12 +155,12 @@ export class Records {
       await this.#platform.must("read_record", target, this.#seatId),
     );
     await this.#write(
-      path.join("meetings", `${record.meeting.date}.md`),
+      path.join("meetings", `${record.meeting.key}.md`),
       meetingRecord(record, this.#nameOf),
     );
   }
 
-  /** Writes every record again from the platform. Gives the number of meetings. */
+  /** Writes every record again from the platform. Gives the number of sessions. */
   async rebuild(): Promise<number> {
     const { meetings } = meetingsSchema.parse(
       await this.#platform.must("list_meetings", {}, this.#seatId),
@@ -190,7 +191,7 @@ export class Records {
     return run;
   }
 
-  /** Writes every record again after the meeting closed or stopped. It never throws. */
+  /** Writes every record again after the session ended or stopped. It never throws. */
   meetingEnded(): Promise<void> {
     return this.#latest("all", () =>
       this.#keep("the records", async () => {
@@ -209,21 +210,21 @@ export class Records {
     }
   }
 
-  /** Writes today's meeting record again. It never throws. */
+  /** Writes this session's record again. It never throws. */
   meetingChanged(): Promise<void> {
     const meetingId = this.#platform.meetingId;
     if (meetingId === undefined) return Promise.resolve();
     return this.#latest("meeting", () =>
-      this.#keep("today's meeting", () => this.#meeting({ meetingId })),
+      this.#keep("this session's record", () => this.#meeting({ meetingId })),
     );
   }
 
   /**
-   * Adds the entry of one run to `operations/<date>.json`, after the runs
-   * of that date before it. It never throws.
+   * Adds the entry of one run to `operations/<key>.json`, after the runs
+   * of that session before it. It never throws.
    */
-  addOperationsRun(date: string, run: OperationsRun): Promise<void> {
-    const file = path.join("operations", `${date}.json`);
+  addOperationsRun(key: string, run: OperationsRun): Promise<void> {
+    const file = path.join("operations", `${key}.json`);
     const append = this.#chain.then(() =>
       this.#keep(file, async () => {
         let runs: unknown[] = [];
@@ -244,7 +245,7 @@ export class Records {
         }
         await this.#write(
           file,
-          `${JSON.stringify({ date, runs: [...runs, run] }, null, 2)}\n`,
+          `${JSON.stringify({ session: key, runs: [...runs, run] }, null, 2)}\n`,
         );
       }),
     );
@@ -252,7 +253,7 @@ export class Records {
     return append;
   }
 
-  /** Writes the orders and today's meeting record again. It never throws. */
+  /** Writes the orders and this session's record again. It never throws. */
   async ordersChanged(): Promise<void> {
     await this.#latest("orders", () =>
       this.#keep("orders.json", () =>

@@ -1,13 +1,15 @@
 import { readFileSync } from "node:fs";
 import { reportLanguageFromEnv } from "#src/fund/journal/say-in.ts";
-import { exchangeDate } from "#src/fund/market/exchange-date.ts";
 import type { SourceProvider } from "#src/research/types.ts";
 import { AgentSessions } from "./agent-sessions.ts";
 import { ownerTraces } from "./audit-transcript.ts";
 import { KeptFolders } from "./kept-folders.ts";
 import { modelPlan } from "./model-plans.ts";
 import { OperationsLog } from "./operations-log.ts";
-import { outsideStartWindow } from "./outside-start-window.ts";
+import {
+  dailyStartInstant,
+  outsideStartWindow,
+} from "./outside-start-window.ts";
 import {
   localBaseUrl,
   PlatformClient,
@@ -22,6 +24,7 @@ import {
   runMeeting,
 } from "./run-meeting.ts";
 import { seedAgentConfig } from "./seed-agent-config.ts";
+import { takeRunLock } from "./take-run-lock.ts";
 import { makeTeamFolders, type TeamFolders } from "./team-folders.ts";
 import { Team, type SeatTool } from "./team.ts";
 import { updateUniverse } from "./update-universe.ts";
@@ -29,7 +32,6 @@ import { UsageReport } from "./usage-report.ts";
 
 export interface MeetingCliOptions {
   values: {
-    date?: string;
     seat?: string;
     prompt?: string;
     "base-url"?: string;
@@ -49,35 +51,63 @@ export interface MeetingCliOptions {
   dryRun?: boolean;
   /** False for a made-up past, which must keep its own S&P 500 list. */
   fetchUniverse?: boolean;
+  /** A dev tool's clock, which only a development server takes as now: a scenario's made-up day. */
+  clock?: () => Date;
   log: (line: string) => void;
 }
 
 /**
- * What `pnpm fund:meeting` does: the day of the date, or one turn of the
- * seat `values.seat` and no other.
+ * What `pnpm fund:meeting` does: one session (`runMeeting`), or one turn of
+ * the seat `values.seat` and no other.
  * A run by hand works at any time. A run that the daily job started ends
  * before it touches a folder or the platform when it is not one of the
- * job's starts. A scenario runs it with its own folders, research source
- * and web tools.
+ * job's starts. One run at a time works in a team folder: a start while a
+ * run is alive there ends at once. A scenario runs it with its own
+ * folders, research source and web tools.
  */
-export async function runMeetingCli({
-  values,
-  env,
-  folders,
-  research,
-  web,
-  dryRun = false,
-  fetchUniverse = true,
-  log,
-}: MeetingCliOptions): Promise<void> {
+export async function runMeetingCli(options: MeetingCliOptions): Promise<void> {
+  const { values, folders, log } = options;
   const scheduledFor = values["scheduled-for"];
+  let dailyStartAt: Date | undefined;
   if (scheduledFor !== undefined) {
-    const outside = outsideStartWindow(scheduledFor, new Date());
+    const now = new Date();
+    const outside = outsideStartWindow(scheduledFor, now);
     if (outside !== null) {
       log(`Not a start of the daily job: ${outside}. The team did not work.`);
       return;
     }
+    dailyStartAt = dailyStartInstant(scheduledFor, now);
   }
+  const lock = takeRunLock(folders.root);
+  if (lock === null || !lock.isMine()) {
+    log(
+      `Another run of the team is at work in ${folders.root}: this one did not start.`,
+    );
+    return;
+  }
+  process.once("exit", lock.release);
+  try {
+    await runTeam(options, dailyStartAt);
+  } finally {
+    process.off("exit", lock.release);
+    lock.release();
+  }
+}
+
+async function runTeam(
+  {
+    values,
+    env,
+    folders,
+    research,
+    web,
+    dryRun = false,
+    fetchUniverse = true,
+    clock,
+    log,
+  }: MeetingCliOptions,
+  dailyStartAt: Date | undefined,
+): Promise<void> {
   makeTeamFolders(
     folders,
     FIXED_SEATS.map((seat) => seat.id),
@@ -85,8 +115,7 @@ export async function runMeetingCli({
   seedAgentConfig(folders.agentHome);
   const plan = modelPlan(values.models);
   const usage = new UsageReport();
-  const date = values.date ?? exchangeDate(new Date(), "America/New_York");
-  const operations = new OperationsLog(date);
+  const operations = new OperationsLog();
   const roster = new Roster();
   const pm = roster.chair();
   const secret =
@@ -101,7 +130,7 @@ export async function runMeetingCli({
   const platform = new PlatformClient(
     values["base-url"] ?? localBaseUrl(),
     secret,
-    { log },
+    { log, clock },
   );
   const files = new KeptFolders(folders, platform, log);
   const records = new Records(platform, folders, pm.id, roster.nameOf, log);
@@ -138,10 +167,10 @@ export async function runMeetingCli({
   };
 
   if (dryRun) {
-    log(`Dry run for the meeting of ${date}, in ${folders.root}.`);
+    log(`Dry run of a session, in ${folders.root}.`);
     log(`Agent process tools: ${team.builtInTools().join(", ") || "none"}.`);
     log(
-      "The analysts the team has are known only at the open; a dry run opens nothing.",
+      "The analysts the team has are known only at the start; a dry run starts nothing.",
     );
     for (const seat of roster.seats) {
       log(`${seat.id}: allowed ${team.allowedTools(seat).join(", ")}`);
@@ -149,6 +178,15 @@ export async function runMeetingCli({
     log("Stopped before the first model call.");
     return;
   }
+
+  if (values.seat !== undefined && values.prompt === undefined) {
+    throw new Error("--seat needs --prompt with what to ask the seat.");
+  }
+  const opened = await openMeeting(
+    { platform, roster, operations, log },
+    dailyStartAt,
+  );
+  if (opened === null) return;
 
   log(
     `Models: ${(["pm", "risk", "analyst"] as const).map((role) => `${role} ${plan.models[role]}`).join(", ")}${plan.effort === undefined ? "" : `; effort ${plan.effort}`}.`,
@@ -159,7 +197,7 @@ export async function runMeetingCli({
     for (const line of usage.lines()) log(`  ${line}`);
   };
   const stop = () => {
-    log("Stopped by the user: interrupting the meeting.");
+    log("Stopped by the user: interrupting the session.");
     void interruptMeeting(
       { platform, records, operations, log },
       pm.id,
@@ -173,13 +211,10 @@ export async function runMeetingCli({
   process.once("SIGINT", stop);
 
   try {
+    if (fetchUniverse) await updateUniverse(platform, pm.id, log);
     if (values.seat !== undefined) {
       const seatId = values.seat;
-      if (values.prompt === undefined) {
-        throw new Error("--seat needs --prompt with what to ask the seat.");
-      }
-      if (fetchUniverse) await updateUniverse(platform, pm.id, log);
-      await openMeeting({ platform, roster, log }, date);
+      const prompt = values.prompt ?? "";
       try {
         if (!roster.has(seatId)) {
           throw new Error(
@@ -195,7 +230,7 @@ export async function runMeetingCli({
           log,
         });
         await team.open();
-        const said = await team.soloTurn(seatId, values.prompt);
+        const said = await team.soloTurn(seatId, prompt);
         log(`${seatId} said:\n${said}`);
       } finally {
         await interruptMeeting(
@@ -205,8 +240,7 @@ export async function runMeetingCli({
         );
       }
     } else {
-      if (fetchUniverse) await updateUniverse(platform, pm.id, log);
-      await runMeeting(deps, date);
+      await runMeeting(deps, { opened });
     }
   } finally {
     process.off("SIGINT", stop);

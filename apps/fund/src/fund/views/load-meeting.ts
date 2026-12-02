@@ -2,9 +2,12 @@ import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { orders, seats } from "../fund-schema.ts";
+import { orderNow } from "../orders/status-now.ts";
 import { PlatformError } from "../platform-error.ts";
 import { readRecord } from "../record/read-record.ts";
+import { unsolvedAtEnd } from "../record/unsolved-at-end.ts";
 import type { Meeting, Order, RecordEntry } from "../types.ts";
+import { marketToday } from "./market-today.ts";
 
 export type MeetingOrder = Pick<
   Order,
@@ -26,18 +29,18 @@ export type MeetingOrder = Pick<
 >;
 
 export interface MeetingView {
-  meeting: Pick<Meeting, "id" | "date" | "status" | "minutes">;
-  /** Why the meeting stopped, while it is interrupted. */
+  meeting: Pick<Meeting, "id" | "date" | "status" | "minutes" | "openedAt">;
+  /** Why the session stopped, while it is interrupted. */
   interruptNote: string | null;
-  /** True when the portfolio manager's sessions kept failing to the end of the day. */
+  /** True when the portfolio manager's turns kept failing to the end of the session's last run. */
   pmCouldNotWork: boolean;
   record: Pick<
     RecordEntry,
     "id" | "seat" | "kind" | "toSeats" | "toEveryone" | "body"
   >[];
-  /** The orders the meeting proposed, in the order they were proposed. */
+  /** The orders proposed in the session, in the order they were proposed, each with its status as it stands now. */
   orders: MeetingOrder[];
-  /** Earlier orders the portfolio manager cancelled in this meeting. */
+  /** Earlier orders the portfolio manager cancelled in this session. */
   cancelled: MeetingOrder[];
 }
 
@@ -61,11 +64,12 @@ export function meetingOrder(order: Order): MeetingOrder {
   };
 }
 
-/** One meeting: its minutes, its record in order and its orders with their outcome; null when there is no such meeting. */
+/** One session: its minutes, its record in order and its orders with their outcome; null when there is no such session. */
 export async function loadMeeting(
   db: FundDb,
   meetingId: string,
 ): Promise<MeetingView | null> {
+  const today = marketToday(new Date());
   try {
     const { meeting, entries } = await readRecord(db, { meetingId });
     const [own, cancelled] = await Promise.all([
@@ -85,9 +89,7 @@ export async function loadMeeting(
         )
         .orderBy(asc(orders.createdAt)),
     ]);
-    const unsolvedIds = entries
-      .filter((entry) => entry.kind === "unsolved")
-      .flatMap((entry) => entry.toSeats);
+    const unsolvedIds = unsolvedAtEnd(entries).map((seat) => seat.seatId);
     const pmCouldNotWork =
       unsolvedIds.length > 0 &&
       (
@@ -113,7 +115,7 @@ export async function loadMeeting(
         toEveryone: line.toEveryone,
         body: line.body,
       })),
-      orders: own.map(meetingOrder),
+      orders: own.map((order) => meetingOrder(orderNow(order, today))),
       cancelled: cancelled.map(meetingOrder),
     };
   } catch (error) {

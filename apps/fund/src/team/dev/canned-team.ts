@@ -69,12 +69,6 @@ export const TEAM_AFTER: readonly TeamSeat[] = [
   ...HIRES.filter((seat) => seat.id !== leaver.id),
   industrials,
 ];
-/** The seats that start their day at the open of a run: the first day opens with no analysts. */
-export function atOpen(day: number): readonly TeamSeat[] {
-  if (day === 0) return [pm, risk];
-  if (day === 1) return [pm, risk, ...HIRES];
-  return TEAM_AFTER;
-}
 /** Every seat the canned days ever have. */
 export const CANNED_TEAM: readonly TeamSeat[] = [
   pm,

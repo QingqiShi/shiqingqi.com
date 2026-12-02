@@ -26,16 +26,14 @@ export async function lockMeeting(
   return meeting;
 }
 
-export function notOpenMessage(meeting: Pick<Meeting, "date" | "status">) {
+export function notOpenMessage(meeting: Pick<Meeting, "status">) {
   switch (meeting.status) {
     case "interrupted":
-      return `Work for ${meeting.date} was interrupted. Open ${meeting.date} again to resume it.`;
+      return "This session was cut off and is not running.";
     case "closed":
-      return `The day of ${meeting.date} has ended, and its decisions are final. Nothing more can be done in it.`;
-    case "abandoned":
-      return `Work for ${meeting.date} was abandoned when a later date opened. Work in the day that is open now.`;
+      return "This session has ended. The next start begins a new one.";
     case "open":
-      return `The day of ${meeting.date} is open.`;
+      return "This session is open.";
   }
 }
 

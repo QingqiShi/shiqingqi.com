@@ -12,10 +12,15 @@ const addSchema = z.object({
   toSeats: z.array(z.string()),
   toEveryone: z.boolean(),
 });
-const statusSchema = z.object({ status: z.array(z.string()).optional() });
+const ordersInputSchema = z.object({
+  status: z.array(z.string()).optional(),
+  meetingId: z.string().optional(),
+});
 
 interface Order {
   id: string;
+  /** The session that proposed it; this one when not given. */
+  meetingId?: string;
   status: string;
   signedBy: string | null;
   symbol?: string;
@@ -56,7 +61,7 @@ export class FakePlatform extends PlatformClient {
     const ok = (body: unknown) => Promise.resolve({ ok: true as const, body });
     if (tool === "read_record") {
       return ok({
-        meeting: { id: MEETING, date: DATE },
+        meeting: { id: MEETING, date: DATE, key: DATE },
         entries: this.entries,
       });
     }
@@ -66,10 +71,13 @@ export class FakePlatform extends PlatformClient {
       return ok({ position });
     }
     if (tool === "get_orders") {
-      const { status } = statusSchema.parse(input);
+      const { status, meetingId } = ordersInputSchema.parse(input);
       return ok({
         orders: this.orders.filter(
-          (order) => status === undefined || status.includes(order.status),
+          (order) =>
+            (status === undefined || status.includes(order.status)) &&
+            (meetingId === undefined ||
+              (order.meetingId ?? MEETING) === meetingId),
         ),
       });
     }

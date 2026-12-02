@@ -13,7 +13,6 @@ function log(line: string): void {
 
 async function main() {
   const values = readCliOptions({
-    date: { type: "string" },
     seat: { type: "string" },
     prompt: { type: "string" },
     "base-url": { type: "string" },

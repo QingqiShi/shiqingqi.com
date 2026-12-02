@@ -7,10 +7,11 @@ import { CardDescription } from "@tuja/ui/components/card-description";
 import { CardHeader } from "@tuja/ui/components/card-header";
 import { CardTitle } from "@tuja/ui/components/card-title";
 import { Text } from "@tuja/ui/components/text";
-import { stack } from "@tuja/ui/primitives/stack.stylex";
+import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import type { PendingOrderView } from "../views/load-desk.ts";
 import { displayDate } from "./display-date.ts";
 import { NoFillNote } from "./no-fill-note.tsx";
+import { OrderStatusBadge } from "./order-status-badge.tsx";
 import { OutcomeButtons } from "./outcome-buttons.tsx";
 import { SideBadge } from "./side-badge.tsx";
 
@@ -31,7 +32,14 @@ export function PendingOrderCard({ order }: { order: PendingOrderView }) {
   return (
     <Card>
       <div css={stack.item}>
-        <CardHeader action={<SideBadge side={order.side} />}>
+        <CardHeader
+          action={
+            <div css={cluster.tight}>
+              {order.expired ? <OrderStatusBadge status="expired" /> : null}
+              <SideBadge side={order.side} />
+            </div>
+          }
+        >
           <CardTitle level={3}>{`${shares} ${order.symbol}`}</CardTitle>
           <CardDescription>
             {t({

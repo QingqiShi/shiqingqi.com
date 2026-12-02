@@ -78,12 +78,6 @@ export interface TeamOptions {
 export type Due =
   "start" | "floor" | "signOff" | "signOffResult" | "meetingEnded";
 
-/** What a seat's first turn of the run carries besides what it is shown. */
-export interface SeatNote {
-  first?: string;
-  beforeMessage?: string;
-}
-
 /**
  * What a seat was shown: entries of the record by position, the orders it
  * was asked to sign off, and the orders whose decision it was shown.
@@ -105,7 +99,8 @@ export interface Turn {
   taken: { dues: Due[]; lines: string[]; news: string[] };
   /** Its message is composed. */
   collected: boolean;
-  note: SeatNote | undefined;
+  /** What its first turn of the run carries before what it is shown. */
+  note: string | undefined;
   /** It started with the start of the day. */
   start: boolean;
   /** It started with nothing but meeting speech. */

@@ -1,0 +1,494 @@
+{
+  "nav": 25011,
+  "rows": {
+    "instruments": [
+      {
+        "symbol": "^GSPC",
+        "kind": "benchmark",
+        "name": "S&P 500",
+        "sector": null,
+        "industry": null,
+        "active": true
+      },
+      {
+        "symbol": "GBPUSD=X",
+        "kind": "fx",
+        "name": "GBP/USD",
+        "sector": null,
+        "industry": null,
+        "active": true
+      },
+      {
+        "symbol": "AAPL",
+        "kind": "stock",
+        "name": "Apple Inc.",
+        "sector": "Information Technology",
+        "industry": "Technology Hardware, Storage & Peripherals",
+        "active": true
+      }
+    ],
+    "daily_bars": [
+      {
+        "symbol": "GBPUSD=X",
+        "date": "2026-05-29",
+        "open": 1.25,
+        "high": 1.25,
+        "low": 1.25,
+        "close": 1.25,
+        "adj_close": 1.25,
+        "volume": 1000000,
+        "source": "test",
+        "fetched_at": "2026-12-31T23:00:00+00:00"
+      },
+      {
+        "symbol": "AAPL",
+        "date": "2026-05-29",
+        "open": 200,
+        "high": 200,
+        "low": 200,
+        "close": 200,
+        "adj_close": 200,
+        "volume": 1000000,
+        "source": "test",
+        "fetched_at": "2026-12-31T23:00:00+00:00"
+      },
+      {
+        "symbol": "AAPL",
+        "date": "2026-06-01",
+        "open": 201,
+        "high": 201,
+        "low": 201,
+        "close": 201,
+        "adj_close": 201,
+        "volume": 1000000,
+        "source": "test",
+        "fetched_at": "2026-12-31T23:00:00+00:00"
+      },
+      {
+        "symbol": "AAPL",
+        "date": "2026-06-02",
+        "open": 199,
+        "high": 199,
+        "low": 199,
+        "close": 199,
+        "adj_close": 199,
+        "volume": 1000000,
+        "source": "test",
+        "fetched_at": "2026-12-31T23:00:00+00:00"
+      },
+      {
+        "symbol": "AAPL",
+        "date": "2026-06-03",
+        "open": 204,
+        "high": 204,
+        "low": 204,
+        "close": 204,
+        "adj_close": 204,
+        "volume": 1000000,
+        "source": "test",
+        "fetched_at": "2026-12-31T23:00:00+00:00"
+      }
+    ],
+    "market_coverage": [
+      {
+        "symbol": "GBPUSD=X",
+        "fetched_from": "2026-05-22",
+        "fetched_through": "2026-05-29",
+        "fetched_at": "2026-06-01T12:00:00+00:00"
+      },
+      {
+        "symbol": "^GSPC",
+        "fetched_from": "2026-05-22",
+        "fetched_through": "2026-06-02",
+        "fetched_at": "2026-06-03T12:00:00+00:00"
+      },
+      {
+        "symbol": "AAPL",
+        "fetched_from": "2026-05-22",
+        "fetched_through": "2026-06-02",
+        "fetched_at": "2026-06-03T12:00:00+00:00"
+      }
+    ],
+    "cash_entries": [
+      {
+        "id": "97251bd1-6c7d-4cc4-a165-87c0344207b6",
+        "date": "2026-06-01",
+        "kind": "deposit",
+        "amount_usd": 25000,
+        "symbol": null,
+        "dedupe_key": "deposit",
+        "note": "20000 GBP at 1.25 (GBPUSD=X close of 2026-05-29)",
+        "gbp_amount": 20000,
+        "gbp_usd": 1.25,
+        "ex_date": null,
+        "tax_withheld_usd": null,
+        "created_at": "2026-12-02T03:41:56.174+00:00"
+      }
+    ],
+    "seats": [
+      {
+        "id": "analyst-tech",
+        "role": "analyst",
+        "name": "Tech analyst",
+        "brief": "",
+        "dismissed_at": null,
+        "created_at": "2026-06-01T12:00:00+00:00",
+        "updated_at": "2026-06-01T12:00:00+00:00"
+      },
+      {
+        "id": "analyst-media",
+        "role": "analyst",
+        "name": "Media analyst",
+        "brief": "",
+        "dismissed_at": null,
+        "created_at": "2026-06-01T12:00:00+00:00",
+        "updated_at": "2026-06-01T12:00:00+00:00"
+      },
+      {
+        "id": "analyst-health",
+        "role": "analyst",
+        "name": "Health analyst",
+        "brief": "",
+        "dismissed_at": null,
+        "created_at": "2026-06-01T12:00:00+00:00",
+        "updated_at": "2026-06-01T12:00:00+00:00"
+      },
+      {
+        "id": "pm",
+        "role": "pm",
+        "name": "PM",
+        "brief": "",
+        "dismissed_at": null,
+        "created_at": "2026-06-01T12:00:00+00:00",
+        "updated_at": "2026-06-03T12:00:00+00:00"
+      },
+      {
+        "id": "risk",
+        "role": "risk",
+        "name": "Risk",
+        "brief": "",
+        "dismissed_at": null,
+        "created_at": "2026-06-01T12:00:00+00:00",
+        "updated_at": "2026-06-03T12:00:00+00:00"
+      }
+    ],
+    "meetings": [
+      {
+        "id": "00910e7c-850d-4afd-9da1-66788a5d7eb4",
+        "date": "2026-06-01",
+        "status": "closed",
+        "minutes": "One buy live.",
+        "usage": null,
+        "opened_at": "2026-06-01T12:00:00+00:00",
+        "closed_at": "2026-12-02T03:41:56.194+00:00",
+        "updated_at": "2026-12-02T03:41:56.194+00:00"
+      },
+      {
+        "id": "b896271f-2bca-4a30-a85b-b53fb000e89d",
+        "date": "2026-06-02",
+        "status": "abandoned",
+        "minutes": null,
+        "usage": null,
+        "opened_at": "2026-06-02T12:00:00+00:00",
+        "closed_at": null,
+        "updated_at": "2026-06-03T12:00:00+00:00"
+      },
+      {
+        "id": "107bb293-50df-4a3b-bb33-84f6c93fd385",
+        "date": "2026-06-03",
+        "status": "closed",
+        "minutes": "Bought AAPL.",
+        "usage": null,
+        "opened_at": "2026-06-03T12:00:00+00:00",
+        "closed_at": "2026-12-02T03:41:56.251+00:00",
+        "updated_at": "2026-12-02T03:41:56.251+00:00"
+      }
+    ],
+    "record_entries": [
+      {
+        "id": "c74b20c3-1056-46cc-a91c-3dc7c9a8452e",
+        "meeting_id": "00910e7c-850d-4afd-9da1-66788a5d7eb4",
+        "position": 1,
+        "seat": "platform",
+        "kind": "opened",
+        "to_seats": [],
+        "to_everyone": false,
+        "body": "Work for 2026-06-01 began.",
+        "created_at": "2026-12-02T03:41:56.174+00:00"
+      },
+      {
+        "id": "95e29b53-bf06-407d-8756-90bb58170858",
+        "meeting_id": "00910e7c-850d-4afd-9da1-66788a5d7eb4",
+        "position": 2,
+        "seat": "platform",
+        "kind": "closed",
+        "to_seats": [],
+        "to_everyone": false,
+        "body": "The day ended. Live orders: 1. Dropped without a sign-off: 1. Vetoed: 0. Cancelled: 0.",
+        "created_at": "2026-12-02T03:41:56.194+00:00"
+      },
+      {
+        "id": "da42ad03-752a-4ab3-a083-745e3c1ff573",
+        "meeting_id": "b896271f-2bca-4a30-a85b-b53fb000e89d",
+        "position": 1,
+        "seat": "platform",
+        "kind": "opened",
+        "to_seats": [],
+        "to_everyone": false,
+        "body": "Work for 2026-06-02 began.",
+        "created_at": "2026-12-02T03:41:56.213+00:00"
+      },
+      {
+        "id": "a61ec913-fb72-4fd0-94dc-4f706ce42441",
+        "meeting_id": "b896271f-2bca-4a30-a85b-b53fb000e89d",
+        "position": 2,
+        "seat": "platform",
+        "kind": "interrupted",
+        "to_seats": [],
+        "to_everyone": false,
+        "body": "Usage ran out.",
+        "created_at": "2026-12-02T03:41:56.225+00:00"
+      },
+      {
+        "id": "0e894f2e-6a22-42ed-9d5c-632fbf08783e",
+        "meeting_id": "b896271f-2bca-4a30-a85b-b53fb000e89d",
+        "position": 3,
+        "seat": "platform",
+        "kind": "abandoned",
+        "to_seats": [],
+        "to_everyone": false,
+        "body": "Work for this day was never finished, and it was abandoned when work for 2026-06-03 began. The orders the risk officer approved stay live; the proposals with no sign-off were dropped.",
+        "created_at": "2026-12-02T03:41:56.242+00:00"
+      },
+      {
+        "id": "c947518b-37c1-4702-96b6-2e6ccbd7030f",
+        "meeting_id": "107bb293-50df-4a3b-bb33-84f6c93fd385",
+        "position": 1,
+        "seat": "platform",
+        "kind": "opened",
+        "to_seats": [],
+        "to_everyone": false,
+        "body": "Work for 2026-06-03 began.",
+        "created_at": "2026-12-02T03:41:56.242+00:00"
+      },
+      {
+        "id": "5c86a838-c49d-467f-9078-98d69f74f907",
+        "meeting_id": "107bb293-50df-4a3b-bb33-84f6c93fd385",
+        "position": 2,
+        "seat": "platform",
+        "kind": "closed",
+        "to_seats": [],
+        "to_everyone": false,
+        "body": "The day ended. Live orders: 0. Dropped without a sign-off: 0. Vetoed: 0. Cancelled: 0.",
+        "created_at": "2026-12-02T03:41:56.251+00:00"
+      }
+    ],
+    "reminders": [
+      {
+        "id": "d97d0186-4013-41b8-b7c8-e46d435acac1",
+        "seat": "analyst-tech",
+        "due_on": "2026-06-03",
+        "body": "Check the earnings date.",
+        "created_by": "pm",
+        "created_in_meeting_id": "00910e7c-850d-4afd-9da1-66788a5d7eb4",
+        "status": "delivered",
+        "delivered_in_meeting_id": "107bb293-50df-4a3b-bb33-84f6c93fd385",
+        "close_note": null,
+        "created_at": "2026-12-02T03:41:56.194+00:00"
+      }
+    ],
+    "orders": [
+      {
+        "id": "f3aa936d-3e87-4c9b-81bb-20bb933832f3",
+        "meeting_id": "00910e7c-850d-4afd-9da1-66788a5d7eb4",
+        "symbol": "AAPL",
+        "side": "buy",
+        "quantity": 2,
+        "limit_price": 180,
+        "placed_for": "2026-06-01",
+        "valid_until": "2026-06-05",
+        "unfilled_plan": "Look again.",
+        "rationale": "A buy of the history.",
+        "status": "dropped",
+        "signed_by": null,
+        "signed_at": null,
+        "signoff_verdict": null,
+        "signoff_note": null,
+        "checked_through": null,
+        "cancel_in_meeting_id": null,
+        "cancel_reason": null,
+        "status_note": "Dropped: the risk officer had not signed it by the end of the day.",
+        "created_at": "2026-12-02T03:41:56.191+00:00",
+        "resolved_at": "2026-12-02T03:41:56.194+00:00"
+      },
+      {
+        "id": "be78afb1-df94-472a-8856-2a02b6db9293",
+        "meeting_id": "b896271f-2bca-4a30-a85b-b53fb000e89d",
+        "symbol": "AAPL",
+        "side": "buy",
+        "quantity": 2,
+        "limit_price": 170,
+        "placed_for": "2026-06-02",
+        "valid_until": "2026-06-05",
+        "unfilled_plan": "Look again.",
+        "rationale": "A buy of the history.",
+        "status": "dropped",
+        "signed_by": null,
+        "signed_at": null,
+        "signoff_verdict": null,
+        "signoff_note": null,
+        "checked_through": null,
+        "cancel_in_meeting_id": null,
+        "cancel_reason": null,
+        "status_note": "Dropped: the risk officer had not signed it when work on 2026-06-02 stopped, and work for 2026-06-03 began.",
+        "created_at": "2026-12-02T03:41:56.222+00:00",
+        "resolved_at": "2026-06-03T12:00:00+00:00"
+      },
+      {
+        "id": "618b7ec9-c824-4abd-b91e-e3251618389f",
+        "meeting_id": "00910e7c-850d-4afd-9da1-66788a5d7eb4",
+        "symbol": "AAPL",
+        "side": "buy",
+        "quantity": 2,
+        "limit_price": 190,
+        "placed_for": "2026-06-01",
+        "valid_until": "2026-06-02",
+        "unfilled_plan": "Look again.",
+        "rationale": "A buy of the history.",
+        "status": "expired",
+        "signed_by": "risk",
+        "signed_at": "2026-12-02T03:41:56.187+00:00",
+        "signoff_verdict": "approve",
+        "signoff_note": "Within the policy.",
+        "checked_through": "2026-06-02",
+        "cancel_in_meeting_id": null,
+        "cancel_reason": null,
+        "status_note": "Expired: its last day, 2026-06-02, has passed.",
+        "created_at": "2026-12-02T03:41:56.183+00:00",
+        "resolved_at": "2026-06-03T12:00:00+00:00"
+      },
+      {
+        "id": "5b4dd1ed-2b2c-4c5e-b138-e3dfca0d6c9a",
+        "meeting_id": "b896271f-2bca-4a30-a85b-b53fb000e89d",
+        "symbol": "AAPL",
+        "side": "buy",
+        "quantity": 2,
+        "limit_price": 200,
+        "placed_for": "2026-06-02",
+        "valid_until": "2026-06-04",
+        "unfilled_plan": "Look again.",
+        "rationale": "A buy of the history.",
+        "status": "filled",
+        "signed_by": "risk",
+        "signed_at": "2026-12-02T03:41:56.221+00:00",
+        "signoff_verdict": "approve",
+        "signoff_note": "Within the policy.",
+        "checked_through": "2026-06-03",
+        "cancel_in_meeting_id": null,
+        "cancel_reason": null,
+        "status_note": null,
+        "created_at": "2026-12-02T03:41:56.218+00:00",
+        "resolved_at": "2026-12-02T03:41:56.247+00:00"
+      }
+    ],
+    "fills": [
+      {
+        "id": "b1bfed03-3d73-440c-8544-a84deda6a78d",
+        "order_id": "5b4dd1ed-2b2c-4c5e-b138-e3dfca0d6c9a",
+        "symbol": "AAPL",
+        "side": "buy",
+        "quantity": 2,
+        "price": 198,
+        "fee": 1,
+        "filled_on": "2026-06-03",
+        "created_at": "2026-12-02T03:41:56.247+00:00"
+      }
+    ],
+    "journal_entries": [
+      {
+        "id": "ae3e4158-c8d5-4aa4-852a-62d26acea57e",
+        "meeting_id": "00910e7c-850d-4afd-9da1-66788a5d7eb4",
+        "date": "2026-06-01",
+        "symbol": "AAPL",
+        "kind": "buy",
+        "summary": "Buy 2 AAPL at a limit of $190.00, valid until 2026-06-02",
+        "rationale": "A buy of the history.\n\n**The plan for an unfilled order**\n\nLook again.\n\n**The risk officer's sign-off** (risk)\n\nWithin the policy.",
+        "order_id": "618b7ec9-c824-4abd-b91e-e3251618389f",
+        "entry_key": null,
+        "created_at": "2026-12-02T03:41:56.187+00:00"
+      },
+      {
+        "id": "311ab338-9ce9-4817-b113-f7218a99bc43",
+        "meeting_id": null,
+        "date": "2026-06-01",
+        "symbol": "AAPL",
+        "kind": "not_filled",
+        "summary": "No result recorded through 2026-06-01, so it counts as not filled: buy AAPL at $190.00",
+        "rationale": "No result was recorded for the sessions through 2026-06-01 before today's work began, so they count as not filled. If the order is still live, keep it or cancel it.\n\n**The plan for an unfilled order**\n\nLook again.",
+        "order_id": "618b7ec9-c824-4abd-b91e-e3251618389f",
+        "entry_key": null,
+        "created_at": "2026-12-02T03:41:56.213+00:00"
+      },
+      {
+        "id": "6f6d6b1a-226b-47ac-ad7b-ca7c316e0dc1",
+        "meeting_id": "b896271f-2bca-4a30-a85b-b53fb000e89d",
+        "date": "2026-06-02",
+        "symbol": "AAPL",
+        "kind": "buy",
+        "summary": "Buy 2 AAPL at a limit of $200.00, valid until 2026-06-04",
+        "rationale": "A buy of the history.\n\n**The plan for an unfilled order**\n\nLook again.\n\n**The risk officer's sign-off** (risk)\n\nWithin the policy.",
+        "order_id": "5b4dd1ed-2b2c-4c5e-b138-e3dfca0d6c9a",
+        "entry_key": null,
+        "created_at": "2026-12-02T03:41:56.221+00:00"
+      },
+      {
+        "id": "b202b265-b613-401d-8d68-42fea5b1db03",
+        "meeting_id": null,
+        "date": "2026-06-02",
+        "symbol": "AAPL",
+        "kind": "not_filled",
+        "summary": "No result recorded through 2026-06-02, so it counts as not filled: buy AAPL at $190.00",
+        "rationale": "No result was recorded for the sessions through 2026-06-02 before today's work began, so they count as not filled. If the order is still live, keep it or cancel it.\n\n**The plan for an unfilled order**\n\nLook again.",
+        "order_id": "618b7ec9-c824-4abd-b91e-e3251618389f",
+        "entry_key": null,
+        "created_at": "2026-12-02T03:41:56.242+00:00"
+      },
+      {
+        "id": "6d073a3d-1464-46e7-b2b3-a9e531354c2c",
+        "meeting_id": null,
+        "date": "2026-06-02",
+        "symbol": "AAPL",
+        "kind": "not_filled",
+        "summary": "No result recorded through 2026-06-02, so it counts as not filled: buy AAPL at $200.00",
+        "rationale": "No result was recorded for the sessions through 2026-06-02 before today's work began, so they count as not filled. If the order is still live, keep it or cancel it.\n\n**The plan for an unfilled order**\n\nLook again.",
+        "order_id": "5b4dd1ed-2b2c-4c5e-b138-e3dfca0d6c9a",
+        "entry_key": null,
+        "created_at": "2026-12-02T03:41:56.242+00:00"
+      },
+      {
+        "id": "ced71ef1-53fe-40a1-a11b-350af3b5edea",
+        "meeting_id": null,
+        "date": "2026-06-02",
+        "symbol": "AAPL",
+        "kind": "expired",
+        "summary": "Expired unfilled on 2026-06-02: buy AAPL at $190.00",
+        "rationale": "**The plan for an unfilled order**\n\nLook again.",
+        "order_id": "618b7ec9-c824-4abd-b91e-e3251618389f",
+        "entry_key": null,
+        "created_at": "2026-12-02T03:41:56.242+00:00"
+      },
+      {
+        "id": "6c08d9be-9c7a-48aa-b920-3b06599e37cf",
+        "meeting_id": null,
+        "date": "2026-06-03",
+        "symbol": "AAPL",
+        "kind": "filled",
+        "summary": "Bought 2 AAPL at $198.00 on 2026-06-03, commission $1.00",
+        "rationale": "Limit $200.00, filled at $198.00, commission $1.00.\n\n**Why the order was placed**\n\nA buy of the history.",
+        "order_id": "5b4dd1ed-2b2c-4c5e-b138-e3dfca0d6c9a",
+        "entry_key": "fill:b1bfed03-3d73-440c-8544-a84deda6a78d",
+        "created_at": "2026-12-02T03:41:56.247+00:00"
+      }
+    ]
+  }
+}

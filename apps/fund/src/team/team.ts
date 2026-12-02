@@ -13,7 +13,7 @@ import { Staffing } from "./staffing.ts";
 import { systemPrompt } from "./system-prompt.ts";
 import { Timeline } from "./timeline.ts";
 import { TurnMessages, turnPrompt } from "./turn-messages.ts";
-import type { Said, SeatNote, SeatTool, TeamOptions, Turn } from "./types.ts";
+import type { Said, SeatTool, TeamOptions, Turn } from "./types.ts";
 import { hears, type RecordLine, type SpokenKind } from "./unheard.ts";
 import { Waiters } from "./waiters.ts";
 import { SeatDownError } from "./with-retries.ts";
@@ -40,10 +40,10 @@ export { BUILT_IN_TOOLS, SERVER } from "./seat-tools.ts";
  */
 export class Team {
   readonly #options: TeamOptions;
-  readonly #notes = new Map<string, SeatNote>();
+  readonly #notes = new Map<string, string>();
   readonly #record: DayRecord;
   #opened = false;
-  #date: string | undefined;
+  #key: string | undefined;
   readonly #shown = new ShownMarks();
   #timeline = new Timeline(undefined);
   readonly #busy = new Set<string>();
@@ -95,7 +95,7 @@ export class Team {
       },
       nameOf: options.roster.nameOf,
       recordFile: () =>
-        `${options.folders.records}/meetings/${this.#today()}.md`,
+        `${options.folders.records}/meetings/${this.#sessionKey()}.md`,
     });
     this.#messages = new TurnMessages({
       record: this.#record,
@@ -157,10 +157,11 @@ export class Team {
   readonly unsolved = () => this.#down.unsolved();
 
   /**
-   * Reads today's record, what each seat was shown before, and starts the
-   * day's timeline. On a resume, orders that wait for the risk officer and
-   * it was not shown are due to it, and decisions the chair was not shown
-   * are due to the chair. Call it once, after the open of the day.
+   * Reads the session's record, what each seat was shown before, and starts
+   * the session's timeline. When the session carries on, an order proposed
+   * in it that waits for the risk officer and that it was not shown is due
+   * to it, and a decision the chair was not shown is due to the chair. Call
+   * it once, after the start.
    */
   async open(): Promise<void> {
     if (this.#opened) return;
@@ -168,10 +169,10 @@ export class Team {
     const { platform, folders } = this.#options;
     const meetingId = platform.meetingId;
     if (meetingId === undefined) return;
-    const date = await this.#record.read(this.#chair().id);
-    this.#date = date;
-    this.#shown.load(new SeatMarks(folders, date, meetingId));
-    this.#timeline = Timeline.open(folders, date, meetingId);
+    const key = await this.#record.read(this.#chair().id);
+    this.#key = key;
+    this.#shown.load(new SeatMarks(folders, key, meetingId));
+    this.#timeline = Timeline.open(folders, key, meetingId);
     this.#timeline.event("day_open", undefined, {
       meeting: meetingId,
       resumed: this.#shown.resumed,
@@ -211,12 +212,14 @@ export class Team {
     );
   }
 
-  /**
-   * Text for the seat's first turn of the run: `first` before everything
-   * else, and `beforeMessage` just before the lines of the program.
-   */
-  noteFor(seatId: string, first?: string, beforeMessage?: string): void {
-    this.#notes.set(seatId, { first, beforeMessage });
+  /** Text that comes first in the seat's first turn of the run. */
+  noteFor(seatId: string, first: string): void {
+    this.#notes.set(seatId, first);
+  }
+
+  /** The record positions the seat was shown in the session, in this run or an earlier one. */
+  shownBefore(seatId: string): ReadonlySet<number> {
+    return this.#shown.day(seatId).positions;
   }
 
   /** Runs `hook` before each turn of the seat starts. */
@@ -231,9 +234,9 @@ export class Team {
     this.#poke(seatId);
   }
 
-  /** How an analyst hired during the day starts it, as a seat at the open does. */
-  onHire(start: (seat: TeamSeat) => void): void {
-    this.#staffing.onHire(start);
+  /** What the runner does for an analyst hired during the session. */
+  onHire(hired: (seat: TeamSeat) => void): void {
+    this.#staffing.onHire(hired);
   }
 
   /** A line of the day for the seat, which starts its next turn. */
@@ -319,8 +322,8 @@ export class Team {
     return this.#options.roster.chair();
   }
 
-  #today(): string {
-    return this.#date ?? exchangeDate(new Date(), "America/New_York");
+  #sessionKey(): string {
+    return this.#key ?? exchangeDate(new Date(), "America/New_York");
   }
 
   /** Something new waits for the seat: it starts a turn if it is idle. */
@@ -564,7 +567,7 @@ export class Team {
     return seatTools(seat, {
       options: this.#options,
       room: this.#room,
-      date: this.#today(),
+      sessionKey: this.#sessionKey(),
       send: async (seatId, message, toSeats) => {
         await this.#say(seatId, "message", message, { toSeats });
       },

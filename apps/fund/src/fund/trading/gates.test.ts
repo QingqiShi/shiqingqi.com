@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getStatus } from "../book/get-status.ts";
 import { closeMeeting } from "../meetings/close-meeting.ts";
@@ -12,6 +12,7 @@ import {
   ROSTER,
   TECH,
 } from "../testing/ready-fund.ts";
+import { setNewYorkClock } from "../testing/set-new-york-clock.ts";
 import { cancelOrder } from "./cancel-order.ts";
 import { proposeOrder } from "./propose-order.ts";
 import { signOff } from "./sign-off.ts";
@@ -20,11 +21,11 @@ let db: TestDb;
 let meetingId: string;
 
 beforeEach(async () => {
+  setNewYorkClock(FIRST_DAY);
   db = await createTestDb();
   await readyFund(db);
   meetingId = (
     await openMeeting(db, {
-      date: FIRST_DAY,
       roster: ROSTER,
       provider: fakeMarketProvider(),
     })
@@ -32,6 +33,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   await db.close();
 });
 
@@ -88,10 +90,7 @@ describe("the risk gate", () => {
       }),
     ).rejects.toMatchObject({ code: "already_signed" });
 
-    const status = await getStatus(db, {
-      meeting: { id: meetingId, date: FIRST_DAY },
-      seat: RISK,
-    });
+    const status = await getStatus(db, { seat: RISK });
     expect(status.orders).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: order.id, riskOfficer: "approved" }),

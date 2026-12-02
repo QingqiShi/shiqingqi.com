@@ -82,11 +82,12 @@ function sendMessage(
 interface SeatToolsDeps {
   options: TeamOptions;
   room: Room;
-  date: string;
+  /** This session's name in the folders (`sessionKeys`). */
+  sessionKey: string;
   /** Records a message and delivers it. */
   send: (seatId: string, message: string, toSeats: string[]) => Promise<void>;
   afterCall: AfterCall;
-  /** The chair hires an analyst, who starts work at once. */
+  /** The chair hires an analyst, who starts work when the chair sends it work. */
   hire: (input: unknown) => Promise<ToolAnswer>;
   /** The chair lets an analyst go, at once. */
   dismiss: (input: unknown) => Promise<ToolAnswer>;
@@ -124,7 +125,7 @@ export function seatTools(seat: TeamSeat, deps: SeatToolsDeps): SeatTool[] {
   const tools: SeatTool[] = [
     ...workTools(seat, {
       ...options,
-      date: deps.date,
+      sessionKey: deps.sessionKey,
       afterCall: deps.afterCall,
     }),
     ...(options.web ?? []),

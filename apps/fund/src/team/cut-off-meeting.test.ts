@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cutOffMeeting, cutOffStarts } from "./cut-off-meeting.ts";
+import { cutOffMeeting } from "./cut-off-meeting.ts";
 
 const line = (event: string, seat?: string, fields: object = {}) =>
   JSON.stringify({ t: "2026-11-27T14:00:00.000Z", seat, event, ...fields });
@@ -53,31 +53,5 @@ describe("cutOffMeeting", () => {
       cutOffMeeting([...cutAgain, chairTurn({ failed: true }), resumed], "m1"),
     ).toEqual({ floor: "analyst-tech" });
     expect(cutOffMeeting([open, start], "m2")).toBeUndefined();
-  });
-});
-
-describe("cutOffStarts", () => {
-  const turnStart = (seat: string) => line("turn_start", seat, { turn: 1 });
-  const turnEnd = (seat: string, fields: object = {}) =>
-    line("turn_end", seat, { turn: 1, ...fields });
-
-  it("names a seat whose turns all failed or never ended, and not one with a turn that ended well", () => {
-    const lines = [
-      open,
-      turnStart("pm"),
-      turnStart("risk"),
-      turnEnd("risk"),
-      turnStart("analyst-tech"),
-      turnEnd("pm", { failed: true }),
-      turnStart("analyst-energy"),
-      turnEnd("analyst-energy", { failed: true }),
-      turnStart("analyst-energy"),
-      turnEnd("analyst-energy"),
-    ];
-    expect([...cutOffStarts(lines, "m1")].toSorted()).toEqual([
-      "analyst-tech",
-      "pm",
-    ]);
-    expect(cutOffStarts(lines, "m2").size).toBe(0);
   });
 });

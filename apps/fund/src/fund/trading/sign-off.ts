@@ -2,8 +2,10 @@ import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { journalEntries, orders } from "../fund-schema.ts";
+import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { journalText } from "../journal/journal-text.ts";
 import type { ReportLanguage } from "../journal/say-in.ts";
+import { exchangeDate } from "../market/exchange-date.ts";
 import { lockOpenMeeting } from "../meetings/lock-meeting.ts";
 import { PlatformError, requireText } from "../platform-error.ts";
 import { requireRole } from "../seats/require-role.ts";
@@ -11,11 +13,11 @@ import type { Order, Seat } from "../types.ts";
 import { lockOrder, requireWaiting } from "./lock-order.ts";
 
 /**
- * The risk officer's sign-off of a proposed order, once, in the meeting of
- * its day or of any later day while it waits. It binds to the order as
- * proposed, which cannot change after. An approval makes the order live
- * (`open`) at once, from the date of this meeting, and a veto ends it; each
- * decision goes into the trade log when it is made.
+ * The risk officer's sign-off of a proposed order, once, in any session
+ * while it waits. It binds to the order as proposed, which cannot change
+ * after. An approval makes the order live (`open`) at once, from today's
+ * New York date, and a veto ends it; each decision goes into the trade log
+ * when it is made, dated today.
  */
 export async function signOff(
   db: FundDb,
@@ -43,8 +45,9 @@ export async function signOff(
       ? requireText(note, "note that says why the order is vetoed")
       : note.trim();
   const words = journalText(language);
+  const today = exchangeDate(now, MARKET_TIME_ZONE);
   return runTransaction(db, async (tx) => {
-    const meeting = await lockOpenMeeting(tx, meetingId);
+    await lockOpenMeeting(tx, meetingId);
     const order = await lockOrder(tx, orderId);
     if (order.signedBy !== null) {
       throw new PlatformError(
@@ -53,7 +56,7 @@ export async function signOff(
         `${order.signedBy} already signed this order (${order.signoffVerdict ?? ""}). A sign-off is given once; to change the order, the portfolio manager cancels it and proposes a new one.`,
       );
     }
-    requireWaiting(order);
+    requireWaiting(order, today);
     const signoffNote = text === "" ? null : text;
     const [row] = await tx
       .update(orders)
@@ -64,7 +67,7 @@ export async function signOff(
         signoffNote,
         ...(verdict === "veto"
           ? { status: "vetoed", resolvedAt: now }
-          : { status: "open", placedFor: meeting.date }),
+          : { status: "open", placedFor: today }),
       })
       .where(eq(orders.id, orderId))
       .returning();
@@ -72,7 +75,7 @@ export async function signOff(
       verdict === "veto"
         ? {
             meetingId,
-            date: meeting.date,
+            date: today,
             symbol: order.symbol,
             kind: "vetoed",
             orderId: order.id,
@@ -84,7 +87,7 @@ export async function signOff(
           }
         : {
             meetingId,
-            date: meeting.date,
+            date: today,
             symbol: order.symbol,
             kind: order.side,
             orderId: order.id,

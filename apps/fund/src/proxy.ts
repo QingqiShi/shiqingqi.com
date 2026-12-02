@@ -48,10 +48,16 @@ function validateReferer(request: NextRequest): NextResponse | null {
 // The runner is a program, not a page, so it sends no Referer. Its handler
 // checks the `FUND_RUNNER_SECRET` bearer token instead.
 const RUNNER_PATH_PREFIX = "/api/runner/";
+// Vercel Cron sends no Referer either. Each handler under this path checks
+// the `CRON_SECRET` bearer token instead.
+const CRON_PATH_PREFIX = "/api/cron/";
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (pathname.startsWith(RUNNER_PATH_PREFIX)) {
+  if (
+    pathname.startsWith(RUNNER_PATH_PREFIX) ||
+    pathname.startsWith(CRON_PATH_PREFIX)
+  ) {
     return NextResponse.next();
   }
   if (pathname.startsWith("/api/")) {

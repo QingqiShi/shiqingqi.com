@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import type { PlatformClient } from "../platform-client.ts";
+import { longDate, playbookLine } from "../run-meeting.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import {
   EVERYONE,
@@ -52,6 +53,18 @@ export interface Received {
   hearing?: boolean;
   /** The description of its send_message, which lists its colleagues. */
   colleagues?: string;
+}
+
+/**
+ * True when `prompt` opens a seat's first message of a run on `date`: the
+ * date and time in New York, then the playbook line of the team's folder
+ * `files`.
+ */
+export function opensRun(prompt: string, date: string, files: string): boolean {
+  const [first = "", second] = prompt.split("\n\n");
+  return (
+    first.startsWith(`${longDate(date)}, `) && second === playbookLine(files)
+  );
 }
 
 /** True when the two turns ran at the same time for a while. */

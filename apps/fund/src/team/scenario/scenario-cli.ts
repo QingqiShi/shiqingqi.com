@@ -163,7 +163,12 @@ async function build(file: string, playbookFile: string): Promise<void> {
   const scenario = loadScenario(scenarioFile);
   const folders = scenarioFolders(scenario, env);
   const baseUrl = localBaseUrl();
-  const platform = new PlatformClient(baseUrl, runnerSecret(env));
+  // The platform takes each past session as worked on the morning of its
+  // date in New York, so that its orders' first days are its date.
+  const clock = { base: 0, from: Date.now() };
+  const platform = new PlatformClient(baseUrl, runnerSecret(env), {
+    clock: () => new Date(clock.base + Date.now() - clock.from),
+  });
   const pm = fixedSeat("pm");
   // The made-up past's analysts go with each open; the platform adds them
   // once, and the team it gives back is the roster from then on.
@@ -215,7 +220,9 @@ async function build(file: string, playbookFile: string): Promise<void> {
     log(`== The meeting of ${meeting.date}`);
     const files = new KeptFolders(folders, platform, log);
     const records = new Records(platform, folders, pm.id, roster.nameOf, log);
-    const operations = new OperationsLog(meeting.date);
+    clock.base = Date.parse(`${meeting.date}T13:00:00Z`);
+    clock.from = Date.now();
+    const operations = new OperationsLog();
     const team = new Team({
       folders,
       roster,
@@ -230,24 +237,21 @@ async function build(file: string, playbookFile: string): Promise<void> {
       web: standInWeb(scenario.articles),
     });
     sessions.play(meeting);
-    await runMeeting(
-      {
-        seats: team,
-        platform,
-        folders,
-        files,
-        records,
-        roster,
-        usage: new UsageReport(),
-        operations,
-        log,
-      },
-      meeting.date,
-    );
+    await runMeeting({
+      seats: team,
+      platform,
+      folders,
+      files,
+      records,
+      roster,
+      usage: new UsageReport(),
+      operations,
+      log,
+    });
     sessions.checkDone();
     platform.meetingId = undefined;
     // The platform knows the seats only after the first meeting opens.
-    if (index === 0) await checkBars(platform, scenario);
+    if (index === 0) await checkBars(platform, scenario, meeting.date);
     if (meeting.fills.length === 0) continue;
     const { orders } = ordersSchema.parse(
       await platform.must("get_orders", { status: ["open"] }, pm.id),
@@ -269,9 +273,11 @@ async function build(file: string, playbookFile: string): Promise<void> {
 }
 
 /** Throws unless the platform gives the scenario's closes for each of its symbols. */
+/** Checks that the platform reads the scenario's bars through `through`, the date it takes as today. */
 async function checkBars(
   platform: PlatformClient,
   scenario: Scenario,
+  through: string,
 ): Promise<void> {
   const pm = fixedSeat("pm");
   for (const [symbol, prices] of Object.entries(scenario.prices)) {
@@ -286,7 +292,7 @@ async function checkBars(
     const wrong = prices.bars.filter(
       (bar) =>
         stored.find((given) => given.date === bar.date)?.close !== bar.close &&
-        bar.date < scenario.meetingDate,
+        bar.date <= through,
     );
     if (wrong.length > 0) {
       throw new Error(
@@ -325,6 +331,9 @@ async function main() {
   log(`Scenario ${scenario.name} (${file}).`);
   const folders = scenarioFolders(scenario, env);
   const research = scenarioResearch(scenario, env);
+  const base = Date.parse(`${values.date ?? scenario.meetingDate}T13:00:00Z`);
+  const from = Date.now();
+  const clock = () => new Date(base + Date.now() - from);
   if (command === "check") {
     makeTeamFolders(
       folders,
@@ -334,24 +343,23 @@ async function main() {
       scenario,
       folders,
       research,
-      platform: new PlatformClient(localBaseUrl(), runnerSecret(env)),
+      platform: new PlatformClient(localBaseUrl(), runnerSecret(env), {
+        clock,
+      }),
       log,
     });
     if (failures > 0) process.exitCode = 1;
     return;
   }
   await runMeetingCli({
-    values: {
-      date: values.date ?? scenario.meetingDate,
-      seat: values.seat,
-      prompt: values.prompt,
-    },
+    values: { seat: values.seat, prompt: values.prompt },
     env,
     folders,
     research,
     web: standInWeb(scenario.articles),
     dryRun: values["dry-run"] === true,
     fetchUniverse: false,
+    clock,
     log,
   });
 }

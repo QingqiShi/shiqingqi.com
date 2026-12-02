@@ -1,14 +1,63 @@
 import { and, desc, eq, gte, inArray, lt, type SQL } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { entryKey, parseEntryKey } from "../desk/entry-key.ts";
-import { fills, journalEntries } from "../fund-schema.ts";
+import { fills, journalEntries, orders } from "../fund-schema.ts";
+import { MARKET_TIME_ZONE } from "../guardrails.ts";
+import { journalText } from "../journal/journal-text.ts";
+import type { ReportLanguage } from "../journal/say-in.ts";
+import { exchangeDate } from "../market/exchange-date.ts";
 import { requireDay } from "../platform-error.ts";
 import type { JournalEntry } from "../types.ts";
 
 /** A line of the trade log; a fill's line carries the commission paid, in USD. */
 export type TradeLogEntry = JournalEntry & { fee: number | null };
 
-/** The trade log, newest first. */
+/**
+ * The line of each live order whose last day has passed by `today`: it
+ * expired unfilled on that day. Nothing writes it; it is read so.
+ */
+async function expiredLines(
+  db: FundDb,
+  today: string,
+  language: ReportLanguage,
+  conditions: { symbol?: string; from?: string; before?: string },
+): Promise<JournalEntry[]> {
+  const text = journalText(language);
+  const where: SQL[] = [
+    eq(orders.status, "open"),
+    lt(orders.validUntil, today),
+  ];
+  if (conditions.symbol !== undefined) {
+    where.push(eq(orders.symbol, conditions.symbol));
+  }
+  if (conditions.from !== undefined) {
+    where.push(gte(orders.validUntil, conditions.from));
+  }
+  if (conditions.before !== undefined) {
+    where.push(lt(orders.validUntil, conditions.before));
+  }
+  const lapsed = await db
+    .select()
+    .from(orders)
+    .where(and(...where));
+  return lapsed.map((order) => ({
+    id: `expired-${order.id}`,
+    meetingId: null,
+    date: order.validUntil,
+    symbol: order.symbol,
+    kind: "expired",
+    summary: text.expired(order),
+    rationale: `**${text.unfilledPlan}**\n\n${order.unfilledPlan}`,
+    orderId: order.id,
+    entryKey: null,
+    createdAt: order.createdAt,
+  }));
+}
+
+/**
+ * The trade log, newest first: what was written, and the expiry of each
+ * live order whose last day has passed by now.
+ */
 export async function getTradeLog(
   db: FundDb,
   {
@@ -16,6 +65,10 @@ export async function getTradeLog(
     from,
     before,
   }: { symbol?: string; from?: string; before?: string } = {},
+  {
+    now = new Date(),
+    language = "zh",
+  }: { now?: Date; language?: ReportLanguage } = {},
 ): Promise<TradeLogEntry[]> {
   const conditions: SQL[] = [];
   if (symbol !== undefined) conditions.push(eq(journalEntries.symbol, symbol));
@@ -25,11 +78,22 @@ export async function getTradeLog(
   if (before !== undefined) {
     conditions.push(lt(journalEntries.date, requireDay(before, "before date")));
   }
-  const entries = await db
+  const written = await db
     .select()
     .from(journalEntries)
     .where(and(...conditions))
     .orderBy(desc(journalEntries.date), desc(journalEntries.createdAt));
+  const derived = await expiredLines(
+    db,
+    exchangeDate(now, MARKET_TIME_ZONE),
+    language,
+    { symbol, from, before },
+  );
+  const entries = [...written, ...derived].sort(
+    (a, b) =>
+      b.date.localeCompare(a.date) ||
+      b.createdAt.getTime() - a.createdAt.getTime(),
+  );
   const fillIds = entries.flatMap((entry) => {
     const ref = entry.entryKey === null ? null : parseEntryKey(entry.entryKey);
     return ref?.kind === "fill" ? [ref.fillId] : [];

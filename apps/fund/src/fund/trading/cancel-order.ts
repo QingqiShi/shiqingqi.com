@@ -2,28 +2,32 @@ import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { journalEntries, orders } from "../fund-schema.ts";
+import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { journalText } from "../journal/journal-text.ts";
 import type { ReportLanguage } from "../journal/say-in.ts";
+import { exchangeDate } from "../market/exchange-date.ts";
 import { lockOpenMeeting } from "../meetings/lock-meeting.ts";
+import { statusNow } from "../orders/status-now.ts";
 import { PlatformError, requireText } from "../platform-error.ts";
 import { requireRole } from "../seats/require-role.ts";
 import type { Order, Seat } from "../types.ts";
 import { lockOrder } from "./lock-order.ts";
 import { seatStatus } from "./seat-status.ts";
 
-function nothingToCancel(order: Order): PlatformError {
+function nothingToCancel(status: Order["status"]): PlatformError {
   return new PlatformError(
     409,
     "not_cancellable",
-    `The order is ${seatStatus(order.status)}, so it is no longer live and nothing needs to be done.`,
+    `The order is ${seatStatus(status)}, so it is no longer live and nothing needs to be done.`,
   );
 }
 
 /**
  * The PM cancels an order, at once. A proposal with no sign-off, of this
- * meeting or an earlier one, is withdrawn. An open order, of this meeting
- * or an earlier one, ends cancelled in this meeting, with its line in the
- * trade log.
+ * session or an earlier one, is withdrawn. An open order, of this session
+ * or an earlier one, ends cancelled in this session, with its line in the
+ * trade log, dated today. An order past its last day has expired and is
+ * not cancelled.
  */
 export async function cancelOrder(
   db: FundDb,
@@ -45,10 +49,12 @@ export async function cancelOrder(
 ): Promise<Order> {
   requireRole(pm, "pm", "cancel an order");
   const why = requireText(reason, "reason for the cancellation");
+  const today = exchangeDate(now, MARKET_TIME_ZONE);
   return runTransaction(db, async (tx) => {
-    const meeting = await lockOpenMeeting(tx, meetingId);
+    await lockOpenMeeting(tx, meetingId);
     const order = await lockOrder(tx, orderId);
-    if (order.status === "proposed") {
+    const status = statusNow(order, today);
+    if (status === "proposed") {
       const [row] = await tx
         .update(orders)
         .set({ status: "withdrawn", resolvedAt: now, statusNote: why })
@@ -56,7 +62,7 @@ export async function cancelOrder(
         .returning();
       return row;
     }
-    if (order.status !== "open") throw nothingToCancel(order);
+    if (status !== "open") throw nothingToCancel(status);
     const [row] = await tx
       .update(orders)
       .set({
@@ -70,7 +76,7 @@ export async function cancelOrder(
       .returning();
     await tx.insert(journalEntries).values({
       meetingId,
-      date: meeting.date,
+      date: today,
       symbol: order.symbol,
       kind: "cancel_order",
       orderId: order.id,

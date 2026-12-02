@@ -7,11 +7,15 @@ import { worktreePort } from "#src/db/dev/open-local-db.ts";
 import { RISK_POLICY_PATH, THESIS_PATH } from "../files/check-file-path.ts";
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { addDays } from "../ledger/add-days.ts";
-import { addSessions } from "../market/add-sessions.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { UNIVERSE } from "../market/universe.ts";
 import { RUNNER_HEADERS } from "../runner/runner-headers.ts";
 import { MAX_ANALYSTS } from "../runner/runner-tool-inputs.ts";
+import {
+  openedSchema,
+  rehearseSessions,
+  type Answer,
+} from "./rehearse-sessions.ts";
 
 const APP_DIR = path.resolve(import.meta.dirname, "../../..");
 const APP_PORT_OFFSET = 500;
@@ -22,10 +26,9 @@ const ROSTER = [
   { id: "risk", role: "risk", name: "Risk officer" },
 ];
 
-interface Answer {
-  status: number;
-  body: unknown;
-}
+const waitingSchema = z.object({
+  orders: z.array(z.object({ id: z.string(), symbol: z.string() })),
+});
 
 const errorSchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
@@ -33,15 +36,20 @@ const errorSchema = z.object({
 
 /**
  * Plays a runner against a running server through the real HTTP interface,
- * with canned text and no model: it opens a meeting, hires an analyst for
+ * with canned text and no model: it starts a session, hires an analyst for
  * the sector of `--symbol`, fills the team with stand-ins to show that a
- * further hire is refused and lets them go, writes files, proposes
- * buys of `--symbol` (AAPL by default), shows each refusal the platform must
- * give, cancels one proposal, and closes with one approved buy of
- * `--quantity` shares (1 by default) and one unsigned order, after it lets
- * the analyst go. An unsigned order of an earlier day still waits at the
- * close, with the new one. It exits with 1 when a refusal does not happen
- * or a valid step fails.
+ * further hire is refused and lets them go (on a full team it shows only
+ * the refusal), writes files, proposes buys of `--symbol` (AAPL by
+ * default), shows each refusal the platform must give, cancels one
+ * proposal, and ends the session with an approved buy of `--quantity`
+ * shares (1 by default), an approved buy whose last day is the session's
+ * date, and one unsigned order, after it lets the analyst go. An unsigned
+ * order of an earlier session still waits at the end, with the new one.
+ * Then it reads the lapsing buy as expired on the next day, begins a second
+ * session later on the same date, cuts it off and carries it on. A session
+ * is dated by the day the platform takes as now: with `--date`, the server
+ * takes every call as made on the morning of that date in New York (a dev
+ * server only), with real time running on; without it, today. It exits with 1 when a refusal does not happen or a valid step fails.
  */
 async function main() {
   const values = readCliOptions({
@@ -69,21 +77,29 @@ async function main() {
   const baseUrl =
     values["base-url"] ??
     `http://localhost:${String(worktreePort(APP_PORT_OFFSET))}`;
-  const date =
-    values.date ??
-    addSessions(addDays(exchangeDate(new Date(), MARKET_TIME_ZONE), -1), 1);
+  const date = values.date ?? exchangeDate(new Date(), MARKET_TIME_ZONE);
   const secret =
     process.env.FUND_RUNNER_SECRET ||
     readNextDevEnv(APP_DIR).FUND_RUNNER_SECRET ||
     localRunnerSecret().secret;
   const failures: string[] = [];
   const session: { meetingId?: string } = {};
+  const startedAt = Date.now();
+  const morning =
+    values.date === undefined ? undefined : Date.parse(`${date}T13:00:00Z`);
+  const clock = () =>
+    morning === undefined
+      ? undefined
+      : new Date(morning + Date.now() - startedAt);
 
   async function call(
     tool: string,
     body: unknown,
     seat: string,
-    { withSecret = secret }: { withSecret?: string } = {},
+    {
+      withSecret = secret,
+      at = clock(),
+    }: { withSecret?: string; at?: Date } = {},
   ): Promise<Answer> {
     const headers: Record<string, string> = {
       Authorization: `Bearer ${withSecret}`,
@@ -93,6 +109,7 @@ async function main() {
     if (session.meetingId) {
       headers[RUNNER_HEADERS.meeting] = session.meetingId;
     }
+    if (at !== undefined) headers[RUNNER_HEADERS.clock] = at.toISOString();
     const response = await fetch(`${baseUrl}/api/runner/${tool}`, {
       method: "POST",
       headers,
@@ -141,50 +158,31 @@ async function main() {
     );
   }
 
-  console.log(`Rehearsal of the meeting of ${date} against ${baseUrl}\n`);
+  console.log(`Rehearsal of a session of ${date} against ${baseUrl}\n`);
 
-  let opened = await call("open_meeting", { date, roster }, "pm");
-  const openError = errorSchema.safeParse(opened.body);
-  if (openError.success && openError.data.error.code === "no_fx_rate") {
-    ok(
-      "refresh_data (the book: the benchmark and GBPUSD)",
-      await call("refresh_data", {}, "pm"),
-    );
-    opened = await call("open_meeting", { date, roster }, "pm");
-  }
+  const opened = await call("open_meeting", { roster }, "pm");
   if (opened.status !== 200) {
     console.log(`FAILED   open_meeting: ${describe(opened)}`);
+    process.exitCode = 1;
+    return;
+  }
+  const started = openedSchema.parse(opened.body);
+  if (started.resumed) {
     console.log(
-      "A closed meeting cannot run again: pass --date with a later date.",
+      `FAILED   open_meeting carried on the session ${started.meeting.key}, which did not end: end it first.`,
     );
     process.exitCode = 1;
     return;
   }
-  const meetingId = z
-    .object({ meeting: z.object({ id: z.string() }) })
-    .parse(opened.body).meeting.id;
+  const meetingId = started.meeting.id;
   session.meetingId = meetingId;
-  console.log(`ok       open_meeting (${meetingId})`);
-  const fetchFailures = z
-    .object({ fetchFailures: z.array(z.object({ note: z.string() })) })
-    .safeParse(opened.body);
-  for (const failure of fetchFailures.data?.fetchFailures ?? []) {
-    console.log(`         ${failure.note}`);
-  }
-  const waitingAtOpen = z
-    .object({
-      waitingOrders: z.array(
-        z.object({
-          id: z.string(),
-          symbol: z.string(),
-          proposedOn: z.string(),
-        }),
-      ),
-    })
-    .parse(opened.body).waitingOrders;
+  console.log(`ok       open_meeting (${started.meeting.key}, ${meetingId})`);
+  const waitingAtOpen = waitingSchema.parse(
+    (await call("get_orders", { status: ["proposed"] }, "pm")).body,
+  ).orders;
   for (const order of waitingAtOpen) {
     console.log(
-      `         still waiting for a sign-off: ${order.symbol} (${order.id}), proposed on ${order.proposedOn}`,
+      `         still waiting for a sign-off: ${order.symbol} (${order.id})`,
     );
   }
 
@@ -197,20 +195,21 @@ async function main() {
     await call("hire_analyst", hire, "risk"),
     "wrong_role",
   );
-  const hired = z
-    .object({ seat: z.object({ id: z.string() }) })
-    .safeParse(ok("hire_analyst", await call("hire_analyst", hire, "pm")));
-  if (!hired.success) {
-    process.exitCode = 1;
-    return;
+  const analystsAtOpen = started.team.filter(
+    (member) => member.role === "analyst",
+  ).length;
+  let analyst: string | undefined;
+  if (analystsAtOpen < MAX_ANALYSTS) {
+    const hired = z
+      .object({ seat: z.object({ id: z.string() }) })
+      .safeParse(ok("hire_analyst", await call("hire_analyst", hire, "pm")));
+    if (!hired.success) {
+      process.exitCode = 1;
+      return;
+    }
+    analyst = hired.data.seat.id;
+    console.log(`         ${hire.name}: ${analyst}`);
   }
-  const analyst = hired.data.seat.id;
-  console.log(`         ${hire.name}: ${analyst}`);
-
-  const analystsAtOpen = z
-    .object({ team: z.array(z.object({ role: z.string() })) })
-    .parse(opened.body)
-    .team.filter((member) => member.role === "analyst").length;
   const standIns: string[] = [];
   for (let n = analystsAtOpen + 2; n <= MAX_ANALYSTS; n += 1) {
     const standIn = z.object({ seat: z.object({ id: z.string() }) }).safeParse(
@@ -273,6 +272,7 @@ async function main() {
       "risk",
     ),
   );
+  const researcher = analyst ?? "pm";
   ok(
     `write_file research/${symbol}.md`,
     await call(
@@ -282,7 +282,7 @@ async function main() {
         content: `# ${symbol}\n\n${MARK} Notes of ${date}.`,
         reason: `${MARK} Research notes.`,
       },
-      analyst,
+      researcher,
     ),
   );
   ok(
@@ -293,7 +293,7 @@ async function main() {
         dueOn: addDays(date, 1),
         body: `${MARK} Check whether the ${symbol} limit was reached.`,
       },
-      analyst,
+      researcher,
     ),
   );
   ok(
@@ -321,12 +321,16 @@ async function main() {
     return;
   }
   const limit = Math.round(close * 0.97 * 100) / 100;
-  const buy = (quantity: number, limitPrice: number) => ({
+  const buy = (
+    quantity: number,
+    limitPrice: number,
+    validUntil = addDays(date, 2),
+  ) => ({
     symbol,
     side: "buy",
     quantity,
     limitPrice,
-    validUntil: addDays(date, 2),
+    validUntil,
     unfilledPlan: `${MARK} Let it lapse and look again.`,
     rationale: `${MARK} A small first position.`,
   });
@@ -408,6 +412,28 @@ async function main() {
     ok("cancel_order of today's proposal", await cancel());
     refused("a second cancel of it", await cancel(), "not_cancellable");
   }
+  const lapsing = z
+    .object({ id: z.string() })
+    .safeParse(
+      ok(
+        "a buy proposal whose last day is today",
+        await call("propose_order", buy(1, limit, date), "pm"),
+      ),
+    );
+  if (lapsing.success) {
+    ok(
+      "the risk officer's sign-off of it",
+      await call(
+        "sign_off",
+        {
+          orderId: lapsing.data.id,
+          verdict: "approve",
+          note: `${MARK} Within the policy.`,
+        },
+        "risk",
+      ),
+    );
+  }
   ok("get_status", await call("get_status", {}, "risk"));
   ok(
     "a second buy proposal, left unsigned",
@@ -417,27 +443,29 @@ async function main() {
       "pm",
     ),
   );
-  ok(
-    "dismiss_analyst",
-    await call(
+  if (analyst !== undefined) {
+    ok(
       "dismiss_analyst",
-      { analyst, reason: `${MARK} The sector is covered elsewhere.` },
-      "pm",
-    ),
-  );
-  refused(
-    "a message to the analyst who was let go",
-    await call(
-      "add_to_record",
-      {
-        kind: "message",
-        toSeats: [analyst],
-        body: `${MARK} One more thing.`,
-      },
-      "pm",
-    ),
-    "seat_dismissed",
-  );
+      await call(
+        "dismiss_analyst",
+        { analyst, reason: `${MARK} The sector is covered elsewhere.` },
+        "pm",
+      ),
+    );
+    refused(
+      "a message to the analyst who was let go",
+      await call(
+        "add_to_record",
+        {
+          kind: "message",
+          toSeats: [analyst],
+          body: `${MARK} One more thing.`,
+        },
+        "pm",
+      ),
+      "seat_dismissed",
+    );
+  }
   const closed = z
     .object({
       live: z.array(z.object({ id: z.string() })),
@@ -456,10 +484,10 @@ async function main() {
         ),
       ),
     );
-  if (closed.success && closed.data.live.length !== 1) {
-    failures.push("one live order");
+  if (closed.success && closed.data.live.length !== 2) {
+    failures.push("two live orders");
     console.log(
-      `FAILED   the day should end with exactly one live order, not ${String(closed.data.live.length)}`,
+      `FAILED   the session should end with exactly two live orders, not ${String(closed.data.live.length)}`,
     );
   }
   if (closed.success) {
@@ -470,7 +498,7 @@ async function main() {
     ) {
       failures.push("the unsigned orders wait");
       console.log(
-        `FAILED   the day should end with ${String(waitingAtOpen.length + 1)} order(s) waiting for a sign-off, the earlier ones among them, not ${String(closed.data.waiting.length)}`,
+        `FAILED   the session should end with ${String(waitingAtOpen.length + 1)} order(s) waiting for a sign-off, the earlier ones among them, not ${String(closed.data.waiting.length)}`,
       );
     } else {
       console.log(
@@ -496,12 +524,36 @@ async function main() {
     .parse(
       (await call("get_orders", { status: ["open"], meetingId }, "pm")).body,
     );
-  console.log("\nLive orders of this meeting:");
+  console.log("\nLive orders of this session:");
   for (const order of live.orders) {
     console.log(
       `  ${order.side} ${String(order.quantity)} ${order.symbol} at $${order.limitPrice.toFixed(2)}, valid until ${order.validUntil}, signed by ${order.signedBy ?? "-"}, estimated commission $${(order.estimatedCommission ?? 0).toFixed(2)}`,
     );
   }
+  console.log("");
+
+  await rehearseSessions({
+    call,
+    ok,
+    failures,
+    session,
+    roster,
+    date,
+    meetingId,
+    lapsingId: lapsing.success ? lapsing.data.id : undefined,
+    laterThatDay:
+      morning === undefined
+        ? undefined
+        : new Date(morning + 3 * 60 * 60 * 1000 + Date.now() - startedAt),
+    nextDay:
+      morning === undefined
+        ? undefined
+        : new Date(
+            Date.parse(`${addDays(date, 1)}T13:00:00Z`) +
+              Date.now() -
+              startedAt,
+          ),
+  });
 
   if (failures.length > 0) {
     console.log(

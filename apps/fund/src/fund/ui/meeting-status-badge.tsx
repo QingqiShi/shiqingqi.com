@@ -4,7 +4,7 @@ import { t } from "@tuja/i18n";
 import { Badge } from "@tuja/ui/components/badge";
 import type { Meeting } from "../types.ts";
 
-/** Where a meeting stands. */
+/** Where a session stands. */
 export function MeetingStatusBadge({ status }: { status: Meeting["status"] }) {
   switch (status) {
     case "open":
@@ -23,12 +23,6 @@ export function MeetingStatusBadge({ status }: { status: Meeting["status"] }) {
       return (
         <Badge size="sm" intent="success">
           {t({ en: "Closed", zh: "已结束" })}
-        </Badge>
-      );
-    case "abandoned":
-      return (
-        <Badge size="sm" intent="neutral">
-          {t({ en: "Not finished", zh: "未开完" })}
         </Badge>
       );
   }

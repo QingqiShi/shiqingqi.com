@@ -1,7 +1,8 @@
 import { inArray } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
-import { fills, meetings, orders } from "../fund-schema.ts";
+import { cancelDates } from "../desk/cancel-dates.ts";
+import { fills, orders } from "../fund-schema.ts";
 import { optionalInstrumentOf } from "../ledger/instrument-of.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import type { Instrument, Order } from "../types.ts";
@@ -15,7 +16,7 @@ export interface FillEdit {
   order: FillFormOrder;
 }
 
-/** The orders of `ids` with the date of the meeting that cancelled each, if one did. */
+/** The orders of `ids` with the date of the PM's cancel of each, if there was one. */
 async function ordersWithCancel(
   db: FundDb,
   ids: readonly string[],
@@ -25,28 +26,13 @@ async function ordersWithCancel(
     .select()
     .from(orders)
     .where(inArray(orders.id, [...ids]));
-  const meetingIds = rows.flatMap((order) =>
-    order.cancelInMeetingId === null ? [] : [order.cancelInMeetingId],
-  );
-  const cancelling =
-    meetingIds.length === 0
-      ? []
-      : await db
-          .select({ id: meetings.id, date: meetings.date })
-          .from(meetings)
-          .where(inArray(meetings.id, meetingIds));
-  const cancelledOnOf = new Map(
-    cancelling.map((meeting) => [meeting.id, meeting.date]),
-  );
+  const cancelledOnOf = await cancelDates(db, rows);
   return new Map(
     rows.map((order) => [
       order.id,
       {
         order,
-        cancelledOn:
-          order.cancelInMeetingId === null
-            ? null
-            : (cancelledOnOf.get(order.cancelInMeetingId) ?? null),
+        cancelledOn: cancelledOnOf.get(order.id) ?? null,
       },
     ]),
   );

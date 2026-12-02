@@ -1,4 +1,4 @@
-import { playbookLine, RESUME_LINE, wrapUpLine } from "../run-meeting.ts";
+import { playbookLine, RESUME_LINE } from "../run-meeting.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import type { SessionCall } from "../team.ts";
 import { writeCommand } from "./call-tool.ts";
@@ -39,18 +39,19 @@ export interface CannedKit {
   /** The seat's turns in this run. */
   turnsOf: (seatId: string) => Received[];
   running: (seatId: string) => boolean;
-  everyFirstTurnStarted: () => boolean;
   until: (holds: () => boolean, what: string) => Promise<void>;
   writeMinutes: (date: string, text?: string) => string;
 }
 
 /**
  * The first day of the canned days in two runs. In the first the chair
- * hires three analysts, and a failure of the program cuts the run off while
- * one of them works and after another has ended its first turn. The second
- * resumes the day: the chair hires the rest, which fills the team, is
- * refused a seventh hire, messages two of its analysts and wraps up twice,
- * and every hire keeps a file in its own folder.
+ * hires three analysts and sends two of them work, and a failure of the
+ * program cuts the run off while one of them works and after the other has
+ * ended its first turn. The second carries the session on: the chair hires
+ * the rest, which fills the team, is refused a seventh hire and sends every
+ * analyst work and drafts the minutes; every hire keeps a file in its own
+ * folder, and the session ends on the minutes the chair writes in its last
+ * turn.
  */
 export function cannedFirstDay({
   folders,
@@ -59,13 +60,14 @@ export function cannedFirstDay({
   now,
   turnsOf,
   running,
-  everyFirstTurnStarted,
   until,
   writeMinutes,
 }: CannedKit) {
   const date = dates[0];
   const firstEnded = (seatId: string) =>
     turnsOf(seatId).some((turn) => turn.end !== undefined);
+  const send = (tool: CannedTool, to: string, message: string) =>
+    tool("send_message", { to: [to], message });
 
   /** The chair's turn of the first day, or undefined when it has none for the prompt. */
   async function chair(
@@ -73,12 +75,16 @@ export function cannedFirstDay({
     tool: CannedTool,
   ): Promise<string | undefined> {
     const { run } = now();
-    const wrapUp = prompt.endsWith(wrapUpLine(folders.files, date));
-    const opening = prompt.includes(playbookLine(folders.files)) && !wrapUp;
+    const opening = prompt.includes(playbookLine(folders.files));
     if (run === RUN.day1Cut && opening) {
       answers.set("pm-d1-opening", prompt);
-      await until(everyFirstTurnStarted, "every first turn of the day");
       await cannedStaffing.hire(tool, answers, BEFORE_CUT);
+      await send(
+        tool,
+        ideaAnalyst.id,
+        "[msg-pm-tech-d1a] Start on your sector.",
+      );
+      await send(tool, otherAnalyst.id, "[msg-pm-health-d1] Start on yours.");
       await until(() => false, "the stop of the run");
     }
     if (run !== RUN.day1Resume) return undefined;
@@ -96,19 +102,23 @@ export function cannedFirstDay({
           brief: industrials.brief,
         }),
       );
-      await tool("send_message", {
-        to: [ideaAnalyst.id],
-        message: "[msg-pm-tech-d1] What did you find this morning?",
-      });
-      answers.set("pm-sent-tech-d1-at", String(Date.now()));
-      await until(
-        () => HIRES.every((seat) => turnsOf(seat.id).length > 0),
-        "every hire's turn in this run",
+      await send(
+        tool,
+        ideaAnalyst.id,
+        "[msg-pm-tech-d1] What did you find this morning?",
       );
-      await tool("send_message", {
-        to: [consumer.id],
-        message: "[msg-pm-cons-d1] Any change in the consumer names?",
-      });
+      await send(
+        tool,
+        consumer.id,
+        "[msg-pm-cons-d1] Any change in the consumer names?",
+      );
+      await send(
+        tool,
+        againstAnalyst.id,
+        "[msg-pm-fin-d1] Start on the banks.",
+      );
+      await send(tool, reminded.id, "[msg-pm-energy] Look at the refiners.");
+      await send(tool, leaver.id, "[msg-pm-util-d1] Start on the utilities.");
       await tool("set_reminder", {
         seat: reminded.id,
         dueOn: dates[1],
@@ -120,24 +130,13 @@ export function cannedFirstDay({
         body: leaverReminder,
       });
       await tool("bash", {
-        command: writeMinutes(date, "[canned] minutes written too early"),
+        command: writeMinutes(date, "[canned] a draft of the minutes"),
       });
-      return "[note-pm-d1-1] One question out.";
+      return "[note-pm-d1-1] Everyone has work.";
     }
     if (prompt.includes("[msg-cons-pm]")) {
-      return "[note-pm-d1-mail] Noted.";
-    }
-    if (wrapUp && !answers.has("d1-wrap-1")) {
-      answers.set("d1-wrap-1", prompt);
-      await tool("send_message", {
-        to: [reminded.id],
-        message: "[msg-pm-energy] One more thing: the refiners.",
-      });
-      return "[note-pm-d1-2] Energy has one more question.";
-    }
-    if (wrapUp) {
       await tool("bash", { command: writeMinutes(date) });
-      return "[note-pm-d1-3] The minutes are written.";
+      return "[note-pm-d1-mail] Noted; the minutes are written.";
     }
     return undefined;
   }
@@ -147,7 +146,6 @@ export function cannedFirstDay({
     call: SessionCall,
     turn: Received,
     tool: CannedTool,
-    first: boolean,
   ): Promise<string> {
     const id = call.seat.id;
     const seen = (mark: string) => textOf(turn).includes(mark);
@@ -156,20 +154,25 @@ export function cannedFirstDay({
         command: writeCommand(firstDayFile, firstDayText(call.seat)),
       });
     if (now().run === RUN.day1Cut) {
-      if (id === otherAnalyst.id) {
-        await until(() => false, "the stop of the run");
+      if (id === ideaAnalyst.id && seen("[msg-pm-tech-d1a]")) {
+        await keep();
+        return "[note-tech-d1a] Started on technology.";
       }
-      if (id === againstAnalyst.id) {
+      if (id === otherAnalyst.id && seen("[msg-pm-health-d1]")) {
         await until(
           () =>
             answers.has(`hired-${againstAnalyst.id}-at`) &&
-            firstEnded(ideaAnalyst.id) &&
-            running(otherAnalyst.id),
-          "the first hires, one of them at work",
+            firstEnded(ideaAnalyst.id),
+          "the first hires, and the technology analyst's first turn ended",
         );
         throw new CannedStop("stopped after the first hires");
       }
-      return "";
+      throw new Error(`No canned turn for ${id} in the first run.`);
+    }
+    if (id === otherAnalyst.id && seen("[msg-pm-health-d1]")) {
+      answers.set("health-d1-resume", call.prompt);
+      await keep();
+      return "[note-health-d1] Started on health care.";
     }
     if (id === ideaAnalyst.id && seen("[msg-pm-tech-d1]")) {
       answers.set("tech-d1-resume", call.prompt);
@@ -179,27 +182,24 @@ export function cannedFirstDay({
     if (id === consumer.id && seen("[msg-pm-cons-d1]")) {
       await until(() => !running(pm.id), "the chair's turn ends");
       await keep();
-      await tool("send_message", {
-        to: [pm.id],
-        message: "[msg-cons-pm] No change.",
-      });
+      await send(tool, pm.id, "[msg-cons-pm] No change.");
       return "[note-cons-d1] No change.";
     }
+    if (id === againstAnalyst.id && seen("[msg-pm-fin-d1]")) {
+      await keep();
+      return "[note-fin-d1] Started on the banks.";
+    }
     if (id === reminded.id && seen("[msg-pm-energy]")) {
+      await keep();
       return "[note-energy-d1] The refiners look fine.";
     }
-    if (id === leaver.id && first) {
+    if (id === leaver.id && seen("[msg-pm-util-d1]")) {
       answers.set("leaver-d1-first", call.prompt);
       await tool("bash", { command: writeCommand(leaverFile, leaverText) });
       await keep();
       return "[note-util-d1] My notes are in my folder.";
     }
-    // The consumer analyst calls nothing in its first turn, so that the
-    // chair's message reaches it in a new turn.
-    if (first && id !== consumer.id && HIRES.some((hire) => hire.id === id)) {
-      await keep();
-    }
-    return "";
+    throw new Error(`No canned turn for ${id} on the first day.`);
   }
 
   return { chair, seat };

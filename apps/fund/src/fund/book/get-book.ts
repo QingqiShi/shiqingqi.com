@@ -1,5 +1,5 @@
 import type { FundDb } from "#src/db/types.ts";
-import { BENCHMARK_SYMBOL, GUARDRAILS } from "../guardrails.ts";
+import { GUARDRAILS } from "../guardrails.ts";
 import { DEPOSIT_KEY } from "../ledger/book-starting-deposit.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
@@ -9,6 +9,7 @@ import { navSeries, type NavPoint } from "../ledger/nav-series.ts";
 import { priceWindowStart } from "../ledger/price-window-start.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { valueAtPrices } from "../ledger/value-at-prices.ts";
+import { valuedSymbols } from "../ledger/valued-symbols.ts";
 import type { WaitingDividend } from "../ledger/waiting-dividends.ts";
 import type { WaitingSplit } from "../ledger/waiting-splits.ts";
 import { getBars } from "../market/get-bars.ts";
@@ -78,19 +79,28 @@ export interface SeatBook {
   history?: NavPoint[];
 }
 
-/** The book as the seats see it, in USD: what the fund holds at the open of `date`. */
+/**
+ * The book as the seats see it, in USD: what the fund holds at the open of
+ * `date`, valued at the closes before it; with `asOf`, what it holds at the
+ * end of that day instead (the book as of now is `asOf` today with `date`
+ * tomorrow, as the site shows it).
+ */
 export async function getBook(
   db: FundDb,
-  { date, history = false }: { date: string; history?: boolean },
+  {
+    date,
+    asOf = date,
+    history = false,
+  }: { date: string; asOf?: string; history?: boolean },
 ): Promise<SeatBook> {
   const ledger = await loadLedger(db);
   const { splits, spinOffs, cashEntries: cashRows } = ledger;
   const instruments = await getInstruments(db);
-  const waitingSplits = await loadWaitingSplits(db, { asOf: date });
+  const waitingSplits = await loadWaitingSplits(db, { asOf });
   const deposit = cashRows.find((entry) => entry.dedupeKey === DEPOSIT_KEY);
   const startedOn = deposit?.date ?? null;
-  const portfolio = derivePortfolio({ ...ledger, asOf: date });
-  const bars = await getBars(db, [...ledger.heldSymbols, BENCHMARK_SYMBOL], {
+  const portfolio = derivePortfolio({ ...ledger, asOf });
+  const bars = await getBars(db, valuedSymbols(ledger), {
     before: date,
     ...(startedOn === null || !history
       ? { sessions: 1 }
@@ -105,7 +115,7 @@ export async function getBook(
     { confirmed: splits, waiting: waitingSplits },
   );
   const bySymbol = new Map(instruments.map((i) => [i.symbol, i]));
-  const expected = await loadWaitingDividends(db, { asOf: date });
+  const expected = await loadWaitingDividends(db, { asOf });
   const points =
     history && startedOn !== null
       ? navSeries({

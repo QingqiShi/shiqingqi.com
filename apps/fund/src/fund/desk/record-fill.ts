@@ -1,7 +1,7 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { and, eq, gte, inArray } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { fills, journalEntries, meetings, orders } from "../fund-schema.ts";
+import { fills, journalEntries, orders } from "../fund-schema.ts";
 import { GUARDRAILS, MARKET_TIME_ZONE } from "../guardrails.ts";
 import { journalText } from "../journal/journal-text.ts";
 import type { ReportLanguage } from "../journal/say-in.ts";
@@ -13,6 +13,7 @@ import { lockBook } from "../ledger/lock-book.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { formatPrice, formatUsd } from "../orders/format-price.ts";
 import type { Order } from "../types.ts";
+import { cancelDates } from "./cancel-dates.ts";
 import { DeskError } from "./desk-error.ts";
 import { deskText, NO_SUCH_ORDER, orderNotOpen } from "./desk-text.ts";
 import { entryKey } from "./entry-key.ts";
@@ -194,23 +195,12 @@ export async function checkFill(
   }
 }
 
-/**
- * The date of the meeting that cancelled the order; null when none did. The
- * order may still have been working at the broker on that day, so its last
- * possible fill is on that date.
- */
+/** The date of the PM's cancel of the order (`cancelDates`); null when no one cancelled it. */
 export async function cancelDate(
   tx: FundDb,
-  order: Pick<Order, "cancelInMeetingId">,
+  order: Pick<Order, "id" | "cancelInMeetingId">,
 ): Promise<string | null> {
-  if (order.cancelInMeetingId === null) return null;
-  const meeting = (
-    await tx
-      .select({ date: meetings.date })
-      .from(meetings)
-      .where(eq(meetings.id, order.cancelInMeetingId))
-  ).at(0);
-  return meeting?.date ?? null;
+  return (await cancelDates(tx, [order])).get(order.id) ?? null;
 }
 
 /** What the order says after a fill of `quantity`: a note when only a part filled. */

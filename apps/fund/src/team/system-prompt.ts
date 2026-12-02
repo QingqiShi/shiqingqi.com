@@ -30,7 +30,7 @@ function introduction(seat: TeamSeat): string {
 /** How this fund differs from the fund that a seat would assume. */
 const HOW_THE_FUND_RUNS = [
   "The fund is staffed like a hedge fund: a portfolio manager, an independent risk officer and the analysts the portfolio manager hires. There is no one else: the team handles whatever comes up.",
-  "Analysts work only on what the portfolio manager assigns them. The day is over once the portfolio manager has filed the day's minutes and no work is outstanding.",
+  "Analysts work only on what the portfolio manager assigns them.",
   "Everyone works at the same time, and a message reaches a colleague as soon as it's sent. When you've nothing to do until someone gets back to you, stop there: their message brings you back.",
   "Every order needs the risk officer's sign-off; an order goes to the market as soon as the risk officer approves it, for that day's trading session. The team is not at work during market hours, so it only finds out what filled on the next trading day.",
   "Everything else about how the team works is set by the portfolio manager in the playbook, within the mandate.",
