@@ -22,6 +22,7 @@ import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
 import { MeetingOrderList } from "#src/fund/ui/meeting-order-list.tsx";
 import { MeetingStatusBadge } from "#src/fund/ui/meeting-status-badge.tsx";
 import { RecordList } from "#src/fund/ui/record-list.tsx";
+import { displayTime, sessionDate } from "#src/fund/ui/session-label.ts";
 import { loadMeeting } from "#src/fund/views/load-meeting.ts";
 import { loadSeatNames } from "#src/fund/views/load-seat-names.ts";
 
@@ -29,7 +30,7 @@ export async function generateMetadata(props: {
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   validateLocale((await props.params).locale);
-  return { title: t({ en: "Meeting", zh: "会议" }) };
+  return { title: t({ en: "Session", zh: "工作记录" }) };
 }
 
 export default async function Page({
@@ -49,7 +50,8 @@ export default async function Page({
   ]);
   if (view === null) notFound();
   const { meeting } = view;
-  const date = displayDate(meeting.date, locale, "long");
+  const date = displayDate(sessionDate(meeting), locale, "long");
+  const began = displayTime(meeting.openedAt, locale);
 
   return (
     <NavigationStack
@@ -63,15 +65,16 @@ export default async function Page({
       <PageHeader
         size="sm"
         eyebrow={<MeetingStatusBadge status={meeting.status} />}
-        title={t({ en: "Meeting for {date}", zh: "{date}的会议" }).replace(
-          "{date}",
-          date,
-        )}
+        title={date}
+        description={t({
+          en: "Began {when}, New York time",
+          zh: "美东时间 {when} 开始",
+        }).replace("{when}", began)}
       />
       {meeting.status === "interrupted" ? (
         <Callout
           intent="warning"
-          title={t({ en: "The meeting was cut off", zh: "会议中断了" })}
+          title={t({ en: "The session was cut off", zh: "这次工作中断了" })}
         >
           <div css={stack.item}>
             {view.interruptNote === null ? null : (
@@ -79,36 +82,29 @@ export default async function Page({
             )}
             <Text as="p" look="bodySmall" measure="none">
               {t({
-                en: "The orders the risk officer approved are live; the proposals with no sign-off wait for the risk officer.",
-                zh: "风控已批准的订单已经生效；没有签字的提议继续等风控签字。",
+                en: "The orders the risk officer approved are live; the proposals with no sign-off wait for the risk officer. A start by hand carries this session on, and the daily start begins a new one.",
+                zh: "风控已批准的订单已经生效；没有签字的提议继续等风控签字。手动开工会接着这次继续，每天的定时开工则开始新的一次。",
               })}
             </Text>
           </div>
         </Callout>
-      ) : meeting.status === "abandoned" ? (
-        <Callout intent="neutral">
-          {t({
-            en: "The meeting did not finish before the next one opened. The orders the risk officer had approved stayed live; the proposals with no sign-off still wait for the risk officer.",
-            zh: "这次会议在下一次会议开始前没有开完。风控已批准的订单仍然有效；没有签字的提议继续等风控签字。",
-          })}
-        </Callout>
       ) : meeting.status === "open" ? (
         <Callout intent="info">
           {t({
-            en: "The meeting is in progress. An order goes live as soon as the risk officer approves it.",
-            zh: "会议正在进行。订单一经风控批准就生效。",
+            en: "The team is at work. An order goes live as soon as the risk officer approves it.",
+            zh: "团队正在工作。订单一经风控批准就生效。",
           })}
         </Callout>
       ) : meeting.minutes === null ? (
         <Callout intent="neutral">
           {view.pmCouldNotWork
             ? t({
-                en: "The portfolio manager could not work that day, so there are no minutes.",
-                zh: "基金经理当天没能工作，所以没有会议纪要。",
+                en: "The portfolio manager could not work in this session, so there are no minutes.",
+                zh: "基金经理这次没能工作，所以没有会议纪要。",
               })
             : t({
-                en: "The portfolio manager wrote no minutes on this day.",
-                zh: "这一天基金经理没有写会议纪要。",
+                en: "The portfolio manager wrote no minutes for this session.",
+                zh: "这次工作基金经理没有写会议纪要。",
               })}
         </Callout>
       ) : (
@@ -117,8 +113,8 @@ export default async function Page({
           look="heading"
           title={t({ en: "Minutes", zh: "会议纪要" })}
           description={t({
-            en: "What the portfolio manager wrote when the meeting closed.",
-            zh: "会议结束时基金经理写下的纪要。",
+            en: "What the portfolio manager wrote at the end of the session.",
+            zh: "这次工作结束时基金经理写下的纪要。",
           })}
         >
           <Card>
@@ -140,8 +136,8 @@ export default async function Page({
             icon={<ReceiptIcon weight="bold" />}
             title={t({ en: "No orders", zh: "没有订单" })}
             description={t({
-              en: "The meeting proposed no order.",
-              zh: "这次会议没有提议订单。",
+              en: "No order was proposed in this session.",
+              zh: "这次工作没有提议订单。",
             })}
           />
         ) : (
@@ -153,7 +149,7 @@ export default async function Page({
           level={3}
           title={t({
             en: "Earlier orders it cancelled",
-            zh: "这次会议撤掉的旧订单",
+            zh: "这次工作撤掉的旧订单",
           })}
         >
           <MeetingOrderList orders={view.cancelled} seatNames={seatNames} />
@@ -164,8 +160,8 @@ export default async function Page({
         look="heading"
         title={t({ en: "Record", zh: "发言记录" })}
         description={t({
-          en: "Every message, work note and raised hand of the day, and everything said at the meeting, in order. Nothing is ever removed.",
-          zh: "当天的每条消息、工作小结和举手，以及会上说的每一句话，按顺序记录，从不删改。",
+          en: "Every message, work note and raised hand of the session, and everything said at its meetings, in order. Nothing is ever removed.",
+          zh: "这次工作的每条消息、工作小结和举手，以及会上说的每一句话，按顺序记录，从不删改。",
         })}
       >
         {view.record.length === 0 ? (

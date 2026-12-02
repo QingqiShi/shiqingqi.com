@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getBook } from "../book/get-book.ts";
 import {
@@ -23,6 +23,7 @@ import { checkOrder } from "../orders/check-order.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { PM, readyFund, RISK, ROSTER } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
+import { setNewYorkClock } from "../testing/set-new-york-clock.ts";
 import { proposeOrder } from "../trading/propose-order.ts";
 import { signOff } from "../trading/sign-off.ts";
 import { loadDesk } from "../views/load-desk.ts";
@@ -106,6 +107,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   await db.close();
 });
 
@@ -381,9 +383,9 @@ describe("a spin-off of a stock held in two lots", () => {
         },
       }),
     );
+    setNewYorkClock("2026-07-06");
     const meeting = (
       await openMeeting(db, {
-        date: "2026-07-06",
         roster: ROSTER,
         provider: fakeMarketProvider(),
       })
@@ -473,9 +475,9 @@ it("lets the fund buy more of a new company that is in the universe", async () =
   expect(
     await db.select().from(instruments).where(eq(instruments.symbol, "SNDK")),
   ).toMatchObject([{ active: true, sector: "Information Technology" }]);
+  setNewYorkClock("2026-06-29");
   const meeting = (
     await openMeeting(db, {
-      date: "2026-06-29",
       roster: ROSTER,
       provider: fakeMarketProvider(),
     })

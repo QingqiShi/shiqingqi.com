@@ -33,22 +33,26 @@ export default async function Page({ params }: PageProps) {
         size="sm"
         title={t({ en: "Journal", zh: "日志" })}
         description={t({
-          en: "Every meeting with what was said in it, and the log of every order and what happened to it.",
-          zh: "每次会议和会上说的话，以及每笔订单和它的结果。",
+          en: "Every session of the team with what was said in it, and the log of every order and what happened to it.",
+          zh: "团队的每次工作和其中说的话，以及每笔订单和它的结果。",
         })}
       />
       <Section
         level={2}
         look="heading"
-        title={t({ en: "Meetings", zh: "会议" })}
+        title={t({ en: "Sessions", zh: "工作记录" })}
+        description={t({
+          en: "Newest first, each with the New York time it began.",
+          zh: "最新的在前，时间为开始时的美东时间。",
+        })}
       >
         {journal.meetings.length === 0 ? (
           <EmptyState
             icon={<NotebookIcon weight="bold" />}
-            title={t({ en: "No meetings yet", zh: "还没有开过会" })}
+            title={t({ en: "No sessions yet", zh: "还没有开过工" })}
             description={t({
-              en: "The team meets on your computer. This tab keeps the minutes of each meeting and everything said at it.",
-              zh: "团队在你的电脑上开会。每次会议的会议纪要和完整的发言记录都会留在这里。",
+              en: "The team works on your computer. This tab keeps the minutes of each session and everything said in it.",
+              zh: "团队在你的电脑上工作。每次工作的会议纪要和完整的发言记录都会留在这里。",
             })}
           />
         ) : (

@@ -29,6 +29,7 @@ import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
 import { MeetingOrderList } from "#src/fund/ui/meeting-order-list.tsx";
 import { OrderTicket } from "#src/fund/ui/order-ticket.tsx";
 import { PendingOrderCard } from "#src/fund/ui/pending-order-card.tsx";
+import { sessionLabel } from "#src/fund/ui/session-label.ts";
 import { SignOutButton } from "#src/fund/ui/sign-out-button.tsx";
 import { SplitCard } from "#src/fund/ui/split-card.tsx";
 import { loadDesk, type DeskView } from "#src/fund/views/load-desk.ts";
@@ -46,7 +47,7 @@ function LatestMeeting({
   meeting: NonNullable<DeskView["latestMeeting"]>;
   locale: SupportedLocale;
 }) {
-  const date = displayDate(meeting.date, locale, "weekday");
+  const when = sessionLabel(meeting, locale);
   const meetingLink = (
     <Button
       href={getLocalePath(`/journal/${meeting.id}`, locale)}
@@ -64,9 +65,9 @@ function LatestMeeting({
         <Callout
           intent="info"
           title={t({
-            en: "The meeting for {date} is in progress",
-            zh: "{date}的会议正在进行",
-          }).replace("{date}", date)}
+            en: "The team is at work, since {when}",
+            zh: "团队正在工作，从 {when} 开始",
+          }).replace("{when}", when)}
           action={meetingLink}
         >
           <div css={stack.item}>
@@ -97,9 +98,9 @@ function LatestMeeting({
         <Callout
           intent="warning"
           title={t({
-            en: "The meeting for {date} was cut off",
-            zh: "{date}的会议中断了",
-          }).replace("{date}", date)}
+            en: "The session that began {when} was cut off",
+            zh: "{when} 开始的工作中断了",
+          }).replace("{when}", when)}
           action={meetingLink}
         >
           <div css={stack.item}>
@@ -108,32 +109,11 @@ function LatestMeeting({
             )}
             <Text as="p" look="bodySmall" measure="none">
               {t({
-                en: "The orders the risk officer approved before the cut are live, and are listed under Orders to place. The meeting can carry on later the same day, and the portfolio manager can still cancel an approved order later.",
-                zh: "中断前风控已批准的订单已经生效，列在“要下的订单”里。同一天之内可以接着开；之后基金经理仍可以撤掉已批准的订单。",
+                en: "The orders the risk officer approved before the cut are live, and are listed under Orders to place. A start by hand carries this session on, and the daily start begins a new one; the portfolio manager can still cancel an approved order later.",
+                zh: "中断前风控已批准的订单已经生效，列在“要下的订单”里。手动开工会接着这次继续，每天的定时开工则开始新的一次；之后基金经理仍可以撤掉已批准的订单。",
               })}
             </Text>
           </div>
-        </Callout>
-      );
-    case "abandoned":
-      return (
-        <Callout
-          intent="neutral"
-          title={t({
-            en: "The meeting for {date} did not finish",
-            zh: "{date}的会议没有开完",
-          }).replace("{date}", date)}
-          action={meetingLink}
-        >
-          {meeting.approved === 0
-            ? t({
-                en: "It placed no order.",
-                zh: "这次会议没有下单。",
-              })
-            : t({
-                en: "The orders the risk officer had approved stayed live; the proposals with no sign-off still wait for the risk officer.",
-                zh: "风控已批准的订单仍然有效；没有签字的提议继续等风控签字。",
-              })}
         </Callout>
       );
     case "closed":
@@ -142,20 +122,20 @@ function LatestMeeting({
           <div css={stack.item}>
             <Text as="p" look="caption" tone="muted">
               {t({
-                en: "What the team decided for {date}",
-                zh: "团队为{date}做的决定",
-              }).replace("{date}", date)}
+                en: "What the team decided in the session that began {when}",
+                zh: "团队在 {when} 开始的工作里做的决定",
+              }).replace("{when}", when)}
             </Text>
             {meeting.minutes === null ? (
               <Text as="p" look="bodySmall" tone="muted">
                 {meeting.unsolved.some((seat) => seat.role === "pm")
                   ? t({
-                      en: "The portfolio manager could not work that day, so there are no minutes.",
-                      zh: "基金经理当天没能工作，所以没有会议纪要。",
+                      en: "The portfolio manager could not work in this session, so there are no minutes.",
+                      zh: "基金经理这次没能工作，所以没有会议纪要。",
                     })
                   : t({
-                      en: "The portfolio manager wrote no minutes on this day.",
-                      zh: "这一天基金经理没有写会议纪要。",
+                      en: "The portfolio manager wrote no minutes for this session.",
+                      zh: "这次工作基金经理没有写会议纪要。",
                     })}
               </Text>
             ) : (
@@ -219,18 +199,17 @@ function UnsolvedSeats({
   locale: SupportedLocale;
 }) {
   if (meeting.unsolved.length === 0) return null;
-  const date = displayDate(meeting.date, locale, "weekday");
   const downLine = t({
-    en: "{name} could not work that day: {reason}",
-    zh: "{name} 当天没能工作：{reason}",
+    en: "{name} could not work in it: {reason}",
+    zh: "{name} 这次没能工作：{reason}",
   });
   return (
     <Callout
       intent="warning"
       title={t({
-        en: "Not all of the team could work on {date}",
-        zh: "{date}有团队成员没能工作",
-      }).replace("{date}", date)}
+        en: "Not all of the team could work in the session that began {when}",
+        zh: "{when} 开始的工作里有团队成员没能工作",
+      }).replace("{when}", sessionLabel(meeting, locale))}
     >
       <div css={stack.item}>
         {meeting.unsolved.map(({ seatId, reason }, index) => (
@@ -277,18 +256,18 @@ export default async function Page({ params }: PageProps) {
         <Section
           level={2}
           look="heading"
-          title={t({ en: "Latest meeting", zh: "最近的会议" })}
+          title={t({ en: "Latest session", zh: "最近一次工作" })}
         >
           {latestMeeting === null ? (
             <EmptyState
               icon={<CalendarBlankIcon weight="bold" />}
               title={t({
-                en: "The team has not met yet",
-                zh: "团队还没有开过会",
+                en: "The team has not started yet",
+                zh: "团队还没有开过工",
               })}
               description={t({
-                en: "The meeting runs on your computer; this site does not start it. The first meeting puts the {amount} in, converted to USD that day. Then the Desk shows the team's decisions, the orders to place and the minutes.",
-                zh: "会议在你的电脑上进行，网站不会启动会议。第一次会议会存入 {amount}，按当天汇率换成美元。之后团队的决定、要下的订单和会议纪要都会显示在这里。",
+                en: "The team works on your computer; this site does not start it. Its first session puts the {amount} in, converted to USD that day. Then the Desk shows the team's decisions, the orders to place and the minutes.",
+                zh: "团队在你的电脑上工作，网站不会让它开工。第一次开工会存入 {amount}，按当天汇率换成美元。之后团队的决定、要下的订单和会议纪要都会显示在这里。",
               }).replace(
                 "{amount}",
                 `£${GUARDRAILS.startingCapitalGbp.toLocaleString("en-GB")}`,
@@ -296,7 +275,9 @@ export default async function Page({ params }: PageProps) {
             />
           ) : (
             <div css={stack.item}>
-              {latestMeeting.date < state.today && isSession(state.today) ? (
+              {!latestMeeting.workedToday &&
+              latestMeeting.status !== "open" &&
+              isSession(state.today) ? (
                 <Callout
                   intent="neutral"
                   title={t({
@@ -398,17 +379,14 @@ export default async function Page({ params }: PageProps) {
             title={t({ en: "Orders to place", zh: "要下的订单" })}
             description={(placingMeeting.status === "closed"
               ? t({
-                  en: "From the meeting for {date}. Place each as a limit order with your broker, for exactly the shares and the limit shown.",
-                  zh: "来自{date}的会议。请在券商处按所列股数和限价，把每笔下成限价单。",
+                  en: "From the meeting that began {date}. Place each as a limit order with your broker, for exactly the shares and the limit shown.",
+                  zh: "来自 {date} 开始的会议。请在券商处按所列股数和限价，把每笔下成限价单。",
                 })
               : t({
-                  en: "From the meeting for {date}, which has not ended. Each order is live from the risk officer's approval: place it as a limit order with your broker, for exactly the shares and the limit shown. The portfolio manager can still cancel one later, and more can come.",
-                  zh: "来自{date}的会议，会议还没有结束。每笔订单在风控批准时生效：请在券商处按所列股数和限价下成限价单。之后基金经理仍可以撤单，也可能还有新的订单。",
+                  en: "From the meeting that began {date}, which has not ended. Each order is live from the risk officer's approval: place it as a limit order with your broker, for exactly the shares and the limit shown. The portfolio manager can still cancel one later, and more can come.",
+                  zh: "来自 {date} 开始的会议，会议还没有结束。每笔订单在风控批准时生效：请在券商处按所列股数和限价下成限价单。之后基金经理仍可以撤单，也可能还有新的订单。",
                 })
-            ).replace(
-              "{date}",
-              displayDate(placingMeeting.date, locale, "weekday"),
-            )}
+            ).replace("{date}", sessionLabel(placingMeeting, locale))}
           >
             {desk.tickets.length === 0 ? (
               placingMeeting.status === "closed" ? (

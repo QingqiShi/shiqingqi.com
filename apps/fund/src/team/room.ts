@@ -112,7 +112,7 @@ export interface RoomHost {
   dropDue: (seatId: string, due: Due) => void;
   event: Timeline["event"];
   nameOf: (seatId: string) => string;
-  /** The path of today's record file, as the seats see it. */
+  /** The path of this session's record file, as the seats see it. */
   recordFile: () => string;
 }
 

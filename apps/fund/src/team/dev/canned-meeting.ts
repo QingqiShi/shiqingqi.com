@@ -14,14 +14,12 @@ import {
   runnerSecret,
 } from "../platform-client.ts";
 import { Records } from "../records.ts";
-import { NO_MEETING } from "../room.ts";
 import { FIXED_SEATS, Roster } from "../roster.ts";
 import { resetSandbox, runInSandbox } from "../run-in-sandbox.ts";
-import { longDate, runMeeting, setBackLine } from "../run-meeting.ts";
+import { runMeeting, setBackLine, wrapUpLine } from "../run-meeting.ts";
 import { readOwnFiles } from "../sandboxed-folder.ts";
 import { makeTeamFolders, teamFolders } from "../team-folders.ts";
 import { Team } from "../team.ts";
-import { MEANWHILE } from "../turn-messages.ts";
 import { UsageReport } from "../usage-report.ts";
 import { bashIn, writeCommand } from "./call-tool.ts";
 import {
@@ -50,6 +48,7 @@ import {
 import { checkFirstDay } from "./check-first-day.ts";
 import { checkLateFill } from "./check-late-fill.ts";
 import { checkMeetings } from "./check-meetings.ts";
+import { checkMessages, shownTwice } from "./check-messages.ts";
 import { checkOperations, operationsRuns } from "./check-operations.ts";
 import { checkPlaybook } from "./check-playbook.ts";
 import {
@@ -58,13 +57,12 @@ import {
   dismissed,
   filesSchema,
   hired,
-  overlap,
   turnsOf,
   hand,
   handDown,
-  idleNotes,
   message,
   note,
+  opensRun,
   said,
   type Expected,
   type Received,
@@ -72,7 +70,7 @@ import {
 import { checkSetBack } from "./check-set-back.ts";
 import { checkStaffing } from "./check-staffing.ts";
 import { checkTimeline } from "./check-timeline.ts";
-import { Checks, count, labelled } from "./checks.ts";
+import { Checks, labelled } from "./checks.ts";
 import { ownerSetsBack } from "./owner-sets-back.ts";
 import { putCannedPlaybook } from "./put-local-playbook.ts";
 import { toolProblems } from "./tool-problems.ts";
@@ -87,16 +85,18 @@ const minutesListSchema = z.object({
  * Plays three trading days with canned seats and no model, through the
  * real `Team`, the sandbox, the sync of versions and `records/`. The seats
  * work at the same time, so the checks look at what overlaps and what
- * caused what, never at one order of the whole day. The first day takes
- * two runs: a failure of the program cuts off the first after the chair
- * has hired three analysts, and the second resumes it in a new process,
- * hires the rest and closes after two turns to wrap up (minutes written
- * too early, then more work);
- * the second with no minutes, because the chair writes no minutes file
- * in its turn to wrap up; the third takes two runs: the first is cut off by
- * an error while the seats work by message, the second resumes it, holds
- * two meetings with the sign-off on both routes, and closes on the minutes
- * the chair wrote in its last turn. `--slow` gives every tool call and
+ * caused what, never at one order of the whole day. Each day is one
+ * session, which only the chair starts; every other seat starts when
+ * something arrives for it. The first day takes two runs: a failure of
+ * the program cuts off the first after the chair has hired three
+ * analysts, and the second carries the session on in a new process, hires
+ * the rest and ends on the chair's minutes; the second ends with no
+ * minutes, after the chair is reminded once; the third takes two runs:
+ * the first is cut off by an error while the seats work by message, the
+ * second carries it on, holds two meetings with the sign-off on both
+ * routes, and ends on the minutes the chair wrote in its last turn. The
+ * platform takes each run as working on the morning of its date in New
+ * York. `--slow` gives every tool call and
  * closing text seconds, as a person's would, for a replay of the timeline.
  */
 async function main() {
@@ -112,7 +112,13 @@ async function main() {
     folders,
     FIXED_SEATS.map((seat) => seat.id),
   );
-  const platform = new PlatformClient(localBaseUrl(), runnerSecret(env));
+  // The platform takes each canned run as working on the morning of its
+  // date in New York, and the clock runs on at the pace of real time.
+  const clock = { base: 0, from: Date.now() };
+  const clockNow = () => new Date(clock.base + Date.now() - clock.from);
+  const platform = new PlatformClient(localBaseUrl(), runnerSecret(env), {
+    clock: clockNow,
+  });
   const log = (line: string) => {
     console.log(line);
   };
@@ -146,7 +152,7 @@ async function main() {
     setBack,
   });
 
-  let operations = new OperationsLog(dates[0]);
+  let operations = new OperationsLog();
   const newTeam = () =>
     new Team({
       folders,
@@ -197,7 +203,12 @@ async function main() {
     state.flags = new Set();
     state.stoppedAt = undefined;
     const date = dates[dayIndex];
-    operations = new OperationsLog(date);
+    clock.base = Math.max(
+      Date.parse(`${date}T13:00:00Z`),
+      clockNow().getTime() + 60_000,
+    );
+    clock.from = Date.now();
+    operations = new OperationsLog();
     log(`\n=== Run ${String(index + 1)} (${date})`);
     const limit = state.slow ? 900_000 : 180_000;
     let timer: NodeJS.Timeout | undefined;
@@ -215,20 +226,17 @@ async function main() {
     });
     try {
       await Promise.race([
-        runMeeting(
-          {
-            platform,
-            folders,
-            files,
-            records,
-            roster,
-            usage,
-            log,
-            operations,
-            seats: newTeam(),
-          },
-          date,
-        ),
+        runMeeting({
+          platform,
+          folders,
+          files,
+          records,
+          roster,
+          usage,
+          log,
+          operations,
+          seats: newTeam(),
+        }),
         watchdog,
       ]);
       checks.check(`run ${String(index + 1)} ends as planned`, !stopped);
@@ -281,12 +289,11 @@ async function main() {
     checkTimeline({ folders, date, dayRuns, checks });
   };
 
-  // Day 1, run 1: a failure of the program cuts the run off after the
-  // chair has hired three analysts. Run 2 resumes it in a new process, as
-  // after a crash: the chair hires the rest and writes minutes too early,
-  // and reads a reply in its next turn, so the minutes are from before its
-  // last turn and do not close the day; its turn to wrap up causes more
-  // work, and a second one closes it.
+  // Day 1, run 1: the chair starts alone, and a failure of the program cuts
+  // the run off after it has hired three analysts and sent two of them
+  // work. Run 2 carries the session on in a new process, as after a crash:
+  // the chair hires the rest and sends every analyst work, and the session
+  // ends on the minutes it writes when the last reply comes.
   const [d1, d2, d3] = dates;
   await playRun(RUN.day1Cut, 0, true);
   roster = new Roster();
@@ -302,20 +309,19 @@ async function main() {
       ...checkStaffing.hiredEntries(),
       message(pm.id, ideaAnalyst.id, "msg-pm-tech-d1"),
       message(pm.id, consumer.id, "msg-pm-cons-d1"),
+      message(pm.id, againstAnalyst.id, "msg-pm-fin-d1"),
+      message(pm.id, reminded.id, "msg-pm-energy"),
+      message(pm.id, leaver.id, "msg-pm-util-d1"),
       note(pm.id, "note-pm-d1-1"),
       note(pm.id, "note-pm-d1-mail"),
-      message(pm.id, reminded.id, "msg-pm-energy"),
-      note(pm.id, "note-pm-d1-2"),
-      note(pm.id, "note-pm-d1-3"),
-      note(consumer.id),
       message(consumer.id, pm.id, "msg-cons-pm"),
       note(consumer.id, "note-cons-d1"),
-      note(reminded.id),
       note(reminded.id, "note-energy-d1"),
       note(leaver.id, "note-util-d1"),
-      note(ideaAnalyst.id),
+      note(ideaAnalyst.id, "note-tech-d1a"),
       note(ideaAnalyst.id, "note-tech-d1"),
-      ...idleNotes(risk.id, otherAnalyst.id, againstAnalyst.id),
+      note(otherAnalyst.id, "note-health-d1"),
+      note(againstAnalyst.id, "note-fin-d1"),
     ],
   );
   await checkFirstDay({
@@ -329,9 +335,10 @@ async function main() {
     checks,
   });
 
-  // Day 2: a reminder on a seat's first turn; the chair writes no minutes
-  // file in its turn to wrap up, so the day closes with no minutes. Before
-  // it the owner sets the first day's minutes file back to its version 1.
+  // Day 2: a reminder that is due; the chair writes no minutes, is reminded
+  // once and writes none then either, so the session ends with no minutes.
+  // Before it the owner sets the first day's minutes file back to its
+  // version 1.
   const minutes1 = `minutes/${d1}.md`;
   const setBackOf = { platform, folders, pmId: pm.id, checks, path: minutes1 };
   await setBack(minutes1, 1);
@@ -340,7 +347,7 @@ async function main() {
   checks.check(
     "F. a file that the owner set back between two days is in the folder as the owner's version before the first turn, and the chair is told",
     (answers.get("pm-d2-opening") ?? "").includes(setBackLine(minutes1)) &&
-      (answers.get("pm-d2-set-back") ?? "").includes("written too early"),
+      (answers.get("pm-d2-set-back") ?? "").includes("a draft of the minutes"),
     JSON.stringify(answers.get("pm-d2-set-back")),
   );
   await checkSetBack({
@@ -350,16 +357,22 @@ async function main() {
     content: `${unawareEdit}\n`,
   });
   checks.check(
-    "R. a seat's first turn of the day brings the date and its reminders, and the chair's notes name them",
-    (answers.get("energy-d2-first") ?? "").startsWith(`${longDate(d2)}\n\n`) &&
-      (answers.get("energy-d2-first") ?? "").includes(
-        `Your reminders due:\n- ${reminder}`,
-      ) &&
-      (answers.get("pm-d2-opening") ?? "").includes(reminder),
+    "R. a reminder that is due: the chair's index counts it and names no text of it, and get_reminders lists it to the chair and to the seat it is for",
+    (answers.get("pm-d2-opening") ?? "").includes(
+      "- Reminders due: 1 (get_reminders).",
+    ) &&
+      !(answers.get("pm-d2-opening") ?? "").includes(reminder) &&
+      (answers.get("pm-d2-reminders") ?? "").includes(reminder) &&
+      (answers.get("energy-d2-reminders") ?? "").includes(reminder) &&
+      opensRun(answers.get("energy-d2-first") ?? "", d2, folders.files),
+    answers.get("pm-d2-opening")?.slice(0, 600),
   );
+  const pmDay2 = turnsOf(day2, pm.id);
   checks.check(
-    "12. with no minutes file after the chair's turn to wrap up, the day closes with no minutes, and what the chair wrote at the end of that turn is only its note",
-    turnsOf(day2, pm.id).length === 2 && (await minutesOf(d2)) === null,
+    "12. with no minutes the chair is reminded once, and when it writes none then either the session ends with no minutes, and what it wrote at the end of that turn is only its note",
+    pmDay2.length === 2 &&
+      (pmDay2[1]?.prompt ?? "").endsWith(wrapUpLine(folders.files, d2)) &&
+      (await minutesOf(d2)) === null,
     String(await minutesOf(d2)),
   );
   checkStaffing.dismissal({ day2, answers, checks });
@@ -367,26 +380,23 @@ async function main() {
     1,
     [day2],
     [
+      message(pm.id, reminded.id, "msg-pm-energy-d2"),
+      message(pm.id, leaver.id, "msg-pm-util-d2"),
       dismissed(pm.id, leaver.id, "reason-util"),
       hired(pm.id, industrials.id, "brief-ind"),
+      message(pm.id, industrials.id, "msg-pm-ind-d2"),
       note(pm.id, "note-pm-d2-1"),
       note(pm.id, "note-pm-d2-2"),
       message(reminded.id, pm.id, "msg-energy-pm"),
       note(reminded.id, "note-energy-d2"),
       note(leaver.id, "note-util-d2"),
-      ...idleNotes(
-        risk.id,
-        ideaAnalyst.id,
-        otherAnalyst.id,
-        againstAnalyst.id,
-        industrials.id,
-        consumer.id,
-      ),
+      note(industrials.id, "note-ind-d2"),
     ],
   );
 
-  // Day 3, run 1: the seats work by message at the same time; a failure of
-  // the program in one turn stops every session. Before it, the folder gets
+  // Day 3, run 1: the chair starts alone and the others start when its
+  // messages arrive; the seats work by message at the same time, and a
+  // failure of the program in one turn stops every session. Before it, the folder gets
   // work on the file that no sync saw, as after a run that was killed.
   await runInSandbox(
     folders,
@@ -405,63 +415,14 @@ async function main() {
     content: `[canned] minutes of ${d1}\n`,
     told: answers.get("pm-d3-opening") ?? "",
   });
-  const pmOpening = turnsOf(cut, pm.id).at(0);
-  const tech = turnsOf(cut, ideaAnalyst.id).at(1);
-  const health = turnsOf(cut, otherAnalyst.id).at(1);
-  checks.check(
-    "1. two seats that each got a message work at the same time",
-    tech !== undefined &&
-      health !== undefined &&
-      tech.prompt.includes("[msg-pm-tech]") &&
-      health.prompt.includes("[msg-pm-health]") &&
-      overlap(tech, health),
-  );
-  checks.check(
-    "2. a message to an idle colleague starts its turn before the sender's turn ends",
-    tech !== undefined &&
-      pmOpening !== undefined &&
-      tech.start >= Number(answers.get("pm-sent-tech-at") ?? Infinity) - 50 &&
-      tech.start < (pmOpening.end ?? Infinity),
-  );
-  const riskFirst = answers.get("risk-first") ?? "";
-  checks.check(
-    "3. a busy colleague sees a message in the answer of its next tool call",
-    turnsOf(cut, risk.id).length === 1 &&
-      !(turnsOf(cut, risk.id)[0]?.prompt ?? "").includes("[msg-pm-risk]") &&
-      riskFirst.includes(`${MEANWHILE}\n\nMessages for you:`) &&
-      riskFirst.includes("[msg-pm-risk]"),
-    riskFirst.slice(-300),
-  );
-  const consTurns = turnsOf(cut, consumer.id);
-  checks.check(
-    "3. one that calls nothing more sees it in a new turn right after",
-    consTurns.length === 2 &&
-      !(consTurns[0]?.prompt ?? "").includes("[msg-pm-cons]") &&
-      (consTurns[1]?.prompt ?? "").includes("[msg-pm-cons]") &&
-      (consTurns[1]?.start ?? 0) >= (consTurns[0]?.end ?? Infinity),
-  );
-  checks.check(
-    "4. the sender sees the reply in a tool answer of the same turn",
-    (pmOpening?.answers ?? []).some(
-      (text) => text.includes(MEANWHILE) && text.includes("[msg-tech-pm]"),
-    ),
-  );
-  checkStaffing.afterDismissal({ day2, cut, answers, checks });
-  checks.check(
-    "9. outside a meeting the hand tools are refused",
-    count(answers.get("hands-outside") ?? "", NO_MEETING) === 2,
-    answers.get("hands-outside"),
-  );
-  checks.check(
-    "13. a run cut off by a failure of the program stops every session: no turn starts after it, every turn ends, the chair's included",
-    state.stoppedAt !== undefined &&
-      cut.every(
-        (turn) =>
-          turn.end !== undefined && turn.start <= (state.stoppedAt ?? 0),
-      ) &&
-      pmOpening?.failed === true &&
-      health?.failed === true,
-  );
+  checkMessages({
+    cut,
+    date: d3,
+    files: folders.files,
+    answers,
+    stoppedAt: state.stoppedAt,
+    checks,
+  });
   const platformPath = `${ownPrefix(ideaAnalyst.id)}${keptFile}`;
   const kept = filesSchema
     .parse(await platform.must("read_all_files", {}, pm.id))
@@ -489,6 +450,21 @@ async function main() {
     "F. at the next open the file is back in the seat's own folder",
     back.get(keptFile)?.toString("utf8") === `${keptText}\n`,
   );
+  checkStaffing.afterDismissal({
+    day2,
+    day3: [...cut, ...resumed],
+    answers,
+    checks,
+  });
+  const twice = [
+    ...shownTwice(runs[RUN.day1Cut], runs[RUN.day1Resume]),
+    ...shownTwice(cut, resumed),
+  ];
+  checks.check(
+    "13. a session carried on shows no seat as new what a turn that ended showed it before the interruption: it comes only as what came before",
+    twice.length === 0,
+    twice.join(", "),
+  );
   await checkMeetings({
     resumed,
     date: d3,
@@ -503,21 +479,16 @@ async function main() {
     [cut, resumed],
     [
       message(pm.id, risk.id, "msg-pm-risk"),
+      message(pm.id, risk.id, "msg-pm-risk-2"),
       message(pm.id, consumer.id, "msg-pm-cons"),
+      message(pm.id, consumer.id, "msg-pm-cons-2"),
       message(pm.id, ideaAnalyst.id, "msg-pm-tech"),
       message(pm.id, otherAnalyst.id, "msg-pm-health"),
       note(risk.id, "note-risk-0"),
       note(consumer.id),
       note(consumer.id, "note-cons-1"),
-      note(ideaAnalyst.id),
       message(ideaAnalyst.id, pm.id, "msg-tech-pm"),
       note(ideaAnalyst.id, "note-tech-1"),
-      ...idleNotes(
-        otherAnalyst.id,
-        againstAnalyst.id,
-        industrials.id,
-        reminded.id,
-      ),
       message(otherAnalyst.id, pm.id, "msg-health-pm"),
       said(otherAnalyst.id, "say-health-1"),
       note(otherAnalyst.id, "note-health-2"),
@@ -559,7 +530,7 @@ async function main() {
   });
 
   checks.check(
-    "T. every turn shows the tools of its seat's role, the agent process's own tools, and none returns the record",
+    "T. every turn shows the tools of its seat's role, the read tools of every seat, the agent process's own tools, and none returns the whole record",
     problemsWithTools.length === 0,
     problemsWithTools.slice(0, 5).join("; "),
   );

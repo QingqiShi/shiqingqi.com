@@ -17,9 +17,9 @@ const marksSchema = z.object({
 });
 
 export interface Marks {
-  /** For each seat, what it was shown today. */
+  /** For each seat, what it was shown in the session. */
   seen: Map<string, Seen>;
-  /** The seats whose first turn of the day ended well. */
+  /** The seats whose first turn of the session ended well. */
   started: Set<string>;
 }
 
@@ -28,10 +28,10 @@ export function emptySeen(): Seen {
 }
 
 /**
- * What each seat was shown today, by record position and order id, in
- * `seats/shown-<date>.json`, which no seat can read, so that a resumed day
- * knows what still waits for each seat. A file of another meeting of the
- * date counts as none.
+ * What each seat was shown in the session, by record position and order
+ * id, in `seats/shown-<key>.json`, which no seat can read, so that a
+ * carried-on session knows what still waits for each seat. A file of
+ * another session (a database started again) counts as none.
  */
 export class SeatMarks {
   readonly #file: string;
@@ -39,8 +39,8 @@ export class SeatMarks {
   #writing: Promise<void> = Promise.resolve();
   #next: string | undefined;
 
-  constructor(folders: TeamFolders, date: string, meetingId: string) {
-    this.#file = path.join(folders.seats, `shown-${date}.json`);
+  constructor(folders: TeamFolders, key: string, meetingId: string) {
+    this.#file = path.join(folders.seats, `shown-${key}.json`);
     this.#meetingId = meetingId;
   }
 

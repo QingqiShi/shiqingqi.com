@@ -4,8 +4,6 @@ import { ownPrefix } from "../kept-folders.ts";
 import type { PlatformClient } from "../platform-client.ts";
 import {
   EARLIER_HEADING,
-  longDate,
-  playbookLine,
   RESUME_LINE,
   seatResumeLine,
   wrapUpLine,
@@ -17,18 +15,26 @@ import {
   seatProcessDir,
   type TeamFolders,
 } from "../team-folders.ts";
+import { MESSAGES_HEADING } from "../unheard.ts";
 import {
+  againstAnalyst,
   BEFORE_CUT,
-  consumer,
   firstDayFile,
   firstDayText,
   HIRES,
   ideaAnalyst,
   industrials,
+  otherAnalyst,
   pm,
   risk,
 } from "./canned-team.ts";
-import { filesSchema, textOf, turnsOf, type Received } from "./check-record.ts";
+import {
+  filesSchema,
+  opensRun,
+  textOf,
+  turnsOf,
+  type Received,
+} from "./check-record.ts";
 import type { Checks } from "./checks.ts";
 
 const recordSchema = z.object({
@@ -42,9 +48,10 @@ const sorted = (ids: readonly string[]) => ids.toSorted().join();
 
 /**
  * The first day, which a failure of the program cuts off after the chair
- * has hired three analysts: the resume loads them from the platform, starts
- * again each whose first turn was cut off and the chair, which hires the
- * rest; then the day closes after two turns to wrap up.
+ * has hired three analysts: the next start carries the session on, loads
+ * them from the platform, starts the chair again with the index, and each
+ * hire whose work was cut off gets it again; then the session ends on the
+ * minutes the chair wrote, with no reminder.
  */
 export async function checkFirstDay({
   cut,
@@ -68,28 +75,24 @@ export async function checkFirstDay({
   const day = [...cut, ...resumed];
   const opening = answers.get("pm-d1-opening") ?? "";
   checks.check(
-    "5. the chair's first message is the date, the playbook and the notes, with no heading of a meeting",
-    opening.startsWith(`${longDate(date)}\n\n`) && !/meeting/i.test(opening),
-    opening.slice(0, 200),
+    "5. the chair's first message is the date and time, the playbook line and the index, in counts only, with no heading of a meeting",
+    opensRun(opening, date, folders.files) &&
+      (opening.split("\n\n", 1)[0] ?? "").endsWith(
+        " Today is a trading day.",
+      ) &&
+      /\n\nWhere things stand:\n- Net asset value: USD [\d,.]+, all in cash \(get_status\)\.$/.test(
+        opening,
+      ) &&
+      !/meeting/i.test(opening),
+    opening,
   );
-  const wrapUp = wrapUpLine(folders.files, date);
   const minutes = await minutesOf(date);
   checks.check(
-    "12. minutes from before the chair's last turn bring a turn to wrap up; it causes work, and a second one closes the day on its minutes",
-    turnsOf(day, pm.id).filter((turn) => turn.prompt.endsWith(wrapUp))
-      .length === 2 &&
-      minutes === `[canned] minutes of ${date}` &&
-      (answers.get("d1-wrap-1") ?? "").includes(
-        `${folders.files}/minutes/${date}.md`,
-      ),
+    "12. the session ends on the minutes the chair wrote, with no reminder",
+    turnsOf(day, pm.id).every(
+      (turn) => !turn.prompt.endsWith(wrapUpLine(folders.files, date)),
+    ) && minutes === `[canned] minutes of ${date}`,
     String(minutes),
-  );
-  const consumerTurns = turnsOf(day, consumer.id);
-  checks.check(
-    "3. a seat that calls nothing more gets a message in a new turn right after",
-    consumerTurns.length === 2 &&
-      textOf(consumerTurns[1]).includes("[msg-pm-cons-d1]") &&
-      !textOf(consumerTurns[0]).includes("[msg-pm-cons-d1]"),
   );
 
   const afterCut = HIRES.filter((seat) => !BEFORE_CUT.includes(seat));
@@ -98,7 +101,7 @@ export async function checkFirstDay({
   const resumeAt = pmBack?.start ?? Infinity;
   const at = (key: string) => Number(answers.get(key) ?? Infinity);
   checks.check(
-    "13. a run cut off while the chair hires: the analysts hired before it are on the team when the day resumes, loaded from the platform, and the rest are hired after",
+    "13. a run cut off while the chair hires: the analysts hired before it are on the team when the session carries on, loaded from the platform, and the rest are hired after",
     BEFORE_CUT.every(
       (seat) =>
         at(`hired-${seat.id}-at`) < resumeAt &&
@@ -113,12 +116,12 @@ export async function checkFirstDay({
   );
   const pmResume = answers.get("pm-d1-resume") ?? "";
   checks.check(
-    "13. the chair whose turn was cut off while it hired starts its day again on the resume, with the date, the playbook, the resume line and whom it hired",
+    "13. the chair starts again when the session carries on, with the date and time, the playbook line, the same index, the resume line and whom it hired",
     pmCut.length === 1 &&
       pmCut[0]?.failed === true &&
       pmBack?.prompt === pmResume &&
-      pmResume.startsWith(`${longDate(date)}\n\n`) &&
-      pmResume.includes(playbookLine(folders.files)) &&
+      opensRun(pmResume, date, folders.files) &&
+      pmResume.includes("\n\nWhere things stand:\n- Net asset value: USD ") &&
       pmResume.includes(`${RESUME_LINE}\n\n${EARLIER_HEADING}\n\n`) &&
       BEFORE_CUT.every((seat) =>
         pmResume.includes(`You hired the ${seat.name} (${seat.id}).`),
@@ -126,25 +129,31 @@ export async function checkFirstDay({
       afterCut.every((seat) => !pmResume.includes(seat.name)),
     pmBack?.prompt.slice(-300),
   );
-  const head = `${longDate(date)}\n\n${playbookLine(folders.files)}`;
-  const cutShort = BEFORE_CUT.filter(
-    (seat) => turnsOf(cut, seat.id).at(0)?.failed === true,
-  );
+  const healthCut = turnsOf(cut, otherAnalyst.id);
+  const healthBack = turnsOf(resumed, otherAnalyst.id).at(0)?.prompt ?? "";
   const techCut = turnsOf(cut, ideaAnalyst.id);
   const techBack = turnsOf(resumed, ideaAnalyst.id);
   checks.check(
-    "13. on the resume each hire whose first turn was cut off starts its day again, with the date and the playbook and no resume line, and one whose first turn ended is not started again",
-    cutShort.length === 2 &&
-      cutShort.every((seat) => {
-        const back = turnsOf(resumed, seat.id).at(0)?.prompt ?? "";
-        return back.startsWith(head) && !back.includes(RESUME_LINE);
-      }) &&
+    "13. a hire whose first turn was cut off gets its message again, with the date and time and the playbook line and no resume line; one whose turn ended starts only for its new message, with the resume line and the message it had before as what came before",
+    healthCut.length === 1 &&
+      healthCut[0]?.failed === true &&
+      opensRun(healthBack, date, folders.files) &&
+      healthBack.includes("[msg-pm-health-d1]") &&
+      !healthBack.includes(RESUME_LINE) &&
+      !healthBack.includes(seatResumeLine(undefined)) &&
       techCut.length === 1 &&
       techCut[0]?.failed !== true &&
       techBack.length === 1 &&
       (techBack[0]?.prompt ?? "").includes(seatResumeLine(undefined)) &&
-      (techBack[0]?.prompt ?? "").includes("[msg-pm-tech-d1]"),
-    techBack.map((turn) => turn.prompt.slice(-200)).join(" | "),
+      (techBack[0]?.prompt ?? "").includes(
+        `${EARLIER_HEADING}\n\n${pm.name} (to you): [msg-pm-tech-d1a]`,
+      ) &&
+      (techBack[0]?.prompt ?? "")
+        .split(`\n\n${MESSAGES_HEADING}\n\n`)
+        .at(1)
+        ?.includes("[msg-pm-tech-d1]") === true &&
+      turnsOf(cut, againstAnalyst.id).length === 0,
+    `${healthBack.slice(0, 300)} | ${techBack.map((turn) => turn.prompt.slice(-200)).join(" | ")}`,
   );
 
   const record = recordSchema.parse(

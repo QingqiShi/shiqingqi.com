@@ -23,7 +23,6 @@ import {
   leaver,
   CANNED_TEAM,
   RUN,
-  atOpen,
   keptFile,
   handoverFile,
   handoverText,
@@ -90,8 +89,6 @@ export function cannedSeats({
     turnsOf(seatId).some((turn) => turn.end === undefined);
   const idleBut = (...busy: string[]) =>
     CANNED_TEAM.every((seat) => busy.includes(seat.id) || !running(seat.id));
-  const everyFirstTurnStarted = () =>
-    atOpen(now().day).every((seat) => turnsOf(seat.id).length > 0);
 
   const sleep = async (ms: number) => {
     const until = Date.now() + ms;
@@ -131,7 +128,6 @@ export function cannedSeats({
     now,
     turnsOf,
     running,
-    everyFirstTurnStarted,
     until,
     writeMinutes,
   });
@@ -183,7 +179,9 @@ export function cannedSeats({
       }
     };
     const wrapUp = prompt.endsWith(wrapUpLine(folders.files, date));
-    const opening = prompt.includes(playbookLine(folders.files)) && !wrapUp;
+    const opening = prompt.includes(playbookLine(folders.files));
+    const send = (to: string, message: string) =>
+      tool("send_message", { to: [to], message });
 
     if (day === 0) {
       const wrote = await firstDay.chair(prompt, tool);
@@ -192,10 +190,21 @@ export function cannedSeats({
     if (day === 1) {
       if (opening) {
         answers.set("pm-d2-opening", prompt);
-        // The chair lets an analyst go while its first turn of the day runs.
-        await until(everyFirstTurnStarted, "every first turn of the day");
+        answers.set(
+          "pm-d2-reminders",
+          await tool("get_reminders", { due: true }),
+        );
+        await send(reminded.id, "[msg-pm-energy-d2] Your reminder is due.");
+        await send(leaver.id, "[msg-pm-util-d2] Write a handover.");
+        // The chair lets an analyst go while a turn of it runs.
+        await until(
+          () => running(leaver.id) && running(reminded.id),
+          "the two analysts at work",
+        );
         await cannedStaffing.dismissLeaver(tool, answers, dates[2]);
         await cannedStaffing.hire(tool, answers, [industrials]);
+        await send(industrials.id, "[msg-pm-ind-d2] Start on freight.");
+        answers.set("pm-sent-ind-at", String(Date.now()));
         // The owner sets the first day's minutes file back a second time
         // while the team works, and the chair, which does not know,
         // changes the file after that.
@@ -218,21 +227,16 @@ export function cannedSeats({
     }
     if (day === 2 && run === RUN.day3Cut && opening) {
       answers.set("pm-d3-opening", prompt);
-      await until(everyFirstTurnStarted, "every first turn of the day");
-      await tool("send_message", {
-        to: [risk.id],
-        message: "[msg-pm-risk] Review the risk policy against the limits.",
-      });
-      now().flags.add("pm-sent-risk");
-      await tool("send_message", {
-        to: [consumer.id],
-        message: "[msg-pm-cons] Check the consumer names.",
-      });
-      now().flags.add("pm-sent-cons");
-      await until(
-        () => !running(ideaAnalyst.id) && !running(otherAnalyst.id),
-        "the two analysts are idle",
+      await send(
+        risk.id,
+        "[msg-pm-risk] Review the risk policy against the limits.",
       );
+      await until(() => running(risk.id), "the risk officer at work");
+      await send(risk.id, "[msg-pm-risk-2] And the sector limits.");
+      await send(consumer.id, "[msg-pm-cons] Check the consumer names.");
+      await until(() => running(consumer.id), "the consumer analyst at work");
+      await send(consumer.id, "[msg-pm-cons-2] And the retailers.");
+      now().flags.add("pm-sent-cons-2");
       await tool("send_message", {
         to: [ideaAnalyst.id],
         message: "[msg-pm-tech] Work up your best idea in full.",
@@ -344,17 +348,17 @@ export function cannedSeats({
       return text;
     };
     const first = turnsOf(id).length === 1;
-    // In every run but a resume, every seat starts its day at once.
-    if (first && run !== RUN.day1Resume && run !== RUN.day3Resume) {
-      await until(everyFirstTurnStarted, "every first turn of the day");
-    }
 
     if (id === pm.id) return close(await playChair(call, turn, tool));
 
-    if (day === 0) return close(await firstDay.seat(call, turn, tool, first));
+    if (day === 0) return close(await firstDay.seat(call, turn, tool));
     if (day === 1) {
-      if (id === reminded.id && first) {
+      if (id === reminded.id && seen(turn, "[msg-pm-energy-d2]")) {
         answers.set("energy-d2-first", call.prompt);
+        answers.set(
+          "energy-d2-reminders",
+          await tool("get_reminders", { due: true }),
+        );
         await until(() => answers.has("dismissed-at"), "the dismissal");
         answers.set("energy-d2-status", await tool("get_status", {}));
         await tool("send_message", {
@@ -363,7 +367,7 @@ export function cannedSeats({
         });
         return close("[note-energy-d2] The reminder is done.");
       }
-      if (id === leaver.id && first) {
+      if (id === leaver.id && seen(turn, "[msg-pm-util-d2]")) {
         await until(() => answers.has("dismissed-at"), "the dismissal");
         answers.set(
           "leaver-d2-after",
@@ -373,34 +377,37 @@ export function cannedSeats({
         );
         return close("[note-util-d2] My handover notes are in my folder.");
       }
-      return close("");
+      if (id === industrials.id && seen(turn, "[msg-pm-ind-d2]")) {
+        answers.set("ind-d2-first", call.prompt);
+        return close("[note-ind-d2] Started on freight.");
+      }
+      throw new Error(`No canned turn for ${id} on the second day.`);
     }
 
     if (run === RUN.day3Cut) {
-      if (first) {
-        if (id === risk.id) {
-          await until(() => flags.has("pm-sent-risk"), "the message to risk");
-          answers.set("risk-first", await tool("get_status", {}));
-          return close("[note-risk-0] The policy is reviewed.");
+      if (id === risk.id && first) {
+        answers.set("risk-first-prompt", call.prompt);
+        answers.set(
+          "hands-outside",
+          [await tool("raise_hand", {}), await tool("lower_hand", {})].join(
+            "\n",
+          ),
+        );
+        while (!turn.answers.some((text) => text.includes("[msg-pm-risk-2]"))) {
+          await tool("get_status", {});
         }
-        if (id === consumer.id) {
-          await until(
-            () => flags.has("pm-sent-cons"),
-            "the message to consumer",
-          );
-          return close("");
-        }
-        if (id === reminded.id) {
-          answers.set(
-            "hands-outside",
-            [await tool("raise_hand", {}), await tool("lower_hand", {})].join(
-              "\n",
-            ),
-          );
-        }
+        answers.set("risk-first", turn.answers.join("\n"));
+        return close("[note-risk-0] The policy is reviewed.");
+      }
+      if (id === consumer.id && first) {
+        answers.set("consumer-first", call.prompt);
+        await until(
+          () => flags.has("pm-sent-cons-2"),
+          "the second message to consumer",
+        );
         return close("");
       }
-      if (id === consumer.id && seen(turn, "[msg-pm-cons]")) {
+      if (id === consumer.id && seen(turn, "[msg-pm-cons-2]")) {
         answers.set("consumer-second", call.prompt);
         return close("[note-cons-1] The consumer names are checked.");
       }
@@ -417,7 +424,7 @@ export function cannedSeats({
       }
       if (id === otherAnalyst.id && seen(turn, "[msg-pm-health]")) {
         await until(
-          () => running(ideaAnalyst.id) || turnsOf(ideaAnalyst.id).length > 1,
+          () => turnsOf(ideaAnalyst.id).length > 0,
           "the technology analyst works",
         );
         await until(

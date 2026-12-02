@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getBook } from "../book/get-book.ts";
+import { getStatus } from "../book/get-status.ts";
 import { cashEntries, journalEntries } from "../fund-schema.ts";
 import { BENCHMARK_SYMBOL } from "../guardrails.ts";
 import { bookStartingDeposit } from "../ledger/book-starting-deposit.ts";
@@ -185,18 +186,14 @@ describe("a forward split", () => {
     expect((await splitLines())[0].summary).toBe(line.summary);
   });
 
-  it("lists the waiting split in a meeting that opens before the confirmation, and says so when a sell is refused", async () => {
+  it("lists the waiting split for the seats before the confirmation, and says so when a sell is refused", async () => {
     const opened = await openMeeting(db, {
-      date: "2026-06-12",
       roster: ROSTER,
       provider: fakeMarketProvider(),
       now: NOW,
     });
-    expect(opened.waitingSplits).toEqual([
-      expect.objectContaining({ symbol: "NVDA", date: SPLIT_DAY }),
-    ]);
-    expect((await getBook(db, { date: "2026-06-12" })).waitingSplits).toEqual(
-      opened.waitingSplits,
+    expect((await getStatus(db, { seat: PM, now: NOW })).waitingSplits).toEqual(
+      [expect.objectContaining({ symbol: "NVDA", date: SPLIT_DAY })],
     );
     await expect(
       proposeOrder(db, {
@@ -206,9 +203,10 @@ describe("a forward split", () => {
         side: "sell",
         quantity: 40,
         limitPrice: 55,
-        validUntil: "2026-06-12",
+        validUntil: "2026-06-15",
         unfilledPlan: "Try again tomorrow.",
         rationale: "Take profit.",
+        now: NOW,
       }),
     ).rejects.toThrow(
       /split of NVDA on 2026-06-10 has not been applied to the holdings yet/,

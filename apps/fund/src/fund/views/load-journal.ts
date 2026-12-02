@@ -3,6 +3,7 @@ import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { parseEntryKey } from "../desk/entry-key.ts";
 import { meetings, orders } from "../fund-schema.ts";
+import { reportLanguageFromEnv } from "../journal/say-in.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import { getTradeLog } from "../trading/get-trade-log.ts";
 import type { JournalEntry, Meeting } from "../types.ts";
@@ -12,7 +13,7 @@ import { marketToday } from "./market-today.ts";
 
 export interface MeetingListItem extends Pick<
   Meeting,
-  "id" | "date" | "status" | "minutes"
+  "id" | "date" | "status" | "minutes" | "openedAt"
 > {
   orders: number;
 }
@@ -32,9 +33,10 @@ export interface JournalView {
   tradeLog: TradeLogItem[];
 }
 
-/** The meetings and the trade log, for the Journal tab. */
+/** The sessions and the trade log, for the Journal tab. */
 export async function loadJournal(db: FundDb): Promise<JournalView> {
-  const today = marketToday(new Date());
+  const now = new Date();
+  const today = marketToday(now);
   const [meetingRows, orderCounts, log, instruments] = await Promise.all([
     db
       .select({
@@ -42,14 +44,22 @@ export async function loadJournal(db: FundDb): Promise<JournalView> {
         date: meetings.date,
         status: meetings.status,
         minutes: meetings.minutes,
+        openedAt: meetings.openedAt,
       })
       .from(meetings)
-      .orderBy(desc(meetings.date)),
+      .orderBy(desc(meetings.openedAt), desc(meetings.id)),
     db
       .select({ meetingId: orders.meetingId, n: count() })
       .from(orders)
       .groupBy(orders.meetingId),
-    getTradeLog(db),
+    getTradeLog(
+      db,
+      {},
+      {
+        now,
+        language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
+      },
+    ),
     getInstruments(db),
   ]);
   // The log is newest first: the first answer of an order that it meets

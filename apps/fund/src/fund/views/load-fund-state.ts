@@ -1,6 +1,5 @@
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
-import { BENCHMARK_SYMBOL } from "../guardrails.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { DEPOSIT_KEY } from "../ledger/book-starting-deposit.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
@@ -10,6 +9,7 @@ import { navSeries, type NavPoint } from "../ledger/nav-series.ts";
 import { priceWindowStart } from "../ledger/price-window-start.ts";
 import type { LedgerSplit } from "../ledger/replay-ledger.ts";
 import { valueAtPrices } from "../ledger/value-at-prices.ts";
+import { valuedSymbols } from "../ledger/valued-symbols.ts";
 import type { WaitingSplit } from "../ledger/waiting-splits.ts";
 import { getBars, type MarketBarsBySymbol } from "../market/get-bars.ts";
 import { getInstruments } from "../market/get-instruments.ts";
@@ -65,7 +65,7 @@ export async function loadFundState(
   const deposit = cashRows.find((entry) => entry.dedupeKey === DEPOSIT_KEY);
   const startedOn = deposit?.date ?? null;
   const derived = derivePortfolio({ ...ledger, asOf: today });
-  const bars = await getBars(db, [...ledger.heldSymbols, BENCHMARK_SYMBOL], {
+  const bars = await getBars(db, valuedSymbols(ledger), {
     before: tomorrow,
     ...(startedOn === null
       ? { sessions: 1 }

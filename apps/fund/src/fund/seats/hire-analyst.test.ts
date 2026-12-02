@@ -5,8 +5,10 @@ import { recordEntries, reminders, seats } from "../fund-schema.ts";
 import { openMeeting } from "../meetings/open-meeting.ts";
 import { addToRecord } from "../record/add-to-record.ts";
 import { setReminder } from "../reminders/set-reminder.ts";
+import { teamReminders } from "../reminders/team-reminders.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { FIRST_DAY, PM, readyFund, RISK } from "../testing/ready-fund.ts";
+import { inNewYork } from "../testing/set-new-york-clock.ts";
 import { dismissAnalyst, hireAnalyst } from "./hire-analyst.ts";
 
 const NEXT_DAY = "2026-06-02";
@@ -24,9 +26,9 @@ afterEach(async () => {
 
 const open = (date: string) =>
   openMeeting(db, {
-    date,
     roster: [PM, RISK],
     provider: fakeMarketProvider(),
+    now: inNewYork(date),
   });
 
 describe("hiring and letting go", () => {
@@ -110,7 +112,9 @@ describe("hiring and letting go", () => {
     const next = await open(NEXT_DAY);
     expect(next.team.map((member) => member.id)).toEqual([PM.id, RISK.id]);
     expect(next.formerAnalysts).toEqual([{ id: seat.id, name: seat.name }]);
-    expect(Object.keys(next.reminders)).not.toContain(seat.id);
+    expect(
+      (await teamReminders(db, { today: NEXT_DAY })).map((r) => r.seat),
+    ).not.toContain(seat.id);
 
     const [row] = await db.select().from(seats).where(eq(seats.id, seat.id));
     expect(row).toMatchObject({

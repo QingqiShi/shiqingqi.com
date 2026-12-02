@@ -23,6 +23,7 @@ import { addToRecord } from "../record/add-to-record.ts";
 import { readRecord } from "../record/read-record.ts";
 import { cancelReminder } from "../reminders/cancel-reminder.ts";
 import { setReminder } from "../reminders/set-reminder.ts";
+import { teamReminders } from "../reminders/team-reminders.ts";
 import { dismissAnalyst, hireAnalyst } from "../seats/hire-analyst.ts";
 import { cancelOrder } from "../trading/cancel-order.ts";
 import { getOrders, withEstimatedCommission } from "../trading/get-orders.ts";
@@ -41,9 +42,9 @@ import {
   type ToolContext,
 } from "./tool.ts";
 
-/** The date that reads stop before: the meeting's date, or tomorrow outside a meeting. */
+/** The date that reads stop before by default: tomorrow, so that they run up to the latest close. */
 function readsBefore(ctx: ToolContext): string {
-  return ctx.meeting?.date ?? addDays(ctx.today, 1);
+  return addDays(ctx.today, 1);
 }
 
 /** Fetches what a read of prices needs and is not stored yet. */
@@ -75,7 +76,6 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         );
       }
       return openMeeting(ctx.db, {
-        date: input.date,
         roster: input.roster.map((seat) => ({
           id: seat.id,
           role: seat.role,
@@ -84,6 +84,10 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         })),
         provider: ctx.provider(),
         language: ctx.language,
+        dailyStartAt:
+          input.dailyStartAt === undefined
+            ? undefined
+            : new Date(input.dailyStartAt),
         now: ctx.now,
       });
     },
@@ -93,7 +97,10 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
   interrupt_meeting: tool(
     RUNNER_TOOL_INPUTS.interrupt_meeting.input,
     (ctx, input) =>
-      interruptMeeting(ctx.db, meetingOf(ctx).id, input.note, { now: ctx.now }),
+      interruptMeeting(ctx.db, meetingOf(ctx).id, input.note, {
+        unsolved: input.unsolved,
+        now: ctx.now,
+      }),
     { meeting: "required" },
   ),
 
@@ -199,19 +206,37 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
 
   get_status: tool(
     RUNNER_TOOL_INPUTS.get_status.input,
-    (ctx) => getStatus(ctx.db, { meeting: meetingOf(ctx), seat: seatOf(ctx) }),
-    { meeting: "required", reads: true },
+    (ctx) => getStatus(ctx.db, { seat: seatOf(ctx), now: ctx.now }),
+    { reads: true },
+  ),
+
+  get_reminders: tool(
+    RUNNER_TOOL_INPUTS.get_reminders.input,
+    async (ctx, input) => ({
+      reminders: await teamReminders(ctx.db, {
+        today: ctx.today,
+        due: input.due,
+      }),
+    }),
+    { reads: true },
   ),
 
   get_orders: tool(
     RUNNER_TOOL_INPUTS.get_orders.input,
-    async (ctx, input) => ({ orders: await getOrders(ctx.db, input) }),
+    async (ctx, input) => ({
+      orders: await getOrders(ctx.db, input, { now: ctx.now }),
+    }),
     { reads: true },
   ),
 
   get_trade_log: tool(
     RUNNER_TOOL_INPUTS.get_trade_log.input,
-    async (ctx, input) => ({ entries: await getTradeLog(ctx.db, input) }),
+    async (ctx, input) => ({
+      entries: await getTradeLog(ctx.db, input, {
+        now: ctx.now,
+        language: ctx.language,
+      }),
+    }),
     { reads: true },
   ),
 
@@ -312,6 +337,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         await proposeOrder(ctx.db, {
           pm: seatOf(ctx),
           meetingId: meetingOf(ctx).id,
+          now: ctx.now,
           ...input,
         }),
       ),

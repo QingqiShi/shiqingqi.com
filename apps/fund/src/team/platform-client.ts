@@ -4,7 +4,6 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { readNextDevEnv } from "@tuja/dev-tools/read-next-dev-env";
 import { LOCAL_RUNNER_SECRET_FILE } from "#src/db/dev/local-runner-secret.ts";
-import { exchangeDate } from "#src/fund/market/exchange-date.ts";
 import { RUNNER_HEADERS } from "#src/fund/runner/runner-headers.ts";
 import type { RunnerToolName } from "#src/fund/runner/runner-tool-inputs.ts";
 import { APP_DIR } from "#src/research/research-dir.ts";
@@ -56,14 +55,12 @@ export function appEnv(): Partial<Record<string, string>> {
 export interface PlatformClientOptions {
   fetch?: typeof fetch;
   now?: () => Date;
+  /** A dev tool's clock: every call asks the platform to take it as now, which only a development server does. */
+  clock?: () => Date;
   /** Waits `ms`; it may end early. */
   pause?: (ms: number) => Promise<void>;
   /** Where the client says that it waits for the platform. */
   log?: (line: string) => void;
-}
-
-function newYorkDate(instant: Date): string {
-  return exchangeDate(instant, "America/New_York");
 }
 
 /**
@@ -75,14 +72,13 @@ export class PlatformClient {
   readonly #secret: string;
   readonly #fetch: typeof fetch;
   readonly #now: () => Date;
+  readonly #clock: (() => Date) | undefined;
   readonly #pause: (ms: number) => Promise<void>;
   readonly #log: (line: string) => void;
   #waitsStopped = false;
   readonly #stopWaits: Promise<void>;
   #onStopWaits: () => void = () => {};
   meetingId: string | undefined;
-  /** The date of the meeting: a wait for the platform ends when it is no longer this date in New York. */
-  meetingDate: string | undefined;
 
   constructor(
     baseUrl: string,
@@ -92,7 +88,8 @@ export class PlatformClient {
     this.#baseUrl = baseUrl;
     this.#secret = secret;
     this.#fetch = options.fetch ?? fetch;
-    this.#now = options.now ?? (() => new Date());
+    this.#clock = options.clock;
+    this.#now = options.now ?? options.clock ?? (() => new Date());
     this.#pause =
       options.pause ??
       ((ms) =>
@@ -105,6 +102,11 @@ export class PlatformClient {
     });
   }
 
+  /** Now, as the platform takes it for this client's calls. */
+  now(): Date {
+    return this.#now();
+  }
+
   /** From now on a call that cannot reach the platform fails at once, as one that waits does now. */
   stopWaiting(): void {
     this.#waitsStopped = true;
@@ -115,9 +117,8 @@ export class PlatformClient {
    * Sends the call, and sends it again while the platform cannot be
    * reached (a network error, or 502, 503 or 504), with a pause that grows
    * up to a minute, until an answer comes. Every send of the call has the
-   * same request id, so that the platform gives it its effect once. The
-   * wait ends, and the call fails as it is, when it is no longer the
-   * meeting's date in New York (the date of the first send before the open).
+   * same request id, so that the platform gives it its effect once. Only
+   * `stopWaiting()` ends the wait, and the call then fails as it is.
    */
   async call(
     tool: RunnerToolName,
@@ -133,7 +134,9 @@ export class PlatformClient {
     if (this.meetingId !== undefined) {
       headers[RUNNER_HEADERS.meeting] = this.meetingId;
     }
-    const day = this.meetingDate ?? newYorkDate(this.#now());
+    if (this.#clock !== undefined) {
+      headers[RUNNER_HEADERS.clock] = this.#clock().toISOString();
+    }
     const body = JSON.stringify(input ?? {});
     for (
       let pause = FIRST_PAUSE_MS;
@@ -144,11 +147,11 @@ export class PlatformClient {
       try {
         answer = await this.#send(tool, headers, body);
       } catch (error) {
-        if (!this.#mayWait(day)) throw error;
+        if (this.#waitsStopped) throw error;
         await this.#wait(tool, pause, "a network error");
         continue;
       }
-      if (answer.ok || !UNREACHABLE.has(answer.status) || !this.#mayWait(day)) {
+      if (answer.ok || !UNREACHABLE.has(answer.status) || this.#waitsStopped) {
         return answer;
       }
       await this.#wait(tool, pause, String(answer.status));
@@ -175,10 +178,6 @@ export class PlatformClient {
     return response.ok
       ? { ok: true, body: parsed }
       : { ok: false, status: response.status, body: parsed };
-  }
-
-  #mayWait(day: string): boolean {
-    return !this.#waitsStopped && newYorkDate(this.#now()) === day;
   }
 
   async #wait(tool: RunnerToolName, ms: number, why: string): Promise<void> {

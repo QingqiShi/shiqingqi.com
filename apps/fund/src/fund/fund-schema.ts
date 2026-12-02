@@ -300,25 +300,33 @@ export const seats = pgTable("seats", {
     .defaultNow(),
 });
 
-/** One meeting: `date` is the session its decisions are for. */
-export const meetings = pgTable("meetings", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  date: day("date").notNull().unique(),
-  status: text("status", {
-    enum: ["open", "interrupted", "closed", "abandoned"],
-  }).notNull(),
-  /** The portfolio manager's minutes file as it stood when the meeting closed; null when it wrote none. */
-  minutes: text("minutes"),
-  /** What the runner reports; its shape is the runner's. */
-  usage: jsonb("usage"),
-  openedAt: timestamp("opened_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-  closedAt: timestamp("closed_at", { withTimezone: true }),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+/**
+ * One session of the team's work (the code keeps the name meeting). A date
+ * has any number of them; `date` is the New York date it began on, or the
+ * date its start named.
+ */
+export const meetings = pgTable(
+  "meetings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    date: day("date").notNull(),
+    status: text("status", {
+      enum: ["open", "interrupted", "closed"],
+    }).notNull(),
+    /** The portfolio manager's minutes file as it stood when the meeting closed; null when it wrote none. */
+    minutes: text("minutes"),
+    /** What the runner reports; its shape is the runner's. */
+    usage: jsonb("usage"),
+    openedAt: timestamp("opened_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("meetings_opened_at_idx").on(t.openedAt)],
+);
 
 /** The record of a meeting: everything said at it, in order. Append-only. */
 export const recordEntries = pgTable(
@@ -391,12 +399,10 @@ export const reminders = pgTable(
     createdInMeetingId: uuid("created_in_meeting_id").references(
       () => meetings.id,
     ),
+    /** A pending reminder is due from `due_on` until a seat cancels it. */
     status: text("status", {
-      enum: ["pending", "delivered", "cancelled"],
+      enum: ["pending", "cancelled"],
     }).notNull(),
-    deliveredInMeetingId: uuid("delivered_in_meeting_id").references(
-      () => meetings.id,
-    ),
     closeNote: text("close_note"),
     createdAt: createdAt(),
   },
@@ -405,10 +411,12 @@ export const reminders = pgTable(
 
 /**
  * A limit order. Its terms are fixed once proposed. It waits for the risk
- * officer's sign-off, on its day or a later one, until it is signed, the PM
- * withdraws it or its last day passes; it goes live (`open`) when the risk
- * officer approves it, and stays open until the owner records what
- * happened, its last day passes or the PM cancels it.
+ * officer's sign-off, in any session, until it is signed, the PM withdraws
+ * it or its last day passes; it goes live (`open`) when the risk officer
+ * approves it, and stays open until the owner records what happened, its
+ * last day passes or the PM cancels it. An order stored as `open` or
+ * `proposed` whose last day has passed reads as `expired`
+ * (`status-now.ts`): nothing writes that.
  */
 export const orders = pgTable(
   "orders",
@@ -424,7 +432,7 @@ export const orders = pgTable(
     quantity: integer("quantity").notNull(),
     /** USD per share. */
     limitPrice: doublePrecision("limit_price").notNull(),
-    /** The first session the order is live in: the date of the meeting in which the risk officer approved it; until then, that of the meeting that proposed it. */
+    /** The order's first day: the New York date on which the risk officer approved it; until then, the one on which it was proposed. */
     placedFor: day("placed_for").notNull(),
     /** The last session the order is live in. */
     validUntil: day("valid_until").notNull(),
@@ -447,11 +455,12 @@ export const orders = pgTable(
     signoffVerdict: text("signoff_verdict", { enum: ["approve", "veto"] }),
     signoffNote: text("signoff_note"),
     /**
-     * The owner has said what happened in every session up to this date. A
-     * new meeting waits until this reaches the session before it.
+     * The owner has said what happened in every session up to this date; a
+     * start counts the sessions before it that the owner did not answer for
+     * as not filled.
      */
     checkedThrough: day("checked_through"),
-    /** The meeting in which the PM cancelled this live order. A fill can be on a session up to that meeting's date, since the order may still have been working at the broker that day. */
+    /** The session in which the PM cancelled this live order. A fill can be on a session up to the date of the cancel, since the order may still have been working at the broker that day. */
     cancelInMeetingId: uuid("cancel_in_meeting_id").references(
       () => meetings.id,
     ),

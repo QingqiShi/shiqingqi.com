@@ -7,8 +7,8 @@ import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { TabViewLink } from "@tuja/ui/components/tab-view";
 import type { MeetingListItem } from "../views/load-journal.ts";
-import { displayDate } from "./display-date.ts";
 import { MeetingStatusBadge } from "./meeting-status-badge.tsx";
+import { sessionLabel } from "./session-label.ts";
 
 /** The first line of a markdown text, without the marks of a heading, a list item or emphasis. */
 function firstLine(markdown: string): string {
@@ -36,12 +36,12 @@ function MeetingRow({ meeting }: { meeting: MeetingListItem }) {
       detail={meeting.minutes === null ? orders : firstLine(meeting.minutes)}
       trailing={<MeetingStatusBadge status={meeting.status} />}
     >
-      {displayDate(meeting.date, locale, "dayYear")}
+      {sessionLabel(meeting, locale, "dayYear")}
     </ListRow>
   );
 }
 
-/** The meetings, each a link to its minutes and record. */
+/** The sessions, each a link to its minutes and record. */
 export function MeetingList({
   meetings,
 }: {

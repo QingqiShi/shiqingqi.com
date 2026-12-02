@@ -5,7 +5,7 @@ import { emptySeen } from "./seat-marks.ts";
 import type { ShownMarks } from "./shown-marks.ts";
 import { signOffRequestFor, signOffResultFor } from "./sign-off-request.ts";
 import type { Timeline } from "./timeline.ts";
-import type { Due, SeatNote, Seen, Turn } from "./types.ts";
+import type { Due, Seen, Turn } from "./types.ts";
 import {
   fitParts,
   heardBlock,
@@ -27,10 +27,10 @@ export interface TurnMessage {
 
 /** The message of a turn: the seat's note for its first turn of the run around what it is shown. */
 export function turnPrompt(
-  note: SeatNote | undefined,
+  note: string | undefined,
   { lead, heard, lines }: TurnMessage,
 ): string {
-  return [note?.first, ...lead, ...heard, note?.beforeMessage, ...lines]
+  return [note, ...lead, ...heard, ...lines]
     .filter((part) => part !== undefined)
     .join("\n\n");
 }
@@ -199,7 +199,14 @@ export class TurnMessages {
     );
     const has = (item: Due) => added.has(item);
     const session = shown.session(seatId);
-    let entries = unheard(this.#deps.record.lines, session.positions, seatId);
+    // What the seat was shown in the session, also by an agent session
+    // before an interruption, is never shown again as new: the seat's first
+    // note of the run gives it as what came before.
+    let entries = unheard(
+      this.#deps.record.lines,
+      shown.day(seatId).positions,
+      seatId,
+    );
     if (budget !== undefined) {
       const fitted = new Set(
         fitParts(
@@ -223,10 +230,6 @@ export class TurnMessages {
       due.delete("signOff");
     }
 
-    // A new session on a resume is shown again what the seat was shown
-    // before. Only what is new to the seat today can start a turn.
-    const dayShown = shown.day(seatId).positions;
-    const fresh = entries.filter((line) => !dayShown.has(line.position));
     const messages = entries.filter((line) => line.kind === "message");
     const speech = entries.filter((line) => line.kind !== "message");
     const text = (line: RecordLine) => heardPart(line, seatId, nameOf).text;
@@ -291,8 +294,8 @@ export class TurnMessages {
       turn.collected = true;
       turn.start = start;
       turn.speechOnly =
-        fresh.some((line) => line.kind !== "message") &&
-        !fresh.some((line) => line.kind === "message") &&
+        entries.some((line) => line.kind !== "message") &&
+        !entries.some((line) => line.kind === "message") &&
         !floor &&
         request === undefined &&
         result === undefined &&

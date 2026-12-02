@@ -2,6 +2,7 @@ import { t } from "@tuja/i18n";
 import type { SupportedLocale } from "@tuja/i18n/types";
 import { Stat, StatGroup } from "@tuja/ui/components/stat";
 import { GUARDRAILS } from "../guardrails.ts";
+import { navClose } from "../ledger/nav-close.ts";
 import type { FundState } from "../views/load-fund-state.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
@@ -19,6 +20,7 @@ export function FundHeadline({
   locale: SupportedLocale;
 }) {
   const { portfolio, deposit, returnPct, benchmarkReturnPct } = state;
+  const close = navClose(portfolio.positions);
   const benchmarkText =
     benchmarkReturnPct === null
       ? null
@@ -33,15 +35,28 @@ export function FundHeadline({
         label={t({ en: "Fund value", zh: "基金净值" })}
         value={deposit === null ? "—" : formatMoney(portfolio.nav)}
         detail={
-          deposit === null
-            ? t({
-                en: "{amount} goes in at the first meeting, converted to USD that day",
-                zh: "{amount} 在第一次会议时存入，并按当天汇率换成美元",
-              }).replace("{amount}", startingCapital)
-            : t({ en: "Started {date}", zh: "{date} 起步" }).replace(
+          deposit === null ? (
+            t({
+              en: "{amount} goes in at the first meeting, converted to USD that day",
+              zh: "{amount} 在第一次会议时存入，并按当天汇率换成美元",
+            }).replace("{amount}", startingCapital)
+          ) : (
+            <>
+              {close !== null && (
+                <>
+                  {t({
+                    en: "At the close of {date}",
+                    zh: "按 {date} 收盘价",
+                  }).replace("{date}", displayDate(close, locale, "day"))}
+                  <br />
+                </>
+              )}
+              {t({ en: "Started {date}", zh: "{date} 起步" }).replace(
                 "{date}",
                 displayDate(deposit.date, locale, "dayYear"),
-              )
+              )}
+            </>
+          )
         }
       />
       <Stat

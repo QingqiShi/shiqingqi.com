@@ -18,8 +18,8 @@ function parsed(line: string): z.infer<typeof eventSchema> | undefined {
 }
 
 /**
- * The meeting of the day `meetingId` that a run did not finish and of which
- * the chair has not been told, from the lines of the day's timeline:
+ * The meeting of the session `meetingId` that a run did not finish and of which
+ * the chair has not been told, from the lines of the session's timeline:
  * undefined when there is none, else the seat that had the floor and had
  * not spoken, if there was one. The chair is told on its first turn of the
  * next run, so the meeting counts until a turn of the chair ends well in a
@@ -60,26 +60,4 @@ export function cutOffMeeting(
     }
   }
   return going ? { floor } : untold;
-}
-
-/**
- * The seats of the day `meetingId` that started a turn of which none ended
- * well, from the lines of the day's timeline: a run stopped during the turn
- * that starts their day. Such a seat may count as started by its own
- * entries, yet nothing that waits for it starts its turn again.
- */
-export function cutOffStarts(
-  lines: readonly string[],
-  meetingId: string,
-): ReadonlySet<string> {
-  const events = lines.flatMap((line) => parsed(line) ?? []);
-  if (events[0]?.meeting !== meetingId) return new Set();
-  const began = new Set<string>();
-  const endedWell = new Set<string>();
-  for (const { event, seat, failed } of events) {
-    if (seat === undefined) continue;
-    if (event === "turn_start") began.add(seat);
-    if (event === "turn_end" && failed !== true) endedWell.add(seat);
-  }
-  return new Set([...began].filter((seat) => !endedWell.has(seat)));
 }

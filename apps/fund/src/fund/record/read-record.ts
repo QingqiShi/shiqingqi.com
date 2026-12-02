@@ -1,42 +1,41 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { meetings, recordEntries, seats } from "../fund-schema.ts";
-import { PlatformError, requireDay } from "../platform-error.ts";
+import { loadSessionKey } from "../meetings/session-keys.ts";
+import { PlatformError } from "../platform-error.ts";
 import type { Meeting, RecordEntry, Seat } from "../types.ts";
 
-/** The record of one meeting, by its id or its date, in order, with the seats it names. */
+/** The record of one session, in order, with the seats it names. */
 export async function readRecord(
   db: FundDb,
-  target: { meetingId: string } | { date: string },
+  { meetingId }: { meetingId: string },
 ): Promise<{
-  meeting: Pick<Meeting, "id" | "date" | "status" | "minutes">;
+  meeting: Pick<Meeting, "id" | "date" | "status" | "minutes" | "openedAt"> & {
+    key: string;
+  };
   entries: RecordEntry[];
   seats: Pick<Seat, "id" | "role" | "name">[];
 }> {
-  const condition =
-    "meetingId" in target
-      ? eq(meetings.id, target.meetingId)
-      : eq(meetings.date, requireDay(target.date, "date"));
-  const meeting = (
+  const row = (
     await db
       .select({
         id: meetings.id,
         date: meetings.date,
         status: meetings.status,
         minutes: meetings.minutes,
+        openedAt: meetings.openedAt,
       })
       .from(meetings)
-      .where(condition)
+      .where(eq(meetings.id, meetingId))
   ).at(0);
-  if (!meeting) {
+  if (!row) {
     throw new PlatformError(
       404,
       "unknown_meeting",
-      "meetingId" in target
-        ? "There is no meeting with this id."
-        : `There is no meeting for ${target.date}.`,
+      "There is no session with this id. list_meetings gives the ids.",
     );
   }
+  const meeting = { ...row, key: await loadSessionKey(db, row) };
   const entries = await db
     .select()
     .from(recordEntries)

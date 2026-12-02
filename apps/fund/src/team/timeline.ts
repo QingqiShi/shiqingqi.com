@@ -8,7 +8,7 @@ import path from "node:path";
 import { z } from "zod";
 import type { TeamFolders } from "./team-folders.ts";
 
-/** The events of a day's timeline. */
+/** The events of a session's timeline. */
 export type TimelineEvent =
   | "day_open"
   | "day_close"
@@ -52,20 +52,21 @@ function holdsMeeting(line: string | undefined, meetingId: string): boolean {
   }
 }
 
-export function timelineFile(folders: TeamFolders, date: string): string {
-  return path.join(folders.seats, `timeline-${date}.jsonl`);
+export function timelineFile(folders: TeamFolders, key: string): string {
+  return path.join(folders.seats, `timeline-${key}.jsonl`);
 }
 
-/** The lines of the day's timeline, none when there is no file. */
-export function timelineLines(folders: TeamFolders, date: string): string[] {
-  const file = timelineFile(folders, date);
+/** The lines of the session's timeline, none when there is no file. */
+export function timelineLines(folders: TeamFolders, key: string): string[] {
+  const file = timelineFile(folders, key);
   return existsSync(file) ? readFileSync(file, "utf8").split("\n") : [];
 }
 
 /**
- * The timeline of one day, for a replay: one JSON object per line in
- * `seats/timeline-<date>.jsonl`, which no seat can read. A run of a new
- * meeting of the date starts the file again; a resumed meeting adds to it.
+ * The timeline of one session, for a replay: one JSON object per line in
+ * `seats/timeline-<key>.jsonl`, which no seat can read. A file of another
+ * session (a database started again) is started again; a carried-on
+ * session adds to it.
  */
 export class Timeline {
   readonly #file: string | undefined;
@@ -74,9 +75,9 @@ export class Timeline {
     this.#file = file;
   }
 
-  /** The day's timeline; starts the file again when it holds another meeting. */
-  static open(folders: TeamFolders, date: string, meetingId: string): Timeline {
-    const file = timelineFile(folders, date);
+  /** The session's timeline; starts the file again when it holds another session. */
+  static open(folders: TeamFolders, key: string, meetingId: string): Timeline {
+    const file = timelineFile(folders, key);
     const first = existsSync(file)
       ? readFileSync(file, "utf8").split("\n", 1)[0]
       : "";

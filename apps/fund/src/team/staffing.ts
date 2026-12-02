@@ -20,15 +20,9 @@ export function joinedLine(seat: Pick<TeamSeat, "id" | "name">): string {
   return `The ${seat.name} (${seat.id}) has joined the team.`;
 }
 
-/** What the portfolio manager's hire answers; in a run of one seat's turn alone, the analyst starts with the team's next run. */
-export function hiredAnswer(
-  seat: Pick<TeamSeat, "id" | "name">,
-  startsNow = true,
-): string {
-  const when = startsNow
-    ? "is starting work now"
-    : "starts work the next time the team works";
-  return `The ${seat.name} has joined and ${when}. Their id is ${seat.id}: use it to message them or to give them the floor.`;
+/** What the portfolio manager's hire answers. */
+export function hiredAnswer(seat: Pick<TeamSeat, "id" | "name">): string {
+  return `The ${seat.name} has joined. They start work when you send them their first assignment. Their id is ${seat.id}: use it to message them or to give them the floor.`;
 }
 
 /** What the portfolio manager's dismissal answers. */
@@ -51,21 +45,21 @@ interface StaffingDeps {
  */
 export class Staffing {
   readonly #deps: StaffingDeps;
-  #start: ((seat: TeamSeat) => void) | undefined;
+  #hired: ((seat: TeamSeat) => void) | undefined;
 
   constructor(deps: StaffingDeps) {
     this.#deps = deps;
   }
 
-  /** How an analyst hired during the day starts it, as a seat at the open does. */
-  onHire(start: (seat: TeamSeat) => void): void {
-    this.#start = start;
+  /** What the runner does for an analyst hired during the session, as for a seat at the start. */
+  onHire(hired: (seat: TeamSeat) => void): void {
+    this.#hired = hired;
   }
 
   /**
-   * The platform makes the seat, then the analyst gets its folders, the
-   * sync of its own folder and its start of the day, and every other seat
-   * is told with its next thing.
+   * The platform makes the seat, then the analyst gets its folders and the
+   * sync of its own folder, and every other seat is told with its next
+   * thing. The analyst starts work when something arrives for it.
    */
   async hire(chair: TeamSeat, input: unknown): Promise<ToolAnswer> {
     const { options, timeline, messages } = this.#deps;
@@ -83,8 +77,8 @@ export class Staffing {
         messages.addNews(other.id, joinedLine(seat));
       }
     }
-    this.#start?.(seat);
-    return answer(hiredAnswer(seat, this.#start !== undefined));
+    this.#hired?.(seat);
+    return answer(hiredAnswer(seat));
   }
 
   /**

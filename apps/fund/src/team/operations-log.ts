@@ -16,7 +16,7 @@ export interface MemberOperations {
   costUsd: number;
 }
 
-/** One run of a day in `records/operations/<date>.json`: numbers and names only. */
+/** One run of a session in `records/operations/<key>.json`: numbers and names only. */
 export interface OperationsRun {
   ended: "closed" | "interrupted";
   durationSeconds: number;
@@ -37,13 +37,14 @@ function count(into: Record<string, number>, name: string): void {
  * and `Team` feed it; it holds no text of a message, a tool or a prompt.
  */
 export class OperationsLog {
-  readonly date: string;
+  /** The session's name in the records (`sessionKeys`), known from the start of the session. */
+  key: string | undefined;
   readonly #startedAt = Date.now();
   readonly #members = new Map<string, Member>();
   #finished = false;
 
-  constructor(date: string) {
-    this.date = date;
+  constructor(key?: string) {
+    this.key = key;
   }
 
   #member(seatId: string): Member {

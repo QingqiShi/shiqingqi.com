@@ -76,7 +76,13 @@ describe("who hears what", () => {
   it("keeps messages, notes and hands out of the record file that every seat reads", () => {
     const file = meetingRecord(
       {
-        meeting: { id: "m", date: "2026-11-27", status: "open", minutes: null },
+        meeting: {
+          id: "m",
+          key: "2026-11-27",
+          date: "2026-11-27",
+          status: "open",
+          minutes: null,
+        },
         entries: day.map((entry) => ({
           ...entry,
           toSeats: [...entry.toSeats],

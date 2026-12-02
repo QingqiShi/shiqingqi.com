@@ -34,8 +34,8 @@ export async function bookStartingDeposit(
       409,
       "no_fx_rate",
       fetchFailure
-        ? `No ${FX_SYMBOL} close is stored before ${date}, so the starting deposit cannot be converted to USD, and the market data source did not give it just now (${fetchFailure.error}). Open the meeting again in a moment.`
-        : `No ${FX_SYMBOL} close is stored before ${date}, so the starting deposit cannot be converted to USD: the market data source has none. Check that ${date} is a trading day, or call refresh_data with symbols ["${FX_SYMBOL}"] and open the meeting again.`,
+        ? `No ${FX_SYMBOL} close is stored before ${date}, so the starting deposit cannot be converted to USD, and the market data source did not give it just now (${fetchFailure.error}). Start again in a moment.`
+        : `No ${FX_SYMBOL} close is stored before ${date}, so the starting deposit cannot be converted to USD: the market data source has none before that date.`,
     );
   }
   const gbpAmount = GUARDRAILS.startingCapitalGbp;

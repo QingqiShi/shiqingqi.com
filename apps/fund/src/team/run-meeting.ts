@@ -4,14 +4,10 @@ import {
   privateOwner,
 } from "#src/fund/files/check-file-path.ts";
 import { addSessions } from "#src/fund/market/add-sessions.ts";
+import { exchangeDate } from "#src/fund/market/exchange-date.ts";
 import { isSession } from "#src/fund/market/is-session.ts";
-import { cutOffMeeting, cutOffStarts } from "./cut-off-meeting.ts";
-import {
-  finishDay,
-  PmDownError,
-  pmDownNote,
-  writtenMinutes,
-} from "./finish-day.ts";
+import { cutOffMeeting } from "./cut-off-meeting.ts";
+import { finishDay, PmDownError, pmDownNote } from "./finish-day.ts";
 import {
   ownPrefix,
   type KeptFolders,
@@ -40,32 +36,31 @@ export {
   seatResumeLine,
 } from "./resume-line.ts";
 
-/** What the day needs of the seats (`Team`). */
+/** What a session needs of the seats (`Team`). */
 export interface SeatRunner {
-  /** Reads today's record and what each seat was shown, after the open. */
+  /** Reads the session's record and what each seat was shown, after the start. */
   open: () => Promise<void>;
-  /** True when the seat's first turn of the day ended well, in this run or an earlier one. */
+  /** True when the seat's first turn of the session ended well, in this run or an earlier one. */
   started: (seatId: string) => boolean;
-  /** Today's record, as this run knows it. */
+  /** The session's record, as this run knows it. */
   record: () => readonly RecordLine[];
-  /**
-   * Leaves a seat the note for its first turn of the run: `first` before
-   * everything else, `beforeMessage` just before the lines of the program.
-   */
-  noteFor: (seatId: string, first?: string, beforeMessage?: string) => void;
+  /** The record positions the seat was shown in the session, in this run or an earlier one. */
+  shownBefore: (seatId: string) => ReadonlySet<number>;
+  /** Leaves a seat the note that comes first in its first turn of the run. */
+  noteFor: (seatId: string, first: string) => void;
   /** Runs `hook` before each turn of the seat starts. */
   beforeTurn: (seatId: string, hook: () => Promise<void>) => void;
-  /** The start of the seat's day, with `message` as the line of its first turn. */
+  /** Starts the seat's turn, with `message` as its line. */
   begin: (seatId: string, message?: string) => void;
-  /** How an analyst hired during the day starts it. */
-  onHire: (start: (seat: TeamSeat) => void) => void;
-  /** A line of the day that starts the seat's next turn. */
+  /** What the runner does for an analyst hired during the session. */
+  onHire: (hired: (seat: TeamSeat) => void) => void;
+  /** A line of the session that starts the seat's next turn. */
   give: (seatId: string, message: string) => void;
   /** Waits until every seat is idle and nothing waits that starts a turn. */
   settle: () => Promise<void>;
   /** Stops every session and waits for the turns to end. */
   stop: (error: Error) => Promise<void>;
-  /** Marks the end of the day in the timeline and saves what each seat was shown. */
+  /** Marks the end of the session in the timeline and saves what each seat was shown. */
   closed: (ended: "closed" | "interrupted") => Promise<void>;
   /** The seats whose turn failed in every attempt and that have not worked since. */
   unsolved: () => readonly { seatId: string; reason: string }[];
@@ -82,12 +77,11 @@ export interface MeetingDeps {
   /** The team: the open loads it, and a hire or a dismissal changes it. */
   roster: Roster;
   usage: UsageReport;
-  /** What this run did, for `records/operations/<date>.json`. */
+  /** What this run did, for `records/operations/<key>.json`. */
   operations: OperationsLog;
   log: (line: string) => void;
 }
 
-const errorSchema = z.object({ error: z.object({ code: z.string() }) });
 const filesSchema = z.object({
   files: z.array(
     z.object({
@@ -98,14 +92,10 @@ const filesSchema = z.object({
     }),
   ),
 });
-const orderRef = z.object({
-  id: z.string(),
-  symbol: z.string(),
-  side: z.string(),
-});
 const openedSchema = z.object({
-  meeting: z.object({ id: z.string(), date: z.string() }),
+  meeting: z.object({ id: z.string(), date: z.string(), key: z.string() }),
   resumed: z.boolean(),
+  endedCutOff: z.string().nullable(),
   deposit: z
     .object({
       amountUsd: z.number(),
@@ -113,46 +103,12 @@ const openedSchema = z.object({
       gbpUsd: z.number().nullable(),
     })
     .nullable(),
-  abandoned: z.array(z.object({ date: z.string() })),
-  unrecordedOrders: z.array(orderRef.extend({ through: z.string() })),
-  expiredOrders: z.array(orderRef),
-  waitingOrders: z
-    .array(
-      orderRef.extend({
-        quantity: z.number(),
-        limitPrice: z.number(),
-        proposedOn: z.string(),
-      }),
-    )
-    .default([]),
-  reminders: z.record(
-    z.string(),
-    z.array(
-      z.object({
-        dueOn: z.string(),
-        body: z.string(),
-        createdBy: z.string(),
-      }),
-    ),
-  ),
-  waitingSplits: z.array(
-    z.object({
-      symbol: z.string(),
-      date: z.string(),
-      numerator: z.number(),
-      denominator: z.number(),
-      sharesBefore: z.number(),
-      sharesAfter: z.number(),
-    }),
-  ),
-  fetchFailures: z.array(z.object({ symbol: z.string() })),
-  buysOutsideUniverse: z.array(
+  unrecordedOrders: z.array(
     z.object({
       id: z.string(),
       symbol: z.string(),
-      quantity: z.number(),
-      limitPrice: z.number(),
-      validUntil: z.string(),
+      side: z.string(),
+      through: z.string(),
     }),
   ),
   restoredFiles: z
@@ -169,39 +125,54 @@ const openedSchema = z.object({
   formerAnalysts: z.array(z.object({ id: z.string(), name: z.string() })),
 });
 export type Opened = z.infer<typeof openedSchema>;
+const alreadyBeganSchema = z.object({
+  alreadyBegan: z.object({ key: z.string(), openedAt: z.string() }),
+});
 
 /**
- * Opens the meeting of `date` (or resumes it), sets the meeting on the
- * client, and loads the team that the platform gives back into the roster.
+ * Starts the team's work: the platform carries on the latest session when
+ * it did not close, else begins a new one, dated today in New York. A
+ * start of the daily job gives `dailyStartAt`, the instant of its time
+ * today: the platform then begins a new session, ending a cut-off one as
+ * it stands, or does nothing when a session began at or after that
+ * instant, and then this gives null. Sets the session on the client, and
+ * loads the team that the platform gives back into the roster.
  */
 export async function openMeeting(
-  deps: Pick<MeetingDeps, "platform" | "roster" | "log">,
-  date: string,
-): Promise<z.infer<typeof openedSchema>> {
-  const { platform, roster, log } = deps;
+  deps: Pick<MeetingDeps, "platform" | "roster" | "log"> &
+    Partial<Pick<MeetingDeps, "operations">>,
+  dailyStartAt?: Date,
+): Promise<Opened | null> {
+  const { platform, roster, operations, log } = deps;
   const pm = roster.chair();
-  platform.meetingDate = date;
   // The platform keeps each seat's name to show it on the site, so it gets
   // the display name, not the name the seats see.
-  const open = () =>
-    platform.call("open_meeting", { date, roster: roster.forOpen() }, pm.id);
-  let opened = await open();
-  const refusal = errorSchema.safeParse(opened.body);
-  if (!opened.ok && refusal.data?.error.code === "no_fx_rate") {
-    log("The exchange rate is not stored yet: refreshing the book's prices.");
-    await platform.must("refresh_data", {}, pm.id);
-    opened = await open();
-  }
-  if (!opened.ok) {
-    throw new Error(
-      `open_meeting failed with ${String(opened.status)}: ${JSON.stringify(opened.body).slice(0, 500)}`,
+  const body = await platform.must(
+    "open_meeting",
+    {
+      roster: roster.forOpen(),
+      ...(dailyStartAt === undefined
+        ? {}
+        : { dailyStartAt: dailyStartAt.toISOString() }),
+    },
+    pm.id,
+  );
+  const already = alreadyBeganSchema.safeParse(body);
+  if (already.success) {
+    log(
+      `Not a start of the daily job: the session ${already.data.alreadyBegan.key} began at ${new Date(already.data.alreadyBegan.openedAt).toLocaleString()}, after the job's time today. The team did not work.`,
     );
+    return null;
   }
-  const result = openedSchema.parse(opened.body);
+  const result = openedSchema.parse(body);
   platform.meetingId = result.meeting.id;
+  if (operations !== undefined) operations.key = result.meeting.key;
   roster.load(result.team, result.formerAnalysts);
+  if (result.endedCutOff !== null) {
+    log(`Ended the session ${result.endedCutOff}, which was cut off.`);
+  }
   log(
-    `${result.resumed ? "Resumed" : "Opened"} the meeting of ${date} (${result.meeting.id}).`,
+    `${result.resumed ? "Carried on" : "Began"} the session ${result.meeting.key} (${result.meeting.id}).`,
   );
   return result;
 }
@@ -241,6 +212,12 @@ function json(value: unknown): string {
   return JSON.stringify(value, null, 1);
 }
 
+const NEW_YORK = "America/New_York";
+
+function newYorkDate(at: Date): string {
+  return exchangeDate(at, NEW_YORK);
+}
+
 /** `Wednesday, 25 November 2026`. */
 export function longDate(date: string): string {
   return new Intl.DateTimeFormat("en-GB", {
@@ -252,40 +229,36 @@ export function longDate(date: string): string {
   }).format(new Date(`${date}T00:00:00Z`));
 }
 
-/** The date as the first line of a seat's day, and on a day with no session that the market is closed and when it trades next. */
-export function dateLine(date: string): string {
+/** `08:15`, the time in New York. */
+function newYorkTime(at: Date): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: NEW_YORK,
+  }).format(at);
+}
+
+/**
+ * The first line of a seat's first message: the date and time in New
+ * York, and whether the market trades that day, or when it trades next.
+ */
+export function dateTimeLine(at: Date): string {
+  const date = newYorkDate(at);
+  const when = `${longDate(date)}, ${newYorkTime(at)} New York time.`;
   return isSession(date)
-    ? longDate(date)
-    : `${longDate(date)}\nThe market is closed today. The next trading day is ${longDate(addSessions(date, 1))}.`;
+    ? `${when} Today is a trading day.`
+    : `${when} The market is closed today. The next trading day is ${longDate(addSessions(date, 1))}.`;
 }
 
-/** What every seat is told of the playbook in its first message of the day; `files` is the team's folder. */
+/** What every seat is told of the playbook in its first message of a run; `files` is the team's folder. */
 export function playbookLine(files: string): string {
-  return `The fund's playbook is at ${files}/playbook.md. Read it before you start today.`;
+  return `The fund's playbook is at ${files}/playbook.md. Read it before you start.`;
 }
 
-/** The parts that are given, one blank line apart; undefined when none is. */
-function paragraphs(...parts: (string | undefined)[]): string | undefined {
-  const given = parts.filter((part) => part !== undefined);
-  return given.length > 0 ? given.join("\n\n") : undefined;
-}
-
-type Reminders = Opened["reminders"][string];
-
-function reminderLines(
-  reminders: Reminders,
-  seat: TeamSeat,
-  roster: Roster,
-): string {
-  return reminders
-    .map((reminder) => {
-      const setBy =
-        reminder.createdBy === seat.id
-          ? "you"
-          : `the ${roster.nameOf(reminder.createdBy)}`;
-      return `- ${reminder.body} (set by ${setBy}, due ${reminder.dueOn})`;
-    })
-    .join("\n");
+/** The parts that are given, one blank line apart. */
+function paragraphs(...parts: (string | undefined)[]): string {
+  return parts.filter((part) => part !== undefined).join("\n\n");
 }
 
 /**
@@ -314,22 +287,65 @@ function setBackLines(opened: Opened, seat: TeamSeat): string[] {
     .map(({ path }) => setBackLine(path));
 }
 
-/** The note of a seat other than the chair for its first turn of the day: the date, the playbook line when the fund has a playbook, its files that were set back, then its reminders. */
+/** The note of a seat other than the chair for its first turn of a run: the date and time, the playbook line when the fund has a playbook, and its files that were set back. */
 function seatNote(
   opened: Opened,
   playbook: string | undefined,
   seat: TeamSeat,
-  roster: Roster,
+  at: Date,
 ): string {
-  const reminders = opened.reminders[seat.id] ?? [];
   return [
-    dateLine(opened.meeting.date),
+    dateTimeLine(at),
     ...(playbook === undefined ? [] : [playbook]),
     ...setBackLines(opened, seat),
-    ...(reminders.length > 0
-      ? [`Your reminders due:\n${reminderLines(reminders, seat, roster)}`]
-      : []),
   ].join("\n\n");
+}
+
+const indexSchema = z.object({
+  status: z.object({
+    nav: z.number(),
+    navAsOfClose: z.string().nullable(),
+    positions: z.array(z.unknown()),
+    waitingSplits: z.array(z.unknown()),
+    orders: z.array(z.object({ status: z.string() })),
+  }),
+  reminders: z.object({ reminders: z.array(z.unknown()) }),
+});
+
+/** The counts that the portfolio manager's first message gives, from what its own tools answer. */
+export interface SessionIndex {
+  at: Date;
+  nav: number;
+  navAsOfClose: string | null;
+  holdings: number;
+  openOrders: number;
+  waitingOrders: number;
+  dueReminders: number;
+  waitingSplits: number;
+}
+
+/** Reads the index as the portfolio manager's `get_status` and `get_reminders` answer now. */
+export async function loadIndex(
+  platform: PlatformClient,
+  pmId: string,
+): Promise<SessionIndex> {
+  const at = platform.now();
+  const { status, reminders } = indexSchema.parse({
+    status: await platform.must("get_status", {}, pmId),
+    reminders: await platform.must("get_reminders", { due: true }, pmId),
+  });
+  const count = (state: string) =>
+    status.orders.filter((order) => order.status === state).length;
+  return {
+    at,
+    nav: status.nav,
+    navAsOfClose: status.navAsOfClose,
+    holdings: status.positions.length,
+    openOrders: count("open"),
+    waitingOrders: count("proposed"),
+    dueReminders: reminders.reminders.length,
+    waitingSplits: status.waitingSplits.length,
+  };
 }
 
 function usd(amount: number): string {
@@ -339,109 +355,92 @@ function usd(amount: number): string {
   });
 }
 
-/** What happened to the book, the orders and the S&P 500 list since the last meeting, one line each. */
-export function notesForToday(opened: Opened, roster: Roster): string[] {
-  const notes: string[] = [];
-  const { deposit } = opened;
-  if (deposit) {
-    const gbp =
-      deposit.gbpAmount !== null && deposit.gbpUsd !== null
-        ? ` (GBP ${usd(deposit.gbpAmount)} at ${deposit.gbpUsd.toFixed(4)})`
-        : "";
-    notes.push(
-      `The fund's starting capital was booked today: USD ${usd(deposit.amountUsd)}${gbp}.`,
-    );
-  }
-  for (const old of opened.abandoned) {
-    notes.push(`Work on ${old.date} was never finished.`);
-  }
-  for (const order of opened.unrecordedOrders) {
-    notes.push(
-      `The ${order.symbol} ${order.side} order (${order.id}) has not filled as of ${order.through}.`,
-    );
-  }
-  for (const order of opened.expiredOrders) {
-    notes.push(
-      `The ${order.symbol} ${order.side} order (${order.id}) has expired.`,
-    );
-  }
-  for (const order of opened.waitingOrders) {
-    notes.push(
-      `The ${order.symbol} ${order.side} order for ${String(order.quantity)} ${order.quantity === 1 ? "share" : "shares"} at USD ${order.limitPrice.toFixed(2)} (${order.id}), proposed on ${order.proposedOn}, still waits for the risk officer's sign-off.`,
-    );
-  }
-  for (const split of opened.waitingSplits) {
-    notes.push(
-      `${split.symbol} split ${String(split.numerator)}-for-${String(split.denominator)} on ${split.date} (${String(split.sharesBefore)} shares become ${String(split.sharesAfter)}); it has not been applied to the holdings yet.`,
-    );
-  }
-  if (opened.fetchFailures.length > 0) {
-    notes.push(
-      `Prices could not be updated for ${opened.fetchFailures.map((failure) => failure.symbol).join(", ")} and may be stale.`,
-    );
-  }
-  for (const order of opened.buysOutsideUniverse) {
-    notes.push(
-      `${order.symbol} has left the S&P 500. The buy order for ${String(order.quantity)} ${order.quantity === 1 ? "share" : "shares"} at USD ${order.limitPrice.toFixed(2)} (${order.id}, good until ${order.validUntil}) is still working.`,
-    );
-  }
-  notes.push(...setBackLines(opened, roster.chair()));
-  for (const seat of roster.seats) {
-    for (const reminder of opened.reminders[seat.id] ?? []) {
-      const who = seat.role === "pm" ? "You have" : `The ${seat.name} has`;
-      notes.push(`${who} a reminder due (${reminder.dueOn}): ${reminder.body}`);
-    }
-  }
-  return notes;
-}
-
-function notesBlock(notes: readonly string[]): string | undefined {
-  return notes.length > 0
-    ? `Notes for today:\n\n${notes.map((note) => `- ${note}`).join("\n")}`
-    : undefined;
+/** The index lines, each with the tool that has the detail; a count of zero has no line. */
+export function indexLines(index: SessionIndex): string[] {
+  const counted = (n: number, line: string) => (n > 0 ? [line] : []);
+  return [
+    index.navAsOfClose !== null
+      ? `Net asset value: USD ${usd(index.nav)}, at the close of ${longDate(index.navAsOfClose)} (get_status).`
+      : index.holdings === 0
+        ? `Net asset value: USD ${usd(index.nav)}, all in cash (get_status).`
+        : `Net asset value: USD ${usd(index.nav)}, with the holdings at cost: no close of them is stored (get_status).`,
+    ...counted(
+      index.holdings,
+      `Holdings: ${String(index.holdings)} (get_status).`,
+    ),
+    ...counted(
+      index.openOrders,
+      `Open orders: ${String(index.openOrders)} (get_orders).`,
+    ),
+    ...counted(
+      index.waitingOrders,
+      `Orders waiting for the risk officer's sign-off: ${String(index.waitingOrders)} (get_orders).`,
+    ),
+    ...counted(
+      index.dueReminders,
+      `Reminders due: ${String(index.dueReminders)} (get_reminders).`,
+    ),
+    ...counted(
+      index.waitingSplits,
+      `Splits not yet applied to the holdings: ${String(index.waitingSplits)} (get_status).`,
+    ),
+  ];
 }
 
 /**
- * The portfolio manager's message that starts the day: the date, the
- * playbook line when the fund has a playbook, and the notes for today
- * (what happened since the last day and every seat's reminders).
+ * The portfolio manager's first message of a run: the date and time, the
+ * playbook line when the fund has a playbook, the index of where the fund
+ * stands, in counts only, and the files set back.
  */
 export function openingMessage(
-  opened: Opened,
-  roster: Roster,
+  index: SessionIndex,
   playbook: string | undefined,
+  setBack: readonly string[] = [],
 ): string {
   return [
-    dateLine(opened.meeting.date),
+    dateTimeLine(index.at),
     playbook,
-    notesBlock(notesForToday(opened, roster)),
+    `Where things stand:\n${indexLines(index)
+      .map((line) => `- ${line}`)
+      .join("\n")}`,
+    ...setBack,
   ]
     .filter((part) => part !== undefined)
     .join("\n\n");
 }
 
 /**
- * Runs the day of `date` in one process. First the open, which gives the
- * team; every seat's first message of the day tells it to read the
- * playbook, when the fund has one. Then every seat on the team starts its
- * day at the same time, the portfolio manager with the opening message,
- * and an analyst hired during the day starts its day at once, with the
- * same note as a colleague at the open. After that the program only
- * reacts: a message or speech starts the turn of an idle colleague, an
- * order goes to the risk officer and the decision to the portfolio
- * manager, until the close (`finishDay`). At the close, and when it interrupts the day on a
- * failure of the program, it adds this run to the operations log. A later
- * run on the same date resumes the day: what a seat was not shown is
- * shown, a seat whose first turn was cut off starts its day again, told
- * what it wrote before, and no work is repeated.
+ * Runs one session in one process. First the start, which carries on the
+ * latest session when it did not close and else begins a new one, and
+ * gives the team. Only the portfolio manager starts: its first message is
+ * the date and time, the playbook line and the index of where the fund
+ * stands, also when the session carries on. Every other seat, an analyst
+ * hired during the session too, starts when something arrives for it, and
+ * its first message of the run gives the date and time and the playbook
+ * line before what arrived. After that the program only reacts: a message
+ * or speech starts the turn of an idle colleague, an order goes to the
+ * risk officer and the decision to the portfolio manager, until no one
+ * has work left (`finishDay`). At the end, and when it interrupts the
+ * session on a failure of the program, it adds this run to the operations
+ * log. A session that carries on shows each seat what it was not shown,
+ * tells it what it wrote before, and repeats no work.
  */
 export async function runMeeting(
   deps: MeetingDeps,
-  date: string,
+  {
+    dailyStartAt,
+    opened: openedBefore,
+  }: {
+    dailyStartAt?: Date;
+    /** The start, when the caller made it. */
+    opened?: Opened;
+  } = {},
 ): Promise<void> {
-  const { seats, folders, roster, operations, log } = deps;
+  const { seats, folders, roster, operations, platform, log } = deps;
   const pm = roster.chair();
-  const atOpen = await openMeeting(deps, date);
+  const atOpen = openedBefore ?? (await openMeeting(deps, dailyStartAt));
+  if (atOpen === null) return;
+  const { key } = atOpen.meeting;
   try {
     const playbookText = (await prepareFolders(deps)).find(
       (file) => file.path === PLAYBOOK_PATH,
@@ -458,76 +457,85 @@ export async function runMeeting(
         ? undefined
         : playbookLine(folders.files);
     // Read before `seats.open()`, which starts this run's part of the timeline.
-    const timeline = timelineLines(folders, date);
-    const cutOff = cutOffMeeting(timeline, opened.meeting.id);
-    const startAgain = cutOffStarts(timeline, opened.meeting.id);
+    const cutOff = cutOffMeeting(
+      timelineLines(folders, key),
+      opened.meeting.id,
+    );
     await seats.open();
-    seats.onHire((seat) => {
-      seats.noteFor(seat.id, seatNote(opened, playbook, seat, roster));
-      seats.begin(seat.id);
-    });
+    const noteOnFirstTurn = (seat: TeamSeat) => {
+      let noted = false;
+      seats.beforeTurn(seat.id, () => {
+        if (noted) return Promise.resolve();
+        noted = true;
+        seats.noteFor(
+          seat.id,
+          paragraphs(
+            seatNote(opened, playbook, seat, platform.now()),
+            ...(seats.started(seat.id)
+              ? [
+                  seatResumeLine(cutOff),
+                  earlierToday(
+                    seats.record(),
+                    seat,
+                    roster,
+                    seats.shownBefore(seat.id),
+                  ),
+                ]
+              : []),
+          ),
+        );
+        return Promise.resolve();
+      });
+    };
+    seats.onHire(noteOnFirstTurn);
     for (const seat of roster.seats) {
-      if (seat.id === pm.id) continue;
-      seats.noteFor(
-        seat.id,
-        seatNote(opened, playbook, seat, roster),
-        seats.started(seat.id)
-          ? paragraphs(
-              seatResumeLine(cutOff),
-              earlierToday(seats.record(), seat, roster),
-            )
-          : undefined,
-      );
+      if (seat.id !== pm.id) noteOnFirstTurn(seat);
     }
-    let minutesBeforePmTurn: string | undefined;
-    seats.beforeTurn(pm.id, async () => {
-      minutesBeforePmTurn = await writtenMinutes(folders, date);
-    });
-
-    if (seats.started(pm.id)) {
-      seats.noteFor(
-        pm.id,
-        paragraphs(
-          dateLine(date),
+    seats.noteFor(
+      pm.id,
+      paragraphs(
+        openingMessage(
+          await loadIndex(platform, pm.id),
           playbook,
-          notesBlock(notesForToday(opened, roster)),
+          setBackLines(opened, pm),
         ),
-        paragraphs(
-          resumeLine(cutOff, roster),
-          earlierToday(seats.record(), pm, roster),
-        ),
-      );
-      if (startAgain.has(pm.id)) seats.begin(pm.id);
-    } else {
-      seats.begin(pm.id, openingMessage(opened, roster, playbook));
-    }
-    for (const seat of roster.seats) {
-      if (seat.id === pm.id) continue;
-      if (!seats.started(seat.id) || startAgain.has(seat.id)) {
-        seats.begin(seat.id);
-      }
-    }
+        ...(seats.started(pm.id)
+          ? [
+              resumeLine(cutOff, roster),
+              earlierToday(
+                seats.record(),
+                pm,
+                roster,
+                seats.shownBefore(pm.id),
+              ),
+            ]
+          : []),
+      ),
+    );
+    seats.begin(pm.id);
 
-    const closed = await finishDay(deps, date, () => minutesBeforePmTurn);
+    const closed = await finishDay(deps, key);
     await seats.closed("closed");
     const run = operations.finish("closed");
-    if (run) await deps.records.addOperationsRun(date, run);
+    if (run) await deps.records.addOperationsRun(key, run);
     await deps.records.meetingEnded();
     log(
-      `Closed. Live orders: ${String(closed.live.length)}, waiting for a sign-off: ${String(closed.waiting.length)}, vetoed: ${String(closed.vetoed.length)}, cancelled: ${String(closed.cancelled.length)}.`,
+      `Ended. Live orders: ${String(closed.live.length)}, waiting for a sign-off: ${String(closed.waiting.length)}, vetoed: ${String(closed.vetoed.length)}, cancelled: ${String(closed.cancelled.length)}.`,
     );
     for (const order of closed.live) log(`  live: ${json(order)}`);
   } catch (error) {
     deps.platform.stopWaiting();
+    const unsolved = seats.unsolved();
     await seats.stop(error instanceof Error ? error : new Error(String(error)));
     await seats.closed("interrupted");
-    await interruptMeeting(deps, pm.id, error);
+    await interruptMeeting(deps, pm.id, error, unsolved);
     throw error;
   }
 }
 
 /**
- * Marks the meeting as interrupted, with a note that says why, adds the
+ * Marks the meeting as interrupted, with a note that says why and the
+ * seats that could not work (`unsolved`, as a close gives them), adds the
  * run to the operations log when `operations` is given, and writes the
  * records again, as far as the platform answers.
  */
@@ -536,6 +544,7 @@ export async function interruptMeeting(
     Partial<Pick<MeetingDeps, "operations">>,
   pmId: string,
   error: unknown,
+  unsolved: readonly { seatId: string; reason: string }[] = [],
 ): Promise<void> {
   const { platform, records, operations, log } = deps;
   if (platform.meetingId === undefined) return;
@@ -549,18 +558,21 @@ export async function interruptMeeting(
         note:
           error instanceof PmDownError
             ? pmDownNote(error.reason)
-            : `Today's work was interrupted (${name}).`,
+            : `This session's work was interrupted (${name}).`,
+        unsolved,
       },
       pmId,
     );
     if (interrupted.ok) {
-      log("Interrupted the meeting. Run the meeting again to resume it.");
+      log("Interrupted the session. A start by hand carries it on.");
     }
   } catch {
     // The platform may be what failed; the meeting then stays open and a
     // later run resumes it the same way.
   }
   const run = operations?.finish("interrupted");
-  if (operations && run) await records.addOperationsRun(operations.date, run);
+  if (operations?.key !== undefined && run) {
+    await records.addOperationsRun(operations.key, run);
+  }
   await records.meetingEnded();
 }

@@ -1,9 +1,13 @@
 import type { FundDb } from "#src/db/types.ts";
+import { MARKET_TIME_ZONE } from "../guardrails.ts";
+import { addDays } from "../ledger/add-days.ts";
+import { navClose } from "../ledger/nav-close.ts";
 import { roundCents } from "../ledger/round-cents.ts";
+import { exchangeDate } from "../market/exchange-date.ts";
 import { listReminders } from "../reminders/list-reminders.ts";
 import { getOrders } from "../trading/get-orders.ts";
 import { seatStatus } from "../trading/seat-status.ts";
-import type { Meeting, Order, Seat } from "../types.ts";
+import type { Order, Seat } from "../types.ts";
 import { getBook } from "./get-book.ts";
 
 /** An order in one line: no rationale and no other long text. */
@@ -37,29 +41,23 @@ function statusOrder(order: Order): StatusOrder {
 }
 
 /**
- * Where the fund stands at the open of the meeting, for one seat, in short:
- * the book, the open orders, the orders of this meeting with the proposals
- * that wait for a sign-off (`ofMeeting`), and the seat's own pending
- * reminders.
+ * Where the fund stands now, for one seat, in short: the book as of now
+ * (the closes up to today), its NAV and the close it is as of, every order
+ * that is open or waits for the risk officer's sign-off, and the seat's own
+ * reminders, each marked when it is due.
  */
 export async function getStatus(
   db: FundDb,
-  {
-    meeting,
-    seat,
-  }: { meeting: Pick<Meeting, "id" | "date">; seat: Pick<Seat, "id"> },
+  { seat, now = new Date() }: { seat: Pick<Seat, "id">; now?: Date },
 ) {
-  const book = await getBook(db, { date: meeting.date });
-  const [open, ofThisMeeting] = await Promise.all([
-    getOrders(db, { status: ["open"] }),
-    getOrders(db, { ofMeeting: meeting.id }),
-  ]);
-  const byId = new Map(
-    [...ofThisMeeting, ...open].map((order) => [order.id, order]),
-  );
+  const today = exchangeDate(now, MARKET_TIME_ZONE);
+  const book = await getBook(db, { date: addDays(today, 1), asOf: today });
+  const orders = await getOrders(db, { status: ["open", "proposed"] }, { now });
   const reminders = await listReminders(db, { seat: seat.id });
   return {
-    date: book.date,
+    date: today,
+    nav: book.nav,
+    navAsOfClose: navClose(book.positions),
     cash: book.cash,
     positions: book.positions.map((position) => ({
       symbol: position.symbol,
@@ -85,10 +83,11 @@ export async function getStatus(
       sharesAfter: split.sharesAfter,
       cashForFraction: split.cashUsd,
     })),
-    orders: [...byId.values()].map(statusOrder),
+    orders: orders.toReversed().map(statusOrder),
     reminders: reminders.map((reminder) => ({
       id: reminder.id,
       dueOn: reminder.dueOn,
+      due: reminder.dueOn <= today,
       body: reminder.body,
       setBy: reminder.createdBy,
     })),

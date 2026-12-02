@@ -34,3 +34,11 @@ export function outsideStartWindow(time: string, now: Date): string | null {
   }
   return null;
 }
+
+/** The instant of the daily job's time (`HH:MM`) on the day of `now`, on this computer's clock. */
+export function dailyStartInstant(time: string, now: Date): Date {
+  const at = parseStartTime(time);
+  const instant = new Date(now);
+  instant.setHours(at.hour, at.minute, 0, 0);
+  return instant;
+}

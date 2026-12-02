@@ -4,7 +4,7 @@ import type { PlatformClient } from "./platform-client.ts";
 import type { RecordLine, SpokenKind } from "./unheard.ts";
 
 const recordSchema = z.object({
-  meeting: z.object({ id: z.string(), date: z.string() }),
+  meeting: z.object({ id: z.string(), key: z.string() }),
   entries: z.array(
     z.object({
       position: z.number(),
@@ -18,7 +18,7 @@ const recordSchema = z.object({
 });
 const addedSchema = z.object({ position: z.number() });
 
-/** Today's record as this run knows it, in position order. */
+/** The session's record as this run knows it, in position order. */
 export class DayRecord {
   readonly #platform: PlatformClient;
   #lines: RecordLine[] = [];
@@ -32,13 +32,13 @@ export class DayRecord {
     return this.#lines;
   }
 
-  /** Reads the record of the open day; gives its date. */
+  /** Reads the record of the open session; gives its key (`sessionKeys`). */
   async read(asSeat: string): Promise<string> {
     const read = recordSchema.parse(
       await this.#platform.must("read_record", {}, asSeat),
     );
     this.#lines = read.entries;
-    return read.meeting.date;
+    return read.meeting.key;
   }
 
   /**

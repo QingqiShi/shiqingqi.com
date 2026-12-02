@@ -35,10 +35,10 @@ interface Trigger {
 
 /**
  * What a text that a seat got asks it to answer: in its turn's message
- * (`opening`) or under `Meanwhile:` in a tool answer. A script's `agenda`
- * and `minutes` turns are the portfolio manager's turns to wrap up the day
- * (`wrapUp`); the first plays the agenda. The opening is the turn that
- * tells the seat to read the playbook (`playbook`).
+ * (`opening`) or under `Meanwhile:` in a tool answer. The reminder that
+ * no one has work left and there are no minutes (`wrapUp`) plays the
+ * script's `agenda` turn. The opening is the turn that tells the seat to
+ * read the playbook (`playbook`).
  */
 function triggersIn(
   text: string,
@@ -75,8 +75,10 @@ function waitingIn(text: string): z.infer<typeof waitingSchema> {
  * for it, does its actions with the seat's own tools, and says its text. The day of a
  * script ends as it did when the meeting closed after its minutes turn:
  * an agenda that proposes no order is played together with the minutes
- * turn, and the minutes turn writes what it says to the minutes file when
- * none of its actions writes that file.
+ * turn; after one that proposes orders, the minutes turn plays with the
+ * last decision of the risk officer that the script has; and the minutes
+ * turn writes what it says to the minutes file when none of its actions
+ * writes that file.
  */
 export class ScriptedSessions implements SeatSessions {
   readonly #folders: TeamFolders;
@@ -91,6 +93,8 @@ export class ScriptedSessions implements SeatSessions {
   #laterSignOffs: SignOff[] = [];
   /** The orders signed in this meeting, which a later turn of the script may name again. */
   readonly #signed = new Set<string>();
+  /** The agenda proposed orders: the minutes turn waits for the decisions on them. */
+  #minutesAfterSignOff = false;
 
   constructor(folders: TeamFolders, roster: Roster) {
     this.#folders = folders;
@@ -103,6 +107,7 @@ export class ScriptedSessions implements SeatSessions {
     this.#turns = [...meeting.turns];
     this.#laterSignOffs = [];
     this.#signed.clear();
+    this.#minutesAfterSignOff = false;
   }
 
   /** Throws when a scripted turn of the meeting was not played. */
@@ -132,14 +137,16 @@ export class ScriptedSessions implements SeatSessions {
 
   /**
    * The turns of the script that answer `on`. A trigger the script has no
-   * turn left for is passed over, but for the turn to wrap up the day.
+   * turn left for is passed over, but for the reminder to write minutes.
    */
   #turnsFor(seatId: string, on: On, date: string): ScenarioTurn[] {
     const turns: ScenarioTurn[] = [];
     if (on === "wrapUp") {
       const agenda = this.#take(seatId, "agenda");
       if (agenda !== undefined) turns.push(agenda);
-      if (agenda === undefined || !agenda.actions.some((a) => "propose" in a)) {
+      if (agenda?.actions.some((a) => "propose" in a) === true) {
+        this.#minutesAfterSignOff = true;
+      } else {
         const minutes = this.#take(seatId, "minutes");
         if (minutes !== undefined) turns.push(minutes);
       }
@@ -151,7 +158,20 @@ export class ScriptedSessions implements SeatSessions {
       return turns;
     }
     const turn = this.#take(seatId, on);
-    return turn === undefined ? [] : [turn];
+    if (turn !== undefined) turns.push(turn);
+    const decided =
+      this.#laterSignOffs.length === 0 &&
+      !this.#turns.some(
+        (left) =>
+          left.on === "signOff" ||
+          (left.seat === seatId && left.on === "afterSignOff"),
+      );
+    if (on === "afterSignOff" && this.#minutesAfterSignOff && decided) {
+      this.#minutesAfterSignOff = false;
+      const minutes = this.#take(seatId, "minutes");
+      if (minutes !== undefined) turns.push(minutes);
+    }
+    return turns;
   }
 
   async run(call: SessionCall): Promise<string> {

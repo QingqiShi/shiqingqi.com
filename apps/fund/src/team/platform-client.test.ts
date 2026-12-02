@@ -24,7 +24,6 @@ describe("PlatformClient", () => {
       now: () => new Date("2026-11-27T15:00:00Z"),
       pause: () => Promise.resolve(),
     });
-    client.meetingDate = "2026-11-27";
     expect(await client.call("get_status", {}, "pm")).toEqual({
       ok: true,
       body: { id: "o1" },
@@ -34,7 +33,7 @@ describe("PlatformClient", () => {
     expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it("stops waiting when the meeting's date is over in New York, and the call fails as it is", async () => {
+  it("keeps waiting past midnight in New York, until the wait is stopped", async () => {
     let clock = new Date("2026-11-28T04:58:00Z").getTime();
     let sends = 0;
     const client = new PlatformClient("http://platform.invalid", "secret", {
@@ -45,16 +44,16 @@ describe("PlatformClient", () => {
       now: () => new Date(clock),
       pause: (ms) => {
         clock += ms;
+        if (clock > new Date("2026-11-28T08:00:00Z").getTime()) {
+          client.stopWaiting();
+        }
         return Promise.resolve();
       },
     });
-    client.meetingDate = "2026-11-27";
     const answer = await client.call("get_status", {}, "pm");
     expect(answer).toMatchObject({ ok: false, status: 503 });
-    expect(sends).toBeGreaterThan(1);
-    expect(clock).toBeGreaterThanOrEqual(
-      new Date("2026-11-28T05:00:00Z").getTime(),
-    );
+    expect(clock).toBeGreaterThan(new Date("2026-11-28T08:00:00Z").getTime());
+    expect(sends).toBeGreaterThan(3);
   });
 
   it("gives a refusal and a failure of the platform at once", async () => {

@@ -10,7 +10,6 @@ import {
 } from "../room.ts";
 import {
   EARLIER_HEADING,
-  longDate,
   RESUME_LINE,
   seatResumeLine,
   wrapUpLine,
@@ -29,7 +28,13 @@ import {
   SIGN_OFF_RESULT,
   TEAM_AFTER,
 } from "./canned-team.ts";
-import { overlap, textOf, turnsOf, type Received } from "./check-record.ts";
+import {
+  opensRun,
+  overlap,
+  textOf,
+  turnsOf,
+  type Received,
+} from "./check-record.ts";
 import type { Checks } from "./checks.ts";
 
 /**
@@ -73,7 +78,7 @@ export async function checkMeetings({
   const pmResume = answers.get("pm-resume") ?? "";
   checks.check(
     "13. a resume shows what was not shown: the reply to the chair with the resume line, the message to the analyst cut off",
-    pmResume.startsWith(`${longDate(d3)}\n\n`) &&
+    opensRun(pmResume, d3, folders.files) &&
       pmResume.includes(`${ideaAnalyst.name} (to you): [msg-tech-pm]`) &&
       pmResume.includes(`\n\n${RESUME_LINE}\n\n${EARLIER_HEADING}\n\n`) &&
       (answers.get("health-resume") ?? "").includes(
@@ -83,12 +88,12 @@ export async function checkMeetings({
   );
   const techResume = turnsOf(resumed, ideaAnalyst.id).at(0)?.prompt ?? "";
   checks.check(
-    "13. a seat that worked before the interruption gets, in its first turn after it, what it wrote before: its messages and the texts at the end of its turns",
-    pmResume.includes(`To the ${ideaAnalyst.name}: [msg-pm-tech]`) &&
+    "13. a seat that worked before the interruption gets, in its first turn after it, what came before: what it was shown and what it wrote, its messages and the texts at the end of its turns",
+    pmResume.includes(`You to the ${ideaAnalyst.name}: [msg-pm-tech]`) &&
       techResume.includes(
-        `${seatResumeLine(undefined)}\n\n${EARLIER_HEADING}\n\n`,
+        `${seatResumeLine(undefined)}\n\n${EARLIER_HEADING}\n\n${pm.name} (to you): [msg-pm-tech]`,
       ) &&
-      techResume.includes(`To the ${pm.name}: [msg-tech-pm]`),
+      techResume.includes(`You to the ${pm.name}: [msg-tech-pm]`),
     techResume.slice(-400),
   );
   const heardFirst = resumed.filter(
@@ -211,7 +216,7 @@ export async function checkMeetings({
     JSON.stringify(live),
   );
   checks.check(
-    "12. the day closes on the minutes the chair wrote in its last turn, with no turn to wrap up",
+    "12. the session ends on the minutes the chair wrote in its last turn, with no reminder",
     turnsOf(resumed, pm.id).every(
       (turn) => !turn.prompt.endsWith(wrapUpLine(folders.files, d3)),
     ) && (await minutesOf(d3)) === `[canned] minutes of ${d3}`,

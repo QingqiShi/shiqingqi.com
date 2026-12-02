@@ -3,13 +3,12 @@ import { z } from "zod";
 import { ownPrefix } from "../kept-folders.ts";
 import type { PlatformClient } from "../platform-client.ts";
 import { noLongerWithFund } from "../room.ts";
-import { longDate, playbookLine } from "../run-meeting.ts";
 import { readOwnFiles } from "../sandboxed-folder.ts";
 import { dismissedAnswer, hiredAnswer, joinedLine } from "../staffing.ts";
 import { seatPrivateDir, type TeamFolders } from "../team-folders.ts";
 import { MEANWHILE } from "../turn-messages.ts";
 import {
-  atOpen,
+  BEFORE_CUT,
   consumer,
   DISMISS_REASON,
   HIRES,
@@ -21,12 +20,15 @@ import {
   handoverText,
   industrials,
   pm,
+  reminded,
   risk,
   TEAM_AFTER,
 } from "./canned-team.ts";
 import {
   filesSchema,
   hired,
+  message,
+  opensRun,
   textOf,
   turnsOf,
   type Expected,
@@ -54,17 +56,12 @@ const recordSeatsSchema = z.object({
 const at = (answers: Answers, key: string) =>
   Number(answers.get(key) ?? Infinity);
 
-/** True when each of the seats has a turn and every first turn starts before any of them ends. */
-export function openedWith(
-  turns: readonly Received[],
-  seats: readonly { id: string }[],
-): boolean {
-  const firsts = seats.map((seat) => turnsOf(turns, seat.id).at(0));
-  const firstEnd = Math.min(...firsts.map((turn) => turn?.end ?? 0));
-  return firsts.every((turn) => turn !== undefined && turn.start < firstEnd);
+/** The seats that had a turn, sorted. */
+function seatsOf(turns: readonly Received[]): string {
+  return [...new Set(turns.map((turn) => turn.seat))].toSorted().join();
 }
 
-/** The first day: the fund opens with the two fixed seats, and the chair hires the analysts through its tool. */
+/** The first day: the fund starts with the portfolio manager alone, which hires the analysts through its tool. */
 function checkHires({
   day1,
   answers,
@@ -78,18 +75,12 @@ function checkHires({
   date: string;
   checks: Checks;
 }): void {
-  const hiringAt = (seat: { id: string }) =>
-    at(answers, `hiring-${seat.id}-at`);
   const hiredAt = (seat: { id: string }) => at(answers, `hired-${seat.id}-at`);
-  const head = `${longDate(date)}\n\n${playbookLine(folders.files)}`;
   checks.check(
-    "5. the fund opens its first day with the portfolio manager and the risk officer, who start their day at the same time",
-    openedWith(day1, atOpen(0)) &&
-      new Set(
-        day1
-          .filter((turn) => turn.start <= hiringAt(HIRES[0]))
-          .map((turn) => turn.seat),
-      ).size === 2,
+    "5. the fund's first session starts with the portfolio manager alone, and the risk officer, whom nothing reaches, has no turn",
+    day1.at(0)?.seat === pm.id &&
+      day1.every((turn) => turn.start >= (day1.at(0)?.start ?? Infinity)) &&
+      turnsOf(day1, risk.id).length === 0,
   );
   checks.check(
     "H. the chair hires each analyst through its tool, and the platform makes the id from the name",
@@ -97,16 +88,19 @@ function checkHires({
     HIRES.map((seat) => answers.get(`hire-${seat.id}`)).join(" | "),
   );
   checks.check(
-    "H. each hire starts its day in the same run, before the chair's hire answers, with the date and the playbook line",
+    "H. a hire starts when the chair sends it work, after the hire answers, with the date and time, the playbook line and the message",
     HIRES.every((seat) => {
       const first = turnsOf(day1, seat.id).at(0);
       return (
         first !== undefined &&
-        first.start >= hiringAt(seat) &&
-        first.start <= hiredAt(seat) &&
-        first.prompt.startsWith(head)
+        first.start > hiredAt(seat) &&
+        opensRun(first.prompt, date, folders.files) &&
+        first.prompt.includes(`${pm.name} (to you): [msg-pm-`)
       );
     }),
+    HIRES.map((seat) =>
+      turnsOf(day1, seat.id).at(0)?.prompt.slice(0, 160),
+    ).join(" | "),
   );
   checks.check(
     "H. the chair messages a hire in the turn that hired them",
@@ -132,21 +126,20 @@ function checkHires({
   );
   const joined = new Set(HIRES.map(joinedLine));
   checks.check(
-    "5. every other seat's first message is the date and the playbook, and nothing else but who has joined since",
-    [risk, ...HIRES].every((seat) => {
+    "5. every other seat's first message is the date and time, the playbook line, who has joined since and what arrived for it",
+    HIRES.every((seat) => {
       const prompt = turnsOf(day1, seat.id).at(0)?.prompt ?? "";
+      const [, , ...rest] = prompt.split("\n\n");
+      const arrived = rest.findIndex((part) => !joined.has(part));
       return (
-        prompt.startsWith(head) &&
-        prompt
-          .slice(head.length)
-          .split("\n\n")
-          .every((part) => part.trim() === "" || joined.has(part))
+        opensRun(prompt, date, folders.files) &&
+        rest[arrived] === "Messages for you:"
       );
     }),
   );
 }
 
-/** The second day: every analyst starts at the open, and the chair lets one go and hires another in its place. */
+/** The second day: only the chair starts, and it lets an analyst go and hires another in its place. */
 function checkDismissal({
   day2,
   answers,
@@ -158,8 +151,11 @@ function checkDismissal({
 }): void {
   const gone = noLongerWithFund(leaver);
   checks.check(
-    "H. a later day starts every analyst on the team at the open",
-    openedWith(day2, atOpen(1)),
+    "H. a later session starts only the chair, and only the analysts it sends work have a turn",
+    day2.at(0)?.seat === pm.id &&
+      seatsOf(day2) ===
+        [pm.id, reminded.id, leaver.id, industrials.id].toSorted().join(),
+    seatsOf(day2),
   );
   checks.check(
     "H. the chair lets an analyst go: the answer says so, and every route to the analyst is refused with that sentence",
@@ -192,49 +188,54 @@ function checkDismissal({
   );
   const lateFirst = turnsOf(day2, industrials.id).at(0);
   checks.check(
-    "H. letting an analyst go makes room: the chair hires the analyst the full team refused, who starts at once",
+    "H. letting an analyst go makes room: the chair hires the analyst the full team refused, who starts when the chair sends it work",
     (answers.get(`hire-${industrials.id}`) ?? "").startsWith(
       hiredAnswer(industrials),
     ) &&
       at(answers, `hiring-${industrials.id}-at`) >
         at(answers, "dismissed-at") &&
       lateFirst !== undefined &&
-      lateFirst.start >= at(answers, `hiring-${industrials.id}-at`) &&
-      lateFirst.start <= at(answers, `hired-${industrials.id}-at`),
+      lateFirst.start > at(answers, `hired-${industrials.id}-at`) &&
+      lateFirst.prompt.includes("[msg-pm-ind-d2]"),
     answers.get(`hire-${industrials.id}`),
   );
 }
 
-/** The third day: it starts exactly the seats still on the team, and nothing reaches the analyst let go. */
+/** The third day: only the chair starts, the seats still on the team work, and nothing reaches the analyst let go. */
 function checkAfterDismissal({
   day2,
-  cut,
+  day3,
   answers,
   checks,
 }: {
   day2: readonly Received[];
-  cut: readonly Received[];
+  day3: readonly Received[];
   answers: Answers;
   checks: Checks;
 }): void {
   checks.check(
-    "5. at the open every seat's first turn starts at the same time",
-    openedWith(cut, TEAM_AFTER),
+    "5. a session starts with the chair alone",
+    day3.at(0)?.seat === pm.id &&
+      day3.every((turn) => turn.start >= (day3.at(0)?.start ?? Infinity)),
   );
   const after = day2.filter((turn) => turn.start > at(answers, "dismissed-at"));
   checks.check(
-    "H. the day after the dismissal starts exactly the seats still on the team, and no turn lists the analyst let go",
-    [...new Set(cut.map((turn) => turn.seat))].toSorted().join() ===
+    "H. the session after the dismissal has turns of exactly the seats still on the team, and no turn lists the analyst let go",
+    seatsOf(day3) ===
       TEAM_AFTER.map((seat) => seat.id)
         .toSorted()
         .join() &&
-      [...after, ...cut].every(
+      [...after, ...day3].every(
         (turn) => !(turn.colleagues ?? "").includes(leaver.id),
       ),
+    seatsOf(day3),
   );
   checks.check(
-    "H. a reminder for the analyst let go is not delivered",
-    !(answers.get("pm-d3-opening") ?? "").includes(leaverReminder),
+    "H. a reminder for the analyst let go is not counted: the chair's index counts the one reminder still due",
+    (answers.get("pm-d3-opening") ?? "").includes(
+      "- Reminders due: 1 (get_reminders).",
+    ) && !(answers.get("pm-d3-opening") ?? "").includes(leaverReminder),
+    answers.get("pm-d3-opening")?.slice(0, 600),
   );
 }
 
@@ -302,11 +303,17 @@ async function checkNothingDeleted({
   );
 }
 
-/** The record entries of the first day's hires, each marked by its brief. */
+const hiredEntry = (seat: { id: string; brief: string }) =>
+  hired(pm.id, seat.id, seat.brief.slice(1, seat.brief.indexOf("]")));
+
+/** The chair's entries of the first day's hires, each marked by its brief, with the messages it sent between them. */
 function hiredEntries(): Expected[] {
-  return HIRES.map((seat) =>
-    hired(pm.id, seat.id, seat.brief.slice(1, seat.brief.indexOf("]"))),
-  );
+  return [
+    ...BEFORE_CUT.map(hiredEntry),
+    message(pm.id, BEFORE_CUT[0].id, "msg-pm-tech-d1a"),
+    message(pm.id, BEFORE_CUT[1].id, "msg-pm-health-d1"),
+    ...HIRES.filter((seat) => !BEFORE_CUT.includes(seat)).map(hiredEntry),
+  ];
 }
 
 /** The checks of the canned days on hiring and letting go. */
