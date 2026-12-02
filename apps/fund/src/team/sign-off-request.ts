@@ -18,11 +18,11 @@ export function signOffRequest(waiting: unknown): string {
 ${json(waiting)}`;
 }
 
-/** This session's orders and those that wait for a sign-off, for the portfolio manager after a decision of the risk officer. */
-export function signOffResult(after: unknown): string {
-  return `After the risk officer's sign-off, this session's orders and those still waiting stand as follows:
+/** The orders that the risk officer has decided on and the portfolio manager was not shown. */
+export function signOffResult(decided: unknown): string {
+  return `The risk officer has decided on the orders below:
 
-${json(after)}`;
+${json(decided)}`;
 }
 
 /** The orders that the risk officer has decided on. */
@@ -56,17 +56,30 @@ export async function signOffRequestFor(
   };
 }
 
-/** The sign-off result with this session's orders and those that wait as they stand now, and the ids of those decided on. */
+/**
+ * The sign-off result for the decisions on orders that are not in `shown`,
+ * with their ids; undefined when there are none.
+ */
 export async function signOffResultFor(
   platform: PlatformClient,
   seatId: string,
-): Promise<{ text: string; decided: string[] }> {
-  const body = await platform.must(
-    "get_orders",
-    { ofMeeting: platform.meetingId },
-    seatId,
+  shown: ReadonlySet<string>,
+): Promise<{ text: string; decided: string[] } | undefined> {
+  const { orders } = waitingSchema.parse(
+    await platform.must(
+      "get_orders",
+      { ofMeeting: platform.meetingId },
+      seatId,
+    ),
   );
-  return { text: signOffResult(body), decided: decidedOrders(body) };
+  const decided = orders.filter(
+    (order) => order.signedBy !== null && !shown.has(order.id),
+  );
+  if (decided.length === 0) return undefined;
+  return {
+    text: signOffResult(decided),
+    decided: decided.map((order) => order.id),
+  };
 }
 
 const ordersSchema = z.object({

@@ -191,7 +191,7 @@ function install(job: DailyStart): void {
     stdio: "inherit",
   });
   console.log(
-    `Installed. Monday to Friday at ${clock(job.at)} of this Mac's clock the team starts the day on the live models against ${job.baseUrl}. A start that the Mac sleeps through runs when it wakes, and does nothing unless that is a weekday within two hours of ${clock(job.at)}. The job starts a day once: a day that is cut off after that carries on only when someone runs it by hand. The Mac must be on, with this user logged in. Log: ${job.logFile}`,
+    `Installed. Monday to Friday at ${clock(job.at)} of this Mac's clock the team's work starts on the live models against ${job.baseUrl}. A start that the Mac sleeps through runs when it wakes, and does nothing unless that is a weekday within two hours of ${clock(job.at)}. The job starts the session once a day: a session that is cut off carries on only when someone runs it by hand. The Mac must be on, with this user logged in. Log: ${job.logFile}`,
   );
 }
 

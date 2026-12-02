@@ -1,4 +1,14 @@
-import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  lt,
+  sql,
+} from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import type { JsonValue } from "../corrections/correction-fields.ts";
@@ -65,7 +75,7 @@ export interface TicketView extends OrderView, OrderActions {
   expired: boolean;
 }
 
-/** An order that was live and that the PM cancelled in the latest session, which the owner may have to take off at the broker. */
+/** An order that was live and that the PM cancelled, whose last day has not passed: the owner may still have to take it off at the broker. */
 export interface CancelledOrderView extends OrderView, OrderActions {
   reason: string | null;
 }
@@ -105,7 +115,7 @@ export interface DeskView {
   open: TicketView[];
   /** Approved orders whose last day passed with shares not recorded as filled, newest last day first: a fill made before the end can still be recorded. */
   pastLastDay: TicketView[];
-  /** The orders that were live and that the PM cancelled in the latest session, in the order cancelled. */
+  /** Every order that was live when the PM cancelled it, in any session, and whose last day has not passed, in the order cancelled. */
   cancelled: CancelledOrderView[];
   /** The proposals of any session that still wait for the risk officer's sign-off, oldest first. */
   waiting: MeetingOrder[];
@@ -246,19 +256,17 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
   }));
 
   const instrumentFor = instrumentOf(state.instruments);
-  const cancelledRows =
-    latest === undefined
-      ? []
-      : await db
-          .select()
-          .from(orders)
-          .where(
-            and(
-              eq(orders.cancelInMeetingId, latest.id),
-              eq(orders.status, "cancelled"),
-            ),
-          )
-          .orderBy(asc(orders.resolvedAt));
+  const cancelledRows = await db
+    .select()
+    .from(orders)
+    .where(
+      and(
+        eq(orders.status, "cancelled"),
+        isNotNull(orders.cancelInMeetingId),
+        gte(orders.validUntil, today),
+      ),
+    )
+    .orderBy(asc(orders.resolvedAt));
   const extras = await loadOrderExtras(
     db,
     [...openOrders, ...expiredRows, ...cancelledRows, ...waitingOrders].map(

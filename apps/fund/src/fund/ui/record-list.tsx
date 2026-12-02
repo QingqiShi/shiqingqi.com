@@ -27,7 +27,7 @@ function useKindName(): (kind: string) => string {
     resumed: t({ en: "Carried on", zh: "继续工作" }),
     interrupted: t({ en: "Cut off", zh: "中断" }),
     abandoned: t({ en: "Not finished", zh: "未开完" }),
-    closed: t({ en: "Ended", zh: "收工" }),
+    closed: t({ en: "Ended", zh: "结束" }),
     unsolved: t({ en: "Could not work", zh: "没能工作" }),
     hired: t({ en: "Hired", zh: "聘用" }),
     dismissed: t({ en: "Let go", zh: "辞退" }),

@@ -89,8 +89,8 @@ export function RestoreVersion({
                   zh: "那次开工时，这位成员会被告知这个文件被改回了旧版本。",
                 })}
             {t({
-              en: " If the team is at work right now, what it changes in this file today also stays in the history, below your version.",
-              zh: "如果团队此刻正在开工，它今天对这个文件的改动也会留在修改记录里，排在你这一版下面。",
+              en: " If the team is at work right now, what it changes in this file also stays in the history, below your version.",
+              zh: "如果团队此刻正在开工，它对这个文件的改动也会留在修改记录里，排在你这一版下面。",
             })}
           </Text>
           {error === null ? null : (

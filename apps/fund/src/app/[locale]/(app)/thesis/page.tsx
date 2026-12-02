@@ -60,8 +60,8 @@ export default async function Page({
         size="sm"
         title={t({ en: "Thesis", zh: "投资逻辑" })}
         description={t({
-          en: "The fund's long-term view: what it looks for and why. The portfolio manager checks it in every session and writes a new version only when the evidence changes.",
-          zh: "基金的长期看法：找什么样的机会、为什么。基金经理每次工作都会检验它，只有证据变了才写新版本。",
+          en: "The fund's long-term view: what it looks for and why. The portfolio manager writes a new version when the evidence changes.",
+          zh: "基金的长期看法：找什么样的机会、为什么。证据变了，基金经理才写新版本。",
         })}
       />
       {thesis === null ? (
