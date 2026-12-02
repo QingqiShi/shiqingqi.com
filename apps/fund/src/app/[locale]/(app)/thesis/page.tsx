@@ -27,7 +27,7 @@ export async function generateMetadata(props: {
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   validateLocale((await props.params).locale);
-  return { title: t({ en: "Thesis", zh: "投资逻辑" }) };
+  return { title: t({ en: "Market view", zh: "市场观点" }) };
 }
 
 export default async function Page({
@@ -53,21 +53,21 @@ export default async function Page({
 
   return (
     <NavigationStack
-      label={t({ en: "Thesis", zh: "投资逻辑" })}
+      label={t({ en: "Market view", zh: "市场观点" })}
       css={pageColumn.list}
     >
       <PageHeader
         size="sm"
-        title={t({ en: "Thesis", zh: "投资逻辑" })}
+        title={t({ en: "Market view", zh: "市场观点" })}
         description={t({
-          en: "The fund's long-term view: what it looks for and why. The portfolio manager writes a new version when the evidence changes.",
-          zh: "基金的长期看法：找什么样的机会、为什么。证据变了，基金经理才写新版本。",
+          en: "The portfolio manager's own view of the market: the evidence behind it, the strategy that follows from it, and what would change it. It is not the case for any one stock: that is in each stock's investment memo, among the team's files. The portfolio manager writes a new version when the evidence changes.",
+          zh: "基金经理自己对市场的判断：依据是什么、由此定下什么策略、什么情况会让它改变看法。这里不是某只股票的买入理由：每只股票的理由写在它的投资备忘录里，在团队的文件中。证据变了，基金经理会写新版本。",
         })}
       />
       {thesis === null ? (
         <EmptyState
           icon={<LightbulbIcon weight="bold" />}
-          title={t({ en: "No thesis yet", zh: "还没有投资逻辑" })}
+          title={t({ en: "No market view yet", zh: "还没有市场观点" })}
           description={t({
             en: "The portfolio manager writes it. Every version is kept.",
             zh: "由基金经理撰写。每一版都会留在这里。",
