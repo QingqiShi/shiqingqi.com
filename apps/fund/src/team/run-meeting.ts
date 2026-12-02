@@ -104,13 +104,6 @@ const openedSchema = z.object({
   meeting: z.object({ id: z.string(), date: z.string(), key: z.string() }),
   resumed: z.boolean(),
   endedCutOff: z.string().nullable(),
-  deposit: z
-    .object({
-      amountUsd: z.number(),
-      gbpAmount: z.number().nullable(),
-      gbpUsd: z.number().nullable(),
-    })
-    .nullable(),
   restoredFiles: z
     .array(z.object({ path: z.string(), seat: z.string().nullable() }))
     .default([]),

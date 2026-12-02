@@ -6,7 +6,6 @@ import { openMeeting } from "../meetings/open-meeting.ts";
 import { addToRecord } from "../record/add-to-record.ts";
 import { setReminder } from "../reminders/set-reminder.ts";
 import { teamReminders } from "../reminders/team-reminders.ts";
-import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { FIRST_DAY, PM, readyFund, RISK } from "../testing/ready-fund.ts";
 import { inNewYork } from "../testing/set-new-york-clock.ts";
 import { dismissAnalyst, hireAnalyst } from "./hire-analyst.ts";
@@ -27,7 +26,6 @@ afterEach(async () => {
 const open = (date: string) =>
   openMeeting(db, {
     roster: [PM, RISK],
-    provider: fakeMarketProvider(),
     now: inNewYork(date),
   });
 

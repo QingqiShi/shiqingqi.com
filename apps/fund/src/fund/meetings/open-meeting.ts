@@ -6,15 +6,10 @@ import {
   type RestoredFile,
 } from "../files/tell-owner-restores.ts";
 import { meetings, runnerRequests } from "../fund-schema.ts";
-import { FX_SYMBOL, MARKET_TIME_ZONE } from "../guardrails.ts";
+import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { journalText } from "../journal/journal-text.ts";
 import type { ReportLanguage } from "../journal/say-in.ts";
-import { bookStartingDeposit } from "../ledger/book-starting-deposit.ts";
-import { priceWindowStart } from "../ledger/price-window-start.ts";
-import type { DataFailure } from "../market/data-failure.ts";
-import { ensurePrices } from "../market/ensure-prices.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import type { MarketProvider } from "../market/types.ts";
 import { upsertInstruments } from "../market/upsert-instruments.ts";
 import {
   appendToRecord,
@@ -22,7 +17,7 @@ import {
 } from "../record/append-to-record.ts";
 import { loadTeam, type TeamMember } from "../seats/load-team.ts";
 import { upsertRoster, type RosterSeat } from "../seats/upsert-roster.ts";
-import type { CashEntry, Meeting } from "../types.ts";
+import type { Meeting } from "../types.ts";
 import { loadSessionKey } from "./session-keys.ts";
 
 /** How long the answers of runner calls are kept for a resend. */
@@ -37,11 +32,6 @@ export interface OpenedMeeting {
   resumed: boolean;
   /** The session that was cut off and that this start of the daily job ended, by its name in the runner's files. */
   endedCutOff: string | null;
-  /** Booked now, at the first session of the fund. */
-  deposit: Pick<
-    CashEntry,
-    "date" | "amountUsd" | "gbpAmount" | "gbpUsd"
-  > | null;
   /** The files that the owner set back to an earlier version since the team was last told. */
   restoredFiles: RestoredFile[];
   /** The team now: the fixed seats and every analyst who has not been let go. */
@@ -57,7 +47,6 @@ export interface AlreadyBegan {
 
 interface OpenOptions {
   roster: readonly RosterSeat[];
-  provider: MarketProvider;
   language?: ReportLanguage;
   /** Given only by a start of the daily job: the instant of its time today. */
   dailyStartAt?: Date;
@@ -75,12 +64,11 @@ async function lockStarts(tx: FundDb): Promise<void> {
  * begins a new one, dated the New York date of `now`. Any number of
  * sessions can be on a date, and one runs at a time.
  * It upserts the roster and the instruments, and deletes the kept answers
- * of runner calls older than two days. The first session of the fund books
- * the starting deposit, fetching the exchange rate first when it is not
- * stored. Nothing else is done at a start: it fetches no prices but the
- * rate the deposit needs, writes nothing about orders (an order with no
- * fill recorded did not fill, and one past its last day reads as expired),
- * and a reminder is due from its date.
+ * of runner calls older than two days. Nothing else is done at a start: it
+ * books no cash (the starting deposit is a row the owner puts in before the
+ * first session), fetches no prices, writes nothing about orders (an order
+ * with no fill recorded did not fill, and one past its last day reads as
+ * expired), and a reminder is due from its date.
  *
  * A start of the daily job gives `dailyStartAt`, the instant of its time
  * today: when a session began at or after it, the start does nothing
@@ -97,13 +85,7 @@ export async function openMeeting(
 ): Promise<OpenedMeeting | AlreadyBegan>;
 export async function openMeeting(
   db: FundDb,
-  {
-    roster,
-    provider,
-    language = "zh",
-    dailyStartAt,
-    now = new Date(),
-  }: OpenOptions,
+  { roster, language = "zh", dailyStartAt, now = new Date() }: OpenOptions,
 ): Promise<OpenedMeeting | AlreadyBegan> {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   const { say } = journalText(language);
@@ -114,18 +96,6 @@ export async function openMeeting(
     .where(
       lt(runnerRequests.claimedAt, new Date(now.getTime() - KEEP_ANSWERS_MS)),
     );
-
-  const firstSession =
-    (await db.select({ id: meetings.id }).from(meetings).limit(1)).length === 0;
-  let fxFailure: DataFailure | undefined;
-  if (firstSession) {
-    const { failures } = await ensurePrices(db, {
-      provider,
-      now,
-      wants: [{ symbol: FX_SYMBOL, from: priceWindowStart(today) }],
-    });
-    fxFailure = failures.find((failure) => failure.symbol === FX_SYMBOL);
-  }
 
   return runTransaction(db, async (tx) => {
     await lockStarts(tx);
@@ -173,11 +143,6 @@ export async function openMeeting(
       });
       endedCutOff = await loadSessionKey(tx, latest);
     }
-    const deposit =
-      latest === undefined
-        ? await bookStartingDeposit(tx, today, { fetchFailure: fxFailure })
-        : null;
-
     const meeting = carryOn
       ? (
           await tx
@@ -216,12 +181,6 @@ export async function openMeeting(
       },
       resumed: carryOn,
       endedCutOff,
-      deposit: deposit && {
-        date: deposit.date,
-        amountUsd: deposit.amountUsd,
-        gbpAmount: deposit.gbpAmount,
-        gbpUsd: deposit.gbpUsd,
-      },
       restoredFiles: await tellOwnerRestores(tx, meeting.id),
       ...(await loadTeam(tx)),
     };

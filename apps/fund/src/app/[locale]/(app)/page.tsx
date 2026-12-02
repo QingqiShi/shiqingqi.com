@@ -258,12 +258,9 @@ export default async function Page({ params }: PageProps) {
                 zh: "团队还没有开过工",
               })}
               description={t({
-                en: "The team works on your computer; this site does not start it. Its first session puts the {amount} in, converted to USD that day. Then the Desk shows the team's decisions, the open orders and the minutes.",
-                zh: "团队在你的电脑上工作，网站不会让它开工。第一次开工会存入 {amount}，按当天汇率换成美元。之后团队的决定、开着的订单和会议纪要都会显示在这里。",
-              }).replace(
-                "{amount}",
-                `£${GUARDRAILS.startingCapitalGbp.toLocaleString("en-GB")}`,
-              )}
+                en: "The team works on your computer; this site does not start it. Once it works, the Desk shows the team's decisions, the open orders and the minutes.",
+                zh: "团队在你的电脑上工作，网站不会让它开工。开工之后，团队的决定、开着的订单和会议纪要都会显示在这里。",
+              })}
             />
           ) : (
             <div css={stack.item}>

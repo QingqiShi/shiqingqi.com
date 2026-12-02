@@ -30,7 +30,6 @@ beforeEach(async () => {
   meetingId = (
     await openMeeting(db, {
       roster: ROSTER,
-      provider: fakeMarketProvider(),
     })
   ).meeting.id;
 });
@@ -129,7 +128,7 @@ describe("the risk gate", () => {
   });
 
   it("refuses an order that breaks a hard rule and names the breach", async () => {
-    // The deposit is 20,000 GBP at 1.25: $25,000.
+    // The deposit that readyFund puts in is $25,000.
     await expect(proposeOrder(db, buyAapl(200))).rejects.toMatchObject({
       status: 409,
       code: "hard_rule",

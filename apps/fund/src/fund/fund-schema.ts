@@ -31,9 +31,10 @@ function fetchedAt() {
 
 /**
  * Everything the fund has prices of: each stock that something asked the
- * data source about, the S&P 500 benchmark and the GBPUSD rate of the
- * starting deposit. `symbol` is the Yahoo symbol. A stock gets its row the
- * first time its prices are fetched, with the name the source gives.
+ * data source about, and the S&P 500 benchmark (`fx` is the GBPUSD rate,
+ * which an earlier version fetched to convert the starting deposit).
+ * `symbol` is the Yahoo symbol. A stock gets its row the first time its
+ * prices are fetched, with the name the source gives.
  */
 export const instruments = pgTable("instruments", {
   symbol: text("symbol").primaryKey(),

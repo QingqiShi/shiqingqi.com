@@ -8,8 +8,8 @@ import {
 import { handleRunnerRequest } from "#src/fund/runner/handle-runner-request.ts";
 import { RUNNER_HEADERS } from "#src/fund/runner/runner-headers.ts";
 
-// A tool can fetch market data first, such as the exchange rate when the
-// first session books the deposit.
+// A tool can fetch market data first, such as the prices a read tool reads
+// or `refresh_data` fetches.
 export const maxDuration = 300;
 
 /** The clock a dev tool sets on a call, honoured only by a development server. */

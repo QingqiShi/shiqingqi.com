@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { instruments } from "../fund-schema.ts";
-import { BENCHMARK_SYMBOL, FX_SYMBOL } from "../guardrails.ts";
+import { BENCHMARK_SYMBOL } from "../guardrails.ts";
 import type { Instrument } from "../types.ts";
 
 const NON_STOCKS: Instrument[] = [
@@ -12,17 +12,10 @@ const NON_STOCKS: Instrument[] = [
     sector: null,
     industry: null,
   },
-  {
-    symbol: FX_SYMBOL,
-    kind: "fx",
-    name: "GBP/USD",
-    sector: null,
-    industry: null,
-  },
 ];
 
 /**
- * Writes the benchmark and the GBPUSD rate to `instruments`. A stock gets
+ * Writes the benchmark to `instruments`. A stock gets
  * its row when its prices are first fetched (`addInstruments`).
  */
 export async function upsertInstruments(db: FundDb): Promise<void> {

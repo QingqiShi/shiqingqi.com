@@ -3,8 +3,6 @@
  * no seat can change them.
  */
 export const GUARDRAILS = {
-  /** Put in once, on the day the fund starts, and converted to USD that day. */
-  startingCapitalGbp: 20_000,
   /** Calendar days from the fill date, for each lot, with no exception. */
   minHoldDays: 30,
   /** The broker's fixed rate for US stocks, there to hold back frequent trading: USD for one share. */
@@ -19,9 +17,6 @@ export const GUARDRAILS = {
 
 /** The S&P 500, in USD. */
 export const BENCHMARK_SYMBOL = "^GSPC";
-
-/** USD for one GBP: used only to convert the starting deposit. */
-export const FX_SYMBOL = "GBPUSD=X";
 
 /** The exchange whose dates the fund's prices are keyed by. */
 export const MARKET_TIME_ZONE = "America/New_York";

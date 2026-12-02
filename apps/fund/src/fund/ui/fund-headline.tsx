@@ -1,15 +1,12 @@
 import { t } from "@tuja/i18n";
 import type { SupportedLocale } from "@tuja/i18n/types";
 import { Stat, StatGroup } from "@tuja/ui/components/stat";
-import { GUARDRAILS } from "../guardrails.ts";
 import { navClose } from "../ledger/nav-close.ts";
 import type { FundState } from "../views/load-fund-state.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
 import { formatPercent } from "./format-percent.ts";
 import { toneOf } from "./tone-of.ts";
-
-const startingCapital = `£${GUARDRAILS.startingCapitalGbp.toLocaleString("en-GB")}`;
 
 /** The fund at a glance: its value, its return against the S&P 500 and its cash, in USD. */
 export function FundHeadline({
@@ -36,10 +33,7 @@ export function FundHeadline({
         value={deposit === null ? "—" : formatMoney(portfolio.nav)}
         detail={
           deposit === null ? (
-            t({
-              en: "{amount} goes in at the first session, converted to USD that day",
-              zh: "{amount} 在第一次开工时存入，并按当天汇率换成美元",
-            }).replace("{amount}", startingCapital)
+            t({ en: "The fund has no cash yet.", zh: "基金还没有资金。" })
           ) : (
             <>
               {close !== null && (
@@ -73,10 +67,14 @@ export function FundHeadline({
       <Stat
         label={t({ en: "Cash", zh: "现金" })}
         value={deposit === null ? "—" : formatMoney(portfolio.cash)}
-        detail={t({ en: "{pct} of the fund", zh: "占基金 {pct}" }).replace(
-          "{pct}",
-          formatPercent(deposit === null ? 100 : portfolio.cashWeightPct),
-        )}
+        detail={
+          deposit === null
+            ? undefined
+            : t({ en: "{pct} of the fund", zh: "占基金 {pct}" }).replace(
+                "{pct}",
+                formatPercent(portfolio.cashWeightPct),
+              )
+        }
       />
     </StatGroup>
   );
