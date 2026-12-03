@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import type { Email, EmailSender } from "./types.ts";
@@ -17,10 +17,10 @@ export function makeOutboxEmailSender(dir: string): EmailSender {
     async send(email) {
       await mkdir(dir, { recursive: true });
       const order = process.hrtime.bigint().toString().padStart(20, "0");
-      await writeFile(
-        path.join(dir, `${order}-${randomUUID()}.json`),
-        JSON.stringify(email),
-      );
+      const file = path.join(dir, `${order}-${randomUUID()}.json`);
+      const unfinishedFile = `${file}.tmp`;
+      await writeFile(unfinishedFile, JSON.stringify(email));
+      await rename(unfinishedFile, file);
     },
   };
 }
