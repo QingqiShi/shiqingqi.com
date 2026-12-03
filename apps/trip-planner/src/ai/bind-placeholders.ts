@@ -12,6 +12,9 @@ const PLACEHOLDER = /^\$[A-Za-z0-9_-]{1,40}$/;
 /** The keys whose text is the id of a thing of the trip. */
 const ID_KEYS = new Set(["id", "dayId", "momentId", "personId", "before"]);
 
+/** The keys whose list of text is the ids of things of the trip. */
+const ID_LIST_KEYS = new Set(["placeIds"]);
+
 /**
  * How an `id` in a part of an op is read: `new` makes a thing and must be a
  * placeholder, `either` can make a thing or keep one (the entries of a
@@ -102,6 +105,9 @@ function bindValue(
   if (typeof value !== "object" || value === null) return value;
   return Object.fromEntries(
     Object.entries(value).map(([key, inner]) => {
+      if (ID_LIST_KEYS.has(key) && Array.isArray(inner)) {
+        return [key, inner.map((each) => bindId(each, "existing", ids, where))];
+      }
       if (!ID_KEYS.has(key)) {
         return [key, bindValue(inner, mode, ids, where)];
       }

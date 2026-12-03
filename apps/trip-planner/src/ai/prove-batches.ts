@@ -4,7 +4,11 @@ import {
   type DraftOp,
 } from "#src/trips/ops/apply-ops.ts";
 import { findItem, findMoment } from "#src/trips/ops/find-item.ts";
-import { draftOpSchema, type Op } from "#src/trips/ops/op-schema.ts";
+import {
+  draftOpSchema,
+  isPlacedItem,
+  type Op,
+} from "#src/trips/ops/op-schema.ts";
 import { issueText } from "#src/trips/ops/refusal.ts";
 import type { Day, Trip } from "#src/trips/types.ts";
 import type { RawBatch } from "./bind-placeholders.ts";
@@ -77,6 +81,13 @@ export function proveBatches(trip: Trip, batches: readonly RawBatch[]): Proof {
         reason: `${where}, op ${String(stray.index + 1)} (${ops[stray.index].op}): "before" is "${stray.before}", which is not in the same ${stray.list}. Name a thing of that ${stray.list}, or leave "before" out to put it last.`,
       };
     }
+    const lost = lostPlace(state, result.trip, ops);
+    if (lost) {
+      return {
+        ok: false,
+        reason: `${where}, op ${String(lost.index + 1)} (${ops[lost.index].op}): "placeIds" has "${lost.id}", which is not a place, a place to eat or a lodging of the trip. Add it first, then name its id.`,
+      };
+    }
     proved.push({
       dayIds: changedDays(state, result.trip, ops),
       summary: batch.summary,
@@ -118,6 +129,33 @@ function strayBefore(
       if (item && JSON.stringify(next?.place) !== JSON.stringify(item.place)) {
         return { index, before: op.before, list: "list" };
       }
+    }
+  }
+  return null;
+}
+
+/**
+ * The first id that the ops put on a map of places which names no place of
+ * the trip. `applyOps` takes one, because a place can go while its
+ * map stays; from the model it is a mistake.
+ */
+function lostPlace(
+  before: Trip,
+  after: Trip,
+  ops: readonly DraftOp[],
+): { index: number; id: string } | null {
+  for (const [index, op] of ops.entries()) {
+    if (op.op !== "addItem" && op.op !== "setItem") continue;
+    if (op.op === "setItem" && !("placeIds" in op.fields)) continue;
+    const mapId = op.op === "addItem" ? op.item.id : op.id;
+    const map = findItem(after, mapId)?.item;
+    if (map?.type !== "placesMap") continue;
+    const was = findItem(before, mapId)?.item;
+    const known = new Set(was?.type === "placesMap" ? was.placeIds : []);
+    for (const id of map.placeIds) {
+      if (known.has(id)) continue;
+      const item = findItem(after, id)?.item;
+      if (!item || !isPlacedItem(item)) return { index, id };
     }
   }
   return null;

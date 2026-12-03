@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyOps } from "#src/trips/ops/apply-ops.ts";
+import { findMoment } from "#src/trips/ops/find-item.ts";
 import sample from "#src/trips/sample-trip.json";
 import { entityId, tripSchema } from "#src/trips/trip-schema.ts";
 import type { Trip } from "#src/trips/types.ts";
@@ -91,6 +92,56 @@ describe("placeholders", () => {
       "two new things",
     );
     expect(reasonOf([{ ops: [add("lunch")] }])).toContain("placeholder");
+  });
+});
+
+describe("a map of places", () => {
+  const mapOf = (placeIds: string[]) => ({
+    op: "addItem",
+    to: { momentId: "m2evening" },
+    item: { id: "$map", type: "placesMap", label: "Old town", placeIds },
+  });
+
+  it("marks places that are in the trip and places that the batch adds", () => {
+    const proof = prove([
+      {
+        ops: [
+          {
+            op: "addItem",
+            to: { momentId: "m2evening" },
+            item: { id: "$tower", type: "place", name: "Clérigos Tower" },
+          },
+          mapOf(["i0castle", "$tower"]),
+        ],
+      },
+    ]);
+    if (!proof.ok) throw new Error(proof.reason);
+    const items = findMoment(
+      applyAll(trip, proof),
+      "m2evening",
+    )?.moment.items.slice(-2);
+    const [tower, map] = items ?? [];
+    expect(map).toMatchObject({ placeIds: ["i0castle", tower.id] });
+  });
+
+  it("lets a map that marks a place that is gone take a new name", () => {
+    const added = applyAll(trip, prove([{ ops: [mapOf(["i0castle"])] }]));
+    const map = findMoment(added, "m2evening")?.moment.items.at(-1);
+    const gone = proveBatches(added, [
+      { summary: "", ops: [{ op: "removeItem", id: "i0castle" }] },
+      {
+        summary: "",
+        ops: [{ op: "setItem", id: map?.id, fields: { label: "Alfama" } }],
+      },
+    ]);
+    expect(gone.ok).toBe(true);
+  });
+
+  it("refuses an id that names no place, so that the model corrects it", () => {
+    expect(reasonOf([{ ops: [mapOf(["nosuchplace"])] }])).toContain(
+      "nosuchplace",
+    );
+    expect(reasonOf([{ ops: [mapOf(["$later"])] }])).toContain("names nothing");
   });
 });
 

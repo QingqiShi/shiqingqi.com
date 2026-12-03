@@ -98,6 +98,12 @@ export const signSheet = z.object({
   note: text.optional(),
 });
 
+/** A map of some of the places, places to eat and stays of the trip, by their ids. */
+export const placesMap = z.object({
+  label: text,
+  placeIds: z.array(id).min(1),
+});
+
 export const flightEndpoint = z.object({
   code: z.string().regex(/^[A-Z]{3}$/),
   city: text,
@@ -126,6 +132,7 @@ export const momentItemSchemas = {
   nav: navLeg.extend({ id, type: z.literal("nav") }),
   dining: restaurant.extend({ id, type: z.literal("dining") }),
   place: place.extend({ id, type: z.literal("place") }),
+  placesMap: placesMap.extend({ id, type: z.literal("placesMap") }),
   tip: tip.extend({ id, type: z.literal("tip") }),
 };
 
@@ -136,6 +143,7 @@ export const momentItemSchema = z.discriminatedUnion("type", [
   momentItemSchemas.nav,
   momentItemSchemas.dining,
   momentItemSchemas.place,
+  momentItemSchemas.placesMap,
   momentItemSchemas.tip,
 ]);
 

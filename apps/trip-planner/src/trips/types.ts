@@ -14,6 +14,7 @@ import type {
   navLeg,
   person,
   place,
+  placesMap,
   presence,
   restaurant,
   roadSignGlyph,
@@ -37,6 +38,7 @@ export type TravelVia = Person["via"];
 export type Booking = z.infer<typeof booking>;
 export type Restaurant = z.infer<typeof restaurant>;
 export type MapPlace = z.infer<typeof place>;
+export type PlacesMap = z.infer<typeof placesMap>;
 export type PlaceTier = NonNullable<MapPlace["tier"]>;
 export type Tip = z.infer<typeof tip>;
 export type TipKind = Tip["kind"];

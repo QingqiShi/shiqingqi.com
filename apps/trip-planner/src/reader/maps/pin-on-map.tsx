@@ -3,20 +3,18 @@
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createPinOverlay } from "./create-pin-overlay.ts";
-import type { LatLng } from "./day-map-view.ts";
+import type { LatLng } from "./trip-pin-sources.ts";
 
 /** React content that stays on a point of a Google map. */
 export function PinOnMap({
   map,
   location,
-  layer,
   isSelected = false,
   onSelected,
   children,
 }: {
   map: google.maps.Map;
   location: LatLng;
-  layer: number;
   isSelected?: boolean;
   onSelected?: (pin: Element) => void;
   children: ReactNode;
@@ -32,8 +30,8 @@ export function PinOnMap({
   }, [overlay, map]);
 
   useEffect(() => {
-    overlay.setLayer(layer);
-  }, [overlay, layer]);
+    overlay.setLayer(isSelected ? 2 : 1);
+  }, [overlay, isSelected]);
 
   useEffect(() => {
     const pin = overlay.element.firstElementChild;

@@ -4,7 +4,6 @@ import * as stylex from "@stylexjs/stylex";
 import { absoluteFill } from "@tuja/ui/primitives/layout.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
 import { useRef, type ReactNode } from "react";
-import type { MapPin } from "./day-map-view.ts";
 import {
   GAP_PX,
   GOOGLE_FOOTER_PX,
@@ -12,6 +11,7 @@ import {
   NO_POI_LABELS,
 } from "./google-map.tsx";
 import { PinOnMap } from "./pin-on-map.tsx";
+import type { LatLng, MapPin } from "./trip-pin-sources.ts";
 
 // Legacy styles still apply without a Map ID. They take Google's own points
 // of interest, the whole transit layer and the road number shields off the
@@ -28,17 +28,23 @@ const QUIET_STYLES: google.maps.MapTypeStyle[] = [
 
 /**
  * A Google map with an element on each pin, which React renders through a
- * portal, and a card over its lower edge. The first view fits the pins it
- * starts with; later pins join the map as it is.
+ * portal, and a card over its lower edge. The first view fits `focus`, and a
+ * new `focusKey` fits it again; later pins join the map as it is.
  */
 export function PlacesMapCanvas({
   pins,
+  focus,
+  focusKey,
+  maxZoom,
   selectedQuery,
   renderPin,
   card,
   onMapPress,
 }: {
   pins: MapPin[];
+  focus: MapPin[];
+  focusKey: string;
+  maxZoom?: number;
   selectedQuery: string | null;
   renderPin: (pin: MapPin, isSelected: boolean) => ReactNode;
   card: ReactNode;
@@ -46,9 +52,17 @@ export function PlacesMapCanvas({
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
 
-  const keepAboveCard = (map: google.maps.Map, pin: Element) => {
+  const keepAboveCard = (
+    map: google.maps.Map,
+    pin: Element,
+    location: LatLng,
+  ) => {
     const cardBox = cardRef.current;
     if (!cardBox) return;
+    if (!map.getBounds()?.contains(location)) {
+      map.setCenter(location);
+      return;
+    }
     const overlap =
       pin.getBoundingClientRect().bottom +
       GAP_PX -
@@ -59,7 +73,9 @@ export function PlacesMapCanvas({
   return (
     <div css={absoluteFill.all}>
       <GoogleMap
-        points={pins.map((pin) => pin.location)}
+        points={focus.map((pin) => pin.location)}
+        pointsKey={focusKey}
+        maxZoom={maxZoom}
         mapStyles={QUIET_STYLES}
         onPress={onMapPress}
       >
@@ -71,10 +87,9 @@ export function PlacesMapCanvas({
                 key={`${pin.query}@${String(pin.location.lat)},${String(pin.location.lng)}`}
                 map={map}
                 location={pin.location}
-                layer={isSelected ? 3 : pin.isToday ? 2 : 1}
                 isSelected={isSelected}
                 onSelected={(element) => {
-                  keepAboveCard(map, element);
+                  keepAboveCard(map, element, pin.location);
                 }}
               >
                 {renderPin(pin, isSelected)}

@@ -20,7 +20,6 @@ import { DAY_SECTION_IDS } from "./day-section-ids.ts";
 import { DayTitle } from "./day-title.tsx";
 import { DiningList } from "./dining-list.tsx";
 import { DayMap } from "./maps/day-map.tsx";
-import { DayPlacesMap } from "./maps/day-places-map.tsx";
 import { PlaceList } from "./place-list.tsx";
 import { presencesOnDay } from "./presences-on-day.ts";
 import { useQuickEdit } from "./quick-edit/quick-edit-context.ts";
@@ -154,8 +153,7 @@ export function DayView({
         </Section>
       ) : null}
       <DayMap day={day} />
-      <DayPlacesMap trip={trip} day={day} onOpenDay={onOpenDay} />
-      <DayFeed tripId={tripId} day={day} />
+      <DayFeed tripId={tripId} trip={trip} day={day} onOpenDay={onOpenDay} />
       {day.dining.length > 0 ? (
         <Section
           id={DAY_SECTION_IDS.dining}

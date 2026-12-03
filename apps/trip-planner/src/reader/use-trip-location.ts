@@ -1,15 +1,21 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { googleMapsEnabled } from "./maps/constants.ts";
 
-/** What the trip page shows: one day, or the calendar of every day. */
-export type TripLocation = { view: "day"; day: number } | { view: "calendar" };
+/**
+ * What the trip page shows: one day, the calendar of every day, or the map of
+ * every place.
+ */
+export type TripLocation =
+  { view: "day"; day: number } | { view: "calendar" } | { view: "map" };
 
 // The hash holds the place, not the path: the whole trip is one page, so the
 // service worker keeps one copy of it, and every day reads offline after one
 // visit. A path per day would need each day stored on its own.
 const DAY_HASH = /^#day-(\d+)$/;
 const CALENDAR_HASH = "#calendar";
+const MAP_HASH = "#map";
 // The name of the calendar before it was one. Old links still open it.
 const OVERVIEW_HASH = "#overview";
 
@@ -40,6 +46,7 @@ function parse(
   if (hash === CALENDAR_HASH || hash === OVERVIEW_HASH) {
     return { view: "calendar" };
   }
+  if (hash === MAP_HASH && googleMapsEnabled) return { view: "map" };
   const day = Number(DAY_HASH.exec(hash)?.[1] ?? Number.NaN);
   if (Number.isInteger(day) && day >= 0) {
     // A day that the trip no longer has, such as one that the person added
@@ -50,9 +57,9 @@ function parse(
 }
 
 export function tripLocationHash(location: TripLocation) {
-  return location.view === "calendar"
-    ? CALENDAR_HASH
-    : `#day-${String(location.day)}`;
+  if (location.view === "calendar") return CALENDAR_HASH;
+  if (location.view === "map") return MAP_HASH;
+  return `#day-${String(location.day)}`;
 }
 
 /** Puts a place in the URL hash, in the current history entry. */
