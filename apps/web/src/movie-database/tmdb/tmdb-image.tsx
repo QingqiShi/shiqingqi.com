@@ -44,10 +44,10 @@ export function TmdbImage({
 
   // Reset on `path` change so a prior success/error verdict doesn't poison
   // the next image. This matters when the same component instance is reused
-  // with a new path — e.g. `react-virtuoso`'s default viewport-slot keying
-  // in `MediaVirtuosoGrid` cycles posters through a fixed set of slots, so
-  // without this reset a single 404 would stick the slot on the error
-  // fallback for the rest of the session. Canonical React pattern from the
+  // with a new path — e.g. a refetch brings another poster for the title a
+  // card in `MediaGrid` is keyed by, so without this reset a single 404 would
+  // stick the card on the error fallback for as long as it stays mounted.
+  // Canonical React pattern from the
   // "Resetting state when a prop changes" docs — don't swap for useEffect,
   // that would add an extra render + paint.
   const [prevPath, setPrevPath] = useState(path);

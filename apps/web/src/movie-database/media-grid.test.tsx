@@ -1,8 +1,17 @@
 import type { UseSuspenseInfiniteQueryResult } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { render, screen } from "#src/testing/test-utils.tsx";
-import { MediaVirtuosoGrid } from "./media-virtuoso-grid";
+import { MediaGrid } from "./media-grid";
 import type { MediaListItem } from "./types.ts";
+
+// Browser APIs not available in jsdom
+beforeAll(() => {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
 
 function makeItems(count: number): MediaListItem[] {
   return Array.from({ length: count }, (_, i) => ({
@@ -62,12 +71,12 @@ function makeQueryResult(
   };
 }
 
-describe("MediaVirtuosoGrid", () => {
+describe("MediaGrid", () => {
   it("hides the decorative emoji in the empty state from assistive tech", () => {
     const { container } = render(
-      <MediaVirtuosoGrid
+      <MediaGrid
         queryResult={makeQueryResult([])}
-        virtuosoKey="test-key"
+        resultsKey="test-key"
         initialItemCount={0}
         notFoundLabel="No movies found that match the criteria"
       />,
@@ -93,9 +102,9 @@ describe("MediaVirtuosoGrid", () => {
     const twoItems = makeItems(2);
 
     const { rerender } = render(
-      <MediaVirtuosoGrid
+      <MediaGrid
         queryResult={makeQueryResult(fiveItems)}
-        virtuosoKey="test-key"
+        resultsKey="test-key"
         initialItemCount={fiveItems.length}
         notFoundLabel="No items"
       />,
@@ -105,9 +114,9 @@ describe("MediaVirtuosoGrid", () => {
     // the caller's captured `initialItemCount` still describes the first one.
     expect(() => {
       rerender(
-        <MediaVirtuosoGrid
+        <MediaGrid
           queryResult={makeQueryResult(twoItems)}
-          virtuosoKey="test-key"
+          resultsKey="test-key"
           initialItemCount={fiveItems.length}
           notFoundLabel="No items"
         />,

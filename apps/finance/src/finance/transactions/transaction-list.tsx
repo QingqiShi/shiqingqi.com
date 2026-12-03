@@ -5,8 +5,13 @@ import { listSurface } from "@tuja/ui/components/list.stylex";
 import { useSplitViewColumn } from "@tuja/ui/components/navigation-split-view";
 import { plainList } from "@tuja/ui/primitives/layout.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
-import type { ComponentProps, Ref } from "react";
-import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
+import type { Ref } from "react";
+import {
+  List,
+  useDynamicRowHeight,
+  type ListImperativeAPI,
+  type RowComponentProps,
+} from "react-window";
 import type { CategoryRow, EntryRow } from "../sync/row-schemas.ts";
 import type { TransactionListItem } from "./build-transaction-list.ts";
 import { DayHeader } from "./day-header.tsx";
@@ -17,7 +22,7 @@ import {
   type TransactionRowActions,
 } from "./transaction-list-row.tsx";
 
-interface TransactionListProps {
+interface RowProps {
   items: readonly TransactionListItem[];
   lookups: TransactionLookups;
   entriesByTransaction: ReadonlyMap<string, readonly EntryRow[]>;
@@ -35,33 +40,28 @@ interface TransactionListProps {
     income: readonly CategoryRow[];
   };
   actions: TransactionRowActions;
+}
+
+interface TransactionListProps extends RowProps {
   listLabel: string;
-  virtuosoRef?: Ref<VirtuosoHandle>;
+  listRef?: Ref<ListImperativeAPI>;
+  /** Changes when the list shows a different set of Transactions. */
+  dataKey: string;
 }
 
 const NO_ENTRIES: readonly EntryRow[] = [];
 const NO_TAGS: readonly string[] = [];
+const DEFAULT_ROW_HEIGHT = 79.78125;
 
-function List({
-  context,
-  ...props
-}: ComponentProps<"div"> & { context?: { label: string } }) {
-  return <div {...props} role="list" aria-label={context?.label} />;
+function rowKey(index: number, { items }: RowProps) {
+  const item = items[index];
+  return item.type === "day" ? `day:${item.day}` : item.row.id;
 }
 
-function Item(
-  props: ComponentProps<"div"> & { item?: unknown; context?: unknown },
-) {
-  const { item: _item, context: _context, ...rest } = props;
-  return <div {...rest} role="listitem" />;
-}
-
-/**
- * The day-grouped list: a header per day with its spending and income, then
- * the day's Transactions. Only the rows on screen are in the DOM, so it stays
- * smooth with tens of thousands of rows.
- */
-export function TransactionList({
+function Row({
+  ariaAttributes,
+  style,
+  index,
   items,
   lookups,
   entriesByTransaction,
@@ -75,57 +75,74 @@ export function TransactionList({
   reviewMode,
   categoriesByKind,
   actions,
+}: RowComponentProps<RowProps>) {
+  const item = items[index];
+  return (
+    <div {...ariaAttributes} style={style}>
+      {item.type === "day" ? (
+        <DayHeader day={item.day} today={today} locale={locale}>
+          <DayTotals
+            expenseMinor={item.expenseMinor}
+            incomeMinor={item.incomeMinor}
+            currency={baseCurrency}
+            locale={locale}
+          />
+        </DayHeader>
+      ) : (
+        <TransactionListRow
+          row={item.row}
+          entries={entriesByTransaction.get(item.row.id) ?? NO_ENTRIES}
+          countedMinor={amounts.get(item.row.id) ?? 0}
+          tagIds={tagIdsByTransaction.get(item.row.id) ?? NO_TAGS}
+          lookups={lookups}
+          baseCurrency={baseCurrency}
+          locale={locale}
+          today={today}
+          isSelected={item.row.id === selectedId}
+          isPending={pendingKeys.has(`transactions:${item.row.id}`)}
+          reviewMode={reviewMode}
+          categoriesOfKind={
+            item.row.kind === "income"
+              ? categoriesByKind.income
+              : categoriesByKind.expense
+          }
+          actions={actions}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The day-grouped list: a header per day with its spending and income, then
+ * the day's Transactions. Only the rows on screen are in the DOM, so it stays
+ * smooth with tens of thousands of rows.
+ */
+export function TransactionList({
   listLabel,
-  virtuosoRef,
+  listRef,
+  dataKey,
+  ...rowProps
 }: TransactionListProps) {
   const scrollParent = useSplitViewColumn()?.scroller;
+  const rowHeight = useDynamicRowHeight({
+    defaultRowHeight: DEFAULT_ROW_HEIGHT,
+    key: dataKey,
+  });
   if (scrollParent === null) return null;
   return (
     <div css={[plainList.list, listSurface.plain, styles.list]}>
-      <Virtuoso
+      <List
         key={scrollParent ? "master" : "window"}
-        ref={virtuosoRef}
-        context={{ label: listLabel }}
-        data={items}
-        useWindowScroll={scrollParent === undefined}
-        customScrollParent={scrollParent}
-        increaseViewportBy={{ top: 400, bottom: 800 }}
-        components={{ List, Item }}
-        computeItemKey={(_, item) =>
-          item.type === "day" ? `day:${item.day}` : item.row.id
-        }
-        itemContent={(_, item) =>
-          item.type === "day" ? (
-            <DayHeader day={item.day} today={today} locale={locale}>
-              <DayTotals
-                expenseMinor={item.expenseMinor}
-                incomeMinor={item.incomeMinor}
-                currency={baseCurrency}
-                locale={locale}
-              />
-            </DayHeader>
-          ) : (
-            <TransactionListRow
-              row={item.row}
-              entries={entriesByTransaction.get(item.row.id) ?? NO_ENTRIES}
-              countedMinor={amounts.get(item.row.id) ?? 0}
-              tagIds={tagIdsByTransaction.get(item.row.id) ?? NO_TAGS}
-              lookups={lookups}
-              baseCurrency={baseCurrency}
-              locale={locale}
-              today={today}
-              isSelected={item.row.id === selectedId}
-              isPending={pendingKeys.has(`transactions:${item.row.id}`)}
-              reviewMode={reviewMode}
-              categoriesOfKind={
-                item.row.kind === "income"
-                  ? categoriesByKind.income
-                  : categoriesByKind.expense
-              }
-              actions={actions}
-            />
-          )
-        }
+        listRef={listRef}
+        aria-label={listLabel}
+        scrollElement={scrollParent ?? "window"}
+        rowComponent={Row}
+        rowCount={rowProps.items.length}
+        rowHeight={rowHeight}
+        rowKey={rowKey}
+        rowProps={rowProps}
+        overscanCount={10}
       />
     </div>
   );
