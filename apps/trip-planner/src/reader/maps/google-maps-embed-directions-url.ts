@@ -1,4 +1,4 @@
-import { EMBED_BASE, MAPS_EMBED_KEY } from "./constants";
+import { EMBED_BASE, GOOGLE_MAPS_KEY } from "./constants";
 import type { TravelMode } from "@/trips/types";
 
 /**
@@ -18,7 +18,7 @@ export function googleMapsEmbedDirectionsUrl({
   mode?: TravelMode;
 }) {
   const params = new URLSearchParams({
-    key: MAPS_EMBED_KEY ?? "",
+    key: GOOGLE_MAPS_KEY ?? "",
     origin,
     destination,
     mode,

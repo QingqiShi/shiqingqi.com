@@ -71,6 +71,7 @@
     "@tuja/i18n-codegen": "workspace:*",
     "@tuja/test-support": "workspace:*",
     "@tuja/tsconfig": "workspace:*",
+    "@types/google.maps": "^3.67.0",
     "@types/node": "catalog:",
     "@types/pg": "^8.23.1",
     "@types/react": "catalog:",

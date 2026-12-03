@@ -15,7 +15,7 @@ import { useItemChangeButton } from "#src/reader/quick-edit/use-item-change-butt
 import { TripText } from "#src/reader/trip-text.tsx";
 import type { TravelMode } from "#src/trips/types.ts";
 import type { NavLeg } from "#src/trips/types.ts";
-import { mapsEmbedEnabled } from "./constants.ts";
+import { googleMapsEnabled } from "./constants.ts";
 import { googleMapsDirectionsUrl } from "./google-maps-directions-url.ts";
 import { googleMapsEmbedDirectionsUrl } from "./google-maps-embed-directions-url.ts";
 import { googleMapsEmbedPlaceUrl } from "./google-maps-embed-place-url.ts";
@@ -69,7 +69,7 @@ export function NavLegRow({ leg }: { leg: NavLeg & { id: string } }) {
       caret={false}
       wrap
       actions={
-        mapsEmbedEnabled ? (
+        googleMapsEnabled ? (
           <>
             <Button
               look="ghost"

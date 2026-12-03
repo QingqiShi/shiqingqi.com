@@ -1,7 +1,7 @@
 {
   "extends": "@tuja/tsconfig/nextjs.json",
   "compilerOptions": {
-    "types": ["node", "@serwist/next/typings"],
+    "types": ["node", "@serwist/next/typings", "google.maps"],
     "paths": {
       "@/*": ["./src/*"]
     }

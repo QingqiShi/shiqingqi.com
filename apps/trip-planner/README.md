@@ -52,16 +52,22 @@ trip, read it again with no network, and join it from an invite link.
 ## Maps
 
 Each day renders an at-a-glance route map plus an expandable inline map on every
-nav leg, via the [Google Maps Embed API](https://developers.google.com/maps/documentation/embed).
-The Embed API has **no usage charge**, so this stays free.
+nav leg, via the [Google Maps Embed API](https://developers.google.com/maps/documentation/embed),
+which has **no usage charge**. A day with places also gets a map of the places of
+its city, drawn with the [Maps JavaScript API](https://developers.google.com/maps/documentation/javascript)
+and located in the browser with [Places API (New)](https://developers.google.com/maps/documentation/javascript/place)
+Text Search. Google bills those two per map load and per search, after a free
+monthly allowance for each; each browser keeps a search's answer for up to 30
+days, so a trip of 50 places costs about 50 searches per device a month.
 
-To enable it locally, set `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY` in `.env.local`
+To enable the maps locally, set `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY` in `.env.local`
 (see `.env.example`):
 
-1. Google Cloud console → enable **Maps Embed API**.
+1. Google Cloud console → enable **Maps Embed API**, **Maps JavaScript API** and
+   **Places API (New)**.
 2. Create an API key, then restrict it to your domain(s) (HTTP referrers) **and**
-   to the Maps Embed API — the key is public (it ships in the iframe `src`), so
-   the referrer restriction is what protects it.
+   to those three APIs — the key is public (it ships in the page), so the
+   referrer restriction is what protects it.
 3. Add the same key as an env var in the Vercel project for production.
 
 Without a key the maps are hidden and navigation falls back to Google Maps
