@@ -2,10 +2,8 @@
 
 import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
-import { color } from "@tuja/ui/color.stylex";
 import { Section } from "@tuja/ui/components/section";
 import { Text } from "@tuja/ui/components/text";
-import { useResolvedTheme } from "@tuja/ui/hooks/use-resolved-theme";
 import { corner } from "@tuja/ui/primitives/corner.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -22,6 +20,7 @@ import {
   type PinKind,
 } from "./day-map-view.ts";
 import { useGoogleMapsFailed } from "./load-google-maps.ts";
+import { mapBox } from "./map-box.stylex.ts";
 import { MapPinButton } from "./map-pin-button.tsx";
 import { MapPinCard } from "./map-pin-card.tsx";
 import { PlacesMapCanvas } from "./places-map-canvas.tsx";
@@ -30,6 +29,7 @@ import {
   usePlaceStatusOf,
   type PlaceStatus,
 } from "./request-place-lookups.ts";
+import { useIsNear } from "./use-is-near.ts";
 
 const SECTION_OF_KIND = {
   place: DAY_SECTION_IDS.places,
@@ -56,13 +56,12 @@ export function DayPlacesMap({
 }) {
   const online = useOnline();
   const failed = useGoogleMapsFailed();
-  const theme = useResolvedTheme();
   const knownStatusOf = usePlaceStatusOf();
   const sentinelRef = useRef<HTMLDivElement>(null);
-  const [isNear, setIsNear] = useState(false);
   const [hasMap, setHasMap] = useState(false);
   const [selectedQuery, setSelectedQuery] = useState<string | null>(null);
   const isAvailable = googleMapsEnabled && online && !failed;
+  const isNear = useIsNear(sentinelRef, isAvailable);
 
   const dayIndex = trip.days.findIndex((other) => other.id === day.id);
   const sources = tripPinSources(trip);
@@ -70,24 +69,6 @@ export function DayPlacesMap({
   const queries = [
     ...new Set([...own, ...sources].map((source) => source.query)),
   ];
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!isAvailable || !sentinel) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setIsNear(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "100% 0px" },
-    );
-    observer.observe(sentinel);
-    return () => {
-      observer.disconnect();
-    };
-  }, [isAvailable]);
-
   const lookUpQueries = useEffectEvent(() => {
     requestPlaceLookups(queries);
   });
@@ -134,12 +115,10 @@ export function DayPlacesMap({
           look="label"
         >
           <div css={stack.tight}>
-            <div css={[styles.box, corner.radius_3]}>
+            <div css={[mapBox.base, mapBox.canvas, corner.radius_3]}>
               {showsMap ? (
                 <PlacesMapCanvas
-                  key={theme}
                   pins={pins}
-                  colorScheme={theme}
                   selectedQuery={selectedPin ? selectedPin.query : null}
                   renderPin={(pin, isSelected) => (
                     <MapPinButton
@@ -198,13 +177,5 @@ const styles = stylex.create({
     position: "absolute",
     inlineSize: 0,
     blockSize: 0,
-  },
-  box: {
-    position: "relative",
-    overflow: "hidden",
-    inlineSize: "100%",
-    aspectRatio: "16 / 10",
-    maxBlockSize: "28rem",
-    backgroundColor: color.muted,
   },
 });
