@@ -234,18 +234,6 @@ it("streams a turn, and shows it to its member alone", async () => {
   expect(after.transcript[1]).toMatchObject({ status: "pending" });
 });
 
-it("runs a turn with code execution and no container when the account has no skills", async () => {
-  turnCalls.length = 0;
-  const lines = await send("Dinner at nine?");
-
-  expect(lines.at(-1)).toEqual({ type: "done", status: "ok" });
-  expect(turnCalls.length).toBeGreaterThan(0);
-  for (const options of turnCalls) {
-    expect(options.tools?.map((each) => each.name)).toContain("code_execution");
-    expect(options.providerOptions?.anthropic).not.toHaveProperty("container");
-  }
-});
-
 it("keeps personal memory to its owner and trip memory to members", async () => {
   for (const scope of ["trip", "personal"] as const) {
     const written = await ana.call("memoryWrite", {

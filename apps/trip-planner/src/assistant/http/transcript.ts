@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { assistantPrompt } from "#src/assistant/agent/assistant-prompt.ts";
 import { codeWork, type CodeWork } from "#src/assistant/agent/code-work.ts";
+import { LOAD_SKILL } from "#src/assistant/agent/load-skill.ts";
 import { writtenText } from "#src/assistant/agent/memory-tool.ts";
 import { CARD_ACTIONS } from "#src/assistant/agent/research/research-cards.ts";
 import {
@@ -289,6 +290,10 @@ function build(
       if (part.type !== "tool-call") return;
       if (part.toolName === codeWork.toolName) {
         addWorked(key, codeWork.of(part.input));
+        return;
+      }
+      if (part.toolName === LOAD_SKILL) {
+        addWorked(key, "skill");
         return;
       }
       const input = record(part.input);

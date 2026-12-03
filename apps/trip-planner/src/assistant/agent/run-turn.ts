@@ -29,7 +29,6 @@ import {
   getTripSkills,
   type TripSkill,
 } from "#src/assistant/skills/get-trip-skills.ts";
-import { turnSkills } from "#src/assistant/skills/turn-skills.ts";
 import { conversations } from "#src/assistant/store/conversations.ts";
 import { messages } from "#src/assistant/store/messages.ts";
 import type { TripsDb } from "#src/db/types.ts";
@@ -42,6 +41,7 @@ import {
 } from "./assistant-prompt.ts";
 import { codeWork } from "./code-work.ts";
 import { contextManagement } from "./context-management.ts";
+import { LOAD_SKILL, loadSkill } from "./load-skill.ts";
 import { memoryTool } from "./memory-tool.ts";
 import { readFiles } from "./read-files.ts";
 import {
@@ -107,7 +107,7 @@ const WRAP_UP: ModelMessage = {
 };
 
 /** The same tools in the same order for every turn, so that the cached prefix stays the same. */
-function aiTools(context: TurnContext): ToolSet {
+function aiTools(context: TurnContext, skills: readonly TripSkill[]): ToolSet {
   const wrap = (name: string, agentTool: AgentTool) =>
     tool({
       description: agentTool.description,
@@ -126,6 +126,7 @@ function aiTools(context: TurnContext): ToolSet {
       Object.entries({
         ...tripTools(context),
         ...researchTools(context),
+        ...(skills.length > 0 && { [LOAD_SKILL]: loadSkill(context, skills) }),
       }).map(([name, each]) => [name, wrap(name, each)]),
     ),
     memory: memoryTool(context),
@@ -157,7 +158,7 @@ export interface TurnRequest {
   attachments?: readonly ReaderFile[];
   /** For a test or a script; else the reader sub-agent on `claude-haiku-5-5`. */
   reader?: Reader;
-  /** For a test or a script; else the trip skills of the Anthropic account. */
+  /** For a test or a script; else the trip skills of the app. */
   skills?: () => Promise<readonly TripSkill[]>;
   /** The person's language, which names a long text that becomes an attachment. */
   locale?: SupportedLocale;
@@ -422,8 +423,7 @@ async function drive({
   const deadline = context.signal;
   let status: TurnStatus;
   try {
-    const tools = aiTools(context);
-    const skills = await turnSkills.load(request.skills ?? getTripSkills);
+    const tools = aiTools(context, await (request.skills ?? getTripSkills)());
     const result = streamText({
       model: request.model ?? getAnthropicProvider().chat(ASSISTANT_MODEL_ID),
       instructions: INSTRUCTIONS,
@@ -447,7 +447,6 @@ async function drive({
             blockBinding: { prefixMismatchBehavior: "drop_block" },
           },
           fallbacks: "default",
-          ...turnSkills.containerOption(skills),
         } satisfies AnthropicLanguageModelOptions,
       },
       // Each step's messages are stored before the next step, so that a

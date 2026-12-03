@@ -1,10 +1,10 @@
-/** What the code-execution tool did in a turn: it read a skill, or it ran code. */
+/** What the model did in a turn besides the trip: it read a skill, or it ran code. */
 export type CodeWork = "skill" | "code";
 
 /** The code-execution tool, which runs on the model's side, and the one line that a turn shows for it. */
 export const codeWork = {
   toolName: "code_execution",
-  /** A skill is a folder under `/skills/` in the container, which the model reads with this tool. */
+  /** Conversations stored before `load_skill` read their skills in the container, under `/skills/`. */
   of(input: unknown): CodeWork {
     const text =
       typeof input === "string" ? input : JSON.stringify(input ?? null);

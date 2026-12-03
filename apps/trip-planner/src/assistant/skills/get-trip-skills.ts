@@ -1,42 +1,57 @@
-import { listTripSkills } from "./list-trip-skills.ts";
-import { TRIP_SKILL_NAMES, type TripSkillName } from "./trip-skill-names.ts";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import "server-only";
+import { describeError } from "#src/assistant/describe-error.ts";
+
+const TRIP_SKILL_NAMES = [
+  "reading-bookings",
+  "planning-itinerary",
+  "pre-departure-check",
+  "self-drive-trip",
+  "sightseeing-trip",
+  "resort-trip",
+  "farm-stay-trip",
+  "study-visit-trip",
+] as const;
 
 export interface TripSkill {
-  name: TripSkillName;
-  skillId: string;
-  /** A numeric timestamp, the form a model request takes. */
-  version: string;
+  name: string;
+  /** When to use it. */
+  description: string;
+  text: string;
 }
 
-const CACHE_MS = 10 * 60 * 1000;
+const SKILL_MD =
+  /^---\nname: (?<name>.+)\ndescription: (?<description>.+)\n---\n+(?<text>[\s\S]+)$/;
 
-let cached: { at: number; skills: Promise<TripSkill[]> } | null = null;
-
-async function loadTripSkills() {
-  const remote = await listTripSkills();
-  const skills: TripSkill[] = [];
-  for (const name of TRIP_SKILL_NAMES) {
-    const skill = remote.get(name);
-    if (skill) {
-      skills.push({ name, skillId: skill.id, version: skill.latest_version });
-    } else {
-      console.warn(`Trip skill ${name} is not in the Anthropic account`);
-    }
+async function readSkill(name: string): Promise<TripSkill> {
+  // `outputFileTracingIncludes` in next.config.js puts these files in the deployed function.
+  const file = path.join(
+    process.cwd(),
+    "src/assistant/skills",
+    name,
+    "SKILL.md",
+  );
+  const skill = SKILL_MD.exec(await readFile(file, "utf8"))?.groups;
+  if (skill?.name !== name) {
+    throw new Error(`${name}/SKILL.md does not declare that name.`);
   }
-  return skills;
+  return { name, description: skill.description, text: skill.text };
 }
+
+let skills: readonly TripSkill[] | null = null;
 
 /**
- * The trip skills in the Anthropic account, in a fixed order, so the model
- * request's prefix stays the same and its cache holds. One list call per
- * server instance every ten minutes; a failed call is not kept.
+ * How this app plans trips, in a fixed order, so that the model request's
+ * prefix stays the same. When the files cannot be read, there are none: the
+ * assistant then works without them, and the log says so.
  */
-export function getTripSkills(now = Date.now()): Promise<TripSkill[]> {
-  if (cached && now - cached.at < CACHE_MS) return cached.skills;
-  const entry = { at: now, skills: loadTripSkills() };
-  cached = entry;
-  entry.skills.catch(() => {
-    if (cached === entry) cached = null;
-  });
-  return entry.skills;
+export async function getTripSkills(): Promise<readonly TripSkill[]> {
+  try {
+    skills ??= await Promise.all(TRIP_SKILL_NAMES.map(readSkill));
+    return skills;
+  } catch (error) {
+    console.error("The trip skills could not be read:", describeError(error));
+    return [];
+  }
 }
