@@ -1,67 +1,34 @@
 ---
 name: study-visit-trip
-description: Use when the trip is a study tour, site visit, business inspection or field trip to companies, farms, schools, projects or institutions, to plan fixed appointments, the group's logistics, and time for notes and follow-up.
+description: How to plan visits to companies, farms, schools, projects or institutions - fixed appointments, contacts, the group's transport, and time for notes and follow-up. Use with the planning guide when the trip is a study tour, site visit, business inspection or field trip.
 ---
 
-# 考察
+# Study visit
 
-考察是带着目的的出行：每一场参观都有对接人、有固定时间、有要带回的信息。行程要准时可靠，也要给消化和整理留时间。
+A visit has a purpose, a contact and a fixed time, and it must bring something back. Being late costs far more than on a holiday.
 
-写进行程的文字用行程自己的语言（`trip.language`），回答用提问人的语言。下文引号里的中文写法只是例子。
+What can change the plan: what they must bring back, which visits are agreed and with whom, how many people and whether there is an interpreter, how they get around, and formal meetings or dinners.
 
-## 先问对方
+## A day
 
-1. 考察的目的是什么？最后要带回什么（报告、合作意向、照片资料、数据）？
-2. 要去哪些单位或地点？哪些已经约好了时间和对接人，哪些还没约？
-3. 多少人同行？有没有翻译？谁负责联络？
-4. 交通：包车、自驾，还是各自前往？
-5. 有没有正式的会谈、宴请或需要准备的礼品和材料？
+- One visit in the morning and one in the afternoon, three at most, along one line on the map.
+- The way plus at least 30 minutes between two visits.
+- 15 to 30 minutes for notes right after each, and time in the evening to sort the notes and prepare the next day.
+- Tourism fits in the gaps that the visits leave.
 
-## 好的一天是什么样
+## What only the host can confirm
 
-- 上午一场、下午一场，最多三场。每场之间留路程加至少 30 分钟余量，迟到的代价比旅游高得多。
-- 每场之前：确认到达地点（大门、接待处）、对接人、联系方式、要带的材料。
-- 每场之后：留 15 到 30 分钟，趁记忆新鲜时记要点。
-- 晚上留一段时间整理当天的笔记和照片，第二天的准备也在这时做。
-- 一个城市的几个点按地理位置连起来，不要来回穿城。
+The exact time, address, entrance and parking; registration and identity papers; photos; dress and safety rules; the contact and a second one. Until it is confirmed, the trip says "to be confirmed".
 
-## 和对方单位要确认的
+## In the trip
 
-- 参观的确切时间、地址、入口和停车，是否需要提前登记身份、是否允许拍照。
-- 接待人和备用联系方式。
-- 着装要求和安全要求（工厂、工地、实验室、农场可能有防护要求）。
-- 这些都只能由对方单位确认；还没确认的在行程里写“待确认”，不要写成定了。
+- Each visit is a moment with its clock time, `highlight.kind: "reservation"` and the address as `highlight.query`. Its text says whom they visit and why; a `place` item holds the institution, with the contact in its `note` when the person gave it.
+- What to bring and what to ask is a `checklist` in that moment.
+- The way between visits is a `nav` item; the time when the group meets is a moment.
+- A work meal is a `dining` item with `booking.party`, `status: "booked"` when it is.
+- Time for notes is a moment in the plan.
+- The last day keeps half a day to sum up, with a `checklist` of findings, follow-ups and thanks to send.
 
-## 放进行程的写法
+## When a visit moves
 
-- 每一场参观是一个带钟点的 moment，`highlight.kind: "reservation"`，`highlight.query` 写地址或单位名，便于导航。
-- moment 的 `text` 写参观对象和目的；里面放一个 `place` 项（单位名和地址），对接人和电话写在 `place.note`（对方给了才写）。
-- 每场要带的东西和要问的问题，做成一个 `checklist` 项放在同一个 moment 里，例如“带名片”“问产能”“拍生产线（如允许）”。
-- 场与场之间的路程用 `nav` 项；包车或自驾的集合时间也写成 moment。
-- 宴请或工作餐用 `dining` 项，`status: "booked"`，`booking.party` 写人数。
-- 整理笔记的时间也写进去：`evening` 的 moment，`text` 写“整理当天笔记”。
-
-## 人们常忘的事
-
-- 名片、单位介绍材料、礼品（礼品是否合适、是否有规定，要核对）。
-- 身份证件：有些单位进门要登记。
-- 充电宝、录音和拍照前先征得同意。
-- 团队的分工：谁提问、谁记录、谁拍照、谁负责时间。
-- 回程前的总结会和资料的分享方式。
-- 考察和旅游混在一起时，先保证考察的时间，再在空档里安排游玩。
-
-## 用代码执行的地方
-
-- 按每场的时长和路程推算一天的时间表，看哪场会被挤到。
-- 多人分组参观时，排出各组的时间表。
-
-## 时间变了怎么办
-
-- 考察的时间常被对方单位改。对方说某场改期时，先找出受影响的前后几场和路上的衔接，再一起提议调整，不要只改这一场。
-- 一场取消时，空出来的时间可以补一场还没约上的，或者用来整理资料；不要自动塞进游玩。
-- 改动后提醒对方通知同行的人和对接人。
-
-## 结束之后
-
-- 最后一天留半天做内部总结，写成一个 moment，`checklist` 里列要带回的结论和要跟进的事。
-- 需要给对方单位发感谢信或资料的，也作为清单的一条。
+Find the visits and ways before and after that it affects, and propose them in one change. The time of a visit that falls out goes to one not yet placed or to notes, not to tourism. Remind the person to tell the group and the contacts.

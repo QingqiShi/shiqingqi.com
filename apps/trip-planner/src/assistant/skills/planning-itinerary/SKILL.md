@@ -1,79 +1,53 @@
 ---
 name: planning-itinerary
-description: Use when the person asks to plan, fill, reorder, pace or rebalance the days of a trip, or asks whether a day is too full, including days with older people, children, transfers, rain, arrival or departure.
+description: How to pace the days of a trip and choose what goes in them - how much fits in a day, arrival and departure days, moves between places, sights and tickets, older people and children, meals and rain. Use when the person asks to plan, fill, reorder, calm down or rebalance days, asks whether a day is too full, or has more sights than time.
 ---
 
-# 排行程的方法
+# Planning days
 
-好的行程不是塞满，而是每天有一两件确定要做的事，其余留给休息、吃饭、路上的意外和临时起意。
+A good day has one or two sure things. The rest is for rest, meals, delays and what comes up on the way.
 
-写进行程的文字用行程自己的语言（`trip.language`），回答用提问人的语言。下文引号里的中文写法只是例子。
+## Before you plan
 
-## 动手之前
+Read the days whole: the flights, stays and bookings that are fixed, and who is there on each day. Follow the preferences in memory. These change a plan the most: who travels (older people, children, anyone who walks with difficulty), a calm or a full pace, when they like to leave in the morning, and the sights they must see. When one of them is missing and the plan turns on it, ask for what is missing in one question; else assume the likely answer and say so.
 
-- 先读行程目录，再读要改的那几天的全文。看清每天已有的航班、住处、预订和人员（people 的 `days` 写了谁哪天在场）。
-- 不知道的先问，一次最多问三件：同行的人（有没有老人、小孩、行动不便的人）、喜欢的节奏（松还是紧）、每天大概几点出门、有没有一定要去的地方。
-- 行程的记忆里已有的偏好（比如“每天最多两个景点”）直接照办，不用再问。
+## How much fits
 
-## 一天排多少
+- One main thing a day (a sight of half a day or more, a long drive, an important booking) and at most one small one. Put the main thing in the morning or early afternoon.
+- Leave about 30 minutes of slack between two things, on top of the way. When you do not know how long the way takes, give the `nav` item its start and end and no number: the map works it out.
+- More than 8 hours out, without meals and the way back, is too full: say so and offer to split the day.
+- One museum or large site that needs concentration a day.
+- Keep a day's sights in one area, in one line on the map.
 
-- 一天一个“主要安排”（半天以上的景点、一段长路、一次重要的预订），最多再加一个小的。
-- 主要安排放在上午或下午的前半段，精力最好的时候。
-- 两个安排之间留路上的时间，再加 30 分钟左右的余量。不知道路程多久时，不要编一个数字，交给调研子代理，或者在 `nav` 里只写起止点，让地图去算。
-- 一天的活动时间（不算吃饭和回住处）超过 8 小时，就算太满，主动提出拆开。
-- 博物馆、大型景区这类需要集中精神的地方，一天最多一个。
+## More sights than time
 
-## 转场日
+Group the sights by area, half a day to a day for each group. When there are more groups than days, give your choice and the reason, and let the person choose. Keep one or two of the same kind. What drops out stays in the `places` of its day with `tier: "fallback"`.
 
-转场日是指换城市、换住处、长途开车或坐长途车的日子。
+Two nights do for a city of a few large sights; a person who likes to stroll or wants day trips needs more. When a day trip takes half the day on the road, consider a night there.
 
-- 当天只排一件轻松的事，最好在到达之后，就在住处附近。
-- 退房和入住之间常有空档，提醒对方寄存行李。
-- 有航班或火车时，往前倒推：出发前多久到机场或车站，取决于国际还是国内、有没有托运，这些要按对方的情况和当地实际确认。
-- 开车的转场日见 `self-drive-trip` 技能。
+## Sights in the trip
 
-## 第一天和最后一天
+- A sight with a time is a `place` item in its moment; one with no time goes in the day's `places`. `tier`: `primary` sure, `backup` for rain or tiredness, `fallback` if there is time. `when` says the best time, such as "at opening" or "an hour before sunset".
+- A booked ticket is a moment with its clock time and `highlight.kind: "reservation"`.
+- Famous sights often need a ticket ahead. Whether this one does, and its opening hours and closing days, are facts to check: leave them out or write that they are to be confirmed.
+- Queues, security, dress rules of religious sites and things that may not be brought are a `tip` (`info` or `warn`).
 
-- **第一天**：长途飞行或倒时差之后，只安排散步、吃饭、买电话卡这类事。远程航班到达的当天不排需要提前订票的景点。
-- **最后一天**：从航班或火车的时间往前倒推，留足去机场的路程和余量；早班机的前一晚不要排晚的活动，住处最好离机场近。
-- 第一天到达的 moment 里放一个 `checklist`，写到达后要做的事（买交通卡、开电话卡、换钱等，按对方的需要）。
+## Days of a special kind
 
-## 带老人的节奏
+- **A move** to another town or stay: one light thing, after the arrival and near the new stay. The gap between checkout and check-in needs a place for the bags.
+- **The first day** after a long flight: a walk, a meal, small errands; nothing with a timed ticket.
+- **The last day**: plan back from the flight or train. Before an early flight, no late evening, and a stay near the airport if there is a choice.
+- **Older people**: a third less than usual, few stairs and changes, a seated lunch and a rest at midday, rides rather than walks between sights.
+- **Children**: their nap and meal times come first; one place in a morning or an afternoon, with somewhere to run in between.
+- **Someone who arrives or leaves** in the middle: check each day's `people`.
 
-- 每天的安排比平常少三分之一，早出发、早回住处。
-- 少走楼梯和长坡，少换乘；中午安排能坐下的午饭和休息。
-- 景点之间尽量用车或出租，不要默认步行。
-- 问一下有没有固定吃药的时间、饮食限制、能不能爬山。
+## Meals, rest and rain
 
-## 带小孩的节奏
+- Lunch or dinner, at least one, has a place each day; the other can be a backup in the day's `dining`. `status: "booked"` with `booking` for a booked table, `"pick"` for a suggestion.
+- A seat for a while in the middle of the afternoon when the day has much walking.
+- A day outdoors has a plan for rain: a moment with `time: "backup"`, or a place with `tier: "backup"`.
+- Give each day its `coords`, and no weather that nobody forecast.
 
-- 按孩子的作息排：小孩要午睡时，午后留在住处或在车上。
-- 每个上午或下午只排一个地方，中间有能跑能玩的地方（公园、海滩、游乐场）。
-- 吃饭时间固定，别让饭点被行程推后太多；身边常备零食和水。
-- 需要排队很久的地方，提醒对方查是否能提前订票或有快速通道，结果以官方信息为准。
+## Times
 
-## 吃饭和休息
-
-- 一天三顿都要有着落：午饭和晚饭至少有一个想好在哪里吃，另一个可以放在 `dining` 里作为备选。
-- 要预订的餐厅，用 `dining` 项，`status: "booked"` 并写 `booking`；只是推荐的，`status: "pick"`。
-- 下午三四点前后留出一段坐下来的时间，特别是走路多的日子。
-
-## 下雨和备选
-
-- 室外为主的日子，给一个雨天备选：用 `time: "backup"` 的 moment，或者在 `places` 里加 `tier: "backup"` 的地方。
-- 天气预报只在临近时才有用，不要编天气，也不要手写 `weather`。给每天写上 `coords`（当天所在的城镇；换城市的日子写当晚住的地方），应用会在出发前半个月左右自动显示那里的实时天气。
-
-## 放进行程的写法
-
-- 有固定钟点的事用 `HH:MM`，只有大致时段的用 `morning`、`afternoon`、`evening` 等。
-- 必须准时的事（预订、航班、取车）加 `highlight`，这样它会出现在当天的概览里。
-- 当天的提醒写进 day 的 `tips`；没定时间的去处写进 `places`；没定饭点的餐厅写进 `dining`。
-- 开车的日子写 `driving` 和 `drivingMinutes`，便于对比几天的开车量。
-- 一次改动多天时，先说清楚你打算怎么调，再提交。
-
-## 常见的错误
-
-- 把地图上相邻的地方当成很近，忽略了山路、过河、停车。
-- 把所有想去的地方都塞进去，不留空。
-- 忘了某天有人离开或刚到（people 的 `arrive`、`depart`）。
-- 忘了周一闭馆、节假日这类会变的事。不确定的开放时间，交给调研子代理去查，查不到就说“未确认”。
+A fixed time is `HH:MM`, a loose one a part of the day. `highlight` marks only what the day is planned around. A driving day has `driving` and `drivingMinutes`.

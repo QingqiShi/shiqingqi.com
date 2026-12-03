@@ -8,9 +8,7 @@ const TRIP_SKILL_NAMES = [
   "planning-itinerary",
   "pre-departure-check",
   "self-drive-trip",
-  "sightseeing-trip",
-  "resort-trip",
-  "farm-stay-trip",
+  "one-base-trip",
   "study-visit-trip",
 ] as const;
 

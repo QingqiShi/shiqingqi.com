@@ -25,11 +25,9 @@ export function loadSkill(
         throw new ToolRefusal(`No guide named "${name}".`);
       }
       context.emit({ type: "worked" });
-      return Promise.resolve({
-        guide: skill.text,
-        language:
-          "The guide is in Chinese for every person. Answer in the language of the person's message, and write the trip's text in the trip's language.",
-      });
+      return Promise.resolve(
+        `<skill_content name="${name}">\n${skill.text.trim()}\n</skill_content>`,
+      );
     },
   });
 }
