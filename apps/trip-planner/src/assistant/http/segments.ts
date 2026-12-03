@@ -47,7 +47,7 @@ async function replace(
     const current = await conversations.current(tx, tripId);
     if (!current) return { status: "not_found" } as const;
     if (current.id !== open.id) return { status: "ok", segment: current };
-    if (current.turnRunning) return { status: "busy" } as const;
+    if (current.runningTurnId) return { status: "busy" } as const;
     const started = await conversations.start(tx, tripId);
     return started
       ? { status: "ok", segment: started }
@@ -77,7 +77,7 @@ async function forMessage(
   const { open, all } = found;
   const stale =
     open.lastMessageAt !== null &&
-    !open.turnRunning &&
+    open.runningTurnId === null &&
     now.getTime() - lastActive(open, all) >= SEGMENT_IDLE_MS;
   if (!stale) return { status: "ok", segment: open };
   return replace(db, userId, tripId, open, model);
@@ -94,7 +94,7 @@ async function startNew(
     conversations.current(tx, tripId),
   );
   if (!open) return { status: "not_found" };
-  if (open.turnRunning) return { status: "busy" };
+  if (open.runningTurnId) return { status: "busy" };
   if (open.lastMessageAt === null) return { status: "ok", segment: open };
   return replace(db, userId, tripId, open, model);
 }
@@ -117,7 +117,7 @@ async function reopen(
   if (!found) return { status: "not_found" };
   const { segment, open } = found;
   if (open?.id === segment.id) return { status: "ok", segment };
-  if (open?.turnRunning) return { status: "busy" };
+  if (open?.runningTurnId) return { status: "busy" };
   if (open) await segmentSummary.write(db, userId, open, model);
   return asViewer(db, userId, async (tx) => {
     const reopened = await conversations.reopen(tx, conversationId);
@@ -129,7 +129,7 @@ async function reopen(
 /** Whether a conversation that starts a new trip is still the one to go on with. */
 function isFresh(open: Conversation, now: Date): boolean {
   return (
-    open.turnRunning ||
+    open.runningTurnId !== null ||
     now.getTime() - (open.lastMessageAt ?? open.startedAt).getTime() <
       SEGMENT_IDLE_MS
   );
@@ -163,7 +163,7 @@ async function forNewTrip(
     const fresh = await openForNewTrip(tx, now);
     if (fresh) return { status: "ok", segment: fresh } as const;
     for (const each of await conversations.list(tx, null, RECENT_SEGMENTS)) {
-      if (each.endedAt === null && !each.turnRunning) {
+      if (each.endedAt === null && each.runningTurnId === null) {
         await conversations.end(tx, each.id);
       }
     }

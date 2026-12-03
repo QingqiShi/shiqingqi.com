@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 import {
   READ_ITEM_KINDS,
+  READ_STATUSES,
   type StoredAttachments,
 } from "#src/assistant/check-attachments.ts";
 import { changes } from "#src/assistant/store/changes.ts";
@@ -42,7 +43,9 @@ export type SegmentEvent =
       text: string;
     }
   /** The model refused the turn that ends here. */
-  | { type: "refused_turn"; text: string };
+  | { type: "refused_turn"; text: string }
+  /** The person stopped the answer before it. */
+  | { type: "stopped"; text: string };
 
 export type SegmentEntry =
   | {
@@ -65,7 +68,7 @@ function modelEntry(
 const nullableText = z.string().nullable();
 
 const storedAttachments: z.ZodType<StoredAttachments> = z.object({
-  status: z.enum(["read", "failed"]),
+  status: z.enum(READ_STATUSES),
   files: z.array(
     z.object({
       name: z.string(),
@@ -112,7 +115,8 @@ function isSegmentEvent(value: unknown): value is SegmentEvent {
     (value.type === "change" ||
       value.type === "card" ||
       value.type === "memory" ||
-      value.type === "refused_turn") &&
+      value.type === "refused_turn" ||
+      value.type === "stopped") &&
     "text" in value &&
     typeof value.text === "string"
   );

@@ -1,8 +1,12 @@
+import type { ReadStatus } from "#src/assistant/check-attachments.ts";
 import type { ResearchCard } from "./research/research-list.ts";
 import type { CreatedTrip } from "./trip-view.ts";
 
-/** How a turn ended. `cut_off`: the answer reached the output limit and stopped. */
-export type TurnStatus = "ok" | "failed" | "timeout" | "cut_off";
+/**
+ * How a turn ended. `cut_off`: the answer reached the output limit and
+ * stopped. `stopped`: the person stopped it.
+ */
+export type TurnStatus = "ok" | "failed" | "timeout" | "cut_off" | "stopped";
 
 /** What a watcher of a turn sees, in order. `done` is always last. */
 export type TurnEvent =
@@ -24,8 +28,8 @@ export type TurnEvent =
       dayIds: string[];
       fromFile?: string;
     }
-  /** The reader is done with the files of the person's message: `read`, or `failed` when they could not be read. */
-  | { type: "attachments"; status: "read" | "failed"; items: number }
+  /** The reader is done with the files of the person's message. */
+  | { type: "attachments"; status: ReadStatus; items: number }
   /** A question to the person, with options to tap. */
   | { type: "question"; question: string; options: string[] }
   /** The assistant wrote to or deleted from a memory. */

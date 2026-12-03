@@ -179,8 +179,8 @@ function createdTrip(result: unknown): CreatedTrip | null {
 /**
  * What a UI draws of a segment, in order: the person's and the assistant's
  * texts, a line per tool call, a card per change with its status now, a
- * question, a line per memory write, and the person's later decisions. No
- * reasoning and no tool payloads. A change whose message was not stored,
+ * question, a line per memory write, and the person's later decisions and
+ * stops. No reasoning and no tool payloads. A change whose message was not stored,
  * as in a turn that stopped, comes at the end, so that its Undo still shows.
  */
 function build(
@@ -226,6 +226,10 @@ function build(
 
   for (const entry of entries) {
     if (entry.kind === "event") {
+      if (entry.event.type === "stopped") {
+        items.push({ type: "stopped", key: String(entry.seq) });
+        continue;
+      }
       if (entry.event.type !== "change") continue;
       const change = byId.get(entry.event.changeId);
       // The card itself shows what became of its buttons.

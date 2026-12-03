@@ -57,6 +57,7 @@ async function turnWithNoTrip(
       Promise.resolve({ status: "ok", use: emptyUse(), items: [] }),
     attachmentNames: new Set(),
     signal: new AbortController().signal,
+    turnId: crypto.randomUUID(),
   });
   const context = contextOf();
   return {

@@ -50,6 +50,7 @@ export interface TurnContext {
   /** Null in a conversation that starts a new trip, until `create_trip` makes it. */
   tripId: string | null;
   conversationId: string;
+  turnId: string;
   trust: TurnTrust;
   emit: (event: TurnEvent) => void;
   /** What the person wrote in this turn: the only source of links for the research sub-agent. */
@@ -57,7 +58,7 @@ export interface TurnContext {
   researcher: Researcher;
   /** The names of the files attached in this conversation: a proposal can name one as its source. */
   attachmentNames: ReadonlySet<string>;
-  /** Aborts when the turn runs out of time. */
+  /** Aborts when the turn runs out of time, or the person stops it. */
   signal: AbortSignal;
 }
 

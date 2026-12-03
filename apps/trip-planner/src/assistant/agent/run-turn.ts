@@ -30,7 +30,7 @@ import { conversations } from "#src/assistant/store/conversations.ts";
 import { messages, type NewMessage } from "#src/assistant/store/messages.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
-import { callAgentTool, type AgentTool } from "./agent-tool.ts";
+import { callAgentTool, ToolRefusal, type AgentTool } from "./agent-tool.ts";
 import {
   assistantPrompt,
   ATTACHMENT,
@@ -52,6 +52,7 @@ import { segmentMessages, type SegmentEvent } from "./segment-messages.ts";
 import { tripTools } from "./trip-tools.ts";
 import { tripView } from "./trip-view.ts";
 import { TurnEvents, type TurnEvent, type TurnStatus } from "./turn-events.ts";
+import { hasStopped, TURN_STOPPED, TurnStop } from "./turn-stop.ts";
 import { TurnTrust, type TurnContext } from "./turn-trust.ts";
 
 export const ASSISTANT_MODEL_ID = "claude-sonnet-5-5";
@@ -109,6 +110,16 @@ const REFUSED_TURN: SegmentEvent = {
 
 /** The same tools in the same order for every turn, so that the cached prefix stays the same. */
 function aiTools(context: TurnContext, skills: readonly TripSkill[]): ToolSet {
+  const unlessStopped = (agentTool: AgentTool): AgentTool => ({
+    ...agentTool,
+    execute: async (input, call) => {
+      const stopped = await asViewer(context.db, context.userId, (tx) =>
+        hasStopped(tx, context),
+      );
+      if (stopped) throw new ToolRefusal(TURN_STOPPED);
+      return agentTool.execute(input, call);
+    },
+  });
   const wrap = (name: string, agentTool: AgentTool) =>
     tool({
       description: agentTool.description,
@@ -116,7 +127,9 @@ function aiTools(context: TurnContext, skills: readonly TripSkill[]): ToolSet {
       execute: async (input: unknown, { toolCallId }) => {
         context.emit({ type: "tool", toolCallId, tool: name, state: "start" });
         try {
-          return await callAgentTool(agentTool, input, { toolCallId });
+          return await callAgentTool(unlessStopped(agentTool), input, {
+            toolCallId,
+          });
         } finally {
           context.emit({ type: "tool", toolCallId, tool: name, state: "end" });
         }
@@ -243,6 +256,7 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
   // so it taints the turn at the start.
   if (memberLinks(text).length > 0) trust.taint(MEMBER_LINK);
   const events = new TurnEvents();
+  const stop = new TurnStop({ db, userId, conversationId, turnId });
   const deadlineMs = Math.max(
     1,
     Math.round(
@@ -257,6 +271,7 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
     userId,
     tripId,
     conversationId,
+    turnId,
     trust,
     emit: (event) => {
       events.push(event);
@@ -264,7 +279,7 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
     memberText: text,
     researcher: request.researcher ?? researchAgent(),
     attachmentNames,
-    signal: deadline,
+    signal: AbortSignal.any([deadline, stop.signal]),
   };
 
   let history: ModelMessage[];
@@ -278,7 +293,10 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
             files,
             reader: request.reader ?? readerAgent(),
             events,
-            signal: AbortSignal.any([deadline, AbortSignal.timeout(READER_MS)]),
+            signal: AbortSignal.any([
+              context.signal,
+              AbortSignal.timeout(READER_MS),
+            ]),
           })
         : undefined;
     history = await asViewer(db, userId, async (tx) => {
@@ -354,6 +372,7 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
     });
   } catch (error) {
     console.error("The assistant turn could not start:", describeError(error));
+    stop.endWatch();
     await release(db, userId, conversationId, turnId);
     return { status: "failed" };
   }
@@ -365,6 +384,8 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
     events,
     history,
     wrapUpAt,
+    deadline,
+    stop,
   });
   return { status: "started", turnId, events, finished };
 }
@@ -391,6 +412,8 @@ async function drive({
   events,
   history,
   wrapUpAt,
+  deadline,
+  stop,
 }: {
   request: TurnRequest;
   context: TurnContext;
@@ -398,6 +421,8 @@ async function drive({
   events: TurnEvents;
   history: ModelMessage[];
   wrapUpAt: number;
+  deadline: AbortSignal;
+  stop: TurnStop;
 }): Promise<TurnStatus> {
   const { db, userId, conversationId } = request;
   const started = performance.now();
@@ -424,7 +449,7 @@ async function drive({
       : append(fresh.map((message) => segmentMessages.modelEntry(message)));
   };
 
-  const deadline = context.signal;
+  const signal = AbortSignal.any([deadline, stop.modelSignal]);
   let status: TurnStatus;
   try {
     const tools = aiTools(context, await (request.skills ?? getTripSkills)());
@@ -434,9 +459,10 @@ async function drive({
       messages: history,
       allowSystemInMessages: true,
       tools,
-      abortSignal: deadline,
+      abortSignal: signal,
       stopWhen: [
         hasToolCall("ask_person"),
+        stop.afterTools,
         // A step that the output limit cut can still end with a whole tool call, and then the loop goes on.
         ({ steps }) => steps.at(-1)?.finishReason === "length",
       ],
@@ -461,12 +487,16 @@ async function drive({
         responseMessages,
       }) => {
         await store(responseMessages);
+        stop.modelStarts(stepNumber);
         const isLast = stepNumber > 0 && performance.now() > wrapUpAt;
         const prompt = [...initialMessages, ...responseMessages];
         return {
           messages: withCacheBreakpoint(isLast ? [...prompt, WRAP_UP] : prompt),
           ...(isLast && { toolChoice: "none" as const }),
         };
+      },
+      onToolExecutionStart: () => {
+        stop.modelEnds();
       },
       onStepEnd: (step) => {
         addStepUse(use, step);
@@ -489,7 +519,12 @@ async function drive({
       } else if (part.type === "text-delta") {
         if (!compactionIds.has(part.id)) {
           events.push({ type: "text", text: part.text });
+          stop.addText(part.id, part.text);
         }
+      } else if (part.type === "finish-step") {
+        stop.stepEnds();
+      } else if (part.type === "finish") {
+        stop.modelEnds();
       } else if (part.type === "error") {
         streamError = part.error;
       }
@@ -499,7 +534,7 @@ async function drive({
         ? streamError
         : new Error("The model's stream failed.", { cause: streamError });
     }
-    if (deadline.aborted) throw new Error("The turn ran out of time.");
+    if (signal.aborted) throw new Error("The turn ended early.");
     const steps = await result.steps;
     const lastStep = steps[steps.length - 1];
     const isRefused = lastStep.finishReason === "content-filter";
@@ -517,7 +552,14 @@ async function drive({
         : "ok";
   } catch (error) {
     status = deadline.aborted ? "timeout" : "failed";
-    console.error("The assistant turn failed:", describeError(error));
+    if (!stop.endedTurn) {
+      console.error("The assistant turn failed:", describeError(error));
+    }
+  }
+  stop.endWatch();
+  if (stop.endedTurn) {
+    status = "stopped";
+    void append(stop.entries());
   }
   try {
     await saving;
@@ -534,7 +576,7 @@ async function drive({
       tripId: context.tripId,
       kind: "assistant",
       model: ASSISTANT_MODEL_ID,
-      status: status === "cut_off" ? "aborted" : status,
+      status: status === "cut_off" || status === "stopped" ? "aborted" : status,
       use,
       durationMs: performance.now() - started,
     });

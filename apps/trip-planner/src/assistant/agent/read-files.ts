@@ -8,6 +8,7 @@ import {
   type ReaderFile,
 } from "./reader/reader-agent.ts";
 import type { TurnEvents } from "./turn-events.ts";
+import { stoppedByPerson } from "./turn-stop.ts";
 
 /**
  * Gives the files to the reader, once, and keeps what it found: the names,
@@ -33,6 +34,12 @@ export async function readFiles({
 }): Promise<StoredAttachments> {
   const started = performance.now();
   const outcome = await reader(files, signal);
+  const status =
+    outcome.status === "ok"
+      ? "read"
+      : stoppedByPerson(signal)
+        ? "stopped"
+        : "failed";
   try {
     await logAiRun(db, userId, {
       tripId,
@@ -41,9 +48,11 @@ export async function readFiles({
       status:
         outcome.status === "ok"
           ? "ok"
-          : outcome.timedOut
-            ? "timeout"
-            : "failed",
+          : status === "stopped"
+            ? "aborted"
+            : outcome.timedOut
+              ? "timeout"
+              : "failed",
       use: outcome.use,
       durationMs: performance.now() - started,
     });
@@ -51,7 +60,7 @@ export async function readFiles({
     console.error("The AI run log failed:", describeError(error));
   }
   const stored: StoredAttachments = {
-    status: outcome.status === "ok" ? "read" : "failed",
+    status,
     files: files.map(({ name, kind, data }) => ({
       name,
       kind,

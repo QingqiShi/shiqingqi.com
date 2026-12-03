@@ -7,6 +7,7 @@ import { asViewer } from "#src/trips/as-viewer.ts";
 import { newId } from "#src/trips/ops/new-id.ts";
 import { agentTool, ToolRefusal, type AgentTool } from "../agent-tool.ts";
 import { tripView } from "../trip-view.ts";
+import { stoppedByPerson, TURN_STOPPED } from "../turn-stop.ts";
 import { tripOf, type TurnContext } from "../turn-trust.ts";
 import { RESEARCH_MODEL_ID } from "./research-agent.ts";
 import { memberLinks, researchBrief } from "./research-brief.ts";
@@ -73,9 +74,11 @@ function research(context: TurnContext): AgentTool {
           status:
             outcome.status === "ok"
               ? "ok"
-              : outcome.timedOut
-                ? "timeout"
-                : "failed",
+              : stoppedByPerson(signal)
+                ? "aborted"
+                : outcome.timedOut
+                  ? "timeout"
+                  : "failed",
           use: outcome.use,
           web: outcome.web,
           durationMs: performance.now() - started,
@@ -83,6 +86,7 @@ function research(context: TurnContext): AgentTool {
       } catch (error) {
         console.error("The AI run log failed:", describeError(error));
       }
+      if (stoppedByPerson(signal)) throw new ToolRefusal(TURN_STOPPED);
       if (outcome.status !== "ok") throw new ToolRefusal(CANNOT_SEARCH);
 
       context.trust.taint(RESEARCH_TAINT);

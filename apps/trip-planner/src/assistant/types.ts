@@ -2,7 +2,7 @@ import type { CardAction } from "./agent/research/research-cards.ts";
 import type { ResearchCard } from "./agent/research/research-list.ts";
 import type { CreatedTrip } from "./agent/trip-view.ts";
 import type { TurnEvent, TurnStatus } from "./agent/turn-events.ts";
-import type { AttachmentKind } from "./check-attachments.ts";
+import type { AttachmentKind, ReadStatus } from "./check-attachments.ts";
 import type { ChangeStatus } from "./store/changes.ts";
 
 export type { CardAction, ChangeStatus, CreatedTrip, ResearchCard, TurnEvent };
@@ -28,14 +28,11 @@ export interface DayChoice {
   date: string;
 }
 
-/**
- * A file of a person's message: `reading` while the reader works on it,
- * `failed` when it could not be read.
- */
+/** A file of a person's message: `reading` while the reader works on it. */
 export interface AttachmentChip {
   name: string;
   kind: AttachmentKind;
-  state: "reading" | "read" | "failed";
+  state: "reading" | ReadStatus;
 }
 
 /**
@@ -111,7 +108,9 @@ export type TranscriptItem =
       changeId: string;
       decision: "accepted" | "skipped" | "undone" | "refused";
       summary: string;
-    };
+    }
+  /** The person stopped the answer above. */
+  | { type: "stopped"; key: string };
 
 export interface SegmentInfo {
   id: string;
@@ -128,8 +127,8 @@ export interface AssistantState {
   /** The open segment, or null when the person has none in this trip yet. */
   segment: SegmentInfo | null;
   transcript: TranscriptItem[];
-  /** A turn of the person runs in this trip now: poll again, and send nothing. */
-  running: boolean;
+  /** The turn of the person that runs in this trip now: poll again, and send nothing. */
+  runningTurnId: string | null;
   /** The trip's version now, as `digest(trip)` gives it in the browser; null where there is no trip yet. */
   version: string | null;
   /** The web addresses of the segment's research lists: only these show as links in the assistant's text. */
@@ -141,7 +140,7 @@ export interface AssistantState {
 export interface SegmentTranscript {
   segment: SegmentInfo;
   transcript: TranscriptItem[];
-  running: boolean;
+  runningTurnId: string | null;
   links: string[];
 }
 
@@ -151,7 +150,7 @@ export type StreamLine =
 
 /** Why the last message did not get a full answer: how its turn ended, or why it did not start. */
 export type SendFailure =
-  | Exclude<TurnStatus, "ok">
+  | Exclude<TurnStatus, "ok" | "stopped">
   | "too_long"
   | "busy"
   | "attachments"

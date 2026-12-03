@@ -78,6 +78,13 @@
       "when": 1795019870833,
       "tag": "0010_ai_run_web_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796263606171,
+      "tag": "0011_assistant_stop",
+      "breakpoints": true
     }
   ]
 }

@@ -155,6 +155,8 @@ export const assistantConversations = pgTable(
     /** The turn that runs now, while `turnExpiresAt` is still ahead. */
     turnId: uuid("turn_id"),
     turnExpiresAt: timestamp("turn_expires_at", { withTimezone: true }),
+    /** The turn that the user stopped. It is past once `turnId` is another turn or null. */
+    stoppedTurnId: uuid("stopped_turn_id"),
   },
   (t) => [
     foreignKey({

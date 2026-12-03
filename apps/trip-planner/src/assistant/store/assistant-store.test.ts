@@ -303,6 +303,36 @@ it("adds nothing for a turn whose time ended after another turn took the segment
   });
 });
 
+it("lets only a turn's own user stop it, and stops no later turn", async () => {
+  const { owner, editor, tripId } = await tripWithEditor();
+  const conversationId = await as(owner, async (tx) => {
+    const conversation = await conversations.current(tx, tripId);
+    if (!conversation) throw new Error("No conversation.");
+    return conversation.id;
+  });
+  const take = () =>
+    as(owner, async (tx) => {
+      const turn = await conversations.takeTurn(tx, conversationId, 60);
+      if (!turn) throw new Error("No turn.");
+      return turn;
+    });
+  const stop = (userId: string, turn: string) =>
+    as(userId, (tx) => conversations.stopTurn(tx, conversationId, turn));
+  const isStopped = (turn: string) =>
+    as(owner, (tx) => conversations.turnStopped(tx, conversationId, turn));
+
+  const first = await take();
+  expect(await stop(editor, first)).toBe(false);
+  expect(await isStopped(first)).toBe(false);
+  expect(await stop(owner, first)).toBe(true);
+  expect(await isStopped(first)).toBe(true);
+
+  await as(owner, (tx) => conversations.releaseTurn(tx, conversationId, first));
+  const second = await take();
+  expect(await stop(owner, first)).toBe(false);
+  expect(await isStopped(second)).toBe(false);
+});
+
 it("accepts a proposal once when it is accepted twice", async () => {
   const { owner, tripId } = await tripWithEditor();
   const { changeId } = await talk(owner, tripId);

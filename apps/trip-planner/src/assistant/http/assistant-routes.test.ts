@@ -96,6 +96,22 @@ function proposingModel() {
   });
 }
 
+let turnModel = proposingModel;
+
+/** A turn that writes a few words and then hangs. */
+function hangingModel() {
+  return new MockLanguageModelV4({
+    doStream: {
+      stream: new ReadableStream<StreamPart>({
+        start(controller) {
+          controller.enqueue({ type: "text-start", id: "t" });
+          controller.enqueue({ type: "text-delta", id: "t", delta: "Well, " });
+        },
+      }),
+    },
+  });
+}
+
 const summaryModel = new MockLanguageModelV4({
   doGenerate: {
     content: [{ type: "text", text: "Ana asked for a <later> dinner." }],
@@ -108,7 +124,7 @@ const summaryModel = new MockLanguageModelV4({
 const routes = makeAssistantRoutes({
   getDb: () => db,
   summaryModel: () => summaryModel,
-  turnModel: proposingModel,
+  turnModel: () => turnModel(),
   skills: () => Promise.resolve([]),
   afterResponse: (task) => {
     pending.push(task());
@@ -202,7 +218,7 @@ it("streams a turn, and shows it to its member alone", async () => {
   const state = await (
     await ana.call<AssistantState>("state", { tripId })
   ).body();
-  expect(state.running).toBe(false);
+  expect(state.runningTurnId).toBeNull();
   const [viewed] = await readTrips(db, ana.userId);
   expect(state.version).toBe(digest(viewed.trip));
   expect(state.transcript).toMatchObject([
@@ -233,6 +249,39 @@ it("streams a turn, and shows it to its member alone", async () => {
     await ana.call<AssistantState>("state", { tripId })
   ).body();
   expect(after.transcript[1]).toMatchObject({ status: "pending" });
+});
+
+it("lets only its own person stop a turn, and only the turn that they mean", async () => {
+  turnModel = hangingModel;
+  const sent = send("Dinner at nine?");
+  const running = await vi.waitFor(async () => {
+    const state = await (
+      await ana.call<AssistantState>("state", { tripId })
+    ).body();
+    if (!state.runningTurnId || !state.segment) {
+      throw new Error("No turn runs yet.");
+    }
+    return { conversationId: state.segment.id, turnId: state.runningTurnId };
+  });
+  turnModel = proposingModel;
+
+  expect((await ben.call("stop", running)).status).toBe(404);
+  const earlier = { ...running, turnId: crypto.randomUUID() };
+  expect((await ana.call("stop", earlier)).status).toBe(200);
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  expect(
+    (await (await ana.call<AssistantState>("state", { tripId })).body())
+      .runningTurnId,
+  ).toBe(running.turnId);
+
+  expect((await ana.call("stop", running)).status).toBe(200);
+  expect((await sent).at(-1)).toEqual({ type: "done", status: "stopped" });
+
+  expect((await ana.call("stop", running)).status).toBe(200);
+  expect((await send("Dinner at nine?")).at(-1)).toEqual({
+    type: "done",
+    status: "ok",
+  });
 });
 
 it("keeps personal memory to its owner and trip memory to members", async () => {
