@@ -52,21 +52,26 @@ trip, read it again with no network, and join it from an invite link.
 ## Maps
 
 Each day renders an at-a-glance route map plus an expandable inline map on every
-nav leg, via the [Google Maps Embed API](https://developers.google.com/maps/documentation/embed),
-which has **no usage charge**. A day with places also gets a map of the places of
-its city, drawn with the [Maps JavaScript API](https://developers.google.com/maps/documentation/javascript)
-and located in the browser with [Places API (New)](https://developers.google.com/maps/documentation/javascript/place)
-Text Search. Google bills those two per map load and per search, after a free
-monthly allowance for each; each browser keeps a search's answer for up to 30
-days, so a trip of 50 places costs about 50 searches per device a month.
+nav leg, and a day with places also gets a map of the places of its city. All
+are drawn with the [Maps JavaScript API](https://developers.google.com/maps/documentation/javascript),
+which, unlike the Embed API, has dark colours. Stops and places are located in
+the browser with [Places API (New)](https://developers.google.com/maps/documentation/javascript/place)
+Text Search, and routes come from the [Routes API](https://developers.google.com/maps/documentation/routes).
+Google bills map loads, searches and routes, after a free monthly allowance for
+each; each browser keeps a search's answer for up to 30 days, so a trip of 50
+places costs about 50 searches per device a month. A route is asked for once per
+visit, when its map comes near the screen. If Google refuses a route, or the
+Maps JavaScript API, the map falls back to the
+[Maps Embed API](https://developers.google.com/maps/documentation/embed), which
+has no usage charge and is light in both themes.
 
 To enable the maps locally, set `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY` in `.env.local`
 (see `.env.example`):
 
-1. Google Cloud console → enable **Maps Embed API**, **Maps JavaScript API** and
-   **Places API (New)**.
+1. Google Cloud console → enable **Maps Embed API**, **Maps JavaScript API**,
+   **Places API (New)** and **Routes API**.
 2. Create an API key, then restrict it to your domain(s) (HTTP referrers) **and**
-   to those three APIs — the key is public (it ships in the page), so the
+   to those four APIs — the key is public (it ships in the page), so the
    referrer restriction is what protects it.
 3. Add the same key as an env var in the Vercel project for production.
 

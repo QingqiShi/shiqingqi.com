@@ -17,27 +17,14 @@ import type { TravelMode } from "#src/trips/types.ts";
 import type { NavLeg } from "#src/trips/types.ts";
 import { googleMapsEnabled } from "./constants.ts";
 import { googleMapsDirectionsUrl } from "./google-maps-directions-url.ts";
-import { googleMapsEmbedDirectionsUrl } from "./google-maps-embed-directions-url.ts";
-import { googleMapsEmbedPlaceUrl } from "./google-maps-embed-place-url.ts";
-import { MapEmbed } from "./map-embed.tsx";
+import { RouteMap } from "./route-map.tsx";
 
 /**
- * The Embed API needs a concrete origin, so legs starting from the device's
- * current location preview the destination as a place instead of a route.
+ * The stops that the map and the deep-link both route through. A leg from the
+ * device's current location shows its destination alone.
  */
-function legEmbedSrc(leg: NavLeg) {
-  // Keep the embed preview in sync with the deep-link: both route through the
-  // leg's waypoints, so the inline map and the directions link open the same
-  // route. (Every waypoint must be a name the Maps geocoder resolves, or the
-  // embed route fails to render.)
-  return leg.from
-    ? googleMapsEmbedDirectionsUrl({
-        origin: leg.from,
-        destination: leg.to,
-        waypoints: leg.waypoints,
-        mode: leg.mode,
-      })
-    : googleMapsEmbedPlaceUrl(leg.to);
+function legStops(leg: NavLeg) {
+  return leg.from ? [leg.from, ...(leg.waypoints ?? []), leg.to] : [leg.to];
 }
 
 /** One leg of the day as a row of a `List`: it opens the directions in Google
@@ -90,8 +77,9 @@ export function NavLegRow({ leg }: { leg: NavLeg & { id: string } }) {
       }
       below={
         mapOpen ? (
-          <MapEmbed
-            src={legEmbedSrc(leg)}
+          <RouteMap
+            stops={legStops(leg)}
+            mode={leg.mode}
             title={`${leg.label} · ${mapTitle}`}
           />
         ) : undefined

@@ -38,7 +38,7 @@ export function loadGoogleMaps(): Promise<void> {
   }
   loading ??= new Promise<void>((resolve, reject) => {
     // Google calls this global, and nothing else, when the key is refused.
-    // The map then draws its own error box, so the section goes away.
+    // The map then draws its own error box, so no map of ours may show.
     window.gm_authFailure = () => {
       setFailure("refused");
     };
