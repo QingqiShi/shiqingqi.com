@@ -53,6 +53,7 @@ const INSTRUCTIONS = `You read files that a traveller attached to a message abou
 - Copy what is written. Never guess a missing field: leave it null. A year, a time or an address that the file does not show stays null.
 - One item per booking or plan: a flight, a stay, a car rental, a train, a meal, a place to visit; "other" for the rest.
 - title: short, in the file's language, such as "Flight LH 1234 Munich to Porto" or "Hotel Example, 3 nights".
+- A date such as 03/04/2027 that the weekday, the language or the country in the file does not settle has two readings: leave it null, and copy it as written into note.
 - date and time are the start, at the place, as YYYY-MM-DD and HH:mm; endDate and endTime the end, such as a check-out or an arrival.
 - place: the address, or the place or the airport. reference: the booking reference or confirmation number. note: a short fact that matters, such as the room type or the seat.
 - quote: one short line copied word for word from the file that shows the item.
