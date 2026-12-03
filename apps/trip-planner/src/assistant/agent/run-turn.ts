@@ -97,9 +97,9 @@ function withCacheBreakpoint(history: ModelMessage[]): ModelMessage[] {
 }
 
 const WRAP_UP: ModelMessage = {
-  role: "user",
+  role: "system",
   content:
-    "<app_event>The app ends this turn now, and no more tools run in it. Answer the person with what you have: say what is done and what is not.</app_event>",
+    "The app ends this turn now, and no more tools run in it. Answer the person with what you have: say what is done and what is not.",
 };
 
 /** The same tools in the same order for every turn, so that the cached prefix stays the same. */
@@ -312,36 +312,38 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
               )
               .slice(0, EARLIER_SUMMARIES)
           : [];
-      const userMessage: ModelMessage = {
-        role: "user",
-        content: [
-          {
-            type: "text",
-            text: assistantPrompt.userMessage(text, {
-              askerName: request.askerName,
-              trip,
-              version: trip && tripView.version(trip),
-              now,
-              untrusted: trust.reason,
-              earlierSummaries: earlier,
-              appLanguage,
-            }),
-          },
-          ...(stored
-            ? [
-                {
-                  type: "text" as const,
-                  text: assistantPrompt.attachmentBlock(stored),
-                },
-              ]
-            : []),
-        ],
-      };
-      const added = await messages.append(tx, conversationId, turnId, [
-        segmentMessages.modelEntry(userMessage, stored),
+      const userMessage = segmentMessages.userMessage(text, [
+        ...(stored ? [assistantPrompt.attachmentBlock(stored)] : []),
+        ...(earlier.length > 0 ? [assistantPrompt.earlierBlock(earlier)] : []),
       ]);
-      if (added === null) throw new Error("The turn lost its lock.");
-      return [...segmentMessages.forModel(segment), userMessage];
+      const appMessage: ModelMessage = {
+        role: "system",
+        content: assistantPrompt.appMessage({
+          askerName: request.askerName,
+          trip,
+          version: trip && tripView.version(trip),
+          now,
+          untrusted: trust.reason,
+          hasAttachments: stored !== undefined,
+          hasEarlier: earlier.length > 0,
+          appLanguage,
+        }),
+      };
+      const seq = await messages.append(tx, conversationId, turnId, [
+        segmentMessages.modelEntry(userMessage, stored),
+        segmentMessages.modelEntry(appMessage),
+      ]);
+      if (seq === null) throw new Error("The turn lost its lock.");
+      return segmentMessages.forModel([
+        ...segment,
+        {
+          kind: "model",
+          seq,
+          message: userMessage,
+          attachments: stored ?? null,
+        },
+        { kind: "model", seq: seq + 1, message: appMessage, attachments: null },
+      ]);
     });
   } catch (error) {
     console.error("The assistant turn could not start:", describeError(error));
@@ -423,6 +425,7 @@ async function drive({
       model: request.model ?? getAnthropicProvider().chat(ASSISTANT_MODEL_ID),
       instructions: INSTRUCTIONS,
       messages: history,
+      allowSystemInMessages: true,
       tools,
       abortSignal: deadline,
       stopWhen: [
@@ -441,7 +444,6 @@ async function drive({
             type: "adaptive",
             blockBinding: { prefixMismatchBehavior: "drop_block" },
           },
-          fallbacks: "default",
         } satisfies AnthropicLanguageModelOptions,
       },
       // Each step's messages are stored before the next step, so that a

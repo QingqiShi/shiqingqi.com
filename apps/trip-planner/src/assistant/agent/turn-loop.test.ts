@@ -153,5 +153,5 @@ it("keeps a refused answer out of the history", async () => {
   );
 
   expect(status).toBe("failed");
-  expect(history.map((message) => message.role)).toEqual(["user"]);
+  expect(history.map((message) => message.role)).toEqual(["user", "system"]);
 });

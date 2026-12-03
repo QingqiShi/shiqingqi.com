@@ -2,7 +2,6 @@ import { generateText, type LanguageModel } from "ai";
 import "server-only";
 import { emptyUse } from "#src/ai/empty-use.ts";
 import { logAiRun, type AiRun } from "#src/ai/log-ai-run.ts";
-import { assistantPrompt } from "#src/assistant/agent/assistant-prompt.ts";
 import {
   segmentMessages,
   type SegmentEntry,
@@ -43,7 +42,7 @@ function said(entries: readonly SegmentEntry[]): string {
       const files = entry.attachments?.files.length ?? 0;
       return [
         ...textsOf(message).flatMap((text) => {
-          const own = assistantPrompt.personText(text).trim();
+          const own = text.trim();
           if (own === "") return [];
           return own.length > LONG_PASTE_CHARS
             ? ["Member: (pasted a long text, not shown)"]

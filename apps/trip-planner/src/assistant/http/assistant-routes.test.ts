@@ -276,12 +276,12 @@ it("tells the assistant that the person deleted a memory file, so that it does n
   const entries = await asViewer(db, ana.userId, (tx) =>
     segmentMessages.read(tx, segment.id),
   );
-  expect(entries.at(-1)).toMatchObject({
+  const last = entries.at(-1);
+  expect(last).toMatchObject({
     kind: "event",
     event: { type: "memory", action: "deleted", path: "seats.md" },
   });
-  const [note] = segmentMessages.forModel(entries.slice(-1));
-  expect(JSON.stringify(note)).toContain("/memories/me/seats.md");
+  expect(JSON.stringify(last)).toContain("/memories/me/seats.md");
 });
 
 it("lets no one who is not a member send to or read the assistant of a trip", async () => {

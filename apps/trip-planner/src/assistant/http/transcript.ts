@@ -1,6 +1,5 @@
 import "server-only";
 import { z } from "zod";
-import { assistantPrompt } from "#src/assistant/agent/assistant-prompt.ts";
 import { LOAD_SKILL } from "#src/assistant/agent/load-skill.ts";
 import { writtenText } from "#src/assistant/agent/memory-tool.ts";
 import { CARD_ACTIONS } from "#src/assistant/agent/research/research-cards.ts";
@@ -243,10 +242,7 @@ function build(
     const { message } = entry;
     if (message.role === "user") {
       hasWorked = false;
-      const text = segmentMessages
-        .spokenTexts(message)
-        .map(assistantPrompt.personText)
-        .join("\n\n");
+      const text = segmentMessages.spokenTexts(message).join("\n\n");
       const stored = entry.attachments;
       if (stored && stored.files.length > 0) {
         items.push({
