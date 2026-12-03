@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { ComponentProps, ReactNode } from "react";
+import { Suspense, use, type ComponentProps, type ReactNode } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   NavigationSplitView,
@@ -292,5 +294,50 @@ describe("NavigationSplitView history", () => {
     fireEvent.click(screen.getByRole("link", { name: "Household" }));
     expect(replace).toHaveBeenCalledExactlyOnceWith("/");
     expect(back).not.toHaveBeenCalled();
+  });
+});
+
+describe("NavigationSplitView hydration", () => {
+  it("hydrates while its page and the fallback of the page still load", async () => {
+    let load: Promise<string> | null = null;
+    function Page({ children }: { children: ReactNode }) {
+      if (load !== null) use(load);
+      return children;
+    }
+    const tree = (
+      <Suspense>
+        <NavigationSplitView
+          linkStatus={null}
+          content={{
+            label: "Everyday",
+            node: (
+              <Suspense fallback={<Page>Skeleton</Page>}>
+                <Page>
+                  <button type="button">Save</button>
+                </Page>
+              </Suspense>
+            ),
+          }}
+        />
+      </Suspense>
+    );
+    const container = document.body.appendChild(document.createElement("div"));
+    container.innerHTML = renderToString(tree);
+    const { promise, resolve } = Promise.withResolvers<string>();
+    load = promise;
+    const onUncaughtError = vi.fn();
+    const root = await act(() =>
+      hydrateRoot(container, tree, { onUncaughtError }),
+    );
+    await act(async () => {
+      resolve("");
+      await promise;
+    });
+    expect(onUncaughtError).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeVisible();
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
   });
 });

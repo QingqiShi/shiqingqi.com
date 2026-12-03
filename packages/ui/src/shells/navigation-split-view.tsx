@@ -4,6 +4,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import { useLinkSlot } from "../actions/link-provider.tsx";
 import { NavViewContext } from "../actions/nav-list-context.tsx";
+import { useElement } from "../hooks/use-element.ts";
 import { movingMarker } from "../motion/moving-marker.stylex.ts";
 import { pageColumn } from "../primitives/page-column.stylex.ts";
 import { useIsInSheetBoundary } from "../surfaces/sheet.tsx";
@@ -179,8 +180,8 @@ export function NavigationSplitView({
   css,
 }: NavigationSplitViewProps) {
   const linkComponent = useLinkSlot(ownLinkComponent);
-  const [view, setView] = useState<HTMLElement | null>(null);
-  const [layer, setLayer] = useState<HTMLElement | null>(null);
+  const [view, setView] = useElement<HTMLElement>();
+  const [layer, setLayer] = useElement<HTMLElement>();
   const [marks] = useState<SplitViewMarks>(() => new Map());
   const widthsReached = useViewWidthsReached(view);
   const isRouted = linkStatus !== null;

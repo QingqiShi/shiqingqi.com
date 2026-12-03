@@ -1,10 +1,11 @@
 "use client";
 
 import * as stylex from "@stylexjs/stylex";
-import { useState, type ReactNode, type RefCallback } from "react";
+import type { ReactNode, RefCallback } from "react";
 import { EffectCarrier } from "../../effect-layer/effect-carrier.tsx";
 import { useEffectSticky } from "../../effect-layer/use-effect-sticky.ts";
 import { useScrollRegion } from "../../effect-layer/use-scroll-region.ts";
+import { useElement } from "../../hooks/use-element.ts";
 import { mergeRefs } from "../../merge-refs.ts";
 import { a11y } from "../../primitives/a11y.stylex.ts";
 import { ScrollMask } from "../../surfaces/scroll-mask.tsx";
@@ -240,7 +241,7 @@ function ColumnPageView({
   top?: (page: ColumnPage) => ReactNode;
   body?: (page: ColumnPage) => ReactNode;
 }) {
-  const [box, setBox] = useState<HTMLElement | null>(null);
+  const [box, setBox] = useElement<HTMLElement>();
   const scroller = pageScrolls ? undefined : box;
   const isCurrent = page.role === "current";
   const scrollStyles =
