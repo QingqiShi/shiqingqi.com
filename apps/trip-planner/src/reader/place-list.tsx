@@ -34,15 +34,14 @@ function PlaceRow({
       leading={<MapPinIcon weight="bold" />}
       leadingShape="circle"
       detail={place.note ? <TripText>{place.note}</TripText> : undefined}
-      trailing={
+      extra={
         place.when ? (
           <Badge size="sm" intent="neutral">
             <TripText>{place.when}</TripText>
           </Badge>
-        ) : (
-          <ExternalLinkIndicator />
-        )
+        ) : undefined
       }
+      trailing={<ExternalLinkIndicator />}
       caret={false}
       wrap
       actions={
