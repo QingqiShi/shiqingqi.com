@@ -1,4 +1,5 @@
 import { CalculatorIcon } from "@phosphor-icons/react/dist/ssr/Calculator";
+import { ChartLineUpIcon } from "@phosphor-icons/react/dist/ssr/ChartLineUp";
 import { FilmSlateIcon } from "@phosphor-icons/react/dist/ssr/FilmSlate";
 import { GraduationCapIcon } from "@phosphor-icons/react/dist/ssr/GraduationCap";
 import { PackageIcon } from "@phosphor-icons/react/dist/ssr/Package";
@@ -23,6 +24,7 @@ import SpotifyLogo from "#src/brand/spotify-logo.tsx";
 import WtcLogo from "#src/brand/wtc-logo.tsx";
 import { BUDDY_ORIGIN } from "#src/buddy-origin.mjs";
 import { FINANCE_ORIGIN } from "#src/finance-origin.mjs";
+import { FUND_ORIGIN } from "#src/fund-origin.mjs";
 import { EducationCard } from "#src/portfolio/education-card.tsx";
 import { ExperienceCard } from "#src/portfolio/experience-card.tsx";
 import { projectCardTokens } from "#src/portfolio/project-card.stylex.ts";
@@ -101,6 +103,16 @@ export default async function Home(props: PageProps) {
                 zh: "我们家的私人账本：记录开支、余额和净资产。",
               })}
               scroll
+            />
+            <ProjectCard
+              icon={ChartLineUpIcon}
+              href={`${FUND_ORIGIN}${getLocalePath("/", locale)}`}
+              css={[styles.card, styles.fund]}
+              name={t({ en: "Paper Fund", zh: "模拟基金" })}
+              description={t({
+                en: "A private paper-trading fund where a team of AI agents decides the trades.",
+                zh: "我的私人模拟盘：由一支 AI 团队研究市场、决定买卖。",
+              })}
             />
             <ProjectCard
               icon={SuitcaseRollingIcon}
@@ -302,6 +314,9 @@ const styles = stylex.create({
   },
   finance: {
     [projectCardTokens.brand]: brand.finance,
+  },
+  fund: {
+    [projectCardTokens.brand]: brand.fund,
   },
   trips: {
     [projectCardTokens.brand]: brand.trips,
