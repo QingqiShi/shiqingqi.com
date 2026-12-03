@@ -1,0 +1,184 @@
+"use client";
+
+import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
+import { NotebookIcon } from "@phosphor-icons/react/dist/ssr/Notebook";
+import { t } from "@tuja/i18n";
+import { getLocalePath } from "@tuja/i18n/get-locale-path";
+import { useLocale } from "@tuja/i18n/use-locale";
+import { Button } from "@tuja/ui/components/button";
+import { Card } from "@tuja/ui/components/card";
+import { Section } from "@tuja/ui/components/section";
+import { Sheet } from "@tuja/ui/components/sheet";
+import { Text } from "@tuja/ui/components/text";
+import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
+import { useState } from "react";
+import { roomOf } from "../record/room-of.ts";
+import type { LatestMeeting } from "../views/load-desk.ts";
+import { displayDate } from "./display-date.ts";
+import { LiveStatus } from "./live-status.tsx";
+import { MarkdownText } from "./markdown-text.tsx";
+import { memberLooks } from "./member-looks.ts";
+import { displayTime, sessionDate } from "./session-label.ts";
+import { SessionRoom } from "./session-room.tsx";
+import { useLiveSession } from "./use-live-session.ts";
+
+type Session = Pick<
+  LatestMeeting,
+  | "id"
+  | "status"
+  | "minutes"
+  | "openedAt"
+  | "closedAt"
+  | "pmCouldNotWork"
+  | "team"
+>;
+
+/**
+ * The team in its office: live while a session runs, at rest once it is
+ * over, with a line of what came of it and the way to its minutes and its
+ * replay.
+ */
+export function TeamCard({
+  session,
+  today,
+}: {
+  session: Session;
+  today: string;
+}) {
+  const locale = useLocale();
+  // The text itself, so that it stays while the owner reads it when a new session begins.
+  const [reading, setReading] = useState<string | null>(null);
+  const { minutes } = session;
+  const isLive = session.status === "open";
+
+  return (
+    <Section level={2} look="heading" title={t({ en: "Team", zh: "团队" })}>
+      <Card padding="sm">
+        <div css={stack.item}>
+          <LiveRoom
+            key={`${session.id}:${session.status}`}
+            session={session}
+            today={today}
+          />
+          {session.status === "closed" && minutes === null ? (
+            <Text as="p" look="bodySmall" tone="muted" measure="none">
+              {session.pmCouldNotWork
+                ? t({
+                    en: "The portfolio manager could not work in this session, so there are no minutes.",
+                    zh: "基金经理这次没能工作，所以没有会议纪要。",
+                  })
+                : t({
+                    en: "The portfolio manager wrote no minutes for this session.",
+                    zh: "这次工作基金经理没有写会议纪要。",
+                  })}
+            </Text>
+          ) : null}
+          <div css={cluster.tight}>
+            {minutes === null || isLive ? null : (
+              <Button
+                look="outline"
+                size="sm"
+                icon={<NotebookIcon weight="bold" />}
+                onClick={() => {
+                  setReading(minutes);
+                }}
+              >
+                {t({ en: "Minutes", zh: "会议纪要" })}
+              </Button>
+            )}
+            <Button
+              href={getLocalePath(`/journal/${session.id}`, locale)}
+              look={isLive ? "outline" : "ghost"}
+              size="sm"
+              icon={<ArrowRightIcon weight="bold" />}
+            >
+              {isLive
+                ? t({ en: "Watch live", zh: "看直播" })
+                : t({ en: "Replay", zh: "看回放" })}
+            </Button>
+          </div>
+        </div>
+      </Card>
+      <Sheet
+        isOpen={reading !== null}
+        onClose={() => {
+          setReading(null);
+        }}
+        closeLabel={t({ en: "Close", zh: "关闭" })}
+        title={t({ en: "Minutes", zh: "会议纪要" })}
+      >
+        <MarkdownText>{reading ?? ""}</MarkdownText>
+      </Sheet>
+    </Section>
+  );
+}
+
+/**
+ * The room and the line under it. Its key is the session and its status,
+ * because the live view starts from what the page was rendered with.
+ */
+function LiveRoom({ session, today }: { session: Session; today: string }) {
+  const locale = useLocale();
+  const [first] = useState(session.team);
+  const { live } = first;
+  const { seats, shown, now, working, ended, quietMinutes } = useLiveSession({
+    meetingId: session.id,
+    record: [],
+    after: live?.after ?? 0,
+    seats: first.seats,
+    live,
+  });
+  const chair = seats.find((seat) => seat.role === "pm")?.id;
+
+  const day = sessionDate(session);
+  const dayText =
+    day === today
+      ? t({ en: "Today", zh: "今天" })
+      : displayDate(day, locale, "weekday");
+  const began = displayTime(session.openedAt, locale);
+  const span =
+    session.closedAt === null
+      ? began
+      : `${began}–${displayTime(session.closedAt, locale)}`;
+  const meetings =
+    first.meetings +
+    shown.filter(({ kind }) => kind === "meeting_start").length;
+  const { orders } = session.team;
+  const facts = [
+    `${dayText} ${span}${t({ en: " ET", zh: "（美东）" })}`,
+    meetings === 0
+      ? null
+      : meetings === 1
+        ? t({ en: "1 meeting", zh: "开会 1 次" })
+        : t({ en: "{n} meetings", zh: "开会 {n} 次" }).replace(
+            "{n}",
+            String(meetings),
+          ),
+    orders === 0
+      ? t({ en: "no orders proposed", zh: "没有提议订单" })
+      : orders === 1
+        ? t({ en: "1 order proposed", zh: "提议 1 笔订单" })
+        : t({ en: "{n} orders proposed", zh: "提议 {n} 笔订单" }).replace(
+            "{n}",
+            String(orders),
+          ),
+  ].filter((fact) => fact !== null);
+
+  return (
+    <>
+      <SessionRoom
+        seats={seats.filter((seat) => !seat.dismissed)}
+        looks={memberLooks(seats)}
+        room={roomOf(shown, chair, first.room)}
+        now={now}
+        working={working}
+      />
+      {live === null ? null : (
+        <LiveStatus ended={ended} quietMinutes={quietMinutes} />
+      )}
+      <Text as="p" look="bodySmall" tone="muted" measure="none">
+        {facts.join(" · ")}
+      </Text>
+    </>
+  );
+}

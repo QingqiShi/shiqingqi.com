@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { roomOf } from "../record/room-of.ts";
 import type { LiveActivity } from "../views/load-live-activity.ts";
 import type { ReplaySeat } from "../views/load-live-record.ts";
 import type { RecordLine } from "../views/load-meeting.ts";
@@ -8,7 +9,6 @@ import type { ReplayEvent } from "../views/load-replay-events.ts";
 import { buildReplay, lastAt, workingAt, type Replay } from "./build-replay.ts";
 import { LiveStatus } from "./live-status.tsx";
 import { ReplayControls } from "./replay-controls.tsx";
-import { roomOf } from "./room-of.ts";
 import { SessionStage } from "./session-stage.tsx";
 import { useLiveSession } from "./use-live-session.ts";
 import { usePlayback } from "./use-playback.ts";
@@ -65,7 +65,13 @@ function SessionScreen({
   replay: Replay | null;
   atMost: number | undefined;
 }) {
-  const now = useLiveSession({ meetingId, record, seats, live });
+  const now = useLiveSession({
+    meetingId,
+    record,
+    after: record.at(-1)?.position ?? 0,
+    seats,
+    live,
+  });
   const player = usePlayback(
     replay?.duration ?? 0,
     live === null ? 0 : Infinity,
@@ -77,7 +83,6 @@ function SessionScreen({
   }
 
   if (replay === null) {
-    const quietMinutes = now.ended ? 0 : (now.activity?.quietMinutes ?? 0);
     return (
       <SessionStage
         seats={now.seats}
@@ -88,15 +93,9 @@ function SessionScreen({
         }))}
         room={roomOf(now.shown, chair)}
         now={now.now}
-        working={
-          now.activity === null || now.ended || quietMinutes > 0
-            ? null
-            : new Map(
-                now.activity.working.map(({ seat, tool }) => [seat, tool]),
-              )
-        }
+        working={now.working}
       >
-        <LiveStatus ended={now.ended} quietMinutes={quietMinutes} />
+        <LiveStatus ended={now.ended} quietMinutes={now.quietMinutes} />
       </SessionStage>
     );
   }

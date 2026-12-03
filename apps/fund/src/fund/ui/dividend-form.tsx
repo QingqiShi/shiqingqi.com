@@ -1,31 +1,26 @@
 "use client";
 
 import { CoinsIcon } from "@phosphor-icons/react/dist/ssr/Coins";
-import { postJson } from "@tuja/auth-ui/fetch-json";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Button } from "@tuja/ui/components/button";
 import { Callout } from "@tuja/ui/components/callout";
-import { Card } from "@tuja/ui/components/card";
-import { CardDescription } from "@tuja/ui/components/card-description";
-import { CardHeader } from "@tuja/ui/components/card-header";
-import { CardTitle } from "@tuja/ui/components/card-title";
 import { DateField } from "@tuja/ui/components/date-field";
 import { FormFooter } from "@tuja/ui/components/form-footer";
 import { Select } from "@tuja/ui/components/select";
-import { Sheet } from "@tuja/ui/components/sheet";
 import { Text } from "@tuja/ui/components/text";
 import { TextField } from "@tuja/ui/components/text-field";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { GUARDRAILS } from "../guardrails.ts";
 import { roundCents } from "../ledger/round-cents.ts";
-import { formatPrice } from "../orders/format-price.ts";
+import { formatPrice, formatShares } from "../orders/format-price.ts";
 import type { DeskView } from "../views/load-desk.ts";
 import { displayDate } from "./display-date.ts";
+import { FormSheet, useFormSheet } from "./form-sheet.tsx";
 import { formatMoney } from "./format-money.ts";
-import { useRefusalText } from "./use-refusal-text.ts";
+import { Refusal } from "./refusal.tsx";
+import { useOwnerSave } from "./use-owner-save.ts";
 
 type DividendView = DeskView["dividends"][number];
 
@@ -85,7 +80,7 @@ function DataNote({
       zh: "市场数据给出的是 {shares} 股税前合计 {gross}。",
     })
       .replace("{gross}", formatMoney(data.gross))
-      .replace("{shares}", data.shares.toLocaleString("en-GB"));
+      .replace("{shares}", formatShares(data.shares));
   } else {
     return null;
   }
@@ -133,8 +128,6 @@ export function DividendForm({
   onClose: () => void;
 }) {
   const editing = recordedOn !== undefined;
-  const router = useRouter();
-  const refusalText = useRefusalText();
   const locale = useLocale();
   const [symbol, setSymbol] = useState(dividend.symbol);
   const [exDate, setExDate] = useState(dividend.exDate);
@@ -145,21 +138,7 @@ export function DividendForm({
     choose === undefined ? dividend.tax.toFixed(2) : "",
   );
   const [receivedOn, setReceivedOn] = useState(recordedOn ?? today);
-  const [saving, setSaving] = useState<"save" | "remove" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const send = (which: "save" | "remove", route: string, body: object) => {
-    setSaving(which);
-    setError(null);
-    postJson(route, body)
-      .then(() => {
-        onClose();
-        router.refresh();
-      })
-      .catch((cause: unknown) => {
-        setError(refusalText(cause));
-        setSaving(null);
-      });
-  };
+  const { save, saving, error } = useOwnerSave<"save" | "remove">(onClose);
 
   const gross = parseCents(grossText);
   const tax = parseCents(taxText);
@@ -182,7 +161,7 @@ export function DividendForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (!grossValid || !taxValid || !dateValid) return;
-        send("save", editing ? "/api/dividends/edit" : "/api/dividends", {
+        save("save", editing ? "/api/dividends/edit" : "/api/dividends", {
           symbol,
           exDate,
           gross,
@@ -194,6 +173,7 @@ export function DividendForm({
       {choose === undefined ? null : (
         <>
           <Select
+            disabled={saving !== null}
             label={t({ en: "Stock", zh: "股票" })}
             options={choose.stocks.map((stock) => ({
               value: stock.symbol,
@@ -205,6 +185,7 @@ export function DividendForm({
             }}
           />
           <DateField
+            readOnly={saving !== null}
             label={t({ en: "Ex-date", zh: "除息日" })}
             description={t({
               en: "As your broker shows it. The fund must have held the stock at the open of that day.",
@@ -225,6 +206,7 @@ export function DividendForm({
         </>
       )}
       <TextField
+        readOnly={saving !== null}
         label={t({ en: "Dividend before tax", zh: "税前股息" })}
         description={t({
           en: "In USD, as the broker shows it.",
@@ -246,6 +228,7 @@ export function DividendForm({
         }}
       />
       <TextField
+        readOnly={saving !== null}
         label={t({ en: "US withholding tax", zh: "美国预扣税" })}
         description={(editing
           ? t({
@@ -281,6 +264,7 @@ export function DividendForm({
         }}
       />
       <DateField
+        readOnly={saving !== null}
         label={t({ en: "Day received", zh: "到账日期" })}
         description={t({
           en: "From the ex-date, {from}, to today.",
@@ -318,9 +302,14 @@ export function DividendForm({
           net === null ? "—" : formatMoney(net),
         )}
       </Text>
-      {error === null ? null : <Callout intent="destructive">{error}</Callout>}
+      <Refusal error={error} />
       <FormFooter>
-        <Button look="ghost" type="button" onClick={onClose}>
+        <Button
+          look="ghost"
+          type="button"
+          disabled={saving !== null}
+          onClick={onClose}
+        >
           {t({ en: "Cancel", zh: "取消" })}
         </Button>
         {editing ? (
@@ -330,7 +319,7 @@ export function DividendForm({
             loading={saving === "remove"}
             disabled={saving !== null}
             onClick={() => {
-              send("remove", "/api/dividends/remove", {
+              save("remove", "/api/dividends/remove", {
                 symbol: dividend.symbol,
                 exDate: dividend.exDate,
               });
@@ -362,7 +351,7 @@ export function DividendForm({
 
 /**
  * Opens the form for a dividend that the owner enters as the broker shows
- * it, which the data may not show, so no card on the Desk asks for it.
+ * it, which the data may not show, so no row of the Desk asks for it.
  */
 export function RecordDividendButton({
   stocks,
@@ -373,26 +362,19 @@ export function RecordDividendButton({
   waiting: readonly DataDividend[];
   today: string;
 }) {
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const close = () => {
-    setSheetOpen(false);
-  };
+  const form = useFormSheet();
   return (
     <>
       <Button
         look="ghost"
         size="sm"
         icon={<CoinsIcon weight="bold" />}
-        onClick={() => {
-          setSheetOpen(true);
-        }}
+        onClick={form.open}
       >
         {t({ en: "Record a dividend", zh: "录入股息" })}
       </Button>
-      <Sheet
-        isOpen={sheetOpen}
-        onClose={close}
-        closeLabel={t({ en: "Close", zh: "关闭" })}
+      <FormSheet
+        form={form}
         title={t({ en: "Record a dividend", zh: "录入股息" })}
       >
         <DividendForm
@@ -404,90 +386,52 @@ export function RecordDividendButton({
           }}
           today={today}
           choose={{ stocks, waiting }}
-          onClose={close}
+          onClose={form.close}
         />
-      </Sheet>
+      </FormSheet>
     </>
   );
 }
 
-/**
- * A dividend the data says the fund is owed: the prepared numbers, and the
- * sheet in which the owner records what the broker paid.
- */
-export function DividendCard({
+/** The title over the form of a dividend. */
+export function useDividendTitle() {
+  const title = t({ en: "{symbol} dividend", zh: "{symbol} 股息" });
+  return (dividend: { symbol: string }) =>
+    title.replace("{symbol}", dividend.symbol);
+}
+
+/** A dividend the data says the fund is owed: the prepared numbers, and the form in which the owner records what the broker paid. */
+export function WaitingDividend({
   dividend,
   today,
+  onClose,
 }: {
   dividend: DividendView;
   today: string;
+  onClose: () => void;
 }) {
   const locale = useLocale();
-  const [sheetOpen, setSheetOpen] = useState(false);
   return (
-    <Card>
-      <div css={stack.item}>
-        <CardHeader>
-          <CardTitle level={3}>
-            {t({ en: "{symbol} dividend", zh: "{symbol} 股息" }).replace(
-              "{symbol}",
-              dividend.symbol,
-            )}
-          </CardTitle>
-          <CardDescription>
-            {t({
-              en: "{name} · ex-date {date} · {shares} × {perShare} a share",
-              zh: "{name} · 除息日 {date} · {shares} 股 × {perShare}",
-            })
-              .replace("{name}", dividend.name)
-              .replace(
-                "{date}",
-                displayDate(dividend.exDate, locale, "weekday"),
-              )
-              .replace("{shares}", dividend.shares.toLocaleString("en-GB"))
-              .replace("{perShare}", formatPrice(dividend.perShare))}
-          </CardDescription>
-        </CardHeader>
+    <div css={stack.group}>
+      <div css={stack.text}>
+        <Text as="p" look="body" measure="none" numeric>
+          {t({
+            en: "{name} · ex-date {date} · {shares} × {perShare} a share",
+            zh: "{name} · 除息日 {date} · {shares} 股 × {perShare}",
+          })
+            .replace("{name}", () => dividend.name)
+            .replace("{date}", displayDate(dividend.exDate, locale, "weekday"))
+            .replace("{shares}", formatShares(dividend.shares))
+            .replace("{perShare}", formatPrice(dividend.perShare))}
+        </Text>
         <Text as="p" look="bodySmall" tone="muted" measure="none">
           {t({
-            en: "The market data says the fund is owed this dividend: {gross} before tax, {tax} of US withholding tax, {net} into cash. A dividend is usually paid some weeks after its ex-date. Record it when your broker shows the payment: it enters the book only then.",
-            zh: "根据市场数据，基金应收到这笔股息：税前 {gross}，美国预扣税 {tax}，计入现金 {net}。股息通常在除息日之后几周才到账。券商显示到账后再录入，录入后才记入账本。",
-          })
-            .replace("{gross}", formatMoney(dividend.gross))
-            .replace("{tax}", formatMoney(dividend.tax))
-            .replace("{net}", formatMoney(dividend.net))}
+            en: "Record it when your broker shows the payment, usually some weeks after the ex-date: it enters the book only then.",
+            zh: "券商显示到账后再录入，通常在除息日之后几周；录入后才记入账本。",
+          })}
         </Text>
-        <div>
-          <Button
-            look="primary"
-            icon={<CoinsIcon weight="bold" />}
-            onClick={() => {
-              setSheetOpen(true);
-            }}
-          >
-            {t({ en: "Record it", zh: "录入" })}
-          </Button>
-        </div>
       </div>
-      <Sheet
-        isOpen={sheetOpen}
-        onClose={() => {
-          setSheetOpen(false);
-        }}
-        closeLabel={t({ en: "Close", zh: "关闭" })}
-        title={t({
-          en: "{symbol} dividend",
-          zh: "{symbol} 股息",
-        }).replace("{symbol}", dividend.symbol)}
-      >
-        <DividendForm
-          dividend={dividend}
-          today={today}
-          onClose={() => {
-            setSheetOpen(false);
-          }}
-        />
-      </Sheet>
-    </Card>
+      <DividendForm dividend={dividend} today={today} onClose={onClose} />
+    </div>
   );
 }

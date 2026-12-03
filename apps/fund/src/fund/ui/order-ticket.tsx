@@ -2,18 +2,19 @@
 
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
-import { Card } from "@tuja/ui/components/card";
+import { Callout } from "@tuja/ui/components/callout";
 import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type { TicketView } from "../views/load-desk.ts";
 import type { SeatNames } from "../views/load-seat-names.ts";
 import { OrderActionsRow } from "./order-actions-row.tsx";
+import { OrderBadges } from "./order-badges.tsx";
 import { OrderReasons } from "./order-reasons.tsx";
-import { OrderStatusBadge } from "./order-status-badge.tsx";
-import { OrderSummary } from "./order-summary.tsx";
+import { OrderFigures } from "./order-summary.tsx";
 import { sessionLabel } from "./session-label.ts";
 import { useSeatName } from "./use-seat-name.ts";
+import type { StepLead } from "./use-step-leads.ts";
 
 /**
  * One order for the owner to place with the broker or to record fills on:
@@ -24,47 +25,59 @@ import { useSeatName } from "./use-seat-name.ts";
 export function OrderTicket({
   ticket,
   seatNames,
+  fillLead,
+  noteLead,
 }: {
   ticket: TicketView;
   seatNames: SeatNames;
+  fillLead: StepLead;
+  noteLead: StepLead;
 }) {
   const locale = useLocale();
   const seatName = useSeatName(seatNames);
   return (
-    <Card>
-      <div css={stack.item}>
-        <OrderSummary
-          order={ticket}
-          outlook={ticket.outlook}
-          status={
-            ticket.expired ? <OrderStatusBadge status="expired" /> : undefined
-          }
-          ends={!ticket.expired}
+    <div css={stack.item}>
+      <OrderBadges
+        side={ticket.side}
+        name={ticket.name}
+        status={ticket.expired ? "expired" : undefined}
+      />
+      {ticket.expired ? (
+        <Callout intent="neutral">
+          {t({
+            en: "This order no longer works at your broker. If some of it filled before its end and you have not recorded it, record the fill.",
+            zh: "这笔订单在券商处已经失效。如果到期前有成交还没录入，可以补录。",
+          })}
+        </Callout>
+      ) : null}
+      <OrderFigures
+        order={ticket}
+        outlook={ticket.outlook}
+        ends={!ticket.expired}
+      />
+      <Text as="p" look="caption" tone="muted" measure="none">
+        <MetaLine
+          facts={[
+            ticket.signedBy === null
+              ? null
+              : t({ en: "Signed by {name}", zh: "{name} 签字" }).replace(
+                  "{name}",
+                  () => seatName(ticket.signedBy ?? ""),
+                ),
+            ticket.approvedAt === null
+              ? null
+              : t({ en: "Approved {when}", zh: "批准于 {when}" }).replace(
+                  "{when}",
+                  sessionLabel(
+                    { openedAt: new Date(ticket.approvedAt) },
+                    locale,
+                  ),
+                ),
+          ]}
         />
-        <Text as="p" look="caption" tone="muted" measure="none">
-          <MetaLine
-            facts={[
-              ticket.signedBy === null
-                ? null
-                : t({ en: "Signed by {name}", zh: "{name} 签字" }).replace(
-                    "{name}",
-                    () => seatName(ticket.signedBy ?? ""),
-                  ),
-              ticket.approvedAt === null
-                ? null
-                : t({ en: "Approved {when}", zh: "批准于 {when}" }).replace(
-                    "{when}",
-                    sessionLabel(
-                      { openedAt: new Date(ticket.approvedAt) },
-                      locale,
-                    ),
-                  ),
-            ]}
-          />
-        </Text>
-        <OrderReasons order={ticket} />
-        <OrderActionsRow order={ticket} />
-      </div>
-    </Card>
+      </Text>
+      <OrderReasons order={ticket} />
+      <OrderActionsRow order={ticket} fillLead={fillLead} noteLead={noteLead} />
+    </div>
   );
 }

@@ -7,12 +7,11 @@ import { Button } from "@tuja/ui/components/button";
 import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { Text } from "@tuja/ui/components/text";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
-import { useState } from "react";
-import { formatPrice } from "../orders/format-price.ts";
+import { formatPrice, formatShares } from "../orders/format-price.ts";
 import type { OrderActions } from "../views/load-desk.ts";
 import { displayDate } from "./display-date.ts";
-import { FillSheet } from "./fill-sheet.tsx";
-import { NoteButton, OrderNotes } from "./order-notes.tsx";
+import { LeaveNoteButton, OrderNotes } from "./order-notes.tsx";
+import type { StepLead } from "./use-step-leads.ts";
 
 /**
  * What the owner has recorded on an order and can still do there: the
@@ -21,16 +20,14 @@ import { NoteButton, OrderNotes } from "./order-notes.tsx";
  */
 export function OrderActionsRow({
   order,
+  fillLead,
+  noteLead,
 }: {
-  order: OrderActions & {
-    id: string;
-    side: "buy" | "sell";
-    quantity: number;
-    symbol: string;
-  };
+  order: OrderActions & { quantity: number };
+  fillLead: StepLead;
+  noteLead: StepLead;
 }) {
   const locale = useLocale();
-  const [sheetOpen, setSheetOpen] = useState(false);
   const { fill } = order;
   const fillLine = t({
     en: "{n} at {price} on {date}",
@@ -45,8 +42,8 @@ export function OrderActionsRow({
               en: "Filled so far: {filled} of {quantity} shares",
               zh: "已成交：{quantity} 股中的 {filled} 股",
             })
-              .replace("{filled}", order.filled.toLocaleString("en-GB"))
-              .replace("{quantity}", order.quantity.toLocaleString("en-GB"))}
+              .replace("{filled}", formatShares(order.filled))
+              .replace("{quantity}", formatShares(order.quantity))}
           </Text>
           {order.fills.map((recorded, index) => (
             <Text
@@ -58,7 +55,7 @@ export function OrderActionsRow({
               numeric
             >
               {fillLine
-                .replace("{n}", recorded.quantity.toLocaleString("en-GB"))
+                .replace("{n}", formatShares(recorded.quantity))
                 .replace("{price}", formatPrice(recorded.price))
                 .replace(
                   "{date}",
@@ -75,38 +72,15 @@ export function OrderActionsRow({
             look="primary"
             size="sm"
             icon={<CheckIcon weight="bold" />}
-            onClick={() => {
-              setSheetOpen(true);
-            }}
+            {...fillLead}
           >
             {order.filled === 0
               ? t({ en: "Record a fill", zh: "录入成交" })
               : t({ en: "Record another fill", zh: "再录一笔成交" })}
           </Button>
         )}
-        <NoteButton
-          orderId={order.id}
-          title={(order.side === "buy"
-            ? t({
-                en: "Note on the buy of {symbol}",
-                zh: "留言：买入 {symbol}",
-              })
-            : t({
-                en: "Note on the sell of {symbol}",
-                zh: "留言：卖出 {symbol}",
-              })
-          ).replace("{symbol}", order.symbol)}
-        />
+        <LeaveNoteButton {...noteLead} />
       </div>
-      {fill === null ? null : (
-        <FillSheet
-          order={fill}
-          isOpen={sheetOpen}
-          onClose={() => {
-            setSheetOpen(false);
-          }}
-        />
-      )}
     </FlowBlock>
   );
 }

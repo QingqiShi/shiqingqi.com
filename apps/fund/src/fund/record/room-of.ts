@@ -1,6 +1,6 @@
-import type { RecordLine } from "../views/load-meeting.ts";
+import type { RecordEntry } from "../types.ts";
 
-export type RoomEntry = Pick<RecordLine, "seat" | "kind" | "toSeats">;
+export type RoomEntry = Pick<RecordEntry, "seat" | "kind" | "toSeats">;
 
 /** What the room shows that lasts beyond one entry. */
 export interface RoomState {
@@ -10,6 +10,8 @@ export interface RoomState {
   hands: readonly string[];
   /** The record says where the meeting begins, and so where it ends. In the records before that, the portfolio manager's next work note ends it. */
   opened?: boolean;
+  /** How the session stopped, until it is carried on. */
+  over?: "closed" | "interrupted";
 }
 
 const EMPTY_ROOM: RoomState = {
@@ -17,7 +19,8 @@ const EMPTY_ROOM: RoomState = {
   hands: [],
 };
 
-const RUN_BOUNDARIES = new Set(["opened", "resumed", "interrupted", "closed"]);
+/** The kinds of the entries from which the room starts anew, whatever was before. */
+export const RUN_BOUNDARIES = ["opened", "resumed", "interrupted", "closed"];
 
 /** The room after one more entry; `chair` is the portfolio manager's seat id. */
 function stepRoom(
@@ -50,8 +53,14 @@ function stepRoom(
       return { ...room, hands: without(entry.seat) };
     case "dismissed":
       return { ...room, hands: without(entry.toSeats[0]) };
+    case "opened":
+    case "resumed":
+      return EMPTY_ROOM;
+    case "interrupted":
+    case "closed":
+      return { ...EMPTY_ROOM, over: entry.kind };
     default:
-      return RUN_BOUNDARIES.has(entry.kind) ? EMPTY_ROOM : room;
+      return room;
   }
 }
 

@@ -1,0 +1,116 @@
+"use client";
+
+import { t } from "@tuja/i18n";
+import { useLocale } from "@tuja/i18n/use-locale";
+import { Card } from "@tuja/ui/components/card";
+import { Text } from "@tuja/ui/components/text";
+import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
+import { typeModifier, typeRole } from "@tuja/ui/primitives/type.stylex";
+import { useState } from "react";
+import type { HistoryPoint } from "../views/load-fund-state.ts";
+import { displayDate } from "./display-date.ts";
+import { formatMoney } from "./format-money.ts";
+import { formatPercent } from "./format-percent.ts";
+import { NavKey } from "./nav-key.tsx";
+import { NavPlot } from "./nav-plot.tsx";
+import { toneOf } from "./tone-of.ts";
+
+export interface HeroFund {
+  nav: number;
+  cash: number;
+  cashWeightPct: number;
+  returnPct: number | null;
+  benchmarkReturnPct: number | null;
+  /** The date of the closes that value it; null when it holds no stock. */
+  close: string | null;
+  startedOn: string;
+  points: readonly HistoryPoint[];
+}
+
+/**
+ * The fund at a glance: what it is worth, its return, and its line against
+ * the S&P 500. While a day of the line is read, the figures are that day's.
+ * `fund` is null before the fund has cash.
+ */
+export function FundHero({ fund }: { fund: HeroFund | null }) {
+  const locale = useLocale();
+  const [active, setActive] = useState<number | null>(null);
+  if (fund === null) {
+    return (
+      <Card>
+        <Text as="p" tone="muted">
+          {t({ en: "The fund has no cash yet.", zh: "基金还没有资金。" })}
+        </Text>
+      </Card>
+    );
+  }
+  const { points } = fund;
+  const read = active === null ? undefined : points[active];
+  const shown =
+    read === undefined
+      ? fund
+      : { ...read, benchmarkReturnPct: read.benchmarkPct };
+  const percent = (value: number | null) =>
+    value === null ? "—" : formatPercent(value, { signed: true });
+  const when =
+    read !== undefined
+      ? displayDate(read.date, locale, "weekday")
+      : fund.close === null
+        ? t({ en: "Since {date}", zh: "{date} 起" }).replace(
+            "{date}",
+            displayDate(fund.startedOn, locale, "dayYear"),
+          )
+        : t({ en: "At the close of {date}", zh: "按 {date} 收盘价" }).replace(
+            "{date}",
+            displayDate(fund.close, locale, "day"),
+          );
+  return (
+    <Card>
+      <div css={stack.item}>
+        <div css={stack.text} aria-live="polite">
+          <div css={cluster.item}>
+            <span css={[typeRole.h1, typeModifier.numeric]}>
+              {formatMoney(shown.nav)}
+            </span>
+            <Text
+              look="body"
+              weight="semibold"
+              numeric
+              tone={
+                shown.returnPct === null ? "muted" : toneOf(shown.returnPct, 1)
+              }
+            >
+              {percent(shown.returnPct)}
+            </Text>
+          </div>
+          <Text as="p" look="caption" tone="muted" numeric measure="none">
+            {`${when} · ${t({
+              en: "Cash {usd} ({pct})",
+              zh: "现金 {usd}（{pct}）",
+            })
+              .replace("{usd}", formatMoney(shown.cash))
+              .replace("{pct}", formatPercent(shown.cashWeightPct))}`}
+          </Text>
+        </div>
+        {points.length < 2 ? (
+          <Text as="p" look="bodySmall" tone="muted" measure="none">
+            {t({
+              en: "The line starts after the fund's second close.",
+              zh: "基金有两个收盘价之后，走势线就会出现。",
+            })}
+          </Text>
+        ) : (
+          <>
+            <NavPlot points={points} active={active} onActive={setActive} />
+            <div aria-live="polite">
+              <NavKey
+                fund={percent(shown.returnPct)}
+                benchmark={percent(shown.benchmarkReturnPct)}
+              />
+            </div>
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}

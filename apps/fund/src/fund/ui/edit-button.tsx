@@ -2,90 +2,59 @@
 
 import { t } from "@tuja/i18n";
 import { Button } from "@tuja/ui/components/button";
-import { Sheet } from "@tuja/ui/components/sheet";
-import { useState } from "react";
 import type { EntryEdit } from "../views/load-book-edits.ts";
-import { DividendForm } from "./dividend-card.tsx";
+import { DividendForm, useDividendTitle } from "./dividend-form.tsx";
 import { FillSheet } from "./fill-sheet.tsx";
+import { FormSheet, useFormSheet, type FormSheetState } from "./form-sheet.tsx";
 import { OwnSplitForm } from "./own-split-form.tsx";
 import { SpinOffForm } from "./spin-off-form.tsx";
-import { SplitForm } from "./split-card.tsx";
+import { SplitForm, useSplitTitle } from "./split-form.tsx";
 
 function EditSheet({
   edit,
-  isOpen,
-  onClose,
+  form,
 }: {
   edit: Exclude<EntryEdit, { kind: "fill" } | { kind: "lateFill" }>;
-  isOpen: boolean;
-  onClose: () => void;
+  form: FormSheetState;
 }) {
-  const closeLabel = t({ en: "Close", zh: "关闭" });
+  const dividendTitle = useDividendTitle();
+  const splitTitle = useSplitTitle();
   switch (edit.kind) {
     case "dividend":
       return (
-        <Sheet
-          isOpen={isOpen}
-          onClose={onClose}
-          closeLabel={closeLabel}
-          title={t({ en: "{symbol} dividend", zh: "{symbol} 股息" }).replace(
-            "{symbol}",
-            edit.dividend.symbol,
-          )}
-        >
+        <FormSheet form={form} title={dividendTitle(edit.dividend)}>
           <DividendForm
             dividend={edit.dividend}
             today={edit.dividend.today}
             receivedOn={edit.dividend.receivedOn}
-            onClose={onClose}
+            onClose={form.close}
           />
-        </Sheet>
+        </FormSheet>
       );
     case "split": {
       const { split } = edit;
       return (
-        <Sheet
-          isOpen={isOpen}
-          onClose={onClose}
-          closeLabel={closeLabel}
-          title={(split.numerator < split.denominator
-            ? t({ en: "{symbol} reverse split", zh: "{symbol} 合股" })
-            : t({ en: "{symbol} split", zh: "{symbol} 拆股" })
-          ).replace("{symbol}", split.symbol)}
-        >
+        <FormSheet form={form} title={splitTitle(split)}>
           <SplitForm
             split={split}
             unusual={false}
             answer={split.answer}
-            onClose={onClose}
+            onClose={form.close}
           />
-        </Sheet>
+        </FormSheet>
       );
     }
     case "ownSplit":
       return (
-        <Sheet
-          isOpen={isOpen}
-          onClose={onClose}
-          closeLabel={closeLabel}
-          title={(edit.split.numerator < edit.split.denominator
-            ? t({ en: "{symbol} reverse split", zh: "{symbol} 合股" })
-            : t({ en: "{symbol} split", zh: "{symbol} 拆股" })
-          ).replace("{symbol}", edit.split.symbol)}
-        >
-          <OwnSplitForm edit={edit.split} onClose={onClose} />
-        </Sheet>
+        <FormSheet form={form} title={splitTitle(edit.split)}>
+          <OwnSplitForm edit={edit.split} onClose={form.close} />
+        </FormSheet>
       );
     case "spinOff":
       return (
-        <Sheet
-          isOpen={isOpen}
-          onClose={onClose}
-          closeLabel={closeLabel}
-          title={t({ en: "Spin-off", zh: "分拆上市" })}
-        >
-          <SpinOffForm edit={edit.spinOff} onClose={onClose} />
-        </Sheet>
+        <FormSheet form={form} title={t({ en: "Spin-off", zh: "分拆上市" })}>
+          <SpinOffForm edit={edit.spinOff} onClose={form.close} />
+        </FormSheet>
       );
   }
 }
@@ -97,19 +66,10 @@ function EditSheet({
  * end.
  */
 export function EditButton({ edit }: { edit: EntryEdit }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const close = () => {
-    setIsOpen(false);
-  };
+  const form = useFormSheet();
   return (
     <>
-      <Button
-        look="ghost"
-        size="sm"
-        onClick={() => {
-          setIsOpen(true);
-        }}
-      >
+      <Button look="ghost" size="sm" onClick={form.open}>
         {edit.kind === "lateFill"
           ? t({ en: "Record a fill", zh: "录入成交" })
           : t({ en: "Edit", zh: "改" })}
@@ -118,13 +78,12 @@ export function EditButton({ edit }: { edit: EntryEdit }) {
         <FillSheet
           order={edit.fill.order}
           edit={{ fillId: edit.fill.fillId, fee: edit.fill.fee }}
-          isOpen={isOpen}
-          onClose={close}
+          form={form}
         />
       ) : edit.kind === "lateFill" ? (
-        <FillSheet order={edit.order} isOpen={isOpen} onClose={close} />
+        <FillSheet order={edit.order} form={form} />
       ) : (
-        <EditSheet edit={edit} isOpen={isOpen} onClose={close} />
+        <EditSheet edit={edit} form={form} />
       )}
     </>
   );

@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowsSplitIcon } from "@phosphor-icons/react/dist/ssr/ArrowsSplit";
-import { postJson } from "@tuja/auth-ui/fetch-json";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Button } from "@tuja/ui/components/button";
@@ -9,15 +8,15 @@ import { Callout } from "@tuja/ui/components/callout";
 import { DateField } from "@tuja/ui/components/date-field";
 import { FormFooter } from "@tuja/ui/components/form-footer";
 import { Select } from "@tuja/ui/components/select";
-import { Sheet } from "@tuja/ui/components/sheet";
 import { Text } from "@tuja/ui/components/text";
 import { TextField } from "@tuja/ui/components/text-field";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { OwnSplitEdit } from "../views/load-book-edits.ts";
 import { displayDate } from "./display-date.ts";
-import { useRefusalText } from "./use-refusal-text.ts";
+import { FormSheet, useFormSheet } from "./form-sheet.tsx";
+import { Refusal } from "./refusal.tsx";
+import { useOwnerSave } from "./use-owner-save.ts";
 
 /** A split of the data that waits, as the form compares the owner's entry with it. */
 export interface DataSplit {
@@ -128,8 +127,6 @@ export type OwnSplitFormProps = {
  * part of a share. With `edit` it changes such a split or takes it out.
  */
 export function OwnSplitForm(props: OwnSplitFormProps) {
-  const router = useRouter();
-  const refusalText = useRefusalText();
   const edit = "edit" in props ? props.edit : null;
   const today = edit?.today ?? ("today" in props ? props.today : "");
   const [symbol, setSymbol] = useState(
@@ -143,21 +140,9 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
     edit === null ? "" : String(edit.denominator),
   );
   const [cashText, setCashText] = useState((edit?.cashUsd ?? 0).toFixed(2));
-  const [saving, setSaving] = useState<"save" | "remove" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const send = (which: "save" | "remove", route: string, body: object) => {
-    setSaving(which);
-    setError(null);
-    postJson(route, body)
-      .then(() => {
-        props.onClose();
-        router.refresh();
-      })
-      .catch((cause: unknown) => {
-        setError(refusalText(cause));
-        setSaving(null);
-      });
-  };
+  const { save, saving, error } = useOwnerSave<"save" | "remove">(
+    props.onClose,
+  );
 
   const numerator = parseWhole(numeratorText);
   const denominator = parseWhole(denominatorText);
@@ -175,7 +160,7 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
       onSubmit={(event) => {
         event.preventDefault();
         if (!canSave) return;
-        send("save", edit === null ? "/api/splits" : "/api/splits/edit", {
+        save("save", edit === null ? "/api/splits" : "/api/splits/edit", {
           symbol,
           date,
           cashUsd: cash,
@@ -186,6 +171,7 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
       {"held" in props ? (
         <>
           <Select
+            disabled={saving !== null}
             label={t({ en: "Stock", zh: "股票" })}
             options={props.held.map((stock) => ({
               value: stock.symbol,
@@ -197,6 +183,7 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
             }}
           />
           <DateField
+            readOnly={saving !== null}
             label={t({ en: "Date of the split", zh: "拆股日期" })}
             description={t({
               en: "The first day the stock traded in the new shares, as your broker records it. The fund must have held the stock at the open of that day.",
@@ -221,6 +208,7 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
         </Text>
       )}
       <TextField
+        readOnly={saving !== null}
         label={t({ en: "New shares", zh: "新股数" })}
         description={t({
           en: "For a 4-for-1 split, 4; for a 1-for-10 reverse split, 1.",
@@ -233,6 +221,7 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
         }}
       />
       <TextField
+        readOnly={saving !== null}
         label={t({ en: "For old shares", zh: "对应旧股数" })}
         description={t({
           en: "For a 4-for-1 split, 1; for a 1-for-10 reverse split, 10.",
@@ -253,6 +242,7 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
         }}
       />
       <TextField
+        readOnly={saving !== null}
         label={t({ en: "Cash for the part of a share", zh: "零股折现金额" })}
         description={t({
           en: "What the broker paid for a part of a share left over, in USD, or zero.",
@@ -281,9 +271,14 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
           waiting={props.waiting}
         />
       ) : null}
-      {error === null ? null : <Callout intent="destructive">{error}</Callout>}
+      <Refusal error={error} />
       <FormFooter>
-        <Button look="ghost" type="button" onClick={props.onClose}>
+        <Button
+          look="ghost"
+          type="button"
+          disabled={saving !== null}
+          onClick={props.onClose}
+        >
           {t({ en: "Cancel", zh: "取消" })}
         </Button>
         {edit === null ? null : (
@@ -293,7 +288,7 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
             loading={saving === "remove"}
             disabled={saving !== null}
             onClick={() => {
-              send("remove", "/api/splits/remove", { symbol, date });
+              save("remove", "/api/splits/remove", { symbol, date });
             }}
           >
             {t({ en: "Take it out of the book", zh: "从账本中删除" })}
@@ -316,7 +311,7 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
 
 /**
  * Opens the form for a split that the owner enters as the broker shows it,
- * which the market data may not show, so no card on the Desk asks for it.
+ * which the market data may not show, so no row of the Desk asks for it.
  */
 export function RecordSplitButton({
   held,
@@ -327,35 +322,28 @@ export function RecordSplitButton({
   waiting: readonly DataSplit[];
   today: string;
 }) {
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const close = () => {
-    setSheetOpen(false);
-  };
+  const form = useFormSheet();
   return (
     <>
       <Button
         look="ghost"
         size="sm"
         icon={<ArrowsSplitIcon weight="bold" />}
-        onClick={() => {
-          setSheetOpen(true);
-        }}
+        onClick={form.open}
       >
         {t({ en: "Record a split", zh: "录入拆股" })}
       </Button>
-      <Sheet
-        isOpen={sheetOpen}
-        onClose={close}
-        closeLabel={t({ en: "Close", zh: "关闭" })}
+      <FormSheet
+        form={form}
         title={t({ en: "Record a split", zh: "录入拆股" })}
       >
         <OwnSplitForm
           held={held}
           waiting={waiting}
           today={today}
-          onClose={close}
+          onClose={form.close}
         />
-      </Sheet>
+      </FormSheet>
     </>
   );
 }

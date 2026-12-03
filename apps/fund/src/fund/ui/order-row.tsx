@@ -5,6 +5,7 @@ import { useLocale } from "@tuja/i18n/use-locale";
 import { ListRow } from "@tuja/ui/components/list-row";
 import type { OrderView } from "../views/order-view.ts";
 import { displayDate } from "./display-date.ts";
+import { orderName } from "./order-name.ts";
 import { SideBadge } from "./side-badge.tsx";
 
 /** An order that works at the broker. */
@@ -22,7 +23,7 @@ export function OrderRow({ order }: { order: OrderView }) {
         .replace("{date}", displayDate(order.validUntil, locale, "weekday"))}
       value={order.limitText}
     >
-      {`${order.quantity.toLocaleString("en-GB")} × ${order.symbol}`}
+      {orderName(order)}
     </ListRow>
   );
 }

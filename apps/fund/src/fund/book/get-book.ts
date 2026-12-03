@@ -115,7 +115,7 @@ export async function getBook(
   const bySymbol = new Map(instruments.map((i) => [i.symbol, i]));
   const expected = await loadWaitingDividends(db, { asOf });
   const points =
-    history && startedOn !== null
+    history && deposit !== undefined
       ? navSeries({
           fills: ledger.fills,
           splits,
@@ -123,7 +123,8 @@ export async function getBook(
           spinOffs,
           cashEntries: cashRows,
           bars,
-          from: startedOn,
+          startUsd: deposit.amountUsd,
+          from: deposit.date,
           to: date,
         })
       : undefined;

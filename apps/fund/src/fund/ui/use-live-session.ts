@@ -28,10 +28,10 @@ function activityOf(live: LiveActivity | null): Activity | null {
       };
 }
 
-function stateFrom(from: { record: readonly RecordLine[]; orders: string }) {
+function stateFrom(from: { after: number; orders: string }) {
   return {
     queue: Array.of<RecordLine>(),
-    last: from.record.at(-1)?.position ?? 0,
+    last: from.after,
     orders: from.orders,
     ended: false,
     refreshedAt: 0,
@@ -52,16 +52,20 @@ function sameTeam(a: readonly RoomSeat[], b: readonly RoomSeat[]): boolean {
 /**
  * What a session that runs shows now: it asks the site for new entries every
  * two seconds and plays them one at a time. When the session ends, the page
- * loads again. With `live` null it does nothing.
+ * loads again. With `live` null it does nothing, and no one is at work.
  */
 export function useLiveSession({
   meetingId,
   record,
+  after,
   seats: firstSeats,
   live,
 }: {
   meetingId: string;
+  /** The entries shown from the start. */
   record: RecordLine[];
+  /** The position of the last entry that the page was rendered with, 0 before the first. */
+  after: number;
   seats: RoomSeat[];
   /** What the page was rendered with: the stamp of the session's orders, and who is at work (null when the runner reports nothing). Null when the session is over. */
   live: { orders: string; activity: LiveActivity | null } | null;
@@ -75,7 +79,7 @@ export function useLiveSession({
     activityOf(live?.activity ?? null),
   );
   const [ended, setEnded] = useState(false);
-  const [from, setFrom] = useState({ record, orders: live?.orders ?? "" });
+  const [from, setFrom] = useState({ after, orders: live?.orders ?? "" });
   const [wasLive, setWasLive] = useState(isLive);
   if (isLive !== wasLive) {
     setWasLive(isLive);
@@ -84,7 +88,7 @@ export function useLiveSession({
     setNow(null);
     setActivity(activityOf(live?.activity ?? null));
     setEnded(false);
-    setFrom({ record, orders: live?.orders ?? "" });
+    setFrom({ after, orders: live?.orders ?? "" });
   }
   const liveRef = useRef(stateFrom(from));
 
@@ -159,5 +163,22 @@ export function useLiveSession({
     };
   }, [isLive, from, router]);
 
-  return { shown, seats, now, activity, ended };
+  const quietMinutes = ended ? 0 : (activity?.quietMinutes ?? 0);
+  let working: ReadonlyMap<string, string | null> | null = new Map();
+  if (isLive) {
+    working =
+      activity === null || ended || quietMinutes > 0
+        ? null
+        : new Map(activity.working.map(({ seat, tool }) => [seat, tool]));
+  }
+  return {
+    shown,
+    seats,
+    now,
+    ended,
+    /** For how many whole minutes the runner has reported nothing. */
+    quietMinutes,
+    /** The seats in a turn, each with the tool it called last in the turn; null when it is not known. */
+    working,
+  };
 }

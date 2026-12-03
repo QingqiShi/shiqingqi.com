@@ -22,7 +22,7 @@ import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { GUARDRAILS } from "#src/fund/guardrails.ts";
 import { displayDate } from "#src/fund/ui/display-date.ts";
-import { RecordDividendButton } from "#src/fund/ui/dividend-card.tsx";
+import { RecordDividendButton } from "#src/fund/ui/dividend-form.tsx";
 import { formatMoney } from "#src/fund/ui/format-money.ts";
 import { formatPercent } from "#src/fund/ui/format-percent.ts";
 import { FundHeadline } from "#src/fund/ui/fund-headline.tsx";

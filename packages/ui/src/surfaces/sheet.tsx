@@ -19,11 +19,11 @@ interface SheetBaseProps {
    * viewport and scrolls it beyond that. With a `title`, the content starts
    * under the title; without one, it starts under the close button. A sticky
    * box in the content sticks inside that padding. While the card leaves, it
-   * keeps the content it had when it started to leave. The content unmounts
-   * after the sheet closes and remounts on every open, so lift any state that
-   * has to survive the round trip.
+   * keeps the content, the title row and the labels it had when it started to
+   * leave. The content unmounts after the sheet closes and remounts on every
+   * open, so lift any state that has to survive the round trip.
    *
-   * @zh 面板的内容。卡片为内容加上内边距，高度随内容而定，最高到视口，超出后在卡片内滚动。有 `title` 时内容从标题下方开始；没有时从关闭按钮下方开始。内容中的 sticky 盒子会停在这层内边距之内。卡片离场时保留开始离场那一刻的内容。面板关闭后内容卸载，每次打开都会重新挂载，需要跨越开合保留的状态请提升到外部。
+   * @zh 面板的内容。卡片为内容加上内边距，高度随内容而定，最高到视口，超出后在卡片内滚动。有 `title` 时内容从标题下方开始；没有时从关闭按钮下方开始。内容中的 sticky 盒子会停在这层内边距之内。卡片离场时保留开始离场那一刻的内容、标题行和标签。面板关闭后内容卸载，每次打开都会重新挂载，需要跨越开合保留的状态请提升到外部。
    */
   children?: ReactNode;
   /**
@@ -168,16 +168,19 @@ export function Sheet(props: SheetProps) {
   }
   const boundary = use(SheetBoundaryContext);
   const isShown = isOpen && !isDismissed;
-  const [shownChildren, setShownChildren] = useState(props.children);
-  if (isShown && shownChildren !== props.children) {
-    setShownChildren(props.children);
-  }
+  // A consumer often renders no content and no title once the sheet closes,
+  // but the card stays on the screen until it has left.
+  const [lastShown, setLastShown] = useState(props);
+  if (isShown && lastShown !== props) setLastShown(props);
   if (isShown && hasLeft) setHasLeft(false);
   if (hasLeft) return null;
 
   const frame = (
     <SheetFrame
-      {...props}
+      {...(isShown ? props : lastShown)}
+      isOpen={isOpen}
+      liftFrom={props.liftFrom}
+      onProgress={props.onProgress}
       isShown={isShown}
       isContained={boundary !== undefined}
       onDismiss={() => {
@@ -190,11 +193,7 @@ export function Sheet(props: SheetProps) {
         setHasLeft(true);
         setIsDismissed(false);
       }}
-    >
-      {/* A consumer often renders no content once the sheet closes, but the
-          card stays on the screen until it has left. */}
-      {isShown ? props.children : shownChildren}
-    </SheetFrame>
+    />
   );
   if (boundary === null) return null;
   // In a boundary, the sheet keeps the carrier of the boundary, so it moves

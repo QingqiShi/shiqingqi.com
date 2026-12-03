@@ -9,6 +9,7 @@ import type { OrderView } from "../views/order-view.ts";
 import { displayDate } from "./display-date.ts";
 import { EditButton } from "./edit-button.tsx";
 import { formatMoney } from "./format-money.ts";
+import { orderName } from "./order-name.ts";
 import { OrderRow } from "./order-row.tsx";
 import { SideBadge } from "./side-badge.tsx";
 
@@ -32,7 +33,7 @@ function FillRow({ fill }: { fill: FillView }) {
         )
       }
     >
-      {`${fill.quantity.toLocaleString("en-GB")} × ${fill.symbol}`}
+      {orderName(fill)}
     </ListRow>
   );
 }
