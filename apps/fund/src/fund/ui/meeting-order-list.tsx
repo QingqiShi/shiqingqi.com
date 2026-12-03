@@ -7,7 +7,7 @@ import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type { MeetingOrder } from "../views/load-meeting.ts";
 import type { SeatNames } from "../views/load-seat-names.ts";
-import { NoteButton, OrderNotes } from "./order-notes.tsx";
+import { NoteButton, OrderNotes, useNoteTitle } from "./order-notes.tsx";
 import { OrderReasons } from "./order-reasons.tsx";
 import { OrderStatusBadge } from "./order-status-badge.tsx";
 import { OrderSummary } from "./order-summary.tsx";
@@ -21,6 +21,7 @@ function OrderCard({
   seatNames: SeatNames;
 }) {
   const seatName = useSeatName(seatNames);
+  const noteTitle = useNoteTitle();
   const signoff =
     order.signedBy === null
       ? t({ en: "Not signed by the risk officer", zh: "风控没有签字" })
@@ -60,19 +61,7 @@ function OrderCard({
         <FlowBlock css={stack.item}>
           <OrderNotes notes={order.notes} />
           <div>
-            <NoteButton
-              orderId={order.id}
-              title={(order.side === "buy"
-                ? t({
-                    en: "Note on the buy of {symbol}",
-                    zh: "留言：买入 {symbol}",
-                  })
-                : t({
-                    en: "Note on the sell of {symbol}",
-                    zh: "留言：卖出 {symbol}",
-                  })
-              ).replace("{symbol}", order.symbol)}
-            />
+            <NoteButton orderId={order.id} title={noteTitle(order)} />
           </div>
         </FlowBlock>
       </div>

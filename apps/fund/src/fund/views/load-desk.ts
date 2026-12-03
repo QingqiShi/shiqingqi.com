@@ -13,19 +13,15 @@ import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import type { JsonValue } from "../corrections/correction-fields.ts";
 import { cancelDates } from "../desk/cancel-dates.ts";
-import { meetings, orders, recordEntries, seats } from "../fund-schema.ts";
+import { meetings, orders, recordEntries } from "../fund-schema.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
 import type { WaitingDividend } from "../ledger/waiting-dividends.ts";
 import type { WaitingSplit } from "../ledger/waiting-splits.ts";
 import { latestStartFailure } from "../meetings/latest-start-failure.ts";
 import { pastLastDay, statusNowIn } from "../orders/status-now.ts";
-import { unsolvedAtEnd } from "../record/unsolved-at-end.ts";
-import {
-  loadOrderExtras,
-  ofMeeting,
-  orderInUnitsNow,
-} from "../trading/get-orders.ts";
+import { unsolvedAtEnd, type UnsolvedSeat } from "../record/unsolved-at-end.ts";
+import { loadOrderExtras, orderInUnitsNow } from "../trading/get-orders.ts";
 import type { Meeting, Order } from "../types.ts";
 import { fillForm, type FillFormOrder } from "./fill-form.ts";
 import { loadFundState, type FundState } from "./load-fund-state.ts";
@@ -37,6 +33,7 @@ import {
 } from "./load-meeting.ts";
 import { loadOutlooks } from "./load-outlooks.ts";
 import { loadSeatNames, type SeatNames } from "./load-seat-names.ts";
+import { loadTeamRoom, type TeamRoom } from "./load-team-room.ts";
 import { marketToday } from "./market-today.ts";
 import { orderView, type OrderOutlook, type OrderView } from "./order-view.ts";
 
@@ -89,24 +86,26 @@ export interface ValuationCorrection {
   author: string;
 }
 
+/** The session that began last, of any status. */
+export interface LatestMeeting extends Pick<
+  Meeting,
+  "id" | "status" | "minutes" | "openedAt" | "closedAt"
+> {
+  /** It began, was carried on or ended today in New York. */
+  workedToday: boolean;
+  /** Why the meeting stopped, while it is interrupted. */
+  interruptNote: string | null;
+  /** The seats that could not work in its last run and were still down when that run ended, as the runner said. */
+  unsolved: UnsolvedSeat[];
+  /** The portfolio manager is one of `unsolved`. */
+  pmCouldNotWork: boolean;
+  team: TeamRoom;
+}
+
 export interface DeskView {
   state: FundState;
   seatNames: SeatNames;
-  /** The session that began last, of any status. */
-  latestMeeting:
-    | (Pick<Meeting, "id" | "date" | "status" | "minutes" | "openedAt"> & {
-        /** It began, was carried on or ended today in New York. */
-        workedToday: boolean;
-        /** The orders that wait for the risk officer's sign-off, of this session or an earlier one. */
-        waiting: number;
-        /** The orders that the risk officer approved in it, of its day or an earlier one, which went live then, less those the PM cancelled. */
-        approved: number;
-        /** Why the meeting stopped, while it is interrupted. */
-        interruptNote: string | null;
-        /** The seats that could not work in its last run and were still down when that run ended, as the runner said. */
-        unsolved: { seatId: string; role: string | null; reason: string }[];
-      })
-    | null;
+  latestMeeting: LatestMeeting | null;
   /** Every open order, newest approval first. */
   open: TicketView[];
   /** Approved orders whose last day passed with shares not recorded as filled, newest last day first: a fill made before the end can still be recorded. */
@@ -124,14 +123,58 @@ export interface DeskView {
   startFailure: { reportedAt: Date; reason: string } | null;
 }
 
-const meetingColumns = {
-  id: meetings.id,
-  date: meetings.date,
-  status: meetings.status,
-  minutes: meetings.minutes,
-  openedAt: meetings.openedAt,
-  updatedAt: meetings.updatedAt,
-};
+async function loadLatestMeeting(
+  db: FundDb,
+  today: string,
+): Promise<LatestMeeting | null> {
+  const latest = (
+    await db
+      .select({
+        id: meetings.id,
+        status: meetings.status,
+        minutes: meetings.minutes,
+        openedAt: meetings.openedAt,
+        closedAt: meetings.closedAt,
+        updatedAt: meetings.updatedAt,
+      })
+      .from(meetings)
+      .orderBy(desc(meetings.openedAt), desc(meetings.id))
+      .limit(1)
+  ).at(0);
+  if (latest === undefined) return null;
+  const { updatedAt, ...session } = latest;
+  const [entries, team] = await Promise.all([
+    db
+      .select({
+        kind: recordEntries.kind,
+        toSeats: recordEntries.toSeats,
+        body: recordEntries.body,
+      })
+      .from(recordEntries)
+      .where(
+        and(
+          eq(recordEntries.meetingId, session.id),
+          inArray(recordEntries.kind, ["unsolved", "resumed", "interrupted"]),
+        ),
+      )
+      .orderBy(asc(recordEntries.position)),
+    loadTeamRoom(db, session),
+  ]);
+  const unsolved = unsolvedAtEnd(entries);
+  const pm = team.seats.find((seat) => seat.role === "pm")?.id;
+  return {
+    ...session,
+    workedToday: marketToday(updatedAt) >= today,
+    interruptNote:
+      session.status === "interrupted"
+        ? (entries.findLast((entry) => entry.kind === "interrupted")?.body ??
+          null)
+        : null,
+    unsolved,
+    pmCouldNotWork: unsolved.some((seat) => seat.seatId === pm),
+    team,
+  };
+}
 
 /** What the Desk shows: the latest session, the orders to place and to record fills on, and what waits for the owner. */
 export async function loadDesk(db: FundDb): Promise<DeskView> {
@@ -142,7 +185,7 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
     seatNames,
     openOrders,
     expiredRows,
-    latestRows,
+    latestMeeting,
     dividends,
     startFailure,
     waitingOrders,
@@ -169,11 +212,7 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
         ),
       )
       .orderBy(desc(orders.validUntil), asc(orders.symbol)),
-    db
-      .select(meetingColumns)
-      .from(meetings)
-      .orderBy(desc(meetings.openedAt), desc(meetings.id))
-      .limit(1),
+    loadLatestMeeting(db, today),
     loadWaitingDividends(db, { asOf: today }),
     latestStartFailure(db),
     db
@@ -182,74 +221,6 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
       .where(statusNowIn(["proposed"], today))
       .orderBy(asc(orders.createdAt)),
   ]);
-  const latest = latestRows.at(0);
-  const ownOrders =
-    latest === undefined
-      ? []
-      : await db
-          .select({
-            status: orders.status,
-            signoffVerdict: orders.signoffVerdict,
-          })
-          .from(orders)
-          .where(ofMeeting(db, latest.id, today));
-  const approved = ownOrders.filter(
-    (order) =>
-      order.signoffVerdict === "approve" && order.status !== "cancelled",
-  ).length;
-
-  const interruptNote =
-    latest?.status === "interrupted"
-      ? ((
-          await db
-            .select({ body: recordEntries.body })
-            .from(recordEntries)
-            .where(
-              and(
-                eq(recordEntries.meetingId, latest.id),
-                eq(recordEntries.kind, "interrupted"),
-              ),
-            )
-            .orderBy(desc(recordEntries.position))
-            .limit(1)
-        ).at(0)?.body ?? null)
-      : null;
-
-  const unsolvedAt =
-    latest === undefined
-      ? []
-      : unsolvedAtEnd(
-          await db
-            .select({
-              kind: recordEntries.kind,
-              toSeats: recordEntries.toSeats,
-              body: recordEntries.body,
-            })
-            .from(recordEntries)
-            .where(
-              and(
-                eq(recordEntries.meetingId, latest.id),
-                inArray(recordEntries.kind, ["unsolved", "resumed"]),
-              ),
-            )
-            .orderBy(asc(recordEntries.position)),
-        );
-  const unsolvedIds = unsolvedAt.map((seat) => seat.seatId);
-  const roleOf = new Map(
-    unsolvedIds.length === 0
-      ? []
-      : (
-          await db
-            .select({ id: seats.id, role: seats.role })
-            .from(seats)
-            .where(inArray(seats.id, unsolvedIds))
-        ).map((seat) => [seat.id, seat.role]),
-  );
-  const unsolved = unsolvedAt.map(({ seatId, reason }) => ({
-    seatId,
-    role: roleOf.get(seatId) ?? null,
-    reason,
-  }));
 
   const instrumentFor = instrumentOf(state.instruments);
   const cancelledRows = await db
@@ -360,16 +331,7 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
   return {
     state,
     seatNames,
-    latestMeeting: latest
-      ? {
-          ...latest,
-          workedToday: marketToday(latest.updatedAt) >= today,
-          waiting: waitingOrders.length,
-          approved,
-          interruptNote,
-          unsolved,
-        }
-      : null,
+    latestMeeting,
     open: openOrders.map(ticket),
     pastLastDay: expiredRows.map(ticket).filter((order) => order.fill !== null),
     cancelled,

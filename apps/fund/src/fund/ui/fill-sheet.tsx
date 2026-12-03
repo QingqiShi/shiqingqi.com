@@ -1,22 +1,21 @@
 "use client";
 
-import { postJson } from "@tuja/auth-ui/fetch-json";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Button } from "@tuja/ui/components/button";
-import { Callout } from "@tuja/ui/components/callout";
 import { DateField } from "@tuja/ui/components/date-field";
 import { FormFooter } from "@tuja/ui/components/form-footer";
-import { Sheet } from "@tuja/ui/components/sheet";
 import { TextField } from "@tuja/ui/components/text-field";
 import { Textarea } from "@tuja/ui/components/textarea";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { commission } from "../ledger/commission.ts";
+import { formatShares } from "../orders/format-price.ts";
 import type { FillFormOrder } from "../views/fill-form.ts";
 import { displayDate } from "./display-date.ts";
-import { useRefusalText } from "./use-refusal-text.ts";
+import { FormSheet, type FormSheetState } from "./form-sheet.tsx";
+import { Refusal } from "./refusal.tsx";
+import { useOwnerSave } from "./use-owner-save.ts";
 
 function parseNumber(text: string): number | null {
   const value = Number(text.replaceAll(",", "").trim());
@@ -44,8 +43,6 @@ export function FillForm({
   edit?: FillFormEdit;
   onClose: () => void;
 }) {
-  const router = useRouter();
-  const refusalText = useRefusalText();
   const locale = useLocale();
   const { prefill } = order;
   const [quantity, setQuantity] = useState(String(prefill.quantity));
@@ -56,21 +53,7 @@ export function FillForm({
     edit === undefined ? null : edit.fee.toFixed(2),
   );
   const [note, setNote] = useState("");
-  const [saving, setSaving] = useState<"fill" | "remove" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const send = (which: "fill" | "remove", route: string, body: object = {}) => {
-    setSaving(which);
-    setError(null);
-    postJson(route, body)
-      .then(() => {
-        onClose();
-        router.refresh();
-      })
-      .catch((cause: unknown) => {
-        setError(refusalText(cause));
-        setSaving(null);
-      });
-  };
+  const { save, saving, error } = useOwnerSave<"fill" | "remove">(onClose);
 
   const quantityValue = parseNumber(quantity);
   const priceValue = parseNumber(price);
@@ -98,7 +81,7 @@ export function FillForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (!quantityValid || !priceValid || !feeValid || !dateValid) return;
-        send(
+        save(
           "fill",
           edit === undefined
             ? `/api/orders/${order.id}/fill`
@@ -116,6 +99,7 @@ export function FillForm({
       }}
     >
       <TextField
+        readOnly={saving !== null}
         label={t({ en: "Shares that filled", zh: "成交股数" })}
         description={(order.open === order.quantity
           ? t({
@@ -126,7 +110,7 @@ export function FillForm({
               en: "At most {n}, the shares of the order not yet recorded as filled.",
               zh: "最多 {n} 股，即这笔订单还没有录入成交的股数。",
             })
-        ).replace("{n}", order.open.toLocaleString("en-GB"))}
+        ).replace("{n}", formatShares(order.open))}
         inputMode="numeric"
         value={quantity}
         error={
@@ -142,6 +126,7 @@ export function FillForm({
         }}
       />
       <TextField
+        readOnly={saving !== null}
         label={t({ en: "Price per share", zh: "每股成交价" })}
         description={t({
           en: "In USD, as the broker shows it.",
@@ -160,6 +145,7 @@ export function FillForm({
         }}
       />
       <TextField
+        readOnly={saving !== null}
         label={t({ en: "Commission", zh: "手续费" })}
         description={
           edit === undefined
@@ -188,6 +174,7 @@ export function FillForm({
         }}
       />
       <DateField
+        readOnly={saving !== null}
         label={t({ en: "Day it filled", zh: "成交日期" })}
         description={(order.from === order.through
           ? t({
@@ -216,6 +203,7 @@ export function FillForm({
       />
       {edit === undefined ? (
         <Textarea
+          readOnly={saving !== null}
           label={t({ en: "Note for the team", zh: "给团队的留言" })}
           description={t({
             en: "Optional. Such as an obstacle at the broker, or a wrong price in the order.",
@@ -228,9 +216,14 @@ export function FillForm({
           }}
         />
       ) : null}
-      {error === null ? null : <Callout intent="destructive">{error}</Callout>}
+      <Refusal error={error} />
       <FormFooter>
-        <Button look="ghost" type="button" onClick={onClose}>
+        <Button
+          look="ghost"
+          type="button"
+          disabled={saving !== null}
+          onClick={onClose}
+        >
           {t({ en: "Cancel", zh: "取消" })}
         </Button>
         {edit === undefined ? null : (
@@ -240,7 +233,7 @@ export function FillForm({
             loading={saving === "remove"}
             disabled={saving !== null}
             onClick={() => {
-              send("remove", `/api/fills/${edit.fillId}/remove`);
+              save("remove", `/api/fills/${edit.fillId}/remove`);
             }}
           >
             {t({ en: "Take out this fill", zh: "删除这笔成交" })}
@@ -267,30 +260,28 @@ export function FillForm({
   );
 }
 
+/** The title over a fill form. */
+export function useFillTitle() {
+  const bought = t({ en: "Bought {symbol}", zh: "买入 {symbol}" });
+  const sold = t({ en: "Sold {symbol}", zh: "卖出 {symbol}" });
+  return (order: Pick<FillFormOrder, "side" | "symbol">) =>
+    (order.side === "buy" ? bought : sold).replace("{symbol}", order.symbol);
+}
+
 /** A sheet to record how an order filled, or with `edit` to change a recorded fill. */
 export function FillSheet({
   order,
   edit,
-  isOpen,
-  onClose,
+  form,
 }: {
   order: FillFormOrder;
   edit?: FillFormEdit;
-  isOpen: boolean;
-  onClose: () => void;
+  form: FormSheetState;
 }) {
-  const title =
-    order.side === "buy"
-      ? t({ en: "Bought {symbol}", zh: "买入 {symbol}" })
-      : t({ en: "Sold {symbol}", zh: "卖出 {symbol}" });
+  const fillTitle = useFillTitle();
   return (
-    <Sheet
-      isOpen={isOpen}
-      onClose={onClose}
-      closeLabel={t({ en: "Close", zh: "关闭" })}
-      title={title.replace("{symbol}", order.symbol)}
-    >
-      <FillForm order={order} edit={edit} onClose={onClose} />
-    </Sheet>
+    <FormSheet form={form} title={fillTitle(order)}>
+      <FillForm order={order} edit={edit} onClose={form.close} />
+    </FormSheet>
   );
 }

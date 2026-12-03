@@ -44,17 +44,7 @@ function LastCloseStat({
   );
 }
 
-/**
- * An order as figures: its stock and side, its limit beside the last close,
- * its shares and what they cost or bring with the commission, and, when
- * `outlook` has it, the fund after the fill.
- */
-export function OrderSummary({
-  order,
-  outlook,
-  status,
-  ends,
-}: {
+interface OrderSummaryProps {
   order: {
     side: "buy" | "sell";
     symbol: string;
@@ -74,7 +64,18 @@ export function OrderSummary({
   status?: ReactNode;
   /** The order can still fill, so it says when it lapses; otherwise it says the days it was for. */
   ends: boolean;
-}) {
+}
+
+/**
+ * An order as figures: its limit beside the last close, its shares and what
+ * they cost or bring with the commission, and, when `outlook` has it, the
+ * fund after the fill.
+ */
+export function OrderFigures({
+  order,
+  outlook,
+  ends,
+}: Omit<OrderSummaryProps, "status">) {
   const locale = useLocale();
   const { side, symbol, quantity, limitPrice, filled } = order;
   const isBuy = side === "buy";
@@ -107,17 +108,6 @@ export function OrderSummary({
   const after = outlook?.after ?? null;
   return (
     <div css={stack.item}>
-      <CardHeader
-        action={
-          <span css={cluster.tight}>
-            {status}
-            <SideBadge side={side} />
-          </span>
-        }
-      >
-        <CardTitle level={3}>{symbol}</CardTitle>
-        <CardDescription>{order.name}</CardDescription>
-      </CardHeader>
       <StatGroup look="plain">
         <Stat
           label={
@@ -199,6 +189,27 @@ export function OrderSummary({
                 )}
         </Text>
       )}
+    </div>
+  );
+}
+
+/** An order as a card of figures: its stock and side over `OrderFigures`. */
+export function OrderSummary({ status, ...figures }: OrderSummaryProps) {
+  const { side, symbol, name } = figures.order;
+  return (
+    <div css={stack.item}>
+      <CardHeader
+        action={
+          <span css={cluster.tight}>
+            {status}
+            <SideBadge side={side} />
+          </span>
+        }
+      >
+        <CardTitle level={3}>{symbol}</CardTitle>
+        <CardDescription>{name}</CardDescription>
+      </CardHeader>
+      <OrderFigures {...figures} />
     </div>
   );
 }

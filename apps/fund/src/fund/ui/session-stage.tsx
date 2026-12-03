@@ -4,10 +4,10 @@ import * as stylex from "@stylexjs/stylex";
 import { Card } from "@tuja/ui/components/card";
 import { rhythm } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
+import type { RoomState } from "../record/room-of.ts";
 import type { RoomSeat } from "../views/load-live-record.ts";
 import type { RecordLine } from "../views/load-meeting.ts";
 import { memberLooks } from "./member-looks.ts";
-import type { RoomState } from "./room-of.ts";
 import { SessionChat, type ChatItem } from "./session-chat.tsx";
 import { SessionRoom } from "./session-room.tsx";
 
@@ -24,14 +24,6 @@ const styles = stylex.create({
     },
   },
 });
-
-const ROLE_ORDER = ["pm", "risk"];
-const NO_ONE: ReadonlyMap<string, string | null> = new Map();
-
-function roleRank(seat: RoomSeat): number {
-  const rank = ROLE_ORDER.indexOf(seat.role);
-  return rank === -1 ? ROLE_ORDER.length : rank;
-}
 
 /**
  * A session as it is watched, live or again: the room, what happens now, the
@@ -71,12 +63,11 @@ export function SessionStage({
       <div css={styles.stage}>
         <Card padding="sm">
           <SessionRoom
-            seats={[...team].sort((a, b) => roleRank(a) - roleRank(b))}
+            seats={team}
             looks={looks}
             room={room}
             now={now}
-            working={working ?? NO_ONE}
-            activityKnown={working !== null}
+            working={working}
             atMost={atMost}
           />
           {children}

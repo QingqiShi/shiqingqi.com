@@ -1,9 +1,9 @@
+import type { RoomState } from "../record/room-of.ts";
 import type { RoomSeat } from "../views/load-live-record.ts";
 import type { RecordLine } from "../views/load-meeting.ts";
 import type { MemberLook } from "./member-looks.ts";
 import type { MemberPose } from "./member-sprite.tsx";
 import type { BubbleKind } from "./room-bubble.tsx";
-import type { RoomState } from "./room-of.ts";
 
 /** A member of the room as the scenes draw it. */
 export interface RoomMember {
@@ -50,7 +50,6 @@ export function roomMembers({
   room,
   now,
   working,
-  activityKnown,
   seatLabel,
   toolLabel,
 }: {
@@ -58,8 +57,8 @@ export function roomMembers({
   looks: ReadonlyMap<string, MemberLook>;
   room: RoomState;
   now: RecordLine | null;
-  working: ReadonlyMap<string, string | null>;
-  activityKnown: boolean;
+  /** The seats in a turn, each with the tool it called last in the turn, null before its first call. Null when it is not known. */
+  working: ReadonlyMap<string, string | null> | null;
   seatLabel: (seat: RoomSeat) => string;
   toolLabel: (tool: string | null) => string;
 }): RoomMember[] {
@@ -67,7 +66,7 @@ export function roomMembers({
   const addressees = new Set(isLetter(now) ? now.toSeats : []);
   const speaker = now?.kind === "said" ? now.seat : undefined;
   return team.map((seat, index) => {
-    const tool = working.get(seat.id);
+    const tool = working?.get(seat.id);
     const inTurn = tool !== undefined;
     const busy: BubbleKind | null = inTurn
       ? tool === null
@@ -79,7 +78,7 @@ export function roomMembers({
     const bubble = hand ? null : speaking ? "speak" : busy;
     const pose: MemberPose = hand
       ? "hand"
-      : (bubble ?? (activityKnown ? "idle" : "neutral"));
+      : (bubble ?? (working === null ? "neutral" : "idle"));
     return {
       id: seat.id,
       look: looks.get(seat.id) ?? FALLBACK_LOOK,
@@ -87,7 +86,7 @@ export function roomMembers({
       doing: inTurn ? toolLabel(tool) : null,
       pose,
       bubble,
-      laptop: inTurn ? "lit" : activityKnown ? "closed" : "open",
+      laptop: inTurn ? "lit" : working === null ? "open" : "closed",
       hand,
       hop:
         now?.seat === seat.id

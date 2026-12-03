@@ -8,7 +8,7 @@ import { formatPrice } from "../orders/format-price.ts";
 import { statusNowIn } from "../orders/status-now.ts";
 import { loadOrderExtras, orderInUnitsNow } from "../trading/get-orders.ts";
 import type { Split } from "../types.ts";
-import type { DataDividend } from "../ui/dividend-card.tsx";
+import type { DataDividend } from "../ui/dividend-form.tsx";
 import type { DataSplit } from "../ui/own-split-form.tsx";
 import { loadFillEdits, type FillEdit } from "./load-fill-edits.ts";
 import type { FundState } from "./load-fund-state.ts";

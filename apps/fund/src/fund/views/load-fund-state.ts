@@ -22,6 +22,34 @@ import type {
 } from "../types.ts";
 import { marketToday } from "./market-today.ts";
 
+/** The fund at one close, with its return and the benchmark's since the start, in percent. */
+export interface HistoryPoint extends NavPoint {
+  cashWeightPct: number;
+  returnPct: number;
+  benchmarkPct: number;
+}
+
+function percentOf(value: number, whole: number): number {
+  return whole === 0 ? 0 : (value / whole) * 100;
+}
+
+/** The closes, and the book as it is now where entries after the last close changed it. */
+function withToday(
+  closes: readonly NavPoint[],
+  now: { date: string; nav: number; cash: number },
+): readonly NavPoint[] {
+  const last = closes.at(-1);
+  if (
+    last === undefined ||
+    last.date >= now.date ||
+    (last.nav === now.nav && last.cash === now.cash)
+  ) {
+    return closes;
+  }
+  const { date, nav, cash } = now;
+  return [...closes, { date, nav, cash, benchmark: last.benchmark }];
+}
+
 export interface FundState {
   /** Today's date in New York, where the market is. */
   today: string;
@@ -38,8 +66,8 @@ export interface FundState {
   portfolio: ValuedPortfolio;
   /** The closes it loaded, as traded on each date, oldest first. */
   bars: MarketBarsBySymbol;
-  /** The NAV and the S&P 500 at each close since the start. */
-  history: NavPoint[];
+  /** The NAV and the S&P 500 at each close since the start, and now when the book changed after the last close. */
+  history: HistoryPoint[];
   /** The fund's return since the start, in percent; null before the start. */
   returnPct: number | null;
   /** The S&P 500's return over the same days, in percent. */
@@ -79,8 +107,8 @@ export async function loadFundState(
     },
     { confirmed: splits, waiting: waitingSplits },
   );
-  const history =
-    startedOn === null
+  const closes =
+    deposit === undefined
       ? []
       : navSeries({
           fills: fillRows,
@@ -89,10 +117,19 @@ export async function loadFundState(
           spinOffs,
           cashEntries: cashRows,
           bars,
-          from: startedOn,
+          startUsd: deposit.amountUsd,
+          from: deposit.date,
           to: today,
         });
-  const first = history.at(0);
+  const history =
+    deposit === undefined
+      ? []
+      : withToday(closes, { ...portfolio, date: today }).map((point) => ({
+          ...point,
+          cashWeightPct: percentOf(point.cash, point.nav),
+          returnPct: percentOf(point.nav, deposit.amountUsd) - 100,
+          benchmarkPct: percentOf(point.benchmark, deposit.amountUsd) - 100,
+        }));
   const last = history.at(-1);
   return {
     today,
@@ -109,9 +146,6 @@ export async function loadFundState(
       deposit === undefined || deposit.amountUsd === 0
         ? null
         : (portfolio.nav / deposit.amountUsd - 1) * 100,
-    benchmarkReturnPct:
-      first === undefined || last === undefined || first.benchmark === 0
-        ? null
-        : (last.benchmark / first.benchmark - 1) * 100,
+    benchmarkReturnPct: last?.benchmarkPct ?? null,
   };
 }

@@ -22,6 +22,8 @@ export interface NavSeriesInput {
   cashEntries: readonly LedgerCashEntry[];
   /** The held stocks and the benchmark, as traded on each date, oldest first. */
   bars: BarsBySymbol;
+  /** The starting cash, which the benchmark starts from. */
+  startUsd: number;
   from: string;
   to: string;
 }
@@ -30,7 +32,7 @@ export interface NavPoint {
   date: string;
   nav: number;
   cash: number;
-  /** The S&P 500, equal to `nav` on the first date. */
+  /** The starting cash, as the S&P 500 grew it from the first date. */
   benchmark: number;
 }
 
@@ -47,6 +49,7 @@ export function navSeries({
   spinOffs,
   cashEntries,
   bars,
+  startUsd,
   from,
   to,
 }: NavSeriesInput): NavPoint[] {
@@ -59,19 +62,17 @@ export function navSeries({
   };
 
   const points: NavPoint[] = [];
-  let first: { nav: number; index: number } | undefined;
   for (const { date, close } of indexBars) {
     const valued = valueAtPrices(
       derivePortfolio({ fills, splits, spinOffs, cashEntries, asOf: date }),
       (symbol) => closeOn(symbol, date),
       { confirmed: splits, waiting: waitingSplits },
     );
-    first ??= { nav: valued.nav, index: close };
     points.push({
       date,
       nav: valued.nav,
       cash: valued.cash,
-      benchmark: roundCents((first.nav * close) / first.index),
+      benchmark: roundCents((startUsd * close) / indexBars[0].close),
     });
   }
   return points;

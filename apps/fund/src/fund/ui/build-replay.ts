@@ -1,6 +1,6 @@
+import { roomOf, type RoomState } from "../record/room-of.ts";
 import type { RecordLine } from "../views/load-meeting.ts";
 import type { ReplayEvent } from "../views/load-replay-events.ts";
-import { roomOf, type RoomState } from "./room-of.ts";
 
 type Working = ReadonlyMap<string, string | null>;
 

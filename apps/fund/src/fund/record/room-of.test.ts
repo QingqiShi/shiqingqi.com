@@ -52,9 +52,9 @@ describe("roomOf", () => {
     expect(
       roomOf([...ended, line("pm", "meeting_start"), line("pm", "said")], "pm"),
     ).toMatchObject({ meeting: true, hands: [] });
-    expect(roomOf([...meeting, line("platform", "interrupted")], "pm")).toEqual(
-      { meeting: false, hands: [] },
-    );
+    expect(
+      roomOf([...meeting, line("platform", "interrupted")], "pm"),
+    ).toMatchObject({ meeting: false, hands: [] });
   });
 
   it("starts no meeting when someone other than the PM speaks", () => {
@@ -69,5 +69,17 @@ describe("roomOf", () => {
     expect(
       roomOf([...meeting, line("pm", "dismissed", ["analyst-tech"])], "pm"),
     ).toMatchObject({ meeting: true, hands: [] });
+  });
+
+  it("is over once the session is cut off or closed, until it is carried on", () => {
+    const over = (...kinds: string[]) =>
+      roomOf(
+        kinds.map((kind) => line("platform", kind)),
+        "pm",
+      ).over;
+    expect(over("opened")).toBeUndefined();
+    expect(over("opened", "interrupted", "unsolved")).toBe("interrupted");
+    expect(over("opened", "interrupted", "resumed")).toBeUndefined();
+    expect(over("opened", "interrupted", "resumed", "closed")).toBe("closed");
   });
 });

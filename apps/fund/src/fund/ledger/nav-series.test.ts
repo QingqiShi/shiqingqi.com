@@ -33,6 +33,7 @@ describe("navSeries", () => {
         // As traded: the price drops tenfold at the split.
         ["NVDA", [bar("2026-01-06", 1000), bar("2026-01-07", 110)]],
       ]),
+      startUsd: 10_000,
       from: "2026-01-05",
       to: "2026-01-07",
     });

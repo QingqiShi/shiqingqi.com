@@ -12,11 +12,12 @@ import { Select } from "@tuja/ui/components/select";
 import { Text } from "@tuja/ui/components/text";
 import { TextField } from "@tuja/ui/components/text-field";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ResolvedTicker } from "../desk/resolve-ticker.ts";
 import type { SpinOffEdit } from "../views/load-book-edits.ts";
 import { displayDate } from "./display-date.ts";
+import { Refusal } from "./refusal.tsx";
+import { useOwnerSave } from "./use-owner-save.ts";
 import { useRefusalText } from "./use-refusal-text.ts";
 
 function parseCents(text: string): number | null {
@@ -58,7 +59,6 @@ export type SpinOffFormProps = {
  * form can save, so that the shares go to the right company.
  */
 export function SpinOffForm(props: SpinOffFormProps) {
-  const router = useRouter();
   const refusalText = useRefusalText();
   const locale = useLocale();
   const fixed = "parent" in props ? props.parent : null;
@@ -86,21 +86,9 @@ export function SpinOffForm(props: SpinOffFormProps) {
     edit === null ? "" : String(edit.shares),
   );
   const [cashText, setCashText] = useState((edit?.cashUsd ?? 0).toFixed(2));
-  const [saving, setSaving] = useState<"save" | "remove" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const send = (which: "save" | "remove", route: string, body: object) => {
-    setSaving(which);
-    setError(null);
-    postJson(route, body)
-      .then(() => {
-        props.onClose();
-        router.refresh();
-      })
-      .catch((cause: unknown) => {
-        setError(refusalText(cause));
-        setSaving(null);
-      });
-  };
+  const { save, saving, error } = useOwnerSave<"save" | "remove">(
+    props.onClose,
+  );
 
   const ticker = tickerText.trim().toUpperCase();
   const shares = parseShares(sharesText);
@@ -149,7 +137,7 @@ export function SpinOffForm(props: SpinOffFormProps) {
           shares,
           cashUsd: cash,
         };
-        send(
+        save(
           "save",
           edit === null ? "/api/spin-offs" : "/api/spin-offs/edit",
           edit === null
@@ -168,6 +156,7 @@ export function SpinOffForm(props: SpinOffFormProps) {
       {fixed === null && parents !== null && today !== null ? (
         <>
           <Select
+            disabled={saving !== null}
             label={t({ en: "Parent company", zh: "母公司" })}
             description={t({
               en: "The stock whose company gave you the new shares.",
@@ -183,6 +172,7 @@ export function SpinOffForm(props: SpinOffFormProps) {
             }}
           />
           <DateField
+            readOnly={saving !== null}
             label={t({ en: "Date of the spin-off", zh: "分拆日期" })}
             description={t({
               en: "The day the spin-off took effect, as your broker records it.",
@@ -213,6 +203,7 @@ export function SpinOffForm(props: SpinOffFormProps) {
       )}
       <div css={stack.tight}>
         <TextField
+          readOnly={saving !== null}
           label={t({ en: "New company's ticker", zh: "新公司的股票代码" })}
           description={t({
             en: "As your broker shows it, such as SOLS.",
@@ -237,7 +228,7 @@ export function SpinOffForm(props: SpinOffFormProps) {
             setLookupError(null);
           }}
           onBlur={() => {
-            if (!isTickerResolved && ticker !== "") lookUp();
+            if (!isTickerResolved && ticker !== "" && saving === null) lookUp();
           }}
         />
         <div>
@@ -247,7 +238,7 @@ export function SpinOffForm(props: SpinOffFormProps) {
             type="button"
             icon={<MagnifyingGlassIcon weight="bold" />}
             loading={lookingUp}
-            disabled={ticker === "" || isTickerResolved}
+            disabled={ticker === "" || isTickerResolved || saving !== null}
             onClick={lookUp}
           >
             {t({ en: "Look up the company", zh: "查询公司名称" })}
@@ -255,6 +246,7 @@ export function SpinOffForm(props: SpinOffFormProps) {
         </div>
       </div>
       <TextField
+        readOnly={saving !== null}
         label={t({ en: "Whole shares received", zh: "收到的整股数" })}
         description={t({
           en: "The shares of the new company in your account. The data source cannot tell how many: its ratio is the change in price, not the shares given.",
@@ -275,6 +267,7 @@ export function SpinOffForm(props: SpinOffFormProps) {
         }}
       />
       <TextField
+        readOnly={saving !== null}
         label={t({
           en: "Cash for the part of a share",
           zh: "零股折现金额",
@@ -304,9 +297,14 @@ export function SpinOffForm(props: SpinOffFormProps) {
           zh: "请先对照券商核对代码、公司名称和数字。录错的分拆可以在日志里修改或删除。录入之后，新公司的股票怎么卖、什么时候卖，由基金经理决定。",
         })}
       </Callout>
-      {error === null ? null : <Callout intent="destructive">{error}</Callout>}
+      <Refusal error={error} />
       <FormFooter>
-        <Button look="ghost" type="button" onClick={props.onClose}>
+        <Button
+          look="ghost"
+          type="button"
+          disabled={saving !== null}
+          onClick={props.onClose}
+        >
           {t({ en: "Cancel", zh: "取消" })}
         </Button>
         {edit === null ? null : (
@@ -316,7 +314,7 @@ export function SpinOffForm(props: SpinOffFormProps) {
             loading={saving === "remove"}
             disabled={saving !== null}
             onClick={() => {
-              send("remove", "/api/spin-offs/remove", {
+              save("remove", "/api/spin-offs/remove", {
                 parentSymbol: edit.parentSymbol,
                 date: edit.date,
                 newSymbol: edit.newSymbol,

@@ -1,28 +1,21 @@
 "use client";
 
-import { ArrowsMergeIcon } from "@phosphor-icons/react/dist/ssr/ArrowsMerge";
-import { ArrowsSplitIcon } from "@phosphor-icons/react/dist/ssr/ArrowsSplit";
-import { postJson } from "@tuja/auth-ui/fetch-json";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Button } from "@tuja/ui/components/button";
 import { Callout } from "@tuja/ui/components/callout";
-import { Card } from "@tuja/ui/components/card";
-import { CardDescription } from "@tuja/ui/components/card-description";
-import { CardHeader } from "@tuja/ui/components/card-header";
-import { CardTitle } from "@tuja/ui/components/card-title";
 import { FormFooter } from "@tuja/ui/components/form-footer";
 import { RadioGroup } from "@tuja/ui/components/radio-group";
-import { Sheet } from "@tuja/ui/components/sheet";
 import { Text } from "@tuja/ui/components/text";
 import { TextField } from "@tuja/ui/components/text-field";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { formatShares } from "../orders/format-price.ts";
 import type { DeskView } from "../views/load-desk.ts";
 import { displayDate } from "./display-date.ts";
-import { SpinOffForm } from "./spin-off-form.tsx";
-import { useRefusalText } from "./use-refusal-text.ts";
+import { Refusal } from "./refusal.tsx";
+import { useOwnerSave } from "./use-owner-save.ts";
+import type { StepLead } from "./use-step-leads.ts";
 
 type SplitView = DeskView["splits"][number];
 type SplitAnswer = "applied" | "notAtBroker";
@@ -36,10 +29,6 @@ function parseCents(text: string): number | null {
 /** A usual split has a small number on one side, as in 4 for 1 or 1 for 10. */
 const UNUSUAL_RATIO_SIDE = 10;
 
-const count = (n: number) => n.toLocaleString("en-GB");
-const fractionText = (n: number) =>
-  n.toLocaleString("en-GB", { maximumFractionDigits: 4 });
-
 /**
  * The sheet in which the owner confirms a split as the broker shows it,
  * with the cash for a part of a share, says that the broker shows no
@@ -52,7 +41,7 @@ export function SplitForm({
   unusual,
   answer: recordedAnswer,
   onClose,
-  onSpinOff,
+  spinOffLead,
 }: {
   split: Pick<
     SplitView,
@@ -69,10 +58,8 @@ export function SplitForm({
   unusual: boolean;
   answer?: SplitAnswer;
   onClose: () => void;
-  onSpinOff?: () => void;
+  spinOffLead?: StepLead;
 }) {
-  const router = useRouter();
-  const refusalText = useRefusalText();
   const locale = useLocale();
   const reverse = split.numerator < split.denominator;
   const hasFraction = split.fractionalShares > 0;
@@ -82,27 +69,15 @@ export function SplitForm({
   const [answer, setAnswer] = useState<SplitAnswer>(
     recordedAnswer ?? "applied",
   );
-  const [saving, setSaving] = useState<"confirm" | "notAtBroker" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { save, saving, error, refusedWhich } = useOwnerSave<
+    "confirm" | "notAtBroker"
+  >(onClose);
   const send = (body: { cashUsd: number; notAtBroker?: boolean }) => {
-    setSaving(body.notAtBroker ? "notAtBroker" : "confirm");
-    setError(null);
-    postJson(
+    save(
+      body.notAtBroker ? "notAtBroker" : "confirm",
       recordedAnswer === undefined ? "/api/splits" : "/api/splits/edit",
-      {
-        symbol: split.symbol,
-        date: split.date,
-        ...body,
-      },
-    )
-      .then(() => {
-        onClose();
-        router.refresh();
-      })
-      .catch((cause: unknown) => {
-        setError(refusalText(cause));
-        setSaving(null);
-      });
+      { symbol: split.symbol, date: split.date, ...body },
+    );
   };
 
   const cash = hasFraction ? parseCents(cashText) : 0;
@@ -119,8 +94,8 @@ export function SplitForm({
           zh: "{before} 股变为 {after} 股",
         })
   )
-    .replace("{before}", count(split.sharesBefore))
-    .replace("{after}", count(split.sharesAfter));
+    .replace("{before}", formatShares(split.sharesBefore))
+    .replace("{after}", formatShares(split.sharesAfter));
   const ratioLine = (
     <div css={stack.text}>
       <Text as="p" look="body" numeric>
@@ -129,14 +104,15 @@ export function SplitForm({
           zh: "{date}：每 {denominator} 股旧股换 {numerator} 股新股",
         })
           .replace("{date}", date)
-          .replace("{numerator}", count(split.numerator))
-          .replace("{denominator}", count(split.denominator))}
+          .replace("{numerator}", formatShares(split.numerator))
+          .replace("{denominator}", formatShares(split.denominator))}
       </Text>
     </div>
   );
 
   const cashField = hasFraction ? (
     <TextField
+      readOnly={saving !== null}
       label={t({
         en: "Cash for the part of a share",
         zh: "零股折现金额",
@@ -155,7 +131,7 @@ export function SplitForm({
               en: "{fraction} of a share is left over, which the broker pays in cash. Filled in at the close of the split's date; enter what the broker paid, in USD, or zero.",
               zh: "剩下 {fraction} 股零股，由券商折成现金。已按拆股当天的收盘价算好；请改成券商实际支付的美元金额，没有就填 0。",
             })
-      ).replace("{fraction}", fractionText(split.fractionalShares))}
+      ).replace("{fraction}", formatShares(split.fractionalShares))}
       inputMode="decimal"
       value={cashText}
       leading="$"
@@ -172,8 +148,9 @@ export function SplitForm({
       }}
     />
   ) : null;
-  const errorCallout =
-    error === null ? null : <Callout intent="destructive">{error}</Callout>;
+  const refusal = (button: "confirm" | "notAtBroker") => (
+    <Refusal error={refusedWhich === button ? error : null} />
+  );
 
   if (recordedAnswer !== undefined) {
     const applied = answer === "applied";
@@ -196,6 +173,7 @@ export function SplitForm({
           options={[
             {
               value: "applied",
+              disabled: saving !== null,
               label: reverse
                 ? t({ en: "The reverse split", zh: "合股" })
                 : t({ en: "The split", zh: "拆股" }),
@@ -203,6 +181,7 @@ export function SplitForm({
             },
             {
               value: "notAtBroker",
+              disabled: saving !== null,
               label: t({
                 en: "My broker shows no split",
                 zh: "券商没有显示拆股",
@@ -210,16 +189,21 @@ export function SplitForm({
               description: t({
                 en: "The book keeps its {before} shares.",
                 zh: "账本里的 {before} 股保持不变。",
-              }).replace("{before}", count(split.sharesBefore)),
+              }).replace("{before}", formatShares(split.sharesBefore)),
             },
           ]}
           value={answer}
           onChange={setAnswer}
         />
         {applied ? cashField : null}
-        {errorCallout}
+        <Refusal error={error} />
         <FormFooter>
-          <Button look="ghost" type="button" onClick={onClose}>
+          <Button
+            look="ghost"
+            type="button"
+            disabled={saving !== null}
+            onClick={onClose}
+          >
             {t({ en: "Cancel", zh: "取消" })}
           </Button>
           <Button
@@ -243,9 +227,14 @@ export function SplitForm({
         </Text>
       </div>
       {cashField}
-      {errorCallout}
+      {refusal("confirm")}
       <FormFooter>
-        <Button look="ghost" type="button" onClick={onClose}>
+        <Button
+          look="ghost"
+          type="button"
+          disabled={saving !== null}
+          onClick={onClose}
+        >
           {t({ en: "Cancel", zh: "取消" })}
         </Button>
         <Button
@@ -285,6 +274,7 @@ export function SplitForm({
           })}
         </Button>
       </div>
+      {refusal("notAtBroker")}
       <Text as="p" look="bodySmall" tone="muted" measure="none">
         {t({
           en: "If you also got shares of a new company, it was a spin-off: record them, and the fund holds them from {date}.",
@@ -296,7 +286,7 @@ export function SplitForm({
           look={unusual ? "primary" : "ghost"}
           type="button"
           disabled={saving !== null}
-          onClick={onSpinOff}
+          {...spinOffLead}
         >
           {t({
             en: "It was a spin-off",
@@ -338,39 +328,47 @@ export function SplitForm({
   );
 }
 
-/**
- * A split of the data on shares the fund held: what the data shows, and
- * the sheet in which the owner confirms what the broker shows.
- */
-export function SplitCard({ split }: { split: SplitView }) {
+/** The ratio is not that of a usual split, so a spin-off is the likely cause. */
+export function isUnusualSplit(
+  split: Pick<SplitView, "numerator" | "denominator">,
+) {
+  return Math.min(split.numerator, split.denominator) > UNUSUAL_RATIO_SIDE;
+}
+
+/** The title of a split's sheet, or of the spin-off form it can turn into. */
+export function useSplitTitle() {
+  const splitText = t({ en: "{symbol} split", zh: "{symbol} 拆股" });
+  const reverseText = t({ en: "{symbol} reverse split", zh: "{symbol} 合股" });
+  const spinOffText = t({ en: "{symbol} spin-off", zh: "{symbol} 分拆上市" });
+  return (
+    split: Pick<SplitView, "symbol" | "numerator" | "denominator">,
+    isSpinOff = false,
+  ) =>
+    (isSpinOff
+      ? spinOffText
+      : split.numerator < split.denominator
+        ? reverseText
+        : splitText
+    ).replace("{symbol}", split.symbol);
+}
+
+/** A split of the data on shares the fund held: what the data shows, and the form in which the owner answers with what the broker shows. */
+export function WaitingSplit({
+  split,
+  spinOffLead,
+  onClose,
+}: {
+  split: SplitView;
+  spinOffLead: StepLead;
+  onClose: () => void;
+}) {
   const locale = useLocale();
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [spinOff, setSpinOff] = useState(false);
   const reverse = split.numerator < split.denominator;
-  const unusual =
-    Math.min(split.numerator, split.denominator) > UNUSUAL_RATIO_SIDE;
-  const title = (
-    reverse
-      ? t({ en: "{symbol} reverse split", zh: "{symbol} 合股" })
-      : t({ en: "{symbol} split", zh: "{symbol} 拆股" })
-  ).replace("{symbol}", split.symbol);
+  const unusual = isUnusualSplit(split);
   const date = displayDate(split.date, locale, "weekday");
   return (
-    <Card>
+    <div css={stack.group}>
       <div css={stack.item}>
-        <CardHeader>
-          <CardTitle level={3}>{title}</CardTitle>
-          <CardDescription>
-            {t({
-              en: "{name} · {date} · {numerator} for {denominator}",
-              zh: "{name} · {date} · {denominator} 换 {numerator}",
-            })
-              .replace("{name}", split.name)
-              .replace("{date}", date)
-              .replace("{numerator}", count(split.numerator))
-              .replace("{denominator}", count(split.denominator))}
-          </CardDescription>
-        </CardHeader>
         <Text as="p" look="bodySmall" tone="muted" measure="none">
           {(unusual
             ? t({
@@ -387,11 +385,11 @@ export function SplitCard({ split }: { split: SplitView }) {
                   zh: "市场数据显示 {date} 拆股，每 {denominator} 股换 {numerator} 股：基金的 {before} 股变为 {after} 股。你按券商显示确认后，账本里的股数才会改变。",
                 })
           )
-            .replace("{numerator}", count(split.numerator))
-            .replace("{denominator}", count(split.denominator))
+            .replace("{numerator}", formatShares(split.numerator))
+            .replace("{denominator}", formatShares(split.denominator))
             .replace("{date}", date)
-            .replace("{before}", count(split.sharesBefore))
-            .replace("{after}", count(split.sharesAfter))}
+            .replace("{before}", formatShares(split.sharesBefore))
+            .replace("{after}", formatShares(split.sharesAfter))}
           {unusual
             ? null
             : t({
@@ -402,8 +400,8 @@ export function SplitCard({ split }: { split: SplitView }) {
         {unusual ? (
           <Callout intent="warning">
             {t({
-              en: "This ratio is not that of a usual split. The data source also records a spin-off this way, and then the value shown for this position is not right until you answer. Look at your broker first: if the number of shares is the same as before and you got shares of a new company, open the card and record the spin-off. If nothing else changed, say that your broker shows no split.",
-              zh: "这个比例不像普通的拆股或合股。数据源也会把分拆上市记成这样，那样的话在你回答之前，这笔持仓显示的市值并不准。请先看券商：如果股数没有变、又收到了新公司的股票，点开后选“这是分拆上市”并录入；如果什么都没变，选“券商没有显示拆股”。",
+              en: "This ratio is not that of a usual split. The data source also records a spin-off this way, and then the value shown for this position is not right until you answer. Look at your broker first: if the number of shares is the same as before and you got shares of a new company, choose “It was a spin-off” below. If nothing else changed, choose “My broker shows no split”.",
+              zh: "这个比例不像普通的拆股或合股。数据源也会把分拆上市记成这样，那样的话在你回答之前，这笔持仓显示的市值并不准。请先看券商：如果股数没有变、又收到了新公司的股票，就在下面选“这是分拆上市”；如果什么都没变，选“券商没有显示拆股”。",
             })}
           </Callout>
         ) : null}
@@ -415,61 +413,13 @@ export function SplitCard({ split }: { split: SplitView }) {
             })}
           </Text>
         ) : null}
-        <div>
-          <Button
-            look="primary"
-            icon={
-              reverse ? (
-                <ArrowsMergeIcon weight="bold" />
-              ) : (
-                <ArrowsSplitIcon weight="bold" />
-              )
-            }
-            onClick={() => {
-              setSheetOpen(true);
-            }}
-          >
-            {t({ en: "Confirm it", zh: "确认" })}
-          </Button>
-        </div>
       </div>
-      <Sheet
-        isOpen={sheetOpen}
-        onClose={() => {
-          setSheetOpen(false);
-          setSpinOff(false);
-        }}
-        closeLabel={t({ en: "Close", zh: "关闭" })}
-        title={
-          spinOff
-            ? t({
-                en: "{symbol} spin-off",
-                zh: "{symbol} 分拆上市",
-              }).replace("{symbol}", split.symbol)
-            : title
-        }
-      >
-        {spinOff ? (
-          <SpinOffForm
-            parent={{ symbol: split.symbol, date: split.date }}
-            onClose={() => {
-              setSheetOpen(false);
-              setSpinOff(false);
-            }}
-          />
-        ) : (
-          <SplitForm
-            split={split}
-            unusual={unusual}
-            onClose={() => {
-              setSheetOpen(false);
-            }}
-            onSpinOff={() => {
-              setSpinOff(true);
-            }}
-          />
-        )}
-      </Sheet>
-    </Card>
+      <SplitForm
+        split={split}
+        unusual={unusual}
+        onClose={onClose}
+        spinOffLead={spinOffLead}
+      />
+    </div>
   );
 }
