@@ -29,7 +29,7 @@ function isUnder(destination: string, path: string) {
   return path === destination || path.startsWith(`${destination}/`);
 }
 
-/** The team's files open from the Thesis tab, so that tab is current there. */
+/** The team's files open from the Market view tab, so that tab is current there. */
 function isCurrent(destination: string, path: string) {
   if (destination === "/") return path === "/";
   if (destination === "/thesis" && isUnder("/files", path)) return true;
@@ -65,7 +65,7 @@ export function AppFrame({
     },
     {
       path: "/thesis",
-      label: t({ en: "Thesis", zh: "投资逻辑" }),
+      label: t({ en: "Market", zh: "市场观点" }),
       icon: LightbulbIcon,
     },
     {
