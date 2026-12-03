@@ -22,6 +22,7 @@
     "lint": "eslint --max-warnings 0 .",
     "pretest": "npm-run-all codegen:i18n codegen:wgsl",
     "test": "vitest run",
+    "eval": "vitest run --config vitest.eval.config.mts",
     "test:e2e": "playwright test",
     "trips:generate": "drizzle-kit generate",
     "trips:migrate": "tsx src/db/migrate-cli.ts",

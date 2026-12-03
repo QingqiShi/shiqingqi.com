@@ -770,7 +770,7 @@ export default defineConfig([
     files: ["apps/trip-planner/src/**/*.{ts,tsx}"],
     ignores: [
       "apps/trip-planner/src/db/**",
-      "apps/trip-planner/src/assistant/{store,agent}/**",
+      "apps/trip-planner/src/assistant/{store,agent,eval}/**",
       "apps/trip-planner/src/assistant/http/{make-assistant-routes,assistant-routes}.ts",
       "apps/trip-planner/src/trips/{get-trips,read-trips,write-trips,trip-routes,import-trip,as-viewer}.ts",
       "apps/trip-planner/src/share/{trip-sharing,sharing-routes,get-sharing}.ts",
