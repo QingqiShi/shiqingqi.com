@@ -1,7 +1,6 @@
 import "server-only";
 import { z } from "zod";
 import { assistantPrompt } from "#src/assistant/agent/assistant-prompt.ts";
-import { codeWork, type CodeWork } from "#src/assistant/agent/code-work.ts";
 import { LOAD_SKILL } from "#src/assistant/agent/load-skill.ts";
 import { writtenText } from "#src/assistant/agent/memory-tool.ts";
 import { CARD_ACTIONS } from "#src/assistant/agent/research/research-cards.ts";
@@ -214,17 +213,8 @@ function build(
 
   const items: TranscriptItem[] = [];
   const shown = new Set<string>();
-  /** The index of the turn's one line for skills and code, once it has one. */
-  let workedAt = -1;
-  const addWorked = (key: string, work: CodeWork) => {
-    const line = items.at(workedAt);
-    if (workedAt !== -1 && line?.type === "worked") {
-      items[workedAt] = { ...line, work: codeWork.stronger(line.work, work) };
-      return;
-    }
-    workedAt = items.length;
-    items.push({ type: "worked", key, work });
-  };
+  /** Whether the turn has its one line for skills. */
+  let hasWorked = false;
   const addText = (type: "member" | "assistant", key: string, text: string) => {
     if (text.trim() === "") return;
     const last = items.at(-1);
@@ -252,7 +242,7 @@ function build(
     }
     const { message } = entry;
     if (message.role === "user") {
-      workedAt = -1;
+      hasWorked = false;
       const text = segmentMessages
         .spokenTexts(message)
         .map(assistantPrompt.personText)
@@ -288,12 +278,9 @@ function build(
         return;
       }
       if (part.type !== "tool-call") return;
-      if (part.toolName === codeWork.toolName) {
-        addWorked(key, codeWork.of(part.input));
-        return;
-      }
       if (part.toolName === LOAD_SKILL) {
-        addWorked(key, "skill");
+        if (!hasWorked) items.push({ type: "worked", key });
+        hasWorked = true;
         return;
       }
       const input = record(part.input);

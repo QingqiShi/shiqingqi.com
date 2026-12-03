@@ -1,4 +1,3 @@
-import type { CodeWork } from "./code-work.ts";
 import type { ResearchCard } from "./research/research-list.ts";
 import type { CreatedTrip } from "./trip-view.ts";
 
@@ -38,8 +37,8 @@ export type TurnEvent =
       /** The start of the text that was written, on one line. */
       text?: string;
     }
-  /** The model read a skill or ran code in its container. */
-  | { type: "worked"; work: CodeWork }
+  /** The model read a skill. */
+  | { type: "worked" }
   /** A research list came back: these web addresses may now show as links. */
   | { type: "research"; urls: string[] }
   /** Cards of research items, which the server made from the stored lists. */

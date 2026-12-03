@@ -24,7 +24,7 @@ export function loadSkill(
       if (!skill) {
         throw new ToolRefusal(`No guide named "${name}".`);
       }
-      context.emit({ type: "worked", work: "skill" });
+      context.emit({ type: "worked" });
       return Promise.resolve({
         guide: skill.text,
         language:

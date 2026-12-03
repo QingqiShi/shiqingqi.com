@@ -160,16 +160,15 @@ function forModel(entries: readonly SegmentEntry[]): ModelMessage[] {
 }
 
 /**
- * Some calls never get a result: a code run that the model starts next to a
- * question to the person ends in the step after the question, which never
- * comes, and a call that the output limit cuts is not run. The model cannot
- * read a history with such a call, so the history drops it.
+ * A call that the output limit cuts is not run and never gets a result. The
+ * model cannot read a history with such a call, so the history drops it. An
+ * answer itself holds a result only of a tool that the provider ran, which a
+ * conversation from before the app stopped using such tools can have.
  */
 function withoutOpenCalls(history: ModelMessage[]): ModelMessage[] {
   const ended = new Set(
     history.flatMap((message) =>
-      (message.role === "assistant" || message.role === "tool") &&
-      typeof message.content !== "string"
+      message.role === "tool"
         ? message.content.flatMap((part) =>
             part.type === "tool-result" ? [part.toolCallId] : [],
           )
@@ -181,7 +180,9 @@ function withoutOpenCalls(history: ModelMessage[]): ModelMessage[] {
       return [message];
     }
     const content = message.content.filter(
-      (part) => !(part.type === "tool-call" && !ended.has(part.toolCallId)),
+      (part) =>
+        part.type !== "tool-result" &&
+        !(part.type === "tool-call" && !ended.has(part.toolCallId)),
     );
     if (content.length === message.content.length) return [message];
     return content.length > 0 ? [{ ...message, content }] : [];

@@ -1,7 +1,4 @@
-import {
-  forwardAnthropicContainerIdFromLastStep,
-  type AnthropicLanguageModelOptions,
-} from "@ai-sdk/anthropic";
+import type { AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import type { SupportedLocale } from "@tuja/i18n/types";
 import { getAnthropicProvider } from "@tuja/server-clients/get-anthropic-provider";
 import {
@@ -39,7 +36,6 @@ import {
   ATTACHMENT,
   MEMBER_LINK,
 } from "./assistant-prompt.ts";
-import { codeWork } from "./code-work.ts";
 import { contextManagement } from "./context-management.ts";
 import { LOAD_SKILL, loadSkill } from "./load-skill.ts";
 import { memoryTool } from "./memory-tool.ts";
@@ -130,7 +126,6 @@ function aiTools(context: TurnContext, skills: readonly TripSkill[]): ToolSet {
       }).map(([name, each]) => [name, wrap(name, each)]),
     ),
     memory: memoryTool(context),
-    [codeWork.toolName]: getAnthropicProvider().tools.codeExecution_20260120(),
   };
 }
 
@@ -450,12 +445,9 @@ async function drive({
         } satisfies AnthropicLanguageModelOptions,
       },
       // Each step's messages are stored before the next step, so that a
-      // turn that stops keeps the steps that it ended. A code run that came
-      // with a call to one of our tools ends in the next step, so that step
-      // must use the same container.
+      // turn that stops keeps the steps that it ended.
       prepareStep: async ({
         stepNumber,
-        steps,
         initialMessages,
         responseMessages,
       }) => {
@@ -463,7 +455,6 @@ async function drive({
         const isLast = stepNumber > 0 && performance.now() > wrapUpAt;
         const prompt = [...initialMessages, ...responseMessages];
         return {
-          ...forwardAnthropicContainerIdFromLastStep({ steps }),
           messages: withCacheBreakpoint(isLast ? [...prompt, WRAP_UP] : prompt),
           ...(isLast && { toolChoice: "none" as const }),
         };
@@ -490,23 +481,6 @@ async function drive({
         if (!compactionIds.has(part.id)) {
           events.push({ type: "text", text: part.text });
         }
-      } else if (part.type === "tool-call" && part.providerExecuted) {
-        events.push({
-          type: "tool",
-          toolCallId: part.toolCallId,
-          tool: part.toolName,
-          state: "start",
-        });
-        if (part.toolName === codeWork.toolName) {
-          events.push({ type: "worked", work: codeWork.of(part.input) });
-        }
-      } else if (part.type === "tool-result" && part.providerExecuted) {
-        events.push({
-          type: "tool",
-          toolCallId: part.toolCallId,
-          tool: part.toolName,
-          state: "end",
-        });
       } else if (part.type === "error") {
         streamError = part.error;
       }
@@ -524,7 +498,6 @@ async function drive({
     if (!isRefused) await store(await result.responseMessages);
     const isUnfinished =
       lastStep.finishReason === "length" ||
-      lastStep.rawFinishReason === "pause_turn" ||
       (lastStep.finishReason === "tool-calls" &&
         !lastStep.toolCalls.some(({ toolName }) => toolName === "ask_person"));
     status = isUnfinished
