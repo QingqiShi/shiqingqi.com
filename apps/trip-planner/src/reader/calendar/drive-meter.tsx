@@ -37,17 +37,31 @@ export function DriveMeter({ minutes }: { minutes: number | undefined }) {
         <CarProfileIcon weight="bold" />
       </Glyph>
       <span css={a11y.srOnly}>{label}</span>
-      <span css={styles.meterTrack} aria-hidden>
-        <span
-          css={[
-            styles.meterFill,
-            styles.meterWidth(Math.min(minutes / FULL_DRIVE_MINUTES, 1)),
-          ]}
-        />
-      </span>
-      <Text as="span" look="caption" tone="muted" numeric css={styles.noWrap}>
-        {minutes === 0 ? none : driveTime}
-      </Text>
+      {minutes === 0 ? (
+        <Text as="span" look="caption" tone="muted">
+          {none}
+        </Text>
+      ) : (
+        <>
+          <span css={styles.meterTrack} aria-hidden>
+            <span
+              css={[
+                styles.meterFill,
+                styles.meterWidth(Math.min(minutes / FULL_DRIVE_MINUTES, 1)),
+              ]}
+            />
+          </span>
+          <Text
+            as="span"
+            look="caption"
+            tone="muted"
+            numeric
+            css={styles.noWrap}
+          >
+            {driveTime}
+          </Text>
+        </>
+      )}
     </span>
   );
 }

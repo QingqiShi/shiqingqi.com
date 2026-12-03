@@ -56,6 +56,10 @@ export function DayPeople({ people }: { people: DayPresence[] }) {
 }
 
 const styles = stylex.create({
-  faces: { display: "inline-flex", paddingInlineStart: space._0 },
+  faces: {
+    display: "inline-flex",
+    flexWrap: "wrap",
+    paddingInlineStart: space._0,
+  },
   face: { marginInlineStart: `calc(-1 * ${space._0})` },
 });

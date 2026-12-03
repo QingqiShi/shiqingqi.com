@@ -182,13 +182,16 @@ export function MonthGrid(props: CalendarProps) {
   );
 }
 
+// Less padding keeps the text of a day about as wide as it is on a wider grid.
+const TIGHT = "@container (width < 54rem)";
+
 const styles = stylex.create({
   weekdays: {
     display: "grid",
     gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
     columnGap: rhythm.tight,
   },
-  weekday: { paddingInline: space._3 },
+  weekday: { paddingInline: { default: space._3, [TIGHT]: space._1 } },
   // Two tracks for each day, so that a band can start and end at midday.
   week: {
     display: "grid",
@@ -203,7 +206,7 @@ const styles = stylex.create({
   offDay: {
     minHeight: space._12,
     paddingBlock: space._2,
-    paddingInline: space._3,
+    paddingInline: { default: space._3, [TIGHT]: space._1 },
     color: color.border,
   },
   cell: {
@@ -213,7 +216,7 @@ const styles = stylex.create({
     minWidth: 0,
     minHeight: space._12,
     paddingBlock: space._2,
-    paddingInline: space._3,
+    paddingInline: { default: space._3, [TIGHT]: space._1 },
     color: color.foreground,
     textDecoration: "none",
   },
