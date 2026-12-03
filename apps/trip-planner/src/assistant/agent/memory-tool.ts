@@ -7,6 +7,7 @@ import {
   type MemoryScope,
 } from "#src/assistant/store/memories.ts";
 import { asViewer, type Transaction } from "#src/trips/as-viewer.ts";
+import { ToolCallError } from "./agent-tool.ts";
 import { clampText } from "./plain-line.ts";
 import type { TurnContext } from "./turn-trust.ts";
 
@@ -302,7 +303,7 @@ function remembered(
 /**
  * Runs one command of Anthropic's memory tool on the trip's memory and the
  * asker's own memory, in one transaction. The answer is the text for the
- * model; an error is an answer too, so that the model can try again.
+ * model; a command that did not work throws a `ToolCallError`.
  */
 export async function runMemoryCommand(
   context: TurnContext,
@@ -317,9 +318,14 @@ export async function runMemoryCommand(
     for (const event of events) context.emit(event);
     return answer;
   } catch (error) {
-    if (error instanceof MemoryError) return `Error: ${error.message}`;
+    if (error instanceof MemoryError) {
+      throw new ToolCallError(error.message, { cause: error });
+    }
     console.error("Assistant memory failed:", describeError(error));
-    return "Error: the memory could not be read or written. Try again later.";
+    throw new ToolCallError(
+      "The memory could not be read or written. Try again later.",
+      { cause: error },
+    );
   }
 }
 

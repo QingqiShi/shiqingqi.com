@@ -38,16 +38,19 @@ export function agentTool<Schema extends z.ZodType>(definition: {
   };
 }
 
-const MAX_ERROR_CHARS = 300;
+const MAX_ERROR_CHARS = 2000;
 
-/** What the model gets back from a refused or failed call. */
-export interface ToolErrorResult {
-  error: string;
+/** A call that was refused or failed. The model gets the message as the call's error, and the turn goes on. */
+export class ToolCallError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "Error";
+  }
 }
 
 /**
- * Runs a tool and turns every error into a result for the model, so that a
- * refusal or a failed write never stops the turn.
+ * Runs a tool. Every error becomes a `ToolCallError`, whose message is
+ * written for the model and holds nothing of the server's own error.
  */
 export async function callAgentTool(
   tool: AgentTool,
@@ -58,19 +61,18 @@ export async function callAgentTool(
     return await tool.execute(input, call);
   } catch (error) {
     if (error instanceof ToolRefusal) {
-      return { error: error.message } satisfies ToolErrorResult;
+      throw new ToolCallError(error.message, { cause: error });
     }
     if (error instanceof z.ZodError) {
-      return {
-        error: `Invalid input: ${z.prettifyError(error)}`.slice(
-          0,
-          MAX_ERROR_CHARS,
-        ),
-      } satisfies ToolErrorResult;
+      throw new ToolCallError(
+        `Invalid input: ${z.prettifyError(error)}`.slice(0, MAX_ERROR_CHARS),
+        { cause: error },
+      );
     }
     console.error("Assistant tool failed:", describeError(error));
-    return {
-      error: "The call failed on the server. Nothing changed. Try again later.",
-    } satisfies ToolErrorResult;
+    throw new ToolCallError(
+      "The call failed on the server. Nothing changed. Try again later.",
+      { cause: error },
+    );
   }
 }
