@@ -12,31 +12,41 @@ export type RoomSeat = Pick<Seat, "id" | "role" | "name"> & {
   dismissed: boolean;
 };
 
+/** A seat as a replay draws it, with when it was on the team. */
+export type ReplaySeat = RoomSeat & {
+  /** ISO instants. */
+  createdAt: string;
+  dismissedAt: string | null;
+};
+
 /** What a live session page polls for: the session's status, the entries after a position, the team now, and who is at work. */
 export interface LiveRecord {
   status: Meeting["status"];
   record: RecordLine[];
-  seats: RoomSeat[];
+  seats: ReplaySeat[];
   /** Changes whenever an order of the session is proposed, signed, cancelled or filled. */
   orders: string;
   /** Null when the session's runner reports no timeline. */
   activity: LiveActivity | null;
 }
 
-/** Every seat, oldest first, with whether it was let go. */
-export async function loadRoomSeats(db: FundDb): Promise<RoomSeat[]> {
+/** Every seat, oldest first, with when it joined and when it was let go. */
+export async function loadReplaySeats(db: FundDb): Promise<ReplaySeat[]> {
   const rows = await db
     .select({
       id: seats.id,
       role: seats.role,
       name: seats.name,
+      createdAt: seats.createdAt,
       dismissedAt: seats.dismissedAt,
     })
     .from(seats)
     .orderBy(asc(seats.createdAt), asc(seats.id));
-  return rows.map(({ dismissedAt, ...seat }) => ({
-    ...seat,
-    dismissed: dismissedAt !== null,
+  return rows.map((row) => ({
+    ...row,
+    dismissed: row.dismissedAt !== null,
+    createdAt: row.createdAt.toISOString(),
+    dismissedAt: row.dismissedAt?.toISOString() ?? null,
   }));
 }
 
@@ -72,7 +82,7 @@ export async function loadLiveRecord(
         .where(eq(meetings.id, meetingId))
         .then((rows) => rows.at(0)),
       recordEntriesOf(db, meetingId, after),
-      loadRoomSeats(db),
+      loadReplaySeats(db),
       loadOrdersStamp(db, meetingId),
       loadLiveActivity(db, meetingId),
     ]);

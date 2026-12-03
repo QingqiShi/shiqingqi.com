@@ -55,7 +55,10 @@ export function noteViews(notes: readonly DeskNote[] = []): OrderNoteView[] {
 export type RecordLine = Pick<
   RecordEntry,
   "id" | "position" | "seat" | "kind" | "toSeats" | "toEveryone" | "body"
->;
+> & {
+  /** The ISO instant at which the site stored it. */
+  at: string;
+};
 
 export function recordLine(entry: RecordEntry): RecordLine {
   return {
@@ -66,6 +69,7 @@ export function recordLine(entry: RecordEntry): RecordLine {
     toSeats: entry.toSeats,
     toEveryone: entry.toEveryone,
     body: entry.body,
+    at: entry.createdAt.toISOString(),
   };
 }
 

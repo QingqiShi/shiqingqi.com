@@ -11,6 +11,7 @@ const liveRecordSchema = z.object({
       toSeats: z.array(z.string()),
       toEveryone: z.boolean(),
       body: z.string(),
+      at: z.string(),
     }),
   ),
   seats: z.array(
