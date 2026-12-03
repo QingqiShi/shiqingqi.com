@@ -11,6 +11,7 @@ import { meetingLayout, MeetingScene } from "./meeting-scene.tsx";
 import type { MemberLook } from "./member-looks.ts";
 import { MessageFlight, type Point } from "./message-flight.tsx";
 import { officeLayout, OfficeScene } from "./office-scene.tsx";
+import type { Box } from "./over-box.ts";
 import { isLetter, roomMembers, type RoomMember } from "./room-members.ts";
 import type { RoomState } from "./room-of.ts";
 import { ROOM_WIDTH } from "./room-wall.tsx";
@@ -27,16 +28,21 @@ const fadeIn = stylex.keyframes({
 });
 
 const styles = stylex.create({
-  svg: {
-    display: "block",
+  room: {
+    position: "relative",
+    isolation: "isolate",
+    overflow: "hidden",
     inlineSize: "100%",
-    blockSize: "auto",
     maxInlineSize: {
       default: "min(30rem, 42dvh)",
       [BESIDE]: "30rem",
     },
     marginInline: "auto",
   },
+  shape: (width: number, height: number) => ({
+    aspectRatio: `${String(width)} / ${String(height)}`,
+  }),
+  layer: { position: "absolute", inset: 0 },
   fadeIn: {
     animationName: {
       default: fadeIn,
@@ -139,6 +145,7 @@ export function SessionRoom({
   );
   const office = officeLayout(members, (height - officeHeight) / 2);
   const meeting = meetingLayout(members, (height - meetingHeight) / 2);
+  const box: Box = { x: 0, y: 0, width: ROOM_WIDTH, height };
   const nowKey = now?.id ?? "";
 
   const atWork = seats.flatMap((seat) => {
@@ -164,28 +171,35 @@ export function SessionRoom({
       : now.toSeats.map((id) => {
           const to = anchors.get(id);
           return to === undefined ? null : (
-            <MessageFlight key={`${now.id}-${id}`} from={from} to={to} />
+            <MessageFlight
+              key={`${now.id}-${id}`}
+              from={from}
+              to={to}
+              room={box}
+            />
           );
         });
   };
   const layers = shown.leaving === null ? [scene] : [shown.leaving, scene];
 
   return (
-    <svg
-      viewBox={`0 0 ${String(ROOM_WIDTH)} ${String(height)}`}
+    <div
       role="img"
       aria-label={label}
-      css={styles.svg}
+      css={[styles.room, styles.shape(ROOM_WIDTH, height)]}
     >
       {layers.map((layer) => (
-        <g
+        <div
           key={layer}
-          css={layer === scene && shown.leaving !== null && styles.fadeIn}
+          css={[
+            styles.layer,
+            layer === scene && shown.leaving !== null && styles.fadeIn,
+          ]}
         >
           {layer === "meeting" ? (
             <MeetingScene
               layout={meeting}
-              height={height}
+              room={box}
               board={meetingText}
               nowKey={nowKey}
               flights={layer === scene ? flights : noFlights}
@@ -193,14 +207,14 @@ export function SessionRoom({
           ) : (
             <OfficeScene
               layout={office}
-              height={height}
+              room={box}
               board={apartText}
               nowKey={nowKey}
               flights={layer === scene ? flights : noFlights}
             />
           )}
-        </g>
+        </div>
       ))}
-    </svg>
+    </div>
   );
 }

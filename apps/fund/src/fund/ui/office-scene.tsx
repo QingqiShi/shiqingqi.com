@@ -6,8 +6,13 @@ import {
   HEAD_Y,
   MemberCaption,
   MemberFigure,
+  MemberMarks,
 } from "./member-figure.tsx";
 import type { Point } from "./message-flight.tsx";
+import { overBox, type Box } from "./over-box.ts";
+import { PixelArt } from "./pixel-art.tsx";
+import type { PixelRect } from "./pixel-rects.ts";
+import { RoomDrawing } from "./room-drawing.tsx";
 import type { RoomMember } from "./room-members.ts";
 import { roomPaint } from "./room-paint.stylex.ts";
 import { ROOM_WIDTH, RoomWall } from "./room-wall.tsx";
@@ -21,6 +26,17 @@ const LEGS = 18;
 /** From the legs to the baseline of the name. */
 const NAME_GAP = 12;
 const GAP = 8;
+
+const DESK_TOP = -8;
+const LAPTOP_X = 9;
+/** The light on the back of an open laptop, from the middle of its desk. */
+const LIGHT: PixelRect = {
+  x: LAPTOP_X + 9,
+  y: DESK_TOP - 8,
+  width: 4,
+  height: 4,
+  fill: "#5FD38A",
+};
 
 interface Desk {
   member: RoomMember;
@@ -100,8 +116,8 @@ const styles = stylex.create({
 });
 
 function DeskFront({ laptop }: { laptop: RoomMember["laptop"] }) {
-  const top = -8;
-  const lx = 9;
+  const top = DESK_TOP;
+  const lx = LAPTOP_X;
   return (
     <g aria-hidden css={styles.crisp}>
       <rect x={-34} y={top} width={68} height={5} css={roomPaint.deskTop} />
@@ -175,16 +191,7 @@ function DeskFront({ laptop }: { laptop: RoomMember["laptop"] }) {
             height={2}
             css={roomPaint.lidEdge}
           />
-          {laptop === "lit" ? (
-            <rect
-              x={lx + 9}
-              y={top - 8}
-              width={4}
-              height={4}
-              fill="#5FD38A"
-              css={styles.glow}
-            />
-          ) : (
+          {laptop === "lit" ? null : (
             <rect
               x={lx + 9}
               y={top - 8}
@@ -208,13 +215,13 @@ function DeskFront({ laptop }: { laptop: RoomMember["laptop"] }) {
  */
 export function OfficeScene({
   layout,
-  height,
+  room,
   board,
   nowKey,
   flights,
 }: {
   layout: OfficeLayout;
-  height: number;
+  room: Box;
   board: string;
   nowKey: string;
   flights: (anchors: ReadonlyMap<string, Point>) => ReactNode;
@@ -226,29 +233,58 @@ export function OfficeScene({
       { x: desk.x + SIT_X * scale, y: desk.y + HEAD_Y * scale },
     ]),
   );
+  const stand = ({ member, x, y }: Desk) => ({
+    member,
+    x: x + SIT_X * scale,
+    y,
+    scale,
+    room,
+  });
   return (
     <>
-      <RoomWall kind="office" height={height} board={board} />
-      {desks.map(({ member, x, y }) => (
-        <g key={member.id}>
-          <g
-            transform={`translate(${String(x)} ${String(y)}) scale(${String(scale)})`}
-          >
-            <MemberFigure
+      <RoomDrawing room={room}>
+        <RoomWall kind="office" height={room.height} board={board} />
+      </RoomDrawing>
+      {desks.map((desk) => (
+        <MemberFigure key={desk.member.id} {...stand(desk)} nowKey={nowKey} />
+      ))}
+      <RoomDrawing room={room}>
+        {desks.map(({ member, x, y }) => (
+          <g key={member.id}>
+            <g
+              transform={`translate(${String(x)} ${String(y)}) scale(${String(scale)})`}
+            >
+              <DeskFront laptop={member.laptop} />
+            </g>
+            <MemberCaption
               member={member}
-              x={SIT_X}
-              side="right"
-              nowKey={nowKey}
-              front={<DeskFront laptop={member.laptop} />}
+              x={x}
+              y={y + LEGS * scale + NAME_GAP}
+              maxWidth={column - 8}
             />
           </g>
-          <MemberCaption
-            member={member}
-            x={x}
-            y={y + LEGS * scale + NAME_GAP}
-            maxWidth={column - 8}
-          />
-        </g>
+        ))}
+      </RoomDrawing>
+      {desks.map(({ member, x, y }) =>
+        member.laptop === "lit" ? (
+          <div
+            key={member.id}
+            css={overBox(
+              {
+                x: x + LIGHT.x * scale,
+                y: y + LIGHT.y * scale,
+                width: LIGHT.width * scale,
+                height: LIGHT.height * scale,
+              },
+              room,
+            )}
+          >
+            <PixelArt rects={[LIGHT]} box={LIGHT} isCrisp css={styles.glow} />
+          </div>
+        ) : null,
+      )}
+      {desks.map((desk) => (
+        <MemberMarks key={desk.member.id} {...stand(desk)} />
       ))}
       {flights(anchors)}
     </>

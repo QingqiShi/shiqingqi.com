@@ -1,6 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { motionConstants } from "@tuja/ui/primitives/motion.stylex";
 import type { Hat, MemberLook, Tint } from "./member-looks.ts";
+import { overBox, type Box } from "./over-box.ts";
+import { PixelArt } from "./pixel-art.tsx";
 import { PixelGroup } from "./pixel-group.tsx";
 import { pixelRects, type PixelRect } from "./pixel-rects.ts";
 
@@ -213,30 +215,39 @@ export function memberHeight(look: MemberLook): number {
   return BODY.length + rows.length - overlap;
 }
 
-const EYE_SHIFTS: Partial<Record<MemberPose, string>> = {
-  think: "translate(.5 -.55)",
-  book: "translate(0 .55)",
-  code: "translate(.35 .3)",
-  data: "translate(.35 .3)",
-  search: "translate(-.3 .2)",
-  hand: "translate(.3 -.3)",
+/** The body in sprite cells; a hat, headphones and a raised arm reach past it. */
+export const BODY_BOX: Box = {
+  x: 0,
+  y: BODY_TOP,
+  width: BODY[0].length,
+  height: BODY.length,
 };
 
-/** Squash and stretch about the feet, in Buddy's manner: up, then wide and tall. */
+/** Where the eyes look, in cells. */
+const EYE_SHIFTS: Partial<Record<MemberPose, readonly [number, number]>> = {
+  think: [0.5, -0.55],
+  book: [0, 0.55],
+  code: [0.35, 0.3],
+  data: [0.35, 0.3],
+  search: [-0.3, 0.2],
+  hand: [0.3, -0.3],
+};
+
+/** Squash and stretch about the feet, in Buddy's manner: up, then wide and tall. A cell is 6.25% of the width and 8.333% of the height. */
 const breathe = stylex.keyframes({
-  "0%": { transform: "translateY(0px) rotate(0deg) scale(1.03,0.968)" },
-  "100%": { transform: "translateY(0px) rotate(0deg) scale(0.978,1.034)" },
+  "0%": { transform: "translateY(0%) rotate(0deg) scale(1.03,0.968)" },
+  "100%": { transform: "translateY(0%) rotate(0deg) scale(0.978,1.034)" },
 });
 const typing = stylex.keyframes({
-  "0%": { transform: "translateY(0px) rotate(0deg) scale(1.035,0.962)" },
-  "100%": { transform: "translateY(-0.4px) rotate(0deg) scale(0.982,1.03)" },
+  "0%": { transform: "translateY(0%) rotate(0deg) scale(1.035,0.962)" },
+  "100%": { transform: "translateY(-3.333%) rotate(0deg) scale(0.982,1.03)" },
 });
 const perk = stylex.keyframes({
-  "0%, 80%, 100%": { transform: "translateY(0px) rotate(0deg) scale(1,1)" },
-  "84%": { transform: "translateY(0px) rotate(0deg) scale(1.08,0.9)" },
-  "89%": { transform: "translateY(-1.5px) rotate(0deg) scale(0.94,1.08)" },
-  "93%": { transform: "translateY(0px) rotate(0deg) scale(1.07,0.92)" },
-  "96.5%": { transform: "translateY(0px) rotate(0deg) scale(0.985,1.025)" },
+  "0%, 80%, 100%": { transform: "translateY(0%) rotate(0deg) scale(1,1)" },
+  "84%": { transform: "translateY(0%) rotate(0deg) scale(1.08,0.9)" },
+  "89%": { transform: "translateY(-12.5%) rotate(0deg) scale(0.94,1.08)" },
+  "93%": { transform: "translateY(0%) rotate(0deg) scale(1.07,0.92)" },
+  "96.5%": { transform: "translateY(0%) rotate(0deg) scale(0.985,1.025)" },
 });
 const ponder = stylex.keyframes({
   "0%, 100%": { transform: "rotate(0deg)" },
@@ -244,27 +255,27 @@ const ponder = stylex.keyframes({
   "66%, 84%": { transform: "rotate(3.5deg)" },
 });
 const read = stylex.keyframes({
-  "0%, 100%": { transform: "rotate(0deg) translateY(0px)" },
-  "35%, 62%": { transform: "rotate(3deg) translateY(0.25px)" },
+  "0%, 100%": { transform: "rotate(0deg) translateY(0%)" },
+  "35%, 62%": { transform: "rotate(3deg) translateY(2.083%)" },
 });
 const pickMe = stylex.keyframes({
-  "0%, 100%": { transform: "translateY(0px) rotate(0deg) scale(1,1)" },
-  "14%": { transform: "translateY(0px) rotate(0deg) scale(1.08,0.9)" },
-  "32%": { transform: "translateY(-1.7px) rotate(0deg) scale(0.94,1.07)" },
-  "50%": { transform: "translateY(0px) rotate(0deg) scale(1.07,0.92)" },
-  "64%": { transform: "translateY(0px) rotate(0deg) scale(0.99,1.012)" },
+  "0%, 100%": { transform: "translateY(0%) rotate(0deg) scale(1,1)" },
+  "14%": { transform: "translateY(0%) rotate(0deg) scale(1.08,0.9)" },
+  "32%": { transform: "translateY(-14.167%) rotate(0deg) scale(0.94,1.07)" },
+  "50%": { transform: "translateY(0%) rotate(0deg) scale(1.07,0.92)" },
+  "64%": { transform: "translateY(0%) rotate(0deg) scale(0.99,1.012)" },
 });
 const hop = stylex.keyframes({
-  "0%": { transform: "translateY(0px) rotate(0deg) scale(1,1)" },
-  "10%": { transform: "translateY(0px) rotate(0deg) scale(1.13,0.83)" },
-  "19%": { transform: "translateY(-1.6px) rotate(0deg) scale(0.9,1.14)" },
-  "37%": { transform: "translateY(-4.2px) rotate(0deg) scale(1.02,0.98)" },
-  "53%": { transform: "translateY(-1.2px) rotate(0deg) scale(0.93,1.1)" },
-  "58%": { transform: "translateY(0px) rotate(0deg) scale(1.16,0.81)" },
-  "70%": { transform: "translateY(-1px) rotate(0deg) scale(0.97,1.04)" },
-  "80%": { transform: "translateY(0px) rotate(0deg) scale(1.07,0.93)" },
-  "90%": { transform: "translateY(0px) rotate(0deg) scale(0.985,1.02)" },
-  "100%": { transform: "translateY(0px) rotate(0deg) scale(1,1)" },
+  "0%": { transform: "translateY(0%) rotate(0deg) scale(1,1)" },
+  "10%": { transform: "translateY(0%) rotate(0deg) scale(1.13,0.83)" },
+  "19%": { transform: "translateY(-13.333%) rotate(0deg) scale(0.9,1.14)" },
+  "37%": { transform: "translateY(-35%) rotate(0deg) scale(1.02,0.98)" },
+  "53%": { transform: "translateY(-10%) rotate(0deg) scale(0.93,1.1)" },
+  "58%": { transform: "translateY(0%) rotate(0deg) scale(1.16,0.81)" },
+  "70%": { transform: "translateY(-8.333%) rotate(0deg) scale(0.97,1.04)" },
+  "80%": { transform: "translateY(0%) rotate(0deg) scale(1.07,0.93)" },
+  "90%": { transform: "translateY(0%) rotate(0deg) scale(0.985,1.02)" },
+  "100%": { transform: "translateY(0%) rotate(0deg) scale(1,1)" },
 });
 const wave = stylex.keyframes({
   "0%": { transform: "rotate(-16deg)" },
@@ -279,20 +290,21 @@ const blink = stylex.keyframes({
   "29%, 68%, 74%": { transform: "scaleY(0.1)" },
 });
 const look = stylex.keyframes({
-  "0%, 22%, 48%, 74%, 100%": { transform: "translate(0px, 0px)" },
-  "25%, 44%": { transform: "translate(-0.55px, 0px)" },
-  "77%, 90%": { transform: "translate(0.55px, 0.25px)" },
+  "0%, 22%, 48%, 74%, 100%": { transform: "translate(0%, 0%)" },
+  "25%, 44%": { transform: "translate(-3.438%, 0%)" },
+  "77%, 90%": { transform: "translate(3.438%, 2.083%)" },
 });
 const scan = stylex.keyframes({
-  "0%, 100%": { transform: "translate(-0.45px, 0.1px)" },
-  "50%": { transform: "translate(0.45px, 0.1px)" },
+  "0%, 100%": { transform: "translate(-2.812%, 0.833%)" },
+  "50%": { transform: "translate(2.812%, 0.833%)" },
 });
 
 const styles = stylex.create({
-  feet: { transformOrigin: "8px 0px" },
-  hatBase: { transformOrigin: "8px -12px" },
-  shoulder: { transformOrigin: "15.5px -6.5px" },
-  eyes: { transformBox: "fill-box", transformOrigin: "center" },
+  part: { position: "absolute", inset: 0 },
+  feet: { transformOrigin: "50% 100%" },
+  hatBase: { transformOrigin: "50% 0%" },
+  shoulder: { transformOrigin: "96.875% 45.833%" },
+  eyes: { transformOrigin: "50% 41.667%" },
   breathe: {
     animationName: {
       default: breathe,
@@ -479,11 +491,22 @@ const GAZES: Partial<Record<MemberPose, stylex.StyleXStyles>> = {
   book: styles.scan,
 };
 
+/** A member at rest, as the parts of an SVG, with its feet at (8, 0) in sprite cells. */
+export function MemberPortrait({ look: { tint, hat } }: { look: MemberLook }) {
+  return (
+    <>
+      <PixelGroup rects={BODIES[tint]} />
+      <PixelGroup rects={EYES} />
+      <PixelGroup rects={HAT_RECTS[hat]} />
+    </>
+  );
+}
+
 /**
- * One member of the team as Buddy's body in its own tint and hat, with its
- * feet at (8, 0) in sprite cells. It breathes, blinks and moves as its pose
- * says; `hop` makes it jump once, when it acts (`now`) or a message reaches
- * it (`later`), and a new `hopKey` makes it jump again.
+ * One member of the team as Buddy's body in its own tint and hat, which fills
+ * a positioned parent of the shape of `BODY_BOX`. It breathes, blinks and
+ * moves as its pose says; `hop` makes it jump once, when it acts (`now`) or a
+ * message reaches it (`later`), and a new `hopKey` makes it jump again.
  */
 export function MemberSprite({
   look: { tint, hat },
@@ -503,41 +526,61 @@ export function MemberSprite({
     memberPose === "code" || memberPose === "hand"
       ? styles.swayFast
       : styles.sway;
+  const [eyesX, eyesY] = EYE_SHIFTS[memberPose] ?? [0, 0];
   return (
-    <g
+    <div
       key={jump === null ? "still" : hopKey}
       css={[
+        styles.part,
         styles.feet,
         jump !== null && styles.hop,
         jump === "later" && styles.hopLater,
       ]}
     >
-      <g css={[styles.feet, MOVES[memberPose], styles.delay(phase)]}>
-        <g css={[styles.feet, BREATHS[memberPose], styles.delay(phase)]}>
-          <PixelGroup rects={BODIES[tint]} />
+      <div
+        css={[styles.part, styles.feet, MOVES[memberPose], styles.delay(phase)]}
+      >
+        <div
+          css={[
+            styles.part,
+            styles.feet,
+            BREATHS[memberPose],
+            styles.delay(phase),
+          ]}
+        >
+          <PixelArt rects={BODIES[tint]} box={BODY_BOX} />
           {memberPose === "hand" ? (
-            <g css={[styles.shoulder, styles.wave, styles.delay(phase)]}>
-              <PixelGroup rects={ARMS[tint]} />
-            </g>
+            <PixelArt
+              rects={ARMS[tint]}
+              box={BODY_BOX}
+              css={[styles.shoulder, styles.wave, styles.delay(phase)]}
+            />
           ) : null}
-          <g transform={EYE_SHIFTS[memberPose]}>
-            <g css={[GAZES[memberPose], styles.delay(phase)]}>
-              <g css={[styles.eyes, styles.blink, styles.delay(phase * 2.3)]}>
-                <PixelGroup rects={EYES} />
-              </g>
-            </g>
-          </g>
-          <g
+          <div
+            css={overBox(
+              { ...BODY_BOX, x: eyesX, y: BODY_TOP + eyesY },
+              BODY_BOX,
+            )}
+          >
+            <div css={[styles.part, GAZES[memberPose], styles.delay(phase)]}>
+              <PixelArt
+                rects={EYES}
+                box={BODY_BOX}
+                css={[styles.eyes, styles.blink, styles.delay(phase * 2.3)]}
+              />
+            </div>
+          </div>
+          <PixelArt
+            rects={HAT_RECTS[hat]}
+            box={BODY_BOX}
             css={[
               styles.hatBase,
               HATS[hat].sway && swayStyle,
               styles.delay(phase),
             ]}
-          >
-            <PixelGroup rects={HAT_RECTS[hat]} />
-          </g>
-        </g>
-      </g>
-    </g>
+          />
+        </div>
+      </div>
+    </div>
   );
 }
