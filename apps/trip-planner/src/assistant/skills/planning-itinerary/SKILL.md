@@ -61,7 +61,7 @@ description: Use when the person asks to plan, fill, reorder, pace or rebalance 
 ## 下雨和备选
 
 - 室外为主的日子，给一个雨天备选：用 `time: "backup"` 的 moment，或者在 `places` 里加 `tier: "backup"` 的地方。
-- 天气预报只在临近时才有用，不要编天气；需要时提醒对方出发前几天再看。
+- 天气预报只在临近时才有用，不要编天气，也不要手写 `weather`。给每天写上 `coords`（当天所在的城镇；换城市的日子写当晚住的地方），应用会在出发前半个月左右自动显示那里的实时天气。
 
 ## 放进行程的写法
 
