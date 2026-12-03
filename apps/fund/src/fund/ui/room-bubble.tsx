@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { motionConstants } from "@tuja/ui/primitives/motion.stylex";
-import { PixelGroup } from "./pixel-group.tsx";
+import type { Box } from "./over-box.ts";
+import { PixelArt } from "./pixel-art.tsx";
 import { gridRects, type PixelRect } from "./pixel-rects.ts";
 
 /** What a bubble holds: a tool's icon, three dots for thinking, lines of speech, or one dot for any other tool. */
@@ -36,8 +37,14 @@ const ICONS: Record<
   speak: ["kkkkkkk", ".......", "kkkkk..", ".......", "kkk...."],
 };
 
-export const BUBBLE_WIDTH = 24;
+const BUBBLE_WIDTH = 24;
 export const BUBBLE_HEIGHT = 22;
+export const BUBBLE_BOX: Box = {
+  x: 0,
+  y: 0,
+  width: BUBBLE_WIDTH,
+  height: BUBBLE_HEIGHT,
+};
 
 const rect = (
   x: number,
@@ -65,52 +72,31 @@ function frame(w: number, h: number): PixelRect[] {
   ];
 }
 
-/** A stepped tail at the bottom corner nearest the member. */
-function tail(w: number, h: number, side: "left" | "right"): PixelRect[] {
-  if (side === "right") {
-    const x = 4;
-    return [
-      rect(x + 2, h - 2, 4, 2, BUBBLE_PAPER),
-      rect(x, h, 2, 2, BUBBLE_INK),
-      rect(x + 2, h, 2, 2, BUBBLE_PAPER),
-      rect(x + 4, h, 2, 2, BUBBLE_INK),
-      rect(x, h + 2, 4, 2, BUBBLE_INK),
-    ];
-  }
-  const x = w - 10;
+/** A stepped tail at the bottom left corner, the one nearest the member. */
+function tail(h: number): PixelRect[] {
+  const x = 4;
   return [
-    rect(x, h - 2, 4, 2, BUBBLE_PAPER),
-    rect(x + 4, h, 2, 2, BUBBLE_INK),
-    rect(x + 2, h, 2, 2, BUBBLE_PAPER),
+    rect(x + 2, h - 2, 4, 2, BUBBLE_PAPER),
     rect(x, h, 2, 2, BUBBLE_INK),
-    rect(x + 2, h + 2, 4, 2, BUBBLE_INK),
+    rect(x + 2, h, 2, 2, BUBBLE_PAPER),
+    rect(x + 4, h, 2, 2, BUBBLE_INK),
+    rect(x, h + 2, 4, 2, BUBBLE_INK),
   ];
 }
 
 /** A thought's tail: two small rings that step down to the member. */
-function thoughtTail(
-  w: number,
-  h: number,
-  side: "left" | "right",
-): PixelRect[] {
-  const x = side === "right" ? 4 : w - 8;
-  const second = side === "right" ? x - 4 : x + 5;
+function thoughtTail(h: number): PixelRect[] {
+  const x = 4;
   return [
     rect(x, h + 1, 4, 4, BUBBLE_INK),
     rect(x + 1, h + 2, 2, 2, BUBBLE_PAPER),
-    rect(second, h + 6, 3, 3, BUBBLE_INK),
+    rect(x - 4, h + 6, 3, 3, BUBBLE_INK),
   ];
 }
 
 const FRAME = frame(BUBBLE_WIDTH, BUBBLE_HEIGHT);
-const TAILS = {
-  left: tail(BUBBLE_WIDTH, BUBBLE_HEIGHT, "left"),
-  right: tail(BUBBLE_WIDTH, BUBBLE_HEIGHT, "right"),
-};
-const THOUGHT_TAILS = {
-  left: thoughtTail(BUBBLE_WIDTH, BUBBLE_HEIGHT, "left"),
-  right: thoughtTail(BUBBLE_WIDTH, BUBBLE_HEIGHT, "right"),
-};
+const TAIL = tail(BUBBLE_HEIGHT);
+const THOUGHT_TAIL = thoughtTail(BUBBLE_HEIGHT);
 const iconRects = (rows: readonly string[]) =>
   gridRects(
     rows,
@@ -127,6 +113,23 @@ const ICON_RECTS = {
   book: iconRects(ICONS.book),
   speak: iconRects(ICONS.speak),
 };
+const CURSOR = rect(11, 14, 8, 2, BUBBLE_INK);
+const OTHER = rect(10, 9, 4, 4, BUBBLE_INK);
+const DOTS = [0, 1, 2].map((index) =>
+  rect(5 + index * 5, 10, 3, 3, BUBBLE_INK),
+);
+/** What each bubble holds that does not move. */
+const STILL: Record<BubbleKind, PixelRect[]> = {
+  think: [...FRAME, ...THOUGHT_TAIL],
+  other: [...FRAME, ...TAIL, OTHER],
+  search: [...FRAME, ...TAIL, ...ICON_RECTS.search],
+  data: [...FRAME, ...TAIL, ...ICON_RECTS.data],
+  code: [...FRAME, ...TAIL, ...ICON_RECTS.code],
+  msg: [...FRAME, ...TAIL, ...ICON_RECTS.msg],
+  book: [...FRAME, ...TAIL, ...ICON_RECTS.book],
+  speak: [...FRAME, ...TAIL, ...ICON_RECTS.speak],
+};
+export const HAND_MARK_BOX: Box = { x: -1, y: -1, width: 6, height: 20 };
 const BANG = [
   rect(-1, -1, 6, 12, "#7A4A0C"),
   rect(0, 0, 4, 7, "#F2A93B"),
@@ -135,8 +138,8 @@ const BANG = [
 ];
 
 const float = stylex.keyframes({
-  "0%": { transform: "translateY(0px)" },
-  "100%": { transform: "translateY(-2px)" },
+  "0%": { transform: "translateY(0%)" },
+  "100%": { transform: "translateY(-9.091%)" },
 });
 const dot = stylex.keyframes({
   "0%, 15%": { opacity: 0.18 },
@@ -147,12 +150,12 @@ const cursor = stylex.keyframes({
   "50%, 100%": { opacity: 0 },
 });
 const bang = stylex.keyframes({
-  "0%, 100%": { transform: "translateY(0px)" },
-  "50%": { transform: "translateY(-2px)" },
+  "0%, 100%": { transform: "translateY(0%)" },
+  "50%": { transform: "translateY(-10%)" },
 });
 
 const styles = stylex.create({
-  crisp: { shapeRendering: "crispEdges" },
+  whole: { position: "absolute", inset: 0 },
   float: {
     animationName: {
       default: float,
@@ -196,73 +199,48 @@ const styles = stylex.create({
 });
 
 /**
- * A pixel bubble over a member, its top left corner at (x, y), with its tail
- * towards the member: on its left when the bubble is on the member's right.
+ * A pixel bubble at the right of a member, with its tail towards it. It fills
+ * a positioned parent of the shape of `BUBBLE_BOX`.
  */
 export function RoomBubble({
   kind,
-  x,
-  y,
-  side,
   phase,
 }: {
   kind: BubbleKind;
-  x: number;
-  y: number;
-  side: "left" | "right";
   /** Seconds into its float, so that the bubbles do not bob together. */
   phase: number;
 }) {
   return (
-    <g transform={`translate(${String(x)} ${String(y)})`}>
-      <g css={[styles.float, styles.delay(-phase)]}>
-        <g css={styles.crisp}>
-          <PixelGroup rects={FRAME} />
-          <PixelGroup
-            rects={kind === "think" ? THOUGHT_TAILS[side] : TAILS[side]}
-          />
-          {kind === "think" || kind === "other" ? null : (
-            <PixelGroup rects={ICON_RECTS[kind]} />
-          )}
-          {kind === "code" ? (
-            <rect
-              x={11}
-              y={14}
-              width={8}
-              height={2}
-              fill={BUBBLE_INK}
-              css={styles.cursor}
+    <div css={[styles.whole, styles.float, styles.delay(-phase)]}>
+      <PixelArt rects={STILL[kind]} box={BUBBLE_BOX} isCrisp />
+      {kind === "code" ? (
+        <PixelArt
+          rects={[CURSOR]}
+          box={CURSOR}
+          of={BUBBLE_BOX}
+          isCrisp
+          css={styles.cursor}
+        />
+      ) : null}
+      {kind === "think"
+        ? DOTS.map((dotRect, index) => (
+            <PixelArt
+              key={dotRect.x}
+              rects={[dotRect]}
+              box={dotRect}
+              of={BUBBLE_BOX}
+              isCrisp
+              css={[styles.dot, styles.delay(index * 0.22 - phase)]}
             />
-          ) : null}
-          {kind === "other" ? (
-            <rect x={10} y={9} width={4} height={4} fill={BUBBLE_INK} />
-          ) : null}
-          {kind === "think"
-            ? [0, 1, 2].map((index) => (
-                <rect
-                  key={index}
-                  x={5 + index * 5}
-                  y={10}
-                  width={3}
-                  height={3}
-                  fill={BUBBLE_INK}
-                  css={[styles.dot, styles.delay(index * 0.22 - phase)]}
-                />
-              ))
-            : null}
-        </g>
-      </g>
-    </g>
+          ))
+        : null}
+    </div>
   );
 }
 
-/** The amber "!" over a raised hand, its top left corner at (x, y). */
-export function HandMark({ x, y }: { x: number; y: number }) {
+/** The amber "!" over a raised hand. It fills a positioned parent of the shape of `HAND_MARK_BOX`. */
+export function HandMark() {
   return (
-    <g transform={`translate(${String(x)} ${String(y)})`}>
-      <g css={[styles.crisp, styles.bang]}>
-        <PixelGroup rects={BANG} />
-      </g>
-    </g>
+    <PixelArt rects={BANG} box={HAND_MARK_BOX} isCrisp css={styles.bang} />
   );
 }

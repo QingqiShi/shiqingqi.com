@@ -2,12 +2,13 @@ import * as stylex from "@stylexjs/stylex";
 import { color } from "@tuja/ui/color.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { font } from "@tuja/ui/tokens.stylex";
-import type { ReactNode } from "react";
 import { FitText } from "./fit-text.tsx";
-import { MemberSprite } from "./member-sprite.tsx";
+import { BODY_BOX, MemberSprite } from "./member-sprite.tsx";
+import { overBox, type Box } from "./over-box.ts";
 import {
+  BUBBLE_BOX,
   BUBBLE_HEIGHT,
-  BUBBLE_WIDTH,
+  HAND_MARK_BOX,
   HandMark,
   RoomBubble,
 } from "./room-bubble.tsx";
@@ -34,49 +35,80 @@ const styles = stylex.create({
   },
 });
 
-/**
- * A member with its feet at (x, 0): its sprite, then what stands in front of
- * it (`front`, such as a desk), then its bubble or its raised hand on the
- * side the scene gives.
- */
+/** Where a member stands in the room: its feet, and the size of its sprite. */
+interface Stand {
+  member: RoomMember;
+  x: number;
+  y: number;
+  scale?: number;
+  /** The room that it stands in. */
+  room: Box;
+}
+
+/** A member's sprite with its feet at (x, y). */
 export function MemberFigure({
   member,
   x,
-  side,
+  y,
+  scale = 1,
+  room,
   nowKey,
-  front,
-}: {
-  member: RoomMember;
-  x: number;
-  side: "left" | "right";
-  nowKey: string;
-  front?: ReactNode;
-}) {
+}: Stand & { nowKey: string }) {
+  const cell = CELL * scale;
+  return (
+    <div
+      css={overBox(
+        {
+          x: x - (BODY_BOX.width / 2) * cell,
+          y: y + BODY_BOX.y * cell,
+          width: BODY_BOX.width * cell,
+          height: BODY_BOX.height * cell,
+        },
+        room,
+      )}
+    >
+      <MemberSprite
+        look={member.look}
+        pose={member.pose}
+        phase={member.phase}
+        hop={member.hop}
+        hopKey={nowKey}
+      />
+    </div>
+  );
+}
+
+/** The bubble or the raised hand's mark of the member that stands at (x, y), in front of everything that stands there. */
+export function MemberMarks({ member, x, y, scale = 1, room }: Stand) {
   const bubbleY = -BODY_HEIGHT - 3 - BUBBLE_HEIGHT;
+  const placed = (box: Box) =>
+    overBox(
+      {
+        x: x + box.x * scale,
+        y: y + box.y * scale,
+        width: box.width * scale,
+        height: box.height * scale,
+      },
+      room,
+    );
   return (
     <>
-      <g
-        transform={`translate(${String(x - 8 * CELL)} 0) scale(${String(CELL)})`}
-      >
-        <MemberSprite
-          look={member.look}
-          pose={member.pose}
-          phase={member.phase}
-          hop={member.hop}
-          hopKey={nowKey}
-        />
-      </g>
-      {front}
       {member.bubble === null ? null : (
-        <RoomBubble
-          kind={member.bubble}
-          x={side === "right" ? x + BUBBLE_GAP : x - BUBBLE_GAP - BUBBLE_WIDTH}
-          y={bubbleY}
-          side={side}
-          phase={member.phase}
-        />
+        <div css={placed({ ...BUBBLE_BOX, x: BUBBLE_GAP, y: bubbleY })}>
+          <RoomBubble kind={member.bubble} phase={member.phase} />
+        </div>
       )}
-      {member.hand ? <HandMark x={x + 25} y={bubbleY - 7} /> : null}
+      {member.hand ? (
+        <div
+          css={placed({
+            ...HAND_MARK_BOX,
+            x: 25 + HAND_MARK_BOX.x,
+            y: bubbleY - 7 + HAND_MARK_BOX.y,
+          })}
+        >
+          <HandMark />
+        </div>
+      ) : null}
     </>
   );
 }

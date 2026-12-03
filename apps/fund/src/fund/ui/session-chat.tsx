@@ -19,7 +19,7 @@ import type { RoomSeat } from "../views/load-live-record.ts";
 import type { RecordLine } from "../views/load-meeting.ts";
 import { MarkdownText } from "./markdown-text.tsx";
 import type { MemberLook } from "./member-looks.ts";
-import { MemberSprite } from "./member-sprite.tsx";
+import { MemberPortrait } from "./member-sprite.tsx";
 import { plainText } from "./plain-text.ts";
 import { displayTime } from "./session-label.ts";
 import { useKindName } from "./use-kind-name.ts";
@@ -328,13 +328,7 @@ function ChatEntry({
       <div css={styles.avatar} aria-hidden>
         {grouped ? null : (
           <svg viewBox="-1 -18 18 19" width="100%" height="100%">
-            <MemberSprite
-              look={look}
-              pose="neutral"
-              phase={0}
-              hop={null}
-              hopKey=""
-            />
+            <MemberPortrait look={look} />
           </svg>
         )}
       </div>

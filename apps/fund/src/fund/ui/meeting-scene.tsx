@@ -6,8 +6,11 @@ import {
   HEAD_Y,
   MemberCaption,
   MemberFigure,
+  MemberMarks,
 } from "./member-figure.tsx";
 import type { Point } from "./message-flight.tsx";
+import type { Box } from "./over-box.ts";
+import { RoomDrawing } from "./room-drawing.tsx";
 import type { RoomMember } from "./room-members.ts";
 import { roomPaint } from "./room-paint.stylex.ts";
 import { RoomWall } from "./room-wall.tsx";
@@ -190,64 +193,75 @@ function Table({ top }: { top: number }) {
  */
 export function MeetingScene({
   layout,
-  height,
+  room,
   board,
   nowKey,
   flights,
 }: {
   layout: MeetingLayout;
-  height: number;
+  room: Box;
   board: string;
   nowKey: string;
   flights: (anchors: ReadonlyMap<string, Point>) => ReactNode;
 }) {
   const { head, far, near, tableTop, plate } = layout;
+  const front = [...(head === null ? [] : [head]), ...near];
   const anchors = new Map(
-    [...(head === null ? [] : [head]), ...far, ...near].map(
-      ({ member, x, y }): [string, Point] => [member.id, { x, y: y + HEAD_Y }],
-    ),
+    [...front, ...far].map(({ member, x, y }): [string, Point] => [
+      member.id,
+      { x, y: y + HEAD_Y },
+    ]),
   );
-  const figure = ({ member, x, y }: Place) => (
-    <g key={member.id} transform={`translate(0 ${String(y)})`}>
-      <MemberFigure member={member} x={x} side="right" nowKey={nowKey} />
-    </g>
+  const figure = (place: Place) => (
+    <MemberFigure
+      key={place.member.id}
+      {...place}
+      room={room}
+      nowKey={nowKey}
+    />
   );
   return (
     <>
-      <RoomWall kind="meeting" height={height} board={board} />
+      <RoomDrawing room={room}>
+        <RoomWall kind="meeting" height={room.height} board={board} />
+      </RoomDrawing>
       {far.map(figure)}
-      <Table top={tableTop} />
-      {far.map(({ member, x }) => (
-        <g key={member.id}>
-          <rect
-            x={x - plate / 2}
-            y={tableTop + PLATE_TOP}
-            width={plate}
-            height={PLATE_HEIGHT}
-            css={[styles.crisp, styles.plate]}
-          />
+      <RoomDrawing room={room}>
+        <Table top={tableTop} />
+        {far.map(({ member, x }) => (
+          <g key={member.id}>
+            <rect
+              x={x - plate / 2}
+              y={tableTop + PLATE_TOP}
+              width={plate}
+              height={PLATE_HEIGHT}
+              css={[styles.crisp, styles.plate]}
+            />
+            <MemberCaption
+              member={member}
+              x={x}
+              y={tableTop + PLATE_TOP + 13}
+              maxWidth={plate - 6}
+            />
+          </g>
+        ))}
+        {front.map(({ member, x, y }) => (
           <MemberCaption
+            key={member.id}
             member={member}
             x={x}
-            y={tableTop + PLATE_TOP + 13}
-            maxWidth={plate - 6}
+            y={y + NAME_GAP}
+            maxWidth={
+              member === head?.member
+                ? 2 * HEAD_X - 10
+                : (TABLE_RIGHT - TABLE_LEFT) / Math.max(1, near.length) - 6
+            }
           />
-        </g>
-      ))}
-      {head === null ? null : figure(head)}
-      {near.map(figure)}
-      {[...(head === null ? [] : [head]), ...near].map(({ member, x, y }) => (
-        <MemberCaption
-          key={member.id}
-          member={member}
-          x={x}
-          y={y + NAME_GAP}
-          maxWidth={
-            member === head?.member
-              ? 2 * HEAD_X - 10
-              : (TABLE_RIGHT - TABLE_LEFT) / Math.max(1, near.length) - 6
-          }
-        />
+        ))}
+      </RoomDrawing>
+      {front.map(figure)}
+      {[...far, ...front].map((place) => (
+        <MemberMarks key={place.member.id} {...place} room={room} />
       ))}
       {flights(anchors)}
     </>
