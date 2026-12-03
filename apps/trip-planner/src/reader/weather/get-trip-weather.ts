@@ -131,7 +131,9 @@ async function fetchWeather(
     latitude: points.map((p) => String(p.lat)).join(","),
     longitude: points.map((p) => String(p.lon)).join(","),
     daily: "weather_code,temperature_2m_max,temperature_2m_min",
-    timezone: timeZone,
+    // Each place's own day: a trip's one zone would cut a day in a far place
+    // at the wrong hours.
+    timezone: "auto",
     forecast_days: String(FORECAST_DAYS),
   });
 
@@ -163,7 +165,7 @@ async function fetchWeather(
  * trip caches by its places and dates and an edit to them fetches again. A
  * fetch that fails throws, so that the cache keeps only a real forecast.
  */
-const cachedWeather = unstable_cache(fetchWeather, ["trip-weather-v4"], {
+const cachedWeather = unstable_cache(fetchWeather, ["trip-weather-v5"], {
   revalidate: REVALIDATE_SECONDS,
 });
 
