@@ -2,7 +2,6 @@ import { ApiError } from "@tuja/auth-ui/api-error";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { codeWork } from "#src/assistant/agent/code-work.ts";
 import {
   assistantApi,
   MAX_MESSAGE_CHARS,
@@ -84,19 +83,11 @@ function withLine(turn: LiveTurn, line: StreamLine): LiveTurn {
       items.push({ type: "tool", key, tool: line.tool, running: true });
       return { ...turn, items };
     }
-    case "worked": {
-      const at = items.findIndex((item) => item.type === "worked");
-      const shown = items.at(at);
-      if (at !== -1 && shown?.type === "worked") {
-        items[at] = {
-          ...shown,
-          work: codeWork.stronger(shown.work, line.work),
-        };
-      } else {
-        items.push({ type: "worked", key: "live:worked", work: line.work });
+    case "worked":
+      if (!items.some((item) => item.type === "worked")) {
+        items.push({ type: "worked", key: "live:worked" });
       }
       return { ...turn, items };
-    }
     case "research":
       return { ...turn, links: [...turn.links, ...line.urls] };
     case "attachments":

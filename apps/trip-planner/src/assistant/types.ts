@@ -1,4 +1,3 @@
-import type { CodeWork } from "./agent/code-work.ts";
 import type { CardAction } from "./agent/research/research-cards.ts";
 import type { ResearchCard } from "./agent/research/research-list.ts";
 import type { CreatedTrip } from "./agent/trip-view.ts";
@@ -99,8 +98,8 @@ export type TranscriptItem =
       /** The start of the text that was written, on one line. */
       text?: string;
     }
-  /** The one quiet line of a turn in which the assistant read a skill or ran code. */
-  | { type: "worked"; key: string; work: CodeWork }
+  /** The one quiet line of a turn in which the assistant read a skill. */
+  | { type: "worked"; key: string }
   /** Cards of research items, with what the person did with each. */
   | { type: "cards"; key: string; changeId: string; cards: CardView[] }
   /** The trip that the assistant made in this conversation, as it was then. */

@@ -335,9 +335,7 @@ function Item({
     case "worked":
       return (
         <Text as="p" look="caption" tone="muted">
-          {item.work === "skill"
-            ? t({ en: "Checked a guide", zh: "查了技能说明" })
-            : t({ en: "Worked it out", zh: "算了一下" })}
+          {t({ en: "Checked a guide", zh: "查了技能说明" })}
         </Text>
       );
     case "trip":
