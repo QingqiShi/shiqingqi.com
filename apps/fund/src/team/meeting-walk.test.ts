@@ -19,7 +19,11 @@ import { SessionFailure } from "./with-retries.ts";
 
 freshTeamEachTest();
 
-const SETTLES_WITHIN_MS = 3_000;
+/**
+ * Ten times the turns of the longest day. After it no seat answers, so turns that
+ * cause turns without end are stuck too.
+ */
+const MOST_TURNS = 1_500;
 const LINES_OF_THE_DAY = 4;
 const SEEDS = Array.from({ length: 200 }, (_, seed) => seed);
 
@@ -32,6 +36,25 @@ const OF_OTHERS = [
   signOffRequest([]).split("\n\n")[0],
   signOffResult([]).split("\n\n")[0],
 ];
+
+const nextLoop = () =>
+  new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
+
+/**
+ * Comes back when `over` is true or when nothing is left that could go on: no
+ * seat waits for the event loop, and no file is being written. It looks at what
+ * is left, not at the time, so a slow machine does not change what it finds.
+ */
+async function overOrStuck(over: () => boolean) {
+  const canGoOn = () =>
+    process
+      .getActiveResourcesInfo()
+      .some((kind) => kind === "Immediate" || kind.includes("Req"));
+  do await nextLoop();
+  while (!over() && canGoOn());
+}
 
 /** Numbers of [0, 1), the same for a seed on every run. */
 function numbersOf(seed: number): () => number {
@@ -59,11 +82,14 @@ async function walk(seed: number) {
   const chairPrompts: { prompt: string; at: number }[] = [];
   const endedByChair = new Set<number>();
   let floors = 0;
+  let turns = 0;
   let words = 0;
+  const hangs = () =>
+    new Error(`The day hangs.\n${trace.slice(-40).join("\n")}`);
   const say = (seat: string) => `[words-${seat}-${String((words += 1))}]`;
   const pass = async () => {
     for (let n = below(random() < 0.2 ? 60 : 4); n > 0; n -= 1) {
-      await new Promise((resolve) => setImmediate(resolve));
+      await nextLoop();
     }
   };
   const colleague = (but: string) => {
@@ -123,6 +149,8 @@ async function walk(seed: number) {
       chairPrompts.push({ prompt: call.prompt, at: platform.entries.length });
     }
     trace.push(`== ${id}: ${call.prompt.replaceAll("\n\n", " | ")}`);
+    turns += 1;
+    if (turns > MOST_TURNS) await new Promise(() => {});
     const fails = failing.get(id) ?? 0;
     if (fails > 0) {
       failing.set(id, fails - 1);
@@ -173,19 +201,18 @@ async function walk(seed: number) {
       await team.settle();
     }
   };
-  let timer: NodeJS.Timeout | undefined;
+  let settled = false;
   await Promise.race([
-    day(),
-    new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        reject(new Error(`The day hangs.\n${trace.slice(-40).join("\n")}`));
-      }, SETTLES_WITHIN_MS);
+    day().finally(() => {
+      settled = true;
+    }),
+    overOrStuck(() => settled).then(() => {
+      if (!settled) throw hangs();
     }),
   ]).catch((error: unknown) => {
     void team.stop(new Error("the walk failed"));
     throw error;
   });
-  clearTimeout(timer);
   return { team, answers, chairPrompts, endedByChair, floors };
 }
 
