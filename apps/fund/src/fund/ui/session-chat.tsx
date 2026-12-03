@@ -67,7 +67,9 @@ const styles = stylex.create({
     paddingBlock: space._2,
     paddingInline: space._3,
   },
-  event: { textAlign: "center" },
+  // Safari 27 gives an inline-level button the height of its whole text when
+  // `lines` clamps that text, so the button must be a flex item.
+  event: { display: "flex", justifyContent: "center", textAlign: "center" },
   eventButton: { maxInlineSize: "100%" },
   fresh: {
     transformOrigin: "0 0",

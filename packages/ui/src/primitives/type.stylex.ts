@@ -164,7 +164,10 @@ export const typeRole = stylex.create({
  * - `lines(n)` — at most `n` lines, the last one ending in "…". A word too
  *   long for a line breaks, so the text never widens its box. `Text` takes
  *   it as `lines`; compose it yourself on text inside another component's
- *   slot, such as the detail line of a `ListRow`.
+ *   slot, such as the detail line of a `ListRow`. Never put it in a button
+ *   that is inline-level (a button's default): Safari 27 gives that button
+ *   the height of the whole text. Make the button a flex or grid item, or
+ *   give it a block display.
  */
 export const typeModifier = stylex.create({
   numeric: {
