@@ -81,7 +81,7 @@ function Summary({ trip, stays }: Pick<CalendarProps, "trip" | "stays">) {
 }
 
 /**
- * Every day of the trip at once: a month grid where the calendar is 54rem
+ * Every day of the trip at once: a month grid where the calendar is 44rem
  * wide or wider, and a list of the days where it is narrower. Each day is a way
  * into that day.
  */
@@ -101,9 +101,8 @@ export function TripCalendar(props: Omit<CalendarProps, "stays">) {
 }
 
 // `show.wide` measures the split view, which is wider than the calendar by
-// the sidebar, and seven days side by side need more than its 44rem. So the
-// calendar measures itself.
-const NARROW = "@container (width < 54rem)";
+// the sidebar. So the calendar measures itself.
+const NARROW = "@container (width < 44rem)";
 
 const styles = stylex.create({
   root: { containerType: "inline-size" },
