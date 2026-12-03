@@ -92,7 +92,7 @@ async function write(
     const entries = await asViewer(db, userId, (tx) =>
       segmentMessages.read(tx, segment.id),
     );
-    const conversation = said(entries);
+    const conversation = said(segmentMessages.withoutRefusedTurns(entries));
     if (conversation === "") return;
     const deadline = AbortSignal.timeout(SUMMARY_DEADLINE_MS);
     use.rounds = 1;

@@ -40,7 +40,9 @@ export type SegmentEvent =
       path: string;
       action: "changed" | "deleted";
       text: string;
-    };
+    }
+  /** The model refused the turn that ends here. */
+  | { type: "refused_turn"; text: string };
 
 export type SegmentEntry =
   | {
@@ -109,7 +111,8 @@ function isSegmentEvent(value: unknown): value is SegmentEvent {
     "type" in value &&
     (value.type === "change" ||
       value.type === "card" ||
-      value.type === "memory") &&
+      value.type === "memory" ||
+      value.type === "refused_turn") &&
     "text" in value &&
     typeof value.text === "string"
   );
@@ -141,12 +144,32 @@ async function read(
 }
 
 /**
+ * The entries without the turns that the model refused: a history that holds
+ * such a turn is refused again. What the person did meanwhile stays.
+ */
+function withoutRefusedTurns(entries: readonly SegmentEntry[]): SegmentEntry[] {
+  const kept: SegmentEntry[] = [];
+  for (const entry of entries) {
+    if (entry.kind === "event" && entry.event.type === "refused_turn") {
+      const start = kept.findLastIndex(
+        (each) => each.kind === "model" && each.message.role === "user",
+      );
+      const turn = kept.splice(start);
+      kept.push(...turn.filter((each) => each.kind === "event"));
+    }
+    kept.push(entry);
+  }
+  return kept;
+}
+
+/**
  * The history that the model reads. The API takes a system message only
  * between a person's message and an answer, so the app's words wait for that
  * place: an event for the next message, and the app's message of a turn that
  * stopped before its answer for the one of the next turn.
  */
-function forModel(entries: readonly SegmentEntry[]): ModelMessage[] {
+function forModel(segment: readonly SegmentEntry[]): ModelMessage[] {
+  const entries = withoutRefusedTurns(segment);
   const models = entries.filter((entry) => entry.kind === "model");
   const beforeAppMessages = new Set(
     models.filter(
@@ -341,6 +364,7 @@ export const segmentMessages = {
   modelEntry,
   eventEntry,
   read,
+  withoutRefusedTurns,
   forModel,
   userMessage,
   isCompaction,

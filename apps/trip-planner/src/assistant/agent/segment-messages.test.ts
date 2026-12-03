@@ -122,3 +122,30 @@ it("reads a conversation from before the app had messages of its own", () => {
     { role: "system", content: "The person added card k1.\nVersion 2." },
   ]);
 });
+
+it("leaves out only the refused turn, and keeps what the person did during it", () => {
+  const history = segmentMessages.forModel([
+    model(1, { role: "user", content: "Dinner at nine?" }),
+    model(2, { role: "assistant", content: "It is at nine." }),
+    model(3, { role: "user", content: "Refused words" }),
+    model(4, { role: "system", content: "From: Ana" }),
+    model(5, { role: "assistant", content: "Let me look." }),
+    { ...tapped, seq: 6 },
+    {
+      kind: "event",
+      seq: 7,
+      event: { type: "refused_turn", text: "A message got no answer." },
+    },
+    model(8, { role: "user", content: "And lunch?" }),
+  ]);
+
+  expect(history).toEqual([
+    { role: "user", content: "Dinner at nine?" },
+    { role: "assistant", content: "It is at nine." },
+    { role: "user", content: "And lunch?" },
+    {
+      role: "system",
+      content: "The person added card k1.\nA message got no answer.",
+    },
+  ]);
+});
