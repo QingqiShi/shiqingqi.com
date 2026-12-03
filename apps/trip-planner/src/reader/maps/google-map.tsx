@@ -9,11 +9,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { LatLng } from "./day-map-view.ts";
 import { loadGoogleMaps } from "./load-google-maps.ts";
+import type { LatLng } from "./trip-pin-sources.ts";
 
-const MAX_FIT_ZOOM = 15;
-/** Half of the pin of the day, which is 2rem across. */
+const DEFAULT_MAX_ZOOM = 15;
+/** Half of a pin, which is 2rem across. */
 const HALF_PIN_PX = 16;
 export const GAP_PX = 8;
 /** Google's logo and terms row on the lower edge, which must stay in sight. */
@@ -30,28 +30,29 @@ export const NO_POI_LABELS: google.maps.MapTypeStyle[] = [
   },
 ];
 
+const hasFinePointer = () => window.matchMedia("(pointer: fine)").matches;
+
 /** Fits the map to the points, with a pin on each whole and clear of Google's controls. */
-function fitToPoints(
-  map: google.maps.Map,
-  points: LatLng[],
-  hasZoomControl: boolean,
-) {
+function fitToPoints(map: google.maps.Map, points: LatLng[], maxZoom: number) {
   const bounds = new google.maps.LatLngBounds();
   for (const point of points) bounds.extend(point);
   const edge = HALF_PIN_PX + GAP_PX;
   map.fitBounds(bounds, {
     top: edge,
     left: edge,
-    right: hasZoomControl ? ZOOM_CONTROL_PX + edge : edge,
+    right: hasFinePointer() ? ZOOM_CONTROL_PX + edge : edge,
     bottom: GOOGLE_FOOTER_PX + edge,
   });
   google.maps.event.addListenerOnce(map, "idle", () => {
-    if ((map.getZoom() ?? 0) > MAX_FIT_ZOOM) map.setZoom(MAX_FIT_ZOOM);
+    if ((map.getZoom() ?? 0) > maxZoom) map.setZoom(maxZoom);
   });
 }
 
 interface GoogleMapProps {
   points: LatLng[];
+  /** A new key shows the points again. */
+  pointsKey?: string;
+  maxZoom?: number;
   mapStyles: google.maps.MapTypeStyle[];
   onPress?: () => void;
   children: (map: google.maps.Map) => ReactNode;
@@ -70,6 +71,8 @@ export function GoogleMap(props: GoogleMapProps) {
 function ThemedGoogleMap({
   theme,
   points,
+  pointsKey,
+  maxZoom = DEFAULT_MAX_ZOOM,
   mapStyles,
   onPress,
   children,
@@ -77,13 +80,18 @@ function ThemedGoogleMap({
   const hostRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
 
+  const fittedKeyRef = useRef<string | undefined>(undefined);
+
+  const fit = useEffectEvent((target: google.maps.Map) => {
+    fittedKeyRef.current = pointsKey;
+    fitToPoints(target, points, maxZoom);
+  });
   const createMap = useEffectEvent((element: HTMLElement) => {
-    const hasZoomControl = window.matchMedia("(pointer: fine)").matches;
-    const created = new google.maps.Map(element, {
+    return new google.maps.Map(element, {
       center: { lat: 0, lng: 0 },
       zoom: 2,
       disableDefaultUI: true,
-      zoomControl: hasZoomControl,
+      zoomControl: hasFinePointer(),
       zoomControlOptions: { position: google.maps.ControlPosition.RIGHT_TOP },
       clickableIcons: false,
       gestureHandling: "cooperative",
@@ -91,8 +99,6 @@ function ThemedGoogleMap({
       colorScheme: theme === "dark" ? "DARK" : "LIGHT",
       styles: mapStyles,
     });
-    fitToPoints(created, points, hasZoomControl);
-    return created;
   });
   const pressMap = useEffectEvent(() => onPress?.());
 
@@ -116,6 +122,7 @@ function ThemedGoogleMap({
       created.addListener("click", () => {
         pressMap();
       });
+      fit(created);
       setMap(created);
     })().catch(() => undefined);
     return () => {
@@ -124,6 +131,10 @@ function ThemedGoogleMap({
       element.remove();
     };
   }, []);
+
+  useEffect(() => {
+    if (map && fittedKeyRef.current !== pointsKey) fit(map);
+  }, [map, pointsKey]);
 
   return (
     <>

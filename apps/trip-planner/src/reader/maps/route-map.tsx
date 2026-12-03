@@ -10,7 +10,6 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useOnline } from "#src/trips/save/use-online.ts";
 import type { TravelMode } from "#src/trips/types.ts";
-import type { LatLng } from "./day-map-view.ts";
 import { GoogleMap, NO_POI_LABELS } from "./google-map.tsx";
 import { googleMapsEmbedDirectionsUrl } from "./google-maps-embed-directions-url.ts";
 import { googleMapsEmbedPlaceUrl } from "./google-maps-embed-place-url.ts";
@@ -24,6 +23,7 @@ import {
 } from "./request-place-lookups.ts";
 import { requestRoute, type Route } from "./request-route.ts";
 import { RoutePin } from "./route-pin.tsx";
+import type { LatLng } from "./trip-pin-sources.ts";
 import { useIsNear } from "./use-is-near.ts";
 
 const LINE = {
@@ -206,12 +206,7 @@ export function RouteMap({
                     <RouteLine map={map} path={route.path} theme={theme} />
                   ) : null}
                   {pins.map((pin) => (
-                    <PinOnMap
-                      key={pin.stop}
-                      map={map}
-                      location={pin.location}
-                      layer={1}
-                    >
+                    <PinOnMap key={pin.stop} map={map} location={pin.location}>
                       <RoutePin name={pin.stop} label={pin.label} />
                     </PinOnMap>
                   ))}

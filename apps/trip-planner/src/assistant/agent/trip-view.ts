@@ -44,6 +44,8 @@ function momentLine(moment: Moment): string {
         return item.title;
       case "nav":
         return item.label;
+      case "placesMap":
+        return `map: ${item.label}`;
       case "tip":
         return item.text;
       default:

@@ -9,6 +9,7 @@ export function itemName(item: Item): string {
     case "signSheet":
       return item.title;
     case "nav":
+    case "placesMap":
       return item.label;
     case "tip":
       return item.text;

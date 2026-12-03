@@ -8,6 +8,7 @@ import type {
   MomentItem,
   MomentTime,
   NavLeg,
+  PlacesMap,
   Restaurant,
   SignSheet,
   Tip,
@@ -27,6 +28,7 @@ export interface DayMoment {
   nav: (NavLeg & { id: string })[];
   dining: (Restaurant & { id: string })[];
   places: (MapPlace & { id: string })[];
+  placesMaps: (PlacesMap & { id: string })[];
   tips: (Tip & { id: string })[];
 }
 
@@ -50,6 +52,7 @@ export function buildDayFeed(day: Day): DayMoment[] {
       nav: ofType(moment, "nav"),
       dining: ofType(moment, "dining"),
       places: ofType(moment, "place"),
+      placesMaps: ofType(moment, "placesMap"),
       tips: ofType(moment, "tip"),
     }))
     .sort((a, b) => a.minutes - b.minutes);

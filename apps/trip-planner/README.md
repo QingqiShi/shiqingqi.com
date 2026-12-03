@@ -52,11 +52,12 @@ trip, read it again with no network, and join it from an invite link.
 ## Maps
 
 Each day renders an at-a-glance route map plus an expandable inline map on every
-nav leg, and a day with places also gets a map of the places of its city. All
-are drawn with the [Maps JavaScript API](https://developers.google.com/maps/documentation/javascript),
+nav leg. A person can ask the assistant for a map of some places at a time of
+the day, and the trip's Map view has every place, city by city. All are drawn with the [Maps JavaScript API](https://developers.google.com/maps/documentation/javascript),
 which, unlike the Embed API, has dark colours. Stops and places are located in
 the browser with [Places API (New)](https://developers.google.com/maps/documentation/javascript/place)
-Text Search, and routes come from the [Routes API](https://developers.google.com/maps/documentation/routes).
+Text Search, a city that the trip does not name is named with Nearby Search, and
+routes come from the [Routes API](https://developers.google.com/maps/documentation/routes).
 Google bills map loads, searches and routes, after a free monthly allowance for
 each; each browser keeps a search's answer for up to 30 days, so a trip of 50
 places costs about 50 searches per device a month. A route is asked for once per

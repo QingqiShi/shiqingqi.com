@@ -3,6 +3,7 @@ import sample from "../sample-trip.json";
 import { tripSchema } from "../trip-schema.ts";
 import type { Trip } from "../types.ts";
 import { applyOps, withExpect, type DraftOp } from "./apply-ops.ts";
+import { findItem } from "./find-item.ts";
 import { invertOps } from "./invert-ops.ts";
 
 const lisbon = tripSchema.parse(sample);
@@ -138,6 +139,40 @@ const cases: [string, DraftOp[]][] = [
   ],
   ["a removed lodging", [{ op: "removeItem", id: "l2douro" }]],
 ];
+
+describe("a map of places", () => {
+  const mapped = applied(lisbon, [
+    {
+      op: "addItem",
+      to: { momentId: "m0afternoon" },
+      item: {
+        id: "i0map",
+        type: "placesMap",
+        label: "Alfama",
+        placeIds: ["i0castle", "l0baixa"],
+      },
+    },
+  ]);
+
+  it("comes back with the moment that held it and its places", () => {
+    const drafts: DraftOp[] = [{ op: "removeMoment", id: "m0afternoon" }];
+    expect(roundTrip(mapped, drafts)).toEqual(mapped);
+  });
+
+  it("marks the copy of a lodging whose first night is gone, and the lodging again after the undo", () => {
+    const moved = applied(mapped, [
+      { op: "moveMoment", id: "m0afternoon", dayId: "day1sample" },
+    ]);
+    const drafts: DraftOp[] = [{ op: "removeDay", id: "day0sample" }];
+    const after = applied(moved, drafts);
+    const copy = after.days.find((day) => day.id === "day1sample")?.stay
+      .lodging[0].id;
+    expect(findItem(after, "i0map")?.item).toMatchObject({
+      placeIds: ["i0castle", copy],
+    });
+    expect(roundTrip(moved, drafts)).toEqual(moved);
+  });
+});
 
 describe("an undo gives back the trip as it was", () => {
   it.each(cases)("for %s", (_, drafts) => {

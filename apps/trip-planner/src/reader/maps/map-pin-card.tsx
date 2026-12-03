@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowDownIcon } from "@phosphor-icons/react/dist/ssr/ArrowDown";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
 import { MapTrifoldIcon } from "@phosphor-icons/react/dist/ssr/MapTrifold";
 import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
@@ -20,19 +19,22 @@ import { useDayNumber } from "#src/reader/use-day-number.ts";
 import { useTimeLabel } from "#src/reader/use-time-label.ts";
 import type { Trip } from "#src/trips/types.ts";
 import { CategoryIcon } from "./category-icon.tsx";
-import type { MapPin, PinKind } from "./day-map-view.ts";
 import { googleMapsUrl } from "./google-maps-url.ts";
+import type { MapPin, PinKind } from "./trip-pin-sources.ts";
 
 /** The selected pin: what it is, which day it belongs to, and where to go from it. */
 export function MapPinCard({
   trip,
   pin,
+  isOnCurrentDay,
   onGoTo,
   onClose,
 }: {
   trip: Trip;
   pin: MapPin;
-  onGoTo: () => void;
+  isOnCurrentDay: boolean;
+  /** Left out where the map already stands at the pin. */
+  onGoTo?: () => void;
   onClose: () => void;
 }) {
   const dayNumber = useDayNumber(trip);
@@ -63,23 +65,19 @@ export function MapPinCard({
         </Text>
       </div>
       <div css={[cluster.tight, styles.actions]}>
-        <Button
-          look="outline"
-          size="sm"
-          hideLabelOnMobile
-          icon={
-            pin.isToday ? (
-              <ArrowDownIcon weight="bold" />
-            ) : (
-              <ArrowRightIcon weight="bold" />
-            )
-          }
-          onClick={onGoTo}
-        >
-          {pin.isToday
-            ? showInDay
-            : openDay.replace("{day}", dayNumber(pin.dayIndex))}
-        </Button>
+        {onGoTo ? (
+          <Button
+            look="outline"
+            size="sm"
+            hideLabelOnMobile
+            icon={<ArrowRightIcon weight="bold" />}
+            onClick={onGoTo}
+          >
+            {isOnCurrentDay
+              ? showInDay
+              : openDay.replace("{day}", dayNumber(pin.dayIndex))}
+          </Button>
+        ) : null}
         <ExternalButton
           href={googleMapsUrl(pin.query)}
           look="outline"

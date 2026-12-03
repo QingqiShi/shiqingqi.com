@@ -54,6 +54,7 @@ The kinds and their fields:
 - place: name, query?, note?, tier? ("primary", "backup" or "fallback"), when?
 - tip: kind ("parking", "fuel", "drive", "transit", "money", "warn" or "info"), text
 - nav: label, to, from?, mode? ("driving", "transit" or "walking"), note?, waypoints? (a list of texts: the stops on the way, in order)
+- placesMap, a map in a moment that marks some of the trip's places: label (a short name, such as "Around the castle"), placeIds (the list of the ids of the places, places to eat and lodgings to mark, also ones at other times or in a day's lists). It is for a time when people go round an area and choose as they go, in no order; a way from one place to the next is a nav. Add one only when the person asks for a map of places, with the places that they name. A place that is not in the trip yet goes in first, as an item of that moment. When an item leaves the trip and it was the last one on a map, remove the map too.
 - checklist: title, items [{"id":"$new","text":string}], note?
 - signSheet, a sheet of road signs to know: title, signs [{"glyph":GLYPH,"name":string,"meaning":string}], note?. GLYPH is one of "roadColors", "noEntry", "oneWay", "giveWay", "priority", "noParking", "ztl", "speedLimit" and "speedCamera".
 - lodging, only in the "lodging" list: name, query?, address?, phone?, checkIn?, checkOut?, room?, note?, status? ("booked", "option" or "pending"), recommended? (true for the option you suggest among several)

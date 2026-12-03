@@ -9,12 +9,14 @@ import { PageHeader } from "@tuja/ui/components/page-header";
 import { SegmentedControl } from "@tuja/ui/components/segmented-control";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
-import { Fragment, useRef, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import type { ResolvedDay, Trip } from "#src/trips/types.ts";
 import { TripCalendar } from "./calendar/trip-calendar.tsx";
 import { dateLabel, dateRangeLabel } from "./date-label.ts";
 import { DayStepper } from "./day-stepper.tsx";
 import { DayView } from "./day-view.tsx";
+import { googleMapsEnabled } from "./maps/constants.ts";
+import { TripMap } from "./maps/trip-map.tsx";
 import { useQuickEdit } from "./quick-edit/quick-edit-context.ts";
 import { TripLanguageProvider, TripText } from "./trip-text.tsx";
 import { useKeepPageOffline } from "./use-keep-page-offline.ts";
@@ -45,7 +47,7 @@ function PhaseNote({ trip, today }: { trip: Trip; today: ResolvedDay }) {
   );
 }
 
-/** A trip: one day at a time, or every day on a calendar. */
+/** A trip: one day at a time, every day on a calendar, or every place on a map. */
 export function TripPage({
   tripId,
   trip: pageTrip,
@@ -70,6 +72,7 @@ export function TripPage({
   const today = useTripToday(trip, serverToday);
   const [location, go] = useTripLocation(trip.days.length, today.index);
   const topRef = useRef<HTMLDivElement>(null);
+  const [mapCity, setMapCity] = useState<string | null>(null);
   useKeepPageOffline();
   const todayIndex = today.phase === "during" ? today.index : -1;
   useScrollToNow(trip, todayIndex);
@@ -110,10 +113,10 @@ export function TripPage({
                 size="sm"
                 value={location.view}
                 onChange={(view) => {
-                  if (view === "calendar") {
-                    go({ view: "calendar" });
-                  } else {
+                  if (view === "day") {
                     openDay(today.index);
+                  } else {
+                    go({ view });
                   }
                 }}
                 options={[
@@ -122,6 +125,14 @@ export function TripPage({
                     value: "calendar",
                     label: t({ en: "Calendar", zh: "日历" }),
                   },
+                  ...(googleMapsEnabled
+                    ? [
+                        {
+                          value: "map" as const,
+                          label: t({ en: "Map", zh: "地图" }),
+                        },
+                      ]
+                    : []),
                 ]}
               />
             </>
@@ -145,14 +156,24 @@ export function TripPage({
               onOpenDay={openDay}
             />
           </>
-        ) : (
+        ) : null}
+        {location.view === "calendar" ? (
           <TripCalendar
             trip={trip}
             todayIndex={todayIndex}
             weatherByDay={weatherByDay}
             onOpenDay={openDay}
           />
-        )}
+        ) : null}
+        {location.view === "map" ? (
+          <TripMap
+            trip={trip}
+            todayIndex={todayIndex}
+            cityKey={mapCity}
+            onCityChange={setMapCity}
+            onOpenDay={openDay}
+          />
+        ) : null}
         <FlowBlock>
           <Text look="caption" tone="muted">
             {t({

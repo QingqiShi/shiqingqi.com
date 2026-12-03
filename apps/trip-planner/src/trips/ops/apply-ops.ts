@@ -508,6 +508,22 @@ function isEmptyMoment(moment: Moment) {
 }
 
 /**
+ * Puts the copy of a lodging on each map that marks the lodging, when the
+ * lodging itself is gone.
+ */
+function moveOnMaps(trip: Trip, id: string, copyId: string) {
+  if (findItem(trip, id)) return;
+  for (const moment of trip.days.flatMap((day) => day.moments)) {
+    for (const item of moment.items) {
+      if (item.type !== "placesMap") continue;
+      item.placeIds = item.placeIds.map((each) =>
+        each === id ? copyId : each,
+      );
+    }
+  }
+}
+
+/**
  * A stay repeats only an earlier night. One that would repeat a night that
  * is gone or now later repeats the night that one repeated, if that is
  * still earlier; else it gets its own copy of that lodging. The ids of the
@@ -543,5 +559,8 @@ function keepStaysEarlier(trip: Trip, before: Day[]) {
       .filter((copy) => !held.has(copy.id));
     day.stay.lodging = [...copies, ...day.stay.lodging];
     delete day.stay.sameAs;
+    for (const lodging of source?.stay.lodging ?? []) {
+      moveOnMaps(trip, lodging.id, `l${digest(`${lodging.id}@${day.id}`)}`);
+    }
   });
 }

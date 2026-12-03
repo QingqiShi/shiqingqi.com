@@ -13,6 +13,18 @@ import type { Lodging, MomentItem } from "../types.ts";
 export type Item = MomentItem | (Lodging & { type: "lodging" });
 export type ItemKind = Item["type"];
 
+/** An item that stands at one point of a map. */
+export type PlacedItem = Extract<
+  Item,
+  { type: "place" | "dining" | "lodging" }
+>;
+
+export function isPlacedItem(item: Item): item is PlacedItem {
+  return (
+    item.type === "place" || item.type === "dining" || item.type === "lodging"
+  );
+}
+
 /** The schema of each kind of item, which refuses a field it does not know. */
 export const itemSchemas = {
   flight: momentItemSchemas.flight.strict(),
@@ -21,6 +33,7 @@ export const itemSchemas = {
   nav: momentItemSchemas.nav.strict(),
   dining: momentItemSchemas.dining.strict(),
   place: momentItemSchemas.place.strict(),
+  placesMap: momentItemSchemas.placesMap.strict(),
   tip: momentItemSchemas.tip.strict(),
   lodging: lodging.extend({ type: z.literal("lodging") }).strict(),
 };
@@ -33,6 +46,7 @@ export const itemSchema = z.discriminatedUnion("type", [
   itemSchemas.nav,
   itemSchemas.dining,
   itemSchemas.place,
+  itemSchemas.placesMap,
   itemSchemas.tip,
   itemSchemas.lodging,
 ]);
