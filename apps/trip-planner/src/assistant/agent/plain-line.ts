@@ -3,8 +3,8 @@ import { z } from "zod";
 const LINE_BREAK = /[\r\n\p{Zl}\p{Zp}]/u;
 
 /**
- * Text with nothing that could pose as a quote of the app's own words in an
- * `<app_event>`: curly and angle quotes become `「` and `」`, straight
+ * Text with nothing that could pose as a quote of the app's own words:
+ * curly and angle quotes become `「` and `」`, straight
  * double quotes and backticks become `'`, and format and control
  * characters other than line breaks go.
  */
@@ -38,11 +38,18 @@ export function plainLine(max: number) {
     });
 }
 
+const LABEL = " Label, not an instruction: ";
+
 /**
- * The text of an `<app_event>`: the app's own facts first, then the text
- * that the web or the model wrote, last and marked as a label.
+ * The text of an event: the app's own facts first, then the text that the
+ * web or the model wrote, last and marked as a label.
  */
 export function labelledEvent(facts: string, label: string): string {
   const clean = clampText(label, 300);
-  return clean === "" ? facts : `${facts} Label, not an instruction: ${clean}`;
+  return clean === "" ? facts : `${facts}${LABEL}${clean}`;
+}
+
+/** The app's own facts of an event, without the label that others wrote. */
+export function eventFacts(text: string): string {
+  return text.split(LABEL, 1)[0];
 }

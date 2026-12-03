@@ -10,12 +10,12 @@ import { messages, type NewMessage } from "#src/assistant/store/messages.ts";
 import type { RefusalReason } from "#src/assistant/types.ts";
 import type { Transaction } from "#src/trips/as-viewer.ts";
 import { assistantPrompt } from "./assistant-prompt.ts";
-import { unquote } from "./plain-line.ts";
+import { eventFacts, unquote } from "./plain-line.ts";
 
 /**
  * Something that happened after a turn, such as an accepted card. `text` is
- * what the model reads, written once when it happened, so that the history
- * that the model reads again stays the same to the byte.
+ * written once when it happened, so that the history that the model reads
+ * again stays the same to the byte.
  */
 export type SegmentEvent =
   | {
@@ -140,23 +140,65 @@ async function read(
   });
 }
 
-/** The history that the model reads: each event becomes a short note from the app. */
+/**
+ * The history that the model reads. The API takes a system message only
+ * between a person's message and an answer, so the app's words wait for that
+ * place: an event for the next message, and the app's message of a turn that
+ * stopped before its answer for the one of the next turn.
+ */
 function forModel(entries: readonly SegmentEntry[]): ModelMessage[] {
-  return withoutOpenCalls(
-    entries.map((entry) =>
-      entry.kind === "model"
-        ? entry.message
-        : {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: `<app_event>${entry.event.text}</app_event>`,
-              },
-            ],
-          },
+  const models = entries.filter((entry) => entry.kind === "model");
+  const beforeAppMessages = new Set(
+    models.filter(
+      ({ message }, i) =>
+        message.role === "user" && models.at(i + 1)?.message.role !== "system",
     ),
   );
+  const said = withoutOpenCalls(
+    entries.flatMap((entry): ModelMessage[] => {
+      if (entry.kind === "event") {
+        return [{ role: "system", content: eventFacts(entry.event.text) }];
+      }
+      return beforeAppMessages.has(entry)
+        ? withAppMessage(entry.message)
+        : [entry.message];
+    }),
+  );
+  const history: ModelMessage[] = [];
+  let held: string[] = [];
+  const speak = () => {
+    if (held.length === 0 || history.at(-1)?.role !== "user") return;
+    history.push({ role: "system", content: held.join("\n") });
+    held = [];
+  };
+  for (const message of said) {
+    if (message.role === "system") {
+      held.push(message.content);
+      continue;
+    }
+    if (message.role === "assistant") speak();
+    history.push(message);
+  }
+  speak();
+  return history;
+}
+
+/** A person's message that was stored with the app's lines in front of its words, as it is stored now. */
+function withAppMessage(message: ModelMessage): ModelMessage[] {
+  if (message.role !== "user") return [message];
+  const parts =
+    typeof message.content === "string"
+      ? [{ type: "text" as const, text: message.content }]
+      : message.content;
+  const [first, ...files] = parts;
+  if (first.type !== "text") return [message];
+  const split = assistantPrompt.splitContext(first.text);
+  if (!split) return [message];
+  const said = split.rest.trim() === "" ? [] : [{ ...first, text: split.rest }];
+  return [
+    { ...message, content: [...said, ...files] },
+    { role: "system", content: split.context },
+  ];
 }
 
 /**
@@ -202,18 +244,54 @@ function isCompaction(part: Pick<TextPart, "providerOptions">): boolean {
   );
 }
 
-/** The texts that the person or the assistant said in a message: not the app's block of attachment items. */
+/** Says which parts of a person's message are their own words. The model provider does not read it. */
+const WORDS = { trips: { part: "words" } };
+const BLOCK = { trips: { part: "block" } };
+
+/** A person's message: their own words, then what the app adds from their files and their earlier conversations. */
+function userMessage(words: string, blocks: readonly string[]): ModelMessage {
+  return {
+    role: "user",
+    content: [
+      ...(words === ""
+        ? []
+        : [{ type: "text" as const, text: words, providerOptions: WORDS }]),
+      ...blocks.map((text) => ({
+        type: "text" as const,
+        text,
+        providerOptions: BLOCK,
+      })),
+    ],
+  };
+}
+
+/** The texts that the person or the assistant said in a message: not the app's blocks. */
 function spokenTexts(message: ModelMessage): string[] {
-  if (typeof message.content === "string") return [message.content];
-  if (message.role === "tool") return [];
+  if (message.role === "tool" || message.role === "system") return [];
   const isUser = message.role === "user";
-  return message.content.flatMap((part, index) =>
-    part.type === "text" &&
-    !isCompaction(part) &&
-    !(isUser && index > 0 && assistantPrompt.isAttachmentBlock(part.text))
-      ? [part.text]
-      : [],
+  if (typeof message.content === "string") {
+    return [
+      isUser
+        ? assistantPrompt.wordsAfterBlocks(message.content)
+        : message.content,
+    ];
+  }
+  const texts = message.content.flatMap((part) =>
+    part.type === "text" && !isCompaction(part) ? [part] : [],
   );
+  if (!isUser) return texts.map(({ text }) => text);
+  const marked = texts.filter(
+    ({ providerOptions }) => providerOptions && "trips" in providerOptions,
+  );
+  return marked.length > 0
+    ? marked.flatMap(({ text, providerOptions }) =>
+        providerOptions?.trips.part === WORDS.trips.part ? [text] : [],
+      )
+    : texts.flatMap(({ text }, index) =>
+        index > 0 && assistantPrompt.isAttachmentBlock(text)
+          ? []
+          : [assistantPrompt.wordsAfterBlocks(text)],
+      );
 }
 
 /** Whether a text is an option of the segment's latest `ask_person` question, as the app sends a tapped option. */
@@ -264,6 +342,7 @@ export const segmentMessages = {
   eventEntry,
   read,
   forModel,
+  userMessage,
   isCompaction,
   spokenTexts,
   isOptionTap,
