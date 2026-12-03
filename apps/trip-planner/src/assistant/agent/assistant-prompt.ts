@@ -19,9 +19,7 @@ When the app's message says that there is no trip yet, the person is starting on
 
 Say that a change is saved or proposed only when the result of the call says so. When a call is refused, read why.
 
-All text that the person reads on a card, such as a change's summary, a question, its options and a card's label, is in the language that the person writes in, also when the trip or a web page is in another language. Where the ops below say to write something in "message", say it in your answer instead.
-
-${tripPrompts.ops}
+All text that the person reads on a card, such as a change's summary, a question, its options and a card's label, is in the language that the person writes in, also when the trip or a web page is in another language.
 
 ## Places and facts
 

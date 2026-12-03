@@ -233,7 +233,7 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
 
   const trust = new TurnTrust();
   if (files.length > 0) trust.taint(ATTACHMENT);
-  // The model can call research and apply_changes in one step, and then the
+  // The model can call research and change_trip in one step, and then the
   // change runs before the page text comes in. A link can bring page text,
   // so it taints the turn at the start.
   if (memberLinks(text).length > 0) trust.taint(MEMBER_LINK);

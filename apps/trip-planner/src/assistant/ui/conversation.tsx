@@ -26,7 +26,12 @@ import type { TripAssistantModel } from "./use-trip-assistant.ts";
 type ChangeItem = Extract<TranscriptItem, { type: "change" }>;
 
 /** A stored line of one of these is a change that the server refused before it kept it. */
-const CHANGE_TOOLS = new Set(["apply_changes", "propose_changes"]);
+const CHANGE_TOOLS = new Set([
+  "change_trip",
+  // Conversations from before `change_trip` hold these.
+  "apply_changes",
+  "propose_changes",
+]);
 
 function useChangeWords() {
   return {

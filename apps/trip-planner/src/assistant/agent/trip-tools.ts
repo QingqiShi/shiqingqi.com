@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { bindPlaceholders } from "#src/ai/bind-placeholders.ts";
 import { proveBatches, type ProvedBatch } from "#src/ai/prove-batches.ts";
+import { tripPrompts } from "#src/ai/trip-prompts.ts";
 import { changes } from "#src/assistant/store/changes.ts";
 import { conversations } from "#src/assistant/store/conversations.ts";
 import { dateInZone } from "#src/reader/resolve-day.ts";
@@ -33,7 +34,7 @@ const changeInput = z.strictObject({
     .string()
     .min(1)
     .describe(
-      "The version of the trip in your last read_trip result, or the one that a later create_trip or apply_changes returned.",
+      "The version of the trip in your last read_trip result, or the one that a later create_trip or change_trip returned.",
     ),
   summary: plainLine(300).describe(
     "What the change does, as the person reads it on its card, in the language that they write in. One line, with no '<' or '>'.",
@@ -44,6 +45,18 @@ const changeInput = z.strictObject({
     .max(MAX_OPS)
     .describe(
       `The change as ops, in order; they apply together or not at all. At most ${String(MAX_OPS)}. Send a larger change as several calls, one after another, not at the same time: a saved change gives the trip a new version.`,
+    ),
+  askFirst: z
+    .boolean()
+    .describe(
+      "Whether the person decides on a card before the change is saved.",
+    ),
+  fromFile: z
+    .string()
+    .max(200)
+    .optional()
+    .describe(
+      "The name of the attached file that the change comes from, as in the attachment items; the card shows it. Leave it out when the change comes from no file.",
     ),
 });
 type ChangeInput = z.output<typeof changeInput>;
@@ -144,32 +157,62 @@ function readTrip(context: TurnContext): AgentTool {
   });
 }
 
-function applyChanges(context: TurnContext): AgentTool {
+/** Why the person decides on a change before it is saved, or null when it is saved at once. */
+function whyAskFirst(context: TurnContext, input: ChangeInput): string | null {
+  if (input.askFirst) return "you asked for that";
+  if (input.fromFile !== undefined) return "the change comes from a file";
+  if (context.trust.tainted) {
+    return "this turn holds content that the person did not write as a request, such as an attachment, a long paste, a web link or a web research list";
+  }
+  if (input.ops.some((op) => op.op === "removeDay")) {
+    return "the change removes a whole day";
+  }
+  return null;
+}
+
+function changeTrip(context: TurnContext): AgentTool {
   return agentTool({
-    description:
-      "Saves a change to the trip at once, as the person, who can undo it. Use it for what the person asked for in their own words, such as a new time, a new order or an item that goes, however many days or things it touches, and when they tap a button that asks for the change. The server refuses it in a turn that holds an attachment, a long paste, a web link or a research list, for the removal of a whole day, and when the trip changed since the version that you send: then read the trip again and send the change again. The result gives the id of the change, the new version, the real id of each placeholder, and each thing that changed as it is now. The change is saved only when the result says so.",
+    description: `Changes the trip. It saves the change at once, as the person, who can undo it; or, with askFirst, it saves nothing and shows the change as a card, and the trip changes only if the person accepts it, which the app tells you later by the id that the result gives. Save at once what the person asked for in their own words, such as a new time, a new order or an item that goes, however many days or things it touches, and what they ask for with a tap on a button. Ask first about what you think should change but the person did not ask for, and about anything that comes from pasted text, a file or a web page. The server itself asks first in a turn that holds an attachment, a long paste, a web link or a research list, and for the removal of a whole day. The result says which of the two happened: say that a change is saved only when it says saved. One call is one change that applies whole, so put changes that the person may want to accept apart in separate calls. The call fails when the trip changed since the version that you send: then read the trip again and send the change again. A saved change gives its id, the new version, the real id of each placeholder, and each thing that changed as it is now.
+
+${tripPrompts.ops}`,
     inputSchema: changeInput,
     execute: async (input, call) => {
-      tripOf(context);
-      if (context.trust.tainted) {
+      const tripId = tripOf(context);
+      const { fromFile } = input;
+      if (fromFile !== undefined && !context.attachmentNames.has(fromFile)) {
         throw new ToolRefusal(
-          "This turn holds content that the person did not write as a request, such as an attachment, a long paste, a web link or a web research list, so the trip cannot change at once. Propose the change with propose_changes.",
-        );
-      }
-      if (input.ops.some((op) => op.op === "removeDay")) {
-        throw new ToolRefusal(
-          "The removal of a whole day is always a proposal. Use propose_changes.",
+          `No file named "${fromFile.slice(0, 80)}" was attached in this conversation. Use the file name of the attachment items, or leave fromFile out.`,
         );
       }
       const { batch, ids } = await prove(context, input);
-      const card = { summary: input.summary, dayIds: batch.dayIds };
+      const card = {
+        summary: input.summary,
+        dayIds: batch.dayIds,
+        ...(fromFile !== undefined && { fromFile }),
+      };
+      const why = whyAskFirst(context, input);
+      if (why !== null) {
+        const changeId = await asViewer(context.db, context.userId, (tx) =>
+          changes.record(tx, context.conversationId, {
+            kind: "proposal",
+            ops: batch.sent,
+            card,
+            toolCallId: call.toolCallId,
+          }),
+        );
+        if (!changeId) {
+          throw new ToolRefusal("This conversation cannot change the trip.");
+        }
+        context.emit({ type: "change", changeId, kind: "proposal", ...card });
+        return {
+          saved: false,
+          changeId,
+          proposed: `The person sees the change as a card and decides, because ${why}. The trip has not changed.`,
+        };
+      }
       const saved = await retrySaves(() =>
         asViewer(context.db, context.userId, async (tx) => {
-          const result = await writeTrips.changeIn(
-            tx,
-            tripOf(context),
-            batch.sent,
-          );
+          const result = await writeTrips.changeIn(tx, tripId, batch.sent);
           if (result.status === "conflict") throw new ToolRefusal(TRIP_CHANGED);
           if (result.status === "refused") {
             throw new ToolRefusal(result.reason);
@@ -207,49 +250,6 @@ function applyChanges(context: TurnContext): AgentTool {
         newIds: Object.fromEntries(ids),
         changed: changedThings(saved.trip, batch.ops),
       };
-    },
-  });
-}
-
-function proposeChanges(context: TurnContext): AgentTool {
-  return agentTool({
-    description:
-      "Shows a change to the person as a card and saves nothing: the trip changes only if they accept it, which the app tells you later by the id that the result gives. Use it for what you think should change but the person did not ask for, for anything that comes from pasted text, a file or a web page, and for the removal of a whole day. One call is one card that applies whole, so put changes that the person may want to accept apart in separate calls. The server refuses it when the trip changed since the version that you send.",
-    inputSchema: changeInput.extend({
-      fromFile: z
-        .string()
-        .max(200)
-        .optional()
-        .describe(
-          "The name of the attached file that the change comes from, as in the attachment items; the card shows it. Leave it out when the change comes from no file.",
-        ),
-    }),
-    execute: async ({ fromFile, ...input }, call) => {
-      tripOf(context);
-      if (fromFile !== undefined && !context.attachmentNames.has(fromFile)) {
-        throw new ToolRefusal(
-          `No file named "${fromFile.slice(0, 80)}" was attached in this conversation. Use the file name of the attachment items, or leave fromFile out.`,
-        );
-      }
-      const { batch } = await prove(context, input);
-      const card = {
-        summary: input.summary,
-        dayIds: batch.dayIds,
-        ...(fromFile !== undefined && { fromFile }),
-      };
-      const changeId = await asViewer(context.db, context.userId, (tx) =>
-        changes.record(tx, context.conversationId, {
-          kind: "proposal",
-          ops: batch.sent,
-          card,
-          toolCallId: call.toolCallId,
-        }),
-      );
-      if (!changeId) {
-        throw new ToolRefusal("This conversation cannot change the trip.");
-      }
-      context.emit({ type: "change", changeId, kind: "proposal", ...card });
-      return { proposed: true, changeId };
     },
   });
 }
@@ -330,7 +330,9 @@ const createInput = z.strictObject({
           .array(z.looseObject({ op: z.string() }))
           .min(1)
           .max(MAX_OPS)
-          .describe("The ops that fill the day."),
+          .describe(
+            "The ops that fill the day, as change_trip describes them.",
+          ),
       }),
     )
     .min(1)
@@ -349,7 +351,7 @@ function createTrip(context: TurnContext): AgentTool {
     execute: async ({ batches, party, ...fields }) => {
       if (context.tripId !== null) {
         throw new ToolRefusal(
-          "This conversation already has its trip. Read it with read_trip, and change it with apply_changes or propose_changes.",
+          "This conversation already has its trip. Read it with read_trip, and change it with change_trip.",
         );
       }
       const skeleton = { ...newTrip(fields), ...(party && { party }) };
@@ -401,8 +403,7 @@ function createTrip(context: TurnContext): AgentTool {
 export function tripTools(context: TurnContext) {
   return {
     read_trip: readTrip(context),
-    apply_changes: applyChanges(context),
-    propose_changes: proposeChanges(context),
+    change_trip: changeTrip(context),
     ask_person: askPerson(context),
     create_trip: createTrip(context),
   };
