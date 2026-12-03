@@ -11,20 +11,18 @@ export function loadSkill(
   context: TurnContext,
   skills: readonly TripSkill[],
 ): AgentTool {
-  const names = skills.map((skill) => skill.name).join(", ");
+  const [first, ...rest] = skills.map((skill) => skill.name);
   return agentTool({
     description: `Gives one of the app's guides on how to plan trips. A guide holds what to ask, what to check and where each thing goes in the trip. Load the guide that fits before you act, and again only when its text is no longer in the conversation, such as after a summary; when two fit, such as the kind of trip and the planning of its days, load both. The guides, and when to use each:\n${skills
       .map(({ name, description }) => `- ${name}: ${description}`)
       .join("\n")}`,
     inputSchema: z.strictObject({
-      name: z.string().describe("The name of one guide in the list."),
+      name: z.enum([first, ...rest]).describe("The guide to load."),
     }),
     execute: ({ name }) => {
       const skill = skills.find((each) => each.name === name);
       if (!skill) {
-        throw new ToolRefusal(
-          `No guide named "${name}". Use one of: ${names}.`,
-        );
+        throw new ToolRefusal(`No guide named "${name}".`);
       }
       context.emit({ type: "worked", work: "skill" });
       return Promise.resolve({

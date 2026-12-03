@@ -79,6 +79,7 @@ function outline(trip: Trip) {
     subtitle: trip.subtitle,
     party: trip.party,
     timeZone: trip.timeZone,
+    language: trip.language,
     people: trip.people.map((person) => ({
       id: person.id,
       name: person.name,
