@@ -22,8 +22,6 @@ import { looksLikeAddress } from "./research/research-brief.ts";
 import { tripView } from "./trip-view.ts";
 import { tripOf, type TurnContext } from "./turn-trust.ts";
 
-/** The most ops that one direct change may have. A larger change is proposed. */
-export const MAX_DIRECT_OPS = 15;
 const MAX_OPS = 60;
 const MAX_OPTIONS = 5;
 
@@ -34,14 +32,19 @@ const changeInput = z.strictObject({
   version: z
     .string()
     .min(1)
-    .describe("The version of the trip in your last read_trip result."),
+    .describe(
+      "The version of the trip in your last read_trip result, or the one that a later apply_changes returned.",
+    ),
   summary: plainLine(300).describe(
     "A short line, in the person's language, that says what the change does. One line, with no '<' or '>'.",
   ),
   ops: z
     .array(z.looseObject({ op: z.string() }))
     .min(1)
-    .max(MAX_OPS),
+    .max(MAX_OPS)
+    .describe(
+      `At most ${String(MAX_OPS)} ops. Send a larger change as several calls, one after another, never at the same time: a saved change gives the trip a new version.`,
+    ),
 });
 type ChangeInput = z.output<typeof changeInput>;
 
@@ -137,7 +140,8 @@ function readTrip(context: TurnContext): AgentTool {
 
 function applyChanges(context: TurnContext): AgentTool {
   return agentTool({
-    description: `Saves a change to the trip at once, as the person. The person can undo it. Use it only for what the person asked for in their own words. The server refuses it in a turn with an attachment, pasted content, a web link or a research list, for the removal of a whole day, and for more than ${String(MAX_DIRECT_OPS)} ops: propose those with propose_changes.`,
+    description:
+      "Saves a change to the trip at once, as the person. The person can undo it. Use it only for what the person asked for in their own words. The server refuses it in a turn with an attachment, pasted content, a web link or a research list, and for the removal of a whole day: propose those with propose_changes.",
     inputSchema: changeInput,
     execute: async (input, call) => {
       tripOf(context);
@@ -149,11 +153,6 @@ function applyChanges(context: TurnContext): AgentTool {
       if (input.ops.some((op) => op.op === "removeDay")) {
         throw new ToolRefusal(
           "The removal of a whole day is always a proposal. Use propose_changes.",
-        );
-      }
-      if (input.ops.length > MAX_DIRECT_OPS) {
-        throw new ToolRefusal(
-          `A change of more than ${String(MAX_DIRECT_OPS)} ops is a proposal. Use propose_changes.`,
         );
       }
       const { batch, ids } = await prove(context, input);
@@ -208,7 +207,7 @@ function applyChanges(context: TurnContext): AgentTool {
 function proposeChanges(context: TurnContext): AgentTool {
   return agentTool({
     description:
-      'Shows a change to the person as a card. Nothing is saved until the person accepts it. Use it for what the person did not ask for in their own words, for content that they pasted or attached, for the removal of a whole day and for a large rewrite. One call is one card that applies whole. For a change made from attachment items, give the name of its file in "fromFile", and the card shows it.',
+      'Shows a change to the person as a card. Nothing is saved until the person accepts it. Use it for what the person did not ask for in their own words, for content that they pasted or attached and for the removal of a whole day. One call is one card that applies whole. For a change made from attachment items, give the name of its file in "fromFile", and the card shows it.',
     inputSchema: changeInput.extend({
       fromFile: z
         .string()

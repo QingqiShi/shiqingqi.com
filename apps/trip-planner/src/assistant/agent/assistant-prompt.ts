@@ -3,7 +3,6 @@ import { describeNow } from "#src/ai/describe-now.ts";
 import { tripPrompts } from "#src/ai/trip-prompts.ts";
 import type { StoredAttachments } from "#src/assistant/check-attachments.ts";
 import type { Trip } from "#src/trips/types.ts";
-import { MAX_DIRECT_OPS } from "./trip-tools.ts";
 
 /**
  * The system prompt of the trip assistant. It is the same for every trip,
@@ -23,8 +22,8 @@ When the <context> block says that there is no trip yet, the person is starting 
 ## Change it at once, or propose
 
 You have two ways to change the trip. Choose for each change:
-- apply_changes saves at once, and the person can undo it. Use it only for what the person asks for in their own words, such as a new time, a new order, or an item that goes. Also use it when the person taps a button that asks for it.
-- propose_changes shows a card, and nothing is saved until the person accepts it. Use it for anything that comes from pasted text, a file or a web page; for the removal of a whole day; for a large rewrite (more than ${String(MAX_DIRECT_OPS)} ops); and for anything that you think should change but the person did not ask for.
+- apply_changes saves at once, and the person can undo it. Use it only for what the person asks for in their own words, such as a new time, a new order, or an item that goes, however many days or things the change touches. Also use it when the person taps a button that asks for it.
+- propose_changes shows a card, and nothing is saved until the person accepts it. Use it for anything that comes from pasted text, a file or a web page; for the removal of a whole day; and for anything that you think should change but the person did not ask for.
 When a call is refused, read why. When the trip changed, read it again and send the change again. Never say that a change is saved until apply_changes says so, and never say that a proposal is saved.
 
 Each change, of either kind, has a "summary": a short line in the person's language that says what it does.
