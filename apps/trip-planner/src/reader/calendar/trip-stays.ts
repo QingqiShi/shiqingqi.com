@@ -1,6 +1,7 @@
 import type { Day } from "#src/trips/types.ts";
 import { splitNote } from "../split-note.ts";
 import { stayName } from "../stay-name.ts";
+import { tonightBedDayId } from "../tonight-beds.ts";
 
 /** One bed, for one night or more in a row. */
 export interface TripStay {
@@ -13,19 +14,6 @@ export interface TripStay {
    * A later stay at the same place has the same order.
    */
   order: number;
-}
-
-/** The id of the day whose bed a day repeats, through a chain of repeats. */
-function placeOf(day: Day, byId: Map<string, Day>): string {
-  const seen = new Set<string>();
-  let current = day;
-  while (current.stay.sameAs && !seen.has(current.id)) {
-    seen.add(current.id);
-    const next = byId.get(current.stay.sameAs.dayId);
-    if (!next) return current.stay.sameAs.dayId;
-    current = next;
-  }
-  return current.id;
 }
 
 /**
@@ -44,7 +32,7 @@ export function tripStays(days: Day[]): Map<string, TripStay> {
       previousPlace = null;
       continue;
     }
-    const place = placeOf(day, byId);
+    const place = tonightBedDayId(day, byId);
     let stay: TripStay | null = previousPlace === place ? previousStay : null;
     if (!stay) {
       const order = orderOfPlace.get(place) ?? orderOfPlace.size;

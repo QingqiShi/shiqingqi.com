@@ -20,6 +20,7 @@ import { ExternalLinkIndicator } from "./external-link-indicator.tsx";
 import { ExternalRowLink } from "./external-row-link.tsx";
 import { googleMapsUrl } from "./maps/google-maps-url.ts";
 import { useItemChangeButton } from "./quick-edit/use-item-change-button.tsx";
+import { lodgingQuery } from "./tonight-beds.ts";
 import { TripText } from "./trip-text.tsx";
 
 function isBookingCom(url: string): boolean {
@@ -74,7 +75,7 @@ function LodgingRow({ lodging }: { lodging: Lodging }) {
     lodging.room ? room.replace("{room}", lodging.room) : null,
     lodging.phone ? phone.replace("{phone}", lodging.phone) : null,
   ].filter((fact) => fact !== null);
-  const mapsQuery = lodging.query ?? lodging.address ?? lodging.name;
+  const mapsQuery = lodgingQuery(lodging);
   const changeButton = useItemChangeButton(lodging.id, lodging.name);
 
   const shared = {

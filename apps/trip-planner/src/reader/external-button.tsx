@@ -9,11 +9,13 @@ export function ExternalButton({
   href,
   icon,
   look,
+  hideLabelOnMobile,
   children,
 }: {
   href: string;
   icon: ReactNode;
   look: "outline" | "ghost";
+  hideLabelOnMobile?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -24,6 +26,7 @@ export function ExternalButton({
       look={look}
       size="sm"
       icon={icon}
+      hideLabelOnMobile={hideLabelOnMobile}
       trailing={<ExternalLinkIndicator />}
     >
       {children}
