@@ -39,6 +39,7 @@
     "@anthropic-ai/sandbox-runtime": "0.0.83",
     "@phosphor-icons/react": "catalog:",
     "@stylexjs/stylex": "catalog:",
+    "@tanstack/react-virtual": "^3.14.31",
     "@tuja/auth-ui": "workspace:*",
     "@tuja/i18n": "workspace:*",
     "@tuja/next-links": "workspace:*",

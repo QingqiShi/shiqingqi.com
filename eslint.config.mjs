@@ -1249,6 +1249,12 @@ export default defineConfig([
       ],
     },
   },
+  // `useVirtualizer` gives out functions whose answers change under the same
+  // identity, so this component opts out of React Compiler.
+  {
+    files: ["apps/fund/src/fund/ui/chat-log.tsx"],
+    rules: { "react-hooks/incompatible-library": "off" },
+  },
   // Tooling ESM files — disable type-checked rules and add Node globals.
   {
     files: [

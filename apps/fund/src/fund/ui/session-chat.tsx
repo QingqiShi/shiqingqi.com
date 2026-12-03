@@ -1,10 +1,8 @@
 "use client";
 
-import { ArrowDownIcon } from "@phosphor-icons/react/dist/ssr/ArrowDown";
 import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
-import { Button } from "@tuja/ui/components/button";
 import { cardSurface } from "@tuja/ui/components/card.stylex";
 import { Sheet } from "@tuja/ui/components/sheet";
 import { Text } from "@tuja/ui/components/text";
@@ -13,10 +11,11 @@ import { motionConstants } from "@tuja/ui/primitives/motion.stylex";
 import { buttonReset } from "@tuja/ui/primitives/reset.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { rhythm, space } from "@tuja/ui/tokens.stylex";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { EMPTY_BODY } from "../record/empty-body.ts";
 import type { RoomSeat } from "../views/load-live-record.ts";
 import type { RecordLine } from "../views/load-meeting.ts";
+import { ChatLog } from "./chat-log.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
 import type { MemberLook } from "./member-looks.ts";
 import { MemberPortrait } from "./member-sprite.tsx";
@@ -28,7 +27,10 @@ import { useSeatName } from "./use-seat-name.ts";
 
 /** The most characters of a message that its bubble shows whole. */
 const WHOLE = 220;
-const NEAR_END = 48;
+/** About how high the rows are, in pixels. */
+const EVENT_HEIGHT = 40;
+const BUBBLE_HEIGHT = 110;
+const LONG_BUBBLE_HEIGHT = 190;
 const BUBBLES = new Set(["said", "message", "report", "statement", "reply"]);
 const BESIDE = "@container (width >= 44rem)";
 const NO_TEXT = new Set<string>(Object.values(EMPTY_BODY));
@@ -46,13 +48,6 @@ const styles = stylex.create({
       default: "clamp(11rem, calc(100dvh - 30rem), 44rem)",
       [BESIDE]: "auto",
     },
-  },
-  scroller: {
-    position: "absolute",
-    inset: 0,
-    overflowY: "auto",
-    overflowAnchor: "none",
-    padding: space._3,
   },
   row: { display: "flex", alignItems: "flex-start", gap: rhythm.tight },
   avatar: {
@@ -80,15 +75,6 @@ const styles = stylex.create({
     animationDuration: "320ms",
     animationTimingFunction: "ease-out",
   },
-  newer: {
-    position: "absolute",
-    insetBlockEnd: space._3,
-    insetInline: 0,
-    display: "flex",
-    justifyContent: "center",
-    pointerEvents: "none",
-  },
-  newerButton: { pointerEvents: "auto" },
 });
 
 /** One entry of the chat. */
@@ -98,11 +84,15 @@ export interface ChatItem {
   happenedAt: number;
 }
 
+function heightOf({ kind, body }: RecordLine): number {
+  if (!BUBBLES.has(kind)) return EVENT_HEIGHT;
+  return body.length > WHOLE ? LONG_BUBBLE_HEIGHT : BUBBLE_HEIGHT;
+}
+
 /**
  * What was said in a session as a chat, oldest first: a bubble for what a
- * member said to others, a quiet line for the rest. The newest is at the end,
- * and the chat follows it unless the reader has scrolled up, when a button
- * counts what came since. A long message shows its start and opens whole.
+ * member said to others, a quiet line for the rest. A long message shows its
+ * start and opens whole.
  */
 export function SessionChat({
   entries,
@@ -120,9 +110,6 @@ export function SessionChat({
   /** Whether a message is open whole. */
   onOpenChange?: (open: boolean) => void;
 }) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const followRef = useRef(true);
-  const [seen, setSeen] = useState(entries.length);
   const [opened, setOpened] = useState<ChatItem | null>(null);
   const liftedRef = useRef<HTMLElement | null>(null);
   const kindName = useKindName();
@@ -133,18 +120,6 @@ export function SessionChat({
     return seat === undefined ? seatName(id) : seatLabel(seat);
   };
   const locale = useLocale();
-  const count = entries.length;
-  const newest = t({ en: "{n} new", zh: "{n} 条新消息" });
-
-  useLayoutEffect(() => {
-    const scroller = scrollerRef.current;
-    if (scroller === null || !followRef.current) return;
-    scroller.scrollTop = scroller.scrollHeight;
-  }, [count]);
-  useEffect(() => {
-    if (followRef.current || count < seen) setSeen(count);
-  }, [count, seen]);
-
   const open = (entry: ChatItem, from: HTMLElement) => {
     liftedRef.current = from;
     setOpened(entry);
@@ -154,29 +129,19 @@ export function SessionChat({
     setOpened(null);
     onOpenChange?.(false);
   };
-  const unseen = count - seen;
 
   return (
     <div css={[cardSurface.base, styles.panel]}>
-      <div
-        ref={scrollerRef}
-        css={styles.scroller}
-        tabIndex={0}
-        role="log"
-        aria-label={t({ en: "What was said", zh: "发言记录" })}
-        onScroll={({ currentTarget }) => {
-          const end =
-            currentTarget.scrollHeight -
-            currentTarget.scrollTop -
-            currentTarget.clientHeight;
-          followRef.current = end < NEAR_END;
-          if (followRef.current) setSeen(count);
-        }}
+      <ChatLog
+        label={t({ en: "What was said", zh: "发言记录" })}
+        count={entries.length}
+        rowKey={(index) => entries[index].line.id}
+        rowHeight={(index) => heightOf(entries[index].line)}
       >
-        <div css={stack.item}>
-          {entries.map((entry, index) => (
+        {(index) => {
+          const entry = entries[index];
+          return (
             <ChatEntry
-              key={entry.line.id}
               entry={entry}
               before={index === 0 ? null : entries[index - 1]}
               look={looks.get(entry.line.seat)}
@@ -186,26 +151,9 @@ export function SessionChat({
               fresh={entry.line.id === fresh}
               onOpen={open}
             />
-          ))}
-        </div>
-      </div>
-      {unseen > 0 ? (
-        <div css={styles.newer}>
-          <Button
-            size="sm"
-            look="primary"
-            icon={<ArrowDownIcon weight="bold" />}
-            css={styles.newerButton}
-            onClick={() => {
-              const scroller = scrollerRef.current;
-              if (scroller === null) return;
-              scroller.scrollTop = scroller.scrollHeight;
-            }}
-          >
-            {newest.replace("{n}", String(unseen))}
-          </Button>
-        </div>
-      ) : null}
+          );
+        }}
+      </ChatLog>
       <Sheet
         isOpen={opened !== null}
         onClose={close}
