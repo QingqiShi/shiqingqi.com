@@ -63,7 +63,7 @@ Each field is text, also a number such as a party of "3 people", except where th
 Stays and people:
 - {"op":"setStay","dayId":DAY,"fields":{"summary"?,"note"?,"bookingUrl"?,"sameAs"?:{"dayId":DAY,"label":string}|null}}: "summary" is a short line about the night, "bookingUrl" the web address (URL) of the stay's booking or of a page to book it.
 A stay of several nights is one lodging item, in the "lodging" list of the day of its first night. Each later night of it gets setStay with "sameAs": the "dayId" of that first night and, as "label", the name of the stay. Never add the same lodging again on a later day. A night that takes the stay has no lodging of its own, so remove the one that is there. To make a stay shorter, set "sameAs" to null on the nights it gives up. A trip has no night on a day that it leaves the place, such as the last day of a trip home.
-When the text does not make clear how many nights a stay has, say in "message" how many you gave it.
+When the text does not make clear how many nights a stay has, say in your answer how many you gave it.
 
 People:
 - {"op":"setPresence","personId":PERSON,"dayId":DAY,"presence":"arrive"|"depart"|"home"|"present"|null}`;

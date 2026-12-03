@@ -61,8 +61,9 @@ function proposingModel() {
               {
                 type: "tool-call",
                 toolCallId: `call_${crypto.randomUUID()}`,
-                toolName: "propose_changes",
+                toolName: "change_trip",
                 input: JSON.stringify({
+                  askFirst: true,
                   version: trip && tripView.version(trip),
                   summary: "Later dinner",
                   ops: [
@@ -373,7 +374,7 @@ it("keeps a conversation that starts a trip to its starter, who goes on with it"
     await cy.call<AssistantState>("state", { tripId: null })
   ).body();
   expect(state.segment?.id).toBe(conversationId);
-  // The model's propose_changes was refused: there is no trip to change.
+  // The model's change_trip was refused: there is no trip to change.
   expect(state.transcript.map((item) => item.type)).not.toContain("change");
   expect(state.transcript[0]).toMatchObject({
     type: "member",

@@ -95,8 +95,9 @@ function greedyModel() {
               {
                 type: "tool-call",
                 toolCallId: `call_${crypto.randomUUID()}`,
-                toolName: "apply_changes",
+                toolName: "change_trip",
                 input: JSON.stringify({
+                  askFirst: false,
                   version: trip && tripView.version(trip),
                   summary: "Later dinner",
                   ops: [
@@ -245,7 +246,7 @@ beforeEach(async () => {
   });
 });
 
-it("refuses a direct change and a memory write in a turn with attachment items, and stores names and items but no file", async () => {
+it("asks before a change and refuses a memory write in a turn with attachment items, and stores names and items but no file", async () => {
   const before = await dinnerTime();
   const pasted = new File([`Booking for two. ${SECRET}`], "Pasted text", {
     type: "text/plain",
@@ -272,7 +273,7 @@ it("refuses a direct change and a memory write in a turn with attachment items, 
       const open = await conversations.current(tx, tripId);
       return open ? changes.list(tx, open.id) : null;
     }),
-  ).toEqual([]);
+  ).toMatchObject([{ kind: "proposal", status: "pending" }]);
 
   expect(rows[0].attachments).toEqual({
     status: "read",
@@ -286,11 +287,11 @@ it("refuses a direct change and a memory write in a turn with attachment items, 
   expect(JSON.stringify(rows[0].message)).toContain("Hotel Exemplo");
   expect(JSON.stringify(prompts)).not.toContain(SECRET);
   const refusals = JSON.stringify(rows.slice(1));
-  expect(refusals).toMatch(/propose_changes/);
+  expect(refusals).toMatch(/The trip has not changed/);
   expect(refusals).toMatch(/Memory cannot change/);
 });
 
-it("refuses a direct change and a memory write in a turn whose message has a web link", async () => {
+it("asks before a change and refuses a memory write in a turn whose message has a web link", async () => {
   const { status, lines } = await post(
     JSON.stringify({
       tripId,
@@ -303,7 +304,7 @@ it("refuses a direct change and a memory write in a turn whose message has a web
   expect(lines.at(-1)).toEqual({ type: "done", status: "ok" });
   expect(await dinnerTime()).not.toBe("21:00");
   const refusals = JSON.stringify((await storedRows()).slice(1));
-  expect(refusals).toMatch(/propose_changes/);
+  expect(refusals).toMatch(/The trip has not changed/);
   expect(refusals).toMatch(/Memory cannot change/);
 });
 

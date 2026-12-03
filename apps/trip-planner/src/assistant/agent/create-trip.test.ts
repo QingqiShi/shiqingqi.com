@@ -89,13 +89,13 @@ it("refuses the trip tools and the trip's memory in a conversation with no trip"
   const change = {
     version: "v",
     summary: "Later dinner",
+    askFirst: false,
     ops: [{ op: "setMoment", id: "m0dinner", fields: { time: "21:00" } }],
   };
 
   for (const [tool, input] of [
     [tools.read_trip, {}],
-    [tools.apply_changes, change],
-    [tools.propose_changes, change],
+    [tools.change_trip, change],
     [tools.show_cards, { itemIds: ["x"] }],
   ] as const) {
     await expect(callAgentTool(tool, input, call())).rejects.toThrow(

@@ -133,7 +133,8 @@ it("marks a refused call as an error for the model", async () => {
   let step = 0;
   const { history } = await runOn(() =>
     step++ === 0
-      ? toolStep("apply_changes", {
+      ? toolStep("change_trip", {
+          askFirst: false,
           version: "old",
           summary: "Later dinner",
           ops: [{ op: "setMoment", id: "m0dinner", fields: { time: "21:00" } }],

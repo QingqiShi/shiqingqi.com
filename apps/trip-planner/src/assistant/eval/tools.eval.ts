@@ -39,12 +39,8 @@ async function toolsCalled(
 it.each([
   ["read_trip", "Call read_trip and tell me how many days the trip has."],
   [
-    "apply_changes",
-    "Move dinner on day 1 to 9 pm. Read the trip, then save it with apply_changes.",
-  ],
-  [
-    "propose_changes",
-    "Read the trip, then propose with propose_changes that dinner on day 1 is at 9 pm.",
+    "change_trip",
+    "Move dinner on day 1 to 9 pm. Read the trip, then save it with change_trip.",
   ],
   [
     "ask_person",
