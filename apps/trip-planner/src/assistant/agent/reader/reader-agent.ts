@@ -17,7 +17,7 @@ export const READER_MODEL_ID = "claude-haiku-5-5";
 export const MAX_READ_ITEMS = 20;
 /** About 2,000 tokens for all the items of one message. */
 const MAX_ITEMS_CHARS = 8000;
-const MAX_OUTPUT_TOKENS = 4000;
+const MAX_OUTPUT_TOKENS = 16_000;
 
 export const ITEM_CAPS = {
   title: 80,
@@ -192,7 +192,6 @@ export function readerAgent(model?: LanguageModel): Reader {
         output: Output.object({ schema: outputSchema }),
         providerOptions: { anthropic: { effort: "low" } },
         maxOutputTokens: MAX_OUTPUT_TOKENS,
-        maxRetries: 0,
         abortSignal: signal,
       });
       use.inputTokens = result.usage.inputTokens ?? 0;
