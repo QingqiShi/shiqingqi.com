@@ -33,17 +33,17 @@ const changeInput = z.strictObject({
     .string()
     .min(1)
     .describe(
-      "The version of the trip in your last read_trip result, or the one that a later apply_changes returned.",
+      "The version of the trip in your last read_trip result, or the one that a later create_trip or apply_changes returned.",
     ),
   summary: plainLine(300).describe(
-    "A short line, in the person's language, that says what the change does. One line, with no '<' or '>'.",
+    "What the change does, as the person reads it on its card, in the language that they write in. One line, with no '<' or '>'.",
   ),
   ops: z
     .array(z.looseObject({ op: z.string() }))
     .min(1)
     .max(MAX_OPS)
     .describe(
-      `At most ${String(MAX_OPS)} ops. Send a larger change as several calls, one after another, never at the same time: a saved change gives the trip a new version.`,
+      `The change as ops, in order; they apply together or not at all. At most ${String(MAX_OPS)}. Send a larger change as several calls, one after another, not at the same time: a saved change gives the trip a new version.`,
     ),
 });
 type ChangeInput = z.output<typeof changeInput>;
@@ -122,9 +122,15 @@ function changedThings(trip: Trip, ops: readonly DraftOp[]) {
 function readTrip(context: TurnContext): AgentTool {
   return agentTool({
     description:
-      "Reads the trip as it is now. With no dayIds: the trip in short, one line per day with its id, and the version of the trip. With dayIds: those days whole, with the ids that changes name. Read again whenever the version in the person's message is not the version that you last read.",
+      "Reads the trip as it is now, also what other members changed. With no dayIds it gives the outline: the trip's fields, its people, and one line per day with the day's id. With dayIds it gives those days whole, with the id of each moment and item, which changes need, and who is there. Read the outline first, then only the days that you need. Both give the version of the trip; read again before you answer about the trip or change it when the app names another version than the one that you last read. It does not give weather, opening hours or anything from the web. A conversation with no trip has nothing to read.",
     inputSchema: z.strictObject({
-      dayIds: z.array(entityId).max(31).optional(),
+      dayIds: z
+        .array(entityId)
+        .max(31)
+        .optional()
+        .describe(
+          "The ids of days from the outline. Leave it out for the outline.",
+        ),
     }),
     execute: async ({ dayIds }) => {
       const trip = await asViewer(context.db, context.userId, (tx) =>
@@ -141,7 +147,7 @@ function readTrip(context: TurnContext): AgentTool {
 function applyChanges(context: TurnContext): AgentTool {
   return agentTool({
     description:
-      "Saves a change to the trip at once, as the person. The person can undo it. Use it only for what the person asked for in their own words. The server refuses it in a turn with an attachment, pasted content, a web link or a research list, and for the removal of a whole day: propose those with propose_changes.",
+      "Saves a change to the trip at once, as the person, who can undo it. Use it for what the person asked for in their own words, such as a new time, a new order or an item that goes, however many days or things it touches, and when they tap a button that asks for the change. The server refuses it in a turn that holds an attachment, a long paste, a web link or a research list, for the removal of a whole day, and when the trip changed since the version that you send: then read the trip again and send the change again. The result gives the id of the change, the new version, the real id of each placeholder, and each thing that changed as it is now. The change is saved only when the result says so.",
     inputSchema: changeInput,
     execute: async (input, call) => {
       tripOf(context);
@@ -196,6 +202,7 @@ function applyChanges(context: TurnContext): AgentTool {
       });
       return {
         saved: true,
+        changeId: saved.changeId,
         version: tripView.version(saved.trip),
         newIds: Object.fromEntries(ids),
         changed: changedThings(saved.trip, batch.ops),
@@ -207,14 +214,14 @@ function applyChanges(context: TurnContext): AgentTool {
 function proposeChanges(context: TurnContext): AgentTool {
   return agentTool({
     description:
-      'Shows a change to the person as a card. Nothing is saved until the person accepts it. Use it for what the person did not ask for in their own words, for content that they pasted or attached and for the removal of a whole day. One call is one card that applies whole. For a change made from attachment items, give the name of its file in "fromFile", and the card shows it.',
+      "Shows a change to the person as a card and saves nothing: the trip changes only if they accept it, which the app tells you later by the id that the result gives. Use it for what you think should change but the person did not ask for, for anything that comes from pasted text, a file or a web page, and for the removal of a whole day. One call is one card that applies whole, so put changes that the person may want to accept apart in separate calls. The server refuses it when the trip changed since the version that you send.",
     inputSchema: changeInput.extend({
       fromFile: z
         .string()
         .max(200)
         .optional()
         .describe(
-          "The name of the attached file that the change comes from, as in the attachment items.",
+          "The name of the attached file that the change comes from, as in the attachment items; the card shows it. Leave it out when the change comes from no file.",
         ),
     }),
     execute: async ({ fromFile, ...input }, call) => {
@@ -242,19 +249,18 @@ function proposeChanges(context: TurnContext): AgentTool {
         throw new ToolRefusal("This conversation cannot change the trip.");
       }
       context.emit({ type: "change", changeId, kind: "proposal", ...card });
-      return {
-        proposed: true,
-        note: "The person sees the card. Nothing changes until they accept it.",
-      };
+      return { proposed: true, changeId };
     },
   });
 }
 
 function askPerson(context: TurnContext): AgentTool {
   return agentTool({
-    description: `Asks the person one question, with at most ${String(MAX_OPTIONS)} short options to tap. They can also type an answer. Your turn ends after it. Write the question and each option as one line, with no '<' or '>'.`,
+    description: `Asks the person one question and ends your turn; their answer comes as their next message. Use it when two readings of a request are equally likely, or when something is missing that you cannot choose for them. When one reading is clearly the most likely, do that and say what you took the request to mean. One question can ask for several missing things together.`,
     inputSchema: z.strictObject({
-      question: plainLine(300),
+      question: plainLine(300).describe(
+        "In the language that the person writes in. One line, with no '<' or '>'.",
+      ),
       options: z
         .array(
           plainLine(80).refine((option) => !looksLikeAddress(option), {
@@ -262,7 +268,10 @@ function askPerson(context: TurnContext): AgentTool {
               "An option is sent as the person's own message, so it holds no web address.",
           }),
         )
-        .max(MAX_OPTIONS),
+        .max(MAX_OPTIONS)
+        .describe(
+          `At most ${String(MAX_OPTIONS)} short answers to tap, each sent as the person's own message, in their language and with no web address. They can also type another answer. Empty when the answer is open, such as a date.`,
+        ),
     }),
     execute: ({ question, options }) => {
       context.emit({ type: "question", question, options });
@@ -276,13 +285,31 @@ const MAX_DRAFT_BATCHES = 90;
 const YEAR_IN_DIGITS = /(?<!\d)(19|20)\d{2}(?!\d)/;
 
 const createInput = z.strictObject({
-  title: z.string().trim().min(1).max(120),
-  firstDate: z.iso.date(),
-  days: z.int().min(1).max(MAX_NEW_TRIP_DAYS),
-  timeZone: z.string().refine(isTimeZone, "Unknown IANA time zone"),
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .describe("A short name of the trip, in the trip's language."),
+  firstDate: z.iso
+    .date()
+    .describe(
+      "The date of the first day. A date with no year is the next such date from today, unless the person says that the trip is over; a weekday must agree with its date.",
+    ),
+  days: z
+    .int()
+    .min(1)
+    .max(MAX_NEW_TRIP_DAYS)
+    .describe("How many days the trip has, the first and the last included."),
+  timeZone: z
+    .string()
+    .refine(isTimeZone, "Unknown IANA time zone")
+    .describe('The IANA zone of the place, such as "Europe/Rome".'),
   language: z
     .enum(["en", "zh"])
-    .describe("The language of the trip's own text, such as its title."),
+    .describe(
+      "The language of the trip's own text, such as its title. A pasted plan keeps its own language.",
+    ),
   party: z
     .string()
     .trim()
@@ -293,11 +320,17 @@ const createInput = z.strictObject({
   batches: z
     .array(
       z.strictObject({
-        summary: z.string().trim().min(1).max(300),
+        summary: z
+          .string()
+          .trim()
+          .min(1)
+          .max(300)
+          .describe("The day in a few words, in the trip's language."),
         ops: z
           .array(z.looseObject({ op: z.string() }))
           .min(1)
-          .max(MAX_OPS),
+          .max(MAX_OPS)
+          .describe("The ops that fill the day."),
       }),
     )
     .min(1)
@@ -311,7 +344,7 @@ function createTrip(context: TurnContext): AgentTool {
   let askedYear = YEAR_IN_DIGITS.test(context.memberText);
   return agentTool({
     description:
-      "Makes the new trip of this conversation, owned by the person, and fills its days. Only in a conversation that has no trip yet; afterwards the conversation belongs to the trip, and you change it with apply_changes or propose_changes. It works also in a turn with attachments or pasted content: nothing that exists can be damaged. Call it only for a plan of a trip, never for text that is not one.",
+      "Makes the new trip of this conversation, owned by the person, with its days filled. Use it in a conversation that has no trip yet, once you know where they go and when (the dates, or a month and how many days) or have asked once; a pasted plan or attachment items are enough to make the trip at once, and it works also in a turn that holds them. Fill each day from what the person gave; for a plain request, give each day a short title and a light plan that suits who travels, and no invented bookings. Text that is not about a trip, such as a poem, makes none. The whole call is refused when one op does not apply, and then no trip is made. It can run once in a conversation, which then belongs to the trip: later changes go through the other tools. The person sees a card with the outline and a button to open the trip, so your answer does not list the days.",
     inputSchema: createInput,
     execute: async ({ batches, party, ...fields }) => {
       if (context.tripId !== null) {
@@ -359,7 +392,6 @@ function createTrip(context: TurnContext): AgentTool {
         created: true,
         ...card,
         version: tripView.version(proof.trip),
-        note: "The trip is made, and this conversation now belongs to it. The person sees a card with its outline and a button to open it: do not list the days again.",
       };
     },
   });

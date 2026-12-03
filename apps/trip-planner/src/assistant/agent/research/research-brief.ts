@@ -40,7 +40,7 @@ export const researchBrief = z.strictObject({
   kind: z
     .enum(RESEARCH_KINDS)
     .describe(
-      "eat: places to eat; stay: places to stay; sight: things to see; other.",
+      "eat: places to eat; stay: places to stay; sight: things to see; other: any other kind of place.",
     ),
   find: briefText(100).describe(
     "What to find, in a short phrase, such as 'a simple lunch near the castle'.",
@@ -52,7 +52,14 @@ export const researchBrief = z.strictObject({
     .describe(
       "The dates that it is for. For a place to stay: the night of arrival and the day of departure.",
     ),
-  people: z.int().min(1).max(30).optional(),
+  people: z
+    .int()
+    .min(1)
+    .max(30)
+    .optional()
+    .describe(
+      "How many people it is for, when the person said or the trip has it.",
+    ),
   preferences: briefText(200)
     .optional()
     .describe("Wishes that the person said, such as 'vegetarian, quiet'."),
