@@ -7,6 +7,7 @@ import { mint } from "@tuja/ui/palette/mint.stylex";
 import { orange } from "@tuja/ui/palette/orange.stylex";
 import { pink } from "@tuja/ui/palette/pink.stylex";
 import { purple } from "@tuja/ui/palette/purple.stylex";
+import { yellow } from "@tuja/ui/palette/yellow.stylex";
 
 // Project and partner identities, each the nearest system-palette swatch to
 // the brand's own colour. External brands (Spotify, TMDB) accept minor drift
@@ -25,5 +26,6 @@ export const brand = stylex.defineVars({
   studentLoan: `light-dark(${green._50}, ${green._60})`,
   buddy: `light-dark(${purple._50}, ${purple._70})`,
   finance: `light-dark(${mint._50}, ${mint._60})`,
+  fund: `light-dark(${yellow._40}, ${yellow._60})`,
   trips: `light-dark(${blue._50}, ${blue._60})`,
 });
