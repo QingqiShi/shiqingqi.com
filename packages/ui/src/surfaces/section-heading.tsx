@@ -16,20 +16,14 @@ import type { SectionLevel, SectionLook } from "./section.tsx";
 export function SectionHeading({
   level,
   look,
-  labelledBy,
   children,
 }: {
   level: SectionLevel;
   look: SectionLook;
-  labelledBy?: string | undefined;
   children: ReactNode;
 }) {
   const Tag = headingTags[level];
-  return (
-    <Tag {...stylex.props(lookStyles[look])} aria-labelledby={labelledBy}>
-      {children}
-    </Tag>
-  );
+  return <Tag {...stylex.props(lookStyles[look])}>{children}</Tag>;
 }
 
 const headingTags = {
