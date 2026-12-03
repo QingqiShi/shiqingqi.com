@@ -1,0 +1,163 @@
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import type { LiveActivity } from "../views/load-live-activity.ts";
+import type { RoomSeat } from "../views/load-live-record.ts";
+import type { RecordLine } from "../views/load-meeting.ts";
+import { fetchLiveRecord } from "./fetch-live-record.ts";
+
+const POLL_MS = 2_000;
+const STEP_MS = 900;
+const NOW_MS = 5_000;
+const BACKLOG = 6;
+const REFRESH_AGAIN_MS = 10_000;
+const QUIET_S = 60;
+
+/** Who is at work, and for how many whole minutes the runner has reported nothing. */
+interface Activity {
+  quietMinutes: number;
+  working: LiveActivity["working"];
+}
+
+function activityOf(live: LiveActivity | null): Activity | null {
+  return live === null
+    ? null
+    : {
+        quietMinutes:
+          live.quietFor < QUIET_S ? 0 : Math.floor(live.quietFor / 60),
+        working: live.working.toSorted((a, b) => a.seat.localeCompare(b.seat)),
+      };
+}
+
+function stateFrom(from: { record: readonly RecordLine[]; orders: string }) {
+  return {
+    queue: Array.of<RecordLine>(),
+    last: from.record.at(-1)?.position ?? 0,
+    orders: from.orders,
+    ended: false,
+    refreshedAt: 0,
+    nowSince: 0,
+  };
+}
+
+function sameTeam(a: readonly RoomSeat[], b: readonly RoomSeat[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (seat, index) =>
+        seat.id === b[index].id && seat.dismissed === b[index].dismissed,
+    )
+  );
+}
+
+/**
+ * What a session that runs shows now: it asks the site for new entries every
+ * two seconds and plays them one at a time. When the session ends, the page
+ * loads again. With `live` null it does nothing.
+ */
+export function useLiveSession({
+  meetingId,
+  record,
+  seats: firstSeats,
+  live,
+}: {
+  meetingId: string;
+  record: RecordLine[];
+  seats: RoomSeat[];
+  /** What the page was rendered with: the stamp of the session's orders, and who is at work (null when the runner reports nothing). Null when the session is over. */
+  live: { orders: string; activity: LiveActivity | null } | null;
+}) {
+  const router = useRouter();
+  const isLive = live !== null;
+  const [shown, setShown] = useState(record);
+  const [seats, setSeats] = useState(firstSeats);
+  const [now, setNow] = useState<RecordLine | null>(null);
+  const [activity, setActivity] = useState(() =>
+    activityOf(live?.activity ?? null),
+  );
+  const [ended, setEnded] = useState(false);
+  const [from, setFrom] = useState({ record, orders: live?.orders ?? "" });
+  const [wasLive, setWasLive] = useState(isLive);
+  if (isLive !== wasLive) {
+    setWasLive(isLive);
+    setShown(record);
+    setSeats(firstSeats);
+    setNow(null);
+    setActivity(activityOf(live?.activity ?? null));
+    setEnded(false);
+    setFrom({ record, orders: live?.orders ?? "" });
+  }
+  const liveRef = useRef(stateFrom(from));
+
+  useEffect(() => {
+    if (!isLive) return;
+    const state = stateFrom(from);
+    liveRef.current = state;
+    let busy = false;
+    const poll = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      const answer = await fetchLiveRecord(meetingId, state.last);
+      busy = false;
+      if (answer === null) return;
+      const unseen = answer.record.filter((line) => line.position > state.last);
+      const newest = unseen.at(-1);
+      if (newest !== undefined) {
+        state.last = newest.position;
+        state.queue.push(...unseen);
+      }
+      const team = answer.seats;
+      setSeats((current) => (sameTeam(current, team) ? current : team));
+      const heard = activityOf(answer.activity);
+      setActivity((current) =>
+        JSON.stringify(current) === JSON.stringify(heard) ? current : heard,
+      );
+      state.ended = answer.status !== "open";
+      setEnded(state.ended);
+      if (answer.orders !== state.orders) {
+        state.orders = answer.orders;
+        router.refresh();
+      }
+    };
+    const onVisible = () => {
+      void poll();
+    };
+    const timer = setInterval(onVisible, POLL_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [isLive, from, meetingId, router]);
+
+  useEffect(() => {
+    if (!isLive) return;
+    const state = liveRef.current;
+    const timer = setInterval(() => {
+      if (state.queue.length === 0) {
+        if (state.ended && Date.now() - state.refreshedAt > REFRESH_AGAIN_MS) {
+          state.refreshedAt = Date.now();
+          router.refresh();
+        } else if (
+          state.nowSince !== 0 &&
+          Date.now() - state.nowSince > NOW_MS
+        ) {
+          state.nowSince = 0;
+          setNow(null);
+        }
+        return;
+      }
+      const played = state.queue.splice(
+        0,
+        state.queue.length > BACKLOG ? state.queue.length : 1,
+      );
+      state.nowSince = Date.now();
+      setShown((lines) => [...lines, ...played]);
+      setNow(played.at(-1) ?? null);
+    }, STEP_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [isLive, from, router]);
+
+  return { shown, seats, now, activity, ended };
+}

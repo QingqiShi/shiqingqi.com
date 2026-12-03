@@ -4,7 +4,7 @@ import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import { Callout } from "@tuja/ui/components/callout";
-import { Card } from "@tuja/ui/components/card";
+import { Disclosure } from "@tuja/ui/components/disclosure";
 import { EmptyState } from "@tuja/ui/components/empty-state";
 import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { PageHeader } from "@tuja/ui/components/page-header";
@@ -19,19 +19,19 @@ import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
-import { LiveSession } from "#src/fund/ui/live-session.tsx";
 import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
 import { MeetingOrderList } from "#src/fund/ui/meeting-order-list.tsx";
 import { MeetingStatusBadge } from "#src/fund/ui/meeting-status-badge.tsx";
-import { RecordList } from "#src/fund/ui/record-list.tsx";
 import { displayTime, sessionDate } from "#src/fund/ui/session-label.ts";
+import { SessionView } from "#src/fund/ui/session-view.tsx";
 import { loadDeskStamp } from "#src/fund/views/load-desk-stamp.ts";
 import { loadLiveActivity } from "#src/fund/views/load-live-activity.ts";
 import {
   loadOrdersStamp,
-  loadRoomSeats,
+  loadReplaySeats,
 } from "#src/fund/views/load-live-record.ts";
 import { loadMeeting } from "#src/fund/views/load-meeting.ts";
+import { loadReplayEvents } from "#src/fund/views/load-replay-events.ts";
 import { loadSeatNames } from "#src/fund/views/load-seat-names.ts";
 
 export async function generateMetadata(props: {
@@ -63,14 +63,13 @@ export default async function Page({
   const { meeting } = view;
   const date = displayDate(sessionDate(meeting), locale, "long");
   const began = displayTime(meeting.openedAt, locale);
-  const live =
-    meeting.status === "open"
-      ? await Promise.all([
-          loadRoomSeats(db),
-          loadOrdersStamp(db, id.data),
-          loadLiveActivity(db, id.data),
-        ])
-      : null;
+  const isLive = meeting.status === "open";
+  const [sessionSeats, events, orders, activity] = await Promise.all([
+    loadReplaySeats(db),
+    isLive ? [] : loadReplayEvents(db, id.data),
+    isLive ? loadOrdersStamp(db, id.data) : "",
+    isLive ? loadLiveActivity(db, id.data) : null,
+  ]);
   const cutOffStamp = meeting.status === "interrupted" ? deskStamp : null;
   const cancelledOrders =
     view.cancelled.length === 0 ? null : (
@@ -108,6 +107,20 @@ export default async function Page({
           zh: "美东时间 {when} 开始",
         }).replace("{when}", began)}
       />
+      {!isLive && view.record.length === 0 ? (
+        <EmptyState
+          icon={<ChatsIcon weight="bold" />}
+          title={t({ en: "Nothing said yet", zh: "还没有发言" })}
+        />
+      ) : (
+        <SessionView
+          meetingId={meeting.id}
+          record={view.record}
+          seats={sessionSeats}
+          live={isLive ? { orders, activity } : null}
+          events={events}
+        />
+      )}
       {cutOffStamp === null ? null : <DeskWatcher stamp={cutOffStamp} />}
       {meeting.status === "interrupted" ? (
         <Callout
@@ -139,83 +152,32 @@ export default async function Page({
               })}
         </Callout>
       ) : (
+        <Disclosure look="card" summary={t({ en: "Minutes", zh: "会议纪要" })}>
+          <MarkdownText>{meeting.minutes}</MarkdownText>
+        </Disclosure>
+      )}
+      {isLive && view.orders.length === 0 ? null : (
         <Section
           level={2}
           look="heading"
-          title={t({ en: "Minutes", zh: "会议纪要" })}
-          description={t({
-            en: "What the portfolio manager wrote at the end of the session.",
-            zh: "这次工作结束时基金经理写下的纪要。",
-          })}
+          title={ordersTitle}
+          description={ordersDescription}
         >
-          <Card>
-            <MarkdownText>{meeting.minutes}</MarkdownText>
-          </Card>
+          {view.orders.length === 0 ? (
+            <EmptyState
+              icon={<ReceiptIcon weight="bold" />}
+              title={t({ en: "No orders", zh: "没有订单" })}
+              description={t({
+                en: "No order was proposed in this session.",
+                zh: "这次工作没有提议订单。",
+              })}
+            />
+          ) : (
+            <MeetingOrderList orders={view.orders} seatNames={seatNames} />
+          )}
         </Section>
       )}
-      {live === null ? (
-        <>
-          <Section
-            level={2}
-            look="heading"
-            title={ordersTitle}
-            description={ordersDescription}
-          >
-            {view.orders.length === 0 ? (
-              <EmptyState
-                icon={<ReceiptIcon weight="bold" />}
-                title={t({ en: "No orders", zh: "没有订单" })}
-                description={t({
-                  en: "No order was proposed in this session.",
-                  zh: "这次工作没有提议订单。",
-                })}
-              />
-            ) : (
-              <MeetingOrderList orders={view.orders} seatNames={seatNames} />
-            )}
-          </Section>
-          {cancelledOrders}
-          <Section
-            level={2}
-            look="heading"
-            title={t({ en: "Record", zh: "发言记录" })}
-            description={t({
-              en: "Every message, work note and raised hand of the session, and everything said at its meetings, in order. Nothing is ever removed.",
-              zh: "这次工作的每条消息、工作小结和举手，以及会上说的每一句话，按顺序记录，从不删改。",
-            })}
-          >
-            {view.record.length === 0 ? (
-              <EmptyState
-                icon={<ChatsIcon weight="bold" />}
-                title={t({ en: "Nothing said yet", zh: "还没有发言" })}
-              />
-            ) : (
-              <RecordList entries={view.record} seatNames={seatNames} />
-            )}
-          </Section>
-        </>
-      ) : (
-        <LiveSession
-          meetingId={meeting.id}
-          record={view.record}
-          seats={live[0]}
-          orders={live[1]}
-          activity={live[2]}
-          seatNames={seatNames}
-        >
-          {view.orders.length === 0 ? null : (
-            <Section
-              level={2}
-              look="heading"
-              title={ordersTitle}
-              description={ordersDescription}
-            >
-              <MeetingOrderList orders={view.orders} seatNames={seatNames} />
-            </Section>
-          )}
-          {cancelledOrders}
-        </LiveSession>
-      )}
+      {cancelledOrders}
     </NavigationStack>
   );
 }

@@ -11,12 +11,13 @@ import { meetingLayout, MeetingScene } from "./meeting-scene.tsx";
 import type { MemberLook } from "./member-looks.ts";
 import { MessageFlight, type Point } from "./message-flight.tsx";
 import { officeLayout, OfficeScene } from "./office-scene.tsx";
-import { isLetter, roomMembers } from "./room-members.ts";
+import { isLetter, roomMembers, type RoomMember } from "./room-members.ts";
 import type { RoomState } from "./room-of.ts";
 import { ROOM_WIDTH } from "./room-wall.tsx";
 import { useSeatLabel } from "./use-seat-label.ts";
 import { useToolLabel } from "./use-tool-label.ts";
 
+const BESIDE = "@container (width >= 44rem)";
 const FADE_MS = 320;
 const noFlights = () => null;
 
@@ -30,7 +31,10 @@ const styles = stylex.create({
     display: "block",
     inlineSize: "100%",
     blockSize: "auto",
-    maxInlineSize: "30rem",
+    maxInlineSize: {
+      default: "min(30rem, 42dvh)",
+      [BESIDE]: "30rem",
+    },
     marginInline: "auto",
   },
   fadeIn: {
@@ -43,6 +47,16 @@ const styles = stylex.create({
     animationFillMode: "both",
   },
 });
+
+/** The members at each size up to `atMost`. A room of seven or eight has smaller desks than one of six. */
+function sizesTo(
+  members: readonly RoomMember[],
+  atMost = members.length,
+): RoomMember[][] {
+  return Array.from({ length: atMost }, (_, size) =>
+    Array.from({ length: size + 1 }, (_, i) => members[i % members.length]),
+  );
+}
 
 /**
  * The team while a session runs, in pixel scenes drawn as Buddy is: the
@@ -59,6 +73,7 @@ export function SessionRoom({
   now,
   working,
   activityKnown,
+  atMost,
 }: {
   /** The team now, the portfolio manager first. */
   seats: readonly RoomSeat[];
@@ -71,6 +86,8 @@ export function SessionRoom({
   working: ReadonlyMap<string, string | null>;
   /** False when the page does not know who is at work: everyone is drawn neither at work nor idle. */
   activityKnown: boolean;
+  /** The largest team the session reaches, whose height the room keeps from the start. */
+  atMost?: number;
 }) {
   const reducedMotion = useReducedMotion();
   const seatLabel = useSeatLabel();
@@ -115,7 +132,11 @@ export function SessionRoom({
   });
   const officeHeight = officeLayout(members).height;
   const meetingHeight = meetingLayout(members).height;
-  const height = Math.max(officeHeight, meetingHeight);
+  const height = Math.max(
+    officeHeight,
+    meetingHeight,
+    ...sizesTo(members, atMost).map((team) => officeLayout(team).height),
+  );
   const office = officeLayout(members, (height - officeHeight) / 2);
   const meeting = meetingLayout(members, (height - meetingHeight) / 2);
   const nowKey = now?.id ?? "";
