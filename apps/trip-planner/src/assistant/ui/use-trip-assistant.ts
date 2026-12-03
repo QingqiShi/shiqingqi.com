@@ -6,7 +6,6 @@ import {
   assistantApi,
   MAX_MESSAGE_CHARS,
   type AssistantState,
-  type AttachmentChip,
   type CardAction,
   type SegmentTranscript,
   type SendFailure,
@@ -19,6 +18,7 @@ import {
   type AttachFailure,
   type DraftAttachment,
 } from "./draft-attachments.ts";
+import { liveTurn, type LiveTurn } from "./live-turn.ts";
 
 const { draftOf, draftsFit, pastedDraft } = draftAttachments;
 
@@ -27,125 +27,11 @@ export type DecideFailure = "conflict" | "busy" | "request_failed";
 
 const POLL_MS = 1500;
 
+/** How long a stopped turn may take to end its stream here, before the page polls for its end instead. */
+const STOPPED_STREAM_MS = 5000;
+
 /** Why "New conversation" or "Continue this conversation" did not go through. */
 export type SegmentFailure = "busy" | "request_failed";
-
-/** The turn that streams now: what the person sent, and what came back so far. */
-interface LiveTurn {
-  member: string;
-  attachments: AttachmentChip[];
-  items: TranscriptItem[];
-  /** The segment that the turn went to, once the stream says it. */
-  segment: { id: string; startedAt: string } | null;
-  /** The web addresses of the research lists of this turn. */
-  links: string[];
-}
-
-function withLine(turn: LiveTurn, line: StreamLine): LiveTurn {
-  const items = [...turn.items];
-  switch (line.type) {
-    case "started":
-      return {
-        ...turn,
-        segment: {
-          id: line.conversationId,
-          startedAt: new Date().toISOString(),
-        },
-      };
-    case "text": {
-      const last = items.at(-1);
-      if (last?.type === "assistant") {
-        items[items.length - 1] = { ...last, text: last.text + line.text };
-      } else {
-        items.push({
-          type: "assistant",
-          key: `live:text:${String(items.length)}`,
-          text: line.text,
-        });
-      }
-      return { ...turn, items };
-    }
-    // The item keeps the texts before and after the call apart. It draws
-    // nothing: most calls end within a moment, so a line for each one only
-    // flickers, and the prompt says "Answering…" for the whole turn.
-    case "tool": {
-      const key = `live:tool:${line.toolCallId}`;
-      if (line.state === "end") {
-        return {
-          ...turn,
-          items: items.map((item) =>
-            item.key === key && item.type === "tool"
-              ? { ...item, running: false }
-              : item,
-          ),
-        };
-      }
-      items.push({ type: "tool", key, tool: line.tool, running: true });
-      return { ...turn, items };
-    }
-    case "worked":
-      if (!items.some((item) => item.type === "worked")) {
-        items.push({ type: "worked", key: "live:worked" });
-      }
-      return { ...turn, items };
-    case "research":
-      return { ...turn, links: [...turn.links, ...line.urls] };
-    case "attachments":
-      return {
-        ...turn,
-        attachments: turn.attachments.map((chip) => ({
-          ...chip,
-          state: line.status,
-        })),
-      };
-    case "cards":
-      items.push({
-        type: "cards",
-        key: `live:cards:${line.changeId}`,
-        changeId: line.changeId,
-        cards: line.cards.map((card) => ({ ...card, actions: {} })),
-      });
-      return { ...turn, items };
-    case "change":
-      items.push({
-        type: "change",
-        key: `live:change:${line.changeId}`,
-        changeId: line.changeId,
-        kind: line.kind,
-        status: line.kind === "applied" ? "applied" : "pending",
-        summary: line.summary,
-        dayIds: line.dayIds,
-        canUndo: line.kind === "applied",
-        ...(line.fromFile !== undefined && { fromFile: line.fromFile }),
-      });
-      return { ...turn, items };
-    case "question":
-      items.push({
-        type: "question",
-        key: `live:question:${String(items.length)}`,
-        question: line.question,
-        options: line.options,
-      });
-      return { ...turn, items };
-    case "remembered":
-      items.push({
-        type: "remembered",
-        key: `live:remembered:${String(items.length)}`,
-        scope: line.scope,
-        path: line.path,
-        action: line.action,
-        ...(line.text !== undefined && { text: line.text }),
-      });
-      return { ...turn, items };
-    case "trip": {
-      const { type: _type, ...made } = line;
-      items.push({ type: "trip", key: `live:trip:${made.tripId}`, ...made });
-      return { ...turn, items };
-    }
-    case "done":
-      return turn;
-  }
-}
 
 /** A stored segment as the state of a conversation that started a new trip. */
 function asState(segment: SegmentTranscript): AssistantState {
@@ -223,6 +109,14 @@ export function useTripAssistant(
   /** "new", or the id of the segment that goes on, while that request runs. */
   const [switching, setSwitching] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [stopTapped, setStopTapped] = useState(false);
+  const [stopFailed, setStopFailed] = useState(false);
+  const stopTappedRef = useRef(false);
+  const putStopTapped = (next: boolean) => {
+    stopTappedRef.current = next;
+    setStopTapped(next);
+  };
+  const readingRef = useRef(new AbortController());
   const streamingRef = useRef(false);
   const unmountedRef = useRef(new AbortController());
   const shownVersionRef = useRef(shownVersion);
@@ -291,13 +185,16 @@ export function useTripAssistant(
     const next = await fetchState();
     // A message can go out while the read waits.
     if (!next || isStreamingNow()) return;
+    const runningTurnId = live?.segment?.turnId ?? state?.runningTurnId;
+    if (next.runningTurnId !== runningTurnId) putStopTapped(false);
     setState(next);
     setLive(null);
   };
 
   /** A stream here broke, and no read of the conversation came after it. */
   const isUnsettled = live !== null && !isStreaming;
-  const isRunning = isStreaming || isUnsettled || (state?.running ?? false);
+  const isRunning =
+    isStreaming || isUnsettled || (state?.runningTurnId ?? null) !== null;
 
   // A turn that runs with no stream here, such as one sent before the page
   // loaded again, shows when it ends.
@@ -305,7 +202,7 @@ export function useTripAssistant(
     void load();
   });
   useEffect(() => {
-    if (isStreaming || !(state?.running || isUnsettled)) return;
+    if (isStreaming || !(state?.runningTurnId || isUnsettled)) return;
     const timer = setTimeout(poll, POLL_MS);
     return () => {
       clearTimeout(timer);
@@ -344,6 +241,44 @@ export function useTripAssistant(
     putAttachments(attachmentsRef.current.filter((each) => each.id !== id));
   };
 
+  const requestStop = async (conversationId: string, turnId: string) => {
+    const stopped = await settle(assistantApi.stop(conversationId, turnId));
+    if (unmountedRef.current.signal.aborted) return false;
+    if (stopped === null) {
+      putStopTapped(false);
+      setStopFailed(true);
+    }
+    return stopped !== null;
+  };
+
+  /** Stops the turn whose stream is read here. */
+  const stopStreamed = async (conversationId: string, turnId: string) => {
+    const reading = readingRef.current;
+    if (!(await requestStop(conversationId, turnId))) return;
+    setTimeout(() => {
+      reading.abort();
+    }, STOPPED_STREAM_MS);
+  };
+
+  /** Stops the turn that runs now. One that has not started here yet stops as it starts. */
+  const stop = async () => {
+    if (!isRunning || stopTapped) return;
+    putStopTapped(true);
+    setStopFailed(false);
+    if (live?.segment) {
+      await stopStreamed(live.segment.id, live.segment.turnId);
+      return;
+    }
+    // Before the start of its stream, a turn can run already: it then reads
+    // the files of the message.
+    const running = live
+      ? await settle(readState(unmountedRef.current.signal))
+      : state;
+    if (running?.runningTurnId && running.segment) {
+      await requestStop(running.segment.id, running.runningTurnId);
+    }
+  };
+
   /** Sends a message; `files` are the attachments in the field, which go with it. */
   const send = async (text: string, files: readonly DraftAttachment[] = []) => {
     const message = text.trim();
@@ -360,6 +295,8 @@ export function useTripAssistant(
     setAttachFailure(null);
     setDraft("");
     if (files.length > 0) putAttachments([]);
+    putStopTapped(false);
+    setStopFailed(false);
     streamingRef.current = true;
     setIsStreaming(true);
     setSegmentFailure(null);
@@ -375,6 +312,15 @@ export function useTripAssistant(
       links: [],
     });
     const signal = unmountedRef.current.signal;
+    const reading = new AbortController();
+    readingRef.current = reading;
+    signal.addEventListener(
+      "abort",
+      () => {
+        reading.abort();
+      },
+      { once: true },
+    );
     const { started, ended, error } = await readTurn(
       assistantApi.send(
         {
@@ -383,9 +329,12 @@ export function useTripAssistant(
           files: files.map(({ name, blob }) => ({ name, blob })),
           locale,
         },
-        signal,
+        reading.signal,
       ),
       (line) => {
+        if (line.type === "started" && stopTappedRef.current) {
+          void stopStreamed(line.conversationId, line.turnId);
+        }
         if (line.type === "started" && tripId === null) {
           newTripConversationRef.current = line.conversationId;
         }
@@ -394,7 +343,7 @@ export function useTripAssistant(
         if (line.type === "change" && line.kind === "applied") {
           refreshFor(null);
         }
-        setLive((turn) => turn && withLine(turn, line));
+        setLive((turn) => turn && liveTurn.withLine(turn, line));
       },
     );
     if (signal.aborted) return;
@@ -418,8 +367,13 @@ export function useTripAssistant(
     streamingRef.current = false;
     setIsStreaming(false);
     if (next) setState(next);
+    if (!started || (next && (ended !== null || next.runningTurnId === null))) {
+      putStopTapped(false);
+    }
     if (next || !started) setLive(null);
-    if (ended !== null && ended !== "ok") failure = ended;
+    if (ended !== null && ended !== "ok" && ended !== "stopped") {
+      failure = ended;
+    }
     if (failure) {
       setSendFailure(failure);
       setDraft((current) => (current === "" ? message : current));
@@ -538,6 +492,10 @@ export function useTripAssistant(
     startedAt: segment?.startedAt ?? null,
     isRunning,
     isStreaming,
+    /** The person stopped the turn that runs, and it has not ended yet. */
+    isStopping: isRunning && stopTapped,
+    /** The last tap on Stop did not go through. */
+    stopFailed: isRunning && stopFailed,
     draft,
     setDraft,
     /** The files in the field, which go with the next message. */
@@ -573,6 +531,7 @@ export function useTripAssistant(
       ) ?? null,
     load,
     send,
+    stop,
     decide,
     cardAction,
     startNew,

@@ -140,7 +140,7 @@ function readState(
     return {
       segment: open ? segmentInfo(open) : null,
       ...shown,
-      running: open?.turnRunning ?? false,
+      runningTurnId: open?.runningTurnId ?? null,
       version: tripView.version(trip),
       days: trip.days.map((day, index) => ({
         id: day.id,
@@ -165,7 +165,7 @@ function readNewTripState(
     return {
       segment: open ? segmentInfo(open) : null,
       ...shown,
-      running: open?.turnRunning ?? false,
+      runningTurnId: open?.runningTurnId ?? null,
       version: null,
       days: [],
     };
@@ -427,11 +427,23 @@ export function makeAssistantRoutes(deps: AssistantRouteDeps) {
           return {
             segment: segmentInfo(segment),
             ...(await transcriptOf(tx, segment.id)),
-            running: segment.turnRunning,
+            runningTurnId: segment.runningTurnId,
           };
         },
       );
       return found ? json(found) : notFound();
+    },
+  );
+
+  const stop = route(
+    z.strictObject({ conversationId: z.uuid(), turnId: z.uuid() }),
+    async (db, userId, { conversationId, turnId }) => {
+      const found = await asViewer(db, userId, async (tx) => {
+        if (!(await conversations.get(tx, conversationId))) return false;
+        await conversations.stopTurn(tx, conversationId, turnId);
+        return true;
+      });
+      return found ? json({ ok: true }) : notFound();
     },
   );
 
@@ -554,6 +566,7 @@ export function makeAssistantRoutes(deps: AssistantRouteDeps) {
     startNew,
     list,
     read,
+    stop,
     reopen,
     decide,
     cardAction,

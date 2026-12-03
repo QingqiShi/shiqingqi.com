@@ -9,6 +9,7 @@ import {
 import { asViewer, type Transaction } from "#src/trips/as-viewer.ts";
 import { ToolCallError } from "./agent-tool.ts";
 import { clampText } from "./plain-line.ts";
+import { hasStopped, TURN_STOPPED } from "./turn-stop.ts";
 import type { TurnContext } from "./turn-trust.ts";
 
 /** What the model sends to Anthropic's memory tool (`memory_20250818`). */
@@ -140,6 +141,7 @@ async function run(
   context: TurnContext,
   input: MemoryCommand,
 ): Promise<string> {
+  if (await hasStopped(tx, context)) throw new MemoryError(TURN_STOPPED);
   if (input.command === "view") {
     const located = locate(input.path);
     if (located === "root") {

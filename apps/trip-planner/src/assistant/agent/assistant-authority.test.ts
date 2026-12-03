@@ -100,6 +100,7 @@ async function turnInSampleTrip(
     researcher: research.researcher,
     attachmentNames: new Set(),
     signal: new AbortController().signal,
+    turnId: crypto.randomUUID(),
   };
   const readTrip = async () => {
     const trip = await asViewer(db, userId, (tx) => tripView.read(tx, tripId));

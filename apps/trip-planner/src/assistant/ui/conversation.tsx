@@ -356,6 +356,12 @@ function Item({
           {eventWords[item.decision].replace("{summary}", item.summary)}
         </Text>
       );
+    case "stopped":
+      return (
+        <Text as="p" look="caption" tone="muted">
+          {t({ en: "You stopped the answer", zh: "你停止了回答" })}
+        </Text>
+      );
   }
 }
 

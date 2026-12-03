@@ -78,7 +78,7 @@ export const assistantApi = {
    * `started` with the segment that it went to (a new one after 4 hours of
    * quiet), then the turn's events, `done` last. The turn runs on the
    * server whatever happens here: when the stream breaks or the page goes
-   * away, it has not failed; poll `state` until `running` is false. An
+   * away, it has not failed; poll `state` until `runningTurnId` is null. An
    * abort only stops the reading, and makes the generator throw. 400
    * `invalid_body` for an empty text or one over `MAX_MESSAGE_CHARS`.
    */
@@ -139,8 +139,8 @@ export const assistantApi = {
 
   /**
    * The person's open segment with its transcript, whether a turn runs, and
-   * the trip's version. It makes nothing. Poll it while `running` is true
-   * and no stream is read. With a null trip: the person's conversation that
+   * the trip's version. It makes nothing. Poll it while `runningTurnId`
+   * is set and no stream is read. With a null trip: the person's conversation that
    * starts a trip, when it moved in the last 4 hours.
    */
   state(tripId: string | null, signal?: AbortSignal): Promise<AssistantState> {
@@ -175,6 +175,15 @@ export const assistantApi = {
       { conversationId },
       signal,
     );
+  },
+
+  /**
+   * Stops a turn that runs in the person's conversation; one that has ended
+   * stays as it is. The turn ends a moment later, as `stopped`, and keeps
+   * what it saved before.
+   */
+  stop(conversationId: string, turnId: string): Promise<{ ok: true }> {
+    return post("/api/assistant/stop", { conversationId, turnId });
   },
 
   /** Goes on with an earlier segment: it becomes the open one, and the one open before ends with its summary. */

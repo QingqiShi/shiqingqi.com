@@ -2,6 +2,7 @@
 
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/ssr/ArrowUp";
 import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
+import { StopIcon } from "@phosphor-icons/react/dist/ssr/Stop";
 import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { Button } from "@tuja/ui/components/button";
@@ -128,6 +129,17 @@ function useStatusLine(
       </Text>,
     );
   }
+  if (model.stopFailed) {
+    return alert(
+      t({
+        en: "The answer could not be stopped. Try again.",
+        zh: "没能停止这次回答，请再试一次。",
+      }),
+    );
+  }
+  if (model.isStopping) {
+    return working(t({ en: "Stopping…", zh: "正在停止…" }));
+  }
   if (model.isReading) {
     return working(t({ en: "Reading the attachment…", zh: "正在读取附件…" }));
   }
@@ -253,7 +265,20 @@ export function AssistantPromptField({
       />
     </>
   );
-  const sendButton = (
+  const stopLabel = t({ en: "Stop", zh: "停止" });
+  const sendButton = model.isRunning ? (
+    <Button
+      size="sm"
+      aria-label={stopLabel}
+      title={stopLabel}
+      disabled={!isOnline}
+      loading={model.isStopping}
+      icon={<StopIcon weight="fill" role="presentation" />}
+      onClick={() => {
+        void model.stop();
+      }}
+    />
+  ) : (
     <Button
       type="submit"
       size="sm"

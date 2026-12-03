@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import "server-only";
 import { assistantConversations } from "#src/db/schema.ts";
 import type { Transaction } from "#src/trips/as-viewer.ts";
@@ -14,8 +14,8 @@ export interface Conversation {
   endedAt: Date | null;
   summary: string | null;
   summaryAt: Date | null;
-  /** A turn holds the segment now. */
-  turnRunning: boolean;
+  /** The turn that holds the segment now. */
+  runningTurnId: string | null;
 }
 
 const conversationColumns = {
@@ -26,7 +26,9 @@ const conversationColumns = {
   endedAt: assistantConversations.endedAt,
   summary: assistantConversations.summary,
   summaryAt: assistantConversations.summaryAt,
-  turnRunning: sql<boolean>`coalesce(${assistantConversations.turnExpiresAt} > pg_catalog.clock_timestamp(), false)`,
+  runningTurnId: sql<
+    string | null
+  >`case when ${assistantConversations.turnExpiresAt} > pg_catalog.clock_timestamp() then ${assistantConversations.turnId} end`,
 };
 
 async function get(
@@ -164,6 +166,40 @@ function releaseTurn(
   );
 }
 
+/** Asks a turn that runs in the viewer's segment to stop. False when that turn does not run there. */
+function stopTurn(
+  tx: Transaction,
+  conversationId: string,
+  turnId: string,
+): Promise<boolean> {
+  return callFunction(
+    tx,
+    sql`public.assistant_stop_turn(${conversationId}::uuid, ${turnId}::uuid)`,
+  );
+}
+
+/** Whether the viewer stopped the turn, or another turn took its segment. */
+async function turnStopped(
+  tx: Transaction,
+  conversationId: string,
+  turnId: string,
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: assistantConversations.id })
+    .from(assistantConversations)
+    .where(
+      and(
+        eq(assistantConversations.id, conversationId),
+        eq(assistantConversations.userId, sql`public.trips_viewer_id()`),
+        or(
+          eq(assistantConversations.stoppedTurnId, turnId),
+          ne(assistantConversations.turnId, turnId),
+        ),
+      ),
+    );
+  return rows.length > 0;
+}
+
 /**
  * Puts a conversation that has no trip, with its changes, in the trip that
  * it made, as the viewer's open segment there.
@@ -183,7 +219,8 @@ function attach(
  * The viewer's conversation segments. Each function takes a transaction of
  * `asViewer`, so that the caller can join it with other writes, such as a
  * save of the trip. Row-level security and the functions of
- * `drizzle/0009_assistant.sql` limit it to the viewer's own rows.
+ * `drizzle/0009_assistant.sql` and `drizzle/0011_assistant_stop.sql` limit
+ * it to the viewer's own rows.
  */
 export const conversations = {
   get,
@@ -195,5 +232,7 @@ export const conversations = {
   list,
   takeTurn,
   releaseTurn,
+  stopTurn,
+  turnStopped,
   attach,
 };

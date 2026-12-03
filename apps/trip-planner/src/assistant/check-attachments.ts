@@ -56,9 +56,14 @@ export interface AttachmentFileInfo {
   size: number;
 }
 
+/** How the read of a message's files ended: `stopped` when the person stopped the answer before its end. */
+export const READ_STATUSES = ["read", "failed", "stopped"] as const;
+
+export type ReadStatus = (typeof READ_STATUSES)[number];
+
 /** What a message row keeps of its attachments: never the files or the pasted text. */
 export interface StoredAttachments {
-  status: "read" | "failed";
+  status: ReadStatus;
   files: AttachmentFileInfo[];
   items: ReadItem[];
 }
