@@ -3,7 +3,7 @@
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import type { SupportedLocale } from "@tuja/i18n/types";
 import { useState } from "react";
-import { MediaVirtuosoGrid } from "#src/movie-database/media-virtuoso-grid.tsx";
+import { MediaGrid } from "#src/movie-database/media-grid.tsx";
 import { similarMediaQuery } from "#src/movie-database/tmdb/queries/similar-media-query.ts";
 
 interface SimilarMediaListProps {
@@ -34,9 +34,9 @@ export function SimilarMediaList({
   const [initialItemCount] = useState(() => queryResult.data.length);
 
   return (
-    <MediaVirtuosoGrid
+    <MediaGrid
       queryResult={queryResult}
-      virtuosoKey={`${mediaType}-${mediaId}-${locale}`}
+      resultsKey={`${mediaType}-${mediaId}-${locale}`}
       initialItemCount={initialItemCount}
       notFoundLabel={notFoundLabel}
     />

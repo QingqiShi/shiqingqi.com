@@ -8,7 +8,7 @@ import { breakpoints } from "@tuja/ui/breakpoints.stylex";
 import dynamic from "next/dynamic";
 import { Suspense, useDeferredValue, useState } from "react";
 import { useMediaFilters } from "#src/movie-database/browse/filters/use-media-filters.ts";
-import { MediaVirtuosoGrid } from "#src/movie-database/media-virtuoso-grid.tsx";
+import { MediaGrid } from "#src/movie-database/media-grid.tsx";
 import { mediaListQuery } from "#src/movie-database/tmdb/queries/media-list-query.ts";
 
 // The grid is the default view, and LyteNyte plus its two stylesheets is a lot
@@ -47,14 +47,14 @@ export function MediaList({ initialPage }: MediaListProps) {
   const queryResult = useSuspenseInfiniteQuery(tmdbQueryOptions);
 
   // Identifies the result set. Both views use it to start over when the filters
-  // change: the poster grid remounts Virtuoso, the table clears its search and
+  // change: the poster grid remounts, the table clears its search and
   // returns its viewport to the first row.
   const resultsKey = JSON.stringify(tmdbQueryOptions.queryKey);
 
-  // Captured here rather than inside `MediaVirtuosoGrid` so it stays the
+  // Captured here rather than inside `MediaGrid` so it stays the
   // server-rendered page count. Switching to the table, scrolling in more
   // pages and switching back remounts the grid, and a per-mount capture would
-  // hand Virtuoso every accumulated row as its initial render.
+  // hand the grid every accumulated card as its initial render.
   const [initialItemCount] = useState(() => queryResult.data.length);
 
   const notFoundLabel =
@@ -85,9 +85,9 @@ export function MediaList({ initialPage }: MediaListProps) {
   }
 
   return (
-    <MediaVirtuosoGrid
+    <MediaGrid
       queryResult={queryResult}
-      virtuosoKey={resultsKey}
+      resultsKey={resultsKey}
       initialItemCount={initialItemCount}
       notFoundLabel={notFoundLabel}
     />

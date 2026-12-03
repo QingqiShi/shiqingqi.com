@@ -80,7 +80,7 @@ describe("TmdbImage", () => {
   });
 
   it("resets the error state when the path prop changes", () => {
-    // Reproduces the virtuoso-slot reuse bug: the same component instance
+    // Reproduces an instance reuse bug: the same component instance
     // receives path "/a.jpg", errors, then is reused with "/b.jpg". Before
     // the fix the prior errored=true stuck and the slot rendered the
     // fallback forever. After the fix the new path restores the <img>.

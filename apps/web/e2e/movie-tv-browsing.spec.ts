@@ -42,8 +42,8 @@ test.describe("Movie and TV Show Browsing", () => {
   });
 
   test("should load more movies when scrolling to bottom", async ({ page }) => {
-    // Cards are links wrapping a poster image. The grid is window-virtualized
-    // (react-virtuoso, on the box that scrolls the screen): only a sliding window of cards is
+    // Cards are links wrapping a poster image. The grid is virtualized
+    // (react-window, on the box that scrolls the screen): only a sliding window of cards is
     // mounted at any time, so neither the mounted card count nor the "last"
     // mounted card is a reliable signal — scrolling just remounts a different
     // window of the *same* page. The virtualization-proof signal that another
@@ -59,9 +59,7 @@ test.describe("Movie and TV Show Browsing", () => {
 
     // The page scrolls the screen, unless a box in it scrolls.
     // With `sweep`, the box first scrolls from its top to its bottom in steps
-    // of a viewport: a one-shot jump to the bottom pins the window at the
-    // rendered bottom without registering as the incremental scroll that
-    // virtuoso's `endReached` needs.
+    // of a viewport, as a person does.
     const scrollHeight = (sweep: boolean) =>
       page.evaluate(async (sweeps) => {
         const scroller =

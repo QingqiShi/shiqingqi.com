@@ -17,7 +17,7 @@ import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeModifier } from "@tuja/ui/primitives/type.stylex";
 import { rhythm } from "@tuja/ui/tokens.stylex";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
-import type { VirtuosoHandle } from "react-virtuoso";
+import { useListRef } from "react-window";
 import { useBaseCurrency } from "../accounts/use-base-currency.ts";
 import { useHouseholdToday } from "../accounts/use-household-today.ts";
 import { formatMoney } from "../domain/money/format-money.ts";
@@ -135,7 +135,7 @@ export function TransactionsScreen() {
   };
 
   const [cursorId, setCursorId] = useState<string | null>(null);
-  const virtuosoRef = useRef<VirtuosoHandle>(null);
+  const listRef = useListRef(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const toastConfirmed = t({ en: "Confirmed", zh: "已确认" });
@@ -229,12 +229,8 @@ export function TransactionsScreen() {
     const row = list.transactions[next];
     setCursorId(row.id);
     const itemIndex = list.indexById.get(row.id) ?? 0;
-    virtuosoRef.current?.scrollIntoView({
-      index: itemIndex,
-      done: () => {
-        focusRow(row.id);
-      },
-    });
+    listRef.current?.scrollToRow({ index: itemIndex });
+    focusRow(row.id);
     if (url.selectedId !== null) url.open(row.id);
   };
 
@@ -394,7 +390,8 @@ export function TransactionsScreen() {
         />
       ) : (
         <TransactionList
-          virtuosoRef={virtuosoRef}
+          listRef={listRef}
+          dataKey={JSON.stringify(deferredFilters)}
           items={list.items}
           lookups={lookups}
           entriesByTransaction={entriesByTransaction}

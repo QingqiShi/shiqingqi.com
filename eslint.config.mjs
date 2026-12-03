@@ -362,7 +362,7 @@ export default defineConfig([
   // object literal, this rule matches `allow` against the type of the object,
   // and this type has no name.
   {
-    files: ["apps/web/src/movie-database/media-virtuoso-grid.test.tsx"],
+    files: ["apps/web/src/movie-database/media-grid.test.tsx"],
     rules: {
       "@typescript-eslint/no-deprecated": "off",
     },
