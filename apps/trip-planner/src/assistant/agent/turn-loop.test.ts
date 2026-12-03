@@ -148,11 +148,14 @@ it("marks a refused call as an error for the model", async () => {
   );
 });
 
-it("keeps a refused answer out of the history", async () => {
+it("keeps a whole refused turn out of the history, which would be refused again", async () => {
+  let step = 0;
   const { status, history } = await runOn(() =>
-    textStep("I cannot", { unified: "content-filter", raw: "refusal" }),
+    step++ === 0
+      ? toolStep("read_trip", {})
+      : textStep("I cannot", { unified: "content-filter", raw: "refusal" }),
   );
 
   expect(status).toBe("failed");
-  expect(history.map((message) => message.role)).toEqual(["user", "system"]);
+  expect(history).toEqual([]);
 });

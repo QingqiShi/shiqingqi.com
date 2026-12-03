@@ -27,7 +27,7 @@ import {
   type TripSkill,
 } from "#src/assistant/skills/get-trip-skills.ts";
 import { conversations } from "#src/assistant/store/conversations.ts";
-import { messages } from "#src/assistant/store/messages.ts";
+import { messages, type NewMessage } from "#src/assistant/store/messages.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import { callAgentTool, type AgentTool } from "./agent-tool.ts";
@@ -48,7 +48,7 @@ import {
 import { researchAgent, type Researcher } from "./research/research-agent.ts";
 import { memberLinks } from "./research/research-brief.ts";
 import { researchTools } from "./research/research-tools.ts";
-import { segmentMessages } from "./segment-messages.ts";
+import { segmentMessages, type SegmentEvent } from "./segment-messages.ts";
 import { tripTools } from "./trip-tools.ts";
 import { tripView } from "./trip-view.ts";
 import { TurnEvents, type TurnEvent, type TurnStatus } from "./turn-events.ts";
@@ -100,6 +100,11 @@ const WRAP_UP: ModelMessage = {
   role: "system",
   content:
     "The app ends this turn now, and no more tools run in it. Answer the person with what you have: say what is done and what is not.",
+};
+
+const REFUSED_TURN: SegmentEvent = {
+  type: "refused_turn",
+  text: "The person sent a message that got no answer, because a safety check stopped it. It is not shown here, and neither are the steps that followed it. Changes that those steps saved are in the trip.",
 };
 
 /** The same tools in the same order for every turn, so that the cached prefix stays the same. */
@@ -301,7 +306,9 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
       );
       const appLanguage =
         tapped || !/\p{L}/u.test(ownWords) ? (request.locale ?? null) : null;
-      const isFirst = !segment.some((entry) => entry.kind === "model");
+      const isFirst = !segmentMessages
+        .withoutRefusedTurns(segment)
+        .some((entry) => entry.kind === "model");
       const earlier =
         isFirst && tripId !== null
           ? (await conversations.list(tx, tripId, RECENT_SEGMENTS))
@@ -398,23 +405,23 @@ async function drive({
   let stored = 0;
   let saving = Promise.resolve();
 
-  /** Adds the response messages after the stored ones, in order. */
-  const store = (responseMessages: readonly ModelMessage[]) => {
-    const fresh = responseMessages.slice(stored);
-    stored = responseMessages.length;
-    if (fresh.length === 0) return saving;
+  const append = (entries: NewMessage[]) => {
     saving = saving.then(async () => {
       const added = await asViewer(db, userId, (tx) =>
-        messages.append(
-          tx,
-          conversationId,
-          turnId,
-          fresh.map((message) => segmentMessages.modelEntry(message)),
-        ),
+        messages.append(tx, conversationId, turnId, entries),
       );
       if (added === null) throw new Error("The turn lost its lock.");
     });
     return saving;
+  };
+
+  /** Adds the response messages after the stored ones, in order. */
+  const store = (responseMessages: readonly ModelMessage[]) => {
+    const fresh = responseMessages.slice(stored);
+    stored = responseMessages.length;
+    return fresh.length === 0
+      ? saving
+      : append(fresh.map((message) => segmentMessages.modelEntry(message)));
   };
 
   const deadline = context.signal;
@@ -496,8 +503,9 @@ async function drive({
     const steps = await result.steps;
     const lastStep = steps[steps.length - 1];
     const isRefused = lastStep.finishReason === "content-filter";
-    // The docs have a client discard the partial output of a refusal.
-    if (!isRefused) await store(await result.responseMessages);
+    await (isRefused
+      ? append([segmentMessages.eventEntry(REFUSED_TURN)])
+      : store(await result.responseMessages));
     const isUnfinished =
       lastStep.finishReason === "length" ||
       (lastStep.finishReason === "tool-calls" &&
