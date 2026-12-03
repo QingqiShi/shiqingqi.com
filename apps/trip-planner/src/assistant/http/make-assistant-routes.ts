@@ -61,7 +61,7 @@ export interface AssistantRouteDeps {
   researcher?: () => Researcher | undefined;
   /** The reader sub-agent of attachments; undefined for the assistant's own. */
   reader?: () => Reader | undefined;
-  /** The skills of turns; undefined for the trip skills of the Anthropic account. */
+  /** The skills of turns; undefined for the trip skills of the app. */
   skills?: () => Promise<readonly TripSkill[]>;
   /** Keeps the server alive for a task after the answer, such as `after`. */
   afterResponse: (task: () => Promise<unknown>) => void;
