@@ -105,7 +105,8 @@ async function write(
           content: `<conversation>\n${conversation}\n</conversation>`,
         },
       ],
-      maxOutputTokens: 2000,
+      maxOutputTokens: 4000,
+      providerOptions: { anthropic: { effort: "low" } },
       abortSignal: deadline,
     }).catch((error: unknown) => {
       if (deadline.aborted) status = "timeout";

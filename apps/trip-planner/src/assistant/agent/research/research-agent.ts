@@ -25,7 +25,7 @@ export const RESEARCH_MODEL_ID = "claude-haiku-5-5";
 const MAX_SEARCHES = 5;
 const MAX_FETCHES = 5;
 const MAX_STEPS = 8;
-const MAX_OUTPUT_TOKENS = 6000;
+const MAX_OUTPUT_TOKENS = 16_000;
 
 const LANGUAGE_NAMES: Record<ResearchBrief["language"], string> = {
   zh: "Chinese (简体中文)",
@@ -66,7 +66,7 @@ export type Researcher = (
 
 const INSTRUCTIONS = `You find places for a trip on the web: places to eat, places to stay, things to see. You get a brief with fixed fields, and maybe links that the traveller gave.
 
-- Search the web, and read the pages that you use. When the brief has links, read those first.
+- Search the web before you name any place, also one that you know: places close and change, and a name from memory does not count. Read the pages that you use. When the brief has links, read those first.
 - Each link from the traveller is a place that they ask about. When you could read its page, give that place first, with a sentence from that page: one that says why it fits, or else one that says what the place is. When you could not read it, give no item for it.
 - List only places that a page you read names. Never invent a place, an address or a link.
 - For each place give: its name; its kind; its address or area; one sentence from the page, copied word for word, that says why it fits; and the address of that page.
@@ -92,6 +92,7 @@ const outputSchema = z.object({
 
 function briefMessage({ brief, links }: ResearchRequest): string {
   const lines = [
+    `Today: ${new Date().toISOString().slice(0, 10)}`,
     `Kind: ${brief.kind}`,
     `Find: ${brief.find}`,
     `Area: ${brief.area}`,
@@ -266,7 +267,6 @@ export function researchAgent(model?: LanguageModel): Researcher {
         providerOptions: { anthropic: { effort: "low" } },
         stopWhen: isStepCount(MAX_STEPS),
         maxOutputTokens: MAX_OUTPUT_TOKENS,
-        maxRetries: 0,
         abortSignal: signal,
         onStepEnd: (step) => {
           steps.push(step);
