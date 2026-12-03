@@ -1,23 +1,20 @@
 import type { DayRecord } from "./day-record.ts";
+import { FLOOR_LINE, MEETING_ENDED, MEETING_RULES } from "./meeting-rules.ts";
 import type { PlatformClient } from "./platform-client.ts";
-import { FLOOR_LINE, MEETING_ENDED, type Room } from "./room.ts";
+import type { Room } from "./room.ts";
 import { emptySeen } from "./seat-marks.ts";
 import type { ShownMarks } from "./shown-marks.ts";
 import { signOffRequestFor, signOffResultFor } from "./sign-off-request.ts";
 import type { Timeline } from "./timeline.ts";
 import type { Due, Seen, Turn } from "./types.ts";
 import {
-  fitParts,
   heardBlock,
-  heardPart,
+  heardLine,
   hears,
   isAddressed,
-  MAX_SPOKEN_BYTES,
   unheard,
   type RecordLine,
 } from "./unheard.ts";
-
-export const MEANWHILE = "Meanwhile:";
 
 /** What a seat is shown, in order: the end of a meeting, what it heard, then the program's lines. */
 export interface TurnMessage {
@@ -49,11 +46,13 @@ interface TurnMessagesDeps {
   platform: PlatformClient;
   timeline: () => Timeline;
   nameOf: (seatId: string) => string;
-  /** The analysts in a turn of their own work now. */
-  analystsAtWork: () => string[];
+  /** The chair's colleagues who are at work: while one is, no meeting begins. */
+  atWork: () => string[];
+  /** The orders that wait for the risk officer, as this run knows. */
+  waitingOrders: () => ReadonlySet<string>;
 }
 
-/** An analyst at work, and whether a message or a report of theirs is among those just shown. */
+/** A colleague at work, and whether a message or a report of theirs is among those just shown. */
 export interface AtWork {
   name: string;
   sent: boolean;
@@ -70,8 +69,8 @@ export function atWorkName({ name, sent, reported }: AtWork): string {
 /** The line the portfolio manager gets with its messages: who is at work, the senders of those messages included. */
 export function atWorkLine(atWork: readonly AtWork[]): string {
   return atWork.length > 0
-    ? `Analysts at work: ${atWork.map(atWorkName).join(", ")}`
-    : "No analyst is at work.";
+    ? `At work: ${atWork.map(atWorkName).join(", ")}`
+    : "No one is at work.";
 }
 
 /**
@@ -102,10 +101,6 @@ export class TurnMessages {
     this.#added.set(key, (this.#added.get(key) ?? 0) + 1);
   }
 
-  dropDue(seatId: string, due: Due): void {
-    this.#dueOf(seatId).delete(due);
-  }
-
   addLine(seatId: string, message: string): void {
     const lines = this.#dayLines.get(seatId) ?? [];
     lines.push(message);
@@ -129,6 +124,7 @@ export class TurnMessages {
     if ([...this.due(seatId)].some((due) => due !== "meetingEnded")) {
       return true;
     }
+    if (this.#deps.room.floorWaits(seatId)) return true;
     if ((this.#dayLines.get(seatId)?.length ?? 0) > 0) return true;
     const shown = this.#deps.shown.day(seatId).positions;
     return this.#deps.record.lines.some(
@@ -136,12 +132,30 @@ export class TurnMessages {
     );
   }
 
-  /** Marks entries as shown to the seat in `turn`. */
-  markShown(seatId: string, turn: Turn | undefined, positions: number[]): void {
-    if (positions.length === 0) return;
-    const seen = emptySeen();
-    for (const position of positions) seen.positions.add(position);
-    this.#see(seatId, turn, seen);
+  /**
+   * True when something waits for the seat that starts a turn of work: a
+   * line of the day, a message, or a sign-off request with an order that it
+   * was not shown (a request whose orders were cancelled starts nothing).
+   */
+  wantsWork(seatId: string): boolean {
+    if ((this.#dayLines.get(seatId)?.length ?? 0) > 0) return true;
+    if (this.due(seatId).has("signOff")) {
+      const { orders } = this.#deps.shown.session(seatId);
+      if ([...this.#deps.waitingOrders()].some((id) => !orders.has(id))) {
+        return true;
+      }
+    }
+    const shown = this.#deps.shown.day(seatId).positions;
+    return unheard(this.#deps.record.lines, shown, seatId).some(isAddressed);
+  }
+
+  /** The seats with a report that `seatId` was not shown yet. */
+  unreadReports(seatId: string): string[] {
+    const shown = this.#deps.shown.day(seatId).positions;
+    const reports = unheard(this.#deps.record.lines, shown, seatId).filter(
+      (line) => line.kind === "report",
+    );
+    return [...new Set(reports.map((line) => line.seat))];
   }
 
   /** A turn that failed gives back what it was shown and given, for a later turn. */
@@ -163,7 +177,7 @@ export class TurnMessages {
       ]);
     }
     turn.taken = { dues: [], lines: [], news: [] };
-    this.#deps.room.forgetHands(seatId);
+    this.#deps.room.giveBack(turn);
   }
 
   #dueOf(seatId: string): Set<Due> {
@@ -172,18 +186,17 @@ export class TurnMessages {
     return due;
   }
 
-  #see(seatId: string, turn: Turn | undefined, seen: Seen): void {
+  #see(turn: Turn, seen: Seen): void {
+    const seatId = turn.seat.id;
     const before = this.#deps.shown.session(seatId);
-    if (turn !== undefined) {
-      for (const position of seen.positions) {
-        if (!before.positions.has(position)) turn.seen.positions.add(position);
-      }
-      for (const order of seen.orders) {
-        if (!before.orders.has(order)) turn.seen.orders.add(order);
-      }
-      for (const order of seen.decisions) {
-        if (!before.decisions.has(order)) turn.seen.decisions.add(order);
-      }
+    for (const position of seen.positions) {
+      if (!before.positions.has(position)) turn.seen.positions.add(position);
+    }
+    for (const order of seen.orders) {
+      if (!before.orders.has(order)) turn.seen.orders.add(order);
+    }
+    for (const order of seen.decisions) {
+      if (!before.decisions.has(order)) turn.seen.decisions.add(order);
     }
     this.#deps.shown.mark(seatId, seen);
     if (seen.positions.size > 0) {
@@ -194,18 +207,13 @@ export class TurnMessages {
   }
 
   /**
-   * What the seat has not been shown: `lead` (the end of a meeting),
-   * `heard` (messages, then speech with the hands up), and `lines` (the
-   * changes to the team, the floor, the sign-off request or result, and at
-   * the opening of a turn the lines of the day). Nothing of it counts as shown until `take`. With
-   * `budget`, entries come whole and oldest first up to that many bytes;
-   * the rest comes later.
+   * What the seat has not been shown, for the start of its turn: `lead` (the
+   * end of a meeting), `heard` (messages, then speech with the hands up,
+   * after how the meeting works when the seat was not told yet), and `lines`
+   * (the changes to the team, the floor, the sign-off request or result, and
+   * the lines of the day). Nothing of it counts as shown until `take`.
    */
-  async compose(
-    turn: Turn,
-    opening: boolean,
-    budget?: number,
-  ): Promise<Composed> {
+  async compose(turn: Turn): Promise<Composed> {
     const { shown, room, platform, nameOf } = this.#deps;
     const seatId = turn.seat.id;
     const due = this.#dueOf(seatId);
@@ -213,30 +221,20 @@ export class TurnMessages {
       [...due].map((item) => [item, this.#added.get(`${seatId}\0${item}`)]),
     );
     const has = (item: Due) => added.has(item);
-    const session = shown.session(seatId);
-    // What the seat was shown in the session, also by an agent session
-    // before an interruption, is never shown again as new: the seat's first
-    // note of the run gives it as what came before.
-    let entries = unheard(
-      this.#deps.record.lines,
-      shown.day(seatId).positions,
-      seatId,
-    );
-    if (budget !== undefined) {
-      const fitted = new Set(
-        fitParts(
-          entries.map((line) => heardPart(line, seatId, nameOf)),
-          budget,
-        ).shown.flatMap((part) => part.position ?? []),
-      );
-      entries = entries.filter((line) => fitted.has(line.position));
-    }
     const request = has("signOff")
-      ? await signOffRequestFor(platform, seatId, session.orders)
+      ? await signOffRequestFor(platform, seatId, shown.session(seatId).orders)
       : undefined;
     const result = has("signOffResult")
       ? await signOffResultFor(platform, seatId, shown.day(seatId).decisions)
       : undefined;
+    // What the seat was shown in the session, also by an agent session
+    // before an interruption, is never shown again as new: the seat's first
+    // note of the run gives it as what came before.
+    const entries = unheard(
+      this.#deps.record.lines,
+      shown.day(seatId).positions,
+      seatId,
+    );
     const consumed = (item: Due) =>
       due.has(item) &&
       added.get(item) === this.#added.get(`${seatId}\0${item}`);
@@ -255,20 +253,28 @@ export class TurnMessages {
 
     const messages = entries.filter(isAddressed);
     const speech = entries.filter((line) => !isAddressed(line));
-    const text = (line: RecordLine) => heardPart(line, seatId, nameOf).text;
-    const hands = room.handsFor(seatId, speech.length > 0);
+    const text = (line: RecordLine) => heardLine(line, seatId, nameOf);
+    const hands = room.handsFor(turn);
     const from = (kind: string) =>
       new Set(
         messages.filter((line) => line.kind === kind).map((line) => line.seat),
       );
     const senders = from("message");
     const reporters = from("report");
+    const floor = room.floorWaits(seatId);
+    const holder = room.holderLine(turn);
+    const rules = room.rulesFor(
+      seatId,
+      speech.map((line) => line.position),
+      floor,
+    );
+    const rulesAt = speech.findIndex((line) => line.position === rules?.before);
     const heard = heardBlock({
       messages: messages.map(text),
       atWork:
         turn.seat.role === "pm"
           ? atWorkLine(
-              this.#deps.analystsAtWork().map((id) => ({
+              this.#deps.atWork().map((id) => ({
                 name: nameOf(id),
                 sent: senders.has(id),
                 reported: reporters.has(id),
@@ -276,15 +282,22 @@ export class TurnMessages {
             )
           : undefined,
       speech: speech.map(text),
+      rules:
+        rules === undefined
+          ? undefined
+          : {
+              text: MEETING_RULES,
+              at: rulesAt < 0 ? speech.length : rulesAt,
+            },
       hands: hands?.line,
     });
-    const floor = has("floor");
-    const start = opening && has("start");
-    const given = opening ? [...(this.#dayLines.get(seatId) ?? [])] : [];
+    const start = has("start");
+    const given = [...(this.#dayLines.get(seatId) ?? [])];
     const news = [...(this.#news.get(seatId) ?? [])];
     const lines = [
       ...news,
       ...(floor ? [FLOOR_LINE] : []),
+      ...(holder === undefined ? [] : [holder]),
       ...(request === undefined ? [] : [request.text]),
       ...(result === undefined ? [] : [result.text]),
       ...given,
@@ -294,7 +307,6 @@ export class TurnMessages {
     const take = () => {
       const gave: Due[] = [];
       if (lead.length > 0) gave.push("meetingEnded");
-      if (floor) gave.push("floor");
       if (request !== undefined) gave.push("signOff");
       if (result !== undefined) gave.push("signOffResult");
       if (start) gave.push("start");
@@ -311,21 +323,18 @@ export class TurnMessages {
         this.#news.get(seatId)?.splice(0, news.length);
         turn.taken.news.push(...news);
       }
-      this.#see(seatId, turn, {
+      this.#see(turn, {
         positions: new Set(entries.map((line) => line.position)),
         orders: new Set(request?.ids),
         decisions: new Set(result?.decided),
       });
-      if (hands !== undefined) room.handsSeen(seatId, hands.key);
-      if (floor) {
-        room.floorShown(seatId, turn);
-        this.#deps.timeline().event("floor", seatId, { shown: true });
-      }
-      if (messages.length > 0) turn.addressed = true;
-      if (!opening) return;
+      hands?.take();
+      rules?.take(turn);
+      if (floor) room.floorShown(turn);
       turn.collected = true;
       turn.start = start;
       turn.byMeeting =
+        turn.seat.role !== "pm" &&
         (speech.length > 0 || floor) &&
         messages.length === 0 &&
         request === undefined &&
@@ -335,28 +344,5 @@ export class TurnMessages {
       turn.speechOnly = turn.byMeeting && !floor;
     };
     return { lead, heard, lines, take };
-  }
-
-  /** A tool answer of the turn, with what the seat was not shown yet under `Meanwhile:`. */
-  async meanwhile<T extends { content: unknown[] }>(
-    turn: Turn,
-    result: T,
-  ): Promise<T> {
-    const size = Buffer.byteLength(JSON.stringify(result.content));
-    const { lead, heard, lines, take } = await this.compose(
-      turn,
-      false,
-      Math.max(MAX_SPOKEN_BYTES - size, 1_000),
-    );
-    take();
-    const parts = [...lead, ...heard, ...lines];
-    if (parts.length === 0) return result;
-    return {
-      ...result,
-      content: [
-        ...result.content,
-        { type: "text", text: `\n\n${[MEANWHILE, ...parts].join("\n\n")}` },
-      ],
-    };
   }
 }

@@ -1,19 +1,19 @@
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
+import { AtWork } from "./at-work.ts";
 import { DayRecord } from "./day-record.ts";
 import { DownSeats, seatDownLine } from "./down-seats.ts";
-import { atWork, hearing, newTurn, reports } from "./new-turn.ts";
+import { called, hearing, newTurn, reports } from "./new-turn.ts";
 import { OrderDues } from "./order-dues.ts";
 import { Room } from "./room.ts";
 import type { Roster, TeamSeat } from "./roster.ts";
 import { SeatMarks } from "./seat-marks.ts";
 import { allowedNames, BUILT_IN_TOOLS, seatTools } from "./seat-tools.ts";
 import { ShownMarks } from "./shown-marks.ts";
-import { duesOnResume } from "./sign-off-request.ts";
 import { Staffing } from "./staffing.ts";
 import { systemPrompt } from "./system-prompt.ts";
 import { Timeline } from "./timeline.ts";
 import { TurnMessages, turnPrompt } from "./turn-messages.ts";
-import type { Said, SeatTool, TeamOptions, Turn } from "./types.ts";
+import type { SeatTool, TeamOptions, Turn } from "./types.ts";
 import { hears, type RecordLine, type SpokenKind } from "./unheard.ts";
 import { Waiters } from "./waiters.ts";
 import { SeatDownError } from "./with-retries.ts";
@@ -34,9 +34,8 @@ export { BUILT_IN_TOOLS, SERVER } from "./seat-tools.ts";
  * a turn as soon as something it may hear arrives (a message or a report to
  * it, speech at a meeting), or the program has something for it (the start of the
  * day, the floor, a sign-off request or result, a line of the day); a seat
- * that is busy is shown it under `Meanwhile:` in the answer of its next
- * call of a tool of the program, or in a new turn when it calls none. The
- * meeting itself is the `Room`. When the chair is down, no turn starts.
+ * that is busy gets it when its turn ends, in a new one. The meeting itself
+ * is the `Room`. When the chair is down, no turn starts.
  */
 export class Team {
   readonly #options: TeamOptions;
@@ -55,6 +54,9 @@ export class Team {
   readonly #beforeTurn = new Map<string, () => Promise<void>>();
   readonly #closing = new Map<string, string>();
   readonly #down = new DownSeats();
+  /** What is queued for the record and not on it yet. */
+  readonly #queued = new Set<Pick<RecordLine, "seat" | "kind" | "toSeats">>();
+  readonly #atWork: AtWork;
   readonly #toolCalls = new RunningToolCalls();
   #turnsStarted = 0;
   #hearingTurns = 0;
@@ -68,34 +70,34 @@ export class Team {
   constructor(options: TeamOptions) {
     this.#options = options;
     this.#record = new DayRecord(options.platform);
+    this.#atWork = new AtWork({
+      roster: options.roster,
+      current: (seatId) => this.#current.get(seatId),
+      down: this.#down,
+      queued: () => this.#queued,
+      wantsWork: (seatId) => this.#messages.wantsWork(seatId),
+    });
     this.#room = new Room({
       roster: options.roster,
       log: options.log,
       say: (seatId, kind, body, to, onAdded) =>
         this.#say(seatId, kind, body, to, onAdded),
-      until: (check) => this.#waiters.until(check),
-      notify: () => {
-        this.#waiters.notify();
-      },
       current: (seatId) => this.#current.get(seatId),
-      sessionShown: (seatId) => this.#shown.session(seatId),
+      atWork: () => this.#atWork.colleagues(),
+      unreadReports: () => this.#messages.unreadReports(this.#chair().id),
+      unfinished: () => this.#unfinished(),
+      chairWaits: () => this.#chairWaits(),
       alone: () => this.#solo !== undefined,
       down: (seatId) => this.#down.has(seatId),
-      markShown: (seatId, turn, positions) => {
-        this.#messages.markShown(seatId, turn, positions);
+      tellChair: (line) => {
+        this.give(this.#chair().id, line);
       },
       addDue: (seatId, due) => {
         this.#messages.addDue(seatId, due);
       },
-      dropDue: (seatId, due) => {
-        this.#messages.dropDue(seatId, due);
-      },
       event: (event, seat, fields) => {
         this.#timeline.event(event, seat, fields);
       },
-      nameOf: options.roster.nameOf,
-      recordFile: () =>
-        `${options.folders.records}/meetings/${this.#sessionKey()}.md`,
     });
     this.#messages = new TurnMessages({
       record: this.#record,
@@ -104,29 +106,26 @@ export class Team {
       platform: options.platform,
       timeline: () => this.#timeline,
       nameOf: options.roster.nameOf,
-      analystsAtWork: () =>
-        options.roster.seats
-          .filter((seat) => seat.role === "analyst")
-          .filter((seat) => atWork(this.#current.get(seat.id)))
-          .map((seat) => seat.id),
+      atWork: () => this.#atWork.colleagues(),
+      waitingOrders: () => this.#orderDues.waiting,
     });
     this.#staffing = new Staffing({
       options,
       timeline: () => this.#timeline,
       messages: this.#messages,
-      drop: (seatId) => {
-        this.#notes.delete(seatId);
-        this.#down.back(seatId);
-        this.#room.left(seatId);
-        this.#waiters.notify();
+      drop: (seat) => {
+        this.#notes.delete(seat.id);
+        this.#down.back(seat.id);
+        this.#room.left(seat);
+        this.#wakeAll();
       },
     });
     this.#orderDues = new OrderDues({
       roster: options.roster,
       messages: this.#messages,
       timeline: () => this.#timeline,
-      poke: (seatId) => {
-        this.#poke(seatId);
+      poke: () => {
+        this.#wakeAll();
       },
     });
   }
@@ -154,11 +153,8 @@ export class Team {
   readonly unsolved = () => this.#down.unsolved();
 
   /**
-   * Reads the session's record, what each seat was shown before, and starts
-   * the session's timeline. When the session carries on, an order proposed
-   * in it that waits for the risk officer and that it was not shown is due
-   * to it, and a decision the chair was not shown is due to the chair. Call
-   * it once, after the start.
+   * Reads the session's record and what each seat was shown before, and
+   * starts the session's timeline. Call it once, after the start.
    */
   async open(): Promise<void> {
     if (this.#opened) return;
@@ -174,16 +170,7 @@ export class Team {
       meeting: meetingId,
       resumed: this.#shown.resumed,
     });
-    const chair = this.#chair().id;
-    const risk = this.#options.roster.risk().id;
-    const due = await duesOnResume(
-      platform,
-      chair,
-      this.#shown.day(risk).orders,
-      this.#shown.day(chair).decisions,
-    );
-    if (due.signOff) this.#messages.addDue(risk, "signOff");
-    if (due.signOffResult) this.#messages.addDue(chair, "signOffResult");
+    await this.#orderDues.open(platform, this.#shown);
   }
 
   /** Marks the end of the day in the timeline, and waits until what each seat was shown is saved and the site has the timeline, or cannot be given it. */
@@ -228,7 +215,7 @@ export class Team {
   begin(seatId: string, message?: string): void {
     if (message !== undefined) this.#messages.addLine(seatId, message);
     this.#messages.addDue(seatId, "start");
-    this.#poke(seatId);
+    this.#wakeAll();
   }
 
   /** What the runner does for an analyst hired during the session. */
@@ -239,18 +226,16 @@ export class Team {
   /** A line of the day for the seat, which starts its next turn. */
   give(seatId: string, message: string): void {
     this.#messages.addLine(seatId, message);
-    this.#poke(seatId);
+    this.#wakeAll();
   }
 
   /**
-   * Starts a turn for every idle seat that something waits for, as on a
-   * resume, then waits until the day is quiet and the marks are saved:
-   * every seat idle, nothing that starts a turn not shown (when the chair
-   * is down: every seat idle). On a failure of the program, it stops every
-   * session, waits for the turns to end, and throws.
+   * Wakes the seats, then waits until the day is quiet (every seat idle,
+   * nothing that starts a turn, no meeting on; when the chair is down: every
+   * seat idle) and the marks are saved. On a failure of the program it throws.
    */
   async settle(): Promise<void> {
-    for (const seat of this.#options.roster.seats) this.#wake(seat.id);
+    this.#wakeAll();
     await this.#waitOrDrain(() => this.#quiet());
   }
 
@@ -284,13 +269,56 @@ export class Team {
     return (
       this.#busy.size === 0 &&
       (this.#chairDown() ||
-        this.#options.roster.seats.every((seat) => !this.#wants(seat.id)))
+        (!this.#room.meetingOn &&
+          this.#options.roster.seats.every((seat) => !this.#wants(seat.id))))
     );
   }
 
   /** True when something waits that starts the seat's turn; for a seat that is down, only a message of the chair. */
   #wants(seatId: string): boolean {
-    return this.#down.called(seatId) ?? this.#messages.wants(seatId);
+    const called = this.#down.called(seatId);
+    if (called !== undefined) return called;
+    if (this.#messages.wants(seatId)) return true;
+    return (
+      seatId === this.#chair().id && (this.#room.untoldHand || this.#lull())
+    );
+  }
+
+  /** True when something queued for the record will start the seat's turn. */
+  #awaits(seatId: string): boolean {
+    return (
+      !this.#down.has(seatId) &&
+      [...this.#queued].some((line) => hears(line, seatId))
+    );
+  }
+
+  /** The chair's colleagues who are in a turn or have something waiting that starts one. */
+  #unfinished(): string[] {
+    return this.#options.roster.seats
+      .filter(
+        ({ id, role }) =>
+          role !== "pm" &&
+          (this.#busy.has(id) || this.#wants(id) || this.#awaits(id)),
+      )
+      .map(({ id }) => id);
+  }
+
+  #chairWaits(): boolean {
+    const { id } = this.#chair();
+    return this.#messages.wants(id) || this.#awaits(id);
+  }
+
+  /** A meeting is on, and nothing is left that would go on with it but the chair, for whom nothing else waits. */
+  #lull(): boolean {
+    return (
+      this.#room.meetingOn &&
+      !this.#room.floorHeld &&
+      !this.#room.untoldHand &&
+      this.#solo === undefined &&
+      !this.#busy.has(this.#chair().id) &&
+      !this.#chairWaits() &&
+      this.#unfinished().length === 0
+    );
   }
 
   #chairDown(): boolean {
@@ -305,6 +333,7 @@ export class Team {
   #fail(error: unknown): void {
     const first = this.#waiters.fail(error);
     if (first === undefined) return;
+    this.#room.cut();
     this.#options.platform.stopWaiting();
     this.#options.sessions.stop(first);
   }
@@ -323,37 +352,26 @@ export class Team {
     return this.#key ?? exchangeDate(new Date(), "America/New_York");
   }
 
-  /** Something new waits for the seat: it starts a turn if it is idle. */
-  #poke(seatId: string): void {
-    this.#wake(seatId);
+  /** Starts a turn of every idle seat for which something waits. It runs after each change, because what waits for the chair at a meeting depends on all the others. */
+  #wakeAll(): void {
+    for (const seat of this.#options.roster.seats) this.#wake(seat.id);
     this.#waiters.notify();
   }
 
-  /** Starts a turn of the seat when it is idle and something waits for it; gives the turn. */
-  #wake(seatId: string): Turn | undefined {
-    if (this.#error !== undefined || this.#busy.has(seatId)) return undefined;
-    if (!this.#options.roster.has(seatId)) return undefined;
-    if (this.#chairDown()) return undefined;
-    if (this.#solo !== undefined && this.#solo !== seatId) return undefined;
-    if (!this.#wants(seatId)) return undefined;
-    this.#down.starting(seatId);
+  #wake(seatId: string): void {
+    if (this.#error !== undefined || this.#busy.has(seatId)) return;
+    if (this.#chairDown()) return;
+    if (this.#solo !== undefined && this.#solo !== seatId) return;
+    if (!this.#wants(seatId)) return;
     const turn = newTurn(this.#nextTurn++, this.#seat(seatId));
+    turn.lull = turn.seat.role === "pm" && this.#lull();
+    this.#down.starting(seatId);
     this.#busy.add(seatId);
     this.#current.set(seatId, turn);
     this.#turnsStarted += 1;
     const run = this.#runTurn(turn);
     this.#running.add(run);
     void run.finally(() => this.#running.delete(run));
-    return turn;
-  }
-
-  /** Delivers an entry: every seat that may hear it and is idle starts a turn. */
-  #deliver(line: RecordLine): void {
-    this.#down.delivered(line, this.#chair().id);
-    for (const seat of this.#options.roster.seats) {
-      if (hears(line, seat.id)) this.#wake(seat.id);
-    }
-    this.#waiters.notify();
   }
 
   /** Records what a seat said or wrote and delivers it; `onAdded` runs before it is delivered. */
@@ -366,25 +384,23 @@ export class Team {
       toEveryone = false,
     }: { toSeats?: readonly string[]; toEveryone?: boolean } = {},
     onAdded?: (line: RecordLine) => void,
-  ): Promise<Said> {
-    const said = await this.#record.add(
-      seatId,
-      kind,
-      body,
-      { toSeats, toEveryone },
-      (line) => {
+  ): Promise<void> {
+    const queued = { seat: seatId, kind, toSeats };
+    this.#queued.add(queued);
+    await this.#record
+      .add(seatId, kind, body, { toSeats, toEveryone }, (line) => {
         this.#timeline.event("entry", seatId, {
           position: line.position,
           kind,
           to: toEveryone ? "everyone" : [...toSeats],
         });
         onAdded?.(line);
-        this.#deliver(line);
-        return { line };
-      },
-    );
+        this.#down.delivered(line, this.#chair().id);
+        this.#queued.delete(queued);
+        this.#wakeAll();
+      })
+      .finally(() => this.#queued.delete(queued));
     await this.#options.records.meetingChanged();
-    return said;
   }
 
   /** A turn: from the moment the program decided on it to the end of the seat's work. */
@@ -398,7 +414,7 @@ export class Team {
       await this.#beforeTurn.get(seat.id)?.();
       turn.note = this.#notes.get(seat.id);
       this.#notes.delete(seat.id);
-      const composed = await this.#messages.compose(turn, true);
+      const composed = await this.#messages.compose(turn);
       const prompt = turnPrompt(turn.note, composed);
       // Nothing counts as shown or given until the session starts.
       if (this.#error === undefined) composed.take();
@@ -417,24 +433,23 @@ export class Team {
           allowedTools: allowedNames(tools, this.builtInTools()),
           onBuiltInTool: (name) => {
             this.#timeline.event("tool", seat.id, { name });
-            this.#calledWork(turn);
-            turn.worked = true;
+            called(turn, name);
           },
           hearing: () => hearing(turn),
-          afterFailedAttempt: async () => {
-            turn.failedAttempts += 1;
-            await this.#toolCalls.ended(seat.id);
-          },
+          afterFailedAttempt: () => this.#toolCalls.ended(seat.id),
         });
       }
     } catch (error) {
       failure = error;
     }
-    turn.sessionDone = true;
-    this.#waiters.notify();
     if (failure === undefined && wrote !== undefined) {
       try {
-        await this.#close(turn, wrote);
+        await Promise.all([
+          ...(seat.role === "pm" && this.#error === undefined
+            ? [this.#room.chairDone(turn)]
+            : []),
+          this.#close(turn, wrote),
+        ]);
       } catch (error) {
         failure = error;
       }
@@ -449,21 +464,12 @@ export class Team {
     if (ran) {
       const heard = failure === undefined && hearing(turn);
       if (heard) this.#hearingTurns += 1;
-      operations.turn(
-        seat.id,
-        heard,
-        Date.now() - turn.started - turn.blockedMs,
-      );
+      operations.turn(seat.id, heard, Date.now() - turn.started);
     } else {
       this.#turnsStarted -= 1;
     }
-    if (this.#room.heldIn(turn)) {
-      this.#room.end(failure !== undefined || this.#error !== undefined);
-    }
     if (ran && !hearing(turn)) await files.afterTurn(seat.id);
-    if (!ran && failure === undefined && !turn.collected) {
-      this.#giveBack(turn);
-    }
+    if (!ran && failure === undefined && !turn.collected) this.#giveBack(turn);
     if (ran && failure === undefined && turn.start) this.#shown.start(seat.id);
     if (this.#solo === seat.id) this.#solo = false;
     this.#busy.delete(seat.id);
@@ -475,8 +481,7 @@ export class Team {
       });
     }
     void this.#persist();
-    this.#waiters.notify();
-    this.#wake(seat.id);
+    this.#wakeAll();
   }
 
   /** Writes what each seat was shown, less what the turns still running were shown. */
@@ -493,18 +498,26 @@ export class Team {
 
   /**
    * What the seat wrote at the end of a turn: nothing when the turn only
-   * heard speech, an analyst's report to the chair (`reports`), else its
-   * note. It is never speech: a seat that held the floor in this turn and
-   * said nothing with `speak` did not speak.
+   * heard speech, its report to the chair (`reports`), else its note.
+   * Whether a meeting is on is read as the entry is queued, so it agrees
+   * with the order of the record. It is never speech: a seat that held the
+   * floor in this turn and said nothing with `speak` did not speak.
    */
   async #close(turn: Turn, wrote: string): Promise<void> {
     this.#closing.set(turn.seat.id, wrote);
     this.#room.floorUnused(turn);
-    if (hearing(turn)) return;
-    const report = reports(turn, wrote);
-    await this.#say(turn.seat.id, report ? "report" : "note", wrote, {
-      toSeats: report ? [this.#chair().id] : [],
-    });
+    turn.closed = hearing(turn);
+    if (turn.closed) return;
+    const report = reports(turn, this.#room.meetingOn);
+    await this.#say(
+      turn.seat.id,
+      report ? "report" : "note",
+      wrote,
+      { toSeats: report ? [this.#chair().id] : [] },
+      () => {
+        turn.closed = true;
+      },
+    );
   }
 
   /**
@@ -516,29 +529,22 @@ export class Team {
   #seatDown(turn: Turn, error: SeatDownError): void {
     const { seat } = turn;
     this.#giveBack(turn);
+    turn.closed = true;
     this.#down.went(seat.id, error.reason);
-    this.#room.seatDown(seat.id);
     this.#timeline.event("seat_down", seat.id, { turn: turn.id });
     this.#options.log(`   ${seat.id} is down: ${error.message}`);
-    const chair = this.#chair();
-    if (seat.id === chair.id) {
-      this.#waiters.notify();
-      return;
+    if (seat.role === "pm") this.#room.cut();
+    else {
+      this.#room.seatDown(seat);
+      const line = seatDownLine(seat, error.reason, error.attempts);
+      this.give(this.#chair().id, line);
     }
-    this.give(chair.id, seatDownLine(seat, error.reason, error.attempts));
   }
 
   #giveBack(turn: Turn): void {
     this.#messages.giveBack(turn);
     if (turn.note !== undefined) this.#notes.set(turn.seat.id, turn.note);
     turn.note = undefined;
-  }
-
-  /** The turn has gone off to work: the room's moment to react is over for it. */
-  #calledWork(turn: Turn | undefined): void {
-    if (turn === undefined || turn.calledWork) return;
-    turn.calledWork = true;
-    this.#waiters.notify();
   }
 
   /** The tools a seat gets, the same in every turn. */
@@ -577,18 +583,12 @@ export class Team {
     }).map((given) =>
       wrapTool(seat.id, given, {
         error: () => this.#error,
-        current: () => this.#current.get(seat.id),
         calls: this.#toolCalls,
         called: (name) => {
           this.#timeline.event("tool", seat.id, { name });
+          const turn = this.#current.get(seat.id);
+          if (turn !== undefined) called(turn, name);
         },
-        calledWork: (turn) => {
-          this.#calledWork(turn);
-        },
-        worked: (turn) => {
-          if (turn !== undefined) turn.worked = true;
-        },
-        meanwhile: (turn, result) => this.#messages.meanwhile(turn, result),
         fail: (error) => {
           this.#fail(error);
         },

@@ -1,17 +1,18 @@
 import { addDays } from "#src/fund/ledger/add-days.ts";
 import { addSessions } from "#src/fund/market/add-sessions.ts";
+import { FLOOR_LINE } from "../meeting-rules.ts";
 import type { PlatformClient } from "../platform-client.ts";
-import { FLOOR_LINE } from "../room.ts";
-import { playbookLine, RESUME_LINE, wrapUpLine } from "../run-meeting.ts";
+import { playbookLine, wrapUpLine } from "../run-meeting.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import type { SessionCall } from "../team.ts";
+import { timelineLines } from "../timeline.ts";
 import { MESSAGES_HEADING } from "../unheard.ts";
 import { bashIn, callTool, writeCommand } from "./call-tool.ts";
 import { cannedFirstDay } from "./canned-first-day.ts";
+import { cannedResumedDay } from "./canned-resumed-day.ts";
 import { cannedStaffing } from "./canned-staffing.ts";
 import {
   SIGN_OFF,
-  SIGN_OFF_RESULT,
   pm,
   risk,
   ideaAnalyst,
@@ -22,6 +23,7 @@ import {
   consumer,
   leaver,
   CANNED_TEAM,
+  TEAM_AFTER,
   RUN,
   keptFile,
   handoverFile,
@@ -29,15 +31,14 @@ import {
   keptText,
   unawareEdit,
 } from "./canned-team.ts";
-import { ordersSchema, type Received } from "./check-record.ts";
+import { CannedStop, cannedWaits } from "./canned-waits.ts";
+import type { Received } from "./check-record.ts";
+import { signAllOrders } from "./sign-all-orders.ts";
 
 /** The three sessions that end on `lastDate`. */
 export function cannedDates(lastDate: string): string[] {
   return [addSessions(lastDate, -2), addSessions(lastDate, -1), lastDate];
 }
-
-/** Stops a canned run on purpose, so that the next run resumes it. */
-export class CannedStop extends Error {}
 
 /** What the canned seats share in a run: its turns, the marks they wait for, and the stop. */
 export interface CannedRun {
@@ -48,13 +49,6 @@ export interface CannedRun {
   stoppedAt: number | undefined;
   /** Each tool call and each closing text takes seconds, as a person's would. */
   slow: boolean;
-}
-
-/** A number of 0 to 999 that is the same for a seat in every run. */
-function seatNumber(seatId: string): number {
-  let n = 0;
-  for (const char of seatId) n = (n * 31 + char.charCodeAt(0)) % 1000;
-  return n;
 }
 
 /**
@@ -87,39 +81,35 @@ export function cannedSeats({
     now().turns.filter((turn) => turn.seat === seatId);
   const running = (seatId: string) =>
     turnsOf(seatId).some((turn) => turn.end === undefined);
-  const idleBut = (...busy: string[]) =>
-    CANNED_TEAM.every((seat) => busy.includes(seat.id) || !running(seat.id));
-
-  const sleep = async (ms: number) => {
-    const until = Date.now() + ms;
-    for (;;) {
-      if (now().stoppedAt !== undefined) throw new CannedStop("stopped");
-      const left = until - Date.now();
-      if (left <= 0) return;
-      await new Promise((resolve) => setTimeout(resolve, Math.min(left, 25)));
-    }
+  /** How many turns of the seat the program has ended in this run. */
+  const ended = (seatId: string) => {
+    const lines = timelineLines(folders, dates[now().day]);
+    return lines
+      .slice(lines.findLastIndex((line) => line.includes('"day_open"')))
+      .filter(
+        (line) =>
+          line.includes('"event":"turn_end"') &&
+          line.includes(`"seat":"${seatId}"`),
+      ).length;
   };
+  const idle = (seatId: string) => ended(seatId) === turnsOf(seatId).length;
+  const wrote = (...marks: string[]) =>
+    marks.every((mark) =>
+      CANNED_TEAM.some(({ id }) => {
+        const turn = turnsOf(id).findIndex((given) =>
+          given.wrote?.startsWith(`[${mark}]`),
+        );
+        return turn >= 0 && turn < ended(id);
+      }),
+    );
+  /** The seats but `busy` were shown the mark and are idle. */
+  const heard = (mark: string, ...busy: string[]) =>
+    TEAM_AFTER.filter(({ id }) => !busy.includes(id)).every(
+      ({ id }) =>
+        idle(id) && turnsOf(id).some((turn) => turn.prompt.includes(mark)),
+    );
 
-  /** Waits for `holds`; throws when the run stops or it takes too long. */
-  const until = async (holds: () => boolean, what: string) => {
-    const limit = Date.now() + (now().slow ? 600_000 : 60_000);
-    while (!holds()) {
-      if (now().stoppedAt !== undefined) throw new CannedStop("stopped");
-      if (Date.now() > limit) {
-        throw new Error(`A canned seat waited too long for: ${what}.`);
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-  };
-
-  /** A pause before a tool call or before the closing text. */
-  const pause = (seatId: string, before: "tool" | "close") => {
-    const n = seatNumber(seatId);
-    if (now().slow) {
-      return sleep(before === "tool" ? 1000 + (n % 2000) : 2500 + (n % 2500));
-    }
-    return sleep(before === "tool" ? 5 + (n % 20) : 20 + (n % 30));
-  };
+  const { pause, until } = cannedWaits(now);
 
   const firstDay = cannedFirstDay({
     folders,
@@ -127,37 +117,15 @@ export function cannedSeats({
     answers,
     now,
     turnsOf,
-    running,
+    wrote,
     until,
     writeMinutes,
   });
 
-  const textOf = (turn: Received) => [turn.prompt, ...turn.answers].join("\n");
-  const seen = (turn: Received, mark: string) => textOf(turn).includes(mark);
-
-  /** Signs every order that waits for the risk officer. */
-  async function signAll(
-    tool: (name: string, input: Record<string, unknown>) => Promise<string>,
-  ): Promise<void> {
-    const { orders } = ordersSchema.parse(
-      await platform.must(
-        "get_orders",
-        { status: ["proposed"], meetingId: platform.meetingId },
-        risk.id,
-      ),
-    );
-    for (const order of orders.filter((o) => o.signedBy === null)) {
-      await tool("sign_off", {
-        orderId: order.id,
-        verdict: "approve",
-        note: "[canned] within the policy",
-      });
-    }
-  }
+  const seen = (turn: Received, mark: string) => turn.prompt.includes(mark);
 
   async function playChair(
     call: SessionCall,
-    turn: Received,
     tool: (name: string, input: Record<string, unknown>) => Promise<string>,
   ): Promise<string> {
     const { run, day } = now();
@@ -173,20 +141,13 @@ export function cannedSeats({
         unfilledPlan: "[canned] try again next week",
         rationale: "[canned] a small first position",
       });
-    // The chair works on until it has been shown every mark, so that the
-    // analysts' reports it waits for never start a turn of their own.
-    const pollFor = async (...marks: string[]) => {
-      while (!marks.every((mark) => textOf(turn).includes(mark))) {
-        await tool("get_status", {});
-      }
-    };
     const wrapUp = prompt.endsWith(wrapUpLine(folders.files, date));
     const opening = prompt.includes(playbookLine(folders.files));
     const send = (to: string, message: string) =>
       tool("send_message", { to: [to], message });
 
     if (day === 0) {
-      const wrote = await firstDay.chair(prompt, tool, pollFor);
+      const wrote = await firstDay.chair(prompt, tool);
       if (wrote !== undefined) return wrote;
     }
     if (day === 1) {
@@ -220,16 +181,22 @@ export function cannedSeats({
         await tool("bash", {
           command: writeMinutes(dates[0], unawareEdit),
         });
-        await pollFor(
-          "[msg-energy-pm]",
-          "[report-energy-d2]",
-          "[report-util-d2]",
-          "[report-ind-d2]",
+        await until(
+          () => wrote("report-energy-d2", "report-util-d2", "report-ind-d2"),
+          "the three reports",
         );
         return "[note-pm-d2-1] A quiet day.";
       }
+      if (prompt.includes("[msg-energy-pm]")) {
+        answers.set("pm-d2-reports", prompt);
+        await send(reminded.id, "[msg-pm-energy-d2b] And the refiners?");
+        return "[note-pm-d2-2] One more question.";
+      }
+      if (prompt.includes("[report-energy-d2b]")) {
+        return "[note-pm-d2-3] Read.";
+      }
       if (wrapUp) {
-        return "[note-pm-d2-2] Nothing to decide today; nothing remains open.";
+        return "[note-pm-d2-4] Nothing to decide today; nothing remains open.";
       }
     }
     if (day === 2 && run === RUN.day3Cut && opening) {
@@ -240,6 +207,7 @@ export function cannedSeats({
       );
       await until(() => running(risk.id), "the risk officer at work");
       await send(risk.id, "[msg-pm-risk-2] And the sector limits.");
+      now().flags.add("pm-sent-risk-2");
       await send(consumer.id, "[msg-pm-cons] Check the consumer names.");
       await until(() => running(consumer.id), "the consumer analyst at work");
       await send(consumer.id, "[msg-pm-cons-2] And the retailers.");
@@ -253,89 +221,32 @@ export function cannedSeats({
         to: [otherAnalyst.id],
         message: "[msg-pm-health] Review your sector.",
       });
-      await pollFor("[msg-tech-pm]");
-      now().flags.add("pm-saw-reply");
+      await until(
+        () => wrote("report-risk-0b", "report-cons-1", "report-tech-1"),
+        "the reports of all but the health analyst",
+      );
+      await tool("get_status", {});
+      now().flags.add("pm-looked");
       await until(() => false, "the stop of the run");
     }
-    if (day === 2 && run === RUN.day3Resume && prompt.includes(RESUME_LINE)) {
-      answers.set("pm-resume", prompt);
-      await until(
-        () => now().flags.has("health-polling"),
-        "the health analyst at work",
-      );
-      await until(
-        () => idleBut(pm.id, otherAnalyst.id),
-        "everyone else is idle",
-      );
-      answers.set(
-        "speak-1",
-        await tool("speak", {
-          message: "[say-pm-1] Technology, present your idea.",
-          next: ideaAnalyst.id,
-        }),
-      );
-      answers.set("speak-1-at", String(Date.now()));
-      now().flags.add("speak-1-answered");
-      answers.set(
-        "speak-2",
-        await tool("speak", {
-          message: "[say-pm-2] Health Care, your view of the sector?",
-          next: otherAnalyst.id,
-        }),
-      );
-      answers.set(
-        "speak-3",
-        await tool("speak", {
-          message: "[say-pm-3] Financials, the case against.",
-          next: againstAnalyst.id,
-        }),
-      );
-      await until(() => !running(consumer.id), "the consumer analyst is idle");
-      answers.set(
-        "speak-4",
-        await tool("speak", {
-          message: "[say-pm-4] Industrials, anything on freight?",
-          next: industrials.id,
-        }),
-      );
-      await until(() => !running(risk.id), "the risk officer is idle");
-      await order("AAPL", 100);
-      now().flags.add("aapl-proposed");
-      await pollFor(SIGN_OFF_RESULT);
-      await tool("send_message", {
-        to: [ideaAnalyst.id],
-        message: "[msg-pm-tech-2] Check the supply chain before we meet again.",
-      });
-      answers.set("pm-meeting-1", textOf(turn));
-      await pollFor("[report-health-2]");
-      return "[note-pm-3] The first meeting is held.";
-    }
-    if (
-      day === 2 &&
-      run === RUN.day3Resume &&
-      prompt.includes("[msg-tech-pm-2]")
-    ) {
-      await until(() => !running(risk.id), "the risk officer is idle");
-      await order("MSFT", 100);
-      await pollFor("[report-tech-3]");
-      return "[note-pm-4] MSFT goes to the risk officer.";
-    }
-    if (
-      day === 2 &&
-      run === RUN.day3Resume &&
-      prompt.includes(SIGN_OFF_RESULT)
-    ) {
-      answers.set("pm-after-sign-off", prompt);
-      await until(() => idleBut(pm.id), "everyone else is idle");
-      answers.set(
-        "speak-5",
-        await tool("speak", {
-          message: "[say-pm-5] Second meeting: Technology, the supply chain?",
-          next: ideaAnalyst.id,
-        }),
-      );
-      await tool("bash", { command: writeMinutes(date) });
-      return "[note-pm-5] The minutes are written.";
+    if (day === 2 && run === RUN.day3Resume) {
+      const turns = turnsOf(pm.id).length;
+      const step = cannedResumedDay({
+        answers,
+        flags: now().flags,
+        wrote,
+        heard,
+        until,
+        prompt,
+        tool,
+        order,
+        send,
+        writeMinutes: () => tool("bash", { command: writeMinutes(date) }),
+      }).at(turns - 1);
+      if (step !== undefined && prompt.includes(step.on)) {
+        answers.set(`pm-${String(turns)}`, prompt);
+        return step.play();
+      }
     }
     throw new Error(
       `No canned turn of the chair on day ${String(day)}, run ${String(run)}: ${prompt.slice(-200)}`,
@@ -358,7 +269,7 @@ export function cannedSeats({
     };
     const first = turnsOf(id).length === 1;
 
-    if (id === pm.id) return close(await playChair(call, turn, tool));
+    if (id === pm.id) return close(await playChair(call, tool));
 
     if (day === 0) return close(await firstDay.seat(call, turn, tool));
     if (day === 1) {
@@ -375,6 +286,10 @@ export function cannedSeats({
           message: "[msg-energy-pm] The energy filings are checked.",
         });
         return close("[report-energy-d2] The reminder is done.");
+      }
+      if (id === reminded.id && seen(turn, "[msg-pm-energy-d2b]")) {
+        answers.set("energy-d2-second", call.prompt);
+        return close("[report-energy-d2b] The refiners are fine.");
       }
       if (id === leaver.id && seen(turn, "[msg-pm-util-d2]")) {
         await until(() => answers.has("dismissed-at"), "the dismissal");
@@ -402,11 +317,15 @@ export function cannedSeats({
             "\n",
           ),
         );
-        while (!turn.answers.some((text) => text.includes("[msg-pm-risk-2]"))) {
-          await tool("get_status", {});
-        }
-        answers.set("risk-first", turn.answers.join("\n"));
-        return close("[note-risk-0] The policy is reviewed.");
+        await until(
+          () => flags.has("pm-sent-risk-2"),
+          "the second message to the risk officer",
+        );
+        await tool("get_status", {});
+        return close("[report-risk-0] The policy is reviewed.");
+      }
+      if (id === risk.id && seen(turn, "[msg-pm-risk-2]")) {
+        return close("[report-risk-0b] The sector limits are reviewed.");
       }
       if (id === consumer.id && first) {
         answers.set("consumer-first", call.prompt);
@@ -437,8 +356,8 @@ export function cannedSeats({
           "the technology analyst works",
         );
         await until(
-          () => flags.has("pm-saw-reply") && idleBut(pm.id, otherAnalyst.id),
-          "the chair saw the reply and everyone else is idle",
+          () => flags.has("pm-looked"),
+          "the chair's call after the others' reports",
         );
         throw new CannedStop("stopped while the seats work by message");
       }
@@ -449,15 +368,19 @@ export function cannedSeats({
     if (id === risk.id) {
       if (seen(turn, SIGN_OFF)) {
         const msft = seen(turn, '"MSFT"');
-        if (msft) await until(() => !running(pm.id), "the chair's turn ends");
-        answers.set(msft ? "risk-msft" : "risk-aapl", textOf(turn));
-        await signAll(tool);
-        return close("[note-risk-sign] Signed within the policy.");
+        if (msft) {
+          await until(() => wrote("note-pm-11"), "the chair's turn ends");
+        }
+        answers.set(msft ? "risk-msft" : "risk-aapl", call.prompt);
+        await signAllOrders(platform, tool);
+        return close(
+          `[${msft ? "report" : "note"}-risk-sign] Signed within the policy.`,
+        );
       }
       if (seen(turn, "[say-tech-1]") && !flags.has("risk-went-off")) {
-        flags.add("risk-went-off");
         await tool("get_status", {});
-        await until(() => flags.has("speak-1-answered"), "the chair's answer");
+        flags.add("risk-went-off");
+        await until(() => flags.has("pm-spoke-2"), "the chair's next speech");
         return close("[note-risk-1] Exposure checked during the meeting.");
       }
       return close("[hear-risk] Nothing to add.");
@@ -469,8 +392,8 @@ export function cannedSeats({
           () =>
             flags.has("fin-raised") &&
             flags.has("energy-lowered") &&
-            !running(risk.id),
-          "the hands and an idle risk officer",
+            wrote("note-pm-4"),
+          "the hands, and the end of the chair's turn",
         );
         await tool("speak", { message: "[say-tech-1] Here is what I found." });
         answers.set(
@@ -480,7 +403,7 @@ export function cannedSeats({
         return close("[note-tech-2] I have presented.");
       }
       if (seen(turn, "[msg-pm-tech-2]")) {
-        await until(() => !running(pm.id), "the chair's turn ends");
+        await until(() => wrote("note-pm-10"), "the chair's turn ends");
         await tool("send_message", {
           to: [pm.id],
           message: "[msg-tech-pm-2] The supply chain holds; MSFT is cheaper.",
@@ -501,15 +424,22 @@ export function cannedSeats({
         to: [pm.id],
         message: "[msg-health-pm] Hospitals look fine.",
       });
-      flags.add("health-polling");
-      while (!turn.answers.some((answer) => answer.includes(FLOOR_LINE))) {
-        await tool("get_status", {});
-      }
-      answers.set("health-busy", turn.answers.join("\n"));
+      flags.add("health-at-work");
+      await until(() => flags.has("pm-refused"), "the chair's next turn");
+      return close("[report-health-1] The sector is reviewed.");
+    }
+    if (id === otherAnalyst.id && seen(turn, FLOOR_LINE)) {
+      answers.set("health-floor", call.prompt);
       await tool("speak", {
         message: "[say-health-1] Nothing to buy in health care.",
       });
-      return close("[report-health-2] The sector is reviewed.");
+      return close("[note-health-2] I have given my view.");
+    }
+    if (id === otherAnalyst.id && seen(turn, "[say-pm-1]")) {
+      await tool("get_status", {});
+      flags.add("health-went-off");
+      await until(() => flags.has("pm-spoke-2"), "the chair's next speech");
+      return close("[note-health-1] The hospitals looked up.");
     }
     if (id === againstAnalyst.id) {
       if (seen(turn, FLOOR_LINE)) {
@@ -518,14 +448,15 @@ export function cannedSeats({
         });
         return close("[note-fin-1] I made the case against.");
       }
-      if (seen(turn, "[say-pm-1]") && !flags.has("fin-raised")) {
+      if (seen(turn, "[say-pm-1]")) {
         await tool("raise_hand", {});
         flags.add("fin-raised");
       }
       return close("[hear-fin] Nothing to add.");
     }
     if (id === reminded.id) {
-      if (seen(turn, "[say-pm-1]") && !flags.has("energy-lowered")) {
+      if (seen(turn, "[say-pm-1]")) {
+        await until(() => flags.has("pm-told-hand"), "the chair's turn");
         answers.set(
           "energy-hands",
           [await tool("raise_hand", {}), await tool("lower_hand", {})].join(
@@ -534,20 +465,31 @@ export function cannedSeats({
         );
         flags.add("energy-lowered");
       }
+      if (seen(turn, "[say-pm-3]")) {
+        await tool("get_status", {});
+        answers.set(
+          "energy-private",
+          await tool("send_message", {
+            to: [pm.id],
+            message: "[msg-energy-private] Not at a meeting.",
+          }),
+        );
+        return close("[note-energy-1] I checked the sector.");
+      }
       return close("[hear-energy] Nothing to add.");
     }
     if (id === consumer.id) {
       if (seen(turn, "[say-pm-5]"))
         answers.set("consumer-meeting-2", call.prompt);
-      if (seen(turn, "[say-pm-1]") && !flags.has("cons-spoke")) {
-        flags.add("cons-spoke");
+      if (seen(turn, "[say-pm-1]")) {
         answers.set(
           "consumer-speak",
           await tool("speak", { message: "[say-cons-1] May I add something?" }),
         );
         return close("[note-cons-2] I asked to speak.");
       }
-      if (seen(turn, "[say-pm-4]") && !flags.has("cons-raised")) {
+      if (seen(turn, "[say-pm-4]")) {
+        await until(() => flags.has("pm-told-silence"), "the chair's turn");
         await tool("raise_hand", {});
         flags.add("cons-raised");
       }

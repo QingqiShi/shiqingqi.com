@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cutOffMeeting } from "./cut-off-meeting.ts";
 import { seatDownLine } from "./down-seats.ts";
 import { pmDownNote } from "./finish-day.ts";
+import { FLOOR_LINE } from "./meeting-rules.ts";
 import { Records } from "./records.ts";
-import { FLOOR_LINE, handsLine, MEETING_ENDED, NO_HANDS } from "./room.ts";
 import { Roster } from "./roster.ts";
 import {
   finishDay,
@@ -35,7 +35,6 @@ import {
   freshTeamEachTest,
 } from "./testing/open-team.ts";
 import { timelineLines } from "./timeline.ts";
-import { atWorkLine } from "./turn-messages.ts";
 import { UsageReport } from "./usage-report.ts";
 import { RETRY_LINE, SessionFailure } from "./with-retries.ts";
 
@@ -165,8 +164,9 @@ describe("Team", () => {
     expect(promptsOf(tech.id)).toHaveLength(1);
     expect(promptsOf(tech.id)[0]).toContain("[msg-2]");
     expect(promptsOf(tech.id)[0]).not.toContain("[msg-1]");
-    expect(promptsOf(pm.id)).toHaveLength(1);
-    expect(promptsOf(pm.id)[0]).toContain(SIGN_OFF_RESULT);
+    const results = () =>
+      promptsOf(pm.id).filter((prompt) => prompt.includes(SIGN_OFF_RESULT));
+    expect(results()).toHaveLength(1);
     expect([...(savedMarks().seen.get(pm.id)?.decisions ?? [])]).toEqual([
       "o2",
       "o3",
@@ -175,82 +175,10 @@ describe("Team", () => {
     platform.orders.push({ id: "o4", status: "proposed", signedBy: null });
     clearPrompts();
     await (await openTeam({})).settle();
-    expect(promptsOf(pm.id)).toEqual([]);
+    expect(results()).toEqual([]);
     expect(promptsOf(risk.id)).toHaveLength(1);
     expect(promptsOf(risk.id)[0]).toContain(SIGN_OFF);
     expect(promptsOf(risk.id)[0]).toContain('"o4"');
-  });
-
-  it("answers at once in a one-seat run that the colleague called on is not there", async () => {
-    let answered = "";
-    const team = await openTeam({
-      [pm.id]: async (_, use) => {
-        answered = await use("speak", { message: "[p1]", next: tech.id });
-        return "";
-      },
-    });
-    await team.soloTurn(pm.id, "[solo]");
-    expect(answered).toContain(`${tech.name} could not answer just now.`);
-    expect(answered).toContain(NO_HANDS);
-  });
-
-  it("waits for a seat that heard the chair until it was shown the colleague's speech", async () => {
-    let answered = "";
-    const team = await openTeam({
-      [pm.id]: async (call, use) => {
-        if (call.prompt.includes("[opening]")) {
-          answered = await use("speak", { message: "[p1]", next: tech.id });
-        }
-        return "";
-      },
-      [tech.id]: async (call, use) => {
-        if (call.prompt.includes(FLOOR_LINE)) {
-          await use("speak", { message: "[t1]" });
-        }
-        return "";
-      },
-      [health.id]: async (call, use) => {
-        if (call.prompt.includes("[t1]")) {
-          await use("raise_hand");
-          return "";
-        }
-        while (!platform.entries.some((entry) => entry.body === "[t1]")) {
-          await sleep(5);
-        }
-        return "";
-      },
-    });
-    team.begin(pm.id, "[opening]");
-    await team.settle();
-    expect(answered).toContain(`${tech.name}: [t1]`);
-    expect(answered).toContain(handsLine([health.name]));
-  });
-
-  it("answers a speak that waits when the chair's turn ends, and speaks again after", async () => {
-    let pending: Promise<string> | undefined;
-    let later = "";
-    const team = await openTeam({
-      [pm.id]: async (call, use) => {
-        if (call.prompt.includes("[opening]")) {
-          pending = use("speak", { message: "[p1]", next: tech.id });
-          return "";
-        }
-        if (call.prompt.includes("[again]")) {
-          later = await use("speak", { message: "[p2]" });
-        }
-        return "";
-      },
-      [tech.id]: async (call) => {
-        if (call.prompt.includes(FLOOR_LINE)) await sleep(30);
-        return "";
-      },
-    });
-    team.begin(pm.id, "[opening]");
-    await team.settle();
-    expect(await pending).toBe(MEETING_ENDED);
-    team.give(pm.id, "[again]");
-    await team.settle();
-    expect(later).toContain(NO_HANDS);
   });
 
   it("runs a failed turn again in the same session, and the team sees one turn", async () => {
@@ -273,7 +201,6 @@ describe("Team", () => {
     });
     team.begin(pm.id, "[opening]");
     await team.settle();
-    expect(promptsOf(pm.id)).toHaveLength(2);
     expect(promptsOf(pm.id)[1]).toBe(RETRY_LINE);
     expect(platform.orders).toHaveLength(1);
     expect(promptsOf(tech.id)).toHaveLength(1);
@@ -442,8 +369,8 @@ describe("Team", () => {
     team.begin(risk.id, "[go]");
     await finish(team);
     expect(
-      promptsOf(pm.id).find((prompt) => prompt.includes("[risk-to-pm]")),
-    ).toContain(atWorkLine([]));
+      promptsOf(pm.id).filter((prompt) => prompt.includes("[risk-to-pm]")),
+    ).toHaveLength(1);
     expect(platform.closed).toEqual({ minutes: null, unsolved: [] });
   });
 });

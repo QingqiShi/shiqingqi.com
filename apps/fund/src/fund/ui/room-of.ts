@@ -4,10 +4,12 @@ export type RoomEntry = Pick<RecordLine, "seat" | "kind" | "toSeats">;
 
 /** What the room shows that lasts beyond one entry. */
 export interface RoomState {
-  /** True from the portfolio manager's speech to the table until its next work note, which the runner writes when the turn that holds the meeting ends. */
+  /** True from the portfolio manager's first speech to the table until the meeting ends. */
   meeting: boolean;
   /** The seats with a hand up, in the order the hands went up. */
   hands: readonly string[];
+  /** The record says where the meeting begins, and so where it ends. In the records before that, the portfolio manager's next work note ends it. */
+  opened?: boolean;
 }
 
 const EMPTY_ROOM: RoomState = {
@@ -32,10 +34,14 @@ function stepRoom(
         meeting: room.meeting || entry.seat === chair,
         hands: without(entry.seat),
       };
-    case "note":
+    case "meeting_start":
       return entry.seat === chair
-        ? { ...room, meeting: false, hands: [] }
+        ? { ...EMPTY_ROOM, meeting: true, opened: true }
         : room;
+    case "note":
+      return entry.seat === chair && room.opened !== true ? EMPTY_ROOM : room;
+    case "meeting_end":
+      return entry.seat === chair ? EMPTY_ROOM : room;
     case "hand":
       return room.hands.includes(entry.seat)
         ? room
@@ -45,9 +51,7 @@ function stepRoom(
     case "dismissed":
       return { ...room, hands: without(entry.toSeats[0]) };
     default:
-      return RUN_BOUNDARIES.has(entry.kind)
-        ? { ...room, meeting: false, hands: [] }
-        : room;
+      return RUN_BOUNDARIES.has(entry.kind) ? EMPTY_ROOM : room;
   }
 }
 

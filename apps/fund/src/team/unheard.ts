@@ -6,13 +6,22 @@ export const EVERYONE = "everyone";
 
 /**
  * The kinds of what the seats put in the record: `said` to the whole table
- * at a meeting, a `message` to colleagues, an analyst's `report` to the
- * portfolio manager (what it wrote at the end of a turn of work), a seat's
- * working `note` (what any other turn wrote at its end), and a hand raised
- * (`hand`) or lowered (`hand_down`).
+ * at a meeting, a `message` to colleagues, an analyst's or the risk
+ * officer's `report` to the portfolio manager (what it wrote at the end of a
+ * turn of work), a seat's working `note` (what any other turn wrote at its
+ * end), a hand raised (`hand`) or lowered (`hand_down`), and the start and
+ * the end of a meeting of the portfolio manager (`meeting_start`,
+ * `meeting_end`).
  */
 export type SpokenKind =
-  "said" | "message" | "report" | "note" | "hand" | "hand_down";
+  | "said"
+  | "message"
+  | "report"
+  | "note"
+  | "hand"
+  | "hand_down"
+  | "meeting_start"
+  | "meeting_end";
 
 /** What reaches only its addressees: messages and reports. */
 const ADDRESSED = new Set(["message", "report"]);
@@ -111,13 +120,13 @@ export function addressLine(
   return `${speaker} (to ${listOf(["you", ...others])}):`;
 }
 
-/** How the portfolio manager hears an analyst's report. */
-export function reportLine(analyst: string, body: string): string {
-  return `${analyst} (finished; report to you): ${body}`;
+/** How the portfolio manager hears a colleague's report. */
+export function reportLine(colleague: string, body: string): string {
+  return `${colleague} (finished; report to you): ${body}`;
 }
 
 /** An entry as `hearer` gets it: a message with its address line, a report as such, speech as it was said. */
-function heardLine(
+export function heardLine(
   line: RecordLine,
   hearer: string,
   nameOf: (seatId: string) => string,
@@ -125,20 +134,6 @@ function heardLine(
   if (line.kind === "report") return reportLine(nameOf(line.seat), line.body);
   if (line.kind !== "message") return spokenLine(line, nameOf);
   return `${addressLine(nameOf(line.seat), line, hearer, nameOf)} ${line.body}`;
-}
-
-/** An entry as `hearer` is shown it, with its position. */
-export interface HeardPart {
-  text: string;
-  position?: number;
-}
-
-export function heardPart(
-  line: RecordLine,
-  hearer: string,
-  nameOf: (seatId: string) => string,
-): HeardPart & { position: number } {
-  return { text: heardLine(line, hearer, nameOf), position: line.position };
 }
 
 /**
@@ -150,18 +145,29 @@ export function heardBlock({
   messages,
   atWork,
   speech,
+  rules,
   hands,
 }: {
   messages: readonly string[];
   /** For the portfolio manager, after the messages: who is at work. */
   atWork?: string;
   speech: readonly string[];
+  /** How the meeting works, right before the speech from the index `at` on. */
+  rules?: { text: string; at: number };
   hands?: string;
 }): string[] {
+  const said = (lines: readonly string[]) =>
+    lines.length > 0 ? [UNHEARD_HEADING, ...lines] : [];
   return [
     ...(messages.length > 0 ? [MESSAGES_HEADING, ...messages] : []),
     ...(messages.length > 0 && atWork !== undefined ? [atWork] : []),
-    ...(speech.length > 0 ? [UNHEARD_HEADING, ...speech] : []),
+    ...(rules === undefined
+      ? said(speech)
+      : [
+          ...said(speech.slice(0, rules.at)),
+          rules.text,
+          ...said(speech.slice(rules.at)),
+        ]),
     ...(hands === undefined ? [] : [hands]),
   ];
 }
@@ -181,70 +187,4 @@ export function unheardBlock(
     messages: lines.filter(isAddressed).map(text),
     speech: lines.filter((line) => !isAddressed(line)).map(text),
   }).join("\n\n");
-}
-
-/**
- * The longest `speak` answer, in UTF-8 bytes. It holds whole entries only,
- * so it may be longer than other tool answers, but stays well under the
- * agent process's limit of about 25,000 tokens for one answer.
- */
-export const MAX_SPOKEN_BYTES = 60_000;
-
-/**
- * The parts that fit in `limit` bytes when joined by blank lines. Notes
- * always come; entries come whole and oldest first, and after the first
- * entry that does not fit, no later entry comes. An entry larger than the
- * whole limit comes cut when it is the first entry, so that it cannot hold
- * back the rest for good.
- */
-export function fitParts(
-  parts: readonly HeardPart[],
-  limit: number,
-): { shown: HeardPart[]; left: number[] } {
-  const shown: HeardPart[] = [];
-  const left: number[] = [];
-  let bytes = 0;
-  for (const part of parts) {
-    const size = Buffer.byteLength(part.text) + 2;
-    if (part.position === undefined) {
-      shown.push(part);
-      bytes += size;
-    } else if (left.length === 0 && bytes + size <= limit) {
-      shown.push(part);
-      bytes += size;
-    } else if (
-      left.length === 0 &&
-      size > limit &&
-      shown.every((earlier) => earlier.position === undefined)
-    ) {
-      shown.push({ ...part, text: cutTo(part.text, limit - bytes) });
-      bytes = limit;
-    } else {
-      left.push(part.position);
-    }
-  }
-  return { shown, left };
-}
-
-function cutTo(text: string, limit: number): string {
-  const total = Buffer.byteLength(text);
-  const note = `\n\n[This entry has ${String(total)} bytes; only the first part is shown. The whole entry is in the record of the meeting.]`;
-  let bytes = Buffer.byteLength(note) + 2;
-  let shown = "";
-  for (const char of text) {
-    bytes += Buffer.byteLength(char);
-    if (bytes > limit) break;
-    shown += char;
-  }
-  return `${shown}${note}`;
-}
-
-/** The note at the end of a `speak` answer that left out the entries at `left`. */
-export function notFittedNote(left: readonly number[], record: string): string {
-  const first = left[0] ?? 0;
-  const last = left.at(-1) ?? first;
-  if (left.length === 1) {
-    return `1 more reply did not fit here. It is in the record of the meeting, ${record}, entry ${String(first)}, and it will also come with what you hear next.`;
-  }
-  return `${String(left.length)} more replies did not fit here. They are in the record of the meeting, ${record}, entries ${String(first)} to ${String(last)}, and they will also come with what you hear next.`;
 }

@@ -1,6 +1,11 @@
 import path from "node:path";
 import { z } from "zod";
-import { FLOOR_LINE } from "../room.ts";
+import {
+  CANNOT_BEGIN,
+  FLOOR_LINE,
+  lullLine,
+  NO_PRIVATE_MESSAGES,
+} from "../meeting-rules.ts";
 import type { Roster } from "../roster.ts";
 import {
   playbookLine,
@@ -9,7 +14,7 @@ import {
   wrapUpLine,
 } from "../run-meeting.ts";
 import { seatPrivateDir, type TeamFolders } from "../team-folders.ts";
-import type { SeatSessions, SeatTool, SessionCall } from "../team.ts";
+import type { SeatSessions, SessionCall } from "../team.ts";
 import type {
   ScenarioAction,
   ScenarioMeeting,
@@ -21,9 +26,15 @@ const SIGN_OFF = firstParagraph(signOffRequest([]));
 const SIGN_OFF_RESULT = firstParagraph(signOffResult([]));
 const waitingSchema = z.array(z.object({ id: z.string(), symbol: z.string() }));
 
+const EVERYONE_HEARD = lullLine([]);
+
 const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 type On = ScenarioTurn["on"] | "wrapUp";
+
+type SpeakAction = Extract<ScenarioAction, { speak: unknown }>;
+
+type Outcome = "done" | "refused";
 
 type SignOff = Extract<ScenarioAction, { signOff: unknown }>["signOff"];
 
@@ -33,17 +44,21 @@ interface Trigger {
   text: string;
 }
 
+/** One thing that a scripted seat does with its tools, and the text of the turn that asked for it. */
+interface Step {
+  action: ScenarioAction | { end: true };
+  trigger: Trigger;
+}
+
 /**
- * What a text that a seat got asks it to answer: in its turn's message
- * (`opening`) or under `Meanwhile:` in a tool answer. The reminder that
- * no one has work left and there are no minutes (`wrapUp`) plays the
- * script's `agenda` turn. The opening is the turn that tells the seat to
- * read the playbook (`playbook`).
+ * What a turn's message asks a seat to answer. The reminder that no one
+ * has work left and there are no minutes (`wrapUp`) plays the script's
+ * `agenda` turn. The opening is the turn that tells the seat to read the
+ * playbook (`playbook`).
  */
 function triggersIn(
   text: string,
   role: string,
-  opening: boolean,
   { wrapUp, playbook }: { wrapUp: string; playbook: string },
 ): Trigger[] {
   const found: Trigger[] = [];
@@ -55,10 +70,8 @@ function triggersIn(
     return found;
   }
   if (text.includes(SIGN_OFF_RESULT)) found.push({ on: "afterSignOff", text });
-  if (opening && text.endsWith(wrapUp)) found.push({ on: "wrapUp", text });
-  else if (opening && text.includes(playbook)) {
-    found.push({ on: "opening", text });
-  }
+  if (text.endsWith(wrapUp)) found.push({ on: "wrapUp", text });
+  else if (text.includes(playbook)) found.push({ on: "opening", text });
   return found;
 }
 
@@ -70,15 +83,17 @@ function waitingIn(text: string): z.infer<typeof waitingSchema> {
 
 /**
  * The seats of a past meeting, played from a script with no model: each
- * thing a seat is asked to answer, in its turn's message or under
- * `Meanwhile:` in a tool answer, takes the next scripted turn of that seat
- * for it, does its actions with the seat's own tools, and says its text. The day of a
- * script ends as it did when the meeting closed after its minutes turn:
- * an agenda that proposes no order is played together with the minutes
- * turn; after one that proposes orders, the minutes turn plays with the
- * last decision of the risk officer that the script has; and the minutes
- * turn writes what it says to the minutes file when none of its actions
- * writes that file.
+ * thing a seat's turn asks it to answer takes the next scripted turn of
+ * that seat for it, does its actions with the seat's own tools, and says
+ * its text. A scripted turn of the PM spans as many turns as its meeting
+ * needs: after each of its speeches it ends its turn, and goes on when it
+ * is told that everyone has heard; it ends the meeting after the last.
+ * The day of a script ends as it did when the meeting closed after its
+ * minutes turn: an agenda that proposes no order is played together with
+ * the minutes turn; after one that proposes orders, the minutes turn plays
+ * with the last decision of the risk officer that the script has; and the
+ * minutes turn writes what it says to the minutes file when none of its
+ * actions writes that file.
  */
 export class ScriptedSessions implements SeatSessions {
   readonly #folders: TeamFolders;
@@ -95,6 +110,10 @@ export class ScriptedSessions implements SeatSessions {
   readonly #signed = new Set<string>();
   /** The agenda proposed orders: the minutes turn waits for the decisions on them. */
   #minutesAfterSignOff = false;
+  /** What the PM has not done yet of the scripted turns that it began, and what it says at their end. */
+  #chair: { steps: Step[]; say: string } = { steps: [], say: "" };
+  /** The PM spoke, and goes on when everyone has heard. */
+  #spoke = false;
 
   constructor(folders: TeamFolders, roster: Roster) {
     this.#folders = folders;
@@ -108,6 +127,8 @@ export class ScriptedSessions implements SeatSessions {
     this.#laterSignOffs = [];
     this.#signed.clear();
     this.#minutesAfterSignOff = false;
+    this.#chair = { steps: [], say: "" };
+    this.#spoke = false;
   }
 
   /** Throws when a scripted turn of the meeting was not played. */
@@ -115,6 +136,9 @@ export class ScriptedSessions implements SeatSessions {
     const left = [
       ...this.#turns.map((turn) => `${turn.seat} (${turn.on})`),
       ...this.#laterSignOffs.map((later) => `the sign-off of ${later.symbol}`),
+      ...this.#chair.steps.map(
+        ({ action }) => `the portfolio manager's ${Object.keys(action).join()}`,
+      ),
     ];
     if (left.length > 0) {
       throw new Error(
@@ -126,6 +150,7 @@ export class ScriptedSessions implements SeatSessions {
   stop(): void {
     this.#turns = [];
     this.#laterSignOffs = [];
+    this.#chair = { steps: [], say: "" };
   }
 
   #take(seatId: string, on: ScenarioTurn["on"]): ScenarioTurn | undefined {
@@ -183,70 +208,92 @@ export class ScriptedSessions implements SeatSessions {
       wrapUp: wrapUpLine(this.#folders.files, meeting.date),
       playbook: playbookLine(this.#folders.files),
     };
-    const answers: string[] = [];
-    const queue = triggersIn(call.prompt, call.seat.role, true, marks);
-    let read = 0;
-    let say = "";
-    while (queue.length > 0) {
-      const trigger = queue.shift();
-      if (trigger === undefined) break;
-      const turns =
-        trigger.on === "signOff" &&
-        (await this.#signLater(call, trigger.text, answers))
-          ? []
-          : this.#turnsFor(call.seat.id, trigger.on, meeting.date);
-      for (const turn of turns) {
-        for (const action of turn.actions) {
-          await this.#act(call, action, trigger, answers);
-        }
-        const minutesFile = `minutes/${meeting.date}.md`;
-        if (
-          turn.on === "minutes" &&
-          !turn.actions.some(
-            (action) => "write" in action && action.write.path === minutesFile,
-          )
-        ) {
-          await this.#act(
-            call,
-            { write: { path: minutesFile, text: turn.say } },
-            trigger,
-            answers,
-          );
-        }
-        say = turn.say;
-        // Only speak is heard at a meeting, so a reply is said with it.
-        if (
-          trigger.on === "reply" &&
-          !turn.actions.some((action) => "speak" in action)
-        ) {
-          await this.#act(
-            call,
-            { speak: { message: turn.say } },
-            trigger,
-            answers,
-          );
-          say = "";
-        }
+    const chair = call.seat.role === "pm";
+    const plan = chair ? this.#chair : { steps: [], say: "" };
+    for (const trigger of triggersIn(call.prompt, call.seat.role, marks)) {
+      if (trigger.on === "signOff" && (await this.#signLater(call, trigger))) {
+        continue;
       }
-      for (; read < answers.length; read += 1) {
-        queue.push(
-          ...triggersIn(answers[read] ?? "", call.seat.role, false, marks),
-        );
+      for (const turn of this.#turnsFor(
+        call.seat.id,
+        trigger.on,
+        meeting.date,
+      )) {
+        this.#plan(plan, turn, trigger, chair, meeting.date);
       }
     }
+    if (!chair) {
+      for (const step of plan.steps) await this.#act(call, step);
+      return plan.say;
+    }
+    if (this.#spoke && !call.prompt.includes(EVERYONE_HEARD)) return "";
+    this.#spoke = false;
+    while (plan.steps.length > 0) {
+      const [step] = plan.steps;
+      if ((await this.#act(call, step)) === "refused") return "";
+      plan.steps.shift();
+      if ("speak" in step.action) {
+        this.#spoke = true;
+        return "";
+      }
+    }
+    const { say } = plan;
+    plan.say = "";
     return say;
+  }
+
+  /** Adds the actions of a scripted turn, and its text, to what its seat is to do. */
+  #plan(
+    plan: { steps: Step[]; say: string },
+    turn: ScenarioTurn,
+    trigger: Trigger,
+    chair: boolean,
+    date: string,
+  ): void {
+    const actions = turn.actions.flatMap((action): Step["action"][] =>
+      "speak" in action ? this.#speeches(turn.seat, action) : [action],
+    );
+    const lastSpeech = actions.findLastIndex((action) => "speak" in action);
+    if (chair && lastSpeech >= 0) {
+      actions.splice(lastSpeech + 1, 0, { end: true });
+    }
+    const minutesFile = `minutes/${date}.md`;
+    if (
+      turn.on === "minutes" &&
+      !actions.some(
+        (action) => "write" in action && action.write.path === minutesFile,
+      )
+    ) {
+      actions.push({ write: { path: minutesFile, text: turn.say } });
+    }
+    // Only speak is heard at a meeting, so a reply is said with it.
+    const replies = trigger.on === "reply" && lastSpeech < 0;
+    if (replies) actions.push({ speak: { message: turn.say } });
+    plan.say = replies ? "" : turn.say;
+    plan.steps.push(...actions.map((action) => ({ action, trigger })));
+  }
+
+  /** A speech with each colleague that it gives the floor to. */
+  #speeches(seatId: string, { speak }: SpeakAction): SpeakAction[] {
+    const { message, next, to = [] } = speak;
+    const targets =
+      next !== undefined
+        ? [next]
+        : to.includes("everyone")
+          ? this.#roster.seats
+              .filter((seat) => seat.id !== seatId)
+              .map((seat) => seat.id)
+          : to;
+    if (targets.length === 0) return [{ speak: { message } }];
+    return targets.map((target) => ({ speak: { message, next: target } }));
   }
 
   /**
    * Signs the orders of a sign-off request that a turn played before
    * decided on. True when that covers every order of the request.
    */
-  async #signLater(
-    call: SessionCall,
-    request: string,
-    answers: string[],
-  ): Promise<boolean> {
-    const waiting = waitingIn(request);
+  async #signLater(call: SessionCall, { text }: Trigger): Promise<boolean> {
+    const waiting = waitingIn(text);
     let covered = 0;
     for (const order of waiting) {
       const later = this.#laterSignOffs.find(
@@ -256,49 +303,30 @@ export class ScriptedSessions implements SeatSessions {
       this.#laterSignOffs = this.#laterSignOffs.filter((x) => x !== later);
       this.#signed.add(order.id);
       const { verdict, note } = later;
-      answers.push(
-        await callTool(call.tools, call.seat.id, "sign_off", {
-          orderId: order.id,
-          verdict,
-          note,
-        }),
-      );
+      await callTool(call, "sign_off", { orderId: order.id, verdict, note });
       covered += 1;
     }
     return waiting.length > 0 && covered === waiting.length;
   }
 
-  async #act(
-    call: SessionCall,
-    action: ScenarioAction,
-    trigger: Trigger,
-    answers: string[],
-  ): Promise<void> {
-    const callNamed = async (name: string, input: Record<string, unknown>) => {
-      answers.push(await callTool(call.tools, call.seat.id, name, input));
-    };
-    if ("speak" in action) {
-      const { message, next, to = [] } = action.speak;
-      const targets =
-        next !== undefined
-          ? [next]
-          : to.includes("everyone")
-            ? this.#roster.seats
-                .filter((seat) => seat.id !== call.seat.id)
-                .map((seat) => seat.id)
-            : to;
-      if (call.seat.role !== "pm" && trigger.on !== "reply") {
+  async #act(call: SessionCall, { action, trigger }: Step): Promise<Outcome> {
+    const callNamed = (name: string, input: Record<string, unknown>) =>
+      callTool(call, name, input);
+    if ("end" in action) {
+      await callNamed("speak", { end: true });
+    } else if ("speak" in action) {
+      const { message, next } = action.speak;
+      if (call.seat.role === "pm") {
+        return callNamed("speak", { message, next });
+      }
+      if (trigger.on === "reply") await callNamed("speak", { message });
+      else {
         // An older script has the risk officer speak in its sign-off turn,
         // where it has no floor. The message then goes to the chair.
         await callNamed("send_message", {
           to: [this.#roster.chair().id],
           message,
         });
-        return;
-      }
-      if (targets.length === 0) await callNamed("speak", { message });
-      for (const target of targets) {
-        await callNamed("speak", { message, next: target });
       }
     } else if ("write" in action) {
       await callNamed("bash", writeFile(this.#folders.files, action.write));
@@ -316,14 +344,15 @@ export class ScriptedSessions implements SeatSessions {
       );
       if (order === undefined) {
         this.#laterSignOffs.push(action.signOff);
-        return;
+        return "done";
       }
-      if (this.#signed.has(order.id)) return;
+      if (this.#signed.has(order.id)) return "done";
       this.#signed.add(order.id);
       await callNamed("sign_off", { orderId: order.id, verdict, note });
     } else {
       await callNamed("set_reminder", action.remind);
     }
+    return "done";
   }
 }
 
@@ -338,20 +367,21 @@ function writeFile(
   };
 }
 
+/** Calls a tool. `refused` when a meeting cannot begin yet, or takes no messages. */
 async function callTool(
-  tools: readonly SeatTool[],
-  seatId: string,
+  { seat, tools }: SessionCall,
   name: string,
   input: Record<string, unknown>,
-): Promise<string> {
+): Promise<Outcome> {
   const found = tools.find((candidate) => candidate.name === name);
-  if (!found) throw new Error(`${seatId} has no tool ${name}.`);
+  if (!found) throw new Error(`${seat.id} has no tool ${name}.`);
   const result = await found.handler(input, {});
+  if (result.isError !== true) return "done";
   const text = result.content
     .map((part) => (part.type === "text" ? part.text : ""))
     .join("");
-  if (result.isError === true) {
-    throw new Error(`${seatId}'s ${name} failed: ${text.slice(0, 500)}`);
+  if (text.startsWith(CANNOT_BEGIN) || text === NO_PRIVATE_MESSAGES) {
+    return "refused";
   }
-  return text;
+  throw new Error(`${seat.id}'s ${name} failed: ${text.slice(0, 500)}`);
 }

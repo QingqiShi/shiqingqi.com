@@ -7,7 +7,8 @@ import type { PlatformClient } from "./platform-client.ts";
 import type { Records } from "./records.ts";
 import type { Roster, TeamSeat } from "./roster.ts";
 import type { TeamFolders } from "./team-folders.ts";
-import type { RecordLine } from "./unheard.ts";
+import type { Timeline } from "./timeline.ts";
+import type { RecordLine, SpokenKind } from "./unheard.ts";
 
 export type SeatTool = NonNullable<
   Parameters<typeof createSdkMcpServer>[0]["tools"]
@@ -71,12 +72,11 @@ export interface TeamOptions {
 }
 
 /**
- * What the program has for a seat besides the record: the start of the
- * day, the floor, the sign-off request (risk), its result (chair), and the
+ * What the program has for a seat besides the record and the floor: the
+ * start of the day, the sign-off request (risk), its result (chair), and the
  * end of a meeting, which alone starts no turn.
  */
-export type Due =
-  "start" | "floor" | "signOff" | "signOffResult" | "meetingEnded";
+export type Due = "start" | "signOff" | "signOffResult" | "meetingEnded";
 
 /**
  * What a seat was shown: entries of the record by position, the orders it
@@ -105,23 +105,71 @@ export interface Turn {
   start: boolean;
   /** It started with nothing but meeting speech. */
   speechOnly: boolean;
-  /** It started with nothing but the meeting: speech, the floor, or both. */
+  /** It started with nothing but the meeting: speech, the floor, or both. Never the chair's. */
   byMeeting: boolean;
-  /** It was shown a message or a report to its seat, at its start or under `Meanwhile:`. */
-  addressed: boolean;
+  /** The chair's: it started because everyone at the meeting has heard everything (`Team.#lull`). */
+  lull: boolean;
+  /** The chair's: it spoke at a meeting. */
+  spoke: boolean;
   /** It called a tool other than the hand tools. */
   calledWork: boolean;
   /** It called a tool other than the meeting's (`speak` and the hand tools). */
   worked: boolean;
-  /** The session has returned or failed. */
-  sessionDone: boolean;
-  /** Time spent inside the chair's `speak` waiting for others. */
-  blockedMs: number;
-  /** The attempts of its session that failed and were tried again. */
-  failedAttempts: number;
+  /** What it wrote at its end is on the record, or it has nothing to record. */
+  closed: boolean;
 }
 
-/** An entry just added to the record. */
-export interface Said {
-  line: RecordLine;
+/** The floor, from when the chair gives it until its holder speaks or the turn that was shown it ends. */
+export interface Floor {
+  seat: string;
+  /** The turn that was shown `You have the floor.`. */
+  shownIn?: Turn;
+}
+
+/** A hand that is up. */
+export interface Hand {
+  seat: string;
+  /** The turn of the chair that was told of it. */
+  toldIn?: Turn;
+}
+
+/** A meeting, from its first speech. */
+export interface Meeting {
+  /** The hands up, in the order they went up. */
+  hands: readonly Hand[];
+  /** The record position of its first speech, once that is on the record. */
+  from: number | undefined;
+  /** The turn in which each seat was shown `MEETING_RULES`. */
+  told: Map<string, Turn>;
+}
+
+/** What the room uses of the team. */
+export interface RoomHost {
+  roster: Roster;
+  log: (line: string) => void;
+  /** Records an entry and delivers it; `onAdded` runs before it is delivered. */
+  say: (
+    seatId: string,
+    kind: SpokenKind,
+    body: string,
+    to: { toSeats?: readonly string[]; toEveryone?: boolean },
+    onAdded?: (line: RecordLine) => void,
+  ) => Promise<void>;
+  current: (seatId: string) => Turn | undefined;
+  /** The chair's colleagues who are at work. */
+  atWork: () => string[];
+  /** The colleagues with a report that the chair was not shown yet. */
+  unreadReports: () => string[];
+  /** The chair's colleagues who are in a turn or have something waiting that starts one. */
+  unfinished: () => string[];
+  /** True when something waits for the chair's next turn, the hands and the lull aside. */
+  chairWaits: () => boolean;
+  /** True in a one-seat run, where no colleague can take a turn. */
+  alone: () => boolean;
+  /** True while the seat is down: it takes no turn for speech or the floor. */
+  down: (seatId: string) => boolean;
+  /** A line that starts the chair's next turn. */
+  tellChair: (line: string) => void;
+  addDue: (seatId: string, due: Due) => void;
+  event: Timeline["event"];
 }

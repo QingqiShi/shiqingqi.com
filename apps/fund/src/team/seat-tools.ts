@@ -1,8 +1,9 @@
 import { tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
+import { addressProblem } from "./address-problem.ts";
 import { answer, type ToolAnswer } from "./answer.ts";
-import { addressProblem, type Room } from "./room.ts";
+import type { Room } from "./room.ts";
 import { colleagueLine, type TeamSeat } from "./roster.ts";
 import { ANALYST_STANDARDS } from "./system-prompt.ts";
 import type { SeatTool, TeamOptions } from "./types.ts";
@@ -58,23 +59,25 @@ export function orderAction(
 function sendMessage(
   seat: TeamSeat,
   others: readonly TeamSeat[],
-  { options, send }: SeatToolsDeps,
+  { options, room, send }: SeatToolsDeps,
 ): SeatTool {
-  // An analyst's text at the end of a turn of work is its report, which its system prompt states.
+  // The others' text at the end of a turn of work is their report, which their system prompt states.
   const only =
-    seat.role === "analyst"
-      ? ""
-      : " Outside a meeting this is the only way to reach a colleague: nothing else you write is shown to anyone.";
+    seat.role === "pm"
+      ? " Outside a meeting this is the only way to reach a colleague: nothing else you write is shown to anyone."
+      : "";
   return tool(
     "send_message",
-    `Sends a message to one or more colleagues; it reaches them at once.${only} Your colleagues: ${others.map(colleagueLine).join("; ")}.`,
+    `Sends a message to one or more colleagues; it reaches them at the start of their next turn: at once when they are idle, when their turn ends otherwise. It is refused while a meeting is on.${only} Your colleagues: ${others.map(colleagueLine).join("; ")}.`,
     {
       to: z.array(z.string().min(1)).min(1),
       message: z.string().min(1),
     },
     async ({ to, message }) => {
       const toSeats = [...new Set(to)];
-      const problem = addressProblem(options.roster, seat.id, toSeats);
+      const problem =
+        room.messageProblem(seat) ??
+        addressProblem(options.roster, seat.id, toSeats);
       if (problem !== undefined) return answer(problem, true);
       options.log(`   ${seat.id} sends a message to ${toSeats.join(", ")}`);
       await send(seat.id, message, toSeats);

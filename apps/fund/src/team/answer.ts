@@ -11,28 +11,21 @@ export type ToolAnswer = {
   isError?: boolean;
 };
 
-function cut(text: string, limit: number): string {
+function cut(text: string): string {
   const total = Buffer.byteLength(text);
-  if (total <= limit) return text;
+  if (total <= MAX_ANSWER_BYTES) return text;
   let bytes = 0;
   let shown = "";
   for (const char of text) {
     bytes += Buffer.byteLength(char);
-    if (bytes > limit) break;
+    if (bytes > MAX_ANSWER_BYTES) break;
     shown += char;
   }
-  return `${shown}\n\n[The answer has ${String(total)} bytes; only the first ${String(limit)} are shown. Ask for less, or write the output to a file and read it in parts.]`;
+  return `${shown}\n\n[The answer has ${String(total)} bytes; only the first ${String(MAX_ANSWER_BYTES)} are shown. Ask for less, or write the output to a file and read it in parts.]`;
 }
 
-/** A tool answer of `value`, as text, cut at `limit` bytes. */
-export function answer(
-  value: unknown,
-  isError = false,
-  limit = MAX_ANSWER_BYTES,
-): ToolAnswer {
-  const text = cut(
-    typeof value === "string" ? value : JSON.stringify(value),
-    limit,
-  );
+/** A tool answer of `value`, as text, cut at `MAX_ANSWER_BYTES`. */
+export function answer(value: unknown, isError = false): ToolAnswer {
+  const text = cut(typeof value === "string" ? value : JSON.stringify(value));
   return { content: [{ type: "text", text }], ...(isError ? { isError } : {}) };
 }

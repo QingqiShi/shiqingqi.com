@@ -2,39 +2,45 @@ import type { TeamSeat } from "./roster.ts";
 import { emptySeen } from "./seat-marks.ts";
 import type { Turn } from "./types.ts";
 
+/** The tools that only show that a seat wants to speak: calling them is still listening. */
+const HAND_TOOLS = new Set(["raise_hand", "lower_hand"]);
+
+/** The tools of the meeting: calling only these is no work of the seat's own. */
+const MEETING_TOOLS = new Set(["speak", ...HAND_TOOLS]);
+
+/** The turn called a tool. */
+export function called(turn: Turn, tool: string): void {
+  if (!HAND_TOOLS.has(tool)) turn.calledWork = true;
+  if (!MEETING_TOOLS.has(tool)) turn.worked = true;
+}
+
 /**
- * The turn only heard speech, was shown no message or report, and called
- * nothing but the hand tools: it writes nothing at its end.
+ * The turn only heard speech and called nothing but the hand tools: it
+ * writes nothing at its end.
  */
 export function hearing(turn: Turn): boolean {
-  return turn.speechOnly && !turn.calledWork && !turn.addressed;
+  return turn.speechOnly && !turn.calledWork;
 }
 
-/**
- * The turn is at its seat's own work now. Once its session has ended it is
- * not, also while the program still records its report and syncs its
- * files: the chair is never told that an analyst finished and is at work.
- */
+/** The turn's only doing so far was at the meeting: it heard, raised a hand or spoke. */
+function atMeetingOnly(turn: Turn): boolean {
+  return turn.byMeeting && !turn.worked;
+}
+
+/** The turn is a turn of work, until what it wrote at its end is on the record. */
 export function atWork(turn: Turn | undefined): boolean {
   return (
-    turn !== undefined && turn.collected && !turn.sessionDone && !hearing(turn)
+    turn !== undefined && turn.collected && !turn.closed && !atMeetingOnly(turn)
   );
 }
 
 /**
- * What the turn wrote at its end (`wrote`) is a report to the chair: an
- * analyst's turn of work, one that did more than the meeting or was shown
- * a message, that wrote something. A turn whose only doing was at the
- * meeting gives none, because the chair heard what was said there, and a
- * blank text would cost the chair a turn that holds nothing.
+ * What the turn wrote at its end is a report to the chair: a turn of work of
+ * an analyst or the risk officer gives one, unless a meeting is on
+ * (`meetingOn`).
  */
-export function reports(turn: Turn, wrote: string): boolean {
-  return (
-    turn.seat.role === "analyst" &&
-    !hearing(turn) &&
-    (!turn.byMeeting || turn.worked || turn.addressed) &&
-    wrote.trim() !== ""
-  );
+export function reports(turn: Turn, meetingOn: boolean): boolean {
+  return turn.seat.role !== "pm" && !atMeetingOnly(turn) && !meetingOn;
 }
 
 /** A turn of `seat` that the program has just decided on. */
@@ -50,11 +56,10 @@ export function newTurn(id: number, seat: TeamSeat): Turn {
     start: false,
     speechOnly: false,
     byMeeting: false,
-    addressed: false,
+    lull: false,
+    spoke: false,
     calledWork: false,
     worked: false,
-    sessionDone: false,
-    blockedMs: 0,
-    failedAttempts: 0,
+    closed: false,
   };
 }
