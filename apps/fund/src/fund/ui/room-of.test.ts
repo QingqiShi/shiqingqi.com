@@ -34,6 +34,29 @@ describe("roomOf", () => {
     });
   });
 
+  it("holds a meeting that the record says has begun over the PM's notes until it says that it ended", () => {
+    const meeting = [
+      line("pm", "meeting_start"),
+      line("pm", "said"),
+      line("analyst-tech", "hand"),
+      line("pm", "note"),
+      line("pm", "said"),
+      line("pm", "note"),
+    ];
+    expect(roomOf(meeting, "pm")).toMatchObject({
+      meeting: true,
+      hands: ["analyst-tech"],
+    });
+    const ended = [...meeting, line("pm", "meeting_end"), line("pm", "note")];
+    expect(roomOf(ended, "pm")).toEqual({ meeting: false, hands: [] });
+    expect(
+      roomOf([...ended, line("pm", "meeting_start"), line("pm", "said")], "pm"),
+    ).toMatchObject({ meeting: true, hands: [] });
+    expect(roomOf([...meeting, line("platform", "interrupted")], "pm")).toEqual(
+      { meeting: false, hands: [] },
+    );
+  });
+
   it("starts no meeting when someone other than the PM speaks", () => {
     expect(roomOf([line("analyst-tech", "said")], "pm").meeting).toBe(false);
   });

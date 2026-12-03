@@ -3,8 +3,8 @@ import type { cutOffMeeting } from "./cut-off-meeting.ts";
 import type { PlatformClient } from "./platform-client.ts";
 import type { Roster, TeamSeat } from "./roster.ts";
 import {
+  heardLine,
   hears,
-  heardPart,
   isSpeech,
   listOf,
   type RecordLine,
@@ -30,8 +30,8 @@ export const EARLIER_HEADING =
  * The part of the session before the interruption, as the seat knew it:
  * what it was shown (`shown`) of what colleagues sent it and said at a
  * meeting, and what it wrote: its messages, what it said at a meeting, the
- * text at the end of each of its turns, and for the portfolio manager who
- * it hired and let go. The seat's new agent session has none of it, no
+ * text at the end of each of its turns, and for the portfolio manager the
+ * ends of its meetings and who it hired and let go. The seat's new agent session has none of it, no
  * file that the seat can read holds it, and none of it comes again as new.
  * Undefined when there is nothing.
  */
@@ -45,7 +45,7 @@ export function earlierToday(
   const parts = lines.flatMap((line) => {
     if (line.seat !== seat.id) {
       return shown.has(line.position) && hears(line, seat.id)
-        ? [heardPart(line, seat.id, roster.nameOf).text]
+        ? [heardLine(line, seat.id, roster.nameOf)]
         : [];
     }
     if (line.kind === "message") {
@@ -58,6 +58,7 @@ export function earlierToday(
       return line.toSeats.map((id) => `You let ${nameOf(id)} go: ${line.body}`);
     }
     if (isSpeech(line)) return [`You at a meeting: ${line.body}`];
+    if (line.kind === "meeting_end") return ["The meeting ended."];
     if (line.kind === "report") {
       return [
         `You at the end of a turn, as your report to ${listOf(line.toSeats.map(nameOf))}: ${line.body}`,

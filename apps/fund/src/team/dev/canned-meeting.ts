@@ -4,6 +4,7 @@ import { z } from "zod";
 import { addDays } from "#src/fund/ledger/add-days.ts";
 import { addSessions } from "#src/fund/market/add-sessions.ts";
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
+import { EMPTY_BODY } from "#src/fund/record/empty-body.ts";
 import { liveSourceProvider } from "#src/research/live-source-provider.ts";
 import { KeptFolders, ownPrefix } from "../kept-folders.ts";
 import { OperationsLog } from "../operations-log.ts";
@@ -22,12 +23,7 @@ import { makeTeamFolders, teamFolders } from "../team-folders.ts";
 import { Team } from "../team.ts";
 import { UsageReport } from "../usage-report.ts";
 import { bashIn, writeCommand } from "./call-tool.ts";
-import {
-  CannedStop,
-  cannedDates,
-  cannedSeats,
-  type CannedRun,
-} from "./canned-seats.ts";
+import { cannedDates, cannedSeats, type CannedRun } from "./canned-seats.ts";
 import {
   againstAnalyst,
   consumer,
@@ -45,10 +41,11 @@ import {
   reminder,
   risk,
 } from "./canned-team.ts";
+import { CannedStop } from "./canned-waits.ts";
 import { checkFirstDay } from "./check-first-day.ts";
 import { checkLateFill } from "./check-late-fill.ts";
 import { checkMeetings } from "./check-meetings.ts";
-import { checkMessages, shownTwice } from "./check-messages.ts";
+import { checkAnswers, checkMessages, shownTwice } from "./check-messages.ts";
 import { checkOperations, operationsRuns } from "./check-operations.ts";
 import { checkPlaybook } from "./check-playbook.ts";
 import {
@@ -60,6 +57,8 @@ import {
   turnsOf,
   hand,
   handDown,
+  meetingEnd,
+  meetingStart,
   message,
   note,
   opensRun,
@@ -317,6 +316,7 @@ async function main() {
       message(pm.id, reminded.id, "msg-pm-energy"),
       message(pm.id, leaver.id, "msg-pm-util-d1"),
       note(pm.id, "note-pm-d1-1"),
+      note(pm.id, "note-pm-d1-2"),
       note(pm.id, "note-pm-d1-mail"),
       message(consumer.id, pm.id, "msg-cons-pm"),
       report(consumer.id, "report-cons-d1"),
@@ -374,9 +374,9 @@ async function main() {
   const pmDay2 = turnsOf(day2, pm.id);
   checks.check(
     "12. with no minutes the chair is reminded once, and when it writes none then either the session ends with no minutes, and what it wrote at the end of that turn is only its note",
-    pmDay2.length === 2 &&
-      (pmDay2[1]?.prompt ?? "").endsWith(wrapUpLine(folders.files, d2)) &&
-      (await minutesOf(d2)) === null,
+    pmDay2
+      .map((turn) => turn.prompt.endsWith(wrapUpLine(folders.files, d2)))
+      .join() === "false,false,false,true" && (await minutesOf(d2)) === null,
     String(await minutesOf(d2)),
   );
   checkStaffing.dismissal({ day2, answers, checks });
@@ -390,9 +390,13 @@ async function main() {
       hired(pm.id, industrials.id, "brief-ind"),
       message(pm.id, industrials.id, "msg-pm-ind-d2"),
       note(pm.id, "note-pm-d2-1"),
+      message(pm.id, reminded.id, "msg-pm-energy-d2b"),
       note(pm.id, "note-pm-d2-2"),
+      note(pm.id, "note-pm-d2-3"),
+      note(pm.id, "note-pm-d2-4"),
       message(reminded.id, pm.id, "msg-energy-pm"),
       report(reminded.id, "report-energy-d2"),
+      report(reminded.id, "report-energy-d2b"),
       report(leaver.id, "report-util-d2"),
       report(industrials.id, "report-ind-d2"),
     ],
@@ -488,23 +492,43 @@ async function main() {
       message(pm.id, consumer.id, "msg-pm-cons-2"),
       message(pm.id, ideaAnalyst.id, "msg-pm-tech"),
       message(pm.id, otherAnalyst.id, "msg-pm-health"),
-      note(risk.id, "note-risk-0"),
-      note(consumer.id),
+      report(risk.id, "report-risk-0"),
+      report(risk.id, "report-risk-0b"),
+      report(consumer.id, EMPTY_BODY.report),
       report(consumer.id, "report-cons-1"),
       message(ideaAnalyst.id, pm.id, "msg-tech-pm"),
       report(ideaAnalyst.id, "report-tech-1"),
       message(otherAnalyst.id, pm.id, "msg-health-pm"),
+      report(otherAnalyst.id, "report-health-1"),
+      note(otherAnalyst.id, "note-health-1"),
       said(otherAnalyst.id, "say-health-1"),
-      report(otherAnalyst.id, "report-health-2"),
+      note(otherAnalyst.id, "note-health-2"),
+      note(pm.id, "note-pm-1"),
+      note(pm.id, "note-pm-2"),
+      meetingStart(pm.id),
       said(pm.id, "say-pm-1"),
-      said(pm.id, "say-pm-2"),
-      said(pm.id, "say-pm-3"),
-      said(pm.id, "say-pm-4"),
-      message(pm.id, ideaAnalyst.id, "msg-pm-tech-2"),
       note(pm.id, "note-pm-3"),
       note(pm.id, "note-pm-4"),
-      said(pm.id, "say-pm-5"),
+      said(pm.id, "say-pm-2"),
       note(pm.id, "note-pm-5"),
+      said(pm.id, "say-pm-3"),
+      note(pm.id, "note-pm-6"),
+      said(pm.id, "say-pm-4"),
+      note(pm.id, "note-pm-7"),
+      note(pm.id, "note-pm-8"),
+      said(pm.id, "say-pm-last"),
+      note(pm.id, "note-pm-9"),
+      meetingEnd(pm.id),
+      message(pm.id, ideaAnalyst.id, "msg-pm-tech-2"),
+      note(pm.id, "note-pm-10"),
+      note(pm.id, "note-pm-11"),
+      note(pm.id, "note-pm-12"),
+      meetingStart(pm.id),
+      said(pm.id, "say-pm-5"),
+      note(pm.id, "note-pm-13"),
+      note(pm.id, "note-pm-14"),
+      meetingEnd(pm.id),
+      note(pm.id, "note-pm-15"),
       said(ideaAnalyst.id, "say-tech-1"),
       note(ideaAnalyst.id, "note-tech-2"),
       message(ideaAnalyst.id, pm.id, "msg-tech-pm-2"),
@@ -517,11 +541,12 @@ async function main() {
       note(industrials.id, "note-ind-1"),
       hand(reminded.id),
       handDown(reminded.id),
+      note(reminded.id, "note-energy-1"),
       note(consumer.id, "note-cons-2"),
       hand(consumer.id),
       note(risk.id, "note-risk-1"),
       note(risk.id, "note-risk-sign"),
-      note(risk.id, "note-risk-sign"),
+      report(risk.id, "report-risk-sign"),
     ],
   );
 
@@ -538,6 +563,7 @@ async function main() {
     problemsWithTools.length === 0,
     problemsWithTools.slice(0, 5).join("; "),
   );
+  checkAnswers(runs.flat(), checks);
   await checkPlaybook({ platform, pmId: pm.id, folders, runs, checks });
   const nextOpening = await checkLateFill(platform, pm.id, d3, checks);
   if (values.transcript !== undefined) {

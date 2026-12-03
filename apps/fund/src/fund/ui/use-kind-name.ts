@@ -11,6 +11,8 @@ export function useKindName(): (kind: string) => string {
     note: t({ en: "Work note", zh: "工作小结" }),
     hand: t({ en: "Raised a hand", zh: "举手" }),
     hand_down: t({ en: "Lowered a hand", zh: "放下手" }),
+    meeting_start: t({ en: "Opened the meeting", zh: "开会" }),
+    meeting_end: t({ en: "Ended the meeting", zh: "散会" }),
     opened: t({ en: "Began", zh: "开工" }),
     resumed: t({ en: "Carried on", zh: "继续工作" }),
     interrupted: t({ en: "Cut off", zh: "中断" }),

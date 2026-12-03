@@ -1,13 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach } from "vitest";
+import { afterEach, beforeEach, expect } from "vitest";
 import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
 import { OperationsLog } from "../operations-log.ts";
 import { Records } from "../records.ts";
 import { analystSeat, fixedSeat, Roster } from "../roster.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import { Team, type SessionCall } from "../team.ts";
+import { timelineLines } from "../timeline.ts";
 import { withRetries } from "../with-retries.ts";
 import { DATE, FakePlatform } from "./fake-platform.ts";
 
@@ -34,6 +35,19 @@ export const sleep = (ms: number) =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, ms);
   });
+
+/** Waits for what another seat does. */
+export async function until(holds: () => boolean): Promise<void> {
+  for (let i = 0; i < 400; i++) {
+    if (holds()) return;
+    await sleep(5);
+  }
+  throw new Error("What the test waits for did not come.");
+}
+
+/** True when an entry with `body` is on the record. */
+export const onRecord = (body: string) =>
+  platform.entries.some((entry) => entry.body === body);
 
 /** What each test starts with: a fresh team folder, a fake platform and a roster with two analysts. */
 export let folders: TeamFolders;
@@ -82,7 +96,12 @@ export function replaceRoster(next: Roster): void {
 export const promptsOf = (seatId: string) =>
   prompts.filter((given) => given.seat === seatId).map((given) => given.prompt);
 
-/** A team whose seats play `scripts` (a seat with none writes nothing), opened on the session. */
+const meetingOn = () =>
+  timelineLines(folders, DATE)
+    .findLast((line) => /"event":"meeting_(start|end)"/.test(line))
+    ?.includes("meeting_start") ?? false;
+
+/** A team whose seats play `scripts` (a seat with none writes nothing), opened on the session. No meeting is on when it has settled. */
 export async function openTeam(
   scripts: Partial<Record<string, Script>>,
   afterTurn: (seatId: string) => Promise<void> = () => Promise.resolve(),
@@ -142,5 +161,10 @@ export async function openTeam(
     log: () => {},
   });
   await team.open();
+  const settle = team.settle.bind(team);
+  team.settle = async () => {
+    await settle();
+    expect(meetingOn()).toBe(false);
+  };
   return team;
 }

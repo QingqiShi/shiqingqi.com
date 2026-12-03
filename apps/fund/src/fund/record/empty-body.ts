@@ -6,7 +6,10 @@
 export const EMPTY_BODY = {
   said: "(no statement)",
   message: "(no message)",
+  report: "(wrote nothing)",
   note: "(no note)",
   hand: "Raised a hand.",
   hand_down: "Lowered a hand.",
+  meeting_start: "Opened the meeting.",
+  meeting_end: "Ended the meeting.",
 } as const;

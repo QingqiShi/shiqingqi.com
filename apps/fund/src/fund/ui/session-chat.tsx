@@ -342,7 +342,9 @@ function ChatEntry({
         {grouped ? null : (
           <div css={flex.wrap}>
             <Text as="span" look="caption" tone="muted">
-              {`${nameOf(line.seat)}${to === "" ? "" : ` → ${to}`} · ${time}`}
+              {`${nameOf(line.seat)}${to === "" ? "" : ` → ${to}`} · ${time}${
+                line.kind === "report" ? ` · ${kindName(line.kind)}` : ""
+              }`}
             </Text>
           </div>
         )}

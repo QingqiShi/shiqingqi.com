@@ -82,12 +82,12 @@ export async function signOffResultFor(
   };
 }
 
-const ordersSchema = z.object({
+const proposedSchema = z.object({
   orders: z.array(
     z
       .object({
         id: z.string(),
-        status: z.string(),
+        meetingId: z.string(),
         signedBy: z.string().nullable(),
       })
       .loose(),
@@ -95,33 +95,32 @@ const ordersSchema = z.object({
 });
 
 /**
- * What a carried-on session still owes from its own orders at the start of
- * a run: the sign-off request when an order proposed in this session waits
- * and the risk officer was not shown it (`asked`), and the result when the
- * chair was not shown a decision of this session (`told`). A proposal of an
- * earlier session brings nothing: the chair's index counts it.
+ * What a run begins with from the orders: every order that waits for the
+ * risk officer (`waiting`), of this session or an earlier one, and what a
+ * carried-on session still owes from its own: the sign-off request when an
+ * order proposed in this session waits and the risk officer was not shown it
+ * (`asked`), and the result when the chair was not shown a decision of this
+ * session (`told`). A proposal of an earlier session brings no request: the
+ * chair's index counts it.
  */
 export async function duesOnResume(
   platform: PlatformClient,
   seatId: string,
   asked: ReadonlySet<string>,
   told: ReadonlySet<string>,
-): Promise<{ signOff: boolean; signOffResult: boolean }> {
-  const proposedHere = ordersSchema.parse(
-    await platform.must(
-      "get_orders",
-      { meetingId: platform.meetingId, status: ["proposed"] },
-      seatId,
-    ),
-  ).orders;
+): Promise<{ waiting: string[]; signOff: boolean; signOffResult: boolean }> {
+  const waiting = proposedSchema
+    .parse(await platform.must("get_orders", { status: ["proposed"] }, seatId))
+    .orders.filter((order) => order.signedBy === null);
   const body = await platform.must(
     "get_orders",
     { ofMeeting: platform.meetingId },
     seatId,
   );
   return {
-    signOff: proposedHere.some(
-      (order) => order.signedBy === null && !asked.has(order.id),
+    waiting: waiting.map((order) => order.id),
+    signOff: waiting.some(
+      (order) => order.meetingId === platform.meetingId && !asked.has(order.id),
     ),
     signOffResult: decidedOrders(body).some((id) => !told.has(id)),
   };

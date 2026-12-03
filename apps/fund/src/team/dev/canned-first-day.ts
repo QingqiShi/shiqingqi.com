@@ -2,7 +2,7 @@ import { playbookLine, RESUME_LINE } from "../run-meeting.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import type { SessionCall } from "../team.ts";
 import { writeCommand } from "./call-tool.ts";
-import { CannedStop, type CannedRun } from "./canned-seats.ts";
+import { type CannedRun } from "./canned-seats.ts";
 import { cannedStaffing } from "./canned-staffing.ts";
 import {
   againstAnalyst,
@@ -23,6 +23,7 @@ import {
   reminder,
   RUN,
 } from "./canned-team.ts";
+import { CannedStop } from "./canned-waits.ts";
 import { textOf, type Received } from "./check-record.ts";
 
 export type CannedTool = (
@@ -38,7 +39,8 @@ export interface CannedKit {
   now: () => CannedRun;
   /** The seat's turns in this run. */
   turnsOf: (seatId: string) => Received[];
-  running: (seatId: string) => boolean;
+  /** True once a turn of this run has written a text with each mark, and its seat's turn has ended. */
+  wrote: (...marks: string[]) => boolean;
   until: (holds: () => boolean, what: string) => Promise<void>;
   writeMinutes: (date: string, text?: string) => string;
 }
@@ -59,7 +61,7 @@ export function cannedFirstDay({
   answers,
   now,
   turnsOf,
-  running,
+  wrote,
   until,
   writeMinutes,
 }: CannedKit) {
@@ -73,7 +75,6 @@ export function cannedFirstDay({
   async function chair(
     prompt: string,
     tool: CannedTool,
-    pollFor: (...marks: string[]) => Promise<void>,
   ): Promise<string | undefined> {
     const { run } = now();
     const opening = prompt.includes(playbookLine(folders.files));
@@ -133,17 +134,28 @@ export function cannedFirstDay({
       await tool("bash", {
         command: writeMinutes(date, "[canned] a draft of the minutes"),
       });
-      await pollFor(
-        "[report-health-d1]",
-        "[report-tech-d1]",
-        "[report-fin-d1]",
-        "[report-energy-d1]",
-        "[report-util-d1]",
+      await until(
+        () =>
+          wrote(
+            "report-health-d1",
+            "report-tech-d1",
+            "report-fin-d1",
+            "report-energy-d1",
+            "report-util-d1",
+          ),
+        "the reports of all but the consumer analyst",
       );
       return "[note-pm-d1-1] Everyone has work.";
     }
+    if (prompt.includes("[report-util-d1]")) {
+      answers.set("pm-d1-reports", prompt);
+      await until(
+        () => wrote("report-cons-d1"),
+        "the consumer analyst's report",
+      );
+      return "[note-pm-d1-2] Read.";
+    }
     if (prompt.includes("[msg-cons-pm]")) {
-      await pollFor("[report-cons-d1]");
       await tool("bash", { command: writeMinutes(date) });
       return "[note-pm-d1-mail] Noted; the minutes are written.";
     }
@@ -181,8 +193,6 @@ export function cannedFirstDay({
     if (id === otherAnalyst.id && seen("[msg-pm-health-d1]")) {
       answers.set("health-d1-resume", call.prompt);
       await keep();
-      // Its report comes after the chair's hires, whose answers the checks compare whole.
-      await until(() => answers.has("hire-refused"), "the chair's hires");
       return "[report-health-d1] Started on health care.";
     }
     if (id === ideaAnalyst.id && seen("[msg-pm-tech-d1]")) {
@@ -191,7 +201,7 @@ export function cannedFirstDay({
       return "[report-tech-d1] Nothing new since this morning.";
     }
     if (id === consumer.id && seen("[msg-pm-cons-d1]")) {
-      await until(() => !running(pm.id), "the chair's turn ends");
+      await until(() => wrote("note-pm-d1-1"), "the chair's first turn ends");
       await keep();
       await send(tool, pm.id, "[msg-cons-pm] No change.");
       return "[report-cons-d1] No change.";

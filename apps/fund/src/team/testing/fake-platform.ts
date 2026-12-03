@@ -77,12 +77,13 @@ export class FakePlatform extends PlatformClient {
     if (tool === "get_orders") {
       const { status, meetingId } = ordersInputSchema.parse(input);
       return ok({
-        orders: this.orders.filter(
-          (order) =>
-            (status === undefined || status.includes(order.status)) &&
-            (meetingId === undefined ||
-              (order.meetingId ?? MEETING) === meetingId),
-        ),
+        orders: this.orders
+          .map((order) => ({ meetingId: MEETING, ...order }))
+          .filter(
+            (order) =>
+              (status === undefined || status.includes(order.status)) &&
+              (meetingId === undefined || order.meetingId === meetingId),
+          ),
       });
     }
     if (tool === "propose_order") {
@@ -94,6 +95,27 @@ export class FakePlatform extends PlatformClient {
         ...proposeSchema.parse(input),
       });
       return ok({ id });
+    }
+    if (tool === "sign_off") {
+      const { orderId, verdict } = z
+        .object({ orderId: z.string(), verdict: z.string() })
+        .parse(input);
+      const order = this.orders.find(({ id }) => id === orderId);
+      if (order !== undefined) {
+        order.status = verdict === "veto" ? "vetoed" : "open";
+        order.signedBy = seatId;
+      }
+      return ok({ id: orderId });
+    }
+    if (tool === "dismiss_analyst") {
+      const { analyst } = z.object({ analyst: z.string() }).parse(input);
+      return ok({ seat: { id: analyst, name: analyst } });
+    }
+    if (tool === "cancel_order") {
+      const { orderId } = z.object({ orderId: z.string() }).parse(input);
+      const order = this.orders.find(({ id }) => id === orderId);
+      if (order !== undefined) order.status = "withdrawn";
+      return ok({ id: orderId });
     }
     if (tool === "close_meeting") {
       this.closed = closeSchema.parse(input);

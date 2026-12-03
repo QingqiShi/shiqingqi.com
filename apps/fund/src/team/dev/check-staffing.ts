@@ -1,12 +1,11 @@
 import { existsSync } from "node:fs";
 import { z } from "zod";
+import { noLongerWithFund } from "../address-problem.ts";
 import { ownPrefix } from "../kept-folders.ts";
 import type { PlatformClient } from "../platform-client.ts";
-import { noLongerWithFund } from "../room.ts";
 import { readOwnFiles } from "../sandboxed-folder.ts";
 import { dismissedAnswer, hiredAnswer, joinedLine } from "../staffing.ts";
 import { seatPrivateDir, type TeamFolders } from "../team-folders.ts";
-import { MEANWHILE } from "../turn-messages.ts";
 import {
   BEFORE_CUT,
   consumer,
@@ -178,13 +177,13 @@ function checkDismissal({
     answers.get("leaver-d2-after"),
   );
   checks.check(
-    "H. the analyst let go gets no turn after it, and the others are told with their next thing",
+    "H. the analyst let go gets no turn after it, and the others are told at the start of their next turn",
     turnsOf(day2, leaver.id).every(
       (turn) => turn.start < at(answers, "dismissed-at"),
     ) &&
-      (answers.get("energy-d2-status") ?? "").includes(
-        `${MEANWHILE}\n\n${gone}`,
-      ),
+      !(answers.get("energy-d2-status") ?? "").includes(gone) &&
+      (answers.get("energy-d2-second") ?? "").includes(gone),
+    answers.get("energy-d2-second"),
   );
   const lateFirst = turnsOf(day2, industrials.id).at(0);
   checks.check(

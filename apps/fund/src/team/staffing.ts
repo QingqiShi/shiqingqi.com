@@ -1,6 +1,6 @@
 import { z } from "zod";
+import { noLongerWithFund } from "./address-problem.ts";
 import { answer, type ToolAnswer } from "./answer.ts";
-import { noLongerWithFund } from "./room.ts";
 import { analystSeat, type TeamSeat } from "./roster.ts";
 import { makeSeatFolders } from "./team-folders.ts";
 import type { Timeline } from "./timeline.ts";
@@ -35,7 +35,7 @@ interface StaffingDeps {
   timeline: () => Timeline;
   messages: TurnMessages;
   /** Ends everything of a seat that was let go: its note, its down state, its hand and floor. */
-  drop: (seatId: string) => void;
+  drop: (seat: Pick<TeamSeat, "id" | "name">) => void;
 }
 
 /**
@@ -100,7 +100,7 @@ export class Staffing {
     const { seat } = dismissedSchema.parse(result.body);
     roster.leave(seat.id);
     messages.forget(seat.id);
-    drop(seat.id);
+    drop(seat);
     timeline().event("dismissed", chair.id, { seat: seat.id });
     log(`   ${chair.id} lets ${seat.id} go`);
     for (const other of roster.seats) {

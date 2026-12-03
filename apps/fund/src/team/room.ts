@@ -1,245 +1,246 @@
 import { tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { EMPTY_BODY } from "#src/fund/record/empty-body.ts";
+import { addressProblem, noLongerWithFund } from "./address-problem.ts";
 import { answer, type ToolAnswer } from "./answer.ts";
-import { colleagueLine, type Roster, type TeamSeat } from "./roster.ts";
-import type { Timeline } from "./timeline.ts";
-import type { Due, Said, SeatTool, Seen, Turn } from "./types.ts";
 import {
-  fitParts,
-  MAX_SPOKEN_BYTES,
-  notFittedNote,
-  type HeardPart,
-  type RecordLine,
-  type SpokenKind,
-} from "./unheard.ts";
-
-export const FLOOR_LINE = "You have the floor.";
-export const MEETING_ENDED = "The meeting has ended.";
-export const NO_HANDS = "No hands are raised.";
-export const NOT_YOUR_FLOOR =
-  "You do not have the floor. Raise your hand, and speak when the portfolio manager calls on you.";
-export const NO_MEETING =
-  "No meeting is going on. To reach a colleague, send a message.";
-
-/** `Hands up: <Name>, <Name>`, in the order the hands went up. */
-export function handsLine(names: readonly string[]): string {
-  return `Hands up: ${names.join(", ")}`;
-}
-
-/** What the chair is told when the colleague it called on ended its turn and had not spoken. */
-export function didNotSpeak(seat: TeamSeat): string {
-  return `${seat.name} had the floor and did not speak.`;
-}
-
-function couldNotAnswer(seat: TeamSeat): string {
-  return `${seat.name} could not answer just now. Carry on without them, or call on them again later.`;
-}
-
-/** What a seat is told when it addresses a colleague who was let go. */
-export function noLongerWithFund(seat: Pick<TeamSeat, "name">): string {
-  return `The ${seat.name} is no longer with the fund.`;
-}
-
-/**
- * Why a seat cannot address `ids`, checked against the team now; undefined
- * when every id is a colleague on the team. A tool lists the colleagues of
- * the start of its turn, and a hire or a dismissal can change them since.
- */
-export function addressProblem(
-  roster: Roster,
-  from: string,
-  ids: readonly string[],
-): string | undefined {
-  const gone = ids.flatMap((id) => {
-    const seat = roster.find(id);
-    return seat !== undefined && roster.gone(id)
-      ? [noLongerWithFund(seat)]
-      : [];
-  });
-  if (gone.length > 0) return gone.join(" ");
-  const unknown = ids.filter((id) => id === from || !roster.has(id));
-  if (unknown.length === 0) return undefined;
-  const colleagues = roster.seats.filter((seat) => seat.id !== from);
-  return `There is no colleague with the id ${unknown.join(", ")}. Your colleagues: ${colleagues.map(colleagueLine).join("; ")}.`;
-}
-
-interface Floor {
-  seat: string;
-  /** The turn that was shown `You have the floor.`. */
-  shownIn?: Turn;
-  speaking?: boolean;
-  /**
-   * What the seat said, `unused` when its turn with the floor ended and it
-   * had not spoken, `down` when the seat went down, or `left` when it was
-   * let go.
-   */
-  outcome?: Said | "unused" | "down" | "left";
-}
-
-interface Meeting {
-  hands: string[];
-  chairTurn: Turn | undefined;
-}
-
-/** What the room uses of the team. */
-export interface RoomHost {
-  roster: Roster;
-  log: (line: string) => void;
-  /** Records an entry and delivers it; `onAdded` runs before it is delivered. */
-  say: (
-    seatId: string,
-    kind: SpokenKind,
-    body: string,
-    to: { toSeats?: readonly string[]; toEveryone?: boolean },
-    onAdded?: (line: RecordLine) => void,
-  ) => Promise<Said>;
-  until: (check: () => boolean) => Promise<void>;
-  notify: () => void;
-  current: (seatId: string) => Turn | undefined;
-  /** What the seat's session was shown in this run. */
-  sessionShown: (seatId: string) => Seen;
-  /** True in a one-seat run, where no colleague can take a turn. */
-  alone: () => boolean;
-  /** True while the seat is down: it takes no turn for speech or the floor. */
-  down: (seatId: string) => boolean;
-  markShown: (
-    seatId: string,
-    turn: Turn | undefined,
-    positions: number[],
-  ) => void;
-  addDue: (seatId: string, due: Due) => void;
-  dropDue: (seatId: string, due: Due) => void;
-  event: Timeline["event"];
-  nameOf: (seatId: string) => string;
-  /** The path of this session's record file, as the seats see it. */
-  recordFile: () => string;
-}
+  cannotBegin,
+  cannotEnd,
+  CHAIR_NO_PRIVATE_MESSAGES,
+  couldNotSpeak,
+  didNotSpeak,
+  END_ALONE,
+  handsLine,
+  lullLine,
+  MEETING_ENDED,
+  NO_MEETING,
+  NO_PRIVATE_MESSAGES,
+  NOT_YOUR_FLOOR,
+  notSpokenYet,
+  NOTHING_TO_SAY,
+} from "./meeting-rules.ts";
+import { colleagueLine, type TeamSeat } from "./roster.ts";
+import type {
+  Floor,
+  Hand,
+  Meeting,
+  RoomHost,
+  SeatTool,
+  Turn,
+} from "./types.ts";
 
 /**
  * The meeting: who has the floor and whose hands are up. A meeting begins
- * when the chair speaks and ends with that turn of the chair; only the
- * chair and the colleague it calls on speak.
+ * when the chair speaks, spans as many of its turns as it takes, and ends
+ * when the chair ends it. Only the chair and the colleague it calls on
+ * speak, and no one sends a private message.
  */
 export class Room {
   readonly #host: RoomHost;
+  /**
+   * The meeting that is on. It begins and ends as its first speech and its
+   * end are queued for the record, so that it agrees with the order of the
+   * record.
+   */
   #meeting: Meeting | undefined;
   #floor: Floor | undefined;
-  /** The hands each seat was last shown, so that a change is shown with the next thing. */
-  readonly #handsShown = new Map<string, string>();
-  #chairSpeaking: Promise<unknown> = Promise.resolve();
 
   constructor(host: RoomHost) {
     this.#host = host;
   }
 
-  /** True when `turn` is the chair's turn that holds the meeting. */
-  heldIn(turn: Turn): boolean {
-    return this.#meeting?.chairTurn === turn;
+  get meetingOn(): boolean {
+    return this.#meeting !== undefined;
   }
 
-  floorShown(seatId: string, turn: Turn): void {
-    if (this.#floor?.seat === seatId) this.#floor.shownIn = turn;
+  get floorHeld(): boolean {
+    return this.#floor !== undefined;
+  }
+
+  /** True when a hand is up that the chair was not told of at the start of a turn. */
+  get untoldHand(): boolean {
+    return (
+      this.#meeting?.hands.some((hand) => hand.toldIn === undefined) ?? false
+    );
+  }
+
+  /** Why the seat cannot send a private message now; undefined when it can. */
+  messageProblem(seat: TeamSeat): string | undefined {
+    if (!this.meetingOn) return undefined;
+    return seat.role === "pm" ? CHAIR_NO_PRIVATE_MESSAGES : NO_PRIVATE_MESSAGES;
   }
 
   /**
-   * The hands up, for a seat that hears speech now or has not seen them as
-   * they are; they count as seen only with `handsSeen(seatId, key)`.
+   * The session of the chair's turn has ended well, and its note is queued
+   * for the record next. The meeting ends here when everyone had heard
+   * everything, the chair did not speak and nothing is left that would
+   * refuse its end, so that a meeting always ends, and in a one-seat run,
+   * where no colleague can take a turn.
    */
-  handsFor(
+  async chairDone(turn: Turn): Promise<void> {
+    if (!this.meetingOn) return;
+    const over = turn.lull && !turn.spoke && this.#endProblem() === undefined;
+    if (!this.#host.alone() && !over) return;
+    this.#host.log(`   the meeting ends: no one has more to say`);
+    this.#host.addDue(this.#chair().id, "meetingEnded");
+    await this.#end();
+  }
+
+  /** The chair went down or the run stopped: the meeting, if one is on, ends where it was. */
+  cut(): void {
+    if (this.meetingOn) this.#over(true);
+  }
+
+  #floorOf(seatId: string): Floor | undefined {
+    return this.#floor?.seat === seatId ? this.#floor : undefined;
+  }
+
+  /** True when the seat has the floor and was not shown it yet. */
+  floorWaits(seatId: string): boolean {
+    const floor = this.#floorOf(seatId);
+    return floor !== undefined && floor.shownIn === undefined;
+  }
+
+  /** For the chair's turn: who has the floor and has not spoken, so that a hand that goes up meanwhile does not read as a free floor. */
+  holderLine(turn: Turn): string | undefined {
+    if (this.#floor === undefined || turn.seat.role !== "pm") return undefined;
+    return notSpokenYet(this.#host.roster.nameOf(this.#floor.seat));
+  }
+
+  floorShown(turn: Turn): void {
+    if (this.#floor?.seat !== turn.seat.id) return;
+    this.#floor.shownIn = turn;
+    this.#host.event("floor", turn.seat.id, { shown: true });
+  }
+
+  /**
+   * For a seat that was not told yet how the meeting works, with what it is
+   * shown now of it: the speech at `positions`, the floor. `before` is the
+   * first of that speech, undefined when there is only the floor. It counts
+   * as shown only with `take`.
+   */
+  rulesFor(
     seatId: string,
-    withSpeech: boolean,
-  ): { line: string | undefined; key: string } | undefined {
-    if (this.#meeting === undefined) return undefined;
-    const up = this.#meeting.hands;
-    const key = up.join(",");
-    const changed = this.#handsShown.get(seatId) !== key;
-    const line =
-      up.length === 0 || !(withSpeech || changed)
-        ? undefined
-        : handsLine(up.map(this.#host.nameOf));
-    return { line, key };
+    positions: readonly number[],
+    floor: boolean,
+  ): { before: number | undefined; take: (turn: Turn) => void } | undefined {
+    const meeting = this.#meeting;
+    if (
+      meeting === undefined ||
+      seatId === this.#chair().id ||
+      meeting.told.has(seatId)
+    ) {
+      return undefined;
+    }
+    const from = meeting.from ?? Number.POSITIVE_INFINITY;
+    const before = positions.find((position) => position >= from);
+    if (before === undefined && !floor) return undefined;
+    return {
+      before,
+      take: (turn) => {
+        meeting.told.set(seatId, turn);
+      },
+    };
   }
 
-  handsSeen(seatId: string, key: string): void {
-    if (this.#meeting !== undefined) this.#handsShown.set(seatId, key);
+  /** What the turn is told of the hands up; the chair counts as told with `take`. */
+  handsFor(turn: Turn): { line: string; take: () => void } | undefined {
+    const hands = this.#meeting?.hands;
+    if (hands === undefined) return undefined;
+    const names = hands.map(({ seat }) => this.#host.roster.nameOf(seat));
+    if (!turn.lull && names.length === 0) return undefined;
+    return {
+      line: turn.lull ? lullLine(names) : handsLine(names),
+      take: () => {
+        if (turn.seat.role !== "pm") return;
+        for (const hand of hands) hand.toldIn ??= turn;
+      },
+    };
   }
 
-  /** The seat is shown the hands again with the next thing. */
-  forgetHands(seatId: string): void {
-    this.#handsShown.delete(seatId);
+  /** The turn failed: its seat is told again of the floor and the hands, and how the meeting works when this turn showed it. */
+  giveBack(turn: Turn): void {
+    if (this.#floor?.shownIn === turn) this.#floor.shownIn = undefined;
+    const meeting = this.#meeting;
+    if (meeting === undefined) return;
+    for (const hand of meeting.hands) {
+      if (hand.toldIn === turn) hand.toldIn = undefined;
+    }
+    if (meeting.told.get(turn.seat.id) === turn) {
+      meeting.told.delete(turn.seat.id);
+    }
   }
 
-  /**
-   * At the end of a turn that held the floor and said nothing with
-   * `speak`: nothing was said, and the floor returns to the chair.
-   */
+  /** A turn ended that was shown the floor: if its seat still holds it, it did not speak. */
   floorUnused(turn: Turn): void {
-    const floor = this.#heldBy(turn);
-    if (floor === undefined || floor.speaking === true) return;
-    floor.outcome = "unused";
-    this.#host.log(`   ${turn.seat.id} had the floor and did not speak`);
-    this.#host.event("floor_unused", turn.seat.id);
-    this.#host.notify();
+    if (this.#floor?.shownIn !== turn) return;
+    this.#floorReturns(turn.seat.id, didNotSpeak(turn.seat));
   }
 
   /** The seat went down: if it holds the floor, the floor returns to the chair. */
-  seatDown(seatId: string): void {
-    this.#floorEnds(seatId, "down");
+  seatDown(seat: TeamSeat): void {
+    this.#floorReturns(seat.id, couldNotSpeak(seat));
   }
 
   /** The seat was let go: its hand drops, and if it holds the floor, the floor returns to the chair. */
-  left(seatId: string): void {
-    this.#dropHand(seatId);
-    this.#floorEnds(seatId, "left");
+  left(seat: Pick<TeamSeat, "id" | "name">): void {
+    this.#dropHand(seat.id);
+    this.#floorReturns(seat.id, noLongerWithFund(seat));
   }
 
-  #floorEnds(seatId: string, outcome: "down" | "left"): void {
-    this.#host.dropDue(seatId, "floor");
-    const floor = this.#floor;
-    if (
-      floor === undefined ||
-      floor.seat !== seatId ||
-      floor.speaking === true ||
-      floor.outcome !== undefined
-    ) {
+  #floorReturns(seatId: string, line: string): void {
+    if (this.#floor?.seat !== seatId) return;
+    this.#floor = undefined;
+    this.#host.log(`   ${seatId} had the floor and did not speak`);
+    this.#host.event("floor_unused", seatId);
+    this.#host.tellChair(line);
+  }
+
+  /** The floor goes to `next`, whoever held it; a holder called on again keeps it as it is. */
+  #giveFloor(next: TeamSeat): void {
+    const host = this.#host;
+    const holder = this.#floor?.seat;
+    if (holder === next.id) return;
+    this.#floor = undefined;
+    const gone = !host.roster.has(next.id);
+    if (gone || host.down(next.id)) {
+      if (holder !== undefined) host.event("floor_unused", holder);
+      host.tellChair(gone ? noLongerWithFund(next) : couldNotSpeak(next));
       return;
     }
-    floor.outcome = outcome;
-    this.#host.notify();
+    this.#floor = { seat: next.id };
+    host.event("floor", next.id, { given: true });
   }
 
-  /**
-   * The meeting ends with the chair's turn: hands drop, everyone is told
-   * with the next thing, and a `speak` that still waits answers that the
-   * meeting has ended. `cut` says that a stop of the run ended that turn.
-   */
-  end(cut: boolean): void {
-    if (this.#floor !== undefined) {
-      this.#host.dropDue(this.#floor.seat, "floor");
-    }
-    this.#meeting = undefined;
+  #dropHand(seatId: string): void {
+    const meeting = this.#meeting;
+    if (meeting === undefined) return;
+    meeting.hands = meeting.hands.filter((hand) => hand.seat !== seatId);
+  }
+
+  #handUp(seatId: string): Hand | undefined {
+    return this.#meeting?.hands.find((hand) => hand.seat === seatId);
+  }
+
+  /** The meeting is over: hands drop, the floor is void, messages work again, and the others are told with their next thing. */
+  #over(cut: boolean): void {
     this.#floor = undefined;
-    this.#handsShown.clear();
+    this.#meeting = undefined;
     const chair = this.#chair();
     for (const seat of this.#host.roster.seats) {
       if (seat.id !== chair.id) this.#host.addDue(seat.id, "meetingEnded");
     }
     this.#host.event("meeting_end", chair.id, { cut });
-    this.#host.notify();
   }
 
-  #heldBy(turn: Turn): Floor | undefined {
-    const floor = this.#floor;
-    if (
-      floor === undefined ||
-      floor.seat !== turn.seat.id ||
-      floor.shownIn !== turn ||
-      floor.outcome !== undefined
-    ) {
-      return undefined;
-    }
-    return floor;
+  async #end(): Promise<void> {
+    this.#over(false);
+    await this.#host.say(
+      this.#chair().id,
+      "meeting_end",
+      EMPTY_BODY.meeting_end,
+      {},
+    );
   }
 
   #chair(): TeamSeat {
@@ -255,196 +256,96 @@ export class Room {
     };
   }
 
-  #dropHand(seatId: string): void {
-    if (this.#meeting === undefined) return;
-    this.#meeting.hands = this.#meeting.hands.filter((id) => id !== seatId);
+  /** Why the chair cannot begin a meeting now: a colleague is at work, or its report was not read. */
+  #beginProblem(): string | undefined {
+    const host = this.#host;
+    if (host.alone()) return undefined;
+    const atWork = host.atWork();
+    const unread = host.unreadReports();
+    if (atWork.length + unread.length === 0) return undefined;
+    const { nameOf } = host.roster;
+    return cannotBegin(atWork.map(nameOf), unread.map(nameOf));
   }
 
-  #markHandsShown(seatId: string): void {
-    if (this.#meeting !== undefined) {
-      this.#handsShown.set(seatId, this.#meeting.hands.join(","));
-    }
+  /** Why the chair cannot end the meeting now: someone is not done with it, or the chair was not told of something. */
+  #endProblem(): string | undefined {
+    const host = this.#host;
+    if (host.alone()) return undefined;
+    const unfinished = host.unfinished();
+    const untold = this.untoldHand || host.chairWaits();
+    if (unfinished.length === 0 && !untold) return undefined;
+    return cannotEnd(unfinished.map(host.roster.nameOf), untold);
   }
 
-  /**
-   * The chair speaks to the table. With `next`, that colleague then has the
-   * floor; the answer comes when it has spoken, or its turn with the floor
-   * has ended, and the room has had its moment to react (`#reacted`). Gives
-   * what `next` said, or that it did not speak, and the hands that are up.
-   * In a one-seat run no colleague can answer, and neither can a colleague
-   * that is down.
-   */
-  #chairSpeaks(
-    chair: TeamSeat,
-    message: string,
-    next: TeamSeat | undefined,
-  ): Promise<ToolAnswer> {
-    const speaking = this.#chairSpeaking.then(() =>
-      this.#chairSpeaksNow(chair, message, next),
-    );
-    this.#chairSpeaking = speaking.catch(() => {});
-    return speaking;
-  }
-
-  async #chairSpeaksNow(
+  async #chairSpeaks(
     chair: TeamSeat,
     message: string,
     next: TeamSeat | undefined,
   ): Promise<ToolAnswer> {
     const host = this.#host;
-    const turn = host.current(chair.id);
-    const attempt = turn?.failedAttempts;
-    const alone = host.alone();
-    const callable =
-      next !== undefined && !alone && !host.down(next.id) ? next : undefined;
-    let meeting = this.#meeting;
-    if (meeting === undefined) {
-      meeting = { hands: [], chairTurn: turn };
-      this.#meeting = meeting;
-      host.event("meeting_start", chair.id);
+    const problem = this.meetingOn ? undefined : this.#beginProblem();
+    if (problem !== undefined) {
+      host.log(`   ${chair.id} cannot begin a meeting yet`);
+      return answer(problem, true);
     }
+    const queued: Promise<void>[] = [];
+    if (this.#meeting === undefined) {
+      this.#meeting = { hands: [], from: undefined, told: new Map() };
+      host.event("meeting_start", chair.id);
+      queued.push(
+        host.say(chair.id, "meeting_start", EMPTY_BODY.meeting_start, {}),
+      );
+    }
+    const meeting = this.#meeting;
+    const turn = host.current(chair.id);
+    if (turn !== undefined) turn.spoke = true;
     host.log(
       `   ${chair.id} speaks${next === undefined ? "" : ` and gives the floor to ${next.id}`}`,
     );
-    const spoke = await host.say(
-      chair.id,
-      "said",
-      message,
-      this.#toTable(chair.id),
-      () => {
-        if (callable === undefined) return;
-        this.#floor = { seat: callable.id };
-        host.addDue(callable.id, "floor");
-        host.event("floor", callable.id, { given: true });
-      },
-    );
-    if (alone) {
-      return answer(
-        [...(next === undefined ? [] : [couldNotAnswer(next)]), NO_HANDS].join(
-          "\n\n",
-        ),
-        next !== undefined,
-      );
-    }
-    const waitedFrom = Date.now();
-    const ended = () => this.#meeting !== meeting;
-    let last = spoke;
-    const parts: HeardPart[] = [];
-    if (next !== undefined && callable === undefined) {
-      parts.push({ text: couldNotAnswer(next) });
-    }
-    if (callable !== undefined) {
-      await host.until(() => ended() || this.#floor?.outcome !== undefined);
-      const outcome = ended() ? undefined : this.#floor?.outcome;
-      if (outcome !== undefined) this.#floor = undefined;
-      if (outcome === "unused") {
-        parts.push({ text: didNotSpeak(callable) });
-      } else if (outcome === "down") {
-        parts.push({ text: couldNotAnswer(callable) });
-      } else if (outcome === "left") {
-        parts.push({ text: noLongerWithFund(callable) });
-      } else if (outcome !== undefined) {
-        last = outcome;
-        parts.push({
-          text: `${callable.name}: ${outcome.line.body}`,
-          position: outcome.line.position,
-        });
-      }
-    }
-    const quiet = [chair.id, next?.id];
-    await host.until(
-      () =>
-        ended() ||
-        host.roster.seats.every(
-          (seat) =>
-            quiet.includes(seat.id) ||
-            host.down(seat.id) ||
-            this.#reacted(seat.id, last.line.position),
-        ),
-    );
-    if (turn !== undefined) turn.blockedMs += Date.now() - waitedFrom;
-    if (ended()) return answer(MEETING_ENDED, true);
-
-    const { shown, left } = fitParts(parts, MAX_SPOKEN_BYTES - 1_000);
-    const hands = meeting.hands;
-    // An answer to an attempt of the session that failed reaches no one.
-    if (turn?.failedAttempts === attempt) {
-      host.markShown(
+    queued.push(
+      host.say(
         chair.id,
-        turn,
-        shown.flatMap((part) => part.position ?? []),
-      );
-      this.#handsShown.set(chair.id, hands.join(","));
-    }
-    return answer(
-      [
-        ...shown.map((part) => part.text),
-        ...(left.length > 0 ? [notFittedNote(left, host.recordFile())] : []),
-        hands.length > 0 ? handsLine(hands.map(host.nameOf)) : NO_HANDS,
-      ].join("\n\n"),
-      false,
-      Number.POSITIVE_INFINITY,
+        "said",
+        message,
+        this.#toTable(chair.id),
+        ({ position }) => {
+          meeting.from ??= position;
+          if (next === undefined || host.alone()) return;
+          if (this.#meeting === meeting) this.#giveFloor(next);
+        },
+      ),
     );
+    await Promise.all(queued);
+    return answer("Said.");
   }
 
-  /**
-   * True when the seat has had its moment to react to the speech at
-   * `position`: it was shown it, and the turn that showed it has ended or
-   * gone off to work; or it is busy in a turn that did not start with
-   * speech alone, or that has gone off to work. A seat in a turn that only
-   * hears speech and was not shown it is waited for into its next turn.
-   */
-  #reacted(seatId: string, position: number): boolean {
-    const turn = this.#host.current(seatId);
-    if (this.#host.sessionShown(seatId).positions.has(position)) {
-      return (
-        turn === undefined ||
-        !turn.seen.positions.has(position) ||
-        turn.sessionDone ||
-        turn.calledWork
-      );
+  async #chairEnds(chair: TeamSeat): Promise<ToolAnswer> {
+    if (!this.meetingOn) return answer(NO_MEETING, true);
+    const problem = this.#endProblem();
+    if (problem !== undefined) {
+      this.#host.log(`   ${chair.id} cannot end the meeting yet`);
+      return answer(problem, true);
     }
-    return (
-      turn !== undefined &&
-      turn.collected &&
-      (!turn.speechOnly || turn.calledWork)
-    );
+    this.#host.log(`   ${chair.id} ends the meeting`);
+    await this.#end();
+    return answer(MEETING_ENDED);
   }
 
   speak(seat: TeamSeat): SeatTool {
     return tool(
       "speak",
-      "Speaks to the whole team at a meeting, once the portfolio manager has given you the floor. Everyone hears what you say at once, and the floor then returns to the portfolio manager. At a meeting, only what you say through this tool is heard.",
+      "Speaks to the whole team at a meeting, once the portfolio manager has given you the floor. Everyone hears what you say at the start of their next turn, and the floor returns to the portfolio manager. At a meeting, only what you say through this tool is heard.",
       { message: z.string().min(1) },
       async ({ message }) => {
-        const floor = this.#floor;
-        if (
-          floor === undefined ||
-          floor.seat !== seat.id ||
-          floor.speaking === true ||
-          floor.outcome !== undefined
-        ) {
+        const shownIn = this.#floorOf(seat.id)?.shownIn;
+        if (shownIn === undefined || shownIn !== this.#host.current(seat.id)) {
           this.#host.log(`   ${seat.id} tries to speak without the floor`);
           return answer(NOT_YOUR_FLOOR, true);
         }
-        floor.speaking = true;
-        this.#host.dropDue(seat.id, "floor");
+        this.#floor = undefined;
+        this.#dropHand(seat.id);
         this.#host.log(`   ${seat.id} speaks`);
-        try {
-          floor.outcome = await this.#host.say(
-            seat.id,
-            "said",
-            message,
-            this.#toTable(seat.id),
-            () => {
-              this.#dropHand(seat.id);
-            },
-          );
-        } catch (error) {
-          floor.speaking = false;
-          throw error;
-        }
-        this.#host.notify();
+        await this.#host.say(seat.id, "said", message, this.#toTable(seat.id));
         return answer("Said.");
       },
     );
@@ -453,18 +354,31 @@ export class Room {
   chairSpeak(chair: TeamSeat, others: readonly TeamSeat[]): SeatTool {
     return tool(
       "speak",
-      `Addresses the whole team: this is how you hold a meeting. Everyone hears what you say at once, and a colleague who wants to speak raises a hand. To give a colleague the floor, put their id in next: only they can speak, and the floor returns to you when they have spoken. The result gives what they said and whose hands are up. A colleague who is in the middle of their own work when a meeting starts does not stop for it: they hear what is said between the steps of that work, or when it ends, and carry on. Given the floor while at work, they learn of it the same way, and the result comes once they have spoken or have finished that work without speaking. At a meeting, only what you say through this tool is heard; nothing else you write is shown to anyone. Your colleagues: ${others.map(colleagueLine).join("; ")}.`,
+      `Addresses the whole team: this is how you hold a meeting. Your first message begins it, only when no colleague is at work and you have been shown their reports; a refusal names who it waits for. Everyone hears what you say at the start of their next turn, and a colleague who wants to speak raises a hand. To give a colleague the floor, put their id in next: only they can speak, once, and a later next takes it from a colleague who has not spoken yet. The result comes at once and says nothing of the others: end your turn to hear them. Your next turn starts when a hand goes up, when the colleague with the floor has spoken or has not, or when everyone has heard what was said. The meeting goes on over your turns. Messages are refused while it is on. You end it with end: true and nothing else; that is refused while a colleague is still listening or at work, or there is something that you have not been told of. The meeting also ends when you are told that everyone has heard what was said and end that turn without speaking. At a meeting, only what you say through this tool is heard; nothing else you write is shown to anyone. Your colleagues: ${others.map(colleagueLine).join("; ")}.`,
       {
-        message: z.string().min(1),
+        message: z.string().min(1).optional(),
         next: z.string().min(1).optional(),
+        end: z.boolean().optional(),
       },
-      async ({ message, next }) => {
+      async ({ message, next, end = false }) => {
+        if (end) {
+          if (message !== undefined || next !== undefined) {
+            return answer(END_ALONE, true);
+          }
+          return this.#chairEnds(chair);
+        }
+        if (message === undefined) return answer(NOTHING_TO_SAY, true);
         const roster = this.#host.roster;
-        if (next === undefined)
-          return this.#chairSpeaks(chair, message, undefined);
-        const problem = addressProblem(roster, chair.id, [next]);
+        const problem =
+          next === undefined
+            ? undefined
+            : addressProblem(roster, chair.id, [next]);
         if (problem !== undefined) return answer(problem, true);
-        return this.#chairSpeaks(chair, message, roster.find(next));
+        return this.#chairSpeaks(
+          chair,
+          message,
+          next === undefined ? undefined : roster.find(next),
+        );
       },
     );
   }
@@ -476,16 +390,14 @@ export class Room {
       {},
       async () => {
         const meeting = this.#meeting;
-        if (meeting === undefined) return answer(NO_MEETING, true);
-        if (meeting.hands.includes(seat.id)) return answer("Your hand is up.");
+        // A turn that runs on after its seat was let go is at no meeting.
+        if (meeting === undefined || !this.#host.roster.has(seat.id)) {
+          return answer(NO_MEETING, true);
+        }
+        if (this.#handUp(seat.id)) return answer("Your hand is up.");
         this.#host.log(`   ${seat.id} raises a hand`);
-        await this.#host.say(seat.id, "hand", EMPTY_BODY.hand, {}, () => {
-          const now = this.#meeting;
-          if (now !== undefined && !now.hands.includes(seat.id)) {
-            now.hands.push(seat.id);
-          }
-        });
-        this.#markHandsShown(seat.id);
+        meeting.hands = [...meeting.hands, { seat: seat.id }];
+        await this.#host.say(seat.id, "hand", EMPTY_BODY.hand, {});
         return answer("Raised.");
       },
     );
@@ -493,22 +405,11 @@ export class Room {
 
   lowerHand(seat: TeamSeat): SeatTool {
     return tool("lower_hand", "Lowers your hand.", {}, async () => {
-      const meeting = this.#meeting;
-      if (meeting === undefined) return answer(NO_MEETING, true);
-      if (!meeting.hands.includes(seat.id)) {
-        return answer("Your hand is not up.");
-      }
+      if (!this.meetingOn) return answer(NO_MEETING, true);
+      if (!this.#handUp(seat.id)) return answer("Your hand is not up.");
       this.#host.log(`   ${seat.id} lowers a hand`);
-      await this.#host.say(
-        seat.id,
-        "hand_down",
-        EMPTY_BODY.hand_down,
-        {},
-        () => {
-          this.#dropHand(seat.id);
-        },
-      );
-      this.#markHandsShown(seat.id);
+      this.#dropHand(seat.id);
+      await this.#host.say(seat.id, "hand_down", EMPTY_BODY.hand_down, {});
       return answer("Lowered.");
     });
   }

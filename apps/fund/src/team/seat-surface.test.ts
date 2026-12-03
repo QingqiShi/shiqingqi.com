@@ -5,21 +5,31 @@ import { z } from "zod";
 import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
 import { RESEARCH_TOOLS } from "#src/research/research-tools.ts";
 import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
+import { noLongerWithFund } from "./address-problem.ts";
 import { seatDownLine } from "./down-seats.ts";
 import { pmDownNote } from "./finish-day.ts";
+import {
+  cannotBegin,
+  cannotEnd,
+  CHAIR_NO_PRIVATE_MESSAGES,
+  couldNotSpeak,
+  didNotSpeak,
+  END_ALONE,
+  FLOOR_LINE,
+  handsLine,
+  lullLine,
+  MEETING_ENDED,
+  MEETING_RULES,
+  NO_HANDS,
+  NO_MEETING,
+  NO_PRIVATE_MESSAGES,
+  NOT_YOUR_FLOOR,
+  notSpokenYet,
+  NOTHING_TO_SAY,
+} from "./meeting-rules.ts";
 import { OperationsLog } from "./operations-log.ts";
 import { PlatformClient } from "./platform-client.ts";
 import { Records } from "./records.ts";
-import {
-  didNotSpeak,
-  FLOOR_LINE,
-  handsLine,
-  MEETING_ENDED,
-  NO_HANDS,
-  NO_MEETING,
-  NOT_YOUR_FLOOR,
-  noLongerWithFund,
-} from "./room.ts";
 import { analystSeat, Roster } from "./roster.ts";
 import {
   dateTimeLine,
@@ -37,7 +47,7 @@ import {
 import { dismissedAnswer, hiredAnswer, joinedLine } from "./staffing.ts";
 import { REPO_DIR, teamFolders } from "./team-folders.ts";
 import { Team } from "./team.ts";
-import { atWorkName, MEANWHILE } from "./turn-messages.ts";
+import { atWorkName } from "./turn-messages.ts";
 import { reportLine } from "./unheard.ts";
 import { failureReason, RETRY_LINE } from "./with-retries.ts";
 
@@ -189,12 +199,28 @@ const MESSAGES = [
     { id: "o4", symbol: "AAPL", side: "buy", quantity: 3, limitPrice: 210 },
   ]),
   FLOOR_LINE,
-  MEANWHILE,
   reportLine(hire.name, "Done."),
   atWorkName({ name: hire.name, sent: false, reported: true }),
   MEETING_ENDED,
   handsLine(SEATS.map((seat) => seat.name)),
+  lullLine(SEATS.map((seat) => seat.name)),
+  lullLine([]),
+  MEETING_RULES,
+  NO_PRIVATE_MESSAGES,
+  CHAIR_NO_PRIVATE_MESSAGES,
+  END_ALONE,
+  NOTHING_TO_SAY,
+  cannotBegin(
+    SEATS.map((seat) => seat.name),
+    SEATS.map((seat) => seat.name),
+  ),
+  cannotEnd(
+    SEATS.map((seat) => seat.name),
+    true,
+  ),
+  ...SEATS.map(couldNotSpeak),
   ...SEATS.map(didNotSpeak),
+  ...SEATS.map((seat) => notSpokenYet(seat.name)),
   NO_HANDS,
   NO_MEETING,
   NOT_YOUR_FLOOR,

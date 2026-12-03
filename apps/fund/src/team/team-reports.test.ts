@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FLOOR_LINE } from "./room.ts";
+import { EMPTY_BODY } from "#src/fund/record/empty-body.ts";
+import { FLOOR_LINE } from "./meeting-rules.ts";
 import {
   health,
   openTeam,
@@ -10,6 +11,8 @@ import {
   sleep,
   tech,
   freshTeamEachTest,
+  onRecord,
+  until,
 } from "./testing/open-team.ts";
 import { atWorkLine } from "./turn-messages.ts";
 import { reportLine } from "./unheard.ts";
@@ -111,59 +114,51 @@ describe("what the portfolio manager learns of its analysts' work", () => {
     expect(promptsOf(pm.id).join("\n")).not.toContain("[t-closing]");
   });
 
-  it("delivers the answer of an analyst whose turn began at the meeting and was then shown a message", async () => {
-    let spoke = "";
+  it("gives the portfolio manager no report of a turn that started from speech and ends while the meeting is on, even when the analyst worked in it", async () => {
+    let afterClosing = "";
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
-          await use("speak", { message: "[p1]", next: tech.id });
-        }
-        return "";
-      },
-      [health.id]: async (call, use) => {
-        if (call.prompt.includes("[p1]")) {
-          await use("send_message", { to: [tech.id], message: "[h-question]" });
+          await use("speak", { message: "[p1]" });
+          await until(() => onRecord("[t-closing]"));
+          afterClosing = await use("get_orders");
         }
         return "";
       },
       [tech.id]: async (call, use) => {
-        if (!call.prompt.includes(FLOOR_LINE)) return "";
-        for (let i = 0; i < 400; i++) {
-          if (platform.entries.some((entry) => entry.body === "[h-question]"))
-            break;
-          await sleep(5);
-        }
-        spoke = await use("speak", { message: "[t1]" });
-        return "[t-answer]";
+        if (!call.prompt.includes("[p1]")) return "";
+        await use("get_orders");
+        return "[t-closing]";
       },
     });
     team.begin(pm.id, "[opening]");
     await team.settle();
-    expect(spoke).toContain("[h-question]");
     expect(
-      platform.entries.find((entry) => entry.body === "[t-answer]"),
-    ).toMatchObject({ seat: tech.id, kind: "report", toSeats: [pm.id] });
+      platform.entries.find((entry) => entry.body === "[t-closing]"),
+    ).toMatchObject({ seat: tech.id, kind: "note", toSeats: [] });
+    expect(afterClosing).not.toContain("[t-closing]");
+    expect(promptsOf(pm.id).join("\n")).not.toContain("[t-closing]");
   });
 
-  it("writes no report of a working turn that ends with nothing written, and the portfolio manager gets no turn from it", async () => {
+  it("delivers what the risk officer wrote at the end of a turn of work as its report, and says of a turn of work that it wrote nothing", async () => {
+    let sent = "";
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
-          await use("send_message", { to: [tech.id], message: "[go]" });
+          sent = await use("send_message", {
+            to: [risk.id, tech.id],
+            message: "[go]",
+          });
         }
         return "";
       },
-      [tech.id]: async (call, use) => {
-        if (call.prompt.includes("[go]")) await use("get_orders");
-        return "";
-      },
+      [risk.id]: () => Promise.resolve("[risk-report]"),
     });
     team.begin(pm.id, "[opening]");
     await team.settle();
-    expect(platform.entries.some((entry) => entry.kind === "report")).toBe(
-      false,
-    );
-    expect(promptsOf(pm.id)).toHaveLength(1);
+    const heard = [sent, ...promptsOf(pm.id)].join("\n");
+    expect(heard).toContain(reportLine(risk.name, "[risk-report]"));
+    expect(heard).toContain(reportLine(tech.name, EMPTY_BODY.report));
   });
 
   it("never tells the portfolio manager that an analyst whose report it reads is still at work", async () => {

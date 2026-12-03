@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { EMPTY_BODY } from "#src/fund/record/empty-body.ts";
 import type { PlatformClient } from "../platform-client.ts";
 import { longDate, playbookLine } from "../run-meeting.ts";
 import type { TeamFolders } from "../team-folders.ts";
@@ -11,7 +12,7 @@ import {
   onRecordFile,
   PLATFORM_SPEAKER,
 } from "../unheard.ts";
-import { pm, risk } from "./canned-team.ts";
+import { pm } from "./canned-team.ts";
 import { count, markerOf, type Checks } from "./checks.ts";
 
 export const ordersSchema = z.object({
@@ -66,6 +67,11 @@ export function opensRun(prompt: string, date: string, files: string): boolean {
   return (
     first.startsWith(`${longDate(date)}, `) && second === playbookLine(files)
   );
+}
+
+/** How a seat is shown the entry with the marker `mark`. */
+function shownAs(mark: string): string {
+  return mark === EMPTY_BODY.report ? mark : `[${mark}]`;
 }
 
 /** True when the two turns ran at the same time for a while. */
@@ -198,7 +204,15 @@ export async function checkRecord({
   );
   const leaked = expected
     .filter(([, kind]) =>
-      ["message", "report", "note", "hand", "hand_down"].includes(kind),
+      [
+        "message",
+        "report",
+        "note",
+        "hand",
+        "hand_down",
+        "meeting_start",
+        "meeting_end",
+      ].includes(kind),
     )
     .map(([, , , mark]) => mark)
     .filter((mark) => mark !== minutesMark && file.includes(`[${mark}]`));
@@ -227,12 +241,12 @@ export async function checkRecord({
 
 /**
  * Checks one run's turns: a seat hears an entry of the others only when
- * the rule lets it, and then at most once; what an analyst wrote at the end
- * of a turn of work is its report, which reaches the chair and no one else,
- * and what any other turn wrote at its end (the chair's, the risk
- * officer's, an analyst's whose only doing was at the meeting) reaches no
- * one; and, with `complete`, every seat that worked in the run hears every
- * entry it may hear.
+ * the rule lets it, and then at most once; what an analyst or the risk
+ * officer wrote at the end of a turn of work is its report, which reaches
+ * the chair and no one else, and what any other turn wrote at its end (the
+ * chair's, one whose only doing was at the meeting, one that ended while a
+ * meeting was on) reaches no one; and, with `complete`, every seat that
+ * worked in the run hears every entry it may hear.
  */
 export function checkHearing({
   received,
@@ -258,7 +272,7 @@ export function checkHearing({
     return expected
       .filter(([by]) => by !== seat)
       .flatMap((entry) => {
-        const n = count(text, `[${entry[3]}]`);
+        const n = count(text, shownAs(entry[3]));
         const may = hears(toLine(entry), seat);
         const bad = (may ? n > 1 : n > 0) || (complete && may && n === 0);
         return bad ? [`${seat} ${entry[3]}×${String(n)}`] : [];
@@ -277,7 +291,7 @@ export function checkHearing({
     const report = kindOf.get(mark) === "report";
     const reaches = report ? [pm.id] : [];
     return [
-      ...(report && (turn.seat === pm.id || turn.seat === risk.id)
+      ...(report && turn.seat === pm.id
         ? [`${mark} of ${turn.seat} is a report`]
         : []),
       ...seats
@@ -290,7 +304,7 @@ export function checkHearing({
     ];
   });
   checks.check(
-    `${label}: what an analyst writes at the end of a turn of work reaches the chair and no one else; what the chair, the risk officer or an analyst whose only doing was at the meeting writes at the end of a turn reaches no one`,
+    `${label}: what an analyst or the risk officer writes at the end of a turn of work reaches the chair and no one else; what the chair, or anyone at a meeting, writes at the end of a turn reaches no one`,
     strayed.length === 0,
     strayed.join(" "),
   );
@@ -309,7 +323,7 @@ export const note = (seat: string, mark = "(no note)"): Expected => [
   [],
   mark,
 ];
-/** What an analyst wrote at the end of a turn of work: its report to the chair. */
+/** What a seat other than the chair wrote at the end of a turn of work: its report to the chair. */
 export const report = (seat: string, mark: string): Expected => [
   seat,
   "report",
@@ -333,6 +347,20 @@ export const handDown = (seat: string): Expected => [
   "hand_down",
   [],
   "Lowered a hand.",
+];
+/** The chair's first speech began a meeting. */
+export const meetingStart = (seat: string): Expected => [
+  seat,
+  "meeting_start",
+  [],
+  EMPTY_BODY.meeting_start,
+];
+/** A meeting ended. */
+export const meetingEnd = (seat: string): Expected => [
+  seat,
+  "meeting_end",
+  [],
+  EMPTY_BODY.meeting_end,
 ];
 export const idleNotes = (...seats: string[]) =>
   seats.map((seat) => note(seat));

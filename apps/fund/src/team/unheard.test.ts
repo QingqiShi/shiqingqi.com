@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 import { meetingRecord } from "./records.ts";
 import {
   addressLine,
-  fitParts,
   hears,
-  notFittedNote,
   unheard,
   unheardBlock,
   type RecordLine,
@@ -142,44 +140,5 @@ describe("the address line", () => {
         nameOf,
       ),
     ).toBe("Portfolio Manager (to everyone):");
-  });
-});
-
-describe("what fits in an answer", () => {
-  const entry = (position: number, bytes: number) => ({
-    text: "x".repeat(bytes - 2),
-    position,
-  });
-
-  it("keeps whole entries oldest first, and none after the first that does not fit", () => {
-    const { shown, left } = fitParts(
-      [entry(3, 40), { text: "a note" }, entry(5, 60), entry(6, 10)],
-      100,
-    );
-    expect(shown.map((part) => part.position ?? part.text)).toEqual([
-      3,
-      "a note",
-    ]);
-    expect(left).toEqual([5, 6]);
-  });
-
-  it("cuts an entry larger than the whole limit only when it comes first", () => {
-    const first = fitParts([entry(3, 900), entry(4, 10)], 300);
-    expect(first.shown.map((part) => part.position)).toEqual([3]);
-    expect(Buffer.byteLength(first.shown[0]?.text ?? "")).toBeLessThanOrEqual(
-      300,
-    );
-    expect(first.left).toEqual([4]);
-    expect(fitParts([entry(2, 10), entry(3, 900)], 300).left).toEqual([3]);
-  });
-
-  it("says how many entries did not fit and where they are", () => {
-    const record = "/team/records/meetings/2026-11-25.md";
-    expect(notFittedNote([7, 9, 12], record)).toBe(
-      "3 more replies did not fit here. They are in the record of the meeting, /team/records/meetings/2026-11-25.md, entries 7 to 12, and they will also come with what you hear next.",
-    );
-    expect(notFittedNote([7], record)).toBe(
-      "1 more reply did not fit here. It is in the record of the meeting, /team/records/meetings/2026-11-25.md, entry 7, and it will also come with what you hear next.",
-    );
   });
 });

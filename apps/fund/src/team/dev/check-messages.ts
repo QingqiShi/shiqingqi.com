@@ -1,5 +1,4 @@
-import { NO_MEETING } from "../room.ts";
-import { MEANWHILE } from "../turn-messages.ts";
+import { FLOOR_LINE, NO_MEETING } from "../meeting-rules.ts";
 import { MESSAGES_HEADING, UNHEARD_HEADING } from "../unheard.ts";
 import {
   consumer,
@@ -7,14 +6,22 @@ import {
   otherAnalyst,
   pm,
   risk,
+  SIGN_OFF,
+  SIGN_OFF_RESULT,
 } from "./canned-team.ts";
-import { opensRun, overlap, turnsOf, type Received } from "./check-record.ts";
+import {
+  opensRun,
+  overlap,
+  textOf,
+  turnsOf,
+  type Received,
+} from "./check-record.ts";
 import { count, type Checks } from "./checks.ts";
 
 /**
  * The checks of the third canned day's first run, in which the seats work
  * by message: who starts on what, a message to a busy colleague, a reply
- * within the sender's turn, and the stop on a failure of the program.
+ * while the sender works, and the stop on a failure of the program.
  */
 export function checkMessages({
   cut,
@@ -65,28 +72,26 @@ export function checkMessages({
       startedBy("consumer-first", "msg-pm-cons"),
     `${answers.get("risk-first-prompt") ?? ""} | ${answers.get("consumer-first") ?? ""}`,
   );
-  const riskFirst = answers.get("risk-first") ?? "";
+  for (const [seat, mark, name] of [
+    [risk, "msg-pm-risk-2", "one that goes on calling tools"],
+    [consumer, "msg-pm-cons-2", "one that calls nothing more"],
+  ] as const) {
+    const [first, second] = turnsOf(cut, seat.id);
+    checks.check(
+      `3. a busy colleague is shown a second message in a new turn right after, ${name}`,
+      turnsOf(cut, seat.id).length === 2 &&
+        !textOf(first).includes(`[${mark}]`) &&
+        second.prompt.includes(`${MESSAGES_HEADING}\n\n`) &&
+        second.prompt.includes(`[${mark}]`) &&
+        second.start >= (first.end ?? Infinity),
+    );
+  }
   checks.check(
-    "3. a busy colleague sees a second message in the answer of its next tool call",
-    turnsOf(cut, risk.id).length === 1 &&
-      !(answers.get("risk-first-prompt") ?? "").includes("[msg-pm-risk-2]") &&
-      riskFirst.includes(`${MEANWHILE}\n\n${MESSAGES_HEADING}`) &&
-      riskFirst.includes("[msg-pm-risk-2]"),
-    riskFirst.slice(-300),
-  );
-  const consTurns = turnsOf(cut, consumer.id);
-  checks.check(
-    "3. one that calls nothing more sees it in a new turn right after",
-    consTurns.length === 2 &&
-      !(consTurns[0]?.prompt ?? "").includes("[msg-pm-cons-2]") &&
-      (consTurns[1]?.prompt ?? "").includes("[msg-pm-cons-2]") &&
-      (consTurns[1]?.start ?? 0) >= (consTurns[0]?.end ?? Infinity),
-  );
-  checks.check(
-    "4. the sender sees the reply in a tool answer of the same turn",
-    (pmOpening?.answers ?? []).some(
-      (text) => text.includes(MEANWHILE) && text.includes("[msg-tech-pm]"),
-    ),
+    "4. the sender, still in its turn, is shown neither the message that came back nor the reports in a tool answer",
+    (pmOpening?.answers ?? []).length > 0 &&
+      (pmOpening?.answers ?? []).every(
+        (text) => !/\[(?:msg-tech-pm|report-[a-z0-9-]+)\]/.test(text),
+      ),
   );
   checks.check(
     "9. outside a meeting the hand tools are refused",
@@ -99,6 +104,30 @@ export function checkMessages({
       cut.every((turn) => turn.end !== undefined && turn.start <= stoppedAt) &&
       pmOpening?.failed === true &&
       health?.failed === true,
+  );
+}
+
+/** What colleagues do, as a seat is shown it. */
+const OF_COLLEAGUES = new RegExp(
+  [
+    String.raw`\[(?:msg|say|report)-[a-z0-9-]+\]`,
+    "Hands up",
+    "No hands",
+    ...[FLOOR_LINE, SIGN_OFF, SIGN_OFF_RESULT].map((text) =>
+      RegExp.escape(text),
+    ),
+  ].join("|"),
+);
+
+/** What others say and do reaches a seat only at the start of its turns. */
+export function checkAnswers(turns: readonly Received[], checks: Checks): void {
+  const carried = turns
+    .flatMap((turn) => turn.answers)
+    .filter((text) => OF_COLLEAGUES.test(text));
+  checks.check(
+    "1. no tool answer of any turn holds what a colleague sent, said or wrote, a hand, the floor, a sign-off request or its result",
+    carried.length === 0,
+    carried.map((text) => text.slice(0, 200)).join(" | "),
   );
 }
 
