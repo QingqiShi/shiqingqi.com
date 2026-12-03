@@ -2,6 +2,8 @@ import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { orders, seats } from "../fund-schema.ts";
+import { instrumentOf } from "../ledger/instrument-of.ts";
+import { getInstruments } from "../market/get-instruments.ts";
 import { orderNow } from "../orders/status-now.ts";
 import { PlatformError } from "../platform-error.ts";
 import { readRecord } from "../record/read-record.ts";
@@ -12,8 +14,11 @@ import {
   type DeskNote,
   type OrderExtras,
 } from "../trading/get-orders.ts";
-import type { Meeting, Order, RecordEntry } from "../types.ts";
+import type { Instrument, Meeting, Order, RecordEntry } from "../types.ts";
+import { loadFundState } from "./load-fund-state.ts";
+import { loadOutlooks } from "./load-outlooks.ts";
 import { marketToday } from "./market-today.ts";
+import type { OrderOutlook } from "./order-view.ts";
 
 export type MeetingOrder = Pick<
   Order,
@@ -33,10 +38,17 @@ export type MeetingOrder = Pick<
   | "statusNote"
   | "cancelReason"
 > & {
+  /** The name of the stock. */
+  name: string;
   /** The shares recorded as filled. */
   filled: number;
+  /** What the recorded fills were worth, and the commission paid on them. USD. */
+  fillsValue: number;
+  fillsFee: number;
   /** The owner's notes on the order, oldest first. */
   notes: OrderNoteView[];
+  /** Set while the order can still fill. */
+  outlook?: OrderOutlook;
 };
 
 /** A note that the owner left on an order, as a page shows it. */
@@ -87,10 +99,21 @@ export interface MeetingView {
 }
 
 /** An order as the pages show it, in the share units of now (`orderInUnitsNow`). */
-export function meetingOrder(stored: Order, extras: OrderExtras): MeetingOrder {
+export function meetingOrder(
+  stored: Order,
+  extras: OrderExtras,
+  instruments: readonly Instrument[],
+): MeetingOrder {
   const order = orderInUnitsNow(stored, extras);
+  const orderFills = extras.fillsOf.get(stored.id) ?? [];
   return {
+    name: instrumentOf(instruments)(order.symbol).name,
     filled: order.filledQuantity,
+    fillsValue: orderFills.reduce(
+      (sum, fill) => sum + fill.quantity * fill.price,
+      0,
+    ),
+    fillsFee: orderFills.reduce((sum, fill) => sum + fill.fee, 0),
     notes: noteViews(extras.notesOf.get(order.id)),
     id: order.id,
     side: order.side,
@@ -110,6 +133,10 @@ export function meetingOrder(stored: Order, extras: OrderExtras): MeetingOrder {
   };
 }
 
+function canFill(order: Pick<MeetingOrder, "status">): boolean {
+  return order.status === "proposed" || order.status === "open";
+}
+
 /** One session: its minutes, its record in order and its orders with their outcome; null when there is no such session. */
 export async function loadMeeting(
   db: FundDb,
@@ -118,7 +145,7 @@ export async function loadMeeting(
   const today = marketToday(new Date());
   try {
     const { meeting, entries } = await readRecord(db, { meetingId });
-    const [own, cancelled] = await Promise.all([
+    const [own, cancelled, instruments] = await Promise.all([
       db
         .select()
         .from(orders)
@@ -134,11 +161,24 @@ export async function loadMeeting(
           ),
         )
         .orderBy(asc(orders.createdAt)),
+      getInstruments(db),
     ]);
     const extras = await loadOrderExtras(
       db,
       [...own, ...cancelled].map((order) => order.id),
     );
+    const ownOrders = own.map((order) =>
+      meetingOrder(orderNow(order, today), extras, instruments),
+    );
+    const fillable = ownOrders.filter(canFill);
+    const outlookOf =
+      fillable.length === 0
+        ? null
+        : await loadOutlooks(
+            db,
+            await loadFundState(db, { today }),
+            fillable.map((order) => order.symbol),
+          );
     const unsolvedIds = unsolvedAtEnd(entries).map((seat) => seat.seatId);
     const pmCouldNotWork =
       unsolvedIds.length > 0 &&
@@ -158,8 +198,17 @@ export async function loadMeeting(
             null)
           : null,
       record: entries.map(recordLine),
-      orders: own.map((order) => meetingOrder(orderNow(order, today), extras)),
-      cancelled: cancelled.map((order) => meetingOrder(order, extras)),
+      orders: ownOrders.map((order) =>
+        canFill(order)
+          ? {
+              ...order,
+              outlook: outlookOf?.(order, order.quantity - order.filled),
+            }
+          : order,
+      ),
+      cancelled: cancelled.map((order) =>
+        meetingOrder(order, extras, instruments),
+      ),
     };
   } catch (error) {
     if (error instanceof PlatformError) return null;

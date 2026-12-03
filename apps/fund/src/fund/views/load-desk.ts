@@ -14,7 +14,6 @@ import type { FundDb } from "#src/db/types.ts";
 import type { JsonValue } from "../corrections/correction-fields.ts";
 import { cancelDates } from "../desk/cancel-dates.ts";
 import { meetings, orders, recordEntries, seats } from "../fund-schema.ts";
-import { commission } from "../ledger/commission.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
 import type { WaitingDividend } from "../ledger/waiting-dividends.ts";
@@ -36,9 +35,10 @@ import {
   type MeetingOrder,
   type OrderNoteView,
 } from "./load-meeting.ts";
+import { loadOutlooks } from "./load-outlooks.ts";
 import { loadSeatNames, type SeatNames } from "./load-seat-names.ts";
 import { marketToday } from "./market-today.ts";
-import { orderView, type OrderView } from "./order-view.ts";
+import { orderView, type OrderOutlook, type OrderView } from "./order-view.ts";
 
 /** A fill of an order as a card lists it. */
 export interface FillView {
@@ -60,17 +60,13 @@ export interface OrderActions {
 }
 
 export interface TicketView extends OrderView, OrderActions {
-  placedFor: string;
   /** When the risk officer approved it, an ISO instant; null when that was not stored. */
   approvedAt: string | null;
   unfilledPlan: string;
   rationale: string;
   signedBy: string | null;
   signoffNote: string | null;
-  /** The value at the limit of the shares still open. */
-  value: number;
-  /** The broker's commission if the shares still open fill at the limit. */
-  commission: number;
+  outlook: OrderOutlook;
   /** Its last day has passed: it no longer works at the broker. */
   expired: boolean;
 }
@@ -274,6 +270,11 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
     ),
   );
   const cancelledOn = await cancelDates(db, cancelledRows);
+  const outlookOf = await loadOutlooks(
+    db,
+    state,
+    [...openOrders, ...waitingOrders].map((order) => order.symbol),
+  );
   // Each order reads in the share units of now (`orderInUnitsNow`).
   const inUnits = (stored: Order): Order => {
     const { filledQuantity, openQuantity, ...order } = orderInUnitsNow(
@@ -311,18 +312,17 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
   const ticket = (stored: Order): TicketView => {
     const order = inUnits(stored);
     const { open, ...actions } = actionsOf(stored);
+    const expired = pastLastDay(order, today) || order.status === "expired";
     return {
       ...orderView(order, instrumentFor(order.symbol)),
       ...actions,
-      placedFor: order.placedFor,
       approvedAt: order.signedAt?.toISOString() ?? null,
       unfilledPlan: order.unfilledPlan,
       rationale: order.rationale,
       signedBy: order.signedBy,
       signoffNote: order.signoffNote,
-      value: open * order.limitPrice,
-      commission: open > 0 ? commission(open, order.limitPrice) : 0,
-      expired: pastLastDay(order, today) || order.status === "expired",
+      outlook: expired ? { last: null, after: null } : outlookOf(order, open),
+      expired,
     };
   };
   const cancelled = cancelledRows.map((order): CancelledOrderView => {
@@ -373,7 +373,10 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
     open: openOrders.map(ticket),
     pastLastDay: expiredRows.map(ticket).filter((order) => order.fill !== null),
     cancelled,
-    waiting: waitingOrders.map((order) => meetingOrder(order, extras)),
+    waiting: waitingOrders.map((stored) => {
+      const order = meetingOrder(stored, extras, state.instruments);
+      return { ...order, outlook: outlookOf(order, order.quantity) };
+    }),
     splits: state.waitingSplits.map((split) => ({
       ...split,
       name: instrumentFor(split.symbol).name,

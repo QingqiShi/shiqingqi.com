@@ -9,6 +9,7 @@ import { Callout } from "@tuja/ui/components/callout";
 import { Card } from "@tuja/ui/components/card";
 import { Disclosure } from "@tuja/ui/components/disclosure";
 import { EmptyState } from "@tuja/ui/components/empty-state";
+import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { PageHeader } from "@tuja/ui/components/page-header";
 import { Section } from "@tuja/ui/components/section";
@@ -473,9 +474,9 @@ export default async function Page({ params }: PageProps) {
           </Section>
         )}
       </div>
-      <div css={show.narrow}>
+      <FlowBlock css={show.narrow}>
         <SignOutButton />
-      </div>
+      </FlowBlock>
     </NavigationStack>
   );
 }

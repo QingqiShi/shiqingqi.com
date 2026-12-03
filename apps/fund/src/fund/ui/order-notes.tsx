@@ -70,7 +70,7 @@ export function NoteButton({
   return (
     <>
       <Button
-        look="ghost"
+        look="outline"
         size="sm"
         icon={<NotePencilIcon weight="bold" />}
         onClick={() => {

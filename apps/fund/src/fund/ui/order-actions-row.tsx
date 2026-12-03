@@ -4,6 +4,7 @@ import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Button } from "@tuja/ui/components/button";
+import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { Text } from "@tuja/ui/components/text";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
@@ -36,7 +37,7 @@ export function OrderActionsRow({
     zh: "{date} 成交 {n} 股，价格 {price}",
   });
   return (
-    <div css={stack.item}>
+    <FlowBlock css={stack.item}>
       {order.fills.length === 0 ? null : (
         <div css={stack.tight}>
           <Text as="p" look="bodySmall" weight="semibold" measure="none">
@@ -106,6 +107,6 @@ export function OrderActionsRow({
           }}
         />
       )}
-    </div>
+    </FlowBlock>
   );
 }

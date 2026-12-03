@@ -1,67 +1,25 @@
 "use client";
 
-import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
-import { color } from "@tuja/ui/color.stylex";
 import { Card } from "@tuja/ui/components/card";
-import { Disclosure } from "@tuja/ui/components/disclosure";
+import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
-import { typeModifier, typeRole } from "@tuja/ui/primitives/type.stylex";
-import { rhythm } from "@tuja/ui/tokens.stylex";
 import type { TicketView } from "../views/load-desk.ts";
 import type { SeatNames } from "../views/load-seat-names.ts";
-import { displayDate } from "./display-date.ts";
-import { formatMoney } from "./format-money.ts";
-import { MarkdownText } from "./markdown-text.tsx";
 import { OrderActionsRow } from "./order-actions-row.tsx";
+import { OrderReasons } from "./order-reasons.tsx";
 import { OrderStatusBadge } from "./order-status-badge.tsx";
+import { OrderSummary } from "./order-summary.tsx";
 import { sessionLabel } from "./session-label.ts";
-import { SideBadge } from "./side-badge.tsx";
 import { useSeatName } from "./use-seat-name.ts";
-
-const styles = stylex.create({
-  terms: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr))",
-    gap: rhythm.item,
-    margin: 0,
-  },
-  term: {
-    margin: 0,
-    color: color.mutedForeground,
-  },
-  value: {
-    margin: 0,
-  },
-  badges: {
-    display: "flex",
-    gap: rhythm.tight,
-  },
-  headline: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: rhythm.tight,
-  },
-});
-
-function Term({ label, value }: { label: string; value: string }) {
-  return (
-    <div css={stack.text}>
-      <dt css={[typeRole.caption, styles.term]}>{label}</dt>
-      <dd css={[typeRole.body, typeModifier.numeric, styles.value]}>{value}</dd>
-    </div>
-  );
-}
 
 /**
  * One order for the owner to place with the broker or to record fills on:
- * side, shares, symbol, limit and last day, who signed it and when, what happens if
- * it does not fill, and why, one tap away; the fills and notes so far, and
- * the buttons to record a fill and leave a note.
+ * its figures, the fund after it fills, who signed it and when, and why, one
+ * tap away; the fills and notes so far, and the buttons to record a fill
+ * and leave a note.
  */
 export function OrderTicket({
   ticket,
@@ -75,77 +33,36 @@ export function OrderTicket({
   return (
     <Card>
       <div css={stack.item}>
-        <div css={styles.headline}>
-          <div css={stack.text}>
-            <Text as="p" look="body" weight="semibold" numeric>
-              {`${ticket.quantity.toLocaleString("en-GB")} × ${ticket.symbol}`}
-            </Text>
-            <Text as="p" look="caption" tone="muted" measure="none">
-              {ticket.name}
-            </Text>
-          </div>
-          <span css={styles.badges}>
-            {ticket.expired ? <OrderStatusBadge status="expired" /> : null}
-            <SideBadge side={ticket.side} />
-          </span>
-        </div>
-        <dl css={styles.terms}>
-          <Term
-            label={t({ en: "Limit price", zh: "限价" })}
-            value={ticket.limitText}
-          />
-          <Term
-            label={t({ en: "Good through", zh: "有效至" })}
-            value={displayDate(ticket.validUntil, locale, "weekday")}
-          />
-          {ticket.fill === null ? null : (
-            <>
-              <Term
-                label={
-                  ticket.filled === 0
-                    ? t({ en: "About", zh: "约合" })
-                    : t({ en: "Still open, about", zh: "未成交部分约合" })
-                }
-                value={formatMoney(ticket.value, { whole: true })}
-              />
-              <Term
-                label={t({ en: "Commission, about", zh: "手续费约" })}
-                value={formatMoney(ticket.commission)}
-              />
-            </>
-          )}
-          <Term
-            label={t({ en: "Signed by", zh: "签字" })}
-            value={ticket.signedBy === null ? "—" : seatName(ticket.signedBy)}
-          />
-          <Term
-            label={t({ en: "Approved", zh: "批准于" })}
-            value={
+        <OrderSummary
+          order={ticket}
+          outlook={ticket.outlook}
+          status={
+            ticket.expired ? <OrderStatusBadge status="expired" /> : undefined
+          }
+          ends={!ticket.expired}
+        />
+        <Text as="p" look="caption" tone="muted" measure="none">
+          <MetaLine
+            facts={[
+              ticket.signedBy === null
+                ? null
+                : t({ en: "Signed by {name}", zh: "{name} 签字" }).replace(
+                    "{name}",
+                    () => seatName(ticket.signedBy ?? ""),
+                  ),
               ticket.approvedAt === null
-                ? "—"
-                : sessionLabel(
-                    { openedAt: new Date(ticket.approvedAt) },
-                    locale,
-                  )
-            }
+                ? null
+                : t({ en: "Approved {when}", zh: "批准于 {when}" }).replace(
+                    "{when}",
+                    sessionLabel(
+                      { openedAt: new Date(ticket.approvedAt) },
+                      locale,
+                    ),
+                  ),
+            ]}
           />
-        </dl>
-        <Text as="p" look="bodySmall" tone="muted" measure="none" verbatim>
-          {t({
-            en: "If it does not fill: {plan}",
-            zh: "若未成交：{plan}",
-          }).replace("{plan}", ticket.unfilledPlan)}
         </Text>
-        <Disclosure summary={t({ en: "Why this order", zh: "为什么下这笔单" })}>
-          <MarkdownText>{ticket.rationale}</MarkdownText>
-        </Disclosure>
-        {ticket.signoffNote === null ? null : (
-          <Disclosure
-            summary={t({ en: "The risk officer's note", zh: "风控签字意见" })}
-          >
-            <MarkdownText>{ticket.signoffNote}</MarkdownText>
-          </Disclosure>
-        )}
+        <OrderReasons order={ticket} />
         <OrderActionsRow order={ticket} />
       </div>
     </Card>

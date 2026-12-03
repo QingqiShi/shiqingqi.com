@@ -182,11 +182,20 @@ const components: Components = {
 const remarkPlugins = [remarkGfm];
 
 /** Markdown that an agent wrote for people, such as a meeting memo or a rationale. */
-export function MarkdownText({ children }: { children: string }) {
+export function MarkdownText({
+  keepLines = false,
+  children,
+}: {
+  /** Starts a new line where the text does, as a seat writes a short note. Markdown alone runs such lines into one paragraph. */
+  keepLines?: boolean;
+  children: string;
+}) {
   return (
     <div css={[stack.item, typeModifier.verbatim, styles.root]}>
       <ReactMarkdown components={components} remarkPlugins={remarkPlugins}>
-        {children}
+        {keepLines
+          ? children.replaceAll(/(?<=\S)[ \t]*\n(?=\S)/g, "  \n")
+          : children}
       </ReactMarkdown>
     </div>
   );
