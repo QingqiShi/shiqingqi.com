@@ -5,13 +5,13 @@ import { List } from "@tuja/ui/components/list";
 import { Section } from "@tuja/ui/components/section";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
-import { useId } from "react";
 import { DiningList } from "#src/reader/dining-list.tsx";
 import { NavLegRow } from "#src/reader/maps/nav-leg-row.tsx";
 import { PlaceRows } from "#src/reader/place-list.tsx";
-import { MomentTime } from "#src/reader/quick-edit/moment-time.tsx";
+import { useMomentTimeButton } from "#src/reader/quick-edit/use-moment-time-button.tsx";
 import { TipCallout } from "#src/reader/tip-callout.tsx";
 import { TripText } from "#src/reader/trip-text.tsx";
+import { useTimeLabel } from "#src/reader/use-time-label.ts";
 import type { Day } from "#src/trips/types.ts";
 import { type DayMoment, buildDayFeed } from "./build-day-feed.ts";
 import { ChecklistCard } from "./checklist-card.tsx";
@@ -26,12 +26,13 @@ function MomentSection({
   moment: DayMoment;
   tripId: string | null;
 }) {
-  const timeId = useId();
+  const timeLabel = useTimeLabel();
+  const timeButton = useMomentTimeButton(moment.id, moment.time);
   return (
     <Section
       id={momentDomId(moment.id)}
-      title={<MomentTime id={moment.id} time={moment.time} textId={timeId} />}
-      titleLabelledBy={timeId}
+      title={timeLabel(moment.time)}
+      actions={timeButton}
       look="label"
       css={styles.moment}
     >

@@ -24,17 +24,19 @@ test("an owner changes a time, finds the version before it in the history, and r
       has: page.getByText("Metro to the hotel", { exact: true }),
     })
     .last();
-  const timeButton = moment
-    .getByRole("button", { name: /^Change the time/ })
-    .first();
-  const before = (await timeButton.textContent())?.slice(0, 5) ?? "";
+  const before =
+    (await moment.getByRole("heading", { level: 3 }).first().textContent()) ??
+    "";
   let after = before;
   while (after === before) {
     const minutes = 10 * 60 + Math.floor(Math.random() * 10 * 60);
     if (minutes % 5 === 0) continue;
     after = `${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}`;
   }
-  await timeButton.click();
+  await moment
+    .getByRole("button", { name: /^Change the time/ })
+    .first()
+    .click();
   await page.getByLabel("Time", { exact: true }).fill(after);
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(page.getByText(`Time changed to ${after}`)).toBeVisible();
