@@ -30,7 +30,7 @@ function WeatherStat({
   weather,
   live,
 }: {
-  weather: NonNullable<Day["weather"]>;
+  weather: Day["weather"];
   live: LiveWeather | undefined;
 }) {
   const locale = useLocale();
@@ -50,7 +50,7 @@ function WeatherStat({
           <MetaLine
             facts={[
               condition(group),
-              weather.note ? (
+              weather?.note ? (
                 <TripText key="note">{weather.note}</TripText>
               ) : null,
               updated.replace("{date}", dateLabel(live.updated, locale)),
@@ -60,6 +60,7 @@ function WeatherStat({
       />
     );
   }
+  if (!weather) return null;
   return (
     <Stat
       label={label}
@@ -114,10 +115,11 @@ export function DayFacts({
   liveWeather: LiveWeather | undefined;
 }) {
   const tonight = stayName(day.stay);
-  if (!day.weather && !day.driving && !tonight) return null;
+  const hasWeather = Boolean(liveWeather ?? day.weather);
+  if (!hasWeather && !day.driving && !tonight) return null;
   return (
     <StatGroup>
-      {day.weather ? (
+      {hasWeather ? (
         <WeatherStat weather={day.weather} live={liveWeather} />
       ) : null}
       {day.driving ? (

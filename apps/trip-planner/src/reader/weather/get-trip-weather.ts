@@ -5,8 +5,9 @@
  * representative point in a single batched request, then map each trip day to a
  * forecast *only* when its date falls inside the forecast horizon (~16 days).
  * Days beyond the horizon — and any fetch failure — are intentionally left out
- * of the result so the UI falls back to the hand-authored seasonal guess. That
- * keeps the page as unbreakable as it was when the weather was fully static.
+ * of the result so the UI falls back to the day's written forecast, when it has
+ * one. That keeps the page as unbreakable as it was when the weather was fully
+ * static.
  */
 
 import { unstable_cache } from "next/cache";
@@ -32,10 +33,10 @@ interface WeatherPoint {
   lon: number;
 }
 
-/** Days carrying both coordinates and a weather slot — the ones we can fetch. */
-function weatherPoints(trip: Trip): WeatherPoint[] {
+/** The days that have a place to fetch a forecast for. */
+export function weatherPoints(trip: Trip): WeatherPoint[] {
   return trip.days.flatMap((day) =>
-    day.coords && day.weather
+    day.coords
       ? [
           {
             dayId: day.id,
@@ -111,7 +112,7 @@ function readForecast(
   const code = daily.weather_code[i];
   const min = daily.temperature_2m_min[i];
   const max = daily.temperature_2m_max[i];
-  // An unresolved (null) day falls back to the hand-authored seasonal guess.
+  // An unresolved (null) day falls back to the written forecast.
   if (code === null || min === null || max === null) return undefined;
   return {
     temp: `${String(Math.round(min))}–${String(Math.round(max))}°C`,
