@@ -6,7 +6,6 @@ import type { SupportedLocale } from "@tuja/i18n/types";
 import { getAnthropicProvider } from "@tuja/server-clients/get-anthropic-provider";
 import {
   hasToolCall,
-  isStepCount,
   streamText,
   tool,
   type LanguageModel,
@@ -24,7 +23,6 @@ import {
   PASTED_TEXT_NAMES,
   uniqueNames,
   type AttachmentRefusal,
-  type StoredAttachments,
 } from "#src/assistant/check-attachments.ts";
 import { describeError } from "#src/assistant/describe-error.ts";
 import {
@@ -45,8 +43,8 @@ import {
 import { codeWork } from "./code-work.ts";
 import { contextManagement } from "./context-management.ts";
 import { memoryTool } from "./memory-tool.ts";
+import { readFiles } from "./read-files.ts";
 import {
-  READER_MODEL_ID,
   readerAgent,
   type Reader,
   type ReaderFile,
@@ -70,8 +68,8 @@ const READER_MS = 60_000;
 /** How long a turn holds the lock. The model stops before, so that the lock frees itself only after a crash. */
 const TURN_LOCK_SECONDS = 330;
 const TURN_DEADLINE_MS = 280_000;
-const MAX_STEPS = 16;
-const MAX_OUTPUT_TOKENS = 8000;
+/** This long before the deadline, the next step is the last, so that a long turn ends with words. */
+const WRAP_UP_MS = 60_000;
 const EARLIER_SUMMARIES = 3;
 /** The segments to look through for those summaries: a short one can have none. */
 const RECENT_SEGMENTS = 20;
@@ -101,6 +99,12 @@ function withCacheBreakpoint(history: ModelMessage[]): ModelMessage[] {
     },
   ];
 }
+
+const WRAP_UP: ModelMessage = {
+  role: "user",
+  content:
+    "<app_event>The app ends this turn now, and no more tools run in it. Answer the person with what you have: say what is done and what is not.</app_event>",
+};
 
 /** The same tools in the same order for every turn, so that the cached prefix stays the same. */
 function aiTools(context: TurnContext): ToolSet {
@@ -238,14 +242,14 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
   // so it taints the turn at the start.
   if (memberLinks(text).length > 0) trust.taint(MEMBER_LINK);
   const events = new TurnEvents();
-  const deadline = AbortSignal.timeout(
-    Math.max(
-      1,
-      Math.round(
-        Math.min(request.deadlineMs ?? TURN_DEADLINE_MS, TURN_DEADLINE_MS),
-      ),
+  const deadlineMs = Math.max(
+    1,
+    Math.round(
+      Math.min(request.deadlineMs ?? TURN_DEADLINE_MS, TURN_DEADLINE_MS),
     ),
   );
+  const deadline = AbortSignal.timeout(deadlineMs);
+  const wrapUpAt = performance.now() + deadlineMs - WRAP_UP_MS;
   const attachmentNames = new Set(names);
   const context: TurnContext = {
     db,
@@ -349,66 +353,15 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
     return { status: "failed" };
   }
 
-  const finished = drive({ request, context, turnId, events, history });
-  return { status: "started", turnId, events, finished };
-}
-
-/**
- * Gives the files to the reader, once, and keeps what it found: the names,
- * kinds and sizes of the files and the items, never the files themselves.
- * A failure keeps no items, and the turn goes on without them.
- */
-async function readFiles({
-  db,
-  userId,
-  tripId,
-  files,
-  reader,
-  events,
-  signal,
-}: {
-  db: TripsDb;
-  userId: string;
-  tripId: string | null;
-  files: readonly ReaderFile[];
-  reader: Reader;
-  events: TurnEvents;
-  signal: AbortSignal;
-}): Promise<StoredAttachments> {
-  const started = performance.now();
-  const outcome = await reader(files, signal);
-  try {
-    await logAiRun(db, userId, {
-      tripId,
-      kind: "reader",
-      model: READER_MODEL_ID,
-      status:
-        outcome.status === "ok"
-          ? "ok"
-          : outcome.timedOut
-            ? "timeout"
-            : "failed",
-      use: outcome.use,
-      durationMs: performance.now() - started,
-    });
-  } catch (error) {
-    console.error("The AI run log failed:", describeError(error));
-  }
-  const stored: StoredAttachments = {
-    status: outcome.status === "ok" ? "read" : "failed",
-    files: files.map(({ name, kind, data }) => ({
-      name,
-      kind,
-      size: data.byteLength,
-    })),
-    items: outcome.status === "ok" ? outcome.items : [],
-  };
-  events.push({
-    type: "attachments",
-    status: stored.status,
-    items: stored.items.length,
+  const finished = drive({
+    request,
+    context,
+    turnId,
+    events,
+    history,
+    wrapUpAt,
   });
-  return stored;
+  return { status: "started", turnId, events, finished };
 }
 
 async function release(
@@ -432,12 +385,14 @@ async function drive({
   turnId,
   events,
   history,
+  wrapUpAt,
 }: {
   request: TurnRequest;
   context: TurnContext;
   turnId: string;
   events: TurnEvents;
   history: ModelMessage[];
+  wrapUpAt: number;
 }): Promise<TurnStatus> {
   const { db, userId, conversationId } = request;
   const started = performance.now();
@@ -474,10 +429,8 @@ async function drive({
       instructions: INSTRUCTIONS,
       messages: history,
       tools,
-      maxOutputTokens: MAX_OUTPUT_TOKENS,
       abortSignal: deadline,
       stopWhen: [
-        isStepCount(MAX_STEPS),
         hasToolCall("ask_person"),
         // A step that the output limit cut can still end with a whole tool call, and then the loop goes on.
         ({ steps }) => steps.at(-1)?.finishReason === "length",
@@ -501,14 +454,19 @@ async function drive({
       // turn that stops keeps the steps that it ended. A code run that came
       // with a call to one of our tools ends in the next step, so that step
       // must use the same container.
-      prepareStep: async ({ steps, initialMessages, responseMessages }) => {
+      prepareStep: async ({
+        stepNumber,
+        steps,
+        initialMessages,
+        responseMessages,
+      }) => {
         await store(responseMessages);
+        const isLast = stepNumber > 0 && performance.now() > wrapUpAt;
+        const prompt = [...initialMessages, ...responseMessages];
         return {
           ...forwardAnthropicContainerIdFromLastStep({ steps }),
-          messages: withCacheBreakpoint([
-            ...initialMessages,
-            ...responseMessages,
-          ]),
+          messages: withCacheBreakpoint(isLast ? [...prompt, WRAP_UP] : prompt),
+          ...(isLast && { toolChoice: "none" as const }),
         };
       },
       onStepEnd: (step) => {
@@ -560,14 +518,21 @@ async function drive({
         : new Error("The model's stream failed.", { cause: streamError });
     }
     if (deadline.aborted) throw new Error("The turn ran out of time.");
-    await store(await result.responseMessages);
-    const finishReason = await result.finishReason;
-    status =
-      finishReason === "length"
-        ? "cut_off"
-        : finishReason === "content-filter" || finishReason === "error"
-          ? "failed"
-          : "ok";
+    const steps = await result.steps;
+    const lastStep = steps[steps.length - 1];
+    const isRefused = lastStep.finishReason === "content-filter";
+    // The docs have a client discard the partial output of a refusal.
+    if (!isRefused) await store(await result.responseMessages);
+    const isUnfinished =
+      lastStep.finishReason === "length" ||
+      lastStep.rawFinishReason === "pause_turn" ||
+      (lastStep.finishReason === "tool-calls" &&
+        !lastStep.toolCalls.some(({ toolName }) => toolName === "ask_person"));
+    status = isUnfinished
+      ? "cut_off"
+      : isRefused || lastStep.finishReason === "error"
+        ? "failed"
+        : "ok";
   } catch (error) {
     status = deadline.aborted ? "timeout" : "failed";
     console.error("The assistant turn failed:", describeError(error));

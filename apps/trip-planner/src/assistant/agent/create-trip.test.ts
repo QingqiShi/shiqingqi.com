@@ -84,8 +84,6 @@ const PORTO = {
   ],
 } as const;
 
-const refusal = z.strictObject({ error: z.string().regex(/no trip yet/) });
-
 it("refuses the trip tools and the trip's memory in a conversation with no trip", async () => {
   const { context, tools, tripsOf } = await turnWithNoTrip();
   const change = {
@@ -100,17 +98,17 @@ it("refuses the trip tools and the trip's memory in a conversation with no trip"
     [tools.propose_changes, change],
     [tools.show_cards, { itemIds: ["x"] }],
   ] as const) {
-    expect(
-      refusal.safeParse(await callAgentTool(tool, input, call())).success,
-    ).toBe(true);
+    await expect(callAgentTool(tool, input, call())).rejects.toThrow(
+      /no trip yet/,
+    );
   }
-  expect(
-    await runMemoryCommand(context, {
+  await expect(
+    runMemoryCommand(context, {
       command: "create",
       path: "/memories/trip/rules.md",
       file_text: "No rental car.",
     }),
-  ).toMatch(/^Error: .*no trip yet/);
+  ).rejects.toThrow(/no trip yet/);
   expect(
     await runMemoryCommand(context, { command: "view", path: "/memories/me" }),
   ).toBe("/memories/me is empty.");
