@@ -5,6 +5,7 @@ import {
 } from "@tuja/ui/components/toast-provider";
 import { AssistantApiError } from "../http/assistant-api-error.ts";
 import { assistantFetch } from "../http/assistant-fetch.ts";
+import type { DateLocale } from "../shell/write-date.ts";
 import { formatSlotTime } from "./format-day.ts";
 import { patchRow, type TodoRows } from "./patch-row.ts";
 import { isOpen, slotIsAhead, type CalendarSlot } from "./to-todo-item-data.ts";
@@ -42,7 +43,7 @@ export function useTodoSlotActions({
   rows: TodoRows;
   run: RunTodoOp;
   today: string;
-  locale: string;
+  locale: DateLocale;
   timeZone: string;
 }) {
   const showToast = useToast();

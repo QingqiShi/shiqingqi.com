@@ -22,6 +22,8 @@ import type {
   MorningReportContentV1,
   MorningReportContentV2,
 } from "../report/types.ts";
+import { DateLocaleProvider } from "../shell/date-locale-provider.tsx";
+import { makeDateLocale } from "../shell/make-date-locale.ts";
 import { ReportView } from "./report-view.tsx";
 
 const router: AppRouterInstance = {
@@ -33,6 +35,8 @@ const router: AppRouterInstance = {
   replace: () => {},
   bfcacheId: "test",
 };
+
+const dateLocale = makeDateLocale("en-GB");
 
 let db: TestDb;
 
@@ -80,17 +84,19 @@ describe("ReportView", () => {
     render(
       <AppRouterContext value={router}>
         <I18nContext value={{ translations }}>
-          <ReportView
-            report={report}
-            today="2026-11-01"
-            timeZone="UTC"
-            openTodos={0}
-            locale="en"
-            dateLocale="en-GB"
-            headingLevel={1}
-            pastLink
-            renderedAt={0}
-          />
+          <DateLocaleProvider dateLocale={dateLocale}>
+            <ReportView
+              report={report}
+              today="2026-11-01"
+              timeZone="UTC"
+              openTodos={0}
+              locale="en"
+              dateLocale={dateLocale}
+              headingLevel={1}
+              pastLink
+              renderedAt={0}
+            />
+          </DateLocaleProvider>
         </I18nContext>
       </AppRouterContext>,
     );
@@ -157,17 +163,19 @@ describe("ReportView", () => {
     render(
       <AppRouterContext value={router}>
         <I18nContext value={{ translations }}>
-          <ReportView
-            report={view}
-            today="2026-11-02"
-            timeZone="UTC"
-            openTodos={2}
-            locale="en"
-            dateLocale="en-GB"
-            headingLevel={1}
-            pastLink
-            renderedAt={0}
-          />
+          <DateLocaleProvider dateLocale={dateLocale}>
+            <ReportView
+              report={view}
+              today="2026-11-02"
+              timeZone="UTC"
+              openTodos={2}
+              locale="en"
+              dateLocale={dateLocale}
+              headingLevel={1}
+              pastLink
+              renderedAt={0}
+            />
+          </DateLocaleProvider>
         </I18nContext>
       </AppRouterContext>,
     );
@@ -236,17 +244,19 @@ describe("ReportView", () => {
     render(
       <AppRouterContext value={router}>
         <I18nContext value={{ translations }}>
-          <ReportView
-            report={view}
-            today="2026-11-02"
-            timeZone="UTC"
-            openTodos={0}
-            locale="en"
-            dateLocale="en-GB"
-            headingLevel={1}
-            pastLink
-            renderedAt={0}
-          />
+          <DateLocaleProvider dateLocale={dateLocale}>
+            <ReportView
+              report={view}
+              today="2026-11-02"
+              timeZone="UTC"
+              openTodos={0}
+              locale="en"
+              dateLocale={dateLocale}
+              headingLevel={1}
+              pastLink
+              renderedAt={0}
+            />
+          </DateLocaleProvider>
         </I18nContext>
       </AppRouterContext>,
     );

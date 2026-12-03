@@ -4,6 +4,7 @@ import { assistantFetch } from "../http/assistant-fetch.ts";
 import type { DueDateChange } from "../report/change-due-dates.ts";
 import { datesInOrder } from "../report/dates-in-order.ts";
 import { todoLimits } from "../report/todo-limits.ts";
+import type { DateLocale } from "../shell/write-date.ts";
 import { closeRow, reopenRow } from "./close-row.ts";
 import { formatListDay } from "./format-day.ts";
 import { groupOf } from "./group-open-todos.ts";
@@ -54,7 +55,7 @@ export function useTodoBulkActions({
   rows: TodoRows;
   run: RunTodoOp;
   today: string;
-  locale: string;
+  locale: DateLocale;
   slotRelease: ReleaseSlots;
   showDeleted: ShowDeleted;
 }): Pick<

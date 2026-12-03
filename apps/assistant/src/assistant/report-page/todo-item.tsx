@@ -31,6 +31,7 @@ import {
 } from "react";
 import { startsAfter } from "../report/dates-in-order.ts";
 import { localClock } from "../report/due-report-date.ts";
+import type { DateLocale } from "../shell/write-date.ts";
 import { CalendarSlotLabel } from "./calendar-slot-label.tsx";
 import { ChecklistProgress } from "./checklist-progress.tsx";
 import { daysBetween, formatShortDate } from "./format-day.ts";
@@ -54,7 +55,7 @@ function DueBadge({
   dueDate: string;
   started: boolean;
   today: string;
-  locale: string;
+  locale: DateLocale;
 }) {
   const days = daysBetween(today, dueDate);
   const date = formatShortDate(dueDate, locale);
@@ -86,7 +87,7 @@ function FollowUpBadge({
 }: {
   date: string;
   today: string;
-  locale: string;
+  locale: DateLocale;
 }) {
   const days = daysBetween(today, date);
   return (

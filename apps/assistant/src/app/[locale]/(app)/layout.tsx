@@ -11,7 +11,7 @@ import { ASSISTANT_PATH_HEADER } from "#src/assistant/http/constants.ts";
 import { readMailboxHealth } from "#src/assistant/mailboxes/read-mailbox-health.ts";
 import { AppFrame } from "#src/assistant/shell/app-frame.tsx";
 import { DateLocaleProvider } from "#src/assistant/shell/date-locale-provider.tsx";
-import { getRegionalEnglish } from "#src/assistant/shell/get-date-locale.ts";
+import { getDateLocale } from "#src/assistant/shell/get-date-locale.ts";
 import { NotConfigured } from "#src/assistant/shell/not-configured.tsx";
 
 export default async function Layout({
@@ -33,7 +33,7 @@ export default async function Layout({
   const scope = getUserScope(session);
   const mailboxes = await readMailboxHealth(scope);
   return (
-    <DateLocaleProvider regionalEnglish={await getRegionalEnglish()}>
+    <DateLocaleProvider dateLocale={await getDateLocale(locale)}>
       <AppFrame
         mailboxNeedsYou={mailboxes.reconnect.length > 0}
         defaultCollapsed={

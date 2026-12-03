@@ -3,6 +3,7 @@ import { Text } from "@tuja/ui/components/text";
 import type { lateReport } from "../home/late-report.ts";
 import { addDays } from "../report/local-day-bounds.ts";
 import { formatDay } from "../report-page/format-day.ts";
+import type { DateLocale } from "../shell/write-date.ts";
 
 /**
  * Says that today's report is late. With `shownDate`, the view shows an older
@@ -17,8 +18,8 @@ export function LateReportNote({
   late: NonNullable<ReturnType<typeof lateReport>>;
   shownDate?: string;
   today: string;
-  /** The locale the page writes dates in. */
-  dateLocale: string;
+  /** How the page writes dates. */
+  dateLocale: DateLocale;
 }) {
   const lateText =
     shownDate === undefined

@@ -19,6 +19,7 @@ import { formatTimeInZone } from "../report-page/format-day.ts";
 import { ReportView } from "../report-page/report-view.tsx";
 import { TodosReadOnly } from "../report-page/todos-read-only.tsx";
 import { fillTemplate } from "../shell/fill-template.tsx";
+import type { DateLocale } from "../shell/write-date.ts";
 import { ReportPreviewControls } from "./report-preview-controls.tsx";
 
 function FailureText({
@@ -97,7 +98,7 @@ export function ReportPreviewView({
   timeZone: string;
   locale: SupportedLocale;
   /** The locale the page writes dates in. */
-  dateLocale: string;
+  dateLocale: DateLocale;
   /** The owner has connected a mailbox, which a preview reads. */
   hasMailbox: boolean;
 }) {

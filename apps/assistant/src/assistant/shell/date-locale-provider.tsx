@@ -1,30 +1,27 @@
 "use client";
 
-import { useLocale } from "@tuja/i18n/use-locale";
 import { createContext, type ReactNode, use } from "react";
-import { resolveDateLocale } from "./resolve-date-locale.ts";
+import type { DateLocale } from "./write-date.ts";
 
-const RegionalEnglishContext = createContext<string | null>(null);
+const DateLocaleContext = createContext<DateLocale | null>(null);
 
 /**
- * Gives the client the regional English that the server read from the
- * request, so that the server and the client write each date the same.
+ * Gives the client how the server writes dates for this request, so that the
+ * server and the client write each date the same.
  */
 export function DateLocaleProvider({
-  regionalEnglish,
+  dateLocale,
   children,
 }: {
-  regionalEnglish: string | null;
+  dateLocale: DateLocale;
   children: ReactNode;
 }) {
-  return (
-    <RegionalEnglishContext value={regionalEnglish}>
-      {children}
-    </RegionalEnglishContext>
-  );
+  return <DateLocaleContext value={dateLocale}>{children}</DateLocaleContext>;
 }
 
-/** The locale that this page writes dates and times in. */
-export function useDateLocale(): string {
-  return resolveDateLocale(useLocale(), use(RegionalEnglishContext));
+/** How this page writes dates and times. */
+export function useDateLocale(): DateLocale {
+  const dateLocale = use(DateLocaleContext);
+  if (!dateLocale) throw new Error("useDateLocale needs a DateLocaleProvider");
+  return dateLocale;
 }
