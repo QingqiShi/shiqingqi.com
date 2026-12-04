@@ -8,6 +8,7 @@ import { readTranscript, type OwnerTraces } from "./audit-transcript.ts";
 import type { ModelPlan } from "./model-plans.ts";
 import type { OperationsLog } from "./operations-log.ts";
 import { seatProcessDir, type TeamFolders } from "./team-folders.ts";
+import { skillPluginDir, TEAM_SKILLS } from "./team-skills.ts";
 import { SERVER, type SeatSessions, type SessionCall } from "./team.ts";
 import type { UsageReport } from "./usage-report.ts";
 import {
@@ -103,6 +104,7 @@ export class AgentSessions implements SeatSessions {
     const { seat, systemPrompt, tools, builtInTools, allowedTools } = call;
     const { folders, owner, plan } = this.#options;
     const model = plan.models[seat.role];
+    const skills = builtInTools.includes("Skill") ? TEAM_SKILLS : [];
     const sessionId = this.#sessions.get(seat.id);
     let startedId: string | undefined;
     const failure = (reason: string) => new SessionFailure(reason, startedId);
@@ -116,7 +118,11 @@ export class AgentSessions implements SeatSessions {
           systemPrompt,
           settingSources: [],
           settings: { disableAllHooks: true },
-          skills: [],
+          plugins:
+            skills.length === 0
+              ? []
+              : [{ type: "local", path: skillPluginDir(folders.agentHome) }],
+          skills: [...skills],
           strictMcpConfig: true,
           tools: [...builtInTools],
           mcpServers: {

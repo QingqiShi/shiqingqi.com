@@ -179,7 +179,6 @@ export function liveSourceProvider({
         ),
       ),
     news: search,
-    searchNews: search,
     earnings: async (symbol) =>
       JSON.stringify(
         await withRetries(() =>
