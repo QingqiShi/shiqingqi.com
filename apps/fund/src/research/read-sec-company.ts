@@ -35,7 +35,7 @@ export async function readSecCompany(
       source: TICKERS_SOURCE,
       key: "company_tickers",
       file: researchFile(["sec"], "company_tickers.json"),
-      refresh: false,
+      policy: "daily",
       fetch: () => sec(TICKERS_URL),
       parse: parseSecTickers,
       what: "the SEC's list of tickers",

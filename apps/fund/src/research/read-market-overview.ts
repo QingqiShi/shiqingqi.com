@@ -39,6 +39,12 @@ const NOTE =
 
 type Quotes = Map<string, Record<string, unknown>>;
 
+/** The part of a quotes answer about `symbol`, in the answer's own shape. */
+function quotesAlone(body: string, symbol: string): string {
+  const quote = parseQuotes(body).get(symbol);
+  return JSON.stringify(quote ? [quote] : []);
+}
+
 export interface MarketOverview {
   source: string;
   fetchedAt: string;
@@ -54,20 +60,18 @@ export interface MarketOverview {
 }
 
 /**
- * The provider's quotes of the S&P 500 companies, from one batched call
- * that `fetchDue` or `refresh` allows and stores as one file, or of
- * `symbols`, each in a file of its own; each with its sector, and only
- * those of `sector` when it is given.
+ * The provider's quotes of the S&P 500 companies, stored as one file, or of
+ * `symbols`, each in a file of its own, from one call to the provider on
+ * every read; each with its sector, and only those of `sector` when it is
+ * given.
  */
 export async function readMarketOverview(
   context: ResearchContext,
   {
-    refresh,
     sector,
     symbols,
     fields,
   }: {
-    refresh: boolean;
     sector?: string;
     symbols?: readonly string[];
     fields?: readonly string[];
@@ -84,8 +88,8 @@ export async function readMarketOverview(
       `There is no sector ${sector ?? ""}. The sectors are: ${SECTOR_FUNDS.map((fund) => fund.sector).join(", ")}.`,
     );
   }
-  const index = symbols ? null : await readIndexMembers(context, { refresh });
-  const indexSectors = await readIndexSectors(context, { refresh });
+  const index = symbols ? null : await readIndexMembers(context);
+  const indexSectors = await readIndexSectors(context);
   const sectorOf = (symbol: string) => indexSectors.sectors.get(symbol) ?? null;
   const members = index?.holdings.members.map((member) => member.symbol) ?? [];
   const wanted = symbols ? [...new Set(symbols)] : members;
@@ -95,6 +99,9 @@ export async function readMarketOverview(
       sectorOf(symbol)?.toLowerCase() === wantedSector,
   );
   const keys = index ? [INDEX_KEY] : wanted;
+  let batch: Promise<string> | undefined;
+  const quotesOf = (batched: readonly string[]) =>
+    (batch ??= provider.quotes(batched));
   const { documents, fetchFailures } = await readDocuments(
     { dir, now },
     {
@@ -105,14 +112,17 @@ export async function readMarketOverview(
           QUOTES_FOLDER,
           `${key === INDEX_KEY ? INDEX_KEY : symbolKey(key)}.json`,
         ),
-      refresh,
-      fetch: (key) => provider.quotes(key === INDEX_KEY ? members : [key]),
+      policy: "always",
+      fetch: async (key) =>
+        key === INDEX_KEY
+          ? quotesOf(members)
+          : quotesAlone(await quotesOf(wanted), key),
       parse: parseQuotes,
       what: (key) =>
         key === INDEX_KEY
           ? "the quotes of the S&P 500 companies"
           : `the quote of ${key}`,
-      retry: () => "ask for quotes with refresh: true",
+      retry: () => "ask for quotes again",
     },
   );
   const read = [...documents.values()];
@@ -146,7 +156,7 @@ export async function readMarketOverview(
     .filter((symbol) => !documentOf(symbol)?.data.has(symbol))
     .map((symbol): [string, string] => [
       symbol,
-      `The snapshot of ${documentOf(symbol)?.fetchedAt ?? "now"} has no quote of ${symbol}: the provider did not give one, or the symbol was added after the fetch. Check the symbol (use the Yahoo form, such as BRK-B), or ask for quotes with refresh: true to fetch it again.`,
+      `The snapshot has no quote of ${symbol}: the provider did not give one. Check the symbol (use the Yahoo form, such as BRK-B), or ask for quotes again.`,
     ]);
   return {
     source: QUOTE_SOURCE,

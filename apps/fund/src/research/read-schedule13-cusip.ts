@@ -41,7 +41,7 @@ export async function readSchedule13Cusip(
 ): Promise<Schedule13Cusip> {
   const { document, fetchFailures } = await readSubmissions(context, {
     company,
-    refresh: false,
+    policy: "daily",
     retry,
   });
   const chosen = document.data.filings
@@ -63,8 +63,7 @@ export async function readSchedule13Cusip(
           filing.accession,
           filing.primaryDocument ?? "",
         ),
-        refresh: false,
-        fetchOnce: true,
+        policy: "once",
         fetch: () => company.sec(url),
         parse: parseSchedule13,
         what: `the ${filing.form} ${filing.accession}`,

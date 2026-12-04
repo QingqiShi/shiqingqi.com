@@ -14,9 +14,8 @@ export interface IndexMembers {
 /** The companies of the S&P 500, as the holdings of the SPDR S&P 500 ETF (SPY). */
 export async function readIndexMembers(
   context: ResearchContext,
-  { refresh }: { refresh: boolean },
 ): Promise<IndexMembers> {
-  const read = await readSpdrHoldings(context, { fund: "spy", refresh });
+  const read = await readSpdrHoldings(context, { fund: "spy" });
   if (read.holdings === null) {
     throw new ResearchError(
       "source_unavailable",
@@ -35,7 +34,7 @@ export async function readIndexMembers(
             read.failed,
             {
               what: "the list of the S&P 500 companies",
-              retry: "ask with refresh: true",
+              retry: "ask for quotes again",
             },
           ),
         }),

@@ -14,12 +14,12 @@ export interface NewsRead {
 
 /**
  * The provider's headlines about each symbol, from one search for each
- * symbol that `fetchDue` or `refresh` allows. Only the stories that the
- * provider relates to the symbol are given.
+ * symbol on every read. Only the stories that the provider relates to the
+ * symbol are given.
  */
 export async function readNews(
   { dir, provider, now }: ResearchContext,
-  { symbols, refresh }: { symbols: readonly string[]; refresh: boolean },
+  { symbols }: { symbols: readonly string[] },
 ): Promise<NewsRead> {
   const { documents, fetchFailures } = await readDocuments(
     { dir, now },
@@ -28,12 +28,11 @@ export async function readNews(
       keys: symbols,
       file: (symbol) =>
         researchFile(["yahoo", "news"], `${symbolKey(symbol)}.json`),
-      refresh,
+      policy: "always",
       fetch: (symbol) => provider.news(symbol),
       parse: parseNews,
       what: (symbol) => `the news of ${symbol}`,
-      retry: (symbol) =>
-        `ask for news with symbols ["${symbol}"] and refresh: true`,
+      retry: (symbol) => `ask for news with symbols ["${symbol}"] again`,
     },
   );
   return {

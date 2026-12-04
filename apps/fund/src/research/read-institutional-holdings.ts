@@ -266,7 +266,7 @@ export async function readInstitutionalHoldings(
       source: "sec_13f_data_sets",
       key: "data-sets",
       file: researchFile(FOLDER, "data-sets.html"),
-      refresh: false,
+      policy: "daily",
       fetch: () => sec(DATA_SETS_URL),
       parse: (body) => parseForm13fDataSets(body, DATA_SETS_URL),
       what: "the SEC's list of Form 13F data sets",

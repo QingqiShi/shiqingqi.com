@@ -69,7 +69,7 @@ function failure(filing: Filing, error: unknown): SourceFailure {
 /**
  * The insider trades of a company from its Form 4 and 4/A filings with
  * `filedOn` in the range, newest first, at most 100. The list comes from the
- * submissions answer, fetched when `fetchDue` or `refresh` allows; each
+ * submissions answer, which every read fetches; each
  * filing's XML never changes, so it is fetched once. A filing whose XML
  * cannot be read is named in `fetchFailures`, and the others still answer.
  */
@@ -79,19 +79,17 @@ export async function readInsiderTrades(
     symbol,
     from,
     before,
-    refresh,
   }: {
     symbol: string;
     from: string;
     before?: string;
-    refresh: boolean;
   },
 ): Promise<InsiderTradesRead> {
   const company = await readSecCompany(context, symbol);
   const { document, fetchFailures } = await readSubmissions(context, {
     company,
-    refresh,
-    retry: `ask for insider_trades with symbols ["${company.ticker}"] and refresh: true`,
+    policy: "always",
+    retry: `ask for insider_trades with symbols ["${company.ticker}"] again`,
   });
   const matching = document.data.filings.filter(
     (filing) =>
@@ -114,8 +112,7 @@ export async function readInsiderTrades(
         source: FORM4_SOURCE,
         key: url,
         file: archiveFile(company.cik, filing.accession, name),
-        refresh: false,
-        fetchOnce: true,
+        policy: "once",
         fetch: async () => {
           try {
             return await company.sec(url);

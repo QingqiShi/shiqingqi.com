@@ -98,13 +98,19 @@ afterEach(() => {
 });
 
 describe("get_data", () => {
-  it("answers a small research dataset inline", async () => {
+  it("answers a small research dataset inline, with the current time and the time of the fetch in New York", async () => {
     const answer = await getData(
       { dataset: "news", symbols: ["aapl"] },
       contextWith({ news: { AAPL: fixture("yahoo-search-news.json") } }),
     );
     expect(answer).toMatchObject({
-      news: { AAPL: { file: "yahoo/news/AAPL.json" } },
+      now: "2026-11-24T17:00:00-05:00",
+      news: {
+        AAPL: {
+          file: "yahoo/news/AAPL.json",
+          fetchedAt: "2026-11-24T17:00:00-05:00",
+        },
+      },
     });
   });
 
@@ -139,7 +145,7 @@ describe("get_data", () => {
       month: "2026-11",
     });
     expect(wrongField.code).toBe("invalid_input");
-    for (const word of ["news", "month", "symbols", "refresh"]) {
+    for (const word of ["news", "month", "symbols"]) {
       expect(wrongField.message).toContain(word);
     }
     const twoCompanies = await refusal({

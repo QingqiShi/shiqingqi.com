@@ -52,7 +52,6 @@ describe("readMarketOverview", () => {
     const context = { dir, provider, now: new Date("2026-11-27T15:00:00Z") };
     const read = (sector?: string) =>
       readMarketOverview(context, {
-        refresh: false,
         sector,
         fields: ["regularMarketPrice"],
       });
@@ -76,5 +75,43 @@ describe("readMarketOverview", () => {
     await expect(read("Tech")).rejects.toMatchObject({
       code: "unknown_sector",
     });
+  });
+
+  it("asks the provider once for all the symbols named, on every read, and not again for the day's list of companies", async () => {
+    const provider = fakeSourceProvider({
+      quotes: JSON.stringify([
+        { symbol: "AAPL", regularMarketPrice: 100 },
+        { symbol: "XOM", regularMarketPrice: 50 },
+      ]),
+      bytes: Object.fromEntries(
+        SECTOR_FUNDS.map(({ fund }) => [
+          spdrHoldingsUrl(fund),
+          holdings(fund, []),
+        ]),
+      ),
+    });
+    const read = (now: string) =>
+      readMarketOverview(
+        { dir, provider, now: new Date(now) },
+        { symbols: ["AAPL", "XOM", "NONE"], fields: ["regularMarketPrice"] },
+      );
+
+    const first = await read("2026-11-27T15:00:00Z");
+    expect(first.stocks).toEqual([
+      { symbol: "AAPL", sector: null, regularMarketPrice: 100 },
+      { symbol: "XOM", sector: null, regularMarketPrice: 50 },
+    ]);
+    expect(Object.keys(first.missing ?? {})).toEqual(["NONE"]);
+
+    expect((await read("2026-11-27T15:01:00Z")).fetchedAt).toBe(
+      "2026-11-27T15:01:00.000Z",
+    );
+    expect(provider.calls.filter(({ kind }) => kind === "quotes")).toEqual([
+      { kind: "quotes", target: "AAPL,XOM,NONE" },
+      { kind: "quotes", target: "AAPL,XOM,NONE" },
+    ]);
+    expect(
+      provider.calls.filter(({ kind }) => kind === "getBytes"),
+    ).toHaveLength(SECTOR_FUNDS.length);
   });
 });

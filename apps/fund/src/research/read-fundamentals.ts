@@ -39,7 +39,7 @@ export async function readFundamentals(
       keys: symbols,
       file: (symbol) =>
         researchFile(["yahoo", "fundamentals"], `${symbolKey(symbol)}.json`),
-      refresh,
+      policy: refresh ? "always" : "daily",
       fetch: (symbol) => provider.fundamentals(symbol, now),
       parse: parseFundamentals,
       what: (symbol) => `the earnings statements of ${symbol}`,

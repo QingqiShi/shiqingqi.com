@@ -15,10 +15,10 @@ export interface ReleasesRead {
   fetchFailures?: SourceFailure[];
 }
 
-/** The items of one feed of releases, fetched when `fetchDue` or `refresh` allows. */
+/** The items of one feed of releases, fetched on every read. */
 export async function readReleases(
   { dir, provider, now }: ResearchContext,
-  { source, refresh }: { source: ReleaseFeed; refresh: boolean },
+  { source }: { source: ReleaseFeed },
 ): Promise<ReleasesRead> {
   const url = RELEASE_FEEDS[source];
   const { document, fetchFailures } = await readDocument(
@@ -27,11 +27,11 @@ export async function readReleases(
       source,
       key: source,
       file: researchFile(["releases"], `${source}.xml`),
-      refresh,
+      policy: "always",
       fetch: () => provider.get(url),
       parse: parseRss,
       what: `the ${source} feed`,
-      retry: `ask for releases with source "${source}" and refresh: true`,
+      retry: `ask for releases with source "${source}" again`,
     },
   );
   return {

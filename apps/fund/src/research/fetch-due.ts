@@ -8,10 +8,12 @@ export function newYorkDay(instant: Date): string {
 }
 
 /**
- * The one rule for a document that changes, such as the news of a stock:
- * it is fetched again when nothing was fetched since the start of the
- * current day in New York. A seat that needs it sooner, such as after a
- * report that came out an hour ago, asks with `refresh`.
+ * The rule for a document that changes at most about once a day, such as a
+ * company's statements: it is fetched again when nothing was fetched since
+ * the start of the current day in New York. A seat that needs it sooner,
+ * such as after a report that came out an hour ago, asks with `refresh`.
+ * A document that can change at any moment, such as a quote, is not under
+ * this rule: every read fetches it.
  */
 export function fetchDue(lastFetchedAt: Date | null, now: Date): boolean {
   return lastFetchedAt === null || newYorkDay(lastFetchedAt) < newYorkDay(now);

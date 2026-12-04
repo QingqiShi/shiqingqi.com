@@ -138,7 +138,7 @@ function getDataTool(
           await getData(input, {
             dir: folders.research,
             provider: research,
-            now: new Date(),
+            now: platform.now(),
             platform,
             seatId: seat.id,
           }),

@@ -143,7 +143,7 @@ export async function readFinancialFacts(
     source: FACTS_SOURCE,
     key: company.cik10,
     file: researchFile(["sec", "companyfacts"], `CIK${company.cik10}.json`),
-    refresh,
+    policy: refresh ? "always" : "daily",
     fetch: () => company.sec(url),
     parse: parseCompanyFacts,
     what: `the financial facts of ${company.ticker}`,

@@ -15,6 +15,7 @@ import {
   DATA_SET_NAMES,
   type DataSetName,
 } from "./data-sets.ts";
+import { newYorkInstant } from "./new-york-instant.ts";
 
 /** An answer larger than this, in UTF-8 bytes of its JSON, is saved as a file. */
 const MAX_INLINE_BYTES = 20_000;
@@ -33,7 +34,8 @@ export const GET_DATA_DESCRIPTION = [
     const { about, takes, source } = DATA_SETS[name];
     return `- ${name}: ${[about, takes, source].filter((part) => part !== undefined).join(" ")}`;
   }),
-  "Most results are cached for the day; pass refresh: true to fetch again.",
+  "A dataset that takes refresh answers from stored data, most of it fetched once a day; pass refresh: true to fetch it again.",
+  "In a result, now is the current time and fetchedAt is when that data was fetched, both in New York time.",
   "A large result is saved as a file in the research folder and the result gives its path; read it with bash.",
 ].join("\n");
 
@@ -53,6 +55,17 @@ function sortedJson(value: Record<string, unknown>): string {
   );
 }
 
+/** The JSON of `answer` with each `fetchedAt` in New York time. */
+function answerJson(answer: unknown): string {
+  return JSON.stringify(answer ?? null, (key, value: unknown) =>
+    key === "fetchedAt" && typeof value === "string"
+      ? newYorkInstant(new Date(value))
+      : value,
+  );
+}
+
+const answerSchema = z.record(z.string(), z.unknown());
+
 /**
  * Saves a large answer under `answers/` in the research folder, and gives
  * where it is with a short view of it in its place.
@@ -60,7 +73,7 @@ function sortedJson(value: Record<string, unknown>): string {
 async function saveAnswer(
   name: DataSetName,
   input: DataInput,
-  answer: unknown,
+  answer: Record<string, unknown>,
   { dir, now }: DataContext,
 ) {
   const hash = createHash("sha256")
@@ -70,17 +83,12 @@ async function saveAnswer(
   const file = researchFile([ANSWERS_FOLDER], `${name}-${hash}.json`);
   const body = JSON.stringify(answer, null, 2);
   await writeAtomically(absolutePath(dir, file), body, now);
-  const keys =
-    answer !== null && typeof answer === "object" && !Array.isArray(answer)
-      ? Object.fromEntries(
-          Object.entries(answer).map(([key, value]) => [
-            key,
-            Buffer.byteLength(
-              JSON.stringify(value === undefined ? null : value),
-            ),
-          ]),
-        )
-      : {};
+  const keys = Object.fromEntries(
+    Object.entries(answer).map(([key, value]) => [
+      key,
+      Buffer.byteLength(JSON.stringify(value)),
+    ]),
+  );
   return {
     file,
     bytes: Buffer.byteLength(body),
@@ -133,10 +141,14 @@ export async function getData(
   }
   const input: DataInput = typed.data;
   try {
-    const answer = await dataset.run(input, context);
-    const json = JSON.stringify(answer ?? null);
-    if (Buffer.byteLength(json) <= MAX_INLINE_BYTES) return answer;
-    return await saveAnswer(name, input, answer, context);
+    const json = answerJson(await dataset.run(input, context));
+    const answer = answerSchema.parse(JSON.parse(json));
+    return {
+      now: newYorkInstant(context.now),
+      ...(Buffer.byteLength(json) <= MAX_INLINE_BYTES
+        ? answer
+        : await saveAnswer(name, input, answer, context)),
+    };
   } catch (error) {
     if (error instanceof DataInputError) {
       throw refuse(name, `The input is not valid: ${error.issues}.`);

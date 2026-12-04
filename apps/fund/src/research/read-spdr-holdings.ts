@@ -46,13 +46,13 @@ async function stored(
  */
 export async function readSpdrHoldings(
   { dir, provider, now }: ResearchContext,
-  { fund, refresh }: { fund: string; refresh: boolean },
+  { fund }: { fund: string },
 ): Promise<StoredHoldings> {
   const file = `ssga/${fund}-holdings.xlsx`;
   const absolute = absolutePath(dir, file);
   let copy = await inFolder(dir, () => stored(absolute));
   let failed: string | null = null;
-  if (refresh || fetchDue(copy?.fetchedAt ?? null, now)) {
+  if (fetchDue(copy?.fetchedAt ?? null, now)) {
     try {
       const bytes = await provider.getBytes(spdrHoldingsUrl(fund));
       parseSpdrHoldings(bytes);
