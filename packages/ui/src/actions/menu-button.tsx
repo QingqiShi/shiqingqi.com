@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { RemoveScroll } from "react-remove-scroll";
 import { clamp } from "../clamp.ts";
 import { color } from "../color.stylex.ts";
-import { OptionalEffectCarrier } from "../effect-layer/effect-carrier.tsx";
+import { EffectCarrier } from "../effect-layer/effect-carrier.tsx";
 import { useEffectCover } from "../effect-layer/use-effect-cover.ts";
 import { useEffectSticky } from "../effect-layer/use-effect-sticky.ts";
 import { useScrollRegion } from "../effect-layer/use-scroll-region.ts";
@@ -19,16 +19,28 @@ import {
 } from "../primitives/motion.stylex.ts";
 import { pageGutter } from "../primitives/page-column.stylex.ts";
 import { typeRole } from "../primitives/type.stylex.ts";
+import { headerControlsTokens } from "../shells/header-controls.stylex.ts";
+import { tabViewTokens } from "../shells/tab-view.stylex.ts";
 import { FixedContainerContent } from "../surfaces/fixed-container-content.tsx";
 import { observeViewport } from "../surfaces/observe-viewport.ts";
 import { popoverSurface } from "../surfaces/popover-surface.stylex.ts";
 import { ProgressiveBlur } from "../surfaces/progressive-blur.tsx";
-import { border, controlSize, layer } from "../tokens.stylex.ts";
+import {
+  border,
+  controlSize,
+  layer,
+  safeArea,
+  space,
+} from "../tokens.stylex.ts";
 import { Button, type ButtonFormProps } from "./button.tsx";
 import { MenuPopupRoleContext } from "./menu-popup-role-context.ts";
+import {
+  cornerOpensUpward,
+  sheetOpensUpward,
+  useMenuCap,
+} from "./use-menu-cap.ts";
 import { useMenuEscape } from "./use-menu-escape.ts";
 import { useRovingFocus } from "./use-roving-focus.ts";
-import { useSheetCap } from "./use-sheet-cap.ts";
 import { useSurfaceMorph } from "./use-surface-morph.ts";
 
 // Long reach, modest radius: the ramp is gradual, so the blur reads as the
@@ -63,8 +75,11 @@ interface MenuButtonBaseProps {
    * the menu back across the trigger, since one that overhangs the viewport
    * edge stays in the page's scrollable area even while the menu is closed.
    * A menu that opens across a screen edge moves back in, one gutter from it.
+   * A corner menu with too little room above or below its trigger grows the
+   * other way when there is more room there, and a menu taller than the room
+   * scrolls inside itself.
    *
-   * @zh 菜单从触发元素的哪个逻辑角展开，或使用 `"sheet"` 横跨触发按钮所在的工具栏。请选择朝触发按钮方向展开的角——若某个角会让菜单探出视口边缘，菜单即便处于关闭状态，也会一直占据页面的可滚动区域。展开时越过屏幕边缘的菜单会移回屏幕内，离边缘一个边距。
+   * @zh 菜单从触发元素的哪个逻辑角展开，或使用 `"sheet"` 横跨触发按钮所在的工具栏。请选择朝触发按钮方向展开的角——若某个角会让菜单探出视口边缘，菜单即便处于关闭状态，也会一直占据页面的可滚动区域。展开时越过屏幕边缘的菜单会移回屏幕内，离边缘一个边距。从角展开的菜单若在触发按钮上方或下方放不下，而另一侧空间更大，就改向另一侧展开；比可用空间还高的菜单在自身内部滚动。
    */
   position?: "topRight" | "topLeft" | "bottomLeft" | "bottomRight" | "sheet";
   /**
@@ -117,20 +132,6 @@ type MenuButtonStateProps =
 
 type MenuButtonProps = MenuButtonBaseProps & MenuButtonStateProps;
 
-/** The least share of the viewport a Sheet needs under its bar to open down. */
-const SHEET_ROOM_BELOW = 1 / 3;
-
-/**
- * A Sheet spans its bar and grows into the room beside it, so it opens away
- * from the nearer viewport edge: down from a bar at the top, up from a bar at
- * the foot. The share above is generous on purpose — a bar in mid-page has
- * room either way, and it keeps opening down.
- */
-function opensUpwardFrom(trigger: HTMLElement) {
-  const roomBelow = window.innerHeight - trigger.getBoundingClientRect().top;
-  return roomBelow < window.innerHeight * SHEET_ROOM_BELOW;
-}
-
 /**
  * How far a corner menu moves sideways so that, open, it stays one page gutter
  * from both screen edges. The menu is measured from where it would sit without
@@ -171,7 +172,11 @@ export function MenuButton({
     setInternalMenuShown(next);
     onOpenChange?.(next);
   };
-  const [opensUpward, setOpensUpward] = useState(false);
+  const isSheet = position === "sheet";
+  const side =
+    position === "topLeft" || position === "bottomLeft" ? "Left" : "Right";
+  const growsUp = position === "bottomLeft" || position === "bottomRight";
+  const [opensUpward, setOpensUpward] = useState(growsUp);
   const [inlineShift, setInlineShift] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -179,20 +184,15 @@ export function MenuButton({
   const frameRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const coverRef = useEffectCover();
-  const isSheet = position === "sheet";
   const region = useScrollRegion();
-  const { scroller: sheetScroller, content: sheetContent } = region;
-  const popupRefs = mergeRefs(
-    popupRef,
-    coverRef,
-    isSheet ? sheetScroller : undefined,
-  );
+  const { scroller, content } = region;
+  const popupRefs = mergeRefs(popupRef, coverRef, scroller);
 
   const targetId = useId();
   const popupId = `${targetId}-popup`;
 
-  useSheetCap({ frameRef, popupRef, isSheet, isMenuShown, opensUpward });
-  // After the sheet cap, so that the morph measures the capped size.
+  useMenuCap({ menuRef, frameRef, popupRef, isMenuShown, opensUpward });
+  // After the cap, so that the morph measures the capped size.
   useSurfaceMorph({ frameRef, surfaceRef, targetId, isMenuShown });
 
   const onMenuKeyDown = useRovingFocus({
@@ -310,10 +310,22 @@ export function MenuButton({
           aria-controls={popupId}
           onClick={(event) => {
             buttonProps.onClick?.(event);
+            const menu = menuRef.current;
+            const frame = frameRef.current;
+            const popup = popupRef.current;
             if (isSheet) {
-              setOpensUpward(opensUpwardFrom(event.currentTarget));
-            } else if (menuRef.current) {
-              setInlineShift(inlineShiftIntoView(menuRef.current));
+              setOpensUpward(sheetOpensUpward(event.currentTarget));
+            } else if (menu && frame && popup) {
+              setInlineShift(inlineShiftIntoView(menu));
+              setOpensUpward(
+                cornerOpensUpward({
+                  trigger: event.currentTarget,
+                  menu,
+                  frame,
+                  popup,
+                  growsUp,
+                }),
+              );
             }
             setIsMenuShown(true);
           }}
@@ -328,8 +340,8 @@ export function MenuButton({
         ref={menuRef}
         css={[
           styles.menuContainer,
-          styles[position],
-          isSheet && opensUpward && styles.sheetAbove,
+          isSheet && [styles.sheet, opensUpward && styles.sheetAbove],
+          !isSheet && styles[`${opensUpward ? "bottom" : "top"}${side}`],
           inlineShift !== 0 && dynamicStyles.inlineShift(inlineShift),
         ]}
         inert={!isMenuShown}
@@ -376,24 +388,18 @@ export function MenuButton({
                   popoverSurface.inner,
                   styles.content,
                   isMenuShown && styles.contentShown,
-                  isSheet && styles.sheetScroller,
                 ]}
               >
-                <div
-                  ref={isSheet ? sheetContent : undefined}
-                  css={styles.menuBody}
-                >
-                  <OptionalEffectCarrier value={isSheet ? region : null}>
+                <div ref={content} css={styles.menuBody}>
+                  <EffectCarrier value={region}>
                     {/* Hidden: aria-labelledby already names the popup, and
                           a bare node here would be invalid inside
                           role="menu". */}
-                    {children && (
-                      <MenuTitle isSheet={isSheet}>{children}</MenuTitle>
-                    )}
+                    {children && <MenuTitle>{children}</MenuTitle>}
                     <MenuPopupRoleContext value={popupRole}>
                       {menuContent}
                     </MenuPopupRoleContext>
-                  </OptionalEffectCarrier>
+                  </EffectCarrier>
                 </div>
               </div>
             </RemoveScroll>
@@ -405,32 +411,24 @@ export function MenuButton({
 }
 
 /**
- * The title is in the carrier of the sheet, so in a sheet it sticks to the
- * sheet and not to the page.
+ * The title is in the carrier of the popup, so in a menu that scrolls it
+ * sticks to the menu and not to the page.
  */
-function MenuTitle({
-  isSheet,
-  children,
-}: {
-  isSheet: boolean;
-  children: ReactNode;
-}) {
+function MenuTitle({ children }: { children: ReactNode }) {
   const sticky = useEffectSticky();
   const { ref, css } = sticky;
   return (
     <div
-      ref={isSheet ? ref : undefined}
+      ref={ref}
       css={[
         typeRole.controlCaption,
         styles.menuTitle,
-        isSheet && styles.stickyMenuTitle,
-        isSheet && css,
+        styles.stickyMenuTitle,
+        css,
       ]}
       aria-hidden
     >
-      <OptionalEffectCarrier value={isSheet ? sticky : null}>
-        {children}
-      </OptionalEffectCarrier>
+      <EffectCarrier value={sticky}>{children}</EffectCarrier>
     </div>
   );
 }
@@ -441,20 +439,26 @@ const styles = stylex.create({
     display: "inline-block",
   },
   // `raised`, not `overlay`: the menu belongs to the page, so it lifts over the
-  // content around it but still scrolls away under a fixed header.
+  // content around it but stays under the chrome. A page can isolate itself, so
+  // no plane could lift it over a shell's chrome anyway: an open menu keeps
+  // clear of it instead.
   menuContainer: {
     position: "absolute",
     zIndex: layer.raised,
-    // Not to scroll by: the page gutter resolves here to pixels, safe area
-    // included, for `inlineShiftIntoView` to read. The gutter tokens hold the
-    // left and the right safe-area insets, so they go on the physical sides.
+    // Not to scroll by: the page gutter and the room the chrome leaves at the
+    // top and the bottom of the screen resolve here to pixels, safe area
+    // included, for `inlineShiftIntoView` and `useMenuCap` to read. The gutter
+    // tokens hold the left and the right safe-area insets, so they go on the
+    // physical sides.
     scrollMarginLeft: pageGutter.inlineStart,
     scrollMarginRight: pageGutter.inlineEnd,
+    scrollMarginTop: `calc(${space._3} + max(${headerControlsTokens.clearance}, ${safeArea.blockStart}))`,
+    scrollMarginBottom: `calc(${space._3} + max(${tabViewTokens.barClearance}, env(safe-area-inset-bottom)))`,
   },
   hidden: {
     pointerEvents: "none",
   },
-  // This box is what the morph, the sheet cap, and the blur all measure.
+  // This box is what the morph, the cap, and the blur all measure.
   frame: {
     position: "relative",
   },
@@ -474,12 +478,15 @@ const styles = stylex.create({
   },
   // Sits at its final size from the start and only fades, so the type never
   // scales. The margin puts it inside the surface's hairline, so a sticky title
-  // painting its own background never covers the edge.
+  // painting its own background never covers the edge. A menu can outgrow the
+  // room on the side it opens into, so it scrolls itself; `contain` keeps a
+  // flick that reaches the end from scrolling the page behind.
   content: {
     position: "relative",
     margin: border.size_1,
     overflowX: "hidden",
-    overflowY: "hidden",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
     opacity: 0,
     filter: {
       default: "blur(5px)",
@@ -554,12 +561,6 @@ const styles = stylex.create({
     insetBlockStart: "auto",
     insetBlockEnd: 0,
   },
-  // A sheet can outgrow the room under its bar, so it scrolls itself. `contain`
-  // keeps a flick that reaches the end from scrolling the page behind.
-  sheetScroller: {
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-  },
   // z-index required: `Button`'s resting `transform`/`filter` makes every
   // button its own stacking context, which would otherwise paint over this
   // heading while scrolling past. This is the plane of the stuck title. The
@@ -570,7 +571,7 @@ const styles = stylex.create({
     backgroundColor: color.popover,
     zIndex: layer.raised,
   },
-  // A sheet is a Scroll region of the effect layer, and this box holds its
+  // A menu is a Scroll region of the effect layer, and this box holds its
   // <canvas> elements. The stuck title rises over them.
   menuBody: {
     position: "relative",
