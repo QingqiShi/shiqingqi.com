@@ -11,9 +11,9 @@ import { ScrollMask } from "../../surfaces/scroll-mask.tsx";
 import { space } from "../../tokens.stylex.ts";
 import type { StyleProp } from "../../types.ts";
 import { STACK_ROOT_KEY } from "../create-page-scroll.ts";
+import { cornerStyles } from "./column-corner.stylex.ts";
 import {
   columnStyles,
-  cornerStyles,
   pageScrollStyles,
   stackedPageScrollStyles,
 } from "./column.stylex.ts";

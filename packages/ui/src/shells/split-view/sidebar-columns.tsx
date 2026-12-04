@@ -8,7 +8,8 @@ import {
 import { VIEWPORT_BOTTOM_CARRIER } from "../../effect-layer/resolve-carrier.ts";
 import { pageColumn } from "../../primitives/page-column.stylex.ts";
 import type { TabViewSidebarNav } from "../use-tab-view-sidebar-nav.ts";
-import { contentStyles, cornerStyles, stackStyles } from "./column.stylex.ts";
+import { cornerStyles } from "./column-corner.stylex.ts";
+import { contentStyles, stackStyles } from "./column.stylex.ts";
 import { Column, type ColumnPageScroll } from "./column.tsx";
 import { sidebarStyles } from "./sidebar.stylex.ts";
 import type { NavigationSplitViewSidebar } from "./types.ts";

@@ -11,12 +11,8 @@ import {
 } from "react";
 import type { LeavingCopy } from "../leaving-copy-taker.tsx";
 import { BackLink } from "./back-link.tsx";
-import {
-  columnStyles,
-  contentStyles,
-  cornerStyles,
-  stackStyles,
-} from "./column.stylex.ts";
+import { cornerStyles } from "./column-corner.stylex.ts";
+import { columnStyles, contentStyles, stackStyles } from "./column.stylex.ts";
 import { Column, type ColumnPage, type ColumnPageScroll } from "./column.tsx";
 import { sidebarStyles } from "./sidebar.stylex.ts";
 import { StackedOnly } from "./stacked-only.tsx";
