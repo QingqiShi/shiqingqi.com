@@ -38,7 +38,7 @@ const WHOLE = 220;
 /** About the mean height of a row, for the rows that have not been drawn. */
 const DEFAULT_ROW_HEIGHT = 108;
 const BUBBLES = new Set(["said", "message", "report", "statement", "reply"]);
-const BESIDE = "@container (width >= 44rem)";
+const BESIDE = "@container (width >= 46rem)";
 const NO_TEXT = new Set<string>(Object.values(EMPTY_BODY));
 
 const pop = stylex.keyframes({
@@ -50,10 +50,7 @@ const styles = stylex.create({
     position: "relative",
     minInlineSize: 0,
     overflow: "hidden",
-    blockSize: {
-      default: "clamp(11rem, calc(100dvh - 30rem), 44rem)",
-      [BESIDE]: "auto",
-    },
+    minBlockSize: { default: "11rem", [BESIDE]: 0 },
   },
   log: {
     position: "absolute",

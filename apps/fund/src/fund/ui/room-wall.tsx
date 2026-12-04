@@ -206,3 +206,104 @@ export function RoomWall({
     </g>
   );
 }
+
+/** How far past its drawing a backdrop runs, in room units: past any screen at the room's smallest scale. */
+const REACH = 4000;
+
+/**
+ * The wall and the floor of `RoomWall` without what stands on them, run on
+ * past the room's drawing on every side in the same tiling, so that a stage
+ * larger than the drawing shows one room. It is drawn in the units of the
+ * room, in an SVG over the same box, and overflows it.
+ */
+export function RoomBackdrop({
+  kind,
+  height,
+}: {
+  kind: "office" | "meeting";
+  height: number;
+}) {
+  const office = kind === "office";
+  const id = useId();
+  const stripeId = `${id}-stripe`;
+  const floorId = `${id}-floor`;
+  return (
+    <g aria-hidden css={styles.crisp}>
+      <defs>
+        <pattern
+          id={stripeId}
+          patternUnits="userSpaceOnUse"
+          width={24}
+          height={FLOOR_Y}
+        >
+          <rect
+            width={24}
+            height={FLOOR_Y}
+            css={office ? roomPaint.wall : roomPaint.meetingWall}
+          />
+          <rect
+            width={12}
+            height={FLOOR_Y}
+            css={office ? roomPaint.wallStripe : roomPaint.meetingStripe}
+          />
+        </pattern>
+        <pattern
+          id={floorId}
+          patternUnits="userSpaceOnUse"
+          y={FLOOR_Y}
+          width={office ? 60 : 30}
+          height={28}
+        >
+          {office ? (
+            <>
+              <rect width={60} height={28} css={roomPaint.floor} />
+              <rect width={2} height={12} css={roomPaint.plank} />
+              <rect y={12} width={60} height={2} css={roomPaint.plank} />
+              <rect x={30} y={14} width={2} height={12} css={roomPaint.plank} />
+              <rect y={26} width={60} height={2} css={roomPaint.plank} />
+            </>
+          ) : (
+            <>
+              <rect width={30} height={28} css={roomPaint.carpet} />
+              <rect
+                x={6}
+                y={6}
+                width={4}
+                height={4}
+                css={roomPaint.carpetDot}
+              />
+              <rect
+                x={21}
+                y={20}
+                width={4}
+                height={4}
+                css={roomPaint.carpetDot}
+              />
+            </>
+          )}
+        </pattern>
+      </defs>
+      <rect
+        x={-REACH}
+        y={-REACH}
+        width={ROOM_WIDTH + 2 * REACH}
+        height={REACH + FLOOR_Y}
+        fill={`url(#${stripeId})`}
+      />
+      <rect
+        x={-REACH}
+        y={FLOOR_Y - 6}
+        width={ROOM_WIDTH + 2 * REACH}
+        height={6}
+        css={office ? roomPaint.trim : roomPaint.meetingTrim}
+      />
+      <rect
+        x={-REACH}
+        y={FLOOR_Y}
+        width={ROOM_WIDTH + 2 * REACH}
+        height={height - FLOOR_Y + REACH}
+        fill={`url(#${floorId})`}
+      />
+    </g>
+  );
+}

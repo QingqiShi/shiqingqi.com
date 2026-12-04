@@ -4,7 +4,8 @@ import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { useReducedMotion } from "@tuja/ui/motion/use-reduced-motion";
 import { motionConstants } from "@tuja/ui/primitives/motion.stylex";
-import { useEffect, useState } from "react";
+import { space } from "@tuja/ui/tokens.stylex";
+import { useEffect, useState, type ReactNode } from "react";
 import type { RoomState } from "../record/room-of.ts";
 import type { RoomSeat } from "../views/load-live-record.ts";
 import type { RecordLine } from "../views/load-meeting.ts";
@@ -14,11 +15,10 @@ import { MessageFlight, type Point } from "./message-flight.tsx";
 import { officeLayout, OfficeScene } from "./office-scene.tsx";
 import type { Box } from "./over-box.ts";
 import { isLetter, roomMembers, type RoomMember } from "./room-members.ts";
-import { ROOM_WIDTH } from "./room-wall.tsx";
+import { ROOM_WIDTH, RoomBackdrop } from "./room-wall.tsx";
 import { useSeatLabel } from "./use-seat-label.ts";
 import { useToolLabel } from "./use-tool-label.ts";
 
-const BESIDE = "@container (width >= 44rem)";
 const FADE_MS = 320;
 const noFlights = () => null;
 
@@ -28,16 +28,27 @@ const fadeIn = stylex.keyframes({
 });
 
 const styles = stylex.create({
+  frame: { position: "relative" },
+  // In a container of size, the room also fits its height.
+  fit: (inlineSize: string) => ({ inlineSize, marginInline: "auto" }),
+  backdrop: {
+    position: "absolute",
+    inset: 0,
+    inlineSize: "100%",
+    blockSize: "100%",
+    overflow: "visible",
+    pointerEvents: "none",
+  },
+  over: {
+    position: "absolute",
+    insetBlockStart: space._2,
+    insetInlineStart: space._2,
+  },
   room: {
     position: "relative",
     isolation: "isolate",
     overflow: "hidden",
     inlineSize: "100%",
-    maxInlineSize: {
-      default: "min(30rem, 42dvh)",
-      [BESIDE]: "30rem",
-    },
-    marginInline: "auto",
   },
   shape: (width: number, height: number) => ({
     aspectRatio: `${String(width)} / ${String(height)}`,
@@ -87,6 +98,9 @@ export function SessionRoom({
   now,
   working,
   atMost,
+  over,
+  bleed = false,
+  fit = false,
 }: {
   /** The team now, oldest first. */
   seats: readonly RoomSeat[];
@@ -99,6 +113,12 @@ export function SessionRoom({
   working: ReadonlyMap<string, string | null> | null;
   /** The largest team the session reaches, whose height the room keeps from the start. */
   atMost?: number;
+  /** What stands over the top-start corner of the room, such as whether it is live. */
+  over?: ReactNode;
+  /** Whether the wall and the floor run on past the drawing, for a stage that shows more of the room. */
+  bleed?: boolean;
+  /** Whether the room also fits the height of its container, which must then be a container of size. */
+  fit?: boolean;
 }) {
   const reducedMotion = useReducedMotion();
   const seatLabel = useSeatLabel();
@@ -193,9 +213,10 @@ export function SessionRoom({
           );
         });
   };
-  const layers = shown.leaving === null ? [scene] : [shown.leaving, scene];
+  const layers: ("meeting" | "office")[] =
+    shown.leaving === null ? [scene] : [shown.leaving, scene];
 
-  return (
+  const drawing = (
     <div
       role="img"
       aria-label={label}
@@ -228,6 +249,36 @@ export function SessionRoom({
           )}
         </div>
       ))}
+    </div>
+  );
+
+  return (
+    <div
+      css={[
+        styles.frame,
+        fit &&
+          styles.fit(
+            `min(100%, calc(100cqb * ${String(ROOM_WIDTH / height)}))`,
+          ),
+      ]}
+    >
+      {bleed
+        ? layers.map((layer) => (
+            <svg
+              key={layer}
+              aria-hidden
+              viewBox={`0 0 ${String(ROOM_WIDTH)} ${String(height)}`}
+              css={[
+                styles.backdrop,
+                layer === scene && shown.leaving !== null && styles.fadeIn,
+              ]}
+            >
+              <RoomBackdrop kind={layer} height={height} />
+            </svg>
+          ))
+        : null}
+      {drawing}
+      {over == null ? null : <div css={styles.over}>{over}</div>}
     </div>
   );
 }

@@ -9,7 +9,8 @@ export const tabViewTokens = stylex.defineVars({
   /**
    * The strip from the bottom of the screen to the top of the floating tab
    * bar, safe area included, below 34rem, and 0 from 34rem, where the
-   * rail holds the destinations. Inside a `TabView`, it follows the width of
+   * rail holds the destinations, and while a screen hides the bar (the
+   * `hidesTabBar` of `NavigationStack`). Inside a `TabView`, it follows the width of
    * the view, not of the screen. `TabView` does not pad its content by it:
    * each layout in it keeps its content, floating actions and sticky
    * footers above it. `NavigationSplitView` does so for its columns.
@@ -27,6 +28,19 @@ export const tabViewTokens = stylex.defineVars({
    * so that it stays as wide from one screen to the next.
    */
   sidebarInlineSize: "17.5rem",
+});
+
+/**
+ * Marks a screen that hides the floating tab bar while it shows, such as a
+ * `NavigationStack` with `hidesTabBar`.
+ *
+ * @internal
+ */
+export const tabBarHiddenMarker = stylex.defineMarker();
+
+/** @internal */
+export const tabBarShown = stylex.defineVars({
+  display: "block",
 });
 
 /**
