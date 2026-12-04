@@ -20,6 +20,7 @@ import type {
   ReportItemView,
   ReportView as Report,
 } from "../report/read-report.ts";
+import type { DateLocale } from "../shell/write-date.ts";
 import { AgendaList } from "./agenda-list.tsx";
 import { DayHead } from "./day-head.tsx";
 import { formatDay } from "./format-day.ts";
@@ -238,8 +239,8 @@ export function ReportView({
   /** Every open to-do of the user, of any report, when the page loaded. */
   openTodos: number;
   locale: SupportedLocale;
-  /** The locale the page writes dates in. */
-  dateLocale: string;
+  /** How the page writes dates. */
+  dateLocale: DateLocale;
   headingLevel: 1 | 2;
   /** Whether the report shows the way to the list of reports, where the list does not show beside it. */
   pastLink?: boolean;

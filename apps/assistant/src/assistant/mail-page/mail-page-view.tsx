@@ -25,6 +25,7 @@ import { ReconnectLink } from "#src/assistant/mailboxes/reconnect-link.tsx";
 import { Folder } from "#src/assistant/shell/folder.tsx";
 import { keepTogether } from "#src/assistant/shell/keep-together.ts";
 import { Anchor } from "#src/links/anchor.tsx";
+import type { DateLocale } from "../shell/write-date.ts";
 import { MailSplitView } from "./mail-split-view.tsx";
 
 function addressText({ name, address }: MailAddress) {
@@ -366,11 +367,11 @@ export function MailPageView({
   result: MailViewResult;
   /** The mail in the owner's mail app or webmail. */
   openHref: string | null;
-  /** The locale the page writes dates in. */
-  dateLocale: string;
+  /** How the page writes dates. */
+  dateLocale: DateLocale;
   timeZone: string;
 }) {
-  const formatter = new Intl.DateTimeFormat(dateLocale, {
+  const formatter = new Intl.DateTimeFormat(dateLocale.tag, {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone,

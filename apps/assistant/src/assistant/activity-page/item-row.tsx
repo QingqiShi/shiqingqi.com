@@ -36,6 +36,7 @@ import type { TodoPlainField } from "../agent/todos/todo-action-detail.ts";
 import { fillTemplate } from "../shell/fill-template.tsx";
 import { keepHyphenated } from "../shell/keep-hyphenated.tsx";
 import { Quoted } from "../shell/quoted.tsx";
+import type { DateLocale } from "../shell/write-date.ts";
 import { formatEventStart, ItemSentence } from "./item-sentence.tsx";
 import {
   UndoButton,
@@ -58,7 +59,7 @@ function TodoChangeLine({
   dateLocale,
 }: {
   change: TodoFieldChange;
-  dateLocale: string;
+  dateLocale: DateLocale;
 }) {
   const none = t({ en: "none", zh: "无" });
   const date = (value: string | null) =>
@@ -198,7 +199,7 @@ export function ItemRow({
   dateLocale,
 }: {
   item: ActivityItem;
-  dateLocale: string;
+  dateLocale: DateLocale;
 }) {
   const pending = actionIdsOf(item);
   const undone = pending.length === 0;

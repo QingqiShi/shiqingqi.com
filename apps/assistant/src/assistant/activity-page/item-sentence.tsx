@@ -4,17 +4,18 @@ import { fillTemplate } from "../shell/fill-template.tsx";
 import { Folder } from "../shell/folder.tsx";
 import { keepTogether } from "../shell/keep-together.ts";
 import { Quoted } from "../shell/quoted.tsx";
+import type { DateLocale } from "../shell/write-date.ts";
 
 /** A start as the tools write it, `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm`, at the event's place. */
 export function formatEventStart(
   local: string,
-  dateLocale: string,
+  dateLocale: DateLocale,
   { withDay = true } = {},
 ) {
   const allDay = local.length === 10;
   const date = new Date(allDay ? `${local}T12:00:00Z` : `${local}:00Z`);
   return keepTogether(
-    new Intl.DateTimeFormat(dateLocale, {
+    new Intl.DateTimeFormat(dateLocale.tag, {
       timeZone: "UTC",
       ...(withDay ? { weekday: "short", day: "numeric", month: "short" } : {}),
       ...(allDay
@@ -150,7 +151,7 @@ function EventSentence({
   dateLocale,
 }: {
   item: Extract<ActivityItem, { type: "event" }>;
-  dateLocale: string;
+  dateLocale: DateLocale;
 }) {
   const sameDay =
     item.start !== null &&
@@ -230,7 +231,7 @@ function TodoSentence({
   dateLocale,
 }: {
   item: Extract<ActivityItem, { type: "todo" }>;
-  dateLocale: string;
+  dateLocale: DateLocale;
 }) {
   const parts = {
     title: <Quoted text={item.title} lift={false} />,
@@ -282,7 +283,7 @@ export function ItemSentence({
   dateLocale,
 }: {
   item: ActivityItem;
-  dateLocale: string;
+  dateLocale: DateLocale;
 }) {
   return item.type === "mail" ? (
     <MailSentence item={item} />

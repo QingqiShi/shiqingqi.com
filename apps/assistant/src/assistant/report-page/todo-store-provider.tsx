@@ -14,6 +14,7 @@ import type { WaitingChange } from "../report/change-waiting.ts";
 import type { ChecklistItem } from "../report/own-todo.ts";
 import type { OwnerTodoChange } from "../report/owner-todos.ts";
 import { useDateLocale } from "../shell/date-locale-provider.tsx";
+import type { DateLocale } from "../shell/write-date.ts";
 import type { TodoRows } from "./patch-row.ts";
 import { RejectTodosSheet } from "./reject-todos-sheet.tsx";
 import { sendBulk } from "./send-bulk.ts";
@@ -34,8 +35,8 @@ export interface TodoStore {
   rows: TodoRows;
   /** The user's local date, `YYYY-MM-DD`. */
   today: string;
-  /** The locale the page writes dates in. */
-  locale: string;
+  /** How the page writes dates. */
+  locale: DateLocale;
   /** The owner's time zone, which the times of the page are read in. */
   timeZone: string;
   /** Every open to-do of the user, also those not on this page. */

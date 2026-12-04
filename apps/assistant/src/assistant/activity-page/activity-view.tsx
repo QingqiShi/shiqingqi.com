@@ -24,18 +24,19 @@ import { LAST_TRY_HOUR, localClock } from "../report/due-report-date.ts";
 import { daysBetween, formatDay } from "../report-page/format-day.ts";
 import { fillTemplate } from "../shell/fill-template.tsx";
 import { keepHyphenated } from "../shell/keep-hyphenated.tsx";
+import type { DateLocale } from "../shell/write-date.ts";
 import { ItemRow } from "./item-row.tsx";
 import { UndoButton, UndoScope, UndoStatus } from "./undo-button.tsx";
 
 interface Place {
   timeZone: string;
   locale: SupportedLocale;
-  /** The locale the page writes dates and times in. */
-  dateLocale: string;
+  /** How the page writes dates and times. */
+  dateLocale: DateLocale;
 }
 
 function formatClock(date: Date, { timeZone, dateLocale }: Place) {
-  return new Intl.DateTimeFormat(dateLocale, {
+  return new Intl.DateTimeFormat(dateLocale.tag, {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
@@ -311,7 +312,7 @@ function DayName({
 }: {
   date: string;
   today: string;
-  locale: string;
+  locale: DateLocale;
 }) {
   const days = daysBetween(date, today);
   if (days === 0) return t({ en: "Today", zh: "今天" });

@@ -6,6 +6,8 @@ import {
 } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import translations from "#src/_generated/i18n/translations.en.json";
+import { DateLocaleProvider } from "../shell/date-locale-provider.tsx";
+import { makeDateLocale } from "../shell/make-date-locale.ts";
 import type { TodoItemData } from "./to-todo-item-data.ts";
 import { TodoItem } from "./todo-item.tsx";
 import { TodoStoreProvider } from "./todo-store-provider.tsx";
@@ -45,20 +47,22 @@ function page(
   };
   return (
     <I18nContext value={{ translations }}>
-      <AppRouterContext value={router}>
-        <TodoStoreProvider
-          todos={[row]}
-          today="2026-11-02"
-          timeZone="UTC"
-          openCount={1}
-          renderedAt={renderedAt}
-          refreshesOnLeave={refreshesOnLeave}
-        >
-          <ul>
-            <TodoItem id="todo-1" />
-          </ul>
-        </TodoStoreProvider>
-      </AppRouterContext>
+      <DateLocaleProvider dateLocale={makeDateLocale("en-GB")}>
+        <AppRouterContext value={router}>
+          <TodoStoreProvider
+            todos={[row]}
+            today="2026-11-02"
+            timeZone="UTC"
+            openCount={1}
+            renderedAt={renderedAt}
+            refreshesOnLeave={refreshesOnLeave}
+          >
+            <ul>
+              <TodoItem id="todo-1" />
+            </ul>
+          </TodoStoreProvider>
+        </AppRouterContext>
+      </DateLocaleProvider>
     </I18nContext>
   );
 }

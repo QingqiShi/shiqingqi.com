@@ -1,66 +1,51 @@
-import { formatLocalTime, localTimeAt } from "../calendar/ics/instant-of.ts";
+import {
+  formatLocalTime,
+  localTimeAt,
+  parseLocalTime,
+} from "../calendar/ics/instant-of.ts";
 import { keepTogether } from "../shell/keep-together.ts";
+import {
+  type DateLocale,
+  type DateStyle,
+  writeDate,
+} from "../shell/write-date.ts";
 
 /** A `YYYY-MM-DD` as the date it names, at noon UTC, so that formatting it in UTC never changes the day. */
 export function dateOfLocalDate(localDate: string): Date {
   return new Date(`${localDate.slice(0, 10)}T12:00:00Z`);
 }
 
-/**
- * The weekday where a date spells it out. Chinese takes the short form (周一) in
- * all dates, because the long form (星期一) beside it in a list looks like a
- * different format.
- */
-function longWeekday(locale: string) {
-  return locale.startsWith("zh") ? "short" : "long";
-}
-
-function formatLocalDate(
+function writeLocalDate(
   localDate: string,
-  locale: string,
-  options: Intl.DateTimeFormatOptions,
+  style: DateStyle,
+  locale: DateLocale,
 ): string {
-  return keepTogether(
-    new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(
-      dateOfLocalDate(localDate),
-    ),
-  );
+  return keepTogether(writeDate(parseLocalTime(localDate), style, locale));
 }
 
 /** The day of a report, such as "Monday, 2 November". */
-export function formatDay(localDate: string, locale: string): string {
-  return formatLocalDate(localDate, locale, {
-    weekday: longWeekday(locale),
-    month: "long",
-    day: "numeric",
-  });
+export function formatDay(localDate: string, locale: DateLocale): string {
+  return writeLocalDate(localDate, "day", locale);
 }
 
 /** The day of a report in the list, such as "Mon, 2 Nov". */
-export function formatListDay(localDate: string, locale: string): string {
-  return formatLocalDate(localDate, locale, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
+export function formatListDay(localDate: string, locale: DateLocale): string {
+  return writeLocalDate(localDate, "listDay", locale);
 }
 
 /** A short date such as "4 Nov", for a due date. */
-export function formatShortDate(localDate: string, locale: string): string {
-  return formatLocalDate(localDate, locale, { month: "short", day: "numeric" });
+export function formatShortDate(localDate: string, locale: DateLocale): string {
+  return writeLocalDate(localDate, "shortDate", locale);
 }
 
 /** The month of a `YYYY-MM`, such as "November 2026". */
-export function formatMonth(month: string, locale: string): string {
-  return formatLocalDate(`${month}-01`, locale, {
-    year: "numeric",
-    month: "long",
-  });
+export function formatMonth(month: string, locale: DateLocale): string {
+  return writeLocalDate(`${month}-01`, "month", locale);
 }
 
 /** The weekday of a `YYYY-MM-DD`, such as "Sunday". */
-export function formatWeekday(localDate: string, locale: string): string {
-  return formatLocalDate(localDate, locale, { weekday: longWeekday(locale) });
+export function formatWeekday(localDate: string, locale: DateLocale): string {
+  return writeLocalDate(localDate, "weekday", locale);
 }
 
 /** A time in the owner's zone: "15:00" today, else "4 Nov, 15:00". */
@@ -70,38 +55,23 @@ export function formatTimeInZone(
     today,
     locale,
     timeZone,
-  }: { today: string; locale: string; timeZone: string },
+  }: { today: string; locale: DateLocale; timeZone: string },
 ): string {
-  const instant = new Date(time);
-  const isToday =
-    formatLocalTime(localTimeAt(instant.getTime(), timeZone), false) === today;
-  return keepTogether(
-    new Intl.DateTimeFormat(locale, {
-      ...(isToday ? {} : { month: "short", day: "numeric" }),
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-      timeZone,
-    }).format(instant),
-  );
+  const local = localTimeAt(Date.parse(time), timeZone);
+  const isToday = formatLocalTime(local, false) === today;
+  return keepTogether(writeDate(local, isToday ? "time" : "dateTime", locale));
 }
 
 /** The time that a to-do holds on the calendar: "15:00–16:00" today, else "4 Nov, 15:00–16:00". */
 export function formatSlotTime(
   { start, end }: { start: string; end: string },
-  place: { today: string; locale: string; timeZone: string },
+  place: { today: string; locale: DateLocale; timeZone: string },
 ): string {
-  const { locale, timeZone } = place;
-  const dayOf = (time: string) =>
-    formatLocalTime(localTimeAt(Date.parse(time), timeZone), false);
+  const startLocal = localTimeAt(Date.parse(start), place.timeZone);
+  const endLocal = localTimeAt(Date.parse(end), place.timeZone);
   const ending =
-    dayOf(start) === dayOf(end)
-      ? new Intl.DateTimeFormat(locale, {
-          hour: "2-digit",
-          minute: "2-digit",
-          hourCycle: "h23",
-          timeZone,
-        }).format(new Date(end))
+    formatLocalTime(startLocal, false) === formatLocalTime(endLocal, false)
+      ? writeDate(endLocal, "time", place.locale)
       : formatTimeInZone(end, place);
   return keepTogether(`${formatTimeInZone(start, place)}–${ending}`);
 }
