@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import YahooFinance from "yahoo-finance2";
+import { z } from "zod";
 import { withRetries } from "../fund/market/with-retries.ts";
 import { decodeBody } from "./decode-body.ts";
 import { requestQueue } from "./request-queue.ts";
@@ -14,6 +15,11 @@ const TIMEOUT_MS = 30_000;
 // fewer stories than this number (48 for a count of 200), so the platform
 // gets all the stories that the source gives.
 const NEWS_COUNT = 200;
+// The source sometimes answers a search with no stories for a while, also
+// for a company with dozens, and then gives them again. An answer that is
+// still empty fails, so that it does not replace the stored stories.
+const EMPTY_SEARCH_PAUSES_MS = [5_000, 20_000];
+const withStories = z.object({ news: z.array(z.unknown()).min(1) });
 const EARNINGS_MODULES = ["earningsHistory", "earnings"] as const;
 const SEC_HOSTS = new Set(["www.sec.gov", "data.sec.gov"]);
 // The SEC allows at most 10 requests a second from one client. This queue
@@ -146,6 +152,25 @@ export function liveSourceProvider({
       retryableAtSec,
     );
   };
+  const search = async (query: string) => {
+    for (let attempt = 0; ; attempt++) {
+      const answer = await withRetries(() =>
+        yf.search(
+          query,
+          { newsCount: NEWS_COUNT, quotesCount: 0 },
+          { validateResult: false },
+        ),
+      );
+      if (withStories.safeParse(answer).success) return JSON.stringify(answer);
+      const pause = EMPTY_SEARCH_PAUSES_MS.at(attempt);
+      if (pause === undefined) {
+        throw new Error(
+          `The source gave no stories for ${query} in ${String(attempt + 1)} tries; it sometimes does so for a while`,
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    }
+  };
   return {
     quotes: async (symbols) =>
       JSON.stringify(
@@ -153,16 +178,8 @@ export function liveSourceProvider({
           yf.quote([...symbols], {}, { validateResult: false }),
         ),
       ),
-    news: async (symbol) =>
-      JSON.stringify(
-        await withRetries(() =>
-          yf.search(
-            symbol,
-            { newsCount: NEWS_COUNT, quotesCount: 0 },
-            { validateResult: false },
-          ),
-        ),
-      ),
+    news: search,
+    searchNews: search,
     earnings: async (symbol) =>
       JSON.stringify(
         await withRetries(() =>

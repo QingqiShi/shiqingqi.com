@@ -11,6 +11,7 @@ import { readFinancialFacts } from "./read-financial-facts.ts";
 import { readFundamentals } from "./read-fundamentals.ts";
 import { readInsiderTrades } from "./read-insider-trades.ts";
 import { readInstitutionalHoldings } from "./read-institutional-holdings.ts";
+import { readMarketNews } from "./read-market-news.ts";
 import { readMarketOverview } from "./read-market-overview.ts";
 import { readNews } from "./read-news.ts";
 import { readReleases } from "./read-releases.ts";
@@ -133,6 +134,12 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
     "Returns recent news headlines for each symbol.",
     z.strictObject({ symbols }),
     readNews,
+  ),
+  researchTool(
+    "get_market_news",
+    "Returns the S&P 500's biggest gainers and losers of the last session and of the trading since its close, each with its news, and the newest market-wide headlines in that window.",
+    z.strictObject({}),
+    readMarketNews,
   ),
   researchTool(
     "get_earnings_history",

@@ -1201,9 +1201,9 @@ export default defineConfig([
           patterns: [
             {
               regex:
-                "^pg$|^drizzle-orm(/|$)|^drizzle-kit(/|$)|^@electric-sql/|^next(/|$)|^server-only$|^@tuja/server-|^#src/(?!research/)|/db/|^(\\.\\./)+fund/(?!market/(with-retries|map-limited|exchange-date)\\.ts$|ledger/add-days\\.ts$)",
+                "^pg$|^drizzle-orm(/|$)|^drizzle-kit(/|$)|^@electric-sql/|^next(/|$)|^server-only$|^@tuja/server-|^#src/(?!research/)|/db/|^(\\.\\./)+fund/(?!market/(with-retries|map-limited|exchange-date|add-sessions)\\.ts$|ledger/add-days\\.ts$)",
               message:
-                "The research tools reach no database, no Next and no platform code. Share only a pure helper: `with-retries`, `map-limited`, `exchange-date` or `add-days`.",
+                "The research tools reach no database, no Next and no platform code. Share only a pure helper: `with-retries`, `map-limited`, `exchange-date`, `add-sessions` or `add-days`.",
             },
           ],
         },

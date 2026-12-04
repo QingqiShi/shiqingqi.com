@@ -6,6 +6,8 @@ export interface FakeSources {
   quotes?: string;
   /** Recorded search answers, by symbol. */
   news?: Record<string, string>;
+  /** Recorded search answers, by query. */
+  searchNews?: Record<string, string>;
   /** Recorded earnings answers, by symbol. */
   earnings?: Record<string, string>;
   /** Recorded statements answers, by symbol. */
@@ -51,6 +53,11 @@ export function fakeSourceProvider(
       answer({ kind: "quotes", target: symbols.join(",") }, sources.quotes),
     news: (symbol) =>
       answer({ kind: "news", target: symbol }, sources.news?.[symbol]),
+    searchNews: (query) =>
+      answer(
+        { kind: "searchNews", target: query },
+        sources.searchNews?.[query],
+      ),
     earnings: (symbol) =>
       answer({ kind: "earnings", target: symbol }, sources.earnings?.[symbol]),
     fundamentals: (symbol) =>
