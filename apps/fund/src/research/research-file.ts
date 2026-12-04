@@ -46,21 +46,6 @@ export function absolutePath(dir: string, relative: string): string {
   return full;
 }
 
-/**
- * A key for a symbol, one to one: in capitals, and each character other
- * than a letter, a digit, a dot or a dash as `_` and its two hex digits,
- * such as `_5EGSPC` for `^GSPC`.
- */
-export function symbolKey(symbol: string): string {
-  return symbol
-    .toUpperCase()
-    .replace(
-      /[^A-Z0-9.-]/g,
-      (char) =>
-        `_${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
-    );
-}
-
 /** The text of `error` with the research folder and the home folder taken out of every path. */
 export function relativeMessage(error: unknown, dir: string): string {
   const text = error instanceof Error ? error.message : String(error);

@@ -33,7 +33,6 @@ export const scenarioPricesSchema = z.record(
 );
 
 export type ScenarioPrices = z.infer<typeof scenarioPricesSchema>;
-export type ScenarioBar = z.infer<typeof barSchema>;
 
 const markerSchema = z.object({
   /** The scenario file the database was built from. */

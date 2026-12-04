@@ -2,15 +2,7 @@ import { writeFile } from "node:fs/promises";
 import type { SourceProvider } from "../types.ts";
 
 export interface FakeSources {
-  /** The recorded quotes answer, for any list of symbols. */
-  quotes?: string;
-  /** Recorded search answers, by symbol. */
-  news?: Record<string, string>;
-  /** Recorded earnings answers, by symbol. */
-  earnings?: Record<string, string>;
-  /** Recorded statements answers, by symbol. */
-  fundamentals?: Record<string, string>;
-  /** Recorded answers to a GET, a POST or a request to the SEC, by URL. */
+  /** Recorded answers to a request to the SEC, by URL. */
   urls?: Record<string, string>;
   /** Recorded answers to a GET of bytes, by URL. */
   bytes?: Record<string, Uint8Array>;
@@ -24,7 +16,7 @@ export interface FakeSources {
 
 export interface SourceCall {
   kind: keyof SourceProvider;
-  /** The symbol or the URL. */
+  /** The URL. */
   target: string;
 }
 
@@ -47,22 +39,8 @@ export function fakeSourceProvider(
   }
   return {
     calls,
-    quotes: (symbols) =>
-      answer({ kind: "quotes", target: symbols.join(",") }, sources.quotes),
-    news: (symbol) =>
-      answer({ kind: "news", target: symbol }, sources.news?.[symbol]),
-    earnings: (symbol) =>
-      answer({ kind: "earnings", target: symbol }, sources.earnings?.[symbol]),
-    fundamentals: (symbol) =>
-      answer(
-        { kind: "fundamentals", target: symbol },
-        sources.fundamentals?.[symbol],
-      ),
-    get: (url) => answer({ kind: "get", target: url }, sources.urls?.[url]),
     getBytes: (url) =>
       answer({ kind: "getBytes", target: url }, sources.bytes?.[url]),
-    postJson: (url) =>
-      answer({ kind: "postJson", target: url }, sources.urls?.[url]),
     sec: sources.noSecIdentity
       ? null
       : (url) => answer({ kind: "sec", target: url }, sources.urls?.[url]),

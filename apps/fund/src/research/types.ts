@@ -1,26 +1,11 @@
 /**
- * Where the research sources come from. Each method gives the raw text of
- * one answer, exactly as the source sent it, so that the research folder
- * keeps it unchanged and a test can replay a recorded answer.
+ * Where the research sources come from. Each method gives an answer, or
+ * writes a download, exactly as the source sent it, so that the research
+ * folder keeps it unchanged and a test can replay a recorded answer.
  */
 export interface SourceProvider {
-  /** The JSON of the provider's quotes of every symbol, from one call. */
-  quotes: (symbols: readonly string[]) => Promise<string>;
-  /** The JSON of the provider's search for news about `symbol`. */
-  news: (symbol: string) => Promise<string>;
-  /** The JSON of the provider's earnings history and estimates of `symbol`. */
-  earnings: (symbol: string) => Promise<string>;
-  /**
-   * The JSON of the provider's earnings statements of `symbol` as of `now`:
-   * `{ summary, quarterly, annual, trailing }`, one member for each call.
-   */
-  fundamentals: (symbol: string, now: Date) => Promise<string>;
-  /** The text a server answers to a GET of `url`. It throws on an HTTP error. */
-  get: (url: string) => Promise<string>;
   /** The bytes a server answers to a GET of `url`, such as a spreadsheet. It throws on an HTTP error. */
   getBytes: (url: string) => Promise<Uint8Array>;
-  /** The text a server answers to a POST of `body` as JSON. It throws on an HTTP error. */
-  postJson: (url: string, body: unknown) => Promise<string>;
   /**
    * The text the SEC's EDGAR answers to a GET of `url` on `www.sec.gov` or
    * `data.sec.gov`. It throws on an HTTP error. Null when there is no

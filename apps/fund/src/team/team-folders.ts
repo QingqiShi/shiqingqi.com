@@ -97,6 +97,15 @@ export function makeTeamFolders(
   // An earlier version wrote copies of the files and minutes here. Remove
   // them, because the seats can read them and they are out of date.
   rmSync(path.join(folders.root, "memory"), { recursive: true, force: true });
+  // An earlier version kept the raw files of Yahoo Finance and of the
+  // economic sources here. Remove them, because the seats can read them and
+  // nothing fetches them again.
+  for (const source of ["yahoo", "releases", "treasury", "bls", "ny-fed"]) {
+    rmSync(path.join(folders.research, source), {
+      recursive: true,
+      force: true,
+    });
+  }
   // An earlier version kept the seats' own folders in work/. Move the top
   // folder only: the host does not open a path inside it.
   const work = path.join(folders.root, "work");

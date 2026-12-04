@@ -14,4 +14,15 @@ Yahoo Finance's news pages are the market's front page: the stories its editors 
 
 Read a page with WebFetch. WebFetch hands the page to a smaller model with your prompt, so ask it for every headline word for word, with its source, its time and the ticker symbols shown next to it; a summary loses the stories you did not know to ask about. A page gives a few dozen stories, from the last few hours to the last day or two. Its times are relative to when you read it, such as "3h ago".
 
-A page is Yahoo's selection, not all the news. In get_data, market_movers gives the stocks that moved most and the news behind each, and news gives every story the source has about a symbol.
+A page is Yahoo's selection, not all the news. The yfinance skill shows how to get the day's biggest gainers and losers, and every story Yahoo has about a symbol, in your own code.
+
+## Official releases
+
+These RSS feeds carry releases as they come out, newest first. curl gives a feed whole, with every item's title, link and time.
+
+- The Federal Reserve, all press releases: https://www.federalreserve.gov/feeds/press_all.xml
+- The Federal Reserve, monetary policy: https://www.federalreserve.gov/feeds/press_monetary.xml
+- The FDA's press releases: https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml
+- The EIA, Today in Energy: https://www.eia.gov/rss/todayinenergy.xml
+- The EIA's press releases: https://www.eia.gov/rss/press_rss.xml
+- PR Newswire, companies' own releases: https://www.prnewswire.com/rss/news-releases-list.rss
