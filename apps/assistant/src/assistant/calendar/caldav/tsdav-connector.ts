@@ -77,7 +77,7 @@ function hrefOf(value: unknown) {
 }
 
 /** The RFC 6638 default calendar, found from the principal's scheduling inbox. */
-async function defaultCalendarUrl(account: DAVAccount, request: typeof fetch) {
+async function defaultCalendarPath(account: DAVAccount, request: typeof fetch) {
   if (!account.principalUrl) return null;
   const root = account.rootUrl ?? ICLOUD_CALDAV_URL;
   // A server need not tell the default calendar. When it does not, or the
@@ -98,14 +98,16 @@ async function defaultCalendarUrl(account: DAVAccount, request: typeof fetch) {
       fetch: request,
     });
     const href = hrefOf(answer.at(0)?.props?.scheduleDefaultCalendarURL);
-    return href ? collectionUrl(new URL(href, root).href) : null;
+    return href ? collectionPath(new URL(href, root).href) : null;
   } catch {
     return null;
   }
 }
 
-function collectionUrl(url: string) {
-  return url.endsWith("/") ? url : `${url}/`;
+/** iCloud serves one calendar at the same path on caldav.icloud.com and on the account's own host. */
+function collectionPath(url: string) {
+  const { pathname } = new URL(url);
+  return pathname.endsWith("/") ? pathname : `${pathname}/`;
 }
 
 /** CalendarServer marks a calendar that its owner shares, and one shared with the user. */
@@ -121,9 +123,9 @@ function isShared(resourceTypes: unknown) {
 function session(account: DAVAccount, request: typeof fetch): CalendarSession {
   return {
     async listCalendars() {
-      const [calendars, defaultUrl] = await Promise.all([
+      const [calendars, defaultPath] = await Promise.all([
         fetchCalendars({ account, fetch: request }),
-        defaultCalendarUrl(account, request),
+        defaultCalendarPath(account, request),
       ]);
       return calendars
         .filter(
@@ -133,7 +135,7 @@ function session(account: DAVAccount, request: typeof fetch): CalendarSession {
         .map((calendar) => ({
           url: calendar.url,
           displayName: displayNameOf(calendar.displayName),
-          isDefault: collectionUrl(calendar.url) === defaultUrl,
+          isDefault: collectionPath(calendar.url) === defaultPath,
           shared: isShared(calendar.resourcetype),
         }));
     },
