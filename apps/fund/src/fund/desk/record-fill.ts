@@ -11,6 +11,7 @@ import { loadConfirmedSplits } from "../ledger/load-confirmed-splits.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
 import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
 import { lockBook } from "../ledger/lock-book.ts";
+import { roundCents } from "../ledger/round-cents.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import {
   formatPrice,
@@ -37,7 +38,7 @@ export interface RecordFillInput {
   quantity: number;
   /** USD per share. */
   price: number;
-  /** The broker's commission for the fill, in USD, as the owner saw it. */
+  /** The broker's commission for the fill, in USD, as the owner saw it; the book keeps it to the cent. */
   fee: number;
   filledOn: string;
   /** A note for the team that the owner leaves with the fill. */
@@ -172,18 +173,11 @@ export async function checkFill(
       ),
     );
   }
-  if (
-    !Number.isFinite(fee) ||
-    fee < 0 ||
-    Math.abs(fee * 100 - Math.round(fee * 100)) > 1e-6
-  ) {
+  if (!Number.isFinite(fee) || fee < 0) {
     throw new DeskError(
       400,
       deskText(({ say }) =>
-        say(
-          "The commission must be zero or more, in whole cents.",
-          "手续费必须不小于 0，精确到美分。",
-        ),
+        say("The commission must be zero or more.", "手续费必须不小于 0。"),
       ),
     );
   }
@@ -387,7 +381,7 @@ export async function recordFill(
   }: RecordFillInput,
 ): Promise<{ fillId: string }> {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
-  const values = { quantity, price, fee, filledOn };
+  const values = { quantity, price, fee: roundCents(fee), filledOn };
   return runTransaction(db, async (tx) => {
     await lockBook(tx);
     const order = (

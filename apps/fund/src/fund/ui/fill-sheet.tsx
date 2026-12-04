@@ -10,10 +10,12 @@ import { Textarea } from "@tuja/ui/components/textarea";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
 import { commission } from "../ledger/commission.ts";
+import { roundCents } from "../ledger/round-cents.ts";
 import { formatShares } from "../orders/format-price.ts";
 import type { FillFormOrder } from "../views/fill-form.ts";
 import { displayDate } from "./display-date.ts";
 import { FormSheet, type FormSheetState } from "./form-sheet.tsx";
+import { formatMoney } from "./format-money.ts";
 import { Refusal } from "./refusal.tsx";
 import { useOwnerSave } from "./use-owner-save.ts";
 
@@ -68,10 +70,12 @@ export function FillForm({
   const shownFee =
     feeText ?? (estimatedFee === null ? "" : estimatedFee.toFixed(2));
   const feeValue = parseNumber(shownFee);
-  const feeValid =
-    feeValue !== null &&
-    feeValue >= 0 &&
-    Math.abs(feeValue * 100 - Math.round(feeValue * 100)) < 1e-6;
+  const feeValid = feeValue !== null && feeValue >= 0;
+  const recordedFee = feeValid ? roundCents(feeValue) : null;
+  const roundedText = t({
+    en: "Recorded to the cent, as {fee}.",
+    zh: "按美分记为 {fee}。",
+  });
   const dateValid =
     filledOn !== "" && filledOn >= order.from && filledOn <= order.through;
 
@@ -147,7 +151,7 @@ export function FillForm({
       <TextField
         readOnly={saving !== null}
         label={t({ en: "Commission", zh: "手续费" })}
-        description={
+        description={[
           edit === undefined
             ? t({
                 en: "Filled in at the broker's fixed rate for these shares and this price. If the broker charged another amount, enter that.",
@@ -156,8 +160,13 @@ export function FillForm({
             : t({
                 en: "As recorded. Enter what the broker charged.",
                 zh: "这是录入时的金额。请填写券商实际收取的金额。",
-              })
-        }
+              }),
+          recordedFee !== null && recordedFee !== feeValue
+            ? roundedText.replace("{fee}", formatMoney(recordedFee))
+            : null,
+        ]
+          .filter((part) => part !== null)
+          .join(locale === "zh" ? "" : " ")}
         inputMode="decimal"
         value={shownFee}
         leading="$"
