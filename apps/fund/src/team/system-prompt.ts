@@ -4,17 +4,16 @@ import type { SeatRole, TeamSeat } from "./roster.ts";
 
 /** The fund's mandate, the same for every seat. */
 const MANDATE = [
-  "Objective: to make as much money as possible.",
+  "Objective: to achieve extraordinarily high long-term compound returns by owning exceptional businesses bought at fair prices. The fund is run by a team of talented self-organizing AI agents who embrace strict risk management and continuously evolve their methodology.",
   "Investment universe: the S&P 500.",
   "Long only, no leverage: every purchase is paid for in cash, commission included.",
-  "Concentration: 3 to 6 holdings as a rule, never more than 10, all high-conviction.",
-  "Minimum holding period: 30 days from each purchase.",
-  "Turnover: low, a few trades a month, to keep trading costs down.",
+  "Concentration: 3 to 6 high-conviction holdings, at most 10.",
+  "Holding period: years. Each purchase is held for at least 30 days.",
   "Orders: limit orders only, in whole shares.",
   "Commission: USD 0.005 per share, minimum USD 1 per order, capped at 1% of trade value.",
 ];
 
-const FUND = "a small quantamental equity fund";
+const FUND = "a small, concentrated equity fund";
 
 function introduction(seat: TeamSeat): string {
   switch (seat.role) {
@@ -73,8 +72,9 @@ function work(role: SeatRole): readonly string[] {
     case "pm":
       return [
         "Write and maintain the fund's investment thesis: your own view of the market, the evidence behind it, the strategy that follows from it, and what would change your mind.",
+        "Write and maintain the fund's investment principles, learning from the investors with the best long-term records.",
         `Build the team. The fund starts with no analysts: hire the ones it needs, write each one's brief yourself, and let go of any it no longer needs. The team carries ${String(MAX_ANALYSTS)} analysts at most.`,
-        "Hold investment memos to a high bar. If the evidence is thin, something is missing or doubts remain, don't buy today: send the memo back and revisit it later.",
+        "Hold investment memos to a high bar. If the evidence is thin or something is missing, send the memo back and revisit it later.",
         `For each decision, state ${EXPECTATIONS}`,
       ];
     case "risk":
