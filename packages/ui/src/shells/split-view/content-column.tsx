@@ -4,11 +4,11 @@ import * as stylex from "@stylexjs/stylex";
 import {
   use,
   useEffect,
-  useState,
   type AnimationEventHandler,
   type ReactNode,
   type RefObject,
 } from "react";
+import { useElement } from "../../hooks/use-element.ts";
 import type { LeavingCopy } from "../leaving-copy-taker.tsx";
 import { BackLink } from "./back-link.tsx";
 import { cornerStyles } from "./column-corner.stylex.ts";
@@ -73,7 +73,7 @@ function UnderToggleWatch({
   onChange: (isUnder: boolean) => void;
 }) {
   const scroller = use(SplitViewColumnContext)?.scroller ?? null;
-  const [box, setBox] = useState<HTMLElement | null>(null);
+  const [box, setBox] = useElement<HTMLElement>();
   useEffect(() => {
     if (box === null) return undefined;
     const observer = new IntersectionObserver(
