@@ -296,6 +296,10 @@ export async function runInSandbox(
   const wrapped = await wrap(
     [
       `export HOME=${quote(home)} TMPDIR=${quote(tmp)}`,
+      // pip checks certificates with the system's trust service by default,
+      // which the sandbox closes because a command could leak data through
+      // it. Its own bundle of certificates works, so pip can install.
+      "export PIP_USE_DEPRECATED=legacy-certs",
       `mkdir -p "$HOME" "$TMPDIR"`,
       `cd ${quote(own)} || exit 1`,
       command,
