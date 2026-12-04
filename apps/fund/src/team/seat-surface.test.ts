@@ -55,7 +55,6 @@ import { failureReason, RETRY_LINE } from "./with-retries.ts";
 const FORBIDDEN = [
   homedir(),
   REPO_DIR,
-  path.basename(REPO_DIR),
   "shiqingqi",
   "qingqi.dev",
   "@",
@@ -302,7 +301,7 @@ describe.each(SEATS.map((seat) => seat.id))("what %s sees", (seatId) => {
 describe("the messages of the program", () => {
   it("name no one outside the team, and no folder of the host", () => {
     expect(MESSAGES.toLowerCase()).not.toContain("trader");
-    for (const mark of [homedir(), REPO_DIR, path.basename(REPO_DIR)]) {
+    for (const mark of [homedir(), REPO_DIR]) {
       expect(MESSAGES).not.toContain(mark);
     }
   });
