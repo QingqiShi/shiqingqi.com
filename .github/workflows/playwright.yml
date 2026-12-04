@@ -150,6 +150,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: web-build
+          github-token: ${{ github.token }}
       - name: Unpack prebuilt web app
         run: tar -xf web-build.tar
       - name: Run Playwright tests
@@ -203,6 +204,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: web-build
+          github-token: ${{ github.token }}
       - name: Unpack prebuilt web app
         run: tar -xf web-build.tar
       - name: Run Playwright tests in WebKit
@@ -341,6 +343,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: finance-build
+          github-token: ${{ github.token }}
       - name: Unpack prebuilt finance app
         run: tar -xf finance-build.tar
       - name: Run Playwright tests

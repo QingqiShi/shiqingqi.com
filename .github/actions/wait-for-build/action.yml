@@ -13,9 +13,12 @@ inputs:
 runs:
   using: composite
   steps:
-    # Artifacts v4 are downloadable via the API the instant the upload finishes,
-    # mid-run. Uses curl + node rather than `gh` because the Playwright
-    # container image does not ship the GitHub CLI.
+    # Polls the public REST list, so the download step that follows must read
+    # the same list: pass `github-token` to `actions/download-artifact`.
+    # Without it the action asks the runner's internal artifact service, which
+    # can lag behind the REST list and answer "Artifact not found" right after
+    # this step saw the artifact. Uses curl + node rather than `gh` because the
+    # Playwright container image does not ship the GitHub CLI.
     - name: Wait for the artifact
       # The container's default shell is `sh` (dash), which rejects
       # `set -o pipefail`; force bash, which the Playwright image ships.
