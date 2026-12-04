@@ -282,15 +282,15 @@ export const border = stylex.defineVars({
 //   card lifted to `content` on hover stays under it, and a popover anchored to
 //   a control sits over it with its own blur beside it.
 // - `raised` lifts an in-page surface above scrolling `content` without leaving
-//   the page: a menu popped from a control, a sticky filter bar, a card that
-//   rises on hover. It stays under the chrome, so it scrolls away beneath it.
+//   the page: a sticky filter bar, a card that rises on hover. It stays under
+//   the chrome, so it scrolls away beneath it.
 // - `header` is that chrome — a fixed header, a sticky nav rail, a mobile bar.
 // - `overlay` covers the chrome too: a modal or a sheet owns the viewport
 //   while it is open, so its close affordance can never end up behind a header
-//   or a rail. Reach for it only when the surface really does own the viewport;
-//   a popover anchored to a control belongs on `raised`.
-// - `tooltip` covers an open overlay, because a tooltip can describe a control
-//   inside one; `toaster` covers everything, because a toast may be the only
+//   or a rail. Reach for it only when the surface really does own the viewport.
+// - `tooltip` covers an open overlay, because a tooltip, a popover or a menu
+//   can belong to a control inside one. A menu or a popover leaves the page
+//   for this plane, so it covers the chrome too; `toaster` covers everything, because a toast may be the only
 //   report that an action succeeded.
 // - `fixedEffect` is the effect layer's fixed `<canvas>`, over all other
 //   planes. It draws the effects of the elements that do not scroll with the
