@@ -39,7 +39,7 @@ export async function readBlsSeries(
       source: BLS_SOURCE,
       key: KEY,
       file: researchFile(["bls"], `${KEY}.json`),
-      refresh,
+      policy: refresh ? "always" : "daily",
       fetch: () => provider.postJson(BLS_URL, { seriesid: SERIES_IDS }),
       parse: parseBls,
       what: "the BLS series",

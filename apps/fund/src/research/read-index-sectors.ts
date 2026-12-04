@@ -17,13 +17,12 @@ export interface IndexSectors {
  */
 export async function readIndexSectors(
   context: ResearchContext,
-  { refresh }: { refresh: boolean },
 ): Promise<IndexSectors> {
   const reads = await Promise.all(
     SECTOR_FUNDS.map(async ({ fund, sector }) => ({
       fund,
       sector,
-      read: await readSpdrHoldings(context, { fund, refresh }),
+      read: await readSpdrHoldings(context, { fund }),
     })),
   );
   const sectors = new Map<string, string>();
@@ -37,8 +36,8 @@ export async function readIndexSectors(
         error: read.failed,
         note:
           read.holdings === null
-            ? `The source did not give the companies of the sector ${sector} now, and no copy is stored, so they show no sector. To try again, ask with refresh: true.`
-            : `The source did not give the companies of the sector ${sector} now, so this answer uses the newest stored copy, which may be stale. To try again, ask with refresh: true.`,
+            ? `The source did not give the companies of the sector ${sector} now, and no copy is stored, so they show no sector. To try again, ask for quotes again.`
+            : `The source did not give the companies of the sector ${sector} now, so this answer uses the newest stored copy, which may be stale. To try again, ask for quotes again.`,
       });
     }
     if (read.holdings === null) continue;

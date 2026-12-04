@@ -31,7 +31,7 @@ export async function readFedFundsRate(
       source: EFFR_SOURCE,
       key: String(last),
       file: researchFile(["ny-fed"], `effr-last-${String(last)}.json`),
-      refresh,
+      policy: refresh ? "always" : "daily",
       fetch: () => provider.get(url),
       parse: parseEffr,
       what: `the effective federal funds rate of the last ${String(last)} days`,

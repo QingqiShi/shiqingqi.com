@@ -115,24 +115,23 @@ function yearsBefore(date: string, years: number): string {
 /**
  * The research tools that the runner gives to the seats. Each one reads
  * its sources through the files of the research folder and fetches a file
- * only when it is missing or due.
+ * as its `FetchPolicy` says.
  */
 export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   researchTool(
     "get_market_overview",
-    "Returns a snapshot of quotes for the S&P 500 companies, or for any symbols you name (including ones outside the index): price, valuation, 52-week range, volume and more. The snapshot is taken once per New York day. The list of the S&P 500 companies is the daily holdings of the SPDR S&P 500 ETF (SPY), and each stock's sector that of the Select Sector SPDR fund that holds it. Filter by sector, symbols or fields.",
+    "Returns current quotes for the S&P 500 companies, or for any symbols you name (including ones outside the index): price, valuation, 52-week range, volume and more. The list of the S&P 500 companies is the daily holdings of the SPDR S&P 500 ETF (SPY), and each stock's sector that of the Select Sector SPDR fund that holds it. Filter by sector, symbols or fields.",
     z.strictObject({
       sector: z.string().min(1).optional(),
       symbols: symbols.optional(),
       fields: z.array(z.string().min(1)).min(1).optional(),
-      refresh,
     }),
     readMarketOverview,
   ),
   researchTool(
     "get_news",
     "Returns recent news headlines for each symbol.",
-    z.strictObject({ symbols, refresh }),
+    z.strictObject({ symbols }),
     readNews,
   ),
   researchTool(
@@ -150,7 +149,7 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   researchTool(
     "get_releases",
     "Returns the latest items from one feed of official or newswire releases: the Federal Reserve, the FDA, the EIA or PR Newswire.",
-    z.strictObject({ source: releaseFeedSchema, refresh }),
+    z.strictObject({ source: releaseFeedSchema }),
     readReleases,
   ),
   researchTool(
@@ -186,7 +185,6 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
       from: day.optional(),
       before: day.optional(),
       limit: z.number().int().positive().max(200).default(40),
-      refresh,
     }),
     readFilings,
   ),
@@ -225,7 +223,6 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
       symbol,
       from: day.optional(),
       before: day.optional(),
-      refresh,
     }),
     (context, input) =>
       readInsiderTrades(context, {

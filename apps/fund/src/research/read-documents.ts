@@ -24,18 +24,20 @@ export interface DocumentsRead<T> {
   fetchFailures: SourceFailure[];
 }
 
+/**
+ * When a read fetches a document: `always`, for one that can change at any
+ * moment; `daily`, when `fetchDue` says so; `once`, for one that never
+ * changes, such as a filed document, only when it has no file.
+ */
+export type FetchPolicy = "always" | "daily" | "once";
+
 export interface DocumentsQuery<T> {
   /** The kind of document, such as `yahoo_news`, as the answers name it. */
   source: string;
   keys: readonly string[];
   /** The path of the key's file relative to the research folder, from `researchFile`. */
   file: (key: string) => string;
-  refresh: boolean;
-  /**
-   * For a document that never changes, such as a filed document: a key with
-   * a file is never fetched again, whatever `refresh` and the day.
-   */
-  fetchOnce?: boolean;
+  policy: FetchPolicy;
   fetch: (key: string) => Promise<string>;
   /** Throws when the text is not a good answer of the source. */
   parse: (body: string, key: string) => T;
@@ -106,11 +108,25 @@ export async function inFolder<T>(
   }
 }
 
+function wantsFetch(
+  policy: FetchPolicy,
+  lastFetchedAt: Date | null,
+  now: Date,
+): boolean {
+  switch (policy) {
+    case "always":
+      return true;
+    case "daily":
+      return fetchDue(lastFetchedAt, now);
+    case "once":
+      return lastFetchedAt === null;
+  }
+}
+
 /**
  * The stored document of each key of `source`, one raw file for each key in
- * the research folder `dir`. A key whose file `fetchDue` says is due, or
- * every key with `refresh`, is fetched first; with `fetchOnce`, only a key
- * with no file is. The new body replaces the file. A fetched answer that
+ * the research folder `dir`. The keys that `policy` says are fetched first.
+ * The new body replaces the file. A fetched answer that
  * `parse` refuses is a failed fetch and is not written. A failed fetch
  * gives the stored file and a `fetchFailures` entry; when no file is
  * stored, the read refuses with `source_unavailable`. A file that cannot
@@ -118,17 +134,7 @@ export async function inFolder<T>(
  */
 export async function readDocuments<T>(
   { dir, now }: { dir: string; now: Date },
-  {
-    source,
-    keys,
-    file,
-    refresh,
-    fetchOnce = false,
-    fetch,
-    parse,
-    what,
-    retry,
-  }: DocumentsQuery<T>,
+  { source, keys, file, policy, fetch, parse, what, retry }: DocumentsQuery<T>,
 ): Promise<DocumentsRead<T>> {
   const wanted = [...new Set(keys)];
   const files = new Map(
@@ -147,11 +153,7 @@ export async function readDocuments<T>(
     Promise.all(wanted.map((key) => modifiedAt(pathOf(key).absolute))),
   );
   await mapLimited(
-    wanted.filter((_, index) => {
-      const fetchedAt = lastFetched[index];
-      if (fetchOnce) return fetchedAt === null;
-      return refresh || fetchDue(fetchedAt, now);
-    }),
+    wanted.filter((_, index) => wantsFetch(policy, lastFetched[index], now)),
     CONCURRENCY,
     async (key) => {
       let body;

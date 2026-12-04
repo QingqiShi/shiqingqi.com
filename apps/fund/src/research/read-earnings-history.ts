@@ -32,7 +32,7 @@ export async function readEarningsHistory(
       keys: symbols,
       file: (symbol) =>
         researchFile(["yahoo", "earnings"], `${symbolKey(symbol)}.json`),
-      refresh,
+      policy: refresh ? "always" : "daily",
       fetch: (symbol) => provider.earnings(symbol),
       parse: parseEarnings,
       what: (symbol) => `the earnings history of ${symbol}`,

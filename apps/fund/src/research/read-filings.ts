@@ -29,7 +29,7 @@ export interface FilingsRead {
 
 /**
  * The recent filings of a company with the SEC, newest first, from the
- * SEC's submissions answer, fetched when `fetchDue` or `refresh` allows.
+ * SEC's submissions answer, which every read fetches.
  * Without `forms`, the insider forms are left out.
  */
 export async function readFilings(
@@ -40,21 +40,19 @@ export async function readFilings(
     from,
     before,
     limit,
-    refresh,
   }: {
     symbol: string;
     forms?: readonly string[];
     from?: string;
     before?: string;
     limit: number;
-    refresh: boolean;
   },
 ): Promise<FilingsRead> {
   const company = await readSecCompany(context, symbol);
   const { document, fetchFailures } = await readSubmissions(context, {
     company,
-    refresh,
-    retry: `ask for filings with symbols ["${company.ticker}"] and refresh: true`,
+    policy: "always",
+    retry: `ask for filings with symbols ["${company.ticker}"] again`,
   });
   const { filings, hasOlderFiles } = document.data;
   const wanted = forms

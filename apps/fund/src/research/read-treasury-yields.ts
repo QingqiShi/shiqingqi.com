@@ -49,7 +49,7 @@ export async function readTreasuryYields(
       source: TREASURY_SOURCE,
       keys: months,
       file: (key) => researchFile(["treasury", "yield-curve"], `${key}.xml`),
-      refresh,
+      policy: refresh ? "always" : "daily",
       fetch: (key) => provider.get(monthUrl(key)),
       parse: parseTreasuryYields,
       what: (key) => `the Treasury yield curve of ${key}`,

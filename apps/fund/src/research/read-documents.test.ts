@@ -1,10 +1,4 @@
-import {
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  utimesSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -58,11 +52,10 @@ afterEach(() => {
 });
 
 describe("the research folder", () => {
-  it("fetch a changing document when its file is from before today in New York, or with refresh, and replace the file", async () => {
+  it("fetch a document that can change at any moment on every read, and give the stored copy with the failure when the source fails", async () => {
     const news = fixture("yahoo-search-news.json");
     setSources({ news: { AAPL: news } });
-    const read = (input: Record<string, unknown> = {}) =>
-      call("get_news", { symbols: ["aapl"], ...input });
+    const read = () => call("get_news", { symbols: ["aapl"] });
 
     expect(await read()).toMatchObject({
       ok: true,
@@ -78,23 +71,42 @@ describe("the research folder", () => {
       },
     });
     expect(stored("yahoo/news/AAPL.json")).toBe(news);
-    // 23:00 in New York: a new day in UTC, the same day at the exchange.
-    clock = new Date("2026-11-25T04:00:00Z");
-    await read();
-    expect(sources.calls).toHaveLength(1);
 
+    const minuteLater = new Date("2026-11-24T22:01:00Z");
+    clock = minuteLater;
     const later = JSON.stringify({ ...JSON.parse(news), news: [] });
     setSources({ news: { AAPL: later } });
-    expect(await read({ refresh: true })).toMatchObject({
-      body: { news: { AAPL: { fetchedAt: clock.toISOString(), items: [] } } },
+    expect(await read()).toMatchObject({
+      body: {
+        news: { AAPL: { fetchedAt: minuteLater.toISOString(), items: [] } },
+      },
     });
     expect(stored("yahoo/news/AAPL.json")).toBe(later);
     expect(readdirSync(join(dir, "yahoo/news"))).toEqual(["AAPL.json"]);
 
-    const monday = new Date("2026-11-23T15:00:00Z");
-    utimesSync(join(dir, "yahoo/news/AAPL.json"), monday, monday);
-    await read();
+    clock = new Date("2026-11-24T22:02:00Z");
+    setSources({ failing: true });
+    expect(await read()).toMatchObject({
+      ok: true,
+      body: {
+        news: { AAPL: { fetchedAt: minuteLater.toISOString() } },
+        fetchFailures: [{ source: "yahoo_news", key: "AAPL" }],
+      },
+    });
+  });
+
+  it("fetch a daily document when its file is from before today in New York, or with refresh", async () => {
+    setSources({ urls: { [BLS_URL]: fixture("bls.json") } });
+    await call("get_bls_series", {});
+    // 23:00 in New York: a new day in UTC, the same day at the exchange.
+    clock = new Date("2026-11-25T04:00:00Z");
+    await call("get_bls_series", {});
+    expect(sources.calls).toHaveLength(1);
+    await call("get_bls_series", { refresh: true });
     expect(sources.calls).toHaveLength(2);
+    clock = new Date("2026-11-25T15:00:00Z");
+    await call("get_bls_series", {});
+    expect(sources.calls).toHaveLength(3);
   });
 
   it("give the stored file and the failure when a fetch fails, refuse when no file is stored, and write no body its parser refuses", async () => {
@@ -148,7 +160,7 @@ describe("the research folder", () => {
           source: "test",
           keys: ["x"],
           file: () => "../outside.json",
-          refresh: false,
+          policy: "daily",
           fetch: () => Promise.resolve("{}"),
           parse: (body) => body,
           what: () => "x",

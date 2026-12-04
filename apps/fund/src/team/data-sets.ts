@@ -242,9 +242,9 @@ export const DATA_SETS: Record<DataSetName, DataSet> = {
   prices,
   quotes: research(
     "get_market_overview",
-    "a once-a-day snapshot of price, valuation, 52-week range and volume for the S&P 500, or for any symbols you name.",
-    "symbols and fields are optional filters. fields takes the data provider's own field names, such as regularMarketPrice, forwardPE, fiftyTwoWeekHigh, marketCap and dividendYield; without it you get a default set, and the result lists every field available. It has no cash-flow, debt or margin figures: those are in financials.",
-    ["symbols", "fields", "refresh"],
+    "the current price, valuation, 52-week range and volume for the S&P 500, or for any symbols you name.",
+    "symbols and fields are optional filters. fields takes the data provider's own field names, such as regularMarketPrice, forwardPE, fiftyTwoWeekHigh, marketCap and dividendYield; without it you get a default set, and the result lists every field available. It has no cash-flow, debt or margin figures: those are in financials. It is fetched anew on every call.",
+    ["symbols", "fields"],
     undefined,
     YAHOO,
   ),
@@ -267,16 +267,16 @@ export const DATA_SETS: Record<DataSetName, DataSet> = {
   news: research(
     "get_news",
     "recent news headlines.",
-    "symbols.",
-    ["symbols", "refresh"],
+    "symbols. It is fetched anew on every call.",
+    ["symbols"],
     undefined,
     YAHOO,
   ),
   releases: research(
     "get_releases",
     "the latest items from one official or newswire feed.",
-    `source: ${releaseFeedSchema.options.slice(0, -1).join(", ")} or ${releaseFeedSchema.options.at(-1) ?? ""}.`,
-    ["source", "refresh"],
+    `source: ${releaseFeedSchema.options.slice(0, -1).join(", ")} or ${releaseFeedSchema.options.at(-1) ?? ""}. It is fetched anew on every call.`,
+    ["source"],
   ),
   treasury_yields: research(
     "get_treasury_yields",
@@ -300,8 +300,8 @@ export const DATA_SETS: Record<DataSetName, DataSet> = {
     about:
       "a company's recent SEC filings, newest first; insider forms are left out unless you name them in forms.",
     takes:
-      "symbols (one company); forms, from, to and limit (default 40, maximum 200) are optional. Given only symbols and accession, it lists the files in that filing.",
-    fields: ["symbols", "forms", "from", "to", "limit", "refresh", "accession"],
+      "symbols (one company); forms, from, to and limit (default 40, maximum 200) are optional. Given only symbols and accession, it lists the files in that filing. The list of filings is fetched anew on every call.",
+    fields: ["symbols", "forms", "from", "to", "limit", "accession"],
     run: (input, context) => {
       const symbol = oneSymbol(input.symbols);
       if (input.accession === undefined) {
@@ -313,12 +313,11 @@ export const DATA_SETS: Record<DataSetName, DataSet> = {
             from: input.from,
             before: dayAfter(input.to),
             limit: input.limit,
-            refresh: input.refresh,
           }),
           context,
         );
       }
-      const others = (["forms", "from", "to", "limit", "refresh"] as const)
+      const others = (["forms", "from", "to", "limit"] as const)
         .filter((field) => input[field] !== undefined)
         .join(", ");
       if (others !== "") {
@@ -360,13 +359,12 @@ export const DATA_SETS: Record<DataSetName, DataSet> = {
   insider_trades: research(
     "get_insider_trades",
     "insider trades in a company's shares, from Form 4 filings made between two dates.",
-    "symbols (one company); from (default 90 days back) and to are optional.",
-    ["symbols", "from", "to", "refresh"],
+    "symbols (one company); from (default 90 days back) and to are optional. It is fetched anew on every call.",
+    ["symbols", "from", "to"],
     (input) => ({
       symbol: oneSymbol(input.symbols),
       from: input.from,
       before: dayAfter(input.to),
-      refresh: input.refresh,
     }),
   ),
   institutional_holdings: research(
