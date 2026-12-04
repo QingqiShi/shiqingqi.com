@@ -13,7 +13,17 @@ import { layer, rhythm, safeArea, space } from "../tokens.stylex.ts";
 import { headerControlsTokens } from "./header-controls.stylex.ts";
 import { splitViewQueries } from "./navigation-split-view-layout.stylex.ts";
 import { splitViewTokens } from "./navigation-split-view.stylex.ts";
-import { sidebarEdge, tabViewForm, tabViewTokens } from "./tab-view.stylex.ts";
+import {
+  sidebarEdge,
+  tabBarHiddenMarker,
+  tabBarShown,
+  tabViewForm,
+  tabViewTokens,
+} from "./tab-view.stylex.ts";
+
+// The copy of a page that leaves is inert, and its marker must not hide the
+// bar of the page that comes back.
+const SHOWN = ":not([inert] *)";
 
 /** @internal */
 export const tabViewStyles = stylex.create({
@@ -35,8 +45,15 @@ export const tabViewStyles = stylex.create({
     },
     [tabViewTokens.barClearance]: {
       default: null,
-      [tabViewWidth.bar]: `calc(${tabBarTokens.blockSize} + ${tabViewTokens.barInsetBlockEnd})`,
+      [tabViewWidth.bar]: {
+        default: `calc(${tabBarTokens.blockSize} + ${tabViewTokens.barInsetBlockEnd})`,
+        [stylex.when.descendant(SHOWN, tabBarHiddenMarker)]: "0px",
+      },
       [tabViewWidth.fromRail]: "0px",
+    },
+    [tabBarShown.display]: {
+      default: null,
+      [stylex.when.descendant(SHOWN, tabBarHiddenMarker)]: "none",
     },
     [splitViewTokens.sidebarInlineSize]: tabViewTokens.sidebarInlineSize,
     position: "relative",
@@ -176,7 +193,7 @@ export const tabViewStyles = stylex.create({
   // never covers the top-centre point that iOS Safari samples for the status
   // bar colour.
   bar: {
-    display: { default: "block", [tabViewWidth.fromRail]: "none" },
+    display: { default: tabBarShown.display, [tabViewWidth.fromRail]: "none" },
     position: "fixed",
     insetInlineStart: pageGutter.inlineStart,
     insetInlineEnd: pageGutter.inlineEnd,

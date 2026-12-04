@@ -9,6 +9,7 @@ import type {
   SplitViewBackLink,
   SplitViewLinkProps,
 } from "./split-view/types.ts";
+import { tabBarHiddenMarker } from "./tab-view.stylex.ts";
 
 export type { SplitViewBackLink } from "./split-view/types.ts";
 
@@ -53,6 +54,16 @@ interface NavigationStackProps {
    * @zh 内容是否从边到边铺满画面，例如需要出血到边缘的场景。此时内容的每一部分用 `pageColumn.base` 自行设定页面栏，画面也不在子元素之间留间距。
    */
   flush?: boolean;
+  /**
+   * Whether the floating tab bar of a `TabView` hides while the screen shows,
+   * so that the content takes the whole height of a phone, such as a scene to
+   * watch. The way back leads to the screens that show it. The rail and the
+   * sidebar of wider screens stay.
+   *
+   * @default false
+   * @zh 画面显示期间是否隐藏 `TabView` 的悬浮标签栏，让内容占满手机的整个高度，例如供观看的场景。返回链接通向显示标签栏的画面。较宽屏幕上的图标栏与侧栏保持不变。
+   */
+  hidesTabBar?: boolean;
   /**
    * Changes when the screen shows other content at the same URL, such as
    * another month: the screen then starts at the top.
@@ -107,6 +118,7 @@ export function NavigationStack({
   accessory,
   toolbar,
   flush = false,
+  hidesTabBar = false,
   contentKey,
   linkComponent,
   replace,
@@ -127,7 +139,15 @@ export function NavigationStack({
         flush,
         key: contentKey,
         node: (
-          <div css={[styles.children, flush && styles.flush]}>{children}</div>
+          <div
+            css={[
+              styles.children,
+              flush && styles.flush,
+              hidesTabBar && tabBarHiddenMarker,
+            ]}
+          >
+            {children}
+          </div>
         ),
       }}
     />

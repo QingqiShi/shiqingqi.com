@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { roomOf } from "../record/room-of.ts";
 import type { LiveActivity } from "../views/load-live-activity.ts";
 import type { ReplaySeat } from "../views/load-live-record.ts";
 import type { RecordLine } from "../views/load-meeting.ts";
 import type { ReplayEvent } from "../views/load-replay-events.ts";
 import { buildReplay, lastAt, workingAt, type Replay } from "./build-replay.ts";
-import { LiveStatus } from "./live-status.tsx";
+import { LiveBadge, QuietNotice } from "./live-status.tsx";
 import { ReplayControls } from "./replay-controls.tsx";
 import { SessionStage } from "./session-stage.tsx";
 import { useLiveSession } from "./use-live-session.ts";
@@ -24,6 +24,8 @@ function teamAt(seats: readonly ReplaySeat[], at: string): ReplaySeat[] {
 }
 
 interface SessionProps {
+  /** The page's header, which the stage sets over the top of the room. */
+  header: ReactNode;
   meetingId: string;
   record: RecordLine[];
   seats: ReplaySeat[];
@@ -53,6 +55,7 @@ export function SessionView({
 }
 
 function SessionScreen({
+  header,
   meetingId,
   record,
   seats,
@@ -85,6 +88,7 @@ function SessionScreen({
   if (replay === null) {
     return (
       <SessionStage
+        header={header}
         seats={now.seats}
         team={now.seats.filter((seat) => !seat.dismissed)}
         entries={now.shown.map((line) => ({
@@ -94,8 +98,11 @@ function SessionScreen({
         room={roomOf(now.shown, chair)}
         now={now.now}
         working={now.working}
+        over={now.quietMinutes > 0 ? null : <LiveBadge ended={now.ended} />}
       >
-        <LiveStatus ended={now.ended} quietMinutes={now.quietMinutes} />
+        {now.quietMinutes > 0 ? (
+          <QuietNotice minutes={now.quietMinutes} />
+        ) : null}
       </SessionStage>
     );
   }
@@ -108,6 +115,7 @@ function SessionScreen({
     player.position - shown.at < NOW_MS;
   return (
     <SessionStage
+      header={header}
       seats={seats}
       team={teamAt(seats, shown.line.at)}
       atMost={atMost}

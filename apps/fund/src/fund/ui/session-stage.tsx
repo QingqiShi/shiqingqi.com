@@ -2,7 +2,10 @@
 
 import * as stylex from "@stylexjs/stylex";
 import { Card } from "@tuja/ui/components/card";
-import { rhythm } from "@tuja/ui/tokens.stylex";
+import { tabViewTokens } from "@tuja/ui/components/tab-view.stylex";
+import { motionConstants } from "@tuja/ui/primitives/motion.stylex";
+import { pageGutter } from "@tuja/ui/primitives/page-column.stylex";
+import { controlHeight, rhythm, safeArea, space } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
 import type { RoomState } from "../record/room-of.ts";
 import type { RoomSeat } from "../views/load-live-record.ts";
@@ -11,23 +14,145 @@ import { memberLooks } from "./member-looks.ts";
 import { SessionChat, type ChatItem } from "./session-chat.tsx";
 import { SessionRoom } from "./session-room.tsx";
 
-const BESIDE = "@container (width >= 44rem)";
+const BESIDE = "@container (width >= 46rem)";
+/** A phone held upright, where the room spans the screen and its wall runs up to the top. */
+const UPRIGHT = "@media (max-aspect-ratio: 3/4)";
+/** The top of the floating back link of a flush screen. */
+const BACK_LINK_TOP = `calc(${space._4} + ${safeArea.blockStart})`;
+// The width of the floating back link with its label, "Journal" or "日志",
+// and a gap. Text beside it that needs more room wraps, and the header grows.
+const BACK_LINK_RESERVE = "7rem";
+const CHAT_INLINE_SIZE = "clamp(18rem, 30%, 24rem)";
+const FADE_MS = 320;
 
 const styles = stylex.create({
   frame: { containerType: "inline-size" },
+  // Beside the chat, the stage is the room: its wall and floor fill the
+  // screen, and the chat stands in it on the inline end.
   stage: {
+    position: "relative",
     display: "grid",
-    gap: rhythm.item,
+    gridTemplateAreas: {
+      default: '"header" "room" "chat"',
+      [BESIDE]: '"header header" "room chat"',
+    },
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
-      [BESIDE]: "repeat(2, minmax(0, 1fr))",
+      [BESIDE]: `minmax(0, 1fr) ${CHAT_INLINE_SIZE}`,
     },
+    gridTemplateRows: {
+      default: "auto auto minmax(0, 1fr)",
+      [BESIDE]: "auto minmax(0, 1fr)",
+    },
+    columnGap: rhythm.item,
+    minBlockSize: {
+      default: `calc(100dvh - ${tabViewTokens.barClearance})`,
+      [BESIDE]: 0,
+    },
+    blockSize: { default: "auto", [BESIDE]: "100dvh" },
+    paddingInlineStart: { default: 0, [BESIDE]: pageGutter.inlineStart },
+    paddingInlineEnd: { default: 0, [BESIDE]: pageGutter.inlineEnd },
+    paddingBlockEnd: { default: 0, [BESIDE]: pageGutter.inlineEnd },
+    overflow: { default: "visible", [BESIDE]: "clip" },
+  },
+  // The header shares the line of the floating back link, at its end.
+  header: {
+    gridArea: "header",
+    position: "relative",
+    isolation: "isolate",
+    zIndex: 1,
+    display: "grid",
+    alignContent: "center",
+    justifyItems: "end",
+    rowGap: rhythm.inline,
+    boxSizing: "border-box",
+    minBlockSize: `calc(${BACK_LINK_TOP} + ${controlHeight.md} + ${space._2})`,
+    paddingBlockStart: BACK_LINK_TOP,
+    paddingBlockEnd: space._2,
+    paddingInlineStart: {
+      default: `calc(${pageGutter.inlineStart} + ${BACK_LINK_RESERVE})`,
+      [BESIDE]: BACK_LINK_RESERVE,
+    },
+    paddingInlineEnd: { default: pageGutter.inlineEnd, [BESIDE]: 0 },
+    textAlign: "end",
+  },
+  wall: {
+    position: "absolute",
+    inset: 0,
+    zIndex: -1,
+    display: {
+      default: "none",
+      [UPRIGHT]: { default: "block", [BESIDE]: "none" },
+    },
+    transitionProperty: "opacity",
+    transitionDuration: {
+      default: `${String(FADE_MS)}ms`,
+      [motionConstants.REDUCED_MOTION]: "0s",
+    },
+    transitionTimingFunction: "ease-out",
+  },
+  // The stripes of `RoomWall`: 12 of every 24 units of its width, from its left edge.
+  officeWall: {
+    backgroundColor: "light-dark(#F6EEDF, #2A2621)",
+    backgroundImage:
+      "repeating-linear-gradient(90deg, light-dark(#EFE3CD, #25211D) 0 calc(100% / 30), transparent calc(100% / 30) calc(100% / 15))",
+  },
+  meetingWall: {
+    backgroundColor: "light-dark(#EAF0F1, #23272A)",
+    backgroundImage:
+      "repeating-linear-gradient(90deg, light-dark(#E0E8EA, #1F2326) 0 calc(100% / 30), transparent calc(100% / 30) calc(100% / 15))",
+  },
+  hidden: { opacity: 0 },
+  screen: {
+    gridArea: "room",
+    display: "flex",
+    flexDirection: "column",
+    gap: 0,
+    minBlockSize: 0,
+    borderRadius: 0,
+    borderInlineStartWidth: 0,
+    borderInlineEndWidth: 0,
+    borderBlockStartWidth: 0,
+    borderBlockEndWidth: { default: null, [BESIDE]: 0 },
+    backgroundColor: { default: null, [BESIDE]: "transparent" },
+  },
+  picture: {
+    position: "relative",
+    inlineSize: "100%",
+    maxInlineSize: { default: "75dvh", [BESIDE]: "none" },
+    marginInline: "auto",
+    overflow: { default: "hidden", [BESIDE]: "visible" },
+    flexGrow: { default: 0, [BESIDE]: 1 },
+    minBlockSize: 0,
+    containerType: { default: "normal", [BESIDE]: "size" },
+  },
+  under: {
+    paddingBlock: { default: space._3, [BESIDE]: 0 },
+    paddingBlockStart: { default: space._3, [BESIDE]: rhythm.item },
+    paddingInlineStart: { default: pageGutter.inlineStart, [BESIDE]: 0 },
+    paddingInlineEnd: { default: pageGutter.inlineEnd, [BESIDE]: 0 },
+  },
+  chat: {
+    gridArea: "chat",
+    position: "relative",
+    zIndex: 1,
+    display: "grid",
+    paddingBlockStart: { default: rhythm.item, [BESIDE]: 0 },
+    paddingBlockEnd: {
+      default: `max(${pageGutter.inlineEnd}, env(safe-area-inset-bottom))`,
+      [BESIDE]: 0,
+    },
+    paddingInlineStart: { default: pageGutter.inlineStart, [BESIDE]: 0 },
+    paddingInlineEnd: { default: pageGutter.inlineEnd, [BESIDE]: 0 },
   },
 });
 
 /**
  * A session as it is watched, live or again: the room, what happens now, the
- * chat, and whatever stands under the room, such as a player.
+ * chat, and whatever stands over or under the room. It fills the screen from
+ * edge to edge, in a flush `NavigationStack`: on a phone held upright the
+ * room's wall runs up behind the page's header to the top of the screen, and
+ * on a wider screen the room fills it, with the chat standing in it.
  */
 export function SessionStage({
   seats,
@@ -37,9 +162,13 @@ export function SessionStage({
   now,
   working,
   atMost,
+  header,
+  over,
   children,
   onReading,
 }: {
+  /** The page's heading, each child a line: on a phone at the end of the line of the back link, over the room's wall. */
+  header: ReactNode;
   /** Every seat of the fund, oldest first, for how each one looks and is named. */
   seats: readonly RoomSeat[];
   /** The seats on the team now. */
@@ -52,8 +181,10 @@ export function SessionStage({
   working: ReadonlyMap<string, string | null> | null;
   /** The largest team the session reaches, for a room of one height. */
   atMost?: number;
-  /** What stands under the room. */
-  children: ReactNode;
+  /** What stands over the top corner of the room, such as whether it is live. */
+  over?: ReactNode;
+  /** What stands under the room, such as a player. */
+  children?: ReactNode;
   /** Whether the reader has a message open. */
   onReading?: (reading: boolean) => void;
 }) {
@@ -61,24 +192,50 @@ export function SessionStage({
   return (
     <div css={styles.frame}>
       <div css={styles.stage}>
-        <Card padding="sm">
-          <SessionRoom
-            seats={team}
-            looks={looks}
-            room={room}
-            now={now}
-            working={working}
-            atMost={atMost}
+        <div css={styles.header}>
+          <div
+            aria-hidden
+            css={[
+              styles.wall,
+              styles.officeWall,
+              room.meeting && styles.hidden,
+            ]}
           />
-          {children}
+          <div
+            aria-hidden
+            css={[
+              styles.wall,
+              styles.meetingWall,
+              !room.meeting && styles.hidden,
+            ]}
+          />
+          {header}
+        </div>
+        <Card padding="none" css={styles.screen}>
+          <div css={styles.picture}>
+            <SessionRoom
+              seats={team}
+              looks={looks}
+              room={room}
+              now={now}
+              working={working}
+              atMost={atMost}
+              over={over}
+              bleed
+              fit
+            />
+          </div>
+          {children == null ? null : <div css={styles.under}>{children}</div>}
         </Card>
-        <SessionChat
-          entries={entries}
-          looks={looks}
-          seats={seats}
-          fresh={now?.id ?? null}
-          onOpenChange={onReading}
-        />
+        <div css={styles.chat}>
+          <SessionChat
+            entries={entries}
+            looks={looks}
+            seats={seats}
+            fresh={now?.id ?? null}
+            onOpenChange={onReading}
+          />
+        </div>
       </div>
     </div>
   );
