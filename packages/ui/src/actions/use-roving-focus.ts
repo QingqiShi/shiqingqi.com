@@ -15,11 +15,9 @@ function getMenuItems(popup: HTMLElement) {
 }
 
 /**
- * `preventScroll`, because the popup is a positioned overlay inside whatever
- * scroller the trigger sits in — the default reveal drags that scroller (a
- * sticky sidebar footer nudges its rail on each focus). Only the popup's own
- * scrollport (sheet mode) may move to show the item, and this function scrolls
- * it by hand.
+ * `preventScroll`, because the default reveal can drag a scroller around the
+ * popup. Only the popup's own scrollport may move to show the item, and this
+ * function scrolls it by hand.
  */
 function focusItem(item: HTMLElement, popup: HTMLElement) {
   item.focus({ preventScroll: true });

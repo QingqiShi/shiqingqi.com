@@ -1,15 +1,10 @@
 "use client";
 
-import {
-  createContext,
-  use,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { use, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { StyleProp } from "../types.ts";
 import { Portal } from "./portal.tsx";
+import { SheetBoundaryContext } from "./sheet-boundary-context.ts";
 import { SheetFrame } from "./sheet-frame.tsx";
 import { styles } from "./sheet.stylex.ts";
 
@@ -209,14 +204,6 @@ export function Sheet(props: SheetProps) {
 }
 
 /**
- * The boundary each `Sheet` inside it opens in, or `undefined` outside one.
- * `null` while the boundary mounts.
- */
-const SheetBoundaryContext = createContext<HTMLElement | null | undefined>(
-  undefined,
-);
-
-/**
  * Whether a `SheetBoundary` is around the caller, so that it does not fill the
  * screen.
  *
@@ -248,7 +235,8 @@ interface SheetBoundaryProps {
  * live demo. The sheet dims the box and not the page, floats at the bottom
  * of the box while the box is narrower than `md` and sits in its centre from
  * `md` up, and does not lock the scroll of the page. Its motion still
- * follows the width of the screen.
+ * follows the width of the screen. The menu of a `MenuButton` inside it opens
+ * in the box too.
  */
 export function SheetBoundary({ children, css }: SheetBoundaryProps) {
   const [element, setElement] = useState<HTMLDivElement | null>(null);

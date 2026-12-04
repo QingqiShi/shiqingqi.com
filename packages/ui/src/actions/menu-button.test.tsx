@@ -129,18 +129,18 @@ describe("MenuButton keyboard navigation", () => {
 
   it("returns focus to the trigger when the backdrop is clicked", async () => {
     const user = userEvent.setup();
-    const { container } = render(<TestMenu />);
+    const { baseElement } = render(<TestMenu />);
 
     const trigger = screen.getByRole("button", { name: "Open menu" });
     await user.click(trigger);
     expect(getMenuItems()[0]).toHaveFocus();
 
-    // The backdrop is a non-focusable overlay rendered inside the
-    // container while the menu is open. Use fireEvent so the click lands
+    // The backdrop is a non-focusable overlay rendered with the portalled
+    // menu while the menu is open. Use fireEvent so the click lands
     // exactly on the backdrop without userEvent's focus-shifting heuristics
     // kicking in (jsdom can't model native pointer focus the same way as a
     // real browser).
-    const backdrop = container.querySelector('[aria-hidden="true"]');
+    const backdrop = baseElement.querySelector('[aria-hidden="true"]');
     if (!backdrop) throw new Error("expected backdrop");
     fireEvent.click(backdrop);
 
@@ -149,16 +149,51 @@ describe("MenuButton keyboard navigation", () => {
 
   it("marks the popup as inert when the menu is closed", async () => {
     const user = userEvent.setup();
-    const { container } = render(<TestMenu />);
+    const { baseElement } = render(<TestMenu />);
 
     // Before opening, the popup container should be inert so keyboard
     // users cannot tab into invisible menu items.
-    const inertEl = container.querySelector("[inert]");
+    const inertEl = baseElement.querySelector("[inert]");
     expect(inertEl).not.toBeNull();
 
     // After opening, the popup should no longer be inert.
     await user.click(screen.getByRole("button", { name: "Open menu" }));
-    expect(container.querySelector("[inert]")).toBeNull();
+    expect(baseElement.querySelector("[inert]")).toBeNull();
+  });
+
+  // The popup is portalled to the end of the document, so the browser's own
+  // order would skip it from the trigger and leave the page from its end.
+  it("tabs through an open group as if it sat right after the trigger", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">Before</button>
+        <MenuButton
+          popupRole="group"
+          buttonProps={{ type: "button", "aria-label": "Filters" }}
+          menuContent={
+            <>
+              <button type="button">First</button>
+              <button type="button">Last</button>
+            </>
+          }
+        />
+        <button type="button">After</button>
+      </>,
+    );
+    const trigger = screen.getByRole("button", { name: "Filters" });
+    await user.click(trigger);
+
+    await user.tab();
+    expect(screen.getByRole("button", { name: "First" })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(trigger).toHaveFocus();
+    await user.tab();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Last" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 });
 

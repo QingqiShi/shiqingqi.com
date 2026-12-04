@@ -2,39 +2,35 @@
 
 import * as stylex from "@stylexjs/stylex";
 import type { PropsWithChildren } from "react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { RemoveScroll } from "react-remove-scroll";
-import { clamp } from "../clamp.ts";
-import { color } from "../color.stylex.ts";
-import { OptionalEffectCarrier } from "../effect-layer/effect-carrier.tsx";
-import { useEffectCover } from "../effect-layer/use-effect-cover.ts";
-import { useEffectSticky } from "../effect-layer/use-effect-sticky.ts";
-import { useScrollRegion } from "../effect-layer/use-scroll-region.ts";
-import { useControlled } from "../hooks/use-controlled.ts";
-import { mergeRefs } from "../merge-refs.ts";
 import {
-  duration,
-  easing,
-  motionConstants,
-} from "../primitives/motion.stylex.ts";
-import { pageGutter } from "../primitives/page-column.stylex.ts";
-import { typeRole } from "../primitives/type.stylex.ts";
+  use,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import { clamp } from "../clamp.ts";
+import { useControlled } from "../hooks/use-controlled.ts";
 import { FixedContainerContent } from "../surfaces/fixed-container-content.tsx";
 import { observeViewport } from "../surfaces/observe-viewport.ts";
-import { popoverSurface } from "../surfaces/popover-surface.stylex.ts";
-import { ProgressiveBlur } from "../surfaces/progressive-blur.tsx";
-import { border, controlSize, layer } from "../tokens.stylex.ts";
+import type { BoxOffset } from "../surfaces/place-fixed-box.ts";
+import { Portal } from "../surfaces/portal.tsx";
+import { SheetBoundaryContext } from "../surfaces/sheet-boundary-context.ts";
 import { Button, type ButtonFormProps } from "./button.tsx";
-import { MenuPopupRoleContext } from "./menu-popup-role-context.ts";
+import { MenuPopup } from "./menu-popup.tsx";
+import { moveMenuTab } from "./move-menu-tab.ts";
+import { placeMenuAnchor } from "./place-menu-anchor.ts";
+import {
+  cornerOpensUpward,
+  sheetOpensUpward,
+  useMenuCap,
+} from "./use-menu-cap.ts";
 import { useMenuEscape } from "./use-menu-escape.ts";
 import { useRovingFocus } from "./use-roving-focus.ts";
-import { useSheetCap } from "./use-sheet-cap.ts";
 import { useSurfaceMorph } from "./use-surface-morph.ts";
-
-// Long reach, modest radius: the ramp is gradual, so the blur reads as the
-// page losing focus, not a ring.
-const BLUR_REACH_PX = 96;
-const BLUR_RADIUS_PX = 12;
 
 interface MenuButtonBaseProps {
   /**
@@ -60,11 +56,14 @@ interface MenuButtonBaseProps {
   /**
    * Which of the trigger's logical corners the menu expands from, or
    * `"sheet"` to span the bar the trigger sits in. Pick a corner that grows
-   * the menu back across the trigger, since one that overhangs the viewport
-   * edge stays in the page's scrollable area even while the menu is closed.
+   * the menu back across the trigger.
    * A menu that opens across a screen edge moves back in, one gutter from it.
+   * The menu opens over the page and its chrome, such as a tab bar. A corner
+   * menu with too little room above or below its trigger grows the other way
+   * when there is more room there, and a menu taller than the room scrolls
+   * inside itself.
    *
-   * @zh 菜单从触发元素的哪个逻辑角展开，或使用 `"sheet"` 横跨触发按钮所在的工具栏。请选择朝触发按钮方向展开的角——若某个角会让菜单探出视口边缘，菜单即便处于关闭状态，也会一直占据页面的可滚动区域。展开时越过屏幕边缘的菜单会移回屏幕内，离边缘一个边距。
+   * @zh 菜单从触发元素的哪个逻辑角展开，或使用 `"sheet"` 横跨触发按钮所在的工具栏。请选择朝触发按钮方向展开的角。展开时越过屏幕边缘的菜单会移回屏幕内，离边缘一个边距。菜单浮在页面及其外框（例如标签栏）之上。从角展开的菜单若在触发按钮上方或下方放不下，而另一侧空间更大，就改向另一侧展开；比可用空间还高的菜单在自身内部滚动。
    */
   position?: "topRight" | "topLeft" | "bottomLeft" | "bottomRight" | "sheet";
   /**
@@ -117,20 +116,6 @@ type MenuButtonStateProps =
 
 type MenuButtonProps = MenuButtonBaseProps & MenuButtonStateProps;
 
-/** The least share of the viewport a Sheet needs under its bar to open down. */
-const SHEET_ROOM_BELOW = 1 / 3;
-
-/**
- * A Sheet spans its bar and grows into the room beside it, so it opens away
- * from the nearer viewport edge: down from a bar at the top, up from a bar at
- * the foot. The share above is generous on purpose — a bar in mid-page has
- * room either way, and it keeps opening down.
- */
-function opensUpwardFrom(trigger: HTMLElement) {
-  const roomBelow = window.innerHeight - trigger.getBoundingClientRect().top;
-  return roomBelow < window.innerHeight * SHEET_ROOM_BELOW;
-}
-
 /**
  * How far a corner menu moves sideways so that, open, it stays one page gutter
  * from both screen edges. The menu is measured from where it would sit without
@@ -171,28 +156,54 @@ export function MenuButton({
     setInternalMenuShown(next);
     onOpenChange?.(next);
   };
-  const [opensUpward, setOpensUpward] = useState(false);
+  const isSheet = position === "sheet";
+  const side =
+    position === "topLeft" || position === "bottomLeft" ? "Left" : "Right";
+  const growsUp = position === "bottomLeft" || position === "bottomRight";
+  const [opensUpward, setOpensUpward] = useState(growsUp);
   const [inlineShift, setInlineShift] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
-  const coverRef = useEffectCover();
-  const isSheet = position === "sheet";
-  const region = useScrollRegion();
-  const { scroller: sheetScroller, content: sheetContent } = region;
-  const popupRefs = mergeRefs(
-    popupRef,
-    coverRef,
-    isSheet ? sheetScroller : undefined,
-  );
+  const anchorOffsetRef = useRef<BoxOffset | null>(null);
+  const boundary = use(SheetBoundaryContext);
 
   const targetId = useId();
   const popupId = `${targetId}-popup`;
 
-  useSheetCap({ frameRef, popupRef, isSheet, isMenuShown, opensUpward });
-  // After the sheet cap, so that the morph measures the capped size.
+  const isInMenu = (node: EventTarget | null) =>
+    node instanceof Node &&
+    (containerRef.current?.contains(node) === true ||
+      anchorRef.current?.contains(node) === true);
+
+  // A menu in `"sheet"` position spans the bar the trigger sits in: the
+  // nearest positioned box around it.
+  const placeAnchor = () => {
+    const anchor = anchorRef.current;
+    const container = containerRef.current;
+    if (!anchor || !container) return;
+    const target = isSheet ? (container.offsetParent ?? container) : container;
+    anchorOffsetRef.current = placeMenuAnchor(
+      anchor,
+      target,
+      anchorOffsetRef.current,
+    );
+  };
+
+  // Before the cap and the morph, which measure the menu where it is placed.
+  // A parent can open the menu without the click, and the trigger can move
+  // while it is open, such as with a scroller that scrolls on its own.
+  useLayoutEffect(() => {
+    if (!isMenuShown) return;
+    placeAnchor();
+    return observeViewport(placeAnchor);
+  });
+
+  useMenuCap({ menuRef, frameRef, popupRef, isMenuShown, opensUpward });
+  // After the cap, so that the morph measures the capped size.
   useSurfaceMorph({ frameRef, surfaceRef, targetId, isMenuShown });
 
   const onMenuKeyDown = useRovingFocus({
@@ -266,23 +277,54 @@ export function MenuButton({
     wasMenuShownRef.current = isMenuShown;
     if (!wasMenuShown || isMenuShown) return;
     const focused = document.activeElement;
-    if (focused !== document.body && !containerRef.current?.contains(focused)) {
-      return;
-    }
+    if (focused !== document.body && !isInMenu(focused)) return;
     document.getElementById(targetId)?.focus({ preventScroll: true });
   }, [isMenuShown, targetId]);
 
+  const placement = isSheet
+    ? opensUpward
+      ? "sheetAbove"
+      : "sheet"
+    : (`${opensUpward ? "bottom" : "top"}${side}` as const);
+  const popup = (
+    <MenuPopup
+      anchorRef={anchorRef}
+      menuRef={menuRef}
+      frameRef={frameRef}
+      surfaceRef={surfaceRef}
+      popupRef={popupRef}
+      isMenuShown={isMenuShown}
+      placement={placement}
+      inlineShift={isSheet ? 0 : inlineShift}
+      popupId={popupId}
+      popupRole={popupRole}
+      labelledBy={children ? `${targetId}-label` : targetId}
+      title={children}
+      menuContent={menuContent}
+      onBackdropClick={() => {
+        outsideClickedRef.current = true;
+        closeAndRestoreFocus();
+      }}
+    />
+  );
+
   return (
     <div
-      css={[styles.container, isSheet && styles.staticContainer]}
+      css={styles.container}
       ref={containerRef}
       onKeyDown={(e) => {
-        if (!closeOnEscape(e)) onMenuKeyDown(e);
+        if (closeOnEscape(e)) return;
+        if (
+          moveMenuTab(e, document.getElementById(targetId), popupRef.current)
+        ) {
+          return;
+        }
+        onMenuKeyDown(e);
       }}
       onBlur={(e) => {
         if (
           isMenuShown &&
-          !containerRef.current?.contains(e.relatedTarget) &&
+          !isInMenu(e.relatedTarget) &&
           !outsideClickedRef.current &&
           !pressBeganInMenuRef.current
         ) {
@@ -290,18 +332,6 @@ export function MenuButton({
         }
       }}
     >
-      {/* Must stay inside the container: a blur around the trigger's group
-            measures the container's siblings. */}
-      {isMenuShown && (
-        <div
-          css={styles.backdrop}
-          aria-hidden="true"
-          onClick={() => {
-            outsideClickedRef.current = true;
-            closeAndRestoreFocus();
-          }}
-        />
-      )}
       <FixedContainerContent>
         <Button
           {...buttonProps}
@@ -310,10 +340,23 @@ export function MenuButton({
           aria-controls={popupId}
           onClick={(event) => {
             buttonProps.onClick?.(event);
+            const menu = menuRef.current;
+            const frame = frameRef.current;
+            const popup = popupRef.current;
+            placeAnchor();
             if (isSheet) {
-              setOpensUpward(opensUpwardFrom(event.currentTarget));
-            } else if (menuRef.current) {
-              setInlineShift(inlineShiftIntoView(menuRef.current));
+              setOpensUpward(sheetOpensUpward(event.currentTarget));
+            } else if (menu && frame && popup) {
+              setInlineShift(inlineShiftIntoView(menu));
+              setOpensUpward(
+                cornerOpensUpward({
+                  trigger: event.currentTarget,
+                  menu,
+                  frame,
+                  popup,
+                  growsUp,
+                }),
+              );
             }
             setIsMenuShown(true);
           }}
@@ -324,275 +367,17 @@ export function MenuButton({
           {children && <span>{children}</span>}
         </Button>
       </FixedContainerContent>
-      <div
-        ref={menuRef}
-        css={[
-          styles.menuContainer,
-          styles[position],
-          isSheet && opensUpward && styles.sheetAbove,
-          inlineShift !== 0 && dynamicStyles.inlineShift(inlineShift),
-        ]}
-        inert={!isMenuShown}
-      >
-        {/* Wraps the frame, not the container, so corner insets anchor the
-              popup's box, not the blur's. isOnPlane=false: a popup covers its
-              surrounding chrome, so its blur must paint above that chrome,
-              not on the shared Blur plane. */}
-        <ProgressiveBlur
-          reach={BLUR_REACH_PX}
-          radius={BLUR_RADIUS_PX}
-          isShown={isMenuShown}
-          isOnPlane={false}
-        >
-          {/* The blur's slot hands pointer events back on, so the frame
-                switches them off again while closed. */}
-          <div
-            ref={frameRef}
-            css={[styles.frame, !isMenuShown && styles.hidden]}
-          >
-            <div
-              ref={surfaceRef}
-              css={[
-                popoverSurface.base,
-                styles.surface,
-                isMenuShown && styles.surfaceShown,
-              ]}
-            />
-            {/* The blur's fixed box lags the compositor by a frame, so the
-                  page must not scroll under an open menu. This RemoveScroll
-                  also sets the CSS var `HeaderFooterLayout` reads for its own
-                  scrollbar compensation. */}
-            <RemoveScroll
-              ref={popupRefs}
-              enabled={isMenuShown}
-              allowPinchZoom
-              forwardProps
-            >
-              <div
-                id={popupId}
-                role={popupRole}
-                aria-labelledby={children ? `${targetId}-label` : targetId}
-                css={[
-                  popoverSurface.inner,
-                  styles.content,
-                  isMenuShown && styles.contentShown,
-                  isSheet && styles.sheetScroller,
-                ]}
-              >
-                <div
-                  ref={isSheet ? sheetContent : undefined}
-                  css={styles.menuBody}
-                >
-                  <OptionalEffectCarrier value={isSheet ? region : null}>
-                    {/* Hidden: aria-labelledby already names the popup, and
-                          a bare node here would be invalid inside
-                          role="menu". */}
-                    {children && (
-                      <MenuTitle isSheet={isSheet}>{children}</MenuTitle>
-                    )}
-                    <MenuPopupRoleContext value={popupRole}>
-                      {menuContent}
-                    </MenuPopupRoleContext>
-                  </OptionalEffectCarrier>
-                </div>
-              </div>
-            </RemoveScroll>
-          </div>
-        </ProgressiveBlur>
-      </div>
-    </div>
-  );
-}
-
-/**
- * The title is in the carrier of the sheet, so in a sheet it sticks to the
- * sheet and not to the page.
- */
-function MenuTitle({
-  isSheet,
-  children,
-}: {
-  isSheet: boolean;
-  children: ReactNode;
-}) {
-  const sticky = useEffectSticky();
-  const { ref, css } = sticky;
-  return (
-    <div
-      ref={isSheet ? ref : undefined}
-      css={[
-        typeRole.controlCaption,
-        styles.menuTitle,
-        isSheet && styles.stickyMenuTitle,
-        isSheet && css,
-      ]}
-      aria-hidden
-    >
-      <OptionalEffectCarrier value={isSheet ? sticky : null}>
-        {children}
-      </OptionalEffectCarrier>
+      {boundary === undefined ? (
+        <Portal target={undefined}>{popup}</Portal>
+      ) : (
+        boundary !== null && createPortal(popup, boundary)
+      )}
     </div>
   );
 }
 
 const styles = stylex.create({
   container: {
-    position: "relative",
     display: "inline-block",
   },
-  // `raised`, not `overlay`: the menu belongs to the page, so it lifts over the
-  // content around it but still scrolls away under a fixed header.
-  menuContainer: {
-    position: "absolute",
-    zIndex: layer.raised,
-    // Not to scroll by: the page gutter resolves here to pixels, safe area
-    // included, for `inlineShiftIntoView` to read. The gutter tokens hold the
-    // left and the right safe-area insets, so they go on the physical sides.
-    scrollMarginLeft: pageGutter.inlineStart,
-    scrollMarginRight: pageGutter.inlineEnd,
-  },
-  hidden: {
-    pointerEvents: "none",
-  },
-  // This box is what the morph, the sheet cap, and the blur all measure.
-  frame: {
-    position: "relative",
-  },
-  // The only element that animates geometry. It has no children, so the
-  // browser lays out and paints one box per frame.
-  surface: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: "100%",
-    height: "100%",
-    boxSizing: "border-box",
-    opacity: 0,
-  },
-  surfaceShown: {
-    opacity: 1,
-  },
-  // Sits at its final size from the start and only fades, so the type never
-  // scales. The margin puts it inside the surface's hairline, so a sticky title
-  // painting its own background never covers the edge.
-  content: {
-    position: "relative",
-    margin: border.size_1,
-    overflowX: "hidden",
-    overflowY: "hidden",
-    opacity: 0,
-    filter: {
-      default: "blur(5px)",
-      [motionConstants.REDUCED_MOTION]: "none",
-    },
-    transitionProperty: {
-      default: "opacity, filter",
-      [motionConstants.REDUCED_MOTION]: "opacity",
-    },
-    transitionTimingFunction: {
-      default: easing.easeOut,
-      [motionConstants.REDUCED_MOTION]: easing.easeInOut,
-    },
-    transitionDuration: {
-      default: duration._100,
-      [motionConstants.REDUCED_MOTION]: duration._150,
-    },
-  },
-  contentShown: {
-    opacity: 1,
-    filter: {
-      default: "blur(0px)",
-      [motionConstants.REDUCED_MOTION]: "none",
-    },
-    transitionDuration: {
-      default: duration._200,
-      [motionConstants.REDUCED_MOTION]: duration._150,
-    },
-    // The delay lets the surface grow first.
-    transitionDelay: {
-      default: duration._100,
-      [motionConstants.REDUCED_MOTION]: "0s",
-    },
-  },
-  menuTitle: {
-    paddingBlockStart: controlSize._2,
-    paddingBlockEnd: controlSize._1,
-    paddingInline: controlSize._3,
-    color: color.mutedForeground,
-  },
-  topRight: {
-    insetBlockStart: 0,
-    insetInlineEnd: 0,
-  },
-  topLeft: {
-    insetBlockStart: 0,
-    insetInlineStart: 0,
-  },
-  bottomLeft: {
-    insetBlockEnd: 0,
-    insetInlineStart: 0,
-  },
-  bottomRight: {
-    insetBlockEnd: 0,
-    insetInlineEnd: 0,
-  },
-  // Sheet mode takes the trigger's wrapper out of the positioning chain so the
-  // popup resolves against the bar the trigger sits in.
-  staticContainer: {
-    position: "static",
-  },
-  // Absolute, not fixed: a fixed box with auto block insets keeps its static
-  // position, so on a sticky bar the sheet would render off-screen.
-  sheet: {
-    insetBlockStart: 0,
-    insetInlineStart: pageGutter.inlineStart,
-    insetInlineEnd: pageGutter.inlineEnd,
-  },
-  // A Sheet opens away from the nearer viewport edge, so one on a bar at the
-  // foot of the viewport grows up over the bar instead of down off the screen.
-  sheetAbove: {
-    insetBlockStart: "auto",
-    insetBlockEnd: 0,
-  },
-  // A sheet can outgrow the room under its bar, so it scrolls itself. `contain`
-  // keeps a flick that reaches the end from scrolling the page behind.
-  sheetScroller: {
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-  },
-  // z-index required: `Button`'s resting `transform`/`filter` makes every
-  // button its own stacking context, which would otherwise paint over this
-  // heading while scrolling past. This is the plane of the stuck title. The
-  // css of `useEffectSticky` comes after it.
-  stickyMenuTitle: {
-    position: "sticky",
-    insetBlockStart: 0,
-    backgroundColor: color.popover,
-    zIndex: layer.raised,
-  },
-  // A sheet is a Scroll region of the effect layer, and this box holds its
-  // <canvas> elements. The stuck title rises over them.
-  menuBody: {
-    position: "relative",
-  },
-  // Relies on `position: fixed` resolving to the viewport: a `transform`,
-  // `filter`, `contain`, or `will-change: transform` on any ancestor silently
-  // breaks outside-click dismissal. The same ancestor property also clips and
-  // moves the blur's fixed box.
-  backdrop: {
-    position: "fixed",
-    inset: 0,
-    zIndex: layer.raised,
-  },
-});
-
-// A margin and not a transform, because a transform on an ancestor moves and
-// clips the blur's fixed box. The rect it comes from is physical, so the
-// margins are physical too. One of the two insets is auto, so only the margin
-// on the anchored side moves the menu.
-const dynamicStyles = stylex.create({
-  inlineShift: (shift: number) => ({
-    marginLeft: `${String(shift)}px`,
-    marginRight: `${String(-shift)}px`,
-  }),
 });
