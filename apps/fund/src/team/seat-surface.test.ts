@@ -1,5 +1,7 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
@@ -353,5 +355,20 @@ describe("the tools of each seat", () => {
       expect(names).not.toContain("dismiss_analyst");
     }
     expect(team.builtInTools().length).toBeGreaterThan(0);
+  });
+});
+
+describe("the team's skills", () => {
+  it("name no owner, repository, site or address", () => {
+    const folder = fileURLToPath(new URL("./skills", import.meta.url));
+    for (const name of readdirSync(folder)) {
+      const text = readFileSync(
+        path.join(folder, name, "SKILL.md"),
+        "utf8",
+      ).toLowerCase();
+      for (const mark of FORBIDDEN) {
+        expect(text).not.toContain(mark.toLowerCase());
+      }
+    }
   });
 });

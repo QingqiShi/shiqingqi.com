@@ -26,8 +26,7 @@ export interface NewsItem {
   relatedTickers: string[];
 }
 
-/** Every news item of a stored search answer, in the provider's order. */
-export function parseSearchNews(body: string): NewsItem[] {
+function parseSearchNews(body: string): NewsItem[] {
   return searchSchema.parse(JSON.parse(body)).news.map((item): NewsItem => ({
     title: item.title ?? null,
     publisher: item.publisher ?? null,

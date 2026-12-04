@@ -196,16 +196,12 @@ function newsAnswer(
       typeof item.providerPublishTime === "string" &&
       (from === undefined || item.providerPublishTime < from),
   );
-  const stories = storiesBy(scenario, now).filter((story) =>
-    story.relatedTickers.includes(symbol),
-  );
-  return JSON.stringify({ ...answer, news: [...stories, ...kept] });
-}
-
-/** The scenario's stories published by `now`, newest first, in the shape of the source's search answer. */
-function storiesBy(scenario: Scenario, now: Date) {
-  return scenario.articles
-    .filter((article) => new Date(article.publishedAt) <= now)
+  const stories = scenario.articles
+    .filter(
+      (article) =>
+        article.symbols.includes(symbol) &&
+        new Date(article.publishedAt) <= now,
+    )
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .map((article) => ({
       uuid: randomUUID(),
@@ -216,6 +212,7 @@ function storiesBy(scenario: Scenario, now: Date) {
       type: "STORY",
       relatedTickers: article.symbols,
     }));
+  return JSON.stringify({ ...answer, news: [...stories, ...kept] });
 }
 
 const holdingsFunds = ["spy", ...SECTOR_FUNDS.map(({ fund }) => fund)];
@@ -224,8 +221,7 @@ const holdingsFunds = ["spy", ...SECTOR_FUNDS.map(({ fund }) => fund)];
  * The research source with a scenario in it: the quotes and the
  * statements' prices of the scenario's symbols follow its last bar by
  * now, and their news is the scenario's stories with the source's stories
- * from before the scenario's first date. A search for news about any
- * company gives only the scenario's stories. The S&P 500 list and the sectors
+ * from before the scenario's first date. The S&P 500 list and the sectors
  * are the scenario's own holdings files, never today's. Everything else is
  * the source's answer as it is.
  */
@@ -268,8 +264,6 @@ export function scenarioSourceProvider(
         ? newsAnswer(body, scenario, symbol, clock())
         : body;
     },
-    searchNews: () =>
-      Promise.resolve(JSON.stringify({ news: storiesBy(scenario, clock()) })),
     async fundamentals(symbol, now) {
       const body = await real.fundamentals(symbol, now);
       const day = scenarioDay(scenario, symbol, clock());

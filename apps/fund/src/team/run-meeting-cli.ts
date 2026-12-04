@@ -31,6 +31,7 @@ import {
 import { AccountSettingsError, seedAgentConfig } from "./seed-agent-config.ts";
 import { takeRunLock } from "./take-run-lock.ts";
 import { makeTeamFolders, type TeamFolders } from "./team-folders.ts";
+import { writeSkillPlugin } from "./team-skills.ts";
 import { Team, type SeatTool } from "./team.ts";
 import { UsageReport } from "./usage-report.ts";
 
@@ -146,6 +147,7 @@ export async function runMeetingCli({
       folders,
       FIXED_SEATS.map((seat) => seat.id),
     );
+    writeSkillPlugin(folders.agentHome);
     seedAgentConfig(folders.agentHome);
     const owner = ownerTraces(secrets);
     const files = new KeptFolders(folders, platform, log);

@@ -2,11 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  closeOf,
-  MARKET_NEWS_QUERIES,
-  readMarketNews,
-} from "./read-market-news.ts";
+import { closeOf, readMarketMovers } from "./read-market-movers.ts";
 import { spdrHoldingsUrl } from "./read-spdr-holdings.ts";
 import { SECTOR_FUNDS } from "./sector-funds.ts";
 import { fakeSourceProvider } from "./testing/fake-source-provider.ts";
@@ -14,7 +10,7 @@ import { HOLDINGS_HEADER, sheetXml } from "./testing/sheet-xml.ts";
 
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(path.join(tmpdir(), "market-news-"));
+  dir = mkdtempSync(path.join(tmpdir(), "market-movers-"));
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
@@ -55,7 +51,7 @@ describe("closeOf", () => {
   });
 });
 
-describe("readMarketNews", () => {
+describe("readMarketMovers", () => {
   it("ranks the moves of the last session and of the trading since, and keeps the news since the close before that session", async () => {
     const friday = "2026-11-27T18:00:00Z";
     const monday = "2026-11-30T10:00:00Z";
@@ -100,16 +96,6 @@ describe("readMarketNews", () => {
         ),
         MSFT: search(),
       },
-      searchNews: {
-        [MARKET_NEWS_QUERIES[0]]: search(
-          story("Markets slide", monday, ["^GSPC", "AAPL", "TSLA"]),
-          story("Last week", old, ["XOM"]),
-        ),
-        [MARKET_NEWS_QUERIES[1]]: search(
-          story("Markets slide", monday, ["^GSPC", "AAPL", "TSLA"]),
-          story("Oil holds", thanksgiving, ["XOM"]),
-        ),
-      },
       bytes: Object.fromEntries([
         [
           spdrHoldingsUrl("spy"),
@@ -122,7 +108,7 @@ describe("readMarketNews", () => {
       ]),
     });
 
-    const read = await readMarketNews({
+    const read = await readMarketMovers({
       dir,
       provider,
       now: new Date("2026-11-30T11:00:00Z"),
@@ -149,15 +135,6 @@ describe("readMarketNews", () => {
       newsInWindow: 1,
       news: [{ title: "Apple on Thanksgiving" }],
     });
-    expect(Object.keys(read.unavailable ?? {}).sort()).toEqual([
-      "news of XOM",
-      `search "${MARKET_NEWS_QUERIES[2]}"`,
-    ]);
-    expect(
-      read.headlines.map(({ title, inSp500 }) => ({ title, inSp500 })),
-    ).toEqual([
-      { title: "Markets slide", inSp500: ["AAPL"] },
-      { title: "Oil holds", inSp500: ["XOM"] },
-    ]);
+    expect(Object.keys(read.unavailable ?? {})).toEqual(["news of XOM"]);
   });
 });

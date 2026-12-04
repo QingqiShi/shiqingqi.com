@@ -5,7 +5,7 @@ import { newYorkDay } from "./fetch-due.ts";
 import { instantAsGiven } from "./instant-as-given.ts";
 import type { NewsItem } from "./parse-news.ts";
 import { readQuotes } from "./read-market-overview.ts";
-import { readNews, readSearchNews } from "./read-news.ts";
+import { readNews } from "./read-news.ts";
 import { ResearchError } from "./research-error.ts";
 import type { ResearchContext } from "./types.ts";
 
@@ -15,16 +15,13 @@ const MOVERS = 10;
 const STORIES_PER_MOVER = 5;
 const CONCURRENCY = 4;
 
-/** Market-wide searches whose stories together make the headlines. */
-export const MARKET_NEWS_QUERIES = ["stocks", "earnings", "stock market today"];
-
 const EXTENDED_HOURS = [
   { hours: "pre-market", prefix: "preMarket" },
   { hours: "after-hours", prefix: "postMarket" },
 ] as const;
 
 const NOTE =
-  "The window runs from since, the close before the last session, to now: it holds the last session and the trading and news since its close. A move of the last session is from the close before it to its close, or to now while it trades; an extended-hours move is from the last close to the latest pre-market or after-hours trade, which can be thin. Each mover's news is the newest 5 of the provider's stories about it within the window, and newsInWindow counts them all; the news dataset gives the rest. The headlines are the newest stories of a few market-wide searches, each at most about 50, so on a busy day they reach back only a few hours: searches says how far each one reaches. inSp500 lists a headline's companies that are in the S&P 500.";
+  "The window runs from since, the close before the last session, to now: it holds the last session and the trading and news since its close. A move of the last session is from the close before it to its close, or to now while it trades; an extended-hours move is from the last close to the latest pre-market or after-hours trade, which can be thin. Each mover's news is the newest 5 of the provider's stories about it within the window, and newsInWindow counts them all; the news dataset gives the rest.";
 
 const hourInNewYork = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -83,10 +80,9 @@ function ranked<T extends Move>(moves: readonly T[]) {
 /**
  * The biggest moves in the S&P 500 in the last session and in the trading
  * since its close, each with its stories since the close before that
- * session, and the newest stories of market-wide searches in that window.
- * The quotes, each mover's news and each search are fetched anew.
+ * session. The quotes and each mover's news are fetched anew.
  */
-export async function readMarketNews(context: ResearchContext) {
+export async function readMarketMovers(context: ResearchContext) {
   const quotes = await readQuotes(context);
   const regularTime = new Map(
     quotes.wanted.flatMap((symbol) => {
@@ -200,44 +196,9 @@ export async function readMarketNews(context: ResearchContext) {
       };
     });
 
-  const searched = (
-    await mapLimited(MARKET_NEWS_QUERIES, CONCURRENCY, (query) =>
-      attempt(`search "${query}"`, async () => ({
-        query,
-        ...(await readSearchNews(context, query)),
-      })),
-    )
-  ).filter((read) => read !== null);
-  const inIndex = new Set(quotes.wanted);
-  const headlines = new Map(
-    inWindow(
-      searched.flatMap((read) => read.items),
-      since,
-    ).map((item) => [
-      String(item.link ?? item.title),
-      {
-        title: item.title,
-        publisher: item.publisher,
-        link: item.link,
-        publishedAt: item.publishedAt,
-        relatedTickers: item.relatedTickers,
-        inSp500: item.relatedTickers.filter((ticker) => inIndex.has(ticker)),
-      },
-    ]),
-  );
-  const searches = searched.map(({ query, items }) => {
-    const times = items.flatMap((item) => timeOf(item.publishedAt) ?? []);
-    return {
-      query,
-      stories: items.length,
-      reachesBackTo:
-        times.length === 0 ? null : new Date(Math.min(...times)).toISOString(),
-    };
-  });
   const fetchFailures = [
     ...quotes.fetchFailures,
     ...newsReads.flatMap((read) => read?.fetchFailures ?? []),
-    ...searched.flatMap((read) => read.fetchFailures),
   ];
 
   return {
@@ -260,14 +221,11 @@ export async function readMarketNews(context: ResearchContext) {
             },
           }),
     },
-    headlines: [...headlines.values()],
-    searches,
     files: [
       ...quotes.files,
       ...newsReads.flatMap((read) =>
         Object.values(read?.news ?? {}).map((found) => found.file),
       ),
-      ...searched.map((read) => read.file),
     ],
     ...(Object.keys(unavailable).length === 0 ? {} : { unavailable }),
     ...(fetchFailures.length === 0 ? {} : { fetchFailures }),

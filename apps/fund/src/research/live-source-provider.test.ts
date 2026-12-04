@@ -37,7 +37,7 @@ describe("liveSourceProvider news", () => {
       { news: [] },
     ]);
 
-    const body = provider.searchNews("stocks");
+    const body = provider.news("GEV");
     const failed = expect(body).rejects.toThrow("gave no stories");
     await vi.runAllTimersAsync();
     await failed;

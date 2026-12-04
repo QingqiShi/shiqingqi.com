@@ -225,7 +225,7 @@ export const DATA_SET_NAMES = [
   "financials",
   "earnings",
   "news",
-  "market_news",
+  "market_movers",
   "releases",
   "treasury_yields",
   "inflation_and_jobs",
@@ -273,9 +273,9 @@ export const DATA_SETS: Record<DataSetName, DataSet> = {
     undefined,
     YAHOO,
   ),
-  market_news: research(
-    "get_market_news",
-    "the S&P 500's biggest gainers and losers of the last session and of the trading since its close, each with its news, and the market's latest headlines: for finding companies worth a closer look.",
+  market_movers: research(
+    "get_market_movers",
+    "the S&P 500's biggest gainers and losers of the last session and of the trading since its close, each with its news: for finding companies worth a closer look.",
     "No parameters. It is fetched anew on every call.",
     [],
     undefined,

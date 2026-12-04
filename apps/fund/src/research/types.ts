@@ -8,8 +8,6 @@ export interface SourceProvider {
   quotes: (symbols: readonly string[]) => Promise<string>;
   /** The JSON of the provider's search for news about `symbol`. */
   news: (symbol: string) => Promise<string>;
-  /** The JSON of the provider's search for news on `query`, about any company. */
-  searchNews: (query: string) => Promise<string>;
   /** The JSON of the provider's earnings history and estimates of `symbol`. */
   earnings: (symbol: string) => Promise<string>;
   /**

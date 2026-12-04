@@ -11,7 +11,11 @@ import { workTools, type AfterCall } from "./work-tools.ts";
 
 export const SERVER = "fund";
 
-export const BUILT_IN_TOOLS: readonly string[] = ["WebSearch", "WebFetch"];
+export const BUILT_IN_TOOLS: readonly string[] = [
+  "WebSearch",
+  "WebFetch",
+  "Skill",
+];
 
 /** The names a session may call: the program's tools and the agent process's own. */
 export function allowedNames(

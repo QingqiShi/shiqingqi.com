@@ -1,4 +1,4 @@
-import { parseNews, parseSearchNews, type NewsItem } from "./parse-news.ts";
+import { parseNews, type NewsItem } from "./parse-news.ts";
 import { readDocuments } from "./read-documents.ts";
 import { researchFile, symbolKey } from "./research-file.ts";
 import type { SourceFailure } from "./source-failure.ts";
@@ -44,37 +44,4 @@ export async function readNews(
     ),
     ...(fetchFailures.length === 0 ? {} : { fetchFailures }),
   };
-}
-
-const SEARCH_SOURCE = "yahoo_market_news";
-
-/** The provider's stories of the search `query`, about any company, fetched on every read. */
-export async function readSearchNews(
-  { dir, provider, now }: ResearchContext,
-  query: string,
-): Promise<
-  Omit<DocumentRef, "key"> & {
-    items: NewsItem[];
-    fetchFailures: SourceFailure[];
-  }
-> {
-  const { documents, fetchFailures } = await readDocuments(
-    { dir, now },
-    {
-      source: SEARCH_SOURCE,
-      keys: [query],
-      file: () =>
-        researchFile(
-          ["yahoo", "market-news"],
-          `${query.replaceAll(" ", "-")}.json`,
-        ),
-      policy: "always",
-      fetch: () => provider.searchNews(query),
-      parse: parseSearchNews,
-      what: () => `the stories of the search "${query}"`,
-      retry: () => "ask again",
-    },
-  );
-  const [{ source, file, fetchedAt, data }] = documents.values();
-  return { source, file, fetchedAt, items: data, fetchFailures };
 }
