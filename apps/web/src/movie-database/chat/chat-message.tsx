@@ -37,7 +37,7 @@ export function ChatMessage({
 }: ChatMessageProps) {
   const isUser = message.role === "user";
   const [releasedTextParts, setReleasedTextParts] = useState(1);
-  const parts = isUser ? message.parts : toDisplayParts(message.parts);
+  const parts = displayPartsOf(message);
 
   const {
     toolParts,
@@ -174,6 +174,18 @@ export function ChatMessage({
       })}
     </div>
   );
+}
+
+/** Whether the message shows anything. `ChatMessage` renders nothing for one that does not. */
+export function hasVisibleContent(message: UIMessage): boolean {
+  return deriveMessageData(displayPartsOf(message), message.role)
+    .hasVisibleContent;
+}
+
+function displayPartsOf(message: UIMessage) {
+  return message.role === "user"
+    ? message.parts
+    : toDisplayParts(message.parts);
 }
 
 const ATTACHED_MEDIA_PREFIX = /^\[About: .+ \((?:movie|tv)(?:, id:\d+)?\)] /;

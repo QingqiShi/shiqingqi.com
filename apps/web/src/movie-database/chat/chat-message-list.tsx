@@ -3,13 +3,18 @@
 import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { Callout } from "@tuja/ui/components/callout";
+import { useSplitViewColumn } from "@tuja/ui/components/navigation-split-view";
 import { flex } from "@tuja/ui/primitives/flex.stylex";
-import { stack } from "@tuja/ui/primitives/stack.stylex";
-import { space } from "@tuja/ui/tokens.stylex";
+import { rhythm } from "@tuja/ui/tokens.stylex";
 import type { ChatStatus, UIMessage } from "ai";
-import { type ReactNode, useEffect, useEffectEvent, useRef } from "react";
+import type { Ref } from "react";
+import {
+  List,
+  useDynamicRowHeight,
+  type ListImperativeAPI,
+  type RowComponentProps,
+} from "react-window";
 import type { ToolOutputMaps } from "#src/movie-database/chat/tool-output/accumulate-tool-outputs.ts";
-import { screenScrollerOf } from "#src/movie-database/screen-scroller-of.ts";
 import { ChatMessage } from "./chat-message";
 import {
   COMPACTION_TRIGGER_TOKENS,
@@ -18,24 +23,33 @@ import {
 import { TypingIndicator } from "./typing-indicator";
 import type { ChatMessageMetadata } from "./use-ai-chat.ts";
 
-export const SCROLL_THRESHOLD = 50;
+const DEFAULT_ROW_HEIGHT = 50;
 const USAGE_WARNING_THRESHOLD = COMPACTION_TRIGGER_TOKENS * USAGE_WARNING_RATIO;
 
-interface ChatMessageListProps {
-  messages: ReadonlyArray<UIMessage<ChatMessageMetadata>>;
+type ChatMessages = ReadonlyArray<UIMessage<ChatMessageMetadata>>;
+
+/** A row after the messages. */
+type ExtraRow = "typing" | "error" | "usage-warning";
+
+export function extraRowsOf({
+  messages,
+  status,
+  error,
+}: {
+  messages: ChatMessages;
   status: ChatStatus;
   error: Error | undefined;
-  isAtBottom: boolean;
-  toolOutputs: ToolOutputMaps;
-  emptyState: ReactNode;
-  messagesLabel: string;
-  typingIndicatorLabel: string;
-  errorLabel: string;
+}): ExtraRow[] {
+  const rows: ExtraRow[] = [];
+  if (status === "submitted" || status === "streaming") rows.push("typing");
+  if (status === "error" && error != null) rows.push("error");
+  if (getLatestInputTokens(messages) >= USAGE_WARNING_THRESHOLD) {
+    rows.push("usage-warning");
+  }
+  return rows;
 }
 
-function getLatestInputTokens(
-  messages: ReadonlyArray<UIMessage<ChatMessageMetadata>>,
-): number {
+function getLatestInputTokens(messages: ChatMessages): number {
   for (let i = messages.length - 1; i >= 0; i--) {
     const msg = messages[i];
     if (msg.role === "assistant" && msg.metadata?.inputTokens != null) {
@@ -45,129 +59,170 @@ function getLatestInputTokens(
   return 0;
 }
 
-export function ChatMessageList({
+interface RowProps {
+  messages: ChatMessages;
+  extraRows: readonly ExtraRow[];
+  streamingMessageId: string | undefined;
+  lastAssistantMessageId: string | undefined;
+  toolOutputs: ToolOutputMaps;
+  typingIndicatorLabel: string;
+  isTypingIndicatorExiting: boolean;
+  errorLabel: string;
+}
+
+function rowKey(index: number, { messages, extraRows }: RowProps) {
+  return index < messages.length
+    ? messages[index].id
+    : extraRows[index - messages.length];
+}
+
+function Row({
+  ariaAttributes,
+  index,
+  style,
   messages,
-  status,
-  error,
-  isAtBottom,
+  extraRows,
+  streamingMessageId,
+  lastAssistantMessageId,
   toolOutputs,
-  emptyState,
-  messagesLabel,
   typingIndicatorLabel,
+  isTypingIndicatorExiting,
   errorLabel,
-}: ChatMessageListProps) {
-  const lastMessageRole =
-    messages.length > 0 ? messages[messages.length - 1]?.role : undefined;
-  const lastAssistantIndex = messages.findLastIndex(
-    (m) => m.role === "assistant",
-  );
-
-  const messagesListRef = useRef<HTMLDivElement | null>(null);
-
-  // Reads the latest isAtBottom without needing it in effect dep arrays —
-  // changing scroll position should not restart the ResizeObserver or
-  // re-trigger the message-length scroll effect.
-  const scrollToBottom = () => {
-    const scroller = screenScrollerOf(messagesListRef.current);
-    scroller.scrollTo({ top: scroller.scrollHeight });
-  };
-  const scrollToBottomIfNeeded = useEffectEvent(() => {
-    if (isAtBottom) scrollToBottom();
-  });
-  const scrollToBottomNow = useEffectEvent(scrollToBottom);
-
-  useEffect(() => {
-    if (messages.length === 0) return;
-    if (lastMessageRole === "user") {
-      scrollToBottomNow();
-    } else {
-      scrollToBottomIfNeeded();
-    }
-  }, [messages.length, lastMessageRole]);
-
-  useEffect(() => {
-    if (status !== "streaming") return;
-    if (typeof ResizeObserver === "undefined") return;
-    const el = messagesListRef.current;
-    if (!el) return;
-
-    const observer = new ResizeObserver(() => {
-      scrollToBottomIfNeeded();
-    });
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-    };
-  }, [status]);
-
-  const showTypingIndicator = status === "submitted" || status === "streaming";
-  const isTypingIndicatorExiting = status !== "submitted";
-  const showError = status === "error" && error != null;
-  const latestInputTokens = getLatestInputTokens(messages);
-  const showUsageWarning = latestInputTokens >= USAGE_WARNING_THRESHOLD;
-
+}: RowComponentProps<RowProps>) {
   return (
-    <div css={[flex.col, styles.container]}>
-      {messages.length === 0 ? (
-        <div css={styles.emptyStateWrapper}>{emptyState}</div>
-      ) : (
-        <div
-          ref={messagesListRef}
-          role="log"
-          aria-live={status === "streaming" ? "off" : "polite"}
-          aria-label={messagesLabel}
-          css={stack.item}
-        >
-          {messages.map((message, index) => (
-            <ChatMessage
-              key={message.id}
-              message={message}
-              isStreaming={
-                status === "streaming" &&
-                message.role === "assistant" &&
-                index === messages.length - 1
-              }
-              isLastAssistantMessage={
-                message.role === "assistant" && index === lastAssistantIndex
-              }
-              toolOutputs={toolOutputs}
-            />
-          ))}
-          {showTypingIndicator && (
-            <TypingIndicator
-              label={typingIndicatorLabel}
-              isExiting={isTypingIndicatorExiting}
-            />
-          )}
-          {showError && (
-            <Callout intent="destructive" role="alert">
-              {errorLabel}
-            </Callout>
-          )}
-        </div>
-      )}
-      {showUsageWarning && (
+    <div {...ariaAttributes} style={style}>
+      <div css={[flex.col, index > 0 && styles.spaced]}>
+        {index < messages.length ? (
+          <ChatMessage
+            message={messages[index]}
+            isStreaming={messages[index].id === streamingMessageId}
+            isLastAssistantMessage={
+              messages[index].id === lastAssistantMessageId
+            }
+            toolOutputs={toolOutputs}
+          />
+        ) : (
+          <ExtraRowContent
+            row={extraRows[index - messages.length]}
+            typingIndicatorLabel={typingIndicatorLabel}
+            isTypingIndicatorExiting={isTypingIndicatorExiting}
+            errorLabel={errorLabel}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface ExtraRowContentProps {
+  row: ExtraRow;
+  typingIndicatorLabel: string;
+  isTypingIndicatorExiting: boolean;
+  errorLabel: string;
+}
+
+function ExtraRowContent({
+  row,
+  typingIndicatorLabel,
+  isTypingIndicatorExiting,
+  errorLabel,
+}: ExtraRowContentProps) {
+  switch (row) {
+    case "typing":
+      return (
+        <TypingIndicator
+          label={typingIndicatorLabel}
+          isExiting={isTypingIndicatorExiting}
+        />
+      );
+    case "error":
+      return (
+        <Callout intent="destructive" role="alert">
+          {errorLabel}
+        </Callout>
+      );
+    case "usage-warning":
+      return (
         <Callout intent="warning" role="status">
           {t({
             en: "The conversation is getting lengthy",
             zh: "对话越来越长",
           })}
         </Callout>
-      )}
+      );
+  }
+}
+
+interface ChatMessageListProps {
+  /** The messages that show something. */
+  messages: ChatMessages;
+  extraRows: readonly ExtraRow[];
+  status: ChatStatus;
+  streamingMessageId: string | undefined;
+  lastAssistantMessageId: string | undefined;
+  isPinned: boolean;
+  listRef: Ref<ListImperativeAPI>;
+  onResize: () => void;
+  toolOutputs: ToolOutputMaps;
+  messagesLabel: string;
+  typingIndicatorLabel: string;
+  errorLabel: string;
+}
+
+export function ChatMessageList({
+  messages,
+  extraRows,
+  status,
+  streamingMessageId,
+  lastAssistantMessageId,
+  isPinned,
+  listRef,
+  onResize,
+  toolOutputs,
+  messagesLabel,
+  typingIndicatorLabel,
+  errorLabel,
+}: ChatMessageListProps) {
+  // The column of the screen scrolls the chat, and on a phone the page does.
+  const scroller = useSplitViewColumn()?.scroller;
+  const rowHeight = useDynamicRowHeight({
+    defaultRowHeight: DEFAULT_ROW_HEIGHT,
+  });
+
+  // A row that mounts as the visitor scrolls up is not news to announce.
+  const isLive = status !== "streaming" && isPinned;
+
+  return (
+    <div
+      role="log"
+      aria-live={isLive ? "polite" : "off"}
+      aria-label={messagesLabel}
+    >
+      <List
+        listRef={listRef}
+        onResize={onResize}
+        rowComponent={Row}
+        rowCount={messages.length + extraRows.length}
+        rowHeight={rowHeight}
+        rowKey={rowKey}
+        rowProps={{
+          messages,
+          extraRows,
+          streamingMessageId,
+          lastAssistantMessageId,
+          toolOutputs,
+          typingIndicatorLabel,
+          isTypingIndicatorExiting: status !== "submitted",
+          errorLabel,
+        }}
+        scrollElement={scroller === undefined ? "window" : scroller}
+      />
     </div>
   );
 }
 
 const styles = stylex.create({
-  container: {
-    flexGrow: 1,
-    paddingBlock: space._3,
-  },
-  emptyStateWrapper: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "flex-start",
-    flexGrow: 1,
-    paddingTop: space._8,
+  spaced: {
+    paddingBlockStart: rhythm.item,
   },
 });

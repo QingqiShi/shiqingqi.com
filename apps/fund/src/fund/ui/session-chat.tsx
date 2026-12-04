@@ -13,7 +13,14 @@ import { motionConstants } from "@tuja/ui/primitives/motion.stylex";
 import { buttonReset } from "@tuja/ui/primitives/reset.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { rhythm, space } from "@tuja/ui/tokens.stylex";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { getScrollBehavior } from "@tuja/ui/utils/get-scroll-behavior";
+import { useEffect, useRef, useState, type UIEvent } from "react";
+import {
+  List,
+  useDynamicRowHeight,
+  useListCallbackRef,
+  type RowComponentProps,
+} from "react-window";
 import { EMPTY_BODY } from "../record/empty-body.ts";
 import type { RoomSeat } from "../views/load-live-record.ts";
 import type { RecordLine } from "../views/load-meeting.ts";
@@ -28,7 +35,8 @@ import { useSeatName } from "./use-seat-name.ts";
 
 /** The most characters of a message that its bubble shows whole. */
 const WHOLE = 220;
-const NEAR_END = 48;
+/** About the mean height of a row, for the rows that have not been drawn. */
+const DEFAULT_ROW_HEIGHT = 108;
 const BUBBLES = new Set(["said", "message", "report", "statement", "reply"]);
 const BESIDE = "@container (width >= 44rem)";
 const NO_TEXT = new Set<string>(Object.values(EMPTY_BODY));
@@ -47,13 +55,15 @@ const styles = stylex.create({
       [BESIDE]: "auto",
     },
   },
-  scroller: {
+  log: {
     position: "absolute",
     inset: 0,
-    overflowY: "auto",
-    overflowAnchor: "none",
-    padding: space._3,
+    display: "flex",
+    flexDirection: "column",
   },
+  list: { overflowAnchor: "none" },
+  cell: { paddingInline: space._3, paddingBlockEnd: rhythm.item },
+  firstCell: { paddingBlockStart: space._3 },
   row: { display: "flex", alignItems: "flex-start", gap: rhythm.tight },
   avatar: {
     inlineSize: "2.5rem",
@@ -120,8 +130,13 @@ export function SessionChat({
   /** Whether a message is open whole. */
   onOpenChange?: (open: boolean) => void;
 }) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const followRef = useRef(true);
+  const [list, setList] = useListCallbackRef(null);
+  const rowHeight = useDynamicRowHeight({
+    defaultRowHeight: DEFAULT_ROW_HEIGHT,
+  });
+  const isPinnedRef = useRef(true);
+  const prevScrollTopRef = useRef(0);
+  const scrolledCountRef = useRef(0);
   const [seen, setSeen] = useState(entries.length);
   const [opened, setOpened] = useState<ChatItem | null>(null);
   const liftedRef = useRef<HTMLElement | null>(null);
@@ -136,13 +151,31 @@ export function SessionChat({
   const count = entries.length;
   const newest = t({ en: "{n} new", zh: "{n} 条新消息" });
 
-  useLayoutEffect(() => {
-    const scroller = scrollerRef.current;
-    if (scroller === null || !followRef.current) return;
-    scroller.scrollTop = scroller.scrollHeight;
-  }, [count]);
+  const onScroll = (event: UIEvent<HTMLDivElement>) => {
+    const { clientHeight, scrollHeight, scrollTop } = event.currentTarget;
+    if (scrollTop < prevScrollTopRef.current) {
+      isPinnedRef.current = false;
+    }
+    if (scrollHeight - scrollTop - clientHeight <= 1) {
+      isPinnedRef.current = true;
+    }
+    prevScrollTopRef.current = scrollTop;
+    if (isPinnedRef.current) setSeen(count);
+  };
+
   useEffect(() => {
-    if (followRef.current || count < seen) setSeen(count);
+    const added = count - scrolledCountRef.current;
+    scrolledCountRef.current = count;
+    if (isPinnedRef.current && count > 0) {
+      list?.scrollToRow({
+        align: "end",
+        behavior: added === 1 ? getScrollBehavior() : "instant",
+        index: count - 1,
+      });
+    }
+  }, [list, count]);
+  useEffect(() => {
+    if (isPinnedRef.current || count < seen) setSeen(count);
   }, [count, seen]);
 
   const open = (entry: ChatItem, from: HTMLElement) => {
@@ -159,35 +192,29 @@ export function SessionChat({
   return (
     <div css={[cardSurface.base, styles.panel]}>
       <div
-        ref={scrollerRef}
-        css={styles.scroller}
-        tabIndex={0}
+        css={styles.log}
         role="log"
         aria-label={t({ en: "What was said", zh: "发言记录" })}
-        onScroll={({ currentTarget }) => {
-          const end =
-            currentTarget.scrollHeight -
-            currentTarget.scrollTop -
-            currentTarget.clientHeight;
-          followRef.current = end < NEAR_END;
-          if (followRef.current) setSeen(count);
-        }}
       >
-        <div css={stack.item}>
-          {entries.map((entry, index) => (
-            <ChatEntry
-              key={entry.line.id}
-              entry={entry}
-              before={index === 0 ? null : entries[index - 1]}
-              look={looks.get(entry.line.seat)}
-              nameOf={nameOf}
-              kindName={kindName}
-              time={displayTime(new Date(entry.happenedAt), locale)}
-              fresh={entry.line.id === fresh}
-              onOpen={open}
-            />
-          ))}
-        </div>
+        <List
+          {...stylex.props(styles.list)}
+          listRef={setList}
+          onScroll={onScroll}
+          rowComponent={ChatRow}
+          rowCount={count}
+          rowHeight={rowHeight}
+          rowKey={rowKey}
+          rowProps={{
+            entries,
+            looks,
+            nameOf,
+            kindName,
+            locale,
+            fresh,
+            onOpen: open,
+          }}
+          tabIndex={0}
+        />
       </div>
       {unseen > 0 ? (
         <div css={styles.newer}>
@@ -197,9 +224,11 @@ export function SessionChat({
             icon={<ArrowDownIcon weight="bold" />}
             css={styles.newerButton}
             onClick={() => {
-              const scroller = scrollerRef.current;
-              if (scroller === null) return;
-              scroller.scrollTop = scroller.scrollHeight;
+              list?.scrollToRow({
+                align: "end",
+                behavior: "instant",
+                index: count - 1,
+              });
             }}
           >
             {newest.replace("{n}", String(unseen))}
@@ -222,6 +251,51 @@ export function SessionChat({
           </div>
         )}
       </Sheet>
+    </div>
+  );
+}
+
+interface ChatRowProps {
+  entries: readonly ChatItem[];
+  looks: ReadonlyMap<string, MemberLook>;
+  nameOf: (id: string) => string;
+  kindName: (kind: string) => string;
+  locale: ReturnType<typeof useLocale>;
+  fresh: string | null;
+  onOpen: (entry: ChatItem, from: HTMLElement) => void;
+}
+
+function rowKey(index: number, { entries }: ChatRowProps) {
+  return entries[index].line.id;
+}
+
+function ChatRow({
+  ariaAttributes,
+  style,
+  index,
+  entries,
+  looks,
+  nameOf,
+  kindName,
+  locale,
+  fresh,
+  onOpen,
+}: RowComponentProps<ChatRowProps>) {
+  const entry = entries[index];
+  return (
+    <div {...ariaAttributes} style={style}>
+      <div css={[styles.cell, index === 0 && styles.firstCell]}>
+        <ChatEntry
+          entry={entry}
+          before={index === 0 ? null : entries[index - 1]}
+          look={looks.get(entry.line.seat)}
+          nameOf={nameOf}
+          kindName={kindName}
+          time={displayTime(new Date(entry.happenedAt), locale)}
+          fresh={entry.line.id === fresh}
+          onOpen={onOpen}
+        />
+      </div>
     </div>
   );
 }
