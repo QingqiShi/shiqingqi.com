@@ -57,6 +57,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-markdown": "^10.1.0",
+    "react-window": "^2.5.4",
     "remark-gfm": "^4.0.1",
     "yahoo-finance2": "^4.0.6",
     "zod": "catalog:"
