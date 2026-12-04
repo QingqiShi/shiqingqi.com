@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import { EMPTY_BODY } from "#src/fund/record/empty-body.ts";
 import type { PlatformClient } from "../platform-client.ts";
+import { meetingRecord } from "../records.ts";
 import { longDate, playbookLine } from "../run-meeting.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import {
@@ -24,7 +25,13 @@ export const filesSchema = z.object({
   files: z.array(z.object({ path: z.string(), content: z.string() })),
 });
 export const recordSchema = z.object({
-  meeting: z.object({ minutes: z.string().nullable() }),
+  meeting: z.object({
+    id: z.string(),
+    key: z.string(),
+    date: z.string(),
+    status: z.string(),
+    minutes: z.string().nullable(),
+  }),
   entries: z.array(
     z.object({
       position: z.number(),
@@ -196,6 +203,16 @@ export async function checkRecord({
         ? [`## ${String(index + 1)}. ${nameOf(entry.seat)} → ${EVERYONE}`]
         : [],
     );
+  const fileLines = file.split("\n");
+  const wholeLines = meetingRecord(record, nameOf).split("\n");
+  const differsAt = wholeLines.findIndex((line, i) => fileLines[i] !== line);
+  checks.check(
+    "R. the record file, which the host wrote from the entries it read one write at a time, is what a whole read of the record gives",
+    differsAt === -1 && fileLines.length === wholeLines.length,
+    differsAt === -1
+      ? ""
+      : `line ${String(differsAt + 1)}: ${fileLines[differsAt] ?? "(none)"} | wanted ${wholeLines[differsAt]}`,
+  );
   const places = headings.map((heading) => file.indexOf(`${heading}\n`));
   checks.check(
     "R. the record file holds what was said at the meeting, in order",

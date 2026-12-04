@@ -172,14 +172,17 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
   read_record: tool(
     RUNNER_TOOL_INPUTS.read_record.input,
     (ctx, input) =>
-      readRecord(ctx.db, { meetingId: input.meetingId ?? meetingOf(ctx).id }),
+      readRecord(ctx.db, {
+        meetingId: input.meetingId ?? meetingOf(ctx).id,
+        after: input.after,
+      }),
     { reads: true },
   ),
 
   read_all_files: tool(
     RUNNER_TOOL_INPUTS.read_all_files.input,
-    async (ctx) => ({
-      files: await readAllFiles(ctx.db, ctx.meeting?.id ?? null),
+    async (ctx, input) => ({
+      files: await readAllFiles(ctx.db, ctx.meeting?.id ?? null, input.held),
     }),
     { reads: true },
   ),

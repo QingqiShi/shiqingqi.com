@@ -143,12 +143,18 @@ export const RUNNER_TOOL_INPUTS = {
   },
   read_record: {
     description:
-      "Returns the record of a session, every entry in order: this session's by default, or another one's by its id.",
-    input: z.strictObject({ meetingId: z.uuid().optional() }),
+      "Returns the record of a session, every entry in order: this session's by default, or another one's by its id. With after, only the entries after that position.",
+    input: z.strictObject({
+      meetingId: z.uuid().optional(),
+      after: z.number().int().min(0).max(2_147_483_647).optional(),
+    }),
   },
   read_all_files: {
-    description: "Returns the latest version of every team file.",
-    input: z.strictObject({}),
+    description:
+      "Returns the latest version of every team file, each with the sha256 of its content. held gives, by path, the sha256 of what the program's folders hold: a file with that content comes without its content.",
+    input: z.strictObject({
+      held: z.record(z.string(), z.string().length(64)).optional(),
+    }),
   },
   write_file: {
     description:

@@ -12,13 +12,13 @@ import { orderUnits } from "./order-units.ts";
 import { statusNowIn } from "./status-now.ts";
 
 /**
- * What the hard rules check an order of `side` against on `asOf`: the book
- * of that day, and every order that is open or waits for a sign-off then,
+ * What the hard rules check an order of `side` in `symbol` against on
+ * `asOf`: the book of that day, the instrument of `symbol`, and every order that is open or waits for a sign-off then,
  * with the shares of its fills so far, each in the units of now.
  */
 export async function loadOrderBook(
   tx: FundDb,
-  { asOf, side }: { asOf: string; side: Order["side"] },
+  { asOf, side, symbol }: { asOf: string; side: Order["side"]; symbol: string },
 ): Promise<OrderBook> {
   const book = derivePortfolio({ ...(await loadLedger(tx)), asOf });
   const live = await tx
@@ -45,7 +45,7 @@ export async function loadOrderBook(
   return {
     cash: book.cash,
     positions: book.positions,
-    instruments: await getInstruments(tx),
+    instruments: await getInstruments(tx, { symbols: [symbol] }),
     waitingSplits: side === "sell" ? await loadWaitingSplits(tx, { asOf }) : [],
     orders: live.map((order) => {
       const units = orderUnits(

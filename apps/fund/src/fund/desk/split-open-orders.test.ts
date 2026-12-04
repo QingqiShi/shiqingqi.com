@@ -278,7 +278,11 @@ it("counts only the whole shares still open of a part-filled sell against what t
     placedFor: "2026-06-11",
     validUntil: "2026-06-11",
   };
-  const book = await loadOrderBook(db, { asOf: "2026-06-11", side: "sell" });
+  const book = await loadOrderBook(db, {
+    asOf: "2026-06-11",
+    side: "sell",
+    symbol: "MSFT",
+  });
   expect(checkOrder({ ...terms, quantity: 1 }, book)).toEqual({ ok: true });
   expect(checkOrder({ ...terms, quantity: 2 }, book).ok).toBe(false);
 });

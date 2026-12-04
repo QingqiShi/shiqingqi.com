@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -42,6 +43,35 @@ type Entry = z.infer<typeof recordSchema>["entries"][number];
 export type MeetingRecord = z.infer<typeof recordSchema>;
 
 const operationsSchema = z.object({ runs: z.array(z.unknown()) });
+
+/**
+ * The way `meetingRecord` writes a file. A closed session's file is written
+ * again only when this changes, so raise it with any change to what that
+ * function, `entryHeading` or `onRecordFile` puts in the file.
+ */
+const RECORD_FILE_FORMAT = 1;
+
+/**
+ * The record file of each closed session that the host wrote into this team
+ * folder, by the session's id: its name, the sha256 of the file as written,
+ * and the name its headings gave each seat.
+ */
+const writtenSchema = z.object({
+  format: z.literal(RECORD_FILE_FORMAT),
+  sessions: z.record(
+    z.string(),
+    z.object({
+      key: z.string(),
+      sha256: z.string(),
+      names: z.record(z.string(), z.string()),
+    }),
+  ),
+});
+type Written = z.infer<typeof writtenSchema>["sessions"];
+
+function sha256(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
 
 const PLATFORM_ENTRY: Record<string, string> = {
   opened: "Work began",
@@ -122,6 +152,8 @@ export class Records {
   #chain: Promise<void> = Promise.resolve();
   /** For each kind of write, the one queued and not started yet. */
   readonly #queued = new Map<string, Promise<void>>();
+  /** The entries of this session's record file read so far, and the position of the last entry read. */
+  #held: { meetingId: string; entries: Entry[]; last: number } | undefined;
 
   /** `seatId` is the seat that the reads are made as; `nameOf` gives the names the seats see. */
   constructor(
@@ -151,23 +183,115 @@ export class Records {
     await this.#write(file, `${JSON.stringify(body, null, 2)}\n`);
   }
 
-  async #meeting(target: { meetingId: string }): Promise<void> {
-    const record = recordSchema.parse(
-      await this.#platform.must("read_record", target, this.#seatId),
-    );
-    await this.#write(
-      path.join("meetings", `${record.meeting.key}.md`),
-      meetingRecord(record, this.#nameOf),
-    );
+  /** Where the host notes the record files of closed sessions that it wrote; no seat reads it. */
+  get #writtenFile(): string {
+    return path.join(this.#folders.seats, "records-written.json");
   }
 
-  /** Writes every record again from the platform. Gives the number of sessions. */
+  async #readWritten(): Promise<Written> {
+    try {
+      return writtenSchema.parse(
+        JSON.parse(await readFile(this.#writtenFile, "utf8")),
+      ).sessions;
+    } catch {
+      return {};
+    }
+  }
+
+  /** True when the closed session's file is on disk as the host wrote it, with the names that its headings would give now. */
+  async #stillWritten(
+    meeting: { id: string; key: string },
+    written: Written,
+  ): Promise<boolean> {
+    const noted = Object.hasOwn(written, meeting.id)
+      ? written[meeting.id]
+      : undefined;
+    if (noted?.key !== meeting.key) return false;
+    for (const [id, name] of Object.entries(noted.names)) {
+      if (this.#nameOf(id) !== name) return false;
+    }
+    try {
+      const body = await readFile(
+        path.join(this.#folders.records, "meetings", `${meeting.key}.md`),
+        "utf8",
+      );
+      return sha256(body) === noted.sha256;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Writes a session's record file. This session's record is read in full
+   * once, and from then on only the entries after the last one read.
+   * `written` gets the file when the session is closed.
+   */
+  async #meeting(meetingId: string, written?: Written): Promise<void> {
+    const held = this.#held?.meetingId === meetingId ? this.#held : undefined;
+    const record = recordSchema.parse(
+      await this.#platform.must(
+        "read_record",
+        held === undefined ? { meetingId } : { meetingId, after: held.last },
+        this.#seatId,
+      ),
+    );
+    const entries = [
+      ...(held?.entries ?? []),
+      ...record.entries.filter(onRecordFile),
+    ];
+    if (meetingId === this.#platform.meetingId) {
+      this.#held = {
+        meetingId,
+        entries,
+        last: record.entries.at(-1)?.position ?? held?.last ?? 0,
+      };
+    }
+    const body = meetingRecord(
+      { meeting: record.meeting, entries },
+      this.#nameOf,
+    );
+    await this.#write(path.join("meetings", `${record.meeting.key}.md`), body);
+    if (written === undefined || record.meeting.status !== "closed") return;
+    const names: Record<string, string> = {};
+    for (const entry of entries) {
+      for (const id of [entry.seat, ...entry.toSeats]) {
+        names[id] = this.#nameOf(id);
+      }
+    }
+    written[meetingId] = {
+      key: record.meeting.key,
+      sha256: sha256(body),
+      names,
+    };
+  }
+
+  /**
+   * Writes every record again from the platform. A closed session's record
+   * no longer changes, so its file is not read again while it is on disk as
+   * the host wrote it. Gives the number of sessions.
+   */
   async rebuild(): Promise<number> {
     const { meetings } = meetingsSchema.parse(
       await this.#platform.must("list_meetings", {}, this.#seatId),
     );
-    for (const meeting of meetings)
-      await this.#meeting({ meetingId: meeting.id });
+    const before = await this.#readWritten();
+    const written: Written = {};
+    for (const meeting of meetings) {
+      if (
+        meeting.status === "closed" &&
+        meeting.id !== this.#platform.meetingId &&
+        (await this.#stillWritten(meeting, before))
+      ) {
+        written[meeting.id] = before[meeting.id];
+        continue;
+      }
+      await this.#meeting(meeting.id, written);
+    }
+    await writeAtomically(
+      this.#writtenFile,
+      `${JSON.stringify({ format: RECORD_FILE_FORMAT, sessions: written }, null, 1)}\n`,
+      new Date(),
+    );
     await this.#json("orders.json", "get_orders", {});
     await this.#json("trade-log.json", "get_trade_log", {});
     await this.#json("corrections.json", "list_corrections", {});
@@ -215,7 +339,7 @@ export class Records {
     const meetingId = this.#platform.meetingId;
     if (meetingId === undefined) return Promise.resolve();
     return this.#latest("meeting", () =>
-      this.#keep("this session's record", () => this.#meeting({ meetingId })),
+      this.#keep("this session's record", () => this.#meeting(meetingId)),
     );
   }
 
