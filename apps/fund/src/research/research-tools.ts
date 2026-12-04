@@ -1,22 +1,13 @@
 import { z } from "zod";
 import { addDays } from "../fund/ledger/add-days.ts";
 import { newYorkDay } from "./fetch-due.ts";
-import { readBlsSeries } from "./read-bls-series.ts";
-import { readEarningsHistory } from "./read-earnings-history.ts";
-import { readFedFundsRate } from "./read-fed-funds-rate.ts";
 import { readFilingDocument } from "./read-filing-document.ts";
 import { readFiling } from "./read-filing.ts";
 import { readFilings } from "./read-filings.ts";
 import { readFinancialFacts } from "./read-financial-facts.ts";
-import { readFundamentals } from "./read-fundamentals.ts";
+import { readIndexMembers } from "./read-index-members.ts";
 import { readInsiderTrades } from "./read-insider-trades.ts";
 import { readInstitutionalHoldings } from "./read-institutional-holdings.ts";
-import { readMarketMovers } from "./read-market-movers.ts";
-import { readMarketOverview } from "./read-market-overview.ts";
-import { readNews } from "./read-news.ts";
-import { readReleases } from "./read-releases.ts";
-import { readTreasuryYields } from "./read-treasury-yields.ts";
-import { releaseFeedSchema } from "./release-feeds.ts";
 import { ResearchError } from "./research-error.ts";
 import { relativeMessage } from "./research-file.ts";
 import type { ResearchContext } from "./types.ts";
@@ -120,68 +111,10 @@ function yearsBefore(date: string, years: number): string {
  */
 export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   researchTool(
-    "get_market_overview",
-    "Returns current quotes for the S&P 500 companies, or for any symbols you name (including ones outside the index): price, valuation, 52-week range, volume and more. The list of the S&P 500 companies is the daily holdings of the SPDR S&P 500 ETF (SPY), and each stock's sector that of the Select Sector SPDR fund that holds it. Filter by sector, symbols or fields.",
-    z.strictObject({
-      sector: z.string().min(1).optional(),
-      symbols: symbols.optional(),
-      fields: z.array(z.string().min(1)).min(1).optional(),
-    }),
-    readMarketOverview,
-  ),
-  researchTool(
-    "get_news",
-    "Returns recent news headlines for each symbol.",
-    z.strictObject({ symbols }),
-    readNews,
-  ),
-  researchTool(
-    "get_market_movers",
-    "Returns the S&P 500's biggest gainers and losers of the last session and of the trading since its close, each with its news.",
-    z.strictObject({}),
-    readMarketMovers,
-  ),
-  researchTool(
-    "get_earnings_history",
-    "Returns reported and estimated earnings per share for each symbol, quarter by quarter.",
-    z.strictObject({ symbols, refresh }),
-    readEarningsHistory,
-  ),
-  researchTool(
-    "get_fundamentals",
-    "Returns the financial statements (quarterly, annual and trailing twelve months: revenue, net income, EPS, free cash flow, EBITDA, debt, cash and equity) and key figures for each symbol: price, market capitalisation, forward EPS, margins, growth, debt, analysts' price target and earnings dates.",
-    z.strictObject({ symbols, refresh }),
-    readFundamentals,
-  ),
-  researchTool(
-    "get_releases",
-    "Returns the latest items from one feed of official or newswire releases: the Federal Reserve, the FDA, the EIA or PR Newswire.",
-    z.strictObject({ source: releaseFeedSchema }),
-    readReleases,
-  ),
-  researchTool(
-    "get_treasury_yields",
-    "Returns the US Treasury's daily par yield curve for a month (YYYY-MM), or for the current and the previous month by default.",
-    z.strictObject({
-      month: z
-        .string()
-        .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "give the month as YYYY-MM")
-        .optional(),
-      refresh,
-    }),
-    readTreasuryYields,
-  ),
-  researchTool(
-    "get_bls_series",
-    "Returns CPI, core CPI, the unemployment rate and nonfarm payrolls from the US Bureau of Labor Statistics. The source allows only a few requests a day, so call this once; do not call it per series or in a loop.",
-    z.strictObject({ refresh }),
-    readBlsSeries,
-  ),
-  researchTool(
-    "get_fed_funds_rate",
-    "Returns the effective federal funds rate for the most recent published days.",
-    z.strictObject({ last: z.number().int().positive().default(30), refresh }),
-    readFedFundsRate,
+    "get_index_members",
+    "Returns the S&P 500 companies, each with its name and GICS sector: the daily holdings of the SPDR S&P 500 ETF (SPY), and each stock's sector that of the Select Sector SPDR fund that holds it. Filter by sector.",
+    z.strictObject({ sector: z.string().min(1).optional() }),
+    readIndexMembers,
   ),
   researchTool(
     "get_filings",

@@ -41,7 +41,7 @@ export interface DocumentsQuery<T> {
   fetch: (key: string) => Promise<string>;
   /** Throws when the text is not a good answer of the source. */
   parse: (body: string, key: string) => T;
-  /** What the document of `key` holds, such as `the news of AAPL`. */
+  /** What the document of `key` holds, such as `the financial facts of CLX`. */
   what: (key: string) => string;
   /** What a seat calls to try again for `key`. */
   retry: (key: string) => string;

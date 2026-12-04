@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { BLS_URL } from "./bls-series.ts";
 import { readDocuments } from "./read-documents.ts";
 import { researchToolNamed } from "./research-tools.ts";
 import {
@@ -13,6 +12,12 @@ import {
 
 /** Tuesday, 17:00 in New York. */
 const TUESDAY = new Date("2026-11-24T22:00:00Z");
+const TICKERS = "https://www.sec.gov/files/company_tickers.json";
+const SUBMISSIONS = "https://data.sec.gov/submissions/CIK0001045810.json";
+const SUBMISSIONS_FILE = "sec/submissions/CIK0001045810.json";
+const FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK0000021076.json";
+const DOCUMENT =
+  "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000090/nvda-20261122.htm";
 
 const fixture = (name: string) =>
   readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8");
@@ -53,106 +58,112 @@ afterEach(() => {
 
 describe("the research folder", () => {
   it("fetch a document that can change at any moment on every read, and give the stored copy with the failure when the source fails", async () => {
-    const news = fixture("yahoo-search-news.json");
-    setSources({ news: { AAPL: news } });
-    const read = () => call("get_news", { symbols: ["aapl"] });
+    const submissions = fixture("sec-submissions-nvda.json");
+    setSources({
+      urls: {
+        [TICKERS]: fixture("sec-company-tickers.json"),
+        [SUBMISSIONS]: submissions,
+      },
+    });
+    const read = () => call("get_filings", { symbol: "nvda" });
 
     expect(await read()).toMatchObject({
       ok: true,
       body: {
-        news: {
-          AAPL: {
-            source: "yahoo_news",
-            file: "yahoo/news/AAPL.json",
-            fetchedAt: TUESDAY.toISOString(),
-            items: [{ relatedTickers: ["TSM", "INTC", "NVDA", "AAPL"] }],
-          },
-        },
+        fetchedAt: TUESDAY.toISOString(),
+        files: ["sec/company_tickers.json", SUBMISSIONS_FILE],
       },
     });
-    expect(stored("yahoo/news/AAPL.json")).toBe(news);
+    expect(stored(SUBMISSIONS_FILE)).toBe(submissions);
 
     const minuteLater = new Date("2026-11-24T22:01:00Z");
     clock = minuteLater;
-    const later = JSON.stringify({ ...JSON.parse(news), news: [] });
-    setSources({ news: { AAPL: later } });
+    const later = JSON.stringify(JSON.parse(submissions));
+    setSources({ urls: { [SUBMISSIONS]: later } });
     expect(await read()).toMatchObject({
-      body: {
-        news: { AAPL: { fetchedAt: minuteLater.toISOString(), items: [] } },
-      },
+      body: { fetchedAt: minuteLater.toISOString() },
     });
-    expect(stored("yahoo/news/AAPL.json")).toBe(later);
-    expect(readdirSync(join(dir, "yahoo/news"))).toEqual(["AAPL.json"]);
+    expect(stored(SUBMISSIONS_FILE)).toBe(later);
+    expect(readdirSync(join(dir, "sec/submissions"))).toEqual([
+      "CIK0001045810.json",
+    ]);
 
     clock = new Date("2026-11-24T22:02:00Z");
     setSources({ failing: true });
     expect(await read()).toMatchObject({
       ok: true,
       body: {
-        news: { AAPL: { fetchedAt: minuteLater.toISOString() } },
-        fetchFailures: [{ source: "yahoo_news", key: "AAPL" }],
+        fetchedAt: minuteLater.toISOString(),
+        fetchFailures: [{ source: "sec_submissions", key: "0001045810" }],
       },
     });
   });
 
   it("fetch a daily document when its file is from before today in New York, or with refresh", async () => {
-    setSources({ urls: { [BLS_URL]: fixture("bls.json") } });
-    await call("get_bls_series", {});
+    setSources({
+      urls: {
+        [TICKERS]: fixture("sec-company-tickers.json"),
+        [FACTS]: fixture("sec-company-facts-clx.json"),
+      },
+    });
+    const facts = () =>
+      sources.calls.filter((entry) => entry.target === FACTS).length;
+    await call("get_financial_facts", { symbol: "CLX" });
     // 23:00 in New York: a new day in UTC, the same day at the exchange.
     clock = new Date("2026-11-25T04:00:00Z");
-    await call("get_bls_series", {});
-    expect(sources.calls).toHaveLength(1);
-    await call("get_bls_series", { refresh: true });
-    expect(sources.calls).toHaveLength(2);
+    await call("get_financial_facts", { symbol: "CLX" });
+    expect(facts()).toBe(1);
+    await call("get_financial_facts", { symbol: "CLX", refresh: true });
+    expect(facts()).toBe(2);
     clock = new Date("2026-11-25T15:00:00Z");
-    await call("get_bls_series", {});
-    expect(sources.calls).toHaveLength(3);
+    await call("get_financial_facts", { symbol: "CLX" });
+    expect(facts()).toBe(3);
   });
 
   it("give the stored file and the failure when a fetch fails, refuse when no file is stored, and write no body its parser refuses", async () => {
-    setSources({ failing: true });
-    expect(await call("get_bls_series", {})).toMatchObject({
+    const tickers = fixture("sec-company-tickers.json");
+    const read = () => call("get_financial_facts", { symbol: "CLX" });
+    setSources({ urls: { [TICKERS]: tickers } });
+    expect(await read()).toMatchObject({
       ok: false,
       body: { code: "source_unavailable" },
     });
 
     setSources({
-      urls: {
-        [BLS_URL]: JSON.stringify({
-          status: "REQUEST_NOT_PROCESSED",
-          message: ["daily threshold reached"],
-          Results: {},
-        }),
-      },
+      urls: { [TICKERS]: tickers, [FACTS]: JSON.stringify({ facts: {} }) },
     });
-    expect(await call("get_bls_series", {})).toMatchObject({
+    expect(await read()).toMatchObject({
       ok: false,
       body: { code: "source_unavailable" },
     });
-    expect(readdirSync(dir)).toEqual([]);
+    expect(readdirSync(join(dir, "sec"))).toEqual(["company_tickers.json"]);
 
-    setSources({ urls: { [BLS_URL]: fixture("bls.json") } });
-    expect((await call("get_bls_series", {})).ok).toBe(true);
+    setSources({
+      urls: {
+        [TICKERS]: tickers,
+        [FACTS]: fixture("sec-company-facts-clx.json"),
+      },
+    });
+    expect((await read()).ok).toBe(true);
 
-    setSources({ failing: true });
+    setSources({ urls: { [TICKERS]: tickers } });
     clock = new Date("2026-11-25T22:00:00Z");
-    expect(await call("get_bls_series", {})).toMatchObject({
+    expect(await read()).toMatchObject({
       ok: true,
       body: {
-        file: "bls/CUUR0000SA0_CUUR0000SA0L1E_LNS14000000_CES0000000001.json",
+        files: [
+          "sec/company_tickers.json",
+          "sec/companyfacts/CIK0000021076.json",
+        ],
         fetchedAt: TUESDAY.toISOString(),
-        series: [{ id: "CUUR0000SA0" }, { id: "CUUR0000SA0L1E" }, {}, {}],
-        fetchFailures: [{ source: "bls" }],
+        company: { name: "THE CLOROX COMPANY" },
+        fetchFailures: [{ source: "sec_company_facts" }],
       },
     });
   });
 
-  it("refuse a key that would leave the folder before it fetches", async () => {
-    setSources({ news: {} });
-    expect(await call("get_news", { symbols: ["../../x"] })).toMatchObject({
-      ok: false,
-      body: { code: "invalid_key" },
-    });
+  it("refuse a file that would leave the folder before it fetches", async () => {
+    setSources({});
     await expect(
       readDocuments(
         { dir, now: clock },
@@ -174,11 +185,6 @@ describe("the research folder", () => {
 });
 
 describe("the SEC's EDGAR", () => {
-  const TICKERS = "https://www.sec.gov/files/company_tickers.json";
-  const SUBMISSIONS = "https://data.sec.gov/submissions/CIK0001045810.json";
-  const DOCUMENT =
-    "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000090/nvda-20261122.htm";
-
   it("is not called at all when there is no identity for it", async () => {
     setSources({
       noSecIdentity: true,

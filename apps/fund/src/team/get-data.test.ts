@@ -14,6 +14,7 @@ import type { PlatformAnswer } from "./platform-client.ts";
 /** Tuesday, 17:00 in New York. */
 const TUESDAY = new Date("2026-11-24T22:00:00Z");
 const TICKERS = "https://www.sec.gov/files/company_tickers.json";
+const SUBMISSIONS = "https://data.sec.gov/submissions/CIK0001045810.json";
 const DOCUMENT =
   "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000090/nvda-20261122.htm";
 
@@ -100,17 +101,18 @@ afterEach(() => {
 describe("get_data", () => {
   it("answers a small research dataset inline, with the current time and the time of the fetch in New York", async () => {
     const answer = await getData(
-      { dataset: "news", symbols: ["aapl"] },
-      contextWith({ news: { AAPL: fixture("yahoo-search-news.json") } }),
+      { dataset: "filings", symbols: ["nvda"], limit: 2 },
+      contextWith({
+        urls: {
+          [TICKERS]: fixture("sec-company-tickers.json"),
+          [SUBMISSIONS]: fixture("sec-submissions-nvda.json"),
+        },
+      }),
     );
     expect(answer).toMatchObject({
       now: "2026-11-24T17:00:00-05:00",
-      news: {
-        AAPL: {
-          file: "yahoo/news/AAPL.json",
-          fetchedAt: "2026-11-24T17:00:00-05:00",
-        },
-      },
+      fetchedAt: "2026-11-24T17:00:00-05:00",
+      files: ["sec/company_tickers.json", "sec/submissions/CIK0001045810.json"],
     });
   });
 
@@ -140,12 +142,12 @@ describe("get_data", () => {
 
   it("refuses a field the dataset does not take, and one company too many, naming the fields it takes", async () => {
     const wrongField = await refusal({
-      dataset: "news",
-      symbols: ["AAPL"],
-      month: "2026-11",
+      dataset: "sp500",
+      sector: "Energy",
+      period: "2026-09-30",
     });
     expect(wrongField.code).toBe("invalid_input");
-    for (const word of ["news", "month", "symbols"]) {
+    for (const word of ["sp500", "period", "sector"]) {
       expect(wrongField.message).toContain(word);
     }
     const twoCompanies = await refusal({

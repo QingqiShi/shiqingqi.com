@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { addDays } from "#src/fund/ledger/add-days.ts";
 import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
-import { releaseFeedSchema } from "#src/research/release-feeds.ts";
 import { ResearchError } from "#src/research/research-error.ts";
 import { researchToolNamed } from "#src/research/research-tools.ts";
 import type { ResearchContext } from "#src/research/types.ts";
@@ -30,10 +29,7 @@ export const DATA_FIELDS = {
   from: text.optional(),
   to: text.optional(),
   refresh: z.boolean().optional(),
-  fields: texts.optional(),
-  source: text.optional(),
-  month: text.optional(),
-  last: z.number().optional(),
+  sector: text.optional(),
   forms: texts.optional(),
   limit: z.number().optional(),
   accession: text.optional(),
@@ -118,17 +114,8 @@ function dayAfter(to: string | undefined): string | undefined {
   return addDays(to, 1);
 }
 
-/** The note on a dataset from Yahoo Finance. */
-const YAHOO = "Sourced from Yahoo Finance.";
-
 const YAHOO_PRICES =
   "Sourced from Yahoo Finance; the portfolio is marked at these prices. If a price, dividend or split looks wrong, verify it against another source and fix it with correct_data.";
-
-const YAHOO_STATEMENTS =
-  "Sourced from Yahoo Finance: the statements are standardised and can lag a new filing. For as-reported figures, use financial_facts or filings.";
-
-const YAHOO_EARNINGS =
-  "Sourced from Yahoo Finance. For as-reported figures, use financial_facts or filings.";
 
 function research(
   tool: string,
@@ -136,13 +123,11 @@ function research(
   takes: string,
   fields: readonly DataField[],
   toInput: (input: DataInput) => Record<string, unknown> = (input) => input,
-  source?: string,
 ): DataSet {
   const researchTool = researchToolNamed(tool);
   return {
     about,
     takes,
-    ...(source === undefined ? {} : { source }),
     fields,
     run: (input, context) =>
       researchTool.run(check(researchTool.input, toInput(input)), context),
@@ -221,15 +206,7 @@ const prices: DataSet = {
 /** The datasets of `get_data`, in the order the description lists them. */
 export const DATA_SET_NAMES = [
   "prices",
-  "quotes",
-  "financials",
-  "earnings",
-  "news",
-  "market_movers",
-  "releases",
-  "treasury_yields",
-  "inflation_and_jobs",
-  "fed_funds_rate",
+  "sp500",
   "filings",
   "filing_document",
   "financial_facts",
@@ -241,69 +218,11 @@ export type DataSetName = (typeof DATA_SET_NAMES)[number];
 
 export const DATA_SETS: Record<DataSetName, DataSet> = {
   prices,
-  quotes: research(
-    "get_market_overview",
-    "the current price, valuation, 52-week range and volume for the S&P 500, or for any symbols you name.",
-    "symbols and fields are optional filters. fields takes the data provider's own field names, such as regularMarketPrice, forwardPE, fiftyTwoWeekHigh, marketCap and dividendYield; without it you get a default set, and the result lists every field available. It has no cash-flow, debt or margin figures: those are in financials. It is fetched anew on every call.",
-    ["symbols", "fields"],
-    undefined,
-    YAHOO,
-  ),
-  financials: research(
-    "get_fundamentals",
-    "financial statements (quarterly, annual and trailing twelve months) and key figures such as margins, growth, debt, the consensus price target and earnings dates.",
-    "symbols.",
-    ["symbols", "refresh"],
-    undefined,
-    YAHOO_STATEMENTS,
-  ),
-  earnings: research(
-    "get_earnings_history",
-    "reported and estimated earnings per share by quarter.",
-    "symbols.",
-    ["symbols", "refresh"],
-    undefined,
-    YAHOO_EARNINGS,
-  ),
-  news: research(
-    "get_news",
-    "recent news headlines.",
-    "symbols. It is fetched anew on every call.",
-    ["symbols"],
-    undefined,
-    YAHOO,
-  ),
-  market_movers: research(
-    "get_market_movers",
-    "the S&P 500's biggest gainers and losers of the last session and of the trading since its close, each with its news: for finding companies worth a closer look.",
-    "No parameters. It is fetched anew on every call.",
-    [],
-    undefined,
-    YAHOO,
-  ),
-  releases: research(
-    "get_releases",
-    "the latest items from one official or newswire feed.",
-    `source: ${releaseFeedSchema.options.slice(0, -1).join(", ")} or ${releaseFeedSchema.options.at(-1) ?? ""}. It is fetched anew on every call.`,
-    ["source"],
-  ),
-  treasury_yields: research(
-    "get_treasury_yields",
-    "the US Treasury's daily par yield curve, by month.",
-    "month (YYYY-MM) is optional; the default is this month and last.",
-    ["month", "refresh"],
-  ),
-  inflation_and_jobs: research(
-    "get_bls_series",
-    "CPI, core CPI, the unemployment rate and nonfarm payrolls from the Bureau of Labor Statistics.",
-    "No parameters but refresh. The source allows only a few requests a day, so call it once.",
-    ["refresh"],
-  ),
-  fed_funds_rate: research(
-    "get_fed_funds_rate",
-    "the effective federal funds rate for the most recent published days.",
-    "last (number of days, default 30) is optional.",
-    ["last", "refresh"],
+  sp500: research(
+    "get_index_members",
+    "the S&P 500's companies, each with its name and GICS sector, from State Street's daily holdings files.",
+    "sector (one GICS sector, such as Energy) is optional.",
+    ["sector"],
   ),
   filings: {
     about:

@@ -73,7 +73,7 @@ const meetingSchema = z.strictObject({
   fills: z.array(fillSchema).default([]),
 });
 
-/** A made-up article: a headline in `news` for its symbols, a search result for its keywords, and a page at its URL. */
+/** A made-up article: a search result for its keywords, and a page at its URL. */
 const articleSchema = z.strictObject({
   url: z.url(),
   outlet: z.string().min(1),
@@ -132,9 +132,8 @@ const scenarioSchema = z.strictObject({
   /**
    * State Street's holdings files of the made-up past, by fund: `spy` for
    * the S&P 500 list and the Select Sector funds (`xlk`…) for the sectors,
-   * which the market overview reads in place of today's. Without `spy` it
-   * answers only for the symbols named; a stock of a sector with no file
-   * has no sector.
+   * which the `sp500` dataset reads in place of today's. Without `spy` it
+   * has no list to give; a stock of a sector with no file has no sector.
    */
   spdrHoldingsFiles: z
     .record(z.string(), z.string().startsWith("/"))

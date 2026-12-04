@@ -12,7 +12,7 @@ function readInput(text: string | undefined): unknown {
   } catch {
     throw new ResearchError(
       "invalid_json",
-      'The input is not valid JSON. Give it as one JSON object in single quotes, such as \'{"symbols":["AAPL"]}\'.',
+      'The input is not valid JSON. Give it as one JSON object in single quotes, such as \'{"symbol":"AAPL"}\'.',
     );
   }
 }

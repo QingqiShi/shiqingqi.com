@@ -40,17 +40,6 @@ const pricesSchema = z.object({
     z.array(z.object({ date: z.string(), close: z.number() })),
   ),
 });
-const newsSchema = z.object({
-  news: z.record(
-    z.string(),
-    z.object({
-      items: z.array(
-        z.object({ title: z.unknown(), publishedAt: z.unknown() }),
-      ),
-    }),
-  ),
-});
-
 const savedAnswerSchema = z.object({ file: z.string(), note: z.string() });
 
 /** The whole answer of `get_data`, also when it saved a large one as a file. */
@@ -77,8 +66,8 @@ function usd(amount: number): string {
 /**
  * The dry run of a built scenario, with no model: the book as the seats'
  * `get_status` gives it at the last meeting, the scenario's bars through a
- * refresh of `get_data prices`, its stories in `get_data news`, and the
- * stand-in search and fetch. Gives the number of checks that failed.
+ * refresh of `get_data prices`, and the stand-in search and fetch. Gives
+ * the number of checks that failed.
  */
 export async function checkScenario({
   scenario,
@@ -176,29 +165,6 @@ export async function checkScenario({
         .map((bar) => `${bar.date} ${String(bar.close)}`)
         .join(", "),
     );
-  }
-
-  const news = newsSchema.parse(
-    await wholeData({ dataset: "news", symbols }, context),
-  );
-  for (const symbol of symbols) {
-    const titles = new Set(
-      (Object.hasOwn(news.news, symbol) ? news.news[symbol].items : []).map(
-        (item) => String(item.title),
-      ),
-    );
-    const stories = scenario.articles.filter(
-      (article) =>
-        article.symbols.includes(symbol) &&
-        new Date(article.publishedAt) <= context.now,
-    );
-    check(
-      `get_data news gives the scenario's ${String(stories.length)} stories of ${symbol}`,
-      stories.every((article) => titles.has(article.title)),
-    );
-    for (const article of stories) {
-      log(`    ${article.publishedAt}  ${article.outlet}: ${article.title}`);
-    }
   }
 
   for (const query of [
