@@ -35,8 +35,8 @@ function repositoryNames(): string[] {
   const { name } = packageSchema.parse(
     JSON.parse(readFileSync(path.join(REPO_DIR, "package.json"), "utf8")),
   );
-  return [name, name.split(".")[0], path.basename(REPO_DIR), SITE_DOMAIN].map(
-    (value) => value.toLowerCase(),
+  return [name, name.split(".")[0], SITE_DOMAIN].map((value) =>
+    value.toLowerCase(),
   );
 }
 
