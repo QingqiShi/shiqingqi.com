@@ -499,6 +499,50 @@ describe("undoing what an agent did", () => {
     },
   );
 
+  it("sees a later change of an event that is stored under another iCloud host", async () => {
+    const { runId, call } = await startRun();
+    const created = z.object({ id: z.string() }).parse(
+      await call("create_event", {
+        title: "Dentist",
+        start: "2026-12-03T09:00",
+        allDay: false,
+        fromMail: "m1",
+        reason: "Booking mail",
+      }),
+    );
+    await call("update_event", {
+      id: created.id,
+      title: "Dentist (moved)",
+      reason: "The dentist moved it",
+    });
+    const actions = await db
+      .select()
+      .from(agentActions)
+      .where(eq(agentActions.runId, runId));
+    const made = actions.find(({ kind }) => kind === "create_event");
+    const moved = actions.find(({ kind }) => kind === "update_event");
+    await db
+      .update(agentActions)
+      .set({ detail: { ...made?.detail, etag: null } })
+      .where(eq(agentActions.id, made?.id ?? ""));
+    await db
+      .update(agentActions)
+      .set({
+        detail: {
+          ...moved?.detail,
+          href: calendar
+            .events(home)[0]
+            .url.replace("caldav.example", "p42-caldav.example"),
+        },
+      })
+      .where(eq(agentActions.id, moved?.id ?? ""));
+
+    expect(await undo({ actionIds: [made?.id ?? ""] })).toEqual([
+      expect.objectContaining({ undone: false, refusal: "event-changed" }),
+    ]);
+    expect(calendar.events(home)).toHaveLength(1);
+  });
+
   it("leaves an event the owner changed since, and says so", async () => {
     const { runId, call } = await startRun();
     await call("create_event", {

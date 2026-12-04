@@ -326,7 +326,9 @@ export async function undoAgentActions(
         .where(
           and(
             eq(agentActions.userId, userId),
-            sql`${agentActions.detail}->>'href' = ${own.href}`,
+            // Old actions name an event on caldav.icloud.com, and new ones on
+            // the account's own iCloud host, at the same path.
+            sql`regexp_replace(${agentActions.detail}->>'href', '^https?://[^/]+', '') = ${new URL(own.href).pathname}`,
           ),
         )
     ).flatMap((write) => {

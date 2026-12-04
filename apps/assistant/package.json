@@ -54,7 +54,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "serwist": "catalog:",
-    "tsdav": "2.5.0",
+    "tsdav": "2.5.2",
     "web-push": "4.0.0",
     "zod": "catalog:"
   },
