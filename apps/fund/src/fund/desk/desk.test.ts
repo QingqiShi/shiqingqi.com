@@ -125,6 +125,28 @@ describe("recordFill", () => {
     expect(filled).toHaveLength(3);
   });
 
+  it("takes a commission that the broker shows in fractions of a cent, and keeps it to the cent", async () => {
+    const { fillId } = await recordFill(db, {
+      orderId: buy.id,
+      quantity: 10,
+      price: 198,
+      fee: 1.000087,
+      filledOn: "2026-11-02",
+      now: AFTER_SELLS,
+    });
+    expect((await db.select().from(fills))[0].fee).toBe(1);
+
+    await editFill(db, {
+      fillId,
+      quantity: 10,
+      price: 198,
+      fee: 1.006,
+      filledOn: "2026-11-02",
+      now: AFTER_SELLS,
+    });
+    expect((await db.select().from(fills))[0].fee).toBe(1.01);
+  });
+
   it("takes a fill after the order's last day, and reads the order as expired until it is full", async () => {
     const after = new Date("2026-11-06T22:00:00Z");
     const expiredIds = async () =>

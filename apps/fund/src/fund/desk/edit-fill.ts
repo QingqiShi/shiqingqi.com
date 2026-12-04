@@ -6,6 +6,7 @@ import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import type { ReportLanguage } from "../journal/say-in.ts";
 import { checkBook } from "../ledger/check-book.ts";
 import { lockBook } from "../ledger/lock-book.ts";
+import { roundCents } from "../ledger/round-cents.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import type { Fill, Order } from "../types.ts";
 import { DeskError } from "./desk-error.ts";
@@ -55,9 +56,10 @@ export async function editFill(
     fillId,
     language = "zh",
     now = new Date(),
-    ...values
+    ...entered
   }: FillValues & { fillId: string; language?: ReportLanguage; now?: Date },
 ): Promise<void> {
+  const values = { ...entered, fee: roundCents(entered.fee) };
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   await runTransaction(db, async (tx) => {
     await lockBook(tx);
