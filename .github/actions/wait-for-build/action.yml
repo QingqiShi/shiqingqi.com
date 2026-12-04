@@ -13,18 +13,20 @@ inputs:
 runs:
   using: composite
   steps:
-    # Polls the public REST list, so the download step that follows must read
-    # the same list: pass `github-token` to `actions/download-artifact`.
-    # Without it the action asks the runner's internal artifact service, which
-    # can lag behind the REST list and answer "Artifact not found" right after
-    # this step saw the artifact. Uses curl + node rather than `gh` because the
-    # Playwright container image does not ship the GitHub CLI.
+    # Makes the two REST requests that `actions/download-artifact` makes when it
+    # gets `github-token` (pass it): the run's artifacts filtered by name, then
+    # the artifact's zip. Each can lag behind the other and behind the plain
+    # list for a while after the upload, and the download action then fails
+    # with "Artifact not found" or "Not Found", so this waits until both
+    # answer. Uses curl + node rather than `gh` because the Playwright
+    # container image does not ship the GitHub CLI.
     - name: Wait for the artifact
       # The container's default shell is `sh` (dash), which rejects
       # `set -o pipefail`; force bash, which the Playwright image ships.
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
+        REPO_URL: ${{ github.api_url }}/repos/${{ github.repository }}
         RUN_URL: ${{ github.api_url }}/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}
         ARTIFACT: ${{ inputs.artifact }}
         BUILD_JOB: ${{ inputs.job }}
@@ -33,8 +35,9 @@ runs:
         auth="Authorization: Bearer $GH_TOKEN"
         accept="Accept: application/vnd.github+json"
         for _ in $(seq 1 60); do
-          if curl -sf -H "$auth" -H "$accept" "$RUN_URL/artifacts" \
-               | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));process.exit((d.artifacts||[]).some((a)=>a.name===process.env.ARTIFACT)?0:1)'; then
+          id=$(curl -sf -G -H "$auth" -H "$accept" --data-urlencode "name=$ARTIFACT" "$RUN_URL/artifacts" \
+               | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));const a=(d.artifacts||[]).find((x)=>x.name===process.env.ARTIFACT);process.stdout.write(a?String(a.id):"")' || true)
+          if [ -n "$id" ] && [ "$(curl -s -o /dev/null -w '%{http_code}' -H "$auth" -H "$accept" "$REPO_URL/actions/artifacts/$id/zip")" = "302" ]; then
             echo "Build artifact is ready."
             exit 0
           fi
