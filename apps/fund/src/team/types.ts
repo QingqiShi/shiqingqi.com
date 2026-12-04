@@ -1,5 +1,6 @@
 import type { createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
 import type { ReportLanguage } from "#src/fund/journal/say-in.ts";
+import type { PromptPart } from "#src/fund/runner/transcript-entry.ts";
 import type { SourceProvider } from "#src/research/types.ts";
 import type { FolderSync } from "./kept-folders.ts";
 import type { OperationsLog } from "./operations-log.ts";
@@ -19,6 +20,8 @@ export interface SessionCall {
   seat: TeamSeat;
   /** The message: the seat's note, what it was not shown yet, then the lines of the program. */
   prompt: string;
+  /** What `prompt` is made of, one paragraph each, for the transcript on the site. */
+  parts?: readonly PromptPart[];
   systemPrompt: string;
   tools: SeatTool[];
   /** The tools of the agent process itself that the session shows. */

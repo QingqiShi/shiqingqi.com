@@ -140,7 +140,10 @@ export function withoutOwnerTraces(text: string, owner: OwnerTraces): string {
   return owner.userName === "" ? named : named.split(owner.userName).join("…");
 }
 
-function findTranscript(home: string, sessionId: string): string | undefined {
+export function findTranscript(
+  home: string,
+  sessionId: string,
+): string | undefined {
   const projects = path.join(home, ".claude", "projects");
   if (!existsSync(projects)) return undefined;
   for (const project of readdirSync(projects)) {

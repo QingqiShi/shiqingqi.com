@@ -1,5 +1,6 @@
 import { DEV } from "esm-env";
 import { getFundDb } from "#src/db/get-fund-db.ts";
+import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import { reportLanguageFromEnv } from "#src/fund/journal/say-in.ts";
 import {
   devLocalDbDir,
@@ -31,6 +32,7 @@ export async function POST(
     secret: process.env.FUND_RUNNER_SECRET || undefined,
     db: getFundDb,
     provider: () => marketProviderFor(devLocalDbDir()),
+    blobs: fundBlobStore,
     language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
     now: devClock(request),
   });

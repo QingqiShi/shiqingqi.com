@@ -12,7 +12,7 @@ import { ShownMarks } from "./shown-marks.ts";
 import { Staffing } from "./staffing.ts";
 import { systemPrompt } from "./system-prompt.ts";
 import { Timeline } from "./timeline.ts";
-import { TurnMessages, turnPrompt } from "./turn-messages.ts";
+import { TurnMessages, turnParts, turnPrompt } from "./turn-messages.ts";
 import type { SeatTool, TeamOptions, Turn } from "./types.ts";
 import { hears, type RecordLine, type SpokenKind } from "./unheard.ts";
 import { Waiters } from "./waiters.ts";
@@ -415,7 +415,8 @@ export class Team {
       turn.note = this.#notes.get(seat.id);
       this.#notes.delete(seat.id);
       const composed = await this.#messages.compose(turn);
-      const prompt = turnPrompt(turn.note, composed);
+      const parts = turnParts(turn.note, composed);
+      const prompt = turnPrompt(parts);
       // Nothing counts as shown or given until the session starts.
       if (this.#error === undefined) composed.take();
       if (prompt !== "" && this.#error === undefined) {
@@ -427,6 +428,7 @@ export class Team {
         wrote = await sessions.run({
           seat,
           prompt,
+          parts,
           systemPrompt: this.promptOf(seat.id),
           tools,
           builtInTools: this.builtInTools(),

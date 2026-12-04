@@ -58,6 +58,7 @@ apps/trip-planner/.trips-outbox/
 # Fund local dev database (PGlite data directory) and email outbox
 apps/fund/.fund-db*/
 apps/fund/.fund-outbox/
+apps/fund/.fund-blobs/
 
 # Generated i18n bundles
 **/src/_generated/i18n/

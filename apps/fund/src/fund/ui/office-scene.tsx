@@ -96,6 +96,23 @@ export function officeLayout(
   };
 }
 
+/** Where each member can be tapped: its desk's column, from the top of its figure to under what it does. */
+export function officeHits(
+  layout: OfficeLayout,
+): { member: RoomMember; box: Box }[] {
+  const { desks, scale, column } = layout;
+  const below = LEGS * scale + NAME_GAP + DOING_DY + 4;
+  return desks.map(({ member, x, y }) => ({
+    member,
+    box: {
+      x: x - column / 2,
+      y: y - ABOVE * scale,
+      width: column,
+      height: ABOVE * scale + below,
+    },
+  }));
+}
+
 const glow = stylex.keyframes({
   "0%": { opacity: 0.55 },
   "100%": { opacity: 1 },

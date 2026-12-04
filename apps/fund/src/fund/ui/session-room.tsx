@@ -3,17 +3,19 @@
 import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { useReducedMotion } from "@tuja/ui/motion/use-reduced-motion";
+import { a11y } from "@tuja/ui/primitives/a11y.stylex";
 import { motionConstants } from "@tuja/ui/primitives/motion.stylex";
+import { buttonReset } from "@tuja/ui/primitives/reset.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
 import { useEffect, useState, type ReactNode } from "react";
 import type { RoomState } from "../record/room-of.ts";
 import type { RoomSeat } from "../views/load-live-record.ts";
 import type { RecordLine } from "../views/load-meeting.ts";
-import { meetingLayout, MeetingScene } from "./meeting-scene.tsx";
+import { meetingHits, meetingLayout, MeetingScene } from "./meeting-scene.tsx";
 import type { MemberLook } from "./member-looks.ts";
 import { MessageFlight, type Point } from "./message-flight.tsx";
-import { officeLayout, OfficeScene } from "./office-scene.tsx";
-import type { Box } from "./over-box.ts";
+import { officeHits, officeLayout, OfficeScene } from "./office-scene.tsx";
+import { overBox, type Box } from "./over-box.ts";
 import { isLetter, roomMembers, type RoomMember } from "./room-members.ts";
 import { ROOM_WIDTH, RoomBackdrop } from "./room-wall.tsx";
 import { useSeatLabel } from "./use-seat-label.ts";
@@ -54,6 +56,8 @@ const styles = stylex.create({
     aspectRatio: `${String(width)} / ${String(height)}`,
   }),
   layer: { position: "absolute", inset: 0 },
+  hits: { position: "absolute", inset: 0 },
+  hit: { cursor: "pointer" },
   fadeIn: {
     animationName: {
       default: fadeIn,
@@ -101,6 +105,7 @@ export function SessionRoom({
   over,
   bleed = false,
   fit = false,
+  onMember,
 }: {
   /** The team now, oldest first. */
   seats: readonly RoomSeat[];
@@ -119,6 +124,8 @@ export function SessionRoom({
   bleed?: boolean;
   /** Whether the room also fits the height of its container, which must then be a container of size. */
   fit?: boolean;
+  /** Called when the reader taps a member, with the element tapped. */
+  onMember?: (seatId: string, from: HTMLElement) => void;
 }) {
   const reducedMotion = useReducedMotion();
   const seatLabel = useSeatLabel();
@@ -134,6 +141,10 @@ export function SessionRoom({
   const workingText = t({ en: "At work: {who}.", zh: "正在工作：{who}。" });
   const doingText = t({ en: "{seat} ({doing})", zh: "{seat}（{doing}）" });
   const separator = t({ en: ", ", zh: "、" });
+  const openText = t({
+    en: "Open {seat}'s transcript",
+    zh: "打开{seat}的完整记录",
+  });
 
   const seats = team.toSorted((a, b) => roleRank(a) - roleRank(b));
   const officeText =
@@ -278,6 +289,29 @@ export function SessionRoom({
           ))
         : null}
       {drawing}
+      {onMember === undefined ? null : (
+        <div css={styles.hits}>
+          {(scene === "meeting"
+            ? meetingHits(meeting)
+            : officeHits(office)
+          ).map(({ member, box: hit }) => (
+            <button
+              key={member.id}
+              type="button"
+              aria-label={openText.replace("{seat}", member.label)}
+              css={[
+                buttonReset.base,
+                a11y.focusRing,
+                styles.hit,
+                overBox(hit, box),
+              ]}
+              onClick={({ currentTarget }) => {
+                onMember(member.id, currentTarget);
+              }}
+            />
+          ))}
+        </div>
+      )}
       {over == null ? null : <div css={styles.over}>{over}</div>}
     </div>
   );

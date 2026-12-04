@@ -1,3 +1,4 @@
+import type { PromptPart } from "#src/fund/runner/transcript-entry.ts";
 import type { DayRecord } from "./day-record.ts";
 import { FLOOR_LINE, MEETING_ENDED, MEETING_RULES } from "./meeting-rules.ts";
 import type { PlatformClient } from "./platform-client.ts";
@@ -8,7 +9,7 @@ import { signOffRequestFor, signOffResultFor } from "./sign-off-request.ts";
 import type { Timeline } from "./timeline.ts";
 import type { Due, Seen, Turn } from "./types.ts";
 import {
-  heardBlock,
+  arrangeHeard,
   heardLine,
   hears,
   isAddressed,
@@ -16,21 +17,43 @@ import {
   type RecordLine,
 } from "./unheard.ts";
 
-/** What a seat is shown, in order: the end of a meeting, what it heard, then the program's lines. */
+/** What a seat is shown, in order: the end of a meeting, what it heard (each part with who said it to whom), then the program's lines. */
 export interface TurnMessage {
   lead: string[];
-  heard: string[];
+  heard: PromptPart[];
   lines: string[];
 }
 
-/** The message of a turn: the seat's note for its first turn of the run around what it is shown. */
-export function turnPrompt(
+/** The parts of a turn's message: the seat's note for its first turn of the run, then what it is shown. */
+export function turnParts(
   note: string | undefined,
   { lead, heard, lines }: TurnMessage,
-): string {
-  return [note, ...lead, ...heard, ...lines]
-    .filter((part) => part !== undefined)
-    .join("\n\n");
+): PromptPart[] {
+  const program = (text: string): PromptPart => ({ kind: "program", text });
+  return [
+    ...(note === undefined ? [] : [{ kind: "note" as const, text: note }]),
+    ...lead.map(program),
+    ...heard,
+    ...lines.map(program),
+  ];
+}
+
+/** The message of a turn: its parts, one paragraph each. */
+export function turnPrompt(parts: readonly PromptPart[]): string {
+  return parts.map((part) => part.text).join("\n\n");
+}
+
+/** A heard entry as a part of the message, with its sender and addressees. */
+function heardPart(text: string, line: RecordLine): PromptPart {
+  return {
+    kind:
+      line.kind === "report" || line.kind === "message" ? line.kind : "said",
+    text,
+    seat: line.seat,
+    to: [...line.toSeats],
+    toEveryone: line.toEveryone,
+    body: line.body,
+  };
 }
 
 /** A message composed for a turn, which counts as shown only once `take` runs. */
@@ -269,28 +292,35 @@ export class TurnMessages {
       floor,
     );
     const rulesAt = speech.findIndex((line) => line.position === rules?.before);
-    const heard = heardBlock({
-      messages: messages.map(text),
-      atWork:
-        turn.seat.role === "pm"
-          ? atWorkLine(
-              this.#deps.atWork().map((id) => ({
-                name: nameOf(id),
-                sent: senders.has(id),
-                reported: reporters.has(id),
-              })),
-            )
-          : undefined,
-      speech: speech.map(text),
-      rules:
-        rules === undefined
-          ? undefined
-          : {
-              text: MEETING_RULES,
-              at: rulesAt < 0 ? speech.length : rulesAt,
-            },
-      hands: hands?.line,
-    });
+    const program = (text: string): PromptPart => ({ kind: "program", text });
+    const heard = arrangeHeard<PromptPart>(
+      {
+        messages: messages.map((line) => heardPart(text(line), line)),
+        atWork:
+          turn.seat.role === "pm"
+            ? program(
+                atWorkLine(
+                  this.#deps.atWork().map((id) => ({
+                    name: nameOf(id),
+                    sent: senders.has(id),
+                    reported: reporters.has(id),
+                  })),
+                ),
+              )
+            : undefined,
+        speech: speech.map((line) => heardPart(text(line), line)),
+        rules:
+          rules === undefined
+            ? undefined
+            : {
+                text: program(MEETING_RULES),
+                at: rulesAt < 0 ? speech.length : rulesAt,
+              },
+        hands:
+          hands === undefined ? undefined : { kind: "hands", text: hands.line },
+      },
+      (heading) => ({ kind: "heading", text: heading }),
+    );
     const start = has("start");
     const given = [...(this.#dayLines.get(seatId) ?? [])];
     const news = [...(this.#news.get(seatId) ?? [])];

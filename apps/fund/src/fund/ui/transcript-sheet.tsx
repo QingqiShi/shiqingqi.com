@@ -1,0 +1,234 @@
+"use client";
+
+import { ArrowDownIcon } from "@phosphor-icons/react/dist/ssr/ArrowDown";
+import * as stylex from "@stylexjs/stylex";
+import { t } from "@tuja/i18n";
+import { useLocale } from "@tuja/i18n/use-locale";
+import { Button } from "@tuja/ui/components/button";
+import { Sheet } from "@tuja/ui/components/sheet";
+import { Spinner } from "@tuja/ui/components/spinner";
+import { Text } from "@tuja/ui/components/text";
+import { space } from "@tuja/ui/tokens.stylex";
+import { getScrollBehavior } from "@tuja/ui/utils/get-scroll-behavior";
+import { useEffect, useRef, useState, type UIEvent } from "react";
+import { List, useDynamicRowHeight, useListCallbackRef } from "react-window";
+import type { MemberLook } from "./member-looks.ts";
+import { rowKey, TranscriptRowView } from "./transcript-row-view.tsx";
+import {
+  countUntil,
+  transcriptRows,
+  type TranscriptRow,
+} from "./transcript-rows.ts";
+import { useKindName } from "./use-kind-name.ts";
+import { useTranscript } from "./use-transcript.ts";
+
+/** About the mean height of a row, for the rows that have not been drawn. */
+const DEFAULT_ROW_HEIGHT = 56;
+
+const styles = stylex.create({
+  frame: {
+    position: "relative",
+    blockSize: "min(70dvh, 46rem)",
+    marginInline: `calc(-1 * ${space._3})`,
+  },
+  list: { overflowAnchor: "none" },
+  newer: {
+    position: "absolute",
+    insetBlockEnd: space._3,
+    insetInline: 0,
+    display: "flex",
+    justifyContent: "center",
+    pointerEvents: "none",
+  },
+  newerButton: { pointerEvents: "auto" },
+  state: { paddingBlock: space._6, display: "flex", justifyContent: "center" },
+});
+
+interface Opened {
+  seat: string;
+  name: string;
+}
+
+/**
+ * The sheet of one member's transcript in a session: what the program sent
+ * it (the colleagues' messages, reports and speech with who sent them, and
+ * the program's own lines), what it wrote, thought and called, with what
+ * each call gave, and what the agent process put in by itself. It follows
+ * the newest row unless the reader scrolled up. While the session runs it
+ * reads more every few seconds; in a replay it shows the rows up to the
+ * playhead (`until`).
+ */
+export function TranscriptSheet({
+  meetingId,
+  opened,
+  looks,
+  nameOf,
+  until,
+  liftFrom,
+  onClose,
+}: {
+  meetingId: string;
+  /** The member whose transcript is open; null when none is. */
+  opened: Opened | null;
+  looks: ReadonlyMap<string, MemberLook>;
+  nameOf: (seatId: string) => string;
+  /** The instant of the playhead in a replay; null to show every row. */
+  until: number | null;
+  liftFrom: () => HTMLElement | null;
+  onClose: () => void;
+}) {
+  const transcript = useTranscript(meetingId, opened?.seat ?? null);
+  const count = countUntil(transcript.entries, until);
+  const rows = transcriptRows(transcript.entries.slice(0, count));
+  const title = opened?.name ?? "";
+  return (
+    <Sheet
+      isOpen={opened !== null}
+      onClose={onClose}
+      closeLabel={t({ en: "Close", zh: "关闭" })}
+      title={t({ en: "{name}'s transcript", zh: "{name}的完整记录" }).replace(
+        "{name}",
+        title,
+      )}
+      liftFrom={liftFrom}
+    >
+      {opened === null ? null : transcript.status === "loading" ? (
+        <div css={styles.state}>
+          <Spinner label={t({ en: "Loading", zh: "加载中" })} />
+        </div>
+      ) : transcript.status === "unavailable" ? (
+        <Text as="p" look="bodySmall" tone="muted">
+          {t({
+            en: "This server keeps no transcripts.",
+            zh: "这个服务器不保存完整记录。",
+          })}
+        </Text>
+      ) : rows.length === 0 ? (
+        <Text as="p" look="bodySmall" tone="muted">
+          {transcript.entries.length > 0
+            ? t({
+                en: "Nothing yet at this point of the replay.",
+                zh: "回放到这里还没有内容。",
+              })
+            : t({
+                en: "No transcript of this session yet.",
+                zh: "这次工作还没有完整记录。",
+              })}
+        </Text>
+      ) : (
+        <TranscriptList
+          key={opened.seat}
+          rows={rows}
+          seat={opened.seat}
+          looks={looks}
+          nameOf={nameOf}
+        />
+      )}
+    </Sheet>
+  );
+}
+
+function TranscriptList({
+  rows,
+  seat,
+  looks,
+  nameOf,
+}: {
+  rows: readonly TranscriptRow[];
+  seat: string;
+  looks: ReadonlyMap<string, MemberLook>;
+  nameOf: (seatId: string) => string;
+}) {
+  const [list, setList] = useListCallbackRef(null);
+  const rowHeight = useDynamicRowHeight({
+    defaultRowHeight: DEFAULT_ROW_HEIGHT,
+  });
+  const isPinnedRef = useRef(true);
+  const prevScrollTopRef = useRef(0);
+  const scrolledCountRef = useRef(0);
+  const [seen, setSeen] = useState(rows.length);
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const locale = useLocale();
+  const kindName = useKindName();
+  const count = rows.length;
+  const newest = t({ en: "{n} new", zh: "{n} 条新内容" });
+
+  const onScroll = (event: UIEvent<HTMLDivElement>) => {
+    const { clientHeight, scrollHeight, scrollTop } = event.currentTarget;
+    if (scrollTop < prevScrollTopRef.current) isPinnedRef.current = false;
+    if (scrollHeight - scrollTop - clientHeight <= 1) {
+      isPinnedRef.current = true;
+    }
+    prevScrollTopRef.current = scrollTop;
+    if (isPinnedRef.current) setSeen(count);
+  };
+
+  useEffect(() => {
+    const added = count - scrolledCountRef.current;
+    scrolledCountRef.current = count;
+    if (isPinnedRef.current && count > 0) {
+      list?.scrollToRow({
+        align: "end",
+        behavior: added === 1 ? getScrollBehavior() : "instant",
+        index: count - 1,
+      });
+    }
+  }, [list, count]);
+  useEffect(() => {
+    if (isPinnedRef.current || count < seen) setSeen(count);
+  }, [count, seen]);
+
+  const toggle = (id: string) => {
+    setOpen((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  };
+  const unseen = count - seen;
+
+  return (
+    <div css={styles.frame}>
+      <List
+        {...stylex.props(styles.list)}
+        listRef={setList}
+        onScroll={onScroll}
+        rowComponent={TranscriptRowView}
+        rowCount={count}
+        rowHeight={rowHeight}
+        rowKey={rowKey}
+        rowProps={{
+          rows,
+          seat,
+          looks,
+          nameOf,
+          kindName,
+          locale,
+          open,
+          toggle,
+        }}
+        tabIndex={0}
+        aria-label={t({ en: "Transcript", zh: "完整记录" })}
+      />
+      {unseen > 0 ? (
+        <div css={styles.newer}>
+          <Button
+            size="sm"
+            look="primary"
+            icon={<ArrowDownIcon weight="bold" />}
+            css={styles.newerButton}
+            onClick={() => {
+              list?.scrollToRow({
+                align: "end",
+                behavior: "instant",
+                index: count - 1,
+              });
+            }}
+          >
+            {newest.replace("{n}", String(unseen))}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}

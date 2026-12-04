@@ -1,0 +1,118 @@
+import { and, eq, gt, lte } from "drizzle-orm";
+import type { FundDb } from "#src/db/types.ts";
+import type { BlobStore } from "../blobs/types.ts";
+import { PlatformError } from "../platform-error.ts";
+import type { TranscriptEntry } from "../runner/transcript-entry.ts";
+import { encodeTranscript, transcriptPathname } from "./encode-transcript.ts";
+import { deleteUnnamed } from "./load-transcript.ts";
+import { transcriptChunks } from "./transcript-schema.ts";
+
+export interface TranscriptChunk {
+  agentSessionId: string;
+  fromLine: number;
+  toLine: number;
+  entries: readonly TranscriptEntry[];
+}
+
+/**
+ * Keeps a part of a seat's transcript in the blob store and its place in
+ * `transcript_chunks`. A part from a line that the site already has is not
+ * kept again: the answer gives the line up to which the site has it, so
+ * that a resend, or a part cut otherwise, changes nothing. A part with no
+ * entry keeps nothing.
+ */
+export async function reportTranscript(
+  db: FundDb,
+  blobs: BlobStore | null,
+  {
+    meetingId,
+    seat,
+    chunk,
+  }: { meetingId: string; seat: string; chunk: TranscriptChunk },
+): Promise<{ toLine: number; kept: boolean }> {
+  const { agentSessionId, fromLine, toLine, entries } = chunk;
+  if (blobs === null) {
+    throw new PlatformError(
+      503,
+      "not_configured",
+      "This server keeps no transcripts.",
+    );
+  }
+  if (toLine <= fromLine) {
+    throw new PlatformError(
+      400,
+      "invalid_input",
+      "The input is not valid: toLine must be after fromLine.",
+    );
+  }
+  if (entries.some((entry) => entry.line < fromLine || entry.line >= toLine)) {
+    throw new PlatformError(
+      400,
+      "invalid_input",
+      "The input is not valid: every entry's line must be from fromLine up to toLine.",
+    );
+  }
+  const covering = (
+    await db
+      .select({ toLine: transcriptChunks.toLine })
+      .from(transcriptChunks)
+      .where(
+        and(
+          eq(transcriptChunks.meetingId, meetingId),
+          eq(transcriptChunks.agentSessionId, agentSessionId),
+          lte(transcriptChunks.fromLine, fromLine),
+          gt(transcriptChunks.toLine, fromLine),
+        ),
+      )
+      .limit(1)
+  ).at(0);
+  if (covering !== undefined) return { toLine: covering.toLine, kept: false };
+  if (entries.length === 0) return { toLine, kept: false };
+
+  const times = entries.map((entry) => Date.parse(entry.at));
+  const firstAt = times.reduce((a, b) => Math.min(a, b));
+  const lastAt = times.reduce((a, b) => Math.max(a, b));
+  const pathname = transcriptPathname(
+    meetingId,
+    seat,
+    agentSessionId,
+    fromLine,
+    toLine,
+  );
+  const { gzipped, bytes } = encodeTranscript(entries);
+  await blobs.put(pathname, gzipped);
+  const kept = await db
+    .insert(transcriptChunks)
+    .values({
+      meetingId,
+      seat,
+      agentSessionId,
+      fromLine,
+      toLine,
+      pathname,
+      bytes,
+      firstAt: new Date(firstAt),
+      lastAt: new Date(lastAt),
+    })
+    .onConflictDoNothing()
+    .returning({ toLine: transcriptChunks.toLine })
+    .catch(async (error: unknown) => {
+      await deleteUnnamed(db, blobs, pathname);
+      throw error;
+    });
+  if (kept.length > 0) return { toLine, kept: true };
+  await blobs.delete([pathname]);
+  const existing = (
+    await db
+      .select({ toLine: transcriptChunks.toLine })
+      .from(transcriptChunks)
+      .where(
+        and(
+          eq(transcriptChunks.meetingId, meetingId),
+          eq(transcriptChunks.agentSessionId, agentSessionId),
+          eq(transcriptChunks.fromLine, fromLine),
+        ),
+      )
+  ).at(0);
+  return { toLine: existing?.toLine ?? toLine, kept: false };
+}

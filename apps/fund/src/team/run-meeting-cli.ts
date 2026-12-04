@@ -6,7 +6,11 @@ import {
 } from "#src/fund/journal/say-in.ts";
 import type { SourceProvider } from "#src/research/types.ts";
 import { AgentSessions } from "./agent-sessions.ts";
-import { ownerTraces, withoutOwnerTraces } from "./audit-transcript.ts";
+import {
+  findTranscript,
+  ownerTraces,
+  withoutOwnerTraces,
+} from "./audit-transcript.ts";
 import { KeptFolders } from "./kept-folders.ts";
 import { modelPlan } from "./model-plans.ts";
 import { OperationsLog } from "./operations-log.ts";
@@ -33,7 +37,11 @@ import { takeRunLock } from "./take-run-lock.ts";
 import { makeTeamFolders, type TeamFolders } from "./team-folders.ts";
 import { writeSkillPlugin } from "./team-skills.ts";
 import { Team, type SeatTool } from "./team.ts";
+import { TranscriptReporter } from "./transcript-reporter.ts";
 import { UsageReport } from "./usage-report.ts";
+
+/** How long one part of a transcript may take to reach the site: a part is up to a megabyte. */
+const TRANSCRIPT_LIMIT_MS = 30_000;
 
 export interface MeetingCliOptions {
   values: {
@@ -150,6 +158,25 @@ export async function runMeetingCli({
     writeSkillPlugin(folders.agentHome);
     seedAgentConfig(folders.agentHome);
     const owner = ownerTraces(secrets);
+    const transcripts = new TranscriptReporter({
+      send: (seatId, chunk) =>
+        platform.once("report_transcript", chunk, seatId, TRANSCRIPT_LIMIT_MS),
+      fileOf: (agentSessionId) =>
+        findTranscript(folders.agentHome, agentSessionId),
+      clean: (text) => withoutOwnerTraces(text, owner),
+      log,
+    });
+    try {
+      await runSession(owner, transcripts);
+    } finally {
+      await transcripts.close();
+    }
+  }
+
+  async function runSession(
+    owner: ReturnType<typeof ownerTraces>,
+    transcripts: TranscriptReporter,
+  ): Promise<void> {
     const files = new KeptFolders(folders, platform, log);
     const records = new Records(platform, folders, pm.id, roster.nameOf, log);
     const team = new Team({
@@ -166,6 +193,7 @@ export async function runMeetingCli({
         usage,
         operations,
         log,
+        transcripts,
       }),
       language,
       operations,

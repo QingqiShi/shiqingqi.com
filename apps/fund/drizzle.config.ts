@@ -9,6 +9,7 @@ export default defineConfig({
     "./src/db/auth-schema.ts",
     "./src/fund/fund-schema.ts",
     "./src/fund/timeline/timeline-schema.ts",
+    "./src/fund/transcripts/transcript-schema.ts",
   ],
   out: "./drizzle",
   dbCredentials: {

@@ -1,5 +1,6 @@
 import { fundSchema } from "#src/fund/fund-schema.ts";
 import { timelineSchema } from "#src/fund/timeline/timeline-schema.ts";
+import { transcriptSchema } from "#src/fund/transcripts/transcript-schema.ts";
 import { authSchema } from "./auth-schema.ts";
 
 export * from "#src/fund/fund-schema.ts";
@@ -9,4 +10,5 @@ export const schema = {
   ...authSchema,
   ...fundSchema,
   ...timelineSchema,
+  ...transcriptSchema,
 };

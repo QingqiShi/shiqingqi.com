@@ -10,6 +10,7 @@ import type { OperationsLog } from "./operations-log.ts";
 import { seatProcessDir, type TeamFolders } from "./team-folders.ts";
 import { skillPluginDir, TEAM_SKILLS } from "./team-skills.ts";
 import { SERVER, type SeatSessions, type SessionCall } from "./team.ts";
+import type { TranscriptReporter } from "./transcript-reporter.ts";
 import type { UsageReport } from "./usage-report.ts";
 import {
   RETRY_PAUSES_MS,
@@ -36,6 +37,8 @@ export interface AgentSessionsOptions {
   log: (line: string) => void;
   /** The pauses between the attempts of a turn; `RETRY_PAUSES_MS` when not given. */
   retryPauses?: readonly number[];
+  /** Gives the site each session's transcript. */
+  transcripts?: TranscriptReporter;
 }
 
 /**
@@ -102,12 +105,21 @@ export class AgentSessions implements SeatSessions {
   /** One attempt of a turn; a failure of the session is a `SessionFailure`. */
   async #attempt(call: SessionCall, prompt: string): Promise<string> {
     const { seat, systemPrompt, tools, builtInTools, allowedTools } = call;
-    const { folders, owner, plan } = this.#options;
+    const { folders, owner, plan, transcripts } = this.#options;
     const model = plan.models[seat.role];
     const skills = builtInTools.includes("Skill") ? TEAM_SKILLS : [];
     const sessionId = this.#sessions.get(seat.id);
     let startedId: string | undefined;
     const failure = (reason: string) => new SessionFailure(reason, startedId);
+    if (prompt === call.prompt) {
+      if (call.parts !== undefined) {
+        transcripts?.composed(seat.id, prompt, call.parts);
+      }
+    } else {
+      transcripts?.composed(seat.id, prompt, [
+        { kind: "program", text: prompt },
+      ]);
+    }
     let run: ReturnType<typeof query>;
     try {
       run = query({
@@ -115,6 +127,7 @@ export class AgentSessions implements SeatSessions {
         options: {
           model,
           ...(plan.effort === undefined ? {} : { effort: plan.effort }),
+          thinking: { type: "adaptive", display: "summarized" },
           systemPrompt,
           settingSources: [],
           settings: { disableAllHooks: true },
@@ -148,6 +161,7 @@ export class AgentSessions implements SeatSessions {
         if (message.type === "system" && message.subtype === "init") {
           startedId = message.session_id;
           this.#sessions.set(seat.id, message.session_id);
+          transcripts?.watch(seat.id, message.session_id);
         }
         const read = this.#read(message, call, toolNames);
         if (read?.said !== undefined) said = read.said;
@@ -159,6 +173,7 @@ export class AgentSessions implements SeatSessions {
     } finally {
       this.#running.delete(run);
       run.close();
+      if (startedId !== undefined) transcripts?.nudge(startedId);
     }
     if (this.#fatal) throw this.#fatal;
     if (startedId !== undefined) {

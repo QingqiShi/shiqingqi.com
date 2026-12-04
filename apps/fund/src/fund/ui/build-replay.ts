@@ -154,6 +154,22 @@ function playedAt(lines: readonly ReplayLine[], when: number): number {
   );
 }
 
+/** The instant that the replay shows at `at`, between the instants of the entries on either side; null from the end on, when everything has happened. */
+export function instantAt(replay: Replay, at: number): number | null {
+  const { lines } = replay;
+  if (at >= replay.duration) return null;
+  const index = lastAt(lines, at);
+  if (index === -1) return lines.at(0)?.happenedAt ?? null;
+  const before = lines[index];
+  const after = lines.at(index + 1);
+  if (after === undefined || after.at === before.at) return before.happenedAt;
+  return (
+    before.happenedAt +
+    ((at - before.at) / (after.at - before.at)) *
+      (after.happenedAt - before.happenedAt)
+  );
+}
+
 /** The index of the last of `moments` at or before `at`, -1 before the first. */
 export function lastAt(moments: readonly { at: number }[], at: number): number {
   let low = 0;

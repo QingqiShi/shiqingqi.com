@@ -136,30 +136,29 @@ export function heardLine(
   return `${addressLine(nameOf(line.seat), line, hearer, nameOf)} ${line.body}`;
 }
 
+interface Heard<T> {
+  messages: readonly T[];
+  /** For the portfolio manager, after the messages: who is at work. */
+  atWork?: T;
+  speech: readonly T[];
+  /** How the meeting works, right before the speech from the index `at` on. */
+  rules?: { text: T; at: number };
+  hands?: T;
+}
+
 /**
  * Entries under their headings: `Messages for you:` with the messages and
  * reports, then `Said at the meeting:` with the speech, which ends with
- * `hands` when it is given.
+ * `hands` when it is given. `heading` makes an item of a heading.
  */
-export function heardBlock({
-  messages,
-  atWork,
-  speech,
-  rules,
-  hands,
-}: {
-  messages: readonly string[];
-  /** For the portfolio manager, after the messages: who is at work. */
-  atWork?: string;
-  speech: readonly string[];
-  /** How the meeting works, right before the speech from the index `at` on. */
-  rules?: { text: string; at: number };
-  hands?: string;
-}): string[] {
-  const said = (lines: readonly string[]) =>
-    lines.length > 0 ? [UNHEARD_HEADING, ...lines] : [];
+export function arrangeHeard<T>(
+  { messages, atWork, speech, rules, hands }: Heard<T>,
+  heading: (text: string) => T,
+): T[] {
+  const said = (lines: readonly T[]) =>
+    lines.length > 0 ? [heading(UNHEARD_HEADING), ...lines] : [];
   return [
-    ...(messages.length > 0 ? [MESSAGES_HEADING, ...messages] : []),
+    ...(messages.length > 0 ? [heading(MESSAGES_HEADING), ...messages] : []),
     ...(messages.length > 0 && atWork !== undefined ? [atWork] : []),
     ...(rules === undefined
       ? said(speech)
@@ -170,6 +169,11 @@ export function heardBlock({
         ]),
     ...(hands === undefined ? [] : [hands]),
   ];
+}
+
+/** `arrangeHeard` of texts. */
+export function heardBlock(heard: Heard<string>): string[] {
+  return arrangeHeard(heard, (text) => text);
 }
 
 /**
