@@ -22,7 +22,7 @@ import { readOwnFiles } from "../sandboxed-folder.ts";
 import { makeTeamFolders, teamFolders } from "../team-folders.ts";
 import { Team } from "../team.ts";
 import { UsageReport } from "../usage-report.ts";
-import { bashIn, writeCommand } from "./call-tool.ts";
+import { bashIn, runInOwnFolder, writeCommand } from "./call-tool.ts";
 import { cannedDates, cannedSeats, type CannedRun } from "./canned-seats.ts";
 import {
   againstAnalyst,
@@ -440,7 +440,7 @@ async function main() {
     kept?.content === `${keptText}\n`,
     platformPath,
   );
-  const removed = await runInSandbox(folders, ideaAnalyst, `rm ${keptFile}`);
+  const removed = await runInOwnFolder(folders, ideaAnalyst, `rm ${keptFile}`);
   checks.check("F. the file is deleted on disk", removed.exitCode === 0);
 
   // Day 3, run 2: the resume, two meetings, both routes of the sign-off.
@@ -574,7 +574,7 @@ async function main() {
   }
 
   // The canned file in the seat's own folder is not the seat's work.
-  await runInSandbox(
+  await runInOwnFolder(
     folders,
     ideaAnalyst,
     `rm -f ${keptFile}; rmdir notes 2>/dev/null; true`,

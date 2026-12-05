@@ -27,6 +27,9 @@ export const REPO_DIR = path.resolve(import.meta.dirname, "../../../..");
  *   trade log, written by the host only.
  * - `private/<seat>`: each seat's own folder, read and written only by its
  *   sandbox. The platform keeps a version of each of its text files.
+ * - `workspace/<seat>`: each seat's workspace, where its commands start and
+ *   its HOME, read and written only by its sandbox. The platform keeps
+ *   nothing of it.
  * - `seats/<seat>`: the working folder of each seat's agent process, which
  *   the sandbox can neither read nor write.
  * - `agent-home`: the home folder of the agent processes, with their
@@ -38,6 +41,7 @@ export interface TeamFolders {
   files: string;
   records: string;
   private: string;
+  workspace: string;
   seats: string;
   agentHome: string;
   /** The folders of other teams, which no command in the sandbox reads: the real fund's folder for a local team, and the local one for the real fund's. */
@@ -69,6 +73,7 @@ export function teamFolders(
     files: path.join(root, "files"),
     records: path.join(root, "records"),
     private: path.join(root, "private"),
+    workspace: path.join(root, "workspace"),
     seats: path.join(root, "seats"),
     agentHome: path.join(root, "agent-home"),
     hidden: [DEFAULT_TEAM_DIR, DEV_TEAM_DIR].filter((dir) => dir !== root),
@@ -77,6 +82,10 @@ export function teamFolders(
 
 export function seatPrivateDir(folders: TeamFolders, seatId: string): string {
   return path.join(folders.private, seatId);
+}
+
+export function seatWorkspaceDir(folders: TeamFolders, seatId: string): string {
+  return path.join(folders.workspace, seatId);
 }
 
 export function seatProcessDir(folders: TeamFolders, seatId: string): string {
@@ -116,9 +125,10 @@ export function makeTeamFolders(
   makeAgentHome(folders.agentHome);
 }
 
-/** Makes a seat's own folder and its agent process's folder, when they are not there. */
+/** Makes a seat's own folder, its workspace and its agent process's folder, when they are not there. */
 export function makeSeatFolders(folders: TeamFolders, seatId: string): void {
   mkdirSync(seatPrivateDir(folders, seatId), { recursive: true });
+  mkdirSync(seatWorkspaceDir(folders, seatId), { recursive: true });
   mkdirSync(seatProcessDir(folders, seatId), { recursive: true });
 }
 

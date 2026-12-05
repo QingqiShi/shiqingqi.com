@@ -65,6 +65,7 @@ export function freshTeamEachTest(): void {
       files: path.join(root, "files"),
       records: path.join(root, "records"),
       private: path.join(root, "private"),
+      workspace: path.join(root, "workspace"),
       seats: path.join(root, "seats"),
       agentHome: path.join(root, "agent-home"),
       hidden: [],

@@ -13,7 +13,12 @@ import {
   THESIS_PATH,
 } from "#src/fund/files/check-file-path.ts";
 import type { TeamSeat } from "./roster.ts";
-import { REPO_DIR, seatPrivateDir, type TeamFolders } from "./team-folders.ts";
+import {
+  REPO_DIR,
+  seatPrivateDir,
+  seatWorkspaceDir,
+  type TeamFolders,
+} from "./team-folders.ts";
 
 /** The only variables a sandboxed command starts with, besides HOME and TMPDIR. */
 export const SANDBOX_PATH =
@@ -64,6 +69,7 @@ function deniedReads(folders: TeamFolders): string[] {
     "~/",
     REPO_DIR,
     folders.private,
+    folders.workspace,
     folders.seats,
     folders.agentHome,
     "/private/tmp",
@@ -74,9 +80,8 @@ function deniedReads(folders: TeamFolders): string[] {
 
 const DENIED_WRITES = ["/tmp/claude", "/private/tmp/claude"];
 
-/** The HOME and TMPDIR of a seat's commands, inside its own folder. */
-export const SEAT_HOME = ".home";
-export const SEAT_TMP = ".tmp";
+/** The TMPDIR of a seat's commands, inside its workspace, which is also their HOME. */
+const SEAT_TMP = ".tmp";
 
 /** The seat whose commands run, as the sandbox needs it. */
 export interface SandboxSeat {
@@ -102,18 +107,19 @@ export function roleWrites(role: TeamSeat["role"], file: string): boolean {
  * The filesystem rules of one seat's commands: read anything but the home
  * folder, the program, the temporary folders of this machine (they hold
  * copies of the program's files) and the other seats' folders; write the
- * seat's own folder and the team's files, but not a fixed file of another
- * role.
+ * seat's own folder, its workspace and the team's files, but not a fixed
+ * file of another role.
  */
 export function seatFilesystem(
   folders: TeamFolders,
   seat: SandboxSeat,
 ): SandboxRuntimeConfig["filesystem"] {
   const own = seatPrivateDir(folders, seat.id);
+  const workspace = seatWorkspaceDir(folders, seat.id);
   return {
     denyRead: deniedReads(folders),
-    allowRead: [own],
-    allowWrite: [own, folders.files],
+    allowRead: [own, workspace],
+    allowWrite: [own, workspace, folders.files],
     denyWrite: [
       ...DENIED_WRITES,
       ...FIXED_FILES.filter(([, role]) => role !== seat.role).map(([file]) =>
@@ -276,7 +282,7 @@ function wrap(
 }
 
 /**
- * Runs `command` with bash in the sandbox of `seat`, in its own folder,
+ * Runs `command` with bash in the sandbox of `seat`, in its workspace,
  * with a clean environment: no secret and nothing of the host's variables.
  */
 export async function runInSandbox(
@@ -290,9 +296,8 @@ export async function runInSandbox(
   }: { stdin?: string; timeoutMs?: number; maxOutput?: number } = {},
 ): Promise<SandboxRun> {
   await initialize(folders);
-  const own = seatPrivateDir(folders, seat.id);
-  const home = path.join(own, SEAT_HOME);
-  const tmp = path.join(own, SEAT_TMP);
+  const home = seatWorkspaceDir(folders, seat.id);
+  const tmp = path.join(home, SEAT_TMP);
   const wrapped = await wrap(
     [
       `export HOME=${quote(home)} TMPDIR=${quote(tmp)}`,
@@ -301,7 +306,7 @@ export async function runInSandbox(
       // it. Its own bundle of certificates works, so pip can install.
       "export PIP_USE_DEPRECATED=legacy-certs",
       `mkdir -p "$HOME" "$TMPDIR"`,
-      `cd ${quote(own)} || exit 1`,
+      `cd ${quote(home)} || exit 1`,
       command,
     ].join("\n"),
     seatFilesystem(folders, seat),
@@ -320,7 +325,7 @@ export async function runInSandbox(
     }
   };
   const run = await spawnWrapped(wrapped, {
-    cwd: own,
+    cwd: home,
     home,
     stdin,
     timeoutMs,
