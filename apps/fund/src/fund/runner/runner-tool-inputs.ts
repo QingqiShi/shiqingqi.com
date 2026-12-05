@@ -227,7 +227,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_trade_log: {
     description:
-      "Returns the trade log, newest first: fills, expired orders, dividends, stock splits and spin-offs, data corrections, and decisions with their reasons. Filter by symbol and by date (from, before).",
+      "Returns the trade log, newest first: fills, expired orders, dividends, stock splits and spin-offs, the owner's corrections of closes, and decisions with their reasons. Filter by symbol and by date (from, before).",
     input: z.strictObject({
       symbol: z.string().min(1).optional(),
       from: day.optional(),
@@ -251,27 +251,6 @@ export const RUNNER_TOOL_INPUTS = {
       symbols,
       from: day.optional(),
       before: day.optional(),
-    }),
-  },
-  correct_data: {
-    description:
-      "Corrects a price bar, dividend or stock split that is wrong in the data; give your evidence. The original value is kept, and the correction applies everywhere, including the valuation of the portfolio.",
-    input: z.strictObject({
-      kind: z.enum(["bar", "dividend", "split"]),
-      symbol: z.string().min(1),
-      date: day,
-      field: z.string().min(1),
-      value: z.number(),
-      basis: z.string(),
-    }),
-  },
-  list_corrections: {
-    description:
-      "Lists the corrections made to the data, with what was changed, the evidence and who made it. Filter by kind, symbol and status (all of them by default).",
-    input: z.strictObject({
-      kind: z.enum(["bar", "dividend", "split"]).optional(),
-      symbols: symbols.optional(),
-      status: z.enum(["active", "revoked", "all"]).optional(),
     }),
   },
   propose_order: {

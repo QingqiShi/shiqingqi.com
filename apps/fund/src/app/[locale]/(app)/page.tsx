@@ -4,7 +4,6 @@ import type { PageProps, SupportedLocale } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import { Callout } from "@tuja/ui/components/callout";
 import { Columns } from "@tuja/ui/components/columns";
-import { Disclosure } from "@tuja/ui/components/disclosure";
 import { EmptyState } from "@tuja/ui/components/empty-state";
 import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { NavigationStack } from "@tuja/ui/components/navigation-stack";
@@ -22,7 +21,6 @@ import {
   devLocalDbDir,
   marketProviderFor,
 } from "#src/fund/market/market-provider-for.ts";
-import { CorrectionList } from "#src/fund/ui/correction-list.tsx";
 import { DeskTodo } from "#src/fund/ui/desk-todo.tsx";
 import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
@@ -232,35 +230,6 @@ export default async function Page({ params }: PageProps) {
               today={state.today}
               seatNames={seatNames}
             />
-            {desk.corrections.length === 0 ? null : (
-              <Disclosure
-                look="card"
-                summary={t({
-                  en: "Prices of holdings the team corrected: {count}",
-                  zh: "团队更正过的持仓价格：{count} 个",
-                }).replace("{count}", String(desk.corrections.length))}
-              >
-                <div css={stack.item}>
-                  <Text as="p" look="bodySmall" tone="muted" measure="none">
-                    {t({
-                      en: "The team found these closes wrong at the source. The fund's value uses the corrected price. If a basis does not convince you, revoke it.",
-                      zh: "团队认为数据源的这些收盘价有误。基金估值按更正后的价格计算。如果你觉得依据不成立，可以撤销。",
-                    })}
-                  </Text>
-                  <CorrectionList
-                    items={desk.corrections.map((correction) => ({
-                      ...correction,
-                      kind: "bar",
-                      revokedOn: null,
-                      revokeNote: null,
-                      replaced: false,
-                    }))}
-                    seatNames={seatNames}
-                    revocable
-                  />
-                </div>
-              </Disclosure>
-            )}
           </div>
           {latestMeeting === null ? (
             <EmptyState

@@ -124,12 +124,15 @@ export function journalText(language: ReportLanguage) {
         `Spin-off of ${parent} on ${date}: the fund got ${String(shares)} ${newSymbol}${cashUsd > 0 ? ` and ${formatUsd(cashUsd)} for the part of a share` : ""}`,
         `${parent} 于 ${date} 分拆上市：基金得到 ${newSymbol} ${String(shares)} 股${cashUsd > 0 ? `，零股折现 ${formatUsd(cashUsd)}` : ""}`,
       ),
-    correction: (target: string, raw: string, corrected: string) =>
+    closeCorrection: (
+      symbol: string,
+      date: string,
+      raw: string,
+      corrected: string,
+    ) =>
       say(
-        `Correction of ${target}: ${raw} → ${corrected}`,
-        `数据更正 ${target}：${raw} → ${corrected}`,
+        `The owner corrected the close of ${symbol} on ${date}: ${raw} at the source, ${corrected} in the book`,
+        `所有者修正了 ${symbol} ${date} 的收盘价：数据源 ${raw}，估值按 ${corrected}`,
       ),
-    correctionRevoked: (target: string) =>
-      say(`Correction of ${target} revoked`, `撤销数据更正 ${target}`),
   };
 }

@@ -1,11 +1,5 @@
 import { and, asc, gte, inArray, lt, type SQL } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import type { FieldCorrection } from "../corrections/correction-fields.ts";
-import {
-  correctedNumber,
-  loadActiveCorrections,
-  rowKey,
-} from "../corrections/load-active-corrections.ts";
 import { dividends } from "../fund-schema.ts";
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import type { Dividend, Split } from "../types.ts";
@@ -20,10 +14,8 @@ import {
 } from "./unstored-rows.ts";
 
 export interface MarketDividend extends Dividend {
-  /** Null for a dividend that only a correction adds. */
-  source: string | null;
-  fetchedAt: Date | null;
-  corrections: FieldCorrection[];
+  source: string;
+  fetchedAt: Date;
 }
 
 /** The stored amount as paid per share on the ex-date: the source restates it after a split. */
@@ -44,7 +36,7 @@ export function dividendAsTraded(
 /**
  * The dividends of `symbols` with an ex-date from `from` to the day before
  * `before`, oldest first: the stored ones and those of `unstored`, as paid
- * per share on the ex-date, with corrections applied.
+ * per share on the ex-date.
  */
 export async function getDividends(
   db: FundDb,
@@ -71,41 +63,16 @@ export async function getDividends(
     (row) => row.exDate,
   );
   const rawSplits = await getRawSplits(db, symbols, {}, unstored);
-  const corrections = await loadActiveCorrections(db, "dividend", symbols, {
-    from,
-    before,
-  });
-  const stored = new Set<string>();
-  const result: MarketDividend[] = rows.map((row) => {
-    const key = rowKey(row.symbol, row.exDate);
-    stored.add(key);
-    const traded = dividendAsTraded(
+  const result: MarketDividend[] = rows.map((row) => ({
+    symbol: row.symbol,
+    exDate: row.exDate,
+    amount: dividendAsTraded(
       row,
       rawSplits.filter((split) => split.symbol === row.symbol),
-    );
-    const fields = corrections.get(key);
-    const correction = fields?.get("amount");
-    return {
-      symbol: row.symbol,
-      exDate: row.exDate,
-      amount: correctedNumber(fields, "amount", traded),
-      source: row.source,
-      fetchedAt: row.fetchedAt,
-      corrections: correction ? [{ ...correction, raw: traded }] : [],
-    };
-  });
-  for (const [key, fields] of corrections) {
-    const correction = fields.get("amount");
-    if (stored.has(key) || typeof correction?.corrected !== "number") continue;
-    result.push({
-      symbol: correction.symbol,
-      exDate: correction.date,
-      amount: correction.corrected,
-      source: null,
-      fetchedAt: null,
-      corrections: [correction],
-    });
-  }
+    ),
+    source: row.source,
+    fetchedAt: row.fetchedAt,
+  }));
   return result.sort(
     (a, b) =>
       a.exDate.localeCompare(b.exDate) || a.symbol.localeCompare(b.symbol),

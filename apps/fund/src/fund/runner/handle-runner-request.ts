@@ -4,7 +4,6 @@ import { and, eq, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import type { FundDb } from "#src/db/types.ts";
 import type { BlobStore } from "../blobs/types.ts";
-import { CorrectionError } from "../corrections/correction-error.ts";
 import { DeskError } from "../desk/desk-error.ts";
 import { meetings, runnerRequests, seats } from "../fund-schema.ts";
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
@@ -57,23 +56,9 @@ function refusal(
   return answer({ error: { code, message, ...details } }, status);
 }
 
-const CORRECTION_STATUS: Record<string, 400 | 404 | 409> = {
-  not_found: 404,
-  no_such_row: 404,
-  unknown_symbol: 404,
-  already_revoked: 409,
-};
-
 function errorAnswer(error: unknown): Answer {
   if (error instanceof PlatformError) {
     return refusal(error.status, error.code, error.message, error.details);
-  }
-  if (error instanceof CorrectionError) {
-    return refusal(
-      CORRECTION_STATUS[error.code] ?? 400,
-      error.code,
-      error.message,
-    );
   }
   if (error instanceof DeskError) {
     return refusal(error.status, "refused", error.message);

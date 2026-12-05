@@ -23,8 +23,8 @@ export const REPO_DIR = path.resolve(import.meta.dirname, "../../../..");
  * - `files`: the team's shared files, which every seat's sandbox reads and
  *   writes. The host reaches it only through a sandbox, because a seat can
  *   put a link there.
- * - `records`: what the platform holds of the meetings, the orders, the
- *   trade log and the corrections, written by the host only.
+ * - `records`: what the platform holds of the meetings, the orders and the
+ *   trade log, written by the host only.
  * - `private/<seat>`: each seat's own folder, read and written only by its
  *   sandbox. The platform keeps a version of each of its text files.
  * - `seats/<seat>`: the working folder of each seat's agent process, which

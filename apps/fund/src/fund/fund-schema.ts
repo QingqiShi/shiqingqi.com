@@ -114,38 +114,24 @@ export const marketCoverage = pgTable("market_coverage", {
 });
 
 /**
- * A seat's correction of one raw value. The raw row stays as it is; every
- * reader applies the newest correction of a (kind, symbol, date, field) that
- * is not revoked.
+ * The owner's correction of a stored close of a stock the fund holds or
+ * held, or of the benchmark: the owner's judgment, which no fetch can give
+ * again. `getCloses` gives it in place of the cached close, whatever the
+ * cache holds; the owner deletes it once the source has the right close.
  */
-export const dataCorrections = pgTable(
-  "data_corrections",
+export const closeCorrections = pgTable(
+  "close_corrections",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    kind: text("kind", {
-      enum: ["bar", "dividend", "split"],
-    }).notNull(),
     symbol: text("symbol")
       .notNull()
       .references(() => instruments.symbol),
-    /** The bar date, the ex-date or the split date. */
     date: day("date").notNull(),
-    /** Such as `close`. */
-    field: text("field").notNull(),
-    /** The value a reader saw before the correction; null when the source has no such row. */
-    rawValue: jsonb("raw_value"),
-    correctedValue: jsonb("corrected_value"),
-    basis: text("basis").notNull(),
-    author: text("author").notNull(),
-    meetingId: uuid("meeting_id").references(() => meetings.id),
+    close: doublePrecision("close").notNull(),
+    note: text("note").notNull(),
     createdAt: createdAt(),
-    revokedAt: timestamp("revoked_at", { withTimezone: true }),
-    revokeNote: text("revoke_note"),
   },
-  (t) => [
-    index("data_corrections_target_idx").on(t.kind, t.symbol, t.date),
-    check("data_corrections_basis_check", sql`btrim(${t.basis}) <> ''`),
-  ],
+  (t) => [unique("close_corrections_symbol_date").on(t.symbol, t.date)],
 );
 
 /**
@@ -499,8 +485,8 @@ export const journalEntries = pgTable(
     orderId: uuid("order_id").references(() => orders.id),
     /**
      * On the line of an owner's entry, the record it states: `fill:<fill id>`,
-     * `dividend:<symbol>:<ex-date>`, `split:<symbol>:<date>` or
-     * `spin_off:<parent>:<date>:<new symbol>`.
+     * `dividend:<symbol>:<ex-date>`, `split:<symbol>:<date>`,
+     * `spin_off:<parent>:<date>:<new symbol>` or `close:<symbol>:<date>`.
      */
     entryKey: text("entry_key"),
     createdAt: createdAt(),
@@ -574,7 +560,7 @@ export const fundSchema = {
   dividends,
   splits,
   marketCoverage,
-  dataCorrections,
+  closeCorrections,
   cashEntries,
   confirmedSplits,
   spinOffs,

@@ -18,8 +18,6 @@ export interface WaitingSplit extends LedgerSplit {
   fractionalShares: number;
   /** USD: the fraction at the close of the split's date as traded; null when that close is not stored yet. */
   cashUsd: number | null;
-  /** True when a seat's correction gave or changed the ratio. */
-  corrected: boolean;
 }
 
 export interface WaitingSplitsInput {
@@ -28,8 +26,8 @@ export interface WaitingSplitsInput {
   confirmedSplits: readonly LedgerSplit[];
   /** The spin-offs the owner recorded. */
   spinOffs: readonly LedgerSpinOff[];
-  /** The splits of the data, with corrections applied. */
-  dataSplits: readonly (Split & { corrections?: readonly unknown[] })[];
+  /** The splits of the data. */
+  dataSplits: readonly Split[];
   /** The close on the split's date as traded then; undefined when no bar of that date is stored. */
   closeOn: (symbol: string, date: string) => number | undefined;
   /** Splits with a later date have not come yet. */
@@ -78,7 +76,6 @@ export function waitingSplits({
       sharesAfter: whole,
       fractionalShares: fraction,
       cashUsd: close === undefined ? null : roundCents(fraction * close),
-      corrected: (split.corrections?.length ?? 0) > 0,
     });
   }
   return waiting;

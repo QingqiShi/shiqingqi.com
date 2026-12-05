@@ -7,7 +7,6 @@ const READ_TOOLS = [
   "get_orders",
   "get_trade_log",
   "get_reminders",
-  "list_corrections",
   "list_sessions",
   "read_session",
 ];

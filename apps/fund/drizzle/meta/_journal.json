@@ -43,6 +43,13 @@
       "when": 1796439601428,
       "tag": "0005_store_only_needed",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796439699913,
+      "tag": "0006_owner_close_corrections",
+      "breakpoints": true
     }
   ]
 }

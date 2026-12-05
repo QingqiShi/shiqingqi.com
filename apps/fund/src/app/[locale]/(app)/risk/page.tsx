@@ -1,4 +1,3 @@
-import { DatabaseIcon } from "@phosphor-icons/react/dist/ssr/Database";
 import { ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
@@ -16,9 +15,7 @@ import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { RISK_POLICY_PATH } from "#src/fund/files/check-file-path.ts";
 import { GUARDRAILS } from "#src/fund/guardrails.ts";
-import { CorrectionList } from "#src/fund/ui/correction-list.tsx";
 import { VersionedFile } from "#src/fund/ui/versioned-file.tsx";
-import { loadCorrections } from "#src/fund/views/load-corrections.ts";
 import { loadSeatNames } from "#src/fund/views/load-seat-names.ts";
 import { loadVersionedFile } from "#src/fund/views/load-versioned-file.ts";
 import { versionParam } from "#src/fund/views/version-param.ts";
@@ -155,9 +152,8 @@ export default async function Page({
   await requirePageSession(locale, "/risk");
   const version = versionParam((await searchParams).version);
   const db = getFundDb();
-  const [policy, corrections, seatNames] = await Promise.all([
+  const [policy, seatNames] = await Promise.all([
     loadVersionedFile(db, RISK_POLICY_PATH, version),
-    loadCorrections(db),
     loadSeatNames(db),
   ]);
   if (policy === null && version !== undefined) notFound();
@@ -171,8 +167,8 @@ export default async function Page({
         size="sm"
         title={t({ en: "Risk", zh: "风险" })}
         description={t({
-          en: "The risk officer's policy, the platform's fixed rules, and the team's corrections of market data.",
-          zh: "风控官的风险政策、平台的固定规则，以及团队对市场数据的更正。",
+          en: "The risk officer's policy and the platform's fixed rules.",
+          zh: "风控官的风险政策和平台的固定规则。",
         })}
       />
       <Section
@@ -211,28 +207,6 @@ export default async function Page({
         })}
       >
         <HardRules />
-      </Section>
-      <Section
-        level={2}
-        look="heading"
-        title={t({ en: "Data corrections", zh: "数据更正" })}
-        description={t({
-          en: "Market data is kept exactly as the source gave it. When the team finds a value wrong, it records a correction with its basis, and every page and valuation uses the corrected value. You can revoke one.",
-          zh: "市场数据按数据源给的原样保存。团队发现某个值有误时，会另存一条更正并写明依据，所有页面和估值都按更正值计算。你可以撤销更正。",
-        })}
-      >
-        {corrections.length === 0 ? (
-          <EmptyState
-            icon={<DatabaseIcon weight="bold" />}
-            title={t({ en: "No corrections", zh: "没有更正" })}
-            description={t({
-              en: "The team has found nothing wrong in the market data so far.",
-              zh: "到目前为止，团队没有发现市场数据有误。",
-            })}
-          />
-        ) : (
-          <CorrectionList items={corrections} seatNames={seatNames} revocable />
-        )}
       </Section>
     </NavigationStack>
   );
