@@ -8,8 +8,8 @@ let yahoo: MarketProvider | undefined;
 
 /**
  * The market data source. Give `localDbDir` only for the local database of
- * `pnpm dev`: when that database is a scenario's, the scenario's bars
- * replace the source's for its symbols. Without it, the source is Yahoo,
+ * `pnpm dev`: when that database is a scenario's, the scenario's bars and
+ * quotes replace the source's for its symbols. Without it, the source is Yahoo,
  * the same one for every request, so that they share what `livePricesOf`
  * fetched.
  */
@@ -18,7 +18,9 @@ export function marketProviderFor(localDbDir: string | undefined) {
   const real = yahoo;
   if (localDbDir === undefined) return real;
   const marker = readScenarioMarker(localDbDir);
-  return marker === null ? real : scenarioMarketProvider(real, marker.prices);
+  return marker === null
+    ? real
+    : scenarioMarketProvider(real, marker.prices, marker.quotes);
 }
 
 /**

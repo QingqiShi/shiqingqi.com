@@ -48,11 +48,16 @@ export const instruments = pgTable("instruments", {
 });
 
 /**
- * The close of one finished trading session, in USD, as traded on its date,
- * of a symbol the book reads (`storedPriceStarts`): a cache that values the
+ * The close of one trading session, in USD, as traded on its date, of a
+ * symbol the book reads (`storedPriceStarts`): a cache that values the
  * fund, and nothing reads more of a session. The source restates past
  * prices after a split, so a fetch is turned back to the price as traded
- * before it is stored (`storePrices`). Insert-only.
+ * before it is stored (`storePrices`). A final close is the close of a
+ * session that had ended when it was read, written once and never changed,
+ * but today's, which the daily price job may replace (`replacesToday`). A
+ * `provisional` one is today's latest price before the session ends
+ * (`writeLiveCloses`); each later write replaces it, until a final close
+ * does, and `getCloses` skips it unless the reader asks for it.
  */
 export const dailyBars = pgTable(
   "daily_bars",
@@ -62,6 +67,7 @@ export const dailyBars = pgTable(
       .references(() => instruments.symbol, { onDelete: "cascade" }),
     date: day("date").notNull(),
     close: doublePrecision("close").notNull(),
+    provisional: boolean("provisional").notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.symbol, t.date] })],
 );

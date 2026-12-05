@@ -56,6 +56,7 @@ function providerWith(history: PriceHistory): MarketProvider {
           ? { name: "NVIDIA", sector: null, industry: null }
           : null,
       ),
+    quotes: () => Promise.resolve([]),
   };
 }
 

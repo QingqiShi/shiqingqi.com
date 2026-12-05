@@ -5,14 +5,18 @@ import { marketProviderFor } from "../market-provider-for.ts";
 import { refreshMarketData } from "../refresh-market-data.ts";
 
 /**
- * Fetches now, from Yahoo Finance (or the scenario of the local database)
- * into the local database of `pnpm dev`,
- * the bars, dividends and splits that the book reads: the stocks it holds
- * or has held, the stocks of its proposed and open orders, and the
- * benchmark. `--symbols A,B` fetches those instead.
+ * The daily price job of the local database of `pnpm dev`: fetches now,
+ * from Yahoo Finance (or the scenario of the local database), the bars,
+ * dividends and splits that the book reads: the stocks it holds or has
+ * held, the stocks of its proposed and open orders, and the benchmark.
+ * `--symbols A,B` fetches those instead. As the deployed job, its close
+ * of today replaces today's. `--now <ISO instant>` runs it as at that time.
  */
 async function main() {
-  const values = readCliOptions({ symbols: { type: "string" } });
+  const values = readCliOptions({
+    symbols: { type: "string" },
+    now: { type: "string" },
+  });
   const { db, close } = await openLocalDb({
     cli: "fund:refresh",
     maxConnections: 5,
@@ -20,7 +24,8 @@ async function main() {
   try {
     const started = performance.now();
     const summary = await refreshMarketData(db, {
-      now: new Date(),
+      now: values.now === undefined ? new Date() : new Date(values.now),
+      replacesToday: true,
       provider: marketProviderFor(LOCAL_DB_DIR),
       symbols: values.symbols
         ?.split(",")

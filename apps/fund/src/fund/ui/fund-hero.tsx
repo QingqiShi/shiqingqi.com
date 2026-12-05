@@ -11,6 +11,11 @@ import type { HistoryPoint } from "../views/load-fund-state.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
 import { formatPercent } from "./format-percent.ts";
+import {
+  useBasisLabel,
+  useBenchmarkStill,
+  useLiveValuation,
+} from "./live-prices.tsx";
 import { NavKey } from "./nav-key.tsx";
 import { NavPlot } from "./nav-plot.tsx";
 import { toneOf } from "./tone-of.ts";
@@ -32,13 +37,17 @@ export interface HeroFund {
 
 /**
  * The fund at a glance: what it is worth, its return, and its line against
- * the S&P 500. While a day of the line is read, the figures are that day's.
- * `fund` is null before the fund has cash.
+ * the S&P 500. The figures are at the closes until the latest prices come
+ * (`LivePrices`); the line stays on the closes. While a day of the line is
+ * read, the figures are that day's. `fund` is null before the fund has cash.
  */
 export function FundHero({ fund }: { fund: HeroFund | null }) {
   const locale = useLocale();
   const [active, setActive] = useState<number | null>(null);
   const notComparable = useNotComparableText();
+  const live = useLiveValuation();
+  const basis = useBasisLabel();
+  const benchmarkStill = useBenchmarkStill();
   if (fund === null) {
     return (
       <Card>
@@ -50,24 +59,36 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
   }
   const { points } = fund;
   const read = active === null ? undefined : points[active];
+  const now =
+    live === null
+      ? fund
+      : {
+          nav: live.nav,
+          cash: live.cash,
+          cashWeightPct: live.cashWeightPct,
+          returnPct: live.returnPct,
+          benchmarkReturnPct: live.benchmarkPct,
+        };
   const shown =
     read === undefined
-      ? fund
+      ? now
       : { ...read, benchmarkReturnPct: read.benchmarkPct };
   const percent = (value: number | null) =>
     value === null ? "—" : formatPercent(value, { signed: true });
   const when =
     read !== undefined
       ? displayDate(read.date, locale, "weekday")
-      : fund.close === null
-        ? t({ en: "Since {date}", zh: "{date} 起" }).replace(
-            "{date}",
-            displayDate(fund.startedOn, locale, "dayYear"),
-          )
-        : t({ en: "At the close of {date}", zh: "按 {date} 收盘价" }).replace(
-            "{date}",
-            displayDate(fund.close, locale, "day"),
-          );
+      : (basis(fund.close) ??
+        t({ en: "Since {date}", zh: "{date} 起" }).replace(
+          "{date}",
+          displayDate(fund.startedOn, locale, "dayYear"),
+        ));
+  const still =
+    read === undefined && benchmarkStill !== null ? (
+      <Text as="p" look="caption" tone="muted" measure="none">
+        {benchmarkStill}
+      </Text>
+    ) : null;
   return (
     <Card>
       <div css={stack.item}>
@@ -88,7 +109,8 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
             </Text>
           </div>
           <Text as="p" look="caption" tone="muted" numeric measure="none">
-            {`${when} · ${t({
+            {when}
+            {` · ${t({
               en: "Cash {usd} ({pct})",
               zh: "现金 {usd}（{pct}）",
             })
@@ -97,12 +119,15 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
           </Text>
         </div>
         {points.length < 2 ? (
-          <Text as="p" look="bodySmall" tone="muted" measure="none">
-            {t({
-              en: "The line starts after the fund's second close.",
-              zh: "基金有两个收盘价之后，走势线就会出现。",
-            })}
-          </Text>
+          <>
+            {still}
+            <Text as="p" look="bodySmall" tone="muted" measure="none">
+              {t({
+                en: "The line starts after the fund's second close.",
+                zh: "基金有两个收盘价之后，走势线就会出现。",
+              })}
+            </Text>
+          </>
         ) : (
           <>
             <NavPlot points={points} active={active} onActive={setActive} />
@@ -112,6 +137,7 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
                 benchmark={percent(shown.benchmarkReturnPct)}
               />
             </div>
+            {still}
             {fund.benchmarkComparable ? null : (
               <Text as="p" look="caption" tone="muted" measure="none">
                 {notComparable}

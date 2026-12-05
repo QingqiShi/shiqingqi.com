@@ -65,15 +65,21 @@ export async function correctClose(
       await tx
         .select({ close: dailyBars.close })
         .from(dailyBars)
-        .where(and(eq(dailyBars.symbol, symbol), eq(dailyBars.date, date)))
+        .where(
+          and(
+            eq(dailyBars.symbol, symbol),
+            eq(dailyBars.date, date),
+            eq(dailyBars.provisional, false),
+          ),
+        )
     ).at(0);
     if (!cached) {
       throw new DeskError(
         404,
         deskText(({ say, day }) =>
           say(
-            `No close of ${symbol} on ${day(date)} is stored: it was not a session, or the fund did not need the stock yet.`,
-            `没有存 ${symbol} ${day(date)} 的收盘价：那天没有交易，或者那时基金还不需要这只股票。`,
+            `No close of ${symbol} on ${day(date)} is stored: it was not a session, the session has not ended, or the fund did not need the stock yet.`,
+            `没有存 ${symbol} ${day(date)} 的收盘价：那天没有交易，交易还没结束，或者那时基金还不需要这只股票。`,
           ),
         ),
       );

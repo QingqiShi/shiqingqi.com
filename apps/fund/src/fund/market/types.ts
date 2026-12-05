@@ -12,6 +12,27 @@ export interface MarketProvider {
   ) => Promise<PriceHistory>;
   /** What the provider calls `symbol`; null when it knows no such symbol. */
   profile: (symbol: string) => Promise<InstrumentProfile | null>;
+  /** The latest prices of each of `symbols` that the provider knows. */
+  quotes: (symbols: readonly string[]) => Promise<LiveQuote[]>;
+}
+
+/** A price and the ISO instant of the trade it is of. */
+export interface QuotePrice {
+  price: number;
+  time: string;
+}
+
+/** What the exchange is doing as the provider says: in the pre-market, the regular session or the post-market, or closed (overnight, a weekend or a holiday). */
+export type MarketState = "pre" | "regular" | "post" | "closed";
+
+/** The latest prices of a symbol: of its last pre-market, regular and post-market trade, each null when the provider has none. An index trades only in the regular session. */
+export interface LiveQuote {
+  symbol: string;
+  /** Null when the provider does not say. */
+  marketState: MarketState | null;
+  pre: QuotePrice | null;
+  regular: QuotePrice | null;
+  post: QuotePrice | null;
 }
 
 export interface InstrumentProfile {

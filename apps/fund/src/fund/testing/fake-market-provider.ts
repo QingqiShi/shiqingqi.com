@@ -1,7 +1,7 @@
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { parseDay } from "../ledger/add-days.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import type { MarketProvider, RawBar } from "../market/types.ts";
+import type { LiveQuote, MarketProvider, RawBar } from "../market/types.ts";
 import type { Split } from "../types.ts";
 
 const HOUR_MS = 3_600_000;
@@ -14,6 +14,8 @@ export interface FakeMarket {
   dividends?: Record<string, readonly { exDate: string; amount: number }[]>;
   /** Symbols for which every call fails, as when the source does not answer. */
   failing?: readonly string[];
+  /** The latest prices, by symbol. */
+  quotes?: Record<string, Omit<LiveQuote, "symbol">>;
 }
 
 export interface ProviderCall {
@@ -109,5 +111,14 @@ export function fakeMarketProvider(
           ? null
           : { name: `${symbol} Inc.`, sector: null, industry: null },
       ),
+    quotes: (symbols) => {
+      for (const symbol of symbols) fail(symbol);
+      return Promise.resolve(
+        symbols.flatMap((symbol) => {
+          const quote = market.quotes?.[symbol];
+          return quote === undefined ? [] : [{ symbol, ...quote }];
+        }),
+      );
+    },
   };
 }
