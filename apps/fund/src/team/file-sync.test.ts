@@ -143,6 +143,23 @@ describe("FileSync", () => {
     });
   });
 
+  // A refused file of a seat's own folder was sent again on every sync.
+  it("sends a refused file of a seat's own folder once", async () => {
+    const files = new Map([["notes.md", Buffer.from("draft")]]);
+    const { calls, stand } = platform(() => ({
+      ok: false,
+      status: 400,
+      body: { error: { code: "not_text", message: "Not text." } },
+    }));
+    const sync = new FileSync(folder(files), stand, () => {}, {
+      prefix: "private/pm/",
+    });
+    await sync.start([]);
+    await sync.sync("pm");
+    await sync.sync("pm");
+    expect(calls).toHaveLength(1);
+  });
+
   // Seats once wrote each other's changes, the risk officer the minutes and the thesis.
   it("gives a change to a seat only when the program saw that it alone can have made it", async () => {
     const files = new Map([["old.md", Buffer.from("left by an earlier run")]]);
