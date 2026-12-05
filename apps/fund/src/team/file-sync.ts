@@ -43,9 +43,11 @@ function sha256(bytes: Buffer): string {
 
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
+/** The content as text, or undefined when it is not UTF-8 or has a NUL character, which the platform refuses. */
 function asText(bytes: Buffer): string | undefined {
   try {
-    return utf8.decode(bytes);
+    const text = utf8.decode(bytes);
+    return text.includes("\u0000") ? undefined : text;
   } catch {
     return undefined;
   }
@@ -287,7 +289,7 @@ export class FileSync {
       if (content === undefined) {
         this.#once(
           `binary\0${file}\0${hash}`,
-          `   (${this.#prefix}${file} is not UTF-8 text: it stays in the folder with no version)`,
+          `   (${this.#prefix}${file} is not text: it stays in the folder with no version)`,
         );
         continue;
       }

@@ -82,6 +82,7 @@ describe("FileSync", () => {
       ["large.txt", Buffer.alloc(MAX_VERSIONED_BYTES + 1, "x")],
       ["screens/quotes_2026-11-26.json", Buffer.from("{}")],
       ["binary.bin", Buffer.from([0xff, 0xfe, 0x00])],
+      [".venv/lib/libpython.so", Buffer.from("\u007fELF\u0002\u0001\u0000")],
       ["gone.md", Buffer.from("gone")],
     ]);
     const { calls, stand } = platform(() => undefined);

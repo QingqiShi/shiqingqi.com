@@ -48,10 +48,29 @@ function describeIssues(error: z.ZodError): string {
     .join("; ");
 }
 
+/**
+ * Where the first string of `value` with a NUL character (U+0000) is, as a
+ * dotted path, or undefined when no string has one.
+ */
+function nulAt(value: unknown, path: string): string | undefined {
+  if (typeof value === "string") {
+    return value.includes("\u0000") ? path : undefined;
+  }
+  if (typeof value !== "object" || value === null) return undefined;
+  for (const [key, item] of Object.entries(value)) {
+    if (key.includes("\u0000")) return path;
+    const at = nulAt(item, path === "" ? key : `${path}.${key}`);
+    if (at !== undefined) return at;
+  }
+  return undefined;
+}
+
 interface ToolOptions {
   meeting?: RunnerTool["meeting"];
   knownSeat?: boolean;
   reads?: boolean;
+  /** True for a tool whose text goes only to the blob store, which keeps a NUL character that the database refuses. */
+  allowsNul?: boolean;
 }
 
 export function tool<S extends z.ZodType>(
@@ -77,7 +96,12 @@ export function fetchingTool<S extends z.ZodType, F>(
   input: S,
   fetch: (ctx: ToolContext, input: z.output<S>) => Promise<F>,
   run: (ctx: ToolContext, input: z.output<S>, fetched: F) => Promise<unknown>,
-  { meeting = "optional", knownSeat = true, reads = false }: ToolOptions = {},
+  {
+    meeting = "optional",
+    knownSeat = true,
+    reads = false,
+    allowsNul = false,
+  }: ToolOptions = {},
 ): RunnerTool {
   return {
     meeting,
@@ -90,6 +114,14 @@ export function fetchingTool<S extends z.ZodType, F>(
           400,
           "invalid_input",
           `The input is not valid: ${describeIssues(parsed.error)}.`,
+        );
+      }
+      const nul = allowsNul ? undefined : nulAt(parsed.data, "");
+      if (nul !== undefined) {
+        throw new PlatformError(
+          400,
+          "not_text",
+          `${nul === "" ? "The input" : nul} has a NUL character (U+0000), as a binary file does, and the platform keeps only text. Send it again without NUL characters.`,
         );
       }
       return async (ctx) => {

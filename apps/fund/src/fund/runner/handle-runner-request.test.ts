@@ -223,6 +223,23 @@ describe("the runner interface", () => {
     );
   });
 
+  it("refuses a file with a NUL character, as in a binary file, and stores nothing", async () => {
+    await readyFund(db);
+    const opened = await call("open_meeting", { roster: ROSTER });
+    const { meeting } = (await opened.json()) as { meeting: { id: string } };
+    const written = await call(
+      "write_file",
+      { path: "private/pm/lib.so", content: "\u007fELF\u0000" },
+      { meeting: meeting.id },
+    );
+    expect(await errorOf(written)).toMatchObject({
+      status: 400,
+      body: { error: { code: "not_text" } },
+    });
+    const read = await call("read_all_files", {});
+    expect(await read.json()).toEqual({ files: [] });
+  });
+
   async function openForOrders() {
     await readyFund(db);
     const opened = await call("open_meeting", { roster: ROSTER });
