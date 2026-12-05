@@ -61,7 +61,8 @@ export async function addFileVersion(
     folder,
   }: FileChange,
   next: (latest: FileVersion | undefined) => {
-    content: string;
+    sha256: string | null;
+    size: number;
     deleted: boolean;
   },
 ): Promise<FileVersionInfo> {
@@ -96,7 +97,7 @@ export async function addFileVersion(
               .orderBy(desc(fileVersions.version))
               .limit(1)
           ).at(0);
-    const { content, deleted } = next(below);
+    const { sha256, size, deleted } = next(below);
     if (stands !== undefined) {
       await tx
         .update(fileVersions)
@@ -108,7 +109,8 @@ export async function addFileVersion(
       .values({
         path,
         version: stands?.version ?? (latest?.version ?? 0) + 1,
-        content,
+        sha256,
+        size,
         deleted,
         reason: reason.trim(),
         author,
@@ -117,7 +119,7 @@ export async function addFileVersion(
         meetingId,
       })
       .returning();
-    const { id: _id, content: _content, toldInMeetingId: _told, ...info } = row;
-    return { ...info, size: content.length };
+    const { id: _id, sha256: _sha256, toldInMeetingId: _told, ...info } = row;
+    return info;
   });
 }

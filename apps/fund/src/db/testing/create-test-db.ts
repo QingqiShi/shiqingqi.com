@@ -7,6 +7,8 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { drizzle as drizzleOnPglite } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { Pool } from "pg";
+import type { BlobStore } from "#src/fund/blobs/types.ts";
+import { moveFileContents } from "#src/fund/files/move-file-contents.ts";
 import { FUND_MIGRATIONS_FOLDER } from "../fund-migrations-folder.ts";
 import { schema } from "../schema.ts";
 import type { FundDb } from "../types.ts";
@@ -51,14 +53,17 @@ async function migrateThrough(client: PGlite, through: string): Promise<void> {
  * An empty, migrated, in-memory Postgres behind a `pg` Pool, the driver that
  * production uses, so that `runTransaction` runs as it does in a request.
  * With `before`, it applies the migrations through `before.through`, runs
- * `before.seed` on that schema, and then applies the rest.
+ * `before.seed` on that schema, and then applies the rest. It moves into
+ * `blobs` what the migrations parked for the blob store, as a build does.
  */
 export async function createTestDb({
   maxConnections = 5,
   before,
+  blobs = null,
 }: {
   maxConnections?: number;
   before?: { through: string; seed: (client: PGlite) => Promise<void> };
+  blobs?: BlobStore | null;
 } = {}): Promise<TestDb> {
   const client = await PGlite.create();
   if (before !== undefined) {
@@ -68,6 +73,7 @@ export async function createTestDb({
   await migrate(drizzleOnPglite({ client }), {
     migrationsFolder: FUND_MIGRATIONS_FOLDER,
   });
+  await moveFileContents(client, blobs);
   const server = await servePglite(client, { host: "127.0.0.1", port: 0 });
   const pool = new Pool({
     connectionString: `postgres://postgres@127.0.0.1:${String(server.port)}/postgres`,

@@ -1,7 +1,9 @@
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
+import type { BlobStore } from "../blobs/types.ts";
 import { fileHistory } from "../files/file-history.ts";
 import { readFile } from "../files/read-file.ts";
+import { requireFileBlobs } from "../files/require-file-blobs.ts";
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { PlatformError } from "../platform-error.ts";
@@ -58,18 +60,20 @@ function view(row: {
  */
 export async function loadVersionedFile(
   db: FundDb,
+  blobs: BlobStore | null,
   path: string,
   version?: number,
 ): Promise<VersionedFileView | null> {
+  const store = requireFileBlobs(blobs);
   try {
     const history = await fileHistory(db, { path });
     const latest = history[0];
     const wanted =
       version ?? history.find((row) => !row.deleted)?.version ?? null;
     if (wanted === null) return null;
-    let row = await readFile(db, { path, version: wanted });
+    let row = await readFile(db, store, { path, version: wanted });
     if (row.deleted && wanted > 1) {
-      row = await readFile(db, { path, version: wanted - 1 });
+      row = await readFile(db, store, { path, version: wanted - 1 });
     }
     return {
       path,

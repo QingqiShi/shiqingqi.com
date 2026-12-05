@@ -1,8 +1,11 @@
 import { getStatus } from "../book/get-status.ts";
+import { checkFilePath } from "../files/check-file-path.ts";
 import { deleteFile } from "../files/delete-file.ts";
+import { putFileContent } from "../files/put-file-content.ts";
 import { readAllFiles } from "../files/read-all-files.ts";
+import { requireFileBlobs } from "../files/require-file-blobs.ts";
 import { requireFileWriter } from "../files/require-file-writer.ts";
-import { writeFile } from "../files/write-file.ts";
+import { writeStoredFile } from "../files/write-file.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { defaultReadStart } from "../market/default-read-start.ts";
 import { getDividends } from "../market/get-dividends.ts";
@@ -205,21 +208,35 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
   read_all_files: tool(
     RUNNER_TOOL_INPUTS.read_all_files.input,
     async (ctx, input) => ({
-      files: await readAllFiles(ctx.db, ctx.meeting?.id ?? null, input.held),
+      files: await readAllFiles(
+        ctx.db,
+        requireFileBlobs(ctx.blobs()),
+        ctx.meeting?.id ?? null,
+        input.held,
+      ),
     }),
     { reads: true },
   ),
 
-  write_file: tool(RUNNER_TOOL_INPUTS.write_file.input, (ctx, input) => {
-    const seat = seatOf(ctx);
-    requireFileWriter(seat, input.path);
-    return writeFile(ctx.db, {
-      ...input,
-      folder: { holds: input.folderHolds },
-      author: input.authorAmong === undefined ? seat.id : null,
-      meetingId: ctx.meeting?.id ?? null,
-    });
-  }),
+  write_file: fetchingTool(
+    RUNNER_TOOL_INPUTS.write_file.input,
+    (ctx, input) => {
+      requireFileWriter(seatOf(ctx), checkFilePath(input.path));
+      return putFileContent(
+        ctx.db,
+        requireFileBlobs(ctx.blobs()),
+        input.content,
+      );
+    },
+    (ctx, { content: _content, ...input }, stored) =>
+      writeStoredFile(ctx.db, {
+        ...input,
+        ...stored,
+        folder: { holds: input.folderHolds },
+        author: input.authorAmong === undefined ? seatOf(ctx).id : null,
+        meetingId: ctx.meeting?.id ?? null,
+      }),
+  ),
 
   delete_file: tool(RUNNER_TOOL_INPUTS.delete_file.input, (ctx, input) => {
     const seat = seatOf(ctx);

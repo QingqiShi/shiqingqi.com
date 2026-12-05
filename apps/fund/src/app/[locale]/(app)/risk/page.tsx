@@ -13,6 +13,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
+import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import { RISK_POLICY_PATH } from "#src/fund/files/check-file-path.ts";
 import { GUARDRAILS } from "#src/fund/guardrails.ts";
 import { VersionedFile } from "#src/fund/ui/versioned-file.tsx";
@@ -153,7 +154,7 @@ export default async function Page({
   const version = versionParam((await searchParams).version);
   const db = getFundDb();
   const [policy, seatNames] = await Promise.all([
-    loadVersionedFile(db, RISK_POLICY_PATH, version),
+    loadVersionedFile(db, fundBlobStore(), RISK_POLICY_PATH, version),
     loadSeatNames(db),
   ]);
   if (policy === null && version !== undefined) notFound();

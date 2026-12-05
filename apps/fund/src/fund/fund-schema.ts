@@ -323,12 +323,15 @@ export const recordEntries = pgTable(
   ],
 );
 
-/** A path in the file store; its content is in `file_versions`. */
+/** A path in the file store; its versions are in `file_versions`. */
 export const files = pgTable("files", {
   path: text("path").primaryKey(),
 });
 
-/** One version of a file. A delete is a version with `deleted`. */
+/**
+ * One version of a file. A delete is a version with `deleted`. The content
+ * is not in the database: it is the blob `files/<sha256>.gz` (`put-file-content.ts`).
+ */
 export const fileVersions = pgTable(
   "file_versions",
   {
@@ -337,7 +340,6 @@ export const fileVersions = pgTable(
       .notNull()
       .references(() => files.path),
     version: integer("version").notNull(),
-    content: text("content").notNull(),
     deleted: boolean("deleted").notNull().default(false),
     reason: text("reason").notNull(),
     /** A seat or `owner`; null when the runner did not see which seat made the change. */
@@ -350,8 +352,18 @@ export const fileVersions = pgTable(
     toldInMeetingId: uuid("told_in_meeting_id").references(() => meetings.id),
     meetingId: uuid("meeting_id").references(() => meetings.id),
     createdAt: createdAt(),
+    /** The sha256 of the content as UTF-8, in hex, which names its blob; null for a delete. */
+    sha256: text("sha256"),
+    /** The length of the content in characters; 0 for a delete. */
+    size: integer("size").notNull(),
   },
-  (t) => [unique("file_versions_path_version_key").on(t.path, t.version)],
+  (t) => [
+    unique("file_versions_path_version_key").on(t.path, t.version),
+    check(
+      "file_versions_content_check",
+      sql`${t.deleted} = (${t.sha256} is null)`,
+    ),
+  ],
 );
 
 export const reminders = pgTable(

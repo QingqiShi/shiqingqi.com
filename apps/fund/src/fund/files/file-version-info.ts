@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import { fileVersions } from "../fund-schema.ts";
 import { PlatformError } from "../platform-error.ts";
 import type { FileVersion } from "../types.ts";
@@ -6,11 +5,8 @@ import type { FileVersion } from "../types.ts";
 /** A version without its content. */
 export type FileVersionInfo = Omit<
   FileVersion,
-  "id" | "content" | "toldInMeetingId"
-> & {
-  /** The length of the content in characters. */
-  size: number;
-};
+  "id" | "sha256" | "toldInMeetingId"
+>;
 
 export const FILE_VERSION_INFO = {
   path: fileVersions.path,
@@ -22,7 +18,7 @@ export const FILE_VERSION_INFO = {
   restoredFrom: fileVersions.restoredFrom,
   meetingId: fileVersions.meetingId,
   createdAt: fileVersions.createdAt,
-  size: sql<number>`char_length(${fileVersions.content})`.mapWith(Number),
+  size: fileVersions.size,
 };
 
 export function noSuchFile(path: string): PlatformError {
