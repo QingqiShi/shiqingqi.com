@@ -63,20 +63,33 @@ export function useLiveValuation(): LiveValuation | null {
  * Gives the page under it the fund at the latest prices: fetched when the
  * page opens, as the page itself can be one the browser kept, and again
  * each minute while it is in view. It loads the page again when the read
- * stored a final close, so that its closes and its line take it in.
+ * stored a final close, so that its closes and its line take it in. `book`
+ * is the page's `bookStamp`: an answer stands only for the book it was
+ * fetched for, so once the owner changes the book, the page shows its
+ * figures at the closes until the answer for the new book comes.
  */
-export function LivePrices({ children }: { children: ReactNode }) {
+export function LivePrices({
+  book,
+  children,
+}: {
+  book: string;
+  children: ReactNode;
+}) {
   const router = useRouter();
-  const [live, setLive] = useState<LiveValuation | null>(null);
+  const [answered, setAnswered] = useState<{
+    book: string;
+    live: LiveValuation | null;
+  } | null>(null);
   useEffect(() => {
     let busy = false;
+    let gone = false;
     const poll = async () => {
       if (busy || document.hidden) return;
       busy = true;
       const answer = await fetchLive();
       busy = false;
-      if (answer === undefined) return;
-      setLive(answer);
+      if (gone || answer === undefined) return;
+      setAnswered({ book, live: answer });
       if (answer !== null && answer.finalised > 0) router.refresh();
     };
     const onTick = () => {
@@ -86,11 +99,16 @@ export function LivePrices({ children }: { children: ReactNode }) {
     const timer = setInterval(onTick, POLL_MS);
     document.addEventListener("visibilitychange", onTick);
     return () => {
+      gone = true;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onTick);
     };
-  }, [router]);
-  return <LiveContext value={live}>{children}</LiveContext>;
+  }, [book, router]);
+  return (
+    <LiveContext value={answered?.book === book ? answered.live : null}>
+      {children}
+    </LiveContext>
+  );
 }
 
 /** What the figures are worth at: the close of `close` until the latest prices come, then the phase and the New York time of the newest trade, with its date when that is not today. */

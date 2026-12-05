@@ -178,7 +178,7 @@ export default async function Page({ params }: PageProps) {
   const { state, latestMeeting, seatNames } = desk;
 
   return (
-    <LivePrices>
+    <LivePrices book={state.bookStamp}>
       <NavigationStack
         label={t({ en: "Desk", zh: "交易台" })}
         css={pageColumn.report}
