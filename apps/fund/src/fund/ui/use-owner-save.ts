@@ -6,12 +6,16 @@ import { useRefusalText } from "./use-refusal-text.ts";
 
 /**
  * Sends what the owner enters in a form, and refreshes the page once it is
- * saved. `saving` names the button that saves; it stays after a save, so a
+ * saved; `onSaved` gets the route's answer. `saving` names the button that saves; it stays after a save, so a
  * form that leaves cannot be sent twice. `error` is why the
- * last one was refused, and `refusedWhich` names its button.
- * The `FormSheet` around the form knows while it saves.
+ * last one was refused, and `refusedWhich` names its button; `onRefused`
+ * gets the refusal itself. The `FormSheet` around the form knows while it
+ * saves.
  */
-export function useOwnerSave<Which extends string>(onSaved: () => void) {
+export function useOwnerSave<Which extends string>(
+  onSaved: (answer: unknown) => void,
+  onRefused?: (cause: unknown) => void,
+) {
   const router = useRouter();
   const refusalText = useRefusalText();
   const reportSaving = use(SavingContext);
@@ -26,15 +30,16 @@ export function useOwnerSave<Which extends string>(onSaved: () => void) {
     reportSaving(true);
     setRefused(null);
     postJson(route, body)
-      .then(() => {
+      .then((answer) => {
         reportSaving(false);
-        onSaved();
+        onSaved(answer);
         router.refresh();
       })
       .catch((cause: unknown) => {
         reportSaving(false);
         setRefused({ which, error: refusalText(cause) });
         setSaving(null);
+        onRefused?.(cause);
       });
   };
   return {

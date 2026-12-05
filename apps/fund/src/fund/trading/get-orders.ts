@@ -149,6 +149,8 @@ export async function getOrders(
 /** What `loadOrderExtras` gives. */
 export interface OrderExtras {
   fillsOf: Map<string, SeatOrder["fills"]>;
+  /** The ids of each order's fills, which a fill form sends back (`FillFormOrder.recorded`). */
+  fillIdsOf: Map<string, string[]>;
   notesOf: Map<string, DeskNote[]>;
   /** The splits the owner confirmed, which an order reads in the units of (`orderInUnitsNow`). */
   splits: LedgerSplit[];
@@ -172,8 +174,9 @@ export async function loadOrderExtras(
   ids: readonly string[],
 ): Promise<OrderExtras> {
   const fillsOf = new Map<string, SeatOrder["fills"]>();
+  const fillIdsOf = new Map<string, string[]>();
   const notesOf = new Map<string, DeskNote[]>();
-  if (ids.length === 0) return { fillsOf, notesOf, splits: [] };
+  if (ids.length === 0) return { fillsOf, fillIdsOf, notesOf, splits: [] };
   const [fillRows, noteRows, splits] = await Promise.all([
     db
       .select()
@@ -197,6 +200,10 @@ export async function loadOrderExtras(
         filledOn: fill.filledOn,
       },
     ]);
+    fillIdsOf.set(fill.orderId, [
+      ...(fillIdsOf.get(fill.orderId) ?? []),
+      fill.id,
+    ]);
   }
   for (const row of noteRows) {
     notesOf.set(row.orderId, [
@@ -204,5 +211,5 @@ export async function loadOrderExtras(
       { note: row.body, at: row.createdAt },
     ]);
   }
-  return { fillsOf, notesOf, splits };
+  return { fillsOf, fillIdsOf, notesOf, splits };
 }

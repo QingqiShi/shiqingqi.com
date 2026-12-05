@@ -15,6 +15,7 @@ import { entryKey } from "./entry-key.ts";
 import {
   checkFill,
   fillLine,
+  leaveNote,
   settleOrder,
   type FillValues,
 } from "./record-fill.ts";
@@ -48,16 +49,23 @@ export async function fillForUpdate(
  * Changes the shares, the price, the commission and the date of a recorded
  * fill, with the record's own checks. The fill keeps its id, the order's
  * status follows its fills again, and the fill's journal line is changed
- * in place.
+ * in place. A note comes from a record of the fill that became this edit
+ * (`recordFill`).
  */
 export async function editFill(
   db: FundDb,
   {
     fillId,
+    note,
     language = "zh",
     now = new Date(),
     ...entered
-  }: FillValues & { fillId: string; language?: ReportLanguage; now?: Date },
+  }: FillValues & {
+    fillId: string;
+    note?: string;
+    language?: ReportLanguage;
+    now?: Date;
+  },
 ): Promise<void> {
   const values = { ...entered, fee: roundCents(entered.fee) };
   const today = exchangeDate(now, MARKET_TIME_ZONE);
@@ -70,6 +78,7 @@ export async function editFill(
     });
     await tx.update(fills).set(values).where(eq(fills.id, fill.id));
     await settleOrder(tx, order, { now });
+    await leaveNote(tx, { orderId: order.id, note, now });
     await tx
       .update(journalEntries)
       .set(fillLine(language, order, units, values))

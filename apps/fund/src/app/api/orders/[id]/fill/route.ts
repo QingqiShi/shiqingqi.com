@@ -21,6 +21,8 @@ const bodySchema = z.object({
   filledOn: z.iso.date(),
   /** A note for the team, left with the fill. */
   note: z.string().optional(),
+  /** The ids of the order's fills that the form showed when it opened; a caller that shows none, such as a dev script, sends none. */
+  seen: z.array(z.uuid()).optional(),
 });
 
 /**
@@ -38,17 +40,18 @@ export async function POST(
   return signedInRoute(bodySchema, async (body) => {
     if (!id.success) return deskRefusal(new DeskError(404, NO_SUCH_ORDER));
     const db = getFundDb();
-    let symbol: string;
+    let recorded: { fillId: string; symbol: string };
     try {
-      ({ symbol } = await recordFill(db, {
+      recorded = await recordFill(db, {
         orderId: id.data,
         quantity: body.quantity,
         price: body.price,
         fee: body.fee,
         filledOn: body.filledOn,
         note: body.note,
+        seen: body.seen,
         language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
-      }));
+      });
     } catch (error) {
       if (error instanceof DeskError) return deskRefusal(error);
       throw error;
@@ -56,8 +59,8 @@ export async function POST(
     await refreshMarketData(db, {
       now: new Date(),
       provider: marketProviderFor(devLocalDbDir()),
-      symbols: [symbol],
+      symbols: [recorded.symbol],
     }).catch(() => undefined);
-    return json({ ok: true });
+    return json({ ok: true, fillId: recorded.fillId });
   })(request);
 }
