@@ -167,7 +167,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         chunk: { agentSessionId, fromLine, toLine, entries },
       }),
     // A resend keeps nothing twice by itself, and a blob must not be put inside the claim's transaction, which would leave it unnamed on a rollback.
-    { meeting: "required", reads: true },
+    { meeting: "required", reads: true, allowsNul: true },
   ),
 
   refresh_data: fetchingTool(

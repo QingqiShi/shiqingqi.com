@@ -45,7 +45,11 @@ export function wrapUpLine(files: string, key: string): string {
   return `No one has work left. If this session's work is done, file its minutes at ${files}/minutes/${key}.md.`;
 }
 
-/** The minutes that the PM wrote in `files/minutes/<key>.md`, read through the sandbox. */
+/**
+ * The minutes that the PM wrote in `files/minutes/<key>.md`, read through
+ * the sandbox; undefined when the file has a NUL character, which the
+ * platform refuses.
+ */
 export async function writtenMinutes(
   folders: TeamFolders,
   key: string,
@@ -53,7 +57,9 @@ export async function writtenMinutes(
   const file = `minutes/${key}.md`;
   const bytes = (await readTeamFiles(folders, [file])).get(file);
   const text = bytes?.toString("utf8").trim();
-  return text === undefined || text === "" ? undefined : text;
+  return text === undefined || text === "" || text.includes("\u0000")
+    ? undefined
+    : text;
 }
 
 /**
@@ -74,7 +80,7 @@ export async function finishDay(
     MeetingDeps,
     "seats" | "platform" | "folders" | "roster" | "usage" | "log"
   > & {
-    /** The session's minutes file, undefined when it is absent or blank; read through the sandbox when not given. */
+    /** The session's minutes file, undefined when it is absent, blank or not text; read through the sandbox when not given. */
     readMinutes?: () => Promise<string | undefined>;
   },
   key: string,
@@ -105,7 +111,7 @@ export async function finishDay(
     if (written !== undefined || reminded) {
       if (written === undefined) {
         log(
-          `files/minutes/${key}.md is absent or empty: the session ends with no minutes.`,
+          `files/minutes/${key}.md is absent, empty or not text: the session ends with no minutes.`,
         );
       }
       minutes = written ?? null;
