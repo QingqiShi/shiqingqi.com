@@ -9,10 +9,15 @@ import {
 import { journalText } from "../journal/journal-text.ts";
 import type { ReportLanguage } from "../journal/say-in.ts";
 import { addDays } from "../ledger/add-days.ts";
-import { getBars } from "../market/get-bars.ts";
+import { getCloses } from "../market/get-closes.ts";
 import { getDividends } from "../market/get-dividends.ts";
 import { getSplits } from "../market/get-splits.ts";
-import type { DataCorrection } from "../types.ts";
+import { pricesForRead, pricesFromSource } from "../market/prices-for-read.ts";
+import { sourceBars } from "../market/source-bars.ts";
+import type { MarketProvider } from "../market/types.ts";
+import type { UnstoredPrices } from "../market/unstored-rows.ts";
+import { PlatformError } from "../platform-error.ts";
+import type { DataCorrection, Instrument } from "../types.ts";
 import { CorrectionError } from "./correction-error.ts";
 import {
   CORRECTION_FIELDS,
@@ -35,6 +40,9 @@ export interface CorrectDataInput {
   author: string;
   meetingId?: string | null;
   language?: ReportLanguage;
+  /** Where a raw value that is not stored comes from. */
+  provider: MarketProvider;
+  now: Date;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -43,16 +51,21 @@ function display(value: JsonValue): string {
   return value === null ? "—" : JSON.stringify(value);
 }
 
-/** The value a reader of the row sees without the correction; null when there is no row. */
+type SeenRow = { corrections: FieldCorrection[] } & (
+  { source: string | null } | { fromSource: boolean }
+);
+
+/** The value a reader of the row sees without the correction; null when there is no row, or only corrections give it. */
 function rawSeen(
-  row: { source: string | null; corrections: FieldCorrection[] } | undefined,
+  row: SeenRow | undefined,
   field: string,
   value: number,
 ): JsonValue {
   if (!row) return null;
   const earlier = row.corrections.find((c) => c.field === field);
   if (earlier) return earlier.raw;
-  return row.source === null ? null : value;
+  const fromSource = "fromSource" in row ? row.fromSource : row.source !== null;
+  return fromSource ? value : null;
 }
 
 function checkNumber(
@@ -84,11 +97,7 @@ function checkNumber(
   return value;
 }
 
-async function rawValueOf(
-  db: FundDb,
-  { kind, symbol, date, field, value }: CorrectDataInput,
-): Promise<JsonValue> {
-  const range = { from: date, before: addDays(date, 1) };
+function checkValue({ kind, field, value }: CorrectDataInput): number {
   const fields = CORRECTION_FIELDS[kind];
   if (!fields.includes(field)) {
     throw new CorrectionError(
@@ -96,9 +105,26 @@ async function rawValueOf(
       `A ${kind} has no field ${field}. Its fields are ${fields.join(", ")}.`,
     );
   }
-  const number = checkNumber(kind, field, value);
+  return checkNumber(kind, field, value);
+}
+
+async function rawValueOf(
+  db: FundDb,
+  { kind, symbol, date, field }: CorrectDataInput,
+  number: number,
+  unstored: UnstoredPrices,
+): Promise<JsonValue> {
+  const range = { from: date, before: addDays(date, 1) };
+  if (kind === "bar" && field === "close") {
+    const close = (await getCloses(db, [symbol], range, unstored))
+      .get(symbol)
+      ?.at(0);
+    return rawSeen(close, field, close?.close ?? number);
+  }
   if (kind === "bar") {
-    const bar = (await getBars(db, [symbol], range)).get(symbol)?.[0];
+    const bar = (await sourceBars(db, [symbol], range, unstored))
+      .get(symbol)
+      ?.at(0);
     return rawSeen(
       bar,
       field,
@@ -106,12 +132,12 @@ async function rawValueOf(
     );
   }
   if (kind === "dividend") {
-    const dividend = (await getDividends(db, [symbol], range)).at(0);
+    const dividend = (await getDividends(db, [symbol], range, unstored)).at(0);
     return rawSeen(dividend, field, dividend?.amount ?? number);
   }
-  const split = (await getSplits(db, [symbol], { before: range.before })).find(
-    (s) => s.date === date,
-  );
+  const split = (
+    await getSplits(db, [symbol], { before: range.before }, unstored)
+  ).find((s) => s.date === date);
   return rawSeen(
     split,
     field,
@@ -121,10 +147,41 @@ async function rawValueOf(
   );
 }
 
+/** The instrument to add for a correction of a symbol that the fund has none of: the correction and its journal line name it. */
+async function instrumentToAdd(
+  db: FundDb,
+  { symbol, provider }: CorrectDataInput,
+): Promise<Instrument | null> {
+  const known = (
+    await db
+      .select({ symbol: instruments.symbol })
+      .from(instruments)
+      .where(eq(instruments.symbol, symbol))
+  ).at(0);
+  if (known) return null;
+  const profile = await provider.profile(symbol).catch((error: unknown) => {
+    throw new PlatformError(
+      502,
+      "source_unavailable",
+      `The market data source did not answer for ${symbol} (${error instanceof Error ? error.message : String(error)}), so the correction was not recorded. Try again in a moment.`,
+    );
+  });
+  if (profile === null) {
+    throw new CorrectionError(
+      "unknown_symbol",
+      `The market data source knows no symbol ${symbol}. Use the Yahoo form of a symbol, such as BRK-B.`,
+    );
+  }
+  return { symbol, kind: "stock", ...profile };
+}
+
 /**
  * Records a seat's correction of one raw value. The raw row stays; every
  * reader applies the correction at once. It refuses a field that the kind
- * does not have and a value of the wrong type.
+ * does not have and a value of the wrong type. The raw value of a field of
+ * a bar other than its close, as of every price that is not stored, comes
+ * from the source, and only the correction, its journal line and the
+ * symbol's instrument are stored.
  */
 export async function correctData(
   db: FundDb,
@@ -144,21 +201,20 @@ export async function correctData(
       `${date} is not a YYYY-MM-DD date.`,
     );
   }
-  const instrument = (
-    await db
-      .select({ symbol: instruments.symbol })
-      .from(instruments)
-      .where(eq(instruments.symbol, symbol))
-  ).at(0);
-  if (!instrument) {
-    throw new CorrectionError(
-      "unknown_symbol",
-      `There is no instrument ${symbol}.`,
-    );
-  }
-  const rawValue = await rawValueOf(db, input);
+  const number = checkValue(input);
+  const instrument = await instrumentToAdd(db, input);
+  const read = { provider: input.provider, now: input.now };
+  const wants = [{ symbol, from: date, before: addDays(date, 1) }];
+  const { unstored } =
+    kind === "bar" && field !== "close"
+      ? await pricesFromSource(db, { ...read, wants })
+      : await pricesForRead(db, { ...read, wants });
+  const rawValue = await rawValueOf(db, input, number, unstored);
   const text = journalText(language);
   return runTransaction(db, async (tx) => {
+    if (instrument !== null) {
+      await tx.insert(instruments).values(instrument).onConflictDoNothing();
+    }
     const [row] = await tx
       .insert(dataCorrections)
       .values({

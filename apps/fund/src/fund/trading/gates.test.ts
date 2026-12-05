@@ -1,7 +1,9 @@
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getStatus } from "../book/get-status.ts";
 import { recordFill } from "../desk/record-fill.ts";
+import { dailyBars, instruments } from "../fund-schema.ts";
 import { closeMeeting } from "../meetings/close-meeting.ts";
 import { openMeeting } from "../meetings/open-meeting.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
@@ -157,6 +159,42 @@ describe("the risk gate", () => {
     await expect(
       proposeOrder(db, { ...buyAapl(), symbol: "ZZZZ" }),
     ).rejects.toMatchObject({ status: 404, code: "unknown_symbol" });
+  });
+
+  it("stores with a buy the stock and none of its prices, and nothing when the buy is refused", async () => {
+    const provider = fakeMarketProvider({
+      closes: {
+        PLTR: [
+          ["2026-05-01", 28],
+          ["2026-05-22", 29],
+          ["2026-05-29", 30],
+        ],
+      },
+    });
+    const pltr = { ...buyAapl(), symbol: "PLTR", limitPrice: 30, provider };
+    await expect(
+      proposeOrder(db, { ...pltr, quantity: 10_000 }),
+    ).rejects.toMatchObject({ code: "hard_rule" });
+    const storedOfPltr = async () => ({
+      instrument: await db
+        .select({ symbol: instruments.symbol })
+        .from(instruments)
+        .where(eq(instruments.symbol, "PLTR")),
+      bars: (
+        await db
+          .select({ date: dailyBars.date })
+          .from(dailyBars)
+          .where(eq(dailyBars.symbol, "PLTR"))
+          .orderBy(dailyBars.date)
+      ).map((row) => row.date),
+    });
+    expect(await storedOfPltr()).toEqual({ instrument: [], bars: [] });
+
+    await proposeOrder(db, pltr);
+    expect(await storedOfPltr()).toEqual({
+      instrument: [{ symbol: "PLTR" }],
+      bars: [],
+    });
   });
 
   it("checks the rules again at the approval: a late fill of a cancelled order can leave too little cash, and the refused order keeps waiting", async () => {

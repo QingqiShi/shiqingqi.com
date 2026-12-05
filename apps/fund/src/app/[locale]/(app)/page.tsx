@@ -18,6 +18,10 @@ import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { navClose } from "#src/fund/ledger/nav-close.ts";
 import { isSession } from "#src/fund/market/is-session.ts";
+import {
+  devLocalDbDir,
+  marketProviderFor,
+} from "#src/fund/market/market-provider-for.ts";
 import { CorrectionList } from "#src/fund/ui/correction-list.tsx";
 import { DeskTodo } from "#src/fund/ui/desk-todo.tsx";
 import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
@@ -49,6 +53,7 @@ function heroFund(state: FundState): HeroFund | null {
     cashWeightPct: portfolio.cashWeightPct,
     returnPct: state.returnPct,
     benchmarkReturnPct: state.benchmarkReturnPct,
+    benchmarkComparable: state.benchmarkComparable,
     close: navClose(portfolio.positions),
     startedOn: deposit.date,
     cash: portfolio.cash,
@@ -167,7 +172,10 @@ export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
   await requirePageSession(locale, "/");
   const db = getFundDb();
-  const [desk, stamp] = await Promise.all([loadDesk(db), loadDeskStamp(db)]);
+  const [desk, stamp] = await Promise.all([
+    loadDesk(db, { provider: marketProviderFor(devLocalDbDir()) }),
+    loadDeskStamp(db),
+  ]);
   const { state, latestMeeting, seatNames } = desk;
 
   return (

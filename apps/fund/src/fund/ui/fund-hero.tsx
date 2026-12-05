@@ -14,6 +14,7 @@ import { formatPercent } from "./format-percent.ts";
 import { NavKey } from "./nav-key.tsx";
 import { NavPlot } from "./nav-plot.tsx";
 import { toneOf } from "./tone-of.ts";
+import { useNotComparableText } from "./use-not-comparable-text.ts";
 
 export interface HeroFund {
   nav: number;
@@ -21,6 +22,8 @@ export interface HeroFund {
   cashWeightPct: number;
   returnPct: number | null;
   benchmarkReturnPct: number | null;
+  /** False when a deposit has no benchmark shares recorded (`shadowAccount`). */
+  benchmarkComparable: boolean;
   /** The date of the closes that value it; null when it holds no stock. */
   close: string | null;
   startedOn: string;
@@ -35,6 +38,7 @@ export interface HeroFund {
 export function FundHero({ fund }: { fund: HeroFund | null }) {
   const locale = useLocale();
   const [active, setActive] = useState<number | null>(null);
+  const notComparable = useNotComparableText();
   if (fund === null) {
     return (
       <Card>
@@ -108,6 +112,11 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
                 benchmark={percent(shown.benchmarkReturnPct)}
               />
             </div>
+            {fund.benchmarkComparable ? null : (
+              <Text as="p" look="caption" tone="muted" measure="none">
+                {notComparable}
+              </Text>
+            )}
           </>
         )}
       </div>

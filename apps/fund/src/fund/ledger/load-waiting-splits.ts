@@ -1,6 +1,6 @@
 import type { FundDb } from "#src/db/types.ts";
 import { fills } from "../fund-schema.ts";
-import { getBars } from "../market/get-bars.ts";
+import { getCloses } from "../market/get-closes.ts";
 import { getSplits } from "../market/get-splits.ts";
 import { addDays } from "./add-days.ts";
 import { loadConfirmedSplits } from "./load-confirmed-splits.ts";
@@ -35,7 +35,7 @@ export async function loadWaitingSplits(
     const bar =
       split.cashUsd === null
         ? (
-            await getBars(db, [split.symbol], {
+            await getCloses(db, [split.symbol], {
               from: split.date,
               before: addDays(split.date, 1),
             })

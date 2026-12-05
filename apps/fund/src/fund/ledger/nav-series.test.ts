@@ -4,8 +4,15 @@ import { TEST_FIXTURES } from "./test-fixtures.ts";
 
 const { fill, bar } = TEST_FIXTURES;
 
+const INDEX = new Map([
+  [
+    "^GSPC",
+    [bar("2026-01-05", 5000), bar("2026-01-06", 5500), bar("2026-01-07", 5500)],
+  ],
+]);
+
 describe("navSeries", () => {
-  it("values the lots of each date at that date's prices against the S&P 500", () => {
+  it("values the lots of each date at that date's prices, and the benchmark at the shares each deposit bought times each close", () => {
     const points = navSeries({
       fills: [
         fill({
@@ -20,29 +27,84 @@ describe("navSeries", () => {
       splits: [
         { symbol: "NVDA", date: "2026-01-07", numerator: 10, denominator: 1 },
       ],
-      cashEntries: [{ date: "2026-01-05", kind: "deposit", amountUsd: 10_000 }],
+      cashEntries: [
+        // Bought at 4000 before the open; 5000 more at 5000 two days later.
+        {
+          date: "2026-01-05",
+          kind: "deposit",
+          amountUsd: 10_000,
+          benchmarkShares: 2.5,
+        },
+        {
+          date: "2026-01-07",
+          kind: "deposit",
+          amountUsd: 5000,
+          benchmarkShares: 1,
+        },
+      ],
       bars: new Map([
-        [
-          "^GSPC",
-          [
-            bar("2026-01-05", 5000),
-            bar("2026-01-06", 5500),
-            bar("2026-01-07", 5500),
-          ],
-        ],
+        ...INDEX,
         // As traded: the price drops tenfold at the split.
         ["NVDA", [bar("2026-01-06", 1000), bar("2026-01-07", 110)]],
       ]),
-      startUsd: 10_000,
       from: "2026-01-05",
       to: "2026-01-07",
     });
 
     expect(points).toEqual([
-      { date: "2026-01-05", nav: 10_000, cash: 10_000, benchmark: 10_000 },
-      { date: "2026-01-06", nav: 10_000, cash: 5000, benchmark: 11_000 },
-      // 50 shares at 110.
-      { date: "2026-01-07", nav: 10_500, cash: 5000, benchmark: 11_000 },
+      {
+        date: "2026-01-05",
+        nav: 10_000,
+        cash: 10_000,
+        invested: 10_000,
+        benchmark: 12_500,
+      },
+      {
+        date: "2026-01-06",
+        nav: 10_000,
+        cash: 5000,
+        invested: 10_000,
+        benchmark: 13_750,
+      },
+      // 50 shares at 110; 3.5 shares of the index at 5500.
+      {
+        date: "2026-01-07",
+        nav: 15_500,
+        cash: 10_000,
+        invested: 15_000,
+        benchmark: 19_250,
+      },
+    ]);
+  });
+
+  it("has no benchmark from a deposit that has no benchmark shares on", () => {
+    const points = navSeries({
+      fills: [],
+      spinOffs: [],
+      splits: [],
+      cashEntries: [
+        {
+          date: "2026-01-05",
+          kind: "deposit",
+          amountUsd: 10_000,
+          benchmarkShares: 2,
+        },
+        {
+          date: "2026-01-06",
+          kind: "deposit",
+          amountUsd: 5000,
+          benchmarkShares: null,
+        },
+      ],
+      bars: INDEX,
+      from: "2026-01-05",
+      to: "2026-01-07",
+    });
+
+    expect(points.map((point) => point.benchmark)).toEqual([
+      10_000,
+      null,
+      null,
     ]);
   });
 });

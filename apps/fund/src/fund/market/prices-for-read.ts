@@ -1,12 +1,36 @@
+import { inArray } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
+import { instruments } from "../fund-schema.ts";
+import { addDays } from "../ledger/add-days.ts";
 import { PlatformError } from "../platform-error.ts";
-import type { DataFailure } from "./data-failure.ts";
+import { storedPriceStarts } from "./book-symbols.ts";
+import { dataFailure, type DataFailure } from "./data-failure.ts";
+import { defaultReadStart } from "./default-read-start.ts";
 import {
   ensurePrices,
+  loadCoverage,
+  unknownSymbols,
+  wantThrough,
   type Coverage,
-  type PriceWant,
+  type StoreWant,
 } from "./ensure-prices.ts";
+import { fetchHistory, type FetchedPrices } from "./fetch-prices.ts";
+import { lastEndedSession } from "./last-ended-session.ts";
+import { mapLimited } from "./map-limited.ts";
 import type { MarketProvider } from "./types.ts";
+import type { UnstoredPrices } from "./unstored-rows.ts";
+
+const CONCURRENCY = 4;
+
+/**
+ * The prices a reader needs: every date from `from`, up to the day before
+ * `before` or the last ended session. With no `from`, a year.
+ */
+export interface PriceWant {
+  symbol: string;
+  from?: string;
+  before?: string;
+}
 
 export interface ReadCoverage {
   /** By symbol: the dates the source was asked for. A date in it with no bar had no session. */
@@ -15,10 +39,178 @@ export interface ReadCoverage {
   fetchFailures?: DataFailure[];
 }
 
+export interface PricesRead {
+  /** What the seat is told of the fetches. */
+  read: ReadCoverage;
+  /** What the read fetched and did not store: give it to `getCloses`, `sourceBars`, `getDividends` and `getSplits`. */
+  unstored: UnstoredPrices;
+}
+
+function earlier(a: string, b: string): string {
+  return a < b ? a : b;
+}
+
+function later(a: string, b: string): string {
+  return a > b ? a : b;
+}
+
+/** Fetches for one read only, storing nothing. A symbol that gives nothing is checked against the source's list. */
+async function fetchUnstored(
+  db: FundDb,
+  {
+    provider,
+    now,
+    wants,
+  }: {
+    provider: MarketProvider;
+    now: Date;
+    wants: ReadonlyMap<string, string>;
+  },
+): Promise<{
+  unstored: Map<string, FetchedPrices>;
+  failures: DataFailure[];
+  unknown: string[];
+}> {
+  const symbols = [...wants.keys()];
+  const known = new Set(
+    symbols.length === 0
+      ? []
+      : (
+          await db
+            .select({ symbol: instruments.symbol })
+            .from(instruments)
+            .where(inArray(instruments.symbol, symbols))
+        ).map((row) => row.symbol),
+  );
+  const unstored = new Map<string, FetchedPrices>();
+  const failures: DataFailure[] = [];
+  const unknown: string[] = [];
+  await mapLimited([...wants], CONCURRENCY, async ([symbol, from]) => {
+    let fetched: FetchedPrices | undefined;
+    let failure: unknown;
+    try {
+      fetched = await fetchHistory(provider, { symbol, from, now });
+    } catch (error) {
+      failure = error;
+    }
+    if (
+      known.has(symbol) ||
+      (fetched !== undefined && fetched.bars.length > 0)
+    ) {
+      if (fetched === undefined) {
+        failures.push(dataFailure(symbol, "prices", failure));
+      } else {
+        unstored.set(symbol, fetched);
+      }
+      return;
+    }
+    const profile = await provider.profile(symbol).catch(() => undefined);
+    if (profile === null) {
+      unknown.push(symbol);
+    } else if (fetched === undefined) {
+      failures.push(dataFailure(symbol, "prices", failure));
+    } else {
+      unstored.set(symbol, fetched);
+    }
+  });
+  return { unstored, failures, unknown: unknown.sort() };
+}
+
+function readRanges(
+  wants: readonly PriceWant[],
+  now: Date,
+): Map<string, { from: string; through: string }> {
+  const ranges = new Map<string, { from: string; through: string }>();
+  for (const want of wants) {
+    const through = wantThrough(want.before, now);
+    const from = earlier(
+      want.from ?? defaultReadStart(addDays(through, 1)),
+      through,
+    );
+    const seen = ranges.get(want.symbol);
+    ranges.set(
+      want.symbol,
+      seen === undefined
+        ? { from, through }
+        : {
+            from: earlier(seen.from, from),
+            through: later(seen.through, through),
+          },
+    );
+  }
+  return ranges;
+}
+
+function sourceUnavailable(
+  failures: readonly DataFailure[],
+  then: (names: string) => string,
+) {
+  const names = failures.map((failure) => failure.symbol).join(", ");
+  return new PlatformError(
+    502,
+    "source_unavailable",
+    `The market data source did not answer for ${names} (${failures.map((failure) => failure.error).join("; ")}), ${then(names)}`,
+  );
+}
+
 /**
- * Fetches what a read needs and is not stored, before the read. When the
- * source fails for a symbol of which nothing is stored, it refuses: an
- * empty answer would look like a symbol with no data.
+ * Fetches every symbol of a read from the source, for that read alone, and
+ * stores nothing: what a seat reads of whole sessions comes from the source,
+ * as the database keeps only the closes that value the fund (the owner's
+ * rule, 2026-12-05). A symbol the source fails for is named in
+ * `fetchFailures` and has no data; it refuses only when the source gave
+ * nothing at all.
+ */
+export async function pricesFromSource(
+  db: FundDb,
+  {
+    provider,
+    now,
+    wants,
+  }: { provider: MarketProvider; now: Date; wants: readonly PriceWant[] },
+): Promise<PricesRead> {
+  const ranges = readRanges(wants, now);
+  const fetched = await fetchUnstored(db, {
+    provider,
+    now,
+    wants: new Map([...ranges].map(([symbol, { from }]) => [symbol, from])),
+  });
+  if (fetched.unknown.length > 0) throw unknownSymbols(fetched.unknown);
+  const failures = fetched.failures.sort((a, b) =>
+    a.symbol.localeCompare(b.symbol),
+  );
+  if (fetched.unstored.size === 0 && failures.length > 0) {
+    throw sourceUnavailable(
+      failures,
+      () => "so nothing can be read now. Try again in a moment.",
+    );
+  }
+  return {
+    read: {
+      coverage: Object.fromEntries(
+        [...fetched.unstored].map(([symbol, prices]) => [
+          symbol,
+          {
+            fetchedFrom: prices.from,
+            fetchedThrough: lastEndedSession(now),
+            fetchedAt: now,
+          },
+        ]),
+      ),
+      ...(failures.length === 0 ? {} : { fetchFailures: failures }),
+    },
+    unstored: fetched.unstored,
+  };
+}
+
+/**
+ * Gets what a read of prices needs, before the read. What the site or the
+ * book needs (`storedPriceStarts`) is fetched and stored when it is not
+ * stored yet, as `ensurePrices` does; any other symbol, and the dates of a
+ * stored symbol before what the book needs of it, are fetched from the
+ * source for this read alone, and nothing of them is stored (the owner's
+ * rule, 2026-12-05). When the source fails for a symbol of which nothing is
+ * stored, it refuses: an empty answer would look like a symbol with no data.
  */
 export async function pricesForRead(
   db: FundDb,
@@ -27,23 +219,67 @@ export async function pricesForRead(
     now,
     wants,
   }: { provider: MarketProvider; now: Date; wants: readonly PriceWant[] },
-): Promise<ReadCoverage> {
-  const { coverage, failures } = await ensurePrices(db, {
-    provider,
-    now,
-    wants,
-  });
+): Promise<PricesRead> {
+  const starts = await storedPriceStarts(db);
+  const ranges = readRanges(wants, now);
+  const toStore: StoreWant[] = [];
+  for (const want of wants) {
+    const through = wantThrough(want.before, now);
+    const from = earlier(
+      want.from ?? defaultReadStart(addDays(through, 1)),
+      through,
+    );
+    const storeFrom = starts.get(want.symbol);
+    if (storeFrom !== undefined && through >= storeFrom) {
+      toStore.push({
+        symbol: want.symbol,
+        from: later(from, storeFrom),
+        before: want.before,
+      });
+    }
+  }
+  const ensured = await ensurePrices(db, { provider, now, wants: toStore });
+  const stored = await loadCoverage(db, [...ranges.keys()]);
+  const toFetch = new Map<string, string>();
+  for (const [symbol, { from, through }] of ranges) {
+    const covered = stored.get(symbol);
+    if (
+      covered === undefined ||
+      covered.fetchedFrom > from ||
+      covered.fetchedThrough < through
+    ) {
+      toFetch.set(symbol, from);
+    }
+  }
+  const fetched = await fetchUnstored(db, { provider, now, wants: toFetch });
+  if (fetched.unknown.length > 0) throw unknownSymbols(fetched.unknown);
+  const failures = [...ensured.failures, ...fetched.failures]
+    .filter(
+      (failure, index, all) =>
+        all.findIndex((other) => other.symbol === failure.symbol) === index,
+    )
+    .sort((a, b) => a.symbol.localeCompare(b.symbol));
+  const coverage = new Map(stored);
+  for (const [symbol, prices] of fetched.unstored) {
+    coverage.set(symbol, {
+      fetchedFrom: prices.from,
+      fetchedThrough: lastEndedSession(now),
+      fetchedAt: now,
+    });
+  }
   const missing = failures.filter((failure) => !coverage.has(failure.symbol));
   if (missing.length > 0) {
-    const names = missing.map((failure) => failure.symbol).join(", ");
-    throw new PlatformError(
-      502,
-      "source_unavailable",
-      `The market data source did not answer for ${names} (${missing.map((failure) => failure.error).join("; ")}), and nothing of ${names} is stored yet. Try again in a moment, or leave ${names} out to read the others.`,
+    throw sourceUnavailable(
+      missing,
+      (names) =>
+        `and nothing of ${names} is stored. Try again in a moment, or leave ${names} out to read the others.`,
     );
   }
   return {
-    coverage: Object.fromEntries(coverage),
-    ...(failures.length === 0 ? {} : { fetchFailures: failures }),
+    read: {
+      coverage: Object.fromEntries(coverage),
+      ...(failures.length === 0 ? {} : { fetchFailures: failures }),
+    },
+    unstored: fetched.unstored,
   };
 }

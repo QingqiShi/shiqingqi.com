@@ -15,13 +15,12 @@ import { checkBook } from "../ledger/check-book.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
 import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
 import { lockBook } from "../ledger/lock-book.ts";
-import { priceWindowStart } from "../ledger/price-window-start.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { sharesHeldAtOpen } from "../ledger/waiting-dividends.ts";
 import type { WaitingSplit } from "../ledger/waiting-splits.ts";
 import { ensurePrices } from "../market/ensure-prices.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import { getBars } from "../market/get-bars.ts";
+import { getCloses } from "../market/get-closes.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { formatPrice, formatUsd } from "../orders/format-price.ts";
 import type { SpinOff } from "../types.ts";
@@ -153,7 +152,7 @@ async function closeFrom(
   today: string,
 ): Promise<{ close: number; date: string } | null> {
   const bar = (
-    await getBars(db, [symbol], { from: date, before: addDays(today, 1) })
+    await getCloses(db, [symbol], { from: date, before: addDays(today, 1) })
   )
     .get(symbol)
     ?.at(0);
@@ -282,7 +281,7 @@ export async function prepareSpinOff(
     force: true,
     wants: [newSymbol, parentSymbol].map((symbol) => ({
       symbol,
-      from: priceWindowStart(date),
+      from: date,
     })),
   }).catch(() => undefined);
 }

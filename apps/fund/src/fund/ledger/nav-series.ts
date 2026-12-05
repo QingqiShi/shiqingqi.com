@@ -1,5 +1,5 @@
 import { BENCHMARK_SYMBOL } from "../guardrails.ts";
-import type { BarsBySymbol } from "../types.ts";
+import type { ClosesBySymbol } from "../types.ts";
 import { derivePortfolio } from "./derive-portfolio.ts";
 import { lastOnOrBefore } from "./last-on-or-before.ts";
 import type {
@@ -9,6 +9,7 @@ import type {
   LedgerSplit,
 } from "./replay-ledger.ts";
 import { roundCents } from "./round-cents.ts";
+import { shadowAccount, type DepositShares } from "./shadow-account.ts";
 import { valueAtPrices } from "./value-at-prices.ts";
 
 export interface NavSeriesInput {
@@ -19,11 +20,10 @@ export interface NavSeriesInput {
   waitingSplits?: readonly LedgerSplit[];
   /** The spin-offs the owner recorded. */
   spinOffs: readonly LedgerSpinOff[];
-  cashEntries: readonly LedgerCashEntry[];
+  /** With the benchmark's shares of each deposit (`shadowAccount`). */
+  cashEntries: readonly (LedgerCashEntry & DepositShares)[];
   /** The held stocks and the benchmark, as traded on each date, oldest first. */
-  bars: BarsBySymbol;
-  /** The starting cash, which the benchmark starts from. */
-  startUsd: number;
+  bars: ClosesBySymbol;
   from: string;
   to: string;
 }
@@ -32,15 +32,17 @@ export interface NavPoint {
   date: string;
   nav: number;
   cash: number;
-  /** The starting cash, as the S&P 500 grew it from the first date. */
-  benchmark: number;
+  /** The money put in by the date: the deposits less the withdrawals. */
+  invested: number;
+  /** The benchmark's shadow account at the date's close (`shadowAccount`); null when a deposit by then has no shares recorded. */
+  benchmark: number | null;
 }
 
 /**
  * The NAV in USD at the close of each session from `from` through `to`,
- * with the lots of each date at the prices of that date. A session is a
- * date with a bar of the benchmark. A position with no close yet counts at
- * its cost.
+ * with the lots of each date at the prices of that date, and the
+ * benchmark's shadow account at the same close. A session is a date with a
+ * bar of the benchmark. A position with no close yet counts at its cost.
  */
 export function navSeries({
   fills,
@@ -49,7 +51,6 @@ export function navSeries({
   spinOffs,
   cashEntries,
   bars,
-  startUsd,
   from,
   to,
 }: NavSeriesInput): NavPoint[] {
@@ -68,11 +69,13 @@ export function navSeries({
       (symbol) => closeOn(symbol, date),
       { confirmed: splits, waiting: waitingSplits },
     );
+    const { invested, shares } = shadowAccount(cashEntries, date);
     points.push({
       date,
       nav: valued.nav,
       cash: valued.cash,
-      benchmark: roundCents((startUsd * close) / indexBars[0].close),
+      invested,
+      benchmark: shares === null ? null : roundCents(shares * close),
     });
   }
   return points;

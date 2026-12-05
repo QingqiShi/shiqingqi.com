@@ -1,6 +1,9 @@
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
-import { getBars } from "../market/get-bars.ts";
+import { dailyBars, instruments } from "../fund-schema.ts";
+import { getCloses } from "../market/get-closes.ts";
+import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { seed } from "../testing/seed.ts";
 import { correctData, type CorrectDataInput } from "./correct-data.ts";
 import { listCorrections } from "./list-corrections.ts";
@@ -19,7 +22,7 @@ afterEach(async () => {
 });
 
 const closeOf = async () =>
-  (await getBars(db, ["AAPL"], { before: "2026-11-21", sessions: 1 }))
+  (await getCloses(db, ["AAPL"], { before: "2026-11-21", sessions: 1 }))
     .get("AAPL")
     ?.at(0)?.close;
 
@@ -31,6 +34,8 @@ const correction = (patch: Partial<CorrectDataInput>): CorrectDataInput => ({
   value: 201,
   basis: "The exchange's official close.",
   author: "analyst-tech",
+  provider: fakeMarketProvider(),
+  now: new Date("2026-11-24T22:00:00Z"),
   ...patch,
 });
 
@@ -76,7 +81,7 @@ describe("correctData", () => {
     expect(await closeOf()).toBe(200);
   });
 
-  it("adds a bar the source lacks", async () => {
+  it("adds a close the source lacks", async () => {
     await correctData(
       db,
       correction({
@@ -85,12 +90,51 @@ describe("correctData", () => {
         basis: "The source skipped this session.",
       }),
     );
-    const bars = (
-      await getBars(db, ["AAPL"], { before: "2026-11-21", sessions: 5 })
+    const closes = (
+      await getCloses(db, ["AAPL"], { before: "2026-11-21", sessions: 5 })
     ).get("AAPL");
-    expect(bars?.map((bar) => [bar.date, bar.close, bar.source])).toEqual([
-      ["2026-11-19", 198, null],
-      ["2026-11-20", 200, "test"],
-    ]);
+    expect(closes?.map((row) => [row.date, row.close, row.fromSource])).toEqual(
+      [
+        ["2026-11-19", 198, false],
+        ["2026-11-20", 200, true],
+      ],
+    );
+  });
+
+  it("takes the raw value of a field other than the close from the source, as only closes are stored", async () => {
+    const corrected = await correctData(
+      db,
+      correction({
+        field: "volume",
+        value: 5_000_000,
+        provider: fakeMarketProvider({
+          closes: { AAPL: [["2026-11-20", 200]] },
+        }),
+      }),
+    );
+    expect(corrected.rawValue).toBe(800_000);
+  });
+
+  it("takes the raw value of a symbol whose prices are not stored from the source, and stores only the correction and the instrument", async () => {
+    const corrected = await correctData(
+      db,
+      correction({
+        symbol: "PLTR",
+        value: 31,
+        provider: fakeMarketProvider({
+          closes: { PLTR: [["2026-11-20", 30]] },
+        }),
+      }),
+    );
+    expect(corrected.rawValue).toBe(30);
+    expect(
+      await db
+        .select({ name: instruments.name })
+        .from(instruments)
+        .where(eq(instruments.symbol, "PLTR")),
+    ).toEqual([{ name: "PLTR Inc." }]);
+    expect(
+      await db.select().from(dailyBars).where(eq(dailyBars.symbol, "PLTR")),
+    ).toEqual([]);
   });
 });

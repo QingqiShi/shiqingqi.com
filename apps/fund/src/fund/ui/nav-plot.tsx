@@ -70,13 +70,20 @@ const styles = stylex.create({
   },
 });
 
-function pathOf(xs: readonly number[], ys: readonly number[]): string {
-  return xs
-    .map(
-      (x, index) =>
-        `${index === 0 ? "M" : "L"}${x.toFixed(1)},${ys[index].toFixed(1)}`,
-    )
-    .join("");
+/** A line through the points that have a value, broken where one has none. */
+function pathOf(xs: readonly number[], ys: readonly (number | null)[]): string {
+  let path = "";
+  let drawing = false;
+  xs.forEach((x, index) => {
+    const y = ys[index];
+    if (y === null) {
+      drawing = false;
+      return;
+    }
+    path += `${drawing ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`;
+    drawing = true;
+  });
+  return path;
 }
 
 function anchorOf(index: number, last: number): "start" | "end" | "middle" {
@@ -116,7 +123,10 @@ export function NavPlot({
 
   const fundPcts = points.map((point) => point.returnPct);
   const benchmarkPcts = points.map((point) => point.benchmarkPct);
-  const values = [...fundPcts, ...benchmarkPcts];
+  const values = [
+    ...fundPcts,
+    ...benchmarkPcts.filter((value) => value !== null),
+  ];
   const { ticks, low, high } = niceTicks(
     Math.min(...values, -LEAST_PCT),
     Math.max(...values, LEAST_PCT),
@@ -135,7 +145,10 @@ export function NavPlot({
       left + (last === 0 ? 0.5 : index / last) * Math.max(width - left, 0),
   );
   const fundYs = fundPcts.map(yOf);
-  const benchmarkYs = benchmarkPcts.map(yOf);
+  const benchmarkYs = benchmarkPcts.map((value) =>
+    value === null ? null : yOf(value),
+  );
+  const activeBenchmarkY = active === null ? null : benchmarkYs[active];
 
   const fundLabel = t({ en: "Fund", zh: "基金" });
   const plotTitle = t({
@@ -241,12 +254,14 @@ export function NavPlot({
                     y2={plotBottom}
                     css={styles.crosshair}
                   />
-                  <circle
-                    cx={xs[active]}
-                    cy={benchmarkYs[active]}
-                    r={4}
-                    css={[styles.dot, styles.benchmarkDot]}
-                  />
+                  {activeBenchmarkY === null ? null : (
+                    <circle
+                      cx={xs[active]}
+                      cy={activeBenchmarkY}
+                      r={4}
+                      css={[styles.dot, styles.benchmarkDot]}
+                    />
+                  )}
                   <circle
                     cx={xs[active]}
                     cy={fundYs[active]}
@@ -287,7 +302,11 @@ export function NavPlot({
               <tr key={point.date}>
                 <th scope="row">{point.date}</th>
                 <td>{formatPercent(point.returnPct, { signed: true })}</td>
-                <td>{formatPercent(point.benchmarkPct, { signed: true })}</td>
+                <td>
+                  {point.benchmarkPct === null
+                    ? "—"
+                    : formatPercent(point.benchmarkPct, { signed: true })}
+                </td>
               </tr>
             ))}
           </tbody>

@@ -6,6 +6,11 @@ import { deskRefusal } from "#src/fund/desk/desk-refusal.ts";
 import { NO_SUCH_ORDER } from "#src/fund/desk/desk-text.ts";
 import { recordFill } from "#src/fund/desk/record-fill.ts";
 import { reportLanguageFromEnv } from "#src/fund/journal/say-in.ts";
+import {
+  devLocalDbDir,
+  marketProviderFor,
+} from "#src/fund/market/market-provider-for.ts";
+import { refreshMarketData } from "#src/fund/market/refresh-market-data.ts";
 
 const bodySchema = z.object({
   quantity: z.number().int().positive(),
@@ -18,7 +23,13 @@ const bodySchema = z.object({
   note: z.string().optional(),
 });
 
-/** The owner says an order traded. */
+/**
+ * The owner says an order traded. The fund now holds the stock, so the
+ * prices that the book reads of it are fetched and stored before the
+ * answer: the page that reloads on it values the stock at its close. The
+ * fill is recorded first, and a failed fetch leaves the prices to the next
+ * refresh, so the source never stops a fill.
+ */
 export async function POST(
   request: Request,
   ctx: RouteContext<"/api/orders/[id]/fill">,
@@ -26,8 +37,10 @@ export async function POST(
   const id = z.uuid().safeParse((await ctx.params).id);
   return signedInRoute(bodySchema, async (body) => {
     if (!id.success) return deskRefusal(new DeskError(404, NO_SUCH_ORDER));
+    const db = getFundDb();
+    let symbol: string;
     try {
-      await recordFill(getFundDb(), {
+      ({ symbol } = await recordFill(db, {
         orderId: id.data,
         quantity: body.quantity,
         price: body.price,
@@ -35,11 +48,16 @@ export async function POST(
         filledOn: body.filledOn,
         note: body.note,
         language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
-      });
+      }));
     } catch (error) {
       if (error instanceof DeskError) return deskRefusal(error);
       throw error;
     }
+    await refreshMarketData(db, {
+      now: new Date(),
+      provider: marketProviderFor(devLocalDbDir()),
+      symbols: [symbol],
+    }).catch(() => undefined);
     return json({ ok: true });
   })(request);
 }

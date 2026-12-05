@@ -36,6 +36,13 @@
       "when": 1796425221416,
       "tag": "0004_transcript_chunks",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796439601428,
+      "tag": "0005_store_only_needed",
+      "breakpoints": true
     }
   ]
 }

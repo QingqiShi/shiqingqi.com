@@ -2,11 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { fills, instruments, spinOffs } from "../fund-schema.ts";
 import { BENCHMARK_SYMBOL } from "../guardrails.ts";
-import { FRIDAY_BEFORE, readyFund } from "../testing/ready-fund.ts";
+import { readyFund } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
 import { bookSymbols } from "./book-symbols.ts";
-
-const THURSDAY = new Date("2026-06-04T16:00:00Z");
 
 let db: TestDb;
 
@@ -20,13 +18,22 @@ afterEach(async () => {
 });
 
 describe("bookSymbols", () => {
-  it("has only the benchmark from the first meeting of an empty fund", async () => {
-    expect(
-      await bookSymbols(db, { firstMeeting: "2026-06-01", now: THURSDAY }),
-    ).toEqual([{ symbol: BENCHMARK_SYMBOL, since: "2026-06-01" }]);
+  it("has only the benchmark, from the deposit, before the first fill", async () => {
+    expect(await bookSymbols(db)).toEqual([
+      { symbol: BENCHMARK_SYMBOL, since: "2026-06-01" },
+    ]);
   });
 
-  it("has every stock held or sold out, both sides of a spin-off and the stocks of proposed and open orders", async () => {
+  it("has nothing before the first deposit", async () => {
+    const empty = await createTestDb();
+    try {
+      expect(await bookSymbols(empty)).toEqual([]);
+    } finally {
+      await empty.close();
+    }
+  });
+
+  it("has every stock held or sold out and both sides of a spin-off, and no stock that only has orders", async () => {
     const meeting = await seed.meeting(db, "2026-06-01");
     const order = (symbol: string, status: "open" | "proposed" | "expired") =>
       seed.order(db, {
@@ -87,15 +94,11 @@ describe("bookSymbols", () => {
       status: "open",
     });
 
-    expect(
-      await bookSymbols(db, { firstMeeting: FRIDAY_BEFORE, now: THURSDAY }),
-    ).toEqual([
+    expect(await bookSymbols(db)).toEqual([
       { symbol: BENCHMARK_SYMBOL, since: "2026-06-01" },
       { symbol: "AAPL", since: "2026-06-02" },
       { symbol: "HON", since: "2026-06-05" },
-      { symbol: "JPM", since: "2026-06-03" },
       { symbol: "MSFT", since: "2026-06-04" },
-      { symbol: "NVDA", since: "2026-06-03" },
       { symbol: "SOLS", since: "2026-06-22" },
     ]);
   });

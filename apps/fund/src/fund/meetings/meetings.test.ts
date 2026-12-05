@@ -65,6 +65,8 @@ const start = (on: string, { at = "08:00" }: { at?: string } = {}) => {
   });
 };
 
+const desk = () => loadDesk(db, { provider: fakeMarketProvider() });
+
 const stored = async (id: string) =>
   (await db.select().from(orders).where(eq(orders.id, id)))[0];
 
@@ -201,9 +203,9 @@ describe("openMeeting", () => {
     // The Desk takes the session carried on today as today's work.
     await approve(meeting.id, proposed.id);
     await closeMeeting(db, meeting.id, { minutes: null });
-    const desk = await loadDesk(db);
-    expect(desk.latestMeeting?.workedToday).toBe(true);
-    expect(desk.open.map((ticket) => ticket.id)).toEqual([proposed.id]);
+    const today = await desk();
+    expect(today.latestMeeting?.workedToday).toBe(true);
+    expect(today.open.map((ticket) => ticket.id)).toEqual([proposed.id]);
   });
 
   it("lets a start of the daily job begin one session a day: a new one after a cut-off session, which ends as it stands, and none once a session began after its time", async () => {
@@ -240,7 +242,9 @@ describe("openMeeting", () => {
     expect(next.meeting.id).not.toBe(first.meeting.id);
     expect((await meetingNow(first.meeting.id)).status).toBe("closed");
     expect((await stored(approved.id)).status).toBe("open");
-    const ended = await loadMeeting(db, first.meeting.id);
+    const ended = await loadMeeting(db, first.meeting.id, {
+      provider: fakeMarketProvider(),
+    });
     expect(ended?.pmCouldNotWork).toBe(true);
     expect(ended?.record.at(-1)?.kind).toBe("closed");
 
@@ -278,7 +282,7 @@ describe("openMeeting", () => {
     expect(
       (await getTradeLog(db)).filter((line) => line.kind === "expired"),
     ).toMatchObject([{ orderId: saturdayOnly.id, date: "2026-06-06" }]);
-    expect((await loadDesk(db)).open.map((ticket) => ticket.id)).toEqual([
+    expect((await desk()).open.map((ticket) => ticket.id)).toEqual([
       intoTheWeek.id,
     ]);
 
@@ -304,10 +308,10 @@ describe("openMeeting", () => {
 
     const second = (await start("2026-06-02")).meeting;
     expect(second.id).not.toBe(first.id);
-    expect((await loadDesk(db)).cancelled.map((o) => o.id)).toEqual([order.id]);
+    expect((await desk()).cancelled.map((o) => o.id)).toEqual([order.id]);
 
     setNewYorkClock("2026-06-06");
-    expect((await loadDesk(db)).cancelled).toEqual([]);
+    expect((await desk()).cancelled).toEqual([]);
   });
 
   it("keeps an unsigned proposal waiting in later sessions, where the risk officer signs it or the PM withdraws it, until its last day passes", async () => {
@@ -478,7 +482,7 @@ describe("a fund that worked under the rule of one meeting a day", () => {
       ]);
       expect(
         (await db.select().from(instruments)).map((row) => row.symbol).sort(),
-      ).toEqual(["AAPL", BENCHMARK_SYMBOL, "GBPUSD=X", "WBA"].sort());
+      ).toEqual(["AAPL", BENCHMARK_SYMBOL].sort());
 
       expect(
         (await teamReminders(db, { today: "2026-06-04", due: true })).map(
@@ -507,7 +511,7 @@ describe("a fund that worked under the rule of one meeting a day", () => {
         resumed: false,
         meeting: { date: "2026-06-04", key: "2026-06-04" },
       });
-      expect((await loadDesk(db)).latestMeeting?.id).toBe(opened.meeting.id);
+      expect((await desk()).latestMeeting?.id).toBe(opened.meeting.id);
     } finally {
       db = kept;
       await old.close();

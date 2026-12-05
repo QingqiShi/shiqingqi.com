@@ -1,10 +1,7 @@
 import type { FundDb } from "#src/db/types.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
-import { priceWindowStart } from "../ledger/price-window-start.ts";
-import { bookSymbols } from "./book-symbols.ts";
+import { storedPriceStarts } from "./book-symbols.ts";
 import type { DataFailure } from "./data-failure.ts";
 import { ensurePrices } from "./ensure-prices.ts";
-import { exchangeDate } from "./exchange-date.ts";
 import type { MarketProvider } from "./types.ts";
 import { upsertInstruments } from "./upsert-instruments.ts";
 
@@ -17,9 +14,11 @@ export interface RefreshSummary {
 
 /**
  * Fetches now the bars, dividends and splits of the sessions since the
- * last fetch, each row stored once and never changed. With no `symbols`,
- * the stocks are the ones the book reads (`bookSymbols`); else `symbols`.
- * One symbol that fails does not stop the others.
+ * last fetch of what the book reads (`bookSymbols`), or of those of
+ * `symbols` that the book reads, each row stored once and never changed.
+ * Nothing of another symbol is stored, so there is nothing of it to
+ * refresh: a read fetches it from the source each time. One symbol that
+ * fails does not stop the others.
  */
 export async function refreshMarketData(
   db: FundDb,
@@ -34,21 +33,14 @@ export async function refreshMarketData(
   },
 ): Promise<RefreshSummary> {
   await upsertInstruments(db);
-  const firstMeeting = exchangeDate(now, MARKET_TIME_ZONE);
-  const bookStart = new Map(
-    (await bookSymbols(db, { firstMeeting, now })).map(({ symbol, since }) => [
-      symbol,
-      priceWindowStart(since),
-    ]),
-  );
+  const starts = await storedPriceStarts(db);
   const { added, failures } = await ensurePrices(db, {
     provider,
     now,
     force: true,
-    wants: (symbols ?? [...bookStart.keys()]).map((symbol) => ({
-      symbol,
-      from: bookStart.get(symbol),
-    })),
+    wants: [...starts]
+      .filter(([symbol]) => symbols === undefined || symbols.includes(symbol))
+      .map(([symbol, from]) => ({ symbol, from })),
   });
   return {
     barsAdded: added.bars,

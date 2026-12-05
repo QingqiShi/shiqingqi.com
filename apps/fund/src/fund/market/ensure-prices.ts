@@ -5,8 +5,11 @@ import { addDays } from "../ledger/add-days.ts";
 import { PlatformError } from "../platform-error.ts";
 import { addInstruments } from "./add-instruments.ts";
 import { dataFailure, type DataFailure } from "./data-failure.ts";
-import { defaultReadStart } from "./default-read-start.ts";
-import { fetchPrices, type PricesAdded } from "./fetch-prices.ts";
+import {
+  fetchPrices,
+  type FetchStart,
+  type PricesAdded,
+} from "./fetch-prices.ts";
 import { lastEndedSession } from "./last-ended-session.ts";
 import { mapLimited } from "./map-limited.ts";
 import type { MarketProvider } from "./types.ts";
@@ -15,14 +18,10 @@ const CONCURRENCY = 4;
 /** Fetched again before the last stored bar, for a dividend or a split the source adds late. */
 const OVERLAP_DAYS = 7;
 
-/**
- * The prices a reader needs: every date from `from`, up to the day before
- * `before` or the last ended session. With no `from`, what is covered, or a
- * year for a symbol never fetched.
- */
-export interface PriceWant {
+/** Prices to store: every date from `from`, up to the day before `before` or the last ended session. */
+export interface StoreWant {
   symbol: string;
-  from?: string;
+  from: string;
   before?: string;
 }
 
@@ -39,20 +38,21 @@ export interface EnsuredPrices {
   failures: DataFailure[];
 }
 
-function merge(wants: readonly PriceWant[]): PriceWant[] {
-  const bySymbol = new Map<string, PriceWant>();
+/** What is stored of each symbol: the dates the source was asked for, and the date of its last bar. */
+interface StoredState {
+  coverage: Map<string, Coverage>;
+  lastBars: Map<string, string | undefined>;
+}
+
+function merge(wants: readonly StoreWant[]): StoreWant[] {
+  const bySymbol = new Map<string, StoreWant>();
   for (const want of wants) {
     const seen = bySymbol.get(want.symbol);
     if (!seen) {
       bySymbol.set(want.symbol, { ...want });
       continue;
     }
-    if (
-      want.from !== undefined &&
-      (seen.from === undefined || want.from < seen.from)
-    ) {
-      seen.from = want.from;
-    }
+    if (want.from < seen.from) seen.from = want.from;
     seen.before =
       seen.before === undefined || want.before === undefined
         ? undefined
@@ -63,7 +63,7 @@ function merge(wants: readonly PriceWant[]): PriceWant[] {
   return [...bySymbol.values()];
 }
 
-async function loadCoverage(
+export async function loadCoverage(
   db: FundDb,
   symbols: readonly string[],
 ): Promise<Map<string, Coverage>> {
@@ -77,15 +77,76 @@ async function loadCoverage(
   );
 }
 
+async function loadStoredState(
+  db: FundDb,
+  symbols: readonly string[],
+): Promise<StoredState> {
+  if (symbols.length === 0) return { coverage: new Map(), lastBars: new Map() };
+  const lastBars = new Map(
+    (
+      await db
+        .select({ symbol: dailyBars.symbol, date: max(dailyBars.date) })
+        .from(dailyBars)
+        .where(inArray(dailyBars.symbol, symbols))
+        .groupBy(dailyBars.symbol)
+    ).map((row) => [row.symbol, row.date ?? undefined]),
+  );
+  return { coverage: await loadCoverage(db, symbols), lastBars };
+}
+
+/** The last date a want needs: the day before `before`, or the last ended session when that is earlier. */
+export function wantThrough(before: string | undefined, now: Date): string {
+  const ended = lastEndedSession(now);
+  if (before === undefined) return ended;
+  const dayBefore = addDays(before, -1);
+  return dayBefore < ended ? dayBefore : ended;
+}
+
 /**
- * Makes sure that the stored prices of each symbol cover what the reader
- * wants, and fetches what they do not: an earlier range back to `from`, or
- * the sessions since the coverage ends. The coverage, not the last bar,
- * decides, so a holiday or a company listed after `from` does not fetch
- * again. `force` fetches the recent sessions even when the coverage is
- * current. A symbol with no instrument gets one first (`addInstruments`).
- * A symbol that fails does not stop the others: it is in `failures`.
- * Never call it inside a transaction.
+ * Where to fetch so that the stored prices of the symbol cover `from`
+ * through `through`, or undefined when they do or `from` has not had a
+ * session that ended yet: an earlier range back to `from`, or the sessions
+ * since the coverage ends, and never a row before `from`. The coverage, not the
+ * last bar, decides, so a holiday or a company listed after `from` does not
+ * fetch again. Every fetch runs up to now, so the coverage stays one range;
+ * a coverage that ends before `from` is replaced, so that the dates between,
+ * which nothing reads, are not fetched. `force` fetches the recent sessions
+ * even when the coverage is current.
+ */
+function fetchStart(
+  { from, through }: { from: string; through: string },
+  state: StoredState,
+  symbol: string,
+  force = false,
+): FetchStart | undefined {
+  if (from > through) return undefined;
+  const covered = state.coverage.get(symbol);
+  if (!covered || from < covered.fetchedFrom) {
+    return { from, replacesCoverage: false };
+  }
+  if (covered.fetchedThrough < from) {
+    return { from, replacesCoverage: true };
+  }
+  if (force || covered.fetchedThrough < through) {
+    return {
+      from: addDays(
+        state.lastBars.get(symbol) ?? covered.fetchedThrough,
+        -OVERLAP_DAYS,
+      ),
+      replacesCoverage: false,
+      keepFrom: from,
+    };
+  }
+  return undefined;
+}
+
+/**
+ * Makes sure that the stored prices of each symbol cover what is wanted,
+ * and fetches and stores what they do not (`fetchStart`). Only for prices
+ * that the site or the book needs: a read of anything else goes through
+ * `pricesForRead`, which stores nothing of it. A symbol with no instrument
+ * gets one first (`addInstruments`). A symbol that fails does not stop the
+ * others: it is in `failures`. Never call it inside a transaction.
  */
 export async function ensurePrices(
   db: FundDb,
@@ -97,7 +158,7 @@ export async function ensurePrices(
   }: {
     provider: MarketProvider;
     now: Date;
-    wants: readonly PriceWant[];
+    wants: readonly StoreWant[];
     force?: boolean;
   },
 ): Promise<EnsuredPrices> {
@@ -119,51 +180,24 @@ export async function ensurePrices(
   const lookups = await addInstruments(db, provider, {
     symbols: symbols.filter((symbol) => !known.has(symbol)),
   });
-  if (lookups.unknown.length > 0) {
-    const unknown = lookups.unknown;
-    throw new PlatformError(
-      404,
-      "unknown_symbol",
-      `The market data source knows no ${unknown.length === 1 ? "symbol" : "symbols"} ${unknown.join(", ")}, so no data of ${unknown.length === 1 ? "it" : "them"} is fetched. Use the Yahoo form of a symbol, such as BRK-B.`,
-    );
-  }
+  if (lookups.unknown.length > 0) throw unknownSymbols(lookups.unknown);
   failures.push(...lookups.failures);
   const notAdded = new Set(lookups.failures.map((failure) => failure.symbol));
-  const coverage = await loadCoverage(db, symbols);
-  const lastBars = new Map(
-    (
-      await db
-        .select({ symbol: dailyBars.symbol, date: max(dailyBars.date) })
-        .from(dailyBars)
-        .where(inArray(dailyBars.symbol, symbols))
-        .groupBy(dailyBars.symbol)
-    ).map((row) => [row.symbol, row.date ?? undefined]),
-  );
-  const ended = lastEndedSession(now);
+  const state = await loadStoredState(db, symbols);
 
   await mapLimited(merged, CONCURRENCY, async (want) => {
     if (notAdded.has(want.symbol)) return;
-    const dayBefore =
-      want.before === undefined ? ended : addDays(want.before, -1);
-    const target = dayBefore < ended ? dayBefore : ended;
-    const covered = coverage.get(want.symbol);
-    const wanted =
-      want.from ?? covered?.fetchedFrom ?? defaultReadStart(addDays(target, 1));
-    const from = wanted < target ? wanted : target;
-    let fetchFrom: string | undefined;
-    if (!covered || from < covered.fetchedFrom) {
-      fetchFrom = from;
-    } else if (force || covered.fetchedThrough < target) {
-      fetchFrom = addDays(
-        lastBars.get(want.symbol) ?? covered.fetchedThrough,
-        -OVERLAP_DAYS,
-      );
-    }
-    if (fetchFrom === undefined) return;
+    const start = fetchStart(
+      { from: want.from, through: wantThrough(want.before, now) },
+      state,
+      want.symbol,
+      force,
+    );
+    if (start === undefined) return;
     try {
       const counts = await fetchPrices(db, provider, {
         symbol: want.symbol,
-        from: fetchFrom,
+        start,
         now,
       });
       added.bars += counts.bars;
@@ -176,4 +210,12 @@ export async function ensurePrices(
 
   failures.sort((a, b) => a.symbol.localeCompare(b.symbol));
   return { added, coverage: await loadCoverage(db, symbols), failures };
+}
+
+export function unknownSymbols(unknown: readonly string[]): PlatformError {
+  return new PlatformError(
+    404,
+    "unknown_symbol",
+    `The market data source knows no ${unknown.length === 1 ? "symbol" : "symbols"} ${unknown.join(", ")}, so no data of ${unknown.length === 1 ? "it" : "them"} is fetched. Use the Yahoo form of a symbol, such as BRK-B.`,
+  );
 }

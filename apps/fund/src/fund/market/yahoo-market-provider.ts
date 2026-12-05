@@ -9,6 +9,8 @@ import type {
 import { withRetries } from "./with-retries.ts";
 
 const PROFILE_MODULES = ["assetProfile"] as const;
+/** Yahoo's answer for a symbol it does not know, which asking again does not change. */
+const NO_DATA = /No data found/;
 
 const quoteNameSchema = z.object({
   longName: z.string().nullish(),
@@ -27,13 +29,15 @@ export function yahooMarketProvider(
     source: "yahoo",
 
     async priceHistory(symbol, { from, to }): Promise<PriceHistory> {
-      const chart = await withRetries(() =>
-        yf.chart(symbol, {
-          period1: from,
-          period2: to,
-          interval: "1d",
-          events: "div|split",
-        }),
+      const chart = await withRetries(
+        () =>
+          yf.chart(symbol, {
+            period1: from,
+            period2: to,
+            interval: "1d",
+            events: "div|split",
+          }),
+        (error) => !NO_DATA.test(String(error)),
       );
       const { meta } = chart;
       return {

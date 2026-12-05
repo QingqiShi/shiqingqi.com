@@ -2,12 +2,15 @@ import path from "node:path";
 import { readCliOptions } from "@tuja/dev-tools/read-cli-options";
 import { readNextDevEnv } from "@tuja/dev-tools/read-next-dev-env";
 import { z } from "zod";
+import { LOCAL_DB_DIR } from "#src/db/dev/local-db-dir.ts";
 import { localRunnerSecret } from "#src/db/dev/local-runner-secret.ts";
 import { openLocalDb, worktreePort } from "#src/db/dev/open-local-db.ts";
 import { RISK_POLICY_PATH, THESIS_PATH } from "../files/check-file-path.ts";
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { addDays } from "../ledger/add-days.ts";
+import { benchmarkQuote } from "../market/benchmark-quote.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
+import { marketProviderFor } from "../market/market-provider-for.ts";
 import { RUNNER_HEADERS } from "../runner/runner-headers.ts";
 import { MAX_ANALYSTS } from "../runner/runner-tool-inputs.ts";
 import {
@@ -169,6 +172,10 @@ async function main() {
       const { deposit, put } = await putStartingDeposit(local.db, {
         date,
         ...MADE_UP_DEPOSIT,
+        benchmark: await benchmarkQuote(marketProviderFor(LOCAL_DB_DIR), {
+          date,
+          now: new Date(),
+        }),
       });
       console.log(
         `${put ? "put" : "kept"}     the starting deposit, USD ${String(deposit.amountUsd)} on ${deposit.date}`,
@@ -334,7 +341,7 @@ async function main() {
     );
   const close = bars.bars[symbol].at(-1)?.close;
   if (close === undefined) {
-    console.log(`FAILED   get_bars: no close of ${symbol} is stored.`);
+    console.log(`FAILED   get_bars: no close of ${symbol} came back.`);
     process.exitCode = 1;
     return;
   }

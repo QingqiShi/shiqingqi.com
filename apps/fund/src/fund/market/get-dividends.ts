@@ -12,6 +12,12 @@ import type { Dividend, Split } from "../types.ts";
 import { exchangeDate } from "./exchange-date.ts";
 import { getRawSplits } from "./get-splits.ts";
 import { splitFactor } from "./split-factor.ts";
+import {
+  NOTHING_UNSTORED,
+  unstoredRows,
+  withUnstored,
+  type UnstoredPrices,
+} from "./unstored-rows.ts";
 
 export interface MarketDividend extends Dividend {
   /** Null for a dividend that only a correction adds. */
@@ -37,13 +43,14 @@ export function dividendAsTraded(
 
 /**
  * The dividends of `symbols` with an ex-date from `from` to the day before
- * `before`, oldest first: as paid per share on the ex-date, with corrections
- * applied.
+ * `before`, oldest first: the stored ones and those of `unstored`, as paid
+ * per share on the ex-date, with corrections applied.
  */
 export async function getDividends(
   db: FundDb,
   symbols: readonly string[],
   { from, before }: { from?: string; before: string },
+  unstored: UnstoredPrices = NOTHING_UNSTORED,
 ): Promise<MarketDividend[]> {
   if (symbols.length === 0) return [];
   const conditions: SQL[] = [
@@ -51,12 +58,19 @@ export async function getDividends(
     lt(dividends.exDate, before),
   ];
   if (from !== undefined) conditions.push(gte(dividends.exDate, from));
-  const rows = await db
-    .select()
-    .from(dividends)
-    .where(and(...conditions))
-    .orderBy(asc(dividends.exDate), asc(dividends.symbol));
-  const rawSplits = await getRawSplits(db, symbols);
+  const rows = withUnstored(
+    await db
+      .select()
+      .from(dividends)
+      .where(and(...conditions))
+      .orderBy(asc(dividends.exDate), asc(dividends.symbol)),
+    unstoredRows(unstored, symbols, (fetched) => fetched.dividends).filter(
+      (row) =>
+        row.exDate < before && (from === undefined || row.exDate >= from),
+    ),
+    (row) => row.exDate,
+  );
+  const rawSplits = await getRawSplits(db, symbols, {}, unstored);
   const corrections = await loadActiveCorrections(db, "dividend", symbols, {
     from,
     before,

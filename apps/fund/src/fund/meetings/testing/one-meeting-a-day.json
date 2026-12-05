@@ -37,6 +37,18 @@
     ],
     "daily_bars": [
       {
+        "symbol": "^GSPC",
+        "date": "2026-05-29",
+        "open": 5000,
+        "high": 5000,
+        "low": 5000,
+        "close": 5000,
+        "adj_close": 5000,
+        "volume": 1000000,
+        "source": "test",
+        "fetched_at": "2026-12-31T23:00:00+00:00"
+      },
+      {
         "symbol": "GBPUSD=X",
         "date": "2026-05-29",
         "open": 1.25,

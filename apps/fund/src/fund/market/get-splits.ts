@@ -8,6 +8,12 @@ import {
 } from "../corrections/load-active-corrections.ts";
 import { splits } from "../fund-schema.ts";
 import type { Split } from "../types.ts";
+import {
+  NOTHING_UNSTORED,
+  unstoredRows,
+  withUnstored,
+  type UnstoredPrices,
+} from "./unstored-rows.ts";
 
 export interface MarketSplit extends Split {
   /** Null for a split that only a correction adds. */
@@ -16,20 +22,40 @@ export interface MarketSplit extends Split {
   corrections: FieldCorrection[];
 }
 
+function oldestFirst<T extends { symbol: string; date: string }>(
+  rows: T[],
+): T[] {
+  return rows.sort(
+    (a, b) => a.date.localeCompare(b.date) || a.symbol.localeCompare(b.symbol),
+  );
+}
+
+function unstoredSplits(
+  unstored: UnstoredPrices,
+  symbols: readonly string[],
+  before: string | undefined,
+) {
+  return unstoredRows(unstored, symbols, (fetched) => fetched.splits).filter(
+    (split) => before === undefined || split.date < before,
+  );
+}
+
 /**
- * The splits as the source gave them, oldest first. The source restated
- * stored prices with these, so a correction never changes them. The book
- * never reads them: it has only the splits the owner confirmed.
+ * The splits as the source gave them, oldest first: the stored ones and
+ * those of `unstored`. The source restated stored prices with these, so a
+ * correction never changes them. The book never reads them: it has only
+ * the splits the owner confirmed.
  */
 export async function getRawSplits(
   db: FundDb,
   symbols: readonly string[],
   { before }: { before?: string } = {},
+  unstored: UnstoredPrices = NOTHING_UNSTORED,
 ): Promise<(Split & { fetchedAt: Date })[]> {
   if (symbols.length === 0) return [];
   const conditions: SQL[] = [inArray(splits.symbol, symbols)];
   if (before !== undefined) conditions.push(lt(splits.date, before));
-  return db
+  const stored = await db
     .select({
       symbol: splits.symbol,
       date: splits.date,
@@ -40,25 +66,45 @@ export async function getRawSplits(
     .from(splits)
     .where(and(...conditions))
     .orderBy(asc(splits.date), asc(splits.symbol));
+  return oldestFirst(
+    withUnstored(
+      stored,
+      unstoredSplits(unstored, symbols, before).map(
+        ({ symbol, date, numerator, denominator, fetchedAt }) => ({
+          symbol,
+          date,
+          numerator,
+          denominator,
+          fetchedAt,
+        }),
+      ),
+      (row) => row.date,
+    ),
+  );
 }
 
 /**
  * The splits of `symbols` before `before`, oldest first, with corrections
- * applied. A split that the source lacks shows once a correction gives both
+ * applied: the stored ones and those of `unstored`. A split that the source lacks shows once a correction gives both
  * its numerator and its denominator.
  */
 export async function getSplits(
   db: FundDb,
   symbols: readonly string[],
   { before }: { before?: string } = {},
+  unstored: UnstoredPrices = NOTHING_UNSTORED,
 ): Promise<MarketSplit[]> {
   if (symbols.length === 0) return [];
   const conditions: SQL[] = [inArray(splits.symbol, symbols)];
   if (before !== undefined) conditions.push(lt(splits.date, before));
-  const rows = await db
-    .select()
-    .from(splits)
-    .where(and(...conditions));
+  const rows = withUnstored(
+    await db
+      .select()
+      .from(splits)
+      .where(and(...conditions)),
+    unstoredSplits(unstored, symbols, before),
+    (row) => row.date,
+  );
   const corrections = await loadActiveCorrections(db, "split", symbols, {
     before,
   });

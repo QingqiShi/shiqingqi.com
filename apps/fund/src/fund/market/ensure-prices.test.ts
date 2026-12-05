@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createTestDb } from "#src/db/testing/create-test-db.ts";
+import { marketCoverage } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { seed } from "../testing/seed.ts";
 import { addSessions } from "./add-sessions.ts";
-import { ensurePrices, type PriceWant } from "./ensure-prices.ts";
-import { getBars } from "./get-bars.ts";
+import { ensurePrices, type StoreWant } from "./ensure-prices.ts";
+import { getCloses } from "./get-closes.ts";
 
 const SPLIT = { date: "2026-11-20", numerator: 8, denominator: 1 };
 /** Thursday evening in New York, before the split. */
@@ -21,9 +22,9 @@ for (let date = FIRST; date <= "2026-11-24"; date = addSessions(date, 1)) {
   CLOSES.push([date, (date < SPLIT.date ? 800 : 100) + CLOSES.length / 4]);
 }
 
-type Step = { now: Date; want: Omit<PriceWant, "symbol"> };
+type Step = { now: Date; want: Omit<StoreWant, "symbol"> };
 
-/** The bars of SNDK as `getBars` gives them after the fetches of `steps`, in order. */
+/** The closes of SNDK as `getCloses` gives them after the fetches of `steps`, in order. */
 async function barsAfter(steps: Step[]) {
   const db = await createTestDb();
   try {
@@ -40,17 +41,13 @@ async function barsAfter(steps: Step[]) {
       });
       expect(failures).toEqual([]);
     }
-    const bars = await getBars(db, ["SNDK"], {
+    const closes = await getCloses(db, ["SNDK"], {
       from: FIRST,
       before: addDays("2026-11-24", 1),
     });
-    return (bars.get("SNDK") ?? []).map((bar) => ({
-      date: bar.date,
-      open: Number(bar.open.toFixed(6)),
-      high: Number(bar.high.toFixed(6)),
-      low: Number(bar.low.toFixed(6)),
-      close: Number(bar.close.toFixed(6)),
-      volume: bar.volume,
+    return (closes.get("SNDK") ?? []).map((row) => ({
+      date: row.date,
+      close: Number(row.close.toFixed(6)),
     }));
   } finally {
     await db.close();
@@ -71,12 +68,40 @@ describe("ensurePrices", () => {
       { now: AFTER_SPLIT, want: { from: FIRST } },
     ]);
 
-    expect(atOnce.map((bar) => [bar.date, bar.close])).toEqual(
+    expect(atOnce.map((row) => [row.date, row.close])).toEqual(
       CLOSES.map(([date, close]) => [date, Number(close.toFixed(6))]),
     );
-    expect(atOnce.every((bar) => bar.volume === 800_000)).toBe(true);
     expect(recentThenOlder).toEqual(atOnce);
     expect(olderThenRecent).toEqual(atOnce);
     // Three databases in a row: on a busy machine this test took more than 30 s.
   }, 120_000);
+
+  it("does not fetch the dates between a coverage that ended long ago and what is wanted now", async () => {
+    const db = await createTestDb();
+    try {
+      await seed.instruments(db);
+      const provider = fakeMarketProvider({ closes: { SNDK: CLOSES } });
+      await ensurePrices(db, {
+        provider,
+        now: new Date("2026-06-19T22:00:00Z"),
+        wants: [{ symbol: "SNDK", from: "2026-06-05" }],
+      });
+      await ensurePrices(db, {
+        provider,
+        now: AFTER_SPLIT,
+        wants: [{ symbol: "SNDK", from: RECENT }],
+      });
+      expect(provider.calls.map((call) => call.from)).toEqual([
+        "2026-06-05",
+        RECENT,
+      ]);
+      const [coverage] = await db.select().from(marketCoverage);
+      expect(coverage).toMatchObject({
+        fetchedFrom: RECENT,
+        fetchedThrough: "2026-11-24",
+      });
+    } finally {
+      await db.close();
+    }
+  });
 });

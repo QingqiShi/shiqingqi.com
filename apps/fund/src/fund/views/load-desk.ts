@@ -18,6 +18,7 @@ import { instrumentOf } from "../ledger/instrument-of.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
 import type { WaitingDividend } from "../ledger/waiting-dividends.ts";
 import type { WaitingSplit } from "../ledger/waiting-splits.ts";
+import type { MarketProvider } from "../market/types.ts";
 import { latestStartFailure } from "../meetings/latest-start-failure.ts";
 import { pastLastDay, statusNowIn } from "../orders/status-now.ts";
 import { unsolvedAtEnd, type UnsolvedSeat } from "../record/unsolved-at-end.ts";
@@ -177,7 +178,10 @@ async function loadLatestMeeting(
 }
 
 /** What the Desk shows: the latest session, the orders to place and to record fills on, and what waits for the owner. */
-export async function loadDesk(db: FundDb): Promise<DeskView> {
+export async function loadDesk(
+  db: FundDb,
+  { provider }: { provider: MarketProvider },
+): Promise<DeskView> {
   const now = new Date();
   const today = marketToday(now);
   const [
@@ -244,7 +248,8 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
   const outlookOf = await loadOutlooks(
     db,
     state,
-    [...openOrders, ...waitingOrders].map((order) => order.symbol),
+    [...openOrders, ...waitingOrders],
+    { provider, now },
   );
   // Each order reads in the share units of now (`orderInUnitsNow`).
   const inUnits = (stored: Order): Order => {
@@ -337,7 +342,13 @@ export async function loadDesk(db: FundDb): Promise<DeskView> {
     cancelled,
     waiting: waitingOrders.map((stored) => {
       const order = meetingOrder(stored, extras, state.instruments);
-      return { ...order, outlook: outlookOf(order, order.quantity) };
+      return {
+        ...order,
+        outlook: outlookOf(
+          { ...order, createdAt: stored.createdAt },
+          order.quantity,
+        ),
+      };
     }),
     splits: state.waitingSplits.map((split) => ({
       ...split,
