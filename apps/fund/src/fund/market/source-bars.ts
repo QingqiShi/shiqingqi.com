@@ -6,12 +6,7 @@ import { getRawSplits } from "./get-splits.ts";
 import { splitFactor } from "./split-factor.ts";
 import { unstoredRows, type UnstoredPrices } from "./unstored-rows.ts";
 
-export interface MarketBar extends Bar {
-  source: string;
-  fetchedAt: Date;
-}
-
-export type MarketBarsBySymbol = ReadonlyMap<string, readonly MarketBar[]>;
+export type BarsBySymbol = ReadonlyMap<string, readonly Bar[]>;
 
 export interface BarRange {
   before: string;
@@ -81,29 +76,40 @@ export function lastSessions<T extends { date: string }>(
 }
 
 /**
+ * A price of the source to 4 decimals: the source gives single-precision
+ * floats, such as 92.0199966430664 for 92.02.
+ */
+function quoted(price: number): number {
+  return Math.round(price * 10_000) / 10_000;
+}
+
+/**
  * For a seat: the whole bars of each symbol before the date `before`,
  * oldest first, the last `sessions` of them or all from `from`, from what
  * was just fetched from the source and nothing stored (the database keeps
- * only the closes that value the fund). Prices are as traded on each date.
- * A symbol with no bars maps to an empty list.
+ * only the closes that value the fund). Prices are as traded on each date,
+ * to 4 decimals. A symbol with no bars maps to an empty list.
  */
 export async function sourceBars(
   db: FundDb,
   symbols: readonly string[],
   range: BarRange,
   fetched: UnstoredPrices,
-): Promise<MarketBarsBySymbol> {
-  const bySymbol = new Map<string, MarketBar[]>(
+): Promise<BarsBySymbol> {
+  const bySymbol = new Map<string, Bar[]>(
     symbols.map((symbol) => [symbol, []]),
   );
   if (symbols.length === 0) return bySymbol;
-  for (const { symbol, ...bar } of await tradedRows(
-    db,
-    symbols,
-    range,
-    fetched,
-  )) {
-    bySymbol.get(symbol)?.push(bar);
+  for (const row of await tradedRows(db, symbols, range, fetched)) {
+    bySymbol.get(row.symbol)?.push({
+      date: row.date,
+      open: quoted(row.open),
+      high: quoted(row.high),
+      low: quoted(row.low),
+      close: quoted(row.close),
+      adjClose: quoted(row.adjClose),
+      volume: row.volume,
+    });
   }
   return lastSessions(bySymbol, range.sessions);
 }

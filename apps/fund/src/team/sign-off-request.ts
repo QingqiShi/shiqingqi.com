@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fencedText } from "./plain-text.ts";
 import type { PlatformClient } from "./platform-client.ts";
 
 const waitingSchema = z.object({
@@ -7,22 +8,18 @@ const waitingSchema = z.object({
   ),
 });
 
-function json(value: unknown): string {
-  return JSON.stringify(value, null, 1);
-}
-
 /** The risk officer's sign-off request, with the orders that wait for it and that it was not shown, of this session or an earlier one. */
 export function signOffRequest(waiting: unknown): string {
   return `Risk sign-off. The orders below, proposed by the portfolio manager, wait for your decision; please approve or veto each one. An order goes live the moment you approve it.
 
-${json(waiting)}`;
+${fencedText(waiting)}`;
 }
 
 /** The orders that the risk officer has decided on and the portfolio manager was not shown. */
 export function signOffResult(decided: unknown): string {
   return `The risk officer has decided on the orders below:
 
-${json(decided)}`;
+${fencedText(decided)}`;
 }
 
 /** The orders that the risk officer has decided on. */

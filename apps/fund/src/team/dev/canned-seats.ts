@@ -33,6 +33,7 @@ import {
 } from "./canned-team.ts";
 import { CannedStop, cannedWaits } from "./canned-waits.ts";
 import type { Received } from "./check-record.ts";
+import { namesOrderOf } from "./checks.ts";
 import { signAllOrders } from "./sign-all-orders.ts";
 
 /** The three sessions that end on `lastDate`. */
@@ -367,7 +368,7 @@ export function cannedSeats({
     // Day 3, the second run: the resume, two meetings and the sign-offs.
     if (id === risk.id) {
       if (seen(turn, SIGN_OFF)) {
-        const msft = seen(turn, '"MSFT"');
+        const msft = namesOrderOf(turn.prompt, "MSFT");
         if (msft) {
           await until(() => wrote("note-pm-11"), "the chair's turn ends");
         }

@@ -94,10 +94,10 @@ describe("the answer of a tool", () => {
     team.begin(pm.id, "[opening]");
     await team.settle();
     expect(answers).toEqual([
-      '{"orders":[]}',
-      '{"orders":[]}',
+      "orders: (none)",
+      "orders: (none)",
       "Raised.",
-      '{"orders":[]}',
+      "orders: (none)",
     ]);
     const techPrompts = promptsOf(tech.id);
     expect(techPrompts[1]).toContain("[go-2]");

@@ -6,6 +6,7 @@ import {
   lullLine,
   NO_PRIVATE_MESSAGES,
 } from "../meeting-rules.ts";
+import type { PlatformClient } from "../platform-client.ts";
 import type { Roster } from "../roster.ts";
 import {
   playbookLine,
@@ -24,7 +25,9 @@ import type {
 const firstParagraph = (text: string) => text.split("\n\n")[0];
 const SIGN_OFF = firstParagraph(signOffRequest([]));
 const SIGN_OFF_RESULT = firstParagraph(signOffResult([]));
-const waitingSchema = z.array(z.object({ id: z.string(), symbol: z.string() }));
+const ordersSchema = z.object({
+  orders: z.array(z.object({ id: z.string(), symbol: z.string() }).loose()),
+});
 
 const EVERYONE_HEARD = lullLine([]);
 
@@ -75,10 +78,16 @@ function triggersIn(
   return found;
 }
 
-/** The orders of a sign-off request in `text`. */
-function waitingIn(text: string): z.infer<typeof waitingSchema> {
-  const after = text.slice(text.indexOf(SIGN_OFF) + SIGN_OFF.length).trim();
-  return waitingSchema.parse(JSON.parse(after.split("\n\n")[0]));
+/** The orders of a sign-off request in `text`: the orders whose id it names. */
+async function waitingIn(
+  platform: PlatformClient,
+  seatId: string,
+  text: string,
+): Promise<{ id: string; symbol: string }[]> {
+  const { orders } = ordersSchema.parse(
+    await platform.must("get_orders", {}, seatId),
+  );
+  return orders.filter((order) => text.includes(order.id));
 }
 
 /**
@@ -97,6 +106,7 @@ function waitingIn(text: string): z.infer<typeof waitingSchema> {
  */
 export class ScriptedSessions implements SeatSessions {
   readonly #folders: TeamFolders;
+  readonly #platform: PlatformClient;
   readonly #roster: Roster;
   #meeting: ScenarioMeeting | undefined;
   #turns: ScenarioTurn[] = [];
@@ -115,8 +125,9 @@ export class ScriptedSessions implements SeatSessions {
   /** The PM spoke, and goes on when everyone has heard. */
   #spoke = false;
 
-  constructor(folders: TeamFolders, roster: Roster) {
+  constructor(folders: TeamFolders, roster: Roster, platform: PlatformClient) {
     this.#folders = folders;
+    this.#platform = platform;
     this.#roster = roster;
   }
 
@@ -293,7 +304,7 @@ export class ScriptedSessions implements SeatSessions {
    * decided on. True when that covers every order of the request.
    */
   async #signLater(call: SessionCall, { text }: Trigger): Promise<boolean> {
-    const waiting = waitingIn(text);
+    const waiting = await waitingIn(this.#platform, call.seat.id, text);
     let covered = 0;
     for (const order of waiting) {
       const later = this.#laterSignOffs.find(
@@ -339,9 +350,9 @@ export class ScriptedSessions implements SeatSessions {
       await callNamed("propose_order", action.propose);
     } else if ("signOff" in action) {
       const { symbol, verdict, note } = action.signOff;
-      const order = waitingIn(trigger.text).find(
-        (candidate) => candidate.symbol === symbol,
-      );
+      const order = (
+        await waitingIn(this.#platform, call.seat.id, trigger.text)
+      ).find((candidate) => candidate.symbol === symbol);
       if (order === undefined) {
         this.#laterSignOffs.push(action.signOff);
         return "done";

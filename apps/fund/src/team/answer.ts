@@ -1,3 +1,5 @@
+import { plainText } from "./plain-text.ts";
+
 /**
  * The longest tool answer a seat gets, in UTF-8 bytes; a longer one is cut
  * with a note. The agent process does not give a seat an answer of more
@@ -24,8 +26,8 @@ function cut(text: string): string {
   return `${shown}\n\n[The answer has ${String(total)} bytes; only the first ${String(MAX_ANSWER_BYTES)} are shown. Ask for less, or write the output to a file and read it in parts.]`;
 }
 
-/** A tool answer of `value`, as text, cut at `MAX_ANSWER_BYTES`. */
+/** A tool answer of `value`, as plain text (`plainText`), cut at `MAX_ANSWER_BYTES`. */
 export function answer(value: unknown, isError = false): ToolAnswer {
-  const text = cut(typeof value === "string" ? value : JSON.stringify(value));
+  const text = cut(plainText(value));
   return { content: [{ type: "text", text }], ...(isError ? { isError } : {}) };
 }
