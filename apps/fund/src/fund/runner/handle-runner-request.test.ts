@@ -1,9 +1,16 @@
+import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { POST } from "#src/app/api/runner/[tool]/route.ts";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
+import type { MarketProvider } from "../market/types.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
-import { FIRST_DAY, readyFund, ROSTER } from "../testing/ready-fund.ts";
+import {
+  FIRST_DAY,
+  FRIDAY_BEFORE,
+  readyFund,
+  ROSTER,
+} from "../testing/ready-fund.ts";
 import { inNewYork } from "../testing/set-new-york-clock.ts";
 import { handleRunnerRequest } from "./handle-runner-request.ts";
 import { RUNNER_HEADERS } from "./runner-headers.ts";
@@ -18,6 +25,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
   await db.close();
 });
 
@@ -29,11 +37,13 @@ function call(
     meeting,
     secret = SECRET,
     requestId,
+    provider = fakeMarketProvider(),
   }: {
     seat?: string;
     meeting?: string;
     secret?: string;
     requestId?: string;
+    provider?: MarketProvider;
   } = {},
 ) {
   const headers = new Headers({
@@ -53,7 +63,7 @@ function call(
     {
       secret: SECRET,
       db: () => db,
-      provider: () => fakeMarketProvider(),
+      provider: () => provider,
       language: "en",
       now: () => inNewYork(FIRST_DAY),
     },
@@ -205,34 +215,109 @@ describe("the runner interface", () => {
     );
   });
 
-  it("gives a resent call the first answer, also while the first send still runs, and proposes its order once", async () => {
+  async function openForOrders() {
     await readyFund(db);
     const opened = await call("open_meeting", { roster: ROSTER });
     const { meeting } = (await opened.json()) as { meeting: { id: string } };
     const requestId = crypto.randomUUID();
-    const send = () =>
+    const send = ({
+      quantity = 1,
+      provider,
+    }: { quantity?: number; provider?: MarketProvider } = {}) =>
       call(
         "propose_order",
         {
           symbol: "AAPL",
           side: "buy",
-          quantity: 1,
+          quantity,
           limitPrice: 190,
           validUntil: FIRST_DAY,
           unfilledPlan: "Wait.",
           rationale: "A start.",
         },
-        { meeting: meeting.id, requestId },
+        { meeting: meeting.id, requestId, provider },
       );
+    const countOrders = async () => {
+      const orders = await call("get_orders", {}, { meeting: meeting.id });
+      return ((await orders.json()) as { orders: unknown[] }).orders.length;
+    };
+    return { send, countOrders };
+  }
+
+  it("gives a resent call the first answer, also while the first send still runs, and proposes its order once", async () => {
+    const { send, countOrders } = await openForOrders();
     const sent = [...(await Promise.all([send(), send()])), await send()];
     const answers = await Promise.all(
       sent.map(async (response) => [response.status, await response.text()]),
     );
     expect(answers[0][0]).toBe(200);
     expect(answers.slice(1)).toEqual([answers[0], answers[0]]);
-    const orders = await call("get_orders", {}, { meeting: meeting.id });
-    expect(
-      ((await orders.json()) as { orders: unknown[] }).orders,
-    ).toHaveLength(1);
+    expect(await countOrders()).toBe(1);
+  });
+
+  // A regression test: the order was committed before its answer, so a
+  // resend after an answer that could not be kept proposed it again.
+  it("proposes a resent order once when the first send's answer could not be kept", async () => {
+    const { send, countOrders } = await openForOrders();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await db.execute(
+      sql.raw(`create function refuse_answer() returns trigger language plpgsql as $$
+        begin raise exception 'The answer cannot be kept.'; end $$`),
+    );
+    await db.execute(
+      sql.raw(`create trigger refuse_answer before update of status on runner_requests
+        for each row execute function refuse_answer()`),
+    );
+    await send();
+    await db.execute(sql.raw("drop trigger refuse_answer on runner_requests"));
+    await db.execute(
+      sql.raw(
+        "update runner_requests set claimed_at = now() - interval '3 minutes'",
+      ),
+    );
+
+    expect((await send()).status).toBe(200);
+    expect(await countOrders()).toBe(1);
+  });
+
+  it("proposes the order once when a resend takes over the claim of a send that still runs", async () => {
+    const { send, countOrders } = await openForOrders();
+    const market = fakeMarketProvider({
+      closes: { AAPL: [[FRIDAY_BEFORE, 200]] },
+    });
+    const fetching = Promise.withResolvers<undefined>();
+    const fetched = Promise.withResolvers<undefined>();
+    const first = send({
+      provider: {
+        ...market,
+        priceHistory: async (symbol, range) => {
+          fetching.resolve(undefined);
+          await fetched.promise;
+          return market.priceHistory(symbol, range);
+        },
+      },
+    });
+    await fetching.promise;
+    await db.execute(
+      sql.raw(
+        "update runner_requests set claimed_at = now() - interval '3 minutes'",
+      ),
+    );
+    const resent = await send();
+    fetched.resolve(undefined);
+
+    expect(resent.status).toBe(200);
+    expect(await (await first).text()).toBe(await resent.text());
+    expect(await countOrders()).toBe(1);
+  });
+
+  it("keeps a refusal and gives it to a resend", async () => {
+    const { send, countOrders } = await openForOrders();
+    const refused = await send({ quantity: 1000 });
+    const resent = await send({ quantity: 1000 });
+
+    expect(refused.status).toBe(409);
+    expect(await resent.text()).toBe(await refused.text());
+    expect(await countOrders()).toBe(0);
   });
 });

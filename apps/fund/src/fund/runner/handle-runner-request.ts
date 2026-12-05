@@ -1,4 +1,5 @@
 import { constantTimeEqual } from "@tuja/server-auth/constant-time-equal";
+import { runTransaction } from "@tuja/server-db/run-transaction";
 import { and, eq, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import type { FundDb } from "#src/db/types.ts";
@@ -13,7 +14,7 @@ import { PlatformError } from "../platform-error.ts";
 import { RUNNER_HEADERS } from "./runner-headers.ts";
 import type { RunnerToolName } from "./runner-tool-inputs.ts";
 import { RUNNER_TOOLS } from "./runner-tools.ts";
-import type { RunnerTool } from "./tool.ts";
+import type { RunnerTool, ToolChange } from "./tool.ts";
 
 export interface RunnerDeps {
   /** `FUND_RUNNER_SECRET`; without it the interface answers 503 and does nothing. */
@@ -123,12 +124,13 @@ async function loadMeeting(db: FundDb, header: string | null) {
   return meeting;
 }
 
-async function runTool(
+/** Reads the call and runs its fetch, then gives its change. */
+async function prepareCall(
   request: Request,
   name: string,
   runnerTool: RunnerTool,
   deps: RunnerDeps,
-): Promise<Answer> {
+): Promise<ToolChange> {
   const seatId = request.headers.get(RUNNER_HEADERS.seat)?.trim() ?? "";
   if (seatId === "") {
     throw new PlatformError(
@@ -161,7 +163,7 @@ async function runTool(
     );
   }
   const now = deps.now?.() ?? new Date();
-  const result = await run({
+  return run({
     db,
     seatId,
     seat: seat ?? null,
@@ -171,7 +173,14 @@ async function runTool(
     now,
     today: exchangeDate(now, MARKET_TIME_ZONE),
   });
-  return answer(result ?? {});
+}
+
+async function answerOf(work: () => Promise<unknown>): Promise<Answer> {
+  try {
+    return answer((await work()) ?? {});
+  } catch (error) {
+    return errorAnswer(error);
+  }
 }
 
 /** How long a resend waits for the answer of a send that still runs. */
@@ -184,34 +193,74 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Runs the call that holds the claim, then keeps its answer, or frees the claim after a server error. */
+function stillRunning(): Answer {
+  return refusal(
+    503,
+    "still_running",
+    "The same call is still running. Send it again in a moment, with the same request id.",
+  );
+}
+
+/** The answer of a server error, which rolls the change back and keeps no answer. */
+class UnkeptAnswer extends Error {
+  readonly answer: Answer;
+
+  constructor(answer: Answer) {
+    super("The runner call failed with a server error.");
+    this.answer = answer;
+  }
+}
+
+/**
+ * Runs the call that holds the claim. Its change and its answer are
+ * committed in one transaction, which holds the claim's row, so that a
+ * resend never finds the change without its answer and a send that took the
+ * claim over waits for it. A server error rolls the change back and frees
+ * the claim.
+ */
 async function runClaimed(
   db: FundDb,
   requestId: string,
-  run: () => Promise<Answer>,
+  prepare: () => Promise<ToolChange>,
 ): Promise<Answer> {
-  const free = () =>
-    db.delete(runnerRequests).where(eq(runnerRequests.id, requestId));
-  let result: Answer;
+  let change: ToolChange;
   try {
-    result = await run();
+    change = await prepare();
   } catch (error) {
-    await free();
-    throw error;
+    change = () => {
+      throw error;
+    };
   }
   try {
-    if (result.status < 500) {
-      await db
+    return await runTransaction(db, async (tx) => {
+      const claim = (
+        await tx
+          .select({ status: runnerRequests.status, body: runnerRequests.body })
+          .from(runnerRequests)
+          .where(eq(runnerRequests.id, requestId))
+          .for("update")
+      ).at(0);
+      if (claim === undefined) return stillRunning();
+      if (claim.status !== null && claim.body !== null) {
+        return { status: claim.status, body: claim.body };
+      }
+      const result = await answerOf(() => runTransaction(tx, change));
+      if (result.status >= 500) throw new UnkeptAnswer(result);
+      await tx
         .update(runnerRequests)
         .set({ status: result.status, body: result.body })
         .where(eq(runnerRequests.id, requestId));
-    } else {
-      await free();
-    }
+      return result;
+    });
   } catch (error) {
-    console.error("Could not keep the runner answer:", error);
+    await db
+      .delete(runnerRequests)
+      .where(
+        and(eq(runnerRequests.id, requestId), isNull(runnerRequests.status)),
+      );
+    if (error instanceof UnkeptAnswer) return error.answer;
+    throw error;
   }
-  return result;
 }
 
 /**
@@ -224,7 +273,7 @@ async function runOnce(
   db: FundDb,
   requestId: string,
   name: string,
-  run: () => Promise<Answer>,
+  prepare: () => Promise<ToolChange>,
 ): Promise<Answer> {
   if (!z.uuid().safeParse(requestId).success) {
     return refusal(
@@ -240,7 +289,7 @@ async function runOnce(
       .values({ id: requestId, tool: name, claimedAt: new Date() })
       .onConflictDoNothing()
       .returning({ id: runnerRequests.id });
-    if (claimed.length > 0) return runClaimed(db, requestId, run);
+    if (claimed.length > 0) return runClaimed(db, requestId, prepare);
     const stored = (
       await db
         .select()
@@ -269,14 +318,8 @@ async function runOnce(
         ),
       )
       .returning({ id: runnerRequests.id });
-    if (takenOver.length > 0) return runClaimed(db, requestId, run);
-    if (Date.now() - started >= WAIT_FOR_FIRST_SEND_MS) {
-      return refusal(
-        503,
-        "still_running",
-        "The same call is still running. Send it again in a moment, with the same request id.",
-      );
-    }
+    if (takenOver.length > 0) return runClaimed(db, requestId, prepare);
+    if (Date.now() - started >= WAIT_FOR_FIRST_SEND_MS) return stillRunning();
     await pause(POLL_MS);
   }
 }
@@ -322,18 +365,12 @@ export async function handleRunnerRequest(
   const runnerTool = RUNNER_TOOLS[name];
   const header = request.headers.get(RUNNER_HEADERS.request)?.trim() ?? "";
   const requestId = header === "" ? null : header;
-  const run = async () => {
-    try {
-      return await runTool(request, name, runnerTool, deps);
-    } catch (error) {
-      return errorAnswer(error);
-    }
-  };
+  const prepare = () => prepareCall(request, name, runnerTool, deps);
   try {
     return respond(
       requestId === null || runnerTool.reads
-        ? await run()
-        : await runOnce(deps.db(), requestId, name, run),
+        ? await answerOf(async () => (await prepare())(deps.db()))
+        : await runOnce(deps.db(), requestId, name, prepare),
     );
   } catch (error) {
     return respond(errorAnswer(error));
