@@ -12,6 +12,7 @@ export const entryKey = {
   split: (symbol: string, date: string) => `split:${symbol}:${date}`,
   spinOff: (parentSymbol: string, date: string, newSymbol: string) =>
     `spin_off:${parentSymbol}:${date}:${newSymbol}`,
+  closeCorrection: (symbol: string, date: string) => `close:${symbol}:${date}`,
 };
 
 export function parseEntryKey(key: string): EntryRef | null {

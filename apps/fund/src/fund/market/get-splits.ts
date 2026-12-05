@@ -1,11 +1,5 @@
 import { and, asc, inArray, lt, type SQL } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import type { FieldCorrection } from "../corrections/correction-fields.ts";
-import {
-  correctedNumber,
-  loadActiveCorrections,
-  rowKey,
-} from "../corrections/load-active-corrections.ts";
 import { splits } from "../fund-schema.ts";
 import type { Split } from "../types.ts";
 import {
@@ -16,10 +10,8 @@ import {
 } from "./unstored-rows.ts";
 
 export interface MarketSplit extends Split {
-  /** Null for a split that only a correction adds. */
-  source: string | null;
-  fetchedAt: Date | null;
-  corrections: FieldCorrection[];
+  source: string;
+  fetchedAt: Date;
 }
 
 function oldestFirst<T extends { symbol: string; date: string }>(
@@ -42,9 +34,8 @@ function unstoredSplits(
 
 /**
  * The splits as the source gave them, oldest first: the stored ones and
- * those of `unstored`. The source restated stored prices with these, so a
- * correction never changes them. The book never reads them: it has only
- * the splits the owner confirmed.
+ * those of `unstored`. The source restated what it gave with these. The
+ * book never reads them: it has only the splits the owner confirmed.
  */
 export async function getRawSplits(
   db: FundDb,
@@ -83,11 +74,7 @@ export async function getRawSplits(
   );
 }
 
-/**
- * The splits of `symbols` before `before`, oldest first, with corrections
- * applied: the stored ones and those of `unstored`. A split that the source lacks shows once a correction gives both
- * its numerator and its denominator.
- */
+/** The splits of `symbols` before `before`, oldest first: the stored ones and those of `unstored`. */
 export async function getSplits(
   db: FundDb,
   symbols: readonly string[],
@@ -105,46 +92,14 @@ export async function getSplits(
     unstoredSplits(unstored, symbols, before),
     (row) => row.date,
   );
-  const corrections = await loadActiveCorrections(db, "split", symbols, {
-    before,
-  });
-  const result: MarketSplit[] = rows.map((row) => {
-    const fields = corrections.get(rowKey(row.symbol, row.date));
-    return {
+  return oldestFirst(
+    rows.map((row) => ({
       symbol: row.symbol,
       date: row.date,
-      numerator: correctedNumber(fields, "numerator", row.numerator),
-      denominator: correctedNumber(fields, "denominator", row.denominator),
+      numerator: row.numerator,
+      denominator: row.denominator,
       source: row.source,
       fetchedAt: row.fetchedAt,
-      corrections: [...(fields?.values() ?? [])].map((correction) => ({
-        ...correction,
-        raw: correction.field === "numerator" ? row.numerator : row.denominator,
-      })),
-    };
-  });
-  const stored = new Set(rows.map((row) => rowKey(row.symbol, row.date)));
-  for (const [key, fields] of corrections) {
-    const numerator = fields.get("numerator");
-    const denominator = fields.get("denominator");
-    if (
-      stored.has(key) ||
-      typeof numerator?.corrected !== "number" ||
-      typeof denominator?.corrected !== "number"
-    ) {
-      continue;
-    }
-    result.push({
-      symbol: numerator.symbol,
-      date: numerator.date,
-      numerator: numerator.corrected,
-      denominator: denominator.corrected,
-      source: null,
-      fetchedAt: null,
-      corrections: [numerator, denominator],
-    });
-  }
-  return result.sort(
-    (a, b) => a.date.localeCompare(b.date) || a.symbol.localeCompare(b.symbol),
+    })),
   );
 }

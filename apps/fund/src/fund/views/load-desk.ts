@@ -11,7 +11,6 @@ import {
 } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
-import type { JsonValue } from "../corrections/correction-fields.ts";
 import { cancelDates } from "../desk/cancel-dates.ts";
 import { meetings, orders, recordEntries } from "../fund-schema.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
@@ -74,19 +73,6 @@ export interface CancelledOrderView extends OrderView, OrderActions {
   reason: string | null;
 }
 
-/** A correction in force of a close that the valuation of a holding uses. */
-export interface ValuationCorrection {
-  id: string;
-  symbol: string;
-  /** The date of the bar. */
-  date: string;
-  field: string;
-  raw: JsonValue;
-  corrected: JsonValue;
-  basis: string;
-  author: string;
-}
-
 /** The session that began last, of any status. */
 export interface LatestMeeting extends Pick<
   Meeting,
@@ -119,7 +105,6 @@ export interface DeskView {
   splits: (WaitingSplit & { name: string })[];
   /** Dividends the data says the fund is owed, oldest first, that wait for the owner's record. */
   dividends: (WaitingDividend & { name: string })[];
-  corrections: ValuationCorrection[];
   /** The runner's latest report of a start that made no session, while no session has begun or been carried on after it. */
   startFailure: { reportedAt: Date; reason: string } | null;
 }
@@ -310,29 +295,6 @@ export async function loadDesk(
     };
   });
 
-  const held = new Set(
-    state.portfolio.positions.map((position) => position.symbol),
-  );
-  const corrections = new Map<string, ValuationCorrection>();
-  for (const [symbol, bars] of state.bars) {
-    if (!held.has(symbol)) continue;
-    for (const bar of bars) {
-      for (const correction of bar.corrections) {
-        if (correction.field !== "close") continue;
-        corrections.set(correction.correctionId, {
-          id: correction.correctionId,
-          symbol,
-          date: bar.date,
-          field: correction.field,
-          raw: correction.raw,
-          corrected: correction.corrected,
-          basis: correction.basis,
-          author: correction.author,
-        });
-      }
-    }
-  }
-
   return {
     state,
     seatNames,
@@ -358,10 +320,6 @@ export async function loadDesk(
       ...dividend,
       name: instrumentFor(dividend.symbol).name,
     })),
-    corrections: [...corrections.values()].sort(
-      (a, b) =>
-        b.date.localeCompare(a.date) || a.symbol.localeCompare(b.symbol),
-    ),
     startFailure,
   };
 }

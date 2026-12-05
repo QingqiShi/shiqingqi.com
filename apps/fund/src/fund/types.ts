@@ -1,7 +1,6 @@
 import type {
   cashEntries,
   confirmedSplits,
-  dataCorrections,
   fills,
   fileVersions,
   instruments,
@@ -24,7 +23,6 @@ export type Order = typeof orders.$inferSelect;
 export type Fill = typeof fills.$inferSelect;
 export type JournalEntry = typeof journalEntries.$inferSelect;
 export type Meeting = typeof meetings.$inferSelect;
-export type DataCorrection = typeof dataCorrections.$inferSelect;
 export type ConfirmedSplit = typeof confirmedSplits.$inferSelect;
 export type SpinOff = typeof spinOffs.$inferSelect;
 

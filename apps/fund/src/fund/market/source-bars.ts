@@ -1,15 +1,4 @@
 import type { FundDb } from "#src/db/types.ts";
-import {
-  BAR_FIELDS,
-  type BarField,
-  type FieldCorrection,
-} from "../corrections/correction-fields.ts";
-import {
-  correctedNumber,
-  loadActiveCorrections,
-  rowKey,
-  type RowCorrections,
-} from "../corrections/load-active-corrections.ts";
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import type { Bar, Split } from "../types.ts";
 import { exchangeDate } from "./exchange-date.ts";
@@ -18,11 +7,8 @@ import { splitFactor } from "./split-factor.ts";
 import { unstoredRows, type UnstoredPrices } from "./unstored-rows.ts";
 
 export interface MarketBar extends Bar {
-  /** Null for a bar that only a correction adds. */
-  source: string | null;
-  fetchedAt: Date | null;
-  /** The fields a correction changed; `raw` is the value as traded before it. */
-  corrections: FieldCorrection[];
+  source: string;
+  fetchedAt: Date;
 }
 
 export type MarketBarsBySymbol = ReadonlyMap<string, readonly MarketBar[]>;
@@ -94,50 +80,12 @@ export function lastSessions<T extends { date: string }>(
   return bySymbol;
 }
 
-function applyCorrections(
-  traded: Bar,
-  fields: RowCorrections | undefined,
-): { bar: Bar; corrections: FieldCorrection[] } {
-  const bar = { ...traded };
-  const corrections: FieldCorrection[] = [];
-  for (const field of BAR_FIELDS) {
-    const correction = fields?.get(field);
-    if (!correction) continue;
-    bar[field] = correctedNumber(fields, field, traded[field]);
-    corrections.push({ ...correction, raw: traded[field] });
-  }
-  return { bar, corrections };
-}
-
-/** A bar that the source lacks, from corrections that give at least its close. */
-function addedBar(
-  date: string,
-  fields: RowCorrections,
-): { bar: Bar; corrections: FieldCorrection[] } | null {
-  const close = fields.get("close")?.corrected;
-  if (typeof close !== "number") return null;
-  const value = (field: BarField, fallback: number) =>
-    correctedNumber(fields, field, fallback);
-  return {
-    bar: {
-      date,
-      open: value("open", close),
-      high: value("high", close),
-      low: value("low", close),
-      close,
-      adjClose: value("adjClose", close),
-      volume: value("volume", 0),
-    },
-    corrections: [...fields.values()],
-  };
-}
-
 /**
  * For a seat: the whole bars of each symbol before the date `before`,
  * oldest first, the last `sessions` of them or all from `from`, from what
  * was just fetched from the source and nothing stored (the database keeps
- * only the closes that value the fund). Prices are as traded on each date,
- * with corrections applied. A symbol with no bars maps to an empty list.
+ * only the closes that value the fund). Prices are as traded on each date.
+ * A symbol with no bars maps to an empty list.
  */
 export async function sourceBars(
   db: FundDb,
@@ -149,37 +97,13 @@ export async function sourceBars(
     symbols.map((symbol) => [symbol, []]),
   );
   if (symbols.length === 0) return bySymbol;
-  const rows = await tradedRows(db, symbols, range, fetched);
-  const corrections = await loadActiveCorrections(db, "bar", symbols, {
-    from: range.from,
-    before: range.before,
-  });
-  const seen = new Set<string>();
-  for (const { symbol, source, fetchedAt, ...traded } of rows) {
-    const key = rowKey(symbol, traded.date);
-    seen.add(key);
-    const { bar, corrections: changed } = applyCorrections(
-      traded,
-      corrections.get(key),
-    );
-    bySymbol.get(symbol)?.push({
-      ...bar,
-      source,
-      fetchedAt,
-      corrections: changed,
-    });
-  }
-  for (const [key, fields] of corrections) {
-    const first = fields.values().next().value;
-    if (seen.has(key) || first === undefined) continue;
-    const added = addedBar(first.date, fields);
-    if (!added) continue;
-    bySymbol.get(first.symbol)?.push({
-      ...added.bar,
-      source: null,
-      fetchedAt: null,
-      corrections: added.corrections,
-    });
+  for (const { symbol, ...bar } of await tradedRows(
+    db,
+    symbols,
+    range,
+    fetched,
+  )) {
+    bySymbol.get(symbol)?.push(bar);
   }
   return lastSessions(bySymbol, range.sessions);
 }

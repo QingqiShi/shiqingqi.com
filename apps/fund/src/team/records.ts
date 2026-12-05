@@ -138,7 +138,7 @@ export function meetingRecord(
 
 /**
  * The `records/` folder: what the platform holds of the sessions, the
- * orders, the trade log and the corrections, and the
+ * orders and the trade log, and the
  * operations log of each session, for the seats to read. Only the host
  * writes it.
  */
@@ -294,7 +294,6 @@ export class Records {
     );
     await this.#json("orders.json", "get_orders", {});
     await this.#json("trade-log.json", "get_trade_log", {});
-    await this.#json("corrections.json", "list_corrections", {});
     return meetings.length;
   }
 

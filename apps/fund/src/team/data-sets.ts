@@ -115,7 +115,7 @@ function dayAfter(to: string | undefined): string | undefined {
 }
 
 const YAHOO_PRICES =
-  "Sourced from Yahoo Finance; the portfolio is marked at these prices. If a price, dividend or split looks wrong, verify it against another source and fix it with correct_data.";
+  "Sourced from Yahoo Finance. The portfolio is marked at their closes, and the owner corrects a close that is wrong; the trade log shows each correction.";
 
 function research(
   tool: string,

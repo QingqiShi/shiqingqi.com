@@ -74,7 +74,7 @@ export function TradeLogKindBadge({
     case "correction":
       return (
         <Badge size="sm" intent="info">
-          {t({ en: "Data correction", zh: "数据更正" })}
+          {t({ en: "Close corrected", zh: "收盘价修正" })}
         </Badge>
       );
   }

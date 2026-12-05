@@ -1,6 +1,4 @@
 import { getStatus } from "../book/get-status.ts";
-import { correctData } from "../corrections/correct-data.ts";
-import { listCorrections } from "../corrections/list-corrections.ts";
 import { deleteFile } from "../files/delete-file.ts";
 import { readAllFiles } from "../files/read-all-files.ts";
 import { requireFileWriter } from "../files/require-file-writer.ts";
@@ -369,25 +367,6 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         ),
       };
     },
-    { reads: true },
-  ),
-
-  correct_data: tool(RUNNER_TOOL_INPUTS.correct_data.input, (ctx, input) =>
-    correctData(ctx.db, {
-      ...input,
-      author: seatOf(ctx).id,
-      meetingId: ctx.meeting?.id ?? null,
-      language: ctx.language,
-      provider: ctx.provider(),
-      now: ctx.now,
-    }),
-  ),
-
-  list_corrections: tool(
-    RUNNER_TOOL_INPUTS.list_corrections.input,
-    async (ctx, input) => ({
-      corrections: await listCorrections(ctx.db, input),
-    }),
     { reads: true },
   ),
 

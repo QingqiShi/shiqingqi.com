@@ -1,11 +1,9 @@
 import { and, asc, desc, eq, gte, inArray, lt, type SQL } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import type { FieldCorrection } from "../corrections/correction-fields.ts";
 import {
-  correctedNumber,
-  loadActiveCorrections,
-  rowKey,
-} from "../corrections/load-active-corrections.ts";
+  closeCorrectionsOf,
+  closeKey,
+} from "../corrections/close-corrections-of.ts";
 import { dailyBars, instruments } from "../fund-schema.ts";
 import type { Close } from "../types.ts";
 import { lastSessions, tradedRows, type BarRange } from "./source-bars.ts";
@@ -16,10 +14,8 @@ import {
 } from "./unstored-rows.ts";
 
 export interface MarketClose extends Close {
-  /** False for a close that only a correction gives. */
-  fromSource: boolean;
-  /** The correction of the close, if any; `raw` is the close as traded before it. */
-  corrections: FieldCorrection[];
+  /** The owner's correction that `close` is, with the cached close it replaces. */
+  correction: { id: string; raw: number; note: string } | null;
 }
 
 export type MarketClosesBySymbol = ReadonlyMap<string, readonly MarketClose[]>;
@@ -72,8 +68,9 @@ async function storedCloses(
  * For the book and the pages: the closes of each symbol before the date
  * `before`, oldest first, the last `sessions` of them or all from `from`;
  * the stored ones (already as traded), and those of `unstored` of a date
- * with no stored close. Each is as traded on its date, with its correction
- * applied. A symbol with no closes maps to an empty list.
+ * with no stored close. Each is as traded on its date; the owner's
+ * correction of a close stands in for it, whatever the cache holds. A
+ * symbol with no closes maps to an empty list.
  */
 export async function getCloses(
   db: FundDb,
@@ -91,32 +88,15 @@ export async function getCloses(
     ({ symbol, date, close }) => ({ symbol, date, close }),
   );
   const rows = withUnstored(stored, fetched, (row) => row.date);
-  const corrections = await loadActiveCorrections(db, "bar", symbols, {
-    from: range.from,
-    before: range.before,
-  });
-  const seen = new Set<string>();
+  const corrections = await closeCorrectionsOf(db, symbols, range);
   for (const row of rows) {
-    const key = rowKey(row.symbol, row.date);
-    seen.add(key);
-    const fields = corrections.get(key);
-    const correction = fields?.get("close");
+    const correction = corrections.get(closeKey(row.symbol, row.date));
     bySymbol.get(row.symbol)?.push({
       date: row.date,
-      close: correctedNumber(fields, "close", row.close),
-      fromSource: true,
-      corrections: correction ? [{ ...correction, raw: row.close }] : [],
-    });
-  }
-  for (const [key, fields] of corrections) {
-    const correction = fields.get("close");
-    if (seen.has(key) || correction === undefined) continue;
-    if (typeof correction.corrected !== "number") continue;
-    bySymbol.get(correction.symbol)?.push({
-      date: correction.date,
-      close: correction.corrected,
-      fromSource: false,
-      corrections: [correction],
+      close: correction?.close ?? row.close,
+      correction: correction
+        ? { id: correction.id, raw: row.close, note: correction.note }
+        : null,
     });
   }
   return lastSessions(bySymbol, range.sessions);

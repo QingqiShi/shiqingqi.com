@@ -4,7 +4,6 @@ import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import {
   cashEntries,
   dailyBars,
-  dataCorrections,
   dividends,
   instruments,
   marketCoverage,
@@ -42,8 +41,9 @@ insert into market_coverage (symbol, fetched_from, fetched_through, fetched_at) 
 /**
  * A fund like the one in production before the migration: the starting
  * deposit, made before the open of its date; a buy of BKNG filled on
- * 2026-12-04, a buy of TMUS that expired unfilled, a correction of a symbol
- * the seats only looked up, and the closes of everything the seats read.
+ * 2026-12-04, a buy of TMUS that expired unfilled, the journal line of a
+ * correction of a symbol the seats only looked up, and the closes of
+ * everything the seats read.
  */
 const PRODUCTION_LIKE = `
 ${instrumentsSql}
@@ -55,8 +55,6 @@ insert into orders (id, meeting_id, symbol, side, quantity, limit_price, placed_
   ('${EXPIRED}', '${MEETING}', 'TMUS', 'buy', 10, 200, '2026-12-02', '2026-12-03', 'Wait.', 'Buy.', 'expired');
 insert into fills (order_id, symbol, side, quantity, price, fee, filled_on) values
   ('${FILLED}', 'BKNG', 'buy', 1, 4990, 1, '2026-12-04');
-insert into data_corrections (kind, symbol, date, field, raw_value, corrected_value, basis, author) values
-  ('bar', 'MSFT', '2026-11-27', 'close', '100', '101', 'The exchange''s close.', 'analyst-tech');
 insert into journal_entries (date, symbol, kind, summary, rationale) values
   ('2026-11-27', 'MSFT', 'correction', 'MSFT bar 2026-11-27 close', 'The exchange''s close.');
 ${pricesSql}
@@ -149,7 +147,6 @@ describe("the migration that keeps only the market data the book reads", () => {
           .orderBy(asc(instruments.symbol))
       ).map((row) => row.symbol),
     ).toEqual(["BKNG", "MSFT", "TMUS", "^GSPC"]);
-    expect(await db.select().from(dataCorrections)).toHaveLength(1);
   });
 });
 

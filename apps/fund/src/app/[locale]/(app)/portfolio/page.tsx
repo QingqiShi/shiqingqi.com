@@ -21,6 +21,7 @@ import type { Metadata } from "next";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { GUARDRAILS } from "#src/fund/guardrails.ts";
+import { CloseCorrections } from "#src/fund/ui/close-corrections.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { RecordDividendButton } from "#src/fund/ui/dividend-form.tsx";
 import { formatMoney } from "#src/fund/ui/format-money.ts";
@@ -32,6 +33,7 @@ import { RecordSplitButton } from "#src/fund/ui/own-split-form.tsx";
 import { LotList, PositionsView } from "#src/fund/ui/positions-view.tsx";
 import { SignedMoney } from "#src/fund/ui/signed-money.tsx";
 import { SpinOffButton } from "#src/fund/ui/spin-off-button.tsx";
+import { loadCloseCorrections } from "#src/fund/views/load-close-corrections.ts";
 import { loadFundState } from "#src/fund/views/load-fund-state.ts";
 import { loadPortfolio } from "#src/fund/views/load-portfolio.ts";
 
@@ -46,6 +48,7 @@ export default async function Page({ params }: PageProps) {
   const db = getFundDb();
   const state = await loadFundState(db);
   const view = await loadPortfolio(db, state);
+  const corrections = await loadCloseCorrections(db);
   const held = view.positions.map(({ symbol, name }) => ({ symbol, name }));
   const { portfolio, deposit } = state;
   const started = deposit !== null;
@@ -298,6 +301,23 @@ export default async function Page({ params }: PageProps) {
           />
         )}
       </Section>
+      {corrections.symbols.length === 0 ? null : (
+        <Section
+          level={2}
+          look="heading"
+          title={t({ en: "Correct a close", zh: "修正收盘价" })}
+          description={t({
+            en: "The fund is valued at the source's closes. When one is wrong, enter the right one: every page and the team's figures use it until you delete it, which you do once the source has it right.",
+            zh: "基金按数据源的收盘价估值。某个收盘价有误时，填上正确的：在你删除之前，所有页面和团队看到的数字都按它算；等数据源改正了，再删除。",
+          })}
+        >
+          <CloseCorrections
+            symbols={corrections.symbols}
+            items={corrections.items}
+            today={state.today}
+          />
+        </Section>
+      )}
     </NavigationStack>
   );
 }

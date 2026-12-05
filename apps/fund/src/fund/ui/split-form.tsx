@@ -405,14 +405,6 @@ export function WaitingSplit({
             })}
           </Callout>
         ) : null}
-        {split.corrected ? (
-          <Text as="p" look="bodySmall" tone="muted" measure="none">
-            {t({
-              en: "The team corrected this ratio. The Risk page shows the source's value and the basis, and you can revoke the correction there.",
-              zh: "这个比例被团队更正过。风险页的“数据更正”里有数据源的原值和更正依据，你可以在那里撤销。",
-            })}
-          </Text>
-        ) : null}
       </div>
       <SplitForm
         split={split}

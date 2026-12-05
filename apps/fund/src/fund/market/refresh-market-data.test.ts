@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
-import { correctData } from "../corrections/correct-data.ts";
 import { dailyBars, fills, marketCoverage } from "../fund-schema.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { seed } from "../testing/seed.ts";
@@ -115,33 +114,6 @@ describe("stored prices", () => {
       before: "2024-06-13",
     });
     expect(dividend).toMatchObject({ exDate: "2024-06-11", amount: 0.01 });
-  });
-
-  it("applies a correction after the split conversion", async () => {
-    await correctData(db, {
-      kind: "bar",
-      symbol: "NVDA",
-      date: "2024-06-05",
-      field: "close",
-      value: 1230,
-      basis: "Rehearsal: the exchange's official close.",
-      author: "analyst-tech",
-      provider: providerWith(afterSplit),
-      now: AFTER,
-    });
-    const bar = (
-      await getCloses(db, ["NVDA"], {
-        from: "2024-06-05",
-        before: "2024-06-06",
-      })
-    )
-      .get("NVDA")
-      ?.at(0);
-    expect(bar?.close).toBe(1230);
-    expect(bar?.corrections).toEqual([
-      expect.objectContaining({ field: "close", corrected: 1230 }),
-    ]);
-    expect(bar?.corrections[0]?.raw).toBeCloseTo(1224.4, 2);
   });
 });
 
