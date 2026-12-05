@@ -176,7 +176,7 @@ export async function checkFirstDay({
   const refusal = answers.get("hire-refused") ?? "";
   checks.check(
     "H. with the team full, the chair's further hire is refused in its tool answer, and nothing else happens: no folders, no seat, no joined line, no turn and no entry",
-    refusal.includes('"code":"team_full"') &&
+    refusal.includes("code: team_full") &&
       !existsSync(seatPrivateDir(folders, industrials.id)) &&
       !existsSync(seatProcessDir(folders, industrials.id)) &&
       !hiredIds.includes(industrials.id) &&

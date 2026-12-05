@@ -178,7 +178,7 @@ describe("Team", () => {
     expect(results()).toEqual([]);
     expect(promptsOf(risk.id)).toHaveLength(1);
     expect(promptsOf(risk.id)[0]).toContain(SIGN_OFF);
-    expect(promptsOf(risk.id)[0]).toContain('"o4"');
+    expect(promptsOf(risk.id)[0]).toContain("o4");
   });
 
   it("runs a failed turn again in the same session, and the team sees one turn", async () => {

@@ -43,7 +43,7 @@ import {
   turnsOf,
   type Received,
 } from "./check-record.ts";
-import { count, type Checks } from "./checks.ts";
+import { count, namesOrderOf, type Checks } from "./checks.ts";
 
 /**
  * The checks of the resumed third canned day: what a resume repeats and
@@ -266,7 +266,8 @@ export async function checkMeetings({
     workedAt?.prompt.slice(-200),
   );
   const riskAapl = turnsOf(resumed, risk.id).find(
-    (turn) => turn.prompt.includes(SIGN_OFF) && turn.prompt.includes('"AAPL"'),
+    (turn) =>
+      turn.prompt.includes(SIGN_OFF) && namesOrderOf(turn.prompt, "AAPL"),
   );
   checks.check(
     "11. an order proposed by the chair at a meeting starts the risk officer's turn before the chair's turn ends; the decision comes at the start of the chair's next turn, and in no tool answer",
@@ -277,7 +278,7 @@ export async function checkMeetings({
   checks.check(
     "11. a decision after the chair's turn has ended comes in a new turn",
     chairTurn(13).includes(SIGN_OFF_RESULT) &&
-      (answers.get("risk-msft") ?? "").includes('"MSFT"'),
+      namesOrderOf(answers.get("risk-msft") ?? "", "MSFT"),
   );
   const live = z
     .object({ orders: z.array(z.object({ symbol: z.string() })) })

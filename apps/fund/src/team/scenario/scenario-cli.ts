@@ -216,7 +216,7 @@ async function build(file: string, playbookFile: string): Promise<void> {
     FIXED_SEATS.map((seat) => seat.id),
   );
 
-  const sessions = new ScriptedSessions(folders, roster);
+  const sessions = new ScriptedSessions(folders, roster, platform);
   const research = scenarioResearch(scenario, env);
   const cookie = ownerCookie();
   for (const [index, meeting] of scenario.history.entries()) {

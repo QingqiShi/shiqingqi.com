@@ -3,6 +3,14 @@ export function markerOf(text: string): string | undefined {
   return /^\[([a-z0-9-]+)\]/.exec(text)?.[1];
 }
 
+/** True when `text` lists an order of `symbol`, as `plainText` writes a list or a table of orders. */
+export function namesOrderOf(text: string, symbol: string): boolean {
+  return (
+    new RegExp(`^\\s*-? ?symbol: ${symbol}$`, "m").test(text) ||
+    text.includes(`| ${symbol} |`)
+  );
+}
+
 export function count(text: string, part: string): number {
   return text.split(part).length - 1;
 }
