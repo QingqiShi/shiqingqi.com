@@ -6,6 +6,7 @@ import { PlatformError } from "../platform-error.ts";
 import type { Meeting, Seat } from "../types.ts";
 
 export interface ToolContext {
+  /** In a change, the transaction that commits the change with its kept answer; in a fetch, the database. */
   db: FundDb;
   /** The `x-fund-seat` header. */
   seatId: string;
@@ -28,8 +29,12 @@ export interface RunnerTool {
   /** True for a tool that changes nothing of the fund, so that a resend may simply run it again. */
   reads: boolean;
   /** Reads the input, or refuses it; then gives the call to run. */
-  prepare: (body: unknown) => (ctx: ToolContext) => Promise<unknown>;
+  prepare: (body: unknown) => ToolCall;
 }
+
+/** Runs the call's fetch, then gives its change, which runs on the database or transaction that it is given. */
+export type ToolCall = (ctx: ToolContext) => Promise<ToolChange>;
+export type ToolChange = (db: FundDb) => Promise<unknown>;
 
 function describeIssues(error: z.ZodError): string {
   return error.issues
@@ -40,18 +45,36 @@ function describeIssues(error: z.ZodError): string {
     .join("; ");
 }
 
+interface ToolOptions {
+  meeting?: RunnerTool["meeting"];
+  knownSeat?: boolean;
+  reads?: boolean;
+}
+
 export function tool<S extends z.ZodType>(
   input: S,
   run: (ctx: ToolContext, input: z.output<S>) => Promise<unknown>,
-  {
-    meeting = "optional",
-    knownSeat = true,
-    reads = false,
-  }: {
-    meeting?: RunnerTool["meeting"];
-    knownSeat?: boolean;
-    reads?: boolean;
-  } = {},
+  options: ToolOptions = {},
+): RunnerTool {
+  return fetchingTool(
+    input,
+    () => Promise.resolve(),
+    (ctx, data) => run(ctx, data),
+    options,
+  );
+}
+
+/**
+ * A tool that fetches market data before its change. The fetch runs outside
+ * the change's transaction, because `ensurePrices` must not run inside one
+ * and a fetch from Yahoo must not hold one open. It stores each row once, so
+ * a resend that runs it again repeats nothing.
+ */
+export function fetchingTool<S extends z.ZodType, F>(
+  input: S,
+  fetch: (ctx: ToolContext, input: z.output<S>) => Promise<F>,
+  run: (ctx: ToolContext, input: z.output<S>, fetched: F) => Promise<unknown>,
+  { meeting = "optional", knownSeat = true, reads = false }: ToolOptions = {},
 ): RunnerTool {
   return {
     meeting,
@@ -66,7 +89,10 @@ export function tool<S extends z.ZodType>(
           `The input is not valid: ${describeIssues(parsed.error)}.`,
         );
       }
-      return (ctx) => run(ctx, parsed.data);
+      return async (ctx) => {
+        const fetched = await fetch(ctx, parsed.data);
+        return (db) => run({ ...ctx, db }, parsed.data, fetched);
+      };
     },
   };
 }

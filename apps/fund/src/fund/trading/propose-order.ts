@@ -55,24 +55,49 @@ export async function requireHardRules(
   }
 }
 
+/** The checks of a proposal that need no data. */
+function readProposal(input: Omit<ProposeOrderInput, "provider">) {
+  requireRole(input.pm, "pm", "propose an order");
+  const unfilledPlan = requireText(
+    input.unfilledPlan,
+    "plan for the case that the price is not reached",
+  );
+  const rationale = requireText(input.rationale, "rationale");
+  requireDay(input.validUntil, "last day of the order (validUntil)");
+  return { unfilledPlan, rationale, now: input.now ?? new Date() };
+}
+
+function priceBefore(now: Date): string {
+  return addDays(exchangeDate(now, MARKET_TIME_ZONE), 1);
+}
+
 /**
- * Refuses a buy of a symbol that the market data source gives no price
- * for. It fetches the price first, and makes the symbol an instrument of
- * the fund when it is not one yet.
+ * The part of `proposeOrder` that fetches, outside a transaction: the
+ * price of a buy's symbol, which also makes the symbol an instrument of the
+ * fund when it is not one yet. It refuses a proposal that fails a check that
+ * needs no data before it fetches.
  */
+export async function fetchOrderPrice(
+  db: FundDb,
+  input: ProposeOrderInput,
+): Promise<void> {
+  const { now } = readProposal(input);
+  if (input.side !== "buy") return;
+  await pricesForRead(db, {
+    provider: input.provider,
+    now,
+    wants: [{ symbol: input.symbol, before: priceBefore(now) }],
+  });
+}
+
+/** Refuses a buy of a symbol that the market data source gave no price for. */
 async function requirePrice(
   db: FundDb,
-  {
-    symbol,
-    provider,
-    now,
-  }: { symbol: string; provider: MarketProvider; now: Date },
+  { symbol, now }: { symbol: string; now: Date },
 ): Promise<void> {
-  const before = addDays(exchangeDate(now, MARKET_TIME_ZONE), 1);
-  await pricesForRead(db, { provider, now, wants: [{ symbol, before }] });
-  const bars = (await getBars(db, [symbol], { before, sessions: 1 })).get(
-    symbol,
-  );
+  const bars = (
+    await getBars(db, [symbol], { before: priceBefore(now), sessions: 1 })
+  ).get(symbol);
   if (bars === undefined || bars.length === 0) {
     throw new PlatformError(
       409,
@@ -93,22 +118,21 @@ export async function proposeOrder(
   db: FundDb,
   input: ProposeOrderInput,
 ): Promise<Order> {
-  requireRole(input.pm, "pm", "propose an order");
-  const unfilledPlan = requireText(
-    input.unfilledPlan,
-    "plan for the case that the price is not reached",
-  );
-  const rationale = requireText(input.rationale, "rationale");
-  requireDay(input.validUntil, "last day of the order (validUntil)");
-  const now = input.now ?? new Date();
-  if (input.side === "buy") {
-    await requirePrice(db, {
-      symbol: input.symbol,
-      provider: input.provider,
-      now,
-    });
-  }
+  const proposal = { ...input, now: input.now ?? new Date() };
+  await fetchOrderPrice(db, proposal);
+  return proposeFetchedOrder(db, proposal);
+}
+
+/** `proposeOrder` after `fetchOrderPrice`, with no fetch, so that it can run inside a transaction. */
+export async function proposeFetchedOrder(
+  db: FundDb,
+  input: Omit<ProposeOrderInput, "provider">,
+): Promise<Order> {
+  const { unfilledPlan, rationale, now } = readProposal(input);
   return runTransaction(db, async (tx) => {
+    if (input.side === "buy") {
+      await requirePrice(tx, { symbol: input.symbol, now });
+    }
     const meeting = await lockOpenMeeting(tx, input.meetingId);
     await instrumentFor(tx, input.symbol);
     const terms = {

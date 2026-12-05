@@ -546,7 +546,8 @@ export const startReports = pgTable(
  * Each runner call that changes something and carried a request id, so
  * that a call the runner sends again after a lost answer gets the same
  * answer and has its effect only once. The call claims the id first; the
- * answer comes when the tool returns. A server error deletes the claim.
+ * answer is committed with the tool's change. A server error deletes the
+ * claim.
  */
 export const runnerRequests = pgTable("runner_requests", {
   id: uuid("id").primaryKey(),

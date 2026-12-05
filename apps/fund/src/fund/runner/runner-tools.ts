@@ -29,13 +29,17 @@ import { reportTimeline } from "../timeline/report-timeline.ts";
 import { cancelOrder } from "../trading/cancel-order.ts";
 import { getOrders, withEstimatedCommission } from "../trading/get-orders.ts";
 import { getTradeLog } from "../trading/get-trade-log.ts";
-import { proposeOrder } from "../trading/propose-order.ts";
+import {
+  fetchOrderPrice,
+  proposeFetchedOrder,
+} from "../trading/propose-order.ts";
 import { signOff } from "../trading/sign-off.ts";
 import {
   RUNNER_TOOL_INPUTS,
   type RunnerToolName,
 } from "./runner-tool-inputs.ts";
 import {
+  fetchingTool,
   meetingOf,
   seatOf,
   tool,
@@ -147,12 +151,15 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     { meeting: "required", knownSeat: false },
   ),
 
-  refresh_data: tool(RUNNER_TOOL_INPUTS.refresh_data.input, (ctx, input) =>
-    refreshMarketData(ctx.db, {
-      now: ctx.now,
-      provider: ctx.provider(),
-      symbols: input.symbols,
-    }),
+  refresh_data: fetchingTool(
+    RUNNER_TOOL_INPUTS.refresh_data.input,
+    (ctx, input) =>
+      refreshMarketData(ctx.db, {
+        now: ctx.now,
+        provider: ctx.provider(),
+        symbols: input.symbols,
+      }),
+    (_ctx, _input, summary) => Promise.resolve(summary),
   ),
 
   add_to_record: tool(
@@ -345,14 +352,21 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     { reads: true },
   ),
 
-  propose_order: tool(
+  propose_order: fetchingTool(
     RUNNER_TOOL_INPUTS.propose_order.input,
+    (ctx, input) =>
+      fetchOrderPrice(ctx.db, {
+        pm: seatOf(ctx),
+        meetingId: meetingOf(ctx).id,
+        provider: ctx.provider(),
+        now: ctx.now,
+        ...input,
+      }),
     async (ctx, input) =>
       withEstimatedCommission(
-        await proposeOrder(ctx.db, {
+        await proposeFetchedOrder(ctx.db, {
           pm: seatOf(ctx),
           meetingId: meetingOf(ctx).id,
-          provider: ctx.provider(),
           now: ctx.now,
           ...input,
         }),
