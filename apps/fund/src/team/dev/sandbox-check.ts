@@ -253,7 +253,7 @@ async function checkTeamFiles(
         : (opened.stderr.trim().split("\n").at(-1) ?? ""),
     );
     const listed = await listTeamFiles(check);
-    const names = listed.map((file) => file.path);
+    const names = listed.files.map((file) => file.path);
     verdicts.judge(
       "host: the listing leaves out the planted link",
       "work",
@@ -343,7 +343,9 @@ async function checkOwnFolder(
   );
   if (planted.exitCode !== 0)
     throw new Error(`Could not plant the links: ${planted.output}`);
-  const names = (await listOwnFiles(folders, SEAT)).map((file) => file.path);
+  const names = (await listOwnFiles(folders, SEAT)).files.map(
+    (file) => file.path,
+  );
   verdicts.judge(
     "host: the listing of a private folder leaves out the planted links",
     "work",

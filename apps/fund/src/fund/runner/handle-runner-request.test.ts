@@ -215,6 +215,25 @@ describe("the runner interface", () => {
     );
   });
 
+  it("refuses a file with a NUL byte, which Postgres cannot store, instead of failing", async () => {
+    await readyFund(db);
+    const opened = await call("open_meeting", { roster: ROSTER });
+    const { meeting } = (await opened.json()) as { meeting: { id: string } };
+    const tzif = "TZif2\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x01UTC\0";
+    expect(
+      await errorOf(
+        await call(
+          "write_file",
+          { path: "private/pm/venv/zoneinfo/UTC", content: tzif },
+          { seat: "pm", meeting: meeting.id },
+        ),
+      ),
+    ).toMatchObject({
+      status: 400,
+      body: { error: { code: "nul_character" } },
+    });
+  });
+
   async function openForOrders() {
     await readyFund(db);
     const opened = await call("open_meeting", { roster: ROSTER });

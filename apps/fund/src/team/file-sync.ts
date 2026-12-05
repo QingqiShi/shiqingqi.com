@@ -2,7 +2,11 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { RunnerToolName } from "#src/fund/runner/runner-tool-inputs.ts";
 import type { PlatformAnswer } from "./platform-client.ts";
-import { MAX_VERSIONED_BYTES, type ListedFile } from "./sandboxed-folder.ts";
+import {
+  MAX_VERSIONED_BYTES,
+  type ListedFile,
+  type Listing,
+} from "./sandboxed-folder.ts";
 
 /** What the sync reaches the platform with: `PlatformClient` or a test's stand-in. */
 export interface FilePlatform {
@@ -25,7 +29,7 @@ export interface PlatformFile {
 
 /** How the sync reads a folder: through the sandbox, or a test's stand-in. */
 export interface FolderReader {
-  list: () => Promise<ListedFile[]>;
+  list: () => Promise<Listing>;
   read: (paths: readonly string[]) => Promise<Map<string, Buffer>>;
 }
 
@@ -43,7 +47,9 @@ function sha256(bytes: Buffer): string {
 
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
+/** The text of a file, or undefined when it is binary: not UTF-8, or with a NUL, which Postgres does not store in text. */
 function asText(bytes: Buffer): string | undefined {
+  if (bytes.includes(0)) return undefined;
   try {
     return utf8.decode(bytes);
   } catch {
@@ -88,7 +94,7 @@ export interface FileSyncOptions {
  * stays in the folder only, which keeps the database small.
  */
 const DATA_FILE =
-  /(^|\/)__pycache__\/|\.(json|jsonl|ndjson|csv|tsv|xml|parquet|feather|pkl|pickle|npy|npz|sqlite|db|gz|zip|pyc)$/i;
+  /\.(json|jsonl|ndjson|csv|tsv|xml|parquet|feather|pkl|pickle|npy|npz|sqlite|db|gz|zip|pyc)$/i;
 
 /**
  * Keeps the platform's versions of the files of one folder in step with
@@ -116,6 +122,8 @@ export class FileSync {
   readonly #changedSince = new Map<string, number>();
   /** When the last listing started. */
   #listedAt = 0;
+  /** The folders that the last listing left out: the platform's files in them are neither changed nor deleted. */
+  #skipped: readonly string[] = [];
   readonly #now: () => number;
   #queue: Promise<void> = Promise.resolve();
 
@@ -138,14 +146,26 @@ export class FileSync {
     return files.flatMap((file) => {
       if (!file.path.startsWith(this.#prefix)) return [];
       const path = file.path.slice(this.#prefix.length);
-      return this.#ignore(path) ? [] : [{ ...file, path }];
+      return this.#ignore(path) || this.#inSkipped(path)
+        ? []
+        : [{ ...file, path }];
     });
   }
 
+  #inSkipped(path: string): boolean {
+    return this.#skipped.some((folder) => path.startsWith(`${folder}/`));
+  }
+
   async #listed(): Promise<ListedFile[]> {
-    return (await this.#folder.list()).filter(
-      (file) => !this.#ignore(file.path),
-    );
+    const { files, skipped } = await this.#folder.list();
+    this.#skipped = skipped.filter((folder) => !this.#ignore(folder));
+    for (const folder of this.#skipped) {
+      this.#once(
+        `skipped\0${folder}`,
+        `   (${this.#prefix}${folder}/ holds an installed or derived environment, which can be built again: it stays in the folder with no versions)`,
+      );
+    }
+    return files.filter((file) => !this.#ignore(file.path));
   }
 
   /** The sha256 of each file of the folder that the platform can keep, by the platform's path. */
@@ -168,11 +188,11 @@ export class FileSync {
    * command of this run is its author.
    */
   async start(files: readonly PlatformFile[]): Promise<void> {
-    const own = this.#own(files);
     this.#listedAt = this.#now();
     const listed = new Map(
       (await this.#listed()).map((file) => [file.path, file.sha256]),
     );
+    const own = this.#own(files);
     this.#unrestored.clear();
     for (const file of own) {
       if (listed.has(file.path)) continue;
@@ -267,6 +287,7 @@ export class FileSync {
         this.#differedAtStart.delete(file.path);
         continue;
       }
+      if (this.#passed.has(`binary\0${file.path}\0${file.sha256}`)) continue;
       const seats = authorOf(file.path, {
         mtimeMs: file.mtimeMs,
         since: this.#since(file.path, file.sha256, listedBefore),
@@ -287,7 +308,7 @@ export class FileSync {
       if (content === undefined) {
         this.#once(
           `binary\0${file}\0${hash}`,
-          `   (${this.#prefix}${file} is not UTF-8 text: it stays in the folder with no version)`,
+          `   (${this.#prefix}${file} is binary, not UTF-8 text: it stays in the folder with no version)`,
         );
         continue;
       }
@@ -304,7 +325,12 @@ export class FileSync {
       );
     }
     for (const file of [...known.keys()]) {
-      if (present.has(file) || this.#unrestored.has(file)) continue;
+      if (
+        present.has(file) ||
+        this.#unrestored.has(file) ||
+        this.#inSkipped(file)
+      )
+        continue;
       const seats = authorOf(file, {
         mtimeMs: undefined,
         since: this.#since(file, null, listedBefore),
