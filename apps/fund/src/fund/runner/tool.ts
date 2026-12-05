@@ -48,6 +48,19 @@ function describeIssues(error: z.ZodError): string {
     .join("; ");
 }
 
+/** The path of the first string in the input that holds a NUL, which Postgres refuses in text and jsonb. */
+function nulAt(value: unknown, path: readonly string[]): string | undefined {
+  if (typeof value === "string") {
+    return value.includes("\0") ? path.join(".") : undefined;
+  }
+  if (typeof value !== "object" || value === null) return undefined;
+  for (const [key, item] of Object.entries(value)) {
+    const found = nulAt(item, [...path, key]);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
 interface ToolOptions {
   meeting?: RunnerTool["meeting"];
   knownSeat?: boolean;
@@ -90,6 +103,14 @@ export function fetchingTool<S extends z.ZodType, F>(
           400,
           "invalid_input",
           `The input is not valid: ${describeIssues(parsed.error)}.`,
+        );
+      }
+      const nul = nulAt(parsed.data, []);
+      if (nul !== undefined) {
+        throw new PlatformError(
+          400,
+          "nul_character",
+          `${nul === "" ? "The input" : nul} holds a NUL character (\\u0000), which the platform cannot store as text. Send text without it: a file with one is binary.`,
         );
       }
       return async (ctx) => {

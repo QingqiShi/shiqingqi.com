@@ -19,17 +19,23 @@ function stored(path: string, content: string) {
 function folder(
   files: Map<string, Buffer>,
   changedAt = new Map<string, number>(),
+  skipped: readonly string[] = [],
 ) {
   return {
     list: () =>
-      Promise.resolve(
-        [...files].map(([path, bytes]) => ({
-          path,
-          size: bytes.length,
-          sha256: bytes.length > MAX_VERSIONED_BYTES ? null : hash(bytes),
-          mtimeMs: changedAt.get(path) ?? 0,
-        })),
-      ),
+      Promise.resolve({
+        files: [...files]
+          .filter(
+            ([path]) => !skipped.some((dir) => path.startsWith(`${dir}/`)),
+          )
+          .map(([path, bytes]) => ({
+            path,
+            size: bytes.length,
+            sha256: bytes.length > MAX_VERSIONED_BYTES ? null : hash(bytes),
+            mtimeMs: changedAt.get(path) ?? 0,
+          })),
+        skipped: [...skipped],
+      }),
     read: (paths: readonly string[]) =>
       Promise.resolve(
         new Map(
@@ -106,6 +112,36 @@ describe("FileSync", () => {
     calls.length = 0;
     await sync.sync("analyst-tech");
     expect(calls).toEqual([]);
+  });
+
+  it("keeps no version of a virtual environment or of a binary file, and does not delete the versions it kept of them before", async () => {
+    const tzif = Buffer.from("TZif2\0\0\0\0\0\0\0\0\x01UTC\0");
+    const files = new Map([
+      ["notes.md", Buffer.from("notes")],
+      ["venv/pyvenv.cfg", Buffer.from("home = /usr/bin")],
+      ["venv/lib/site-packages/pandas/core.py", Buffer.from("import numpy")],
+      ["zoneinfo/UTC", tzif],
+    ]);
+    const { calls, stand } = platform(() => undefined);
+    const lines: string[] = [];
+    const sync = new FileSync(
+      folder(files, undefined, ["venv"]),
+      stand,
+      (line) => lines.push(line),
+    );
+    await sync.start([
+      stored("venv/pyvenv.cfg", "home = /usr/bin"),
+      stored("venv/lib/site-packages/pandas/core.py", "old"),
+    ]);
+    await sync.sync("analyst-valuation");
+    await sync.sync("analyst-valuation");
+    expect(calls.map((call) => [call.tool, call.input.path])).toEqual([
+      ["write_file", "notes.md"],
+    ]);
+    expect(lines.filter((line) => line.includes("venv/"))).toHaveLength(1);
+    expect(lines.filter((line) => line.includes("zoneinfo/UTC"))).toHaveLength(
+      1,
+    );
   });
 
   it("does not delete a platform file that the restore could not write", async () => {

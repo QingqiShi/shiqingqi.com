@@ -16,11 +16,35 @@ export interface ListedFile {
   mtimeMs: number;
 }
 
-const LIST = String.raw`
+/**
+ * The regular files of a folder, and the folders left out because they
+ * hold an installed or derived environment, which a seat builds again:
+ * a Python virtual environment (it holds `pyvenv.cfg`), a cache
+ * (`CACHEDIR.TAG`), a folder that pip installed packages into (it holds a
+ * `*.dist-info` folder, as `site-packages` does), and any `node_modules`,
+ * `__pycache__` or `.git`.
+ */
+export interface Listing {
+  files: ListedFile[];
+  /** Relative to the folder, `/` separated. */
+  skipped: string[];
+}
+
+export const LIST = String.raw`
 import hashlib, json, os, stat, sys
 root, limit = sys.argv[1], int(sys.argv[2])
 out = []
+skipped = []
 for folder, dirs, names in os.walk(root, followlinks=False):
+    if folder != root and (
+        os.path.basename(folder) in ("node_modules", "__pycache__", ".git")
+        or "pyvenv.cfg" in names
+        or "CACHEDIR.TAG" in names
+        or any(d.endswith(".dist-info") for d in dirs)
+    ):
+        skipped.append(os.path.relpath(folder, root).replace(os.sep, "/"))
+        dirs[:] = []
+        continue
     for name in names:
         full = os.path.join(folder, name)
         try:
@@ -42,7 +66,7 @@ for folder, dirs, names in os.walk(root, followlinks=False):
                 continue
             body = f.read(limit + 1)
         out.append({"path": rel, "size": len(body), "sha256": hashlib.sha256(body).hexdigest() if len(body) <= limit else None, "mtimeMs": info.st_mtime_ns // 1000000})
-print(json.dumps(out))
+print(json.dumps({"files": out, "skipped": skipped}))
 `;
 
 const READ = String.raw`
@@ -103,14 +127,17 @@ for item in json.loads(sys.stdin.read()):
 print(json.dumps(written))
 `;
 
-const listSchema = z.array(
-  z.object({
-    path: z.string(),
-    size: z.number(),
-    sha256: z.string().nullable(),
-    mtimeMs: z.number(),
-  }),
-);
+const listSchema = z.object({
+  files: z.array(
+    z.object({
+      path: z.string(),
+      size: z.number(),
+      sha256: z.string().nullable(),
+      mtimeMs: z.number(),
+    }),
+  ),
+  skipped: z.array(z.string()),
+});
 const readSchema = z.record(z.string(), z.string());
 const restoredSchema = z.array(z.string());
 
@@ -155,7 +182,7 @@ async function run<T>(
   return schema.parse(JSON.parse(result.stdout.toString("utf8")));
 }
 
-function list(folders: TeamFolders, place: Place): Promise<ListedFile[]> {
+function list(folders: TeamFolders, place: Place): Promise<Listing> {
   return run(folders, place, "listing", LIST, listSchema);
 }
 
@@ -204,10 +231,10 @@ function restore(
 
 /**
  * Lists the regular files of the team's folder with their size and hash,
- * from inside the sandbox. Links and anything that is not a regular file
- * are left out.
+ * from inside the sandbox. Links, anything that is not a regular file and
+ * the files of a skipped folder are left out.
  */
-export function listTeamFiles(folders: TeamFolders): Promise<ListedFile[]> {
+export function listTeamFiles(folders: TeamFolders): Promise<Listing> {
   return list(folders, teamPlace(folders));
 }
 
@@ -240,7 +267,7 @@ export function restoreTeamFiles(
 export function listOwnFiles(
   folders: TeamFolders,
   seat: SandboxSeat,
-): Promise<ListedFile[]> {
+): Promise<Listing> {
   return list(folders, ownPlace(folders, seat));
 }
 
