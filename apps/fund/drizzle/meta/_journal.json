@@ -57,6 +57,13 @@
       "when": 1796439732799,
       "tag": "0007_live_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796496004862,
+      "tag": "0008_file_contents_to_blobs",
+      "breakpoints": true
     }
   ]
 }

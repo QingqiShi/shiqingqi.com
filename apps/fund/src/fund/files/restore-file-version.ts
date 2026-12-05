@@ -2,7 +2,7 @@ import type { FundDb } from "#src/db/types.ts";
 import { PlatformError } from "../platform-error.ts";
 import { addFileVersion } from "./add-file-version.ts";
 import type { FileVersionInfo } from "./file-version-info.ts";
-import { readFile } from "./read-file.ts";
+import { findFileVersion } from "./read-file.ts";
 
 /** The author of a version that the owner made on the site. */
 export const OWNER_AUTHOR = "owner";
@@ -16,8 +16,8 @@ export async function restoreFileVersion(
   db: FundDb,
   { path, version }: { path: string; version: number },
 ): Promise<FileVersionInfo> {
-  const wanted = await readFile(db, { path, version });
-  if (wanted.deleted) {
+  const { sha256, size } = await findFileVersion(db, { path, version });
+  if (sha256 === null) {
     throw new PlatformError(
       409,
       "version_deleted",
@@ -28,14 +28,14 @@ export async function restoreFileVersion(
     db,
     { path, reason: "", author: OWNER_AUTHOR, restoredFrom: version },
     (latest) => {
-      if (latest && !latest.deleted && latest.content === wanted.content) {
+      if (latest && !latest.deleted && latest.sha256 === sha256) {
         throw new PlatformError(
           409,
           "same_content",
           `${path} already has the content of version ${String(version)}.`,
         );
       }
-      return { content: wanted.content, deleted: false };
+      return { sha256, size, deleted: false };
     },
   );
 }

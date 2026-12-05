@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
+import { localBlobStore } from "#src/fund/blobs/local-blob-store.ts";
 import { fileHistory } from "#src/fund/files/file-history.ts";
 import { OWNER_AUTHOR } from "#src/fund/files/restore-file-version.ts";
 import { writeFile } from "#src/fund/files/write-file.ts";
+import { LOCAL_BLOB_DIR } from "./local-blob-dir.ts";
 import { openLocalDb } from "./open-local-db.ts";
 
 const EXISTS = "The local fund has this file already.";
@@ -31,7 +33,12 @@ async function main() {
       () => false,
     );
     if (exists) throw new Error(EXISTS);
-    await writeFile(db, { path, content, reason: "", author: OWNER_AUTHOR });
+    await writeFile(db, localBlobStore(LOCAL_BLOB_DIR), {
+      path,
+      content,
+      reason: "",
+      author: OWNER_AUTHOR,
+    });
   } finally {
     await close();
   }

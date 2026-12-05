@@ -13,6 +13,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
+import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import {
   RISK_POLICY_PATH,
   THESIS_PATH,
@@ -42,7 +43,7 @@ export default async function Page({
   const version = versionParam((await searchParams).version);
   const db = getFundDb();
   const [thesis, seatNames, files] = await Promise.all([
-    loadVersionedFile(db, THESIS_PATH, version),
+    loadVersionedFile(db, fundBlobStore(), THESIS_PATH, version),
     loadSeatNames(db),
     listFiles(db),
   ]);

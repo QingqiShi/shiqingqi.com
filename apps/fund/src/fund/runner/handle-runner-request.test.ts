@@ -1,8 +1,12 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { POST } from "#src/app/api/runner/[tool]/route.ts";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
+import { localBlobStore } from "../blobs/local-blob-store.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import {
@@ -18,15 +22,18 @@ import { RUNNER_HEADERS } from "./runner-headers.ts";
 const SECRET = "test-runner-secret";
 
 let db: TestDb;
+let blobDir: string;
 
 beforeEach(async () => {
   db = await createTestDb();
+  blobDir = await mkdtemp(path.join(tmpdir(), "fund-runner-"));
 });
 
 afterEach(async () => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
   await db.close();
+  await rm(blobDir, { recursive: true, force: true });
 });
 
 function call(
@@ -64,6 +71,7 @@ function call(
       secret: SECRET,
       db: () => db,
       provider: () => provider,
+      blobs: () => localBlobStore(blobDir),
       language: "en",
       now: () => inNewYork(FIRST_DAY),
     },

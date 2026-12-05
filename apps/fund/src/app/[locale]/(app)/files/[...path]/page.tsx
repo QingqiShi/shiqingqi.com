@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
+import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import { filePagePath } from "#src/fund/ui/file-page-path.ts";
 import { VersionedFile } from "#src/fund/ui/versioned-file.tsx";
 import { loadSeatNames } from "#src/fund/views/load-seat-names.ts";
@@ -49,7 +50,7 @@ export default async function Page({
   const version = versionParam((await searchParams).version);
   const db = getFundDb();
   const [file, seatNames] = await Promise.all([
-    loadVersionedFile(db, path, version),
+    loadVersionedFile(db, fundBlobStore(), path, version),
     loadSeatNames(db),
   ]);
   if (file === null) notFound();

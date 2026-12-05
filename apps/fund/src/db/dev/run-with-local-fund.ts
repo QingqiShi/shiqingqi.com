@@ -3,6 +3,7 @@ import { runWithLocalDb } from "@tuja/dev-tools/run-with-local-db";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { schema } from "../schema.ts";
+import { LOCAL_BLOB_DIR } from "./local-blob-dir.ts";
 import { LOCAL_DB_DIR } from "./local-db-dir.ts";
 import { localRunnerSecret } from "./local-runner-secret.ts";
 import { DEV_USER_EMAIL, seedDevUser } from "./seed-dev-user.ts";
@@ -37,6 +38,8 @@ runWithLocalDb({
     FUND_RUNNER_SECRET: localRunnerSecret().secret,
     // Only a server on the local database reads a scenario of it.
     FUND_LOCAL_DB_DIR: LOCAL_DB_DIR,
+    // The blobs that the local database's versions name, whatever store the env files give.
+    FUND_LOCAL_BLOB_DIR: LOCAL_BLOB_DIR,
   },
 }).catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error);

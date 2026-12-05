@@ -17,6 +17,6 @@ export async function deleteFile(
         `${change.path} is already deleted (version ${String(latest.version)}).`,
       );
     }
-    return { content: "", deleted: true };
+    return { sha256: null, size: 0, deleted: true };
   });
 }

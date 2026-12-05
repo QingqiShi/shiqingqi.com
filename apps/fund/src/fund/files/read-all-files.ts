@@ -1,20 +1,13 @@
-import { createHash } from "node:crypto";
-import {
-  and,
-  desc,
-  eq,
-  gte,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, isNull, lt, or } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
+import type { BlobStore } from "../blobs/types.ts";
 import { fileVersions } from "../fund-schema.ts";
+import { mapLimited } from "../market/map-limited.ts";
 import type { FileVersion } from "../types.ts";
+import { getFileContent } from "./get-file-content.ts";
 import { replacedByOwner } from "./replaced-by-owner.ts";
+
+const CONTENT_READS_AT_ONCE = 16;
 
 export type StoredFile = Pick<FileVersion, "path" | "version"> & {
   /** The sha256 of the content, as UTF-8. */
@@ -30,10 +23,6 @@ export type StoredFile = Pick<FileVersion, "path" | "version"> & {
   staleSha256s?: string[];
 };
 
-function sha256(content: string): string {
-  return createHash("sha256").update(content).digest("hex");
-}
-
 /** The versions from the team's newest up to the owner's: what a folder that has not taken the owner's version holds. */
 async function staleHashes(
   db: FundDb,
@@ -42,7 +31,7 @@ async function staleHashes(
 ): Promise<string[]> {
   const from = (await replacedByOwner(db, path))?.version ?? 1;
   const older = await db
-    .select({ content: fileVersions.content, deleted: fileVersions.deleted })
+    .select({ sha256: fileVersions.sha256 })
     .from(fileVersions)
     .where(
       and(
@@ -53,7 +42,7 @@ async function staleHashes(
     );
   return [
     ...new Set(
-      older.filter(({ deleted }) => !deleted).map((row) => sha256(row.content)),
+      older.flatMap(({ sha256 }) => (sha256 === null ? [] : [sha256])),
     ),
   ];
 }
@@ -64,10 +53,11 @@ async function staleHashes(
  * from the open that tells the team of it; until then the runner gets the
  * version below. `held` gives, by path, the sha256 of what the runner's
  * folders hold: a file whose content is that comes without its content,
- * which stays in the database.
+ * which is not read from the blob store.
  */
 export async function readAllFiles(
   db: FundDb,
+  blobs: BlobStore,
   meetingId: string | null,
   held: Readonly<Record<string, string>> = {},
 ): Promise<StoredFile[]> {
@@ -90,12 +80,11 @@ export async function readAllFiles(
     .as("latest");
   const rows = await db
     .select({
-      id: fileVersions.id,
       path: latest.path,
       version: latest.version,
       restoredFrom: latest.restoredFrom,
       toldInMeetingId: latest.toldInMeetingId,
-      sha256: sql<string>`encode(sha256(convert_to(${fileVersions.content}, 'UTF8')), 'hex')`,
+      sha256: fileVersions.sha256,
     })
     .from(latest)
     .innerJoin(
@@ -108,9 +97,11 @@ export async function readAllFiles(
     .where(eq(latest.deleted, false))
     .orderBy(latest.path);
   const stored: StoredFile[] = [];
-  const unheld: string[] = [];
+  const unheld = new Set<string>();
   for (const row of rows) {
-    const { path, version } = row;
+    const { path, version, sha256 } = row;
+    if (sha256 === null)
+      throw new Error(`${path} is not deleted and has no content.`);
     const toldNow =
       row.restoredFrom !== null &&
       meetingId !== null &&
@@ -118,28 +109,19 @@ export async function readAllFiles(
     const file: StoredFile = {
       path,
       version,
-      sha256: row.sha256,
+      sha256,
       ...(toldNow
         ? { staleSha256s: await staleHashes(db, path, version) }
         : {}),
     };
-    if (toldNow || !Object.hasOwn(held, path) || held[path] !== row.sha256) {
-      unheld.push(row.id);
+    if (toldNow || !Object.hasOwn(held, path) || held[path] !== sha256) {
+      unheld.add(path);
     }
     stored.push(file);
   }
-  const contents = new Map(
-    unheld.length === 0
-      ? []
-      : (
-          await db
-            .select({ path: fileVersions.path, content: fileVersions.content })
-            .from(fileVersions)
-            .where(inArray(fileVersions.id, unheld))
-        ).map((row) => [row.path, row.content]),
+  return mapLimited(stored, CONTENT_READS_AT_ONCE, async (file) =>
+    unheld.has(file.path)
+      ? { ...file, content: await getFileContent(blobs, file.sha256) }
+      : file,
   );
-  return stored.map((file) => {
-    const content = contents.get(file.path);
-    return content === undefined ? file : { ...file, content };
-  });
 }

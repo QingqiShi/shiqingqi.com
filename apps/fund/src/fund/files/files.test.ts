@@ -1,10 +1,16 @@
 import { createHash } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
+import { localBlobStore } from "../blobs/local-blob-store.ts";
+import type { BlobStore } from "../blobs/types.ts";
 import { seed } from "../testing/seed.ts";
 import { deleteFile } from "./delete-file.ts";
 import { fileHistory } from "./file-history.ts";
 import { listFiles } from "./list-files.ts";
+import { contentSize } from "./put-file-content.ts";
 import { readAllFiles } from "./read-all-files.ts";
 import { readFile } from "./read-file.ts";
 import { restoreFileVersion } from "./restore-file-version.ts";
@@ -12,17 +18,22 @@ import { tellOwnerRestores } from "./tell-owner-restores.ts";
 import { writeFile } from "./write-file.ts";
 
 let db: TestDb;
+let dir: string;
+let blobs: BlobStore;
 
 beforeEach(async () => {
   db = await createTestDb();
+  dir = await mkdtemp(path.join(tmpdir(), "fund-files-"));
+  blobs = localBlobStore(dir);
 });
 
 afterEach(async () => {
   await db.close();
+  await rm(dir, { recursive: true, force: true });
 });
 
 const write = (path: string, content: string, reason = "First notes.") =>
-  writeFile(db, { path, content, reason, author: "analyst-tech" });
+  writeFile(db, blobs, { path, content, reason, author: "analyst-tech" });
 
 const hash = (content: string) =>
   createHash("sha256").update(content).digest("hex");
@@ -38,11 +49,12 @@ describe("the file store", () => {
     await write("research/AAPL.md", "v2", "The quarter was weak.");
     await write("thesis.md", "Buy quality.");
 
-    expect((await readFile(db, { path: "research/AAPL.md" })).content).toBe(
-      "v2",
-    );
     expect(
-      (await readFile(db, { path: "research/AAPL.md", version: 1 })).content,
+      (await readFile(db, blobs, { path: "research/AAPL.md" })).content,
+    ).toBe("v2");
+    expect(
+      (await readFile(db, blobs, { path: "research/AAPL.md", version: 1 }))
+        .content,
     ).toBe("v1");
 
     await deleteFile(db, {
@@ -51,7 +63,7 @@ describe("the file store", () => {
       author: "pm",
     });
     await expect(
-      readFile(db, { path: "research/AAPL.md" }),
+      readFile(db, blobs, { path: "research/AAPL.md" }),
     ).rejects.toMatchObject({
       code: "file_deleted",
     });
@@ -68,7 +80,7 @@ describe("the file store", () => {
     ]);
     expect((await listFiles(db)).map((f) => f.path)).toEqual(["thesis.md"]);
     expect(await listFiles(db, { prefix: "research/" })).toEqual([]);
-    expect(await readAllFiles(db, null)).toEqual([
+    expect(await readAllFiles(db, blobs, null)).toEqual([
       {
         path: "thesis.md",
         version: 1,
@@ -78,7 +90,9 @@ describe("the file store", () => {
     ]);
 
     await write("research/AAPL.md", "v1", "Covered again.");
-    expect((await readFile(db, { path: "research/AAPL.md" })).version).toBe(4);
+    expect(
+      (await readFile(db, blobs, { path: "research/AAPL.md" })).version,
+    ).toBe(4);
   });
 
   it("leaves out the content of each file that the runner's folder holds as the platform does, by a hash the runner computes the same way", async () => {
@@ -86,7 +100,7 @@ describe("the file store", () => {
     await write("research/AAPL.md", notes);
     await write("thesis.md", "Buy quality.");
     expect(
-      await readAllFiles(db, null, {
+      await readAllFiles(db, blobs, null, {
         "research/AAPL.md": hash(notes),
         "thesis.md": hash("An older thesis."),
       }),
@@ -121,19 +135,19 @@ describe("the file store", () => {
 
   it("lets the owner set a file back: the owner's version stays the newest until the team has taken it, and the team is told of it once", async () => {
     const newest = async () => {
-      const { version, author, content } = await readFile(db, {
+      const { version, author, content } = await readFile(db, blobs, {
         path: "playbook.md",
       });
       return [version, author, content];
     };
-    await writeFile(db, {
+    await writeFile(db, blobs, {
       path: "playbook.md",
       content: "The owner's first version.",
       reason: "",
       author: "owner",
     });
     const edit = (content: string, meetingId: string | null, holds?: number) =>
-      writeFile(db, {
+      writeFile(db, blobs, {
         path: "playbook.md",
         content,
         reason: "",
@@ -151,7 +165,7 @@ describe("the file store", () => {
 
     // The team is not told yet: its folders keep its own version, and a
     // change it makes now goes below the owner's.
-    expect(await readAllFiles(db, null)).toEqual([
+    expect(await readAllFiles(db, blobs, null)).toEqual([
       {
         path: "playbook.md",
         version: 2,
@@ -176,9 +190,9 @@ describe("the file store", () => {
       content: "The owner's first version.",
       staleSha256s: [hash("An edit of the same day.")],
     };
-    expect(await readAllFiles(db, monday.id)).toEqual([told]);
+    expect(await readAllFiles(db, blobs, monday.id)).toEqual([told]);
     expect(
-      await readAllFiles(db, monday.id, { "playbook.md": told.sha256 }),
+      await readAllFiles(db, blobs, monday.id, { "playbook.md": told.sha256 }),
     ).toEqual([told]);
     // Work that a folder held and the platform did not have goes below too.
     expect(await edit("Work that was not saved.", monday.id)).toMatchObject({
@@ -196,7 +210,7 @@ describe("the file store", () => {
   });
 
   it("keeps a version with no author when the runner did not see which seat made the change", async () => {
-    const version = await writeFile(db, {
+    const version = await writeFile(db, blobs, {
       path: "research/AAPL.md",
       content: "Either of two.",
       reason: "",
@@ -207,5 +221,49 @@ describe("the file store", () => {
       author: null,
       authorAmong: ["analyst-tech", "analyst-health"],
     });
+  });
+});
+
+describe("the move of the file contents out of the database", () => {
+  it("puts each content stored before it in the blob store, where every version reads it as it was", async () => {
+    const notes = "Résumé: 买入 🚀\r\nline two";
+    const moved = await createTestDb({
+      before: {
+        through: "0007_live_prices",
+        seed: async (client) => {
+          await client.exec(`
+            insert into files (path) values ('research/AAPL.md'), ('thesis.md');
+            insert into file_versions (path, version, content, deleted, reason, author) values
+              ('research/AAPL.md', 1, '${notes}', false, '', 'analyst-tech'),
+              ('research/AAPL.md', 2, '', true, 'Dropped.', 'pm'),
+              ('thesis.md', 1, '${notes}', false, '', 'pm');
+          `);
+        },
+      },
+      blobs,
+    });
+    try {
+      expect(
+        (await readFile(moved, blobs, { path: "research/AAPL.md", version: 1 }))
+          .content,
+      ).toBe(notes);
+      expect(
+        (await fileHistory(moved, { path: "research/AAPL.md" })).map(
+          ({ version, deleted, size }) => [version, deleted, size],
+        ),
+      ).toEqual([
+        [2, true, 0],
+        [1, false, contentSize(notes)],
+      ]);
+      expect(await readAllFiles(moved, blobs, null)).toEqual([
+        { path: "thesis.md", version: 1, sha256: hash(notes), content: notes },
+      ]);
+      const parked = await moved.pool.query(
+        "select to_regclass('file_contents_to_move') as parked",
+      );
+      expect(parked.rows).toEqual([{ parked: null }]);
+    } finally {
+      await moved.close();
+    }
   });
 });
