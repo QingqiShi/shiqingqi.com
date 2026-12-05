@@ -20,10 +20,12 @@ import { align } from "@tuja/ui/primitives/flex.stylex";
 import { show } from "@tuja/ui/primitives/show.stylex";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { GUARDRAILS } from "../guardrails.ts";
+import { formatPrice } from "../orders/format-price.ts";
 import type { LotView, PositionView } from "../views/load-portfolio.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
 import { formatPercent } from "./format-percent.ts";
+import { useLiveValuation } from "./live-prices.tsx";
 import { LockBadge } from "./lock-badge.tsx";
 import { orderName } from "./order-name.ts";
 import { SignedMoney } from "./signed-money.tsx";
@@ -136,13 +138,32 @@ function PositionTableRow({ position }: { position: PositionView }) {
   );
 }
 
-/** The positions: a table where the view is wide, a list of rows where it is narrow. */
+/** The positions, at the closes until the latest prices come (`LivePrices`), then at those: a table where the view is wide, a list of rows where it is narrow. */
 export function PositionsView({
-  positions,
+  positions: atCloses,
 }: {
   positions: readonly PositionView[];
 }) {
   const caption = t({ en: "Positions", zh: "持仓" });
+  const live = useLiveValuation();
+  const positions = atCloses.map((position) => {
+    const latest = live?.positions.find(
+      (row) => row.symbol === position.symbol,
+    );
+    return latest === undefined
+      ? position
+      : {
+          ...position,
+          lastText:
+            latest.price === null
+              ? position.lastText
+              : formatPrice(latest.price),
+          value: latest.value,
+          weightPct: latest.weightPct,
+          pnl: latest.pnl,
+          pnlPct: latest.pnlPct,
+        };
+  });
   return (
     <>
       <div css={show.wide}>

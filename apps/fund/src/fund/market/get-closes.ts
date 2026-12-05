@@ -22,10 +22,13 @@ export type MarketClosesBySymbol = ReadonlyMap<string, readonly MarketClose[]>;
 
 type Row = Close & { symbol: string };
 
+/** Of `getCloses`: `provisional` reads today's latest price before the session ends where it is stored (`writeLiveCloses`), as the live valuation does. */
+export type CloseRange = BarRange & { provisional?: boolean };
+
 async function storedCloses(
   db: FundDb,
   symbols: readonly string[],
-  { before, sessions, from }: BarRange,
+  { before, sessions, from, provisional = false }: CloseRange,
 ): Promise<Row[]> {
   const columns = {
     symbol: dailyBars.symbol,
@@ -38,6 +41,7 @@ async function storedCloses(
       lt(dailyBars.date, before),
     ];
     if (from !== undefined) conditions.push(gte(dailyBars.date, from));
+    if (!provisional) conditions.push(eq(dailyBars.provisional, false));
     return db
       .select(columns)
       .from(dailyBars)
@@ -49,6 +53,7 @@ async function storedCloses(
     lt(dailyBars.date, before),
   ];
   if (from !== undefined) conditions.push(gte(dailyBars.date, from));
+  if (!provisional) conditions.push(eq(dailyBars.provisional, false));
   const last = db
     .select(columns)
     .from(dailyBars)
@@ -69,13 +74,14 @@ async function storedCloses(
  * `before`, oldest first, the last `sessions` of them or all from `from`;
  * the stored ones (already as traded), and those of `unstored` of a date
  * with no stored close. Each is as traded on its date; the owner's
- * correction of a close stands in for it, whatever the cache holds. A
- * symbol with no closes maps to an empty list.
+ * correction of a close stands in for it, whatever the cache holds. Only
+ * final closes, unless `range.provisional`. A symbol with no closes maps to
+ * an empty list.
  */
 export async function getCloses(
   db: FundDb,
   symbols: readonly string[],
-  range: BarRange,
+  range: CloseRange,
   unstored: UnstoredPrices = NOTHING_UNSTORED,
 ): Promise<MarketClosesBySymbol> {
   const bySymbol = new Map<string, MarketClose[]>(

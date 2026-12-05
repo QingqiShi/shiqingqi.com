@@ -1,59 +1,81 @@
+"use client";
+
 import { t } from "@tuja/i18n";
-import type { SupportedLocale } from "@tuja/i18n/types";
+import { useLocale } from "@tuja/i18n/use-locale";
 import { Stat, StatGroup } from "@tuja/ui/components/stat";
-import { navClose } from "../ledger/nav-close.ts";
-import type { FundState } from "../views/load-fund-state.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
 import { formatPercent } from "./format-percent.ts";
+import {
+  useBasisLabel,
+  useBenchmarkStill,
+  useLiveValuation,
+} from "./live-prices.tsx";
 import { toneOf } from "./tone-of.ts";
 
-/** The fund at a glance: its value, its return against the S&P 500 and its cash, in USD. */
-export function FundHeadline({
-  state,
-  locale,
-}: {
-  state: FundState;
-  locale: SupportedLocale;
-}) {
-  const {
-    portfolio,
-    deposit,
-    returnPct,
-    benchmarkReturnPct,
-    benchmarkComparable,
-  } = state;
-  const close = navClose(portfolio.positions);
+/** The fund at its closes, for `FundHeadline`; null before it has cash. */
+export interface HeadlineFund {
+  nav: number;
+  cash: number;
+  cashWeightPct: number;
+  returnPct: number | null;
+  benchmarkReturnPct: number | null;
+  /** False when a deposit has no benchmark shares recorded (`shadowAccount`). */
+  benchmarkComparable: boolean;
+  /** The date of the closes that value it; null when it holds no stock. */
+  close: string | null;
+  startedOn: string;
+}
+
+/**
+ * The fund at a glance: its value, its return against the S&P 500 and its
+ * cash, in USD: at the closes until the latest prices come (`LivePrices`),
+ * then at those.
+ */
+export function FundHeadline({ fund }: { fund: HeadlineFund | null }) {
+  const locale = useLocale();
+  const live = useLiveValuation();
+  const basis = useBasisLabel();
+  const benchmarkStill = useBenchmarkStill();
+  const shown =
+    fund === null || live === null
+      ? fund
+      : {
+          ...fund,
+          nav: live.nav,
+          cash: live.cash,
+          cashWeightPct: live.cashWeightPct,
+          returnPct: live.returnPct,
+          benchmarkReturnPct: live.benchmarkPct,
+        };
   const benchmarkText =
-    benchmarkReturnPct === null
+    shown?.benchmarkReturnPct === null || shown === null
       ? null
       : t({ en: "S&P 500 {pct}", zh: "标普 500 {pct}" }).replace(
           "{pct}",
-          formatPercent(benchmarkReturnPct, { signed: true }),
+          formatPercent(shown.benchmarkReturnPct, { signed: true }),
         );
+  const basisText = fund === null ? null : basis(fund.close);
 
   return (
     <StatGroup>
       <Stat
         label={t({ en: "Fund value", zh: "基金净值" })}
-        value={deposit === null ? "—" : formatMoney(portfolio.nav)}
+        value={shown === null ? "—" : formatMoney(shown.nav)}
         detail={
-          deposit === null ? (
+          shown === null ? (
             t({ en: "The fund has no cash yet.", zh: "基金还没有资金。" })
           ) : (
             <>
-              {close !== null && (
+              {basisText !== null && (
                 <>
-                  {t({
-                    en: "At the close of {date}",
-                    zh: "按 {date} 收盘价",
-                  }).replace("{date}", displayDate(close, locale, "day"))}
+                  {basisText}
                   <br />
                 </>
               )}
               {t({ en: "Started {date}", zh: "{date} 起步" }).replace(
                 "{date}",
-                displayDate(deposit.date, locale, "dayYear"),
+                displayDate(shown.startedOn, locale, "dayYear"),
               )}
             </>
           )
@@ -62,31 +84,48 @@ export function FundHeadline({
       <Stat
         label={t({ en: "Return since start", zh: "起步以来收益" })}
         value={
-          returnPct === null ? "—" : formatPercent(returnPct, { signed: true })
+          shown?.returnPct === null || shown === null
+            ? "—"
+            : formatPercent(shown.returnPct, { signed: true })
         }
-        intent={returnPct === null ? "default" : toneOf(returnPct, 1)}
+        intent={
+          shown?.returnPct === null || shown === null
+            ? "default"
+            : toneOf(shown.returnPct, 1)
+        }
         detail={
-          deposit !== null && !benchmarkComparable
-            ? t({
-                en: "The S&P 500 cannot be compared: a deposit was recorded without the index's price at that moment.",
-                zh: "无法与标普 500 对比：有一笔入金没有记下当时的指数价格。",
-              })
-            : (benchmarkText ??
-              t({
-                en: "Counts from the first deposit",
-                zh: "从首笔入金开始计算",
-              }))
+          shown !== null && !shown.benchmarkComparable ? (
+            t({
+              en: "The S&P 500 cannot be compared: a deposit was recorded without the index's price at that moment.",
+              zh: "无法与标普 500 对比：有一笔入金没有记下当时的指数价格。",
+            })
+          ) : benchmarkText === null ? (
+            t({
+              en: "Counts from the first deposit",
+              zh: "从首笔入金开始计算",
+            })
+          ) : (
+            <>
+              {benchmarkText}
+              {benchmarkStill === null ? null : (
+                <>
+                  <br />
+                  {benchmarkStill}
+                </>
+              )}
+            </>
+          )
         }
       />
       <Stat
         label={t({ en: "Cash", zh: "现金" })}
-        value={deposit === null ? "—" : formatMoney(portfolio.cash)}
+        value={shown === null ? "—" : formatMoney(shown.cash)}
         detail={
-          deposit === null
+          shown === null
             ? undefined
             : t({ en: "{pct} of the fund", zh: "占基金 {pct}" }).replace(
                 "{pct}",
-                formatPercent(portfolio.cashWeightPct),
+                formatPercent(shown.cashWeightPct),
               )
         }
       />

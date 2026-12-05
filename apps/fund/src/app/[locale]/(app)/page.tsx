@@ -25,6 +25,7 @@ import { DeskTodo } from "#src/fund/ui/desk-todo.tsx";
 import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { FundHero, type HeroFund } from "#src/fund/ui/fund-hero.tsx";
+import { LivePrices } from "#src/fund/ui/live-prices.tsx";
 import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
 import { sessionLabel } from "#src/fund/ui/session-label.ts";
 import { SignOutButton } from "#src/fund/ui/sign-out-button.tsx";
@@ -177,80 +178,82 @@ export default async function Page({ params }: PageProps) {
   const { state, latestMeeting, seatNames } = desk;
 
   return (
-    <NavigationStack
-      label={t({ en: "Desk", zh: "交易台" })}
-      css={pageColumn.report}
-    >
-      <PageHeader
-        size="sm"
-        eyebrow={displayDate(state.today, locale, "long")}
-        title={t({ en: "Desk", zh: "交易台" })}
-      />
-      <DeskWatcher stamp={stamp} />
-      <div css={stack.group}>
-        {desk.startFailure === null ? null : (
-          <StartFailureCallout failure={desk.startFailure} locale={locale} />
-        )}
-        {latestMeeting === null ? null : (
-          <>
-            <CutOffCallout meeting={latestMeeting} locale={locale} />
-            <UnsolvedSeats
-              meeting={latestMeeting}
-              seatNames={seatNames}
-              locale={locale}
-            />
-            {!latestMeeting.workedToday &&
-            latestMeeting.status !== "open" &&
-            isSession(state.today) ? (
-              <Callout
-                intent="neutral"
-                title={t({
-                  en: "The team has not started today",
-                  zh: "今天团队还没有开工",
-                })}
-              >
-                {t({
-                  en: "It does not start while your computer is off or asleep.",
-                  zh: "电脑关着或睡着时不会开工。",
-                })}
-              </Callout>
-            ) : null}
-          </>
-        )}
-        <Columns ratio="2:1">
-          <div css={stack.group}>
-            <FundHero fund={heroFund(state)} />
-            <DeskTodo
-              open={desk.open}
-              cancelled={desk.cancelled}
-              waiting={desk.waiting}
-              pastLastDay={desk.pastLastDay}
-              dividends={desk.dividends}
-              splits={desk.splits}
-              today={state.today}
-              seatNames={seatNames}
-            />
-          </div>
-          {latestMeeting === null ? (
-            <EmptyState
-              icon={<CalendarBlankIcon weight="bold" />}
-              title={t({
-                en: "The team has not started yet",
-                zh: "团队还没有开过工",
-              })}
-              description={t({
-                en: "The team works on your computer; this site does not start it.",
-                zh: "团队在你的电脑上工作，网站不会让它开工。",
-              })}
-            />
-          ) : (
-            <TeamCard session={latestMeeting} today={state.today} />
+    <LivePrices>
+      <NavigationStack
+        label={t({ en: "Desk", zh: "交易台" })}
+        css={pageColumn.report}
+      >
+        <PageHeader
+          size="sm"
+          eyebrow={displayDate(state.today, locale, "long")}
+          title={t({ en: "Desk", zh: "交易台" })}
+        />
+        <DeskWatcher stamp={stamp} />
+        <div css={stack.group}>
+          {desk.startFailure === null ? null : (
+            <StartFailureCallout failure={desk.startFailure} locale={locale} />
           )}
-        </Columns>
-      </div>
-      <FlowBlock css={show.narrow}>
-        <SignOutButton />
-      </FlowBlock>
-    </NavigationStack>
+          {latestMeeting === null ? null : (
+            <>
+              <CutOffCallout meeting={latestMeeting} locale={locale} />
+              <UnsolvedSeats
+                meeting={latestMeeting}
+                seatNames={seatNames}
+                locale={locale}
+              />
+              {!latestMeeting.workedToday &&
+              latestMeeting.status !== "open" &&
+              isSession(state.today) ? (
+                <Callout
+                  intent="neutral"
+                  title={t({
+                    en: "The team has not started today",
+                    zh: "今天团队还没有开工",
+                  })}
+                >
+                  {t({
+                    en: "It does not start while your computer is off or asleep.",
+                    zh: "电脑关着或睡着时不会开工。",
+                  })}
+                </Callout>
+              ) : null}
+            </>
+          )}
+          <Columns ratio="2:1">
+            <div css={stack.group}>
+              <FundHero fund={heroFund(state)} />
+              <DeskTodo
+                open={desk.open}
+                cancelled={desk.cancelled}
+                waiting={desk.waiting}
+                pastLastDay={desk.pastLastDay}
+                dividends={desk.dividends}
+                splits={desk.splits}
+                today={state.today}
+                seatNames={seatNames}
+              />
+            </div>
+            {latestMeeting === null ? (
+              <EmptyState
+                icon={<CalendarBlankIcon weight="bold" />}
+                title={t({
+                  en: "The team has not started yet",
+                  zh: "团队还没有开过工",
+                })}
+                description={t({
+                  en: "The team works on your computer; this site does not start it.",
+                  zh: "团队在你的电脑上工作，网站不会让它开工。",
+                })}
+              />
+            ) : (
+              <TeamCard session={latestMeeting} today={state.today} />
+            )}
+          </Columns>
+        </div>
+        <FlowBlock css={show.narrow}>
+          <SignOutButton />
+        </FlowBlock>
+      </NavigationStack>
+    </LivePrices>
   );
 }

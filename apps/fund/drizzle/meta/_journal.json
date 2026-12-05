@@ -50,6 +50,13 @@
       "when": 1796439699913,
       "tag": "0006_owner_close_corrections",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796439732799,
+      "tag": "0007_live_prices",
+      "breakpoints": true
     }
   ]
 }

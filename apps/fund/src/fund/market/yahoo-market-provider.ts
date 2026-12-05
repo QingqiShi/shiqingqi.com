@@ -3,8 +3,11 @@ import { z } from "zod";
 import { gicsSector } from "./gics-sector.ts";
 import type {
   InstrumentProfile,
+  LiveQuote,
   MarketProvider,
+  MarketState,
   PriceHistory,
+  QuotePrice,
 } from "./types.ts";
 import { withRetries } from "./with-retries.ts";
 
@@ -17,8 +20,39 @@ const quoteNameSchema = z.object({
   shortName: z.string().nullish(),
 });
 
+/** Yahoo's states: `PREPRE` is the night before the pre-market, and `POSTPOST` the evening after the post-market. */
+const MARKET_STATES = new Map<string, MarketState>([
+  ["PRE", "pre"],
+  ["REGULAR", "regular"],
+  ["POST", "post"],
+  ["POSTPOST", "post"],
+  ["PREPRE", "closed"],
+  ["CLOSED", "closed"],
+]);
+
+const liveQuoteSchema = z.object({
+  symbol: z.string(),
+  marketState: z.string().nullish(),
+  preMarketPrice: z.number().nullish(),
+  preMarketTime: z.date().nullish(),
+  regularMarketPrice: z.number().nullish(),
+  regularMarketTime: z.date().nullish(),
+  postMarketPrice: z.number().nullish(),
+  postMarketTime: z.date().nullish(),
+});
+
 function finite(value: number | null | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function quotePrice(
+  price: number | null | undefined,
+  time: Date | null | undefined,
+): QuotePrice | null {
+  const value = finite(price);
+  return value === null || time === null || time === undefined
+    ? null
+    : { price: value, time: time.toISOString() };
 }
 
 /** A `MarketProvider` over Yahoo Finance. */
@@ -83,6 +117,26 @@ export function yahooMarketProvider(
         sector: sector === undefined ? null : gicsSector(sector),
         industry: assetProfile?.industry ?? null,
       };
+    },
+
+    async quotes(symbols): Promise<LiveQuote[]> {
+      if (symbols.length === 0) return [];
+      const found: unknown = await withRetries(() =>
+        yf.quote([...symbols], { return: "array" }),
+      );
+      return z
+        .array(liveQuoteSchema)
+        .parse(found)
+        .map((quote) => ({
+          symbol: quote.symbol,
+          marketState: MARKET_STATES.get(quote.marketState ?? "") ?? null,
+          pre: quotePrice(quote.preMarketPrice, quote.preMarketTime),
+          regular: quotePrice(
+            quote.regularMarketPrice,
+            quote.regularMarketTime,
+          ),
+          post: quotePrice(quote.postMarketPrice, quote.postMarketTime),
+        }));
     },
   };
 }

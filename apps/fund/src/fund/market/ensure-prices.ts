@@ -1,4 +1,4 @@
-import { inArray, max } from "drizzle-orm";
+import { and, eq, inArray, max } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { dailyBars, instruments, marketCoverage } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
@@ -9,6 +9,7 @@ import {
   fetchPrices,
   type FetchStart,
   type PricesAdded,
+  type ReplacesToday,
 } from "./fetch-prices.ts";
 import { lastEndedSession } from "./last-ended-session.ts";
 import { mapLimited } from "./map-limited.ts";
@@ -38,7 +39,7 @@ export interface EnsuredPrices {
   failures: DataFailure[];
 }
 
-/** What is stored of each symbol: the dates the source was asked for, and the date of its last bar. */
+/** What is stored of each symbol: the dates the source was asked for, and the date of its last final close. */
 interface StoredState {
   coverage: Map<string, Coverage>;
   lastBars: Map<string, string | undefined>;
@@ -87,7 +88,12 @@ async function loadStoredState(
       await db
         .select({ symbol: dailyBars.symbol, date: max(dailyBars.date) })
         .from(dailyBars)
-        .where(inArray(dailyBars.symbol, symbols))
+        .where(
+          and(
+            inArray(dailyBars.symbol, symbols),
+            eq(dailyBars.provisional, false),
+          ),
+        )
         .groupBy(dailyBars.symbol)
     ).map((row) => [row.symbol, row.date ?? undefined]),
   );
@@ -155,12 +161,13 @@ export async function ensurePrices(
     now,
     wants,
     force = false,
+    replacesToday,
   }: {
     provider: MarketProvider;
     now: Date;
     wants: readonly StoreWant[];
     force?: boolean;
-  },
+  } & ReplacesToday,
 ): Promise<EnsuredPrices> {
   const merged = merge(wants);
   const symbols = merged.map((want) => want.symbol);
@@ -199,6 +206,7 @@ export async function ensurePrices(
         symbol: want.symbol,
         start,
         now,
+        replacesToday,
       });
       added.bars += counts.bars;
       added.dividends += counts.dividends;

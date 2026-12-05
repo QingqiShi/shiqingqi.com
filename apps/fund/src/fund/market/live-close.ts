@@ -1,0 +1,67 @@
+import { MARKET_TIME_ZONE } from "../guardrails.ts";
+import { exchangeDate } from "./exchange-date.ts";
+import { isSession } from "./is-session.ts";
+import { sessionEnded } from "./session-ended.ts";
+import type { LiveQuote, QuotePrice } from "./types.ts";
+
+/** 13:00 in New York, when a half-day session closes: no session ends before it. */
+const EARLIEST_CLOSE_MINUTES = 13 * 60;
+
+const clockFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: MARKET_TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+function minutesOfDay(now: Date): number {
+  const parts = clockFormat.formatToParts(now);
+  const part = (type: "hour" | "minute") =>
+    Number(parts.find((p) => p.type === type)?.value);
+  return part("hour") * 60 + part("minute");
+}
+
+/**
+ * True when today's regular session is over at `now`. The quote's market
+ * state says it, as it knows a half-day's early close, but never before
+ * 13:00; with no state, the clock does (16:00).
+ */
+export function regularSessionEnded(quote: LiveQuote, now: Date): boolean {
+  if (quote.marketState === null) {
+    return sessionEnded(exchangeDate(now, MARKET_TIME_ZONE), now);
+  }
+  return (
+    (quote.marketState === "post" || quote.marketState === "closed") &&
+    minutesOfDay(now) >= EARLIEST_CLOSE_MINUTES
+  );
+}
+
+/**
+ * What `quote` writes into today's row at `now`, or null: only when today
+ * is a session. Once the regular session is over, the price of its last
+ * regular trade of today is the close, final; before that, that price, else
+ * that of today's last pre-market trade, is provisional. A stock that has
+ * not traded today gives none, and a post-market price never does.
+ */
+export function liveClose(
+  quote: LiveQuote,
+  now: Date,
+): { date: string; close: number; provisional: boolean } | null {
+  const today = exchangeDate(now, MARKET_TIME_ZONE);
+  if (!isSession(today)) return null;
+  const ofToday = (price: QuotePrice | null) =>
+    price !== null &&
+    exchangeDate(new Date(price.time), MARKET_TIME_ZONE) === today
+      ? price.price
+      : null;
+  const regular = ofToday(quote.regular);
+  if (regular !== null) {
+    return {
+      date: today,
+      close: regular,
+      provisional: !regularSessionEnded(quote, now),
+    };
+  }
+  const pre = ofToday(quote.pre);
+  return pre === null ? null : { date: today, close: pre, provisional: true };
+}

@@ -77,18 +77,31 @@ export async function fetchHistory(
   };
 }
 
+/** Of a fetch: whether its close of today replaces today's final one, as only the daily price job's does, hours after the close, for the official close that may replace the last trade in the minutes after it. */
+export interface ReplacesToday {
+  replacesToday?: boolean;
+}
+
 /**
  * Stores what is new of a fetch, and widens the symbol's coverage to the
  * range it asked for. Of each bar it stores the close as traded on its date:
  * the fetch has every split after it, as each fetch runs up to its time.
+ * Every close it stores is final, as a fetch gives only sessions that
+ * have ended (`endedSessions`): it replaces a provisional one, and a final
+ * one only of today and when `replacesToday`. A write that changes nothing
+ * is not counted.
  */
 export async function storePrices(
   tx: FundDb,
   fetched: FetchedPrices,
+  { replacesToday = false }: ReplacesToday = {},
 ): Promise<PricesAdded> {
   const { symbol, from, source, fetchedAt, replacesCoverage } = fetched;
   const stamp = { symbol, source, fetchedAt };
   const fetchedOn = exchangeDate(fetchedAt, MARKET_TIME_ZONE);
+  const replaceable = replacesToday
+    ? sql`(${dailyBars.provisional} or ${dailyBars.date} = ${fetchedOn})`
+    : sql`${dailyBars.provisional}`;
   const bars =
     fetched.bars.length === 0
       ? []
@@ -100,9 +113,17 @@ export async function storePrices(
               date: bar.date,
               close:
                 bar.close * splitFactor(bar.date, fetchedOn, fetched.splits),
+              provisional: false,
             })),
           )
-          .onConflictDoNothing()
+          .onConflictDoUpdate({
+            target: [dailyBars.symbol, dailyBars.date],
+            set: {
+              close: sql`excluded.close`,
+              provisional: sql`excluded.provisional`,
+            },
+            setWhere: sql`${replaceable} and (${dailyBars.close} <> excluded.close or ${dailyBars.provisional})`,
+          })
           .returning({ date: dailyBars.date });
   const addedDividends =
     fetched.dividends.length === 0
@@ -149,8 +170,15 @@ export async function storePrices(
 export async function fetchPrices(
   db: FundDb,
   provider: MarketProvider,
-  { symbol, start, now }: { symbol: string; start: FetchStart; now: Date },
+  {
+    symbol,
+    start,
+    now,
+    replacesToday,
+  }: { symbol: string; start: FetchStart; now: Date } & ReplacesToday,
 ): Promise<PricesAdded> {
   const fetched = await fetchHistory(provider, { symbol, now, ...start });
-  return runTransaction(db, (tx) => storePrices(tx, fetched));
+  return runTransaction(db, (tx) =>
+    storePrices(tx, fetched, { replacesToday }),
+  );
 }

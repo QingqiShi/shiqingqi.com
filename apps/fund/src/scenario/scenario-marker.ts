@@ -34,10 +34,28 @@ export const scenarioPricesSchema = z.record(
 
 export type ScenarioPrices = z.infer<typeof scenarioPricesSchema>;
 
+const quotePriceSchema = z
+  .object({ price: z.number().positive(), time: z.iso.datetime() })
+  .nullable();
+
+/** By symbol: the latest prices that replace the source's quote, which a dev check edits to play a session's phases on the live pages. */
+export const scenarioQuotesSchema = z.record(
+  z.string().min(1),
+  z.object({
+    marketState: z.enum(["pre", "regular", "post", "closed"]).nullable(),
+    pre: quotePriceSchema,
+    regular: quotePriceSchema,
+    post: quotePriceSchema,
+  }),
+);
+
+export type ScenarioQuotes = z.infer<typeof scenarioQuotesSchema>;
+
 const markerSchema = z.object({
   /** The scenario file the database was built from. */
   file: z.string().min(1),
   prices: scenarioPricesSchema,
+  quotes: scenarioQuotesSchema.optional(),
 });
 
 export type ScenarioMarkerFile = z.infer<typeof markerSchema>;

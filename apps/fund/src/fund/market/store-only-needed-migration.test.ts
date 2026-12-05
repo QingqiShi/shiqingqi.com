@@ -97,10 +97,15 @@ describe("the migration that keeps only the market data the book reads", () => {
       { column_name: "symbol" },
       { column_name: "date" },
       { column_name: "close" },
+      { column_name: "provisional" },
     ]);
     expect(
       await db
-        .select()
+        .select({
+          symbol: dailyBars.symbol,
+          date: dailyBars.date,
+          close: dailyBars.close,
+        })
         .from(dailyBars)
         .orderBy(asc(dailyBars.symbol), asc(dailyBars.date)),
     ).toEqual([
@@ -177,7 +182,11 @@ insert into splits (symbol, date, numerator, denominator, source, fetched_at) va
   try {
     expect(
       await db
-        .select()
+        .select({
+          symbol: dailyBars.symbol,
+          date: dailyBars.date,
+          close: dailyBars.close,
+        })
         .from(dailyBars)
         .where(sql`${dailyBars.symbol} = 'NVDA'`)
         .orderBy(asc(dailyBars.date)),
