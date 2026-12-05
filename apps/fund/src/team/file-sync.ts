@@ -376,7 +376,7 @@ export class FileSync {
       return;
     }
     this.#once(
-      `refused\0${seatId}\0${file}\0${hash}`,
+      `refused\0${seatId}\0${input.path}\0${hash}`,
       `   (the platform refused ${tool} of ${file} for ${seatId}: ${refusal.data.error.message}; the file stays as it is)`,
     );
   }
