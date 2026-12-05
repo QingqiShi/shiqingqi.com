@@ -2,7 +2,12 @@ import {
   PRIVATE_FOLDER,
   privateOwner,
 } from "#src/fund/files/check-file-path.ts";
-import { FileSync, type AuthorOf, type FilePlatform } from "./file-sync.ts";
+import {
+  FileSync,
+  type AuthorOf,
+  type FilePlatform,
+  type PlatformFile as SyncedFile,
+} from "./file-sync.ts";
 import {
   roleWrites,
   SEAT_HOME,
@@ -38,8 +43,14 @@ export interface FolderSync {
   hire: (seat: SandboxSeat) => Promise<void>;
 }
 
-/** Reads the platform's files for the runner's folders. */
-export type ReadPlatformFiles = () => Promise<PlatformFile[]>;
+/**
+ * Reads the platform's files for the runner's folders; `held` gives, by the
+ * platform's path, the sha256 of each file that the folders hold, whose
+ * content the platform need not send.
+ */
+export type ReadPlatformFiles = (
+  held: Record<string, string>,
+) => Promise<PlatformFile[]>;
 
 /** The platform's paths of the files of a seat's own folder start with this. */
 export function ownPrefix(seatId: string): string {
@@ -51,7 +62,7 @@ function isScratch(path: string): boolean {
   return path.startsWith(`${SEAT_HOME}/`) || path.startsWith(`${SEAT_TMP}/`);
 }
 
-export type PlatformFile = RestoredFile;
+export type PlatformFile = SyncedFile & Pick<RestoredFile, "staleSha256s">;
 
 /** A seat and when its commands ran. */
 export interface SeatCommands {
@@ -168,12 +179,13 @@ export class KeptFolders implements FolderSync {
    * When a folder holds, of a file that the owner set back, content that
    * the platform does not have, it first saves that content, which the
    * platform puts below the owner's version, and then does all of it once
-   * more. Gives the platform's files and how many files it wrote.
+   * more. The platform sends no content of a file that the folders hold as
+   * it does. Gives the platform's files and how many files it wrote.
    */
   async open(
     read: ReadPlatformFiles,
   ): Promise<{ files: PlatformFile[]; team: number; own: number }> {
-    let files = await read();
+    let files = await read(await this.#held());
     let wrote = await this.#restore(files);
     const unsaved = files.filter(
       (file) => file.staleSha256s !== undefined && !this.holds(file.path),
@@ -183,7 +195,7 @@ export class KeptFolders implements FolderSync {
       for (const { seat, sync } of this.#own.values()) {
         await sync.sync(seat.id);
       }
-      files = await read();
+      files = await read(await this.#held());
       const again = await this.#restore(files);
       wrote = { team: wrote.team + again.team, own: wrote.own + again.own };
     }
@@ -205,18 +217,31 @@ export class KeptFolders implements FolderSync {
     return (seats.find(({ role }) => role === "pm") ?? seats[0]).id;
   }
 
+  /** What every folder holds now, by the platform's path. */
+  async #held(): Promise<Record<string, string>> {
+    const held = await this.#team.held();
+    for (const { sync } of this.#own.values()) {
+      for (const [path, sha256] of await sync.held()) held.set(path, sha256);
+    }
+    return Object.fromEntries(held);
+  }
+
   async #restore(
     platformFiles: readonly PlatformFile[],
   ): Promise<{ team: number; own: number }> {
+    // A file without content is one that its folder held as the platform does.
+    const toWrite = platformFiles.flatMap(({ content, ...file }) =>
+      content === undefined ? [] : [{ ...file, content }],
+    );
     const team = await restoreTeamFiles(
       this.#folders,
-      platformFiles.filter((file) => privateOwner(file.path) === undefined),
+      toWrite.filter((file) => privateOwner(file.path) === undefined),
     );
     await this.#team.start(platformFiles);
     let own = 0;
     for (const { seat, sync } of this.#own.values()) {
       const prefix = ownPrefix(seat.id);
-      const mine = platformFiles.flatMap((file) => {
+      const mine = toWrite.flatMap((file) => {
         if (!file.path.startsWith(prefix)) return [];
         const path = file.path.slice(prefix.length);
         return isScratch(path) ? [] : [{ ...file, path }];

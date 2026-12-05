@@ -93,11 +93,13 @@ export async function getBook(
 ): Promise<SeatBook> {
   const ledger = await loadLedger(db);
   const { splits, spinOffs, cashEntries: cashRows } = ledger;
-  const instruments = await getInstruments(db);
   const waitingSplits = await loadWaitingSplits(db, { asOf });
   const deposit = cashRows.find((entry) => entry.dedupeKey === DEPOSIT_KEY);
   const startedOn = deposit?.date ?? null;
   const portfolio = derivePortfolio({ ...ledger, asOf });
+  const instruments = await getInstruments(db, {
+    symbols: portfolio.positions.map((position) => position.symbol),
+  });
   const bars = await getBars(db, valuedSymbols(ledger), {
     before: date,
     ...(startedOn === null || !history

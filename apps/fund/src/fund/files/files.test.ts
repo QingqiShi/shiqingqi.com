@@ -24,6 +24,9 @@ afterEach(async () => {
 const write = (path: string, content: string, reason = "First notes.") =>
   writeFile(db, { path, content, reason, author: "analyst-tech" });
 
+const hash = (content: string) =>
+  createHash("sha256").update(content).digest("hex");
+
 describe("the file store", () => {
   it("keeps every version, refuses a write with no change, and deletes with a new version", async () => {
     await write("research/AAPL.md", "v1", "");
@@ -66,11 +69,36 @@ describe("the file store", () => {
     expect((await listFiles(db)).map((f) => f.path)).toEqual(["thesis.md"]);
     expect(await listFiles(db, { prefix: "research/" })).toEqual([]);
     expect(await readAllFiles(db, null)).toEqual([
-      { path: "thesis.md", version: 1, content: "Buy quality." },
+      {
+        path: "thesis.md",
+        version: 1,
+        sha256: hash("Buy quality."),
+        content: "Buy quality.",
+      },
     ]);
 
     await write("research/AAPL.md", "v1", "Covered again.");
     expect((await readFile(db, { path: "research/AAPL.md" })).version).toBe(4);
+  });
+
+  it("leaves out the content of each file that the runner's folder holds as the platform does, by a hash the runner computes the same way", async () => {
+    const notes = "Résumé: 买入 🚀\r\nline two";
+    await write("research/AAPL.md", notes);
+    await write("thesis.md", "Buy quality.");
+    expect(
+      await readAllFiles(db, null, {
+        "research/AAPL.md": hash(notes),
+        "thesis.md": hash("An older thesis."),
+      }),
+    ).toEqual([
+      { path: "research/AAPL.md", version: 1, sha256: hash(notes) },
+      {
+        path: "thesis.md",
+        version: 1,
+        sha256: hash("Buy quality."),
+        content: "Buy quality.",
+      },
+    ]);
   });
 
   it("refuses paths that are not relative and / separated", async () => {
@@ -92,8 +120,6 @@ describe("the file store", () => {
   });
 
   it("lets the owner set a file back: the owner's version stays the newest until the team has taken it, and the team is told of it once", async () => {
-    const hash = (content: string) =>
-      createHash("sha256").update(content).digest("hex");
     const newest = async () => {
       const { version, author, content } = await readFile(db, {
         path: "playbook.md",
@@ -126,7 +152,12 @@ describe("the file store", () => {
     // The team is not told yet: its folders keep its own version, and a
     // change it makes now goes below the owner's.
     expect(await readAllFiles(db, null)).toEqual([
-      { path: "playbook.md", version: 2, content: "The manager's rewrite." },
+      {
+        path: "playbook.md",
+        version: 2,
+        sha256: hash("The manager's rewrite."),
+        content: "The manager's rewrite.",
+      },
     ]);
     expect(await edit("An edit of the same day.", null, 2)).toMatchObject({
       version: 3,
@@ -138,14 +169,17 @@ describe("the file store", () => {
       { path: "playbook.md", seat: "pm" },
     ]);
     expect(await tellOwnerRestores(db, monday.id)).toHaveLength(1);
-    expect(await readAllFiles(db, monday.id)).toEqual([
-      {
-        path: "playbook.md",
-        version: 4,
-        content: "The owner's first version.",
-        staleSha256s: [hash("An edit of the same day.")],
-      },
-    ]);
+    const told = {
+      path: "playbook.md",
+      version: 4,
+      sha256: hash("The owner's first version."),
+      content: "The owner's first version.",
+      staleSha256s: [hash("An edit of the same day.")],
+    };
+    expect(await readAllFiles(db, monday.id)).toEqual([told]);
+    expect(
+      await readAllFiles(db, monday.id, { "playbook.md": told.sha256 }),
+    ).toEqual([told]);
     // Work that a folder held and the platform did not have goes below too.
     expect(await edit("Work that was not saved.", monday.id)).toMatchObject({
       version: 4,

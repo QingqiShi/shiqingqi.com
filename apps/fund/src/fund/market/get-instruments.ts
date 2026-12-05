@@ -1,16 +1,25 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { instruments } from "../fund-schema.ts";
 import type { Instrument } from "../types.ts";
 
-/** Every instrument, or those of one kind, by symbol. Inactive stocks are included: the fund may still hold one. */
+/** Every instrument, or those of one kind or of the symbols given, by symbol. Inactive stocks are included: the fund may still hold one. */
 export async function getInstruments(
   db: FundDb,
-  { kind }: { kind?: Instrument["kind"] } = {},
+  {
+    kind,
+    symbols,
+  }: { kind?: Instrument["kind"]; symbols?: readonly string[] } = {},
 ): Promise<Instrument[]> {
+  if (symbols?.length === 0) return [];
   return db
     .select()
     .from(instruments)
-    .where(kind ? eq(instruments.kind, kind) : undefined)
+    .where(
+      and(
+        kind ? eq(instruments.kind, kind) : undefined,
+        symbols ? inArray(instruments.symbol, [...symbols]) : undefined,
+      ),
+    )
     .orderBy(asc(instruments.symbol));
 }

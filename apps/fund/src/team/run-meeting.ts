@@ -94,7 +94,8 @@ const filesSchema = z.object({
   files: z.array(
     z.object({
       path: z.string(),
-      content: z.string(),
+      sha256: z.string(),
+      content: z.string().optional(),
       version: z.number().optional(),
       staleSha256s: z.array(z.string()).optional(),
     }),
@@ -189,14 +190,20 @@ export async function prepareFolders(
     makeSeatFolders(folders, seat.id);
     files.join(seat);
   }
-  const restored = await files.open(
-    async () =>
-      filesSchema.parse(await platform.must("read_all_files", {}, pm.id)).files,
-  );
+  const restored = await files.open(async (held) => {
+    // The playbook's text decides the playbook line, so it always comes.
+    const others = Object.fromEntries(
+      Object.entries(held).filter(([path]) => path !== PLAYBOOK_PATH),
+    );
+    return filesSchema.parse(
+      await platform.must("read_all_files", { held: others }, pm.id),
+    ).files;
+  });
   const platformFiles = restored.files;
   const meetings = await records.rebuild();
+  const sent = platformFiles.filter(({ content }) => content !== undefined);
   log(
-    `${String(platformFiles.length)} file(s) on the platform; written back: ${String(restored.team)} to files/, ${String(restored.own)} to the seats' own folders; records/: ${String(meetings)} meeting(s).`,
+    `${String(platformFiles.length)} file(s) on the platform, ${String(sent.length)} sent with their content; written back: ${String(restored.team)} to files/, ${String(restored.own)} to the seats' own folders; records/: ${String(meetings)} meeting(s).`,
   );
   return platformFiles;
 }

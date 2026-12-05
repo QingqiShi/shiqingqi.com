@@ -33,6 +33,8 @@ function stateFrom(from: { after: number; orders: string }) {
     queue: Array.of<RecordLine>(),
     last: from.after,
     orders: from.orders,
+    /** The stamp of the team as last fetched; empty until the first poll fetches it. */
+    seats: "",
     ended: false,
     refreshedAt: 0,
     nowSince: 0,
@@ -100,7 +102,7 @@ export function useLiveSession({
     const poll = async () => {
       if (busy || document.hidden) return;
       busy = true;
-      const answer = await fetchLiveRecord(meetingId, state.last);
+      const answer = await fetchLiveRecord(meetingId, state.last, state.seats);
       busy = false;
       if (answer === null) return;
       const unseen = answer.record.filter((line) => line.position > state.last);
@@ -110,7 +112,10 @@ export function useLiveSession({
         state.queue.push(...unseen);
       }
       const team = answer.seats;
-      setSeats((current) => (sameTeam(current, team) ? current : team));
+      if (team !== null) {
+        state.seats = answer.seatsStamp;
+        setSeats((current) => (sameTeam(current, team) ? current : team));
+      }
       const heard = activityOf(answer.activity);
       setActivity((current) =>
         JSON.stringify(current) === JSON.stringify(heard) ? current : heard,

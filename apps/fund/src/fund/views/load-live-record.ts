@@ -1,10 +1,14 @@
-import { asc, eq, or } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
-import { meetings, orders, seats } from "../fund-schema.ts";
+import { meetings, orders, recordEntries, seats } from "../fund-schema.ts";
 import { recordEntriesOf } from "../record/read-record.ts";
 import type { Meeting, Seat } from "../types.ts";
-import { loadLiveActivity, type LiveActivity } from "./load-live-activity.ts";
+import {
+  liveActivityColumns,
+  liveActivityOf,
+  type LiveActivity,
+} from "./load-live-activity.ts";
 import { recordLine, type RecordLine } from "./load-meeting.ts";
 
 /** A seat as the room of a live session draws it. */
@@ -23,7 +27,10 @@ export type ReplaySeat = RoomSeat & {
 export interface LiveRecord {
   status: Meeting["status"];
   record: RecordLine[];
-  seats: ReplaySeat[];
+  /** Null when the team is still as the stamp that the poll sent. */
+  seats: ReplaySeat[] | null;
+  /** The stamp of the team, for the next poll to send. */
+  seatsStamp: string;
   /** Changes whenever an order of the session is proposed, signed, cancelled or filled. */
   orders: string;
   /** Null when the session's runner reports no timeline. */
@@ -50,48 +57,74 @@ export async function loadReplaySeats(db: FundDb): Promise<ReplaySeat[]> {
   }));
 }
 
-/** The orders proposed or cancelled in the session, each with its status, as one string to compare. */
+/** A hash of the orders proposed or cancelled in the session, each with its status. */
+function ordersStampColumn(meetingId: string) {
+  return sql<string>`(
+    select md5(coalesce(string_agg(${orders.id}::text || ':' || ${orders.status}, ',' order by ${orders.id}), ''))
+    from ${orders}
+    where ${orders.meetingId} = ${meetingId} or ${orders.cancelInMeetingId} = ${meetingId}
+  )`;
+}
+
+/** A hash that changes when a seat joins or is let go, or its name or role changes. */
+const seatsStampColumn = sql<string>`(
+  select md5(coalesce(string_agg(${seats.id} || ':' || ${seats.role} || ':' || ${seats.name} || ':' || coalesce(${seats.dismissedAt}::text, ''), ',' order by ${seats.createdAt}, ${seats.id}), ''))
+  from ${seats}
+)`;
+
+/** The stamp of the session's orders: it changes whenever one of them is proposed, signed, cancelled or filled. */
 export async function loadOrdersStamp(
   db: FundDb,
   meetingId: string,
 ): Promise<string> {
-  const rows = await db
-    .select({ id: orders.id, status: orders.status })
-    .from(orders)
-    .where(
-      or(
-        eq(orders.meetingId, meetingId),
-        eq(orders.cancelInMeetingId, meetingId),
-      ),
-    )
-    .orderBy(asc(orders.id));
-  return rows.map((row) => `${row.id}:${row.status}`).join(",");
+  const row = (
+    await db
+      .select({ stamp: ordersStampColumn(meetingId) })
+      .from(meetings)
+      .where(eq(meetings.id, meetingId))
+  ).at(0);
+  return row?.stamp ?? "";
 }
 
-/** The session's status, its entries after the position `after`, and the seats; null when there is no such session. */
+/**
+ * The session's status, its entries after the position `after`, the stamp
+ * of its orders and who is at work, in one query while no entry came; the
+ * seats only when they changed since `seenSeats`, the stamp of the team
+ * that the poll before gave. Null when there is no such session.
+ */
 export async function loadLiveRecord(
   db: FundDb,
   meetingId: string,
   after: number,
+  seenSeats?: string,
 ): Promise<LiveRecord | null> {
-  const [meeting, entries, roomSeats, ordersStamp, activity] =
-    await Promise.all([
-      db
-        .select({ status: meetings.status })
-        .from(meetings)
-        .where(eq(meetings.id, meetingId))
-        .then((rows) => rows.at(0)),
-      recordEntriesOf(db, meetingId, after),
-      loadReplaySeats(db),
-      loadOrdersStamp(db, meetingId),
-      loadLiveActivity(db, meetingId),
-    ]);
-  if (meeting === undefined) return null;
+  const now = (
+    await db
+      .select({
+        status: meetings.status,
+        last: sql<number>`(
+          select coalesce(max(${recordEntries.position}), 0)
+          from ${recordEntries}
+          where ${recordEntries.meetingId} = ${meetingId}
+        )`,
+        orders: ordersStampColumn(meetingId),
+        seats: seatsStampColumn,
+        ...liveActivityColumns(meetingId),
+      })
+      .from(meetings)
+      .where(eq(meetings.id, meetingId))
+  ).at(0);
+  if (now === undefined) return null;
+  const [entries, roomSeats] = await Promise.all([
+    now.last > after ? recordEntriesOf(db, meetingId, after) : [],
+    now.seats === seenSeats ? null : loadReplaySeats(db),
+  ]);
   return {
-    status: meeting.status,
+    status: now.status,
     record: entries.map(recordLine),
     seats: roomSeats,
-    orders: ordersStamp,
-    activity,
+    seatsStamp: now.seats,
+    orders: now.orders,
+    activity: liveActivityOf(now),
   };
 }

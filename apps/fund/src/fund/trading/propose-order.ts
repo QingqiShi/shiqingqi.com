@@ -39,7 +39,11 @@ export async function requireHardRules(
 ): Promise<void> {
   const check = checkOrder(
     terms,
-    await loadOrderBook(tx, { asOf: terms.placedFor, side: terms.side }),
+    await loadOrderBook(tx, {
+      asOf: terms.placedFor,
+      side: terms.side,
+      symbol: terms.symbol,
+    }),
   );
   if (!check.ok) {
     throw new PlatformError(

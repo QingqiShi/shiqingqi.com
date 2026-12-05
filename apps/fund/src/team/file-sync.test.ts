@@ -10,6 +10,11 @@ function hash(bytes: Buffer): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
+/** A file as the platform gives it. */
+function stored(path: string, content: string) {
+  return { path, content, sha256: hash(Buffer.from(content)) };
+}
+
 /** A folder held in memory, listed and read as the sandboxed reader does. */
 function folder(
   files: Map<string, Buffer>,
@@ -82,9 +87,9 @@ describe("FileSync", () => {
     const { calls, stand } = platform(() => undefined);
     const sync = new FileSync(folder(files), stand, () => {});
     await sync.start([
-      { path: "same.md", content: "same" },
-      { path: "changed.md", content: "old text" },
-      { path: "gone.md", content: "gone" },
+      stored("same.md", "same"),
+      stored("changed.md", "old text"),
+      stored("gone.md", "gone"),
     ]);
     files.delete("gone.md");
     await sync.sync("analyst-tech");
@@ -107,7 +112,7 @@ describe("FileSync", () => {
     const files = new Map<string, Buffer>();
     const { calls, stand } = platform(() => undefined);
     const sync = new FileSync(folder(files), stand, () => {});
-    await sync.start([{ path: "notes", content: "a file named as a folder" }]);
+    await sync.start([stored("notes", "a file named as a folder")]);
     await sync.sync("pm");
     expect(calls).toEqual([]);
   });

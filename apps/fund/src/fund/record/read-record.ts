@@ -5,10 +5,10 @@ import { loadSessionKey } from "../meetings/session-keys.ts";
 import { PlatformError } from "../platform-error.ts";
 import type { Meeting, RecordEntry, Seat } from "../types.ts";
 
-/** The record of one session, in order, with the seats it names. */
+/** The record of one session in order, or its entries after the position `after`, with the seats they name. */
 export async function readRecord(
   db: FundDb,
-  { meetingId }: { meetingId: string },
+  { meetingId, after }: { meetingId: string; after?: number },
 ): Promise<{
   meeting: Pick<Meeting, "id" | "date" | "status" | "minutes" | "openedAt"> & {
     key: string;
@@ -36,7 +36,7 @@ export async function readRecord(
     );
   }
   const meeting = { ...row, key: await loadSessionKey(db, row) };
-  const entries = await recordEntriesOf(db, meeting.id);
+  const entries = await recordEntriesOf(db, meeting.id, after);
   const named = [
     ...new Set(entries.flatMap((entry) => [entry.seat, ...entry.toSeats])),
   ];

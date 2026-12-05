@@ -1,11 +1,26 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte, isNotNull, isNull, lt, or } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { fileVersions } from "../fund-schema.ts";
 import type { FileVersion } from "../types.ts";
 import { replacedByOwner } from "./replaced-by-owner.ts";
 
-export type StoredFile = Pick<FileVersion, "path" | "version" | "content"> & {
+export type StoredFile = Pick<FileVersion, "path" | "version"> & {
+  /** The sha256 of the content, as UTF-8. */
+  sha256: string;
+  /** Left out when the runner's folder holds this content already (`held`). */
+  content?: string;
   /**
    * For a file that the owner set back and that the team is told of in this
    * meeting: the sha256 of each version that a folder of the runner can
@@ -44,20 +59,22 @@ async function staleHashes(
 }
 
 /**
- * The content of every file that is not deleted, as the runner's folders
- * must hold it in the meeting `meetingId`. A version that the owner set
- * back counts only from the open that tells the team of it; until then the
- * runner gets the version below.
+ * Every file that is not deleted, as the runner's folders must hold it in
+ * the meeting `meetingId`. A version that the owner set back counts only
+ * from the open that tells the team of it; until then the runner gets the
+ * version below. `held` gives, by path, the sha256 of what the runner's
+ * folders hold: a file whose content is that comes without its content,
+ * which stays in the database.
  */
 export async function readAllFiles(
   db: FundDb,
   meetingId: string | null,
+  held: Readonly<Record<string, string>> = {},
 ): Promise<StoredFile[]> {
-  const latest = await db
+  const latest = db
     .selectDistinctOn([fileVersions.path], {
       path: fileVersions.path,
       version: fileVersions.version,
-      content: fileVersions.content,
       deleted: fileVersions.deleted,
       restoredFrom: fileVersions.restoredFrom,
       toldInMeetingId: fileVersions.toldInMeetingId,
@@ -69,23 +86,60 @@ export async function readAllFiles(
         isNotNull(fileVersions.toldInMeetingId),
       ),
     )
-    .orderBy(fileVersions.path, desc(fileVersions.version));
+    .orderBy(fileVersions.path, desc(fileVersions.version))
+    .as("latest");
+  const rows = await db
+    .select({
+      id: fileVersions.id,
+      path: latest.path,
+      version: latest.version,
+      restoredFrom: latest.restoredFrom,
+      toldInMeetingId: latest.toldInMeetingId,
+      sha256: sql<string>`encode(sha256(convert_to(${fileVersions.content}, 'UTF8')), 'hex')`,
+    })
+    .from(latest)
+    .innerJoin(
+      fileVersions,
+      and(
+        eq(fileVersions.path, latest.path),
+        eq(fileVersions.version, latest.version),
+      ),
+    )
+    .where(eq(latest.deleted, false))
+    .orderBy(latest.path);
   const stored: StoredFile[] = [];
-  for (const file of latest) {
-    if (file.deleted) continue;
-    const { path, version, content } = file;
+  const unheld: string[] = [];
+  for (const row of rows) {
+    const { path, version } = row;
     const toldNow =
-      file.restoredFrom !== null &&
+      row.restoredFrom !== null &&
       meetingId !== null &&
-      file.toldInMeetingId === meetingId;
-    stored.push({
+      row.toldInMeetingId === meetingId;
+    const file: StoredFile = {
       path,
       version,
-      content,
+      sha256: row.sha256,
       ...(toldNow
         ? { staleSha256s: await staleHashes(db, path, version) }
         : {}),
-    });
+    };
+    if (toldNow || !Object.hasOwn(held, path) || held[path] !== row.sha256) {
+      unheld.push(row.id);
+    }
+    stored.push(file);
   }
-  return stored;
+  const contents = new Map(
+    unheld.length === 0
+      ? []
+      : (
+          await db
+            .select({ path: fileVersions.path, content: fileVersions.content })
+            .from(fileVersions)
+            .where(inArray(fileVersions.id, unheld))
+        ).map((row) => [row.path, row.content]),
+  );
+  return stored.map((file) => {
+    const content = contents.get(file.path);
+    return content === undefined ? file : { ...file, content };
+  });
 }

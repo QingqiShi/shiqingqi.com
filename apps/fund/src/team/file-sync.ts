@@ -16,7 +16,10 @@ export interface FilePlatform {
 /** A file as the platform holds it, with the number of its version when the platform gave it. */
 export interface PlatformFile {
   path: string;
-  content: string;
+  /** The sha256 of the content, as UTF-8. */
+  sha256: string;
+  /** Left out when the folder held this content as the platform read it. */
+  content?: string;
   version?: number;
 }
 
@@ -145,6 +148,17 @@ export class FileSync {
     );
   }
 
+  /** The sha256 of each file of the folder that the platform can keep, by the platform's path. */
+  async held(): Promise<Map<string, string>> {
+    return new Map(
+      (await this.#listed()).flatMap(({ path, sha256 }) =>
+        sha256 === null || DATA_FILE.test(path)
+          ? []
+          : [[`${this.#prefix}${path}`, sha256] as const],
+      ),
+    );
+  }
+
   /**
    * Starts from what the platform holds at the open of the meeting, after
    * the restore; it takes only the files under its prefix. A file of the platform that is still not in the folder (a
@@ -167,9 +181,7 @@ export class FileSync {
         `   (${this.#prefix}${file.path} is on the platform but could not be written into the folder; it is not deleted)`,
       );
     }
-    const known = new Map(
-      own.map((file) => [file.path, sha256(Buffer.from(file.content))]),
-    );
+    const known = new Map(own.map((file) => [file.path, file.sha256]));
     this.#known = known;
     this.#changedSince.clear();
     this.#differedAtStart.clear();
