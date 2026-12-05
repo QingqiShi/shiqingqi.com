@@ -16,7 +16,13 @@ export function FundHeadline({
   state: FundState;
   locale: SupportedLocale;
 }) {
-  const { portfolio, deposit, returnPct, benchmarkReturnPct } = state;
+  const {
+    portfolio,
+    deposit,
+    returnPct,
+    benchmarkReturnPct,
+    benchmarkComparable,
+  } = state;
   const close = navClose(portfolio.positions);
   const benchmarkText =
     benchmarkReturnPct === null
@@ -60,8 +66,16 @@ export function FundHeadline({
         }
         intent={returnPct === null ? "default" : toneOf(returnPct, 1)}
         detail={
-          benchmarkText ??
-          t({ en: "Counts from the first deposit", zh: "从首笔入金开始计算" })
+          deposit !== null && !benchmarkComparable
+            ? t({
+                en: "The S&P 500 cannot be compared: a deposit was recorded without the index's price at that moment.",
+                zh: "无法与标普 500 对比：有一笔入金没有记下当时的指数价格。",
+              })
+            : (benchmarkText ??
+              t({
+                en: "Counts from the first deposit",
+                zh: "从首笔入金开始计算",
+              }))
         }
       />
       <Stat

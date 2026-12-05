@@ -1,7 +1,7 @@
 import { asc } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { fills, spinOffs } from "../fund-schema.ts";
-import { getBars } from "../market/get-bars.ts";
+import { getCloses } from "../market/get-closes.ts";
 import type { SpinOff } from "../types.ts";
 import { loadConfirmedSplits } from "./load-confirmed-splits.ts";
 import { sharesHeldAtOpen } from "./waiting-dividends.ts";
@@ -15,7 +15,7 @@ async function firstCloseFrom(
   date: string,
 ): Promise<number | null> {
   const bar = (
-    await getBars(db, [symbol], { from: date, before: AFTER_EVERY_CLOSE })
+    await getCloses(db, [symbol], { from: date, before: AFTER_EVERY_CLOSE })
   )
     .get(symbol)
     ?.at(0);

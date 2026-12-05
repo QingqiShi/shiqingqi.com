@@ -1,28 +1,24 @@
-import { and, gte, inArray, min } from "drizzle-orm";
+import { eq, min } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { fills, meetings, orders, spinOffs } from "../fund-schema.ts";
-import { BENCHMARK_SYMBOL, MARKET_TIME_ZONE } from "../guardrails.ts";
-import { exchangeDate } from "./exchange-date.ts";
+import { cashEntries, fills, spinOffs } from "../fund-schema.ts";
+import { BENCHMARK_SYMBOL } from "../guardrails.ts";
 
 export interface BookSymbol {
   symbol: string;
-  /** The first date the book needs the symbol on. */
+  /** The first date the book needs the symbol on: its prices are stored from it. */
   since: string;
 }
 
 /**
- * The symbols whose prices the book reads: every stock it has held (a
- * stock sold out can still owe a dividend), the parents and the new
- * companies of its spin-offs, every stock of an order that is open or waits
- * for a sign-off at `now` (one past its last day is expired and no longer
- * counts), and the benchmark.
- * `firstMeeting` is the date of the first meeting when none is stored yet.
+ * The symbols whose closes the database stores, as a cache that values the
+ * fund (the owner's rule, 2026-12-05): every stock the fund holds or has
+ * held, from its first fill (a stock sold out can still owe a dividend),
+ * the new company of each spin-off, from the spin-off, and the benchmark,
+ * from the first deposit. A stock that the fund only has orders of is not
+ * one: its order sheet reads its last close from the source
+ * (`livePricesOf`).
  */
-export async function bookSymbols(
-  db: FundDb,
-  { firstMeeting, now }: { firstMeeting: string; now: Date },
-): Promise<BookSymbol[]> {
-  const today = exchangeDate(now, MARKET_TIME_ZONE);
+export async function bookSymbols(db: FundDb): Promise<BookSymbol[]> {
   const since = new Map<string, string>();
   const need = (symbol: string, date: string) => {
     const seen = since.get(symbol);
@@ -38,23 +34,23 @@ export async function bookSymbols(
     need(row.parentSymbol, row.date);
     need(row.newSymbol, row.date);
   }
-  for (const row of await db
-    .select({ symbol: orders.symbol, date: min(orders.placedFor) })
-    .from(orders)
-    .where(
-      and(
-        inArray(orders.status, ["proposed", "open"]),
-        gte(orders.validUntil, today),
-      ),
-    )
-    .groupBy(orders.symbol)) {
-    if (row.date !== null) need(row.symbol, row.date);
-  }
-  const started =
-    (await db.select({ date: min(meetings.date) }).from(meetings)).at(0)
-      ?.date ?? firstMeeting;
-  need(BENCHMARK_SYMBOL, started);
+  const started = (
+    await db
+      .select({ date: min(cashEntries.date) })
+      .from(cashEntries)
+      .where(eq(cashEntries.kind, "deposit"))
+  ).at(0)?.date;
+  if (started) need(BENCHMARK_SYMBOL, started);
   return [...since]
     .map(([symbol, date]) => ({ symbol, since: date }))
     .sort((a, b) => a.symbol.localeCompare(b.symbol));
+}
+
+/** The first date stored of each symbol whose closes the database stores (`bookSymbols`). */
+export async function storedPriceStarts(
+  db: FundDb,
+): Promise<Map<string, string>> {
+  return new Map(
+    (await bookSymbols(db)).map(({ symbol, since }) => [symbol, since]),
+  );
 }

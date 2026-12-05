@@ -57,8 +57,8 @@ function fakePlatform(sessions: number): PlatformCaller & {
             symbolsOf(input).map((symbol) => [symbol, bars]),
           ),
           splits: {},
+          dividends: [],
         },
-        get_dividends: { coverage: {}, dividends: [] },
       };
       const answer: PlatformAnswer = { ok: true, body: bodies[tool] };
       return Promise.resolve(answer);

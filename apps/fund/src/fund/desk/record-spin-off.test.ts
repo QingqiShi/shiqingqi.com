@@ -316,7 +316,7 @@ describe("a spin-off of a stock held in two lots", () => {
       lastText: "—",
       fromSpinOff: { parent: "HON" },
     });
-    await loadDesk(db);
+    await loadDesk(db, { provider: fakeMarketProvider() });
 
     await seed.closes(db, "SOLS", [["2026-06-22", 50]]);
     const priced = await positionOn("SOLS", "2026-06-26");

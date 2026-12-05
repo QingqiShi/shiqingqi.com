@@ -9,7 +9,7 @@ import type { PlatformAnswer } from "./platform-client.ts";
 /** What `get_data` reaches the platform with: `PlatformClient` or a test's stand-in. */
 export interface PlatformCaller {
   call: (
-    tool: "get_bars" | "get_dividends" | "refresh_data",
+    tool: "get_bars" | "refresh_data",
     input: unknown,
     seatId: string,
   ) => Promise<PlatformAnswer>;
@@ -189,15 +189,11 @@ const prices: DataSet = {
             ),
           ).data?.failures ?? [])
       : [];
-    const bars = objectBody.parse(
+    const prices = objectBody.parse(
       platformBody(await platform.call("get_bars", range, seatId)),
     );
-    const { dividends } = z
-      .object({ dividends: z.unknown() })
-      .parse(platformBody(await platform.call("get_dividends", range, seatId)));
     return {
-      ...bars,
-      dividends,
+      ...prices,
       ...(refreshFailures.length === 0 ? {} : { refreshFailures }),
     };
   },

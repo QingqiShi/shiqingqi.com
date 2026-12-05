@@ -194,12 +194,13 @@ async function build(file: string, playbookFile: string): Promise<void> {
       ? "Put the playbook into the local fund."
       : "The local fund has a playbook already: left as it is.",
   );
-  log(putMadeUpDeposit(scenario.history[0].date));
+  // Marked first, so that the deposit buys the benchmark at the scenario's price.
   writeScenarioMarker(LOCAL_DB_DIR, {
     file: scenarioFile,
     prices: scenario.prices,
   });
   log(`Marked the local database as the scenario ${scenario.name}.`);
+  log(putMadeUpDeposit(scenario.history[0].date));
 
   for (const dir of [
     folders.files,

@@ -24,7 +24,6 @@ const NOW = new Date("2026-06-15T20:00:00Z");
 const SPLIT_DAY = "2026-06-10";
 const SESSIONS = ["2026-06-08", "2026-06-09", "2026-06-10", "2026-06-11"];
 /** Fetched the evening before the split, so these closes are in the old units. */
-const BEFORE_SPLIT = new Date("2026-06-09T22:00:00Z");
 
 beforeEach(async () => {
   db = await createTestDb();
@@ -46,7 +45,6 @@ async function closesAround(symbol: string, before: number, after: number) {
     db,
     symbol,
     SESSIONS.filter((date) => date < SPLIT_DAY).map((date) => [date, before]),
-    BEFORE_SPLIT,
   );
   await seed.closes(
     db,

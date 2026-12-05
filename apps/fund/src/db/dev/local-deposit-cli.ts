@@ -1,5 +1,8 @@
 import { readCliOptions } from "@tuja/dev-tools/read-cli-options";
+import { benchmarkQuote } from "#src/fund/market/benchmark-quote.ts";
+import { marketProviderFor } from "#src/fund/market/market-provider-for.ts";
 import { putStartingDeposit } from "#src/fund/testing/put-starting-deposit.ts";
+import { LOCAL_DB_DIR } from "./local-db-dir.ts";
 import { openLocalDb } from "./open-local-db.ts";
 
 const USAGE =
@@ -17,8 +20,10 @@ function positive(name: string, value: string | undefined): number | undefined {
 /**
  * For the dev tools that play made-up days: puts a starting deposit into
  * the local fund of `pnpm dev`, before its first session, as the owner
- * puts one into a real fund by hand. It works on the local database only,
- * and it leaves a fund alone that has a deposit.
+ * puts one into a real fund by hand, with the benchmark's shares that it
+ * buys at the source's close before its date (`benchmarkQuote`; a
+ * scenario's own when the local fund plays one). It works on the local
+ * database only, and it leaves a fund alone that has a deposit.
  */
 async function main() {
   const values = readCliOptions({
@@ -48,6 +53,10 @@ async function main() {
       amountUsd,
       gbpAmount,
       gbpUsd,
+      benchmark: await benchmarkQuote(marketProviderFor(LOCAL_DB_DIR), {
+        date: values.date,
+        now: new Date(),
+      }),
     });
     const what = `USD ${String(deposit.amountUsd)} on ${deposit.date}`;
     console.log(

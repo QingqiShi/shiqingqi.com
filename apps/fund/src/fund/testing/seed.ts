@@ -8,7 +8,7 @@ import {
   splits,
 } from "../fund-schema.ts";
 import { upsertInstruments } from "../market/upsert-instruments.ts";
-import type { Bar, Meeting, Order } from "../types.ts";
+import type { Meeting, Order } from "../types.ts";
 
 const TEST_STOCKS = [
   "AAPL",
@@ -28,7 +28,7 @@ let seededMeetings = 0;
 
 /** Test data, written straight to the tables as a refresh or a meeting would. */
 export const seed = {
-  /** The benchmark and the stocks the tests trade, as their first price reads add them. */
+  /** The benchmark and the stocks the tests trade, as their first orders add them. */
   instruments: async (db: FundDb) => {
     await upsertInstruments(db);
     await db
@@ -45,26 +45,15 @@ export const seed = {
       .onConflictDoNothing();
   },
 
-  /** Bars whose open, high, low and close are all the close given. */
+  /** Closes as traded on their dates, as a refresh stores them. */
   closes: async (
     db: FundDb,
     symbol: string,
     closes: readonly (readonly [string, number])[],
-    fetchedAt = new Date("2026-12-31T23:00:00Z"),
   ) => {
-    const rows = closes.map(([date, close]): Bar & { symbol: string } => ({
-      symbol,
-      date,
-      open: close,
-      high: close,
-      low: close,
-      close,
-      adjClose: close,
-      volume: 1_000_000,
-    }));
     await db
       .insert(dailyBars)
-      .values(rows.map((row) => ({ ...row, source: "test", fetchedAt })));
+      .values(closes.map(([date, close]) => ({ symbol, date, close })));
   },
 
   split: async (

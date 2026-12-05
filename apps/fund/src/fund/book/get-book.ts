@@ -8,11 +8,12 @@ import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
 import { navSeries, type NavPoint } from "../ledger/nav-series.ts";
 import { priceWindowStart } from "../ledger/price-window-start.ts";
 import { roundCents } from "../ledger/round-cents.ts";
+import { shadowAccount } from "../ledger/shadow-account.ts";
 import { valueAtPrices } from "../ledger/value-at-prices.ts";
 import { valuedSymbols } from "../ledger/valued-symbols.ts";
 import type { WaitingDividend } from "../ledger/waiting-dividends.ts";
 import type { WaitingSplit } from "../ledger/waiting-splits.ts";
-import { getBars } from "../market/get-bars.ts";
+import { getCloses } from "../market/get-closes.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import type { CashEntry, Lot } from "../types.ts";
 
@@ -69,9 +70,9 @@ export interface SeatBook {
   nav: number;
   cashWeightPct: number;
   positions: BookPosition[];
-  /** The fund's return since the start, in percent. */
+  /** The fund's return on the money put in, in percent. */
   returnPct: number | null;
-  /** The S&P 500's return over the same sessions, in percent; only with `history`. */
+  /** The S&P 500's shadow account's return on the same money (`shadowAccount`), in percent; only with `history`, and null when a deposit has no benchmark shares. */
   benchmarkReturnPct: number | null;
   /** The NAV and the S&P 500 at each close since the start, when asked for. */
   history?: NavPoint[];
@@ -100,7 +101,7 @@ export async function getBook(
   const instruments = await getInstruments(db, {
     symbols: portfolio.positions.map((position) => position.symbol),
   });
-  const bars = await getBars(db, valuedSymbols(ledger), {
+  const bars = await getCloses(db, valuedSymbols(ledger), {
     before: date,
     ...(startedOn === null || !history
       ? { sessions: 1 }
@@ -125,12 +126,11 @@ export async function getBook(
           spinOffs,
           cashEntries: cashRows,
           bars,
-          startUsd: deposit.amountUsd,
           from: deposit.date,
           to: date,
         })
       : undefined;
-  const first = points?.at(0);
+  const { invested } = shadowAccount(cashRows, asOf);
   const last = points?.at(-1);
   return {
     date,
@@ -199,13 +199,13 @@ export async function getBook(
       };
     }),
     returnPct:
-      deposit === undefined || deposit.amountUsd === 0
+      deposit === undefined || invested === 0
         ? null
-        : (valued.nav / deposit.amountUsd - 1) * 100,
+        : (valued.nav / invested - 1) * 100,
     benchmarkReturnPct:
-      first === undefined || last === undefined || first.benchmark === 0
+      last === undefined || last.benchmark === null || last.invested === 0
         ? null
-        : (last.benchmark / first.benchmark - 1) * 100,
+        : (last.benchmark / last.invested - 1) * 100,
     ...(points === undefined ? {} : { history: points }),
   };
 }

@@ -11,6 +11,7 @@ import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
 import { NavKey } from "./nav-key.tsx";
 import { NavPlot } from "./nav-plot.tsx";
+import { useNotComparableText } from "./use-not-comparable-text.ts";
 
 const styles = stylex.create({
   figure: {
@@ -19,10 +20,17 @@ const styles = stylex.create({
   },
 });
 
-/** The fund's value at each close against the benchmark, which starts at the same value. */
-export function NavChart({ points }: { points: readonly HistoryPoint[] }) {
+/** The fund's value at each close against the benchmark's shadow account, which buys the S&P 500 with the same money. */
+export function NavChart({
+  points,
+  comparable,
+}: {
+  points: readonly HistoryPoint[];
+  comparable: boolean;
+}) {
   const locale = useLocale();
   const [active, setActive] = useState<number | null>(null);
+  const notComparable = useNotComparableText();
   const shown = points[active ?? points.length - 1];
   return (
     <figure css={[stack.tight, styles.figure]}>
@@ -32,15 +40,19 @@ export function NavChart({ points }: { points: readonly HistoryPoint[] }) {
         </Text>
         <NavKey
           fund={formatMoney(shown.nav)}
-          benchmark={formatMoney(shown.benchmark)}
+          benchmark={
+            shown.benchmark === null ? "—" : formatMoney(shown.benchmark)
+          }
         />
       </div>
       <NavPlot points={points} active={active} onActive={setActive} />
       <Text as="figcaption" look="caption" tone="muted">
-        {t({
-          en: "Benchmark: the S&P 500, in USD. Percent since the start.",
-          zh: "基准：标普 500（美元）。纵轴为起步以来的百分比。",
-        })}
+        {comparable
+          ? t({
+              en: "Benchmark: the S&P 500, bought with the same money on the day it came in, in USD. Percent of the money put in.",
+              zh: "基准：每笔资金到账时以同样金额买入的标普 500（美元）。纵轴为相对投入资金的百分比。",
+            })
+          : notComparable}
       </Text>
     </figure>
   );

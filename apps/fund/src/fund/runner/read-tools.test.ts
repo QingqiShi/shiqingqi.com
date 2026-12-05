@@ -1,6 +1,14 @@
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
+import {
+  dailyBars,
+  dividends,
+  fills,
+  instruments,
+  marketCoverage,
+} from "../fund-schema.ts";
 import { addSessions } from "../market/add-sessions.ts";
 import { upsertRoster } from "../seats/upsert-roster.ts";
 import {
@@ -86,64 +94,176 @@ afterEach(async () => {
   await db.close();
 });
 
+/** A buy of `symbol` filled on `filledOn`, so that the book reads its prices from 10 days before it. */
+async function filledOn(symbol: string, date: string) {
+  const meeting = await seed.meeting(db, date);
+  const order = await seed.order(db, {
+    meetingId: meeting.id,
+    symbol,
+    side: "buy",
+    quantity: 1,
+    limitPrice: 100,
+    placedFor: date,
+    validUntil: date,
+    status: "filled",
+  });
+  await db.insert(fills).values({
+    orderId: order.id,
+    symbol,
+    side: "buy",
+    quantity: 1,
+    price: 100,
+    fee: 1,
+    filledOn: date,
+  });
+}
+
+const storedOf = async (symbol: string) => ({
+  bars: (
+    await db
+      .select({ date: dailyBars.date })
+      .from(dailyBars)
+      .where(eq(dailyBars.symbol, symbol))
+      .orderBy(dailyBars.date)
+  ).map((row) => row.date),
+  coverage: await db
+    .select()
+    .from(marketCoverage)
+    .where(eq(marketCoverage.symbol, symbol)),
+  instrument: await db
+    .select()
+    .from(instruments)
+    .where(eq(instruments.symbol, symbol)),
+});
+
 describe("the read tools", () => {
-  it("fetch a symbol with nothing stored, and the same read the same day does not ask the source again", async () => {
-    const first = await call("get_bars", { symbols: ["AAPL"], sessions: 5 });
-    expect(first.status).toBe(200);
-    expect(barDates(first.body, "AAPL")).toEqual([
+  it("answer a read of a symbol the book does not need from the source, and store nothing of it", async () => {
+    setMarket({
+      closes: { PLTR: closesFrom("2025-06-02", "2026-11-24") },
+      dividends: { PLTR: [{ exDate: "2026-11-18", amount: 0.5 }] },
+    });
+    const read = await call("get_bars", { symbols: ["PLTR"], sessions: 5 });
+    expect(read.status).toBe(200);
+    expect(barDates(read.body, "PLTR")).toEqual([
       "2026-11-18",
       "2026-11-19",
       "2026-11-20",
       "2026-11-23",
       "2026-11-24",
     ]);
-    expect(first.body).toMatchObject({
-      coverage: { AAPL: { fetchedThrough: "2026-11-24" } },
+    expect(read.body).toMatchObject({
+      coverage: { PLTR: { fetchedThrough: "2026-11-24" } },
+      dividends: [{ symbol: "PLTR", exDate: "2026-11-18", amount: 0.5 }],
     });
-    expect(pricesCalls()).toBe(1);
-
-    expect(
-      (await call("get_bars", { symbols: ["AAPL"], sessions: 5 })).status,
-    ).toBe(200);
-    expect((await call("get_dividends", { symbols: ["AAPL"] })).status).toBe(
-      200,
-    );
-    expect(pricesCalls()).toBe(1);
+    expect(await storedOf("PLTR")).toEqual({
+      bars: [],
+      coverage: [],
+      instrument: [],
+    });
+    expect(await db.select().from(dividends)).toEqual([]);
   });
 
-  it("does not fetch again on every call for a company listed after the date asked for", async () => {
+  it("answer a read of a held stock with whole sessions from the source each time, and leave its stored closes alone", async () => {
+    await filledOn("AAPL", "2026-11-20");
+    await seed.closes(db, "AAPL", [["2026-11-20", 999]]);
     const read = () =>
-      call("get_bars", { symbols: ["SNDK"], from: "2026-01-02" });
+      call("get_bars", { symbols: ["AAPL"], from: "2026-11-20" });
     const first = await read();
-    expect(barDates(first.body, "SNDK")[0]).toBe("2026-10-01");
+    expect(first.status).toBe(200);
+    const sessions = z
+      .object({
+        bars: z.object({
+          AAPL: z.array(
+            z.object({
+              date: z.string(),
+              open: z.number(),
+              close: z.number(),
+              volume: z.number(),
+            }),
+          ),
+        }),
+      })
+      .parse(first.body).bars.AAPL;
+    expect(sessions.map((bar) => bar.date)).toEqual([
+      "2026-11-20",
+      "2026-11-23",
+      "2026-11-24",
+    ]);
+    expect(sessions[0]).toMatchObject({ open: 471, close: 471 });
+    expect(sessions[0]?.volume).toBeGreaterThan(0);
     await read();
-    expect(pricesCalls()).toBe(1);
+    expect(pricesCalls()).toBe(2);
+    expect((await storedOf("AAPL")).bars).toEqual(["2026-11-20"]);
   });
 
-  it("refuses a symbol that is not an instrument of the fund", async () => {
+  it("refuse a symbol that the source does not know", async () => {
     expect(await call("get_bars", { symbols: ["ZZZZ"] })).toMatchObject({
       status: 404,
       body: { error: { code: "unknown_symbol" } },
     });
-    expect(pricesCalls()).toBe(0);
   });
 
-  it("refuses when the source fails and nothing is stored, and answers with what is stored and the failure otherwise", async () => {
+  it("store what the book needs on a read of dividends, and do not fetch again on every call for a company whose first close is after the date the book needs it from", async () => {
+    // As the new company of a spin-off can start to trade days after it.
+    await filledOn("SNDK", "2026-09-28");
+    const read = () =>
+      call("get_dividends", { symbols: ["SNDK"], from: "2026-09-28" });
+    expect((await read()).status).toBe(200);
+    await read();
+    expect(pricesCalls()).toBe(1);
+    expect((await storedOf("SNDK")).bars[0]).toBe("2026-10-01");
+  });
+
+  it("refuse a read of dividends when the source fails and nothing is stored, and answer with what is stored and the failure otherwise", async () => {
     setMarket({ failing: ["AAPL"] });
-    expect(await call("get_bars", { symbols: ["AAPL"] })).toMatchObject({
+    expect(await call("get_dividends", { symbols: ["AAPL"] })).toMatchObject({
       status: 502,
       body: { error: { code: "source_unavailable" } },
     });
 
-    setMarket({ closes: { AAPL: closesFrom("2026-11-02", "2026-11-24") } });
-    await call("get_bars", { symbols: ["AAPL"] });
+    await filledOn("AAPL", "2026-11-20");
+    setMarket({
+      closes: { AAPL: closesFrom("2026-11-02", "2026-11-24") },
+      dividends: { AAPL: [{ exDate: "2026-11-23", amount: 0.26 }] },
+    });
+    await call("get_dividends", { symbols: ["AAPL"], from: "2026-11-20" });
     setMarket({ failing: ["AAPL"] });
     clock = new Date("2026-11-25T22:00:00Z");
-    const stale = await call("get_bars", { symbols: ["AAPL"] });
-    expect(stale.status).toBe(200);
-    expect(barDates(stale.body, "AAPL").length).toBeGreaterThan(0);
-    expect(stale.body).toMatchObject({
-      fetchFailures: [{ symbol: "AAPL", failed: "prices" }],
+    const stale = await call("get_dividends", {
+      symbols: ["AAPL"],
+      from: "2026-11-20",
+    });
+    expect(stale).toMatchObject({
+      status: 200,
+      body: {
+        dividends: [{ symbol: "AAPL", exDate: "2026-11-23", amount: 0.26 }],
+        fetchFailures: [{ symbol: "AAPL", failed: "prices" }],
+      },
+    });
+  });
+
+  it("answer the symbols the source gave and name the others, and refuse only when it gave none, even for a stock whose closes are stored", async () => {
+    await filledOn("AAPL", "2026-11-20");
+    await seed.closes(db, "AAPL", [["2026-11-20", 100]]);
+    setMarket({
+      failing: ["AAPL"],
+      closes: { SNDK: closesFrom("2026-10-01", "2026-11-24") },
+    });
+    const partly = await call("get_bars", {
+      symbols: ["AAPL", "SNDK"],
+      sessions: 2,
+    });
+    expect(partly).toMatchObject({
+      status: 200,
+      body: {
+        bars: { AAPL: [] },
+        fetchFailures: [{ symbol: "AAPL", failed: "prices" }],
+      },
+    });
+    expect(barDates(partly.body, "SNDK")).toEqual(["2026-11-23", "2026-11-24"]);
+    expect(await call("get_bars", { symbols: ["AAPL"] })).toMatchObject({
+      status: 502,
+      body: { error: { code: "source_unavailable" } },
     });
   });
 });

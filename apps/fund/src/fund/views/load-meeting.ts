@@ -4,6 +4,7 @@ import type { FundDb } from "#src/db/types.ts";
 import { orders, seats } from "../fund-schema.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
 import { getInstruments } from "../market/get-instruments.ts";
+import type { MarketProvider } from "../market/types.ts";
 import { orderNow } from "../orders/status-now.ts";
 import { PlatformError } from "../platform-error.ts";
 import { readRecord } from "../record/read-record.ts";
@@ -141,8 +142,10 @@ function canFill(order: Pick<MeetingOrder, "status">): boolean {
 export async function loadMeeting(
   db: FundDb,
   meetingId: string,
+  { provider }: { provider: MarketProvider },
 ): Promise<MeetingView | null> {
-  const today = marketToday(new Date());
+  const now = new Date();
+  const today = marketToday(now);
   try {
     const { meeting, entries } = await readRecord(db, { meetingId });
     const [own, cancelled, instruments] = await Promise.all([
@@ -167,17 +170,19 @@ export async function loadMeeting(
       db,
       [...own, ...cancelled].map((order) => order.id),
     );
-    const ownOrders = own.map((order) =>
-      meetingOrder(orderNow(order, today), extras, instruments),
-    );
-    const fillable = ownOrders.filter(canFill);
+    const ownOrders = own.map((order) => ({
+      stored: order,
+      view: meetingOrder(orderNow(order, today), extras, instruments),
+    }));
+    const fillable = ownOrders.filter(({ view }) => canFill(view));
     const outlookOf =
       fillable.length === 0
         ? null
         : await loadOutlooks(
             db,
             await loadFundState(db, { today }),
-            fillable.map((order) => order.symbol),
+            fillable.map(({ stored }) => stored),
+            { provider, now },
           );
     const unsolvedIds = unsolvedAtEnd(entries).map((seat) => seat.seatId);
     const pmCouldNotWork =
@@ -198,13 +203,16 @@ export async function loadMeeting(
             null)
           : null,
       record: entries.map(recordLine),
-      orders: ownOrders.map((order) =>
-        canFill(order)
+      orders: ownOrders.map(({ stored, view }) =>
+        canFill(view)
           ? {
-              ...order,
-              outlook: outlookOf?.(order, order.quantity - order.filled),
+              ...view,
+              outlook: outlookOf?.(
+                { ...view, createdAt: stored.createdAt },
+                view.quantity - view.filled,
+              ),
             }
-          : order,
+          : view,
       ),
       cancelled: cancelled.map((order) =>
         meetingOrder(order, extras, instruments),

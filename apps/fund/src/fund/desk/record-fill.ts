@@ -379,7 +379,7 @@ export async function recordFill(
     language = "zh",
     now = new Date(),
   }: RecordFillInput,
-): Promise<{ fillId: string }> {
+): Promise<{ fillId: string; symbol: string }> {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   const values = { quantity, price, fee: roundCents(fee), filledOn };
   return runTransaction(db, async (tx) => {
@@ -415,6 +415,6 @@ export async function recordFill(
     });
     await checkBook(tx);
     await rewriteBookLines(tx, { language, today });
-    return { fillId: fill.id };
+    return { fillId: fill.id, symbol: order.symbol };
   });
 }

@@ -236,7 +236,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_bars: {
     description:
-      "Returns daily price bars (open, high, low, close, volume) for the symbols you name, as traded on each date, together with their stock splits. By default the data runs up to the latest close.",
+      "Returns daily price bars (open, high, low, close, volume) for the symbols you name, as traded on each date, together with their dividends and stock splits. By default the data runs up to the latest close.",
     input: z.strictObject({
       symbols,
       from: day.optional(),

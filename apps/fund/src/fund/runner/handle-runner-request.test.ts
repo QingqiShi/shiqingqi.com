@@ -282,6 +282,7 @@ describe("the runner interface", () => {
 
   it("proposes the order once when a resend takes over the claim of a send that still runs", async () => {
     const { send, countOrders } = await openForOrders();
+    await db.execute(sql.raw("delete from daily_bars where symbol = 'AAPL'"));
     const market = fakeMarketProvider({
       closes: { AAPL: [[FRIDAY_BEFORE, 200]] },
     });
@@ -303,7 +304,7 @@ describe("the runner interface", () => {
         "update runner_requests set claimed_at = now() - interval '3 minutes'",
       ),
     );
-    const resent = await send();
+    const resent = await send({ provider: market });
     fetched.resolve(undefined);
 
     expect(resent.status).toBe(200);

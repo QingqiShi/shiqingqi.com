@@ -25,7 +25,11 @@ it("values a position bought on the fund's first day, before that day has a clos
   const start = "2026-11-24";
   await seed.closes(db, BENCHMARK_SYMBOL, [["2026-11-23", 6000]]);
   await seed.closes(db, "AAPL", [["2026-11-23", 200]]);
-  await putStartingDeposit(db, { date: start, ...MADE_UP_DEPOSIT });
+  await putStartingDeposit(db, {
+    date: start,
+    ...MADE_UP_DEPOSIT,
+    benchmark: { price: 6000, pricedAt: new Date(`${start}T12:00:00Z`) },
+  });
   const meeting = await seed.meeting(db, start);
   const order = await seed.order(db, {
     meetingId: meeting.id,

@@ -71,7 +71,10 @@ export default async function Page({ params }: PageProps) {
       >
         <Card>
           {state.history.length >= 2 ? (
-            <NavChart points={state.history} />
+            <NavChart
+              points={state.history}
+              comparable={state.benchmarkComparable}
+            />
           ) : (
             <EmptyState
               icon={<ChartLineIcon weight="bold" />}

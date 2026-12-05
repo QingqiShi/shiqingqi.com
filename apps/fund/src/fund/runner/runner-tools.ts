@@ -6,12 +6,17 @@ import { readAllFiles } from "../files/read-all-files.ts";
 import { requireFileWriter } from "../files/require-file-writer.ts";
 import { writeFile } from "../files/write-file.ts";
 import { addDays } from "../ledger/add-days.ts";
-import { getBars } from "../market/get-bars.ts";
+import { defaultReadStart } from "../market/default-read-start.ts";
 import { getDividends } from "../market/get-dividends.ts";
 import { getSplits } from "../market/get-splits.ts";
-import { pricesForRead, type ReadCoverage } from "../market/prices-for-read.ts";
+import {
+  pricesForRead,
+  pricesFromSource,
+  type PricesRead,
+} from "../market/prices-for-read.ts";
 import { refreshMarketData } from "../market/refresh-market-data.ts";
 import { sessionsStart } from "../market/sessions-start.ts";
+import { sourceBars } from "../market/source-bars.ts";
 import { closeMeeting } from "../meetings/close-meeting.ts";
 import { interruptMeeting } from "../meetings/interrupt-meeting.ts";
 import { listMeetings } from "../meetings/list-meetings.ts";
@@ -53,12 +58,12 @@ function readsBefore(ctx: ToolContext): string {
   return addDays(ctx.today, 1);
 }
 
-/** Fetches what a read of prices needs and is not stored yet. */
+/** Fetches what a read of prices needs and is not stored. */
 function fetchForRead(
   ctx: ToolContext,
   symbolList: readonly string[],
-  range: { before: string; from?: string },
-): Promise<ReadCoverage> {
+  range: { before: string; from: string },
+): Promise<PricesRead> {
   return pricesForRead(ctx.db, {
     provider: ctx.provider(),
     now: ctx.now,
@@ -300,29 +305,45 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     RUNNER_TOOL_INPUTS.get_bars.input,
     async (ctx, input) => {
       const before = input.before ?? readsBefore(ctx);
-      const fetched = await fetchForRead(ctx, input.symbols, {
-        before,
-        from:
-          input.from ??
-          (input.sessions === undefined
-            ? undefined
-            : sessionsStart(before, input.sessions)),
+      const from =
+        input.from ??
+        (input.sessions === undefined
+          ? defaultReadStart(before)
+          : sessionsStart(before, input.sessions));
+      const { read, unstored } = await pricesFromSource(ctx.db, {
+        provider: ctx.provider(),
+        now: ctx.now,
+        wants: input.symbols.map((symbol) => ({ symbol, before, from })),
       });
-      const bars = await getBars(ctx.db, input.symbols, {
-        before,
-        from: input.from,
-        sessions: input.sessions,
-      });
-      const splits = await getSplits(ctx.db, input.symbols, { before });
+      const bars = await sourceBars(
+        ctx.db,
+        input.symbols,
+        input.sessions === undefined
+          ? { before, from }
+          : { before, from: input.from, sessions: input.sessions },
+        unstored,
+      );
+      const splits = await getSplits(
+        ctx.db,
+        input.symbols,
+        { before },
+        unstored,
+      );
       return {
         before,
-        ...fetched,
+        ...read,
         bars: byKey(bars),
         splits: Object.fromEntries(
           input.symbols.map((symbol) => [
             symbol,
             splits.filter((split) => split.symbol === symbol),
           ]),
+        ),
+        dividends: await getDividends(
+          ctx.db,
+          input.symbols,
+          { from, before },
+          unstored,
         ),
       };
     },
@@ -333,16 +354,19 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     RUNNER_TOOL_INPUTS.get_dividends.input,
     async (ctx, input) => {
       const before = input.before ?? readsBefore(ctx);
-      const fetched = await fetchForRead(ctx, input.symbols, {
+      const from = input.from ?? defaultReadStart(before);
+      const { read, unstored } = await fetchForRead(ctx, input.symbols, {
         before,
-        from: input.from,
+        from,
       });
       return {
-        ...fetched,
-        dividends: await getDividends(ctx.db, input.symbols, {
-          from: input.from,
-          before,
-        }),
+        ...read,
+        dividends: await getDividends(
+          ctx.db,
+          input.symbols,
+          { from, before },
+          unstored,
+        ),
       };
     },
     { reads: true },
@@ -354,6 +378,8 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
       author: seatOf(ctx).id,
       meetingId: ctx.meeting?.id ?? null,
       language: ctx.language,
+      provider: ctx.provider(),
+      now: ctx.now,
     }),
   ),
 
@@ -375,14 +401,18 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         now: ctx.now,
         ...input,
       }),
-    async (ctx, input) =>
+    async (ctx, input, instrument) =>
       withEstimatedCommission(
-        await proposeFetchedOrder(ctx.db, {
-          pm: seatOf(ctx),
-          meetingId: meetingOf(ctx).id,
-          now: ctx.now,
-          ...input,
-        }),
+        await proposeFetchedOrder(
+          ctx.db,
+          {
+            pm: seatOf(ctx),
+            meetingId: meetingOf(ctx).id,
+            now: ctx.now,
+            ...input,
+          },
+          instrument,
+        ),
       ),
     { meeting: "required" },
   ),

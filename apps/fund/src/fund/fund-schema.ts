@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint,
   boolean,
   check,
   date,
@@ -8,6 +7,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -30,11 +30,12 @@ function fetchedAt() {
 }
 
 /**
- * Everything the fund has prices of: each stock that something asked the
- * data source about, and the S&P 500 benchmark (`fx` is the GBPUSD rate,
- * which an earlier version fetched to convert the starting deposit).
- * `symbol` is the Yahoo symbol. A stock gets its row the first time its
- * prices are fetched, with the name the source gives.
+ * The S&P 500 benchmark and each stock that a row of the fund names: an
+ * order, a fill, a spin-off, a confirmed split, a cash entry, a correction
+ * or a journal line (`fx` was the GBPUSD rate, which an earlier version
+ * fetched to convert the starting deposit). `symbol` is the Yahoo symbol.
+ * A stock gets its row, with the name the source gives, with the first row
+ * that names it; a read of its prices adds none.
  */
 export const instruments = pgTable("instruments", {
   symbol: text("symbol").primaryKey(),
@@ -47,9 +48,11 @@ export const instruments = pgTable("instruments", {
 });
 
 /**
- * One finished trading session, exactly as the source gave it, in USD. The
- * source restates past prices after a split, so a row is in the share units
- * of its `fetchedAt`. Insert-only.
+ * The close of one finished trading session, in USD, as traded on its date,
+ * of a symbol the book reads (`storedPriceStarts`): a cache that values the
+ * fund, and nothing reads more of a session. The source restates past
+ * prices after a split, so a fetch is turned back to the price as traded
+ * before it is stored (`storePrices`). Insert-only.
  */
 export const dailyBars = pgTable(
   "daily_bars",
@@ -58,14 +61,7 @@ export const dailyBars = pgTable(
       .notNull()
       .references(() => instruments.symbol, { onDelete: "cascade" }),
     date: day("date").notNull(),
-    open: doublePrecision("open").notNull(),
-    high: doublePrecision("high").notNull(),
-    low: doublePrecision("low").notNull(),
     close: doublePrecision("close").notNull(),
-    adjClose: doublePrecision("adj_close").notNull(),
-    volume: bigint("volume", { mode: "number" }).notNull(),
-    source: text("source").notNull(),
-    fetchedAt: fetchedAt(),
   },
   (t) => [primaryKey({ columns: [t.symbol, t.date] })],
 );
@@ -176,6 +172,16 @@ export const cashEntries = pgTable("cash_entries", {
   /** For a dividend: its ex-date and the US tax withheld from the gross, in USD. */
   exDate: day("ex_date"),
   taxWithheldUsd: doublePrecision("tax_withheld_usd"),
+  /**
+   * For a deposit, or a withdrawal (one below zero): the benchmark's shadow
+   * account (`shadowAccount`, the owner's model of 2026-12-05) buys or sells
+   * `amountUsd / benchmarkPrice` shares of the index at that moment, a price
+   * that cannot be fetched again. Null: the fund cannot be compared.
+   */
+  benchmarkShares: numeric("benchmark_shares", { mode: "number" }),
+  /** The index's price that the shares were bought at, and the moment it is of. */
+  benchmarkPrice: doublePrecision("benchmark_price"),
+  benchmarkPricedAt: timestamp("benchmark_priced_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 

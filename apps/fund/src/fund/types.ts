@@ -39,8 +39,11 @@ export interface Bar {
   volume: number;
 }
 
-/** Bars of each symbol, oldest first. */
-export type BarsBySymbol = ReadonlyMap<string, readonly Bar[]>;
+/** The close of one session, as traded on its date, in USD: all the book reads of a session. */
+export type Close = Pick<Bar, "date" | "close">;
+
+/** Closes of each symbol, oldest first. */
+export type ClosesBySymbol = ReadonlyMap<string, readonly Close[]>;
 
 /** A split of `numerator` new shares for `denominator` old ones, from the open of `date`. */
 export interface Split {

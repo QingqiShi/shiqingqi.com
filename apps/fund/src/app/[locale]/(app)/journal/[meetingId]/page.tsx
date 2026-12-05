@@ -20,6 +20,10 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
+import {
+  devLocalDbDir,
+  marketProviderFor,
+} from "#src/fund/market/market-provider-for.ts";
 import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
@@ -66,7 +70,9 @@ export default async function Page({
   // changes the stamp that the cut-off page watches.
   const deskStamp = await loadDeskStamp(db);
   const [view, seatNames] = await Promise.all([
-    loadMeeting(db, id.data),
+    loadMeeting(db, id.data, {
+      provider: marketProviderFor(devLocalDbDir()),
+    }),
     loadSeatNames(db),
   ]);
   if (view === null) notFound();

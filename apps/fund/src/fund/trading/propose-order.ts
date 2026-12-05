@@ -1,19 +1,22 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
+import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { orders } from "../fund-schema.ts";
+import { instruments, orders } from "../fund-schema.ts";
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { addDays } from "../ledger/add-days.ts";
+import { priceWindowStart } from "../ledger/price-window-start.ts";
+import { unknownSymbols } from "../market/ensure-prices.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import { getBars } from "../market/get-bars.ts";
+import { getCloses } from "../market/get-closes.ts";
 import { instrumentFor } from "../market/instrument-for.ts";
-import { pricesForRead } from "../market/prices-for-read.ts";
+import { livePricesOf } from "../market/live-prices-of.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { lockOpenMeeting } from "../meetings/lock-meeting.ts";
 import { checkOrder, type OrderTerms } from "../orders/check-order.ts";
 import { loadOrderBook } from "../orders/load-order-book.ts";
 import { PlatformError, requireDay, requireText } from "../platform-error.ts";
 import { requireRole } from "../seats/require-role.ts";
-import type { Order, Seat } from "../types.ts";
+import type { Instrument, Order, Seat } from "../types.ts";
 
 export interface ProposeOrderInput {
   pm: Pick<Seat, "id" | "role">;
@@ -55,6 +58,71 @@ export async function requireHardRules(
   }
 }
 
+function sourceUnavailable(symbol: string, error: unknown): PlatformError {
+  return new PlatformError(
+    502,
+    "source_unavailable",
+    `The market data source did not answer for ${symbol} (${error instanceof Error ? error.message : String(error)}), and nothing of ${symbol} is stored. Try again in a moment.`,
+  );
+}
+
+/**
+ * Refuses a buy of a symbol that the market data source gives no price
+ * for, and gives the instrument to store with the order when the fund has
+ * none of the symbol. When the database has no close of the stock (the
+ * fund does not hold it, or first bought it today), the price comes from
+ * the source (`livePricesOf`) and is not stored.
+ */
+async function requirePrice(
+  db: FundDb,
+  {
+    symbol,
+    provider,
+    now,
+  }: { symbol: string; provider: MarketProvider; now: Date },
+): Promise<Instrument | null> {
+  const today = exchangeDate(now, MARKET_TIME_ZONE);
+  const known = (
+    await db
+      .select({ symbol: instruments.symbol })
+      .from(instruments)
+      .where(eq(instruments.symbol, symbol))
+  ).at(0);
+  let instrument: Instrument | null = null;
+  if (!known) {
+    const profile = await provider.profile(symbol).catch((error: unknown) => {
+      throw sourceUnavailable(symbol, error);
+    });
+    if (profile === null) throw unknownSymbols([symbol]);
+    instrument = { symbol, kind: "stock", ...profile };
+  }
+  const range = { before: addDays(today, 1), sessions: 1 };
+  let bars = (await getCloses(db, [symbol], range)).get(symbol) ?? [];
+  if (bars.length === 0) {
+    const fetched = await livePricesOf(provider)({
+      symbol,
+      from: priceWindowStart(today),
+      now,
+    }).catch((error: unknown) => {
+      throw sourceUnavailable(symbol, error);
+    });
+    if (fetched !== null) {
+      bars =
+        (
+          await getCloses(db, [symbol], range, new Map([[symbol, fetched]]))
+        ).get(symbol) ?? [];
+    }
+  }
+  if (bars.length === 0) {
+    throw new PlatformError(
+      409,
+      "no_price",
+      `The market data source gives no price for ${symbol}, so the fund cannot buy it. Check the symbol: use the Yahoo form, such as BRK-B.`,
+    );
+  }
+  return instrument;
+}
+
 /** The checks of a proposal that need no data. */
 function readProposal(input: Omit<ProposeOrderInput, "provider">) {
   requireRole(input.pm, "pm", "propose an order");
@@ -67,44 +135,23 @@ function readProposal(input: Omit<ProposeOrderInput, "provider">) {
   return { unfilledPlan, rationale, now: input.now ?? new Date() };
 }
 
-function priceBefore(now: Date): string {
-  return addDays(exchangeDate(now, MARKET_TIME_ZONE), 1);
-}
-
 /**
- * The part of `proposeOrder` that fetches, outside a transaction: the
- * price of a buy's symbol, which also makes the symbol an instrument of the
- * fund when it is not one yet. It refuses a proposal that fails a check that
- * needs no data before it fetches.
+ * The part of `proposeOrder` that fetches, outside a transaction: a buy's
+ * price check (`requirePrice`), which gives the instrument to store with
+ * the order when the fund has none of the symbol. It refuses a proposal
+ * that fails a check that needs no data before it fetches.
  */
 export async function fetchOrderPrice(
   db: FundDb,
   input: ProposeOrderInput,
-): Promise<void> {
+): Promise<Instrument | null> {
   const { now } = readProposal(input);
-  if (input.side !== "buy") return;
-  await pricesForRead(db, {
+  if (input.side !== "buy") return null;
+  return requirePrice(db, {
+    symbol: input.symbol,
     provider: input.provider,
     now,
-    wants: [{ symbol: input.symbol, before: priceBefore(now) }],
   });
-}
-
-/** Refuses a buy of a symbol that the market data source gave no price for. */
-async function requirePrice(
-  db: FundDb,
-  { symbol, now }: { symbol: string; now: Date },
-): Promise<void> {
-  const bars = (
-    await getBars(db, [symbol], { before: priceBefore(now), sessions: 1 })
-  ).get(symbol);
-  if (bars === undefined || bars.length === 0) {
-    throw new PlatformError(
-      409,
-      "no_price",
-      `The market data source gives no price for ${symbol}, so the fund cannot buy it. Check the symbol: use the Yahoo form, such as BRK-B.`,
-    );
-  }
 }
 
 /**
@@ -119,22 +166,22 @@ export async function proposeOrder(
   input: ProposeOrderInput,
 ): Promise<Order> {
   const proposal = { ...input, now: input.now ?? new Date() };
-  await fetchOrderPrice(db, proposal);
-  return proposeFetchedOrder(db, proposal);
+  const instrument = await fetchOrderPrice(db, proposal);
+  return proposeFetchedOrder(db, proposal, instrument);
 }
 
 /** `proposeOrder` after `fetchOrderPrice`, with no fetch, so that it can run inside a transaction. */
 export async function proposeFetchedOrder(
   db: FundDb,
   input: Omit<ProposeOrderInput, "provider">,
+  instrument: Instrument | null,
 ): Promise<Order> {
   const { unfilledPlan, rationale, now } = readProposal(input);
   return runTransaction(db, async (tx) => {
-    if (input.side === "buy") {
-      await requirePrice(tx, { symbol: input.symbol, now });
-    }
     const meeting = await lockOpenMeeting(tx, input.meetingId);
-    await instrumentFor(tx, input.symbol);
+    if (instrument !== null) {
+      await tx.insert(instruments).values(instrument).onConflictDoNothing();
+    }
     const terms = {
       symbol: input.symbol,
       side: input.side,
@@ -144,6 +191,7 @@ export async function proposeFetchedOrder(
       validUntil: input.validUntil,
     };
     await requireHardRules(tx, terms, "proposed");
+    await instrumentFor(tx, input.symbol);
     const [row] = await tx
       .insert(orders)
       .values({
