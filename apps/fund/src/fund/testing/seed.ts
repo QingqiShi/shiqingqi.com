@@ -24,6 +24,8 @@ const TEST_STOCKS = [
   "BF-B",
 ];
 
+let seededMeetings = 0;
+
 /** Test data, written straight to the tables as a refresh or a meeting would. */
 export const seed = {
   /** The benchmark and the stocks the tests trade, as their first price reads add them. */
@@ -93,9 +95,15 @@ export const seed = {
     date: string,
     status: Meeting["status"] = "closed",
   ): Promise<Meeting> => {
+    // A session begins on its date: an opening at the wall clock would put a
+    // past date's session after every fixed `now` the tests use once the real
+    // time passes it. Each seeded session opens a millisecond after the last,
+    // so that their order stays the order they were seeded in.
+    seededMeetings += 1;
+    const openedAt = new Date(Date.parse(`${date}T13:00:00Z`) + seededMeetings);
     const [row] = await db
       .insert(meetings)
-      .values({ date, status })
+      .values({ date, status, openedAt })
       .returning();
     return row;
   },
