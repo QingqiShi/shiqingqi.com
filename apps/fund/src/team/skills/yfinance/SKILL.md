@@ -13,7 +13,7 @@ Install it once, into a virtual environment in your home folder:
 python3 -m venv ~/venv && ~/venv/bin/pip install yfinance
 ```
 
-Run your scripts with `~/venv/bin/python`. The environment stays from one session to the next, and your home folder is outside the files that the fund keeps versions of. yfinance is not Yahoo's own: when Yahoo changes its site, the library can break until it is updated, and `~/venv/bin/pip install -U yfinance` usually brings the fix.
+Run your scripts with `~/venv/bin/python`. Your home folder is your workspace: the environment stays there from one session to the next, and when it is lost, the same command makes it again. yfinance is not Yahoo's own: when Yahoo changes its site, the library can break until it is updated, and `~/venv/bin/pip install -U yfinance` usually brings the fix.
 
 ## What it gives
 

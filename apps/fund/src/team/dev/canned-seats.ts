@@ -7,7 +7,7 @@ import type { TeamFolders } from "../team-folders.ts";
 import type { SessionCall } from "../team.ts";
 import { timelineLines } from "../timeline.ts";
 import { MESSAGES_HEADING } from "../unheard.ts";
-import { bashIn, callTool, writeCommand } from "./call-tool.ts";
+import { bashIn, callTool, inOwnFolder, writeCommand } from "./call-tool.ts";
 import { cannedFirstDay } from "./canned-first-day.ts";
 import { cannedResumedDay } from "./canned-resumed-day.ts";
 import { cannedStaffing } from "./canned-staffing.ts";
@@ -297,7 +297,11 @@ export function cannedSeats({
         answers.set(
           "leaver-d2-after",
           await tool("bash", {
-            command: writeCommand(handoverFile, handoverText),
+            command: inOwnFolder(
+              folders,
+              id,
+              writeCommand(handoverFile, handoverText),
+            ),
           }),
         );
         return close("[report-util-d2] My handover notes are in my folder.");
@@ -342,7 +346,9 @@ export function cannedSeats({
       }
       if (id === ideaAnalyst.id && seen(turn, "[msg-pm-tech]")) {
         await until(() => running(otherAnalyst.id), "the health analyst works");
-        await tool("bash", { command: writeCommand(keptFile, keptText) });
+        await tool("bash", {
+          command: inOwnFolder(folders, id, writeCommand(keptFile, keptText)),
+        });
         await tool("send_message", {
           to: [pm.id],
           message: "[msg-tech-pm] NVDA, buy below 100.",

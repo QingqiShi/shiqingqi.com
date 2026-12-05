@@ -8,12 +8,7 @@ import {
   type FilePlatform,
   type PlatformFile as SyncedFile,
 } from "./file-sync.ts";
-import {
-  roleWrites,
-  SEAT_HOME,
-  SEAT_TMP,
-  type SandboxSeat,
-} from "./run-in-sandbox.ts";
+import { roleWrites, type SandboxSeat } from "./run-in-sandbox.ts";
 import {
   restoreOwnFiles,
   restoreTeamFiles,
@@ -57,9 +52,12 @@ export function ownPrefix(seatId: string): string {
   return `${PRIVATE_FOLDER}/${seatId}/`;
 }
 
-/** The HOME and TMPDIR of the seat's commands hold caches, not the seat's work. */
+/**
+ * An earlier version put the HOME and TMPDIR of a seat's commands in its
+ * own folder; what they still hold there is caches, not the seat's work.
+ */
 function isScratch(path: string): boolean {
-  return path.startsWith(`${SEAT_HOME}/`) || path.startsWith(`${SEAT_TMP}/`);
+  return path.startsWith(".home/") || path.startsWith(".tmp/");
 }
 
 export type PlatformFile = SyncedFile & Pick<RestoredFile, "staleSha256s">;

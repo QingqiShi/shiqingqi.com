@@ -1,7 +1,7 @@
 import { playbookLine, RESUME_LINE } from "../run-meeting.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import type { SessionCall } from "../team.ts";
-import { writeCommand } from "./call-tool.ts";
+import { inOwnFolder, writeCommand } from "./call-tool.ts";
 import { type CannedRun } from "./canned-seats.ts";
 import { cannedStaffing } from "./canned-staffing.ts";
 import {
@@ -172,7 +172,11 @@ export function cannedFirstDay({
     const seen = (mark: string) => textOf(turn).includes(mark);
     const keep = () =>
       tool("bash", {
-        command: writeCommand(firstDayFile, firstDayText(call.seat)),
+        command: inOwnFolder(
+          folders,
+          id,
+          writeCommand(firstDayFile, firstDayText(call.seat)),
+        ),
       });
     if (now().run === RUN.day1Cut) {
       if (id === ideaAnalyst.id && seen("[msg-pm-tech-d1a]")) {
@@ -216,7 +220,9 @@ export function cannedFirstDay({
     }
     if (id === leaver.id && seen("[msg-pm-util-d1]")) {
       answers.set("leaver-d1-first", call.prompt);
-      await tool("bash", { command: writeCommand(leaverFile, leaverText) });
+      await tool("bash", {
+        command: inOwnFolder(folders, id, writeCommand(leaverFile, leaverText)),
+      });
       await keep();
       return "[report-util-d1] My notes are in my folder.";
     }

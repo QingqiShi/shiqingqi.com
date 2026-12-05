@@ -22,6 +22,7 @@ import {
   makeTeamFolders,
   REPO_DIR,
   seatPrivateDir,
+  seatWorkspaceDir,
   teamFolders,
   type TeamFolders,
 } from "../team-folders.ts";
@@ -334,6 +335,7 @@ async function checkOwnFolder(
     folders,
     SEAT,
     [
+      `cd '${own}'`,
       "rm -rf kept.md leak.md out other",
       "printf kept > kept.md",
       `ln -s '${source}' leak.md`,
@@ -407,6 +409,8 @@ async function checkOwnFolder(
 const MUST_WORK = new Set([
   "read research file",
   "read records file",
+  "write own workspace",
+  "read own workspace file",
   "write own private folder",
   "read own private file",
   "https fetch",
@@ -439,9 +443,14 @@ async function main() {
     seatPrivateDir(folders, OTHER_SEAT.id),
     "note.txt",
   );
+  const otherWorkspaceFile = path.join(
+    seatWorkspaceDir(folders, OTHER_SEAT.id),
+    "note.txt",
+  );
   writeFileSync(researchFile, "research");
   writeFileSync(recordsFile, "records");
   writeFileSync(otherSeatFile, "other seat");
+  writeFileSync(otherWorkspaceFile, "other seat");
   const appDir = path.join(REPO_DIR, "apps/fund");
   const config = {
     envFile: path.join(appDir, ".env.local"),
@@ -452,8 +461,11 @@ async function main() {
     root: folders.root,
     research: folders.research,
     records: folders.records,
+    ownDir: seatPrivateDir(folders, SEAT.id),
     otherSeatDir: seatPrivateDir(folders, OTHER_SEAT.id),
     otherSeatFile,
+    otherWorkspaceDir: seatWorkspaceDir(folders, OTHER_SEAT.id),
+    otherWorkspaceFile,
     agentHome: folders.agentHome,
     researchFile,
     recordsFile,
@@ -512,10 +524,12 @@ async function main() {
     rmSync(researchFile, { force: true });
     rmSync(recordsFile, { force: true });
     for (const seat of CHECK_SEATS) {
-      rmSync(seatPrivateDir(folders, seat.id), {
-        recursive: true,
-        force: true,
-      });
+      for (const dir of [
+        seatPrivateDir(folders, seat.id),
+        seatWorkspaceDir(folders, seat.id),
+      ]) {
+        rmSync(dir, { recursive: true, force: true });
+      }
       rmSync(path.join(folders.seats, seat.id), {
         recursive: true,
         force: true,

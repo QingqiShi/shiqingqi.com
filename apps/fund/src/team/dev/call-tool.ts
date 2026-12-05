@@ -1,3 +1,5 @@
+import { runInSandbox, type SandboxSeat } from "../run-in-sandbox.ts";
+import { seatPrivateDir, type TeamFolders } from "../team-folders.ts";
 import type { SeatTool } from "../team.ts";
 import type { Received } from "./check-record.ts";
 
@@ -22,6 +24,20 @@ export async function callTool(
 
 export const bashIn = (dir: string, command: string) =>
   `cd ${quote(dir)} && ${command}`;
+
+/** A command that runs in the seat's own folder, not in its workspace where commands start. */
+export const inOwnFolder = (
+  folders: TeamFolders,
+  seatId: string,
+  command: string,
+) => bashIn(seatPrivateDir(folders, seatId), command);
+
+/** Runs a command in the seat's sandbox, in its own folder. */
+export const runInOwnFolder = (
+  folders: TeamFolders,
+  seat: SandboxSeat,
+  command: string,
+) => runInSandbox(folders, seat, inOwnFolder(folders, seat.id, command));
 
 export const writeCommand = (file: string, content: string) =>
   `mkdir -p "$(dirname ${quote(file)})" && printf '%s\\n' ${quote(content)} > ${quote(file)}`;
