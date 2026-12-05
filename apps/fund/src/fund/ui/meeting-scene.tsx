@@ -91,6 +91,40 @@ export function meetingLayout(
   };
 }
 
+/** How far above its feet a member at the table can be tapped. */
+const HIT_ABOVE = 46;
+
+/** Where each member can be tapped: around its figure and its name, its share of its side of the table wide. */
+export function meetingHits(
+  layout: MeetingLayout,
+): { member: RoomMember; box: Box }[] {
+  const { head, far, near, tableTop } = layout;
+  const width = (side: readonly Place[]) =>
+    (TABLE_RIGHT - TABLE_LEFT) / Math.max(1, side.length);
+  const standing = (place: Place, wide: number) => ({
+    member: place.member,
+    box: {
+      x: place.x - wide / 2,
+      y: place.y - HIT_ABOVE,
+      width: wide,
+      height: HIT_ABOVE + NAME_GAP + DOING_DY + 4,
+    },
+  });
+  return [
+    ...(head === null ? [] : [standing(head, 2 * HEAD_X - 4)]),
+    ...far.map((place) => ({
+      member: place.member,
+      box: {
+        x: place.x - width(far) / 2,
+        y: place.y - HIT_ABOVE,
+        width: width(far),
+        height: tableTop + PLATE_TOP + PLATE_HEIGHT - (place.y - HIT_ABOVE),
+      },
+    })),
+    ...near.map((place) => standing(place, width(near))),
+  ];
+}
+
 const styles = stylex.create({
   crisp: { shapeRendering: "crispEdges" },
   plate: {

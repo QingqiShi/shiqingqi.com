@@ -34,6 +34,7 @@ import {
   proposeFetchedOrder,
 } from "../trading/propose-order.ts";
 import { signOff } from "../trading/sign-off.ts";
+import { reportTranscript } from "../transcripts/report-transcript.ts";
 import {
   RUNNER_TOOL_INPUTS,
   type RunnerToolName,
@@ -149,6 +150,18 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     RUNNER_TOOL_INPUTS.report_timeline.input,
     (ctx, input) => reportTimeline(ctx.db, meetingOf(ctx).id, input),
     { meeting: "required", knownSeat: false },
+  ),
+
+  report_transcript: tool(
+    RUNNER_TOOL_INPUTS.report_transcript.input,
+    (ctx, { agentSessionId, fromLine, toLine, entries }) =>
+      reportTranscript(ctx.db, ctx.blobs(), {
+        meetingId: meetingOf(ctx).id,
+        seat: seatOf(ctx).id,
+        chunk: { agentSessionId, fromLine, toLine, entries },
+      }),
+    // A resend keeps nothing twice by itself, and a blob must not be put inside the claim's transaction, which would leave it unnamed on a rollback.
+    { meeting: "required", reads: true },
   ),
 
   refresh_data: fetchingTool(

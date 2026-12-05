@@ -6,7 +6,13 @@ import type { LiveActivity } from "../views/load-live-activity.ts";
 import type { ReplaySeat } from "../views/load-live-record.ts";
 import type { RecordLine } from "../views/load-meeting.ts";
 import type { ReplayEvent } from "../views/load-replay-events.ts";
-import { buildReplay, lastAt, workingAt, type Replay } from "./build-replay.ts";
+import {
+  buildReplay,
+  instantAt,
+  lastAt,
+  workingAt,
+  type Replay,
+} from "./build-replay.ts";
 import { LiveBadge, QuietNotice } from "./live-status.tsx";
 import { ReplayControls } from "./replay-controls.tsx";
 import { SessionStage } from "./session-stage.tsx";
@@ -88,6 +94,7 @@ function SessionScreen({
   if (replay === null) {
     return (
       <SessionStage
+        meetingId={meetingId}
         header={header}
         seats={now.seats}
         team={now.seats.filter((seat) => !seat.dismissed)}
@@ -115,6 +122,8 @@ function SessionScreen({
     player.position - shown.at < NOW_MS;
   return (
     <SessionStage
+      meetingId={meetingId}
+      until={player.ended ? null : instantAt(replay, player.position)}
       header={header}
       seats={seats}
       team={teamAt(seats, shown.line.at)}

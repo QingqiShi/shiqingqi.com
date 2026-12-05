@@ -3,6 +3,7 @@ import { runTransaction } from "@tuja/server-db/run-transaction";
 import { and, eq, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import type { FundDb } from "#src/db/types.ts";
+import type { BlobStore } from "../blobs/types.ts";
 import { CorrectionError } from "../corrections/correction-error.ts";
 import { DeskError } from "../desk/desk-error.ts";
 import { meetings, runnerRequests, seats } from "../fund-schema.ts";
@@ -21,6 +22,8 @@ export interface RunnerDeps {
   secret: string | undefined;
   db: () => FundDb;
   provider: () => MarketProvider;
+  /** The fund's blob store, for the transcripts; none when it is not given. */
+  blobs?: () => BlobStore | null;
   language: ReportLanguage;
   now?: () => Date;
 }
@@ -169,6 +172,7 @@ async function prepareCall(
     seat: seat ?? null,
     meeting,
     provider: deps.provider,
+    blobs: deps.blobs ?? (() => null),
     language: deps.language,
     now,
     today: exchangeDate(now, MARKET_TIME_ZONE),

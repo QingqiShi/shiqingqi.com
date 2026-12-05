@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  agentSessionId,
+  TRANSCRIPT_VERSION,
+  transcriptEntry,
+} from "./transcript-entry.ts";
 
 /** The most analysts the team has at one time; the fixed seats do not count. */
 export const MAX_ANALYSTS = 6;
@@ -124,6 +129,17 @@ export const RUNNER_TOOL_INPUTS = {
         )
         .min(1)
         .max(500),
+    }),
+  },
+  report_transcript: {
+    description:
+      "Gives the site a part of the transcript of one of the calling seat's agent sessions in this session: the entries of its lines from fromLine up to toLine, not included, each with the number of its line. A part from a line that the site already has is left as it is. The answer's toLine is the line up to which the site now has the agent session's transcript from fromLine on.",
+    input: z.strictObject({
+      v: z.literal(TRANSCRIPT_VERSION),
+      agentSessionId,
+      fromLine: z.number().int().min(0).max(2_147_483_647),
+      toLine: z.number().int().min(1).max(2_147_483_647),
+      entries: z.array(transcriptEntry).max(100_000),
     }),
   },
   refresh_data: {

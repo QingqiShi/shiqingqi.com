@@ -6,13 +6,16 @@ import { tabViewTokens } from "@tuja/ui/components/tab-view.stylex";
 import { motionConstants } from "@tuja/ui/primitives/motion.stylex";
 import { pageGutter } from "@tuja/ui/primitives/page-column.stylex";
 import { controlHeight, rhythm, safeArea, space } from "@tuja/ui/tokens.stylex";
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { RoomState } from "../record/room-of.ts";
 import type { RoomSeat } from "../views/load-live-record.ts";
 import type { RecordLine } from "../views/load-meeting.ts";
 import { memberLooks } from "./member-looks.ts";
 import { SessionChat, type ChatItem } from "./session-chat.tsx";
 import { SessionRoom } from "./session-room.tsx";
+import { TranscriptSheet } from "./transcript-sheet.tsx";
+import { useSeatLabel } from "./use-seat-label.ts";
+import { useSeatName } from "./use-seat-name.ts";
 
 const BESIDE = "@container (width >= 46rem)";
 /** A phone held upright, where the room spans the screen and its wall runs up to the top. */
@@ -155,6 +158,8 @@ const styles = stylex.create({
  * on a wider screen the room fills it, with the chat standing in it.
  */
 export function SessionStage({
+  meetingId,
+  until = null,
   seats,
   team,
   entries,
@@ -167,6 +172,9 @@ export function SessionStage({
   children,
   onReading,
 }: {
+  meetingId: string;
+  /** In a replay, the instant of the playhead: a member's transcript shows up to it. */
+  until?: number | null;
   /** The page's heading, each child a line: on a phone at the end of the line of the back link, over the room's wall. */
   header: ReactNode;
   /** Every seat of the fund, oldest first, for how each one looks and is named. */
@@ -189,6 +197,14 @@ export function SessionStage({
   onReading?: (reading: boolean) => void;
 }) {
   const looks = memberLooks(seats);
+  const seatName = useSeatName({});
+  const seatLabel = useSeatLabel();
+  const nameOf = (id: string) => {
+    const seat = seats.find((candidate) => candidate.id === id);
+    return seat === undefined ? seatName(id) : seatLabel(seat);
+  };
+  const [transcriptOf, setTranscriptOf] = useState<string | null>(null);
+  const tappedRef = useRef<HTMLElement | null>(null);
   return (
     <div css={styles.frame}>
       <div css={styles.stage}>
@@ -223,6 +239,10 @@ export function SessionStage({
               over={over}
               bleed
               fit
+              onMember={(seatId, from) => {
+                tappedRef.current = from;
+                setTranscriptOf(seatId);
+              }}
             />
           </div>
           {children == null ? null : <div css={styles.under}>{children}</div>}
@@ -237,6 +257,21 @@ export function SessionStage({
           />
         </div>
       </div>
+      <TranscriptSheet
+        meetingId={meetingId}
+        opened={
+          transcriptOf === null
+            ? null
+            : { seat: transcriptOf, name: nameOf(transcriptOf) }
+        }
+        looks={looks}
+        nameOf={nameOf}
+        until={until}
+        liftFrom={() => tappedRef.current}
+        onClose={() => {
+          setTranscriptOf(null);
+        }}
+      />
     </div>
   );
 }

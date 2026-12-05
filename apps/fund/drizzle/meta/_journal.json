@@ -29,6 +29,13 @@
       "when": 1796214695120,
       "tag": "0003_timeline_events",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796425221416,
+      "tag": "0004_transcript_chunks",
+      "breakpoints": true
     }
   ]
 }

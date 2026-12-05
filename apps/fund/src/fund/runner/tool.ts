@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { FundDb } from "#src/db/types.ts";
+import type { BlobStore } from "../blobs/types.ts";
 import type { ReportLanguage } from "../journal/say-in.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { PlatformError } from "../platform-error.ts";
@@ -15,6 +16,8 @@ export interface ToolContext {
   /** The meeting of the `x-fund-meeting` header, when it is given. */
   meeting: Meeting | null;
   provider: () => MarketProvider;
+  /** The fund's blob store; null on a server that has none. */
+  blobs: () => BlobStore | null;
   language: ReportLanguage;
   now: Date;
   /** Today's date at the exchange. */
