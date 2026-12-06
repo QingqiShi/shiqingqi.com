@@ -74,7 +74,7 @@
     "@babel/preset-env": "catalog:",
     "@babel/preset-react": "catalog:",
     "@babel/preset-typescript": "catalog:",
-    "@babel/runtime": "^8.1.4",
+    "@babel/runtime": "^8.1.5",
     "@playwright/test": "^1.65.2",
     "@serwist/cli": "catalog:",
     "@stylexjs/postcss-plugin": "^0.19.2",
