@@ -55,7 +55,7 @@ export default async function Page({ params }: PageProps) {
   const started = deposit !== null;
 
   return (
-    <LivePrices>
+    <LivePrices book={state.bookStamp}>
       <NavigationStack
         label={t({ en: "Portfolio", zh: "持仓" })}
         css={pageColumn.report}

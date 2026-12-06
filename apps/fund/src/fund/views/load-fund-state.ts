@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
+import { closeCorrections } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { DEPOSIT_KEY } from "../ledger/deposit-key.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
@@ -76,6 +78,15 @@ export interface FundState {
   benchmarkReturnPct: number | null;
   /** False when a deposit has no benchmark shares recorded, so the fund cannot be compared with the S&P 500. */
   benchmarkComparable: boolean;
+  /** Changes when a record the figures come from changes: a fill, a cash entry, a split, a spin-off or a correction of a close. */
+  bookStamp: string;
+}
+
+function stampOf(records: Record<string, readonly object[]>): string {
+  const lines = Object.entries(records)
+    .flatMap(([kind, rows]) => rows.map((row) => kind + JSON.stringify(row)))
+    .sort();
+  return createHash("sha256").update(lines.join("\n")).digest("base64url");
 }
 
 /**
@@ -88,10 +99,11 @@ export async function loadFundState(
   { today = marketToday() }: { today?: string } = {},
 ): Promise<FundState> {
   const tomorrow = addDays(today, 1);
-  const [instruments, ledger, waitingSplits] = await Promise.all([
+  const [instruments, ledger, waitingSplits, corrections] = await Promise.all([
     getInstruments(db),
     loadLedger(db),
     loadWaitingSplits(db, { asOf: today }),
+    db.select().from(closeCorrections),
   ]);
   const { fills: fillRows, splits, spinOffs, cashEntries: cashRows } = ledger;
   const deposit = cashRows.find((entry) => entry.dedupeKey === DEPOSIT_KEY);
@@ -159,5 +171,12 @@ export async function loadFundState(
         : (portfolio.nav / account.invested - 1) * 100,
     benchmarkReturnPct: last?.benchmarkPct ?? null,
     benchmarkComparable: account.shares !== null,
+    bookStamp: stampOf({
+      fill: fillRows,
+      cash: cashRows,
+      split: splits,
+      spinOff: spinOffs,
+      correction: corrections,
+    }),
   };
 }
