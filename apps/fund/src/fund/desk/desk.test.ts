@@ -2,7 +2,13 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getStatus } from "../book/get-status.ts";
-import { fills, journalEntries, meetings, orders } from "../fund-schema.ts";
+import {
+  fills,
+  journalEntries,
+  meetings,
+  orderNotes,
+  orders,
+} from "../fund-schema.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
 import { RUNNER_TOOL_INPUTS } from "../runner/runner-tool-inputs.ts";
@@ -172,6 +178,32 @@ describe("recordFill", () => {
       now: after,
     });
     expect(await expiredIds()).toEqual([]);
+  });
+
+  it("records a part fill that two devices send at once only once, and refuses other values with the fill to change", async () => {
+    const send = (quantity: number, seen: readonly string[], note?: string) =>
+      recordFill(db, {
+        orderId: buy.id,
+        quantity,
+        price: 198,
+        fee: 1,
+        filledOn: "2026-11-02",
+        note,
+        seen,
+        now: AFTER_SELLS,
+      });
+    const first = await send(4, [], "Filled in parts.");
+    expect(await send(4, [], "Filled in parts.")).toEqual(first);
+    await expect(send(5, [])).rejects.toMatchObject({
+      status: 409,
+      recorded: { fillId: first.fillId },
+    });
+    await send(5, [first.fillId]);
+
+    expect(
+      (await db.select().from(fills)).map((row) => row.quantity).sort(),
+    ).toEqual([4, 5]);
+    expect(await db.select().from(orderNotes)).toHaveLength(1);
   });
 });
 

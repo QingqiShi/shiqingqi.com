@@ -1,5 +1,5 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { fills, journalEntries, orderNotes, orders } from "../fund-schema.ts";
 import { GUARDRAILS, MARKET_TIME_ZONE } from "../guardrails.ts";
@@ -43,6 +43,8 @@ export interface RecordFillInput {
   filledOn: string;
   /** A note for the team that the owner leaves with the fill. */
   note?: string;
+  /** The ids of the order's fills that the form showed when it opened. */
+  seen?: readonly string[];
   language?: ReportLanguage;
   now?: Date;
 }
@@ -360,12 +362,53 @@ export async function settleOrdersOf(
   }
 }
 
+/** The refusal of a fill when another was recorded on the order since the form opened: the form then changes that one. */
+function recordedMeanwhile(fill: typeof fills.$inferSelect): DeskError {
+  return new DeskError(
+    409,
+    deskText(({ say, day, count }) =>
+      say(
+        `Since this form opened, a fill of this order was recorded: ${count(fill.quantity)} shares at ${formatPrice(fill.price)}, commission ${formatUsd(fill.fee)}, on ${day(fill.filledOn)}. The form now changes that fill: save to replace it with what you entered, or close the form to keep it.`,
+        `这张表单打开之后，这笔订单已经录入了一笔成交：${day(fill.filledOn)}，${count(fill.quantity)} 股，成交价 ${formatPrice(fill.price)}，手续费 ${formatUsd(fill.fee)}。表单现在改的就是这笔成交：保存会把它换成你填的值，关掉表单则保持原样。`,
+      ),
+    ),
+    { fillId: fill.id, fee: fill.fee },
+  );
+}
+
+/** Stores the note that the owner leaves with a fill; with `once`, not when the order already has the same note. */
+export async function leaveNote(
+  tx: FundDb,
+  {
+    orderId,
+    note,
+    now,
+    once = false,
+  }: { orderId: string; note?: string; now: Date; once?: boolean },
+): Promise<void> {
+  const body = note?.trim() ?? "";
+  if (body === "") return;
+  if (once) {
+    const left = await tx
+      .select({ id: orderNotes.id })
+      .from(orderNotes)
+      .where(and(eq(orderNotes.orderId, orderId), eq(orderNotes.body, body)));
+    if (left.length > 0) return;
+  }
+  await tx.insert(orderNotes).values({ orderId, body, createdAt: now });
+}
+
 /**
  * Records that an order traded, with the commission the owner enters: an
  * open order, or one that expired or was cancelled, on a day on which it
  * was live. A fill of fewer shares than are still open leaves the rest of
  * the order open, for more fills until it is full, expires or is
  * cancelled. A note that comes with it is stored with the order.
+ *
+ * When the order has a fill that the form did not show (`seen`), recorded
+ * from another device or by a send whose answer was lost, nothing is
+ * recorded: a fill with the same values is this one, and is given back;
+ * else the refusal gives the latest such fill, for the form to change.
  */
 export async function recordFill(
   db: FundDb,
@@ -376,6 +419,7 @@ export async function recordFill(
     fee,
     filledOn,
     note,
+    seen,
     language = "zh",
     now = new Date(),
   }: RecordFillInput,
@@ -388,6 +432,28 @@ export async function recordFill(
       await tx.select().from(orders).where(eq(orders.id, orderId)).for("update")
     ).at(0);
     if (!order) throw new DeskError(404, NO_SUCH_ORDER);
+    if (seen !== undefined) {
+      const meanwhile = (
+        await tx
+          .select()
+          .from(fills)
+          .where(eq(fills.orderId, orderId))
+          .orderBy(desc(fills.createdAt))
+      ).filter((fill) => !seen.includes(fill.id));
+      const same = meanwhile.find(
+        (fill) =>
+          fill.quantity === values.quantity &&
+          fill.price === values.price &&
+          fill.fee === values.fee &&
+          fill.filledOn === values.filledOn,
+      );
+      if (same) {
+        await leaveNote(tx, { orderId, note, now, once: true });
+        return { fillId: same.id, symbol: order.symbol };
+      }
+      const latest = meanwhile.at(0);
+      if (latest) throw recordedMeanwhile(latest);
+    }
     const units = await checkFill(tx, order, values, { today });
 
     const [fill] = await tx
@@ -400,11 +466,7 @@ export async function recordFill(
       })
       .returning({ id: fills.id });
     await settleOrder(tx, order, { now });
-    if (note !== undefined && note.trim() !== "") {
-      await tx
-        .insert(orderNotes)
-        .values({ orderId, body: note.trim(), createdAt: now });
-    }
+    await leaveNote(tx, { orderId, note, now });
     await tx.insert(journalEntries).values({
       meetingId: null,
       symbol: order.symbol,

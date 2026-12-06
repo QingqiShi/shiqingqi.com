@@ -13,6 +13,8 @@ const bodySchema = z.object({
   /** The broker's commission, in USD. */
   fee: z.number().nonnegative(),
   filledOn: z.iso.date(),
+  /** A note for the team, from a record of a fill that became this edit. */
+  note: z.string().optional(),
 });
 
 /** The owner changes a recorded fill. */

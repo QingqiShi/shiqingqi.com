@@ -267,6 +267,7 @@ export async function loadDesk(
               today,
               open,
               cancelledOn: cancelledOn.get(order.id) ?? null,
+              recorded: extras.fillIdsOf.get(order.id) ?? [],
             }),
     };
   };

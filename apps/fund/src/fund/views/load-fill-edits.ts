@@ -103,6 +103,7 @@ export async function loadFillEdits(
         today: today < fill.filledOn ? fill.filledOn : today,
         open: inUnits.open,
         cancelledOn: found.cancelledOn,
+        recorded: found.fills.map((other) => other.id),
         prefill: {
           quantity: fill.quantity,
           price: fill.price,
@@ -145,7 +146,12 @@ export async function loadLateFills(
       fillForm(
         order,
         { name: instrumentFor(order.symbol)?.name ?? order.symbol },
-        { today, open, cancelledOn: found.cancelledOn },
+        {
+          today,
+          open,
+          cancelledOn: found.cancelledOn,
+          recorded: found.fills.map((fill) => fill.id),
+        },
       ),
     );
   }

@@ -10,6 +10,8 @@ export interface FillFormOrder extends OrderView {
   /** The most shares the fill can be: those of the order not recorded as filled. */
   open: number;
   prefill: { quantity: number; price: number; filledOn: string };
+  /** The ids of the order's fills when the page was loaded; the record of a fill sends them back (`recordFill`). */
+  recorded: readonly string[];
 }
 
 /**
@@ -26,9 +28,11 @@ export function fillForm(
     open,
     cancelledOn = null,
     prefill,
+    recorded,
   }: {
     today: string;
     open: number;
+    recorded: readonly string[];
     /** The date of the PM's cancel of the order. */
     cancelledOn?: string | null;
     prefill?: Partial<FillFormOrder["prefill"]>;
@@ -50,5 +54,6 @@ export function fillForm(
       price: prefill?.price ?? order.limitPrice,
       filledOn: filledOn > through ? through : filledOn,
     },
+    recorded,
   };
 }

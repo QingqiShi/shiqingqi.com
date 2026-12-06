@@ -1,5 +1,6 @@
 "use client";
 
+import { ApiError } from "@tuja/auth-ui/api-error";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Button } from "@tuja/ui/components/button";
@@ -9,6 +10,7 @@ import { TextField } from "@tuja/ui/components/text-field";
 import { Textarea } from "@tuja/ui/components/textarea";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
+import { z } from "zod";
 import { commission } from "../ledger/commission.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { formatShares } from "../orders/format-price.ts";
@@ -30,14 +32,35 @@ export interface FillFormEdit {
   fee: number;
 }
 
+const recordAnswer = z.object({ fillId: z.uuid() });
+
+/**
+ * The fills that this page recorded, which the page loaded before it
+ * refreshed does not show yet: the next record sends them as seen.
+ */
+const recordedHere = new Set<string>();
+
+const recordedMeanwhile = z.object({
+  recorded: z.object({ fillId: z.uuid(), fee: z.number() }),
+});
+
+/** The fill that a refusal of the record says was recorded since the form opened (`recordFill`). */
+function recordedIn(cause: unknown): FillFormEdit | null {
+  if (!(cause instanceof ApiError)) return null;
+  const parsed = recordedMeanwhile.safeParse(cause.body);
+  return parsed.success ? parsed.data.recorded : null;
+}
+
 /**
  * The form in which the owner records a fill of an order, prefilled with
  * the shares still open and the limit, with an optional note for the team.
  * With `edit` it changes a recorded fill: it starts with what was
- * recorded, and can also take the fill out.
+ * recorded, and can also take the fill out. When a fill of the order was
+ * recorded since it opened, from another device, the record is refused
+ * and the form changes that fill instead, with what the owner entered.
  */
 export function FillForm({
-  order,
+  order: loaded,
   edit,
   onClose,
 }: {
@@ -46,6 +69,11 @@ export function FillForm({
   onClose: () => void;
 }) {
   const locale = useLocale();
+  // The page refreshes under an open form when another device saves. The
+  // form keeps the order as it was when it opened: its record is then
+  // refused for the fill it did not show, and the shares it allows still
+  // leave that fill out when the form changes it.
+  const [order] = useState(loaded);
   const { prefill } = order;
   const [quantity, setQuantity] = useState(String(prefill.quantity));
   const [price, setPrice] = useState(String(prefill.price));
@@ -55,7 +83,19 @@ export function FillForm({
     edit === undefined ? null : edit.fee.toFixed(2),
   );
   const [note, setNote] = useState("");
-  const { save, saving, error } = useOwnerSave<"fill" | "remove">(onClose);
+  const [replacing, setReplacing] = useState<FillFormEdit | null>(null);
+  const target = edit ?? replacing;
+  const { save, saving, error } = useOwnerSave<"fill" | "remove">(
+    (answer) => {
+      const recorded = recordAnswer.safeParse(answer);
+      if (recorded.success) recordedHere.add(recorded.data.fillId);
+      onClose();
+    },
+    (cause) => {
+      const recorded = recordedIn(cause);
+      if (recorded !== null) setReplacing(recorded);
+    },
+  );
 
   const quantityValue = parseNumber(quantity);
   const priceValue = parseNumber(price);
@@ -87,14 +127,17 @@ export function FillForm({
         if (!quantityValid || !priceValid || !feeValid || !dateValid) return;
         save(
           "fill",
-          edit === undefined
+          target === null
             ? `/api/orders/${order.id}/fill`
-            : `/api/fills/${edit.fillId}`,
+            : `/api/fills/${target.fillId}`,
           {
             quantity: quantityValue,
             price: priceValue,
             fee: feeValue,
             filledOn,
+            ...(target === null
+              ? { seen: [...order.recorded, ...recordedHere] }
+              : {}),
             ...(edit === undefined && note.trim() !== ""
               ? { note: note.trim() }
               : {}),
@@ -260,7 +303,7 @@ export function FillForm({
             saving !== null
           }
         >
-          {edit === undefined
+          {target === null
             ? t({ en: "Record the fill", zh: "记录成交" })
             : t({ en: "Save", zh: "保存" })}
         </Button>
