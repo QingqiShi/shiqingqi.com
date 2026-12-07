@@ -5,7 +5,6 @@ import {
   type ReportLanguage,
 } from "#src/fund/journal/say-in.ts";
 import type { SourceProvider } from "#src/research/types.ts";
-import { readClaudeToken } from "./agent-env.ts";
 import { AgentSessions } from "./agent-sessions.ts";
 import {
   findTranscript,
@@ -117,8 +116,7 @@ export async function runMeetingCli({
     values["secret-file"] === undefined
       ? runnerSecret(env)
       : readFileSync(values["secret-file"], "utf8").trim();
-  const claudeToken = readClaudeToken();
-  const secrets = [secret, env.FUND_SEC_USER_AGENT, claudeToken].filter(
+  const secrets = [secret, env.FUND_SEC_USER_AGENT].filter(
     (value): value is string => value !== undefined && value !== "",
   );
   const platform = new PlatformClient(
@@ -196,7 +194,6 @@ export async function runMeetingCli({
         operations,
         log,
         transcripts,
-        claudeToken,
       }),
       language,
       operations,
@@ -236,7 +233,7 @@ export async function runMeetingCli({
     if (opened === null) return;
 
     log(
-      `Models: ${(["pm", "risk", "analyst"] as const).map((role) => `${role} ${plan.models[role]}`).join(", ")}${plan.effort === undefined ? "" : `; effort ${plan.effort}`}; sign-in: ${claudeToken === undefined ? "the keychain's login" : "the saved subscription token"}.`,
+      `Models: ${(["pm", "risk", "analyst"] as const).map((role) => `${role} ${plan.models[role]}`).join(", ")}${plan.effort === undefined ? "" : `; effort ${plan.effort}`}.`,
     );
 
     const logUsage = () => {

@@ -39,8 +39,6 @@ export interface AgentSessionsOptions {
   retryPauses?: readonly number[];
   /** Gives the site each session's transcript. */
   transcripts?: TranscriptReporter;
-  /** The subscription token the agent processes sign in with; the keychain's login when not given. */
-  claudeToken?: string;
 }
 
 /**
@@ -107,7 +105,7 @@ export class AgentSessions implements SeatSessions {
   /** One attempt of a turn; a failure of the session is a `SessionFailure`. */
   async #attempt(call: SessionCall, prompt: string): Promise<string> {
     const { seat, systemPrompt, tools, builtInTools, allowedTools } = call;
-    const { folders, owner, plan, transcripts, claudeToken } = this.#options;
+    const { folders, owner, plan, transcripts } = this.#options;
     const model = plan.models[seat.role];
     const skills = builtInTools.includes("Skill") ? TEAM_SKILLS : [];
     const sessionId = this.#sessions.get(seat.id);
@@ -146,7 +144,7 @@ export class AgentSessions implements SeatSessions {
           allowedTools: [...allowedTools],
           permissionMode: "dontAsk",
           cwd: seatProcessDir(folders, seat.id),
-          env: agentEnv(process.env, folders.agentHome, model, claudeToken),
+          env: agentEnv(process.env, folders.agentHome, model),
           ...(sessionId === undefined ? {} : { resume: sessionId }),
         },
       });

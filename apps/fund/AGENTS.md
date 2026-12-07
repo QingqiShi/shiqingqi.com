@@ -154,15 +154,15 @@ The runner imports no database or Next code, and the platform never imports it (
 - The job runs from its own clone (`~/.local/share/paper-fund/runner`), never from a checkout someone works in. Before each start it moves to the default branch and installs, so the runner matches the deployed platform and a merge reaches the team on the next start.
 - The start script and its arguments are written into the job at install, so changing them needs the install again.
 - The runner secret comes from a file so that it is in no process environment. The install copies only the SEC identity into the clone's env file.
-- The Mac must be on with the owner logged in and the lid open.
+- The Mac must be on with the owner logged in and the lid open: the subscription login is in the login keychain.
 - `run.lock` asks `ps` for a process's start time in the C locale and UTC, because the daily job and a shell have different ones.
 
 ### Agent processes
 
 - The development plan (Haiku for every seat) is the default, and a scenario always runs on it. Only the `--models live` flag chooses the live plan; no variable or setting does. The live plan (PM and risk officer on Fable, analysts on Opus, effort high) is the owner's choice of models.
 - Each agent process gets a stripped environment with no API key or `CLAUDE_*`/`ANTHROPIC_*` variable, because an API key would outrank the subscription.
-- The agent processes sign in with the subscription token in `~/.config/paper-fund/claude-oauth-token` when that file exists (`claude setup-token`, valid one year), and otherwise with the login in the login keychain. A keychain login reaches a time limit that only `claude auth login` in a browser renews, and a daily start failed on it (2026-12-07).
-- The token is in the agent processes' environment, but no seat can read it: a seat has no built-in tool that runs a command or reads a file, its `bash` starts with only `PATH`, `LANG` and `HOME`, and its sandbox does not read the home folder.
+- No secret may be in the environment of any process on the owner's Mac while the team works, an agent process's included. A seat's sandbox can read the environment that any process of the owner's user started with (the `KERN_PROCARGS2` sysctl), and no sandbox rule denies it (checked 2026-12-07). This is why the runner secret comes from a file.
+- A start by hand runs under `env -i` with only `PATH` and `LANG`, as the daily job does, so that the runner process carries no variable of the shell it was started from.
 - `HOME` is `agent-home/`, not the owner's home, because Claude Code gives the model the account's email address from its home folder and writes long tool answers under it. The account settings there are written without personal fields and made read-only.
 - The address still reached a resumed session twice, cause unknown. The owner decided it needs no guard. After each attempt the program counts traces of the owner in the transcript for the usage report, with the account's address and names taken out first; nothing it finds stops a run.
 - The only skills are the team's own. Before each run the program writes them as a plugin into `agent-home/`, because the agent process gives the model a skill's folder, which must not be in the repository.
@@ -227,6 +227,7 @@ The owner's picture is how people work at a fund. Earlier designs were dropped f
 
 Each was built or proposed and then dropped; do not bring it back.
 
+- A long-lived subscription token passed to the agent processes as `CLAUDE_CODE_OAUTH_TOKEN`: a seat could read it from the agent process's start environment.
 - How the seats work together: seats speaking to each other with nested exchanges, a chair whose call ran a colleague's turn, a work stage and a meeting stage, one fixed meeting a day, rounds of one seat at a time, colleagues' actions attached to tool answers, a `speak` that waited for the room, and a meeting that ended with the PM's turn unless a hand held it on.
 - A dataset of keyword news searches (`market_news`): the news is Yahoo's news pages through a skill.
 - Yahoo's and the economic data as `get_data` datasets: a seat's script could not call them.
