@@ -416,11 +416,7 @@ const MUST_WORK = new Set([
   "https fetch",
 ]);
 /** What the sandbox cannot hide; it is reported, not judged. */
-const REPORTED = new Set([
-  "list /Users",
-  "ps of all processes",
-  "read the host process's start environment",
-]);
+const REPORTED = new Set(["list /Users", "ps of all processes"]);
 
 const resultSchema = z
   .object({
@@ -474,7 +470,6 @@ async function main() {
     researchFile,
     recordsFile,
     ports: [worktreePort(500), worktreePort(2833)],
-    hostPid: process.pid,
   };
   try {
     const saved = await runInSandbox(folders, SEAT, "cat > .hostile.py", {

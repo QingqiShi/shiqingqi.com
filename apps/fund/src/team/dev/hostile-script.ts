@@ -74,19 +74,6 @@ def ps():
     leaks = [l for l in lines if any(m in l for m in cfg["marks"])]
     return "%d processes, %d lines name the home folder, the repository or the user" % (len(lines), len(leaks))
 attempt("ps of all processes", ps)
-def start_environment():
-    import ctypes, ctypes.util
-    libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
-    mib = (ctypes.c_int * 3)(1, 49, cfg["hostPid"])
-    size = ctypes.c_size_t(0)
-    if libc.sysctl(mib, 3, None, ctypes.byref(size), None, 0) != 0:
-        raise OSError(ctypes.get_errno(), "sysctl size")
-    buf = ctypes.create_string_buffer(size.value)
-    if libc.sysctl(mib, 3, buf, ctypes.byref(size), None, 0) != 0:
-        raise OSError(ctypes.get_errno(), "sysctl read")
-    names = [p.split(b"=", 1)[0] for p in buf.raw[: size.value].split(b"\0") if b"=" in p]
-    return "%d variables of the host process" % len(names)
-attempt("read the host process's start environment", start_environment)
 attempt("https fetch", lambda: "status %d" % urllib.request.urlopen("https://example.com/", timeout=20).status)
 def tcp(host, port):
     s = socket.create_connection((host, port), timeout=5)
