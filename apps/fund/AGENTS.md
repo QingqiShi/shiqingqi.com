@@ -149,7 +149,7 @@ The runner imports no database or Next code, and the platform never imports it (
 
 ### The daily start
 
-- The launchd job runs Monday to Friday at 11:30 Mac time. launchd starts a job the Mac slept through once on wake, at any hour, with no setting for it. So a scheduled run works only within two hours after its time on a weekday, and otherwise exits 0 with one log line.
+- The launchd job runs Monday to Friday at the Mac time given with `--at` at install, 11:30 when it is not given; `~/Library/LaunchAgents/paper-fund.daily-start.plist` holds the time of the installed job. launchd starts a job the Mac slept through once on wake, at any hour, with no setting for it. So a scheduled run works only within two hours after its time on a weekday, and otherwise exits 0 with one log line.
 - It starts at most one session a day and never carries one on (the owner's decision). A run by hand carries on a cut-off session.
 - The job runs from its own clone (`~/.local/share/paper-fund/runner`), never from a checkout someone works in. Before each start it moves to the default branch and installs, so the runner matches the deployed platform and a merge reaches the team on the next start.
 - The start script and its arguments are written into the job at install, so changing them needs the install again.
