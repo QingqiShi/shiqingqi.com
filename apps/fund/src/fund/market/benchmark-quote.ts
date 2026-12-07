@@ -16,7 +16,7 @@ export interface BenchmarkQuote {
  * The benchmark's price for a deposit dated `date` and recorded at `now`:
  * at the earlier of `now` and the open of `date`, so a deposit made before
  * the open, or a made-up one of a past date, buys at the close of the last
- * session that ended by then, as the owner's starting deposit did.
+ * session that ended by then, as the user's starting deposit did.
  */
 export async function benchmarkQuote(
   provider: MarketProvider,

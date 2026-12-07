@@ -53,7 +53,7 @@ import { atWorkName } from "./turn-messages.ts";
 import { reportLine } from "./unheard.ts";
 import { failureReason, RETRY_LINE } from "./with-retries.ts";
 
-/** What no seat may see: the owner, the repository, the site, any address, and anyone outside the team. */
+/** What no seat may see: the user, the repository, the site, any address, and anyone outside the team. */
 const FORBIDDEN = [
   homedir(),
   REPO_DIR,
@@ -235,7 +235,7 @@ describe.each(SEATS.map((seat) => seat.id))("what %s sees", (seatId) => {
   const tools = team.toolsOf(seatId);
   const own = new Set(tools.map((seatTool) => seatTool.name));
 
-  it("names no owner, repository, site or address", () => {
+  it("names neither the user nor a repository, site or address", () => {
     const surface = [
       team.promptOf(seatId),
       ...tools.flatMap((seatTool) => [seatTool.name, seatTool.description]),
@@ -357,7 +357,7 @@ describe("the tools of each seat", () => {
 });
 
 describe("the team's skills", () => {
-  it("name no owner, repository, site or address", () => {
+  it("name neither the user nor a repository, site or address", () => {
     const folder = fileURLToPath(new URL("./skills", import.meta.url));
     for (const name of readdirSync(folder)) {
       const text = readFileSync(

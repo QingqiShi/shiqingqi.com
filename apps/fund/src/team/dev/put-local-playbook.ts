@@ -37,7 +37,7 @@ export function putLocalPlaybook(file: string): boolean {
   }
 }
 
-/** Puts a made-up playbook into the local fund, for the canned seats. The real one is the owner's and is not in the repository. */
+/** Puts a made-up playbook into the local fund, for the canned seats. The real one is the user's and is not in the repository. */
 export function putCannedPlaybook(): void {
   const file = path.join(
     mkdtempSync(path.join(tmpdir(), "canned-playbook-")),

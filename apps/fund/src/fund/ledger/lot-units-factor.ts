@@ -5,16 +5,16 @@ export interface UnitsContext {
   priceDate: string;
   /** The date of the book. It has the confirmed splits up to this date. */
   asOf: string;
-  /** Splits the owner confirmed. */
+  /** Splits the user confirmed. */
   confirmed: readonly LedgerSplit[];
-  /** Splits of the data on held shares that the owner has not confirmed. */
+  /** Splits of the data on held shares that the user has not confirmed. */
   waiting: readonly LedgerSplit[];
 }
 
 /**
  * What to multiply the shares of a lot of `symbol` by, so that they are in
  * the units of the price. The book has a lot's shares in new units after a
- * split once the owner confirmed it, or when the lot opened on or after it.
+ * split once the user confirmed it, or when the lot opened on or after it.
  */
 export function lotUnitsFactor(
   symbol: string,

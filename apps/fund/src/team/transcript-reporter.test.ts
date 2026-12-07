@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PromptPart } from "#src/fund/runner/transcript-entry.ts";
-import { withoutOwnerTraces, type OwnerTraces } from "./audit-transcript.ts";
+import { withoutUserTraces, type UserTraces } from "./audit-transcript.ts";
 import type { PlatformAnswer } from "./platform-client.ts";
 import {
   TranscriptReporter,
@@ -13,7 +13,7 @@ import {
 const SESSION = "0a1b2c3d-1111-4222-8333-444455556666";
 const AT = "2026-12-04T11:02:04.655Z";
 
-const OWNER: OwnerTraces = {
+const USER: UserTraces = {
   home: "/Users/someone",
   repo: "/Users/someone/repos/site.example",
   userName: "someone",
@@ -57,7 +57,7 @@ function reporter(answer: (chunk: TranscriptChunk) => PlatformAnswer) {
       return Promise.resolve(answer(chunk));
     },
     fileOf: (id) => (id === SESSION ? file : undefined),
-    clean: (text) => withoutOwnerTraces(text, OWNER),
+    clean: (text) => withoutUserTraces(text, USER),
     log: (line) => logged.push(line),
     tickMs: 3_600_000,
   });
@@ -71,7 +71,7 @@ const kept = (chunk: TranscriptChunk): PlatformAnswer => ({
 });
 
 describe("TranscriptReporter", () => {
-  it("sends no trace of the owner or of the host program in any text of a transcript", async () => {
+  it("sends no trace of the user or of the host program in any text of a transcript", async () => {
     const prompt =
       "Messages for you:\n\nRisk Officer (to you): see /Users/someone/x";
     const parts: PromptPart[] = [
@@ -158,14 +158,14 @@ describe("TranscriptReporter", () => {
       ],
     });
     for (const trace of [
-      OWNER.home,
-      OWNER.userName,
-      ...OWNER.account,
-      ...OWNER.secrets,
+      USER.home,
+      USER.userName,
+      ...USER.account,
+      ...USER.secrets,
     ]) {
       expect(body).not.toContain(trace);
     }
-    for (const name of OWNER.names)
+    for (const name of USER.names)
       expect(body.toLowerCase()).not.toContain(name);
   });
 

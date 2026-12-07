@@ -9,7 +9,7 @@ import { noSuchDividend } from "./edit-dividend.ts";
 import { entryKey } from "./entry-key.ts";
 
 /**
- * Changes the owner's answer about a dividend to "not received": its cash
+ * Changes the user's answer about a dividend to "not received": its cash
  * entry and its journal line go, and the dividend waits on the Desk again
  * while the data says the fund is owed it.
  */

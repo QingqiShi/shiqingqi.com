@@ -47,7 +47,7 @@ export function unsolvedAtEnd(
 
 /**
  * `unsolved` without the portfolio manager when the note that cut the
- * session off already gives its reason, so that the owner reads its
+ * session off already gives its reason, so that the user reads its
  * failure once. A seat that failed for the same reason stays, because the
  * note speaks only of the portfolio manager.
  */

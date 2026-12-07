@@ -4,7 +4,7 @@ import { orderNotes, orders } from "../fund-schema.ts";
 import { DeskError } from "./desk-error.ts";
 import { deskText, NO_SUCH_ORDER } from "./desk-text.ts";
 
-/** Stores the owner's note on an order of any status, for the team. */
+/** Stores the user's note on an order of any status, for the team. */
 export async function addOrderNote(
   db: FundDb,
   {

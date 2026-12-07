@@ -152,13 +152,13 @@ export interface OrderExtras {
   /** The ids of each order's fills, which a fill form sends back (`FillFormOrder.recorded`). */
   fillIdsOf: Map<string, string[]>;
   notesOf: Map<string, DeskNote[]>;
-  /** The splits the owner confirmed, which an order reads in the units of (`orderInUnitsNow`). */
+  /** The splits the user confirmed, which an order reads in the units of (`orderInUnitsNow`). */
   splits: LedgerSplit[];
 }
 
 /**
  * The order with its shares and limit in the units of now, as a broker
- * adjusts it for the splits the owner confirmed since its proposal, and
+ * adjusts it for the splits the user confirmed since its proposal, and
  * the shares filled and open in them (`orderUnits`).
  */
 export function orderInUnitsNow<T extends UnitsOrder & { id: string }>(

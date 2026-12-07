@@ -26,7 +26,7 @@ type TodoLists = Pick<
   "open" | "cancelled" | "waiting" | "pastLastDay" | "dividends" | "splits"
 >;
 
-/** The items of the Desk's list: what the owner has to act on, what is not to be placed yet, and the orders past their last day. */
+/** The items of the Desk's list: what the user has to act on, what is not to be placed yet, and the orders past their last day. */
 export function todoItems(desk: Readonly<TodoLists>) {
   const toDo: TodoItem[] = [
     ...desk.cancelled.map((order) => ({

@@ -40,7 +40,7 @@ export interface RecordSplitInput {
   /** True when the broker shows no split: the book keeps its shares, and the split stops waiting. */
   notAtBroker?: boolean;
   /**
-   * The ratio of a split that the owner enters as the broker shows it,
+   * The ratio of a split that the user enters as the broker shows it,
    * whether or not the data shows it: new shares for old.
    */
   ratio?: SplitRatio;
@@ -80,7 +80,7 @@ export function checkSplitCash(cashUsd: number): void {
 }
 
 /**
- * The split of the data that the owner answers, as the answer reads it: it
+ * The split of the data that the user answers, as the answer reads it: it
  * must wait, and an earlier split of the stock that waits comes first.
  */
 export async function splitToAnswer(
@@ -127,11 +127,11 @@ export interface SplitShares {
   fraction: number;
 }
 
-/** What the data says of a split that the owner entered. */
+/** What the data says of a split that the user entered. */
 export interface SplitData {
   /** The data's ratio on that date; undefined when the data shows no split then. */
   ratio: SplitRatio | undefined;
-  /** The dates of the other splits of the stock that the data shows and the owner has not answered. */
+  /** The dates of the other splits of the stock that the data shows and the user has not answered. */
   otherDates: string[];
 }
 
@@ -160,8 +160,8 @@ function splitDataNote(
 
 /**
  * What the journal line of a split answer and its cash entry say: the
- * owner's answer and cash, the ratio, and the shares the book held; for a
- * split the owner entered with a ratio the data does not show, what the
+ * user's answer and cash, the ratio, and the shares the book held; for a
+ * split the user entered with a ratio the data does not show, what the
  * data shows (`data`).
  */
 export function splitLine(
@@ -176,7 +176,7 @@ export function splitLine(
   }: {
     symbol: string;
     date: string;
-    /** The data's ratio, or the owner's for a split the owner entered. */
+    /** The data's ratio, or the user's for a split the user entered. */
     numerator: number;
     denominator: number;
     cashUsd: number;
@@ -221,7 +221,7 @@ export function waitingShares(split: WaitingSplit): SplitShares {
 }
 
 /**
- * Stores the owner's answer to a split that waits: the data's ratio, or 1
+ * Stores the user's answer to a split that waits: the data's ratio, or 1
  * for 1 when the broker shows no split, and the cash for a part of a share.
  * Returns what its journal line says.
  */
@@ -377,7 +377,7 @@ export function dataOfSplit(
 }
 
 /**
- * Stores a split that the owner entered with its ratio, as the broker shows
+ * Stores a split that the user entered with its ratio, as the broker shows
  * it: on a stock the fund held at the open of its date, up to today, after
  * any earlier split of the stock that waits. The data may show none, or
  * another ratio; the line says so. Returns the line and the shares after.
@@ -479,9 +479,9 @@ export async function storeOwnSplit(
 }
 
 /**
- * Confirms a split that waits for the owner, as the broker shows it, or
- * enters one with the owner's `ratio`: the book splits the position from
- * the open of the split's date, at the ratio of the data or the owner's,
+ * Confirms a split that waits for the user, as the broker shows it, or
+ * enters one with the user's `ratio`: the book splits the position from
+ * the open of the split's date, at the ratio of the data or the user's,
  * and the cash for the part of a share enters on that date. This is the
  * only way a split enters the book, and each one enters once.
  */

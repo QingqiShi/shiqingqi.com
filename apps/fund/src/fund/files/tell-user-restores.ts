@@ -2,9 +2,9 @@ import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { fileVersions } from "../fund-schema.ts";
 import { privateOwner } from "./check-file-path.ts";
-import { replacedByOwner } from "./replaced-by-owner.ts";
+import { replacedByUser } from "./replaced-by-user.ts";
 
-/** A file that the owner set back to an earlier version, and the seat whose version it replaced. */
+/** A file that the user set back to an earlier version, and the seat whose version it replaced. */
 export interface RestoredFile {
   path: string;
   /** The seat of the own folder, else the author of the replaced version; null when the runner did not see who that was. */
@@ -12,11 +12,11 @@ export interface RestoredFile {
 }
 
 /**
- * The files that the owner set back and that the team is told of at the
+ * The files that the user set back and that the team is told of at the
  * open of `meetingId`: each once, and again only when that meeting resumes,
  * as a reminder. A file that the team changed again afterwards is left out.
  */
-export async function tellOwnerRestores(
+export async function tellUserRestores(
   tx: Pick<FundDb, "select" | "selectDistinctOn" | "update">,
   meetingId: string,
 ): Promise<RestoredFile[]> {
@@ -51,7 +51,7 @@ export async function tellOwnerRestores(
     restored.push({
       path,
       seat:
-        privateOwner(path) ?? (await replacedByOwner(tx, path))?.author ?? null,
+        privateOwner(path) ?? (await replacedByUser(tx, path))?.author ?? null,
     });
   }
   return restored;

@@ -8,7 +8,7 @@ import {
 import { roundCents } from "./round-cents.ts";
 import { sharesHeldAtOpen } from "./waiting-dividends.ts";
 
-/** A split of the data on shares the fund held, which the book does not have until the owner confirms it. */
+/** A split of the data on shares the fund held, which the book does not have until the user confirms it. */
 export interface WaitingSplit extends LedgerSplit {
   /** Shares held at the open of the split's date, in the book. */
   sharesBefore: number;
@@ -22,9 +22,9 @@ export interface WaitingSplit extends LedgerSplit {
 
 export interface WaitingSplitsInput {
   fills: readonly LedgerFill[];
-  /** The splits the owner confirmed: the book replays only these. */
+  /** The splits the user confirmed: the book replays only these. */
   confirmedSplits: readonly LedgerSplit[];
-  /** The spin-offs the owner recorded. */
+  /** The spin-offs the user recorded. */
   spinOffs: readonly LedgerSpinOff[];
   /** The splits of the data. */
   dataSplits: readonly Split[];
@@ -35,10 +35,10 @@ export interface WaitingSplitsInput {
 }
 
 /**
- * The splits that wait for the owner's confirmation: each split of the data
+ * The splits that wait for the user's confirmation: each split of the data
  * whose date has come, of a symbol the book held at the open of that date,
- * that the owner has not confirmed. Its share counts and cash are what the
- * owner is likely to see at the broker.
+ * that the user has not confirmed. Its share counts and cash are what the
+ * user is likely to see at the broker.
  */
 export function waitingSplits({
   fills,

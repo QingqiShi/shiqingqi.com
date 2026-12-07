@@ -9,9 +9,9 @@ import type { LedgerSplit } from "./replay-ledger.ts";
 export interface StoredLedger {
   /** Oldest first. */
   fills: Fill[];
-  /** The splits the owner confirmed. */
+  /** The splits the user confirmed. */
   splits: LedgerSplit[];
-  /** The spin-offs the owner recorded. */
+  /** The spin-offs the user recorded. */
   spinOffs: SpinOff[];
   cashEntries: CashEntry[];
   /** Every stock the book has held: the symbols of the fills and of the spin-offs' new shares. */

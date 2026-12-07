@@ -15,7 +15,7 @@ function textIn(body: unknown, locale: string): string | null {
 }
 
 /**
- * Why a request of the owner failed, in the site's language: the platform's
+ * Why a request of the user failed, in the site's language: the platform's
  * own sentence when it gave one in both languages, else a plain sentence for
  * the kind of failure.
  */

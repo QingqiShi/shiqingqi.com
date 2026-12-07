@@ -8,7 +8,7 @@ import { NO_SUCH_ORDER } from "#src/fund/desk/desk-text.ts";
 
 const bodySchema = z.object({ body: z.string() });
 
-/** The owner leaves a note on an order for the team. */
+/** The user leaves a note on an order for the team. */
 export async function POST(
   request: Request,
   ctx: RouteContext<"/api/orders/[id]/notes">,

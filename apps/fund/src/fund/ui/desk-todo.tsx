@@ -25,8 +25,8 @@ interface Picked {
 }
 
 /**
- * What the owner has to act on, one row each, and under it what is not for
- * the owner yet. A row opens a sheet with all of it and the form to answer.
+ * What the user has to act on, one row each, and under it what is not for
+ * the user yet. A row opens a sheet with all of it and the form to answer.
  */
 export function DeskTodo({
   today,

@@ -24,7 +24,7 @@ export const MADE_UP_DEPOSIT = {
 
 /**
  * For tests and the dev tools only: puts the fund's starting deposit into
- * `cash_entries` with the benchmark's shares it buys, as the owner puts it
+ * `cash_entries` with the benchmark's shares it buys, as the user puts it
  * into a real fund once, by hand, before its first session. The platform
  * never books one. A fund that has a deposit keeps it (`put` is false), and
  * gets it back.

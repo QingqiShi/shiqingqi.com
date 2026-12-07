@@ -11,7 +11,7 @@ export interface ShadowAccount {
 }
 
 /**
- * The benchmark's shadow account on `date`, the owner's model (2026-12-05):
+ * The benchmark's shadow account on `date`, the user's model (2026-12-05):
  * each deposit up to the date buys the index with the same money at its
  * price at that moment, and a withdrawal sells it, so its value on a day is
  * its shares times that day's close. A deposit with no shares recorded

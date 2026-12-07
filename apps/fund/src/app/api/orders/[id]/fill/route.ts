@@ -26,7 +26,7 @@ const bodySchema = z.object({
 });
 
 /**
- * The owner says an order traded. The fund now holds the stock, so the
+ * The user says an order traded. The fund now holds the stock, so the
  * prices that the book reads of it are fetched and stored before the
  * answer: the page that reloads on it values the stock at its close. The
  * fill is recorded first, and a failed fetch leaves the prices to the next

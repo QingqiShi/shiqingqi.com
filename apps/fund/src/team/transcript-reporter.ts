@@ -31,7 +31,7 @@ export interface TranscriptReporterOptions {
   send: (seatId: string, chunk: TranscriptChunk) => Promise<PlatformAnswer>;
   /** The file of an agent session's transcript, once the agent process has made it. */
   fileOf: (agentSessionId: string) => string | undefined;
-  /** Takes out of a text every trace of the owner and of the host program. */
+  /** Takes out of a text every trace of the user and of the host program. */
   clean: (text: string) => string;
   log: (line: string) => void;
   /** How often it looks for new lines; `TICK_MS` when not given. */

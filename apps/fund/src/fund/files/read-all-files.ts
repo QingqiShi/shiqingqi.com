@@ -5,7 +5,7 @@ import { fileVersions } from "../fund-schema.ts";
 import { mapLimited } from "../market/map-limited.ts";
 import type { FileVersion } from "../types.ts";
 import { getFileContent } from "./get-file-content.ts";
-import { replacedByOwner } from "./replaced-by-owner.ts";
+import { replacedByUser } from "./replaced-by-user.ts";
 
 const CONTENT_READS_AT_ONCE = 16;
 
@@ -15,21 +15,21 @@ export type StoredFile = Pick<FileVersion, "path" | "version"> & {
   /** Left out when the runner's folder holds this content already (`held`). */
   content?: string;
   /**
-   * For a file that the owner set back and that the team is told of in this
+   * For a file that the user set back and that the team is told of in this
    * meeting: the sha256 of each version that a folder of the runner can
    * still hold. A folder with such content is out of date and takes the
-   * owner's version.
+   * user's version.
    */
   staleSha256s?: string[];
 };
 
-/** The versions from the team's newest up to the owner's: what a folder that has not taken the owner's version holds. */
+/** The versions from the team's newest up to the user's: what a folder that has not taken the user's version holds. */
 async function staleHashes(
   db: FundDb,
   path: string,
   version: number,
 ): Promise<string[]> {
-  const from = (await replacedByOwner(db, path))?.version ?? 1;
+  const from = (await replacedByUser(db, path))?.version ?? 1;
   const older = await db
     .select({ sha256: fileVersions.sha256 })
     .from(fileVersions)
@@ -49,7 +49,7 @@ async function staleHashes(
 
 /**
  * Every file that is not deleted, as the runner's folders must hold it in
- * the meeting `meetingId`. A version that the owner set back counts only
+ * the meeting `meetingId`. A version that the user set back counts only
  * from the open that tells the team of it; until then the runner gets the
  * version below. `held` gives, by path, the sha256 of what the runner's
  * folders hold: a file whose content is that comes without its content,

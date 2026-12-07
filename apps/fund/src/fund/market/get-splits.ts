@@ -35,7 +35,7 @@ function unstoredSplits(
 /**
  * The splits as the source gave them, oldest first: the stored ones and
  * those of `unstored`. The source restated what it gave with these. The
- * book never reads them: it has only the splits the owner confirmed.
+ * book never reads them: it has only the splits the user confirmed.
  */
 export async function getRawSplits(
   db: FundDb,

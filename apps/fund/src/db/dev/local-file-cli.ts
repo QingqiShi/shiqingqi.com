@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { localBlobStore } from "#src/fund/blobs/local-blob-store.ts";
 import { fileHistory } from "#src/fund/files/file-history.ts";
-import { OWNER_AUTHOR } from "#src/fund/files/restore-file-version.ts";
+import { USER_AUTHOR } from "#src/fund/files/restore-file-version.ts";
 import { writeFile } from "#src/fund/files/write-file.ts";
 import { LOCAL_BLOB_DIR } from "./local-blob-dir.ts";
 import { openLocalDb } from "./open-local-db.ts";
@@ -10,7 +10,7 @@ const EXISTS = "The local fund has this file already.";
 
 /**
  * For the dev tools that play made-up days: writes `<file>` into the local
- * fund of `pnpm dev` as the first version of `<path>`, as the owner wrote
+ * fund of `pnpm dev` as the first version of `<path>`, as the user wrote
  * it. A fund's first day reads its playbook before any seat has a turn, so
  * a test fund needs it before its first open. It works on the local
  * database only, and it leaves a path alone that has a version.
@@ -37,7 +37,7 @@ async function main() {
       path,
       content,
       reason: "",
-      author: OWNER_AUTHOR,
+      author: USER_AUTHOR,
     });
   } finally {
     await close();

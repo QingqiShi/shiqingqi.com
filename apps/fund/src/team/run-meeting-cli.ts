@@ -9,8 +9,8 @@ import { readClaudeToken } from "./agent-env.ts";
 import { AgentSessions } from "./agent-sessions.ts";
 import {
   findTranscript,
-  ownerTraces,
-  withoutOwnerTraces,
+  userTraces,
+  withoutUserTraces,
 } from "./audit-transcript.ts";
 import { KeptFolders } from "./kept-folders.ts";
 import { modelPlan } from "./model-plans.ts";
@@ -49,7 +49,7 @@ export interface MeetingCliOptions {
     seat?: string;
     prompt?: string;
     "base-url"?: string;
-    /** `live` for the owner's choice of stronger models; Haiku for every seat without it. */
+    /** `live` for the user's choice of stronger models; Haiku for every seat without it. */
     models?: string;
     /** The daily job started this run, for this time (`HH:MM`) of this computer's clock: it works only on a weekday from that time to two hours after it. */
     "scheduled-for"?: string;
@@ -159,24 +159,24 @@ export async function runMeetingCli({
     );
     writeSkillPlugin(folders.agentHome);
     seedAgentConfig(folders.agentHome);
-    const owner = ownerTraces(secrets);
+    const user = userTraces(secrets);
     const transcripts = new TranscriptReporter({
       send: (seatId, chunk) =>
         platform.once("report_transcript", chunk, seatId, TRANSCRIPT_LIMIT_MS),
       fileOf: (agentSessionId) =>
         findTranscript(folders.agentHome, agentSessionId),
-      clean: (text) => withoutOwnerTraces(text, owner),
+      clean: (text) => withoutUserTraces(text, user),
       log,
     });
     try {
-      await runSession(owner, transcripts);
+      await runSession(user, transcripts);
     } finally {
       await transcripts.close();
     }
   }
 
   async function runSession(
-    owner: ReturnType<typeof ownerTraces>,
+    user: ReturnType<typeof userTraces>,
     transcripts: TranscriptReporter,
   ): Promise<void> {
     const files = new KeptFolders(folders, platform, log);
@@ -191,7 +191,7 @@ export async function runMeetingCli({
       sessions: new AgentSessions({
         folders,
         plan,
-        owner,
+        user,
         usage,
         operations,
         log,
@@ -296,7 +296,7 @@ export async function runMeetingCli({
 
 const REASON_LENGTH = 1000;
 
-/** Why no session came of a run, in the report language, with no trace of the owner. */
+/** Why no session came of a run, in the report language, with no trace of the user. */
 export function startFailureReason(
   error: unknown,
   secrets: readonly string[],
@@ -317,16 +317,16 @@ export function startFailureReason(
     );
   }
   const text = error instanceof Error ? error.message : String(error);
-  let owner;
+  let user;
   try {
-    owner = ownerTraces(secrets);
+    user = userTraces(secrets);
   } catch {
-    owner = ownerTraces(secrets, () => []);
+    user = userTraces(secrets, () => []);
   }
   return say(
     "The run failed before a session began: ",
     "工作开始前运行就失败了：",
-  ).concat(withoutOwnerTraces(text, owner).slice(0, REASON_LENGTH));
+  ).concat(withoutUserTraces(text, user).slice(0, REASON_LENGTH));
 }
 
 async function reportStartFailure({

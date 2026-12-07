@@ -12,7 +12,7 @@ export interface ModelPlan {
 
 /**
  * The plans. A run uses `development` unless it is asked for `live` by
- * name: the owner decides when the stronger models run.
+ * name: the user decides when the stronger models run.
  */
 export const MODEL_PLANS: Record<"development" | "live", ModelPlan> = {
   development: { models: { pm: "haiku", risk: "haiku", analyst: "haiku" } },

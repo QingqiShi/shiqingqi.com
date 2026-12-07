@@ -30,7 +30,7 @@ export const ROSTER: RosterSeat[] = [PM, RISK, TECH, MEDIA, HEALTH];
 /**
  * The instruments, an AAPL close of $200 on the Friday before `FIRST_DAY`,
  * and a starting deposit of $25,000 (20,000 GBP at 1.25) on `FIRST_DAY`, as
- * the owner puts it in before the first session, which buys the benchmark
+ * the user puts it in before the first session, which buys the benchmark
  * at a made-up 5,000.
  */
 export async function readyFund(db: FundDb): Promise<void> {

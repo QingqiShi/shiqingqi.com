@@ -273,7 +273,7 @@ export async function prepareSpinOff(
       })
       .onConflictDoNothing();
   }
-  // A failed fetch must not lose the owner's entry: the record goes on
+  // A failed fetch must not lose the user's entry: the record goes on
   // with the prices that are stored.
   await ensurePrices(db, {
     provider,
@@ -300,7 +300,7 @@ export type StoredSpinOff = Pick<
 >;
 
 /**
- * What the journal line of a spin-off says: what the owner entered, the
+ * What the journal line of a spin-off says: what the user entered, the
  * parent's shares that the book held at the open of the date, and the part
  * of the cost that moved, from the first closes on or after the date
  * (`loadSpinOffs`).

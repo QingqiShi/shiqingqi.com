@@ -14,11 +14,11 @@ import { valueAtPrices } from "./value-at-prices.ts";
 
 export interface NavSeriesInput {
   fills: readonly LedgerFill[];
-  /** The splits the owner confirmed. */
+  /** The splits the user confirmed. */
   splits: readonly LedgerSplit[];
-  /** Splits of the data on held shares that wait for the owner's confirmation. */
+  /** Splits of the data on held shares that wait for the user's confirmation. */
   waitingSplits?: readonly LedgerSplit[];
-  /** The spin-offs the owner recorded. */
+  /** The spin-offs the user recorded. */
   spinOffs: readonly LedgerSpinOff[];
   /** With the benchmark's shares of each deposit (`shadowAccount`). */
   cashEntries: readonly (LedgerCashEntry & DepositShares)[];

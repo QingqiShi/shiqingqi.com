@@ -19,7 +19,7 @@ import { displayDate } from "./display-date.ts";
 import { FormSheet, type FormSheetState } from "./form-sheet.tsx";
 import { formatMoney } from "./format-money.ts";
 import { Refusal } from "./refusal.tsx";
-import { useOwnerSave } from "./use-owner-save.ts";
+import { useUserSave } from "./use-user-save.ts";
 
 function parseNumber(text: string): number | null {
   const value = Number(text.replaceAll(",", "").trim());
@@ -52,12 +52,12 @@ function recordedIn(cause: unknown): FillFormEdit | null {
 }
 
 /**
- * The form in which the owner records a fill of an order, prefilled with
+ * The form in which the user records a fill of an order, prefilled with
  * the shares still open and the limit, with an optional note for the team.
  * With `edit` it changes a recorded fill: it starts with what was
  * recorded, and can also take the fill out. When a fill of the order was
  * recorded since it opened, from another device, the record is refused
- * and the form changes that fill instead, with what the owner entered.
+ * and the form changes that fill instead, with what the user entered.
  */
 export function FillForm({
   order: loaded,
@@ -78,14 +78,14 @@ export function FillForm({
   const [quantity, setQuantity] = useState(String(prefill.quantity));
   const [price, setPrice] = useState(String(prefill.price));
   const [filledOn, setFilledOn] = useState(prefill.filledOn);
-  /** Null until the owner types a commission: it then follows the shares and the price. */
+  /** Null until the user types a commission: it then follows the shares and the price. */
   const [feeText, setFeeText] = useState<string | null>(
     edit === undefined ? null : edit.fee.toFixed(2),
   );
   const [note, setNote] = useState("");
   const [replacing, setReplacing] = useState<FillFormEdit | null>(null);
   const target = edit ?? replacing;
-  const { save, saving, error } = useOwnerSave<"fill" | "remove">(
+  const { save, saving, error } = useUserSave<"fill" | "remove">(
     (answer) => {
       const recorded = recordAnswer.safeParse(answer);
       if (recorded.success) recordedHere.add(recorded.data.fillId);

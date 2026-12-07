@@ -6,7 +6,7 @@ import {
   agentSessionId,
   type TranscriptEntry,
 } from "#src/fund/runner/transcript-entry.ts";
-import { ownerTraces, withoutOwnerTraces } from "./audit-transcript.ts";
+import { userTraces, withoutUserTraces } from "./audit-transcript.ts";
 import {
   appEnv,
   localBaseUrl,
@@ -128,7 +128,7 @@ async function main() {
     values["secret-file"] === undefined
       ? runnerSecret(env)
       : readFileSync(values["secret-file"], "utf8").trim();
-  const owner = ownerTraces(
+  const user = userTraces(
     [secret, env.FUND_SEC_USER_AGENT].filter(
       (value): value is string => value !== undefined && value !== "",
     ),
@@ -213,7 +213,7 @@ async function main() {
       },
       fileOf: (id) =>
         id === transcript.agentSessionId ? transcript.file : undefined,
-      clean: (text) => withoutOwnerTraces(text, owner),
+      clean: (text) => withoutUserTraces(text, user),
       log,
       tickMs: NO_LIMIT_MS,
       closeMs: NO_LIMIT_MS,

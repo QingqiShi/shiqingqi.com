@@ -14,7 +14,7 @@ import { useState } from "react";
 import { privateOwner } from "../files/check-file-path.ts";
 
 /**
- * The owner's way to set a file of the team back to the version on screen:
+ * The user's way to set a file of the team back to the version on screen:
  * a button, and a sheet that says what follows before it does it.
  */
 export function RestoreVersion({

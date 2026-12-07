@@ -27,7 +27,7 @@ import {
  * Writes again, from the current book, the journal lines of every recorded
  * dividend, split answer and spin-off, and the notes of their cash entries:
  * they state share counts that an earlier entry changes. The amounts the
- * owner entered stay as they are. Call it at the end of an owner's write
+ * user entered stay as they are. Call it at the end of a user's write
  * that can change share counts, inside its transaction.
  */
 export async function rewriteBookLines(

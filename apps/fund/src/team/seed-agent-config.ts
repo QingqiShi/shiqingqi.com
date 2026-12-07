@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
-const ownerAccountSchema = z.looseObject({
+const userAccountSchema = z.looseObject({
   accountUuid: z.string(),
   organizationUuid: z.string(),
   billingType: z.string(),
@@ -41,7 +41,7 @@ export class AccountSettingsError extends Error {
   }
 }
 
-function readOwnerAccount(): z.infer<typeof ownerAccountSchema> {
+function readUserAccount(): z.infer<typeof userAccountSchema> {
   const file = path.join(homedir(), ".claude.json");
   // A parse error quotes the file, which holds the email address: the
   // error says only that the settings cannot be read.
@@ -52,15 +52,15 @@ function readOwnerAccount(): z.infer<typeof ownerAccountSchema> {
     throw new AccountSettingsError();
   }
   const parsed = z
-    .object({ oauthAccount: ownerAccountSchema })
+    .object({ oauthAccount: userAccountSchema })
     .safeParse(settings);
   if (!parsed.success) throw new AccountSettingsError();
   return parsed.data.oauthAccount;
 }
 
-let cached: z.infer<typeof ownerAccountSchema> | undefined;
-function ownerAccount() {
-  cached ??= readOwnerAccount();
+let cached: z.infer<typeof userAccountSchema> | undefined;
+function userAccount() {
+  cached ??= readUserAccount();
   return cached;
 }
 
@@ -72,8 +72,8 @@ function ownerAccount() {
 const SHORTEST_TRACE = 6;
 
 /** The account's own words about the person: its email address and names. */
-export function ownerAccountTraces(): string[] {
-  const account = ownerAccount();
+export function userAccountTraces(): string[] {
+  const account = userAccount();
   return [
     account.emailAddress,
     account.displayName,
@@ -96,12 +96,12 @@ export function ownerAccountTraces(): string[] {
 // settings file and its folder are read-only while the agents run, so that
 // this write fails.
 export function seedAgentConfig(agentHome: string): void {
-  const account = ownerAccount();
+  const account = userAccount();
   const file = path.join(agentHome, ".claude.json");
   chmodSync(agentHome, 0o700);
   if (existsSync(file)) chmodSync(file, 0o600);
   const text = existsSync(file) ? readFileSync(file, "utf8") : "{}";
-  const current: Record<string, unknown> = ownerAccountTraces().some((trace) =>
+  const current: Record<string, unknown> = userAccountTraces().some((trace) =>
     text.includes(trace),
   )
     ? {}

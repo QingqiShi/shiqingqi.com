@@ -26,7 +26,7 @@ export interface CloseCorrections {
   items: CloseCorrectionItem[];
 }
 
-/** What the owner may correct, and the corrections in force, newest first. */
+/** What the user may correct, and the corrections in force, newest first. */
 export async function loadCloseCorrections(
   db: FundDb,
 ): Promise<CloseCorrections> {

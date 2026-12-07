@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { auditTranscript, withoutOwnerTraces } from "./audit-transcript.ts";
+import { auditTranscript, withoutUserTraces } from "./audit-transcript.ts";
 
-const owner = {
+const user = {
   home: "/Users/owner",
   repo: "/Users/owner/repos/owner-site",
   userName: "owner",
@@ -19,7 +19,7 @@ describe("auditTranscript", () => {
       },
       content: "Output has been saved to /Users/owner/.claude/projects/x.txt",
     });
-    expect(auditTranscript(line, owner).leaks).toEqual([
+    expect(auditTranscript(line, user).leaks).toEqual([
       "the home folder's path",
     ]);
   });
@@ -29,7 +29,7 @@ describe("auditTranscript", () => {
       content:
         "Authorization: Bearer runner-secret-value; see github.com/Owner/Owner-Site",
     });
-    expect(auditTranscript(line, owner).leaks).toEqual([
+    expect(auditTranscript(line, user).leaks).toEqual([
       "the repository's or the site's name",
       "a secret of the host program",
     ]);
@@ -40,7 +40,7 @@ describe("auditTranscript", () => {
       cwd: "/Users/Shared/fund-team/seats/pm",
       content: "AAPL closed at 230.1; contact press@example.com",
     });
-    expect(auditTranscript(line, owner)).toEqual({
+    expect(auditTranscript(line, user)).toEqual({
       leaks: [],
       userName: 0,
       cutAnswers: 0,
@@ -48,17 +48,17 @@ describe("auditTranscript", () => {
   });
 });
 
-describe("withoutOwnerTraces", () => {
+describe("withoutUserTraces", () => {
   it("leaves nothing the audit finds, nor the account's words or the login name", () => {
     const text =
       "EACCES: /Users/owner/repos/owner-site/apps/fund and /Users/owner/.claude.json for someone@owner-site.example (Some One), token runner-secret-value, Owner-Site.example, user owner";
-    const scrubbed = withoutOwnerTraces(text, owner);
-    expect(auditTranscript(scrubbed, owner)).toEqual({
+    const scrubbed = withoutUserTraces(text, user);
+    expect(auditTranscript(scrubbed, user)).toEqual({
       leaks: [],
       userName: 0,
       cutAnswers: 0,
     });
-    for (const word of owner.account) expect(scrubbed).not.toContain(word);
+    for (const word of user.account) expect(scrubbed).not.toContain(word);
     expect(scrubbed).toContain("~/.claude.json");
   });
 });

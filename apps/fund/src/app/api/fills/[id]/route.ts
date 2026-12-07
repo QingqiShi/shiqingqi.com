@@ -17,7 +17,7 @@ const bodySchema = z.object({
   note: z.string().optional(),
 });
 
-/** The owner changes a recorded fill. */
+/** The user changes a recorded fill. */
 export async function POST(
   request: Request,
   ctx: RouteContext<"/api/fills/[id]">,

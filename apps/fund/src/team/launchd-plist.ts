@@ -1,4 +1,4 @@
-/** The launchd job that starts the team's day on the owner's Mac. */
+/** The launchd job that starts the team's day on the user's Mac. */
 export const DAILY_START_LABEL = "paper-fund.daily-start";
 
 /** The days of the week the job starts on, as launchd and `Date.getDay` count them: Monday to Friday. */

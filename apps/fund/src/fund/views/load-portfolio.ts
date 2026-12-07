@@ -29,7 +29,7 @@ export interface PositionView {
   weightPct: number;
   pnl: number;
   pnlPct: number;
-  /** A split of the data waits for the owner's confirmation; the shares and the cost per share are still the ones before it. */
+  /** A split of the data waits for the user's confirmation; the shares and the cost per share are still the ones before it. */
   splitWaits: "split" | "reverse" | null;
   /** Set when a spin-off on shares of `parent` gave shares of this stock. */
   fromSpinOff: { parent: string; date: string } | null;
@@ -45,7 +45,7 @@ export interface FillView {
   priceText: string;
   /** The commission paid, in USD. */
   fee: number;
-  /** The fill form with what was recorded, for the owner to change it. */
+  /** The fill form with what was recorded, for the user to change it. */
   edit: FillEdit | null;
 }
 
@@ -69,7 +69,7 @@ export interface PortfolioView {
   openOrders: OrderView[];
   /** Newest first. */
   fills: FillView[];
-  /** Every stock the fund has held, for the owner to enter a dividend of. */
+  /** Every stock the fund has held, for the user to enter a dividend of. */
   everHeld: { symbol: string; name: string }[];
   /** The dividends of the data that wait, which the dividend form compares an entry with. */
   waitingDividends: DataDividend[];

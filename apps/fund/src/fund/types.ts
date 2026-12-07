@@ -88,7 +88,7 @@ export interface Portfolio {
   cash: number;
   /** After commissions. */
   realisedPnl: number;
-  /** Dividends the owner recorded, after the withholding tax. */
+  /** Dividends the user recorded, after the withholding tax. */
   dividends: number;
   dividendTaxWithheld: number;
   /** Commissions paid on every fill. */
@@ -110,7 +110,7 @@ export interface ValuedPosition extends Position {
   unrealisedPnl: number;
   /**
    * Splits of the data, up to the date of the portfolio, that wait for the
-   * owner's confirmation. The shares and lots are still the ones before
+   * user's confirmation. The shares and lots are still the ones before
    * them; `marketValue` is in the units of the price.
    */
   waitingSplits: Split[];

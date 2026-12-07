@@ -123,8 +123,8 @@ function markedScenario(): { file: string; scenario: Scenario } {
   return { file: marker.file, scenario: loadScenario(marker.file) };
 }
 
-/** A session cookie of the owner for the owner's routes, from `fund:session`. */
-function ownerCookie(): string {
+/** A session cookie of the user for the user's routes, from `fund:session`. */
+function userCookie(): string {
   const printed = execFileSync("pnpm", ["--silent", "fund:session"], {
     cwd: APP_DIR,
     encoding: "utf8",
@@ -218,7 +218,7 @@ async function build(file: string, playbookFile: string): Promise<void> {
 
   const sessions = new ScriptedSessions(folders, roster, platform);
   const research = scenarioResearch(scenario, env);
-  const cookie = ownerCookie();
+  const cookie = userCookie();
   for (const [index, meeting] of scenario.history.entries()) {
     log(`== The meeting of ${meeting.date}`);
     const files = new KeptFolders(folders, platform, log);

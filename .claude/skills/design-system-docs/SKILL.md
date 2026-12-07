@@ -9,9 +9,9 @@ The pages under `/design-system` are public. Before you write, read the Principl
 
 ## The reader
 
-A visitor who wants to learn the design system: a designer or developer who is curious how it works and why. Not the owner, and not an agent working in this monorepo.
+A visitor who wants to learn the design system: a designer or developer who is curious how it works and why. Not the user, and not an agent working in this monorepo.
 
-`@tuja/ui` is not published yet; only this site and the owner's own apps use it. So:
+`@tuja/ui` is not published yet; only this site and the user's own apps use it. So:
 
 - When a page must say how to get the package, say it is not published yet and is coming soon. Never give install, set-up or build steps: a visitor cannot follow them.
 - Leave monorepo internals out of copy and shown code: `workspace:*`, `catalog:`, pnpm, `apps/*`, repo paths, `#src/...` imports, page-local components a visitor cannot import, lint-rule names, what tests cover. Every snippet must read as `@tuja/ui` usage.

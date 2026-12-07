@@ -59,11 +59,11 @@ export interface FundState {
   today: string;
   instruments: Instrument[];
   fills: Fill[];
-  /** The splits the owner confirmed. */
+  /** The splits the user confirmed. */
   splits: LedgerSplit[];
-  /** The spin-offs the owner recorded, oldest first. */
+  /** The spin-offs the user recorded, oldest first. */
   spinOffs: SpinOff[];
-  /** Splits of the data on held shares that wait for the owner's confirmation. */
+  /** Splits of the data on held shares that wait for the user's confirmation. */
   waitingSplits: WaitingSplit[];
   /** The starting deposit; null before the fund has started. */
   deposit: CashEntry | null;

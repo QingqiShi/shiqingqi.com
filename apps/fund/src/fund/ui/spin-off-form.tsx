@@ -17,8 +17,8 @@ import type { ResolvedTicker } from "../desk/resolve-ticker.ts";
 import type { SpinOffEdit } from "../views/load-book-edits.ts";
 import { displayDate } from "./display-date.ts";
 import { Refusal } from "./refusal.tsx";
-import { useOwnerSave } from "./use-owner-save.ts";
 import { useRefusalText } from "./use-refusal-text.ts";
+import { useUserSave } from "./use-user-save.ts";
 
 function parseCents(text: string): number | null {
   const value = Number(text.replaceAll(",", "").trim());
@@ -37,23 +37,23 @@ export type SpinOffFormProps = {
   onClose: () => void;
 } & (
   | {
-      /** A split of the data that the owner says was a spin-off: the parent and the date are known. */
+      /** A split of the data that the user says was a spin-off: the parent and the date are known. */
       parent: { symbol: string; date: string };
     }
   | {
-      /** The stocks the fund holds, for the owner to pick the parent from. */
+      /** The stocks the fund holds, for the user to pick the parent from. */
       held: readonly { symbol: string; name: string }[];
       /** Today, the last date a spin-off can have. */
       today: string;
     }
   | {
-      /** A recorded spin-off that the owner changes. */
+      /** A recorded spin-off that the user changes. */
       edit: SpinOffEdit;
     }
 );
 
 /**
- * The form in which the owner records a spin-off as the broker shows it:
+ * The form in which the user records a spin-off as the broker shows it:
  * the new company's ticker, the whole shares received and the cash for a
  * part of a share. The ticker must resolve to a company name before the
  * form can save, so that the shares go to the right company.
@@ -86,9 +86,7 @@ export function SpinOffForm(props: SpinOffFormProps) {
     edit === null ? "" : String(edit.shares),
   );
   const [cashText, setCashText] = useState((edit?.cashUsd ?? 0).toFixed(2));
-  const { save, saving, error } = useOwnerSave<"save" | "remove">(
-    props.onClose,
-  );
+  const { save, saving, error } = useUserSave<"save" | "remove">(props.onClose);
 
   const ticker = tickerText.trim().toUpperCase();
   const shares = parseShares(sharesText);

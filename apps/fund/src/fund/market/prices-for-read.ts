@@ -156,7 +156,7 @@ function sourceUnavailable(
 /**
  * Fetches every symbol of a read from the source, for that read alone, and
  * stores nothing: what a seat reads of whole sessions comes from the source,
- * as the database keeps only the closes that value the fund (the owner's
+ * as the database keeps only the closes that value the fund (the user's
  * rule, 2026-12-05). A symbol the source fails for is named in
  * `fetchFailures` and has no data; it refuses only when the source gave
  * nothing at all.
@@ -208,7 +208,7 @@ export async function pricesFromSource(
  * book needs (`storedPriceStarts`) is fetched and stored when it is not
  * stored yet, as `ensurePrices` does; any other symbol, and the dates of a
  * stored symbol before what the book needs of it, are fetched from the
- * source for this read alone, and nothing of them is stored (the owner's
+ * source for this read alone, and nothing of them is stored (the user's
  * rule, 2026-12-05). When the source fails for a symbol of which nothing is
  * stored, it refuses: an empty answer would look like a symbol with no data.
  */

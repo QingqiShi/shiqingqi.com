@@ -491,7 +491,7 @@ describe("a fund that worked under the rule of one meeting a day", () => {
       ).toEqual(["Check the earnings date."]);
 
       // The order that program ended after a part fill stays ended when
-      // the owner edits or takes out that fill.
+      // the user edits or takes out that fill.
       const ended = "7e2c4f1a-5d3b-4c8e-9a61-2b7d0c9e4f10";
       const endedFill = "7e2c4f1a-5d3b-4c8e-9a61-2b7d0c9e4f11";
       await editFill(db, {

@@ -65,7 +65,7 @@ export function useLiveValuation(): LiveValuation | null {
  * each minute while it is in view. It loads the page again when the read
  * stored a final close, so that its closes and its line take it in. `book`
  * is the page's `bookStamp`: an answer stands only for the book it was
- * fetched for, so once the owner changes the book, the page shows its
+ * fetched for, so once the user changes the book, the page shows its
  * figures at the closes until the answer for the new book comes.
  */
 export function LivePrices({

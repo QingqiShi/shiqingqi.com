@@ -104,5 +104,5 @@ export const keptText = "[canned] a memo kept in my own folder";
 export const reminder = "[canned] check the energy filings";
 /** A reminder for the analyst who is let go, due after it left. */
 export const leaverReminder = "[canned] check the utility filings";
-/** What the chair writes on the second day into a file that the owner set back in the same hour. */
+/** What the chair writes on the second day into a file that the user set back in the same hour. */
 export const unawareEdit = "[canned] an edit that did not know";

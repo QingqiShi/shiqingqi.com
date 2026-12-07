@@ -13,7 +13,7 @@ const bodySchema = z.object({
   note: z.string().max(2000),
 });
 
-/** The owner corrects a stored close. */
+/** The user corrects a stored close. */
 export async function POST(request: Request) {
   return signedInRoute(bodySchema, async (body) => {
     try {

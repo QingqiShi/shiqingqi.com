@@ -90,11 +90,11 @@ export function checkDividendAmounts(
   }
 }
 
-/** What the data says of a dividend that the owner records. */
+/** What the data says of a dividend that the user records. */
 export interface DividendData {
   /** The data's amount a share with this ex-date; undefined when the data has none. */
   perShare: number | undefined;
-  /** The ex-dates of the other dividends of the stock that the data shows and the owner has not recorded. */
+  /** The ex-dates of the other dividends of the stock that the data shows and the user has not recorded. */
   otherExDates: string[];
 }
 
@@ -159,7 +159,7 @@ export function dividendData(
 
 /**
  * What a recorded dividend's journal line and cash entry say, from the
- * amounts the owner entered and the shares the book held. When the data
+ * amounts the user entered and the shares the book held. When the data
  * shows no such dividend, or another amount, the line says so.
  */
 export function dividendLine(
@@ -219,7 +219,7 @@ export function dividendLine(
 }
 
 /**
- * Records a dividend as the owner saw it at the broker, on a stock the fund
+ * Records a dividend as the user saw it at the broker, on a stock the fund
  * held at the open of its ex-date, whether or not the data shows it: the
  * net, gross less tax, enters cash on `receivedOn`. This is the only way a
  * dividend enters the book, and each one enters once.

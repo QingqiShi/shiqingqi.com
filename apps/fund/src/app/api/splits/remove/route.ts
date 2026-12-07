@@ -11,7 +11,7 @@ const bodySchema = z.object({
   date: z.iso.date(),
 });
 
-/** The owner takes a split answer out of the book. */
+/** The user takes a split answer out of the book. */
 export async function POST(request: Request) {
   return signedInRoute(bodySchema, async (body) => {
     try {

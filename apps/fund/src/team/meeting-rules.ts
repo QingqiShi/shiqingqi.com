@@ -72,7 +72,7 @@ export function cannotEnd(
 
 /**
  * How a meeting works, for every seat but the chair, before the first
- * speech it hears of each meeting. The owner's wording.
+ * speech it hears of each meeting. The user's wording.
  */
 export const MEETING_RULES =
   "This is a meeting with multiple participants: everyone hears what you have to say. Use your judgement to decide when to raise your hand. Private messages are refused during the meeting, and none of your response is automatically sent to anyone.";

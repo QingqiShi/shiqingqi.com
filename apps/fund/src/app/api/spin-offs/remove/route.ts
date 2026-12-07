@@ -18,7 +18,7 @@ const bodySchema = z.object({
   newSymbol: ticker,
 });
 
-/** The owner deletes a recorded spin-off. */
+/** The user deletes a recorded spin-off. */
 export async function POST(request: Request) {
   return signedInRoute(bodySchema, async (body) => {
     try {

@@ -183,7 +183,7 @@ export interface RestoredFile {
   /** The platform's number of this version. */
   version?: number;
   /**
-   * Set for a file that the owner set back to an earlier version: the
+   * Set for a file that the user set back to an earlier version: the
    * sha256 of each version that the folder can still hold. A file of the
    * folder with such content is overwritten.
    */

@@ -39,7 +39,7 @@ const dividends = [
 ];
 
 describe("waitingDividends", () => {
-  it("asks for the dividend on shares held at the open of the ex-date, at 85% after the withholding tax, until the owner records it", () => {
+  it("asks for the dividend on shares held at the open of the ex-date, at 85% after the withholding tax, until the user records it", () => {
     const waiting = (recorded: string[]) =>
       waitingDividends({
         fills,

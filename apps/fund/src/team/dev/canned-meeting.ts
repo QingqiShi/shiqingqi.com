@@ -71,10 +71,10 @@ import { checkSetBack } from "./check-set-back.ts";
 import { checkStaffing } from "./check-staffing.ts";
 import { checkTimeline } from "./check-timeline.ts";
 import { Checks, labelled } from "./checks.ts";
-import { ownerSetsBack } from "./owner-sets-back.ts";
 import { putCannedPlaybook } from "./put-local-playbook.ts";
 import { putMadeUpDeposit } from "./put-made-up-deposit.ts";
 import { toolProblems } from "./tool-problems.ts";
+import { userSetsBack } from "./user-sets-back.ts";
 
 const minutesListSchema = z.object({
   meetings: z.array(
@@ -144,7 +144,7 @@ async function main() {
     slow: values.slow === true,
   };
 
-  const setBack = ownerSetsBack();
+  const setBack = userSetsBack();
   const play = cannedSeats({
     folders,
     platform,
@@ -341,7 +341,7 @@ async function main() {
 
   // Day 2: a reminder that is due; the chair writes no minutes, is reminded
   // once and writes none then either, so the session ends with no minutes.
-  // Before it the owner sets the first day's minutes file back to its
+  // Before it the user sets the first day's minutes file back to its
   // version 1.
   const minutes1 = `minutes/${d1}.md`;
   const setBackOf = { platform, folders, pmId: pm.id, checks, path: minutes1 };
@@ -349,14 +349,14 @@ async function main() {
   await playRun(RUN.day2, 1, false);
   const day2 = runs[RUN.day2];
   checks.check(
-    "F. a file that the owner set back between two days is in the folder as the owner's version before the first turn, and the chair is told",
+    "F. a file that the user set back between two days is in the folder as the user's version before the first turn, and the chair is told",
     (answers.get("pm-d2-opening") ?? "").includes(setBackLine(minutes1)) &&
       (answers.get("pm-d2-set-back") ?? "").includes("a draft of the minutes"),
     JSON.stringify(answers.get("pm-d2-set-back")),
   );
   await checkSetBack({
     ...setBackOf,
-    name: "F. a change that the team makes after the owner set the file back again, and before it is told, goes below the owner's version, which the runner gets only from the next open",
+    name: "F. a change that the team makes after the user set the file back again, and before it is told, goes below the user's version, which the runner gets only from the next open",
     version: 4,
     content: `${unawareEdit}\n`,
   });
@@ -418,7 +418,7 @@ async function main() {
   const cut = runs[RUN.day3Cut];
   await checkSetBack({
     ...setBackOf,
-    name: "F. at the next open the unsaved work is saved below the owner's version, the folder takes the owner's version, and the chair is told",
+    name: "F. at the next open the unsaved work is saved below the user's version, the folder takes the user's version, and the chair is told",
     version: 6,
     content: `[canned] minutes of ${d1}\n`,
     told: answers.get("pm-d3-opening") ?? "",
@@ -447,7 +447,7 @@ async function main() {
   await playRun(RUN.day3Resume, 2, false);
   await checkSetBack({
     ...setBackOf,
-    name: "F. the run that resumes the day tells the chair of the file again, and the owner's version stays the newest",
+    name: "F. the run that resumes the day tells the chair of the file again, and the user's version stays the newest",
     version: 6,
     content: `[canned] minutes of ${d1}\n`,
     told: answers.get("pm-resume") ?? "",

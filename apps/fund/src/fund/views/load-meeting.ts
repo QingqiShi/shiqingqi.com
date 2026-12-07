@@ -46,13 +46,13 @@ export type MeetingOrder = Pick<
   /** What the recorded fills were worth, and the commission paid on them. USD. */
   fillsValue: number;
   fillsFee: number;
-  /** The owner's notes on the order, oldest first. */
+  /** The user's notes on the order, oldest first. */
   notes: OrderNoteView[];
   /** Set while the order can still fill. */
   outlook?: OrderOutlook;
 };
 
-/** A note that the owner left on an order, as a page shows it. */
+/** A note that the user left on an order, as a page shows it. */
 export interface OrderNoteView {
   body: string;
   /** An ISO instant. */

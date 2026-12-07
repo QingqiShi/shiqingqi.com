@@ -14,7 +14,7 @@ import { contentSize } from "./put-file-content.ts";
 import { readAllFiles } from "./read-all-files.ts";
 import { readFile } from "./read-file.ts";
 import { restoreFileVersion } from "./restore-file-version.ts";
-import { tellOwnerRestores } from "./tell-owner-restores.ts";
+import { tellUserRestores } from "./tell-user-restores.ts";
 import { writeFile } from "./write-file.ts";
 
 let db: TestDb;
@@ -133,7 +133,7 @@ describe("the file store", () => {
     }
   });
 
-  it("lets the owner set a file back: the owner's version stays the newest until the team has taken it, and the team is told of it once", async () => {
+  it("lets the user set a file back: the user's version stays the newest until the team has taken it, and the team is told of it once", async () => {
     const newest = async () => {
       const { version, author, content } = await readFile(db, blobs, {
         path: "playbook.md",
@@ -142,7 +142,7 @@ describe("the file store", () => {
     };
     await writeFile(db, blobs, {
       path: "playbook.md",
-      content: "The owner's first version.",
+      content: "The user's first version.",
       reason: "",
       author: "owner",
     });
@@ -164,7 +164,7 @@ describe("the file store", () => {
     ).toMatchObject({ version: 3, author: "owner", restoredFrom: 1 });
 
     // The team is not told yet: its folders keep its own version, and a
-    // change it makes now goes below the owner's.
+    // change it makes now goes below the user's.
     expect(await readAllFiles(db, blobs, null)).toEqual([
       {
         path: "playbook.md",
@@ -176,18 +176,18 @@ describe("the file store", () => {
     expect(await edit("An edit of the same day.", null, 2)).toMatchObject({
       version: 3,
     });
-    expect(await newest()).toEqual([4, "owner", "The owner's first version."]);
+    expect(await newest()).toEqual([4, "owner", "The user's first version."]);
 
     const monday = await seed.meeting(db, "2026-06-01");
-    expect(await tellOwnerRestores(db, monday.id)).toEqual([
+    expect(await tellUserRestores(db, monday.id)).toEqual([
       { path: "playbook.md", seat: "pm" },
     ]);
-    expect(await tellOwnerRestores(db, monday.id)).toHaveLength(1);
+    expect(await tellUserRestores(db, monday.id)).toHaveLength(1);
     const told = {
       path: "playbook.md",
       version: 4,
-      sha256: hash("The owner's first version."),
-      content: "The owner's first version.",
+      sha256: hash("The user's first version."),
+      content: "The user's first version.",
       staleSha256s: [hash("An edit of the same day.")],
     };
     expect(await readAllFiles(db, blobs, monday.id)).toEqual([told]);
@@ -198,15 +198,15 @@ describe("the file store", () => {
     expect(await edit("Work that was not saved.", monday.id)).toMatchObject({
       version: 4,
     });
-    expect(await newest()).toEqual([5, "owner", "The owner's first version."]);
-    // The folder took the owner's version: a change after that is the newest.
+    expect(await newest()).toEqual([5, "owner", "The user's first version."]);
+    // The folder took the user's version: a change after that is the newest.
     expect(await edit("The next rewrite.", monday.id, 5)).toMatchObject({
       version: 6,
     });
     expect(await newest()).toEqual([6, "pm", "The next rewrite."]);
 
     const tuesday = await seed.meeting(db, "2026-06-02");
-    expect(await tellOwnerRestores(db, tuesday.id)).toEqual([]);
+    expect(await tellUserRestores(db, tuesday.id)).toEqual([]);
   });
 
   it("keeps a version with no author when the runner did not see which seat made the change", async () => {

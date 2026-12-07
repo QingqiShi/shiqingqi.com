@@ -17,7 +17,7 @@ import { useSeatName } from "./use-seat-name.ts";
 import type { StepLead } from "./use-step-leads.ts";
 
 /**
- * One order for the owner to place with the broker or to record fills on:
+ * One order for the user to place with the broker or to record fills on:
  * its figures, the fund after it fills, who signed it and when, and why, one
  * tap away; the fills and notes so far, and the buttons to record a fill
  * and leave a note.

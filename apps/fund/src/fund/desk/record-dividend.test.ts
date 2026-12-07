@@ -48,7 +48,7 @@ afterEach(async () => {
 });
 
 describe("recordDividend", () => {
-  it("books the owner's dividend once, net of the tax withheld, and stops asking for it", async () => {
+  it("books the user's dividend once, net of the tax withheld, and stops asking for it", async () => {
     expect(await loadWaitingDividends(db, { asOf: "2026-06-15" })).toEqual([
       expect.objectContaining({ gross: 2.5, tax: 0.38, net: 2.12 }),
     ]);

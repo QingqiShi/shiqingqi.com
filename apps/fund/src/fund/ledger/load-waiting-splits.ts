@@ -8,7 +8,7 @@ import { loadSpinOffs } from "./load-spin-offs.ts";
 import { roundCents } from "./round-cents.ts";
 import { waitingSplits, type WaitingSplit } from "./waiting-splits.ts";
 
-/** The splits with a date up to `asOf` on shares the fund held, that the owner has not confirmed yet. */
+/** The splits with a date up to `asOf` on shares the fund held, that the user has not confirmed yet. */
 export async function loadWaitingSplits(
   db: FundDb,
   { asOf }: { asOf: string },

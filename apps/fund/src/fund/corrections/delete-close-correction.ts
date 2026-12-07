@@ -7,9 +7,9 @@ import { entryKey } from "../desk/entry-key.ts";
 import { closeCorrections, journalEntries } from "../fund-schema.ts";
 
 /**
- * The owner deletes a correction of a close, once the source has the right
+ * The user deletes a correction of a close, once the source has the right
  * one: readers take the cached close again, and its journal line goes, as
- * the line of any entry the owner takes back.
+ * the line of any entry the user takes back.
  */
 export async function deleteCloseCorrection(
   db: FundDb,

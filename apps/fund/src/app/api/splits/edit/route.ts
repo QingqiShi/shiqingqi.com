@@ -13,7 +13,7 @@ const bodySchema = z.object({
   cashUsd: z.number().nonnegative(),
   /** True when the broker shows no split. */
   notAtBroker: z.boolean().optional(),
-  /** The owner's ratio, new shares for old, for a split the owner enters. */
+  /** The user's ratio, new shares for old, for a split the user enters. */
   ratio: z
     .object({
       numerator: z.number().int().positive(),
@@ -22,7 +22,7 @@ const bodySchema = z.object({
     .optional(),
 });
 
-/** The owner changes the answer about a split. */
+/** The user changes the answer about a split. */
 export async function POST(request: Request) {
   return signedInRoute(bodySchema, async (body) => {
     try {

@@ -19,7 +19,7 @@ export interface OrderBook {
   /** Each position with its lots. */
   positions: readonly Pick<Position, "symbol" | "lots">[];
   instruments: readonly Pick<Instrument, "symbol" | "kind">[];
-  /** Splits of the data on held shares that wait for the owner's confirmation; the lots are still in the units before them. */
+  /** Splits of the data on held shares that wait for the user's confirmation; the lots are still in the units before them. */
   waitingSplits?: readonly Split[];
   /** Orders of any status; only `open` ones and `proposed` ones, of any day, count, for the shares not yet filled. */
   orders: readonly (Pick<
@@ -66,7 +66,7 @@ function mostShares(free: number, limitPrice: number): number {
 }
 
 /**
- * The owner's hard rules for one order. The platform never changes an
+ * The user's hard rules for one order. The platform never changes an
  * order to fit: it names each breach, and the PM sends a new order.
  */
 export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {

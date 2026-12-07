@@ -34,7 +34,7 @@ export interface ProposeOrderInput {
   now?: Date;
 }
 
-/** Refuses an order that breaks the owner's hard rules on its first day, saying what keeps it from being `done`. */
+/** Refuses an order that breaks the user's hard rules on its first day, saying what keeps it from being `done`. */
 export async function requireHardRules(
   tx: FundDb,
   terms: OrderTerms,
@@ -157,7 +157,7 @@ export async function fetchOrderPrice(
 /**
  * The PM proposes a limit order in an open session. Its first day is the
  * New York date on which it is proposed. A buy needs a price of its symbol
- * from the market data source, and every order must pass the owner's hard
+ * from the market data source, and every order must pass the user's hard
  * rules. The order is then fixed: a change is a cancellation and a new
  * proposal. It goes live when the risk officer approves it.
  */

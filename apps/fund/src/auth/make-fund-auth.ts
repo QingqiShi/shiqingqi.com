@@ -54,7 +54,7 @@ async function findUserId(tx: FundDb, email: string) {
   return user.at(0)?.id ?? null;
 }
 
-/** What only the fund has in the shared sign-in: a user is an email address, and only the owner may sign up. */
+/** What only the fund has in the shared sign-in: a user is an email address, and only one address may sign up. */
 export const fundAuthConfig = {
   appName: "Paper Fund",
   passkeyRpId,
@@ -120,9 +120,10 @@ async function changeEmail(
 
 /**
  * The passkey routes: sign-in with a saved passkey; sign-up with an emailed
- * code, then a passkey, for the owner only; recovery of a user who lost
- * every passkey, through a code sent to the user's email; and, for the
- * signed-in user, one more passkey and a new email by an emailed code.
+ * code, then a passkey, for the one address that may sign up; recovery of
+ * a user who lost every passkey, through a code sent to the user's email;
+ * and, for the signed-in user, one more passkey and a new email by an
+ * emailed code.
  */
 export function makeFundAuth(deps: AuthHandlerDeps) {
   const auth = makeAuth({ ...deps, ...fundAuthConfig });

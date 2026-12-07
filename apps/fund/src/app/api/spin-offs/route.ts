@@ -23,7 +23,7 @@ const bodySchema = z.object({
   cashUsd: z.number().nonnegative(),
 });
 
-/** The owner records a spin-off as the broker shows it. */
+/** The user records a spin-off as the broker shows it. */
 export async function POST(request: Request) {
   return signedInRoute(bodySchema, async (body) => {
     try {

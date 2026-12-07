@@ -107,7 +107,7 @@ describe("a forward split", () => {
     });
   });
 
-  it("keeps the old shares until the owner confirms it, with the value continuous across its date", async () => {
+  it("keeps the old shares until the user confirms it, with the value continuous across its date", async () => {
     const before = await getBook(db, { date: "2026-06-12", history: true });
     expect(before.waitingSplits).toEqual([
       expect.objectContaining({
@@ -150,7 +150,7 @@ describe("a forward split", () => {
     expect(await db.select().from(cashEntries)).toHaveLength(1);
   });
 
-  it("swaps the owner's answer in place: no split at the broker keeps the shares, and its one line says so", async () => {
+  it("swaps the user's answer in place: no split at the broker keeps the shares, and its one line says so", async () => {
     await confirm("NVDA", 0);
     const splitLines = () =>
       db.select().from(journalEntries).where(eq(journalEntries.kind, "split"));
@@ -224,7 +224,7 @@ describe("a forward split", () => {
     });
   });
 
-  it("refuses a sell fill dated after the split until the owner confirms it", async () => {
+  it("refuses a sell fill dated after the split until the user confirms it", async () => {
     const sell = await seed.order(db, {
       meetingId,
       symbol: "NVDA",
@@ -246,7 +246,7 @@ describe("a forward split", () => {
     ).rejects.toThrow(/waits for your confirmation/);
   });
 
-  it("keeps the shares when the owner says the broker shows no split, and stops the conversion", async () => {
+  it("keeps the shares when the user says the broker shows no split, and stops the conversion", async () => {
     const cashBefore = (await getBook(db, { date: "2026-06-15" })).cash;
     await recordSplit(db, {
       symbol: "NVDA",
@@ -276,7 +276,7 @@ describe("a forward split", () => {
     await expect(confirm("NVDA", 0)).rejects.toMatchObject({ status: 409 });
   });
 
-  it("splits a fill that the owner records after the confirmation but dated before the split", async () => {
+  it("splits a fill that the user records after the confirmation but dated before the split", async () => {
     const late = await seed.order(db, {
       meetingId,
       symbol: "NVDA",
@@ -326,7 +326,7 @@ describe("a forward split", () => {
         (order) => order.id === id,
       );
 
-    it("reads a buy in the new shares once the owner confirms the split, and fills the rest in them", async () => {
+    it("reads a buy in the new shares once the user confirms the split, and fills the rest in them", async () => {
       const order = await spanning("buy", 8, 200);
       await fill(order.id, 2, 200, "2026-06-09");
       expect(await asRead(order.id)).toMatchObject({
@@ -356,7 +356,7 @@ describe("a forward split", () => {
       expect((await positionOn("NVDA", "2026-06-12"))?.quantity).toBe(72);
     });
 
-    it("reads a sell in the new shares once the owner confirms the split, and fills the rest in them", async () => {
+    it("reads a sell in the new shares once the user confirms the split, and fills the rest in them", async () => {
       // Moves the deposit and the buy to 1 May, so the shares are out of their 30-day hold by the sale.
       await db.update(cashEntries).set({ date: "2026-05-01" });
       await db.update(fills).set({ filledOn: "2026-05-01" });
@@ -382,7 +382,7 @@ describe("a forward split", () => {
 });
 
 describe("a reverse split", () => {
-  it("joins three lots of 5 into 1 share and pays half a share as the owner entered it", async () => {
+  it("joins three lots of 5 into 1 share and pays half a share as the user entered it", async () => {
     await buy("MSFT", 5, 100, "2026-06-01");
     await buy("MSFT", 5, 110, "2026-06-02");
     await buy("MSFT", 5, 120, "2026-06-03");
@@ -471,7 +471,7 @@ it("refuses to confirm a split of shares the fund bought after it", async () => 
   ).rejects.toMatchObject({ status: 404 });
 });
 
-it("enters a split the data does not show at the owner's ratio, counts a later dividend on the new shares, and takes it out again", async () => {
+it("enters a split the data does not show at the user's ratio, counts a later dividend on the new shares, and takes it out again", async () => {
   await buy("AAPL", 10, 200, "2026-06-01");
   await closesAround("AAPL", 200, 200);
   const enter = (symbol: string) =>
