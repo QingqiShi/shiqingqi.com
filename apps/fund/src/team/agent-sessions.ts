@@ -7,6 +7,7 @@ import { agentEnv } from "./agent-env.ts";
 import { readTranscript, type OwnerTraces } from "./audit-transcript.ts";
 import type { ModelPlan } from "./model-plans.ts";
 import type { OperationsLog } from "./operations-log.ts";
+import { spawnWithToken } from "./spawn-with-token.ts";
 import { seatProcessDir, type TeamFolders } from "./team-folders.ts";
 import { skillPluginDir, TEAM_SKILLS } from "./team-skills.ts";
 import { SERVER, type SeatSessions, type SessionCall } from "./team.ts";
@@ -19,6 +20,8 @@ import {
 } from "./with-retries.ts";
 
 /** The tools whose calls `Team` logs itself. */
+const STDERR_TAIL_CHARS = 1000;
+
 const LOGGED_BY_TEAM = new Set([
   "speak",
   "send_message",
@@ -39,6 +42,8 @@ export interface AgentSessionsOptions {
   retryPauses?: readonly number[];
   /** Gives the site each session's transcript. */
   transcripts?: TranscriptReporter;
+  /** The subscription token the agent processes sign in with; the keychain's login when not given. */
+  claudeToken?: string;
 }
 
 /**
@@ -105,12 +110,20 @@ export class AgentSessions implements SeatSessions {
   /** One attempt of a turn; a failure of the session is a `SessionFailure`. */
   async #attempt(call: SessionCall, prompt: string): Promise<string> {
     const { seat, systemPrompt, tools, builtInTools, allowedTools } = call;
-    const { folders, owner, plan, transcripts } = this.#options;
+    const { folders, owner, plan, transcripts, claudeToken } = this.#options;
     const model = plan.models[seat.role];
     const skills = builtInTools.includes("Skill") ? TEAM_SKILLS : [];
     const sessionId = this.#sessions.get(seat.id);
     let startedId: string | undefined;
+    let stderrTail = "";
     const failure = (reason: string) => new SessionFailure(reason, startedId);
+    const processFailure = (error: unknown) => {
+      const reason = error instanceof Error ? error.message : String(error);
+      const tail = stderrTail.trim();
+      return failure(
+        tail === "" ? reason : `${reason}. Its last output: ${tail}`,
+      );
+    };
     if (prompt === call.prompt) {
       if (call.parts !== undefined) {
         transcripts?.composed(seat.id, prompt, call.parts);
@@ -145,11 +158,18 @@ export class AgentSessions implements SeatSessions {
           permissionMode: "dontAsk",
           cwd: seatProcessDir(folders, seat.id),
           env: agentEnv(process.env, folders.agentHome, model),
+          ...(claudeToken === undefined
+            ? {}
+            : {
+                spawnClaudeCodeProcess: spawnWithToken(claudeToken, (text) => {
+                  stderrTail = (stderrTail + text).slice(-STDERR_TAIL_CHARS);
+                }),
+              }),
           ...(sessionId === undefined ? {} : { resume: sessionId }),
         },
       });
     } catch (error) {
-      throw failure(error instanceof Error ? error.message : String(error));
+      throw processFailure(error);
     }
     let said: string | undefined;
     let failed: string | undefined;
@@ -169,7 +189,7 @@ export class AgentSessions implements SeatSessions {
       }
     } catch (error) {
       if (this.#fatal) throw this.#fatal;
-      throw failure(error instanceof Error ? error.message : String(error));
+      throw processFailure(error);
     } finally {
       this.#running.delete(run);
       run.close();
