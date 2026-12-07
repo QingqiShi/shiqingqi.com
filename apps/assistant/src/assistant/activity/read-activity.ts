@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { z } from "zod";
+import { statusOf, type RunStatus } from "#src/assistant/agent/status-of.ts";
 import {
   isTodoKind,
   TODO_PLAIN_FIELDS,
@@ -19,12 +20,6 @@ import { localClock } from "#src/assistant/report/due-report-date.ts";
 
 /** How many runs one page of the activity reads: about four days of runs every 30 minutes. */
 const ACTIVITY_PAGE_RUNS = 200;
-
-/** A run still `running` after this has outlived its function (at most 800 s): it was cut off. */
-const INTERRUPTED_AFTER_MS = 15 * 60_000;
-
-type ActivityRunStatus =
-  "done" | "stopped" | "failed" | "running" | "interrupted";
 
 export interface ActivityMail {
   actionId: string;
@@ -113,7 +108,7 @@ export type ActivityItem =
 export interface ActivityRun {
   id: string;
   task: AgentTask;
-  status: ActivityRunStatus;
+  status: RunStatus;
   startedAt: Date;
   endedAt: Date | null;
   note: string | null;
@@ -128,7 +123,8 @@ export interface ActivityRun {
 interface QuietRuns {
   type: "quiet";
   task: Extract<AgentTask, "organise" | "report-preview">;
-  count: number;
+  /** Newest first. */
+  runs: { id: string; startedAt: Date }[];
   first: Date;
   last: Date;
 }
@@ -153,16 +149,6 @@ const eventDetail = z.object({
   start: z.string().nullish(),
   previous: z.object({ ics: z.string() }).nullish(),
 });
-
-function statusOf(run: RunRow, now: Date): ActivityRunStatus {
-  if (
-    run.status === "running" &&
-    now.getTime() - run.startedAt.getTime() > INTERRUPTED_AFTER_MS
-  ) {
-    return "interrupted";
-  }
-  return run.status;
-}
 
 function mailOf(row: ActionRow): ActivityMail {
   return {
@@ -358,13 +344,13 @@ function buildActivity(
         last.task === quietTask &&
         dayOf(last.first) === dayOf(run.startedAt)
       ) {
-        last.count += 1;
+        last.runs.push({ id: run.id, startedAt: run.startedAt });
         last.first = run.startedAt;
       } else {
         entries.push({
           type: "quiet",
           task: quietTask,
-          count: 1,
+          runs: [{ id: run.id, startedAt: run.startedAt }],
           first: run.startedAt,
           last: run.startedAt,
         });

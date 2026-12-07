@@ -242,3 +242,64 @@ describe("the progress of a run", () => {
     expect(JSON.stringify(failures())).not.toContain("Flight to Tokyo");
   });
 });
+
+describe("the steps of a run", () => {
+  it("keeps each step while the run goes on, with what each call did, and the prompt", async () => {
+    let during: Awaited<ReturnType<typeof storedRun>>["transcript"] = [];
+    await organise(async () => {
+      await vi.waitFor(
+        async () => {
+          during = (await storedRun()).transcript;
+          expect(during).toHaveLength(1);
+        },
+        { timeout: 5000, interval: 50 },
+      );
+    });
+
+    expect(during[0].calls).toEqual([
+      {
+        id: "list",
+        tool: "list_mail",
+        input: JSON.stringify({ account: "a1", folder: "INBOX" }),
+        activity: { kind: "list_mail", folder: "INBOX" },
+      },
+    ]);
+    const run = await storedRun();
+    expect(run.transcript).toHaveLength(3);
+    expect(run.transcript[0]).toEqual(during[0]);
+    expect(run.transcript[1].calls.map((call) => call.activity)).toEqual([
+      expect.objectContaining({
+        kind: "read_mail",
+        subject: "Flight to Tokyo",
+      }),
+      expect.objectContaining({ kind: "read_mail", subject: "Card statement" }),
+    ]);
+    expect(run.prompt).toContain("INBOX");
+  });
+
+  it("stores every step at the end when the writes during the run failed", async () => {
+    await db.execute(sql`
+      create function refuse_steps() returns trigger as $$
+      begin
+        if new.status = 'running' and new.transcript <> old.transcript then
+          raise exception 'no steps';
+        end if;
+        return new;
+      end;
+      $$ language plpgsql
+    `);
+    await db.execute(sql`
+      create trigger refuse_steps before update on agent_runs
+      for each row execute function refuse_steps()
+    `);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await organise(() => Promise.resolve());
+
+    expect(result.run).toEqual({ status: "done", steps: 3 });
+    expect(JSON.stringify(logged.mock.calls)).toContain("no steps");
+    const run = await storedRun();
+    expect(run.transcript).toHaveLength(3);
+    expect(run.transcript[1].calls).toHaveLength(2);
+  });
+});

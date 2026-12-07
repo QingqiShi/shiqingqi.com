@@ -11,6 +11,7 @@ import { runChange, type RunChange } from "../home/run-change.ts";
 import { selectHomeCard } from "../home/select-home-card.ts";
 import type { HomeStatus, HomeView } from "../home/types.ts";
 import { assistantFetch } from "../http/assistant-fetch.ts";
+import { startPolling } from "../http/start-polling.ts";
 
 const TICK_MS = 1000;
 
@@ -78,68 +79,6 @@ export function useHomeStatus(seed: HomeStatus, view: HomeView) {
   }, [checkingEndsAtMs]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let polling = false;
-
-    async function poll() {
-      polling = true;
-      const sentAt = Date.now();
-      const next = await readStatus(signal);
-      polling = false;
-      if (signal.aborted) return;
-      if (next) {
-        skewRef.current =
-          Date.parse(next.serverNow) - (sentAt + Date.now()) / 2;
-        const previous = statusRef.current.run;
-        const changed = runChange(previous, next.run);
-        if (changed) setChange(changed);
-        const key = refreshAfterPoll({
-          view,
-          renderedDate: seed.localDate,
-          previous,
-          next,
-          done: refreshedRef.current,
-        });
-        if (key) {
-          refreshedRef.current.add(key);
-          router.refresh();
-        }
-        statusRef.current = next;
-        setStatus(next);
-      }
-      const now = Date.now() + skewRef.current;
-      setNowMs(now);
-      pollAfter(pollDelayMs(statusRef.current, now));
-    }
-
-    function pollAfter(delayMs: number) {
-      clearTimeout(timer);
-      if (document.visibilityState === "hidden") return;
-      timer = setTimeout(() => {
-        void poll();
-      }, delayMs);
-    }
-
-    function onVisibilityChange() {
-      if (document.visibilityState === "hidden") {
-        hiddenAtRef.current = Date.now();
-        clearTimeout(timer);
-        return;
-      }
-      const hiddenAt = hiddenAtRef.current;
-      hiddenAtRef.current = null;
-      if (
-        hiddenAt !== null &&
-        Date.now() - hiddenAt >= AWAY_BEFORE_REFRESH_MS
-      ) {
-        router.replace(home);
-      }
-      setNowMs(Date.now() + skewRef.current);
-      if (!polling) pollAfter(0);
-    }
-
     const seedAt = Date.parse(seed.serverNow);
     const lastAt = Date.parse(statusRef.current.serverNow);
     if (seedAt >= lastAt) {
@@ -149,15 +88,55 @@ export function useHomeStatus(seed: HomeStatus, view: HomeView) {
     if (document.visibilityState === "hidden" && hiddenAtRef.current === null) {
       hiddenAtRef.current = Date.now();
     }
-    // Only a seed from a later render is known to be current. A first seed can
-    // be old after a back or forward restore, so the first poll does not wait.
-    pollAfter(seedAt > lastAt ? pollDelayMs(seed, seedAt) : 0);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      clearTimeout(timer);
-      controller.abort();
-    };
+    let sentAt = 0;
+    return startPolling({
+      read: (signal) => {
+        sentAt = Date.now();
+        return readStatus(signal);
+      },
+      then: (next) => {
+        if (next) {
+          skewRef.current =
+            Date.parse(next.serverNow) - (sentAt + Date.now()) / 2;
+          const previous = statusRef.current.run;
+          const changed = runChange(previous, next.run);
+          if (changed) setChange(changed);
+          const key = refreshAfterPoll({
+            view,
+            renderedDate: seed.localDate,
+            previous,
+            next,
+            done: refreshedRef.current,
+          });
+          if (key) {
+            refreshedRef.current.add(key);
+            router.refresh();
+          }
+          statusRef.current = next;
+          setStatus(next);
+        }
+        const now = Date.now() + skewRef.current;
+        setNowMs(now);
+        return pollDelayMs(statusRef.current, now);
+      },
+      // Only a seed from a later render is known to be current. A first seed can
+      // be old after a back or forward restore, so the first poll does not wait.
+      firstDelayMs: seedAt > lastAt ? pollDelayMs(seed, seedAt) : 0,
+      onHidden: () => {
+        hiddenAtRef.current = Date.now();
+      },
+      onVisible: () => {
+        const hiddenAt = hiddenAtRef.current;
+        hiddenAtRef.current = null;
+        if (
+          hiddenAt !== null &&
+          Date.now() - hiddenAt >= AWAY_BEFORE_REFRESH_MS
+        ) {
+          router.replace(home);
+        }
+        setNowMs(Date.now() + skewRef.current);
+      },
+    });
   }, [seed, view, router, home]);
 
   return { card, change, unseenReportDate: status.unseenReportDate };

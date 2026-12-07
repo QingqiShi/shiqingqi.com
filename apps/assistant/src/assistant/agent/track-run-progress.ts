@@ -4,22 +4,10 @@ import {
   type AgentRunProgress,
 } from "./agent-activity.ts";
 import type { ToolCallObserver } from "./agent-tool.ts";
+import { logFailedWrite, settleWithin } from "./log-failed-write.ts";
 
 const MAX_RECENT = 6;
 const WRITE_INTERVAL_MS = 1000;
-/** How long the end of a run waits for a write that has started. */
-const SETTLE_MS = 2000;
-
-function logFailedWrite(error: unknown) {
-  // Drizzle puts the query's values in its message, and these hold mail
-  // subjects. The cause has only the database's error.
-  const cause = error instanceof Error && error.cause ? error.cause : error;
-  console.error(
-    "Agent progress write failed",
-    cause instanceof Error ? cause.message : "unknown error",
-  );
-}
-
 /**
  * Follows the tool calls of a run and writes what they do. It holds only the
  * newest state and has one write at a time, at most one a second, so that
@@ -45,7 +33,9 @@ export function trackRunProgress(
         changed = false;
         lastWriteAt = Date.now();
         writing = write({ inFlight: [...inFlight.values()], recent })
-          .catch(logFailedWrite)
+          .catch((error: unknown) => {
+            logFailedWrite("Agent progress write failed", error);
+          })
           .finally(() => {
             writing = null;
             schedule();
@@ -75,15 +65,7 @@ export function trackRunProgress(
     settle: async () => {
       settled = true;
       if (timer) clearTimeout(timer);
-      if (!writing) return;
-      let timeout: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([
-        writing,
-        new Promise((resolve) => {
-          timeout = setTimeout(resolve, SETTLE_MS);
-        }),
-      ]);
-      clearTimeout(timeout);
+      if (writing) await settleWithin(writing);
     },
   };
 }

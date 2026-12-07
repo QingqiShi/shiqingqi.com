@@ -114,8 +114,8 @@ function RunningCard({ run, elapsedMs }: { run: HomeRun; elapsedMs: number }) {
         </ul>
       ) : null}
       <Text look="caption">
-        <Anchor href={getLocalePath("/activity", locale)}>
-          {t({ en: "See the activity", zh: "查看动态" })}
+        <Anchor href={getLocalePath(`/activity/${run.id}`, locale)}>
+          {t({ en: "See its steps", zh: "查看它的步骤" })}
         </Anchor>
       </Text>
     </Card>

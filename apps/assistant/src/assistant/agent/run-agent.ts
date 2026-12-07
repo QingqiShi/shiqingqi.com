@@ -14,16 +14,25 @@ import {
   type AgentRunStatus,
   type AgentTask,
 } from "#src/assistant/db/schema.ts";
+import { storableText } from "#src/assistant/db/storable-text.ts";
 import type { AssistantDb } from "#src/assistant/db/types.ts";
-import { TOOL_SEARCH, toAiTools, type AgentTools } from "./agent-tool.ts";
+import { storableActivity, type AgentActivity } from "./agent-activity.ts";
+import {
+  TOOL_SEARCH,
+  toAiTools,
+  type AgentTools,
+  type ToolCallObserver,
+} from "./agent-tool.ts";
+import { recordRunSteps } from "./record-run-steps.ts";
 import { trackRunProgress } from "./track-run-progress.ts";
 import type { AgentStepRecord, AgentUsage, ModelTokens } from "./types.ts";
 
 /** How long a model call that started before `endsAt` may go on after it. */
 const OVERRUN_MS = 45_000;
 const MAX_OUTPUT_TOKENS = 8000;
-const MAX_TEXT_CHARS = 4000;
-const MAX_VALUE_CHARS = 1500;
+/** Long enough for a report and for what the reader says of a few mails, so that the run's page shows them whole. */
+const MAX_TEXT_CHARS = 20_000;
+const MAX_VALUE_CHARS = 20_000;
 const MAX_ERROR_CHARS = 300;
 
 export type NewAgentAction = Omit<
@@ -66,7 +75,9 @@ export interface AgentRunResult {
 }
 
 function cut(text: string, limit: number) {
-  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+  return storableText(
+    text.length > limit ? `${text.slice(0, limit - 1)}…` : text,
+  );
 }
 
 function json(value: unknown) {
@@ -77,15 +88,20 @@ function json(value: unknown) {
   }
 }
 
-function recordStep(step: StepResult<ToolSet>): AgentStepRecord {
+function recordStep(
+  step: StepResult<ToolSet>,
+  activities: ReadonlyMap<string, AgentActivity>,
+): AgentStepRecord {
   const calls: AgentStepRecord["calls"] = [];
   const results: AgentStepRecord["results"] = [];
   for (const part of step.content) {
     if (part.type === "tool-call") {
+      const activity = activities.get(part.toolCallId);
       calls.push({
         id: part.toolCallId,
         tool: part.toolName,
         input: json(part.input),
+        ...(activity ? { activity } : {}),
       });
     } else if (part.type === "tool-result") {
       results.push({
@@ -176,7 +192,7 @@ function isAbort(error: unknown) {
 /**
  * Runs one agent for one user: the model calls the task's tools until it
  * stops, reaches `maxSteps`, or the time reaches `endsAt`. The run, its
- * steps and its tokens go to `agent_runs`; the tools write what they
+ * prompt, each step as it ends and its tokens go to `agent_runs`; the tools write what they
  * change to `agent_actions`. A failed model call ends the run as `failed`
  * and does not throw: what the tools did before it stays done and logged.
  */
@@ -198,10 +214,17 @@ export async function runAgent(
 ): Promise<AgentRunResult> {
   const [run] = await db
     .insert(agentRuns)
-    .values({ userId, task: spec.task, modelId: model.id, startedAt: now() })
+    .values({
+      userId,
+      task: spec.task,
+      modelId: model.id,
+      startedAt: now(),
+      prompt: storableText(spec.prompt),
+    })
     .returning({ id: agentRuns.id });
   const usage: AgentUsage = {};
-  const transcript: AgentStepRecord[] = [];
+  const steps = recordRunSteps({ db, userId, runId: run.id });
+  const activities = new Map<string, AgentActivity>();
   const context: AgentRunContext = {
     logAction: async (action) => {
       await db
@@ -227,6 +250,11 @@ export async function runAgent(
       );
   });
 
+  const observe: ToolCallObserver = (activity, callId) => {
+    activities.set(callId, storableActivity(activity));
+    return progress.observe(activity, callId);
+  };
+
   let status: AgentRunStatus;
   let text: string | null = null;
   let errorMessage: string | null = null;
@@ -241,7 +269,7 @@ export async function runAgent(
       model: model.model,
       instructions: instructionsFor(spec, tools),
       messages: [{ role: "user", content: spec.prompt }],
-      tools: toAiTools(tools, progress.observe),
+      tools: toAiTools(tools, observe),
       stopWhen: [
         isStepCount(spec.maxSteps),
         finished,
@@ -273,7 +301,7 @@ export async function runAgent(
         };
       },
       onStepEnd: (step) => {
-        transcript.push(recordStep(step));
+        steps.add(recordStep(step, activities));
         addTokens(usage, model.id, step.usage);
       },
     });
@@ -288,14 +316,14 @@ export async function runAgent(
     );
     console.error("Agent run ended early", spec.task, errorMessage);
   }
-  await progress.settle();
+  await Promise.all([progress.settle(), steps.settle()]);
   await db
     .update(agentRuns)
     .set({
       status,
       endedAt: now(),
       finalText: text,
-      transcript,
+      ...(steps.allStored() ? {} : { transcript: [...steps.steps] }),
       usage,
       errorMessage,
       progress: null,
@@ -304,7 +332,7 @@ export async function runAgent(
   return {
     runId: run.id,
     status,
-    steps: transcript.length,
+    steps: steps.steps.length,
     text,
     forcedFinish,
   };

@@ -13,6 +13,7 @@ import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { measure, space } from "@tuja/ui/tokens.stylex";
 import { Anchor } from "#src/links/anchor.tsx";
+import { RunCutOff } from "../activity-page/task-name.tsx";
 import { ConnectMailboxFirst } from "../mailboxes/connect-mailbox-first.tsx";
 import type { ReportPreview } from "../report/read-report-preview.ts";
 import { formatTimeInZone } from "../report-page/format-day.ts";
@@ -63,10 +64,7 @@ function FailureText({
         { activity },
       );
     case "interrupted":
-      return t({
-        en: "The run was cut off before it finished.",
-        zh: "这次运行没有完成就被中断了。",
-      });
+      return <RunCutOff />;
     case "error":
       return fillTemplate(
         t({

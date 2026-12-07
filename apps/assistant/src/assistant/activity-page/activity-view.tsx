@@ -2,9 +2,9 @@ import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import type { SupportedLocale } from "@tuja/i18n/types";
-import { Badge } from "@tuja/ui/components/badge";
+import { color } from "@tuja/ui/color.stylex";
 import { Button } from "@tuja/ui/components/button";
-import { Divider } from "@tuja/ui/components/divider";
+import { Disclosure } from "@tuja/ui/components/disclosure";
 import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { Heading } from "@tuja/ui/components/heading";
 import { List } from "@tuja/ui/components/list";
@@ -13,7 +13,8 @@ import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Text } from "@tuja/ui/components/text";
 import { flex } from "@tuja/ui/primitives/flex.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
-import { rhythm, space } from "@tuja/ui/tokens.stylex";
+import { typeModifier } from "@tuja/ui/primitives/type.stylex";
+import { border, rhythm, space } from "@tuja/ui/tokens.stylex";
 import { Anchor } from "#src/links/anchor.tsx";
 import type { ActivityEntry, ActivityRun } from "../activity/read-activity.ts";
 import { AddressText } from "../mailboxes/address-text.tsx";
@@ -26,6 +27,7 @@ import { fillTemplate } from "../shell/fill-template.tsx";
 import { keepHyphenated } from "../shell/keep-hyphenated.tsx";
 import type { DateLocale } from "../shell/write-date.ts";
 import { ItemRow } from "./item-row.tsx";
+import { StatusBadge, TaskName } from "./task-name.tsx";
 import { UndoButton, UndoScope, UndoStatus } from "./undo-button.tsx";
 
 interface Place {
@@ -42,48 +44,6 @@ function formatClock(date: Date, { timeZone, dateLocale }: Place) {
     hourCycle: "h23",
     timeZone,
   }).format(date);
-}
-
-function TaskName({ run }: { run: ActivityRun }) {
-  switch (run.task) {
-    case "report":
-      return t({ en: "Morning report", zh: "晨报" });
-    case "report-preview":
-      return t({ en: "Morning report preview", zh: "晨报预览" });
-    case "organise":
-      return t({ en: "Inbox tidy", zh: "整理收件箱" });
-  }
-}
-
-function StatusBadge({ run }: { run: ActivityRun }) {
-  switch (run.status) {
-    case "failed":
-      return (
-        <Badge size="sm" intent="destructive">
-          {t({ en: "Failed", zh: "失败" })}
-        </Badge>
-      );
-    case "interrupted":
-      return (
-        <Badge size="sm" intent="warning">
-          {t({ en: "Interrupted", zh: "中断" })}
-        </Badge>
-      );
-    case "stopped":
-      return (
-        <Badge size="sm" intent="neutral">
-          {t({ en: "Ran out of time", zh: "时间用完" })}
-        </Badge>
-      );
-    case "running":
-      return (
-        <Badge size="sm" intent="info">
-          {t({ en: "Running", zh: "运行中" })}
-        </Badge>
-      );
-    case "done":
-      return null;
-  }
 }
 
 type Reconnect = MailboxHealth["reconnect"];
@@ -190,15 +150,24 @@ function RunEntry({
               <div css={stack.text}>
                 <div css={styles.runTitle}>
                   <Heading level={3} look="h4">
-                    <TaskName run={run} />
+                    <TaskName task={run.task} />
                   </Heading>
-                  <StatusBadge run={run} />
+                  <StatusBadge status={run.status} />
                 </div>
                 <Text look="bodySmall" tone="muted" numeric>
                   <MetaLine
                     facts={[
                       formatClock(run.startedAt, place),
                       run.actions > 0 && changes,
+                      <Anchor
+                        key="steps"
+                        href={getLocalePath(
+                          `/activity/${run.id}`,
+                          place.locale,
+                        )}
+                      >
+                        {t({ en: "See the steps", zh: "查看步骤" })}
+                      </Anchor>,
                     ]}
                   />
                 </Text>
@@ -270,9 +239,10 @@ function QuietLine({
   entry: Extract<ActivityEntry, { type: "quiet" }>;
   place: Place;
 }) {
+  const one = entry.runs.length === 1;
   const text =
     entry.task === "report-preview"
-      ? entry.count === 1
+      ? one
         ? t({
             en: "A morning report preview at {first} changed nothing",
             zh: "{first} 生成了一次晨报预览，没有更改",
@@ -281,7 +251,7 @@ function QuietLine({
             en: "{count} morning report previews from {first} to {last} changed nothing",
             zh: "{first} 到 {last} 生成了 {count} 次晨报预览，没有更改",
           })
-      : entry.count === 1
+      : one
         ? t({
             en: "A check at {first} changed nothing",
             zh: "{first} 检查了一次，没有更改",
@@ -290,18 +260,43 @@ function QuietLine({
             en: "{count} checks from {first} to {last} changed nothing",
             zh: "{first} 到 {last} 检查了 {count} 次，没有更改",
           });
+  const runLabel = t({
+    en: "Steps of the run at {time}",
+    zh: "{time} 那次运行的步骤",
+  });
   return (
-    <FlowBlock css={[flex.row, styles.quiet]}>
-      <Text as="p" look="caption" tone="muted" numeric>
-        {text
-          .replace("{count}", String(entry.count))
-          .replace("{first}", formatClock(entry.first, place))
-          .replace("{last}", formatClock(entry.last, place))}
-      </Text>
-      <div css={styles.quietRule} aria-hidden>
-        <Divider />
+    <Disclosure
+      css={styles.quiet}
+      summary={
+        <span css={[flex.row, styles.quietSummary]}>
+          <Text look="caption" tone="muted" numeric>
+            {fillTemplate(text, {
+              count: entry.runs.length,
+              first: formatClock(entry.first, place),
+              last: formatClock(entry.last, place),
+            })}
+          </Text>
+          <span css={styles.quietRule} aria-hidden />
+        </span>
+      }
+    >
+      <div css={[typeModifier.numeric, styles.quietTimes]}>
+        {entry.runs.toReversed().map((run) => (
+          <Button
+            key={run.id}
+            href={getLocalePath(`/activity/${run.id}`, place.locale)}
+            look="ghost"
+            size="sm"
+            aria-label={runLabel.replace(
+              "{time}",
+              formatClock(run.startedAt, place),
+            )}
+          >
+            {formatClock(run.startedAt, place)}
+          </Button>
+        ))}
       </div>
-    </FlowBlock>
+    </Disclosure>
   );
 }
 
@@ -419,13 +414,23 @@ const styles = stylex.create({
     gridRow: 1,
   },
   quiet: {
+    // With the trigger's own padding, the same block padding as a run card's header row, so the note's text sits where a card's title does.
+    paddingBlock: space._1,
+  },
+  quietSummary: {
     gap: rhythm.tight,
-    // The same block padding as a run card's header row, so the note's text sits where a card's title does.
-    paddingBlock: space._2,
   },
   quietRule: {
     flexGrow: 1,
     minInlineSize: space._7,
+    borderBlockStartWidth: border.size_1,
+    borderBlockStartStyle: "solid",
+    borderBlockStartColor: color.border,
+  },
+  quietTimes: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fill, minmax(4.5rem, 1fr))",
+    gap: rhythm.tight,
   },
   runTitle: {
     display: "flex",

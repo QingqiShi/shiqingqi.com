@@ -1,9 +1,17 @@
+import type { AgentActivity } from "./agent-activity.ts";
+
 /** One step of an agent run as `agent_runs.transcript` keeps it: each value cut short. */
 export interface AgentStepRecord {
   text: string | null;
   /** The summary of the model's thinking; absent from runs before it was kept. */
   reasoning?: string | null;
-  calls: { id: string; tool: string; input: string }[];
+  calls: {
+    id: string;
+    tool: string;
+    input: string;
+    /** What the call did, as the home page says it; absent from runs before it was kept and for a call that did not run one of the run's tools. */
+    activity?: AgentActivity;
+  }[];
   results: { id: string; tool: string; output: string }[];
   finishReason: string;
 }

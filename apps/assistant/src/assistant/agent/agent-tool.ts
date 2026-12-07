@@ -65,7 +65,10 @@ interface ToolErrorResult {
 }
 
 /** Told when a tool call starts; the function it returns is called when the call ends. */
-export type ToolCallObserver = (activity: AgentActivity) => () => void;
+export type ToolCallObserver = (
+  activity: AgentActivity,
+  callId: string,
+) => () => void;
 
 /**
  * Runs a tool and turns every error into a result for the model, so that a
@@ -74,9 +77,9 @@ export type ToolCallObserver = (activity: AgentActivity) => () => void;
 export async function callAgentTool(
   agentTool: AgentTool,
   input: unknown,
-  observe?: ToolCallObserver,
+  call?: { id: string; observe: ToolCallObserver },
 ): Promise<unknown> {
-  const ended = observe?.(agentTool.describe(input));
+  const ended = call?.observe(agentTool.describe(input), call.id);
   try {
     return await agentTool.execute(input);
   } catch (error) {
@@ -126,7 +129,12 @@ export function toAiTools(
       tool({
         description: agentTool.description,
         inputSchema: agentTool.inputSchema,
-        execute: (input) => callAgentTool(agentTool, input, observe),
+        execute: (input, { toolCallId }) =>
+          callAgentTool(
+            agentTool,
+            input,
+            observe && { id: toolCallId, observe },
+          ),
         providerOptions: agentTool.loadUpFront
           ? undefined
           : { anthropic: { deferLoading: true } },

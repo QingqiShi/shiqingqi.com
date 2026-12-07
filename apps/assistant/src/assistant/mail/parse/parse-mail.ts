@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import PostalMime from "postal-mime";
+import { storableText } from "#src/assistant/db/storable-text.ts";
 import type {
   FetchedMessage,
   MailAddress,
@@ -36,13 +37,8 @@ const MESSAGE_ID = /<[^<>\s]+>/g;
 const MESSAGE_ID_MAX_BYTES = 998;
 const SYNTHETIC_DOMAIN = "@no-message-id.invalid>";
 
-/** The text as Postgres stores it: `text` refuses NUL, and UTF-8 has no lone surrogates. */
-function storable(value: string): string {
-  return value.replaceAll("\u0000", "").toWellFormed();
-}
-
 function storableOrNull(value: string | null | undefined): string | null {
-  return value === null || value === undefined ? null : storable(value);
+  return value === null || value === undefined ? null : storableText(value);
 }
 
 /** An id that stands for a Message-ID the app cannot store as it is. No search on the server finds it. */
@@ -58,20 +54,22 @@ function bounded(messageId: string): string {
 }
 
 function messageIdsOf(value: string | null | undefined): string[] {
-  return (value ? storable(value).match(MESSAGE_ID) : null)?.map(bounded) ?? [];
+  return (
+    (value ? storableText(value).match(MESSAGE_ID) : null)?.map(bounded) ?? []
+  );
 }
 
 function normaliseMessageId(value: string | null | undefined): string | null {
   const [id] = messageIdsOf(value);
   if (id) return id;
   const bare =
-    value === null || value === undefined ? "" : storable(value).trim();
+    value === null || value === undefined ? "" : storableText(value).trim();
   return bare && !/\s/.test(bare) ? bounded(`<${bare}>`) : null;
 }
 
 function addressesOf(list: MailAddress[]): string[] {
   return list.flatMap((entry) =>
-    entry.address ? [storable(entry.address.toLowerCase())] : [],
+    entry.address ? [storableText(entry.address.toLowerCase())] : [],
   );
 }
 
@@ -125,20 +123,20 @@ export async function parseMail(message: FetchedMessage): Promise<ParsedMail> {
     replyTo: storableOrNull(envelope.replyTo.at(0)?.address?.toLowerCase()),
     toAddresses: addressesOf(envelope.to),
     ccAddresses: addressesOf(envelope.cc),
-    subject: storable(envelope.subject ?? parsed.subject ?? ""),
+    subject: storableText(envelope.subject ?? parsed.subject ?? ""),
     sentAt:
       envelope.date ??
       (parsed.date && !Number.isNaN(Date.parse(parsed.date))
         ? new Date(parsed.date)
         : null),
     receivedAt: message.internalDate ?? envelope.date ?? new Date(),
-    flags: message.flags.map(storable),
+    flags: message.flags.map(storableText),
     listId: header("list-id"),
     listUnsubscribe: header("list-unsubscribe"),
     autoSubmitted: header("auto-submitted"),
     precedence: header("precedence"),
     size: message.size,
-    snippet: storable(cleanSnippet(body)),
+    snippet: storableText(cleanSnippet(body)),
   };
 }
 

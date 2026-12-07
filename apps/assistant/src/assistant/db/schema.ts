@@ -376,9 +376,11 @@ export const agentRuns = pgTable(
     modelId: text("model_id").notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** What the task told the model: its first message. Null for runs before it was kept. */
+    prompt: text("prompt"),
     /** The model's last words: what it says it did. */
     finalText: text("final_text"),
-    /** The steps, with each text, tool input and tool output cut short. */
+    /** The steps, each added as it ends, with each text, tool input and tool output cut short. */
     transcript: jsonb("transcript")
       .$type<AgentStepRecord[]>()
       .notNull()
