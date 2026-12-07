@@ -5,6 +5,7 @@ import {
   type ReportLanguage,
 } from "#src/fund/journal/say-in.ts";
 import type { SourceProvider } from "#src/research/types.ts";
+import { readClaudeToken } from "./agent-env.ts";
 import { AgentSessions } from "./agent-sessions.ts";
 import {
   findTranscript,
@@ -33,7 +34,6 @@ import {
   runMeeting,
 } from "./run-meeting.ts";
 import { AccountSettingsError, seedAgentConfig } from "./seed-agent-config.ts";
-import { readClaudeToken } from "./spawn-with-token.ts";
 import { takeRunLock } from "./take-run-lock.ts";
 import { makeTeamFolders, type TeamFolders } from "./team-folders.ts";
 import { writeSkillPlugin } from "./team-skills.ts";
