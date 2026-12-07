@@ -44,3 +44,20 @@ export function unsolvedAtEnd(
       entry.toSeats.map((seatId) => ({ seatId, reason: entry.body })),
     );
 }
+
+/**
+ * `unsolved` without the portfolio manager when the note that cut the
+ * session off already gives its reason, so that the owner reads its
+ * failure once. A seat that failed for the same reason stays, because the
+ * note speaks only of the portfolio manager.
+ */
+export function unsolvedBesidesCutOffNote(
+  unsolved: readonly UnsolvedSeat[],
+  pmId: string | undefined,
+  cutOffNote: string | null,
+): UnsolvedSeat[] {
+  return unsolved.filter(
+    ({ seatId, reason }) =>
+      seatId !== pmId || cutOffNote === null || !cutOffNote.includes(reason),
+  );
+}
