@@ -20,7 +20,11 @@ import type { WaitingSplit } from "../ledger/waiting-splits.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { latestStartFailure } from "../meetings/latest-start-failure.ts";
 import { pastLastDay, statusNowIn } from "../orders/status-now.ts";
-import { unsolvedAtEnd, type UnsolvedSeat } from "../record/unsolved-at-end.ts";
+import {
+  unsolvedAtEnd,
+  unsolvedBesidesCutOffNote,
+  type UnsolvedSeat,
+} from "../record/unsolved-at-end.ts";
 import { loadOrderExtras, orderInUnitsNow } from "../trading/get-orders.ts";
 import type { Meeting, Order } from "../types.ts";
 import { fillForm, type FillFormOrder } from "./fill-form.ts";
@@ -82,8 +86,8 @@ export interface LatestMeeting extends Pick<
   workedToday: boolean;
   /** Why the meeting stopped, while it is interrupted. */
   interruptNote: string | null;
-  /** The seats that could not work in its last run and were still down when that run ended, as the runner said. */
-  unsolved: UnsolvedSeat[];
+  /** The seats that could not work in its last run and were still down when that run ended, as the runner said, but the portfolio manager when `interruptNote` already gives its reason. */
+  unsolvedBesidesNote: UnsolvedSeat[];
   /** The portfolio manager is one of `unsolved`. */
   pmCouldNotWork: boolean;
   team: TeamRoom;
@@ -148,15 +152,16 @@ async function loadLatestMeeting(
   ]);
   const unsolved = unsolvedAtEnd(entries);
   const pm = team.seats.find((seat) => seat.role === "pm")?.id;
+  const interruptNote =
+    session.status === "interrupted"
+      ? (entries.findLast((entry) => entry.kind === "interrupted")?.body ??
+        null)
+      : null;
   return {
     ...session,
     workedToday: marketToday(updatedAt) >= today,
-    interruptNote:
-      session.status === "interrupted"
-        ? (entries.findLast((entry) => entry.kind === "interrupted")?.body ??
-          null)
-        : null,
-    unsolved,
+    interruptNote,
+    unsolvedBesidesNote: unsolvedBesidesCutOffNote(unsolved, pm, interruptNote),
     pmCouldNotWork: unsolved.some((seat) => seat.seatId === pm),
     team,
   };

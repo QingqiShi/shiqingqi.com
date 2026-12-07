@@ -127,6 +127,11 @@ function StartFailureCallout({
   );
 }
 
+/** A seat's name, shown as written inside Markdown: the PM names the analysts it hires. */
+function markdownLiteral(text: string): string {
+  return text.replaceAll(/[!-/:-@[-`{-~]/g, "\\$&");
+}
+
 function UnsolvedSeats({
   meeting,
   seatNames,
@@ -136,7 +141,7 @@ function UnsolvedSeats({
   seatNames: SeatNames;
   locale: SupportedLocale;
 }) {
-  if (meeting.unsolved.length === 0) return null;
+  if (meeting.unsolvedBesidesNote.length === 0) return null;
   const downLine = t({
     en: "{name} could not work in it: {reason}",
     zh: "{name} 这次没能工作：{reason}",
@@ -150,17 +155,14 @@ function UnsolvedSeats({
       }).replace("{when}", sessionLabel(meeting, locale))}
     >
       <div css={stack.item}>
-        {meeting.unsolved.map(({ seatId, reason }, index) => (
-          <Text
-            key={`${seatId}:${String(index)}`}
-            as="p"
-            look="bodySmall"
-            measure="none"
-          >
+        {meeting.unsolvedBesidesNote.map(({ seatId, reason }, index) => (
+          <MarkdownText key={`${seatId}:${String(index)}`}>
             {downLine
-              .replace("{name}", () => seatNames[seatId] ?? seatId)
+              .replace("{name}", () =>
+                markdownLiteral(seatNames[seatId] ?? seatId),
+              )
               .replace("{reason}", () => reason)}
-          </Text>
+          </MarkdownText>
         ))}
       </div>
     </Callout>
