@@ -30,7 +30,7 @@ import { LockBadge } from "./lock-badge.tsx";
 import { orderName } from "./order-name.ts";
 import { SignedMoney } from "./signed-money.tsx";
 
-/** Says that a split waits for the owner's confirmation, so the shares shown are the ones before it. */
+/** Says that a split waits for the user's confirmation, so the shares shown are the ones before it. */
 function SplitWaitsBadge({ kind }: { kind: PositionView["splitWaits"] }) {
   if (kind === null) return null;
   return (

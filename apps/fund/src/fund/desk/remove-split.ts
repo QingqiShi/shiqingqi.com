@@ -19,7 +19,7 @@ import { splitCashKey } from "./record-split.ts";
 import { rewriteBookLines } from "./rewrite-book-lines.ts";
 
 /**
- * Takes the owner's answer about a split out of the book, with its cash
+ * Takes the user's answer about a split out of the book, with its cash
  * and its journal line: the shares are as before it, and a split of the
  * data on that date waits on the Desk again.
  */

@@ -4,11 +4,11 @@ import { addFileVersion } from "./add-file-version.ts";
 import type { FileVersionInfo } from "./file-version-info.ts";
 import { findFileVersion } from "./read-file.ts";
 
-/** The author of a version that the owner made on the site. */
-export const OWNER_AUTHOR = "owner";
+/** The author of a version that the user made on the site. */
+export const USER_AUTHOR = "owner";
 
 /**
- * The owner puts an earlier version of a file back: a new version with that
+ * The user puts an earlier version of a file back: a new version with that
  * version's content. Nothing is removed, so the team's later versions stay
  * in the history. The folders of the runner take it at the next open.
  */
@@ -26,7 +26,7 @@ export async function restoreFileVersion(
   }
   return addFileVersion(
     db,
-    { path, reason: "", author: OWNER_AUTHOR, restoredFrom: version },
+    { path, reason: "", author: USER_AUTHOR, restoredFrom: version },
     (latest) => {
       if (latest && !latest.deleted && latest.sha256 === sha256) {
         throw new PlatformError(

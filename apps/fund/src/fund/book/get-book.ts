@@ -37,7 +37,7 @@ export interface BookPosition {
   fromSpinOff?: { parent: string; date: string };
   /** Says what `fromSpinOff` or a missing price mean for this position. */
   note?: string;
-  /** Only while a split of the stock waits for the owner's confirmation: which units the shares are in. */
+  /** Only while a split of the stock waits for the user's confirmation: which units the shares are in. */
   waitingSplitNote?: string;
 }
 
@@ -49,21 +49,21 @@ export interface SeatBook {
     CashEntry,
     "date" | "amountUsd" | "gbpAmount" | "gbpUsd"
   > | null;
-  /** From fills, the deposit, split and spin-off cash and the dividends the owner recorded; never from an expected dividend. */
+  /** From fills, the deposit, split and spin-off cash and the dividends the user recorded; never from an expected dividend. */
   cash: number;
   /** After commissions. */
   realisedPnl: number;
   /** Commissions paid on every fill. */
   fees: number;
   dividends: {
-    /** Recorded by the owner and in cash: `net` is `gross` less the US withholding tax. */
+    /** Recorded by the user and in cash: `net` is `gross` less the US withholding tax. */
     received: { gross: number; taxWithheld: number; net: number };
-    /** Owed by the data on shares the fund held, but not in cash until the owner records them. */
+    /** Owed by the data on shares the fund held, but not in cash until the user records them. */
     expected: WaitingDividend[];
   };
   /**
-   * Splits of the data on shares the fund held that the owner has not
-   * confirmed. The book has a split only when the owner confirms what the
+   * Splits of the data on shares the fund held that the user has not
+   * confirmed. The book has a split only when the user confirms what the
    * broker shows; until then the shares are the count before it.
    */
   waitingSplits: WaitingSplit[];

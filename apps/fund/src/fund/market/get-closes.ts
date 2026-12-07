@@ -14,7 +14,7 @@ import {
 } from "./unstored-rows.ts";
 
 export interface MarketClose extends Close {
-  /** The owner's correction that `close` is, with the cached close it replaces. */
+  /** The user's correction that `close` is, with the cached close it replaces. */
   correction: { id: string; raw: number; note: string } | null;
 }
 
@@ -73,7 +73,7 @@ async function storedCloses(
  * For the book and the pages: the closes of each symbol before the date
  * `before`, oldest first, the last `sessions` of them or all from `from`;
  * the stored ones (already as traded), and those of `unstored` of a date
- * with no stored close. Each is as traded on its date; the owner's
+ * with no stored close. Each is as traded on its date; the user's
  * correction of a close stands in for it, whatever the cache holds. Only
  * final closes, unless `range.provisional`. A symbol with no closes maps to
  * an empty list.

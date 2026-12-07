@@ -4,11 +4,11 @@ import { fileVersions } from "../fund-schema.ts";
 import type { FileVersion } from "../types.ts";
 
 /**
- * The team's newest version of a file that the owner set back: the one that
+ * The team's newest version of a file that the user set back: the one that
  * the folders of the runner still hold. Undefined when the team never wrote
  * the file.
  */
-export async function replacedByOwner(
+export async function replacedByUser(
   db: Pick<FundDb, "select">,
   path: string,
 ): Promise<FileVersion | undefined> {

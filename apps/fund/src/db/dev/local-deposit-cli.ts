@@ -19,7 +19,7 @@ function positive(name: string, value: string | undefined): number | undefined {
 
 /**
  * For the dev tools that play made-up days: puts a starting deposit into
- * the local fund of `pnpm dev`, before its first session, as the owner
+ * the local fund of `pnpm dev`, before its first session, as the user
  * puts one into a real fund by hand, with the benchmark's shares that it
  * buys at the source's close before its date (`benchmarkQuote`; a
  * scenario's own when the local fund plays one). It works on the local

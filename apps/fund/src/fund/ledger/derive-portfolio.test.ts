@@ -154,7 +154,7 @@ describe("derivePortfolio", () => {
     const splits = [
       { symbol: "NVDA", date: "2026-02-10", numerator: 3, denominator: 2 },
     ];
-    // 5 shares become 7.5: 7 stay and the owner records 325 for half a share.
+    // 5 shares become 7.5: 7 stay and the user records 325 for half a share.
     const portfolio = derivePortfolio({
       fills,
       splits,

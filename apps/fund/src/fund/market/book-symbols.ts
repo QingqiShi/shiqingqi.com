@@ -11,7 +11,7 @@ export interface BookSymbol {
 
 /**
  * The symbols whose closes the database stores, as a cache that values the
- * fund (the owner's rule, 2026-12-05): every stock the fund holds or has
+ * fund (the user's rule, 2026-12-05): every stock the fund holds or has
  * held, from its first fill (a stock sold out can still owe a dividend),
  * the new company of each spin-off, from the spin-off, and the benchmark,
  * from the first deposit. A stock that the fund only has orders of is not

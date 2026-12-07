@@ -19,7 +19,7 @@ export interface DividendBasis {
   holdings: HoldingsInput;
   /** Amounts as paid per share on the ex-date, with corrections applied. */
   dividends: Dividend[];
-  /** The `dedupeKey`s of the dividends the owner has recorded. */
+  /** The `dedupeKey`s of the dividends the user has recorded. */
   recordedKeys: Set<string>;
 }
 
@@ -52,7 +52,7 @@ export async function loadDividendBasis(
       recordedKeys,
     };
   }
-  // The owner's answer about a split wins over the data's ratio, also the
+  // The user's answer about a split wins over the data's ratio, also the
   // answer "no split", which is stored as 1 for 1.
   const confirmed = new Map(
     (await loadConfirmedSplits(db)).map((split) => [
@@ -86,7 +86,7 @@ export async function loadDividendBasis(
 
 /**
  * The dividends with an ex-date up to `asOf` that the fund is owed by the
- * data and the owner has not recorded. A key in `leaveOut` counts as not
+ * data and the user has not recorded. A key in `leaveOut` counts as not
  * recorded, so that an edit can check its own dividend as the record did.
  */
 export async function loadWaitingDividends(

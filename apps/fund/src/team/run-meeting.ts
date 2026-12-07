@@ -175,7 +175,7 @@ export async function openMeeting(
  * Makes the folders ready for the seats after the open: makes the folders
  * of each seat on the team, writes into `files/` and into each seat's own
  * folder each of the platform's files that is not there, and each that the
- * owner set back (`KeptFolders.open`); starts the sync of versions from the
+ * user set back (`KeptFolders.open`); starts the sync of versions from the
  * platform's files, and writes `records/` again. Gives the platform's files.
  */
 export async function prepareFolders(

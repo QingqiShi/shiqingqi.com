@@ -16,9 +16,9 @@ import type { OwnSplitEdit } from "../views/load-book-edits.ts";
 import { displayDate } from "./display-date.ts";
 import { FormSheet, useFormSheet } from "./form-sheet.tsx";
 import { Refusal } from "./refusal.tsx";
-import { useOwnerSave } from "./use-owner-save.ts";
+import { useUserSave } from "./use-user-save.ts";
 
-/** A split of the data that waits, as the form compares the owner's entry with it. */
+/** A split of the data that waits, as the form compares the user's entry with it. */
 export interface DataSplit {
   symbol: string;
   date: string;
@@ -39,7 +39,7 @@ function parseWhole(text: string): number | null {
     : null;
 }
 
-/** What the market data says of the split the owner enters, when it differs from the entry. */
+/** What the market data says of the split the user enters, when it differs from the entry. */
 function DataNote({
   symbol,
   date,
@@ -116,13 +116,13 @@ export type OwnSplitFormProps = {
       today: string;
     }
   | {
-      /** A split the owner entered, which the owner changes. */
+      /** A split the user entered, which the user changes. */
       edit: OwnSplitEdit;
     }
 );
 
 /**
- * The form in which the owner enters a split as the broker shows it, with
+ * The form in which the user enters a split as the broker shows it, with
  * its ratio, whether or not the market data shows it, and the cash for a
  * part of a share. With `edit` it changes such a split or takes it out.
  */
@@ -140,9 +140,7 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
     edit === null ? "" : String(edit.denominator),
   );
   const [cashText, setCashText] = useState((edit?.cashUsd ?? 0).toFixed(2));
-  const { save, saving, error } = useOwnerSave<"save" | "remove">(
-    props.onClose,
-  );
+  const { save, saving, error } = useUserSave<"save" | "remove">(props.onClose);
 
   const numerator = parseWhole(numeratorText);
   const denominator = parseWhole(denominatorText);
@@ -310,7 +308,7 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
 }
 
 /**
- * Opens the form for a split that the owner enters as the broker shows it,
+ * Opens the form for a split that the user enters as the broker shows it,
  * which the market data may not show, so no row of the Desk asks for it.
  */
 export function RecordSplitButton({

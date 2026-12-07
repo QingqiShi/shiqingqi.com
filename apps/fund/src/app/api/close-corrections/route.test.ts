@@ -18,7 +18,7 @@ const post = (
     }),
   );
 
-describe("the owner's routes for corrections of closes", () => {
+describe("the user's routes for corrections of closes", () => {
   const routes = [
     {
       route: correct,

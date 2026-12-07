@@ -227,7 +227,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_trade_log: {
     description:
-      "Returns the trade log, newest first: fills, expired orders, dividends, stock splits and spin-offs, the owner's corrections of closes, and decisions with their reasons. Filter by symbol and by date (from, before).",
+      "Returns the trade log, newest first: fills, expired orders, dividends, stock splits and spin-offs, corrections of closes, and decisions with their reasons. Filter by symbol and by date (from, before).",
     input: z.strictObject({
       symbol: z.string().min(1).optional(),
       from: day.optional(),

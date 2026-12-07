@@ -26,7 +26,7 @@ export interface DividendEdit {
   today: string;
 }
 
-/** A split answer as its edit form starts: the data's split and the shares the book held, with the owner's answer. */
+/** A split answer as its edit form starts: the data's split and the shares the book held, with the user's answer. */
 export interface SplitEdit {
   symbol: string;
   date: string;
@@ -42,7 +42,7 @@ export interface SplitEdit {
   cashUsd: number;
 }
 
-/** A split the owner entered with its own ratio, as its edit form starts. */
+/** A split the user entered with its own ratio, as its edit form starts. */
 export interface OwnSplitEdit {
   symbol: string;
   date: string;
@@ -69,7 +69,7 @@ export interface SpinOffEdit {
   today: string;
 }
 
-/** How the owner changes what a journal line says, with the form of its kind. */
+/** How the user changes what a journal line says, with the form of its kind. */
 export type EntryEdit =
   | { kind: "fill"; fill: FillEdit }
   | { kind: "lateFill"; order: FillFormOrder }

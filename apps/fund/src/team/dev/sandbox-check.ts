@@ -307,7 +307,7 @@ async function checkTeamFiles(
     ]);
     const held = await readTeamFiles(check, ["thesis.md", "playbook.md"]);
     verdicts.judge(
-      "host: restore overwrites a file that still holds the version the owner's version replaced, and no other file",
+      "host: restore overwrites a file that still holds the version the user's version replaced, and no other file",
       "work",
       setBack.join(",") === "thesis.md" &&
         held.get("thesis.md")?.toString("utf8") === "set back" &&

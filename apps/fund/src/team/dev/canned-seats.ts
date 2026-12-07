@@ -72,7 +72,7 @@ export function cannedSeats({
   dates: readonly string[];
   answers: Map<string, string>;
   now: () => CannedRun;
-  /** The owner sets a file back on the site while the team works. */
+  /** The user sets a file back on the site while the team works. */
   setBack: (path: string, version: number) => Promise<void>;
 }): (call: SessionCall, turn: Received) => Promise<string> {
   const writeMinutes = (date: string, text = `[canned] minutes of ${date}`) =>
@@ -169,7 +169,7 @@ export function cannedSeats({
         await cannedStaffing.hire(tool, answers, [industrials]);
         await send(industrials.id, "[msg-pm-ind-d2] Start on freight.");
         answers.set("pm-sent-ind-at", String(Date.now()));
-        // The owner sets the first day's minutes file back a second time
+        // The user sets the first day's minutes file back a second time
         // while the team works, and the chair, which does not know,
         // changes the file after that.
         answers.set(

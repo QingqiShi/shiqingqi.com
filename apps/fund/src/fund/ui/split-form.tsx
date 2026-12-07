@@ -14,8 +14,8 @@ import { formatShares } from "../orders/format-price.ts";
 import type { DeskView } from "../views/load-desk.ts";
 import { displayDate } from "./display-date.ts";
 import { Refusal } from "./refusal.tsx";
-import { useOwnerSave } from "./use-owner-save.ts";
 import type { StepLead } from "./use-step-leads.ts";
+import { useUserSave } from "./use-user-save.ts";
 
 type SplitView = DeskView["splits"][number];
 type SplitAnswer = "applied" | "notAtBroker";
@@ -30,7 +30,7 @@ function parseCents(text: string): number | null {
 const UNUSUAL_RATIO_SIDE = 10;
 
 /**
- * The sheet in which the owner confirms a split as the broker shows it,
+ * The sheet in which the user confirms a split as the broker shows it,
  * with the cash for a part of a share, says that the broker shows no
  * split, or says that it was a spin-off. With `answer` it changes the
  * recorded answer: the two answers and the cash, and starts with the
@@ -69,7 +69,7 @@ export function SplitForm({
   const [answer, setAnswer] = useState<SplitAnswer>(
     recordedAnswer ?? "applied",
   );
-  const { save, saving, error, refusedWhich } = useOwnerSave<
+  const { save, saving, error, refusedWhich } = useUserSave<
     "confirm" | "notAtBroker"
   >(onClose);
   const send = (body: { cashUsd: number; notAtBroker?: boolean }) => {
@@ -352,7 +352,7 @@ export function useSplitTitle() {
     ).replace("{symbol}", split.symbol);
 }
 
-/** A split of the data on shares the fund held: what the data shows, and the form in which the owner answers with what the broker shows. */
+/** A split of the data on shares the fund held: what the data shows, and the form in which the user answers with what the broker shows. */
 export function WaitingSplit({
   split,
   spinOffLead,

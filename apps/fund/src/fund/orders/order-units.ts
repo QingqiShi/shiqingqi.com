@@ -56,7 +56,7 @@ export function proposedOn(order: Pick<Order, "placedFor" | "createdAt">) {
 
 /**
  * What a share of `symbol` in the units of `from` is in the units of `to`:
- * the ratios of the splits the owner confirmed, each from the open of its
+ * the ratios of the splits the user confirmed, each from the open of its
  * date, as the book applies them.
  */
 export function splitRatio(
@@ -79,7 +79,7 @@ export function splitRatio(
 /**
  * The order in the share units of `day` (now, by default), as a broker
  * adjusts an open order for a split: its terms are in the units of its
- * proposal, and at each split the owner confirmed up to its last live day
+ * proposal, and at each split the user confirmed up to its last live day
  * (`lastLiveDay`), what is still open is multiplied by the ratio and
  * rounded down to whole shares, and the limit divided by it, to the cent;
  * a split after that day leaves the ended order as it was. Each fill

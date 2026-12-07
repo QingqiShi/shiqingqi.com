@@ -9,7 +9,7 @@ description: How to build a screen and how to style in this project, and where i
 
 Import paths below are `@tuja/ui` package exports. Inside `packages/ui`, import the same files by relative path.
 
-When the task is how something looks, show before you build: two or three real directions as pictures, each beside the reference the owner named.
+When the task is how something looks, show before you build: two or three real directions as pictures, each beside the reference the user named.
 
 ## Build a screen from components
 

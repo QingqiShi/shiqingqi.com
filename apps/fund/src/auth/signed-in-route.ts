@@ -37,7 +37,7 @@ export async function requireUserId(
 /**
  * The user id of a signed-in read that a page of this app sent, or the
  * refusal. A browser sends no `Origin` on a same-origin GET, so a read is
- * known by `Sec-Fetch-Site`, which every browser of the owner sends.
+ * known by `Sec-Fetch-Site`, which every browser of the user sends.
  */
 export async function requireReader(
   request: Request,

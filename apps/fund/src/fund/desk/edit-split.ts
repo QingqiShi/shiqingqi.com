@@ -25,9 +25,9 @@ import {
 import { rewriteBookLines } from "./rewrite-book-lines.ts";
 
 /**
- * Changes the owner's answer to a split, with the answer's own checks: the
+ * Changes the user's answer to a split, with the answer's own checks: the
  * split applied at the data's ratio with the cash for a part of a share,
- * no split at the broker, or the owner's own ratio (`ratio`). Its journal
+ * no split at the broker, or the user's own ratio (`ratio`). Its journal
  * line is changed in place.
  */
 export function noSuchSplitAnswer(symbol: string, date: string): DeskText {

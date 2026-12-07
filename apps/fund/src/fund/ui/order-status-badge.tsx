@@ -4,7 +4,7 @@ import { t } from "@tuja/i18n";
 import { Badge } from "@tuja/ui/components/badge";
 import type { Order } from "../types.ts";
 
-/** Where an order stands, in the owner's words. */
+/** Where an order stands, in the user's words. */
 export function OrderStatusBadge({ status }: { status: Order["status"] }) {
   switch (status) {
     case "proposed":

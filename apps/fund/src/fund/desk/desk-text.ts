@@ -4,7 +4,7 @@ import type { Order } from "../types.ts";
 import { displayDate } from "../ui/display-date.ts";
 import type { DeskText } from "./desk-error.ts";
 
-/** The words of one language for a sentence the owner reads on the site. */
+/** The words of one language for a sentence the user reads on the site. */
 export interface DeskWords {
   say: Say;
   /** A calendar date, `YYYY-MM-DD`, as the site writes it. */
@@ -45,7 +45,7 @@ function wordsIn(locale: SupportedLocale): DeskWords {
   };
 }
 
-/** A sentence for the owner in each language of the site, from one writer of both. */
+/** A sentence for the user in each language of the site, from one writer of both. */
 export function deskText(write: (words: DeskWords) => string): DeskText {
   return { en: write(wordsIn("en")), zh: write(wordsIn("zh")) };
 }

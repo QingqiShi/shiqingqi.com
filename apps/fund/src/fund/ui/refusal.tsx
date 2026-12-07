@@ -7,7 +7,7 @@ import { scrollerOf } from "./scroller-of.ts";
 /** Room for the title row of the sheet above it, and for the buttons below it. */
 const ROOM_PX = 104;
 
-/** Why what the owner sent was refused. The sheet scrolls to it, because the owner looks at the button that was pressed. */
+/** Why what the user sent was refused. The sheet scrolls to it, because the user looks at the button that was pressed. */
 export function Refusal({ error }: { error: string | null }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

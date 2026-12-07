@@ -54,7 +54,7 @@ const holdingValue = async () => {
   return { nav: state.portfolio.nav, close: aapl?.price };
 };
 
-describe("the owner's correction of a close", () => {
+describe("the user's correction of a close", () => {
   it("values the holding at the corrected close, also after the cache is written again, and at the cached close once deleted", async () => {
     const before = await holdingValue();
     expect(before.close).toBe(210);

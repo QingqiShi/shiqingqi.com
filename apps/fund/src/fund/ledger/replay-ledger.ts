@@ -312,9 +312,9 @@ function applySpinOff(state: LedgerState, spinOff: LedgerSpinOff): void {
 
 export interface ReplayInput {
   fills: readonly LedgerFill[];
-  /** For the book, only the splits the owner confirmed. */
+  /** For the book, only the splits the user confirmed. */
   splits: readonly LedgerSplit[];
-  /** The spin-offs the owner recorded. */
+  /** The spin-offs the user recorded. */
   spinOffs: readonly LedgerSpinOff[];
   cashEntries: readonly LedgerCashEntry[];
   /** Fills, splits, spin-offs and cash entries dated after this are left out. */

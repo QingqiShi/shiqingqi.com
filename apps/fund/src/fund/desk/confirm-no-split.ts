@@ -7,7 +7,7 @@ import { entryKey } from "./entry-key.ts";
 import { storeSplitAnswer } from "./record-split.ts";
 
 /**
- * Stores the owner's answer that the broker shows no split for a split of
+ * Stores the user's answer that the broker shows no split for a split of
  * the data: a confirmed ratio of 1 for 1, so that the book keeps its
  * shares and values them with no conversion from this date. The data's
  * ratio is then not a split of the shares, for example the price change

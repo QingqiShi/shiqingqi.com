@@ -23,9 +23,9 @@ export type TradeLogItem = Pick<
   JournalEntry,
   "id" | "date" | "symbol" | "summary" | "rationale" | "meetingId"
 > & {
-  /** A kind of the trade log, or `note`: a note the owner left on an order. */
+  /** A kind of the trade log, or `note`: a note the user left on an order. */
   kind: JournalEntry["kind"] | "note";
-  /** How the owner changes what the line says; null when it is not the owner's to change. */
+  /** How the user changes what the line says; null when it is not the user's to change. */
   edit: EntryEdit | null;
 };
 
@@ -45,7 +45,7 @@ export interface JournalView {
   tradeLog: TradeLogItem[];
 }
 
-/** The sessions and the trade log with the owner's notes on orders, for the Journal tab. */
+/** The sessions and the trade log with the user's notes on orders, for the Journal tab. */
 export async function loadJournal(db: FundDb): Promise<JournalView> {
   const now = new Date();
   const today = marketToday(now);

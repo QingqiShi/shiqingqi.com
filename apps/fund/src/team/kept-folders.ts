@@ -171,12 +171,12 @@ export class KeptFolders implements FolderSync {
 
   /**
    * At the open of a meeting: writes back into each folder the platform's
-   * files that are missing there, and those that the owner set back while
+   * files that are missing there, and those that the user set back while
    * the folder holds a version of the platform; it overwrites nothing else
    * and deletes nothing. Then it starts the sync from the platform's files.
-   * When a folder holds, of a file that the owner set back, content that
+   * When a folder holds, of a file that the user set back, content that
    * the platform does not have, it first saves that content, which the
-   * platform puts below the owner's version, and then does all of it once
+   * platform puts below the user's version, and then does all of it once
    * more. The platform sends no content of a file that the folders hold as
    * it does. Gives the platform's files and how many files it wrote.
    */

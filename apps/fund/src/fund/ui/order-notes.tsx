@@ -15,9 +15,9 @@ import { FormSheet, useFormSheet } from "./form-sheet.tsx";
 import { orderName } from "./order-name.ts";
 import { Refusal } from "./refusal.tsx";
 import { sessionLabel } from "./session-label.ts";
-import { useOwnerSave } from "./use-owner-save.ts";
+import { useUserSave } from "./use-user-save.ts";
 
-/** The owner's notes on an order, oldest first, each with when it was left. */
+/** The user's notes on an order, oldest first, each with when it was left. */
 export function OrderNotes({ notes }: { notes: readonly OrderNoteView[] }) {
   const locale = useLocale();
   const noteLine = t({
@@ -59,7 +59,7 @@ export function useNoteTitle() {
     (order.side === "buy" ? buy : sell).replace("{order}", orderName(order));
 }
 
-/** The form in which the owner leaves a note on the order for the team. The draft lives outside, so that it stays when the sheet closes. */
+/** The form in which the user leaves a note on the order for the team. The draft lives outside, so that it stays when the sheet closes. */
 export function NoteForm({
   orderId,
   draft,
@@ -71,7 +71,7 @@ export function NoteForm({
   onDraft: (draft: string) => void;
   onClose: () => void;
 }) {
-  const { save, saving, error } = useOwnerSave<"note">(() => {
+  const { save, saving, error } = useUserSave<"note">(() => {
     onDraft("");
     onClose();
   });
@@ -142,7 +142,7 @@ export function LeaveNoteButton({
   );
 }
 
-/** A button that opens a sheet in which the owner leaves a note on the order for the team. */
+/** A button that opens a sheet in which the user leaves a note on the order for the team. */
 export function NoteButton({
   orderId,
   title,

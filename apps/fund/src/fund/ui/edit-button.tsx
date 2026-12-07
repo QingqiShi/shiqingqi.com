@@ -60,7 +60,7 @@ function EditSheet({
 }
 
 /**
- * A quiet way for the owner to change an entry recorded on the site: a
+ * A quiet way for the user to change an entry recorded on the site: a
  * button that opens the form of its kind with what was recorded. On an
  * expiry it opens the fill form of that order, for a fill made before the
  * end.

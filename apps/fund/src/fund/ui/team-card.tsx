@@ -46,7 +46,7 @@ export function TeamCard({
   today: string;
 }) {
   const locale = useLocale();
-  // The text itself, so that it stays while the owner reads it when a new session begins.
+  // The text itself, so that it stays while the user reads it when a new session begins.
   const [reading, setReading] = useState<string | null>(null);
   const { minutes } = session;
   const isLive = session.status === "open";

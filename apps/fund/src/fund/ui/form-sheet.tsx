@@ -50,7 +50,7 @@ export function useFormSheet(): FormSheetState {
   };
 }
 
-/** A sheet that starts its content fresh at each opening, and that the owner cannot close while a form in it saves. */
+/** A sheet that starts its content fresh at each opening, and that the user cannot close while a form in it saves. */
 export function FormSheet({
   form,
   title,

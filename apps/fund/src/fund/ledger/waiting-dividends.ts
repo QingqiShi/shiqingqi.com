@@ -13,7 +13,7 @@ export type NewCashEntry = Pick<
   "date" | "kind" | "amountUsd" | "symbol" | "dedupeKey" | "note"
 >;
 
-/** A dividend the data says the fund is owed and the owner has not recorded yet. USD. */
+/** A dividend the data says the fund is owed and the user has not recorded yet. USD. */
 export interface WaitingDividend {
   symbol: string;
   exDate: string;
@@ -31,7 +31,7 @@ export interface WaitingDividend {
 export interface HoldingsInput {
   fills: readonly LedgerFill[];
   splits: readonly LedgerSplit[];
-  /** The spin-offs the owner recorded. */
+  /** The spin-offs the user recorded. */
   spinOffs: readonly LedgerSpinOff[];
 }
 
@@ -40,7 +40,7 @@ export interface WaitingDividendsInput extends HoldingsInput {
   splits: readonly LedgerSplit[];
   /** Amounts as paid per share on the ex-date, with corrections applied. */
   dividends: readonly Dividend[];
-  /** The `dedupeKey`s of the dividends the owner has recorded. */
+  /** The `dedupeKey`s of the dividends the user has recorded. */
   recordedKeys: ReadonlySet<string>;
   /** Dividends with a later ex-date are not due yet. */
   asOf: string;
@@ -97,10 +97,10 @@ export function dividendAfterTax(gross: number): { tax: number; net: number } {
 }
 
 /**
- * The dividends that wait for the owner's record: each one of the data
+ * The dividends that wait for the user's record: each one of the data
  * whose ex-date has come, on the shares the fills and the spin-offs say the
- * fund held at the open of that date, and that the owner has not recorded. Its gross, the
- * US withholding tax and the net are what the owner is likely to see.
+ * fund held at the open of that date, and that the user has not recorded. Its gross, the
+ * US withholding tax and the net are what the user is likely to see.
  */
 export function waitingDividends({
   fills,

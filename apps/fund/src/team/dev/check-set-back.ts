@@ -12,7 +12,7 @@ const filesSchema = z.object({
 });
 
 /**
- * One check of a file of the team's folder that the owner set back: the
+ * One check of a file of the team's folder that the user set back: the
  * version that the platform gives the runner, what the folder holds, and
  * whether the chair was told in the message `told`.
  */

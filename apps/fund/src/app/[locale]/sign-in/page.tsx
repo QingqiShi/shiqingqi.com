@@ -36,8 +36,8 @@ export default async function Page({
       <SignInPanel
         next={next}
         signUpNote={t({
-          en: "Paper Fund has one owner. Only the owner’s email can sign up.",
-          zh: "模拟基金只有一位所有者，只有所有者的邮箱可以注册。",
+          en: "Paper Fund is for one person. Only their email can sign up.",
+          zh: "模拟基金只供一个人使用，只有这个人的邮箱可以注册。",
         })}
       />
     </AuthFrame>

@@ -22,7 +22,7 @@ import type {
 } from "../views/load-close-corrections.ts";
 import { displayDate } from "./display-date.ts";
 import { Refusal } from "./refusal.tsx";
-import { useOwnerSave } from "./use-owner-save.ts";
+import { useUserSave } from "./use-user-save.ts";
 
 function useSymbolLabel() {
   const benchmark = t({ en: "S&P 500", zh: "标普 500" });
@@ -57,7 +57,7 @@ function CorrectionForm({
   const [date, setDate] = useState("");
   const [closeText, setCloseText] = useState("");
   const [note, setNote] = useState("");
-  const { save, saving, error } = useOwnerSave<"save">(() => {
+  const { save, saving, error } = useUserSave<"save">(() => {
     onSaved(symbol);
   });
   const since = symbols.find((option) => option.symbol === symbol)?.since;
@@ -149,7 +149,7 @@ function CorrectionForm({
 function CorrectionRow({ item }: { item: CloseCorrectionItem }) {
   const locale = useLocale();
   const symbolLabel = useSymbolLabel();
-  const { save, saving, error } = useOwnerSave<"remove">(() => undefined);
+  const { save, saving, error } = useUserSave<"remove">(() => undefined);
   return (
     <ListRow
       wrap
@@ -187,7 +187,7 @@ function CorrectionRow({ item }: { item: CloseCorrectionItem }) {
 }
 
 /**
- * The owner's corrections of stored closes: a form to correct one, and
+ * The user's corrections of stored closes: a form to correct one, and
  * the corrections in force, each to delete once the source is right.
  */
 export function CloseCorrections({
@@ -206,7 +206,7 @@ export function CloseCorrections({
   return (
     <div css={stack.group}>
       <Card>
-        {/* `useOwnerSave` keeps `saving` after a save, for forms that leave; this one stays, so a new one takes the next correction. */}
+        {/* `useUserSave` keeps `saving` after a save, for forms that leave; this one stays, so a new one takes the next correction. */}
         <CorrectionForm
           key={saved.count}
           symbols={symbols}

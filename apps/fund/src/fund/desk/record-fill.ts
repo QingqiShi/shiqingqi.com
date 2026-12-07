@@ -38,10 +38,10 @@ export interface RecordFillInput {
   quantity: number;
   /** USD per share. */
   price: number;
-  /** The broker's commission for the fill, in USD, as the owner saw it; the book keeps it to the cent. */
+  /** The broker's commission for the fill, in USD, as the user saw it; the book keeps it to the cent. */
   fee: number;
   filledOn: string;
-  /** A note for the team that the owner leaves with the fill. */
+  /** A note for the team that the user leaves with the fill. */
   note?: string;
   /** The ids of the order's fills that the form showed when it opened. */
   seen?: readonly string[];
@@ -49,7 +49,7 @@ export interface RecordFillInput {
   now?: Date;
 }
 
-/** The values of a fill that the owner enters. */
+/** The values of a fill that the user enters. */
 export type FillValues = Pick<
   RecordFillInput,
   "quantity" | "price" | "fee" | "filledOn"
@@ -58,7 +58,7 @@ export type FillValues = Pick<
 /**
  * The statuses of an order that was live at the broker and can still take
  * a fill: an open order, and one that expired or that the PM cancelled,
- * since the owner can record a fill made before the end late. An order that
+ * since the user can record a fill made before the end late. An order that
  * the risk officer never approved was never at the broker.
  */
 const LIVED: readonly Order["status"][] = ["open", "expired", "cancelled"];
@@ -257,7 +257,7 @@ function partialNote(
   );
 }
 
-/** The journal line of a fill, from the order in the units of the fill's date (`checkFill`) and the values the owner entered. */
+/** The journal line of a fill, from the order in the units of the fill's date (`checkFill`) and the values the user entered. */
 export function fillLine(
   language: ReportLanguage,
   stored: Order,
@@ -336,7 +336,7 @@ export async function settleOrder(
 
 /**
  * Sets again the status of each order of `symbol` that has a fill, after
- * the owner changed its splits: a split can leave nothing open of an
+ * the user changed its splits: a split can leave nothing open of an
  * order that a part fill left open, and taking the split out opens it again.
  * A cancelled or expired order has ended and stays as it is.
  */
@@ -376,7 +376,7 @@ function recordedMeanwhile(fill: typeof fills.$inferSelect): DeskError {
   );
 }
 
-/** Stores the note that the owner leaves with a fill; with `once`, not when the order already has the same note. */
+/** Stores the note that the user leaves with a fill; with `once`, not when the order already has the same note. */
 export async function leaveNote(
   tx: FundDb,
   {
@@ -399,7 +399,7 @@ export async function leaveNote(
 }
 
 /**
- * Records that an order traded, with the commission the owner enters: an
+ * Records that an order traded, with the commission the user enters: an
  * open order, or one that expired or was cancelled, on a day on which it
  * was live. A fill of fewer shares than are still open leaves the rest of
  * the order open, for more fills until it is full, expires or is

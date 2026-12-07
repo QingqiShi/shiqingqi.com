@@ -156,8 +156,8 @@ const dark: { [key in keyof typeof light]: string } = {
   primarySubtle: `rgba(${gray_rgb._92}, 0.1)`,
   primaryText: gray._92,
 
-  // Destructive does not use _70 like the other meanings. The owner is
-  // colour-blind, and red._70 looks pink-grey to them, not red.
+  // Destructive does not use _70 like the other meanings. The user of this
+  // repository is colour-blind, and red._70 looks pink-grey to them, not red.
   // The label on red._50 is white, not black: APCA gives Lc 58 for white and
   // Lc 51 for black. No tone of the ramp lets either clear Lc 60.
   destructive: red._50,

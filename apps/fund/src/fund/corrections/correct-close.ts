@@ -19,7 +19,7 @@ export interface CorrectCloseInput {
 }
 
 /**
- * The owner corrects a stored close of a stock the fund holds or held, or
+ * The user corrects a stored close of a stock the fund holds or held, or
  * of the benchmark: every reader of closes takes the correction instead
  * (`getCloses`). A new correction of the same close replaces the earlier
  * one. Its journal line tells the team.

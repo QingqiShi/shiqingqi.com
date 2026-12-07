@@ -4,7 +4,7 @@ import { t } from "@tuja/i18n";
 import { Badge } from "@tuja/ui/components/badge";
 import type { JournalEntry } from "../types.ts";
 
-/** What a line of the trade log records, or `note` for the owner's note on an order. */
+/** What a line of the trade log records, or `note` for the user's note on an order. */
 export function TradeLogKindBadge({
   kind,
 }: {

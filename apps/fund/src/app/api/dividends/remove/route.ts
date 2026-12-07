@@ -10,7 +10,7 @@ const bodySchema = z.object({
   exDate: z.iso.date(),
 });
 
-/** The owner changes the answer about a recorded dividend to "not received". */
+/** The user changes the answer about a recorded dividend to "not received". */
 export async function POST(request: Request) {
   return signedInRoute(bodySchema, async (body) => {
     try {

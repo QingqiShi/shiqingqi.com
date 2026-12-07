@@ -58,7 +58,7 @@ const turnSchema = z.strictObject({
   say: z.string().min(1),
 });
 
-/** A fill the owner records after the meeting, for the open order of `symbol`. */
+/** A fill the user records after the meeting, for the open order of `symbol`. */
 const fillSchema = z.strictObject({
   symbol: z.string().min(1),
   quantity: z.number().int().positive(),

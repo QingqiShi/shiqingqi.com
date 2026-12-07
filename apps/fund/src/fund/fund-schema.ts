@@ -120,10 +120,10 @@ export const marketCoverage = pgTable("market_coverage", {
 });
 
 /**
- * The owner's correction of a stored close of a stock the fund holds or
- * held, or of the benchmark: the owner's judgment, which no fetch can give
+ * The user's correction of a stored close of a stock the fund holds or
+ * held, or of the benchmark: the user's judgment, which no fetch can give
  * again. `getCloses` gives it in place of the cached close, whatever the
- * cache holds; the owner deletes it once the source has the right close.
+ * cache holds; the user deletes it once the source has the right close.
  */
 export const closeCorrections = pgTable(
   "close_corrections",
@@ -144,7 +144,7 @@ export const closeCorrections = pgTable(
  * Cash that does not come from a trade: the starting deposit, dividends and
  * the cash paid for a fractional share after a split or a spin-off. Trade
  * cash comes from `fills`. Amounts are signed USD. A dividend, split cash or
- * spin-off cash is in only when the owner records it; a dividend after the
+ * spin-off cash is in only when the user records it; a dividend after the
  * US withholding tax: `amountUsd` is the net.
  */
 export const cashEntries = pgTable("cash_entries", {
@@ -166,7 +166,7 @@ export const cashEntries = pgTable("cash_entries", {
   taxWithheldUsd: doublePrecision("tax_withheld_usd"),
   /**
    * For a deposit, or a withdrawal (one below zero): the benchmark's shadow
-   * account (`shadowAccount`, the owner's model of 2026-12-05) buys or sells
+   * account (`shadowAccount`, the user's model of 2026-12-05) buys or sells
    * `amountUsd / benchmarkPrice` shares of the index at that moment, a price
    * that cannot be fetched again. Null: the fund cannot be compared.
    */
@@ -178,7 +178,7 @@ export const cashEntries = pgTable("cash_entries", {
 });
 
 /**
- * A split as the owner confirmed it from the broker. The book replays only
+ * A split as the user confirmed it from the broker. The book replays only
  * these splits; the ones in `splits` wait for this confirmation. The ratio
  * is the data's when confirmed. `cashUsd` is what the broker paid for the
  * part of a share left over; above zero, it is also a `split_cash` entry.
@@ -201,12 +201,12 @@ export const confirmedSplits = pgTable(
 );
 
 /**
- * A spin-off as the owner recorded it from the broker: the fund held
+ * A spin-off as the user recorded it from the broker: the fund held
  * `parentSymbol` at the open of `date` and got `shares` whole shares of
  * `newSymbol`, and `cashUsd` for the part of a share. The book replays it
  * at the open of `date`. `costShare` is the part of the parent's cost that
  * moves to what the spin-off gave, and `cashCostShare` the part of that cost
- * that belongs to the cash. Both are fixed when the owner records it, from
+ * that belongs to the cash. Both are fixed when the user records it, from
  * the closes in `newClose` and `parentClose` (null when none was stored).
  */
 export const spinOffs = pgTable(
@@ -342,13 +342,13 @@ export const fileVersions = pgTable(
     version: integer("version").notNull(),
     deleted: boolean("deleted").notNull().default(false),
     reason: text("reason").notNull(),
-    /** A seat or `owner`; null when the runner did not see which seat made the change. */
+    /** A seat, or `owner` for the user; null when the runner did not see which seat made the change. */
     author: text("author"),
     /** With no author: the seats of which one made the change, none when the runner cannot narrow it. */
     authorAmong: text("author_among").array(),
-    /** The version whose content the owner put back with this one; null for any other version. */
+    /** The version whose content the user put back with this one; null for any other version. */
     restoredFrom: integer("restored_from"),
-    /** The meeting at whose open the team was told of this version of the owner. */
+    /** The meeting at whose open the team was told of this version of the user. */
     toldInMeetingId: uuid("told_in_meeting_id").references(() => meetings.id),
     meetingId: uuid("meeting_id").references(() => meetings.id),
     createdAt: createdAt(),
@@ -393,7 +393,7 @@ export const reminders = pgTable(
  * officer's sign-off, in any session, until it is signed, the PM withdraws
  * it or its last day passes; it goes live (`open`) when the risk officer
  * approves it, and stays open, also after a part of it filled, until the
- * owner's fills add up to its quantity (`filled`), its last day passes or
+ * user's fills add up to its quantity (`filled`), its last day passes or
  * the PM cancels it. An order stored as `open` or `proposed` whose last
  * day has passed reads as `expired` (`status-now.ts`): nothing writes that.
  * An order with no fill recorded did not fill.
@@ -450,7 +450,7 @@ export const orders = pgTable(
 );
 
 /**
- * What the owner says traded. Fills, confirmed splits, recorded spin-offs
+ * What the user says traded. Fills, confirmed splits, recorded spin-offs
  * and cash entries are the only source of positions: lots, the 30-day
  * lock, cash and profit are derived.
  */
@@ -466,7 +466,7 @@ export const fills = pgTable("fills", {
   quantity: integer("quantity").notNull(),
   /** USD per share. */
   price: doublePrecision("price").notNull(),
-  /** The broker's commission for the fill, in USD, as the owner entered it. */
+  /** The broker's commission for the fill, in USD, as the user entered it. */
   fee: doublePrecision("fee").notNull(),
   filledOn: day("filled_on").notNull(),
   createdAt: createdAt(),
@@ -502,7 +502,7 @@ export const journalEntries = pgTable(
     rationale: text("rationale").notNull(),
     orderId: uuid("order_id").references(() => orders.id),
     /**
-     * On the line of an owner's entry, the record it states: `fill:<fill id>`,
+     * On the line of a user's entry, the record it states: `fill:<fill id>`,
      * `dividend:<symbol>:<ex-date>`, `split:<symbol>:<date>`,
      * `spin_off:<parent>:<date>:<new symbol>` or `close:<symbol>:<date>`.
      */
@@ -517,7 +517,7 @@ export const journalEntries = pgTable(
 );
 
 /**
- * A note that the owner leaves on an order, with or without a fill, for the
+ * A note that the user leaves on an order, with or without a fill, for the
  * team: an obstacle at the broker, a wrong price in the proposal. The seats
  * read it with the order as a note from the trading desk.
  */

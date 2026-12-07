@@ -1,11 +1,11 @@
-/** The record that the journal line of an owner's entry states, as its `entryKey` names it. */
+/** The record that the journal line of a user's entry states, as its `entryKey` names it. */
 export type EntryRef =
   | { kind: "fill"; fillId: string }
   | { kind: "dividend"; symbol: string; exDate: string }
   | { kind: "split"; symbol: string; date: string }
   | { kind: "spin_off"; parentSymbol: string; date: string; newSymbol: string };
 
-/** The `entryKey` of the journal line of each kind of owner's entry. */
+/** The `entryKey` of the journal line of each kind of user's entry. */
 export const entryKey = {
   fill: (fillId: string) => `fill:${fillId}`,
   dividend: (symbol: string, exDate: string) => `dividend:${symbol}:${exDate}`,

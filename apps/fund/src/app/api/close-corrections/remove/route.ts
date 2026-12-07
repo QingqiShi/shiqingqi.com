@@ -7,7 +7,7 @@ import { deskRefusal } from "#src/fund/desk/desk-refusal.ts";
 
 const bodySchema = z.object({ id: z.uuid() });
 
-/** The owner deletes a correction of a close. */
+/** The user deletes a correction of a close. */
 export async function POST(request: Request) {
   return signedInRoute(bodySchema, async ({ id }) => {
     try {

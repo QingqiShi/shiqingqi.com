@@ -201,7 +201,7 @@ export class UsageReport {
     const sum = (pick: (f: TranscriptFindings) => number) =>
       all.reduce((total, findings) => total + pick(findings), 0);
     const leaks = [...new Set(all.flatMap((findings) => findings.leaks))];
-    return `transcripts read: ${String(all.length)}; ${leaks.length === 0 ? "no trace of the owner" : `traces of the owner: ${leaks.join(", ")}`}; the login name shows ${String(sum((f) => f.userName))} time(s); tool answers the agent process cut: ${String(sum((f) => f.cutAnswers))}`;
+    return `transcripts read: ${String(all.length)}; ${leaks.length === 0 ? "no trace of the user" : `traces of the user: ${leaks.join(", ")}`}; the login name shows ${String(sum((f) => f.userName))} time(s); tool answers the agent process cut: ${String(sum((f) => f.cutAnswers))}`;
   }
 
   lines(): string[] {

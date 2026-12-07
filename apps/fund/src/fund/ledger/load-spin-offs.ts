@@ -23,7 +23,7 @@ async function firstCloseFrom(
 }
 
 /**
- * The spin-offs the owner recorded, oldest first: the book replays each one.
+ * The spin-offs the user recorded, oldest first: the book replays each one.
  * A spin-off recorded before the first closes on or after its date were
  * stored moves its part of the parent's cost once they are: it is worked
  * out here, on each read, from those closes and the parent's shares at the

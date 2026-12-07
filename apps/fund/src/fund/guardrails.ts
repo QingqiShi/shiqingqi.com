@@ -1,5 +1,5 @@
 /**
- * The owner's fixed numbers. The platform enforces the hard rules with them;
+ * The user's fixed numbers. The platform enforces the hard rules with them;
  * no seat can change them.
  */
 export const GUARDRAILS = {

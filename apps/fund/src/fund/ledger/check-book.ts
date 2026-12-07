@@ -13,7 +13,7 @@ import { sharesHeldAtOpen } from "./waiting-dividends.ts";
  * (more than it held, or shares still in their hold, counted from the
  * entries before that sell), or when a recorded spin-off or dividend is of
  * a stock that the fund did not hold at the open of its date. Call it
- * inside the transaction of an owner's write that can change share counts,
+ * inside the transaction of a user's write that can change share counts,
  * after the change, so that a refusal rolls the change back.
  */
 export async function checkBook(tx: FundDb): Promise<void> {

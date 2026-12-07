@@ -48,13 +48,13 @@ export interface FillView {
   filledOn: string;
 }
 
-/** What the owner can do about an order: record a fill and leave a note. */
+/** What the user can do about an order: record a fill and leave a note. */
 export interface OrderActions {
   /** The fills recorded so far, oldest first. */
   fills: FillView[];
   /** The shares of `fills`. */
   filled: number;
-  /** The owner's notes on the order, oldest first. */
+  /** The user's notes on the order, oldest first. */
   notes: OrderNoteView[];
   /** The fill form, for the shares still open; null when none are. */
   fill: FillFormOrder | null;
@@ -72,7 +72,7 @@ export interface TicketView extends OrderView, OrderActions {
   expired: boolean;
 }
 
-/** An order that was live and that the PM cancelled, whose last day has not passed: the owner may still have to take it off at the broker. */
+/** An order that was live and that the PM cancelled, whose last day has not passed: the user may still have to take it off at the broker. */
 export interface CancelledOrderView extends OrderView, OrderActions {
   reason: string | null;
 }
@@ -105,9 +105,9 @@ export interface DeskView {
   cancelled: CancelledOrderView[];
   /** The proposals of any session that still wait for the risk officer's sign-off, oldest first. */
   waiting: MeetingOrder[];
-  /** Splits of the data on shares the fund held, oldest first, that wait for the owner's confirmation. */
+  /** Splits of the data on shares the fund held, oldest first, that wait for the user's confirmation. */
   splits: (WaitingSplit & { name: string })[];
-  /** Dividends the data says the fund is owed, oldest first, that wait for the owner's record. */
+  /** Dividends the data says the fund is owed, oldest first, that wait for the user's record. */
   dividends: (WaitingDividend & { name: string })[];
   /** The runner's latest report of a start that made no session, while no session has begun or been carried on after it. */
   startFailure: { reportedAt: Date; reason: string } | null;
@@ -167,7 +167,7 @@ async function loadLatestMeeting(
   };
 }
 
-/** What the Desk shows: the latest session, the orders to place and to record fills on, and what waits for the owner. */
+/** What the Desk shows: the latest session, the orders to place and to record fills on, and what waits for the user. */
 export async function loadDesk(
   db: FundDb,
   { provider }: { provider: MarketProvider },

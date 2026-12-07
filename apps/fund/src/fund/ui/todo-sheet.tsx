@@ -93,7 +93,7 @@ function Detail({ item, today, seatNames, leads, onClose }: DetailProps) {
 }
 
 /**
- * The item and the forms of its steps. Each one that the owner came to stays
+ * The item and the forms of its steps. Each one that the user came to stays
  * mounted and hidden while another shows, so that it keeps what is open and
  * typed in it.
  */

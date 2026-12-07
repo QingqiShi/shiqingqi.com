@@ -2,9 +2,9 @@ import { runTransaction } from "@tuja/server-db/run-transaction";
 import { desc, eq, gte, lt, sql } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import {
-  tellOwnerRestores,
+  tellUserRestores,
   type RestoredFile,
-} from "../files/tell-owner-restores.ts";
+} from "../files/tell-user-restores.ts";
 import { meetings, runnerRequests } from "../fund-schema.ts";
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { journalText } from "../journal/journal-text.ts";
@@ -32,7 +32,7 @@ export interface OpenedMeeting {
   resumed: boolean;
   /** The session that was cut off and that this start of the daily job ended, by its name in the runner's files. */
   endedCutOff: string | null;
-  /** The files that the owner set back to an earlier version since the team was last told. */
+  /** The files that the user set back to an earlier version since the team was last told. */
   restoredFiles: RestoredFile[];
   /** The team now: the fixed seats and every analyst who has not been let go. */
   team: TeamMember[];
@@ -65,7 +65,7 @@ async function lockStarts(tx: FundDb): Promise<void> {
  * sessions can be on a date, and one runs at a time.
  * It upserts the roster and the instruments, and deletes the kept answers
  * of runner calls older than two days. Nothing else is done at a start: it
- * books no cash (the starting deposit is a row the owner puts in before the
+ * books no cash (the starting deposit is a row the user puts in before the
  * first session), fetches no prices, writes nothing about orders (an order
  * with no fill recorded did not fill, and one past its last day reads as
  * expired), and a reminder is due from its date.
@@ -181,7 +181,7 @@ export async function openMeeting(
       },
       resumed: carryOn,
       endedCutOff,
-      restoredFiles: await tellOwnerRestores(tx, meeting.id),
+      restoredFiles: await tellUserRestores(tx, meeting.id),
       ...(await loadTeam(tx)),
     };
   });

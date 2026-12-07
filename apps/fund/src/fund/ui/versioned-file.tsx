@@ -95,7 +95,7 @@ function VersionRow({
  * A file of the team: the version on screen rendered, who wrote it and
  * when, and every version, with its reason when it has one. Each version
  * opens at `{href}?version={n}`. On an older version, or the last content
- * of a deleted file, the owner can set the file back to it.
+ * of a deleted file, the user can set the file back to it.
  */
 export function VersionedFile({
   file,

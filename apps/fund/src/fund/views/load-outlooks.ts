@@ -22,7 +22,7 @@ type OutlookOrder = Pick<Order, "symbol" | "placedFor" | "createdAt">;
  * bought today) comes from the source (`livePricesOf`), with its splits
  * since the order was proposed: a
  * split between the proposal and the close hides the close, as the limit
- * is in the units of the proposal until the owner confirms the split.
+ * is in the units of the proposal until the user confirms the split.
  */
 export async function loadOutlooks(
   db: FundDb,
@@ -72,7 +72,7 @@ export async function loadOutlooks(
       ? stored
       : await getCloses(db, symbols, { before, sessions: 1 }, unstored);
   const dataSplits = await getSplits(db, symbols, { before }, unstored);
-  // A close of before a split, after a split the owner has not confirmed, or while a split waits for the owner, is in other share units than the limit.
+  // A close of before a split, after a split the user has not confirmed, or while a split waits for the user, is in other share units than the limit.
   const lastClose = (order: OutlookOrder): LastClose | null => {
     const { symbol } = order;
     const bar = bars.get(symbol)?.at(-1);

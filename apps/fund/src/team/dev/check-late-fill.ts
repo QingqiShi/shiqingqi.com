@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { PlatformClient } from "../platform-client.ts";
 import { loadIndex, openingMessage } from "../run-meeting.ts";
 import type { Checks } from "./checks.ts";
-import { ownerPosts } from "./owner-sets-back.ts";
+import { userPosts } from "./user-sets-back.ts";
 
 const ordersSchema = z.object({
   orders: z.array(
@@ -23,7 +23,7 @@ const PARTIAL_NOTE = "[canned] The broker filled only a part of it.";
 const LATER_NOTE = "[canned] The rest filled the next morning.";
 
 /**
- * Fills that the owner records on the site after the canned days, as the
+ * Fills that the user records on the site after the canned days, as the
  * broker reports them: a part of an open order with a note, then a note on
  * the order alone, then the rest. The order stays open after the part and
  * is filled after the rest; the PM's `get_orders` gives both fills and both
@@ -37,7 +37,7 @@ export async function checkLateFill(
   lastDay: string,
   checks: Checks,
 ): Promise<string | undefined> {
-  const post = ownerPosts();
+  const post = userPosts();
   const ordersNow = async () =>
     ordersSchema.parse(await platform.must("get_orders", {}, pmId)).orders;
   const open = (await ordersNow()).filter(

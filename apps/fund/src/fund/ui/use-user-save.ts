@@ -5,14 +5,14 @@ import { SavingContext } from "./saving-context.ts";
 import { useRefusalText } from "./use-refusal-text.ts";
 
 /**
- * Sends what the owner enters in a form, and refreshes the page once it is
+ * Sends what the user enters in a form, and refreshes the page once it is
  * saved; `onSaved` gets the route's answer. `saving` names the button that saves; it stays after a save, so a
  * form that leaves cannot be sent twice. `error` is why the
  * last one was refused, and `refusedWhich` names its button; `onRefused`
  * gets the refusal itself. The `FormSheet` around the form knows while it
  * saves.
  */
-export function useOwnerSave<Which extends string>(
+export function useUserSave<Which extends string>(
   onSaved: (answer: unknown) => void,
   onRefused?: (cause: unknown) => void,
 ) {

@@ -15,7 +15,7 @@ import { spinOffCashKey } from "./record-spin-off.ts";
 import { rewriteBookLines } from "./rewrite-book-lines.ts";
 
 /**
- * Deletes a spin-off that the owner recorded and that did not happen: its
+ * Deletes a spin-off that the user recorded and that did not happen: its
  * shares, its cash and its journal line leave the book, the parent has all
  * its cost again, and the answer "no split" it gave to a split of the data
  * goes with it, so that split waits again. It is refused while a recorded sale needs the

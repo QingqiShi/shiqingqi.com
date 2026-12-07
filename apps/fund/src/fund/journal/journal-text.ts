@@ -131,8 +131,8 @@ export function journalText(language: ReportLanguage) {
       corrected: string,
     ) =>
       say(
-        `The owner corrected the close of ${symbol} on ${date}: ${raw} at the source, ${corrected} in the book`,
-        `所有者修正了 ${symbol} ${date} 的收盘价：数据源 ${raw}，估值按 ${corrected}`,
+        `Close of ${symbol} on ${date} corrected: ${raw} at the source, ${corrected} in the book`,
+        `${symbol} ${date} 的收盘价已修正：数据源 ${raw}，估值按 ${corrected}`,
       ),
   };
 }

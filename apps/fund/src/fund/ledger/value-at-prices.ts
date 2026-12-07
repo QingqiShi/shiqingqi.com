@@ -10,9 +10,9 @@ export interface PriceOn {
 }
 
 export interface ValuationSplits {
-  /** The splits the book replayed: the owner's confirmed ones. */
+  /** The splits the book replayed: the user's confirmed ones. */
   confirmed: readonly LedgerSplit[];
-  /** Splits of the data on held shares that wait for the owner's confirmation. */
+  /** Splits of the data on held shares that wait for the user's confirmation. */
   waiting: readonly LedgerSplit[];
 }
 
@@ -20,7 +20,7 @@ export interface ValuationSplits {
  * Values each position at its price. A price is in the share units of its
  * date, so a lot whose shares the book counts in other units is valued at
  * its shares times the ratio between them: while a split waits for the
- * owner, its old shares times the ratio times the new price. A position
+ * user, its old shares times the ratio times the new price. A position
  * with no price, such as the new company of a spin-off before its first
  * close is stored, is valued at its cost.
  */

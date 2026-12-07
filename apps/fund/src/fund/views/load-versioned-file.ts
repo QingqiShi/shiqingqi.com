@@ -12,11 +12,11 @@ export interface FileVersionView {
   version: number;
   deleted: boolean;
   reason: string;
-  /** A seat or `owner`; null when the runner did not see which seat made the change. */
+  /** A seat, or `owner` for the user; null when the runner did not see which seat made the change. */
   author: string | null;
   /** With no author: the seats of which one made the change. */
   authorAmong: readonly string[];
-  /** The version whose content the owner put back with this one. */
+  /** The version whose content the user put back with this one. */
   restoredFrom: number | null;
   /** The New York date it was written. */
   writtenOn: string;

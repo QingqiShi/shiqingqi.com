@@ -20,7 +20,7 @@ import { displayDate } from "./display-date.ts";
 import { FormSheet, useFormSheet } from "./form-sheet.tsx";
 import { formatMoney } from "./format-money.ts";
 import { Refusal } from "./refusal.tsx";
-import { useOwnerSave } from "./use-owner-save.ts";
+import { useUserSave } from "./use-user-save.ts";
 
 type DividendView = DeskView["dividends"][number];
 
@@ -30,14 +30,14 @@ function parseCents(text: string): number | null {
   return Math.abs(value * 100 - Math.round(value * 100)) < 1e-6 ? value : null;
 }
 
-/** A dividend of the data that waits, as the form compares the owner's entry with it. */
+/** A dividend of the data that waits, as the form compares the user's entry with it. */
 export type DataDividend = Pick<
   DividendView,
   "symbol" | "exDate" | "shares" | "gross"
 >;
 
 /**
- * What the market data says of the dividend the owner enters, when it
+ * What the market data says of the dividend the user enters, when it
  * differs from the entry; null when it agrees, or when nothing is known.
  */
 function DataNote({
@@ -102,9 +102,9 @@ function DataNote({
 }
 
 /**
- * The form in which the owner records a dividend as the broker shows it,
+ * The form in which the user records a dividend as the broker shows it,
  * filled in from the data. With `receivedOn` it changes a recorded dividend,
- * and starts with what was recorded. With `choose` the owner enters a
+ * and starts with what was recorded. With `choose` the user enters a
  * dividend that the data may not show: the stock and the ex-date too.
  */
 export function DividendForm({
@@ -138,7 +138,7 @@ export function DividendForm({
     choose === undefined ? dividend.tax.toFixed(2) : "",
   );
   const [receivedOn, setReceivedOn] = useState(recordedOn ?? today);
-  const { save, saving, error } = useOwnerSave<"save" | "remove">(onClose);
+  const { save, saving, error } = useUserSave<"save" | "remove">(onClose);
 
   const gross = parseCents(grossText);
   const tax = parseCents(taxText);
@@ -350,7 +350,7 @@ export function DividendForm({
 }
 
 /**
- * Opens the form for a dividend that the owner enters as the broker shows
+ * Opens the form for a dividend that the user enters as the broker shows
  * it, which the data may not show, so no row of the Desk asks for it.
  */
 export function RecordDividendButton({
@@ -400,7 +400,7 @@ export function useDividendTitle() {
     title.replace("{symbol}", dividend.symbol);
 }
 
-/** A dividend the data says the fund is owed: the prepared numbers, and the form in which the owner records what the broker paid. */
+/** A dividend the data says the fund is owed: the prepared numbers, and the form in which the user records what the broker paid. */
 export function WaitingDividend({
   dividend,
   today,

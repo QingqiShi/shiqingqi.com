@@ -10,11 +10,11 @@ export interface FileChange {
   path: string;
   /** May be empty. */
   reason: string;
-  /** A seat or `owner`; null when the runner did not see which seat made the change. */
+  /** A seat, or `owner` for the user; null when the runner did not see which seat made the change. */
   author: string | null;
   /** With no author: the seats of which one made the change. */
   authorAmong?: readonly string[];
-  /** The version whose content the owner puts back. */
+  /** The version whose content the user puts back. */
   restoredFrom?: number;
   meetingId?: string | null;
   /**
@@ -25,11 +25,11 @@ export interface FileChange {
 }
 
 /**
- * The owner set the file back, and the folder that the change comes from
+ * The user set the file back, and the folder that the change comes from
  * has not taken that version: the team made the change and did not know.
  * It holds until the first day after the one that told the team.
  */
-function ownerVersionStands(
+function userVersionStands(
   latest: FileVersion | undefined,
   folder: FileChange["folder"],
   meetingId: string | null,
@@ -45,9 +45,9 @@ function ownerVersionStands(
 
 /**
  * Adds the next version of a file, one writer at a time. `next` gives its
- * content, or refuses. A change of the team to a file that the owner set
- * back, made before the team took the owner's version, goes below that
- * version: the owner's stays the newest, and its number moves up by one.
+ * content, or refuses. A change of the team to a file that the user set
+ * back, made before the team took the user's version, goes below that
+ * version: the user's stays the newest, and its number moves up by one.
  */
 export async function addFileVersion(
   db: FundDb,
@@ -78,7 +78,7 @@ export async function addFileVersion(
         .orderBy(desc(fileVersions.version))
         .limit(1)
     ).at(0);
-    const stands = ownerVersionStands(latest, folder, meetingId)
+    const stands = userVersionStands(latest, folder, meetingId)
       ? latest
       : undefined;
     const below =
