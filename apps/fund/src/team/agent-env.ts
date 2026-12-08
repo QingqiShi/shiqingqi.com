@@ -34,10 +34,10 @@ const PASSED_ON = [
  * `model`, keep the account's connectors out, and bound what a long session
  * costs. No API key, no other `CLAUDE_*` or `ANTHROPIC_*` setting and
  * nothing from the app's env files reaches it, because an API key would
- * outrank the subscription. Its home folder is `home`, not the user's, so
- * that it reads no account settings. With `claudeToken` it signs in with that
- * subscription token instead of the keychain's login, which reaches a time
- * limit that no unattended run can renew.
+ * outrank the subscription. Its home folder is `home`, not the user's.
+ * With `claudeToken` it signs in with that subscription token instead of
+ * the keychain's login, which reaches a time limit that no unattended run
+ * can renew.
  */
 export function agentEnv(
   hostEnv: Partial<Record<string, string>>,

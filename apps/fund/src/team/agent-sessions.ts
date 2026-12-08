@@ -4,7 +4,7 @@ import {
   type SDKMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import { agentEnv } from "./agent-env.ts";
-import { readTranscript, type UserTraces } from "./audit-transcript.ts";
+import { readCutAnswers } from "./find-transcript.ts";
 import type { ModelPlan } from "./model-plans.ts";
 import type { OperationsLog } from "./operations-log.ts";
 import { seatProcessDir, type TeamFolders } from "./team-folders.ts";
@@ -30,8 +30,6 @@ export interface AgentSessionsOptions {
   folders: TeamFolders;
   /** The model of each role in this run, and the effort of every session. */
   plan: ModelPlan;
-  /** What the usage report counts in each session's transcript. */
-  user: UserTraces;
   usage: UsageReport;
   operations: OperationsLog;
   log: (line: string) => void;
@@ -107,7 +105,7 @@ export class AgentSessions implements SeatSessions {
   /** One attempt of a turn; a failure of the session is a `SessionFailure`. */
   async #attempt(call: SessionCall, prompt: string): Promise<string> {
     const { seat, systemPrompt, tools, builtInTools, allowedTools } = call;
-    const { folders, user, plan, transcripts, claudeToken } = this.#options;
+    const { folders, plan, transcripts, claudeToken } = this.#options;
     const model = plan.models[seat.role];
     const skills = builtInTools.includes("Skill") ? TEAM_SKILLS : [];
     const sessionId = this.#sessions.get(seat.id);
@@ -179,9 +177,9 @@ export class AgentSessions implements SeatSessions {
     }
     if (this.#fatal) throw this.#fatal;
     if (startedId !== undefined) {
-      const findings = readTranscript(folders.agentHome, startedId, user);
-      if (findings !== undefined) {
-        this.#options.usage.transcript(startedId, findings);
+      const cutAnswers = readCutAnswers(folders.agentHome, startedId);
+      if (cutAnswers !== undefined) {
+        this.#options.usage.transcript(startedId, cutAnswers);
       }
     }
     if (failed !== undefined) throw failure(failed);

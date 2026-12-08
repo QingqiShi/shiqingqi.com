@@ -1,7 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
@@ -47,21 +43,11 @@ import {
   type SessionIndex,
 } from "./run-meeting.ts";
 import { dismissedAnswer, hiredAnswer, joinedLine } from "./staffing.ts";
-import { REPO_DIR, teamFolders } from "./team-folders.ts";
+import { teamFolders } from "./team-folders.ts";
 import { Team } from "./team.ts";
 import { atWorkName } from "./turn-messages.ts";
 import { reportLine } from "./unheard.ts";
 import { failureReason, RETRY_LINE } from "./with-retries.ts";
-
-/** What no seat may see: the user, the repository, the site, any address, and anyone outside the team. */
-const FORBIDDEN = [
-  homedir(),
-  REPO_DIR,
-  "shiqingqi",
-  "qingqi.dev",
-  "@",
-  "trader",
-];
 
 /** The SDK takes zod 3 or zod 4 shapes; the seats' tools use zod 4 only. */
 function zodShape(shape: unknown): z.ZodRawShape {
@@ -188,9 +174,7 @@ const MESSAGES = [
   ...SEATS.map((seat) =>
     seatDownLine(
       seat,
-      failureReason(
-        `error_during_execution: spawn failed in ${path.join(REPO_DIR, "node_modules")} for ${path.join(homedir(), ".claude")}`,
-      ),
+      failureReason("error_during_execution: spawn failed"),
       3,
     ),
   ),
@@ -234,16 +218,6 @@ const namesOf = (seatId: string) =>
 describe.each(SEATS.map((seat) => seat.id))("what %s sees", (seatId) => {
   const tools = team.toolsOf(seatId);
   const own = new Set(tools.map((seatTool) => seatTool.name));
-
-  it("names neither the user nor a repository, site or address", () => {
-    const surface = [
-      team.promptOf(seatId),
-      ...tools.flatMap((seatTool) => [seatTool.name, seatTool.description]),
-    ].join("\n");
-    for (const mark of FORBIDDEN) {
-      expect(surface.toLowerCase()).not.toContain(mark.toLowerCase());
-    }
-  });
 
   it("names no tool that the seat does not have", () => {
     const read = [
@@ -299,13 +273,6 @@ describe.each(SEATS.map((seat) => seat.id))("what %s sees", (seatId) => {
 });
 
 describe("the messages of the program", () => {
-  it("name no one outside the team, and no folder of the host", () => {
-    expect(MESSAGES.toLowerCase()).not.toContain("trader");
-    for (const mark of [homedir(), REPO_DIR]) {
-      expect(MESSAGES).not.toContain(mark);
-    }
-  });
-
   it("name only tools that every seat has, but the refusals of the hands", () => {
     const everySeat = new Set(
       SEATS.map((seat) => namesOf(seat.id)).reduce((common, names) =>
@@ -353,20 +320,5 @@ describe("the tools of each seat", () => {
       expect(names).not.toContain("dismiss_analyst");
     }
     expect(team.builtInTools().length).toBeGreaterThan(0);
-  });
-});
-
-describe("the team's skills", () => {
-  it("name neither the user nor a repository, site or address", () => {
-    const folder = fileURLToPath(new URL("./skills", import.meta.url));
-    for (const name of readdirSync(folder)) {
-      const text = readFileSync(
-        path.join(folder, name, "SKILL.md"),
-        "utf8",
-      ).toLowerCase();
-      for (const mark of FORBIDDEN) {
-        expect(text).not.toContain(mark.toLowerCase());
-      }
-    }
   });
 });

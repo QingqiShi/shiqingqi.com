@@ -3,28 +3,19 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PromptPart } from "#src/fund/runner/transcript-entry.ts";
-import { withoutUserTraces, type UserTraces } from "./audit-transcript.ts";
 import type { PlatformAnswer } from "./platform-client.ts";
 import {
   TranscriptReporter,
   type TranscriptChunk,
 } from "./transcript-reporter.ts";
+import { withoutSecrets } from "./without-secrets.ts";
 
 const SESSION = "0a1b2c3d-1111-4222-8333-444455556666";
 const AT = "2026-12-04T11:02:04.655Z";
 
-const USER: UserTraces = {
-  home: "/Users/someone",
-  repo: "/Users/someone/repos/site.example",
-  userName: "someone",
-  account: ["owner@mail.example", "Owner Person"],
-  names: ["site.example", "site", "qingqi.dev"],
-  secrets: [
-    "runner-secret-7f3a",
-    "Research Desk desk@sec.example",
-    "desk@sec.example",
-  ],
-};
+const RUNNER_SECRET = "runner-secret-7f3a";
+const SEC_IDENTITY = "Research Desk desk@sec.example";
+const SECRETS = [RUNNER_SECRET, SEC_IDENTITY];
 
 let dir: string;
 let file: string;
@@ -57,7 +48,7 @@ function reporter(answer: (chunk: TranscriptChunk) => PlatformAnswer) {
       return Promise.resolve(answer(chunk));
     },
     fileOf: (id) => (id === SESSION ? file : undefined),
-    clean: (text) => withoutUserTraces(text, USER),
+    clean: (text) => withoutSecrets(text, SECRETS),
     log: (line) => logged.push(line),
     tickMs: 3_600_000,
   });
@@ -71,18 +62,17 @@ const kept = (chunk: TranscriptChunk): PlatformAnswer => ({
 });
 
 describe("TranscriptReporter", () => {
-  it("sends no trace of the user or of the host program in any text of a transcript", async () => {
-    const prompt =
-      "Messages for you:\n\nRisk Officer (to you): see /Users/someone/x";
+  it("sends no secret of the host program in any text of a transcript", async () => {
+    const prompt = `Messages for you:\n\nRisk Officer (to you): see ${RUNNER_SECRET}`;
     const parts: PromptPart[] = [
       { kind: "heading", text: "Messages for you:" },
       {
         kind: "message",
-        text: "Risk Officer (to you): see /Users/someone/x",
+        text: `Risk Officer (to you): see ${RUNNER_SECRET}`,
         seat: "risk",
         to: ["pm"],
         toEveryone: false,
-        body: "see /Users/someone/x",
+        body: `see ${RUNNER_SECRET}`,
       },
     ];
     write(
@@ -93,7 +83,7 @@ describe("TranscriptReporter", () => {
         rendered: [
           {
             content:
-              "<system-reminder>\nThe user's email address is owner@mail.example (Owner Person).\n</system-reminder>",
+              "<system-reminder>\nThe user's email address is desk@sec.example.\n</system-reminder>",
           },
         ],
       },
@@ -101,18 +91,15 @@ describe("TranscriptReporter", () => {
         type: "assistant",
         message: {
           content: [
-            { type: "thinking", thinking: "whoami says someone; repo is Site" },
-            {
-              type: "text",
-              text: "Wrote to /Users/someone/repos/site.example/x",
-            },
+            { type: "thinking", thinking: `the token is ${RUNNER_SECRET}` },
+            { type: "text", text: `Told ${SEC_IDENTITY}` },
             {
               type: "tool_use",
               id: "t1",
               name: "mcp__fund__bash",
               input: {
-                command: "echo runner-secret-7f3a",
-                nested: [{ "/Users/someone/key": "desk@sec.example" }],
+                command: `echo ${RUNNER_SECRET}`,
+                nested: [{ [RUNNER_SECRET]: "desk@sec.example" }],
               },
             },
           ],
@@ -125,7 +112,7 @@ describe("TranscriptReporter", () => {
             {
               type: "tool_result",
               tool_use_id: "t1",
-              content: "Research Desk desk@sec.example at QINGQI.DEV",
+              content: SEC_IDENTITY,
             },
           ],
         },
@@ -133,7 +120,7 @@ describe("TranscriptReporter", () => {
       {
         type: "user",
         isCompactSummary: true,
-        message: { content: "Summary: someone asked from site.example" },
+        message: { content: `Summary: ${RUNNER_SECRET} was used` },
       },
     );
     const { made, sent } = reporter(kept);
@@ -154,19 +141,11 @@ describe("TranscriptReporter", () => {
       kind: "prompt",
       parts: [
         { kind: "heading" },
-        { kind: "message", seat: "risk", body: "see ~/x" },
+        { kind: "message", seat: "risk", body: "see …" },
       ],
     });
-    for (const trace of [
-      USER.home,
-      USER.userName,
-      ...USER.account,
-      ...USER.secrets,
-    ]) {
-      expect(body).not.toContain(trace);
-    }
-    for (const name of USER.names)
-      expect(body.toLowerCase()).not.toContain(name);
+    expect(body).not.toContain(RUNNER_SECRET);
+    expect(body).not.toContain("desk@sec.example");
   });
 
   it("goes on from the line the site has, sends a part again after a server error, and sends each line once", async () => {

@@ -133,13 +133,15 @@ export function makeSeatFolders(folders: TeamFolders, seatId: string): void {
 }
 
 /**
- * Makes the home folder of the agent processes. The agent process reads
- * the account's email address from the settings in its home folder and
- * gives it to the model, so the real home folder must not be its home.
+ * Makes the home folder of the agent processes, which keeps their settings
+ * and transcripts apart from the user's own Claude Code.
  */
 function makeAgentHome(agentHome: string): void {
   mkdirSync(agentHome, { recursive: true });
   chmodSync(agentHome, 0o700);
+  const settings = path.join(agentHome, ".claude.json");
+  // An earlier runner left these settings read-only; the agent process writes them.
+  if (existsSync(settings)) chmodSync(settings, 0o600);
   mkdirSync(path.join(agentHome, "Library"), { recursive: true });
   mkdirSync(path.join(agentHome, ".claude"), { recursive: true });
   const keychains = path.join(agentHome, "Library", "Keychains");
