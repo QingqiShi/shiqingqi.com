@@ -22,7 +22,7 @@
     "@vercel/analytics": "catalog:",
     "@vercel/speed-insights": "catalog:",
     "esm-env": "catalog:",
-    "posthog-js": "^1.456.7"
+    "posthog-js": "^1.457.10"
   },
   "devDependencies": {
     "@tuja/tsconfig": "workspace:*",
