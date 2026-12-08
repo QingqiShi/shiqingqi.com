@@ -132,8 +132,8 @@ export function HeadingShowcase() {
       <Showcase label={t({ en: "Wrapping", zh: "换行" })} leadsWithText>
         <ShowcaseHelper>
           {t({
-            en: 'A heading balances by default: the lines are evened, so a two-line title doesn\'t leave one word stranded. The browser\'s line cap is no constraint at heading length. Pass wrap="pretty" or wrap="nowrap" only where a heading must break differently.',
-            zh: '标题默认使用 balance：各行长度均衡，使两行的标题不会在第二行只剩一个词。在标题长度下浏览器的行数上限不构成限制。只有在标题必须以其他方式换行时，才传入 wrap="pretty" 或 wrap="nowrap"。',
+            en: 'A heading balances by default: the lines are evened, so a two-line title doesn\'t leave one word stranded. The browser\'s line cap is no constraint at heading length. Pass wrap="pretty" or wrap="nowrap" only where a heading must break differently; in Safari, pretty can add a line in a narrow column.',
+            zh: '标题默认使用 balance：各行长度均衡，使两行的标题不会在第二行只剩一个词。在标题长度下浏览器的行数上限不构成限制。只有在标题必须以其他方式换行时，才传入 wrap="pretty" 或 wrap="nowrap"；在 Safari 中，pretty 可能让窄栏中的标题多出一行。',
           })}
         </ShowcaseHelper>
         <div css={stack.item}>

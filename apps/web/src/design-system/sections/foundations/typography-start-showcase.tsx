@@ -42,6 +42,12 @@ export function TypographyStartShowcase() {
           })}
         </GuideNote>
         <GuideNote>
+          {t({
+            en: "Text fills each line, since text-wrap: pretty leaves lines short in Safari.",
+            zh: "文字每行排满，因为 text-wrap: pretty 在 Safari 中会让行变短。",
+          })}
+        </GuideNote>
+        <GuideNote>
           {t({ en: "Every prop is on the pages for ", zh: "全部 prop 见" })}
           <DocLink path="/design-system/components/text" />
           {t({ en: " and ", zh: "与" })}

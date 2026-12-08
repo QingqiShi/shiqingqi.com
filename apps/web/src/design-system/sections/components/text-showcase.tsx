@@ -229,8 +229,8 @@ export function TextShowcase() {
       <Showcase label={t({ en: "Wrapping", zh: "换行" })} leadsWithText>
         <ShowcaseHelper>
           {t({
-            en: 'A paragraph wraps "pretty" by default, so no word is left alone on its last line. "balance" evens every line, for short copy that stands alone, and "nowrap" keeps one line.',
-            zh: '段落默认以 "pretty" 换行，末行不会只剩一个词。"balance" 让每行长度均衡，适合简短的独立文案；"nowrap" 保持单行。',
+            en: 'By default each line fills the column before it breaks, in every browser and in every language. "balance" evens every line, for short copy that stands alone, and "nowrap" keeps one line.',
+            zh: '默认每行排满栏宽才换行，在任何浏览器、任何语言中都一样。"balance" 让每行长度均衡，适合简短的独立文案；"nowrap" 保持单行。',
           })}
         </ShowcaseHelper>
         <div css={stack.item}>
