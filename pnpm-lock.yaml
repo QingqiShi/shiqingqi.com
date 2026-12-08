@@ -1282,8 +1282,8 @@ importers:
         specifier: ^0.35.6
         version: 0.35.6(@types/node@26.6.11)
       twgl.js:
-        specifier: ^7.0.4
-        version: 7.0.4
+        specifier: ^7.0.5
+        version: 7.0.5
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -8688,8 +8688,8 @@ packages:
     resolution: {integrity: sha512-2EZ8StW6tqaj71HGF60oUOmJrPQHidmZ5dcwv2VORofya9JthVrfZhxbzRMx/QxjPwYi754i2h5RFsZSDzpnaQ==}
     hasBin: true
 
-  twgl.js@7.0.4:
-    resolution: {integrity: sha512-GsfSP20QzIBPOovu2lEw5OhXeklIdUg4PJUL72x1nRw11YCt66eYKkUGUDRKIgHa8zUjL4xk3FDWI+jySh7TkA==}
+  twgl.js@7.0.5:
+    resolution: {integrity: sha512-M3y6oxcVOSvUmOg5lkiLwY90lvoB4++sdi2SFryfrGxG1qCcQINFRImE9xVg+Vc3JwSn8ZxlLcBpcyxDy9VvSQ==}
 
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
@@ -16531,7 +16531,7 @@ snapshots:
       '@turbo/windows-64': 2.11.13
       '@turbo/windows-arm64': 2.11.13
 
-  twgl.js@7.0.4: {}
+  twgl.js@7.0.5: {}
 
   type-check@0.4.0:
     dependencies:
