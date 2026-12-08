@@ -1,11 +1,4 @@
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  renameSync,
-  rmSync,
-  symlinkSync,
-} from "node:fs";
+import { chmodSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import {
@@ -142,10 +135,9 @@ function makeAgentHome(agentHome: string): void {
   chmodSync(agentHome, 0o700);
   mkdirSync(path.join(agentHome, "Library"), { recursive: true });
   mkdirSync(path.join(agentHome, ".claude"), { recursive: true });
-  const keychains = path.join(agentHome, "Library", "Keychains");
-  // The login of the subscription is in the keychain, which macOS finds
-  // through the home folder. This link lets the agent process find it.
-  if (!existsSync(keychains)) {
-    symlinkSync(path.join(homedir(), "Library", "Keychains"), keychains);
-  }
+  // An earlier version linked the user's keychains here, so that the agent
+  // process found the subscription's login. The seats sign in only with the
+  // token now, and the link would let a login give the model the account's
+  // email address.
+  rmSync(path.join(agentHome, "Library", "Keychains"), { force: true });
 }

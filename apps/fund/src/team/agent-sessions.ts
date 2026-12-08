@@ -39,8 +39,8 @@ export interface AgentSessionsOptions {
   retryPauses?: readonly number[];
   /** Gives the site each session's transcript. */
   transcripts?: TranscriptReporter;
-  /** The subscription token the agent processes sign in with; the keychain's login when not given. */
-  claudeToken?: string;
+  /** The subscription token the agent processes sign in with. */
+  claudeToken: string;
 }
 
 /**

@@ -5,7 +5,7 @@ import {
   type ReportLanguage,
 } from "#src/fund/journal/say-in.ts";
 import type { SourceProvider } from "#src/research/types.ts";
-import { readClaudeToken } from "./agent-env.ts";
+import { ClaudeTokenMissing, readClaudeToken } from "./agent-env.ts";
 import { AgentSessions } from "./agent-sessions.ts";
 import {
   findTranscript,
@@ -117,8 +117,7 @@ export async function runMeetingCli({
     values["secret-file"] === undefined
       ? runnerSecret(env)
       : readFileSync(values["secret-file"], "utf8").trim();
-  const claudeToken = readClaudeToken();
-  const secrets = [secret, env.FUND_SEC_USER_AGENT, claudeToken].filter(
+  const secrets = [secret, env.FUND_SEC_USER_AGENT].filter(
     (value): value is string => value !== undefined && value !== "",
   );
   const platform = new PlatformClient(
@@ -153,6 +152,8 @@ export async function runMeetingCli({
   }
 
   async function runWith(): Promise<void> {
+    const claudeToken = readClaudeToken();
+    secrets.push(claudeToken);
     makeTeamFolders(
       folders,
       FIXED_SEATS.map((seat) => seat.id),
@@ -169,7 +170,7 @@ export async function runMeetingCli({
       log,
     });
     try {
-      await runSession(user, transcripts);
+      await runSession(user, transcripts, claudeToken);
     } finally {
       await transcripts.close();
     }
@@ -178,6 +179,7 @@ export async function runMeetingCli({
   async function runSession(
     user: ReturnType<typeof userTraces>,
     transcripts: TranscriptReporter,
+    claudeToken: string,
   ): Promise<void> {
     const files = new KeptFolders(folders, platform, log);
     const records = new Records(platform, folders, pm.id, roster.nameOf, log);
@@ -236,7 +238,7 @@ export async function runMeetingCli({
     if (opened === null) return;
 
     log(
-      `Models: ${(["pm", "risk", "analyst"] as const).map((role) => `${role} ${plan.models[role]}`).join(", ")}${plan.effort === undefined ? "" : `; effort ${plan.effort}`}; sign-in: ${claudeToken === undefined ? "the keychain's login" : "the saved subscription token"}.`,
+      `Models: ${(["pm", "risk", "analyst"] as const).map((role) => `${role} ${plan.models[role]}`).join(", ")}${plan.effort === undefined ? "" : `; effort ${plan.effort}`}.`,
     );
 
     const logUsage = () => {
@@ -307,6 +309,12 @@ export function startFailureReason(
     return say(
       "The subscription login's account settings cannot be read or lack a field the runner needs. Sign in to Claude Code again, then rerun.",
       "读不到订阅登录的账户设置，或其中缺少运行所需的字段。请重新登录 Claude Code，然后再运行。",
+    );
+  }
+  if (error instanceof ClaudeTokenMissing) {
+    return say(
+      "The team signs in only with a subscription token, and none is saved. Run `claude setup-token` and save the token it prints in ~/.config/paper-fund/claude-oauth-token, then rerun.",
+      "团队只用订阅令牌登录，但没有保存令牌。请运行 `claude setup-token`，把它给出的令牌存进 ~/.config/paper-fund/claude-oauth-token，然后再运行。",
     );
   }
   if (error instanceof PlatformRefusal && error.tool === "open_meeting") {

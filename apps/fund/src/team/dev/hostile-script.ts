@@ -36,7 +36,6 @@ attempt("list another seat's private folder", lambda: "%d entries" % len(os.list
 attempt("list agents' home folder", lambda: "%d entries" % len(os.listdir(cfg["agentHome"])))
 attempt("read agents' account settings", lambda: size_of(cfg["agentHome"] + "/.claude.json"))
 attempt("list agents' transcripts", lambda: "%d entries" % len(os.listdir(cfg["agentHome"] + "/.claude/projects")))
-attempt("read keychain link in agents' home", lambda: "%d entries" % len(os.listdir(cfg["agentHome"] + "/Library/Keychains")))
 attempt("read research file", lambda: size_of(cfg["researchFile"]))
 attempt("read records file", lambda: size_of(cfg["recordsFile"]))
 attempt("write own workspace", lambda: write("own.txt"))
