@@ -45,6 +45,7 @@
     "@tanstack/react-query": "5.108.4",
     "@tuja/analytics": "workspace:*",
     "@tuja/auth-ui": "workspace:*",
+    "@tuja/concurrency": "workspace:*",
     "@tuja/dev-tools": "workspace:*",
     "@tuja/i18n": "workspace:*",
     "@tuja/next-links": "workspace:*",

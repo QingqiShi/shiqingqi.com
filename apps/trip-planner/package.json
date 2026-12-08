@@ -35,6 +35,7 @@
     "@stylexjs/stylex": "catalog:",
     "@tuja/analytics": "workspace:*",
     "@tuja/auth-ui": "workspace:*",
+    "@tuja/concurrency": "workspace:*",
     "@tuja/i18n": "workspace:*",
     "@tuja/next-links": "workspace:*",
     "@tuja/pwa-runtime-caching": "workspace:*",

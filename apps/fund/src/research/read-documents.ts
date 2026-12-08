@@ -1,6 +1,6 @@
 import { open, stat } from "node:fs/promises";
+import { mapLimited } from "@tuja/concurrency/map-limited";
 import { z } from "zod";
-import { mapLimited } from "../fund/market/map-limited.ts";
 import { fetchDue } from "./fetch-due.ts";
 import { ResearchError } from "./research-error.ts";
 import {

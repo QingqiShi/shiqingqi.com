@@ -1,3 +1,4 @@
+import { mapLimited } from "@tuja/concurrency/map-limited";
 import { and, eq, inArray, max } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { dailyBars, instruments, marketCoverage } from "../fund-schema.ts";
@@ -12,7 +13,6 @@ import {
   type ReplacesToday,
 } from "./fetch-prices.ts";
 import { lastEndedSession } from "./last-ended-session.ts";
-import { mapLimited } from "./map-limited.ts";
 import type { MarketProvider } from "./types.ts";
 
 const CONCURRENCY = 4;

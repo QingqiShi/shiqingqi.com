@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { mapLimited } from "@tuja/concurrency/map-limited";
 import type { InstitutionHints } from "../ai/guess-institution-domain.ts";
 import { accountRepository } from "../db/repositories/account-repository.ts";
 import { householdRepository } from "../db/repositories/household-repository.ts";
@@ -13,7 +14,6 @@ import {
   type InstitutionDomainFields,
 } from "../domain/accounts/institution-fields-after.ts";
 import { institutionNameKey } from "../domain/accounts/institution-name-key.ts";
-import { forEachLimited } from "../domain/for-each-limited.ts";
 import type { AccountRow } from "../sync/row-schemas.ts";
 import { runServerWrite } from "../sync/run-server-write.ts";
 import {
@@ -268,7 +268,7 @@ export async function refreshInstitutionIcons(
       [...toGuess].filter(([id]) => !answers.has(id) && !waiting.has(id)),
       ([, guess]) => guess.accounts,
     );
-    await forEachLimited(due, CONCURRENCY, async ([id, { key, name }]) => {
+    await mapLimited(due, CONCURRENCY, async ([id, { key, name }]) => {
       if (!hasTimeForCall()) return;
       const now = dependencies.now();
       const hints = {
@@ -307,7 +307,7 @@ export async function refreshInstitutionIcons(
       dependencies.now(),
     ),
   );
-  await forEachLimited(
+  await mapLimited(
     byCountDescending(dueIcons, (domain) => accountsOfDomain.get(domain) ?? 0),
     CONCURRENCY,
     async (domain) => {
