@@ -12,6 +12,7 @@ import { useState } from "react";
 import { ExternalLinkIndicator } from "#src/reader/external-link-indicator.tsx";
 import { ExternalRowLink } from "#src/reader/external-row-link.tsx";
 import { useItemChangeButton } from "#src/reader/quick-edit/use-item-change-button.tsx";
+import { RowNote } from "#src/reader/row-note.tsx";
 import { TripText } from "#src/reader/trip-text.tsx";
 import type { TravelMode } from "#src/trips/types.ts";
 import type { NavLeg } from "#src/trips/types.ts";
@@ -34,6 +35,10 @@ export function NavLegRow({ leg }: { leg: NavLeg & { id: string } }) {
   const changeButton = useItemChangeButton(leg.id, leg.label);
   const mapLabel = t({ en: "Map", zh: "地图" });
   const mapTitle = t({ en: "Route map", zh: "路线地图" });
+  const waypoints =
+    leg.waypoints && leg.waypoints.length > 0
+      ? leg.waypoints.join(" · ")
+      : undefined;
 
   return (
     <ListRow
@@ -46,12 +51,6 @@ export function NavLegRow({ leg }: { leg: NavLeg & { id: string } }) {
       linkComponent={ExternalRowLink}
       leading={travelModeIcon[leg.mode ?? "driving"]}
       leadingShape="circle"
-      detail={leg.note ? <TripText>{leg.note}</TripText> : undefined}
-      extra={
-        leg.waypoints && leg.waypoints.length > 0 ? (
-          <TripText>{leg.waypoints.join(" · ")}</TripText>
-        ) : undefined
-      }
       trailing={<ExternalLinkIndicator />}
       caret={false}
       wrap
@@ -76,12 +75,18 @@ export function NavLegRow({ leg }: { leg: NavLeg & { id: string } }) {
         )
       }
       below={
-        mapOpen ? (
-          <RouteMap
-            stops={legStops(leg)}
-            mode={leg.mode}
-            title={`${leg.label} · ${mapTitle}`}
-          />
+        waypoints || leg.note || mapOpen ? (
+          <>
+            {leg.note ? <RowNote>{leg.note}</RowNote> : null}
+            {waypoints ? <RowNote>{waypoints}</RowNote> : null}
+            {mapOpen ? (
+              <RouteMap
+                stops={legStops(leg)}
+                mode={leg.mode}
+                title={`${leg.label} · ${mapTitle}`}
+              />
+            ) : null}
+          </>
         ) : undefined
       }
     >

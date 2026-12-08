@@ -13,6 +13,7 @@ import { ExternalLinkIndicator } from "./external-link-indicator.tsx";
 import { ExternalRowLink } from "./external-row-link.tsx";
 import { googleMapsUrl } from "./maps/google-maps-url.ts";
 import { useItemChangeButton } from "./quick-edit/use-item-change-button.tsx";
+import { RowNote } from "./row-note.tsx";
 import { TripText } from "./trip-text.tsx";
 
 const TIER_ORDER: PlaceTier[] = ["primary", "backup", "fallback"];
@@ -33,7 +34,6 @@ function PlaceRow({
       linkComponent={ExternalRowLink}
       leading={<MapPinIcon weight="bold" />}
       leadingShape="circle"
-      detail={place.note ? <TripText>{place.note}</TripText> : undefined}
       extra={
         place.when ? (
           <Badge size="sm" intent="neutral">
@@ -44,6 +44,7 @@ function PlaceRow({
       trailing={<ExternalLinkIndicator />}
       caret={false}
       wrap
+      below={place.note ? <RowNote>{place.note}</RowNote> : undefined}
       actions={
         directions ? (
           <>

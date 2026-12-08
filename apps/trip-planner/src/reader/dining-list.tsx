@@ -20,6 +20,7 @@ import { ExternalRowLink } from "./external-row-link.tsx";
 import { googleMapsDirectionsUrl } from "./maps/google-maps-directions-url.ts";
 import { googleMapsUrl } from "./maps/google-maps-url.ts";
 import { useItemChangeButton } from "./quick-edit/use-item-change-button.tsx";
+import { RowNote } from "./row-note.tsx";
 import { TripText } from "./trip-text.tsx";
 
 function BookingCallout({
@@ -107,11 +108,6 @@ function RestaurantRow({ restaurant }: { restaurant: DayRestaurant }) {
         </>
       }
       actions={changeButton}
-      detail={
-        restaurant.description ? (
-          <TripText>{restaurant.description}</TripText>
-        ) : undefined
-      }
       extra={
         <MetaLine
           facts={[
@@ -129,8 +125,11 @@ function RestaurantRow({ restaurant }: { restaurant: DayRestaurant }) {
         />
       }
       below={
-        restaurant.booking || links ? (
+        restaurant.description || restaurant.booking || links ? (
           <>
+            {restaurant.description ? (
+              <RowNote>{restaurant.description}</RowNote>
+            ) : null}
             {restaurant.booking ? (
               <BookingCallout
                 booking={restaurant.booking}
