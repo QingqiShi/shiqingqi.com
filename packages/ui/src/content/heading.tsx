@@ -37,8 +37,11 @@ interface HeadingProps {
   /**
    * How lines break, via CSS `text-wrap`. Defaults to `"balance"`, from the
    * type role, which evens the lines so a two-line title doesn't strand a word.
+   * `"pretty"` only keeps a lone word off the last line, but Safari balances
+   * the whole heading for it and can add a line in a narrow column, above all
+   * in Chinese.
    *
-   * @zh 换行方式，基于 CSS `text-wrap`。默认为 `"balance"`，来自字体角色，它让各行长度均衡，使两行标题不会孤零零地留下一个词。
+   * @zh 换行方式，基于 CSS `text-wrap`。默认为 `"balance"`，来自字体角色，它让各行长度均衡，使两行标题不会孤零零地留下一个词。`"pretty"` 只避免末行只剩一个孤词，但 Safari 会为此平衡整个标题，在窄栏中可能多出一行，中文尤甚。
    */
   wrap?: "balance" | "pretty" | "nowrap";
   /**

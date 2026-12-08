@@ -10,12 +10,16 @@ import { font, latinType } from "../tokens.stylex.ts";
  * text. It sets no font size, so the visitor's browser font size reaches every
  * `rem` token. On a Chinese page it sets the `latinType` tokens back to plain
  * values. `root.body` sets the text that everything inherits: colour,
- * typeface, a reading leading and tracking, `text-wrap: pretty`, which keeps a
- * lone word off the last line of a paragraph, and `overflow-wrap: break-word`,
+ * typeface, a reading leading and tracking, and `overflow-wrap: break-word`,
  * which breaks a word too long for its line, such as a URL, instead of letting
  * it overflow. `break-word` does not change the min-content size, so a flex or
  * grid item still keeps its longest word as its minimum; that item needs
  * `overflow-wrap: anywhere` or a zero minimum size.
+ *
+ * Text keeps the browser's `text-wrap: wrap`, which fills each line. Safari's
+ * `pretty` balances a whole paragraph and gives up line length for it: in a
+ * narrow column it adds lines, and in Chinese every line falls well short of
+ * the column at any width.
  */
 export const root = stylex.create({
   html: {
@@ -33,7 +37,6 @@ export const root = stylex.create({
     fontFamily: font.family,
     lineHeight: font.lineHeightBody,
     letterSpacing: latinType.trackingBody,
-    textWrap: "pretty",
     overflowWrap: "break-word",
   },
 });

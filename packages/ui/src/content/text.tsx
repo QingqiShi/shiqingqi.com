@@ -61,12 +61,15 @@ interface TextProps {
    */
   align?: "start" | "center" | "end";
   /**
-   * How lines break. `"pretty"` avoids stranding one word on the last
-   * line — the choice for body copy, and the default of a paragraph.
-   * `"balance"` evens every line, which suits short standalone copy, though
-   * the browser caps how many lines it balances. `"nowrap"` keeps the run on one line.
+   * How lines break. By default each line fills the width before the text
+   * breaks. `"balance"` evens every line, which suits short standalone copy,
+   * though the browser caps how many lines it balances. `"pretty"` keeps a
+   * lone word off the last line, but Safari balances the whole paragraph for
+   * it, so lines fall short of the column, and a narrow column takes more
+   * lines; keep it for Latin text in a wide column. `"nowrap"` keeps the run
+   * on one line.
    *
-   * @zh 控制换行方式。`"pretty"` 避免末行只剩一个孤词，是正文的首选，也是段落的默认值；`"balance"` 让每行长度均衡，适合简短独立文案，但浏览器只对有限的行数生效；`"nowrap"` 让文本保持单行。
+   * @zh 控制换行方式。默认每行排满宽度后才换行。`"balance"` 让每行长度均衡，适合简短独立文案，但浏览器只对有限的行数生效。`"pretty"` 避免末行只剩一个孤词，但 Safari 会为此平衡整段，行比栏宽短，窄栏还会多出几行，因此只用于宽栏中的拉丁文字。`"nowrap"` 让文本保持单行。
    */
   wrap?: "balance" | "pretty" | "nowrap";
   /**
@@ -133,8 +136,7 @@ interface TextProps {
  * Body-copy typography primitive. Picks the semantic element via `as` and the
  * type role via `look`, so a `<span>` can still read at body size. A paragraph
  * — `as="p"` at `body` or `bodySmall` — caps its line length at
- * `measure.prose` and wraps `"pretty"`; `measure="none"` lets it run the
- * full width.
+ * `measure.prose`; `measure="none"` lets it run the full width.
  */
 export function Text({
   as = "p",
@@ -158,7 +160,6 @@ export function Text({
     typeRole[look],
     styles.base,
     isProse && measure === "prose" ? measureStyles[align ?? "start"] : null,
-    isProse ? wrapStyles.pretty : null,
     textTone[tone],
     weight ? weightStyles[weight] : null,
     transform ? transformStyles[transform] : null,

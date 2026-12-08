@@ -423,10 +423,8 @@ const styles = stylex.create({
   singleLine: {
     textOverflow: "ellipsis",
   },
-  // As `fieldStyles.multiline`: a field fills each line.
   multiline: {
     resize: "none",
-    textWrap: "wrap",
     maxBlockSize: MAX_BLOCK_SIZE,
     overflowY: "auto",
   },

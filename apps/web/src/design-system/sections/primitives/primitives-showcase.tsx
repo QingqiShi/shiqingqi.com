@@ -38,10 +38,10 @@ function RootSection() {
     },
     {
       token: "root.body",
-      meta: "color · font-family · line-height · letter-spacing · text-wrap · overflow-wrap",
+      meta: "color · font-family · line-height · letter-spacing · overflow-wrap",
       description: t({
-        en: "The text every element inherits: the default colour, the typeface, a line height of 1.5, a tracking of 0.02em, text-wrap: pretty, and overflow-wrap: break-word, which breaks a word too long for its line.",
-        zh: "每个元素继承的文字样式：默认颜色、字体、1.5 的行高、0.02em 的字距、text-wrap: pretty，以及 overflow-wrap: break-word，它会断开一行放不下的长词。",
+        en: "The text every element inherits: the default colour, the typeface, a line height of 1.5, a tracking of 0.02em, and overflow-wrap: break-word, which breaks a word too long for its line. Text keeps the browser's text-wrap: wrap, so each line fills its column.",
+        zh: "每个元素继承的文字样式：默认颜色、字体、1.5 的行高、0.02em 的字距，以及 overflow-wrap: break-word，它会断开一行放不下的长词。文字保留浏览器的 text-wrap: wrap，每行排满所在的栏。",
       }),
     },
   ];
