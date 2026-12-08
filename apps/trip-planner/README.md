@@ -66,18 +66,22 @@ Maps JavaScript API, the map falls back to the
 [Maps Embed API](https://developers.google.com/maps/documentation/embed), which
 has no usage charge and is light in both themes.
 
-To enable the maps locally, set `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY` in `.env.local`
-(see `.env.example`):
+The maps run only in the production deployment on Vercel, where
+`NEXT_PUBLIC_VERCEL_ENV` is `production`. A local server, a local build, an e2e
+run and a preview deployment open in fresh browsers that would search every
+place again, so they never call Google, even with the key set: keep the key out
+of `.env.local`. To set up the key:
 
 1. Google Cloud console → enable **Maps Embed API**, **Maps JavaScript API**,
    **Places API (New)** and **Routes API**.
-2. Create an API key, then restrict it to your domain(s) (HTTP referrers) **and**
-   to those four APIs — the key is public (it ships in the page), so the
-   referrer restriction is what protects it.
-3. Add the same key as an env var in the Vercel project for production.
+2. Create an API key, then restrict it to the production domain (HTTP
+   referrers) **and** to those four APIs — the key is public (it ships in the
+   page), so the referrer restriction is what protects it.
+3. Add the key as `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY` in the Vercel project
+   for production.
 
-Without a key the maps are hidden and navigation falls back to Google Maps
-deep-links — no embedded preview, everything else works.
+Without the maps, navigation falls back to Google Maps deep-links — no embedded
+preview, everything else works.
 
 ## Deploy (Vercel)
 
