@@ -149,3 +149,53 @@ it("leaves out only the refused turn, and keeps what the person did during it", 
     },
   ]);
 });
+
+it("stores that the map found a place, never the address that Google gave for it", () => {
+  const result: ModelMessage = {
+    role: "tool",
+    content: [
+      {
+        type: "tool-result",
+        toolCallId: "call-1",
+        toolName: "change_trip",
+        output: {
+          type: "json",
+          value: {
+            saved: true,
+            places: [
+              {
+                name: "Belém Tower",
+                query: "Belém Tower",
+                foundAt: "Av. Brasília, 1400-038 Lisboa",
+              },
+              { name: "Nowhere", query: "Nowhere", notFound: true },
+            ],
+          },
+        },
+      },
+    ],
+  };
+
+  expect(JSON.stringify(segmentMessages.modelEntry(result).message)).toBe(
+    JSON.stringify({
+      role: "tool",
+      content: [
+        {
+          type: "tool-result",
+          toolCallId: "call-1",
+          toolName: "change_trip",
+          output: {
+            type: "json",
+            value: {
+              saved: true,
+              places: [
+                { name: "Belém Tower", query: "Belém Tower", found: true },
+                { name: "Nowhere", query: "Nowhere", notFound: true },
+              ],
+            },
+          },
+        },
+      ],
+    }),
+  );
+});

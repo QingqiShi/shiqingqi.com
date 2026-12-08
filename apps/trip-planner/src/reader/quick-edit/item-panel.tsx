@@ -12,6 +12,7 @@ import { Button } from "@tuja/ui/components/button";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { SegmentedControl } from "@tuja/ui/components/segmented-control";
+import { Select } from "@tuja/ui/components/select";
 import { Text } from "@tuja/ui/components/text";
 import { TextField } from "@tuja/ui/components/text-field";
 import { row, stack } from "@tuja/ui/primitives/stack.stylex";
@@ -26,12 +27,17 @@ import {
   removeItemOps,
   stayNightsOps,
 } from "#src/trips/ops/stay-nights-ops.ts";
+import {
+  PLACE_CATEGORIES,
+  type PlaceCategory,
+} from "#src/trips/place-categories.ts";
 import type { Lodging, Restaurant } from "#src/trips/types.ts";
 import { dayDateLabel } from "../date-label.ts";
 import { TripText } from "../trip-text.tsx";
 import type { QuickEdit } from "./quick-edit-context.ts";
 
 type Leg = Extract<Item, { type: "nav" }>;
+type Place = Extract<Item, { type: "place" }>;
 type Dining = Extract<Item, { type: "dining" }>;
 type Stay = Extract<Item, { type: "lodging" }>;
 type DiningStatus = NonNullable<Restaurant["status"]> | "none";
@@ -136,6 +142,49 @@ function StayStatusControl({
         { value: "pending", label: t({ en: "To confirm", zh: "待定" }) },
       ]}
       fieldOf={(next) => next}
+    />
+  );
+}
+
+/** What a place is, which sets its pin on the map. A choice saves at once and closes the sheet. */
+function PlaceCategoryControl({
+  quickEdit,
+  item,
+}: {
+  quickEdit: QuickEdit;
+  item: Place;
+}) {
+  const namedMessage = useNamedMessage();
+  const labels: Record<PlaceCategory, string> = {
+    food: t({ en: "Food", zh: "美食" }),
+    shopping: t({ en: "Shopping", zh: "购物" }),
+    mosque: t({ en: "Mosque", zh: "清真寺" }),
+    church: t({ en: "Church", zh: "教堂" }),
+    temple: t({ en: "Temple or shrine", zh: "寺庙" }),
+    museum: t({ en: "Museum", zh: "博物馆" }),
+    nature: t({ en: "Nature", zh: "自然" }),
+    sight: t({ en: "Sight", zh: "景点" }),
+    other: t({ en: "Other", zh: "其他" }),
+  };
+  return (
+    <Select
+      label={t({ en: "Kind of place", zh: "地点类型" })}
+      value={item.category ?? "other"}
+      options={PLACE_CATEGORIES.map((category) => ({
+        value: category,
+        label: labels[category],
+      }))}
+      onChange={(event) => {
+        const next = PLACE_CATEGORIES.find(
+          (category) => category === event.target.value,
+        );
+        if (!next) return;
+        const isChanged = quickEdit.change(
+          [{ op: "setItem", id: item.id, fields: { category: next } }],
+          namedMessage(item.name, labels[next]),
+        );
+        if (isChanged) quickEdit.close();
+      }}
     />
   );
 }
@@ -315,7 +364,7 @@ function LegStopsControl({
   );
 }
 
-/** The quick changes of an item: its status, the nights of a stay, the stops of a leg, and Remove. */
+/** The quick changes of an item: its status, the kind of a place, the nights of a stay, the stops of a leg, and Remove. */
 export function ItemPanel({
   quickEdit,
   found,
@@ -332,6 +381,9 @@ export function ItemPanel({
     <div css={stack.group}>
       {item.type === "dining" ? (
         <DiningStatusControl quickEdit={quickEdit} item={item} />
+      ) : null}
+      {item.type === "place" ? (
+        <PlaceCategoryControl quickEdit={quickEdit} item={item} />
       ) : null}
       {item.type === "lodging" ? (
         <StayStatusControl quickEdit={quickEdit} item={item} />

@@ -1,30 +1,40 @@
+import type { LatLng } from "#src/places/types.ts";
 import { buildDayFeed } from "#src/reader/day-feed/build-day-feed.ts";
 import { lodgingQuery, tonightBeds } from "#src/reader/tonight-beds.ts";
 import type { PlacedItem } from "#src/trips/ops/op-schema.ts";
+import type { PlaceCategory } from "#src/trips/place-categories.ts";
 import type { MomentTime, Trip } from "#src/trips/types.ts";
-import type { PlaceCategory } from "./place-category.ts";
 
 export type PinKind = PlacedItem["type"];
+
+/** What a pin shows: the category of a place, food for a place to eat, a bed for a lodging. */
+export type PinCategory = PlaceCategory | "hotel";
 
 /** Something of one day of the trip that can stand on a map. */
 export interface PinSource {
   query: string;
   name: string;
   kind: PinKind;
+  category: PinCategory;
   dayIndex: number;
   /** The moment that holds it. A loose place, dining or bed has none. */
   momentId?: string;
   time?: MomentTime;
 }
 
-export interface LatLng {
-  lat: number;
-  lng: number;
-}
-
 export interface MapPin extends PinSource {
   location: LatLng;
-  category: PlaceCategory;
+}
+
+function categoryOf(item: PlacedItem): PinCategory {
+  switch (item.type) {
+    case "place":
+      return item.category ?? "other";
+    case "dining":
+      return "food";
+    case "lodging":
+      return "hotel";
+  }
 }
 
 export function pinSource(
@@ -36,14 +46,15 @@ export function pinSource(
     query: item.type === "lodging" ? lodgingQuery(item) : item.query,
     name: item.name,
     kind: item.type,
+    category: categoryOf(item),
     dayIndex,
     momentId: moment?.id,
     time: moment?.time,
   };
 }
 
-// React Compiler does not keep this pass between the renders that each
-// answer from Google causes, so it is kept here for as long as the trip is.
+// React Compiler does not keep this pass between renders, so it is kept
+// here for as long as the trip is.
 const sourcesOfTrip = new WeakMap<Trip, PinSource[]>();
 
 /** Every place, place to eat and bed of the trip, by day. */

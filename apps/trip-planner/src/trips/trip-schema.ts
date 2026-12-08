@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DAY_PARTS } from "./day-parts";
+import { PLACE_CATEGORIES } from "./place-categories.ts";
 
 export const TRIP_SCHEMA_VERSION = 1;
 
@@ -45,6 +46,8 @@ export const restaurant = z.object({
 export const place = z.object({
   name: text,
   query: text,
+  /** Its pin on a map; "other" when it has none. */
+  category: z.enum(PLACE_CATEGORIES).optional(),
   note: text.optional(),
   tier: z.enum(["primary", "backup", "fallback"]).optional(),
   when: text.optional(),

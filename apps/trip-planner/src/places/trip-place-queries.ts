@@ -1,0 +1,45 @@
+import { lodgingQuery } from "#src/reader/tonight-beds.ts";
+import type { Trip } from "#src/trips/types.ts";
+
+export interface PlaceQuery {
+  /** The name of the first item that has the query, or the stop itself. */
+  name: string;
+  /** True when only the stops of legs have it, which have no query of their own. */
+  isStop: boolean;
+}
+
+/**
+ * The texts that find the things of a trip on a map: every place, place to
+ * eat and lodging, and every stop of a leg, which the route maps pin.
+ */
+export function tripPlaceQueries(trip: Trip): Map<string, PlaceQuery> {
+  const queries = new Map<string, PlaceQuery>();
+  const addItem = (query: string, name: string) => {
+    if (!queries.get(query) || queries.get(query)?.isStop) {
+      queries.set(query, { name, isStop: false });
+    }
+  };
+  const addStop = (stop: string) => {
+    if (!queries.has(stop)) queries.set(stop, { name: stop, isStop: true });
+  };
+  for (const day of trip.days) {
+    for (const moment of day.moments) {
+      for (const item of moment.items) {
+        if (item.type === "place" || item.type === "dining") {
+          addItem(item.query, item.name);
+        } else if (item.type === "nav") {
+          if (item.from !== undefined) addStop(item.from);
+          for (const waypoint of item.waypoints ?? []) addStop(waypoint);
+          addStop(item.to);
+        }
+      }
+    }
+    for (const item of [...day.places, ...day.dining]) {
+      addItem(item.query, item.name);
+    }
+    for (const lodging of day.stay.lodging) {
+      addItem(lodgingQuery(lodging), lodging.name);
+    }
+  }
+  return queries;
+}

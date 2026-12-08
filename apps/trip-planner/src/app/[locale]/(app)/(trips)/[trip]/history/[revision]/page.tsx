@@ -5,9 +5,10 @@ import { notFound } from "next/navigation";
 import { getHistory } from "#src/history/get-history.ts";
 import { requireEditableTrip } from "#src/history/require-editable-trip.ts";
 import { VersionView } from "#src/history/version-view.tsx";
+import { TripLocationsProvider } from "#src/places/trip-locations-provider.tsx";
 import { resolveDay } from "#src/reader/resolve-day.ts";
 import { canEditTrip } from "#src/trips/can-edit-trip.ts";
-import { getTrip } from "#src/trips/get-trips.ts";
+import { getTrip, getTripLocations } from "#src/trips/get-trips.ts";
 
 // The version and the newest version are as the database has them at each request.
 export const dynamic = "force-dynamic";
@@ -45,16 +46,19 @@ export default async function VersionRoute({ params }: VersionRouteProps) {
     revision === null ? null : await getHistory.version(viewed.id, revision);
   const trip = read?.version.trip;
   if (!read || !trip) notFound();
+  const locations = await getTripLocations(viewed.id, trip);
   return (
-    <VersionView
-      tripId={viewed.id}
-      timeZone={viewed.trip.timeZone}
-      version={read.version}
-      trip={trip}
-      newest={read.newest}
-      // force-dynamic page: the time of the request sets "today" on the trip.
-      serverToday={resolveDay(new Date(), trip.days, trip.timeZone)}
-      locale={validateLocale(locale)}
-    />
+    <TripLocationsProvider locations={locations}>
+      <VersionView
+        tripId={viewed.id}
+        timeZone={viewed.trip.timeZone}
+        version={read.version}
+        trip={trip}
+        newest={read.newest}
+        // force-dynamic page: the time of the request sets "today" on the trip.
+        serverToday={resolveDay(new Date(), trip.days, trip.timeZone)}
+        locale={validateLocale(locale)}
+      />
+    </TripLocationsProvider>
   );
 }

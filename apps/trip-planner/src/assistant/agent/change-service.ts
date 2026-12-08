@@ -4,10 +4,12 @@ import { changes, type Decision } from "#src/assistant/store/changes.ts";
 import { messages } from "#src/assistant/store/messages.ts";
 import type { RefusalReason } from "#src/assistant/types.ts";
 import type { TripsDb } from "#src/db/types.ts";
+import { locateAfterResponse } from "#src/places/locate-trip.ts";
 import { asViewer, type Transaction } from "#src/trips/as-viewer.ts";
 import { withExpect } from "#src/trips/ops/apply-ops.ts";
 import { invertOps } from "#src/trips/ops/invert-ops.ts";
 import { opSchema } from "#src/trips/ops/op-schema.ts";
+import type { Trip } from "#src/trips/types.ts";
 import { retrySaves, writeTrips } from "#src/trips/write-trips.ts";
 import { labelledEvent } from "./plain-line.ts";
 import { segmentMessages, type SegmentEvent } from "./segment-messages.ts";
@@ -30,6 +32,12 @@ export type ChangeOutcome =
 type StepOutcome =
   | Exclude<ChangeOutcome, { status: "conflict" }>
   | { status: "conflict"; reason: RefusalReason };
+
+/** What a step answers, with the trip that it saved, if it saved one. */
+interface Applied {
+  outcome: StepOutcome;
+  saved: { tripId: string; trip: Trip } | null;
+}
 
 class Abort extends Error {
   readonly outcome: StepOutcome;
@@ -71,12 +79,16 @@ async function decideAndApply(
   reason?: RefusalReason,
 ): Promise<StepOutcome> {
   try {
-    return await retrySaves(() =>
-      asViewer(db, userId, async (tx) => {
+    const { outcome, saved } = await retrySaves(() =>
+      asViewer(db, userId, async (tx): Promise<Applied> => {
         const stored = await changes.get(tx, changeId);
-        if (!stored) return { status: "not_allowed" };
+        if (!stored) {
+          return { outcome: { status: "not_allowed" }, saved: null };
+        }
         const decided = await changes.decide(tx, changeId, decision);
-        if (!decided) return { status: "not_allowed" };
+        if (!decided) {
+          return { outcome: { status: "not_allowed" }, saved: null };
+        }
         const ops =
           decision === "accept"
             ? decided.ops
@@ -84,6 +96,7 @@ async function decideAndApply(
               ? decided.inverseOps
               : null;
         let version: string | undefined;
+        let saved: Applied["saved"] = null;
         if (ops !== null) {
           if (!decided.tripId) throw new Abort({ status: "not_allowed" });
           const sent = z.array(opSchema).parse(ops);
@@ -98,6 +111,7 @@ async function decideAndApply(
             throw new Abort({ status: "not_allowed" });
           }
           version = tripView.version(result.trip);
+          saved = { tripId: decided.tripId, trip: result.trip };
           if (decision === "accept") {
             const inverse = invertOps(result.before, sent);
             const set = await changes.setResult(
@@ -123,9 +137,17 @@ async function decideAndApply(
           ...(reason !== undefined && { reason }),
           text: labelledEvent(event(version), summaryOf(stored.card)),
         });
-        return { status: "done", ...(version !== undefined && { version }) };
+        return {
+          outcome: {
+            status: "done",
+            ...(version !== undefined && { version }),
+          },
+          saved,
+        };
       }),
     );
+    if (saved) locateAfterResponse(db, userId, saved.tripId, saved.trip);
+    return outcome;
   } catch (error) {
     if (error instanceof Abort) return error.outcome;
     throw error;

@@ -1,10 +1,23 @@
 import { ApiError } from "@tuja/auth-ui/api-error";
 import { fetchJson, postJson } from "@tuja/auth-ui/fetch-json";
 import { useRouter } from "next/navigation";
+import type { TripLocations } from "#src/places/types.ts";
 import type { NewTrip } from "./ops/new-trip.ts";
 import type { Op } from "./ops/op-schema.ts";
 import type { Trip } from "./types.ts";
 import type { ChangeResult } from "./write-trips.ts";
+
+type AppliedChange = Extract<ChangeResult, { status: "applied" }>;
+
+/** An answer of `change`. A change that lands comes with where the places of the trip are. */
+export type ChangeAnswer =
+  | Exclude<ChangeResult, AppliedChange>
+  | (AppliedChange & { locations: TripLocations });
+
+export interface ReadTrip {
+  trip: Trip;
+  locations: TripLocations;
+}
 
 /** The answers of `change` that are not a failed request. */
 const ANSWERS = new Set([200, 404, 409, 422]);
@@ -22,13 +35,10 @@ export const tripApi = {
     return tripId;
   },
 
-  /** The newest trip, or null when the user is not a member of it. */
-  async read(tripId: string): Promise<Trip | null> {
+  /** The newest trip with where its places are, or null when the user is not a member of it. */
+  async read(tripId: string): Promise<ReadTrip | null> {
     try {
-      const { trip } = await postJson<{ trip: Trip }>("/api/trips/read", {
-        tripId,
-      });
-      return trip;
+      return await postJson<ReadTrip>("/api/trips/read", { tripId });
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
@@ -36,7 +46,7 @@ export const tripApi = {
   },
 
   /** Applies a batch of ops to the newest trip, all or none. Make the ops with `withExpect`. */
-  async change(tripId: string, ops: readonly Op[]): Promise<ChangeResult> {
+  async change(tripId: string, ops: readonly Op[]): Promise<ChangeAnswer> {
     const response = await fetch("/api/trips/change", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -47,7 +57,7 @@ export const tripApi = {
       const body: unknown = await response.json().catch(() => null);
       throw new ApiError("request_failed", response.status, body);
     }
-    return (await response.json()) as ChangeResult;
+    return (await response.json()) as ChangeAnswer;
   },
 
   /** Deletes a trip that the user owns. False when the user does not own it. */

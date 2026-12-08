@@ -27,7 +27,7 @@ Two nights do for a city of a few large sights; a person who likes to stroll or 
 
 ## Sights in the trip
 
-- A sight with a time is a `place` item in its moment; one with no time goes in the day's `places`. `tier`: `primary` sure, `backup` for rain or tiredness, `fallback` if there is time. `when` says the best time, such as "at opening" or "an hour before sunset".
+- A sight with a time is a `place` item in its moment; one with no time goes in the day's `places`. `tier`: `primary` sure, `backup` for rain or tiredness, `fallback` if there is time. `when` says the best time, such as "at opening" or "an hour before sunset". `category` says what it is, such as `temple`, `museum` or `nature`, for its pin on the map.
 - A booked ticket is a moment with its clock time and `highlight.kind: "reservation"`.
 - Famous sights often need a ticket ahead. Whether this one does, and its opening hours and closing days, are facts to check: leave them out or write that they are to be confirmed.
 - Queues, security, dress rules of religious sites and things that may not be brought are a `tip` (`info` or `warn`).

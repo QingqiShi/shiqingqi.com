@@ -4,6 +4,7 @@ import { signInPath } from "@tuja/server-auth/sign-in-path";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { TripAssistant } from "#src/assistant/ui/trip-assistant.tsx";
+import { TripLocationsProvider } from "#src/places/trip-locations-provider.tsx";
 import { dateRangeLabel } from "#src/reader/date-label.ts";
 import { QuickEditProvider } from "#src/reader/quick-edit/quick-edit-provider.tsx";
 import { TripDetailsButton } from "#src/reader/quick-edit/trip-details-button.tsx";
@@ -13,7 +14,11 @@ import { getTripWeather } from "#src/reader/weather/get-trip-weather.ts";
 import { getSharing } from "#src/share/get-sharing.ts";
 import { ShareTrip } from "#src/share/share-trip.tsx";
 import { canEditTrip } from "#src/trips/can-edit-trip.ts";
-import { getTrip, getViewerId } from "#src/trips/get-trips.ts";
+import {
+  getTrip,
+  getTripLocations,
+  getViewerId,
+} from "#src/trips/get-trips.ts";
 import { isTripId } from "#src/trips/is-trip-id.ts";
 import { digest } from "#src/trips/ops/digest.ts";
 
@@ -67,8 +72,11 @@ export default async function TripRoute({ params }: TripRouteProps) {
 
   // force-dynamic page: request time IS the content, and render is its only per-request phase.
   const serverToday = resolveDay(new Date(), trip.days, trip.timeZone);
-  // Live forecast for the days within Open-Meteo's horizon; cached server-side.
-  const weatherByDay = await getTripWeather(trip);
+  const [weatherByDay, locations] = await Promise.all([
+    // Live forecast for the days within Open-Meteo's horizon; cached server-side.
+    getTripWeather(trip),
+    getTripLocations(viewed.id, trip),
+  ]);
 
   const canEdit = canEditTrip(viewed.role);
   const page = (
@@ -94,18 +102,22 @@ export default async function TripRoute({ params }: TripRouteProps) {
       }
     />
   );
-  return canEdit ? (
-    <TripAssistant tripId={viewed.id} version={digest(trip)}>
-      <QuickEditProvider
-        key={viewed.id}
-        tripId={viewed.id}
-        trip={trip}
-        isOwner={viewed.role === "owner"}
-      >
-        {page}
-      </QuickEditProvider>
-    </TripAssistant>
-  ) : (
-    page
+  return (
+    <TripLocationsProvider key={viewed.id} locations={locations}>
+      {canEdit ? (
+        <TripAssistant tripId={viewed.id} version={digest(trip)}>
+          <QuickEditProvider
+            key={viewed.id}
+            tripId={viewed.id}
+            trip={trip}
+            isOwner={viewed.role === "owner"}
+          >
+            {page}
+          </QuickEditProvider>
+        </TripAssistant>
+      ) : (
+        page
+      )}
+    </TripLocationsProvider>
   );
 }

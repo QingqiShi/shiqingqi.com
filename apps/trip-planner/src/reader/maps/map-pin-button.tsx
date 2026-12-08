@@ -8,7 +8,7 @@ import { buttonReset } from "@tuja/ui/primitives/reset.stylex";
 import { border, controlSize, font, shadow } from "@tuja/ui/tokens.stylex";
 import { TripText } from "#src/reader/trip-text.tsx";
 import { CategoryIcon } from "./category-icon.tsx";
-import type { PlaceCategory } from "./place-category.ts";
+import type { PinCategory } from "./trip-pin-sources.ts";
 
 /**
  * A place on the map as a round chip with its emoji, which a tap selects.
@@ -26,7 +26,7 @@ export function MapPinButton({
   onPress,
 }: {
   name: string;
-  category: PlaceCategory;
+  category: PinCategory;
   isSelected: boolean;
   onPress: () => void;
 }) {

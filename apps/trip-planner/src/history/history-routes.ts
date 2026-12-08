@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { json, signedInRoute } from "#src/auth/signed-in-route.ts";
 import { getTripsDb } from "#src/db/get-trips-db.ts";
+import { locateAfterResponse } from "#src/places/locate-trip.ts";
 import { tripHistory } from "./trip-history.ts";
 
 const STATUS_CODES = {
@@ -29,6 +30,9 @@ const restoreVersion = signedInRoute(
       return json({ status: "refused" }, STATUS_CODES.refused);
     }
     const result = await tripHistory.restore(db, userId, tripId, seen, from);
+    if (result.status === "restored") {
+      locateAfterResponse(db, userId, tripId, read.version.trip);
+    }
     return json(result, STATUS_CODES[result.status]);
   },
 );

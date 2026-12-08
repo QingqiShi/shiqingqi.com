@@ -1,27 +1,16 @@
-import type { PlaceCategory } from "./place-category.ts";
-import type { PlaceStatus } from "./request-place-lookups.ts";
-import type { MapPin, PinKind, PinSource } from "./trip-pin-sources.ts";
+import type { PlaceStatus } from "#src/places/trip-locations-provider.tsx";
+import type { MapPin, PinSource } from "./trip-pin-sources.ts";
 
-const CATEGORY_OF_KIND = {
-  lodging: "hotel",
-  dining: "food",
-} satisfies Partial<Record<PinKind, PlaceCategory>>;
-
-/** The pins of the sources that Google found. */
+/** The pins of the sources that the trip has located. */
 export function locatePins(
   sources: PinSource[],
   statusOf: (query: string) => PlaceStatus,
 ): MapPin[] {
   return sources.flatMap((source) => {
     const status = statusOf(source.query);
-    if (status.kind !== "found") return [];
-    const { lat, lng, category } = status.place;
-    return {
-      ...source,
-      location: { lat, lng },
-      category:
-        source.kind === "place" ? category : CATEGORY_OF_KIND[source.kind],
-    };
+    return status.kind === "found"
+      ? { ...source, location: status.location }
+      : [];
   });
 }
 
@@ -34,14 +23,13 @@ export function uniquePins(pins: MapPin[]): MapPin[] {
   return [...byQuery.values()];
 }
 
-/** The names of the sources that have no pin, because Google does not know them or did not answer. */
+/** The names of the sources that have no pin because Google does not know them. */
 export function missingNames(
   sources: PinSource[],
   statusOf: (query: string) => PlaceStatus,
 ): string[] {
-  const missing = sources.filter(({ query }) => {
-    const { kind } = statusOf(query);
-    return kind === "missing" || kind === "failed";
-  });
+  const missing = sources.filter(
+    ({ query }) => statusOf(query).kind === "missing",
+  );
   return [...new Set(missing.map((source) => source.name))];
 }

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -71,6 +72,37 @@ export const tripMembers = pgTable(
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.tripId, t.userId] })],
+);
+
+/**
+ * Where each place of a trip is on a map, by the text that finds it
+ * (`query`), as the server looked it up once for every reader. Google lets
+ * the place id stay for good and the coordinates for 30 days, so
+ * `trips_expire_place_locations` clears older ones every day. A row with no
+ * place id is a place that Google does not know. Members of the trip read
+ * and write the rows (`drizzle/0012_trip_places.sql`).
+ */
+export const tripPlaces = pgTable(
+  "trip_places",
+  {
+    tripId: uuid("trip_id")
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    query: text("query").notNull(),
+    placeId: text("place_id"),
+    lat: doublePrecision("lat"),
+    lng: doublePrecision("lng"),
+    locatedAt: timestamp("located_at", { withTimezone: true }),
+    searchedAt: timestamp("searched_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tripId, t.query] }),
+    check(
+      "trip_places_location_whole",
+      sql`(${t.lat} is null) = (${t.lng} is null) and (${t.lat} is null) = (${t.locatedAt} is null) and (${t.lat} is null or ${t.placeId} is not null)`,
+    ),
+    index("trip_places_located_at_idx").on(t.locatedAt),
+  ],
 );
 
 /**
@@ -332,6 +364,7 @@ export const schema = {
   tripRevisions,
   tripMembers,
   tripInvites,
+  tripPlaces,
   aiRuns,
   assistantConversations,
   assistantMessages,

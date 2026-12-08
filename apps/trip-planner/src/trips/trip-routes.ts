@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { json, signedInRoute } from "#src/auth/signed-in-route.ts";
 import { getTripsDb } from "#src/db/get-trips-db.ts";
+import { locateTrip } from "#src/places/locate-trip.ts";
 import { newTripSchema } from "./ops/new-trip.ts";
 import { opSchema } from "./ops/op-schema.ts";
 import { readTrips } from "./read-trips.ts";
@@ -38,26 +39,27 @@ const changeTrip = signedInRoute(
         STATUS_CODES.refused,
       );
     }
-    const result = await writeTrips.change(
-      getTripsDb(),
-      userId,
-      tripId,
-      parsed.data,
-    );
-    return json(result, STATUS_CODES[result.status]);
+    const db = getTripsDb();
+    const result = await writeTrips.change(db, userId, tripId, parsed.data);
+    if (result.status !== "applied") {
+      return json(result, STATUS_CODES[result.status]);
+    }
+    const locations = await locateTrip(db, userId, tripId, result.trip);
+    return json({ ...result, locations }, STATUS_CODES.applied);
   },
 );
 
-/** The newest trip, for a member of it. Any other user gets the answer of a trip that does not exist. */
+/** The newest trip, with where its places are, for a member of it. Any other user gets the answer of a trip that does not exist. */
 const readTrip = signedInRoute(
   z.object({ tripId: z.uuid() }),
   async (userId, { tripId }) => {
-    const viewed = (await readTrips(getTripsDb(), userId)).find(
+    const db = getTripsDb();
+    const viewed = (await readTrips(db, userId)).find(
       (each) => each.id === tripId,
     );
-    return viewed
-      ? json({ trip: viewed.trip })
-      : json({ error: "not_found" }, STATUS_CODES.not_found);
+    if (!viewed) return json({ error: "not_found" }, STATUS_CODES.not_found);
+    const locations = await locateTrip(db, userId, tripId, viewed.trip);
+    return json({ trip: viewed.trip, locations });
   },
 );
 

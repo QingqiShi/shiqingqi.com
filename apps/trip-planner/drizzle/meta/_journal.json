@@ -85,6 +85,13 @@
       "when": 1796263606171,
       "tag": "0011_assistant_stop",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796698704777,
+      "tag": "0012_trip_places",
+      "breakpoints": true
     }
   ]
 }
