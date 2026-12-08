@@ -41,6 +41,7 @@ module.exports = async (phase) => {
     transpilePackages: [
       "@tuja/analytics",
       "@tuja/auth-ui",
+      "@tuja/concurrency",
       "@tuja/i18n",
       "@tuja/next-links",
       "@tuja/pwa-runtime-caching",

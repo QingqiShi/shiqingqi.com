@@ -1,3 +1,4 @@
+import { mapLimited } from "@tuja/concurrency/map-limited";
 import { inArray } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { instruments } from "../fund-schema.ts";
@@ -16,7 +17,6 @@ import {
 } from "./ensure-prices.ts";
 import { fetchHistory, type FetchedPrices } from "./fetch-prices.ts";
 import { lastEndedSession } from "./last-ended-session.ts";
-import { mapLimited } from "./map-limited.ts";
 import type { MarketProvider } from "./types.ts";
 import type { UnstoredPrices } from "./unstored-rows.ts";
 

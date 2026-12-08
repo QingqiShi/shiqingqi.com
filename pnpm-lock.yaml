@@ -615,6 +615,9 @@ importers:
       '@tuja/auth-ui':
         specifier: workspace:*
         version: link:../../packages/auth-ui
+      '@tuja/concurrency':
+        specifier: workspace:*
+        version: link:../../packages/concurrency
       '@tuja/dev-tools':
         specifier: workspace:*
         version: link:../../packages/dev-tools
@@ -844,6 +847,9 @@ importers:
       '@tuja/auth-ui':
         specifier: workspace:*
         version: link:../../packages/auth-ui
+      '@tuja/concurrency':
+        specifier: workspace:*
+        version: link:../../packages/concurrency
       '@tuja/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -1031,6 +1037,9 @@ importers:
       '@tuja/auth-ui':
         specifier: workspace:*
         version: link:../../packages/auth-ui
+      '@tuja/concurrency':
+        specifier: workspace:*
+        version: link:../../packages/concurrency
       '@tuja/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -1533,6 +1542,18 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(msw@3.0.8(@types/node@26.6.11)(graphql@16.14.2)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.48.0)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.48.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/codegen-fs:
+    devDependencies:
+      '@tuja/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(msw@3.0.8(@types/node@26.6.11)(graphql@16.14.2)(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.48.0)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.48.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/concurrency:
     devDependencies:
       '@tuja/tsconfig':
         specifier: workspace:*

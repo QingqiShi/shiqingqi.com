@@ -1,10 +1,10 @@
+import { mapLimited } from "@tuja/concurrency/map-limited";
 import type {
   ChoiceResponse,
   Question,
   ResultFor,
   TypeSafeClient,
 } from "@typesafe-ai/sdk";
-import { forEachLimited } from "../domain/for-each-limited.ts";
 import {
   findPastTransactions,
   type SearchTransactions,
@@ -184,7 +184,7 @@ export async function labelBankRows(
     return found;
   };
   const results = new Map<string, LabelResult>();
-  await forEachLimited(rows, CONCURRENCY, async (row) => {
+  await mapLimited(rows, CONCURRENCY, async (row) => {
     const past = await findPastTransactions(cachedSearch, row);
     const choices = rowQuestions(household, row, rows, past);
     const { answers } = await model.systemOne({

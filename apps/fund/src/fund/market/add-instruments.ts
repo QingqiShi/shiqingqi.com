@@ -1,7 +1,7 @@
+import { mapLimited } from "@tuja/concurrency/map-limited";
 import type { FundDb } from "#src/db/types.ts";
 import { instruments } from "../fund-schema.ts";
 import { dataFailure, type DataFailure } from "./data-failure.ts";
-import { mapLimited } from "./map-limited.ts";
 import type { MarketProvider } from "./types.ts";
 
 const CONCURRENCY = 4;

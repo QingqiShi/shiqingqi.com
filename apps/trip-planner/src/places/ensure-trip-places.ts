@@ -1,3 +1,4 @@
+import { mapLimited } from "@tuja/concurrency/map-limited";
 import { eq, sql } from "drizzle-orm";
 import "server-only";
 import { tripPlaces } from "#src/db/schema.ts";
@@ -141,20 +142,6 @@ async function save(
   );
 }
 
-/** Runs `run` for each index below `count`, at most `MAX_RUNNING` at a time. */
-function runAll(
-  count: number,
-  run: (index: number) => Promise<void>,
-): Promise<void> {
-  let next = 0;
-  const worker = async () => {
-    while (next < count) await run(next++);
-  };
-  return Promise.all(
-    Array.from({ length: Math.min(MAX_RUNNING, count) }, worker),
-  ).then(() => undefined);
-}
-
 function logFailure(error: unknown) {
   console.error("Could not save where the places of a trip are.", error);
 }
@@ -214,8 +201,8 @@ export async function ensureTripPlaces(
 
   const language = trip.language === "zh" ? "zh-CN" : "en";
   const results: (Looked | undefined)[] = jobs.map(() => undefined);
-  const all = runAll(jobs.length, async (index) => {
-    results[index] = await lookUpOnce(google, tripId, jobs[index], language);
+  const all = mapLimited(jobs, MAX_RUNNING, async (job, index) => {
+    results[index] = await lookUpOnce(google, tripId, job, language);
   });
   if (options.waitMs === undefined) {
     await all;

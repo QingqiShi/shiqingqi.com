@@ -41,6 +41,7 @@
     "@phosphor-icons/react": "catalog:",
     "@stylexjs/stylex": "catalog:",
     "@tuja/auth-ui": "workspace:*",
+    "@tuja/concurrency": "workspace:*",
     "@tuja/i18n": "workspace:*",
     "@tuja/next-links": "workspace:*",
     "@tuja/server-auth": "workspace:*",

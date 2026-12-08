@@ -1,7 +1,7 @@
 import { gzipSync } from "node:zlib";
+import { mapLimited } from "@tuja/concurrency/map-limited";
 import { z } from "zod";
 import type { BlobStore } from "../blobs/types.ts";
-import { mapLimited } from "../market/map-limited.ts";
 import { getFileContent } from "./get-file-content.ts";
 import { contentSha256, fileContentPathname } from "./put-file-content.ts";
 

@@ -38,6 +38,7 @@ module.exports = async (phase) => {
     },
     transpilePackages: [
       "@tuja/auth-ui",
+      "@tuja/concurrency",
       "@tuja/i18n",
       "@tuja/next-links",
       "@tuja/server-auth",

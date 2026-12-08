@@ -1,4 +1,4 @@
-import { mapLimited } from "../fund/market/map-limited.ts";
+import { mapLimited } from "@tuja/concurrency/map-limited";
 import { archiveFile } from "./archive-url.ts";
 import { parseForm4, type Form4 } from "./parse-form4.ts";
 import type { Filing } from "./parse-submissions.ts";
