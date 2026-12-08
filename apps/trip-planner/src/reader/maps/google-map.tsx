@@ -9,8 +9,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { LatLng } from "#src/places/types.ts";
 import { loadGoogleMaps } from "./load-google-maps.ts";
-import type { LatLng } from "./trip-pin-sources.ts";
 
 const DEFAULT_MAX_ZOOM = 15;
 /** Half of a pin, which is 2rem across. */

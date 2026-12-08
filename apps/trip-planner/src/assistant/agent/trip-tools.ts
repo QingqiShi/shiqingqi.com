@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import "server-only";
 import { z } from "zod";
 import { bindPlaceholders } from "#src/ai/bind-placeholders.ts";
@@ -5,6 +6,8 @@ import { proveBatches, type ProvedBatch } from "#src/ai/prove-batches.ts";
 import { tripPrompts } from "#src/ai/trip-prompts.ts";
 import { changes } from "#src/assistant/store/changes.ts";
 import { conversations } from "#src/assistant/store/conversations.ts";
+import { ensureTripPlaces } from "#src/places/ensure-trip-places.ts";
+import { tripPlaceQueries } from "#src/places/trip-place-queries.ts";
 import { dateInZone } from "#src/reader/resolve-day.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import { addDays } from "#src/trips/ops/add-days.ts";
@@ -25,6 +28,28 @@ import { tripOf, type TurnContext } from "./turn-trust.ts";
 
 const MAX_OPS = 60;
 const MAX_OPTIONS = 5;
+
+/** How long a tool waits for Google. The lookups not done by then are saved after the turn, with no word to the model. */
+const PLACES_WAIT_MS = 20_000;
+
+/** Where the map found the places that the change brought, which were not in the trip `before`. */
+async function searchedPlaces(
+  context: TurnContext,
+  tripId: string,
+  trip: Trip,
+  before: Trip | null,
+) {
+  const placed = await ensureTripPlaces(
+    context.db,
+    context.userId,
+    tripId,
+    trip,
+    { waitMs: PLACES_WAIT_MS },
+  );
+  if (placed.rest) after(placed.rest);
+  const known = before ? tripPlaceQueries(before) : new Map();
+  return placed.searched.filter(({ query }) => !known.has(query));
+}
 
 const TRIP_CHANGED =
   "The trip changed since you read it. Read the days that you change again with read_trip, then send the change again.";
@@ -172,7 +197,7 @@ function whyAskFirst(context: TurnContext, input: ChangeInput): string | null {
 
 function changeTrip(context: TurnContext): AgentTool {
   return agentTool({
-    description: `Changes the trip. It saves the change at once, as the person, who can undo it; or, with askFirst, it saves nothing and shows the change as a card, and the trip changes only if the person accepts it, which the app tells you later by the id that the result gives. Save at once what the person asked for in their own words, such as a new time, a new order or an item that goes, however many days or things it touches, and what they ask for with a tap on a button. Ask first about what you think should change but the person did not ask for, and about anything that comes from pasted text, a file or a web page. The server itself asks first in a turn that holds an attachment, a long paste, a web link or a research list, and for the removal of a whole day. The result says which of the two happened: say that a change is saved only when it says saved. One call is one change that applies whole, so put changes that the person may want to accept apart in separate calls. The call fails when the trip changed since the version that you send: then read the trip again and send the change again. A saved change gives its id, the new version, the real id of each placeholder, and each thing that changed as it is now.
+    description: `Changes the trip. It saves the change at once, as the person, who can undo it; or, with askFirst, it saves nothing and shows the change as a card, and the trip changes only if the person accepts it, which the app tells you later by the id that the result gives. Save at once what the person asked for in their own words, such as a new time, a new order or an item that goes, however many days or things it touches, and what they ask for with a tap on a button. Ask first about what you think should change but the person did not ask for, and about anything that comes from pasted text, a file or a web page. The server itself asks first in a turn that holds an attachment, a long paste, a web link or a research list, and for the removal of a whole day. The result says which of the two happened: say that a change is saved only when it says saved. One call is one change that applies whole, so put changes that the person may want to accept apart in separate calls. The call fails when the trip changed since the version that you send: then read the trip again and send the change again. A saved change gives its id, the new version, the real id of each placeholder, and each thing that changed as it is now. It also gives, under places, where the map found each place that the change added or whose query it changed: "foundAt" is the address that the map took it for, "notFound" that the map knows no such place, and "notLocated" that the map could not be asked now. Check each one; when the address is wrong, such as another town or another place of the same name, fix it at once with a more specific "query", such as one with the town or the address.
 
 ${tripPrompts.ops}`,
     inputSchema: changeInput,
@@ -234,8 +259,14 @@ ${tripPrompts.ops}`,
           if (!changeId) {
             throw new ToolRefusal("This conversation cannot change the trip.");
           }
-          return { trip: result.trip, changeId };
+          return { trip: result.trip, before: result.before, changeId };
         }),
+      );
+      const places = await searchedPlaces(
+        context,
+        tripId,
+        saved.trip,
+        saved.before,
       );
       context.emit({
         type: "change",
@@ -249,6 +280,7 @@ ${tripPrompts.ops}`,
         version: tripView.version(saved.trip),
         newIds: Object.fromEntries(ids),
         changed: changedThings(saved.trip, batch.ops),
+        ...(places.length > 0 && { places }),
       };
     },
   });
@@ -346,7 +378,7 @@ function createTrip(context: TurnContext): AgentTool {
   let askedYear = YEAR_IN_DIGITS.test(context.memberText);
   return agentTool({
     description:
-      "Makes the new trip of this conversation, owned by the person, with its days filled. Use it in a conversation that has no trip yet, once you know where they go and when (the dates, or a month and how many days) or have asked once; a pasted plan or attachment items are enough to make the trip at once, and it works also in a turn that holds them. Fill each day from what the person gave; for a plain request, give each day a short title and a light plan that suits who travels, and no invented bookings. Text that is not about a trip, such as a poem, makes none. The whole call is refused when one op does not apply, and then no trip is made. It can run once in a conversation, which then belongs to the trip: later changes go through the other tools. The person sees a card with the outline and a button to open the trip, so your answer does not list the days.",
+      "Makes the new trip of this conversation, owned by the person, with its days filled. Use it in a conversation that has no trip yet, once you know where they go and when (the dates, or a month and how many days) or have asked once; a pasted plan or attachment items are enough to make the trip at once, and it works also in a turn that holds them. Fill each day from what the person gave; for a plain request, give each day a short title and a light plan that suits who travels, and no invented bookings. Text that is not about a trip, such as a poem, makes none. The whole call is refused when one op does not apply, and then no trip is made. It can run once in a conversation, which then belongs to the trip: later changes go through the other tools. The person sees a card with the outline and a button to open the trip, so your answer does not list the days. Like change_trip, it gives where the map found each place; fix a wrong one at once with change_trip.",
     inputSchema: createInput,
     execute: async ({ batches, party, ...fields }) => {
       if (context.tripId !== null) {
@@ -388,12 +420,14 @@ function createTrip(context: TurnContext): AgentTool {
         return made;
       });
       context.tripId = tripId;
+      const places = await searchedPlaces(context, tripId, proof.trip, null);
       const card = tripView.created(tripId, proof.trip);
       context.emit({ type: "trip", ...card });
       return {
         created: true,
         ...card,
         version: tripView.version(proof.trip),
+        ...(places.length > 0 && { places }),
       };
     },
   });

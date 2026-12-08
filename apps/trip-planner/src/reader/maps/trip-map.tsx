@@ -10,10 +10,10 @@ import { FilterChips } from "@tuja/ui/components/filter-chips";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { Section } from "@tuja/ui/components/section";
-import { Skeleton } from "@tuja/ui/components/skeleton";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { rhythm } from "@tuja/ui/tokens.stylex";
 import { useRef, useState } from "react";
+import { usePlaceStatusOf } from "#src/places/trip-locations-provider.tsx";
 import { dayDateLabel } from "#src/reader/date-label.ts";
 import { TripText } from "#src/reader/trip-text.tsx";
 import { useDayNumber } from "#src/reader/use-day-number.ts";
@@ -22,13 +22,11 @@ import { dayNumber } from "#src/trips/day-number.ts";
 import type { Trip } from "#src/trips/types.ts";
 import { CategoryIcon } from "./category-icon.tsx";
 import { missingNames } from "./locate-pins.ts";
-import { mapBox } from "./map-box.stylex.ts";
 import { MissingPlaces } from "./missing-places.tsx";
 import { PlacesMap } from "./places-map.tsx";
 import { tripCities, type TripCity } from "./trip-cities.ts";
 import { tripPinSources, type MapPin } from "./trip-pin-sources.ts";
-import { useCityNames } from "./use-city-names.ts";
-import { usePlaceLookups, usePlacesMapAvailable } from "./use-place-lookups.ts";
+import { usePlacesMapAvailable } from "./use-places-map-available.ts";
 
 /** Consecutive days as a range: [2, 3, 4, 7] is "2–4, 7". */
 function dayRanges(days: number[]): string {
@@ -144,15 +142,13 @@ export function TripMap({
   onOpenDay: (index: number) => void;
 }) {
   const isAvailable = usePlacesMapAvailable();
+  const statusOf = usePlaceStatusOf();
   const sources = tripPinSources(trip);
   const hasPlaces = sources.some((source) => source.kind !== "lodging");
-  const { statusOf, isSettled } = usePlaceLookups(
-    sources,
-    isAvailable && hasPlaces,
+  const cities = tripCities(trip, statusOf);
+  const isLocating = sources.some(
+    (source) => statusOf(source.query).kind === "unlocated",
   );
-  // Half-answered cities change under the reader, so they wait for the rest.
-  const cities = isSettled ? tripCities(trip, statusOf) : [];
-  const nameOf = useCityNames(trip, cities, isAvailable && cities.length > 1);
   const dayNumberLabel = useDayNumber(trip);
   const daysLabel = t({ en: "Days {n}", zh: "第 {n} 天" });
 
@@ -180,16 +176,8 @@ export function TripMap({
       />
     );
   }
-  if (!isSettled) {
-    return (
-      <div css={[mapBox.base, styles.map]}>
-        <Skeleton fill shape="control" />
-      </div>
-    );
-  }
-
   const labelOf = (city: TripCity) =>
-    nameOf(city) ??
+    city.name ??
     (city.dayIndexes.length === 1
       ? dayNumberLabel(city.dayIndexes[0])
       : daysLabel.replace(
@@ -221,6 +209,18 @@ export function TripMap({
       ) : null}
       {current ? (
         <CityPanel trip={trip} city={current} onOpenDay={onOpenDay} />
+      ) : isLocating ? (
+        <EmptyState
+          icon={<MapTrifoldIcon weight="bold" />}
+          title={t({
+            en: "The places are not on the map yet",
+            zh: "地点还没有标到地图上",
+          })}
+          description={t({
+            en: "They are being found now. Open the trip again in a moment.",
+            zh: "正在查找这些地点，稍后重新打开行程看看。",
+          })}
+        />
       ) : null}
       <MissingPlaces names={missingNames(sources, statusOf)} />
     </div>

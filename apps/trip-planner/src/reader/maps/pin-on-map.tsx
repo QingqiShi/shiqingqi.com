@@ -2,8 +2,8 @@
 
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import type { LatLng } from "#src/places/types.ts";
 import { createPinOverlay } from "./create-pin-overlay.ts";
-import type { LatLng } from "./trip-pin-sources.ts";
 
 /** React content that stays on a point of a Google map. */
 export function PinOnMap({

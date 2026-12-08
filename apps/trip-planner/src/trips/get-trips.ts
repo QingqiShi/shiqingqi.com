@@ -2,7 +2,10 @@ import { cache } from "react";
 import "server-only";
 import { getPageSession } from "#src/auth/get-page-session.ts";
 import { getTripsDb } from "#src/db/get-trips-db.ts";
+import { locateTrip } from "#src/places/locate-trip.ts";
+import type { TripLocations } from "#src/places/types.ts";
 import { readTrips, type ViewedTrip } from "./read-trips.ts";
+import type { Trip } from "./types.ts";
 
 /** The signed-in user of this request, or null. Read once for each request. */
 export const getViewerId = cache(
@@ -17,4 +20,15 @@ export const getTrips = cache(async (): Promise<ViewedTrip[]> =>
 /** The trip at the path `/<id>`, when the signed-in user is a member of it. */
 export async function getTrip(id: string): Promise<ViewedTrip | undefined> {
   return (await getTrips()).find((viewed) => viewed.id === id);
+}
+
+/** Where the places of a trip of the signed-in user are: `trip` is its newest document or an older one. */
+export async function getTripLocations(
+  tripId: string,
+  trip: Trip,
+): Promise<TripLocations> {
+  const viewerId = await getViewerId();
+  return viewerId === null
+    ? {}
+    : locateTrip(getTripsDb(), viewerId, tripId, trip);
 }

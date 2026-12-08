@@ -4,6 +4,7 @@ import * as stylex from "@stylexjs/stylex";
 import { absoluteFill } from "@tuja/ui/primitives/layout.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
 import { useRef, type ReactNode } from "react";
+import type { LatLng } from "#src/places/types.ts";
 import {
   GAP_PX,
   GOOGLE_FOOTER_PX,
@@ -11,7 +12,7 @@ import {
   NO_POI_LABELS,
 } from "./google-map.tsx";
 import { PinOnMap } from "./pin-on-map.tsx";
-import type { LatLng, MapPin } from "./trip-pin-sources.ts";
+import type { MapPin } from "./trip-pin-sources.ts";
 
 // Legacy styles still apply without a Map ID. They take Google's own points
 // of interest, the whole transit layer and the road number shields off the

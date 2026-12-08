@@ -1,20 +1,15 @@
+import type { PlaceStatus } from "#src/places/trip-locations-provider.tsx";
+import type { LatLng } from "#src/places/types.ts";
 import type { Day, Trip } from "#src/trips/types.ts";
 import { locatePins, uniquePins } from "./locate-pins.ts";
-import type { PlaceStatus } from "./request-place-lookups.ts";
-import {
-  tripPinSources,
-  type LatLng,
-  type MapPin,
-} from "./trip-pin-sources.ts";
+import { tripPinSources, type MapPin } from "./trip-pin-sources.ts";
 
 /** The places and places to eat of the trip around one city, with its beds. */
 export interface TripCity {
-  /** The query of its first pin, which stays while later pins are found. */
+  /** The query of its first pin. */
   key: string;
   /** The city as the days of the trip call it, when they agree on a name. */
   name: string | null;
-  /** The pin in the middle of the others. */
-  center: LatLng;
   /** The days that have a place or a place to eat here. */
   dayIndexes: number[];
   pins: MapPin[];
@@ -146,7 +141,6 @@ export function tripCities(
     return {
       key: group.pins[0].query,
       name: sharedName(dayIndexes.map((index) => trip.days[index])),
-      center: group.middle,
       dayIndexes,
       pins,
       core: coreOf(pins, group.middle),

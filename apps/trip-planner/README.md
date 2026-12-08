@@ -54,14 +54,18 @@ trip, read it again with no network, and join it from an invite link.
 Each day renders an at-a-glance route map plus an expandable inline map on every
 nav leg. A person can ask the assistant for a map of some places at a time of
 the day, and the trip's Map view has every place, city by city. All are drawn with the [Maps JavaScript API](https://developers.google.com/maps/documentation/javascript),
-which, unlike the Embed API, has dark colours. Stops and places are located in
-the browser with [Places API (New)](https://developers.google.com/maps/documentation/javascript/place)
-Text Search, a city that the trip does not name is named with Nearby Search, and
-routes come from the [Routes API](https://developers.google.com/maps/documentation/routes).
-Google bills map loads, searches and routes, after a free monthly allowance for
-each; each browser keeps a search's answer for up to 30 days, so a trip of 50
-places costs about 50 searches per device a month. A route is asked for once per
-visit, when its map comes near the screen. If Google refuses a route, or the
+which, unlike the Embed API, has dark colours. A place's location belongs to
+the trip, not to each reader: when a place enters the trip, the server looks it
+up once with [Places API (New)](https://developers.google.com/maps/documentation/places/web-service/op-overview)
+(a free IDs-only Text Search, then Place Details Essentials for the point) and
+stores the place id and the point in the trips database (`trip_places`), so
+every device reads the same copy. Google lets the point stay for 30 days: a
+daily cron clears older ones, and the next read looks them up again by place
+id. A place's pin comes from its own `category`, which whoever adds it sets. A
+city goes by the name that the trip's days give it, else by its days. Routes
+come from the [Routes API](https://developers.google.com/maps/documentation/routes),
+in the browser: Google does not let them be stored, so a route is asked for
+once per visit, when its map comes near the screen. If Google refuses a route, or the
 Maps JavaScript API, the map falls back to the
 [Maps Embed API](https://developers.google.com/maps/documentation/embed), which
 has no usage charge and is light in both themes.
@@ -69,15 +73,21 @@ has no usage charge and is light in both themes.
 To enable the maps locally, set `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY` in `.env.local`
 (see `.env.example`):
 
-1. Google Cloud console → enable **Maps Embed API**, **Maps JavaScript API**,
-   **Places API (New)** and **Routes API**.
+1. Google Cloud console → enable **Maps Embed API**, **Maps JavaScript API**
+   and **Routes API**.
 2. Create an API key, then restrict it to your domain(s) (HTTP referrers) **and**
-   to those four APIs — the key is public (it ships in the page), so the
+   to those three APIs — the key is public (it ships in the page), so the
    referrer restriction is what protects it.
 3. Add the same key as an env var in the Vercel project for production.
 
-Without a key the maps are hidden and navigation falls back to Google Maps
-deep-links — no embedded preview, everything else works.
+The server finds the places with a second key, `TRIPS_GOOGLE_PLACES_KEY`,
+restricted to **Places API (New)** and never sent to the browser. Without it,
+as in local development and the tests, no place is looked up and the maps show
+no pins. The daily cron that clears old points needs `CRON_SECRET` in the
+Vercel project.
+
+Without a public key the maps are hidden and navigation falls back to Google
+Maps deep-links — no embedded preview, everything else works.
 
 ## Deploy (Vercel)
 

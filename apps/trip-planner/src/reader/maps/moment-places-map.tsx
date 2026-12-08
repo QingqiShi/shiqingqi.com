@@ -5,6 +5,7 @@ import { t } from "@tuja/i18n";
 import { Text } from "@tuja/ui/components/text";
 import { row, stack } from "@tuja/ui/primitives/stack.stylex";
 import { useRef, useState } from "react";
+import { usePlaceStatusOf } from "#src/places/trip-locations-provider.tsx";
 import { momentDomId } from "#src/reader/day-feed/moment-dom-id.ts";
 import { DAY_SECTION_IDS } from "#src/reader/day-section-ids.ts";
 import { useItemChangeButton } from "#src/reader/quick-edit/use-item-change-button.tsx";
@@ -17,7 +18,7 @@ import { placesMapSources } from "./places-map-sources.ts";
 import { PlacesMap } from "./places-map.tsx";
 import type { MapPin, PinKind, PinSource } from "./trip-pin-sources.ts";
 import { useIsNear } from "./use-is-near.ts";
-import { usePlaceLookups, usePlacesMapAvailable } from "./use-place-lookups.ts";
+import { usePlacesMapAvailable } from "./use-places-map-available.ts";
 
 const SECTION_OF_KIND = {
   place: DAY_SECTION_IDS.places,
@@ -97,7 +98,7 @@ function MapOfSources({
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const isNear = useIsNear(boxRef, true);
-  const { statusOf, isSettled } = usePlaceLookups(sources, isNear);
+  const statusOf = usePlaceStatusOf();
   const [selectedQuery, setSelectedQuery] = useState<string | null>(null);
   const pins = uniquePins(locatePins(sources, statusOf));
 
@@ -114,14 +115,14 @@ function MapOfSources({
 
   return (
     <div ref={boxRef} css={stack.tight}>
-      {isSettled && pins.length === 0 ? null : (
+      {pins.length === 0 ? null : (
         <PlacesMap
           trip={trip}
           pins={pins}
           focus={pins}
           focusKey={pins.map((pin) => pin.query).join("\n")}
           maxZoom={MAX_ZOOM}
-          isReady={isNear && isSettled}
+          isReady={isNear}
           standsAt={{ dayIndex, momentId }}
           selectedQuery={selectedQuery}
           onSelect={setSelectedQuery}

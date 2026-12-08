@@ -57,12 +57,46 @@ export type SegmentEntry =
     }
   | { kind: "event"; seq: number; event: SegmentEvent };
 
-/** A model message, whole, with each part's `providerOptions`: the next turn sends it again as it is. */
+/** The value with `found: true` in place of each `foundAt`. */
+function withoutAddresses<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value), (_key, inner: unknown) => {
+    if (typeof inner !== "object" || inner === null || !("foundAt" in inner)) {
+      return inner;
+    }
+    const { foundAt: _address, ...rest } = inner;
+    return { ...rest, found: true };
+  }) as T;
+}
+
+/**
+ * A model message, whole, with each part's `providerOptions`: the next turn
+ * sends it again as it is. The one exception is the address at which the map
+ * found a place, in a tool result: Google does not let it be stored, so the
+ * stored result says only that the place was found.
+ */
 function modelEntry(
   message: ModelMessage,
   attachments?: StoredAttachments,
 ): NewMessage {
-  return { kind: "model", message, attachments };
+  if (message.role !== "tool") return { kind: "model", message, attachments };
+  return {
+    kind: "model",
+    message: {
+      ...message,
+      content: message.content.map((part) =>
+        part.type === "tool-result" && part.output.type === "json"
+          ? {
+              ...part,
+              output: {
+                ...part.output,
+                value: withoutAddresses(part.output.value),
+              },
+            }
+          : part,
+      ),
+    },
+    attachments,
+  };
 }
 
 const nullableText = z.string().nullable();

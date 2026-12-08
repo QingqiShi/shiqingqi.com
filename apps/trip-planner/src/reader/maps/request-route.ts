@@ -1,6 +1,6 @@
+import type { LatLng } from "#src/places/types.ts";
 import type { TravelMode } from "#src/trips/types.ts";
 import { loadGoogleMaps } from "./load-google-maps.ts";
-import type { LatLng } from "./trip-pin-sources.ts";
 
 /** Where a route goes: the place that Google found, or the words of the trip. */
 type RouteStop = LatLng | string;

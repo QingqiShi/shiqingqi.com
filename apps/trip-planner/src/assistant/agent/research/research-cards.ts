@@ -124,6 +124,7 @@ function cardOps(
             type: "place",
             name: card.name,
             query,
+            category: card.kind,
             note: `${card.quote} ${card.url}`,
             tier: action === "add" ? "primary" : "backup",
           },

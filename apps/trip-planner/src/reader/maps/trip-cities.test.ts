@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { PlaceStatus } from "#src/places/trip-locations-provider.tsx";
 import type { Trip } from "#src/trips/types.ts";
-import type { PlaceStatus } from "./request-place-lookups.ts";
 import { tripCities } from "./trip-cities.ts";
 
 const found = (lat: number, lng: number): PlaceStatus => ({
   kind: "found",
-  place: { lat, lng, category: "sight" },
+  location: { lat, lng },
 });
 const answers: Record<string, PlaceStatus> = {
   "São Jorge Castle": found(38.7139, -9.1335),
