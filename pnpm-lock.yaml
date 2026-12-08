@@ -1132,8 +1132,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/tsconfig
       '@types/google.maps':
-        specifier: ^3.67.0
-        version: 3.67.0
+        specifier: ^3.67.1
+        version: 3.67.1
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -4712,8 +4712,8 @@ packages:
   '@types/gensync@1.0.5':
     resolution: {integrity: sha512-MbsRCT7mTikHwKZ0X+LVUTLRrZZRLipTuXEO9qOYO+zmjMVk81axyClMROf6uoPD9MRVu46bx8zoR0Ad9q3NAg==}
 
-  '@types/google.maps@3.67.0':
-    resolution: {integrity: sha512-LQ+kWi0BOWeEUpcMaag/cqOMI3DmOPCE34aST1jpeCw5mjoS0hI0P7eV1PUk+8PwpqXeO31Cy+HzBN3dSz103g==}
+  '@types/google.maps@3.67.1':
+    resolution: {integrity: sha512-QdE8NLNQqtcviVa9THwgLVMU1prlZtYWYcOFQzhsjRBTQgTbcvLT2mgPsa7SeLsQJToMb83pvAiEEH01AZlHWw==}
 
   '@types/hast@3.0.4':
     resolution: {integrity: sha512-WPs+bbQw5aCj+x6laNGWLH3wviHtoCv/P3+otBhbOhJgG8qtpdAMlTCxLtsTWA7LH1Oh/bFCHsBn0TPS5m30EQ==}
@@ -11955,7 +11955,7 @@ snapshots:
 
   '@types/gensync@1.0.5': {}
 
-  '@types/google.maps@3.67.0': {}
+  '@types/google.maps@3.67.1': {}
 
   '@types/hast@3.0.4':
     dependencies:
