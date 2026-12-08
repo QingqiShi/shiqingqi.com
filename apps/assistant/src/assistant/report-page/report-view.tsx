@@ -64,7 +64,7 @@ function ItemLine({
 
 /**
  * The lines of a section. A line with a to-do shows as that to-do, with
- * a box to tick it off, so that the page says it once. Once the owner deletes
+ * a box to tick it off, so that the page says it once. Once the user deletes
  * that to-do, the line shows its own words.
  */
 function ItemList({ items }: { items: readonly ReportItemView[] }) {
@@ -205,10 +205,10 @@ function Notes({
 }
 
 /**
- * One morning report: the headline and its counts, what needs the owner (a
+ * One morning report: the headline and its counts, what needs the user (a
  * line with a to-do shows as that to-do), its other open to-dos, today's
  * agenda, what is worth knowing, what the report closed and a line on the
- * rest. In a wide container, what asks something of the owner takes one
+ * rest. In a wide container, what asks something of the user takes one
  * column, with what the report closed at its foot, and the rest the other.
  * In a narrow one, the second column follows the first, and what the report
  * closed comes just above the rest.
@@ -234,7 +234,7 @@ export function ReportView({
   report: Report;
   /** The user's local date, for the due dates. */
   today: string;
-  /** The owner's time zone. */
+  /** The user's time zone. */
   timeZone: string;
   /** Every open to-do of the user, of any report, when the page loaded. */
   openTodos: number;

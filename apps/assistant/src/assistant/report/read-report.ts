@@ -60,7 +60,7 @@ export interface TodoView {
   doneAt: Date | null;
   /** Why the report agent closed it. */
   doneReason: string | null;
-  /** The owner deleted this to-do before, and a new mail brought it back. */
+  /** The user deleted this to-do before, and a new mail brought it back. */
   reAdded: boolean;
   openHref: string | null;
 }
@@ -166,7 +166,7 @@ function toTodoView(
  * Turns a report into what the page shows. `created` are the to-dos the
  * report made. `overlay` gives a stored to-do the state the report leaves it
  * in, for a report whose changes are not stored. A line whose to-do starts
- * after the report's day or still waits does not need the owner yet, so that
+ * after the report's day or still waits does not need the user yet, so that
  * to-do shows with the report's other to-dos.
  */
 export async function toReportView(
@@ -318,12 +318,12 @@ async function readOpenTodos(
   return rows.map((row) => toTodoView(row, hrefOf));
 }
 
-/** Every open to-do, in the owner's order. */
+/** Every open to-do, in the user's order. */
 export async function listOpenTodos(scope: UserScope) {
   return readOpenTodos(scope, await hrefMaker(scope));
 }
 
-/** Every open to-do, in the owner's order, and the latest done ones. */
+/** Every open to-do, in the user's order, and the latest done ones. */
 export async function listTodos(scope: UserScope) {
   const hrefOf = await hrefMaker(scope);
   const open = await readOpenTodos(scope, hrefOf);
@@ -369,7 +369,7 @@ function containsPattern(term: string) {
 
 /**
  * The to-dos, open and done, whose title, detail or a checklist step holds
- * `term`, whatever its case: the open ones in the owner's order, then the done
+ * `term`, whatever its case: the open ones in the user's order, then the done
  * ones, newest first. `hasMore` says that the list stops before the last match.
  */
 export async function searchTodos(scope: UserScope, term: string) {

@@ -87,7 +87,7 @@ export function useTodoBulkActions({
       const moved = overdue.map(({ id }) => ({
         id,
         dueDate: today,
-        ownerSet: true,
+        userSet: true,
       }));
       const move = dueDatesMove(moved);
       run(withDueDates(moved), move.send);
@@ -186,12 +186,12 @@ export function useTodoBulkActions({
       if (moving.length === 0) return;
       const changes = moving.map(({ id, startDate }) =>
         datesInOrder({ startDate, dueDate })
-          ? { id, dueDate, ownerSet: true }
+          ? { id, dueDate, userSet: true }
           : {
               id,
               dueDate,
-              ownerSet: true,
-              start: { date: null, ownerSet: true },
+              userSet: true,
+              start: { date: null, userSet: true },
             },
       );
       const move = dueDatesMove(changes);

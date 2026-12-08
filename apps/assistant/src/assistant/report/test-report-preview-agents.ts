@@ -93,7 +93,7 @@ export function readerModel() {
                   id,
                   kind: "transaction",
                   summary: "A bill.",
-                  needsOwner: true,
+                  needsUser: true,
                   warning: null,
                   events: [],
                 })),

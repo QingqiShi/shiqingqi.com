@@ -57,7 +57,7 @@ async function readSchedule(scope: UserScope) {
   return { organises, settings };
 }
 
-/** The date of the newest report while the owner has not seen it, else null. */
+/** The date of the newest report while the user has not seen it, else null. */
 export async function readUnseenReportDate({ db, userId }: UserScope) {
   const newest = (
     await db

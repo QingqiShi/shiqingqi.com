@@ -42,8 +42,8 @@ export function createTodoEntries({
     changeCount += 1;
   }
 
-  function ownerSet(entry: Entry) {
-    return entry.kind === "stored" ? entry.todo.ownerEditedFields : [];
+  function userSet(entry: Entry) {
+    return entry.kind === "stored" ? entry.todo.userEditedFields : [];
   }
 
   function waitingSinceOf({ todo }: Entry) {
@@ -52,7 +52,7 @@ export function createTodoEntries({
 
   /**
    * The time of a mail that ends a wait. An older mail is not the reply: the
-   * owner can read a reply, write again and only then mark the to-do.
+   * user can read a reply, write again and only then mark the to-do.
    */
   function replyTime(key: string, entry: Entry, mail: string) {
     const receivedAt = receivedAtOf(mail);
@@ -79,7 +79,7 @@ export function createTodoEntries({
         entry.kind === "stored"
           ? entry.todo.checklist.map(({ text, done }) => ({ text, done }))
           : [],
-      ownerSet: ownerSet(entry),
+      userSet: userSet(entry),
     };
   }
 
@@ -87,7 +87,7 @@ export function createTodoEntries({
     entries,
     open,
     takeChange,
-    ownerSet,
+    userSet,
     waitingSinceOf,
     replyTime,
     view,

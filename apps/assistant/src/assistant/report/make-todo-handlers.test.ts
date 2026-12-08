@@ -8,7 +8,7 @@ import { countOpenTodos, listTodos } from "./read-report.ts";
 import {
   NOW,
   db,
-  owner,
+  userId,
   stranger,
   handlers,
   request,
@@ -19,8 +19,8 @@ import {
 
 setUpTodoHandlers();
 
-describe("the owner's to-do requests", () => {
-  it("add a to-do as the owner's own, with what the owner set", async () => {
+describe("the user's to-do requests", () => {
+  it("add a to-do as the user's own, with what the user set", async () => {
     const id = randomUUID();
 
     const response = await handlers.add(
@@ -30,13 +30,13 @@ describe("the owner's to-do requests", () => {
     expect(response.status).toBe(201);
     const row = await stored(id);
     expect(row).toMatchObject({
-      userId: owner,
+      userId,
       title: "Call mum",
       detail: null,
       dueDate: "2026-11-05",
       createdBy: "owner",
     });
-    expect(row.ownerEditedFields.toSorted()).toEqual(["dueDate", "title"]);
+    expect(row.userEditedFields.toSorted()).toEqual(["dueDate", "title"]);
   });
 
   it("refuse an id that another user's to-do has, and leave that to-do", async () => {
@@ -54,7 +54,7 @@ describe("the owner's to-do requests", () => {
   });
 
   it("refuse a body with no change or an empty title", async () => {
-    const { id } = await insertTodo(owner);
+    const { id } = await insertTodo(userId);
 
     expect((await handlers.update(request("PATCH", {}), id)).status).toBe(400);
     expect(
@@ -62,8 +62,8 @@ describe("the owner's to-do requests", () => {
     ).toBe(400);
   });
 
-  it("note each field the owner changes, and clear detail and due date", async () => {
-    const { id } = await insertTodo(owner);
+  it("note each field the user changes, and clear detail and due date", async () => {
+    const { id } = await insertTodo(userId);
     await db
       .update(todos)
       .set({ detail: "Rent", dueDate: "2026-11-05" })
@@ -82,15 +82,15 @@ describe("the owner's to-do requests", () => {
       dueDate: null,
       updatedAt: NOW,
     });
-    expect(row.ownerEditedFields.toSorted()).toEqual([
+    expect(row.userEditedFields.toSorted()).toEqual([
       "detail",
       "dueDate",
       "title",
     ]);
   });
 
-  it("note a start date as the owner's, and refuse one after the due date", async () => {
-    const { id } = await insertTodo(owner);
+  it("note a start date as the user's, and refuse one after the due date", async () => {
+    const { id } = await insertTodo(userId);
     await db
       .update(todos)
       .set({ dueDate: "2026-11-05" })
@@ -103,7 +103,7 @@ describe("the owner's to-do requests", () => {
     expect(after.status).toBe(409);
     expect(await after.json()).toEqual({ error: "start-after-due" });
     expect((await stored(id)).startDate).toBeNull();
-    expect((await stored(id)).ownerEditedFields).toEqual([]);
+    expect((await stored(id)).userEditedFields).toEqual([]);
 
     expect(
       (await handlers.update(request("PATCH", { startDate: "2026-11-05" }), id))
@@ -111,7 +111,7 @@ describe("the owner's to-do requests", () => {
     ).toBe(204);
     expect(await stored(id)).toMatchObject({
       startDate: "2026-11-05",
-      ownerEditedFields: ["startDate"],
+      userEditedFields: ["startDate"],
     });
     expect(
       (await handlers.update(request("PATCH", { dueDate: "2026-11-04" }), id))
@@ -146,8 +146,8 @@ describe("the owner's to-do requests", () => {
   });
 
   it("move no due date at all when one would come before its start date", async () => {
-    const free = await insertTodo(owner);
-    const starting = await insertTodo(owner);
+    const free = await insertTodo(userId);
+    const starting = await insertTodo(userId);
     await db
       .update(todos)
       .set({ dueDate: "2026-11-09", startDate: "2026-11-08" })
@@ -156,8 +156,8 @@ describe("the owner's to-do requests", () => {
     const response = await handlers.changeDueDates(
       request("PATCH", {
         changes: [
-          { id: free.id, dueDate: "2026-11-02", ownerSet: true },
-          { id: starting.id, dueDate: "2026-11-02", ownerSet: true },
+          { id: free.id, dueDate: "2026-11-02", userSet: true },
+          { id: starting.id, dueDate: "2026-11-02", userSet: true },
         ],
       }),
     );
@@ -167,8 +167,8 @@ describe("the owner's to-do requests", () => {
     expect((await stored(starting.id)).dueDate).toBe("2026-11-09");
   });
 
-  it("clear the agent's reason when the owner opens a to-do again", async () => {
-    const { id } = await insertTodo(owner);
+  it("clear the agent's reason when the user opens a to-do again", async () => {
+    const { id } = await insertTodo(userId);
     await db
       .update(todos)
       .set({ doneAt: NOW, doneReason: "The receipt came." })
@@ -180,8 +180,8 @@ describe("the owner's to-do requests", () => {
   });
 
   it("hide a deleted to-do everywhere until it is restored", async () => {
-    const { id } = await insertTodo(owner);
-    const scope = scopeTo(db, owner);
+    const { id } = await insertTodo(userId);
+    const scope = scopeTo(db, userId);
 
     expect((await handlers.delete(request("DELETE"), id)).status).toBe(204);
 
@@ -209,7 +209,7 @@ describe("the owner's to-do requests", () => {
       await handlers.restore(request("POST"), id),
       await handlers.changeDueDates(
         request("PATCH", {
-          changes: [{ id, dueDate: "2026-11-05", ownerSet: true }],
+          changes: [{ id, dueDate: "2026-11-05", userSet: true }],
         }),
       ),
     ]) {
@@ -221,21 +221,21 @@ describe("the owner's to-do requests", () => {
       detail: "Theirs",
       dueDate: null,
       deletedAt: null,
-      ownerEditedFields: [],
+      userEditedFields: [],
     });
   });
 
-  it("move many due dates, or none when one is not the owner's", async () => {
-    const first = await insertTodo(owner, "First");
-    const second = await insertTodo(owner, "Second");
+  it("move many due dates, or none when one is another user's", async () => {
+    const first = await insertTodo(userId, "First");
+    const second = await insertTodo(userId, "Second");
     const theirs = await insertTodo(stranger);
     const today = "2026-11-02";
 
     const refused = await handlers.changeDueDates(
       request("PATCH", {
         changes: [
-          { id: first.id, dueDate: today, ownerSet: true },
-          { id: theirs.id, dueDate: today, ownerSet: true },
+          { id: first.id, dueDate: today, userSet: true },
+          { id: theirs.id, dueDate: today, userSet: true },
         ],
       }),
     );
@@ -246,8 +246,8 @@ describe("the owner's to-do requests", () => {
     const moved = await handlers.changeDueDates(
       request("PATCH", {
         changes: [
-          { id: first.id, dueDate: today, ownerSet: true },
-          { id: second.id, dueDate: today, ownerSet: true },
+          { id: first.id, dueDate: today, userSet: true },
+          { id: second.id, dueDate: today, userSet: true },
         ],
       }),
     );
@@ -255,31 +255,31 @@ describe("the owner's to-do requests", () => {
     expect(moved.status).toBe(200);
     expect(await stored(second.id)).toMatchObject({
       dueDate: today,
-      ownerEditedFields: ["dueDate"],
+      userEditedFields: ["dueDate"],
     });
   });
 
   it("undo a move of due dates back to each row's earlier state", async () => {
-    const fromAgent = await insertTodo(owner, "From the agent");
-    const fromOwner = await insertTodo(owner, "From the owner");
+    const fromAgent = await insertTodo(userId, "From the agent");
+    const fromUser = await insertTodo(userId, "From the user");
     await db
       .update(todos)
-      .set({ dueDate: "2026-10-01", ownerEditedFields: ["title"] })
+      .set({ dueDate: "2026-10-01", userEditedFields: ["title"] })
       .where(eq(todos.id, fromAgent.id));
     await db
       .update(todos)
       .set({
         dueDate: "2026-10-02",
-        ownerEditedFields: ["dueDate", "title"],
+        userEditedFields: ["dueDate", "title"],
       })
-      .where(eq(todos.id, fromOwner.id));
+      .where(eq(todos.id, fromUser.id));
 
     const moved = await handlers.changeDueDates(
       request("PATCH", {
-        changes: [fromAgent, fromOwner].map(({ id }) => ({
+        changes: [fromAgent, fromUser].map(({ id }) => ({
           id,
           dueDate: "2026-11-02",
-          ownerSet: true,
+          userSet: true,
         })),
       }),
     );
@@ -293,11 +293,11 @@ describe("the owner's to-do requests", () => {
     expect(undone.status).toBe(200);
     expect(await stored(fromAgent.id)).toMatchObject({
       dueDate: "2026-10-01",
-      ownerEditedFields: ["title"],
+      userEditedFields: ["title"],
     });
-    const owners = await stored(fromOwner.id);
-    expect(owners.dueDate).toBe("2026-10-02");
-    expect(owners.ownerEditedFields.toSorted()).toEqual(["dueDate", "title"]);
+    const userRow = await stored(fromUser.id);
+    expect(userRow.dueDate).toBe("2026-10-02");
+    expect(userRow.userEditedFields.toSorted()).toEqual(["dueDate", "title"]);
   });
 
   describe("order", () => {
@@ -311,26 +311,26 @@ describe("the owner's to-do requests", () => {
       (await listTodos(scopeTo(db, userId))).open.map((todo) => todo.title);
 
     it("puts a new to-do last", async () => {
-      await insertOpen(owner, "First", "Second");
+      await insertOpen(userId, "First", "Second");
 
       await handlers.add(request("POST", { id: randomUUID(), title: "New" }));
 
-      expect(await openTitles(owner)).toEqual(["First", "Second", "New"]);
+      expect(await openTitles(userId)).toEqual(["First", "Second", "New"]);
     });
 
     it("swaps only the listed to-dos, so that others keep their places", async () => {
-      const [a, , c, d] = await insertOpen(owner, "A", "B", "C", "D");
+      const [a, , c, d] = await insertOpen(userId, "A", "B", "C", "D");
 
       const response = await handlers.reorder(
         request("PUT", { ids: [d.id, a.id, c.id] }),
       );
 
       expect(response.status).toBe(204);
-      expect(await openTitles(owner)).toEqual(["D", "B", "A", "C"]);
+      expect(await openTitles(userId)).toEqual(["D", "B", "A", "C"]);
     });
 
     it("ignores a to-do that is another user's or deleted, and leaves it", async () => {
-      const [a, b, c] = await insertOpen(owner, "A", "B", "C");
+      const [a, b, c] = await insertOpen(userId, "A", "B", "C");
       const [theirs] = await insertOpen(stranger, "Theirs");
       await handlers.delete(request("DELETE"), b.id);
 
@@ -339,20 +339,20 @@ describe("the owner's to-do requests", () => {
       );
 
       expect(response.status).toBe(204);
-      expect(await openTitles(owner)).toEqual(["C", "A"]);
+      expect(await openTitles(userId)).toEqual(["C", "A"]);
       expect((await stored(theirs.id)).position).toBe(theirs.position);
       expect((await stored(b.id)).position).toBe(b.position);
     });
 
     it("refuses a list with an id twice", async () => {
-      const [a, b] = await insertOpen(owner, "A", "B");
+      const [a, b] = await insertOpen(userId, "A", "B");
 
       const response = await handlers.reorder(
         request("PUT", { ids: [b.id, a.id, b.id] }),
       );
 
       expect(response.status).toBe(400);
-      expect(await openTitles(owner)).toEqual(["A", "B"]);
+      expect(await openTitles(userId)).toEqual(["A", "B"]);
     });
   });
 });

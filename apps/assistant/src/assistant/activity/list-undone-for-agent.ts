@@ -79,7 +79,7 @@ function lineOf(item: ActivityItem): string {
 }
 
 /**
- * The changes of the last days that the owner undid, as lines for an agent, so
+ * The changes of the last days that the user undid, as lines for an agent, so
  * that it does not make them again: the organise agent hears of mail and calendar
  * changes, and the report agent of to-do changes.
  */

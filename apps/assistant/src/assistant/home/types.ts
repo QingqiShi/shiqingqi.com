@@ -20,7 +20,7 @@ export interface HomeStatus {
   nextOrganiseAt: string | null;
   /** The local date of the user's newest report while it is unseen; else null. */
   unseenReportDate: string | null;
-  /** The owner's local date at `serverNow`, as `YYYY-MM-DD`. */
+  /** The user's local date at `serverNow`, as `YYYY-MM-DD`. */
   localDate: string;
 }
 

@@ -26,7 +26,7 @@ function startOf({ start, timeZone }: AgendaEvent) {
 /** Events as the page shows them: all-day events first, then in order of time. */
 export function agendaItems(
   events: readonly AgendaEvent[],
-  ownerZone: string,
+  userZone: string,
 ): AgendaItem[] {
   return [...events]
     .sort(
@@ -44,7 +44,7 @@ export function agendaItems(
           ? event.end
           : null,
       timeZone:
-        event.timeZone && event.timeZone !== ownerZone ? event.timeZone : null,
+        event.timeZone && event.timeZone !== userZone ? event.timeZone : null,
       location: event.location,
       note: event.note ?? null,
     }));

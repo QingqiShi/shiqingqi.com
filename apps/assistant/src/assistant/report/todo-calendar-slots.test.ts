@@ -36,7 +36,7 @@ const LATER = {
 };
 
 let db: TestDb;
-let owner: string;
+let userId: string;
 let accountId: string;
 let server: FakeCalendarServer;
 let calendarUrl: string;
@@ -50,18 +50,16 @@ const calendarDeps = () => ({
 
 beforeEach(async () => {
   db = await createTestDb();
-  owner = await insertUser(db);
-  accountId = await insertAccount(db, owner);
-  await db
-    .insert(userSettings)
-    .values({ userId: owner, timeZone: "Asia/Tokyo" });
+  userId = await insertUser(db);
+  accountId = await insertAccount(db, userId);
+  await db.insert(userSettings).values({ userId, timeZone: "Asia/Tokyo" });
   server = createFakeCalendarServer({
     user: "me@icloud.com",
     password: "app-password",
   });
   server.addCalendar("Shared", { shared: true });
   calendarUrl = server.addCalendar("Home", { isDefault: true });
-  handlers = handlersOf(owner);
+  handlers = handlersOf(userId);
 });
 
 afterEach(async () => {
@@ -90,7 +88,7 @@ function request(method: string, body?: unknown) {
 async function insertTodo(values: Partial<typeof todos.$inferInsert> = {}) {
   const [row] = await db
     .insert(todos)
-    .values({ userId: owner, title: "Write the essay", ...values })
+    .values({ userId, title: "Write the essay", ...values })
     .returning();
   return row;
 }
@@ -111,7 +109,7 @@ async function todoWithSlot(values: Partial<typeof todos.$inferInsert> = {}) {
   return { id, event };
 }
 
-/** The owner changes the event in another app. */
+/** The user changes the event in another app. */
 function changeInCalendar(url: string, title = "Changed elsewhere") {
   const name = new URL(url).pathname.split("/").at(-1) ?? "";
   server.putEvent(
@@ -137,8 +135,8 @@ function changeInCalendar(url: string, title = "Changed elsewhere") {
   );
 }
 
-describe("a slot that the owner sets", () => {
-  it("makes an event on the default calendar at that time in the owner's zone, and stores where it is", async () => {
+describe("a slot that the user sets", () => {
+  it("makes an event on the default calendar at that time in the user's zone, and stores where it is", async () => {
     const { id } = await insertTodo({ detail: "Two pages" });
     const response = await addSlot(id);
 
@@ -157,7 +155,7 @@ describe("a slot that the owner sets", () => {
       calendarStart: new Date(TIME.start),
       calendarEnd: new Date(TIME.end),
     });
-    const { open } = await listTodos(scopeTo(db, owner));
+    const { open } = await listTodos(scopeTo(db, userId));
     expect(open[0].calendarSlot).toEqual({
       start: new Date(TIME.start),
       end: new Date(TIME.end),
@@ -214,7 +212,7 @@ describe("a slot that the owner sets", () => {
     expect(await stored(id)).toEqual(slot);
   });
 
-  it("says that there is no calendar when the owner has no iCloud account", async () => {
+  it("says that there is no calendar when the user has no iCloud account", async () => {
     const stranger = await insertUser(db);
     const [row] = await db
       .insert(todos)
@@ -261,7 +259,7 @@ describe("a slot that the owner sets", () => {
     expect(await stored(id)).toEqual(slot);
   });
 
-  it("takes the calendar's time when the owner asks, and a later move then goes through", async () => {
+  it("takes the calendar's time when the user asks, and a later move then goes through", async () => {
     const { id, event } = await todoWithSlot();
     changeInCalendar(event.url);
 
@@ -373,7 +371,7 @@ describe("a to-do that ends while it holds time", () => {
     const { id, event } = await todoWithSlot();
 
     const response = await handlersOf(
-      owner,
+      userId,
       new Date("2026-11-03T14:30:00Z"),
     ).update(request("PATCH", { done: true }), id);
 
@@ -438,9 +436,7 @@ describe("a to-do that ends while it holds time", () => {
       userScope: (session) => scopeTo(db, session.userId),
       getCalendarDeps: () => null,
       getSession: () =>
-        Promise.resolve(
-          provenSession({ sessionId: randomUUID(), userId: owner }),
-        ),
+        Promise.resolve(provenSession({ sessionId: randomUUID(), userId })),
       now: () => NOW,
     });
 
@@ -470,9 +466,7 @@ describe("a to-do that ends while it holds time", () => {
         calendarConnector: () => Promise.reject(new Error("fetch failed")),
       }),
       getSession: () =>
-        Promise.resolve(
-          provenSession({ sessionId: randomUUID(), userId: owner }),
-        ),
+        Promise.resolve(provenSession({ sessionId: randomUUID(), userId })),
       now: () => NOW,
     });
 
@@ -501,9 +495,7 @@ describe("a to-do that ends while it holds time", () => {
         calendarConnector: goneConnector,
       }),
       getSession: () =>
-        Promise.resolve(
-          provenSession({ sessionId: randomUUID(), userId: owner }),
-        ),
+        Promise.resolve(provenSession({ sessionId: randomUUID(), userId })),
       now: () => NOW,
     });
 

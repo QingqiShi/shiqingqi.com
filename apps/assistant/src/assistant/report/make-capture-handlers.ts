@@ -15,9 +15,9 @@ import { parseTodoDate } from "#src/assistant/report-page/parse-todo-date.ts";
 import { captureLimits, captureTokenStore } from "./capture-token-store.ts";
 import { localClock } from "./due-report-date.ts";
 import { oneLineText } from "./one-line-text.ts";
-import { ownerTodos } from "./owner-todos.ts";
 import { readReportSettings } from "./read-report-settings.ts";
 import { todoLimits } from "./todo-limits.ts";
+import { userTodos } from "./user-todos.ts";
 
 const captureBody = z.strictObject({
   text: z
@@ -47,7 +47,7 @@ export function makeCaptureHandlers(
 ) {
   return {
     /**
-     * Adds a to-do for the owner of the bearer token. The token is the only
+     * Adds a to-do for the user of the bearer token. The token is the only
      * way in here and it can do nothing else: no session, and the answer holds
      * only the new to-do. It must never reach a log.
      */
@@ -95,7 +95,7 @@ export function makeCaptureHandlers(
         localClock(now, timeZone).date,
       );
       const id = randomUUID();
-      await ownerTodos.add(
+      await userTodos.add(
         scope,
         { id, title, detail: null, dueDate, startDate: null },
         now,

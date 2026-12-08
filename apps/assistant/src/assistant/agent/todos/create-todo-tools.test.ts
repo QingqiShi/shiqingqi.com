@@ -28,7 +28,7 @@ afterEach(async () => {
 });
 
 describe("the to-do tools", () => {
-  it("show each to-do's own checklist, in the owner's order", async () => {
+  it("show each to-do's own checklist, in the user's order", async () => {
     const userId = await insertUser(db);
     const [pay, other] = await db
       .insert(todos)
@@ -83,7 +83,7 @@ describe("the to-do tools", () => {
         title: "Renew",
         dueDate: "2026-11-20",
         startDate: "2026-11-15",
-        ownerEditedFields: ["startDate"],
+        userEditedFields: ["startDate"],
       },
     ]);
     const openTodos = await readOpenTodos(scopeTo(db, userId));
@@ -127,7 +127,7 @@ describe("the to-do tools", () => {
         todo: renew,
         startDate: null,
       }),
-    ).toContain("The owner set startDate");
+    ).toContain("The user set startDate");
     expect(changes).toEqual({
       added: [],
       done: [],
@@ -182,17 +182,17 @@ describe("the to-do tools", () => {
     expect(row.sourceMessageId).toBe("<how-to-return@x>");
   });
 
-  it("leave the dates as they are when the owner's new date no longer fits the run's", async () => {
+  it("leave the dates as they are when the user's new date no longer fits the run's", async () => {
     const userId = await insertUser(db);
     const [row] = await db
       .insert(todos)
       .values({ userId, title: "Pay", dueDate: "2026-11-20" })
       .returning();
 
-    // The run saw a due date of the 20th. The owner moves it to the 5th.
+    // The run saw a due date of the 20th. The user moves it to the 5th.
     await db
       .update(todos)
-      .set({ dueDate: "2026-11-05", ownerEditedFields: ["dueDate"] })
+      .set({ dueDate: "2026-11-05", userEditedFields: ["dueDate"] })
       .where(eq(todos.id, row.id));
     await applyChanges(db, userId, {
       added: [],
@@ -242,17 +242,17 @@ describe("the to-do tools", () => {
   });
 
   it("know only the user's open to-dos, and write only the user's rows", async () => {
-    const owner = await insertUser(db);
+    const userId = await insertUser(db);
     const stranger = await insertUser(db);
     const [pay, call, foreign] = await db
       .insert(todos)
       .values([
-        { userId: owner, title: "Pay the invoice" },
-        { userId: owner, title: "Call the bank" },
+        { userId, title: "Pay the invoice" },
+        { userId, title: "Call the bank" },
         { userId: stranger, title: "Pay the invoice" },
       ])
       .returning();
-    const openTodos = await readOpenTodos(scopeTo(db, owner));
+    const openTodos = await readOpenTodos(scopeTo(db, userId));
     expect(openTodos.map((todo) => todo.id).sort()).toEqual(
       [pay.id, call.id].sort(),
     );
@@ -296,9 +296,9 @@ describe("the to-do tools", () => {
       title: "Sign the form",
     });
 
-    // The owner ticks "Call the bank" off while the run goes on.
+    // The user ticks "Call the bank" off while the run goes on.
     await db.update(todos).set({ doneAt: NOW }).where(eq(todos.id, call.id));
-    await applyChanges(db, owner, changes);
+    await applyChanges(db, userId, changes);
 
     const rows = await db.select().from(todos);
     const byId = new Map(rows.map((row) => [row.id, row]));
@@ -313,19 +313,19 @@ describe("the to-do tools", () => {
       rows
         .filter((row) => row.title === "Sign the form")
         .map((row) => row.userId),
-    ).toEqual([owner]);
+    ).toEqual([userId]);
   });
 
-  it("leave what the owner set, also when the owner sets it during the run", async () => {
-    const owner = await insertUser(db);
+  it("leave what the user set, also when the user sets it during the run", async () => {
+    const userId = await insertUser(db);
     const [pay, call] = await db
       .insert(todos)
       .values([
-        { userId: owner, title: "Pay", ownerEditedFields: ["dueDate"] },
-        { userId: owner, title: "Call" },
+        { userId, title: "Pay", userEditedFields: ["dueDate"] },
+        { userId, title: "Call" },
       ])
       .returning();
-    const openTodos = await readOpenTodos(scopeTo(db, owner));
+    const openTodos = await readOpenTodos(scopeTo(db, userId));
     const { tools, changes, idOf } = createTodoTools({
       openTodos,
       deletedTodos: [],
@@ -338,7 +338,7 @@ describe("the to-do tools", () => {
     const callKey = keys.find((key) => idOf(key) === call.id) ?? "";
 
     expect(JSON.stringify(await callAgentTool(tools.list_todos, {}))).toContain(
-      '"ownerSet":["dueDate"]',
+      '"userSet":["dueDate"]',
     );
     expect(
       JSON.stringify(
@@ -348,7 +348,7 @@ describe("the to-do tools", () => {
           dueDate: "2026-12-01",
         }),
       ),
-    ).toContain("The owner set dueDate");
+    ).toContain("The user set dueDate");
     await callAgentTool(tools.update_todo, {
       reason: "In the mail.",
       todo: payKey,
@@ -361,12 +361,12 @@ describe("the to-do tools", () => {
       dueDate: "2026-12-01",
     });
 
-    // The owner sets the title of "Call" while the run goes on.
+    // The user sets the title of "Call" while the run goes on.
     await db
       .update(todos)
-      .set({ title: "Call mum", ownerEditedFields: ["title"] })
+      .set({ title: "Call mum", userEditedFields: ["title"] })
       .where(eq(todos.id, call.id));
-    await applyChanges(db, owner, changes);
+    await applyChanges(db, userId, changes);
 
     const rows = new Map(
       (await db.select().from(todos)).map((row) => [row.id, row]),
@@ -379,21 +379,21 @@ describe("the to-do tools", () => {
     });
   });
 
-  it("skip a to-do that the owner deleted during the run, and store why they closed one", async () => {
-    const owner = await insertUser(db);
+  it("skip a to-do that the user deleted during the run, and store why they closed one", async () => {
+    const userId = await insertUser(db);
     const [gone, closed] = await db
       .insert(todos)
       .values([
         {
-          userId: owner,
+          userId,
           title: "Gone",
           createdAt: new Date(NOW.getTime() - 1),
         },
-        { userId: owner, title: "Closed", createdAt: NOW },
+        { userId, title: "Closed", createdAt: NOW },
       ])
       .returning();
     const { tools, changes } = createTodoTools({
-      openTodos: await readOpenTodos(scopeTo(db, owner)),
+      openTodos: await readOpenTodos(scopeTo(db, userId)),
       deletedTodos: [],
       rejectedTodos: [],
       sourceOf: () => ({ accountId: "a", messageId: "<m@x>" }),
@@ -403,7 +403,7 @@ describe("the to-do tools", () => {
     await callAgentTool(tools.complete_todo, { todo: "t2", reason: "Sent." });
 
     await db.update(todos).set({ deletedAt: NOW }).where(eq(todos.id, gone.id));
-    await applyChanges(db, owner, changes);
+    await applyChanges(db, userId, changes);
 
     const rows = new Map(
       (await db.select().from(todos)).map((row) => [row.id, row]),

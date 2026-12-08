@@ -33,7 +33,7 @@ function zoneOf(value: string | undefined, fallback: string) {
 }
 
 /** The timing of the input; a refusal for a time that cannot be read or an end before the start. */
-export function timingOf(input: TimeInput, ownerZone: string): EventTiming {
+export function timingOf(input: TimeInput, userZone: string): EventTiming {
   const form = input.allDay ? "YYYY-MM-DD" : "YYYY-MM-DDTHH:mm";
   for (const value of [input.start, input.end]) {
     if (value !== undefined && !isLocalTimeText(value, !input.allDay)) {
@@ -49,7 +49,7 @@ export function timingOf(input: TimeInput, ownerZone: string): EventTiming {
     }
     return { allDay: true, startDate: start, endDate };
   }
-  const timeZone = zoneOf(input.timeZone, ownerZone);
+  const timeZone = zoneOf(input.timeZone, userZone);
   const endTimeZone = zoneOf(input.endTimeZone, timeZone);
   const end = input.end
     ? parseLocalTime(input.end)

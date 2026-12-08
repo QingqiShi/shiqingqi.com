@@ -22,10 +22,10 @@ import type { UserScope } from "#src/assistant/db/types.ts";
 import { ownTodo } from "./own-todo.ts";
 import { readReportSettings } from "./read-report-settings.ts";
 
-/** The longest that one owner's action waits for the calendar. */
+/** The longest that one action of the user waits for the calendar. */
 export const CALENDAR_TIMEOUT_MS = 20_000;
 
-/** A time that the owner sets aside. */
+/** A time that the user sets aside. */
 interface SlotTime {
   start: Date;
   end: Date;
@@ -78,7 +78,7 @@ function isStatus(error: unknown, status: number) {
   return error instanceof CalendarRequestError && error.status === status;
 }
 
-/** Runs work on the calendar, for one request of the owner. Any failure on the way counts as no answer. */
+/** Runs work on the calendar, for one request of the user. Any failure on the way counts as no answer. */
 async function reach<T>(work: () => Promise<T>) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -118,7 +118,7 @@ async function sessionOf(
   return session;
 }
 
-/** The time in the owner's zone, as the calendar shows it. */
+/** The time in the user's zone, as the calendar shows it. */
 function timingOf({ start, end }: SlotTime, timeZone: string): EventTiming {
   return {
     allDay: false,
@@ -151,7 +151,7 @@ function clearSlot({ db, userId }: UserScope, todoId: string, href: string) {
     );
 }
 
-/** The calendar of a new slot: the default one, else the first that is the owner's alone. */
+/** The calendar of a new slot: the default one, else the first that is the user's alone. */
 function calendarForNewSlot(calendars: readonly RunCalendar[]) {
   return (
     calendars.find((calendar) => calendar.isDefault) ??
@@ -369,7 +369,7 @@ async function removeSlot(
 }
 
 /**
- * The owner takes what the calendar holds now, after a write found the event
+ * The user takes what the calendar holds now, after a write found the event
  * changed. A later write sends the new etag. An event that the app cannot move
  * any more, such as one that now has attendees, stays there and leaves the to-do.
  */
@@ -407,7 +407,7 @@ async function adoptSlot(
   });
 }
 
-/** True when the owner can put a to-do on a calendar. */
+/** True when the user can put a to-do on a calendar. */
 export async function hasCalendarAccount({ db, userId }: UserScope) {
   const accounts = await db.$count(
     mailAccounts,
@@ -420,7 +420,7 @@ export async function hasCalendarAccount({ db, userId }: UserScope) {
   return accounts > 0;
 }
 
-/** What the owner can do with the time a to-do holds. Each takes the user from the session. */
+/** What the user can do with the time a to-do holds. Each takes the user from the session. */
 export const todoCalendarSlots = {
   add: addSlot,
   move: moveSlot,

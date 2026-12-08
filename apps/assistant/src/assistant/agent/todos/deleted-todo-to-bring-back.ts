@@ -22,15 +22,15 @@ export function refuseRejected(
   );
   if (same) {
     throw new ToolRefusal(
-      `The owner said that "${same.title}" should not have been added. Do not add it again. If this mail needs them all the same, say so in the report.`,
+      `The user said that "${same.title}" should not have been added. Do not add it again. If this mail needs them all the same, say so in the report.`,
     );
   }
 }
 
 /**
- * Refuses a to-do that the owner deleted, and gives the id of the deleted
+ * Refuses a to-do that the user deleted, and gives the id of the deleted
  * to-do that this one brings back. A new mail may bring one back, but only when
- * the agent says that it does: the mail must not be one that the owner already
+ * the agent says that it does: the mail must not be one that the user already
  * saw when they deleted it.
  */
 export function deletedTodoToBringBack(
@@ -48,7 +48,7 @@ export function deletedTodoToBringBack(
   for (const [key, todo] of deleted) {
     if (mail && todo.source && sameMail(todo.source, mail.source)) {
       throw new ToolRefusal(
-        `The owner deleted a to-do from this mail (${key}: ${todo.title}). Do not add it again.`,
+        `The user deleted a to-do from this mail (${key}: ${todo.title}). Do not add it again.`,
       );
     }
   }
@@ -57,7 +57,7 @@ export function deletedTodoToBringBack(
   );
   if (sameTitle.length > 0 && !sameTitle.some(([, todo]) => todo === named)) {
     throw new ToolRefusal(
-      `The owner deleted a to-do with this title (${sameTitle.map(([key]) => key).join(", ")}). Add it only if a new mail makes it matter more now: name it in deletedTodo and give that mail.`,
+      `The user deleted a to-do with this title (${sameTitle.map(([key]) => key).join(", ")}). Add it only if a new mail makes it matter more now: name it in deletedTodo and give that mail.`,
     );
   }
   if (!named) return null;
@@ -68,7 +68,7 @@ export function deletedTodoToBringBack(
   }
   if (mail.receivedAt <= named.deletedAt) {
     throw new ToolRefusal(
-      "That mail came before the owner deleted the to-do, so it is not new. Do not add it again.",
+      "That mail came before the user deleted the to-do, so it is not new. Do not add it again.",
     );
   }
   return named.id;

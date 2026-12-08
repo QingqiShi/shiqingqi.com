@@ -18,9 +18,9 @@ import {
 import { datesInOrder } from "./dates-in-order.ts";
 import { liveTodo, ownTodo } from "./own-todo.ts";
 import { placesInOrder } from "./rearrange.ts";
-import { withOwnerFields } from "./with-owner-field.ts";
+import { withUserFields } from "./with-user-field.ts";
 
-interface NewOwnerTodo {
+interface NewUserTodo {
   /** Made by the page, so that it can show the row and change it before the row is stored. */
   id: string;
   title: string;
@@ -29,7 +29,7 @@ interface NewOwnerTodo {
   startDate: string | null;
 }
 
-export interface OwnerTodoChange {
+export interface UserTodoChange {
   done?: boolean;
   title?: string;
   detail?: string | null;
@@ -40,13 +40,13 @@ export interface OwnerTodoChange {
 /** Why a change of an existing to-do did not happen. */
 export type TodoRefusal = "not-found" | "start-after-due" | "id-taken";
 
-/** The fields of `todos` that a change of `OwnerTodoChange` can set. A wait is written on its own. */
+/** The fields of `todos` that a change of `UserTodoChange` can set. A wait is written on its own. */
 const PLAIN_FIELDS = ["title", "detail", "dueDate", "startDate"] as const;
 
-/** Stores a to-do that the owner wrote. False when that id is taken. */
+/** Stores a to-do that the user wrote. False when that id is taken. */
 async function addTodo(
   { db, userId }: UserScope,
-  todo: NewOwnerTodo,
+  todo: NewUserTodo,
   now: Date,
 ): Promise<boolean> {
   const added = await db
@@ -55,7 +55,7 @@ async function addTodo(
       ...todo,
       userId,
       createdBy: "owner",
-      ownerEditedFields: PLAIN_FIELDS.filter((field) => todo[field] !== null),
+      userEditedFields: PLAIN_FIELDS.filter((field) => todo[field] !== null),
       createdAt: now,
       updatedAt: now,
     })
@@ -64,24 +64,24 @@ async function addTodo(
   return added.length > 0;
 }
 
-/** The fields that a change makes the owner's. */
-function fieldsOwnerSets(change: OwnerTodoChange) {
+/** The fields that a change makes the user's. */
+function fieldsUserSets(change: UserTodoChange) {
   return PLAIN_FIELDS.filter((field) => change[field] !== undefined);
 }
 
 /**
- * Changes a to-do of the owner's, or says why it did not. A close also frees its
+ * Changes a to-do of the user's, or says why it did not. A close also frees its
  * slot, and gives the ids whose event it deleted.
  */
 function changeTodo(
   scope: UserScope,
   calendar: CalendarDeps | null,
   todoId: string,
-  change: OwnerTodoChange,
+  change: UserTodoChange,
   now: Date,
 ): Promise<TodoRefusal | CloseFailure | { freed: string[] }> {
   const { done, ...edit } = change;
-  const fields = fieldsOwnerSets(change);
+  const fields = fieldsUserSets(change);
   return orCloseFailure(
     scope.db.transaction(async (tx) => {
       const row = (
@@ -103,7 +103,7 @@ function changeTodo(
         .set({
           ...edit,
           ...(fields.length > 0
-            ? { ownerEditedFields: withOwnerFields(fields) }
+            ? { userEditedFields: withUserFields(fields) }
             : {}),
           ...(done === true
             ? {
@@ -119,7 +119,7 @@ function changeTodo(
   );
 }
 
-/** Hides a to-do of the owner's and frees its slot. False when the user has no such to-do. */
+/** Hides a to-do of the user's and frees its slot. False when the user has no such to-do. */
 function deleteTodo(
   scope: UserScope,
   calendar: CalendarDeps | null,
@@ -197,8 +197,8 @@ async function reorderTodos(
   });
 }
 
-/** What the owner can write in their to-dos. Each takes the user from the session. */
-export const ownerTodos = {
+/** What the user can write in their to-dos. Each takes the user from the session. */
+export const userTodos = {
   add: addTodo,
   change: changeTodo,
   changeWaiting,

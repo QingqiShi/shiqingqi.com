@@ -12,10 +12,10 @@ import {
 } from "#src/assistant/http/guard-request.ts";
 import type { CloseFailure } from "./close-todos.ts";
 import { datesInOrder } from "./dates-in-order.ts";
-import { ownerChecklist } from "./owner-checklist.ts";
-import { ownerTodos, type TodoRefusal } from "./owner-todos.ts";
 import { todoCalendarSlots, type SlotRefusal } from "./todo-calendar-slots.ts";
 import { todoLimits } from "./todo-limits.ts";
+import { userChecklist } from "./user-checklist.ts";
+import { userTodos, type TodoRefusal } from "./user-todos.ts";
 
 const title = z.string().trim().min(1).max(todoLimits.titleChars);
 const detail = z
@@ -57,7 +57,7 @@ const waitingBody = z.union([
         followUpDate,
         waitingSince: instant.nullable(),
         waitingNote: z.string().nullable(),
-        ownerSet: z.strictObject({
+        userSet: z.strictObject({
           waitingOn: z.boolean(),
           followUpDate: z.boolean(),
         }),
@@ -75,11 +75,11 @@ const dueDatesBody = z.strictObject({
       z.strictObject({
         id: z.uuid(),
         dueDate: localDate.nullable(),
-        ownerSet: z.boolean(),
+        userSet: z.boolean(),
         start: z
           .strictObject({
             date: localDate.nullable(),
-            ownerSet: z.boolean(),
+            userSet: z.boolean(),
           })
           .optional(),
       }),
@@ -213,7 +213,7 @@ export function makeTodoHandlers(
       withSession(request, async (scope, now) => {
         const body = await readBody(request, addBody);
         if (!body.success) return invalidBody();
-        return (await ownerTodos.add(scope, body.data, now))
+        return (await userTodos.add(scope, body.data, now))
           ? assistantJson({ id: body.data.id }, { status: 201 })
           : assistantJson({ error: "id-taken" }, { status: 409 });
       }),
@@ -224,7 +224,7 @@ export function makeTodoHandlers(
         const body = await readBody(request, changeBody);
         if (!body.success) return invalidBody();
         if (!isTodoId(todoId)) return notFound();
-        const changed = await ownerTodos.change(
+        const changed = await userTodos.change(
           scope,
           deps.getCalendarDeps(),
           todoId,
@@ -244,7 +244,7 @@ export function makeTodoHandlers(
         if (!isTodoId(todoId)) return notFound();
         if ("restore" in body.data) {
           return saved(
-            await ownerTodos.restoreWaiting(
+            await userTodos.restoreWaiting(
               scope,
               todoId,
               body.data.restore,
@@ -252,7 +252,7 @@ export function makeTodoHandlers(
             ),
           );
         }
-        const earlier = await ownerTodos.changeWaiting(
+        const earlier = await userTodos.changeWaiting(
           scope,
           todoId,
           body.data,
@@ -264,7 +264,7 @@ export function makeTodoHandlers(
     delete: (request: Request, todoId: string) =>
       withSession(request, async (scope, now) => {
         if (!isTodoId(todoId)) return notFound();
-        const deleted = await ownerTodos.delete(
+        const deleted = await userTodos.delete(
           scope,
           deps.getCalendarDeps(),
           todoId,
@@ -276,16 +276,16 @@ export function makeTodoHandlers(
           : closedAnswer(deleted.freed);
       }),
 
-    restore: onTodo(ownerTodos.restore),
+    restore: onTodo(userTodos.restore),
 
-    removeRejection: onTodo(ownerTodos.removeRejection),
+    removeRejection: onTodo(userTodos.removeRejection),
 
     /** Sets the due dates of many to-dos, all or none, and answers with what they were. */
     changeDueDates: (request: Request) =>
       withSession(request, async (scope, now) => {
         const body = await readBody(request, dueDatesBody);
         if (!body.success) return invalidBody();
-        const earlier = await ownerTodos.changeDueDates(
+        const earlier = await userTodos.changeDueDates(
           scope,
           body.data.changes,
           now,
@@ -303,7 +303,7 @@ export function makeTodoHandlers(
         const { data } = body;
         switch (data.action) {
           case "done": {
-            const closed = await ownerTodos.closeMany(
+            const closed = await userTodos.closeMany(
               scope,
               deps.getCalendarDeps(),
               data.ids,
@@ -315,9 +315,9 @@ export function makeTodoHandlers(
               : closedAnswer(closed.freed, { closed: closed.closed });
           }
           case "reopen":
-            return saved(await ownerTodos.reopenMany(scope, data.ids, now));
+            return saved(await userTodos.reopenMany(scope, data.ids, now));
           case "delete": {
-            const deleted = await ownerTodos.deleteMany(
+            const deleted = await userTodos.deleteMany(
               scope,
               deps.getCalendarDeps(),
               data.ids,
@@ -329,10 +329,10 @@ export function makeTodoHandlers(
               : closedAnswer(deleted.freed);
           }
           case "restore":
-            return saved(await ownerTodos.restoreMany(scope, data.ids, now));
+            return saved(await userTodos.restoreMany(scope, data.ids, now));
           case "reject":
             return saved(
-              await ownerTodos.rejectMany(scope, data.ids, data.note, now),
+              await userTodos.rejectMany(scope, data.ids, data.note, now),
             );
         }
       }),
@@ -342,7 +342,7 @@ export function makeTodoHandlers(
       withSession(request, async (scope, now) => {
         const body = await readBody(request, orderBody);
         if (!body.success) return invalidBody();
-        await ownerTodos.reorder(scope, body.data.ids, now);
+        await userTodos.reorder(scope, body.data.ids, now);
         return assistantNoContent();
       }),
 
@@ -410,7 +410,7 @@ export function makeTodoHandlers(
         const body = await readBody(request, addStepBody);
         if (!body.success) return invalidBody();
         if (!isTodoId(todoId)) return notFound();
-        const refusal = await ownerChecklist.add(scope, todoId, body.data);
+        const refusal = await userChecklist.add(scope, todoId, body.data);
         return refusal
           ? refused(refusal)
           : assistantJson({ id: body.data.id }, { status: 201 });
@@ -423,7 +423,7 @@ export function makeTodoHandlers(
         if (!body.success) return invalidBody();
         if (!isTodoId(todoId) || !isTodoId(stepId)) return notFound();
         return saved(
-          await ownerChecklist.change(scope, todoId, stepId, body.data),
+          await userChecklist.change(scope, todoId, stepId, body.data),
         );
       }),
 
@@ -431,7 +431,7 @@ export function makeTodoHandlers(
     deleteStep: (request: Request, todoId: string, stepId: string) =>
       withSession(request, async (scope) => {
         if (!isTodoId(todoId) || !isTodoId(stepId)) return notFound();
-        const position = await ownerChecklist.delete(scope, todoId, stepId);
+        const position = await userChecklist.delete(scope, todoId, stepId);
         return position === null ? notFound() : assistantJson({ position });
       }),
 
@@ -441,7 +441,7 @@ export function makeTodoHandlers(
         const body = await readBody(request, orderBody);
         if (!body.success) return invalidBody();
         if (!isTodoId(todoId)) return notFound();
-        await ownerChecklist.reorder(scope, todoId, body.data.ids);
+        await userChecklist.reorder(scope, todoId, body.data.ids);
         return assistantNoContent();
       }),
   };

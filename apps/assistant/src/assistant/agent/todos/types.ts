@@ -13,13 +13,13 @@ export interface StoredTodo {
   followUpDate: string | null;
   /** When the wait began. Only a later mail can be the reply. */
   waitingSince: Date | null;
-  /** The owner's steps, which the agent can read and not change. */
+  /** The user's steps, which the agent can read and not change. */
   checklist: readonly ChecklistItem[];
-  /** The fields that the owner set, which the agent may not change. */
-  ownerEditedFields: readonly TodoEditableField[];
+  /** The fields that the user set, which the agent may not change. */
+  userEditedFields: readonly TodoEditableField[];
 }
 
-/** A to-do that the owner deleted, which the agent may not simply add again. */
+/** A to-do that the user deleted, which the agent may not simply add again. */
 export interface DeletedTodo {
   id: string;
   title: string;
@@ -27,11 +27,11 @@ export interface DeletedTodo {
   deletedAt: Date;
 }
 
-/** A to-do that the owner said should not have been added: the agent does not add its kind again. */
+/** A to-do that the user said should not have been added: the agent does not add its kind again. */
 export interface RejectedTodo {
   id: string;
   title: string;
-  /** Why, in the owner's words. */
+  /** Why, in the user's words. */
   note: string | null;
   source: MailSource | null;
 }

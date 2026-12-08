@@ -20,7 +20,7 @@ function folder(
 }
 
 describe("destinationRefusal", () => {
-  it("lets mail go into the owner's folders, the inbox, the archive and Junk, and refuses Trash, Sent, Drafts, the virtual folders and folders that only hold folders", () => {
+  it("lets mail go into the user's folders, the inbox, the archive and Junk, and refuses Trash, Sent, Drafts, the virtual folders and folders that only hold folders", () => {
     const open = [
       folder("INBOX"),
       folder("Archive", { specialUse: "\\Archive" }),

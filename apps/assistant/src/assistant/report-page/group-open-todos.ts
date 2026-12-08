@@ -68,7 +68,7 @@ export function groupOpenTodos<T extends TodoDates>(
 }
 
 /**
- * The parts of a group in which the owner can order to-dos by hand. The
+ * The parts of a group in which the user can order to-dos by hand. The
  * `upcoming` group has one part per date, and every other group is one part.
  */
 export function orderRuns<T extends TodoDates>(group: {

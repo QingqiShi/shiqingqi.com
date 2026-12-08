@@ -199,7 +199,7 @@ function withoutMatch(text: string, match: RegExpExecArray) {
 
 /**
  * Reads the first date that a to-do's text names, in Chinese or English,
- * without a model. `today` is the owner's local date, `YYYY-MM-DD`.
+ * without a model. `today` is the user's local date, `YYYY-MM-DD`.
  */
 export function parseTodoDate(text: string, today: string): ParsedTodo {
   const typed = text.trim();

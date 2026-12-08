@@ -5,7 +5,7 @@ import { todos } from "#src/assistant/db/schema.ts";
 import {
   NOW,
   db,
-  owner,
+  userId,
   stranger,
   handlers,
   request,
@@ -16,11 +16,11 @@ import {
 
 setUpTodoHandlers();
 
-describe("the owner's to-do requests", () => {
+describe("the user's to-do requests", () => {
   describe("bulk", () => {
     it("closes all, and one undo restores every row", async () => {
-      const first = await insertTodo(owner);
-      const second = await insertTodo(owner);
+      const first = await insertTodo(userId);
+      const second = await insertTodo(userId);
 
       const closed = await handlers.bulk(
         request("POST", { action: "done", ids: [first.id, second.id] }),
@@ -43,9 +43,9 @@ describe("the owner's to-do requests", () => {
     });
 
     it("does not count a to-do that was done already, so an undo leaves it done", async () => {
-      const open = await insertTodo(owner);
+      const open = await insertTodo(userId);
       const earlier = new Date("2026-10-01T09:00:00Z");
-      const { id: doneId } = await insertTodo(owner);
+      const { id: doneId } = await insertTodo(userId);
       await db
         .update(todos)
         .set({ doneAt: earlier })
@@ -63,7 +63,7 @@ describe("the owner's to-do requests", () => {
     });
 
     it("changes nothing when one of the rows is another user's", async () => {
-      const mine = await insertTodo(owner);
+      const mine = await insertTodo(userId);
       const theirs = await insertTodo(stranger);
       const ids = [mine.id, theirs.id];
 
@@ -88,8 +88,8 @@ describe("the owner's to-do requests", () => {
     });
 
     it("deletes all, and restores only the user's own", async () => {
-      const first = await insertTodo(owner);
-      const second = await insertTodo(owner);
+      const first = await insertTodo(userId);
+      const second = await insertTodo(userId);
       const ids = [first.id, second.id];
       const theirs = await insertTodo(stranger);
       await db
@@ -111,13 +111,13 @@ describe("the owner's to-do requests", () => {
     });
 
     it("moves a due date before the start date with the start date, and an undo restores both", async () => {
-      const { id } = await insertTodo(owner);
+      const { id } = await insertTodo(userId);
       await db
         .update(todos)
         .set({
           dueDate: "2026-11-20",
           startDate: "2026-11-15",
-          ownerEditedFields: ["title"],
+          userEditedFields: ["title"],
         })
         .where(eq(todos.id, id));
 
@@ -127,8 +127,8 @@ describe("the owner's to-do requests", () => {
             {
               id,
               dueDate: "2026-11-05",
-              ownerSet: true,
-              start: { date: null, ownerSet: true },
+              userSet: true,
+              start: { date: null, userSet: true },
             },
           ],
         }),
@@ -137,7 +137,7 @@ describe("the owner's to-do requests", () => {
       expect(moved.status).toBe(200);
       const after = await stored(id);
       expect(after).toMatchObject({ dueDate: "2026-11-05", startDate: null });
-      expect(after.ownerEditedFields.toSorted()).toEqual([
+      expect(after.userEditedFields.toSorted()).toEqual([
         "dueDate",
         "startDate",
         "title",
@@ -151,7 +151,7 @@ describe("the owner's to-do requests", () => {
       expect(await stored(id)).toMatchObject({
         dueDate: "2026-11-20",
         startDate: "2026-11-15",
-        ownerEditedFields: ["title"],
+        userEditedFields: ["title"],
       });
     });
   });
@@ -173,8 +173,8 @@ describe("the owner's to-do requests", () => {
     }
 
     it("stores the note on each deleted to-do of the report's", async () => {
-      const first = await insertDeleted(owner);
-      const second = await insertDeleted(owner);
+      const first = await insertDeleted(userId);
+      const second = await insertDeleted(userId);
 
       expect((await reject([first, second], " Not this kind ")).status).toBe(
         204,
@@ -186,11 +186,11 @@ describe("the owner's to-do requests", () => {
       });
     });
 
-    it("refuses all when one is the owner's, open or someone else's", async () => {
-      const good = await insertDeleted(owner);
+    it("refuses all when one was written by the user, is open, or is someone else's", async () => {
+      const good = await insertDeleted(userId);
       const others = [
-        await insertDeleted(owner, "owner"),
-        (await insertTodo(owner)).id,
+        await insertDeleted(userId, "owner"),
+        (await insertTodo(userId)).id,
         await insertDeleted(stranger),
       ];
 
@@ -202,8 +202,8 @@ describe("the owner's to-do requests", () => {
     });
 
     it("goes when the to-do comes back, and does not return with a later delete", async () => {
-      const one = await insertDeleted(owner);
-      const many = await insertDeleted(owner);
+      const one = await insertDeleted(userId);
+      const many = await insertDeleted(userId);
       await reject([one, many], "Not this kind");
 
       await handlers.restore(request("POST"), one);
@@ -218,7 +218,7 @@ describe("the owner's to-do requests", () => {
     });
 
     it("can be taken away, only by its user, and the to-do stays deleted", async () => {
-      const id = await insertDeleted(owner);
+      const id = await insertDeleted(userId);
       const theirs = await insertDeleted(stranger);
       await db
         .update(todos)

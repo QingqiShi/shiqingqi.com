@@ -365,7 +365,7 @@ export function MailPageView({
   timeZone,
 }: {
   result: MailViewResult;
-  /** The mail in the owner's mail app or webmail. */
+  /** The mail in the user's mail app or webmail. */
   openHref: string | null;
   /** How the page writes dates. */
   dateLocale: DateLocale;

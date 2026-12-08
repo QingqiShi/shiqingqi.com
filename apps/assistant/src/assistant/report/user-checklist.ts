@@ -2,8 +2,8 @@ import { and, eq, exists, inArray, sql } from "drizzle-orm";
 import { todoChecklistItems, todos } from "#src/assistant/db/schema.ts";
 import type { UserScope } from "#src/assistant/db/types.ts";
 import { ownTodo } from "./own-todo.ts";
-import type { TodoRefusal } from "./owner-todos.ts";
 import { placesInOrder } from "./rearrange.ts";
+import type { TodoRefusal } from "./user-todos.ts";
 
 interface NewStep {
   /** Made by the page, so that it can show the step and change it before the step is stored. */
@@ -119,8 +119,8 @@ async function reorderSteps(
   });
 }
 
-/** What the owner can write in the checklist of a to-do. Each takes the user from the session. */
-export const ownerChecklist = {
+/** What the user can write in the checklist of a to-do. Each takes the user from the session. */
+export const userChecklist = {
   add: addStep,
   change: changeStep,
   delete: deleteStep,

@@ -6,8 +6,8 @@ import type {
   WaitingChange,
 } from "../report/change-waiting.ts";
 import { datesInOrder } from "../report/dates-in-order.ts";
-import type { OwnerTodoChange } from "../report/owner-todos.ts";
 import { rearrange } from "../report/rearrange.ts";
+import type { UserTodoChange } from "../report/user-todos.ts";
 import { closeRow, reopenRow } from "./close-row.ts";
 import { viewOfTodo } from "./group-open-todos.ts";
 import {
@@ -102,7 +102,7 @@ export function useTodoRowActions({
   function sendTodoChange(
     id: string,
     op: TodoOp,
-    change: OwnerTodoChange,
+    change: UserTodoChange,
     onAnswer?: (response: Response) => Promise<void>,
     refusalToast?: Parameters<RunTodoOp>[2],
   ) {

@@ -97,7 +97,7 @@ export async function locate(
   for (const candidate of candidates) {
     const message = byUid.get(candidate.uid);
     if (!message) {
-      const why = `it is no longer in "${candidate.ref.folder}"; the owner may have moved it.`;
+      const why = `it is no longer in "${candidate.ref.folder}"; the user may have moved it.`;
       handles.forget(candidate.id, why);
       skipped.push({ id: candidate.id, why });
       continue;

@@ -18,4 +18,4 @@ export const reason = z
   .trim()
   .min(1)
   .max(MAX_REASON_CHARS)
-  .describe("Why, in one short line for the owner's activity log.");
+  .describe("Why, in one short line for the user's activity log.");

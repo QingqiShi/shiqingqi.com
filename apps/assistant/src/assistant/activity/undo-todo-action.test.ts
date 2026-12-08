@@ -26,7 +26,7 @@ import {
   insertUser,
   mailDeps,
 } from "#src/assistant/mail/testing/insert-account.ts";
-import { ownerTodos } from "#src/assistant/report/owner-todos.ts";
+import { userTodos } from "#src/assistant/report/user-todos.ts";
 import { listUndoneForAgent } from "./list-undone-for-agent.ts";
 import { undoAgentActions, type UndoDeps } from "./undo-agent-actions.ts";
 
@@ -150,10 +150,10 @@ describe("undo of an add", () => {
     ]);
   });
 
-  it("leaves a to-do that the owner has made their own", async () => {
+  it("leaves a to-do that the user has made their own", async () => {
     const added = newTodo("Sign the form");
     const runId = await applyChanges({ added: [added] });
-    await ownerTodos.change(
+    await userTodos.change(
       scope,
       null,
       added.id,
@@ -174,7 +174,7 @@ describe("undo of an add", () => {
     expect(undone).toEqual([]);
   });
 
-  it("leaves a to-do that holds time on the owner's calendar", async () => {
+  it("leaves a to-do that holds time on the user's calendar", async () => {
     const added = newTodo("Sign the form");
     const runId = await applyChanges({ added: [added] });
     await db
@@ -195,10 +195,10 @@ describe("undo of an add", () => {
     expect((await readTodo(added.id))?.deletedAt).toBeNull();
   });
 
-  it("keeps the owner's delete as the owner's", async () => {
+  it("keeps the user's delete as the user's", async () => {
     const added = newTodo("Sign the form");
     const runId = await applyChanges({ added: [added] });
-    await ownerTodos.delete(scope, null, added.id, NOW);
+    await userTodos.delete(scope, null, added.id, NOW);
 
     await undo(runId);
 
@@ -250,12 +250,12 @@ describe("undo of an update", () => {
     expect((await readTodo(todo.id))?.sourceMessageId).toBe("<first@x>");
   });
 
-  it("changes nothing on a field the owner changed since, and the rest go back", async () => {
+  it("changes nothing on a field the user changed since, and the rest go back", async () => {
     const todo = await insertTodo({ dueDate: "2026-11-03" });
     const runId = await applyChanges({
       updated: [{ id: todo.id, edit, reason: "It moved." }],
     });
-    await ownerTodos.change(
+    await userTodos.change(
       scope,
       null,
       todo.id,
@@ -296,7 +296,7 @@ describe("undo of an update", () => {
         { id: todo.id, edit: { dueDate: "2026-11-10" }, reason: "It moved." },
       ],
     });
-    await ownerTodos.change(
+    await userTodos.change(
       scope,
       null,
       todo.id,
@@ -341,13 +341,13 @@ describe("undo of a completion", () => {
     });
   });
 
-  it("does not reopen a to-do that the owner closed again", async () => {
+  it("does not reopen a to-do that the user closed again", async () => {
     const todo = await insertTodo();
     const runId = await applyChanges({
       done: [{ ...done(todo.id) }],
     });
-    await ownerTodos.change(scope, null, todo.id, { done: false }, NOW);
-    await ownerTodos.change(scope, null, todo.id, { done: true }, LATER);
+    await userTodos.change(scope, null, todo.id, { done: false }, NOW);
+    await userTodos.change(scope, null, todo.id, { done: true }, LATER);
 
     expect((await undo(runId))?.at(0)).toMatchObject({
       undone: false,
@@ -384,9 +384,9 @@ describe("undo of a wait", () => {
     });
   });
 
-  async function endOwnersWait() {
+  async function endUsersWait() {
     const todo = await insertTodo();
-    await ownerTodos.changeWaiting(
+    await userTodos.changeWaiting(
       scope,
       todo.id,
       { waitingOn: "Sam", followUpDate: null },
@@ -400,8 +400,8 @@ describe("undo of a wait", () => {
     return { todoId: todo.id, runId };
   }
 
-  it("puts back a wait of the owner's that a reply ended", async () => {
-    const { todoId, runId } = await endOwnersWait();
+  it("puts back a wait of the user's that a reply ended", async () => {
+    const { todoId, runId } = await endUsersWait();
 
     await undo(runId);
 
@@ -409,13 +409,13 @@ describe("undo of a wait", () => {
       waitingOn: "Sam",
       waitingSince: since,
       waitingNote: null,
-      ownerEditedFields: ["waitingOn"],
+      userEditedFields: ["waitingOn"],
     });
   });
 
-  it("leaves a new wait that the owner made after the reply", async () => {
-    const { todoId, runId } = await endOwnersWait();
-    await ownerTodos.changeWaiting(
+  it("leaves a new wait that the user made after the reply", async () => {
+    const { todoId, runId } = await endUsersWait();
+    await userTodos.changeWaiting(
       scope,
       todoId,
       { waitingOn: "Kim", followUpDate: null },
@@ -432,7 +432,7 @@ describe("undo of a wait", () => {
 describe("the actions of a run", () => {
   it("name only what the run really changed", async () => {
     const closed = await insertTodo({ doneAt: NOW });
-    const owned = await insertTodo({ ownerEditedFields: ["dueDate"] });
+    const owned = await insertTodo({ userEditedFields: ["dueDate"] });
     await applyChanges({
       updated: [
         { id: closed.id, edit: { title: "Late" }, reason: "R" },
@@ -443,7 +443,7 @@ describe("the actions of a run", () => {
     expect(await db.select().from(agentActions)).toEqual([]);
   });
 
-  it("keep what the owner undid apart for each agent", async () => {
+  it("keep what the user undid apart for each agent", async () => {
     const added = newTodo("Sign the form");
     const runId = await applyChanges({ added: [added] });
     await db.insert(agentActions).values({

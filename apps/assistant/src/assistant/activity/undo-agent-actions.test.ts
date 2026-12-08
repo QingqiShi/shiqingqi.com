@@ -251,7 +251,7 @@ describe("undoing what an agent did", () => {
     expect(mail.log.deletedFolders).toEqual(["Purchases"]);
   });
 
-  it("keeps a folder it made once the owner files mail into it, and says so", async () => {
+  it("keeps a folder it made once the user files mail into it, and says so", async () => {
     const ticket = deliver("INBOX", "Train ticket");
     const own = deliver("INBOX", "Hotel booking");
     const { runId, call } = await startRun();
@@ -286,7 +286,7 @@ describe("undoing what an agent did", () => {
     expect(mail.log.deletedFolders).toEqual([]);
   });
 
-  it("refuses a move whose mail the owner moved on, and changes nothing", async () => {
+  it("refuses a move whose mail the user moved on, and changes nothing", async () => {
     const letter = deliver("INBOX", "Council tax");
     const { runId, call } = await startRun();
     const ids = await idsIn(call, "INBOX");
@@ -472,7 +472,7 @@ describe("undoing what an agent did", () => {
     { writes: "seconds apart", step: 1000 },
     { writes: "at the same instant", step: 0 },
   ])(
-    "leaves an event the owner put back after the agent deleted it, with writes $writes",
+    "leaves an event the user put back after the agent deleted it, with writes $writes",
     async ({ step }) => {
       clockStep = step;
       const { runId, call } = await startRun();
@@ -543,7 +543,7 @@ describe("undoing what an agent did", () => {
     expect(calendar.events(home)).toHaveLength(1);
   });
 
-  it("leaves an event the owner changed since, and says so", async () => {
+  it("leaves an event the user changed since, and says so", async () => {
     const { runId, call } = await startRun();
     await call("create_event", {
       title: "Dentist",

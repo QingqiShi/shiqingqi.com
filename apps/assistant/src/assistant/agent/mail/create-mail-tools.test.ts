@@ -140,7 +140,7 @@ describe("the mail tools", () => {
     ]);
   });
 
-  it("move mail into Junk and the owner's folders, refuse Trash, Sent, Drafts and virtual folders, and never delete", async () => {
+  it("move mail into Junk and the user's folders, refuse Trash, Sent, Drafts and virtual folders, and never delete", async () => {
     const statement = deliver("Card statement");
     const prize = deliver("You won a prize");
     const call = await startRun();
@@ -224,7 +224,7 @@ describe("the mail tools", () => {
     expect(server.log.writes).toEqual([]);
   });
 
-  it("skip mail the owner moved since the run listed it, and find mail again after the server renumbered it", async () => {
+  it("skip mail the user moved since the run listed it, and find mail again after the server renumbered it", async () => {
     deliver("Card statement");
     const flight = deliver("Flight to Tokyo");
     const call = await startRun();
@@ -392,7 +392,7 @@ describe("the mail tools", () => {
     ).toHaveLength(2);
   });
 
-  it("merge folders: move mail between the owner's folders, then delete only a folder that is empty and ordinary", async () => {
+  it("merge folders: move mail between the user's folders, then delete only a folder that is empty and ordinary", async () => {
     server.addFolder("Purchases");
     server.addFolder("Receipts");
     server.addFolder("Projects");

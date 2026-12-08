@@ -23,7 +23,7 @@ import { organiseTask, type InboxState } from "./organise-task.ts";
 
 /**
  * The mail tools of the organise agent: all but mark_read and mark_flagged,
- * because the owner wants mail to stay unread until the morning report, and
+ * because the user wants mail to stay unread until the morning report, and
  * the report decides what needs them.
  */
 function organiseTools({

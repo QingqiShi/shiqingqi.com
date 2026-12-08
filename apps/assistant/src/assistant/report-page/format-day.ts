@@ -48,7 +48,7 @@ export function formatWeekday(localDate: string, locale: DateLocale): string {
   return writeLocalDate(localDate, "weekday", locale);
 }
 
-/** A time in the owner's zone: "15:00" today, else "4 Nov, 15:00". */
+/** A time in the user's zone: "15:00" today, else "4 Nov, 15:00". */
 export function formatTimeInZone(
   time: string,
   {

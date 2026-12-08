@@ -32,7 +32,7 @@ import { fillTemplate } from "../shell/fill-template.tsx";
 type Refused = Extract<UndoOutcome, { undone: false }>;
 
 /**
- * Refusals that a later try can get past: after a wait, or after the owner
+ * Refusals that a later try can get past: after a wait, or after the user
  * connects the mailbox again. The others are final, such as a to-do changed
  * since.
  */
@@ -60,7 +60,7 @@ function UndoGlyph() {
 
 /**
  * Why an undo was refused. A refusal that a later try can get past asks for
- * the owner's attention; a final one only tells.
+ * the user's attention; a final one only tells.
  */
 function RefusalText({ outcome }: { outcome: Refused }) {
   const retryable = RETRYABLE.has(outcome.refusal);

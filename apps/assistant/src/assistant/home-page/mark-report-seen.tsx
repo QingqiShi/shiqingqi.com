@@ -6,7 +6,7 @@ import { assistantFetch } from "../http/assistant-fetch.ts";
 import { refreshAfterSave } from "../shell/refresh-after-save.ts";
 
 /**
- * Marks a report seen once the owner can see it. It runs only in the browser,
+ * Marks a report seen once the user can see it. It runs only in the browser,
  * never in the server's render, because a prefetch must not count as seen. A
  * failed request changes nothing: the report shows again on the next visit.
  */
@@ -15,8 +15,8 @@ export function MarkReportSeen({ reportId }: { reportId: string }) {
   const saveRef = useRef<Promise<unknown> | null>(null);
 
   // The router keeps this page, which shows the report, and `/` must show today
-  // after the owner goes away. A refresh here would replace the report that the
-  // owner reads, so it waits until the owner goes to a different page. On the
+  // after the user goes away. A refresh here would replace the report that the
+  // user reads, so it waits until the user goes to a different page. On the
   // same path, only a refresh removes this component, so no second one is
   // necessary.
   useEffect(() => {

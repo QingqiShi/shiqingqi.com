@@ -185,7 +185,7 @@ export function scriptedReader(
                         id,
                         kind: "transaction",
                         summary: "A booking.",
-                        needsOwner: false,
+                        needsUser: false,
                         warning: null,
                         events,
                       }
@@ -193,7 +193,7 @@ export function scriptedReader(
                         id,
                         kind: "phishing",
                         summary: "Asks for a bank login on a look-alike site.",
-                        needsOwner: false,
+                        needsUser: false,
                         warning: "The link goes to a different domain.",
                         events: [],
                       };

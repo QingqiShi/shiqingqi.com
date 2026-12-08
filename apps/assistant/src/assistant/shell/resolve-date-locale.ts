@@ -1,6 +1,6 @@
 import type { SupportedLocale } from "@tuja/i18n/types";
 
-/** English dates follow British order when the owner's region is not known. */
+/** English dates follow British order when the user's region is not known. */
 const FALLBACK_ENGLISH = "en-GB";
 
 /**
@@ -35,7 +35,7 @@ export function regionalEnglishOf(
 
 /**
  * The locale that dates and times are written in: Chinese for Chinese pages,
- * and for English the owner's regional English when it is known, else British.
+ * and for English the user's regional English when it is known, else British.
  */
 export function resolveDateLocale(
   locale: SupportedLocale,

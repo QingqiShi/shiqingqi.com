@@ -40,7 +40,7 @@ async function readAgenda(
 }
 
 /**
- * Today's events in the owner's zone, read live from the user's own iCloud
+ * Today's events in the user's zone, read live from the user's own iCloud
  * accounts, for a page view. It logs in once per account, writes nothing to
  * the database, and never throws. Any account or calendar that fails makes
  * the whole result `error`. A CalendarSession holds only a login, so there is

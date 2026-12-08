@@ -65,7 +65,7 @@ function read(connector = server.connector) {
 }
 
 describe("readTodayAgenda", () => {
-  it("gives today's events in the owner's zone, without their notes", async () => {
+  it("gives today's events in the user's zone, without their notes", async () => {
     await insertAccount(db, userId);
     server.putEvent(
       calendarUrl,

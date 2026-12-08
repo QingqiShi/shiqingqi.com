@@ -26,7 +26,7 @@ export function readOpenTodos(scope: UserScope): Promise<StoredTodo[]> {
       followUpDate: todos.followUpDate,
       waitingSince: todos.waitingSince,
       checklist: checklistOfTodo,
-      ownerEditedFields: todos.ownerEditedFields,
+      userEditedFields: todos.userEditedFields,
     })
     .from(todos)
     .where(and(ownTodo(scope), isNull(todos.doneAt)))

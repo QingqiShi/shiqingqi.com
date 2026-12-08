@@ -8,7 +8,7 @@ import { listTodos } from "./read-report.ts";
 import {
   NOW,
   db,
-  owner,
+  userId,
   stranger,
   handlers,
   request,
@@ -31,13 +31,13 @@ describe("the checklist of a to-do", () => {
   }
 
   async function checklist(todoId: string) {
-    const { open, done } = await listTodos(scopeTo(db, owner));
+    const { open, done } = await listTodos(scopeTo(db, userId));
     const todo = [...open, ...done].find((row) => row.id === todoId);
     return todo?.checklist.map(({ text, done: ticked }) => [text, ticked]);
   }
 
   it("does not close the to-do when every step is ticked", async () => {
-    const todo = await insertTodo(owner);
+    const todo = await insertTodo(userId);
     const step = await addStep(todo.id, "Find the invoice");
 
     await handlers.changeStep(request("PATCH", { done: true }), todo.id, step);
@@ -81,7 +81,7 @@ describe("the checklist of a to-do", () => {
     expect(answers.map(({ status }) => status)).toEqual([404, 404, 404]);
     expect(await steps()).toEqual(before);
 
-    const mine = await insertTodo(owner);
+    const mine = await insertTodo(userId);
     const step = await addStep(mine.id, "Gone with it");
     await handlers.delete(request("DELETE"), mine.id);
     expect(
@@ -96,7 +96,7 @@ describe("the checklist of a to-do", () => {
   });
 
   it("keeps the place of a deleted step when the undo sends it back", async () => {
-    const todo = await insertTodo(owner);
+    const todo = await insertTodo(userId);
     await addStep(todo.id, "First");
     const middle = await addStep(todo.id, "Middle", true);
     await addStep(todo.id, "Last");
@@ -127,7 +127,7 @@ describe("the checklist of a to-do", () => {
   });
 
   it("orders the steps of one to-do and leaves the others as they are", async () => {
-    const todo = await insertTodo(owner);
+    const todo = await insertTodo(userId);
     const [a, b, c] = [
       await addStep(todo.id, "A"),
       await addStep(todo.id, "B"),
@@ -148,8 +148,8 @@ describe("the checklist of a to-do", () => {
     const put = (todoId: string, body: unknown) =>
       handlers.changeWaiting(request("PUT", body), todoId);
 
-    it("makes the wait the owner's, from now on, and ends it the same way", async () => {
-      const { id } = await insertTodo(owner);
+    it("makes the wait the user's, from now on, and ends it the same way", async () => {
+      const { id } = await insertTodo(userId);
 
       const marked = await put(id, {
         waitingOn: " Alice ",
@@ -163,7 +163,7 @@ describe("the checklist of a to-do", () => {
         followUpDate: "2026-11-05",
         waitingSince: NOW,
       });
-      expect(row.ownerEditedFields.toSorted()).toEqual([
+      expect(row.userEditedFields.toSorted()).toEqual([
         "followUpDate",
         "waitingOn",
       ]);
@@ -179,7 +179,7 @@ describe("the checklist of a to-do", () => {
 
     it("keeps when a wait began when only its follow-up date changes", async () => {
       const since = new Date("2026-10-30T09:00:00Z");
-      const { id } = await insertTodo(owner);
+      const { id } = await insertTodo(userId);
       await db
         .update(todos)
         .set({
@@ -197,12 +197,12 @@ describe("the checklist of a to-do", () => {
         waitingSince: since,
         waitingNote: "She said so.",
       });
-      expect(row.ownerEditedFields).toEqual(["followUpDate"]);
+      expect(row.userEditedFields).toEqual(["followUpDate"]);
     });
 
     it("undoes a change to exactly what the wait was, also whose it was", async () => {
       const since = new Date("2026-10-30T09:00:00Z");
-      const { id } = await insertTodo(owner);
+      const { id } = await insertTodo(userId);
       await db
         .update(todos)
         .set({
@@ -210,7 +210,7 @@ describe("the checklist of a to-do", () => {
           followUpDate: "2026-11-05",
           waitingSince: since,
           waitingNote: "She said so.",
-          ownerEditedFields: ["title"],
+          userEditedFields: ["title"],
         })
         .where(eq(todos.id, id));
 
@@ -225,13 +225,13 @@ describe("the checklist of a to-do", () => {
         followUpDate: "2026-11-05",
         waitingSince: since,
         waitingNote: "She said so.",
-        ownerEditedFields: ["title"],
+        userEditedFields: ["title"],
       });
     });
 
     it("reaches only the user's own to-dos, and needs someone to follow up on", async () => {
       const theirs = await insertTodo(stranger);
-      const mine = await insertTodo(owner);
+      const mine = await insertTodo(userId);
 
       const strangers = await put(theirs.id, {
         waitingOn: "Alice",
@@ -247,8 +247,8 @@ describe("the checklist of a to-do", () => {
       expect(noOne.status).toBe(400);
     });
 
-    it("comes back with the to-do when the owner undoes a close of many", async () => {
-      const { id } = await insertTodo(owner);
+    it("comes back with the to-do when the user undoes a close of many", async () => {
+      const { id } = await insertTodo(userId);
       await put(id, { waitingOn: "Alice", followUpDate: null });
 
       await handlers.bulk(request("POST", { action: "done", ids: [id] }));

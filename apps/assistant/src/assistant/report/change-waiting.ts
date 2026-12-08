@@ -2,9 +2,9 @@ import { and, isNull } from "drizzle-orm";
 import { todos } from "#src/assistant/db/schema.ts";
 import type { AssistantDb, UserScope } from "#src/assistant/db/types.ts";
 import { liveTodo } from "./own-todo.ts";
-import { withOwnerField, withOwnerFields } from "./with-owner-field.ts";
+import { withUserField, withUserFields } from "./with-user-field.ts";
 
-/** What a to-do waits on, as the owner writes it. No `waitingOn` means that it does not wait. */
+/** What a to-do waits on, as the user writes it. No `waitingOn` means that it does not wait. */
 export interface WaitingChange {
   waitingOn: string | null;
   followUpDate: string | null;
@@ -15,7 +15,7 @@ export interface EarlierWaiting extends WaitingChange {
   /** An ISO time. */
   waitingSince: string | null;
   waitingNote: string | null;
-  ownerSet: { waitingOn: boolean; followUpDate: boolean };
+  userSet: { waitingOn: boolean; followUpDate: boolean };
 }
 
 /** Locks an open to-do and reads its wait. */
@@ -30,7 +30,7 @@ function lockWaiting(
       followUpDate: todos.followUpDate,
       waitingSince: todos.waitingSince,
       waitingNote: todos.waitingNote,
-      ownerEditedFields: todos.ownerEditedFields,
+      userEditedFields: todos.userEditedFields,
     })
     .from(todos)
     .where(and(liveTodo(scope, todoId), isNull(todos.doneAt)))
@@ -41,7 +41,7 @@ function lockWaiting(
  * Makes an open to-do wait, changes its wait or ends it, and gives back what the
  * wait was, for an undo. A new `waitingOn` is a new wait, so it starts now, and
  * what the agent said about the last one goes. Null when the user has no such
- * to-do. What changes becomes the owner's.
+ * to-do. What changes becomes the user's.
  */
 export async function changeWaiting(
   scope: UserScope,
@@ -70,7 +70,7 @@ export async function changeWaiting(
                 waitingSince: waitingOn === null ? null : now,
                 waitingNote: null,
               }),
-          ownerEditedFields: withOwnerFields(fields),
+          userEditedFields: withUserFields(fields),
           updatedAt: now,
         })
         .where(liveTodo(scope, todoId));
@@ -80,9 +80,9 @@ export async function changeWaiting(
       followUpDate: row.followUpDate,
       waitingSince: row.waitingSince?.toISOString() ?? null,
       waitingNote: row.waitingNote,
-      ownerSet: {
-        waitingOn: row.ownerEditedFields.includes("waitingOn"),
-        followUpDate: row.ownerEditedFields.includes("followUpDate"),
+      userSet: {
+        waitingOn: row.userEditedFields.includes("waitingOn"),
+        followUpDate: row.userEditedFields.includes("followUpDate"),
       },
     };
   });
@@ -92,26 +92,26 @@ export async function changeWaiting(
 export async function restoreWaiting(
   scope: UserScope,
   todoId: string,
-  { ownerSet, waitingSince, ...wait }: EarlierWaiting,
+  { userSet, waitingSince, ...wait }: EarlierWaiting,
   now: Date,
 ): Promise<boolean> {
   return scope.db.transaction(async (tx) => {
     const row = (await lockWaiting(tx, scope, todoId)).at(0);
     if (!row) return false;
-    const owned = withOwnerField(
-      row.ownerEditedFields,
+    const owned = withUserField(
+      row.userEditedFields,
       "waitingOn",
-      ownerSet.waitingOn,
+      userSet.waitingOn,
     );
     await tx
       .update(todos)
       .set({
         ...wait,
         waitingSince: waitingSince === null ? null : new Date(waitingSince),
-        ownerEditedFields: withOwnerField(
+        userEditedFields: withUserField(
           owned,
           "followUpDate",
-          ownerSet.followUpDate,
+          userSet.followUpDate,
         ),
         updatedAt: now,
       })

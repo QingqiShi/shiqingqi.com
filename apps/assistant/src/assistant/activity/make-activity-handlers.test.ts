@@ -20,20 +20,20 @@ import { makeActivityHandlers } from "./make-activity-handlers.ts";
 const ORIGIN = "http://localhost:3000";
 
 let db: TestDb;
-let owner: string;
+let userId: string;
 let stranger: string;
 let runId: string;
 let actionId: string;
 
 beforeEach(async () => {
   db = await createTestDb();
-  owner = await insertUser(db);
+  userId = await insertUser(db);
   stranger = await insertUser(db);
-  const accountId = await insertAccount(db, owner);
+  const accountId = await insertAccount(db, userId);
   const [run] = await db
     .insert(agentRuns)
     .values({
-      userId: owner,
+      userId,
       task: "organise",
       modelId: "test",
       startedAt: new Date(),
@@ -44,7 +44,7 @@ beforeEach(async () => {
     .insert(agentActions)
     .values({
       runId,
-      userId: owner,
+      userId,
       accountId,
       kind: "create_folder",
       toFolder: "Travel",
@@ -61,7 +61,7 @@ afterEach(async () => {
 function post(
   body: unknown,
   {
-    session = owner,
+    session = userId,
     origin = ORIGIN,
   }: { session?: string | null; origin?: string } = {},
 ) {
@@ -129,9 +129,9 @@ describe("the undo route", () => {
     expect(
       (await post({ actionIds: [actionId] }, { session: stranger })).status,
     ).toBe(404);
-    expect(
-      (await post({ runId, userId: owner }, { session: stranger })).status,
-    ).toBe(400);
+    expect((await post({ runId, userId }, { session: stranger })).status).toBe(
+      400,
+    );
     expect(await undoneAt()).toBeNull();
   });
 });

@@ -26,7 +26,7 @@ afterEach(async () => {
 });
 
 describe("the to-do tools", () => {
-  describe("with a to-do the owner deleted", () => {
+  describe("with a to-do the user deleted", () => {
     const OLD_MAIL = { accountId: "a", messageId: "<old@x>" };
     const NEW_MAIL = { accountId: "a", messageId: "<new@x>" };
     const DELETED_AT = new Date("2026-10-30T09:00:00Z");
@@ -121,24 +121,24 @@ describe("the to-do tools", () => {
     });
 
     it("lists only the user's own to-dos of the last 30 days", async () => {
-      const owner = await insertUser(db);
+      const userId = await insertUser(db);
       const stranger = await insertUser(db);
       await db.insert(todos).values([
-        { userId: owner, title: "Recent", deletedAt: DELETED_AT },
+        { userId, title: "Recent", deletedAt: DELETED_AT },
         {
-          userId: owner,
+          userId,
           title: "Long ago",
           deletedAt: new Date("2026-09-01T09:00:00Z"),
         },
-        { userId: owner, title: "Open" },
+        { userId, title: "Open" },
         { userId: stranger, title: "Theirs", deletedAt: DELETED_AT },
       ]);
 
-      const deleted = await readDeletedTodos(scopeTo(db, owner), NOW);
+      const deleted = await readDeletedTodos(scopeTo(db, userId), NOW);
 
       expect(deleted.map((todo) => todo.title)).toEqual(["Recent"]);
       expect(
-        (await readOpenTodos(scopeTo(db, owner))).map((todo) => todo.title),
+        (await readOpenTodos(scopeTo(db, userId))).map((todo) => todo.title),
       ).toEqual(["Open"]);
     });
   });
@@ -190,20 +190,20 @@ describe("the to-do tools", () => {
     });
 
     it("reads the user's rejections of the last 90 days, apart from the deleted to-dos", async () => {
-      const owner = await insertUser(db);
+      const userId = await insertUser(db);
       const stranger = await insertUser(db);
       const DELETED_AT = new Date("2026-10-30T09:00:00Z");
       const recent = new Date(NOW.getTime() - 89 * 86_400_000);
       await db.insert(todos).values([
         {
-          userId: owner,
+          userId,
           title: "Rejected",
           deletedAt: recent,
           rejectedAt: recent,
           rejectionNote: "Not this kind",
         },
         {
-          userId: owner,
+          userId,
           title: "Long ago",
           deletedAt: new Date(NOW.getTime() - 91 * 86_400_000),
           rejectedAt: new Date(NOW.getTime() - 91 * 86_400_000),
@@ -214,16 +214,16 @@ describe("the to-do tools", () => {
           deletedAt: recent,
           rejectedAt: recent,
         },
-        { userId: owner, title: "Only deleted", deletedAt: DELETED_AT },
+        { userId, title: "Only deleted", deletedAt: DELETED_AT },
         {
-          userId: owner,
+          userId,
           title: "Rejected today",
           deletedAt: DELETED_AT,
           rejectedAt: DELETED_AT,
         },
       ]);
 
-      const scope = scopeTo(db, owner);
+      const scope = scopeTo(db, userId);
 
       expect(await readRejectedTodos(scope, NOW)).toMatchObject([
         { title: "Rejected today", note: null },

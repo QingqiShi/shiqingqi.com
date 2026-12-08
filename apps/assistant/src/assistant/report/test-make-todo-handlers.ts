@@ -15,23 +15,21 @@ const ORIGIN = "http://localhost:3000";
 export const NOW = new Date("2026-11-02T09:00:00Z");
 
 export let db: TestDb;
-export let owner: string;
+export let userId: string;
 export let stranger: string;
 export let handlers: ReturnType<typeof makeTodoHandlers>;
 
 export function setUpTodoHandlers() {
   beforeEach(async () => {
     db = await createTestDb();
-    owner = await insertUser(db);
+    userId = await insertUser(db);
     stranger = await insertUser(db);
     handlers = makeTodoHandlers({
       isConfigured: () => true,
       userScope: (session) => scopeTo(db, session.userId),
       getCalendarDeps: () => null,
       getSession: () =>
-        Promise.resolve(
-          provenSession({ sessionId: randomUUID(), userId: owner }),
-        ),
+        Promise.resolve(provenSession({ sessionId: randomUUID(), userId })),
       now: () => NOW,
     });
   });

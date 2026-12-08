@@ -22,7 +22,7 @@ let userId: string;
 beforeEach(async () => {
   db = await createTestDb();
   userId = randomUUID();
-  await db.insert(users).values({ id: userId, displayName: "Owner" });
+  await db.insert(users).values({ id: userId, displayName: "User" });
   await db.insert(sessions).values([
     {
       id: randomUUID(),
