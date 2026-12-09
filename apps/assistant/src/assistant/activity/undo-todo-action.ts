@@ -71,8 +71,8 @@ function sameWait(row: TodoRow, fields: TodoActionDetail["after"]) {
 
 /**
  * An added to-do goes as a soft delete, which the agent does not hear of as the
- * owner's. One that the owner has made their own stays, and one that is deleted
- * already stays the owner's delete.
+ * user's. One that the user has made their own stays, and one that is deleted
+ * already stays the user's delete.
  */
 async function undoAdd(scope: Scope, todoId: string): Promise<Result> {
   const row = await selectRow(scope, todoId);
@@ -88,7 +88,7 @@ async function undoAdd(scope: Scope, todoId: string): Promise<Result> {
     )
     .limit(1);
   if (
-    row.ownerEditedFields.length > 0 ||
+    row.userEditedFields.length > 0 ||
     row.doneAt ||
     row.calendarAccountId ||
     steps.length > 0
@@ -117,7 +117,7 @@ async function undoUpdate(
   const fields = TODO_PLAIN_FIELDS.filter((field) => field in after);
   const unchanged = fields.filter(
     (field) =>
-      row[field] === after[field] && !row.ownerEditedFields.includes(field),
+      row[field] === after[field] && !row.userEditedFields.includes(field),
   );
   const restored = new Set<TodoPlainField>(unchanged);
   const values = Object.fromEntries(

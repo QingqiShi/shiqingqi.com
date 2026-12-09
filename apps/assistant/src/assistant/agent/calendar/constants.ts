@@ -15,7 +15,7 @@ export const reason = z
   .trim()
   .min(1)
   .max(MAX_REASON_CHARS)
-  .describe("Why, in one short line the owner will read in the activity log.");
+  .describe("Why, in one short line the user will read in the activity log.");
 export const fromMail = z
   .string()
   .optional()
@@ -37,7 +37,7 @@ export const timeFields = {
     .string()
     .optional()
     .describe(
-      "The IANA zone of the start, such as Europe/London. Default: the owner's zone.",
+      "The IANA zone of the start, such as Europe/London. Default: the user's zone.",
     ),
   endTimeZone: z
     .string()

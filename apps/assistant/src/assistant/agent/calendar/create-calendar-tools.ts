@@ -36,7 +36,7 @@ interface CalendarToolsInput {
   limits?: CalendarToolLimits;
   calendars: RunCalendars;
   handles: EventHandles;
-  /** The owner's zone: for dates without a zone, and to show UTC times. */
+  /** The user's zone: for dates without a zone, and to show UTC times. */
   timeZone: string;
   /** The mail of a run id such as `m12`; a refusal for an id the run does not know. */
   sourceMail?: (id: string) => SourceMail;
@@ -84,7 +84,7 @@ export function createCalendarTools({
   const tools: AgentTools = {
     list_calendars: agentTool({
       description:
-        "The owner's iCloud calendars, each with the key the other tools take. canWrite is false for a calendar you may only read.",
+        "The user's iCloud calendars, each with the key the other tools take. canWrite is false for a calendar you may only read.",
       inputSchema: z.object({}),
       describe: () => ({ kind: "list_calendars" }),
       execute: async () => {

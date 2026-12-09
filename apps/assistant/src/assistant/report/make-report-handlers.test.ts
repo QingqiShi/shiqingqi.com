@@ -16,18 +16,18 @@ const FIRST = new Date("2026-11-02T08:00:00Z");
 const LATER = new Date("2026-11-02T09:00:00Z");
 
 let db: TestDb;
-let owner: string;
+let userId: string;
 let stranger: string;
 let reportId: string;
 
 beforeEach(async () => {
   db = await createTestDb();
-  owner = await insertUser(db);
+  userId = await insertUser(db);
   stranger = await insertUser(db);
   const [report] = await db
     .insert(morningReports)
     .values({
-      userId: owner,
+      userId,
       localDate: "2026-11-02",
       builtAt: FIRST,
       content: {
@@ -78,9 +78,9 @@ async function seenAt() {
 }
 
 describe("the seen route", () => {
-  it("keeps the time the owner first saw the report", async () => {
-    expect((await markSeen(reportId, owner, FIRST)).status).toBe(204);
-    expect((await markSeen(reportId, owner, LATER)).status).toBe(204);
+  it("keeps the time the user first saw the report", async () => {
+    expect((await markSeen(reportId, userId, FIRST)).status).toBe(204);
+    expect((await markSeen(reportId, userId, LATER)).status).toBe(204);
     expect(await seenAt()).toEqual(FIRST);
   });
 
@@ -90,7 +90,7 @@ describe("the seen route", () => {
   });
 
   it("answers 404 for an unknown id", async () => {
-    expect((await markSeen(randomUUID(), owner, FIRST)).status).toBe(404);
-    expect((await markSeen("not-a-uuid", owner, FIRST)).status).toBe(404);
+    expect((await markSeen(randomUUID(), userId, FIRST)).status).toBe(404);
+    expect((await markSeen("not-a-uuid", userId, FIRST)).status).toBe(404);
   });
 });

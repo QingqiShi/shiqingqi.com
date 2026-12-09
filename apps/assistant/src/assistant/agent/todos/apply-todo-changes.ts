@@ -47,10 +47,10 @@ function waitOf(row: {
  * Writes the changes of a run in the transaction that stores its report, each
  * with an `agent_actions` row that holds what it replaced. Every write names the
  * user, and a change reaches only a to-do that is still open and not deleted, so
- * one the owner closed or deleted during the run stays as it is, with no row. The
- * row is read again under a lock, so a field that the owner set during the run
- * stays as the owner set it, and dates that no longer fit the owner's stay as they
- * are. A wait that the owner began during the run does not end by a mail from
+ * one the user closed or deleted during the run stays as it is, with no row. The
+ * row is read again under a lock, so a field that the user set during the run
+ * stays as the user set it, and dates that no longer fit the user's stay as they
+ * are. A wait that the user began during the run does not end by a mail from
  * before it. A close also frees the to-do's slot. When that fails, that one
  * to-do stays open and the rest of the changes go on; the result names it.
  */
@@ -132,7 +132,7 @@ export async function applyTodoChanges(
       : await tx
           .select({
             id: todos.id,
-            ownerEditedFields: todos.ownerEditedFields,
+            userEditedFields: todos.userEditedFields,
             title: todos.title,
             detail: todos.detail,
             dueDate: todos.dueDate,
@@ -157,7 +157,7 @@ export async function applyTodoChanges(
       if (
         value !== undefined &&
         value !== row[field] &&
-        !row.ownerEditedFields.includes(field)
+        !row.userEditedFields.includes(field)
       ) {
         Object.assign(allowed, { [field]: value });
       }
@@ -199,7 +199,7 @@ export async function applyTodoChanges(
   }
   for (const { id, waitingOn, followUpDate, since, reason } of waiting) {
     const row = stored.get(id);
-    if (!row || row.ownerEditedFields.includes("waitingOn")) continue;
+    if (!row || row.userEditedFields.includes("waitingOn")) continue;
     const next = {
       ...row,
       waitingOn,
@@ -207,7 +207,7 @@ export async function applyTodoChanges(
       waitingNote: reason,
       followUpDate:
         followUpDate !== undefined &&
-        !row.ownerEditedFields.includes("followUpDate")
+        !row.userEditedFields.includes("followUpDate")
           ? followUpDate
           : row.followUpDate,
     };

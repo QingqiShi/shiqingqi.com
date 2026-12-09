@@ -1,4 +1,4 @@
-/** The limits of what the owner can send in one request. */
+/** The limits of what the user can send in one request. */
 export const todoLimits = {
   /** The most to-dos that one request can close, delete or move to a date. */
   bulkTodos: 500,

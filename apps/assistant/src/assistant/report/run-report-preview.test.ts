@@ -92,7 +92,7 @@ describe("a preview of the next morning report", () => {
     expect(run.task).toBe("report-preview");
 
     expect(agent.seen.prompt).toContain(
-      "from 2026-10-31 15:42 up to 2026-11-01 15:42 in the owner's time zone",
+      "from 2026-10-31 15:42 up to 2026-11-01 15:42 in the user's time zone",
     );
     expect(agent.seen.prompt).toContain("Today is Monday 2026-11-02");
 

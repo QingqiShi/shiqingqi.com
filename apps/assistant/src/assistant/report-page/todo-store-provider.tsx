@@ -12,7 +12,7 @@ import { toastTokens } from "@tuja/ui/components/toast.stylex";
 import { createContext, use, useState, type ReactNode } from "react";
 import type { WaitingChange } from "../report/change-waiting.ts";
 import type { ChecklistItem } from "../report/own-todo.ts";
-import type { OwnerTodoChange } from "../report/owner-todos.ts";
+import type { UserTodoChange } from "../report/user-todos.ts";
 import { useDateLocale } from "../shell/date-locale-provider.tsx";
 import type { DateLocale } from "../shell/write-date.ts";
 import type { TodoRows } from "./patch-row.ts";
@@ -29,7 +29,7 @@ import { useTodoRowActions } from "./use-todo-row-actions.ts";
 import { useTodoSlotActions } from "./use-todo-slot-actions.ts";
 import { useTodoStepActions } from "./use-todo-step-actions.ts";
 
-export type TodoEdit = Omit<OwnerTodoChange, "done">;
+export type TodoEdit = Omit<UserTodoChange, "done">;
 
 export interface TodoStore {
   rows: TodoRows;
@@ -37,11 +37,11 @@ export interface TodoStore {
   today: string;
   /** How the page writes dates. */
   locale: DateLocale;
-  /** The owner's time zone, which the times of the page are read in. */
+  /** The user's time zone, which the times of the page are read in. */
   timeZone: string;
   /** Every open to-do of the user, also those not on this page. */
   openCount: number;
-  /** The owner has a calendar to put a to-do on. */
+  /** The user has a calendar to put a to-do on. */
   hasCalendar: boolean;
   /** When the server began this render, in milliseconds. */
   renderedAt: number;
@@ -243,11 +243,11 @@ export function TodoStoreProvider({
   today: string;
   timeZone: string;
   openCount: number;
-  /** The owner has a calendar to put a to-do on. */
+  /** The user has a calendar to put a to-do on. */
   hasCalendar?: boolean;
   /** When the server began this render, in milliseconds. */
   renderedAt: number;
-  /** A refresh would replace what the page shows, so it waits until the owner leaves. */
+  /** A refresh would replace what the page shows, so it waits until the user leaves. */
   refreshesOnLeave?: boolean;
   children: ReactNode;
 }) {

@@ -76,7 +76,7 @@ function scriptedReader() {
                 id,
                 kind: "transaction",
                 summary: "A bill of 120 GBP, due on 5 November.",
-                needsOwner: true,
+                needsUser: true,
                 warning: null,
                 events: [],
               })),
@@ -134,7 +134,7 @@ export function deliver(
   });
 }
 
-/** The four mails of the window, one on each side of it, and one the owner sent. */
+/** The four mails of the window, one on each side of it, and one the user sent. */
 export function deliverDay() {
   return {
     invoice: deliver("INBOX", "<invoice@example.com>", "2026-10-31T10:00:00Z", {

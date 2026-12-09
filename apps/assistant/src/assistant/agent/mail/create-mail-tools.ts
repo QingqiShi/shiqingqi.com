@@ -47,7 +47,7 @@ interface MailToolsInput {
   handles: MailHandles;
   reader: AssistantModel;
   run: AgentRunContext;
-  /** The owner's zone, for the days of list_mail. Default UTC. */
+  /** The user's zone, for the days of list_mail. Default UTC. */
   timeZone?: string;
 }
 
@@ -92,7 +92,7 @@ export function createMailTools({
   const tools = {
     list_accounts: agentTool({
       description:
-        "The owner's mailboxes in this run, each with the key the other tools take.",
+        "The user's mailboxes in this run, each with the key the other tools take.",
       inputSchema: z.object({}),
       describe: () => ({ kind: "list_accounts" }),
       execute: () =>
@@ -131,12 +131,12 @@ export function createMailTools({
         since: listBound
           .optional()
           .describe(
-            "Only mail received at or after this: a day in the owner's time zone, YYYY-MM-DD, or an exact time, such as 2026-10-31T08:00:00Z.",
+            "Only mail received at or after this: a day in the user's time zone, YYYY-MM-DD, or an exact time, such as 2026-10-31T08:00:00Z.",
           ),
         before: listBound
           .optional()
           .describe(
-            "Only mail received before this: a day in the owner's time zone, YYYY-MM-DD, or an exact time, such as 2026-11-01T08:00:00Z.",
+            "Only mail received before this: a day in the user's time zone, YYYY-MM-DD, or an exact time, such as 2026-11-01T08:00:00Z.",
           ),
         order: z
           .enum(["oldest", "newest"])
@@ -154,7 +154,7 @@ export function createMailTools({
 
     read_mail: agentTool({
       description:
-        "Reads mails for you. A separate model reads the text of each mail and returns its kind, a short summary, whether the owner needs to see it, any warning, and the events it books, moves or cancels. You do not get the text itself. This does not mark mail read.",
+        "Reads mails for you. A separate model reads the text of each mail and returns its kind, a short summary, whether the user needs to see it, any warning, and the events it books, moves or cancels. You do not get the text itself. This does not mark mail read.",
       inputSchema: z.object({ ids: mailIds(limits.readsPerCall) }),
       describe: ({ ids }) => ({ kind: "read_mail", ...mailsOf(handles, ids) }),
       execute: async ({ ids }) => {

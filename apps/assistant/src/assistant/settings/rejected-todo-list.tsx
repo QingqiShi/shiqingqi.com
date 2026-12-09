@@ -150,7 +150,7 @@ function Entries({ todos }: { todos: readonly RejectedTodoEntry[] }) {
   );
 }
 
-/** What the owner said the report should not have added, each with a way to take it back. */
+/** What the user said the report should not have added, each with a way to take it back. */
 export function RejectedTodoList({
   todos,
 }: {

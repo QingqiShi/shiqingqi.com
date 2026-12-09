@@ -119,7 +119,7 @@ async function listIds(call: Awaited<ReturnType<typeof startRun>>) {
   );
 }
 
-function ownerEvent(uid: string, extra: string[] = []) {
+function userEvent(uid: string, extra: string[] = []) {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -307,7 +307,7 @@ describe("the calendar tools", () => {
   });
 
   it("keep the event's data from before an update or a delete", async () => {
-    const url = server.putEvent(home, "dinner.ics", ownerEvent("Dinner"));
+    const url = server.putEvent(home, "dinner.ics", userEvent("Dinner"));
     const original = server.events(home)[0];
     const call = await startRun();
     const ids = await listIds(call);
@@ -353,16 +353,16 @@ describe("the calendar tools", () => {
   });
 
   it("refuse stale, unknown and foreign event ids, repeating events and events with attendees", async () => {
-    server.putEvent(home, "lunch.ics", ownerEvent("Lunch"));
+    server.putEvent(home, "lunch.ics", userEvent("Lunch"));
     server.putEvent(
       home,
       "standup.ics",
-      ownerEvent("Standup", ["RRULE:FREQ=DAILY"]),
+      userEvent("Standup", ["RRULE:FREQ=DAILY"]),
     );
     server.putEvent(
       work,
       "review.ics",
-      ownerEvent("Review", ["ATTENDEE:mailto:ann@example.com"]),
+      userEvent("Review", ["ATTENDEE:mailto:ann@example.com"]),
     );
     const other = await startRun();
     const otherIds = await listIds(other);
@@ -372,7 +372,7 @@ describe("the calendar tools", () => {
     expect(errorOf(await update(otherIds.Lunch))).toContain("Unknown event id");
 
     const ids = await listIds(call);
-    server.putEvent(home, "lunch.ics", ownerEvent("Lunch", ["LOCATION:Cafe"]));
+    server.putEvent(home, "lunch.ics", userEvent("Lunch", ["LOCATION:Cafe"]));
     expect(errorOf(await update(ids.Lunch))).toContain("changed since");
     expect(errorOf(await update(ids.Standup))).toContain("repeats");
     expect(errorOf(await update(ids.Review))).toContain("attendees");
@@ -441,7 +441,7 @@ describe("the calendar tools", () => {
     }));
     expect(
       errorOf(await call("create_event", { ...flight, calendar: "c2" })),
-    ).toContain("not one the owner lets you change");
+    ).toContain("not one the user lets you change");
     expect(server.writes).toEqual([]);
   });
 });

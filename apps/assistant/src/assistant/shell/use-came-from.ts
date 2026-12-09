@@ -26,7 +26,7 @@ export function RecordShownPath() {
 }
 
 /**
- * The path and query of the page that the owner opened this page from in the
+ * The path and query of the page that the user opened this page from in the
  * app, as they first see this page; null after a load from outside, such as a
  * link in a notification or a page opened from the home screen.
  */

@@ -198,7 +198,7 @@ export async function runReportAgent(
     openTodos: readonly StoredTodo[];
     deletedTodos: readonly DeletedTodo[];
     rejectedTodos: readonly RejectedTodo[];
-    /** The agent's to-do changes that the owner undid, as lines. */
+    /** The agent's to-do changes that the user undid, as lines. */
     undoneTodoChanges: readonly string[];
     locale: UserLocale;
     timeZone: string;
@@ -276,21 +276,21 @@ export async function runReportAgent(
 
   const submit = agentTool({
     description:
-      "Submits the morning report and ends the run. Give the id of the mail a line is about, so that the owner can open it.",
+      "Submits the morning report and ends the run. Give the id of the mail a line is about, so that the user can open it.",
     loadUpFront: true,
     inputSchema: z.object({
       headline: line.describe(
-        "The most important thing for the owner to know today, in one sentence. The push notification shows it.",
+        "The most important thing for the user to know today, in one sentence. The push notification shows it.",
       ),
       needsAction: z
         .array(actionItem)
         .max(MAX_ITEMS)
-        .describe("What the owner has to act on, most urgent first."),
+        .describe("What the user has to act on, most urgent first."),
       worthKnowing: z
         .array(item)
         .max(MAX_ITEMS)
         .describe(
-          "Other things the owner should know. Leave out anything already in today's calendar, needsAction or a to-do.",
+          "Other things the user should know. Leave out anything already in today's calendar, needsAction or a to-do.",
         ),
       eventNotes: z
         .array(
@@ -313,7 +313,7 @@ export async function runReportAgent(
         .trim()
         .max(MAX_LINE_CHARS)
         .describe(
-          "A one-line summary of the other mail you read, which the owner does not need to act on. Empty if there is none.",
+          "A one-line summary of the other mail you read, which the user does not need to act on. Empty if there is none.",
         ),
     }),
     describe: () => ({ kind: "write_report" }),

@@ -153,7 +153,7 @@ export function createFakeCalendarServer({
     writes,
     /** Adds a calendar; returns its URL. */
     addCalendar,
-    /** Puts an event into a calendar, as another app or the owner would; returns its URL. */
+    /** Puts an event into a calendar, as another app or the user would; returns its URL. */
     putEvent(calendarUrl: string, filename: string, data: string) {
       const calendar = calendarOf(calendarUrl);
       const url = new URL(filename, calendarUrl).href;

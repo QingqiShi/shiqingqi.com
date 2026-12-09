@@ -40,7 +40,7 @@ describe("the to-do tools", () => {
 
     async function insertWaiting(
       userId: string,
-      ownerEditedFields: ("waitingOn" | "followUpDate")[] = ["waitingOn"],
+      userEditedFields: ("waitingOn" | "followUpDate")[] = ["waitingOn"],
     ) {
       const [row] = await db
         .insert(todos)
@@ -50,7 +50,7 @@ describe("the to-do tools", () => {
           waitingOn: "Alice",
           followUpDate: "2026-11-05",
           waitingSince: WAIT_BEGAN,
-          ownerEditedFields,
+          userEditedFields,
         })
         .returning();
       return row;
@@ -81,16 +81,16 @@ describe("the to-do tools", () => {
         followUpDate: "2026-11-05",
         waitingSince: NOW,
         waitingNote: "Alice says she will answer this week.",
-        ownerEditedFields: [],
+        userEditedFields: [],
       });
     });
 
-    it("cannot change a wait that the owner set or ended, also during the run", async () => {
+    it("cannot change a wait that the user set or ended, also during the run", async () => {
       const userId = await insertUser(db);
       await insertWaiting(userId);
       const [ended] = await db
         .insert(todos)
-        .values({ userId, title: "Ended", ownerEditedFields: ["waitingOn"] })
+        .values({ userId, title: "Ended", userEditedFields: ["waitingOn"] })
         .returning();
       const [free] = await db
         .insert(todos)
@@ -105,15 +105,15 @@ describe("the to-do tools", () => {
           reason: "Bob will answer.",
         });
 
-      expect(JSON.stringify(await mark("t1"))).toContain("The owner set");
-      expect(JSON.stringify(await mark("t2"))).toContain("The owner set");
+      expect(JSON.stringify(await mark("t1"))).toContain("The user set");
+      expect(JSON.stringify(await mark("t2"))).toContain("The user set");
       await mark("t3");
       await db
         .update(todos)
         .set({
           waitingOn: "Carol",
           waitingSince: NOW,
-          ownerEditedFields: ["waitingOn"],
+          userEditedFields: ["waitingOn"],
         })
         .where(eq(todos.id, free.id));
       await applyChanges(db, userId, changes);
@@ -122,7 +122,7 @@ describe("the to-do tools", () => {
       expect(await storedRow(ended.id)).toMatchObject({ waitingOn: null });
     });
 
-    it("takes only a mail from after the wait began as the reply, also on a wait the owner set", async () => {
+    it("takes only a mail from after the wait began as the reply, also on a wait the user set", async () => {
       const userId = await insertUser(db);
       const row = await insertWaiting(userId);
       const { tools, changes } = await run(userId);
@@ -161,7 +161,7 @@ describe("the to-do tools", () => {
         waitingSince: null,
         waitingNote: "Alice sent the quote; compare it.",
         doneAt: null,
-        ownerEditedFields: ["waitingOn"],
+        userEditedFields: ["waitingOn"],
       });
     });
 
@@ -190,7 +190,7 @@ describe("the to-do tools", () => {
       });
     });
 
-    it("does not end a wait that the owner began during the run by an older mail", async () => {
+    it("does not end a wait that the user began during the run by an older mail", async () => {
       const userId = await insertUser(db);
       const [closing, moving] = await db
         .insert(todos)

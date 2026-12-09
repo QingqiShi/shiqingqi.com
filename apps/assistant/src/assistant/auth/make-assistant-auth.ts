@@ -53,8 +53,8 @@ async function findUserId(tx: AssistantDb, email: string) {
 }
 
 /**
- * What only Assistant has in the shared sign-in. The app is the owner's
- * alone until the owner opens it, so no request makes a user and no email
+ * What only Assistant has in the shared sign-in. Only its one user gets in
+ * until the user opens it to more, so no request makes an account and no email
  * gets a person in: there is no sign-up and no recovery.
  */
 export const assistantAuthConfig = {

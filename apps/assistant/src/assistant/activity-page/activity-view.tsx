@@ -90,7 +90,7 @@ type Reconnect = MailboxHealth["reconnect"];
 
 /**
  * Why a run failed and what happens next, per task. A mailbox that refused
- * its login before the run ended comes first, because only the owner can
+ * its login before the run ended comes first, because only the user can
  * fix it.
  */
 function FailedRunNote({

@@ -52,7 +52,7 @@ function SortableRun({ todos }: { todos: readonly TodoItemData[] }) {
 }
 
 /**
- * One card of to-dos that the owner can put in order, each run on its own: drag
+ * One card of to-dos that the user can put in order, each run on its own: drag
  * a row by its handle, or use Move up and Move down in its menu.
  */
 export function SortableTodoList({

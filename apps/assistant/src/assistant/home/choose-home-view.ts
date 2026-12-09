@@ -13,7 +13,7 @@ export function askedHomeView(asked?: string | string[]): HomeView | null {
 
 /**
  * What `/` shows: the view that `?view=` asks for, else the newest report
- * until the owner has seen it, then today.
+ * until the user has seen it, then today.
  */
 export function chooseHomeView(
   { unseenReportDate }: Pick<HomeStatus, "unseenReportDate">,

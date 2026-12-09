@@ -118,8 +118,8 @@ async function signedInUser(browser: Browser) {
   return resolved?.session.userId ?? null;
 }
 
-/** The owner as production has them: a user with no email, and one passkey that the old invite route stored. */
-async function insertOwner(authenticator: Authenticator) {
+/** What production holds for the user: a row in `users` with no email, and one passkey that the old invite route stored. */
+async function insertPasskeyUser(authenticator: Authenticator) {
   const userId = randomUUID();
   const options = await generateRegistrationOptions({
     rpName: "Mail Assistant",
@@ -191,11 +191,11 @@ afterEach(async () => {
   await db.close();
 });
 
-describe("the owner's sign-in after the move to the shared sign-in", () => {
+describe("the user's sign-in after the move to the shared sign-in", () => {
   it("signs in with the passkey that the old code stored, and sign-out ends the session", async () => {
     const handlers = makeAssistantAuth(deps());
     const device = createSoftwareAuthenticator();
-    const userId = await insertOwner(device);
+    const userId = await insertPasskeyUser(device);
     const browser = newBrowser();
 
     expect((await signIn(handlers, browser, device)).status).toBe(200);
@@ -208,7 +208,7 @@ describe("the owner's sign-in after the move to the shared sign-in", () => {
 
   it("keeps a session that the old code opened", async () => {
     const handlers = makeAssistantAuth(deps());
-    const userId = await insertOwner(createSoftwareAuthenticator());
+    const userId = await insertPasskeyUser(createSoftwareAuthenticator());
     const browser = newBrowser();
     browser.jar.set(
       assistantSessionCookie.name,
@@ -221,7 +221,7 @@ describe("the owner's sign-in after the move to the shared sign-in", () => {
 
   it("refuses a passkey that is not stored", async () => {
     const handlers = makeAssistantAuth(deps());
-    await insertOwner(createSoftwareAuthenticator());
+    await insertPasskeyUser(createSoftwareAuthenticator());
     const stranger = createSoftwareAuthenticator();
     await stranger.register(
       await generateRegistrationOptions({
@@ -239,7 +239,7 @@ describe("the owner's sign-in after the move to the shared sign-in", () => {
   });
 });
 
-describe("no way in without the owner's passkey", () => {
+describe("no way in without the user's passkey", () => {
   it("has no route that signs up or recovers", async () => {
     const routes: string[] = [];
     const root = path.resolve(import.meta.dirname, "../../app/api/auth");
@@ -268,11 +268,11 @@ describe("no way in without the owner's passkey", () => {
 
   it("makes no user and sends no recovery link, even through the shared sign-up and recovery routes", async () => {
     const { handlers } = makeAuth({ ...deps(), ...assistantAuthConfig });
-    const ownerId = await insertOwner(createSoftwareAuthenticator());
+    const userId = await insertPasskeyUser(createSoftwareAuthenticator());
     await db
       .update(users)
-      .set({ email: "owner@example.com" })
-      .where(eq(users.id, ownerId));
+      .set({ email: "me@example.com" })
+      .where(eq(users.id, userId));
 
     const stranger = newBrowser();
     expect(
@@ -302,15 +302,15 @@ describe("no way in without the owner's passkey", () => {
     });
 
     const thief = newBrowser();
-    await thief.post(handlers.requestRecovery, { email: "owner@example.com" });
+    await thief.post(handlers.requestRecovery, { email: "me@example.com" });
     for (const task of tasks) await task();
-    await thief.post(handlers.requestSignUp, { email: "owner@example.com" });
+    await thief.post(handlers.requestSignUp, { email: "me@example.com" });
     expect(sent.map((email) => email.text).join("\n")).not.toContain(
       "/recover/",
     );
 
     expect(await db.select({ id: users.id }).from(users)).toEqual([
-      { id: ownerId },
+      { id: userId },
     ]);
     expect(await db.$count(passkeys)).toBe(1);
     expect(await db.$count(sessions)).toBe(0);
@@ -318,7 +318,7 @@ describe("no way in without the owner's passkey", () => {
 
   it("refuses every account route without a live session", async () => {
     const handlers = makeAssistantAuth(deps());
-    await insertOwner(createSoftwareAuthenticator());
+    await insertPasskeyUser(createSoftwareAuthenticator());
     const routes = [
       handlers.passkeyOptions,
       handlers.passkeyVerify,
@@ -339,17 +339,17 @@ describe("no way in without the owner's passkey", () => {
 });
 
 describe("the signed-in account", () => {
-  async function signedInOwner() {
+  async function signInPasskeyUser() {
     const handlers = makeAssistantAuth(deps());
     const device = createSoftwareAuthenticator();
-    const userId = await insertOwner(device);
+    const userId = await insertPasskeyUser(device);
     const browser = newBrowser();
     await signIn(handlers, browser, device);
     return { handlers, userId, browser, device };
   }
 
   it("sets the email with the code sent to it, and only with that code", async () => {
-    const { handlers, userId, browser } = await signedInOwner();
+    const { handlers, userId, browser } = await signInPasskeyUser();
 
     expect(
       (await browser.post(handlers.emailRequest, { email: "Qi@Example.com" }))
@@ -365,15 +365,15 @@ describe("the signed-in account", () => {
       await browser.post(handlers.emailVerify, { code: codeOf(sent.at(-1)) }),
     ).toMatchObject({ status: 200, body: { email: "qi@example.com" } });
 
-    const [owner] = await db
+    const [row] = await db
       .select({ email: users.email })
       .from(users)
       .where(eq(users.id, userId));
-    expect(owner.email).toBe("qi@example.com");
+    expect(row.email).toBe("qi@example.com");
   });
 
   it("refuses the code in another browser, a sign-up code, and an address another user has", async () => {
-    const { handlers, browser } = await signedInOwner();
+    const { handlers, browser } = await signInPasskeyUser();
     await browser.post(handlers.emailRequest, { email: "new@example.com" });
     const code = codeOf(sent.at(-1));
 
@@ -405,7 +405,7 @@ describe("the signed-in account", () => {
   });
 
   it("adds a passkey that then signs in", async () => {
-    const { handlers, userId, browser } = await signedInOwner();
+    const { handlers, userId, browser } = await signInPasskeyUser();
     const phone = createSoftwareAuthenticator();
     const { body } = await browser.post(handlers.passkeyOptions);
     expect(

@@ -125,7 +125,7 @@ function ReasonLine({
   );
 }
 
-/** What a list that the owner can put in order gives each of its rows. */
+/** What a list that the user can put in order gives each of its rows. */
 export interface TodoItemSortable {
   itemRef: Ref<HTMLLIElement>;
   itemCss: StyleProp;

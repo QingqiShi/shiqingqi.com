@@ -116,7 +116,7 @@ describe("ReportView", () => {
     expect(screen.queryByRole("heading", { name: "Today" })).toBeNull();
   });
 
-  it("shows a line that needs the owner and has a to-do once, as that to-do, and lists only the other to-dos", async () => {
+  it("shows a line that needs the user and has a to-do once, as that to-do, and lists only the other to-dos", async () => {
     const userId = await insertUser(db);
     const [report] = await db
       .insert(morningReports)
@@ -192,7 +192,7 @@ describe("ReportView", () => {
     expect(screen.getByText(/clinic appointment/)).toBeInTheDocument();
   });
 
-  it("shows the words of a line whose to-do the owner deleted, and hides that to-do", async () => {
+  it("shows the words of a line whose to-do the user deleted, and hides that to-do", async () => {
     const userId = await insertUser(db);
     const todoId = "00000000-0000-4000-8000-000000000002";
     const [report] = await db

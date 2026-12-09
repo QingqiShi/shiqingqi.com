@@ -122,7 +122,7 @@ export function createEventWriteTools({
     if (!calendar.canWrite) {
       throw new ToolRefusal(
         calendar.refusal ??
-          `Calendar ${calendar.key} ("${calendar.name}") is not one the owner lets you change.`,
+          `Calendar ${calendar.key} ("${calendar.name}") is not one the user lets you change.`,
       );
     }
     return calendar;
@@ -151,12 +151,12 @@ export function createEventWriteTools({
     }
     if (repeats(events)) {
       throw new ToolRefusal(
-        `Event ${id} repeats. The owner changes repeating events in the Calendar app.`,
+        `Event ${id} repeats. The user changes repeating events in the Calendar app.`,
       );
     }
     if (events[0].hasAttendees) {
       throw new ToolRefusal(
-        `Event ${id} has attendees: a change could send them mail. The owner changes it in the Calendar app.`,
+        `Event ${id} has attendees: a change could send them mail. The user changes it in the Calendar app.`,
       );
     }
     return { ref, calendar, session, object, event: events[0] };

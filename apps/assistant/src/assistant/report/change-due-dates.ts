@@ -3,17 +3,17 @@ import { todos } from "#src/assistant/db/schema.ts";
 import type { UserScope } from "#src/assistant/db/types.ts";
 import { datesInOrder } from "./dates-in-order.ts";
 import { ownTodo } from "./own-todo.ts";
-import type { TodoRefusal } from "./owner-todos.ts";
-import { withOwnerField } from "./with-owner-field.ts";
+import type { TodoRefusal } from "./user-todos.ts";
+import { withUserField } from "./with-user-field.ts";
 
 /** The date of one to-do, for a change of many in one request. */
 export interface DueDateChange {
   id: string;
   dueDate: string | null;
-  /** Whether the date counts as the owner's. An undo sets this to what it was. */
-  ownerSet: boolean;
+  /** Whether the date counts as the user's. An undo sets this to what it was. */
+  userSet: boolean;
   /** A new start date, for a due date that would come before the one the to-do has. */
-  start?: { date: string | null; ownerSet: boolean };
+  start?: { date: string | null; userSet: boolean };
 }
 
 function textArray(values: readonly string[]) {
@@ -40,7 +40,7 @@ export async function changeDueDates(
         id: todos.id,
         dueDate: todos.dueDate,
         startDate: todos.startDate,
-        ownerEditedFields: todos.ownerEditedFields,
+        userEditedFields: todos.userEditedFields,
       })
       .from(todos)
       .where(and(ownTodo(scope), inArray(todos.id, ids)))
@@ -62,13 +62,13 @@ export async function changeDueDates(
     if (outOfOrder) return "start-after-due";
     const rows = writes.map((write) => {
       const { row, change } = write;
-      const owned = withOwnerField(
-        row.ownerEditedFields,
+      const owned = withUserField(
+        row.userEditedFields,
         "dueDate",
-        change.ownerSet,
+        change.userSet,
       );
       const fields = change.start
-        ? withOwnerField(owned, "startDate", change.start.ownerSet)
+        ? withUserField(owned, "startDate", change.start.userSet)
         : owned;
       return sql`(${row.id}::uuid, ${change.dueDate}::date, ${startOf(write)}::date, ${textArray(fields)})`;
     });
@@ -77,7 +77,7 @@ export async function changeDueDates(
       .set({
         dueDate: sql`changed.due_date`,
         startDate: sql`changed.start_date`,
-        ownerEditedFields: sql`changed.fields`,
+        userEditedFields: sql`changed.fields`,
         updatedAt: now,
       })
       .from(
@@ -87,12 +87,12 @@ export async function changeDueDates(
     return writes.map(({ row, change }) => ({
       id: row.id,
       dueDate: row.dueDate,
-      ownerSet: row.ownerEditedFields.includes("dueDate"),
+      userSet: row.userEditedFields.includes("dueDate"),
       ...(change.start
         ? {
             start: {
               date: row.startDate,
-              ownerSet: row.ownerEditedFields.includes("startDate"),
+              userSet: row.userEditedFields.includes("startDate"),
             },
           }
         : {}),

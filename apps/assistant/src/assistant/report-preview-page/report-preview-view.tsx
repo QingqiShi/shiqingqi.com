@@ -99,7 +99,7 @@ export function ReportPreviewView({
   locale: SupportedLocale;
   /** The locale the page writes dates in. */
   dateLocale: DateLocale;
-  /** The owner has connected a mailbox, which a preview reads. */
+  /** The user has connected a mailbox, which a preview reads. */
   hasMailbox: boolean;
 }) {
   const built =

@@ -2,7 +2,7 @@ import type { MailboxFolder } from "#src/assistant/mail/imap/types.ts";
 
 /**
  * Folders an agent never moves mail into: a move to Trash is a delete, mail
- * in Sent and Drafts is the owner's own, and the virtual folders only show
+ * in Sent and Drafts is the user's own, and the virtual folders only show
  * mail of other folders again. Junk is allowed.
  */
 const CLOSED_DESTINATIONS = new Set([

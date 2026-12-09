@@ -1,6 +1,6 @@
 import type { CloseFailure } from "./close-todos.ts";
 
-/** The mail a line or a to-do came from: enough to open it in the owner's mail app, nothing of its content. */
+/** The mail a line or a to-do came from: enough to open it in the user's mail app, nothing of its content. */
 export interface MailSource {
   accountId: string;
   /** The Message-ID header, in angle brackets. */
@@ -43,11 +43,11 @@ export interface MorningReportContentV1 {
   notRead: number;
   /** True when the time ran out before every mailbox and folder was read. */
   ranOutOfTime: boolean;
-  /** The owner's mailboxes that could not be read. */
+  /** The user's mailboxes that could not be read. */
   unreadMailboxes: { accountId: string; address: string }[];
 }
 
-/** One event of the owner's calendar on the report's day. */
+/** One event of the user's calendar on the report's day. */
 export interface AgendaItem {
   title: string;
   allDay: boolean;
@@ -55,7 +55,7 @@ export interface AgendaItem {
   start: string;
   /** Null when the event gives none, or ends in another zone, such as a flight. */
   end: string | null;
-  /** The event's zone when it is not the owner's; else null. */
+  /** The event's zone when it is not the user's; else null. */
   timeZone: string | null;
   location: string | null;
   /** What the mail changes or adds to the event. */
@@ -74,13 +74,13 @@ export interface MorningReportContentV2 {
   mailDate: string;
   status: Exclude<ReportStatus, "no-mail">;
   headline: string | null;
-  /** Mail that needs the owner, most urgent first. */
+  /** Mail that needs the user, most urgent first. */
   needsAction: ReportItem[];
   worthKnowing: ReportItem[];
   rest: string | null;
-  /** Today's events; null when the assistant has no calendar of the owner or could not read it. */
+  /** Today's events; null when the assistant has no calendar of the user or could not read it. */
   agenda: AgendaItem[] | null;
-  /** True when the assistant has a calendar of the owner and could not read it, so a null `agenda` does not mean a day without events. Older reports do not have this. */
+  /** True when the assistant has a calendar of the user and could not read it, so a null `agenda` does not mean a day without events. Older reports do not have this. */
   calendarUnread?: true;
   /** The mails of the report's window that the agent listed; no earlier mail that the report also covers. */
   mailCount: number;

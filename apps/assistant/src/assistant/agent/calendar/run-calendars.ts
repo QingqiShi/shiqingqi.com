@@ -27,7 +27,7 @@ export interface RunCalendar {
   isDefault: boolean;
   shared: boolean;
   canWrite: boolean;
-  /** What a write tool tells the model when `canWrite` is false; absent, it says the owner does not let the model change the calendar. */
+  /** What a write tool tells the model when `canWrite` is false; absent, it says the user does not let the model change the calendar. */
   refusal?: string;
 }
 
@@ -36,7 +36,7 @@ export type CalendarPolicy = (
   calendar: Pick<RunCalendar, "accountId" | "url" | "name">,
 ) => Pick<RunCalendar, "canWrite" | "refusal">;
 
-/** The owner lets the agent change every calendar; a setting per calendar can take its place. */
+/** The user lets the agent change every calendar; a setting per calendar can take its place. */
 const writeEveryCalendar: CalendarPolicy = () => ({ canWrite: true });
 
 interface UnavailableCalendarAccount {

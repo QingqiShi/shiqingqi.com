@@ -34,7 +34,7 @@ describe("a preview of the next morning report", () => {
       marked: await deliverRead("Marked", RECEIVED_AT, {
         createdAt: MARKED_AT,
       }),
-      ownerRead: await deliverRead("Owner-read", RECEIVED_AT),
+      userRead: await deliverRead("User-read", RECEIVED_AT),
       undone: await deliverRead("Undone", RECEIVED_AT, {
         createdAt: MARKED_AT,
         undoneAt: new Date("2026-11-01T13:00:00Z"),
@@ -52,7 +52,7 @@ describe("a preview of the next morning report", () => {
         new Map([
           ["Invoice 42", true],
           ["Marked", true],
-          ["Owner-read", false],
+          ["User-read", false],
           ["Undone", false],
         ]),
       );
@@ -62,7 +62,7 @@ describe("a preview of the next morning report", () => {
       expect((await previewRow()).status).toBe("done");
       expect(server.log.writes).toEqual([]);
       expect(server.flagsOf("INBOX", uids.marked)).toEqual(["\\Seen"]);
-      expect(server.flagsOf("INBOX", uids.ownerRead)).toEqual(["\\Seen"]);
+      expect(server.flagsOf("INBOX", uids.userRead)).toEqual(["\\Seen"]);
       expect(server.flagsOf("INBOX", invoiceUid)).toEqual([]);
       expect(await db.select().from(agentActions)).toEqual(actionsBefore);
     });

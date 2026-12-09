@@ -30,7 +30,7 @@ function bare<Kind extends string>(kind: Kind) {
 
 /**
  * What a tool call of a run is doing, for the home page to say in the
- * owner's language: never localised text, and only mail headers, folder
+ * user's language: never localised text, and only mail headers, folder
  * names, event titles and to-do titles, never mail text or what the reader
  * says of it. Parsing it cuts long text and drops any other field.
  */

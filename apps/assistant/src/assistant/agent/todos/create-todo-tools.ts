@@ -34,17 +34,17 @@ const dueDate = z.iso.date().describe("YYYY-MM-DD.");
 const startDate = z.iso
   .date()
   .describe(
-    "YYYY-MM-DD, not after dueDate. The day the to-do joins the owner's list for today, for when a mail says when to act.",
+    "YYYY-MM-DD, not after dueDate. The day the to-do joins the user's list for today, for when a mail says when to act.",
   );
 const reason = z.string().trim().min(1).max(MAX_TEXT_CHARS);
 const mailId = z.string().describe('The id of the mail, such as "m12".');
 const changeReason = reason.describe(
-  "Why, in one line. The owner's activity page shows it.",
+  "Why, in one line. The user's activity page shows it.",
 );
 
 /**
  * The to-do tools of a run. They know only the open to-dos the run was
- * given, by short ids such as `t2`, and the to-dos the owner deleted, by ids
+ * given, by short ids such as `t2`, and the to-dos the user deleted, by ids
  * such as `d2`, and keep each change in memory; `applyTodoChanges` writes
  * them with the report.
  */
@@ -79,7 +79,7 @@ export function createTodoTools({
     entries,
     open,
     takeChange,
-    ownerSet,
+    userSet,
     waitingSinceOf,
     replyTime,
     view,
@@ -101,7 +101,7 @@ export function createTodoTools({
   const tools: AgentTools = {
     list_todos: agentTool({
       description:
-        "The owner's open to-dos. ownerSet names the fields the owner set, which you cannot change. waitingOn says who or what a to-do waits on, since waitingSince. checklist is the owner's steps and which are ticked, which you cannot change. Ticking every step does not close a to-do.",
+        "The user's open to-dos. userSet names the fields the user set, which you cannot change. waitingOn says who or what a to-do waits on, since waitingSince. checklist is the user's steps and which are ticked, which you cannot change. Ticking every step does not close a to-do.",
       inputSchema: z.object({}),
       describe: () => ({ kind: "list_todos" }),
       execute: () =>
@@ -113,7 +113,7 @@ export function createTodoTools({
     }),
 
     add_todo: agentTool({
-      description: `Adds a to-do for something the owner has to do. At most ${String(limits.adds)} per run.`,
+      description: `Adds a to-do for something the user has to do. At most ${String(limits.adds)} per run.`,
       inputSchema: z.object({
         title: title.describe("A short imperative."),
         detail: detail
@@ -129,7 +129,7 @@ export function createTodoTools({
           .string()
           .optional()
           .describe(
-            'The to-do the owner deleted that this is the same matter as, such as "d2". It needs a new mail.',
+            'The to-do the user deleted that this is the same matter as, such as "d2". It needs a new mail.',
           ),
         reason: changeReason,
       }),
@@ -185,7 +185,7 @@ export function createTodoTools({
 
     complete_todo: agentTool({
       description:
-        "Marks an open to-do done, when mail shows that it is done or no longer needed. The report shows the owner the to-do with the reason, so it needs no other line on it. A to-do that waits closes only with a mail that came after the wait began.",
+        "Marks an open to-do done, when mail shows that it is done or no longer needed. The report shows the user the to-do with the reason, so it needs no other line on it. A to-do that waits closes only with a mail that came after the wait began.",
       inputSchema: z.object({
         todo: todoKey,
         reason: z
@@ -232,7 +232,7 @@ export function createTodoTools({
 
     update_todo: agentTool({
       description:
-        "Changes an open to-do when mail changes it, such as a new due date. null clears detail, dueDate or startDate. The fields the owner set cannot change. The owner opens a to-do's mail to act on it: when a later mail is the one that says how or when to act, give it as mail.",
+        "Changes an open to-do when mail changes it, such as a new due date. null clears detail, dueDate or startDate. The fields the user set cannot change. The user opens a to-do's mail to act on it: when a later mail is the one that says how or when to act, give it as mail.",
       inputSchema: z.object({
         todo: todoKey,
         title: title.optional(),
@@ -261,15 +261,15 @@ export function createTodoTools({
         if (Object.keys(edit).length === 0 && !source) {
           throw new ToolRefusal("Give at least one field to change.");
         }
-        const refused = ownerSet(entry).filter((field) => field in edit);
+        const refused = userSet(entry).filter((field) => field in edit);
         if (refused.length > 0) {
           throw new ToolRefusal(
-            `The owner set ${refused.join(" and ")} of to-do ${key}, so leave it as it is. If the mail conflicts with it, say so in the report instead.`,
+            `The user set ${refused.join(" and ")} of to-do ${key}, so leave it as it is. If the mail conflicts with it, say so in the report instead.`,
           );
         }
         if (!datesInOrder({ ...entry.todo, ...edit })) {
           throw new ToolRefusal(
-            `That would start to-do ${key} after its due date. Change both dates, or if the owner set one and the mail conflicts with it, say so in the report instead.`,
+            `That would start to-do ${key} after its due date. Change both dates, or if the user set one and the mail conflicts with it, say so in the report instead.`,
           );
         }
         takeChange();
@@ -290,7 +290,7 @@ export function createTodoTools({
 
     mark_waiting: agentTool({
       description:
-        "Marks an open to-do as waiting, when a mail shows that the owner waits for someone's reply. It leaves the owner's list for today until followUpDate. The report shows the owner the to-do with the reason, so it needs no other line on it. The owner's choice stands: you cannot change a wait that the owner set or ended.",
+        "Marks an open to-do as waiting, when a mail shows that the user waits for someone's reply. It leaves the user's list for today until followUpDate. The report shows the user the to-do with the reason, so it needs no other line on it. The user's choice stands: you cannot change a wait that the user set or ended.",
       inputSchema: z.object({
         todo: todoKey,
         waitingOn: z
@@ -303,7 +303,7 @@ export function createTodoTools({
           .date()
           .optional()
           .describe(
-            "YYYY-MM-DD. The day it comes back to the owner's list for today, if no reply came.",
+            "YYYY-MM-DD. The day it comes back to the user's list for today, if no reply came.",
           ),
         mail: mailId.describe('The mail that shows it, such as "m12".'),
         reason: reason.describe("What in the mail shows it, in one line."),
@@ -314,14 +314,14 @@ export function createTodoTools({
       }),
       execute: ({ todo: key, waitingOn, followUpDate, mail, reason }) => {
         const entry = open(key);
-        const refused = ownerSet(entry).filter(
+        const refused = userSet(entry).filter(
           (field) =>
             field === "waitingOn" ||
             (field === "followUpDate" && followUpDate !== undefined),
         );
         if (refused.length > 0) {
           throw new ToolRefusal(
-            `The owner set ${refused.join(" and ")} of to-do ${key}, so leave it as it is. If the mail conflicts with it, say so in the report instead.`,
+            `The user set ${refused.join(" and ")} of to-do ${key}, so leave it as it is. If the mail conflicts with it, say so in the report instead.`,
           );
         }
         const since = receivedAtOf(mail).toISOString();
@@ -353,7 +353,7 @@ export function createTodoTools({
 
     reply_came: agentTool({
       description:
-        "Moves a to-do that waits back to open, when a mail shows that the reply came and the owner has something to do. It may be a wait that the owner set. If the reply settles the matter, use complete_todo instead. When it needs the owner today, also give it a start date with update_todo. The report shows the owner the to-do with the reason, so it needs no other line on it.",
+        "Moves a to-do that waits back to open, when a mail shows that the reply came and the user has something to do. It may be a wait that the user set. If the reply settles the matter, use complete_todo instead. When it needs the user today, also give it a start date with update_todo. The report shows the user the to-do with the reason, so it needs no other line on it.",
       inputSchema: z.object({
         todo: todoKey,
         mail: mailId.describe('The mail with the reply, such as "m12".'),

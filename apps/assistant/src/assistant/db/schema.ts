@@ -138,7 +138,7 @@ export const morningReports = pgTable(
     modelId: text("model_id"),
     builtAt: timestamp("built_at", { withTimezone: true }).notNull(),
     notifiedAt: timestamp("notified_at", { withTimezone: true }),
-    /** When the owner first opened the report on the home page. */
+    /** When the user first opened the report on the home page. */
     seenAt: timestamp("seen_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
@@ -159,7 +159,7 @@ const TODO_EDITABLE_FIELDS = [
 export type TodoEditableField = (typeof TODO_EDITABLE_FIELDS)[number];
 
 /**
- * A to-do that the owner wrote or that a morning report found in the mail. Of
+ * A to-do that the user wrote or that a morning report found in the mail. Of
  * the mail it keeps only the account and the Message-ID, so that the page can
  * open it.
  */
@@ -171,9 +171,9 @@ export const todos = pgTable(
     title: text("title").notNull(),
     detail: text("detail"),
     dueDate: date("due_date", { mode: "string" }),
-    /** The day it joins the owner's list for today, before its due date does. */
+    /** The day it joins the user's list for today, before its due date does. */
     startDate: date("start_date", { mode: "string" }),
-    /** Where the owner put it in the list. A new row takes the next value, so it goes last. */
+    /** Where the user put it in the list. A new row takes the next value, so it goes last. */
     position: integer("position").notNull().generatedByDefaultAsIdentity(),
     /** Who or what it waits on. A to-do waits while this is set. */
     waitingOn: text("waiting_on"),
@@ -181,7 +181,7 @@ export const todos = pgTable(
     followUpDate: date("follow_up_date", { mode: "string" }),
     /** When the wait began. Only a later mail can be the reply. */
     waitingSince: timestamp("waiting_since", { withTimezone: true }),
-    /** Why the report agent made it wait or ended the wait; null when the owner did the last of these. */
+    /** Why the report agent made it wait or ended the wait; null when the user did the last of these. */
     waitingNote: text("waiting_note"),
     /** The login of the event that holds time for it. It is set while it has one. */
     calendarAccountId: uuid("calendar_account_id").references(
@@ -208,8 +208,8 @@ export const todos = pgTable(
     createdBy: text("created_by", { enum: TODO_CREATORS })
       .notNull()
       .default("report"),
-    /** The fields that the owner set: the report agent leaves them as they are. */
-    ownerEditedFields: text("owner_edited_fields", {
+    /** The fields that the user set: the report agent leaves them as they are. */
+    userEditedFields: text("owner_edited_fields", {
       enum: TODO_EDITABLE_FIELDS,
     })
       .array()
@@ -223,15 +223,15 @@ export const todos = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     doneAt: timestamp("done_at", { withTimezone: true }),
-    /** Why the report agent closed it; null when the owner did, or it is open. */
+    /** Why the report agent closed it; null when the user did, or it is open. */
     doneReason: text("done_reason"),
-    /** When the owner deleted it; the row stays so that the agent does not add it again. */
+    /** When the user deleted it; the row stays so that the agent does not add it again. */
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    /** When the owner said that the report should not have added it. Only a deleted row has this. */
+    /** When the user said that the report should not have added it. Only a deleted row has this. */
     rejectedAt: timestamp("rejected_at", { withTimezone: true }),
-    /** Why, in the owner's words. */
+    /** Why, in the user's words. */
     rejectionNote: text("rejection_note"),
-    /** When the owner undid the report's add on the activity page. Such a row is deleted, but the owner did not delete it, so the report agent does not hear of it as deleted. */
+    /** When the user undid the report's add on the activity page. Such a row is deleted, but the user did not delete it, so the report agent does not hear of it as deleted. */
     addUndoneAt: timestamp("add_undone_at", { withTimezone: true }),
   },
   (t) => [
@@ -268,7 +268,7 @@ export const todos = pgTable(
 );
 
 /**
- * One step of a to-do's checklist. Only the owner writes these. An id is unique
+ * One step of a to-do's checklist. Only the user writes these. An id is unique
  * only in its to-do.
  */
 export const todoChecklistItems = pgTable(
@@ -281,7 +281,7 @@ export const todoChecklistItems = pgTable(
       .references(() => todos.id, { onDelete: "cascade" }),
     text: text("text").notNull(),
     done: boolean("done").notNull().default(false),
-    /** Where the owner put it in the checklist. A new row takes the next value, so it goes last. */
+    /** Where the user put it in the checklist. A new row takes the next value, so it goes last. */
     position: integer("position").notNull().generatedByDefaultAsIdentity(),
     createdAt: createdAt(),
   },

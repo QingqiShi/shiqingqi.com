@@ -47,7 +47,7 @@ function idOfRow(row: HTMLElement) {
 
 /**
  * A list of to-dos that keys and a selection can act on. Each row is in the DOM
- * in the order the owner sees, over the groups of the list, so the DOM gives the
+ * in the order the user sees, over the groups of the list, so the DOM gives the
  * order of `j` and `k` and of a range, and focus marks the row that the keys
  * act on.
  */

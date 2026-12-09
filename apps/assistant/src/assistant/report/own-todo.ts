@@ -20,7 +20,7 @@ export interface ChecklistItem {
 }
 
 /**
- * A column for a select from `todos`: the to-do's checklist, in the owner's order.
+ * A column for a select from `todos`: the to-do's checklist, in the user's order.
  * Drizzle removes the table name from a column in a select of one table, and then
  * the name refers to the inner table. Thus the names are plain text here.
  */

@@ -55,7 +55,7 @@ describe("refreshAfterPoll", () => {
     expect(poll("report", { localDate: "2026-11-03" })).toBeNull();
   });
 
-  it("refreshes the today view once for a report that is new to the owner", () => {
+  it("refreshes the today view once for a report that is new to the user", () => {
     const next = { unseenReportDate: "2026-11-02" };
     const key = poll("today", next);
     expect(key).not.toBeNull();

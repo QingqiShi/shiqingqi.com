@@ -23,14 +23,14 @@ const ORIGIN = "http://localhost:3000";
 const NOW = new Date("2026-11-01T20:00:00Z");
 
 let db: TestDb;
-let owner: string;
+let userId: string;
 let stranger: string;
 let now: Date;
 let handlers: ReturnType<typeof makeCaptureHandlers>;
 
 beforeEach(async () => {
   db = await createTestDb();
-  owner = await insertUser(db);
+  userId = await insertUser(db);
   stranger = await insertUser(db);
   now = NOW;
   handlers = makeCaptureHandlers({
@@ -38,9 +38,7 @@ beforeEach(async () => {
     getDb: () => db,
     userScope: (session) => scopeTo(db, session.userId),
     getSession: () =>
-      Promise.resolve(
-        provenSession({ sessionId: randomUUID(), userId: owner }),
-      ),
+      Promise.resolve(provenSession({ sessionId: randomUUID(), userId })),
     now: () => now,
   });
 });
@@ -70,15 +68,15 @@ const rowsOf = (userId: string) =>
   db.select().from(todos).where(eq(todos.userId, userId));
 
 describe("a capture request", () => {
-  it("adds a to-do as the owner's own, for the token's owner only", async () => {
-    const response = await capture(`Bearer ${await tokenOf(owner)}`);
+  it("adds a to-do as the user's own, for the token's user only", async () => {
+    const response = await capture(`Bearer ${await tokenOf(userId)}`);
 
     expect(response.status).toBe(201);
-    const [row] = await rowsOf(owner);
+    const [row] = await rowsOf(userId);
     expect(row).toMatchObject({
       title: "Call mum",
       createdBy: "owner",
-      ownerEditedFields: ["title"],
+      userEditedFields: ["title"],
     });
     expect(await response.json()).toEqual({
       id: row.id,
@@ -88,13 +86,11 @@ describe("a capture request", () => {
     expect(await rowsOf(stranger)).toEqual([]);
   });
 
-  it("reads the date from the text on the owner's day", async () => {
-    await db
-      .insert(userSettings)
-      .values({ userId: owner, timeZone: "Asia/Shanghai" });
+  it("reads the date from the text on the user's day", async () => {
+    await db.insert(userSettings).values({ userId, timeZone: "Asia/Shanghai" });
 
     const response = await capture(
-      `Bearer ${await tokenOf(owner)}`,
+      `Bearer ${await tokenOf(userId)}`,
       JSON.stringify({ text: "明天交报销" }),
     );
 
@@ -102,15 +98,15 @@ describe("a capture request", () => {
       title: "交报销",
       dueDate: "2026-11-03",
     });
-    const [row] = await rowsOf(owner);
-    expect(row.ownerEditedFields.toSorted()).toEqual(["dueDate", "title"]);
+    const [row] = await rowsOf(userId);
+    expect(row.userEditedFields.toSorted()).toEqual(["dueDate", "title"]);
   });
 
   it("refuses a missing, malformed, wrong or revoked token alike", async () => {
-    const token = await tokenOf(owner);
+    const token = await tokenOf(userId);
     const [id] = token.split(".");
-    const revoked = await captureTokenStore.create(scopeTo(db, owner), now);
-    await captureTokenStore.revoke(scopeTo(db, owner), revoked.id);
+    const revoked = await captureTokenStore.create(scopeTo(db, userId), now);
+    await captureTokenStore.revoke(scopeTo(db, userId), revoked.id);
 
     const answers = await Promise.all(
       [
@@ -132,11 +128,11 @@ describe("a capture request", () => {
       expect(answer.status).toBe(401);
       expect(await answer.json()).toEqual({ error: "unauthorised" });
     }
-    expect(await rowsOf(owner)).toEqual([]);
+    expect(await rowsOf(userId)).toEqual([]);
   });
 
   it("stores only the hash of the secret", async () => {
-    const token = await tokenOf(owner);
+    const token = await tokenOf(userId);
     const [row] = await db.select().from(captureTokens);
 
     expect(new Uint8Array(row.tokenHash)).toEqual(
@@ -146,7 +142,7 @@ describe("a capture request", () => {
   });
 
   it("stops at the rate limit, without adding, until the window ends", async () => {
-    const token = await tokenOf(owner);
+    const token = await tokenOf(userId);
     await db
       .update(captureTokens)
       .set({ windowCount: captureLimits.requestsPerWindow - 1 });
@@ -157,7 +153,7 @@ describe("a capture request", () => {
 
     expect(limited.status).toBe(429);
     expect(limited.headers.get("Retry-After")).toBe("90");
-    expect(await rowsOf(owner)).toHaveLength(1);
+    expect(await rowsOf(userId)).toHaveLength(1);
 
     now = new Date(NOW.getTime() + captureLimits.windowMs);
     expect((await capture(`Bearer ${token}`)).status).toBe(201);
@@ -166,7 +162,7 @@ describe("a capture request", () => {
   });
 
   it("does not count a wrong secret against the token's limit", async () => {
-    const token = await tokenOf(owner);
+    const token = await tokenOf(userId);
     const [id] = token.split(".");
     await db
       .update(captureTokens)
@@ -178,7 +174,7 @@ describe("a capture request", () => {
   });
 
   it("refuses a body over the limit", async () => {
-    const token = await tokenOf(owner);
+    const token = await tokenOf(userId);
 
     const answer = await capture(
       `Bearer ${token}`,
@@ -186,11 +182,11 @@ describe("a capture request", () => {
     );
 
     expect(answer.status).toBe(413);
-    expect(await rowsOf(owner)).toEqual([]);
+    expect(await rowsOf(userId)).toEqual([]);
   });
 
   it("refuses a body that does not hold one fitting text", async () => {
-    const token = await tokenOf(owner);
+    const token = await tokenOf(userId);
     const bodies = [
       null,
       "not json",
@@ -205,13 +201,13 @@ describe("a capture request", () => {
     for (const body of bodies) {
       expect((await capture(`Bearer ${token}`, body)).status).toBe(400);
     }
-    expect(await rowsOf(owner)).toEqual([]);
+    expect(await rowsOf(userId)).toEqual([]);
     expect(await rowsOf(stranger)).toEqual([]);
   });
 
   it("makes the text one line, so that a NUL cannot fail the insert", async () => {
     const response = await capture(
-      `Bearer ${await tokenOf(owner)}`,
+      `Bearer ${await tokenOf(userId)}`,
       JSON.stringify({ text: " Call\nmum\u0000 " }),
     );
 
@@ -219,7 +215,7 @@ describe("a capture request", () => {
   });
 });
 
-describe("the owner's token requests", () => {
+describe("the user's token requests", () => {
   function tokenRequest(method: string, origin = ORIGIN) {
     return new Request(`${ORIGIN}/api/settings/capture-tokens`, {
       method,
@@ -259,10 +255,10 @@ describe("the owner's token requests", () => {
   });
 
   it("list only the user's tokens, without any secret", async () => {
-    const mine = await captureTokenStore.create(scopeTo(db, owner), now);
+    const mine = await captureTokenStore.create(scopeTo(db, userId), now);
     await captureTokenStore.create(scopeTo(db, stranger), now);
 
-    const listed = await captureTokenStore.list(scopeTo(db, owner));
+    const listed = await captureTokenStore.list(scopeTo(db, userId));
 
     expect(listed).toEqual([{ id: mine.id, createdAt: now, lastUsedAt: null }]);
   });

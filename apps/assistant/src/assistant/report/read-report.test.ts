@@ -121,12 +121,12 @@ describe("readReport", () => {
   it("says which to-dos the report made wait and which came back, as they are now", async () => {
     const userId = await insertUser(db);
     const since = new Date("2026-11-02T08:00:00Z");
-    const [named, unnamed, ownerEnded, replied, ownerMarked] = await db
+    const [named, unnamed, userEnded, replied, userMarked] = await db
       .insert(todos)
       .values([
         { userId, title: "Named", waitingOn: "Alice", waitingSince: since },
         { userId, title: "Unnamed", waitingOn: "Bob", waitingSince: since },
-        { userId, title: "The owner ended it" },
+        { userId, title: "The user ended it" },
         { userId, title: "Replied", waitingNote: "It came." },
         { userId, title: "Waits again", waitingOn: "Eve", waitingSince: since },
       ])
@@ -147,8 +147,8 @@ describe("readReport", () => {
         ranOutOfTime: false,
         unreadMailboxes: [],
         doneTodos: [],
-        waitingTodoIds: [named.id, unnamed.id, ownerEnded.id],
-        repliedTodoIds: [replied.id, ownerMarked.id],
+        waitingTodoIds: [named.id, unnamed.id, userEnded.id],
+        repliedTodoIds: [replied.id, userMarked.id],
       },
       builtAt: since,
     });
@@ -164,7 +164,7 @@ describe("readReport", () => {
     expect(report?.repliedTodos.map(({ title }) => title)).toEqual(["Replied"]);
   });
 
-  it("does not show a to-do that has not started as needing the owner", async () => {
+  it("does not show a to-do that has not started as needing the user", async () => {
     const userId = await insertUser(db);
     const [waiting, started, closed] = await db
       .insert(todos)

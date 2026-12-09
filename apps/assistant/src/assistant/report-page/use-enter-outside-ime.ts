@@ -8,7 +8,7 @@ export function oneLine(text: string) {
 const IME_ENTER_MS = 50;
 
 /**
- * Reads the Enter key in a field where the owner can type Chinese. Safari ends a
+ * Reads the Enter key in a field where the user can type Chinese. Safari ends a
  * composition before the keydown of the Enter that confirms it, so `isComposing`
  * is false. Thus an Enter directly after the end of a composition does not count.
  */

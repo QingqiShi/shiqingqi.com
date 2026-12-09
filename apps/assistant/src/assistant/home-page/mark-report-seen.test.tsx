@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 
 describe("MarkReportSeen", () => {
-  it("clears the cached report once the owner goes to a different page", async () => {
+  it("clears the cached report once the user goes to a different page", async () => {
     const { unmount } = renderMark();
 
     window.history.pushState(null, "", "/todos");

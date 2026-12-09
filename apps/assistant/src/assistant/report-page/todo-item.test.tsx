@@ -110,7 +110,7 @@ describe("TodoItem in a store", () => {
     });
   });
 
-  it("keeps the page that a refresh would replace until the owner leaves", async () => {
+  it("keeps the page that a refresh would replace until the user leaves", async () => {
     const { unmount } = render(page(0, { refreshesOnLeave: true }));
     tick();
     await vi.waitFor(() => {
@@ -129,7 +129,7 @@ describe("TodoItem in a store", () => {
     });
   });
 
-  it("clears the cached pages after a save that lands when the owner has left", async () => {
+  it("clears the cached pages after a save that lands when the user has left", async () => {
     const { unmount } = render(page(0, { refreshesOnLeave: true }));
     tick();
     await vi.waitFor(() => {

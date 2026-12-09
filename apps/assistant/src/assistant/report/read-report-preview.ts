@@ -18,7 +18,7 @@ export const REPORT_PREVIEW_STALE_MS = 800_000;
 interface BuiltPreview {
   builtAt: Date;
   report: ReportView;
-  /** The open to-dos the owner would have after the report. */
+  /** The open to-dos the user would have after the report. */
   openTodos: number;
 }
 

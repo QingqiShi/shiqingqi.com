@@ -105,7 +105,7 @@ export function reportMailWindow(
   };
 }
 
-/** A window's start and end as the owner's wall clock reads them, `YYYY-MM-DD HH:mm`. */
+/** A window's start and end as the user's wall clock reads them, `YYYY-MM-DD HH:mm`. */
 export interface WindowLabels {
   start: string;
   end: string;

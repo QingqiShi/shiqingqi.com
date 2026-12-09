@@ -144,7 +144,7 @@ describe("event ICS", () => {
   });
 });
 
-const OWNER_EVENT = [
+const USER_EVENT = [
   "BEGIN:VCALENDAR",
   "VERSION:2.0",
   "PRODID:-//Apple Inc.//macOS 15//EN",
@@ -157,7 +157,7 @@ const OWNER_EVENT = [
   "END:STANDARD",
   "END:VTIMEZONE",
   "BEGIN:VEVENT",
-  "UID:owner-1",
+  "UID:user-1",
   "DTSTAMP:20260101T000000Z",
   "SEQUENCE:3",
   "DTSTART;TZID=Europe/Paris:20261210T100000",
@@ -175,15 +175,15 @@ const OWNER_EVENT = [
 ].join("\r\n");
 
 describe("editEventIcs", () => {
-  it("changes the times and zone and keeps every other line of the owner's event", () => {
-    const text = editEventIcs(OWNER_EVENT, {
+  it("changes the times and zone and keeps every other line of the user's event", () => {
+    const text = editEventIcs(USER_EVENT, {
       timing: timed("2026-12-11T15:00", "2026-12-11T16:00", "Asia/Tokyo"),
       now: NOW,
     });
     const lines = unfolded(text);
     expect(lines).toEqual(
       expect.arrayContaining([
-        "UID:owner-1",
+        "UID:user-1",
         "SEQUENCE:4",
         "DTSTAMP:20261101T100000Z",
         "DTSTART;TZID=Asia/Tokyo:20261211T150000",
@@ -207,7 +207,7 @@ describe("editEventIcs", () => {
   });
 
   it("changes only the title and keeps the zone it had", () => {
-    const text = editEventIcs(OWNER_EVENT, { title: "Check-in", now: NOW });
+    const text = editEventIcs(USER_EVENT, { title: "Check-in", now: NOW });
     const [event] = readIcsEvents(text, "UTC");
     expect(event).toMatchObject({
       title: "Check-in",
@@ -218,9 +218,9 @@ describe("editEventIcs", () => {
   });
 
   it("refuses an object with more than one event", () => {
-    const two = OWNER_EVENT.replace(
+    const two = USER_EVENT.replace(
       "END:VEVENT",
-      "END:VEVENT\r\nBEGIN:VEVENT\r\nUID:owner-1\r\nRECURRENCE-ID:20261217T100000\r\nDTSTART:20261217T100000Z\r\nEND:VEVENT",
+      "END:VEVENT\r\nBEGIN:VEVENT\r\nUID:user-1\r\nRECURRENCE-ID:20261217T100000\r\nDTSTART:20261217T100000Z\r\nEND:VEVENT",
     );
     expect(() => editEventIcs(two, { title: "x", now: NOW })).toThrow(
       IcsEditError,
