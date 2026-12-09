@@ -14,6 +14,7 @@ import {
   type KeptFolders,
   type PlatformFile,
 } from "./kept-folders.ts";
+import { loadIndex, type SessionIndex } from "./load-index.ts";
 import type { OperationsLog } from "./operations-log.ts";
 import type { PlatformClient } from "./platform-client.ts";
 import type { Records } from "./records.ts";
@@ -301,56 +302,6 @@ function seatNote(
   ].join("\n\n");
 }
 
-const indexSchema = z.object({
-  status: z.object({
-    nav: z.number(),
-    navAsOfClose: z.string().nullable(),
-    positions: z.array(z.unknown()),
-    waitingSplits: z.array(z.unknown()),
-    orders: z.array(z.object({ status: z.string() })),
-    notesFromTheTradingDeskSincePreviousSession: z.number(),
-  }),
-  reminders: z.object({ reminders: z.array(z.unknown()) }),
-});
-
-/** The counts that the portfolio manager's first message gives, from what its own tools answer. */
-export interface SessionIndex {
-  at: Date;
-  nav: number;
-  navAsOfClose: string | null;
-  holdings: number;
-  openOrders: number;
-  waitingOrders: number;
-  dueReminders: number;
-  waitingSplits: number;
-  deskNotes: number;
-}
-
-/** Reads the index as the portfolio manager's `get_status` and `get_reminders` answer now. */
-export async function loadIndex(
-  platform: PlatformClient,
-  pmId: string,
-): Promise<SessionIndex> {
-  const at = platform.now();
-  const { status, reminders } = indexSchema.parse({
-    status: await platform.must("get_status", {}, pmId),
-    reminders: await platform.must("get_reminders", { due: true }, pmId),
-  });
-  const count = (state: string) =>
-    status.orders.filter((order) => order.status === state).length;
-  return {
-    at,
-    nav: status.nav,
-    navAsOfClose: status.navAsOfClose,
-    holdings: status.positions.length,
-    openOrders: count("open"),
-    waitingOrders: count("proposed"),
-    dueReminders: reminders.reminders.length,
-    waitingSplits: status.waitingSplits.length,
-    deskNotes: status.notesFromTheTradingDeskSincePreviousSession,
-  };
-}
-
 function usd(amount: number): string {
   return amount.toLocaleString("en-US", {
     minimumFractionDigits: 2,
@@ -390,6 +341,10 @@ export function indexLines(index: SessionIndex): string[] {
     ...counted(
       index.deskNotes,
       `Notes from the trading desk: ${String(index.deskNotes)} (get_orders).`,
+    ),
+    ...counted(
+      index.investorNotes,
+      `Notes from the investor: ${String(index.investorNotes)} (get_investor_notes).`,
     ),
   ];
 }

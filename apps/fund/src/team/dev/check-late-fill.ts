@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { loadIndex } from "../load-index.ts";
 import type { PlatformClient } from "../platform-client.ts";
-import { loadIndex, openingMessage } from "../run-meeting.ts";
+import { openingMessage } from "../run-meeting.ts";
 import type { Checks } from "./checks.ts";
 import { userPosts } from "./user-sets-back.ts";
 

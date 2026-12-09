@@ -6,6 +6,7 @@ import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.t
 import { noLongerWithFund } from "./address-problem.ts";
 import { seatDownLine } from "./down-seats.ts";
 import { pmDownNote } from "./finish-day.ts";
+import type { SessionIndex } from "./load-index.ts";
 import {
   cannotBegin,
   cannotEnd,
@@ -40,7 +41,6 @@ import {
   signOffResult,
   unsignedLine,
   wrapUpLine,
-  type SessionIndex,
 } from "./run-meeting.ts";
 import { dismissedAnswer, hiredAnswer, joinedLine } from "./staffing.ts";
 import { teamFolders } from "./team-folders.ts";
@@ -152,14 +152,17 @@ const index: SessionIndex = {
   dueReminders: 2,
   waitingSplits: 1,
   deskNotes: 2,
+  investorNotes: 1,
 };
+
+/** What the program says to the chair alone. */
+const CHAIR_MESSAGES = openingMessage(index, playbookLine(folders.files), [
+  "playbook.md has been set back to an earlier version.",
+]);
 
 /** What the program says to the seats; the playbook's text is the team's, not the program's. */
 const MESSAGES = [
   dateTimeLine(new Date("2026-11-28T14:00:00Z")),
-  openingMessage(index, playbookLine(folders.files), [
-    "playbook.md has been set back to an earlier version.",
-  ]),
   resumeLine({ floor: SEATS.at(-1)?.id }, roster),
   seatResumeLine({ floor: undefined }),
   EARLIER_HEADING,
@@ -260,6 +263,7 @@ describe.each(SEATS.map((seat) => seat.id))("what %s sees", (seatId) => {
       "get_reminders",
       "set_reminder",
       "cancel_reminder",
+      "get_investor_notes",
       ...ORDER_TOOLS,
       "send_message",
       "speak",
@@ -280,6 +284,12 @@ describe("the messages of the program", () => {
       ),
     );
     expect(namedTools(MESSAGES, everySeat)).toEqual([]);
+  });
+
+  it("name to the chair only tools that the chair has", () => {
+    expect(
+      namedTools(CHAIR_MESSAGES, new Set(namesOf(roster.chair().id))),
+    ).toEqual([]);
   });
 });
 

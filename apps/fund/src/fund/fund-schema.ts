@@ -16,7 +16,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-function createdAt() {
+export function createdAt() {
   return timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 }
 

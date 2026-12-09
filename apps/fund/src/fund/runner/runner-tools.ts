@@ -1,4 +1,5 @@
 import { getStatus } from "../book/get-status.ts";
+import { getInvestorNotes } from "../desk/get-investor-notes.ts";
 import { checkFilePath } from "../files/check-file-path.ts";
 import { deleteFile } from "../files/delete-file.ts";
 import { putFileContent } from "../files/put-file-content.ts";
@@ -31,6 +32,7 @@ import { cancelReminder } from "../reminders/cancel-reminder.ts";
 import { setReminder } from "../reminders/set-reminder.ts";
 import { teamReminders } from "../reminders/team-reminders.ts";
 import { dismissAnalyst, hireAnalyst } from "../seats/hire-analyst.ts";
+import { requireRole } from "../seats/require-role.ts";
 import { reportTimeline } from "../timeline/report-timeline.ts";
 import { cancelOrder } from "../trading/cancel-order.ts";
 import { getOrders, withEstimatedCommission } from "../trading/get-orders.ts";
@@ -302,6 +304,15 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     async (ctx, input) => ({
       orders: await getOrders(ctx.db, input, { now: ctx.now }),
     }),
+    { reads: true },
+  ),
+
+  get_investor_notes: tool(
+    RUNNER_TOOL_INPUTS.get_investor_notes.input,
+    async (ctx) => {
+      requireRole(seatOf(ctx), "pm", "read the investor's notes");
+      return { notes: await getInvestorNotes(ctx.db) };
+    },
     { reads: true },
   ),
 

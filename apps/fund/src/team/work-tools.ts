@@ -36,7 +36,7 @@ const EVERY_SEAT: readonly RunnerToolName[] = [
 
 /** The platform tools that only one role may use; the platform enforces it too. */
 const BY_ROLE: Record<TeamSeat["role"], readonly RunnerToolName[]> = {
-  pm: ["propose_order", "cancel_order"],
+  pm: ["get_investor_notes", "propose_order", "cancel_order"],
   risk: ["sign_off"],
   analyst: [],
 };

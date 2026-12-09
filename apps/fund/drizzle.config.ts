@@ -8,6 +8,7 @@ export default defineConfig({
   schema: [
     "./src/db/auth-schema.ts",
     "./src/fund/fund-schema.ts",
+    "./src/fund/desk/investor-notes-schema.ts",
     "./src/fund/timeline/timeline-schema.ts",
     "./src/fund/transcripts/transcript-schema.ts",
   ],
