@@ -160,7 +160,10 @@ export const typeRole = stylex.create({
  *   alternates turn "(1)" into "①", "2x3" into "2×3" and "->" into "→",
  *   which is right for copy the app writes and wrong for a name, a note or a
  *   message. It inherits, so it can go on the box that holds such text.
- *   `TextField` and `Textarea` always show their text this way.
+ *   It leaves line breaks to the box, because a box may hold rendered
+ *   Markdown, whose source breaks are not lines; `Text`'s `verbatim` keeps
+ *   the breaks of the plain text it holds. `TextField` and `Textarea` always
+ *   show their text this way.
  * - `lines(n)` — at most `n` lines, the last one ending in "…". A word too
  *   long for a line breaks, so the text never widens its box. `Text` takes
  *   it as `lines`; compose it yourself on text inside another component's

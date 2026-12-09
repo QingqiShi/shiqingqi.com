@@ -91,10 +91,11 @@ interface TextProps {
   numeric?: boolean;
   /**
    * Shows the text as a person or an agent wrote it: "(1)", "2x3" and "->"
-   * stay as typed, where Haffer would draw "①", "2×3" and "→". Use it for a
-   * name, a note or a message, never for the app's own copy.
+   * stay as typed, where Haffer would draw "①", "2×3" and "→", and each line
+   * break they typed starts a new line, unless `wrap` is `"nowrap"`. Use it
+   * for a name, a note or a message, never for the app's own copy.
    *
-   * @zh 按人或智能体写下的原样显示文字："(1)"、"2x3" 与 "->" 保持原样，而不是被 Haffer 画成 "①"、"2×3" 与 "→"。用于名称、备注或消息，不用于应用自己的文案。
+   * @zh 按人或智能体写下的原样显示文字："(1)"、"2x3" 与 "->" 保持原样，而不是被 Haffer 画成 "①"、"2×3" 与 "→"；他们输入的每个换行都另起一行，除非 `wrap` 为 `"nowrap"`。用于名称、备注或消息，不用于应用自己的文案。
    */
   verbatim?: boolean;
   /**
@@ -167,6 +168,7 @@ export function Text({
     wrap ? wrapStyles[wrap] : null,
     numeric === true ? typeModifier.numeric : null,
     verbatim === true ? typeModifier.verbatim : null,
+    verbatim === true && wrap !== "nowrap" ? styles.typedBreaks : null,
     lines === undefined ? null : typeModifier.lines(lines),
     css,
   ];
@@ -226,6 +228,9 @@ export function Text({
 const styles = stylex.create({
   base: {
     margin: 0,
+  },
+  typedBreaks: {
+    whiteSpace: "pre-line",
   },
 });
 
