@@ -24,7 +24,7 @@ The team's own files (playbook, risk policy, minutes) live outside this reposito
 - Ports: the app is `node ../../scripts/get-worktree-port.mjs 500`, its PGlite database `… 2833`. `pnpm dev` keeps the database in `.fund-db/`: delete it to start over and after a migration is generated again. Delete `.fund-blobs/` only together with it.
 - The local PGlite database is one session that every client shares: never `SET` a session parameter on it.
 - Sign in as an agent with `pnpm --filter fund fund:session` while `pnpm dev` runs, and set the cookie on `http://localhost`.
-- `/Users/Shared/fund-team` is the real fund's team folder, used only with `--base-url` naming a deployed platform; `/Users/Shared/fund-team-dev` is the local one. `agent-home/` is read-only: `chmod -R u+w` it before you delete it.
+- `/Users/Shared/fund-team` is the real fund's team folder, used only with `--base-url` naming a deployed platform; `/Users/Shared/fund-team-dev` is the local one.
 - Canned days and scenarios need `pnpm dev` on an empty `.fund-db/` and a fresh team folder (`FUND_TEAM_DIR`).
 - `pnpm fund:transcripts backfill` runs against a local server only.
 - After a bump of `@anthropic-ai/claude-agent-sdk`, make a single-seat run first (`fund:meeting --seat <id> --prompt '<text>'`).

@@ -6,7 +6,7 @@ import {
   agentSessionId,
   type TranscriptEntry,
 } from "#src/fund/runner/transcript-entry.ts";
-import { userTraces, withoutUserTraces } from "./audit-transcript.ts";
+import { readClaudeToken } from "./agent-env.ts";
 import {
   appEnv,
   localBaseUrl,
@@ -16,6 +16,7 @@ import {
 import { Roster } from "./roster.ts";
 import { teamFolders } from "./team-folders.ts";
 import { TranscriptReporter } from "./transcript-reporter.ts";
+import { withoutSecrets } from "./without-secrets.ts";
 
 const USAGE =
   "Usage: pnpm fund:transcripts backfill [--base-url <url>] [--secret-file <file>] [--projects <folder>] [--after <instant>] [--before <instant>] [--meeting <id> [--fit]] [--seat <from>=<to>]…";
@@ -128,10 +129,8 @@ async function main() {
     values["secret-file"] === undefined
       ? runnerSecret(env)
       : readFileSync(values["secret-file"], "utf8").trim();
-  const user = userTraces(
-    [secret, env.FUND_SEC_USER_AGENT].filter(
-      (value): value is string => value !== undefined && value !== "",
-    ),
+  const secrets = [secret, env.FUND_SEC_USER_AGENT, readClaudeToken()].filter(
+    (value): value is string => value !== undefined && value !== "",
   );
   const projects =
     values.projects ??
@@ -213,7 +212,7 @@ async function main() {
       },
       fileOf: (id) =>
         id === transcript.agentSessionId ? transcript.file : undefined,
-      clean: (text) => withoutUserTraces(text, user),
+      clean: (text) => withoutSecrets(text, secrets),
       log,
       tickMs: NO_LIMIT_MS,
       closeMs: NO_LIMIT_MS,

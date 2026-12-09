@@ -3,7 +3,6 @@ import type {
   SDKRateLimitInfo,
 } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
-import type { TranscriptFindings } from "./audit-transcript.ts";
 
 type Totals = Pick<
   ModelUsage,
@@ -131,7 +130,7 @@ export class UsageReport {
     costUsd: number;
     models: Record<string, Totals>;
   } = { sessions: 0, costUsd: 0, models: {} };
-  readonly #transcripts = new Map<string, TranscriptFindings>();
+  readonly #cutAnswers = new Map<string, number>();
   readonly #sessionTotals = new Map<string, SessionTotals>();
   readonly #rates = new Map<string, SDKRateLimitInfo>();
 
@@ -144,9 +143,9 @@ export class UsageReport {
     return [...this.#rates.values()].flatMap(describeRate);
   }
 
-  /** The findings of a session's whole transcript; a resumed session replaces its earlier ones. */
-  transcript(sessionId: string, findings: TranscriptFindings): void {
-    this.#transcripts.set(sessionId, findings);
+  /** The tool answers cut in a session's whole transcript; a resumed session replaces its earlier count. */
+  transcript(sessionId: string, cutAnswers: number): void {
+    this.#cutAnswers.set(sessionId, cutAnswers);
   }
 
   toolCall(name: string): void {
@@ -197,11 +196,9 @@ export class UsageReport {
   }
 
   #transcriptLine(): string {
-    const all = [...this.#transcripts.values()];
-    const sum = (pick: (f: TranscriptFindings) => number) =>
-      all.reduce((total, findings) => total + pick(findings), 0);
-    const leaks = [...new Set(all.flatMap((findings) => findings.leaks))];
-    return `transcripts read: ${String(all.length)}; ${leaks.length === 0 ? "no trace of the user" : `traces of the user: ${leaks.join(", ")}`}; the login name shows ${String(sum((f) => f.userName))} time(s); tool answers the agent process cut: ${String(sum((f) => f.cutAnswers))}`;
+    const counts = [...this.#cutAnswers.values()];
+    const cut = counts.reduce((total, count) => total + count, 0);
+    return `transcripts read: ${String(counts.length)}; tool answers the agent process cut: ${String(cut)}`;
   }
 
   lines(): string[] {

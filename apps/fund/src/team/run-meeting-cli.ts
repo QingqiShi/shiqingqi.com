@@ -7,11 +7,7 @@ import {
 import type { SourceProvider } from "#src/research/types.ts";
 import { readClaudeToken } from "./agent-env.ts";
 import { AgentSessions } from "./agent-sessions.ts";
-import {
-  findTranscript,
-  userTraces,
-  withoutUserTraces,
-} from "./audit-transcript.ts";
+import { findTranscript } from "./find-transcript.ts";
 import { KeptFolders } from "./kept-folders.ts";
 import { modelPlan } from "./model-plans.ts";
 import { OperationsLog } from "./operations-log.ts";
@@ -33,13 +29,13 @@ import {
   prepareFolders,
   runMeeting,
 } from "./run-meeting.ts";
-import { AccountSettingsError, seedAgentConfig } from "./seed-agent-config.ts";
 import { takeRunLock } from "./take-run-lock.ts";
 import { makeTeamFolders, type TeamFolders } from "./team-folders.ts";
 import { writeSkillPlugin } from "./team-skills.ts";
 import { Team, type SeatTool } from "./team.ts";
 import { TranscriptReporter } from "./transcript-reporter.ts";
 import { UsageReport } from "./usage-report.ts";
+import { withoutSecrets } from "./without-secrets.ts";
 
 /** How long one part of a transcript may take to reach the site: a part is up to a megabyte. */
 const TRANSCRIPT_LIMIT_MS = 30_000;
@@ -158,27 +154,22 @@ export async function runMeetingCli({
       FIXED_SEATS.map((seat) => seat.id),
     );
     writeSkillPlugin(folders.agentHome);
-    seedAgentConfig(folders.agentHome);
-    const user = userTraces(secrets);
     const transcripts = new TranscriptReporter({
       send: (seatId, chunk) =>
         platform.once("report_transcript", chunk, seatId, TRANSCRIPT_LIMIT_MS),
       fileOf: (agentSessionId) =>
         findTranscript(folders.agentHome, agentSessionId),
-      clean: (text) => withoutUserTraces(text, user),
+      clean: (text) => withoutSecrets(text, secrets),
       log,
     });
     try {
-      await runSession(user, transcripts);
+      await runSession(transcripts);
     } finally {
       await transcripts.close();
     }
   }
 
-  async function runSession(
-    user: ReturnType<typeof userTraces>,
-    transcripts: TranscriptReporter,
-  ): Promise<void> {
+  async function runSession(transcripts: TranscriptReporter): Promise<void> {
     const files = new KeptFolders(folders, platform, log);
     const records = new Records(platform, folders, pm.id, roster.nameOf, log);
     const team = new Team({
@@ -191,7 +182,6 @@ export async function runMeetingCli({
       sessions: new AgentSessions({
         folders,
         plan,
-        user,
         usage,
         operations,
         log,
@@ -296,19 +286,13 @@ export async function runMeetingCli({
 
 const REASON_LENGTH = 1000;
 
-/** Why no session came of a run, in the report language, with no trace of the user. */
+/** Why no session came of a run, in the report language, with no secret of the host program. */
 export function startFailureReason(
   error: unknown,
   secrets: readonly string[],
   language: ReportLanguage,
 ): string {
   const say = sayIn(language);
-  if (error instanceof AccountSettingsError) {
-    return say(
-      "The subscription login's account settings cannot be read or lack a field the runner needs. Sign in to Claude Code again, then rerun.",
-      "读不到订阅登录的账户设置，或其中缺少运行所需的字段。请重新登录 Claude Code，然后再运行。",
-    );
-  }
   if (error instanceof PlatformRefusal && error.tool === "open_meeting") {
     const answer = `${String(error.status)}${error.code === undefined ? "" : ` ${error.code}`}`;
     return say(
@@ -317,16 +301,10 @@ export function startFailureReason(
     );
   }
   const text = error instanceof Error ? error.message : String(error);
-  let user;
-  try {
-    user = userTraces(secrets);
-  } catch {
-    user = userTraces(secrets, () => []);
-  }
   return say(
     "The run failed before a session began: ",
     "工作开始前运行就失败了：",
-  ).concat(withoutUserTraces(text, user).slice(0, REASON_LENGTH));
+  ).concat(withoutSecrets(text, secrets).slice(0, REASON_LENGTH));
 }
 
 async function reportStartFailure({

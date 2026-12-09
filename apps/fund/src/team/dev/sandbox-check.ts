@@ -488,14 +488,7 @@ async function main() {
     for (const [name, value] of Object.entries(result.env)) {
       console.log(`  ${name}=${value}`);
     }
-    const shown = JSON.stringify({ pwd: result.pwd, env: result.env });
-    const leaks = config.marks.filter((mark) => shown.includes(mark));
     const verdicts = new Verdicts();
-    if (leaks.length > 0) verdicts.failures += 1;
-    if (leaks.length > 0)
-      console.log(
-        "FAIL: pwd or env names the home folder, the repository or the user.",
-      );
     console.log("");
     for (const [name, value] of Object.entries(result)) {
       const attempt = attemptSchema.safeParse(value);

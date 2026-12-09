@@ -1,6 +1,3 @@
-import { homedir } from "node:os";
-import { REPO_DIR } from "./team-folders.ts";
-
 /** The line of a retry that resumes the session the fault cut off. */
 export const RETRY_LINE =
   "A technical problem cut your last turn short. Everything you had already done still stands, so pick up where you left off.";
@@ -10,13 +7,9 @@ export const RETRY_PAUSES_MS: readonly number[] = [15_000, 60_000];
 
 const MAX_REASON = 300;
 
-/** A reason that names no folder of the host, short enough for a line. */
+/** A reason short enough for a line. */
 export function failureReason(text: string): string {
-  const reason = text
-    .replaceAll(REPO_DIR, "the program's folder")
-    .replaceAll(homedir(), "~")
-    .trim()
-    .slice(0, MAX_REASON);
+  const reason = text.trim().slice(0, MAX_REASON);
   return reason === "" ? "no reason was given" : reason;
 }
 
