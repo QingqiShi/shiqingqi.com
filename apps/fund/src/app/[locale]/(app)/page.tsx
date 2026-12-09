@@ -25,6 +25,7 @@ import { DeskTodo } from "#src/fund/ui/desk-todo.tsx";
 import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { FundHero, type HeroFund } from "#src/fund/ui/fund-hero.tsx";
+import { InvestorNotesCard } from "#src/fund/ui/investor-notes-card.tsx";
 import { LivePrices } from "#src/fund/ui/live-prices.tsx";
 import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
 import { sessionLabel } from "#src/fund/ui/session-label.ts";
@@ -37,6 +38,7 @@ import {
   type LatestMeeting,
 } from "#src/fund/views/load-desk.ts";
 import type { FundState } from "#src/fund/views/load-fund-state.ts";
+import { loadInvestorNotes } from "#src/fund/views/load-investor-notes.ts";
 import type { SeatNames } from "#src/fund/views/load-seat-names.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -173,9 +175,10 @@ export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
   await requirePageSession(locale, "/");
   const db = getFundDb();
-  const [desk, stamp] = await Promise.all([
+  const [desk, stamp, investorNotes] = await Promise.all([
     loadDesk(db, { provider: marketProviderFor(devLocalDbDir()) }),
     loadDeskStamp(db),
+    loadInvestorNotes(db),
   ]);
   const { state, latestMeeting, seatNames } = desk;
 
@@ -235,21 +238,24 @@ export default async function Page({ params }: PageProps) {
                 seatNames={seatNames}
               />
             </div>
-            {latestMeeting === null ? (
-              <EmptyState
-                icon={<CalendarBlankIcon weight="bold" />}
-                title={t({
-                  en: "The team has not started yet",
-                  zh: "团队还没有开过工",
-                })}
-                description={t({
-                  en: "The team works on your computer; this site does not start it.",
-                  zh: "团队在你的电脑上工作，网站不会让它开工。",
-                })}
-              />
-            ) : (
-              <TeamCard session={latestMeeting} today={state.today} />
-            )}
+            <div css={stack.group}>
+              {latestMeeting === null ? (
+                <EmptyState
+                  icon={<CalendarBlankIcon weight="bold" />}
+                  title={t({
+                    en: "The team has not started yet",
+                    zh: "团队还没有开过工",
+                  })}
+                  description={t({
+                    en: "The team works on your computer; this site does not start it.",
+                    zh: "团队在你的电脑上工作，网站不会让它开工。",
+                  })}
+                />
+              ) : (
+                <TeamCard session={latestMeeting} today={state.today} />
+              )}
+              <InvestorNotesCard notes={investorNotes} />
+            </div>
           </Columns>
         </div>
         <FlowBlock css={show.narrow}>

@@ -207,7 +207,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_status: {
     description:
-      "Returns where the fund stands now: the date in New York, the net asset value (nav) and the close it is as of, cash, each holding with its lots (cost, market value and the date from which each lot can be sold), stock splits not yet applied to the holdings, every order that is open or waits for the risk officer's sign-off (one line each, with its id, status and the shares filled so far), how many notes the trading desk has left on orders since the previous session began (get_orders has them), and your reminders, each marked when it is due.",
+      "Returns where the fund stands now: the date in New York, the net asset value (nav) and the close it is as of, cash, each holding with its lots (cost, market value and the date from which each lot can be sold), stock splits not yet applied to the holdings, every order that is open or waits for the risk officer's sign-off (one line each, with its id, status and the shares filled so far), how many notes the trading desk has left on orders since the previous session began (get_orders has them), how many notes the fund's investor has written to the portfolio manager since then, and your reminders, each marked when it is due.",
     input: z.strictObject({}),
   },
   get_reminders: {
@@ -224,6 +224,11 @@ export const RUNNER_TOOL_INPUTS = {
       ofMeeting: z.uuid().optional(),
       symbol: z.string().min(1).optional(),
     }),
+  },
+  get_investor_notes: {
+    description:
+      "Returns every note the fund's investor has written to the portfolio manager, newest first, each with when it was written.",
+    input: z.strictObject({}),
   },
   get_trade_log: {
     description:

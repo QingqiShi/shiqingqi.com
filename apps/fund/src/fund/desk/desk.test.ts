@@ -15,6 +15,7 @@ import { RUNNER_TOOL_INPUTS } from "../runner/runner-tool-inputs.ts";
 import { seed } from "../testing/seed.ts";
 import { getOrders } from "../trading/get-orders.ts";
 import type { Order } from "../types.ts";
+import { addInvestorNote } from "./add-investor-note.ts";
 import { addOrderNote } from "./add-order-note.ts";
 import { editFill } from "./edit-fill.ts";
 import { recordFill } from "./record-fill.ts";
@@ -272,7 +273,7 @@ describe("removeFill", () => {
 });
 
 describe("order notes", () => {
-  it("keeps a note on an order with or without a fill, gives it to the team, and counts the notes since the previous session began", async () => {
+  it("keeps a note on an order with or without a fill, gives it to the team, and counts the notes since the previous session began, as it counts the investor's notes", async () => {
     const at = (iso: string) => new Date(iso);
     const [previous] = await db
       .insert(meetings)
@@ -304,6 +305,14 @@ describe("order notes", () => {
     await expect(
       addOrderNote(db, { orderId: buy.id, body: "  " }),
     ).rejects.toMatchObject({ status: 400 });
+    await addInvestorNote(db, {
+      body: "Before the previous session.",
+      now: at("2026-11-03T11:00:00Z"),
+    });
+    await addInvestorNote(db, {
+      body: "After the previous session began.",
+      now: at("2026-11-03T22:00:00Z"),
+    });
 
     const [current] = await db
       .insert(meetings)
@@ -321,10 +330,13 @@ describe("order notes", () => {
     ]);
     const counted = (meetingId: string | null) =>
       getStatus(db, { seat: { id: "pm" }, meetingId, now: AFTER_SELLS }).then(
-        (status) => status.notesFromTheTradingDeskSincePreviousSession,
+        (status) => [
+          status.notesFromTheTradingDeskSincePreviousSession,
+          status.notesFromTheInvestorSincePreviousSession,
+        ],
       );
-    expect(await counted(current.id)).toBe(2);
-    expect(await counted(previous.id)).toBe(3);
+    expect(await counted(current.id)).toEqual([2, 1]);
+    expect(await counted(previous.id)).toEqual([3, 2]);
   });
 
   it("shows through get_orders with no filter every note the index counts, on a filled order and on one past its last day", async () => {

@@ -1,5 +1,6 @@
-import { and, count, desc, eq, gte, lt } from "drizzle-orm";
+import { count, desc, eq, gte, lt } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
+import { investorNotes } from "../desk/investor-notes-schema.ts";
 import { meetings, orderNotes } from "../fund-schema.ts";
 import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { addDays } from "../ledger/add-days.ts";
@@ -46,14 +47,13 @@ function statusOrder(order: SeatOrder): StatusOrder {
 }
 
 /**
- * The notes from the trading desk left since the session before
- * `meetingId` began, or since the latest session began when there is no
- * `meetingId`; all of them when there is no such session.
+ * When the session before `meetingId` began, or the latest session when
+ * there is no `meetingId`; undefined when there is no such session.
  */
-async function notesSincePreviousSession(
+async function previousSessionBegan(
   db: FundDb,
   meetingId: string | null,
-): Promise<number> {
+): Promise<Date | undefined> {
   const current =
     meetingId === null
       ? undefined
@@ -75,16 +75,19 @@ async function notesSincePreviousSession(
       .orderBy(desc(meetings.openedAt))
       .limit(1)
   ).at(0);
+  return previous?.openedAt;
+}
+
+/** How many notes of `table` were left since `since`; all of them when it is undefined. */
+async function notesSince(
+  db: FundDb,
+  table: typeof orderNotes | typeof investorNotes,
+  since: Date | undefined,
+): Promise<number> {
   const [row] = await db
     .select({ n: count() })
-    .from(orderNotes)
-    .where(
-      and(
-        previous === undefined
-          ? undefined
-          : gte(orderNotes.createdAt, previous.openedAt),
-      ),
-    );
+    .from(table)
+    .where(since === undefined ? undefined : gte(table.createdAt, since));
   return row.n;
 }
 
@@ -92,8 +95,10 @@ async function notesSincePreviousSession(
  * Where the fund stands now, for one seat, in short: the book as of now
  * (the closes up to today), its NAV and the close it is as of, every order
  * that is open or waits for the risk officer's sign-off, how many notes
- * the trading desk left on orders since the previous session began, and
- * the seat's own reminders, each marked when it is due.
+ * the trading desk left on orders and the investor wrote to the portfolio
+ * manager since the previous session began (the one before `meetingId`,
+ * else the latest), and the seat's own reminders, each marked when it is
+ * due.
  */
 export async function getStatus(
   db: FundDb,
@@ -107,6 +112,7 @@ export async function getStatus(
   const book = await getBook(db, { date: addDays(today, 1), asOf: today });
   const orders = await getOrders(db, { status: ["open", "proposed"] }, { now });
   const reminders = await listReminders(db, { seat: seat.id });
+  const since = await previousSessionBegan(db, meetingId);
   return {
     date: today,
     nav: book.nav,
@@ -137,8 +143,16 @@ export async function getStatus(
       cashForFraction: split.cashUsd,
     })),
     orders: orders.toReversed().map(statusOrder),
-    notesFromTheTradingDeskSincePreviousSession:
-      await notesSincePreviousSession(db, meetingId),
+    notesFromTheTradingDeskSincePreviousSession: await notesSince(
+      db,
+      orderNotes,
+      since,
+    ),
+    notesFromTheInvestorSincePreviousSession: await notesSince(
+      db,
+      investorNotes,
+      since,
+    ),
     reminders: reminders.map((reminder) => ({
       id: reminder.id,
       dueOn: reminder.dueOn,

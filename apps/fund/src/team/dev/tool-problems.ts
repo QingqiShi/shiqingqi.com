@@ -57,6 +57,7 @@ export function toolProblems(call: SessionCall): string[] {
     lower_hand: !isChair,
     hire_analyst: isChair,
     dismiss_analyst: isChair,
+    get_investor_notes: isChair,
   };
   for (const [name, given] of Object.entries(wanted)) {
     if (names.includes(name) !== given) {
