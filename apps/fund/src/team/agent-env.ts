@@ -31,7 +31,8 @@ const PASSED_ON = [
 /**
  * The environment of the agent process that runs an agent. Only the
  * variables it needs to find the subscription login, plus the settings that
- * hold it to `model`, keep the account's connectors out, and bound what a
+ * give a subagent `subagentModel` unless the agent's call or the subagent's
+ * type names another, keep the account's connectors out, and bound what a
  * long agent session costs. No API key, no other `CLAUDE_*` or
  * `ANTHROPIC_*` setting and nothing from the app's env files reaches it,
  * because an API key would outrank the subscription. Its home folder is
@@ -42,7 +43,7 @@ const PASSED_ON = [
 export function agentEnv(
   hostEnv: Partial<Record<string, string>>,
   home: string,
-  model: AgentModel,
+  subagentModel: AgentModel,
   claudeToken?: string,
 ): Record<string, string> {
   const env: Record<string, string> = {};
@@ -52,8 +53,7 @@ export function agentEnv(
   }
   env.HOME = home;
   if (claudeToken !== undefined) env.CLAUDE_CODE_OAUTH_TOKEN = claudeToken;
-  env.CLAUDE_CODE_SUBAGENT_MODEL = model;
-  env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE = "1";
+  env.CLAUDE_CODE_SUBAGENT_MODEL = subagentModel;
   env.ENABLE_CLAUDEAI_MCP_SERVERS = "false";
   env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = "400000";
   env.CLAUDE_CODE_PROMPT_CACHE_TTL = "5m";

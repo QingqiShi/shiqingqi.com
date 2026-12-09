@@ -15,6 +15,7 @@ export const BUILT_IN_TOOLS: readonly string[] = [
   "WebSearch",
   "WebFetch",
   "Skill",
+  "Agent",
 ];
 
 /** The names an agent session may call: the program's tools and the agent process's own. */

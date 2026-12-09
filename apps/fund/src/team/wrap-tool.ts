@@ -1,3 +1,4 @@
+import { callerOf } from "./caller-of.ts";
 import type { AgentTool } from "./types.ts";
 
 /** The tool calls of the program that run now, by agent. */
@@ -28,7 +29,7 @@ export interface WrapDeps {
   /** The failure of the program that stopped the runner process, if it stopped. */
   error: () => Error | undefined;
   calls: RunningToolCalls;
-  /** The agent called the tool. */
+  /** The agent called the tool; a call of a subagent it started is not counted. */
   called: (name: string) => void;
   /** A failure of the program: every agent session stops. */
   fail: (error: unknown) => void;
@@ -45,7 +46,7 @@ export function wrapTool(
     handler: async (input, extra) => {
       const stopped = deps.error();
       if (stopped !== undefined) throw stopped;
-      deps.called(given.name);
+      if (callerOf(extra) === "agent") deps.called(given.name);
       try {
         return await deps.calls.track(agentId, given.handler(input, extra));
       } catch (error) {

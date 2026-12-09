@@ -133,6 +133,8 @@ export class UsageReport {
   readonly #cutAnswers = new Map<string, number>();
   readonly #sessionTotals = new Map<string, AgentSessionTotals>();
   readonly #rates = new Map<string, SDKRateLimitInfo>();
+  /** The models of each subagent that an agent started, by the agent's call that started it. */
+  readonly #subagents = new Map<string, Set<string>>();
 
   rate(info: SDKRateLimitInfo): void {
     this.#rates.set(info.rateLimitType ?? "limit", info);
@@ -148,13 +150,33 @@ export class UsageReport {
     this.#cutAnswers.set(sessionId, cutAnswers);
   }
 
+  /** A subagent, started by the agent's call `callId`, called `model`. */
+  subagent(callId: string, model: string): void {
+    const models = this.#subagents.get(callId) ?? new Set<string>();
+    models.add(model);
+    this.#subagents.set(callId, models);
+  }
+
+  #subagentLine(): string {
+    const counts: Record<string, number> = {};
+    for (const models of this.#subagents.values()) {
+      for (const model of models) counts[model] = (counts[model] ?? 0) + 1;
+    }
+    const byModel = Object.entries(counts)
+      .map(([model, count]) => `${model} ${String(count)}`)
+      .join(", ");
+    return `subagents the agents started: ${String(this.#subagents.size)}${byModel === "" ? "" : ` (by model: ${byModel})`}; their tokens are in modelUsage`;
+  }
+
   toolCall(name: string): void {
     this.toolCalls[name] = (this.toolCalls[name] ?? 0) + 1;
   }
 
   /**
    * Adds the result of one turn of an agent session and gives what the turn used;
-   * `hearing` is true for a turn that only heard speech.
+   * `hearing` is true for a turn that only heard speech, and `again` for a
+   * later result of the same turn, such as after a subagent in the
+   * background ended.
    */
   result(
     agentId: string,
@@ -162,16 +184,17 @@ export class UsageReport {
     costUsd: number,
     modelUsage: Record<string, ModelUsage>,
     hearing = false,
+    again = false,
   ): TurnUsage {
     const totals = { costUsd, modelUsage };
     const turn = turnUsage(this.#sessionTotals.get(sessionId), totals);
     this.#sessionTotals.set(sessionId, totals);
-    this.sessions += 1;
+    if (!again) this.sessions += 1;
     this.agentsUsed.add(agentId);
     this.costUsd += turn.costUsd;
     addUsage(this.models, turn.modelUsage);
     if (hearing) {
-      this.hearing.sessions += 1;
+      if (!again) this.hearing.sessions += 1;
       this.hearing.costUsd += turn.costUsd;
       addUsage(this.hearing.models, turn.modelUsage);
     }
@@ -213,6 +236,7 @@ export class UsageReport {
       `modelUsage: ${JSON.stringify(summary.modelUsage)}`,
       `cost figure of the SDK (list prices, not billed on the subscription): USD ${summary.costUsd.toFixed(4)}`,
       `of these, turns that only heard speech: ${String(summary.hearing.sessions)}, modelUsage: ${JSON.stringify(summary.hearing.modelUsage)}, cost figure: USD ${summary.hearing.costUsd.toFixed(4)}`,
+      this.#subagentLine(),
       this.#transcriptLine(),
       ...this.rates().map((line) => `utilization at the end: ${line}`),
     ];

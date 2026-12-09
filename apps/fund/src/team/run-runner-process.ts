@@ -228,7 +228,7 @@ export async function runRunnerProcess({
     if (opened === null) return;
 
     log(
-      `Models: ${(["pm", "risk", "analyst"] as const).map((role) => `${role} ${preset.models[role]}`).join(", ")}${preset.effort === undefined ? "" : `; effort ${preset.effort}`}; sign-in: ${claudeToken === undefined ? "the keychain's login" : "the saved subscription token"}.`,
+      `Models: ${(["pm", "risk", "analyst"] as const).map((role) => `${role} ${preset.models[role]}`).join(", ")}, a subagent ${preset.subagent} unless the call names another${preset.effort === undefined ? "" : `; effort ${preset.effort}`}; sign-in: ${claudeToken === undefined ? "the keychain's login" : "the saved subscription token"}.`,
     );
 
     const logUsage = () => {

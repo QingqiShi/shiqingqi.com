@@ -9,6 +9,7 @@ export function useToolLabel(): (tool: string | null) => string {
     WebSearch: t({ en: "Web search", zh: "搜索网页" }),
     WebFetch: t({ en: "Reading a page", zh: "读网页" }),
     Skill: t({ en: "Reading a guide", zh: "看指南" }),
+    Agent: t({ en: "Delegating", zh: "交给子代理" }),
     send_private_message: t({ en: "Messaging", zh: "发私信" }),
     speak: t({ en: "Speaking", zh: "发言" }),
     raise_hand: t({ en: "Raising a hand", zh: "举手" }),
