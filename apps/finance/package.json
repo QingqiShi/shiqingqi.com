@@ -42,7 +42,7 @@
     "@simplewebauthn/browser": "^14.0.0",
     "@simplewebauthn/server": "^14.1.0",
     "@stylexjs/stylex": "catalog:",
-    "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-query": "5.108.6",
     "@tuja/analytics": "workspace:*",
     "@tuja/auth-ui": "workspace:*",
     "@tuja/concurrency": "workspace:*",
