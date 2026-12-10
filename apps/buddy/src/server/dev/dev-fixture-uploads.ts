@@ -1,5 +1,5 @@
 import { DAY_MS, HOUR_MS, localTime } from "#src/pet/local-time.ts";
-import type { PetDay, PetMergeDay, PetSample } from "#src/pet/types.ts";
+import type { UsageDay, PetMergeDay, PetSample } from "#src/pet/types.ts";
 import type { UploadBody } from "../upload/upload-body-schema.ts";
 import { devAccount } from "./dev-account.ts";
 
@@ -25,7 +25,7 @@ function usageDays(
   seed: number,
 ) {
   const next = random(seed);
-  const days: PetDay[] = [];
+  const days: UsageDay[] = [];
   for (let back = count - 1; back >= 0; back--) {
     const time = now - back * DAY_MS;
     const { weekday } = localTime(time, tzOffsetMin);
@@ -48,12 +48,17 @@ function usageDays(
 
 function quotaSamples(now: number) {
   const samples: PetSample[] = [];
-  let five = 0;
-  let week = 22;
+  let fiveHour = 0;
+  let sevenDay = 22;
   for (let at = now - 3 * DAY_MS; at <= now; at += 10 * 60_000) {
-    five = (at - now) % (5 * HOUR_MS) === 0 ? 0 : Math.min(100, five + 1.4);
-    week = Math.min(100, week + 0.09);
-    samples.push({ at, five: Math.round(five), week: Math.round(week) });
+    fiveHour =
+      (at - now) % (5 * HOUR_MS) === 0 ? 0 : Math.min(100, fiveHour + 1.4);
+    sevenDay = Math.min(100, sevenDay + 0.09);
+    samples.push({
+      at,
+      fiveHour: Math.round(fiveHour),
+      sevenDay: Math.round(sevenDay),
+    });
   }
   return samples;
 }
@@ -94,26 +99,26 @@ function mergeDays(now: number, tzOffsetMin: number, from: number) {
 }
 
 /**
- * Two machines' uploads that look like a few months of real use, so that
+ * Two Macs' uploads that look like a few months of real use, so that
  * `pnpm dev` shows a pet that is awake and well grown. The times are relative
  * to `now`.
  */
 export function devFixtureUploads(
   now: number,
-): { machine: string; body: UploadBody }[] {
+): { mac: string; body: UploadBody }[] {
   const tzOffsetMin = -new Date(now).getTimezoneOffset();
   const githubStart = now - 364 * DAY_MS - new Date(now).getUTCDay() * DAY_MS;
   const mergesFrom = now - 90 * DAY_MS;
   const main: UploadBody = {
-    v: 1,
+    v: 2,
     at: now - 60_000,
     tzOffsetMin,
     firstDay: localDay(now - 160 * DAY_MS, tzOffsetMin),
     days: usageDays(now, tzOffsetMin, 160, 320_000_000, 1),
     quota: {
       at: now - 60_000,
-      five: { pct: 46, resetsAt: now + 2.2 * HOUR_MS },
-      week: { pct: 61, resetsAt: now + 3.4 * DAY_MS },
+      fiveHour: { pct: 46, resetsAt: now + 2.2 * HOUR_MS },
+      sevenDay: { pct: 61, resetsAt: now + 3.4 * DAY_MS },
       samples: quotaSamples(now - 60_000),
     },
     github: {
@@ -126,9 +131,9 @@ export function devFixtureUploads(
       from: localDay(mergesFrom, tzOffsetMin),
       days: mergeDays(now, tzOffsetMin, mergesFrom),
     },
-    party: null,
-    growth: { highest: 2, levelUp: null },
-    pet: { fed: 37, patted: 112 },
+    prCelebration: null,
+    level: { highest: 2, levelUp: null },
+    macCare: { watered: 37, patted: 112 },
   };
   const second: UploadBody = {
     ...main,
@@ -140,10 +145,10 @@ export function devFixtureUploads(
     quota: null,
     github: null,
     merges: null,
-    pet: { fed: 12, patted: 40 },
+    macCare: { watered: 12, patted: 40 },
   };
   return [
-    { machine: devAccount.machine, body: main },
-    { machine: "dev-mini", body: second },
+    { mac: devAccount.mac, body: main },
+    { mac: "dev-mini", body: second },
   ];
 }

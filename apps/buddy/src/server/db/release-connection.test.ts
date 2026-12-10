@@ -38,7 +38,7 @@ it.each([
     name: "asViewer",
     read: () =>
       asViewer(db, null, (tx) =>
-        tx.select({ name: accounts.name }).from(accounts),
+        tx.select({ publicId: accounts.publicId }).from(accounts),
       ),
     expected: [],
   },

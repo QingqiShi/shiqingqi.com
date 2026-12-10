@@ -828,7 +828,7 @@ export default defineConfig([
     ignores: [
       "apps/buddy/src/server/db/**",
       "apps/buddy/src/server/account/own-account.ts",
-      "apps/buddy/src/server/machines/{machine-store,make-machine-registry}.ts",
+      "apps/buddy/src/server/macs/{mac-store,make-mac-registry}.ts",
       "apps/buddy/src/server/archive/**",
       "apps/buddy/src/server/auth/**",
       "apps/buddy/src/server/dev/**",
@@ -873,9 +873,9 @@ export default defineConfig([
           patterns: [
             {
               regex: "/db/schema(\\.ts)?$",
-              importNames: ["machines", "buddyUsageDays", "schema"],
+              importNames: ["macs", "buddyUsageDays", "schema"],
               message:
-                "Sign-in reads only the accounts and the tables of sign-in. Read a user's Macs with `machineStore` from `#src/server/machines/machine-store.ts`.",
+                "Sign-in reads only the accounts and the tables of sign-in. Read a user's Macs with `macStore` from `#src/server/macs/mac-store.ts`.",
             },
           ],
         },

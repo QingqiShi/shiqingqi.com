@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { OwnerPetState } from "#src/pet/types.ts";
 import { createBuddyTestKit } from "#src/testing/create-buddy-test-kit.ts";
-import { machineStore } from "../machines/machine-store.ts";
+import { macStore } from "../macs/mac-store.ts";
 import { readPetState } from "../snapshot/read-pet-state.ts";
 import { makeAccountHandlers } from "./make-account-handlers.ts";
 
@@ -14,10 +14,13 @@ function handlers() {
   return makeAccountHandlers({
     getDb: () => kit.db,
     registry: kit.registry,
-    readOwnPetState: (name) =>
-      readPetState(kit.kv, name, { includePrivate: true, withVisitors: true }),
-    onVisibilityChanged: (name) => {
-      expired.push(name);
+    readOwnPetState: (publicId) =>
+      readPetState(kit.kv, publicId, {
+        includePrivate: true,
+        withPageCare: true,
+      }),
+    onVisibilityChanged: (publicId) => {
+      expired.push(publicId);
     },
     now: () => new Date(kit.clock.now),
   });
@@ -71,7 +74,7 @@ describe("setVisibility", () => {
 describe("ownPetState", () => {
   it("reads a private page for its owner and counts the connected Macs before the first upload", async () => {
     const userId = await kit.addAccount("qingqi", { isPublic: false });
-    await machineStore.connect(kit.db, {
+    await macStore.connect(kit.db, {
       userId,
       publicKey: "key",
       name: "MacBook",
@@ -85,7 +88,7 @@ describe("ownPetState", () => {
 
     expect(response.status).toBe(200);
     const body = (await response.json()) as OwnerPetState;
-    expect(body.user).toBe("qingqi");
+    expect(body.publicId).toBe("qingqi");
     expect(body.updatedAt).toBeNull();
     expect(body.connectedMacs).toBe(1);
   });

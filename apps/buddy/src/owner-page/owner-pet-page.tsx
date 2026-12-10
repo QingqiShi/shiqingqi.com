@@ -15,7 +15,7 @@ import type { OwnerPetState, PublicPetState, Range } from "#src/pet/types.ts";
 import { usePetCopy } from "#src/pet/use-pet-copy.ts";
 import { CareButtons } from "./care-buttons.tsx";
 import { CornerButton, CornerLink } from "./corner-link.tsx";
-import { firstRunStage } from "./first-run-stage.ts";
+import { firstRunStep } from "./first-run-step.ts";
 import { FirstRun } from "./first-run.tsx";
 import { NamePlate } from "./name-plate.tsx";
 import {
@@ -36,7 +36,7 @@ import { VisitorLinks } from "./visitor-links.tsx";
 /** Who looks at the page: its owner, or anyone else, maybe signed in to an account of their own. */
 type PetPageViewer =
   | { kind: "owner"; isPublic: boolean; connectedMacs: number }
-  | { kind: "visitor"; ownName: string | null };
+  | { kind: "visitor"; ownPublicId: string | null };
 
 type OwnerPetPageProps = {
   initialState: PublicPetState;
@@ -47,13 +47,13 @@ type OwnerPetPageProps = {
 
 /** While the owner waits for the first upload, the page looks more often, so the seed sprouts soon after it lands. */
 const WAITING_REFRESH_MS = 10_000;
-/** How long the party lasts when the first upload lands while the owner watches. */
-const SPROUT_PARTY_MS = 8000;
+/** How long the celebration lasts when the first upload lands while the owner watches. */
+const SPROUT_CELEBRATION_MS = 8000;
 
 /** Only the owner's read carries the Mac count, so only the owner sees the first run. */
-function stageOf(state: PublicPetState | OwnerPetState) {
+function stepOf(state: PublicPetState | OwnerPetState) {
   return "connectedMacs" in state
-    ? firstRunStage(state.connectedMacs, state.updatedAt)
+    ? firstRunStep(state.connectedMacs, state.updatedAt)
     : null;
 }
 
@@ -68,28 +68,28 @@ export function OwnerPetPage({
     viewer.kind === "owner"
       ? { ...initialState, connectedMacs: viewer.connectedMacs }
       : initialState;
-  // The stage of the last render. The page looks more often while there is one, and the seed
+  // The step of the last render. The page looks more often while there is one, and the seed
   // sprouts when it ends.
-  const [shownStage, setShownStage] = useState(() => stageOf(initial));
+  const [shownStep, setShownStep] = useState(() => stepOf(initial));
   const [isSprouting, setIsSprouting] = useState(false);
   const state = useLiveState(
     initial,
     viewer.kind === "owner"
       ? "/api/account/pet"
-      : `/api/v1/u/${encodeURIComponent(initialState.user)}`,
-    shownStage === null ? REFRESH_MS : WAITING_REFRESH_MS,
+      : `/api/v1/u/${encodeURIComponent(initialState.publicId)}`,
+    shownStep === null ? REFRESH_MS : WAITING_REFRESH_MS,
   );
-  const stage = stageOf(state);
+  const step = stepOf(state);
 
-  if (stage !== shownStage) {
-    setShownStage(stage);
-    if (stage === null) setIsSprouting(true);
+  if (step !== shownStep) {
+    setShownStep(step);
+    if (step === null) setIsSprouting(true);
   }
   useEffect(() => {
     if (!isSprouting) return;
     const timer = setTimeout(() => {
       setIsSprouting(false);
-    }, SPROUT_PARTY_MS);
+    }, SPROUT_CELEBRATION_MS);
     return () => {
       clearTimeout(timer);
     };
@@ -106,7 +106,7 @@ export function OwnerPetPage({
     renderedAt,
     copy,
     range,
-    useFirstRunScene(stage, isSprouting),
+    useFirstRunScene(step, isSprouting),
   );
   const today = todayOf(state, now);
   // Each drawing plays its entrance with the data it first showed, and draws still after that.
@@ -148,7 +148,7 @@ export function OwnerPetPage({
           >
             <DotsThreeIcon weight="bold" aria-hidden />
           </CornerButton>
-        ) : viewer.ownName === null ? (
+        ) : viewer.ownPublicId === null ? (
           <CornerLink side="end" href={getLocalePath("/sign-in", locale)}>
             {t({ en: "Sign in", zh: "登录" })}
           </CornerLink>
@@ -159,18 +159,18 @@ export function OwnerPetPage({
           css={[
             stack.group,
             petPageColumn.column,
-            stage !== null && petPageColumn.narrow,
+            step !== null && petPageColumn.narrow,
           ]}
         >
           <NamePlate
             name={copy.petName}
             detail={
-              stage === null
+              step === null
                 ? { levelLabel: view.levelLabel, pips: view.pips, status }
                 : null
             }
           />
-          {stage === null ? (
+          {step === null ? (
             <CareButtons
               onCare={(kind) => {
                 care(kind);
@@ -178,8 +178,8 @@ export function OwnerPetPage({
               }}
             />
           ) : null}
-          {stage !== null ? (
-            <FirstRun stage={stage} />
+          {step !== null ? (
+            <FirstRun step={step} />
           ) : (
             <PetSections
               state={state}
@@ -193,7 +193,7 @@ export function OwnerPetPage({
             />
           )}
           {viewer.kind === "visitor" ? (
-            <VisitorLinks ownName={viewer.ownName} />
+            <VisitorLinks ownPublicId={viewer.ownPublicId} />
           ) : null}
         </div>
       </div>
@@ -203,13 +203,11 @@ export function OwnerPetPage({
           onClose={() => {
             setIsSheetOpen(false);
           }}
-          settings={
-            stage === null ? <VisibilitySwitch {...visibility} /> : null
-          }
+          settings={step === null ? <VisibilitySwitch {...visibility} /> : null}
           rows={
-            stage === null && "connectedMacs" in state ? (
+            step === null && "connectedMacs" in state ? (
               <ShareRows
-                name={state.user}
+                publicId={state.publicId}
                 connectedMacs={state.connectedMacs}
               />
             ) : null

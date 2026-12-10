@@ -6,7 +6,7 @@ import type { BuddyDb } from "./types.ts";
 /**
  * Runs queries as `buddy_archive`, the role of the daily cron. It reads
  * every account and Mac, but no email and no table of sign-in, and it
- * writes only the visitor counts and the usage days.
+ * writes only the page care counts and the usage days.
  */
 export function asArchive<T>(
   db: BuddyDb,

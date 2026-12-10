@@ -39,7 +39,7 @@ export interface AuthHandlerDeps {
   afterResponse: (task: () => Promise<void>) => void;
 }
 
-/** What only Buddy has in the shared sign-in: a new account gets a random name. */
+/** What only Buddy has in the shared sign-in: a new account gets a random public id. */
 export const buddyAuthConfig = {
   appName: "Buddy",
   passkeyRpId,

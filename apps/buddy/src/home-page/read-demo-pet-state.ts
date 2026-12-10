@@ -22,7 +22,7 @@ function samplePetState(now: number): PublicPetState {
         nextSnapshot(null, body, body.at),
       ),
     ),
-    visitors: { fed: 0, patted: 0 },
+    pageCare: { watered: 0, patted: 0 },
   };
 }
 
@@ -32,10 +32,10 @@ function samplePetState(now: number): PublicPetState {
  * the doorway always has a living pet in it.
  */
 export async function readDemoPetState(now: number): Promise<DemoPetState> {
-  const user = process.env.BUDDY_DEMO_USER;
-  if (user !== undefined && user !== "") {
+  const publicId = process.env.BUDDY_DEMO_USER;
+  if (publicId !== undefined && publicId !== "") {
     try {
-      const state = await readCachedPublicPetState(user);
+      const state = await readCachedPublicPetState(publicId);
       if (state !== null) return { state, isLive: true };
     } catch {
       // Without a store the doorway still opens, on the sample.

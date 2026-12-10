@@ -5,7 +5,7 @@ import { Button } from "@tuja/ui/components/button";
 import { cluster } from "@tuja/ui/primitives/stack.stylex";
 import type { CareKind } from "./use-pet-scene.ts";
 
-/** Water and pat, the buttons of the Mac's pane, for anyone who looks at the page. */
+/** Water and pat, the buttons of the Mac app, for anyone who looks at the page. */
 export function CareButtons({ onCare }: { onCare: (kind: CareKind) => void }) {
   return (
     <div
@@ -15,7 +15,7 @@ export function CareButtons({ onCare }: { onCare: (kind: CareKind) => void }) {
     >
       <Button
         onClick={() => {
-          onCare("feed");
+          onCare("water");
         }}
       >
         {t({ en: "Water", zh: "喂水" })}

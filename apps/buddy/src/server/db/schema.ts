@@ -23,22 +23,20 @@ function userId() {
     .references(() => accounts.id, { onDelete: "cascade" });
 }
 
-/** A person with a pet. `name` is the `[user]` of `/u/[user]` and never changes. */
+/** A person with a pet. `public_id` is the `[publicId]` of `/u/[publicId]` and never changes. */
 export const accounts = pgTable("accounts", {
   id: uuid("id").primaryKey(),
-  name: text("name").notNull().unique(),
+  publicId: text("public_id").notNull().unique(),
   /** The address that signed up, lower-case and confirmed. A lost passkey is recovered through it. */
   email: text("email").notNull().unique(),
   /** False until the owner makes the page public. A private page is a 404 to everyone else. */
   isPublic: boolean("is_public").notNull().default(false),
   /**
-   * How often the page's visitors watered and patted the pet: a copy of the Redis counts, which
+   * How often the page's viewers watered and patted the pet: a copy of the Redis counts, which
    * the daily archive cron keeps and uses to restore a lost count.
    */
-  visitorFed: bigint("visitor_fed", { mode: "number" }).notNull().default(0),
-  visitorPatted: bigint("visitor_patted", { mode: "number" })
-    .notNull()
-    .default(0),
+  pageWatered: bigint("page_watered", { mode: "number" }).notNull().default(0),
+  pagePatted: bigint("page_patted", { mode: "number" }).notNull().default(0),
   createdAt: createdAt(),
 });
 
@@ -47,11 +45,11 @@ export const { emailCodes, signUps, recoveries, passkeys, sessions } =
   makeAuthTables(() => accounts.id);
 
 /** A Mac that may upload for its account: it signs each upload with the private half of `public_key`. */
-export const machines = pgTable(
-  "machines",
+export const macs = pgTable(
+  "macs",
   {
     /** Unique over every account, as it names the Mac's Redis keys. */
-    machineId: text("machine_id").primaryKey(),
+    macId: text("mac_id").primaryKey(),
     userId: userId(),
     /** The raw 32-byte Ed25519 public key, in base64. */
     publicKey: text("public_key").notNull(),
@@ -60,18 +58,18 @@ export const machines = pgTable(
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
   (t) => [
-    uniqueIndex("machines_active_key_idx")
+    uniqueIndex("macs_active_key_idx")
       .on(t.userId, t.publicKey)
       .where(sql`${t.revokedAt} is null`),
   ],
 );
 
-/** Each machine's daily usage, copied from Redis by the daily archive cron. `user_id` is the account id. */
+/** Each Mac's daily usage, copied from Redis by the daily archive cron. `user_id` is the account id. */
 export const buddyUsageDays = pgTable(
   "buddy_usage_days",
   {
     userId: text("user_id").notNull(),
-    machineId: text("machine_id").notNull(),
+    macId: text("mac_id").notNull(),
     day: date("day").notNull(),
     tokens: bigint("tokens", { mode: "number" }).notNull(),
     costUsd: doublePrecision("cost_usd").notNull(),
@@ -81,13 +79,11 @@ export const buddyUsageDays = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [
-    primaryKey({ columns: [table.userId, table.machineId, table.day] }),
-  ],
+  (table) => [primaryKey({ columns: [table.userId, table.macId, table.day] })],
 );
 
 /**
- * Each machine's daily usage by model, copied from Redis by the daily archive
+ * Each Mac's daily usage by model, copied from Redis by the daily archive
  * cron. A day of `buddy_usage_days` without a row here was counted before its
  * Mac sent the models. `user_id` is the account id. It holds no cost: a
  * reader prices the tokens with the price list it has then.
@@ -96,7 +92,7 @@ export const buddyUsageModels = pgTable(
   "buddy_usage_models",
   {
     userId: text("user_id").notNull(),
-    machineId: text("machine_id").notNull(),
+    macId: text("mac_id").notNull(),
     day: date("day").notNull(),
     model: text("model").notNull(),
     /** `long` for the tokens that the Mac prices at the model's long-prompt rate, empty for its standard rate. */
@@ -118,13 +114,7 @@ export const buddyUsageModels = pgTable(
   },
   (table) => [
     primaryKey({
-      columns: [
-        table.userId,
-        table.machineId,
-        table.day,
-        table.model,
-        table.rate,
-      ],
+      columns: [table.userId, table.macId, table.day, table.model, table.rate],
     }),
   ],
 );
@@ -136,7 +126,7 @@ export const schema = {
   emailCodes,
   signUps,
   recoveries,
-  machines,
+  macs,
   buddyUsageDays,
   buddyUsageModels,
 };

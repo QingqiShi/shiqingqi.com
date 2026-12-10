@@ -11,16 +11,32 @@ const CODE_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ";
 const CODE_LENGTH = 8;
 export const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
-const connectRequestSchema = z.object({
-  code: z.string(),
-  publicKey: z.string(),
-  name: z.string(),
-  status: z.enum(["pending", "approved", "denied"]),
-  user: z.string().optional(),
-  machineId: z.string().optional(),
-});
+/** A request is stored for 20 minutes at most, so one that was stored before the rename (`user`, `machineId`) can still be read. */
+const connectRequestSchema = z
+  .object({
+    code: z.string(),
+    publicKey: z.string(),
+    name: z.string(),
+    status: z.enum(["pending", "approved", "denied"]),
+    publicId: z.string().optional(),
+    macId: z.string().optional(),
+    user: z.string().optional(),
+    machineId: z.string().optional(),
+  })
+  .transform(({ user, machineId, publicId, macId, ...request }) => ({
+    ...request,
+    ...((publicId ?? user) ? { publicId: publicId ?? user } : {}),
+    ...((macId ?? machineId) ? { macId: macId ?? machineId } : {}),
+  }));
 
-type ConnectRequest = z.infer<typeof connectRequestSchema>;
+type ConnectRequest = {
+  code: string;
+  publicKey: string;
+  name: string;
+  status: "pending" | "approved" | "denied";
+  publicId?: string;
+  macId?: string;
+};
 
 const requestKey = (requestId: string) => `buddy:connect:${requestId}`;
 const codeKey = (code: string) => `buddy:connect-code:${code}`;

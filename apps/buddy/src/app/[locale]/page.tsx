@@ -31,8 +31,8 @@ import {
   InstallGuide,
   MOD_URL,
 } from "#src/home-page/install-guide.tsx";
-import { paneCrop } from "#src/home-page/pane-crop.stylex.ts";
-import { PanelPicture } from "#src/home-page/panel-picture.tsx";
+import { macAppCrop } from "#src/home-page/mac-app-crop.stylex.ts";
+import { MacAppPicture } from "#src/home-page/mac-app-picture.tsx";
 import { readDemoPetState } from "#src/home-page/read-demo-pet-state.ts";
 import { Anchor } from "#src/links/anchor.tsx";
 import { CornerLink } from "#src/owner-page/corner-link.tsx";
@@ -117,13 +117,13 @@ export default async function HomePage({ params }: PageProps) {
                   <>
                     {fillTemplate(
                       t({
-                        en: "@{user}'s Miao page, live.",
-                        zh: "@{user} 的小苗页面，实时同步。",
+                        en: "@{publicId}'s Miao page, live.",
+                        zh: "@{publicId} 的小苗页面，实时同步。",
                       }),
-                      { user: demo.state.user },
+                      { publicId: demo.state.publicId },
                     )}{" "}
                     <Anchor
-                      href={getLocalePath(`/u/${demo.state.user}`, locale)}
+                      href={getLocalePath(`/u/${demo.state.publicId}`, locale)}
                     >
                       {t({ en: "Visit", zh: "去看看" })}
                     </Anchor>
@@ -154,7 +154,7 @@ export default async function HomePage({ params }: PageProps) {
               {account ? (
                 <div css={[cluster.item, styles.actions]}>
                   <Button
-                    href={getLocalePath(`/u/${account.name}`, locale)}
+                    href={getLocalePath(`/u/${account.publicId}`, locale)}
                     look="primary"
                   >
                     {t({ en: "See your Miao", zh: "去看看你的小苗" })}
@@ -174,8 +174,8 @@ export default async function HomePage({ params }: PageProps) {
                 </div>
               )}
             </div>
-            <div css={styles.pane}>
-              <PanelPicture />
+            <div css={styles.pictureColumn}>
+              <MacAppPicture />
             </div>
           </div>
           <InstallGuide
@@ -206,8 +206,8 @@ export default async function HomePage({ params }: PageProps) {
 const PHONE_RADIUS = border.radius_4;
 const BEZEL = space._1;
 const SCREEN_HEIGHT = "30rem";
-/** The width at which the pane's crop is as tall as the phone. */
-const PANE_WIDTH = `calc((${SCREEN_HEIGHT} + 2 * (${BEZEL} + ${border.size_1})) * ${paneCrop.aspectRatio})`;
+/** The width at which the Mac app's crop is as tall as the phone. */
+const PICTURE_COLUMN_WIDTH = `calc((${SCREEN_HEIGHT} + 2 * (${BEZEL} + ${border.size_1})) * ${macAppCrop.aspectRatio})`;
 
 const styles = stylex.create({
   // On a phone the scene is the top of the page and holds the wordmark and
@@ -237,13 +237,13 @@ const styles = stylex.create({
     paddingBlockStart: { default: 0, [breakpoints.lg]: rhythm.section },
     paddingBlockEnd: rhythm.section,
   },
-  // The pane column makes the pane as tall as the phone, so the two captions
+  // The picture column makes the Mac app picture as tall as the phone, so the two captions
   // align.
   hero: {
     display: "grid",
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
-      [breakpoints.lg]: `minmax(0, 1fr) ${PANE_WIDTH} 17rem`,
+      [breakpoints.lg]: `minmax(0, 1fr) ${PICTURE_COLUMN_WIDTH} 17rem`,
     },
     alignItems: "start",
     columnGap: { default: null, [breakpoints.lg]: rhythm.item },
@@ -320,7 +320,7 @@ const styles = stylex.create({
     },
     paddingInlineEnd: { default: 0, [breakpoints.lg]: rhythm.section },
   },
-  pane: {
+  pictureColumn: {
     gridColumn: { default: null, [breakpoints.lg]: 2 },
     gridRow: { default: null, [breakpoints.lg]: 1 },
     marginBlockStart: { default: rhythm.section, [breakpoints.lg]: 0 },

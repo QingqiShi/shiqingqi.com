@@ -10,8 +10,8 @@ import { formatLines } from "./format-tokens.ts";
 import { PIPS, levelForTokens, pipsFor } from "./levels.ts";
 import { HOUR_MS, MINUTE_MS } from "./local-time.ts";
 import { moodOf } from "./mood-of.ts";
-import { lostStreakOf, streakOf } from "./streak-of.ts";
-import type { PetDay } from "./types.ts";
+import { brokenStreakOf, streakOf } from "./streak-of.ts";
+import type { UsageDay } from "./types.ts";
 
 const NOW = Date.parse("2026-11-05T12:00:00Z");
 
@@ -28,7 +28,7 @@ describe("forecast", () => {
 
     expect(fc.basis).toBe("recent");
     expect(Math.round(fc.projected)).toBe(54);
-    expect(fc.fullAt).toBe(null);
+    expect(fc.usedUpAt).toBe(null);
   });
 
   test("past 100% says when the window runs out", () => {
@@ -39,7 +39,7 @@ describe("forecast", () => {
     );
 
     expect(Math.round(fc.projected)).toBe(144);
-    expect(fc.fullAt).toBe(NOW + 28 * HOUR_MS);
+    expect(fc.usedUpAt).toBe(NOW + 28 * HOUR_MS);
   });
 
   test("with too few samples uses the average rate since the window began", () => {
@@ -68,11 +68,11 @@ test("the streak counts back from today or yesterday, and a lost streak is one o
   expect(streakOf(days, "2026-11-05")).toBe(6);
   expect(streakOf(days, "2026-11-04")).toBe(6);
   expect(streakOf(days, "2026-11-06")).toBe(0);
-  expect(lostStreakOf([...days, "2026-11-05"], "2026-11-05")).toBe(null);
-  expect(lostStreakOf([...days, "2026-11-06"], "2026-11-06")).toBe(6);
-  expect(lostStreakOf([...days, "2026-11-07"], "2026-11-07")).toBe(6);
+  expect(brokenStreakOf([...days, "2026-11-05"], "2026-11-05")).toBe(null);
+  expect(brokenStreakOf([...days, "2026-11-06"], "2026-11-06")).toBe(6);
+  expect(brokenStreakOf([...days, "2026-11-07"], "2026-11-07")).toBe(6);
   expect(
-    lostStreakOf(
+    brokenStreakOf(
       ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-05"],
       "2026-11-05",
     ),
@@ -90,29 +90,34 @@ test("the level comes from cumulative tokens, and the pips show the way to the n
   expect(pipsFor(9, 1000e9)).toBe(PIPS);
 });
 
-test("the mood is sleep, then party, then worry, then happy", () => {
+test("the mood is sleep, then prCelebration, then worry, then happy", () => {
   const calm = {
-    five: 30,
-    week: 40,
+    fiveHour: 30,
+    sevenDay: 40,
     isOverForecast: false,
     isCelebrating: false,
   };
 
   expect(
-    moodOf({ ...calm, five: 100, isCelebrating: true, isOverForecast: true }),
+    moodOf({
+      ...calm,
+      fiveHour: 100,
+      isCelebrating: true,
+      isOverForecast: true,
+    }),
   ).toBe("sleep");
   expect(moodOf({ ...calm, isCelebrating: true, isOverForecast: true })).toBe(
-    "party",
+    "celebrating",
   );
   expect(moodOf({ ...calm, isOverForecast: true })).toBe("worry");
-  expect(moodOf({ ...calm, five: 85 })).toBe("worry");
-  expect(moodOf({ ...calm, week: 90 })).toBe("worry");
+  expect(moodOf({ ...calm, fiveHour: 85 })).toBe("worry");
+  expect(moodOf({ ...calm, sevenDay: 90 })).toBe("worry");
   expect(moodOf(calm)).toBe("happy");
 });
 
 describe("ranges", () => {
   const TODAY = "2026-11-06";
-  const DAYS: PetDay[] = [
+  const DAYS: UsageDay[] = [
     {
       day: "2026-08-11",
       tokens: 1000,

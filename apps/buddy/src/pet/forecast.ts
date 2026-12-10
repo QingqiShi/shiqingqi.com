@@ -6,7 +6,7 @@ export const SEVEN_DAY = { windowMs: 7 * DAY_MS, lookbackMs: 24 * HOUR_MS };
 
 export type Forecast = {
   projected: number;
-  fullAt: number | null;
+  usedUpAt: number | null;
   basis: "recent" | "average";
 };
 
@@ -43,17 +43,17 @@ export function forecast(
   }
   const left = Math.max(0, reading.resetsAt - reading.at);
   const projected = reading.pct + rate * left;
-  let fullAt: number | null = null;
-  if (reading.pct >= 100) fullAt = reading.at;
+  let usedUpAt: number | null = null;
+  if (reading.pct >= 100) usedUpAt = reading.at;
   else if (projected > 100 && rate > 0)
-    fullAt = reading.at + (100 - reading.pct) / rate;
+    usedUpAt = reading.at + (100 - reading.pct) / rate;
 
-  return { projected, fullAt, basis };
+  return { projected, usedUpAt, basis };
 }
 
 export function samplesOf(
   samples: readonly PetSample[],
-  kind: "five" | "week",
+  kind: "fiveHour" | "sevenDay",
 ) {
   const out: { at: number; pct: number }[] = [];
   for (const s of samples) {

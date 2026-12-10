@@ -140,36 +140,36 @@ export function usePetCopy(): PetCopy {
       ],
       broken: [
         t({
-          en: "A {lost}-day streak, gone. Were you on a date?",
-          zh: "连续 {lost} 天说断就断，你是去约会了吗？",
+          en: "A {broken}-day streak, gone. Were you on a date?",
+          zh: "连续 {broken} 天说断就断，你是去约会了吗？",
         }),
         t({
-          en: "{lost} days of streak, gone. Three seconds of grief.",
-          zh: "{lost} 天的连胜就这么没了，我替你心疼三秒。",
+          en: "{broken} days of streak, gone. Three seconds of grief.",
+          zh: "{broken} 天的连胜就这么没了，我替你心疼三秒。",
         }),
         t({
-          en: "Streak broken! {lost} days of work, back to zero.",
-          zh: "断签了！{lost} 天的努力，一夜回到解放前。",
+          en: "Streak broken! {broken} days of work, back to zero.",
+          zh: "断签了！{broken} 天的努力，一夜回到解放前。",
         }),
         t({
           en: "Where were you? I waited till my leaves wilted.",
           zh: "你去哪了？我等到叶子都蔫了。",
         }),
         t({
-          en: "Your {lost}-day run stopped. Your reader (me) is mad.",
-          zh: "{lost} 天连更断了，读者（我）很生气。",
+          en: "Your {broken}-day run stopped. Your reader (me) is mad.",
+          zh: "{broken} 天连更断了，读者（我）很生气。",
         }),
         t({
-          en: "Every day, you said. {lost} days of love, gone.",
-          zh: "说好的天天见呢？{lost} 天的情分说没就没。",
+          en: "Every day, you said. {broken} days of love, gone.",
+          zh: "说好的天天见呢？{broken} 天的情分说没就没。",
         }),
         t({
           en: "Broken is broken. I won't drop a level. I hold grudges.",
           zh: "断了就断了，反正我不掉级。但我记仇。",
         }),
         t({
-          en: "{lost} days, reset. Start over, heartbreaker.",
-          zh: "{lost} 天清零。重新开始吧，负心人。",
+          en: "{broken} days, reset. Start over, heartbreaker.",
+          zh: "{broken} 天清零。重新开始吧，负心人。",
         }),
       ],
       worry: [
@@ -178,28 +178,28 @@ export function usePetCopy(): PetCopy {
           zh: "大哥，额度要见底了，你这是烧钱取暖？",
         }),
         t({
-          en: "Keep this up and I'm begging on the street by {fullAt}.",
-          zh: "再这么造，{fullAt} 我就得出去要饭了。",
+          en: "Keep this up and I'm begging on the street by {usedUpAt}.",
+          zh: "再这么造，{usedUpAt} 我就得出去要饭了。",
         }),
         t({
           en: "Save some! My sprout is going bald.",
           zh: "省着点！我头上的芽都快秃了。",
         }),
         t({
-          en: "{five} of the 5-hour limit. Training GPT-6?",
-          zh: "5 小时额度用了 {five}，你在训练 GPT-6 吗？",
+          en: "{fiveHour} of the 5-hour limit. Training GPT-6?",
+          zh: "5 小时额度用了 {fiveHour}，你在训练 GPT-6 吗？",
         }),
         t({
-          en: "{week} of the week used. Hand-writing code after?",
-          zh: "本周已用 {week}，剩下几天你打算手写代码？",
+          en: "{sevenDay} of the week used. Hand-writing code after?",
+          zh: "本周已用 {sevenDay}，剩下几天你打算手写代码？",
         }),
         t({
           en: "Slow down. Tokens don't come out of the tap.",
           zh: "慢点慢点，token 又不是自来水。",
         }),
         t({
-          en: "At this pace it's all gone by {fullAt}. A moment of silence.",
-          zh: "照这速度，{fullAt} 就没得用了，提前默哀。",
+          en: "At this pace it's all gone by {usedUpAt}. A moment of silence.",
+          zh: "照这速度，{usedUpAt} 就没得用了，提前默哀。",
         }),
         t({
           en: "One more refactor and I squash your whole git history.",
@@ -294,7 +294,7 @@ export function usePetCopy(): PetCopy {
           zh: "下班了。等主人回来写代码，我再起床。",
         }),
       ],
-      party: [
+      celebrating: [
         t({
           en: "{pr} merged! Chicken drumsticks tonight, your treat.",
           zh: "{pr} 合了！今晚加鸡腿，你请。",
@@ -412,7 +412,7 @@ export function usePetCopy(): PetCopy {
           zh: "凌晨的 prompt 全是梦话，Claude 也很无奈。",
         }),
       ],
-      feed: [
+      water: [
         t({
           en: "That's all the water? Am I a beggar?",
           zh: "就这点水？打发叫花子呢？",
@@ -426,8 +426,8 @@ export function usePetCopy(): PetCopy {
           zh: "这水有股 code review 的味道。",
         }),
         t({
-          en: "Water number {fed}. Trying to drown me?",
-          zh: "第 {fed} 次喂水了，你是想把我淹死？",
+          en: "Water number {watered}. Trying to drown me?",
+          zh: "第 {watered} 次喂水了，你是想把我淹死？",
         }),
         t({
           en: "I'm full. Next time, pour tokens instead?",
@@ -505,8 +505,8 @@ export function usePetCopy(): PetCopy {
         }),
       ],
     },
-    capsule: {
-      out: t({ en: "Used up", zh: "用完了" }),
+    quotaBar: {
+      usedUp: t({ en: "Used up", zh: "用完了" }),
       over: t({ en: "{pct}% over", zh: "超 {pct}%" }),
     },
     tiles: {
@@ -531,38 +531,41 @@ export function usePetCopy(): PetCopy {
       more: t({ en: "More", zh: "多" }),
     },
     view: {
-      five: t({ en: "5 hours", zh: "5 小时" }),
-      week: t({ en: "This week", zh: "本周" }),
+      fiveHour: t({ en: "5 hours", zh: "5 小时" }),
+      sevenDay: t({ en: "This week", zh: "本周" }),
       resetDone: t({ en: "Reset", zh: "已重置" }),
       resetIn: t({ en: "Resets in {time}", zh: "{time}后重置" }),
       resetAt: t({ en: "Resets {time}", zh: "{time} 重置" }),
-      out: t({ en: "Used up", zh: "已用完" }),
-      outUntil: t({ en: "Used up, back at {time}", zh: "已用完，{time} 恢复" }),
-      basisFiveRecent: t({
+      usedUp: t({ en: "Used up", zh: "已用完" }),
+      usedUpUntil: t({
+        en: "Used up, back at {time}",
+        zh: "已用完，{time} 恢复",
+      }),
+      basisFiveHourRecent: t({
         en: "At the last hour's pace",
         zh: "按最近 1 小时的速度",
       }),
-      basisFiveAverage: t({
+      basisFiveHourAverage: t({
         en: "At this window's average pace",
         zh: "按这个窗口的平均速度",
       }),
-      basisWeekRecent: t({
+      basisSevenDayRecent: t({
         en: "At the last 24 hours' pace",
         zh: "按最近 24 小时的速度",
       }),
-      basisWeekAverage: t({
+      basisSevenDayAverage: t({
         en: "At this week's average pace",
         zh: "按本周的平均速度",
       }),
-      forecastFull: t({
+      forecastUsedUp: t({
         en: "{basis}, it runs out around {time}",
         zh: "{basis}，{time} 左右就用完",
       }),
-      forecastFive: t({
+      forecastFiveHour: t({
         en: "{basis}, about {pct}% at reset",
         zh: "{basis}，重置时约 {pct}%",
       }),
-      forecastWeek: t({
+      forecastSevenDay: t({
         en: "{basis}, about {pct}% left at reset",
         zh: "{basis}，重置时还剩约 {pct}%",
       }),

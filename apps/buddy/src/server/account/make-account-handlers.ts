@@ -3,17 +3,17 @@ import { z } from "zod";
 import type { OwnerPetState, PublicPetState } from "#src/pet/types.ts";
 import { readSession } from "../auth/read-session.ts";
 import type { BuddyDb } from "../db/types.ts";
-import { machineStore } from "../machines/machine-store.ts";
-import type { MachineRegistry } from "../machines/make-machine-registry.ts";
+import { macStore } from "../macs/mac-store.ts";
+import type { MacRegistry } from "../macs/make-mac-registry.ts";
 import { ownAccount, setOwnVisibility } from "./own-account.ts";
 
 interface AccountHandlerDeps {
   getDb: () => BuddyDb | null;
-  registry: Pick<MachineRegistry, "setVisibility">;
+  registry: Pick<MacRegistry, "setVisibility">;
   /** The owner's view of their pet, also when the page is private. */
-  readOwnPetState: (name: string) => Promise<PublicPetState | null>;
-  /** Runs after the page of `name` changed visibility, so that no cache keeps the old answer. */
-  onVisibilityChanged: (name: string) => void;
+  readOwnPetState: (publicId: string) => Promise<PublicPetState | null>;
+  /** Runs after the page of `publicId` changed visibility, so that no cache keeps the old answer. */
+  onVisibilityChanged: (publicId: string) => void;
   now: () => Date;
 }
 
@@ -48,19 +48,19 @@ export function makeAccountHandlers(deps: AccountHandlerDeps) {
       const body = visibilityBody.safeParse(raw);
       if (!body.success) return reply({ error: "invalid_body" }, 400);
       const { userId } = signedIn.session;
-      let updated: { name: string; isPublic: boolean } | null;
+      let updated: { publicId: string; isPublic: boolean } | null;
       try {
         updated = await setOwnVisibility(db, {
           userId,
           isPublic: body.data.public,
-          whileLocked: ({ name, isPublic }) =>
-            deps.registry.setVisibility({ userId, name, isPublic }),
+          whileLocked: ({ publicId, isPublic }) =>
+            deps.registry.setVisibility({ userId, publicId, isPublic }),
         });
       } catch {
         return reply({ error: "visibility_failed" }, 503);
       }
       if (!updated) return reply({ error: "unauthorized" }, 401);
-      deps.onVisibilityChanged(updated.name);
+      deps.onVisibilityChanged(updated.publicId);
       return reply({ public: updated.isPublic });
     },
 
@@ -76,14 +76,14 @@ export function makeAccountHandlers(deps: AccountHandlerDeps) {
       if (!signedIn) return json({ error: "unauthorized" }, 401);
       const { userId } = signedIn.session;
       const account = await ownAccount(db, userId);
-      const [state, machines] = account
+      const [state, macs] = account
         ? await Promise.all([
-            deps.readOwnPetState(account.name),
-            machineStore.list(db, userId),
+            deps.readOwnPetState(account.publicId),
+            macStore.list(db, userId),
           ])
         : [null, []];
       if (!state) return json({ error: "not_found" }, 404, signedIn.setCookie);
-      const body: OwnerPetState = { ...state, connectedMacs: machines.length };
+      const body: OwnerPetState = { ...state, connectedMacs: macs.length };
       return json(body, 200, signedIn.setCookie);
     },
   };

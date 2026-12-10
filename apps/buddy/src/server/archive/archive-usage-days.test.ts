@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createBuddyTestKit } from "#src/testing/create-buddy-test-kit.ts";
 import { sampleUpload } from "#src/testing/sample-upload.ts";
 import { buddyUsageDays, buddyUsageModels } from "../db/schema.ts";
-import { machineStore } from "../machines/machine-store.ts";
+import { macStore } from "../macs/mac-store.ts";
 import { nextSnapshot } from "../snapshot/next-snapshot.ts";
 import { buddyKeys } from "../store/buddy-keys.ts";
 import type { ModelUsage } from "../upload/upload-body-schema.ts";
@@ -21,18 +21,18 @@ const day = {
 
 describe("upsertUsageDays", () => {
   let kit: Awaited<ReturnType<typeof createBuddyTestKit>>;
-  let row: typeof day & { userId: string; machineId: string };
+  let row: typeof day & { userId: string; macId: string };
 
   beforeAll(async () => {
     kit = await createBuddyTestKit();
     const userId = await kit.addAccount("qingqi");
-    const { machineId } = await machineStore.connect(kit.db, {
+    const { macId } = await macStore.connect(kit.db, {
       userId,
       publicKey: rawPublicKey(generateKeyPairSync("ed25519").publicKey),
       name: "MacBook Pro",
       now: new Date(kit.clock.now),
     });
-    row = { ...day, userId, machineId };
+    row = { ...day, userId, macId };
   });
 
   afterAll(async () => {
@@ -72,7 +72,7 @@ describe("archiveUsageDays", () => {
     const kit = await createBuddyTestKit();
     try {
       const userId = await kit.addAccount("qingqi");
-      const { machineId } = await machineStore.connect(kit.db, {
+      const { macId } = await macStore.connect(kit.db, {
         userId,
         publicKey: rawPublicKey(generateKeyPairSync("ed25519").publicKey),
         name: "MacBook Pro",
@@ -80,7 +80,7 @@ describe("archiveUsageDays", () => {
       });
       const archive = async (models: Record<string, ModelUsage>) => {
         await kit.kv.set(
-          buddyKeys.macSnapshot(machineId),
+          buddyKeys.macSnapshot(macId),
           JSON.stringify(
             nextSnapshot(
               null,
@@ -109,7 +109,7 @@ describe("archiveUsageDays", () => {
       expect(rows.map(({ archivedAt: _archivedAt, ...rest }) => rest)).toEqual([
         {
           userId,
-          machineId,
+          macId,
           day: "2026-11-07",
           model: "claude-haiku-5-5",
           rate: "long",
@@ -122,7 +122,7 @@ describe("archiveUsageDays", () => {
         },
         {
           userId,
-          machineId,
+          macId,
           day: "2026-11-07",
           model: "claude-opus-5-5",
           rate: "",
@@ -144,7 +144,7 @@ describe("archiveUsageDays", () => {
     try {
       const userId = await kit.addAccount("qingqi");
       const connect = (name: string) =>
-        machineStore.connect(kit.db, {
+        macStore.connect(kit.db, {
           userId,
           publicKey: rawPublicKey(generateKeyPairSync("ed25519").publicKey),
           name,
@@ -152,17 +152,17 @@ describe("archiveUsageDays", () => {
         });
       const kept = await connect("MacBook Pro");
       const gone = await connect("Mac mini");
-      await machineStore.revoke(kit.db, {
+      await macStore.revoke(kit.db, {
         userId,
-        machineId: gone.machineId,
+        macId: gone.macId,
         now: new Date(kit.clock.now),
       });
-      for (const [machineId, tokens] of [
-        [kept.machineId, 100],
-        [gone.machineId, 7],
+      for (const [macId, tokens] of [
+        [kept.macId, 100],
+        [gone.macId, 7],
       ] as const) {
         await kit.kv.set(
-          buddyKeys.macSnapshot(machineId),
+          buddyKeys.macSnapshot(macId),
           JSON.stringify(
             nextSnapshot(
               null,
@@ -181,14 +181,14 @@ describe("archiveUsageDays", () => {
       });
       const rows = await kit.db
         .select({
-          machineId: buddyUsageDays.machineId,
+          macId: buddyUsageDays.macId,
           tokens: buddyUsageDays.tokens,
         })
         .from(buddyUsageDays)
         .orderBy(asc(buddyUsageDays.tokens));
       expect(rows).toEqual([
-        { machineId: gone.machineId, tokens: 7 },
-        { machineId: kept.machineId, tokens: 100 },
+        { macId: gone.macId, tokens: 7 },
+        { macId: kept.macId, tokens: 100 },
       ]);
     } finally {
       await kit.db.close();

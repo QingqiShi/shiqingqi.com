@@ -10,12 +10,12 @@ import { space } from "@tuja/ui/tokens.stylex";
 import { Anchor } from "#src/links/anchor.tsx";
 
 /** At the end of someone else's page: the way to one's own pet, or to one of one's own. */
-export function VisitorLinks({ ownName }: { ownName: string | null }) {
+export function VisitorLinks({ ownPublicId }: { ownPublicId: string | null }) {
   const locale = useLocale();
-  if (ownName !== null) {
+  if (ownPublicId !== null) {
     return (
       <div css={styles.footer}>
-        <Anchor href={getLocalePath(`/u/${ownName}`, locale)}>
+        <Anchor href={getLocalePath(`/u/${ownPublicId}`, locale)}>
           {t({ en: "See your Miao", zh: "去看看你的小苗" })}
         </Anchor>
       </div>

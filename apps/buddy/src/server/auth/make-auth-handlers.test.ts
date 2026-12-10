@@ -11,9 +11,9 @@ import {
   readMailFolder,
 } from "@tuja/server-email/make-file-email-sender";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ACCOUNT_NAME_PATTERN } from "../account-name-pattern.ts";
 import { accounts, passkeys } from "../db/schema.ts";
 import { createTestDb, type TestDb } from "../db/testing/create-test-db.ts";
+import { PUBLIC_ID_PATTERN } from "../public-id-pattern.ts";
 import { buddySessionCookie } from "./buddy-session-cookie.ts";
 import { isAllowedBuddyOrigin } from "./is-allowed-buddy-origin.ts";
 import {
@@ -164,7 +164,7 @@ describe("sign-up", () => {
     expect(await signedInUser(browser)).not.toBeNull();
     const [account] = await db
       .select({
-        name: accounts.name,
+        publicId: accounts.publicId,
         email: accounts.email,
         isPublic: accounts.isPublic,
       })
@@ -173,7 +173,7 @@ describe("sign-up", () => {
       email: "owner@example.com",
       isPublic: false,
     });
-    expect(account.name).toMatch(ACCOUNT_NAME_PATTERN);
+    expect(account.publicId).toMatch(PUBLIC_ID_PATTERN);
   });
 
   it("answers the same for an address that has an account, and emails it a recovery link", async () => {
@@ -201,9 +201,9 @@ describe("sign-up", () => {
       await signUp(newBrowser(), createSoftwareAuthenticator(), email);
     }
 
-    const names = (await db.select({ name: accounts.name }).from(accounts)).map(
-      (row) => row.name,
-    );
+    const names = (
+      await db.select({ publicId: accounts.publicId }).from(accounts)
+    ).map((row) => row.publicId);
     expect(names).toHaveLength(2);
     expect(names.every((name) => /^[a-z0-9]{8}$/.test(name))).toBe(true);
     expect(new Set(names).size).toBe(2);

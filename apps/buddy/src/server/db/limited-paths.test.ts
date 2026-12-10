@@ -6,7 +6,7 @@ import { sampleUpload } from "#src/testing/sample-upload.ts";
 import { ownAccount, setOwnVisibility } from "../account/own-account.ts";
 import { archiveCareCounts } from "../archive/archive-care-counts.ts";
 import { archiveUsageDays } from "../archive/archive-usage-days.ts";
-import { machineStore } from "../machines/machine-store.ts";
+import { macStore } from "../macs/mac-store.ts";
 import { nextSnapshot } from "../snapshot/next-snapshot.ts";
 import { buddyKeys } from "../store/buddy-keys.ts";
 import { rawPublicKey } from "../upload/verify-upload-signature.ts";
@@ -36,7 +36,7 @@ afterAll(() => kit.db.close());
 it("runs every store of a signed-in user through row-level security", async () => {
   const now = new Date(kit.clock.now);
   expect(await ownAccount(kit.db, mara)).toEqual({
-    name: "mara0001",
+    publicId: "mara0001",
     isPublic: true,
   });
   expect(
@@ -45,32 +45,32 @@ it("runs every store of a signed-in user through row-level security", async () =
       isPublic: false,
       whileLocked: () => Promise.resolve(),
     }),
-  ).toEqual({ name: "mara0001", isPublic: false });
+  ).toEqual({ publicId: "mara0001", isPublic: false });
 
-  const { machineId } = await machineStore.connect(kit.db, {
+  const { macId } = await macStore.connect(kit.db, {
     userId: mara,
     publicKey: rawPublicKey(generateKeyPairSync("ed25519").publicKey),
     name: "MacBook Pro",
     now,
   });
-  expect(await machineStore.list(kit.db, mara)).toMatchObject([
-    { machineId, name: "MacBook Pro" },
+  expect(await macStore.list(kit.db, mara)).toMatchObject([
+    { macId, name: "MacBook Pro" },
   ]);
-  expect(
-    await machineStore.revoke(kit.db, { userId: mara, machineId, now }),
-  ).toBe(true);
+  expect(await macStore.revoke(kit.db, { userId: mara, macId, now })).toBe(
+    true,
+  );
 });
 
 it("runs the daily archive through its own role", async () => {
   const now = new Date(kit.clock.now);
-  const { machineId } = await machineStore.connect(kit.db, {
+  const { macId } = await macStore.connect(kit.db, {
     userId: mara,
     publicKey: rawPublicKey(generateKeyPairSync("ed25519").publicKey),
     name: "Mac mini",
     now,
   });
   await kit.kv.set(
-    buddyKeys.macSnapshot(machineId),
+    buddyKeys.macSnapshot(macId),
     JSON.stringify(
       nextSnapshot(
         null,
@@ -79,15 +79,15 @@ it("runs the daily archive through its own role", async () => {
       ),
     ),
   );
-  await kit.kv.incrementBy([[buddyKeys.careFed("mara0001"), 4]]);
+  await kit.kv.incrementBy([[buddyKeys.careWatered("mara0001"), 4]]);
 
   expect(await archiveUsageDays(kit.kv, kit.db)).toMatchObject({ rows: 1 });
   await archiveCareCounts(kit.kv, kit.db);
-  await kit.kv.delMany([buddyKeys.careFed("mara0001")]);
+  await kit.kv.delMany([buddyKeys.careWatered("mara0001")]);
   await archiveCareCounts(kit.kv, kit.db);
-  expect(await kit.kv.get(buddyKeys.careFed("mara0001"))).toBe("4");
+  expect(await kit.kv.get(buddyKeys.careWatered("mara0001"))).toBe("4");
 
-  await kit.kv.delMany([buddyKeys.macKey(machineId)]);
+  await kit.kv.delMany([buddyKeys.macKey(macId)]);
   await kit.registry.syncFrom(kit.db);
-  expect(await kit.kv.get(buddyKeys.macKey(machineId))).not.toBeNull();
+  expect(await kit.kv.get(buddyKeys.macKey(macId))).not.toBeNull();
 });

@@ -1,21 +1,21 @@
-import type { PetDay, PublicPetState } from "#src/pet/types.ts";
+import type { UsageDay, PublicPetState } from "#src/pet/types.ts";
 import type { MacSnapshot } from "./parse-snapshot.ts";
 
 /**
- * Each day summed over every machine that has it. An optional count is summed
- * only when every machine that has the day reports it: a part sum would look
+ * Each day summed over every Mac that has it. An optional count is summed
+ * only when every Mac that has the day reports it: a part sum would look
  * like a drop.
  */
-function sumDays(machines: readonly (readonly PetDay[])[]): PetDay[] {
-  const byDay = new Map<string, PetDay[]>();
-  for (const days of machines) {
+function sumDays(macs: readonly (readonly UsageDay[])[]): UsageDay[] {
+  const byDay = new Map<string, UsageDay[]>();
+  for (const days of macs) {
     for (const day of days) {
       const list = byDay.get(day.day);
       if (list) list.push(day);
       else byDay.set(day.day, [day]);
     }
   }
-  const sumOf = (days: PetDay[], key: "cacheRead" | "promptTokens") =>
+  const sumOf = (days: UsageDay[], key: "cacheRead" | "promptTokens") =>
     days.every((day) => day[key] !== undefined)
       ? days.reduce((sum, day) => sum + (day[key] ?? 0), 0)
       : undefined;
@@ -55,12 +55,12 @@ function largest(values: readonly (number | null)[]): number | null {
   return known.length === 0 ? null : Math.max(...known);
 }
 
-/** What the Macs of an account add up to: the public state without the page's visitors. */
-export type MacsState = Omit<PublicPetState, "visitors">;
+/** What the Macs of an account add up to: the public state without the page care. */
+export type MacsState = Omit<PublicPetState, "pageCare">;
 
 /** The public state of an account, from the snapshots of every Mac it ever connected. */
 export function combineSnapshots(
-  user: string,
+  publicId: string,
   snapshots: readonly MacSnapshot[],
 ): MacsState {
   const firstDays = snapshots
@@ -68,7 +68,7 @@ export function combineSnapshots(
     .filter((day) => day !== null)
     .sort();
   return {
-    user,
+    publicId,
     updatedAt: largest(snapshots.map((snapshot) => snapshot.receivedAt)),
     tzOffsetMin: newest(snapshots, (snapshot) => snapshot.tzOffsetMin),
     firstDay: firstDays.at(0) ?? null,
@@ -84,14 +84,16 @@ export function combineSnapshots(
       (github) => github.fetchedAt,
     ),
     merges: newest(snapshots, (snapshot) => snapshot.merges),
-    party: newest(snapshots, (snapshot) => snapshot.party),
-    growth: {
-      highest: largest(snapshots.map((snapshot) => snapshot.growth.highest)),
-      levelUp: newest(snapshots, (snapshot) => snapshot.growth.levelUp),
+    prCelebration: newest(snapshots, (snapshot) => snapshot.prCelebration),
+    level: {
+      highest: largest(snapshots.map((snapshot) => snapshot.level.highest)),
+      levelUp: newest(snapshots, (snapshot) => snapshot.level.levelUp),
     },
-    pet: {
-      fed: largest(snapshots.map((snapshot) => snapshot.pet.fed)) ?? 0,
-      patted: largest(snapshots.map((snapshot) => snapshot.pet.patted)) ?? 0,
+    macCare: {
+      watered:
+        largest(snapshots.map((snapshot) => snapshot.macCare.watered)) ?? 0,
+      patted:
+        largest(snapshots.map((snapshot) => snapshot.macCare.patted)) ?? 0,
     },
   };
 }

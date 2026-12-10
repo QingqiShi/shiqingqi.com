@@ -7,7 +7,7 @@ import type { BuddyDb } from "./types.ts";
 let db: BuddyDb | null = null;
 
 /**
- * The database of accounts, machines and the archive, or null when
+ * The database of accounts, Macs and the archive, or null when
  * `BUDDY_DATABASE_URL` is not set. Only sign-in, the owner's pages, the
  * connect flow, the removal of a Mac and the cron use it; uploads and the public
  * page read Redis.

@@ -10,7 +10,7 @@ import {
   todayCss,
   uid,
 } from "./svg.ts";
-import type { PetCopy, PetDay } from "./types.ts";
+import type { PetCopy, UsageDay } from "./types.ts";
 
 type Ramp = {
   dark: readonly string[];
@@ -167,7 +167,7 @@ ${todayCss(id)}
 /** The heat level 0 to 4 of a day number, or null before the first day with data. */
 type LevelOn = (day: number) => number | null;
 
-function usageLevels(days: readonly PetDay[], firstDay: string): LevelOn {
+function usageLevels(days: readonly UsageDay[], firstDay: string): LevelOn {
   const tokens = new Map(days.map((d) => [dayNumber(d.day), d.tokens]));
   const max = Math.max(1, ...days.map((d) => d.tokens));
   const firstN = dayNumber(firstDay);
@@ -187,7 +187,10 @@ function githubLevels(start: string, levels: string): LevelOn {
   return (dn) => (dn < startN ? null : Number(levels[dn - startN] ?? "0"));
 }
 
-export function usageHeatmap(days: readonly PetDay[], firstDay: string): Look {
+export function usageHeatmap(
+  days: readonly UsageDay[],
+  firstDay: string,
+): Look {
   return {
     ramp: CLAY,
     entrance: POP,

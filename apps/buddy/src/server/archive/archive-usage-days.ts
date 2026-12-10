@@ -1,7 +1,7 @@
 import { getTableColumns, getTableName, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { asArchive } from "../db/as-archive.ts";
-import { buddyUsageDays, buddyUsageModels, machines } from "../db/schema.ts";
+import { buddyUsageDays, buddyUsageModels, macs } from "../db/schema.ts";
 import type { BuddyDb } from "../db/types.ts";
 import type { MacSnapshot } from "../snapshot/parse-snapshot.ts";
 import { readSnapshots } from "../snapshot/read-snapshots.ts";
@@ -71,7 +71,7 @@ export function upsertUsageDays(db: BuddyDb, rows: readonly UsageDayRow[]) {
         .onConflictDoUpdate({
           target: [
             buddyUsageDays.userId,
-            buddyUsageDays.machineId,
+            buddyUsageDays.macId,
             buddyUsageDays.day,
           ],
           set: {
@@ -95,7 +95,7 @@ export function upsertUsageModels(db: BuddyDb, rows: readonly UsageModelRow[]) {
         .onConflictDoUpdate({
           target: [
             buddyUsageModels.userId,
-            buddyUsageModels.machineId,
+            buddyUsageModels.macId,
             buddyUsageModels.day,
             buddyUsageModels.model,
             buddyUsageModels.rate,
@@ -126,7 +126,7 @@ function modelAndRate(priceKey: string) {
 }
 
 function modelRowsOf(
-  mac: { userId: string; machineId: string },
+  mac: { userId: string; macId: string },
   days: MacSnapshot["days"],
 ): UsageModelRow[] {
   return days.flatMap((day) =>
@@ -161,22 +161,20 @@ function modelRowsOf(
  * where the Mac sent them, from its Redis snapshot into Postgres.
  */
 export async function archiveUsageDays(kv: BuddyKv, db: BuddyDb) {
-  const macs = await asArchive(db, (tx) =>
-    tx
-      .select({ userId: machines.userId, machineId: machines.machineId })
-      .from(machines),
+  const allMacs = await asArchive(db, (tx) =>
+    tx.select({ userId: macs.userId, macId: macs.macId }).from(macs),
   );
   const written = { rows: 0, modelRows: 0 };
-  for (let start = 0; start < macs.length; start += SNAPSHOTS_PER_READ) {
-    const chunk = macs.slice(start, start + SNAPSHOTS_PER_READ);
+  for (let start = 0; start < allMacs.length; start += SNAPSHOTS_PER_READ) {
+    const chunk = allMacs.slice(start, start + SNAPSHOTS_PER_READ);
     const snapshots = await readSnapshots(
       kv,
-      chunk.map((mac) => mac.machineId),
+      chunk.map((mac) => mac.macId),
     );
-    const dayRows = chunk.flatMap(({ userId, machineId }) =>
-      (snapshots.get(machineId)?.days ?? []).map((day): UsageDayRow => ({
+    const dayRows = chunk.flatMap(({ userId, macId }) =>
+      (snapshots.get(macId)?.days ?? []).map((day): UsageDayRow => ({
         userId,
-        machineId,
+        macId,
         day: day.day,
         tokens: day.tokens,
         costUsd: day.costUsd,
@@ -185,7 +183,7 @@ export async function archiveUsageDays(kv: BuddyKv, db: BuddyDb) {
       })),
     );
     const modelRows = chunk.flatMap((mac) =>
-      modelRowsOf(mac, snapshots.get(mac.machineId)?.days ?? []),
+      modelRowsOf(mac, snapshots.get(mac.macId)?.days ?? []),
     );
     await upsertUsageDays(db, dayRows);
     await upsertUsageModels(db, modelRows);

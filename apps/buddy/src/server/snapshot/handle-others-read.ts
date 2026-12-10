@@ -2,28 +2,31 @@ import {
   authenticateSignedRead,
   type SignedReadDeps,
 } from "../upload/authenticate-signed-read.ts";
+import { withLegacyNames } from "../with-legacy-names.ts";
 import { readPetState } from "./read-pet-state.ts";
 
 const unauthorized = () =>
   Response.json({ error: "unauthorized" }, { status: 401 });
 
 /**
- * `GET /api/v1/u/[user]/others`, signed by a connected Mac: the state of the
+ * `GET /api/v1/u/[publicId]/others`, signed by a connected Mac: the state of the
  * account's other Macs, also of a private page, so that the Mac can add its
  * own fresh count to what the others uploaded. Like the upload it reads
  * Redis alone, and every auth failure gets the same 401.
  */
 export async function handleOthersRead(
   request: Request,
-  user: string,
+  publicId: string,
   deps: SignedReadDeps,
 ): Promise<Response> {
-  const read = await authenticateSignedRead(request, user, deps);
+  const read = await authenticateSignedRead(request, publicId, deps);
   if (!read) return unauthorized();
-  const state = await readPetState(deps.kv, user, {
+  const state = await readPetState(deps.kv, publicId, {
     includePrivate: true,
-    excludeMachine: read.machine,
+    excludeMac: read.mac,
   });
   if (!state) return unauthorized();
-  return Response.json(state, { headers: { "Cache-Control": "no-store" } });
+  return Response.json(withLegacyNames(state), {
+    headers: { "Cache-Control": "no-store" },
+  });
 }

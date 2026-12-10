@@ -161,14 +161,14 @@ export function VisibilitySwitch({
 
 /** The link to share and the way to the Macs, for the sheet's `rows`. */
 export function ShareRows({
-  name,
+  publicId,
   connectedMacs,
 }: {
-  name: string;
+  publicId: string;
   connectedMacs: number;
 }) {
   const locale = useLocale();
-  const shareUrl = `${BASE_URL}/u/${name}`;
+  const shareUrl = `${BASE_URL}/u/${publicId}`;
   const { isCopied, copy } = useCopyToClipboard(shareUrl);
 
   return (

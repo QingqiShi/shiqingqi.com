@@ -1,11 +1,11 @@
 import { z } from "zod";
 import type {
   PetCounters,
-  PetDay,
+  UsageDay,
   PetGithub,
-  PetGrowth,
+  PetLevel,
   PetMerges,
-  PetParty,
+  PetCelebration,
   PetQuota,
 } from "#src/pet/types.ts";
 
@@ -21,13 +21,13 @@ const timeSchema = z.int().min(0).max(MAX_TIME_MS);
 const countSchema = z.int().min(0);
 const pctSchema = z.number().min(0).max(1000);
 
-export const petDaySchema = z.strictObject({
+export const usageDaySchema = z.strictObject({
   day: dayStringSchema,
   tokens: countSchema,
   costUsd: z.number().min(0).max(1e7),
   cacheRead: countSchema.optional(),
   promptTokens: countSchema.optional(),
-}) satisfies z.ZodType<PetDay>;
+}) satisfies z.ZodType<UsageDay>;
 
 /**
  * What one model used on one day: fresh input tokens (not read from the cache
@@ -53,13 +53,13 @@ const dayModelsSchema = z.record(
 );
 
 /** A day as a Mac's snapshot keeps it. Only the archive reads `models`: the page and the read API do not get it. */
-export const snapshotDaySchema = petDaySchema.extend({
+export const snapshotDaySchema = usageDaySchema.extend({
   models: dayModelsSchema.optional(),
 });
 
 export type SnapshotDay = z.infer<typeof snapshotDaySchema>;
 
-const uploadDaySchema = petDaySchema.extend({
+const uploadDaySchema = usageDaySchema.extend({
   models: dayModelsSchema
     .refine((models) => Object.keys(models).length <= MAX_MODELS_PER_DAY)
     .optional(),
@@ -72,14 +72,14 @@ const petLimitSchema = z.strictObject({
 
 const petQuotaSchema = z.strictObject({
   at: timeSchema.nullable(),
-  five: petLimitSchema.nullable(),
-  week: petLimitSchema.nullable(),
+  fiveHour: petLimitSchema.nullable(),
+  sevenDay: petLimitSchema.nullable(),
   samples: z
     .array(
       z.strictObject({
         at: timeSchema,
-        five: pctSchema.optional(),
-        week: pctSchema.optional(),
+        fiveHour: pctSchema.optional(),
+        sevenDay: pctSchema.optional(),
       }),
     )
     .max(MAX_SAMPLES),
@@ -109,33 +109,33 @@ const petMergesSchema = z.strictObject({
     .max(MAX_DAYS),
 }) satisfies z.ZodType<PetMerges>;
 
-const petPartySchema = z.strictObject({
+const petCelebrationSchema = z.strictObject({
   number: countSchema,
   until: timeSchema,
-}) satisfies z.ZodType<PetParty>;
+}) satisfies z.ZodType<PetCelebration>;
 
 const levelUpSchema = z.strictObject({
   level: z.int().min(0).max(1000),
   until: timeSchema,
 });
 
-const petGrowthSchema = z.strictObject({
+const petLevelSchema = z.strictObject({
   highest: z.int().min(0).max(1000).nullable(),
   levelUp: levelUpSchema.nullable(),
-}) satisfies z.ZodType<PetGrowth>;
+}) satisfies z.ZodType<PetLevel>;
 
 const petCountersSchema = z.strictObject({
-  fed: countSchema,
+  watered: countSchema,
   patted: countSchema,
 }) satisfies z.ZodType<PetCounters>;
 
 /**
- * The body of `POST /api/v1/u/[user]/upload`. Every object is strict, so a
+ * The body of `POST /api/v1/u/[publicId]/upload`. Every object is strict, so a
  * field that the page does not show, such as a PR title or a repository name,
  * can never reach the store.
  */
 export const uploadBodySchema = z.strictObject({
-  v: z.literal(1),
+  v: z.literal(2),
   at: timeSchema,
   tzOffsetMin: z.int().min(-720).max(840),
   firstDay: dayStringSchema.nullable(),
@@ -143,9 +143,9 @@ export const uploadBodySchema = z.strictObject({
   quota: petQuotaSchema.nullable(),
   github: petGithubSchema.nullable(),
   merges: petMergesSchema.nullable(),
-  party: petPartySchema.nullable(),
-  growth: petGrowthSchema,
-  pet: petCountersSchema,
+  prCelebration: petCelebrationSchema.nullable(),
+  level: petLevelSchema,
+  macCare: petCountersSchema,
 });
 
 export type UploadBody = z.infer<typeof uploadBodySchema>;

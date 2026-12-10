@@ -16,7 +16,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 interface MacEntry {
-  machineId: string;
+  macId: string;
   name: string;
   connectedAt: number;
   /** Null before the Mac's first upload. */
@@ -52,14 +52,14 @@ export function MacsList({ macs }: { macs: readonly MacEntry[] }) {
     dateStyle: "medium",
     timeStyle: "short",
   });
-  const shown = macs.filter(({ machineId }) => !removed.includes(machineId));
+  const shown = macs.filter(({ macId }) => !removed.includes(macId));
 
   function remove(mac: MacEntry) {
-    setBusy(mac.machineId);
+    setBusy(mac.macId);
     setFailed(false);
-    postJson("/api/machines/remove", { machineId: mac.machineId })
+    postJson("/api/macs/remove", { macId: mac.macId })
       .then(() => {
-        setRemoved((ids) => [...ids, mac.machineId]);
+        setRemoved((ids) => [...ids, mac.macId]);
         router.refresh();
       })
       .catch(() => {
@@ -91,7 +91,7 @@ export function MacsList({ macs }: { macs: readonly MacEntry[] }) {
         <List>
           {shown.map((mac) => (
             <ListRow
-              key={mac.machineId}
+              key={mac.macId}
               detail={
                 hydrated
                   ? copy.connected.replace(
@@ -114,7 +114,7 @@ export function MacsList({ macs }: { macs: readonly MacEntry[] }) {
                 <Button
                   size="sm"
                   look="ghost"
-                  loading={busy === mac.machineId}
+                  loading={busy === mac.macId}
                   disabled={busy !== null}
                   aria-label={copy.removeOne.replace("{name}", mac.name)}
                   onClick={() => {

@@ -6,14 +6,14 @@ import { devAccount } from "./dev-account.ts";
 
 /**
  * Signs a sample upload with the dev key and sends it to the dev server of
- * `pnpm dev`, whose local database seeds the machine `dev-mac` with that key.
+ * `pnpm dev`, whose local database seeds the Mac `dev-mac` with that key.
  * Then it checks that a replay and a changed body get 401, and prints today's
  * tokens before and after.
  */
 async function main() {
   const { values } = parseArgs({ options: { port: { type: "string" } } });
   const base = `http://localhost:${values.port ?? "3000"}`;
-  const stateUrl = `${base}/api/v1/u/${devAccount.name}`;
+  const stateUrl = `${base}/api/v1/u/${devAccount.publicId}`;
   const uploadUrl = `${stateUrl}/upload`;
 
   const readState = async () => {
@@ -32,7 +32,7 @@ async function main() {
   const before = await readState();
   const tokens = tokensToday(before) + 123_456;
   const sample: UploadBody = {
-    v: 1,
+    v: 2,
     at: now,
     tzOffsetMin,
     firstDay: null,
@@ -46,14 +46,14 @@ async function main() {
     quota: null,
     github: null,
     merges: null,
-    party: null,
-    growth: { highest: null, levelUp: null },
-    pet: { fed: 0, patted: 0 },
+    prCelebration: null,
+    level: { highest: null, levelUp: null },
+    macCare: { watered: 0, patted: 0 },
   };
   const body = new TextEncoder().encode(JSON.stringify(sample));
   const headers = signUpload({
-    user: devAccount.name,
-    machine: devAccount.machine,
+    publicId: devAccount.publicId,
+    mac: devAccount.mac,
     privateKey: devAccount.privateKey(),
     body,
   });
