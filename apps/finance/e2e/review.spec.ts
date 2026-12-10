@@ -10,7 +10,7 @@ import {
 
 test.use({ viewport: DESKTOP });
 
-test("“Looks right” takes a bank row out of Review, makes it the Member's, and syncs it", async ({
+test("“Looks right” takes a bank transaction out of Review, makes it the Member's, and syncs it", async ({
   page,
   session,
   financeDb,

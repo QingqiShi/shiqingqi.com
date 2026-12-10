@@ -15,7 +15,7 @@ export const householdApiClient = {
     });
   },
 
-  /** Saves the instructions the AI follows when it labels bank rows. Any Member may. */
+  /** Saves the instructions the AI follows when it labels bank transactions. Any Member may. */
   async setAiInstructions(aiInstructions: string) {
     await fetchJson("/api/household/ai-instructions", {
       method: "PATCH",

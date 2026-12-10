@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeBalanceDays } from "../domain/balance/compute-balance-days.ts";
+import { computeDailyBalances } from "../domain/balance/compute-daily-balances.ts";
 import { createFxIndex } from "../domain/balance/create-fx-index.ts";
 import { netWorthAt } from "../domain/balance/net-worth-at.ts";
 import { fromEpochDay, toEpochDay } from "../domain/dates/to-epoch-day.ts";
@@ -47,7 +47,7 @@ describe("sampleBalances", () => {
   const series = new Map([
     [
       "a",
-      computeBalanceDays(
+      computeDailyBalances(
         [{ on: "2026-01-05", amountMinor: 10_000 }],
         [
           { date: "2026-01-20", amountMinor: -2_500 },
@@ -55,8 +55,8 @@ describe("sampleBalances", () => {
         ],
       ),
     ],
-    ["b", computeBalanceDays([{ on: "2026-01-10", amountMinor: 5_001 }], [])],
-    ["c", computeBalanceDays([{ on: "2026-01-01", amountMinor: 99 }], [])],
+    ["b", computeDailyBalances([{ on: "2026-01-10", amountMinor: 5_001 }], [])],
+    ["c", computeDailyBalances([{ on: "2026-01-01", amountMinor: 99 }], [])],
   ]);
   const fx = createFxIndex(
     [

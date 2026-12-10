@@ -20,7 +20,7 @@ import {
 } from "../sync/run-server-write.ts";
 import { balanceCheck } from "./balance-check.ts";
 import { byBankDate } from "./by-bank-date.ts";
-import { isUsableBankRow } from "./is-usable-bank-row.ts";
+import { isUsableBankTransaction } from "./is-usable-bank-transaction.ts";
 import { BankError } from "./lunchflow/bank-error.ts";
 import type {
   BankClient,
@@ -28,7 +28,7 @@ import type {
   ProviderBalance,
   ProviderTransaction,
 } from "./lunchflow/types.ts";
-import { matchBankRows } from "./match-bank-rows.ts";
+import { matchBankTransactions } from "./match-bank-transactions.ts";
 import type { BankLinkSyncSummary } from "./types.ts";
 
 /** How far back the first sync of a link reads. */
@@ -139,7 +139,7 @@ async function flagMissing(
     (row) =>
       row.state === "new" &&
       returned.has(row.providerTxId) &&
-      !isUsableBankRow(row, link),
+      !isUsableBankTransaction(row, link),
   );
   await bankTransactionRepository.setState(
     context.scope,
@@ -176,10 +176,14 @@ async function writeLink(
 
   const open = byBankDate(
     (await bankTransactionRepository.listForLink(scope, link.id)).filter(
-      (row) => row.state === "new" && isUsableBankRow(row, link),
+      (row) => row.state === "new" && isUsableBankTransaction(row, link),
     ),
   );
-  const { linked, confirmed } = await matchBankRows(context, link, open);
+  const { linked, confirmed } = await matchBankTransactions(
+    context,
+    link,
+    open,
+  );
   const waitingByLink = await balanceCheck.refresh(context, {
     linkId: link.id,
     fetchedAt: now,
@@ -253,7 +257,7 @@ async function syncLink(
  * days), stores them, flags rows the bank no longer returns, matches new
  * rows to Transactions already in the ledger, and stores the bank balance
  * for the balance check. A row without a match stays `new` for
- * `processBankRows` to label. A failing link records its error and the
+ * `processBankTransactions` to label. A failing link records its error and the
  * others go on. Running it again with the same bank data changes no
  * Transaction.
  */

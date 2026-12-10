@@ -38,9 +38,9 @@ const ICONS: Record<SettingsSection, Icon> = {
   categories: TreeStructureIcon,
   payees: StorefrontIcon,
   tags: TagIcon,
-  rules: RepeatIcon,
+  "recurring-rules": RepeatIcon,
   ai: SparkleIcon,
-  connections: BankIcon,
+  "bank-data": BankIcon,
   preferences: SlidersHorizontalIcon,
   data: DatabaseIcon,
 };
@@ -54,9 +54,9 @@ export function useSettingsSectionLabels(): Record<SettingsSection, string> {
     categories: t({ en: "Categories", zh: "分类" }),
     payees: t({ en: "Payees", zh: "商家" }),
     tags: t({ en: "Tags", zh: "标签" }),
-    rules: t({ en: "Recurring rules", zh: "周期规则" }),
+    "recurring-rules": t({ en: "Recurring rules", zh: "周期规则" }),
     ai: t({ en: "AI labelling", zh: "智能标注" }),
-    connections: t({ en: "Connections", zh: "银行连接" }),
+    "bank-data": t({ en: "Bank data", zh: "银行数据" }),
     preferences: t({ en: "Preferences", zh: "偏好设置" }),
     data: t({ en: "Data", zh: "数据" }),
   };

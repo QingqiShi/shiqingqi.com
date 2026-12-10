@@ -1,4 +1,4 @@
-import type { BalanceSeries } from "../domain/balance/compute-balance-days.ts";
+import type { BalanceSeries } from "../domain/balance/compute-daily-balances.ts";
 
 /**
  * The first epoch day a series holds a balance other than zero, or null.

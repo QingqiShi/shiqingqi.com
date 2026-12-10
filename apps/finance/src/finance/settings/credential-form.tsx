@@ -12,7 +12,7 @@ import { bankApiClient } from "../bank/bank-api-client.ts";
 import { withPending } from "../shell/with-pending.ts";
 
 interface CredentialFormProps {
-  /** Replacing a key the Connection already has, rather than connecting. */
+  /** Replacing the key that is stored already, rather than connecting. */
   replacing?: boolean;
   onSaved: () => void;
   onCancel?: () => void;

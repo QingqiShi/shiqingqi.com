@@ -7,7 +7,7 @@ import type { InstructionChange, NamedLabels } from "./types.ts";
 
 const MAX_OUTPUT_TOKENS = 4000;
 
-const RULES = `You keep a household's instructions for the AI that labels the household's bank rows. A member of the household corrected the labels that the AI gave one bank row. Draft the smallest change to the instructions that would have made the AI choose the member's labels.
+const RULES = `You keep a household's instructions for the AI that labels the household's bank transactions. A member of the household corrected the labels that the AI gave one bank transaction. Draft the smallest change to the instructions that would have made the AI choose the member's labels.
 
 Rules:
 1. Usually add one new line, with replaces set to null. When a line of the instructions led the AI to its labels, or says something that the member's labels contradict, change that line instead: put it in replaces exactly as it is written, and put the changed line in line.
@@ -26,7 +26,7 @@ interface CorrectedRow {
   description: string;
 }
 
-export interface CorrectionToTeach {
+export interface CorrectionForInstructionChange {
   instructions: string;
   row: CorrectedRow;
   aiReason: string | null;
@@ -50,9 +50,9 @@ function describeLabels(labels: NamedLabels) {
   ].join("; ");
 }
 
-function describeCorrection(correction: CorrectionToTeach) {
+function describeCorrection(correction: CorrectionForInstructionChange) {
   const { row } = correction;
-  const bankRow = [
+  const bankTransaction = [
     row.date,
     `${minorUnitsToDecimalString(row.amountMinor, row.currency)} ${row.currency}`,
     row.account,
@@ -64,8 +64,8 @@ function describeCorrection(correction: CorrectionToTeach) {
 ${correction.instructions.trim() || "(none)"}
 </instructions>
 
-The bank row (date | amount | account | merchant | description):
-${bankRow}
+The bank transaction (date | amount | account | merchant | description):
+${bankTransaction}
 
 The AI's labels: ${describeLabels(correction.ai)}
 The AI's reason: ${correction.aiReason?.trim() || "(none)"}
@@ -80,7 +80,7 @@ The member's labels: ${describeLabels(correction.member)}`;
  */
 export async function draftInstructionChange(
   model: LanguageModel,
-  correction: CorrectionToTeach,
+  correction: CorrectionForInstructionChange,
 ): Promise<InstructionChange> {
   const result = await generateText({
     model,

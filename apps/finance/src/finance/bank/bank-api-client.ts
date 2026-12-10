@@ -5,7 +5,7 @@ import type {
   QuickAddResponse,
   SuggestRequest,
   SuggestResponse,
-  TeachRequest,
+  InstructionChangeRequest,
 } from "../ai/types.ts";
 import type {
   BankLinkView,
@@ -13,7 +13,7 @@ import type {
   ProviderAccountsResponse,
   PutBankLinkRequest,
   SyncNowResponse,
-  UnbackedEntriesResponse,
+  UnmatchedEntriesResponse,
 } from "./types.ts";
 
 async function sendJson<T>(path: string, init?: RequestInit): Promise<T> {
@@ -21,7 +21,7 @@ async function sendJson<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-/** Fetch wrappers for the Connections settings, Review, quick add, the editor's Suggest button and "Teach the AI". */
+/** Fetch wrappers for the Bank data settings, Review, quick add, the editor's Suggest button and "Update AI instructions". */
 export const bankApiClient = {
   /** The provider accounts with their link state, or `not_connected`. */
   listProviderAccounts() {
@@ -63,15 +63,15 @@ export const bankApiClient = {
     });
   },
 
-  /** The Entries behind a link's balance difference, which no bank row backs. */
-  listUnbackedEntries(linkId: string, signal?: AbortSignal) {
-    return sendJson<UnbackedEntriesResponse>(
-      `/api/bank/unbacked-entries?linkId=${encodeURIComponent(linkId)}`,
+  /** The Entries behind a link's balance difference, which no bank transaction backs. */
+  listUnmatchedEntries(linkId: string, signal?: AbortSignal) {
+    return sendJson<UnmatchedEntriesResponse>(
+      `/api/bank/unmatched-entries?linkId=${encodeURIComponent(linkId)}`,
       { signal },
     );
   },
 
-  /** Keeps a Transaction that no bank row of the link backs, so the balance check stops listing it. */
+  /** Keeps a Transaction that no bank transaction of the link backs, so the balance check stops listing it. */
   async keepTransaction(linkId: string, transactionId: string) {
     await fetchJson("/api/bank/kept-transactions", {
       method: "PUT",
@@ -87,7 +87,7 @@ export const bankApiClient = {
     });
   },
 
-  /** The AI's labels for one Transaction, from the labeller that labels bank rows. */
+  /** The AI's labels for one Transaction, from the labeller that labels bank transactions. */
   suggest(input: SuggestRequest) {
     return sendJson<SuggestResponse>("/api/ai/suggest", {
       method: "POST",
@@ -105,8 +105,8 @@ export const bankApiClient = {
   },
 
   /** A draft change to the AI instructions after a Member corrected the AI's labels. Nothing is saved. */
-  teach(input: TeachRequest) {
-    return sendJson<InstructionChange>("/api/ai/teach", {
+  draftInstructionChange(input: InstructionChangeRequest) {
+    return sendJson<InstructionChange>("/api/ai/instruction-change", {
       method: "POST",
       body: JSON.stringify(input),
     });

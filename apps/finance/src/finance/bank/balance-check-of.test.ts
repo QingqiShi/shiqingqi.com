@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeBalanceDays } from "../domain/balance/compute-balance-days.ts";
+import { computeDailyBalances } from "../domain/balance/compute-daily-balances.ts";
 import { accountBalanceAt } from "../domain/balance/net-worth-at.ts";
 import {
   balanceCheckOf,
@@ -10,7 +10,7 @@ import {
 const link = {
   bankBalanceMinor: -500,
   bankBalanceOn: "2026-10-08",
-  bankRowsWaiting: false,
+  bankTransactionsWaiting: false,
 };
 
 describe("balanceCheckOf", () => {
@@ -34,7 +34,7 @@ describe("balanceCheckOf", () => {
   });
 
   it("reads a closed account's own ledger, not the 0 that net worth counts", () => {
-    const series = computeBalanceDays(
+    const series = computeDailyBalances(
       [{ on: "2026-09-01", amountMinor: -500 }],
       [{ date: "2026-10-01", amountMinor: -300 }],
     );

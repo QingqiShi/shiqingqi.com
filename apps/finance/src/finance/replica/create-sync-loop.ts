@@ -1,4 +1,4 @@
-import { REPLICA_ROW_SHAPE } from "../sync/replica-row-shape.ts";
+import { REPLICA_SCHEMA_VERSION } from "../sync/replica-schema-version.ts";
 import type {
   BootstrapLine,
   PullResponse,
@@ -12,7 +12,7 @@ import {
   httpError,
   isUnauthorised,
   problemOf,
-  RowShapeError,
+  SchemaVersionError,
   SyncHttpError,
 } from "./create-sync-sender.ts";
 import { createSyncStatusStore } from "./create-sync-status-store.ts";
@@ -34,8 +34,8 @@ interface SyncLoopOptions {
   now?: () => number;
   /** The server says the session is gone: send the visitor to sign-in. */
   onUnauthorised?: () => void;
-  /** Tests give another row shape to act as older or newer code. */
-  rowShape?: number;
+  /** Tests give another schema version to act as older or newer code. */
+  schemaVersion?: number;
   /** False keeps the Outbox in this tab and out of the changes that wait to sync. */
   sendOutbox?: boolean;
   isOnline?: () => boolean;
@@ -54,13 +54,13 @@ interface SyncLoopOptions {
  * A failed push does not stop the pull: the Outbox stays on this device and
  * the status shows it as not sent. One run at a time; a trigger during a
  * run starts one more run after it. A failed run retries after 1 s,
- * doubling up to 60 s. A server with another row shape gets nothing from
+ * doubling up to 60 s. A server with another schema version gets nothing from
  * this device and gives it nothing; while the server has a newer one, only
  * coming online, focus or the tab showing tries again.
  */
 export function createSyncLoop(options: SyncLoopOptions) {
   const { store } = options;
-  const rowShape = options.rowShape ?? REPLICA_ROW_SHAPE;
+  const schemaVersion = options.schemaVersion ?? REPLICA_SCHEMA_VERSION;
   const request = options.fetch ?? ((input, init) => fetch(input, init));
   const endpoint = options.endpoint ?? SYNC_ENDPOINT;
   const now = options.now ?? (() => Date.now());
@@ -81,7 +81,7 @@ export function createSyncLoop(options: SyncLoopOptions) {
     pushProblem: null,
     pushFailures: 0,
     leader: false,
-    newerRowShape: null,
+    newerSchemaVersion: null,
   };
   const syncStatus = createSyncStatusStore(initialStatus);
   const { setStatus } = syncStatus;
@@ -92,7 +92,7 @@ export function createSyncLoop(options: SyncLoopOptions) {
   let retryAfterMs = 0;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
-  const send = createSyncSender(request, rowShape);
+  const send = createSyncSender(request, schemaVersion);
   const rateDownloads = createExchangeRateDownloads({
     store,
     send,
@@ -179,13 +179,13 @@ export function createSyncLoop(options: SyncLoopOptions) {
     store.applyPull(changes, confirmed);
   }
 
-  /** Returns the error of a failed push, or null. A lost session or another row shape throws, because the download then fails too. */
+  /** Returns the error of a failed push, or null. A lost session or another schema version throws, because the download then fails too. */
   async function tryPush(): Promise<unknown> {
     try {
       await push();
     } catch (error) {
       if (isUnauthorised(error)) throw error;
-      if (error instanceof RowShapeError) {
+      if (error instanceof SchemaVersionError) {
         pushFailures = 0;
         setStatus({ pushProblem: null, pushFailures: 0 });
         throw error;
@@ -256,7 +256,7 @@ export function createSyncLoop(options: SyncLoopOptions) {
             failures: 0,
             activity: "idle",
             lastSyncedAt: store.getMeta().lastSyncedAt,
-            newerRowShape: null,
+            newerSchemaVersion: null,
           });
           if (pushError !== null) {
             retryAfterMs =
@@ -274,9 +274,9 @@ export function createSyncLoop(options: SyncLoopOptions) {
             problem,
             activity: "idle",
             failures,
-            newerRowShape:
-              problem === "outdated" && error instanceof RowShapeError
-                ? error.serverRowShape
+            newerSchemaVersion:
+              problem === "outdated" && error instanceof SchemaVersionError
+                ? error.serverSchemaVersion
                 : null,
           });
           if (problem === "unauthorised") {
@@ -369,9 +369,9 @@ export function createSyncLoop(options: SyncLoopOptions) {
       return sync();
     },
 
-    /** A tab with a newer row shape is open: stops for good and shows that this tab must reload. */
-    stopForNewerTab(newerRowShape: number) {
-      syncStatus.noteNewerTab(newerRowShape);
+    /** A tab with a newer schema version is open: stops for good and shows that this tab must reload. */
+    stopForNewerTab(newerSchemaVersion: number) {
+      syncStatus.noteNewerTab(newerSchemaVersion);
       stop();
       setStatus({});
     },

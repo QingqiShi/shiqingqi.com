@@ -1,29 +1,29 @@
 import { balanceAtEpochDay } from "../domain/balance/balance-at.ts";
 import {
   balanceSeriesFromRows,
-  computeBalanceDays,
+  computeDailyBalances,
   type BalanceSeries,
   type EntryInput,
   type ValuationInput,
-} from "../domain/balance/compute-balance-days.ts";
+} from "../domain/balance/compute-daily-balances.ts";
 import { addDays } from "../domain/dates/add-days.ts";
 import { toEpochDay } from "../domain/dates/to-epoch-day.ts";
 import type { ReplicaSnapshot } from "../replica/types.ts";
-import type { AccountBalanceDayRow } from "../sync/row-schemas.ts";
+import type { AccountDailyBalanceRow } from "../sync/row-schemas.ts";
 
 type SeriesByAccount = ReadonlyMap<string, BalanceSeries>;
 
 const serverCache = new WeakMap<
-  ReadonlyMap<string, AccountBalanceDayRow>,
+  ReadonlyMap<string, AccountDailyBalanceRow>,
   SeriesByAccount
 >();
 
-/** The series the server stored in `account_balance_days`. */
+/** The series the server stored in `daily_balances`. */
 function serverSeries(snapshot: ReplicaSnapshot): SeriesByAccount {
-  const rows = snapshot.tables.accountBalanceDays;
+  const rows = snapshot.tables.dailyBalances;
   const cached = serverCache.get(rows);
   if (cached) return cached;
-  const grouped = new Map<string, AccountBalanceDayRow[]>();
+  const grouped = new Map<string, AccountDailyBalanceRow[]>();
   for (const row of rows.values()) {
     const list = grouped.get(row.accountId);
     if (list) list.push(row);
@@ -51,7 +51,7 @@ function recomputeFrom(
   const dayBefore = addDays(fromDay, -1);
   const seedDay = toEpochDay(dayBefore);
   const seed = server ? balanceAtEpochDay(server, seedDay) : 0;
-  const tail = computeBalanceDays(
+  const tail = computeDailyBalances(
     [{ on: dayBefore, amountMinor: seed }, ...valuations],
     entries,
   );
@@ -78,7 +78,7 @@ let last: {
 
 /**
  * Each account's end-of-day balances. They come from the server's
- * `account_balance_days`; an account a local mutation changed is worked out
+ * `daily_balances`; an account a local mutation changed is worked out
  * again from the day it changed, so a new Transaction moves its balance at
  * once.
  */

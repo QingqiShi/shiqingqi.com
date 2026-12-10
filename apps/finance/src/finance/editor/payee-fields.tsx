@@ -145,8 +145,9 @@ export function PayeeFields({ form, suggestion }: PayeeFieldsProps) {
       categoryById: data.lookups.categoryById,
       isUsableAccount,
       isActiveMember,
-      ruleTemplate: data.rules.find((rule) => rule.template.payeeId === payeeId)
-        ?.template,
+      recurringRuleTemplate: data.recurringRules.find(
+        (recurringRule) => recurringRule.template.payeeId === payeeId,
+      )?.template,
     });
     const applied = new Set<MarkedField>();
     if (prefill.categoryId !== null && !touched.has("category")) {

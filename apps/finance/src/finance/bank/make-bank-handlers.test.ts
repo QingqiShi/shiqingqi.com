@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { FinanceSession } from "../auth/types.ts";
-import { bankLinks, connections, transactions } from "../db/schema.ts";
+import { bankLinks, providerKeys, transactions } from "../db/schema.ts";
 import { createTestDb, type TestDb } from "../db/testing/create-test-db.ts";
 import {
   seedTestHousehold,
@@ -30,7 +30,7 @@ import {
   seedUncategorised,
 } from "./testing/seed-bank-link.ts";
 import type {
-  BankConnection,
+  ProviderAccess,
   BankLinkView,
   CredentialView,
   ProviderAccountsResponse,
@@ -88,7 +88,7 @@ function handlers(overrides: Partial<BankHandlerDependencies> = {}) {
     isConfigured: () => true,
     getDb: () => db,
     getSession: () => Promise.resolve(session),
-    getBankClient: (): Promise<BankConnection> =>
+    getBankClient: (): Promise<ProviderAccess> =>
       Promise.resolve(
         connected
           ? {
@@ -236,13 +236,13 @@ describe("makeBankHandlers", () => {
     expect(relinked.id).toBe(first.id);
   });
 
-  it("stops each Rule on the account it links from posting automatically, and sends the change to each Replica", async () => {
-    const rule = (
+  it("stops each Recurring rule on the account it links from posting automatically, and sends the change to each Replica", async () => {
+    const recurringRule = (
       id: string,
       entries: { accountId: string; amountMinor: number }[],
     ) => ({
       id: randomUUID(),
-      name: "upsertRule" as const,
+      name: "upsertRecurringRule" as const,
       args: {
         id,
         name: "Rent",
@@ -257,7 +257,7 @@ describe("makeBankHandlers", () => {
         },
       },
     });
-    const ruleIds = {
+    const recurringRuleIds = {
       current: randomUUID(),
       transfer: randomUUID(),
       savings: randomUUID(),
@@ -268,14 +268,14 @@ describe("makeBankHandlers", () => {
       {
         clientId: CLIENT,
         mutations: [
-          rule(ruleIds.current, [
+          recurringRule(recurringRuleIds.current, [
             { accountId: home.currentId, amountMinor: -500 },
           ]),
-          rule(ruleIds.transfer, [
+          recurringRule(recurringRuleIds.transfer, [
             { accountId: home.savingsId, amountMinor: -500 },
             { accountId: home.currentId, amountMinor: 500 },
           ]),
-          rule(ruleIds.savings, [
+          recurringRule(recurringRuleIds.savings, [
             { accountId: home.savingsId, amountMinor: -500 },
           ]),
         ],
@@ -288,7 +288,7 @@ describe("makeBankHandlers", () => {
       const pulled = await pullChanges(db, home.householdId, clock);
       const rows = z
         .array(z.object({ id: z.string(), autoPost: z.boolean() }))
-        .parse(pulled.tables.rules ?? []);
+        .parse(pulled.tables.recurringRules ?? []);
       return new Map(rows.map((row) => [row.id, row.autoPost]));
     };
     const { clock } = await pullChanges(db, home.householdId, 0);
@@ -297,8 +297,8 @@ describe("makeBankHandlers", () => {
     ).json()) as BankLinkView;
     expect(await autoPostPulledAfter(clock)).toEqual(
       new Map([
-        [ruleIds.current, false],
-        [ruleIds.transfer, false],
+        [recurringRuleIds.current, false],
+        [recurringRuleIds.transfer, false],
       ]),
     );
 
@@ -313,8 +313,8 @@ describe("makeBankHandlers", () => {
         mutations: [
           {
             id: randomUUID(),
-            name: "upsertRule",
-            args: { id: ruleIds.current, autoPost: true },
+            name: "upsertRecurringRule",
+            args: { id: recurringRuleIds.current, autoPost: true },
           },
         ],
       },
@@ -324,11 +324,11 @@ describe("makeBankHandlers", () => {
     const { clock: unlinkedClock } = await pullChanges(db, home.householdId, 0);
     await putLink({ accountId: home.currentId, providerAccountId: "p1" });
     expect(await autoPostPulledAfter(unlinkedClock)).toEqual(
-      new Map([[ruleIds.current, false]]),
+      new Map([[recurringRuleIds.current, false]]),
     );
   });
 
-  it("syncs now, labels the new rows after the response, and lists the Entries no bank row backs", async () => {
+  it("syncs now, labels the new rows after the response, and lists the Entries no bank transaction backs", async () => {
     await putLink({ accountId: home.currentId, providerAccountId: "p1" });
 
     const response = await handlers().syncNow(
@@ -344,7 +344,7 @@ describe("makeBankHandlers", () => {
     const [link] = await db.select().from(bankLinks);
     expect(link).toMatchObject({
       bankBalanceMinor: -400,
-      bankRowsWaiting: false,
+      bankTransactionsWaiting: false,
     });
 
     const duplicateEntryId = randomUUID();
@@ -361,8 +361,8 @@ describe("makeBankHandlers", () => {
       NOW,
     );
 
-    const listed = await handlers().listUnbackedEntries(
-      request(`unbacked-entries?linkId=${link.id}`),
+    const listed = await handlers().listUnmatchedEntries(
+      request(`unmatched-entries?linkId=${link.id}`),
     );
     expect(listed.status).toBe(200);
     expect(await listed.json()).toEqual({ entryIds: [duplicateEntryId] });
@@ -477,7 +477,7 @@ describe("the Lunch Flow API key", () => {
       ],
     });
     expect(listed.text).not.toContain(API_KEY);
-    const [row] = await db.select().from(connections);
+    const [row] = await db.select().from(providerKeys);
     expect(row.credential).not.toBeNull();
     expect(Buffer.from(row.credential ?? []).toString("latin1")).not.toContain(
       API_KEY,
@@ -520,7 +520,7 @@ describe("the Lunch Flow API key", () => {
     );
 
     expect(response.status).toBe(503);
-    expect(await db.select().from(connections)).toEqual([]);
+    expect(await db.select().from(providerKeys)).toEqual([]);
   });
 
   it("lets only the owner set or remove the key", async () => {
@@ -532,7 +532,7 @@ describe("the Lunch Flow API key", () => {
     expect(put.status).toBe(403);
     expect(await put.json()).toEqual({ error: "owner-only" });
     expect(removed.status).toBe(403);
-    expect(await db.select().from(connections)).toEqual([]);
+    expect(await db.select().from(providerKeys)).toEqual([]);
   });
 
   it("keeps the Bank links when the key goes, and stops syncing", async () => {

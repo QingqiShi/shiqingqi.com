@@ -39,9 +39,9 @@ const patchSchema = z.union([
 
 /**
  * `PATCH /api/household/ai-instructions`: saves what the Household
- * tells the AI that labels its bank rows. Any Member may change it, as any
+ * tells the AI that labels its bank transactions. Any Member may change it, as any
  * Member may change the Categories. The body holds the whole text, or one
- * line to add or change ("Teach the AI"), which is made on the text as it is
+ * line to add or change ("Update AI instructions"), which is made on the text as it is
  * now. The write moves the clock, so the next pull brings the Household row
  * to every device.
  */

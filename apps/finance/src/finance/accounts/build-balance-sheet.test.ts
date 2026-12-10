@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeBalanceDays } from "../domain/balance/compute-balance-days.ts";
+import { computeDailyBalances } from "../domain/balance/compute-daily-balances.ts";
 import { createFxIndex } from "../domain/balance/create-fx-index.ts";
 import { netWorthAt } from "../domain/balance/net-worth-at.ts";
 import type {
@@ -46,23 +46,23 @@ describe("buildBalanceSheet", () => {
   const series = new Map([
     [
       "current",
-      computeBalanceDays([{ on: "2026-09-01", amountMinor: 245_001 }], []),
+      computeDailyBalances([{ on: "2026-09-01", amountMinor: 245_001 }], []),
     ],
     [
       "dollars",
-      computeBalanceDays([{ on: "2026-09-01", amountMinor: 10_001 }], []),
+      computeDailyBalances([{ on: "2026-09-01", amountMinor: 10_001 }], []),
     ],
     [
       "old",
-      computeBalanceDays([{ on: "2026-01-01", amountMinor: 99_999 }], []),
+      computeDailyBalances([{ on: "2026-01-01", amountMinor: 99_999 }], []),
     ],
     [
       "tracked",
-      computeBalanceDays([{ on: "2026-09-01", amountMinor: 50_000 }], []),
+      computeDailyBalances([{ on: "2026-09-01", amountMinor: 50_000 }], []),
     ],
     [
       "amex",
-      computeBalanceDays([{ on: "2026-09-01", amountMinor: -32_050 }], []),
+      computeDailyBalances([{ on: "2026-09-01", amountMinor: -32_050 }], []),
     ],
   ]);
   const fx = createFxIndex(
@@ -121,12 +121,12 @@ describe("buildBalanceSheet with In transit", () => {
     const series = new Map([
       [
         "current",
-        computeBalanceDays(
+        computeDailyBalances(
           [{ on: "2026-09-01", amountMinor: 100_000 }],
           [{ date: "2026-10-08", amountMinor: -50_000 }],
         ),
       ],
-      ["in-transit", computeBalanceDays([], inTransitEntries)],
+      ["in-transit", computeDailyBalances([], inTransitEntries)],
     ]);
     const sheet = buildBalanceSheet({
       groups,
@@ -166,14 +166,14 @@ describe("buildBalanceSheet with a Bank link", () => {
   const series = new Map([
     [
       "current",
-      computeBalanceDays(
+      computeDailyBalances(
         [{ on: "2026-09-01", amountMinor: 100_000 }],
         [{ date: "2026-10-09", amountMinor: -2_500 }],
       ),
     ],
     [
       "savings",
-      computeBalanceDays([{ on: "2026-09-01", amountMinor: 5_000 }], []),
+      computeDailyBalances([{ on: "2026-09-01", amountMinor: 5_000 }], []),
     ],
   ]);
 
@@ -191,7 +191,7 @@ describe("buildBalanceSheet with a Bank link", () => {
       status: "active",
       bankBalanceMinor,
       bankBalanceOn: "2026-10-08",
-      bankRowsWaiting: false,
+      bankTransactionsWaiting: false,
       version: 1,
       deletedAt: null,
     };

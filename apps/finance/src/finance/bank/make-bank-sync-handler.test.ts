@@ -96,7 +96,7 @@ function cronRequest(secret?: string) {
   });
 }
 
-async function bankRowsOf(household: SeededHousehold) {
+async function bankTransactionsOf(household: SeededHousehold) {
   const rows = await db
     .select({ providerTxId: bankTransactions.providerTxId })
     .from(bankTransactions)
@@ -118,8 +118,8 @@ describe("makeBankSyncHandler", () => {
       "home-lunch-flow-key",
       "other-lunch-flow-key",
     ]);
-    expect(await bankRowsOf(home)).toEqual(["h1"]);
-    expect(await bankRowsOf(other)).toEqual(["o1", "o2"]);
-    expect(await bankRowsOf(idle)).toEqual([]);
+    expect(await bankTransactionsOf(home)).toEqual(["h1"]);
+    expect(await bankTransactionsOf(other)).toEqual(["o1", "o2"]);
+    expect(await bankTransactionsOf(idle)).toEqual([]);
   });
 });

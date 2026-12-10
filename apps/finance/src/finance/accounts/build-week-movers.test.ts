@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeBalanceDays } from "../domain/balance/compute-balance-days.ts";
+import { computeDailyBalances } from "../domain/balance/compute-daily-balances.ts";
 import { createFxIndex } from "../domain/balance/create-fx-index.ts";
 import { netWorthAt } from "../domain/balance/net-worth-at.ts";
 import { testAccount } from "../transactions/testing/create-test-replica.ts";
@@ -9,7 +9,7 @@ const FROM = "2026-10-03";
 const TO = "2026-10-10";
 
 function series(points: [string, number][]) {
-  return computeBalanceDays(
+  return computeDailyBalances(
     points.map(([on, amountMinor]) => ({ on, amountMinor })),
     [],
   );

@@ -13,7 +13,7 @@ import {
 } from "../household-questions.ts";
 import { newPayeeLabel } from "../row-questions.ts";
 
-/** One bank row as the fake reads it from the request. */
+/** One bank transaction as the fake reads it from the request. */
 export interface PromptRow {
   date: string;
   /** Signed, in major units, with the currency: "-12.34 GBP". */
@@ -31,7 +31,7 @@ export interface ModelAnswer {
   payee?: string | null;
   tags?: string[];
   member?: string;
-  /** An account's name, a bank row of the batch as `pairLabel` names it, or "unknown". */
+  /** An account's name, a bank transaction of the batch as `pairLabel` names it, or "unknown". */
   transfer?: string;
   paysDown?: string;
   /** The probability of every chosen answer; 1 when left out. */
@@ -42,7 +42,7 @@ export interface ModelAnswer {
 interface LabellingRequest {
   state: {
     household_instructions: string;
-    bank_row: Record<string, unknown> & PromptRow;
+    bank_transaction: Record<string, unknown> & PromptRow;
     past_transactions_with_similar_bank_text: unknown;
   };
   questions: Record<string, Question>;
@@ -148,7 +148,7 @@ function answersFor(request: LabellingRequest, given: ModelAnswer | null) {
 }
 
 /**
- * A fake Jev behind the real client: it answers each request for a bank row
+ * A fake Jev behind the real client: it answers each request for a bank transaction
  * with what `answer` gives, and with an unreadable answer when `answer`
  * gives null. `requests` holds every request it received.
  */
@@ -162,7 +162,7 @@ export function createLabellingModel(
       const body = typeof init?.body === "string" ? init.body : "{}";
       const request = JSON.parse(body) as LabellingRequest;
       requests.push(request);
-      const row = request.state.bank_row;
+      const row = request.state.bank_transaction;
       const prompt: PromptRow = {
         date: row.date,
         amount: row.amount,

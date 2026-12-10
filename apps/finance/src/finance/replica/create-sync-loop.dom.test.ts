@@ -18,7 +18,7 @@ import {
 import { selectBalanceSeriesByAccount } from "../store/select-balance-series-by-account.ts";
 import { selectTransactionsByDateDesc } from "../store/select-transactions-by-date-desc.ts";
 import { makeSyncHandlers } from "../sync/make-sync-handlers.ts";
-import { REPLICA_ROW_SHAPE } from "../sync/replica-row-shape.ts";
+import { REPLICA_SCHEMA_VERSION } from "../sync/replica-schema-version.ts";
 import { createMemoryPersistence } from "./create-memory-persistence.ts";
 import { createReplicaStore } from "./create-replica-store.ts";
 import { createSyncLoop, type SyncLoop } from "./create-sync-loop.ts";
@@ -65,8 +65,8 @@ afterEach(async () => {
 });
 
 function routeToHandlers(
-  serverRowShape: () => number,
-  ratesRowShape: () => number,
+  serverSchemaVersion: () => number,
+  ratesSchemaVersion: () => number,
 ) {
   return async (input: RequestInfo | URL, init?: RequestInit) => {
     const handlers = makeSyncHandlers({
@@ -74,7 +74,7 @@ function routeToHandlers(
       getDb: () => db,
       getSession: () => Promise.resolve(session),
       now: () => new Date(`${TODAY}T12:00:00Z`),
-      rowShape: serverRowShape(),
+      schemaVersion: serverSchemaVersion(),
       afterPush: (householdId, effects) => {
         if (!effects.has("currency-changed")) return;
         afterPushWork.push(() =>
@@ -105,7 +105,7 @@ function routeToHandlers(
             isConfigured: () => true,
             getDb: () => db,
             getSession: () => Promise.resolve(session),
-            rowShape: ratesRowShape(),
+            schemaVersion: ratesSchemaVersion(),
           })(request);
     }
     return method === "POST" ? handlers.POST(request) : handlers.GET(request);
@@ -116,17 +116,18 @@ function createClient(
   options: {
     pushFails?: () => boolean;
     persistence?: ReplicaPersistence;
-    serverRowShape?: () => number;
-    ratesRowShape?: () => number;
+    serverSchemaVersion?: () => number;
+    ratesSchemaVersion?: () => number;
     now?: () => number;
     onRequest?: (method: string, url: string) => void;
   } = {},
 ) {
   let online = true;
-  const serverRowShape = options.serverRowShape ?? (() => REPLICA_ROW_SHAPE);
+  const serverSchemaVersion =
+    options.serverSchemaVersion ?? (() => REPLICA_SCHEMA_VERSION);
   const handlers = routeToHandlers(
-    serverRowShape,
-    options.ratesRowShape ?? serverRowShape,
+    serverSchemaVersion,
+    options.ratesSchemaVersion ?? serverSchemaVersion,
   );
   const rejections: ReplicaRejection[] = [];
   let unauthorised = 0;
@@ -338,33 +339,37 @@ async function storedTransaction(id: string) {
 }
 
 describe("sync loop across a deploy", () => {
-  it("keeps the Outbox and asks to reload when the server has a newer row shape", async () => {
-    let serverRowShape = REPLICA_ROW_SHAPE;
-    const client = createClient({ serverRowShape: () => serverRowShape });
+  it("keeps the Outbox and asks to reload when the server has a newer schema version", async () => {
+    let serverSchemaVersion = REPLICA_SCHEMA_VERSION;
+    const client = createClient({
+      serverSchemaVersion: () => serverSchemaVersion,
+    });
     await client.ready();
     const id = createExpense(client, 900);
     await client.store.flush();
-    serverRowShape = REPLICA_ROW_SHAPE + 1;
+    serverSchemaVersion = REPLICA_SCHEMA_VERSION + 1;
 
     await client.loop.sync();
     client.loop.stop();
     expect(client.loop.getStatus()).toMatchObject({
       problem: "outdated",
-      newerRowShape: REPLICA_ROW_SHAPE + 1,
+      newerSchemaVersion: REPLICA_SCHEMA_VERSION + 1,
     });
     expect(client.rejections).toEqual([]);
     expect(client.snapshot().outboxCount).toBe(1);
     expect(await storedTransaction(id)).toBeUndefined();
 
-    serverRowShape = REPLICA_ROW_SHAPE;
+    serverSchemaVersion = REPLICA_SCHEMA_VERSION;
     await client.loop.sync();
     expect(client.snapshot().outboxCount).toBe(0);
     expect(await storedTransaction(id)).toBeDefined();
   });
 
-  it("backs off without a reload, and applies no rows, when the server has an older row shape", async () => {
-    let serverRowShape = REPLICA_ROW_SHAPE;
-    const client = createClient({ serverRowShape: () => serverRowShape });
+  it("backs off without a reload, and applies no rows, when the server has an older schema version", async () => {
+    let serverSchemaVersion = REPLICA_SCHEMA_VERSION;
+    const client = createClient({
+      serverSchemaVersion: () => serverSchemaVersion,
+    });
     await client.ready();
     const writer = createClient();
     await writer.ready();
@@ -372,14 +377,14 @@ describe("sync loop across a deploy", () => {
     await writer.loop.sync();
     const queued = createExpense(client, 900);
     await client.store.flush();
-    serverRowShape = REPLICA_ROW_SHAPE - 1;
+    serverSchemaVersion = REPLICA_SCHEMA_VERSION - 1;
 
     await client.loop.sync();
     client.loop.stop();
     expect(client.loop.getStatus()).toMatchObject({
       problem: "server-behind",
       failures: 1,
-      newerRowShape: null,
+      newerSchemaVersion: null,
     });
     expect(client.snapshot().tables.transactions.has(written)).toBe(false);
     expect(client.snapshot().outboxCount).toBe(1);

@@ -23,7 +23,7 @@ import {
   createFakeBankClient,
   type FakeBankFixture,
 } from "./lunchflow/create-fake-bank-client.ts";
-import { processBankRows } from "./process-bank-rows.ts";
+import { processBankTransactions } from "./process-bank-transactions.ts";
 import { syncBankLinks } from "./sync-bank-links.ts";
 import {
   providerAccount,
@@ -88,7 +88,7 @@ async function sync(options: { now?: Date } = {}) {
 
 /** The AI step with no model: every new row becomes an Uncategorised Transaction. */
 function process(now = NOW) {
-  return processBankRows({
+  return processBankTransactions({
     db,
     householdId: home.householdId,
     model: null,
@@ -152,7 +152,7 @@ async function liveTransactions() {
     .orderBy(asc(transactions.date), asc(transactions.id));
 }
 
-async function bankRows(linkId = currentLinkId) {
+async function storedBankTransactions(linkId = currentLinkId) {
   return db
     .select()
     .from(bankTransactions)
@@ -177,7 +177,7 @@ describe("syncBankLinks", () => {
     expect(current).toMatchObject({ error: null, waiting: 2, linked: 0 });
     expect(card).toMatchObject({ error: null, waiting: 0 });
     expect(await liveTransactions()).toEqual([]);
-    const stored = await bankRows();
+    const stored = await storedBankTransactions();
     expect(
       stored.map((row) => [row.providerTxId, row.state, row.labelAttempts]),
     ).toEqual([
@@ -203,7 +203,7 @@ describe("syncBankLinks", () => {
     expect(await db.select().from(entries)).toEqual(entriesBefore);
   });
 
-  it("confirms an Expected Transaction that a bank row matches", async () => {
+  it("confirms an Expected Transaction that a bank transaction matches", async () => {
     const expected = expense("2026-10-09", -999, { status: "expected" });
     await push([expected.mutation]);
     fixture.transactions["acc-current"] = [
@@ -219,7 +219,7 @@ describe("syncBankLinks", () => {
       status: "posted",
       date: "2026-10-08",
     });
-    expect((await bankRows())[0].transactionId).toBe(expected.id);
+    expect((await storedBankTransactions())[0].transactionId).toBe(expected.id);
   });
 
   it("links a manual Transaction of the same day instead of adding one", async () => {
@@ -235,7 +235,7 @@ describe("syncBankLinks", () => {
     const rows = await liveTransactions();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: manual.id, source: "manual" });
-    expect((await bankRows())[0]).toMatchObject({
+    expect((await storedBankTransactions())[0]).toMatchObject({
       state: "matched",
       transactionId: manual.id,
     });
@@ -291,7 +291,7 @@ describe("syncBankLinks", () => {
       accountId: home.cardId,
       amountMinor: 50_000,
     });
-    expect((await bankRows(cardLinkId))[0]).toMatchObject({
+    expect((await storedBankTransactions(cardLinkId))[0]).toMatchObject({
       state: "matched",
       transactionId: transferId,
     });
@@ -313,7 +313,9 @@ describe("syncBankLinks", () => {
 
     expect(card).toMatchObject({ error: null, linked: 4, waiting: 0 });
     expect(
-      (await bankRows(cardLinkId)).map((row) => row.transactionId),
+      (await storedBankTransactions(cardLinkId)).map(
+        (row) => row.transactionId,
+      ),
     ).toEqual(manual.map((transaction) => transaction.id));
   });
 
@@ -342,7 +344,7 @@ describe("syncBankLinks", () => {
     expect(once.missing).toBe(0);
     expect(twice.missing).toBe(1);
     const cafeRow = async () =>
-      (await bankRows()).find((row) => row.providerTxId === "t1");
+      (await storedBankTransactions()).find((row) => row.providerTxId === "t1");
     expect((await cafeRow())?.state).toBe("missing");
     const flagged = async () =>
       (await liveTransactions()).find((row) => row.id === created?.id);
@@ -373,7 +375,7 @@ describe("syncBankLinks", () => {
     expect([empty.missing, emptyAgain.missing, short.missing]).toEqual([
       0, 0, 0,
     ]);
-    expect((await bankRows()).map((row) => row.state)).toEqual([
+    expect((await storedBankTransactions()).map((row) => row.state)).toEqual([
       "matched",
       "matched",
       "matched",

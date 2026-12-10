@@ -9,7 +9,7 @@ export type FinanceRateLimitBucket =
   | "bank-sync"
   | "ai-suggest"
   | "ai-quick-add"
-  | "ai-teach"
+  | "ai-instruction-change"
   | "report-regenerate";
 
 export interface FinanceRateLimitResult {

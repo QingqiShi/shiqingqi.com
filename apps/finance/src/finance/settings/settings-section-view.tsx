@@ -2,8 +2,8 @@
 
 import { useReplica } from "../replica/use-replica.ts";
 import { AiSettings } from "./ai-settings.tsx";
+import { BankDataSettings } from "./bank-data-settings.tsx";
 import { CategoriesSettings } from "./categories-settings.tsx";
-import { ConnectionsSettings } from "./connections-settings.tsx";
 import { DataSettings } from "./data-settings.tsx";
 import { ExchangeRatesSettings } from "./exchange-rates-settings.tsx";
 import { GroupsSettings } from "./groups-settings.tsx";
@@ -11,7 +11,7 @@ import { HouseholdSettings } from "./household-settings.tsx";
 import { MembersSettings } from "./members-settings.tsx";
 import { PayeesSettings } from "./payees-settings.tsx";
 import { PreferencesSettings } from "./preferences-settings.tsx";
-import { RulesSettings } from "./rules-settings.tsx";
+import { RecurringRulesSettings } from "./recurring-rules-settings.tsx";
 import { SettingsSectionSkeleton } from "./settings-section-skeleton.tsx";
 import type { SettingsSection } from "./settings-sections.ts";
 import { TagsSettings } from "./tags-settings.tsx";
@@ -24,9 +24,9 @@ const VIEWS: Record<SettingsSection, () => React.ReactNode> = {
   categories: CategoriesSettings,
   payees: PayeesSettings,
   tags: TagsSettings,
-  rules: RulesSettings,
+  "recurring-rules": RecurringRulesSettings,
   ai: AiSettings,
-  connections: ConnectionsSettings,
+  "bank-data": BankDataSettings,
   data: DataSettings,
   preferences: PreferencesSettings,
 };

@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   accounts,
   bankLinks,
-  connections,
+  providerKeys,
   entries,
-  rules,
+  recurringRules,
   transactions,
   valuations,
 } from "../db/schema.ts";
@@ -15,7 +15,7 @@ import {
   seedTestHousehold,
   type SeededHousehold,
 } from "../db/testing/seed-test-household.ts";
-import { materialiseRules } from "../rules/materialise-rules.ts";
+import { materialiseRecurringRules } from "../recurring-rules/materialise-recurring-rules.ts";
 import { applyMutations } from "../sync/apply-mutations.ts";
 import type { EntryRow, TransactionRow } from "../sync/row-schemas.ts";
 import {
@@ -48,7 +48,7 @@ beforeEach(async () => {
     categoryId: home.groceriesId,
     payeeId: home.grocerId,
     memberId: home.memberId,
-    ruleId: null,
+    recurringRuleId: null,
     refundOfId: null,
     note: "Television",
     source: "manual",
@@ -124,7 +124,7 @@ function plan(overrides: Partial<InstalmentPlanInput> = {}) {
     ],
     names: {
       account: "Instalments · Television",
-      rule: "Television",
+      recurringRule: "Television",
       group: "Loans",
     },
     createId: randomUUID,
@@ -160,7 +160,7 @@ describe("buildInstalmentPlan", () => {
       lastPaymentOn: "2027-09-10",
     });
     await push(result.mutations);
-    await materialiseRules(
+    await materialiseRecurringRules(
       db,
       home.householdId,
       new Date("2027-12-01T12:00:00Z"),
@@ -199,11 +199,11 @@ describe("buildInstalmentPlan", () => {
     );
   });
 
-  it("applies in full when the paying account got a Bank link after the plan was made, with a Rule that makes Expected payments", async () => {
+  it("applies in full when the paying account got a Bank link after the plan was made, with a Recurring rule that makes Expected payments", async () => {
     const result = plan();
-    const connectionId = randomUUID();
-    await db.insert(connections).values({
-      id: connectionId,
+    const providerKeyId = randomUUID();
+    await db.insert(providerKeys).values({
+      id: providerKeyId,
       householdId: home.householdId,
       label: "Lunch Flow",
       version: 1,
@@ -211,7 +211,7 @@ describe("buildInstalmentPlan", () => {
     await db.insert(bankLinks).values({
       id: randomUUID(),
       householdId: home.householdId,
-      connectionId,
+      providerKeyId,
       accountId: home.cardId,
       providerAccountId: "provider-card",
       currency: "GBP",
@@ -220,9 +220,11 @@ describe("buildInstalmentPlan", () => {
 
     await push(result.mutations);
 
-    expect(await db.select({ autoPost: rules.autoPost }).from(rules)).toEqual([
-      { autoPost: false },
-    ]);
+    expect(
+      await db
+        .select({ autoPost: recurringRules.autoPost })
+        .from(recurringRules),
+    ).toEqual([{ autoPost: false }]);
     const [loan] = await db
       .select({ id: accounts.id })
       .from(accounts)

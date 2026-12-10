@@ -22,14 +22,14 @@ export interface Subject {
   past: string;
 }
 
-export const BANK_ROW: Subject = {
-  name: "`bank_row`",
+export const BANK_TRANSACTION: Subject = {
+  name: "`bank_transaction`",
   text: "the bank text",
   past: "past_transactions_with_similar_bank_text",
 };
 
 /** The question whether a Tag applies. */
-export function tagInstructions(tagName: string, subject = BANK_ROW) {
+export function tagInstructions(tagName: string, subject = BANK_TRANSACTION) {
   return `Does the tag "${tagName}" apply to ${subject.name}? Yes only when the household's instructions or past transactions like it say so.`;
 }
 
@@ -38,7 +38,7 @@ export interface TagQuestion {
   question: NoulQuestion;
 }
 
-/** What the questions of every bank row of one Household share. */
+/** What the questions of every bank transaction of one Household share. */
 export interface HouseholdQuestions {
   context: LabellingContext;
   subject: Subject;
@@ -71,8 +71,8 @@ function describeAccounts(
         currency: account.currency,
         ...(account.institution ? { institution: account.institution } : {}),
         owner: members.get(account.ownerMemberId ?? "") ?? "shared",
-        bank_rows: account.linked
-          ? "its own bank rows arrive too"
+        bank_transactions: account.linked
+          ? "its own bank transactions arrive too"
           : "not linked to a bank",
         ...(account.closed ? { closed: true } : {}),
         ...(account.defaultPaymentAccountId
@@ -178,10 +178,10 @@ function memberOptions(context: LabellingContext, subject: Subject) {
   );
 }
 
-/** Builds once per Household what the questions of each of its bank rows share. */
+/** Builds once per Household what the questions of each of its bank transactions share. */
 export function householdQuestions(
   context: LabellingContext,
-  subject = BANK_ROW,
+  subject = BANK_TRANSACTION,
 ): HouseholdQuestions {
   const categories = new Map(
     context.categories.map((category) => [category.id, category]),

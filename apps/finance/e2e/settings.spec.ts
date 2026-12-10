@@ -107,7 +107,7 @@ test.describe("Settings", () => {
     session,
     financeDb,
   }) => {
-    await openSettings(page, "connections", "Connections");
+    await openSettings(page, "bank-data", "Bank data");
     await page
       .getByLabel("Lunch Flow API key")
       .fill("lf-e2e-key-0000-abcd", { timeout: SYNC_TIMEOUT });

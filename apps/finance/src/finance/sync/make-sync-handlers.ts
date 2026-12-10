@@ -10,18 +10,18 @@ import { readFinanceBody } from "../http/read-finance-body.ts";
 import { applyMutations } from "./apply-mutations.ts";
 import { pullChanges } from "./pull-changes.ts";
 import { pushRequestSchema } from "./push-request-schema.ts";
-import { refuseOtherRowShape } from "./refuse-other-row-shape.ts";
-import { REPLICA_ROW_SHAPE } from "./replica-row-shape.ts";
+import { refuseOtherSchemaVersion } from "./refuse-other-schema-version.ts";
+import { REPLICA_SCHEMA_VERSION } from "./replica-schema-version.ts";
 import { streamBootstrap } from "./stream-bootstrap.ts";
 import type { PushEffect } from "./types.ts";
-import { withRowShape } from "./with-row-shape.ts";
+import { withSchemaVersion } from "./with-schema-version.ts";
 
 interface SyncHandlerDependencies extends FinanceRequestGuardDependencies {
   getDb: () => FinanceDb;
   now: () => Date;
   /** Called after a push that committed a mutation with an effect, to start the work that follows it. */
   afterPush?: (householdId: string, effects: ReadonlySet<PushEffect>) => void;
-  rowShape?: number;
+  schemaVersion?: number;
 }
 
 function parseSince(request: Request) {
@@ -33,21 +33,21 @@ function parseSince(request: Request) {
 /**
  * The pull (`GET`) and push (`POST`) handlers of `/api/sync`. The
  * Household always comes from the session, never from the request. A
- * request from code with another row shape gets
- * `ROW_SHAPE_MISMATCH_STATUS` and changes nothing. Every response that a
- * handler returns, a refusal included, says the server's row shape; an
+ * request from code with another schema version gets
+ * `SCHEMA_VERSION_MISMATCH_STATUS` and changes nothing. Every response that a
+ * handler returns, a refusal included, says the server's schema version; an
  * error that a handler throws goes on to Next.
  */
 export function makeSyncHandlers(dependencies: SyncHandlerDependencies) {
-  const rowShape = dependencies.rowShape ?? REPLICA_ROW_SHAPE;
+  const schemaVersion = dependencies.schemaVersion ?? REPLICA_SCHEMA_VERSION;
 
   return {
-    GET: withRowShape(rowShape, async (request) => {
+    GET: withSchemaVersion(schemaVersion, async (request) => {
       const session = await guardFinanceRequest(dependencies, request, {
         write: false,
       });
       if (session instanceof Response) return session;
-      const refused = refuseOtherRowShape(request, rowShape);
+      const refused = refuseOtherSchemaVersion(request, schemaVersion);
       if (refused) return refused;
       const since = parseSince(request);
       if (since === null) {
@@ -82,12 +82,12 @@ export function makeSyncHandlers(dependencies: SyncHandlerDependencies) {
       return financeJson(pull);
     }),
 
-    POST: withRowShape(rowShape, async (request) => {
+    POST: withSchemaVersion(schemaVersion, async (request) => {
       const session = await guardFinanceRequest(dependencies, request, {
         write: true,
       });
       if (session instanceof Response) return session;
-      const refused = refuseOtherRowShape(request, rowShape);
+      const refused = refuseOtherSchemaVersion(request, schemaVersion);
       if (refused) return refused;
       const push = await readFinanceBody(request, pushRequestSchema);
       if (push instanceof Response) return push;

@@ -11,7 +11,7 @@ import {
   entries,
   households,
   payees,
-  rules,
+  recurringRules,
   tags,
   transactions,
   transactionTags,
@@ -42,7 +42,7 @@ export const SYNTHETIC_HOUSEHOLD_DEFAULTS = {
 export interface SyntheticHouseholdOptions {
   /** Years of history before `today`. */
   years?: number;
-  /** Transactions in each year, rules and transfers included. */
+  /** Transactions in each year, recurring rules and transfers included. */
   transactionsPerYear?: number;
   seed?: number;
   /** The household's day; history ends here. Defaults to today in London. */
@@ -77,8 +77,8 @@ async function insertRows<T extends PgTable>(
 /**
  * Writes a made-up household for end-to-end tests, screenshots and speed
  * checks: "Home" with the members Alex (owner) and Sam, 17 accounts of every
- * kind, monthly valuations, a category tree, payees, rules with their
- * occurrences, card repayments, refunds, expected rows and bank rows to
+ * kind, monthly valuations, a category tree, payees, recurring rules with their
+ * occurrences, card repayments, refunds, expected rows and bank transactions to
  * review. The same seed and day give the same data. Nothing in it comes from
  * a real household.
  */
@@ -164,7 +164,7 @@ export async function seedSyntheticHousehold(
     );
     await insertRows(tx, payees, rows.payees);
     await insertRows(tx, tags, rows.tags);
-    await insertRows(tx, rules, rows.rules);
+    await insertRows(tx, recurringRules, rows.recurringRules);
     await insertRows(tx, valuations, rows.valuations);
     await insertRows(tx, transactions, rows.transactions);
     await insertRows(tx, entries, rows.entries);

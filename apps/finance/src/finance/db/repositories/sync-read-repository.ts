@@ -5,7 +5,7 @@ import {
   type SyncTableName,
 } from "../../sync/row-schemas.ts";
 import {
-  accountBalanceDays,
+  dailyBalances,
   accountGroups,
   accounts,
   bankLinks,
@@ -15,7 +15,7 @@ import {
   liveTransactionColumns,
   members,
   payees,
-  rules,
+  recurringRules,
   tags,
   transactions,
   transactionTags,
@@ -69,7 +69,7 @@ export const syncReadRepository = {
     categories: changedRows("categories", categories),
     payees: changedRows("payees", payees),
     tags: changedRows("tags", tags),
-    rules: changedRows("rules", rules),
+    recurringRules: changedRows("recurringRules", recurringRules),
     transactions: changedRows(
       "transactions",
       transactions,
@@ -77,7 +77,7 @@ export const syncReadRepository = {
     ),
     entries: changedRows("entries", entries, liveEntryColumns),
     transactionTags: changedRows("transactionTags", transactionTags),
-    accountBalanceDays: changedRows("accountBalanceDays", accountBalanceDays),
+    dailyBalances: changedRows("dailyBalances", dailyBalances),
     bankLinks: (scope, since) =>
       scope.db
         .select({
@@ -93,7 +93,7 @@ export const syncReadRepository = {
           status: bankLinks.status,
           bankBalanceMinor: bankLinks.bankBalanceMinor,
           bankBalanceOn: bankLinks.bankBalanceOn,
-          bankRowsWaiting: bankLinks.bankRowsWaiting,
+          bankTransactionsWaiting: bankLinks.bankTransactionsWaiting,
           version: bankLinks.version,
           deletedAt: bankLinks.deletedAt,
         })

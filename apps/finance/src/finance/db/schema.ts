@@ -8,10 +8,6 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import {
-  accountBalanceDays,
-  balanceDriftDays,
-} from "./schema/account-balance-days.ts";
-import {
   accountGroups,
   accountKind,
   accounts,
@@ -22,10 +18,11 @@ import {
   bankLinks,
   bankTransactions,
   bankTxState,
-  connections,
+  providerKeys,
 } from "./schema/bank-links.ts";
 import { categories, categoryKind, payees, tags } from "./schema/categories.ts";
 import { version } from "./schema/created-at.ts";
+import { dailyBalances, balanceDriftDays } from "./schema/daily-balances.ts";
 import { exchangeRates } from "./schema/exchange-rates.ts";
 import {
   householdId,
@@ -40,8 +37,8 @@ import {
 } from "./schema/institution-icons.ts";
 import {
   entries,
-  rules,
-  ruleUnit,
+  recurringRules,
+  recurringRuleUnit,
   transactionKind,
   transactions,
   transactionStatus,
@@ -57,7 +54,7 @@ import {
   users,
 } from "./schema/users.ts";
 
-export * from "./schema/account-balance-days.ts";
+export * from "./schema/daily-balances.ts";
 export * from "./schema/accounts.ts";
 export * from "./schema/bank-links.ts";
 export * from "./schema/categories.ts";
@@ -109,7 +106,7 @@ export const schema = {
   memberRole,
   accountKind,
   categoryKind,
-  ruleUnit,
+  recurringRuleUnit,
   transactionKind,
   transactionStatus,
   bankTxState,
@@ -129,15 +126,15 @@ export const schema = {
   categories,
   payees,
   tags,
-  rules,
+  recurringRules,
   transactions,
   entries,
   transactionTags,
-  accountBalanceDays,
+  dailyBalances,
   balanceDriftDays,
   exchangeRates,
   appliedMutations,
-  connections,
+  providerKeys,
   bankLinks,
   bankTransactions,
   bankBalances,

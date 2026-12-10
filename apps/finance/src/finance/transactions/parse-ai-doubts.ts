@@ -1,4 +1,4 @@
-/** What the labeller was unsure of, as `labelBankRows` names it in its reason. */
+/** What the labeller was unsure of, as `labelBankTransactions` names it in its reason. */
 export type AiDoubtSubject =
   "kind" | "category" | "payee" | "other side" | "loan or money owed";
 
@@ -24,7 +24,7 @@ function isSubject(value: string): value is AiDoubtSubject {
 }
 
 /**
- * Reads the reason that `labelBankRows` writes, such as "Unsure of the kind:
+ * Reads the reason that `labelBankTransactions` writes, such as "Unsure of the kind:
  * expense 52%, transfer 48%; Unsure of the category: Food > Groceries 55%",
  * so the list can show it in the Member's language. Returns null for any
  * other text, such as a reason a person or an older labeller wrote, or one

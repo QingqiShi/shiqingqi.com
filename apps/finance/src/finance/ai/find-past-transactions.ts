@@ -20,7 +20,7 @@ function isDistinctive(word: string) {
   return word.length >= minLength && !BANK_TEXT_NOISE.has(word);
 }
 
-/** The distinctive words of a bank row, in the order the bank wrote them. */
+/** The distinctive words of a bank transaction, in the order the bank wrote them. */
 function searchWordsOf(row: SearchText) {
   const words = `${row.merchant} ${row.description}`
     .toLowerCase()

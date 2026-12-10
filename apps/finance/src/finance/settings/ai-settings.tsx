@@ -15,7 +15,7 @@ import { householdApiClient } from "./household-api-client.ts";
 import { MAX_AI_INSTRUCTIONS_LENGTH } from "./max-ai-instructions-length.ts";
 import { SettingsPanel } from "./settings-panel.tsx";
 
-/** The instructions the AI follows when it labels the Household's bank rows. Any Member may edit them. */
+/** The instructions the AI follows when it labels the Household's bank transactions. Any Member may edit them. */
 export function AiSettings() {
   const locale = useLocale();
   const household = useReplica((snapshot) => snapshot.household);
@@ -52,7 +52,7 @@ export function AiSettings() {
     <SettingsPanel
       title={t({ en: "AI labelling", zh: "智能标注" })}
       description={t({
-        en: "The AI labels new bank rows and copies how your household labelled similar ones. Tell it what it cannot see: whose account is whose, what a transfer is for, which shop counts as what.",
+        en: "The AI labels new bank transactions and copies how your household labelled similar ones. Tell it what it cannot see: whose account is whose, what a transfer is for, which shop counts as what.",
         zh: "AI 会标注新的银行流水，并参照家庭以往类似交易的标注。告诉它看不到的信息：哪个账户是谁的、某笔转账是做什么的、某家店算哪个分类。",
       })}
     >

@@ -3,15 +3,19 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ensureInTransitAccount } from "../bank/ensure-in-transit-account.ts";
 import { seedBankLink } from "../bank/testing/seed-bank-link.ts";
-import { bankTransactions, rules, transactions } from "../db/schema.ts";
+import {
+  bankTransactions,
+  recurringRules,
+  transactions,
+} from "../db/schema.ts";
 import { createTestDb, type TestDb } from "../db/testing/create-test-db.ts";
 import {
   seedTestHousehold,
   type SeededHousehold,
 } from "../db/testing/seed-test-household.ts";
 import { withHousehold } from "../db/with-household.ts";
-import { occurrenceId } from "../rules/occurrence-id.ts";
-import type { RuleTemplate } from "../rules/rule-template-schema.ts";
+import { occurrenceId } from "../recurring-rules/occurrence-id.ts";
+import type { RecurringRuleTemplate } from "../recurring-rules/recurring-rule-template-schema.ts";
 import { applyMutations } from "../sync/apply-mutations.ts";
 import { runServerWrite } from "../sync/run-server-write.ts";
 import { mayAutoPost } from "./may-auto-post.ts";
@@ -45,10 +49,10 @@ async function push(name: string, args: Record<string, unknown>) {
 }
 
 function rentTemplate(
-  entries: RuleTemplate["entries"] = [
+  entries: RecurringRuleTemplate["entries"] = [
     { accountId: home.currentId, amountMinor: RENT },
   ],
-): RuleTemplate {
+): RecurringRuleTemplate {
   return {
     kind: entries.length > 1 ? "transfer" : "expense",
     categoryId: entries.length > 1 ? null : home.groceriesId,
@@ -60,14 +64,14 @@ function rentTemplate(
   };
 }
 
-/** A monthly Rule from `startsOn`; Materialise makes its Expected Transactions up to a week ahead. */
-async function createRule({
+/** A monthly Recurring rule from `startsOn`; Materialise makes its Expected Transactions up to a week ahead. */
+async function createRecurringRule({
   startsOn = "2026-01-31",
   autoPost = false,
   template = rentTemplate(),
 } = {}) {
   const id = randomUUID();
-  await push("upsertRule", {
+  await push("upsertRecurringRule", {
     id,
     name: "Rent",
     unit: "month",
@@ -109,8 +113,8 @@ async function currentLink() {
   return link;
 }
 
-/** A bank row of the current account's link, matched to `transactionId` when one is given. */
-async function bankRow(
+/** A bank transaction of the current account's link, matched to `transactionId` when one is given. */
+async function bankTransaction(
   date: string,
   {
     amountMinor = RENT,
@@ -134,19 +138,19 @@ async function bankRow(
   return { id, date, amountMinor };
 }
 
-/** A payment that Bank sync made from a bank row, as when the bank row came before the Rule. */
+/** A payment that Bank sync made from a bank transaction, as when the bank transaction came before the Recurring rule. */
 async function bankSyncedPayment(date: string, amountMinor = RENT) {
   const { id } = await recordPayment(date, { amountMinor });
-  await bankRow(date, { amountMinor, transactionId: id });
+  await bankTransaction(date, { amountMinor, transactionId: id });
   return id;
 }
 
 function holders(
-  rule: { id: string; template: RuleTemplate },
+  recurringRule: { id: string; template: RecurringRuleTemplate },
   days: readonly string[],
 ) {
   return withHousehold(db, home.householdId, (scope) =>
-    reconciliation.occurrenceHolders(scope, rule, days),
+    reconciliation.occurrenceHolders(scope, recurringRule, days),
   );
 }
 
@@ -156,60 +160,64 @@ async function pairs(
 ) {
   const matchLink = { ...(await currentLink()), ...linkFields };
   return withHousehold(db, home.householdId, (scope) =>
-    reconciliation.pairBankRows(scope, matchLink, rows),
+    reconciliation.pairBankTransactions(scope, matchLink, rows),
   );
 }
 
-describe("a Rule occurrence", () => {
-  const rule = () => ({ id: randomUUID(), template: rentTemplate() });
+describe("a Recurring rule occurrence", () => {
+  const recurringRule = () => ({ id: randomUUID(), template: rentTemplate() });
 
-  it("is held by the Transaction the Rule made for it, after Bank sync moved that Transaction to the bank row's day", async () => {
-    const rent = await createRule();
+  it("is held by the Transaction the Recurring rule made for it, after Bank sync moved that Transaction to the bank transaction's day", async () => {
+    const rent = await createRecurringRule();
     const madeId = occurrenceId(rent.id, "2026-01-31");
     await push("confirmExpected", {
       id: madeId,
       patch: { date: "2026-02-02" },
     });
-    await bankRow("2026-02-02", { transactionId: madeId });
+    await bankTransaction("2026-02-02", { transactionId: madeId });
 
     expect(await holders(rent, ["2026-01-31"])).toEqual(
-      new Map([["2026-01-31", { kind: "rule", transactionId: madeId }]]),
+      new Map([
+        ["2026-01-31", { kind: "recurringRule", transactionId: madeId }],
+      ]),
     );
   });
 
-  it("is held by an imported Transaction of the Rule on its day", async () => {
-    const rent = await createRule({ startsOn: "2026-03-31" });
+  it("is held by an imported Transaction of the Recurring rule on its day", async () => {
+    const rent = await createRecurringRule({ startsOn: "2026-03-31" });
     const { id } = await recordPayment("2026-01-31");
     await db
       .update(transactions)
-      .set({ ruleId: rent.id, source: "import" })
+      .set({ recurringRuleId: rent.id, source: "import" })
       .where(eq(transactions.id, id));
 
     expect(await holders(rent, ["2026-01-31"])).toEqual(
-      new Map([["2026-01-31", { kind: "rule", transactionId: id }]]),
+      new Map([["2026-01-31", { kind: "recurringRule", transactionId: id }]]),
     );
   });
 
-  it("stays held by a skipped Transaction of the Rule", async () => {
-    const rent = await createRule();
+  it("stays held by a skipped Transaction of the Recurring rule", async () => {
+    const rent = await createRecurringRule();
     const madeId = occurrenceId(rent.id, "2026-01-31");
     await push("skipExpected", { id: madeId });
 
     expect(await holders(rent, ["2026-01-31"])).toEqual(
-      new Map([["2026-01-31", { kind: "rule", transactionId: madeId }]]),
+      new Map([
+        ["2026-01-31", { kind: "recurringRule", transactionId: madeId }],
+      ]),
     );
   });
 
   it.each(["2026-01-28", "2026-02-03"])(
-    "is held by a bank-synced Transaction with no Rule dated %s, within three days",
+    "is held by a bank-synced Transaction with no Recurring rule dated %s, within three days",
     async (date) => {
       const paymentId = await bankSyncedPayment(date);
 
-      expect(await holders(rule(), ["2026-01-31"])).toEqual(
+      expect(await holders(recurringRule(), ["2026-01-31"])).toEqual(
         new Map([
           [
             "2026-01-31",
-            { kind: "bank", transactionId: paymentId, ruleId: null },
+            { kind: "bank", transactionId: paymentId, recurringRuleId: null },
           ],
         ]),
       );
@@ -224,44 +232,52 @@ describe("a Rule occurrence", () => {
     async ({ date, amountMinor }) => {
       await bankSyncedPayment(date, amountMinor);
 
-      expect(await holders(rule(), ["2026-01-31"])).toEqual(new Map());
+      expect(await holders(recurringRule(), ["2026-01-31"])).toEqual(new Map());
     },
   );
 
-  it("is free next to a Transaction that no bank row stands for", async () => {
+  it("is free next to a Transaction that no bank transaction stands for", async () => {
     await recordPayment("2026-01-31");
 
-    expect(await holders(rule(), ["2026-01-31"])).toEqual(new Map());
+    expect(await holders(recurringRule(), ["2026-01-31"])).toEqual(new Map());
   });
 
-  it("is free next to a bank-synced Transaction that another Rule has", async () => {
-    const other = await createRule({ startsOn: "2026-03-31" });
+  it("is free next to a bank-synced Transaction that another Recurring rule has", async () => {
+    const other = await createRecurringRule({ startsOn: "2026-03-31" });
     const paymentId = await bankSyncedPayment("2026-01-31");
     await db
       .update(transactions)
-      .set({ ruleId: other.id })
+      .set({ recurringRuleId: other.id })
       .where(eq(transactions.id, paymentId));
 
-    expect(await holders(rule(), ["2026-01-31"])).toEqual(new Map());
+    expect(await holders(recurringRule(), ["2026-01-31"])).toEqual(new Map());
   });
 
   it("gives each of two days its own bank-synced Transaction, the nearest one", async () => {
     const late = await bankSyncedPayment("2026-02-03");
     const early = await bankSyncedPayment("2026-02-02");
 
-    expect(await holders(rule(), ["2026-01-31", "2026-02-05"])).toEqual(
+    expect(
+      await holders(recurringRule(), ["2026-01-31", "2026-02-05"]),
+    ).toEqual(
       new Map([
-        ["2026-01-31", { kind: "bank", transactionId: early, ruleId: null }],
-        ["2026-02-05", { kind: "bank", transactionId: late, ruleId: null }],
+        [
+          "2026-01-31",
+          { kind: "bank", transactionId: early, recurringRuleId: null },
+        ],
+        [
+          "2026-02-05",
+          { kind: "bank", transactionId: late, recurringRuleId: null },
+        ],
       ]),
     );
   });
 });
 
-describe("a bank row", () => {
-  it("confirms the Expected Transaction of a Rule within three days, and says its day", async () => {
-    const rent = await createRule();
-    const row = await bankRow("2026-02-02");
+describe("a bank transaction", () => {
+  it("confirms the Expected Transaction of a Recurring rule within three days, and says its day", async () => {
+    const rent = await createRecurringRule();
+    const row = await bankTransaction("2026-02-02");
 
     expect(await pairs([row])).toEqual(
       new Map([
@@ -279,7 +295,7 @@ describe("a bank row", () => {
 
   it("links a recorded Transaction, with the link's sign multiplier", async () => {
     const { id } = await recordPayment("2026-01-20");
-    const row = await bankRow("2026-01-20", { amountMinor: -RENT });
+    const row = await bankTransaction("2026-01-20", { amountMinor: -RENT });
 
     expect(await pairs([row], { signMultiplier: -1 })).toEqual(
       new Map([[row.id, { action: "link", transactionId: id }]]),
@@ -296,7 +312,7 @@ describe("a bank row", () => {
     const { id, entryId } = await recordPayment("2026-01-20", {
       accountId: inTransitId,
     });
-    const row = await bankRow("2026-01-22");
+    const row = await bankTransaction("2026-01-22");
 
     expect(await pairs([row], { inTransitAccountId: inTransitId })).toEqual(
       new Map([[row.id, { action: "settle", transactionId: id, entryId }]]),
@@ -305,14 +321,14 @@ describe("a bank row", () => {
 
   it("pairs with no Transaction that another row of the link stands for", async () => {
     await bankSyncedPayment("2026-01-20");
-    const row = await bankRow("2026-01-20");
+    const row = await bankTransaction("2026-01-20");
 
     expect(await pairs([row])).toEqual(new Map());
   });
 
-  it("stands for the same Transaction as the Rule occurrence it confirms", async () => {
-    const rent = await createRule();
-    const row = await bankRow("2026-02-02");
+  it("stands for the same Transaction as the Recurring rule occurrence it confirms", async () => {
+    const rent = await createRecurringRule();
+    const row = await bankTransaction("2026-02-02");
     const pair = (await pairs([row])).get(row.id);
 
     const holder = (await holders(rent, ["2026-01-31"])).get("2026-01-31");
@@ -326,7 +342,7 @@ describe("posting automatically", () => {
     { linked: [], expected: true },
     { linked: ["savings"], expected: false },
   ])(
-    "a transfer Rule with linked accounts $linked may post automatically: $expected",
+    "a transfer Recurring rule with linked accounts $linked may post automatically: $expected",
     ({ linked, expected }) => {
       const accountIds = linked.map((name) =>
         name === "current" ? home.currentId : home.savingsId,
@@ -342,12 +358,12 @@ describe("posting automatically", () => {
     },
   );
 
-  it("stops on each Rule that uses an account once it gets a Bank link, and on no other", async () => {
-    const current = await createRule({
+  it("stops on each Recurring rule that uses an account once it gets a Bank link, and on no other", async () => {
+    const current = await createRecurringRule({
       startsOn: "2026-11-01",
       autoPost: true,
     });
-    const transfer = await createRule({
+    const transfer = await createRecurringRule({
       startsOn: "2026-11-01",
       autoPost: true,
       template: rentTemplate([
@@ -359,8 +375,11 @@ describe("posting automatically", () => {
       new Map(
         (
           await db
-            .select({ id: rules.id, autoPost: rules.autoPost })
-            .from(rules)
+            .select({
+              id: recurringRules.id,
+              autoPost: recurringRules.autoPost,
+            })
+            .from(recurringRules)
         ).map((row) => [row.id, row.autoPost]),
       );
     const before = await autoPostOf();

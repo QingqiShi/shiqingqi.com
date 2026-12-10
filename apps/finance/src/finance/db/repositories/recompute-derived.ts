@@ -2,16 +2,11 @@ import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import {
   balanceSeriesToRows,
-  computeBalanceDays,
+  computeDailyBalances,
   type EntryInput,
   type ValuationInput,
-} from "../../domain/balance/compute-balance-days.ts";
-import {
-  accountBalanceDays,
-  entries,
-  transactions,
-  valuations,
-} from "../schema.ts";
+} from "../../domain/balance/compute-daily-balances.ts";
+import { dailyBalances, entries, transactions, valuations } from "../schema.ts";
 import { accountRepository } from "./account-repository.ts";
 import type { WriteScope } from "./types.ts";
 
@@ -58,19 +53,19 @@ async function seedDays(
   if (fromByAccount.size === 0) return seeds;
   const latest = scope.db
     .select({
-      day: accountBalanceDays.day,
-      balanceMinor: accountBalanceDays.balanceMinor,
+      day: dailyBalances.day,
+      balanceMinor: dailyBalances.balanceMinor,
     })
-    .from(accountBalanceDays)
+    .from(dailyBalances)
     .where(
       and(
-        eq(accountBalanceDays.householdId, scope.householdId),
-        sql`${accountBalanceDays.accountId} = changed.account_id`,
-        sql`${accountBalanceDays.day} < changed.from_day`,
-        isNull(accountBalanceDays.deletedAt),
+        eq(dailyBalances.householdId, scope.householdId),
+        sql`${dailyBalances.accountId} = changed.account_id`,
+        sql`${dailyBalances.day} < changed.from_day`,
+        isNull(dailyBalances.deletedAt),
       ),
     )
-    .orderBy(desc(accountBalanceDays.day))
+    .orderBy(desc(dailyBalances.day))
     .limit(1)
     .as("latest");
   const changed = sql.join(
@@ -115,7 +110,7 @@ function sinceSeed(
   );
 }
 
-async function recomputeBalanceDays(
+async function recomputeDailyBalances(
   scope: WriteScope,
   changed: DerivedChanges["accounts"],
 ) {
@@ -172,33 +167,29 @@ async function recomputeBalanceDays(
 
   const storedRows = await scope.db
     .select({
-      accountId: accountBalanceDays.accountId,
-      day: accountBalanceDays.day,
-      balanceMinor: accountBalanceDays.balanceMinor,
-      deletedAt: accountBalanceDays.deletedAt,
+      accountId: dailyBalances.accountId,
+      day: dailyBalances.day,
+      balanceMinor: dailyBalances.balanceMinor,
+      deletedAt: dailyBalances.deletedAt,
     })
-    .from(accountBalanceDays)
+    .from(dailyBalances)
     .where(
       and(
-        eq(accountBalanceDays.householdId, scope.householdId),
+        eq(dailyBalances.householdId, scope.householdId),
         everything
           ? undefined
-          : sinceSeed(
-              accountBalanceDays.accountId,
-              accountBalanceDays.day,
-              seeds,
-            ),
+          : sinceSeed(dailyBalances.accountId, dailyBalances.day, seeds),
       ),
     );
   const storedByAccount = new Map<string, typeof storedRows>();
   for (const row of storedRows) push(storedByAccount, row.accountId, row);
 
-  const upserts: (typeof accountBalanceDays.$inferInsert)[] = [];
+  const upserts: (typeof dailyBalances.$inferInsert)[] = [];
   const stale = new Map<string, string[]>();
   for (const [accountId, seed] of seeds) {
     const accountValuations = valuationsByAccount.get(accountId) ?? [];
     const computed = balanceSeriesToRows(
-      computeBalanceDays(
+      computeDailyBalances(
         seed
           ? [
               { on: seed.day, amountMinor: seed.balanceMinor },
@@ -236,10 +227,10 @@ async function recomputeBalanceDays(
 
   for (const chunk of chunks(upserts)) {
     await scope.db
-      .insert(accountBalanceDays)
+      .insert(dailyBalances)
       .values(chunk)
       .onConflictDoUpdate({
-        target: [accountBalanceDays.accountId, accountBalanceDays.day],
+        target: [dailyBalances.accountId, dailyBalances.day],
         set: {
           balanceMinor: sql`excluded.balance_minor`,
           version: scope.version,
@@ -252,13 +243,13 @@ async function recomputeBalanceDays(
     staleCount += days.length;
     for (const chunk of chunks(days)) {
       await scope.db
-        .update(accountBalanceDays)
+        .update(dailyBalances)
         .set({ deletedAt: sql`now()`, version: scope.version })
         .where(
           and(
-            eq(accountBalanceDays.householdId, scope.householdId),
-            eq(accountBalanceDays.accountId, accountId),
-            inArray(accountBalanceDays.day, chunk),
+            eq(dailyBalances.householdId, scope.householdId),
+            eq(dailyBalances.accountId, accountId),
+            inArray(dailyBalances.day, chunk),
           ),
         );
     }
@@ -267,7 +258,7 @@ async function recomputeBalanceDays(
 }
 
 /**
- * Brings `account_balance_days` in step with the Valuations, Entries and
+ * Brings `daily_balances` in step with the Valuations, Entries and
  * Transactions after a write. A derived row is never
  * removed: a stale one is soft-deleted so the removal reaches the Replica, and
  * only rows whose value changes get `version`. The importer passes `"all"` to
@@ -277,6 +268,6 @@ export async function recomputeDerived(
   scope: WriteScope,
   changes: DerivedChanges,
 ) {
-  const balanceDays = await recomputeBalanceDays(scope, changes.accounts);
-  return { balanceDays };
+  const dailyBalances = await recomputeDailyBalances(scope, changes.accounts);
+  return { dailyBalances };
 }

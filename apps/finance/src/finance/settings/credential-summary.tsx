@@ -19,7 +19,7 @@ interface CredentialSummaryProps {
   onChanged: () => void;
 }
 
-/** Which key the Connection uses, by its last four characters, with the owner's Replace and Remove. */
+/** Which key is stored, by its last four characters, with the owner's Replace and Remove. */
 export function CredentialSummary({
   credential,
   editable,

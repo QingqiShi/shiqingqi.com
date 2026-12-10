@@ -87,7 +87,7 @@ function accountOptions(
 
 /**
  * The Choice questions about one quick-add line. Like the questions about a
- * bank row, each question that depends on the kind says which kind it
+ * bank transaction, each question that depends on the kind says which kind it
  * supposes, so that all of them go in one request.
  */
 export function quickAddQuestions(

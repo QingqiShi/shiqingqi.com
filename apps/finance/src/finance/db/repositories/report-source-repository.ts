@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import {
-  accountBalanceDays,
+  dailyBalances,
   accountGroups,
   accounts,
   categories,
@@ -51,18 +51,18 @@ export const reportSourceRepository = {
       .where(eq(accounts.householdId, scope.householdId));
   },
 
-  async listBalanceDays(scope: RepositoryScope) {
+  async listDailyBalances(scope: RepositoryScope) {
     return scope.db
       .select({
-        accountId: accountBalanceDays.accountId,
-        day: accountBalanceDays.day,
-        balanceMinor: accountBalanceDays.balanceMinor,
+        accountId: dailyBalances.accountId,
+        day: dailyBalances.day,
+        balanceMinor: dailyBalances.balanceMinor,
       })
-      .from(accountBalanceDays)
+      .from(dailyBalances)
       .where(
         and(
-          eq(accountBalanceDays.householdId, scope.householdId),
-          isNull(accountBalanceDays.deletedAt),
+          eq(dailyBalances.householdId, scope.householdId),
+          isNull(dailyBalances.deletedAt),
         ),
       );
   },

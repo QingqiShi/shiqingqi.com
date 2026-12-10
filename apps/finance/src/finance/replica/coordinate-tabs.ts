@@ -10,6 +10,12 @@ type TabMessage =
 type WireMessage = TabMessage | { type: "hello" };
 
 interface Envelope {
+  schemaVersion: number;
+  message: WireMessage;
+}
+
+/** What a tab from before the rename sends: the same, with the old field name. */
+interface LegacyEnvelope {
   rowShape: number;
   message: WireMessage;
 }
@@ -17,12 +23,12 @@ interface Envelope {
 interface TabCoordinatorOptions {
   /** One name per Household. */
   name: string;
-  /** The row shape of the code in this tab. */
-  rowShape: number;
+  /** The schema version of the code in this tab. */
+  schemaVersion: number;
   /** This tab now runs the network loop. */
   onLeader: () => void;
   /** A tab with newer code is open. This tab does not lead now, and never will. */
-  onNewerTab: (rowShape: number) => void;
+  onNewerTab: (schemaVersion: number) => void;
   onMessage: (message: TabMessage) => void;
 }
 
@@ -31,10 +37,10 @@ interface TabCoordinatorOptions {
  * tabs talk through a BroadcastChannel. Without Web Locks every tab leads;
  * the server applies each mutation once, so that is only extra traffic.
  *
- * Every message says the row shape of its tab, and each tab says hello when
+ * Every message says the schema version of its tab, and each tab says hello when
  * it opens, so tabs that run different code find each other. A tab that
  * finds a newer one gives up the lead for good, so the newer one leads. A
- * tab hears only the tabs of its own row shape, except that a newer tab
+ * tab hears only the tabs of its own schema version, except that a newer tab
  * still hears when an older one adds to the Outbox.
  */
 export function coordinateTabs(options: TabCoordinatorOptions) {
@@ -45,24 +51,30 @@ export function coordinateTabs(options: TabCoordinatorOptions) {
   const abort = new AbortController();
   let release: (() => void) | null = null;
   let closed = false;
-  let newestRowShape = options.rowShape;
+  let newestSchemaVersion = options.schemaVersion;
 
   function post(message: WireMessage) {
-    const envelope: Envelope = { rowShape: options.rowShape, message };
+    const envelope: Envelope = {
+      schemaVersion: options.schemaVersion,
+      message,
+    };
     channel?.postMessage(envelope);
   }
 
-  function receive({ rowShape, message }: Envelope) {
-    if (rowShape > newestRowShape) {
-      newestRowShape = rowShape;
+  function receive(envelope: Envelope | LegacyEnvelope) {
+    const { message } = envelope;
+    const schemaVersion =
+      "schemaVersion" in envelope ? envelope.schemaVersion : envelope.rowShape;
+    if (schemaVersion > newestSchemaVersion) {
+      newestSchemaVersion = schemaVersion;
       abort.abort();
       release?.();
       release = null;
-      options.onNewerTab(rowShape);
+      options.onNewerTab(schemaVersion);
       return;
     }
-    if (newestRowShape > options.rowShape) return;
-    if (rowShape < options.rowShape) {
+    if (newestSchemaVersion > options.schemaVersion) return;
+    if (schemaVersion < options.schemaVersion) {
       if (message.type === "hello") post({ type: "hello" });
       else if (message.type === "outbox-changed") options.onMessage(message);
       return;
@@ -71,13 +83,14 @@ export function coordinateTabs(options: TabCoordinatorOptions) {
   }
 
   if (channel) {
-    channel.onmessage = (event: MessageEvent<Envelope>) => {
+    channel.onmessage = (event: MessageEvent<Envelope | LegacyEnvelope>) => {
       receive(event.data);
     };
   }
   post({ type: "hello" });
 
-  const canLead = () => !closed && newestRowShape === options.rowShape;
+  const canLead = () =>
+    !closed && newestSchemaVersion === options.schemaVersion;
   const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
   if (typeof locks?.request === "function") {
     locks

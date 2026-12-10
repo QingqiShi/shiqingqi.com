@@ -7,7 +7,7 @@ export interface LabellingAccount {
   kind: AccountKind;
   currency: string;
   ownerMemberId: string | null;
-  /** The account has a Bank link, so its own bank rows arrive. */
+  /** The account has a Bank link, so its own bank transactions arrive. */
   linked: boolean;
   closed: boolean;
   /** In transit: never a label the model may choose. */
@@ -26,7 +26,7 @@ interface LabellingCategory {
   usualPayees: readonly string[];
 }
 
-/** What the labeller knows about a Household before it reads any bank row. */
+/** What the labeller knows about a Household before it reads any bank transaction. */
 export interface LabellingContext {
   baseCurrency: string;
   /** The Household's AI instructions, as the Members wrote them. */
@@ -43,7 +43,7 @@ export interface LabellingContext {
   }[];
 }
 
-/** A bank row the labeller reads. */
+/** A bank transaction the labeller reads. */
 export interface RowToLabel {
   ref: string;
   date: string;
@@ -134,8 +134,8 @@ export interface NamedLabels {
   accounts: string[];
 }
 
-/** `POST /api/ai/teach`: a Member's correction of the AI's labels on one bank Transaction. */
-export interface TeachRequest {
+/** `POST /api/ai/instruction-change`: a Member's correction of the AI's labels on one bank Transaction. */
+export interface InstructionChangeRequest {
   transactionId: string;
   ai: NamedLabels;
   member: NamedLabels;

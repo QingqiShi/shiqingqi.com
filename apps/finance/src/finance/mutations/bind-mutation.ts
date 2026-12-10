@@ -1,7 +1,7 @@
 import type { ReplicaSnapshot } from "../replica/types.ts";
 import type { MutationName } from "../sync/mutation-schema.ts";
 import { accountMutations } from "./account-mutations.ts";
-import { ruleMutations } from "./rule-mutations.ts";
+import { recurringRuleMutations } from "./recurring-rule-mutations.ts";
 import { taxonomyMutations } from "./taxonomy-mutations.ts";
 import { transactionMutations } from "./transaction-mutations.ts";
 import type {
@@ -15,7 +15,7 @@ const MUTATION_SPECS: MutationSpecs = {
   ...transactionMutations,
   ...accountMutations,
   ...taxonomyMutations,
-  ...ruleMutations,
+  ...recurringRuleMutations,
 };
 
 /** The reads, apply and inverse of the mutation that `call` names, bound to its args. */

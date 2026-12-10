@@ -42,7 +42,7 @@ async function nextIds(scope: RepositoryScope, upToId: number, limit: number) {
 
 /**
  * Checks each queued account day, and the next stored day after it, against
- * the rule of `computeBalanceDays` one day at a time: the stored balance is
+ * the rule of `computeDailyBalances` one day at a time: the stored balance is
  * the Valuation on that day, or else the stored balance before it (0 when
  * none) plus that day's posted Entries; a day with neither has no stored
  * row. Every read is an index lookup, so the cost follows the queue, not the
@@ -66,7 +66,7 @@ async function findDrift(
     select queued.account_id, next.day
     from ${queued} as queued
     cross join lateral (
-      select b.day from account_balance_days b
+      select b.day from daily_balances b
       where b.household_id = ${household} and b.account_id = queued.account_id
         and b.day > queued.day and b.deleted_at is null
       order by b.day
@@ -78,7 +78,7 @@ async function findDrift(
       case
         when valuation.amount_minor is not null then valuation.amount_minor
         when posted.count > 0 then coalesce((
-          select b.balance_minor from account_balance_days b
+          select b.balance_minor from daily_balances b
           where b.household_id = ${household} and b.account_id = c.account_id
             and b.day < c.day and b.deleted_at is null
           order by b.day desc
@@ -86,7 +86,7 @@ async function findDrift(
         ), 0) + posted.total
       end as expected
     from ${candidates} as c
-    left join account_balance_days stored
+    left join daily_balances stored
       on stored.household_id = ${household}
       and stored.account_id = c.account_id and stored.day = c.day
       and stored.deleted_at is null

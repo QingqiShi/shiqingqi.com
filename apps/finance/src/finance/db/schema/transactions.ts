@@ -25,28 +25,31 @@ import {
 } from "./households.ts";
 import { minor } from "./minor.ts";
 
-// rules
+// recurring rules
 
-export const ruleUnit = pgEnum("rule_unit", ["week", "month", "year"]);
-
-export const ruleNonBusinessDay = pgEnum("rule_non_business_day", [
-  "stay",
-  "next",
-  "previous",
+export const recurringRuleUnit = pgEnum("recurring_rule_unit", [
+  "week",
+  "month",
+  "year",
 ]);
 
-export const rules = pgTable(
-  "rules",
+export const recurringRuleNonBusinessDay = pgEnum(
+  "recurring_rule_non_business_day",
+  ["stay", "next", "previous"],
+);
+
+export const recurringRules = pgTable(
+  "recurring_rules",
   {
     id: uuid("id").primaryKey(),
     householdId: householdId(),
     name: text("name").notNull(),
-    unit: ruleUnit("unit").notNull(),
+    unit: recurringRuleUnit("unit").notNull(),
     interval: smallint("interval").notNull().default(1),
     dayOfMonth: smallint("day_of_month"),
     weekday: smallint("weekday"),
     monthOfYear: smallint("month_of_year"),
-    nonBusinessDay: ruleNonBusinessDay("non_business_day")
+    nonBusinessDay: recurringRuleNonBusinessDay("non_business_day")
       .notNull()
       .default("stay"),
     startsOn: date("starts_on", { mode: "string" }).notNull(),
@@ -60,7 +63,7 @@ export const rules = pgTable(
     updatedAt: updatedAt(),
     deletedAt: deletedAt(),
   },
-  (t) => [householdKey("rules", t)],
+  (t) => [householdKey("recurring_rules", t)],
 );
 
 // transactions
@@ -89,10 +92,12 @@ export const transactions = pgTable(
     categoryId: uuid("category_id"),
     payeeId: uuid("payee_id"),
     memberId: uuid("member_id"),
-    ruleId: uuid("rule_id"),
+    recurringRuleId: uuid("recurring_rule_id"),
     refundOfId: uuid("refund_of_id"),
     note: text("note").notNull().default(""),
-    source: text("source", { enum: ["manual", "rule", "bank", "import"] })
+    source: text("source", {
+      enum: ["manual", "recurring_rule", "bank", "import"],
+    })
       .notNull()
       .default("manual"),
     needsReview: boolean("needs_review").notNull().default(false),
@@ -109,7 +114,7 @@ export const transactions = pgTable(
   (t) => [
     check(
       "transactions_source_check",
-      sql`${t.source} in ('manual', 'rule', 'bank', 'import')`,
+      sql`${t.source} in ('manual', 'recurring_rule', 'bank', 'import')`,
     ),
     check(
       "transactions_labelled_by_check",
@@ -132,7 +137,12 @@ export const transactions = pgTable(
     householdReference("transactions_category_fk", t, t.categoryId, categories),
     householdReference("transactions_payee_fk", t, t.payeeId, payees),
     householdReference("transactions_member_fk", t, t.memberId, members),
-    householdReference("transactions_rule_fk", t, t.ruleId, rules),
+    householdReference(
+      "transactions_recurring_rule_fk",
+      t,
+      t.recurringRuleId,
+      recurringRules,
+    ),
     householdReference("transactions_refund_of_fk", t, t.refundOfId, t),
   ],
 );

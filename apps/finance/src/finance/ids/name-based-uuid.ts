@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { uuidToBytes } from "@tuja/server-auth/uuid-to-bytes";
 
-/** The namespace for every id Finance derives from a name, such as a Rule occurrence. */
+/** The namespace for every id Finance derives from a name, such as a Recurring rule occurrence. */
 const FINANCE_ID_NAMESPACE = "6f1e8f0a-3c2b-5d4e-9a7b-1c2d3e4f5a6b";
 
 /** An RFC 9562 version 8 UUID built like version 5, but with SHA-256: the same name in the same namespace always gives the same id. */

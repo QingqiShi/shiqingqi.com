@@ -203,7 +203,7 @@ export function PayeesSettings() {
             <Select
               label={t({ en: "Merge into", zh: "合并到" })}
               description={t({
-                en: "Moves every transaction and rule of this payee to the one you pick, then removes this one.",
+                en: "Moves every transaction and recurring rule of this payee to the one you pick, then removes this one.",
                 zh: "把此商家的所有交易和周期规则移到所选商家，然后删除此商家。",
               })}
               value={draft.mergeIntoId}

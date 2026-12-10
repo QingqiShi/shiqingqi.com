@@ -162,6 +162,13 @@
       "when": 1794914257606,
       "tag": "0022_drop_recovery_leftovers",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796891495466,
+      "tag": "0023_glossary_names",
+      "breakpoints": true
     }
   ]
 }

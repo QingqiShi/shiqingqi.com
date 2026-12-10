@@ -1,4 +1,4 @@
-import type { NamedLabels, TeachRequest } from "../ai/types.ts";
+import type { NamedLabels, InstructionChangeRequest } from "../ai/types.ts";
 import { categoryAncestry } from "../domain/category-ancestry.ts";
 import type { ReplicaSnapshot } from "../replica/types.ts";
 import {
@@ -100,7 +100,7 @@ function nameLabels(
 }
 
 /**
- * What "Teach the AI" sends after a save: the AI's labels from before the
+ * What "Update AI instructions" sends after a save: the AI's labels from before the
  * save and the Member's from after it, by name. Null unless the AI labelled
  * the Transaction and the save changed its labels.
  */
@@ -109,7 +109,7 @@ export function aiCorrection(
   after: LabelledTransaction | null,
   lookups: TransactionLookups,
   names: SystemCategoryNames,
-): TeachRequest | null {
+): InstructionChangeRequest | null {
   if (!before || !after || before.labelledBy !== "ai") return null;
   if (sameLabels(before.labels, after.labels)) return null;
   return {

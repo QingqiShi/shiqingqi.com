@@ -51,8 +51,8 @@ import {
 } from "./transaction-filters.ts";
 import type { TransactionRowActions } from "./transaction-list-row.tsx";
 import { TransactionList } from "./transaction-list.tsx";
+import { useInstructionChange } from "./use-instruction-change.tsx";
 import { useListShortcuts } from "./use-list-shortcuts.ts";
-import { useTeachAi } from "./use-teach-ai.tsx";
 import { useTransactionLookups } from "./use-transaction-lookups.ts";
 import { useTransactionsUrl } from "./use-transactions-url.ts";
 
@@ -69,7 +69,7 @@ export function TransactionsScreen() {
   const store = useReplicaStore();
   const showUndoToast = useUndoToast();
   const isWide = useIsWideLayout();
-  const teach = useTeachAi();
+  const instructionChange = useInstructionChange();
   const replace = useColumnReplace();
   const task = useTransactionTask({ screen: "transactions" });
 
@@ -147,14 +147,14 @@ export function TransactionsScreen() {
     mutations: readonly LocalMutationInput[],
     message: string,
     undo: readonly LocalMutationInput[],
-    offerTeach?: () => ToastAction | undefined,
+    offerInstructionChange?: () => ToastAction | undefined,
   ) => {
     try {
       applyAll(store, mutations);
     } catch {
       return;
     }
-    showUndoToast(message, undo, offerTeach?.());
+    showUndoToast(message, undo, offerInstructionChange?.());
   };
 
   const reviewPatch = (row: TransactionRow, categoryId?: string) => ({
@@ -207,9 +207,9 @@ export function TransactionsScreen() {
       applyWithUndo([mutation], toastReviewed, [undo]);
     },
     onRecategorise: (row, categoryId) => {
-      const offerTeach = teach.watch(row.id);
+      const offerInstructionChange = instructionChange.watch(row.id);
       const { mutation, undo } = reviewPatch(row, categoryId);
-      applyWithUndo([mutation], toastReviewed, [undo], offerTeach);
+      applyWithUndo([mutation], toastReviewed, [undo], offerInstructionChange);
     },
   };
 
@@ -439,7 +439,7 @@ export function TransactionsScreen() {
         }
       />
       {task.sheet}
-      {teach.sheet}
+      {instructionChange.sheet}
     </>
   );
 }

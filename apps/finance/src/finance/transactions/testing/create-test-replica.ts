@@ -137,7 +137,7 @@ export function testExpense(
       categoryId: fields.categoryId ?? ids.groceries,
       payeeId: fields.payeeId ?? null,
       memberId: fields.memberId ?? null,
-      ruleId: null,
+      recurringRuleId: null,
       refundOfId: null,
       note: "",
       source: "manual",

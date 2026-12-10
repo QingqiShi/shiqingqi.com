@@ -77,7 +77,7 @@ export function addSyntheticWaitingRows(
   }: SyntheticContext,
   { add }: SyntheticLedger,
 ) {
-  // bank rows that wait for a human, and rows that are still expected
+  // bank transactions that wait for a human, and rows that are still expected
   const reviewFrom = (() => {
     const earliest = addDays(today, -(REVIEW_WINDOW_DAYS - 1));
     const monthFirst = startOfMonth(today);

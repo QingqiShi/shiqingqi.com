@@ -42,6 +42,6 @@ export const liveRowSelectors = {
   categories: liveRowsOf("categories"),
   payees: liveRowsOf("payees"),
   tags: liveRowsOf("tags"),
-  rules: liveRowsOf("rules"),
+  recurringRules: liveRowsOf("recurringRules"),
   bankLinks: liveRowsOf("bankLinks"),
 };

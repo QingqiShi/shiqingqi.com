@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detectRecurring } from "./detect-recurring.ts";
-import { ruleFromTransaction } from "./rule-from-transaction.ts";
+import { recurringRuleFromTransaction } from "./recurring-rule-from-transaction.ts";
 import { testExpense } from "./testing/create-test-replica.ts";
 
 const shownAmounts = new Map<
@@ -118,15 +118,15 @@ describe("detectRecurring", () => {
   });
 });
 
-describe("ruleFromTransaction", () => {
-  it("starts the Rule at the first occurrence after today", () => {
+describe("recurringRuleFromTransaction", () => {
+  it("starts the Recurring rule at the first occurrence after today", () => {
     const { transaction, entry } = testExpense("t", "e", {
       date: "2026-09-28",
       amountMinor: -1_099,
       accountId: "a",
     });
-    const args = ruleFromTransaction({
-      ruleId: "00000000-0000-4000-8000-000000000001",
+    const args = recurringRuleFromTransaction({
+      recurringRuleId: "00000000-0000-4000-8000-000000000001",
       name: "Netflix",
       transaction,
       entries: [entry],

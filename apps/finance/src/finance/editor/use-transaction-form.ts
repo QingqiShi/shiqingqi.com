@@ -274,7 +274,9 @@ export function useTransactionForm({
         return;
       }
     }
-    const offerTeach = existing ? host.watchCorrection(existing.id) : undefined;
+    const offerInstructionChange = existing
+      ? host.watchCorrection(existing.id)
+      : undefined;
     try {
       applyAll(store, result.mutations);
     } catch {
@@ -284,7 +286,7 @@ export function useTransactionForm({
     undoable(
       isNew ? toastAdded : isExpected ? toastConfirmed : toastSaved,
       result.undo,
-      offerTeach?.(),
+      offerInstructionChange?.(),
     );
     newIdRef.current = null;
     if (andNew && isNew) {

@@ -47,10 +47,10 @@ describe("a Replica that lacks the rows to decide", () => {
 });
 
 describe("every mutation", () => {
-  async function newRuleWithExpected() {
+  async function newRecurringRuleWithExpected() {
     const id = randomUUID();
     await push(
-      mutation("upsertRule", {
+      mutation("upsertRecurringRule", {
         id,
         name: "Weekly shop",
         unit: "week",
@@ -180,7 +180,7 @@ describe("every mutation", () => {
       ),
     mergePayee: async () => {
       await recordExpense();
-      await newRuleWithExpected();
+      await newRecurringRuleWithExpected();
       return mutation("mergePayee", {
         fromId: home.grocerId,
         intoId: home.employerId,
@@ -194,9 +194,9 @@ describe("every mutation", () => {
       Promise.resolve(
         mutation("upsertMember", { id: home.memberId, name: "Sam" }),
       ),
-    upsertRule: async () =>
-      mutation("upsertRule", {
-        id: await newRuleWithExpected(),
+    upsertRecurringRule: async () =>
+      mutation("upsertRecurringRule", {
+        id: await newRecurringRuleWithExpected(),
         autoPost: true,
         deleted: true,
       }),

@@ -12,11 +12,11 @@ export function emptyReplicaTables(): ReplicaTables {
     categories: EMPTY,
     payees: EMPTY,
     tags: EMPTY,
-    rules: EMPTY,
+    recurringRules: EMPTY,
     transactions: EMPTY,
     entries: EMPTY,
     transactionTags: EMPTY,
-    accountBalanceDays: EMPTY,
+    dailyBalances: EMPTY,
     bankLinks: EMPTY,
   };
 }

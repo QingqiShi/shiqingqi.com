@@ -9,7 +9,7 @@ import {
   type Mutation,
   type MutationInput,
 } from "../sync/mutation-schema.ts";
-import { REPLICA_ROW_SHAPE } from "../sync/replica-row-shape.ts";
+import { REPLICA_SCHEMA_VERSION } from "../sync/replica-schema-version.ts";
 import {
   SYNC_TABLE_NAMES,
   type HouseholdRow,
@@ -54,9 +54,9 @@ interface ReplicaStoreOptions {
   createId?: () => string;
 }
 
-/** Meta whose rows have an old shape must bootstrap again. */
-function withCurrentRowShape(meta: ReplicaMeta): ReplicaMeta {
-  return meta.rowShape === REPLICA_ROW_SHAPE
+/** Meta whose rows have an old schema version must bootstrap again. */
+function withCurrentSchemaVersion(meta: ReplicaMeta): ReplicaMeta {
+  return meta.schemaVersion === REPLICA_SCHEMA_VERSION
     ? meta
     : { ...meta, clock: 0, bootstrapped: false };
 }
@@ -77,7 +77,7 @@ export function createReplicaStore(options: ReplicaStoreOptions) {
     clientId: createId(),
     clock: 0,
     bootstrapped: false,
-    rowShape: REPLICA_ROW_SHAPE,
+    schemaVersion: REPLICA_SCHEMA_VERSION,
     household: null,
     lastSyncedAt: null,
     exchangeRateCursor: null,
@@ -143,7 +143,7 @@ export function createReplicaStore(options: ReplicaStoreOptions) {
     async load() {
       const persisted = await persistence.load();
       if (persisted.meta) {
-        meta = withCurrentRowShape(persisted.meta);
+        meta = withCurrentSchemaVersion(persisted.meta);
         writer.setCursorOnDisk(meta.exchangeRateCursor ?? null);
       } else {
         void persist({ meta });
@@ -162,7 +162,7 @@ export function createReplicaStore(options: ReplicaStoreOptions) {
         return;
       }
       if (persisted.meta) {
-        meta = withCurrentRowShape(persisted.meta);
+        meta = withCurrentSchemaVersion(persisted.meta);
         writer.setCursorOnDisk(meta.exchangeRateCursor ?? null);
       }
       adopt(persisted);
@@ -332,7 +332,7 @@ export function createReplicaStore(options: ReplicaStoreOptions) {
         ...meta,
         clock,
         bootstrapped: true,
-        rowShape: REPLICA_ROW_SHAPE,
+        schemaVersion: REPLICA_SCHEMA_VERSION,
         lastSyncedAt: now().toISOString(),
       };
       void persist({ meta, outboxDelete: outbox.confirm(confirmed) });

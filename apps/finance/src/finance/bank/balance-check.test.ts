@@ -72,7 +72,7 @@ async function addExpense(
   return { transactionId, entryId };
 }
 
-async function addBankRow(
+async function addBankTransaction(
   date: string,
   fields: {
     state?: "new" | "matched" | "missing" | "ignored";
@@ -118,9 +118,9 @@ function refresh(balance?: ProviderBalance) {
   );
 }
 
-async function unbackedEntryIds() {
+async function unmatchedEntryIds() {
   const entries = await withHousehold(db, home.householdId, (scope) =>
-    balanceCheck.unbackedEntries(scope, linkId),
+    balanceCheck.unmatchedEntries(scope, linkId),
   );
   return entries.map((entry) => entry.id);
 }
@@ -152,13 +152,13 @@ describe("balanceCheck.refresh", () => {
   });
 });
 
-describe("balanceCheck.unbackedEntries", () => {
+describe("balanceCheck.unmatchedEntries", () => {
   beforeEach(async () => {
     await setLink({ bankBalanceMinor: 0, bankBalanceOn: "2026-10-08" });
   });
 
   it("lists only the posted Entries after the latest Valuation, up to the bank balance's day", async () => {
-    await addBankRow("2026-09-01", { state: "ignored" });
+    await addBankTransaction("2026-09-01", { state: "ignored" });
     await addExpense("2026-10-01");
     await push([
       mutation("putValuation", {
@@ -175,66 +175,66 @@ describe("balanceCheck.unbackedEntries", () => {
     await push([mutation("deleteTransaction", { id: deleted.transactionId })]);
     await addExpense("2026-10-09");
 
-    expect(await unbackedEntryIds()).toEqual([listed.entryId]);
+    expect(await unmatchedEntryIds()).toEqual([listed.entryId]);
   });
 
-  it("leaves out each Entry whose Transaction a matched bank row backs", async () => {
+  it("leaves out each Entry whose Transaction a matched bank transaction backs", async () => {
     const backed = await addExpense("2026-10-01");
     const other = await addExpense("2026-10-02");
-    await addBankRow("2026-10-01", {
+    await addBankTransaction("2026-10-01", {
       state: "matched",
       transactionId: backed.transactionId,
     });
 
-    expect(await unbackedEntryIds()).toEqual([other.entryId]);
+    expect(await unmatchedEntryIds()).toEqual([other.entryId]);
   });
 
-  it("lists a duplicate: a second Transaction for the bank row that backs the first", async () => {
+  it("lists a duplicate: a second Transaction for the bank transaction that backs the first", async () => {
     const backed = await addExpense("2026-10-03");
     const copy = await addExpense("2026-10-03");
-    await addBankRow("2026-10-03", {
+    await addBankTransaction("2026-10-03", {
       state: "matched",
       transactionId: backed.transactionId,
     });
 
-    expect(await unbackedEntryIds()).toEqual([copy.entryId]);
+    expect(await unmatchedEntryIds()).toEqual([copy.entryId]);
   });
 
-  it("lists an Entry whose bank row the bank stopped returning", async () => {
+  it("lists an Entry whose bank transaction the bank stopped returning", async () => {
     const gone = await addExpense("2026-10-03");
-    await addBankRow("2026-10-03", {
+    await addBankTransaction("2026-10-03", {
       state: "missing",
       transactionId: gone.transactionId,
     });
 
-    expect(await unbackedEntryIds()).toEqual([gone.entryId]);
+    expect(await unmatchedEntryIds()).toEqual([gone.entryId]);
   });
 
   it("leaves out each Entry whose Transaction a Member kept", async () => {
     const kept = await addExpense("2026-10-02");
     const other = await addExpense("2026-10-03");
-    await addBankRow("2026-10-01", { state: "ignored" });
+    await addBankTransaction("2026-10-01", { state: "ignored" });
     await db.insert(bankKeptTransactions).values({
       householdId: home.householdId,
       linkId,
       transactionId: kept.transactionId,
     });
 
-    expect(await unbackedEntryIds()).toEqual([other.entryId]);
+    expect(await unmatchedEntryIds()).toEqual([other.entryId]);
   });
 
-  it("leaves out Entries older than the link's first bank row", async () => {
+  it("leaves out Entries older than the link's first bank transaction", async () => {
     await addExpense("2026-09-30");
     const inHistory = await addExpense("2026-10-01");
-    await addBankRow("2026-10-01", { state: "ignored" });
+    await addBankTransaction("2026-10-01", { state: "ignored" });
 
-    expect(await unbackedEntryIds()).toEqual([inHistory.entryId]);
+    expect(await unmatchedEntryIds()).toEqual([inHistory.entryId]);
   });
 
-  it("lists none when the link has no bank rows", async () => {
+  it("lists none when the link has no bank transactions", async () => {
     await addExpense("2026-10-01");
 
-    expect(await unbackedEntryIds()).toEqual([]);
+    expect(await unmatchedEntryIds()).toEqual([]);
   });
 });
 
@@ -243,9 +243,9 @@ describe("balanceCheck.keep", () => {
     await setLink({ bankBalanceMinor: 0, bankBalanceOn: "2026-10-08" });
   });
 
-  it("refuses a Transaction that is not unbacked, keeps an unbacked one with a new link version, and lists it again on unkeep", async () => {
+  it("refuses a Transaction that is not unmatched, keeps an unmatched one with a new link version, and lists it again on unkeep", async () => {
     const backed = await addExpense("2026-10-02");
-    await addBankRow("2026-10-02", {
+    await addBankTransaction("2026-10-02", {
       state: "matched",
       transactionId: backed.transactionId,
     });
@@ -259,13 +259,13 @@ describe("balanceCheck.keep", () => {
     }
     await keep(real.transactionId);
 
-    expect(await unbackedEntryIds()).toEqual([]);
+    expect(await unmatchedEntryIds()).toEqual([]);
     expect((await link()).version).toBeGreaterThan(before.version);
 
     await runServerWrite(db, home.householdId, NOW, (context) =>
       balanceCheck.unkeep(context, linkId, real.transactionId),
     );
 
-    expect(await unbackedEntryIds()).toEqual([real.entryId]);
+    expect(await unmatchedEntryIds()).toEqual([real.entryId]);
   });
 });

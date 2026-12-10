@@ -19,8 +19,8 @@ import { transactions } from "./transactions.ts";
 
 // bank
 
-export const connections = pgTable(
-  "connections",
+export const providerKeys = pgTable(
+  "provider_keys",
   {
     id: uuid("id").primaryKey(),
     householdId: householdId(),
@@ -36,7 +36,7 @@ export const connections = pgTable(
     updatedAt: updatedAt(),
     deletedAt: deletedAt(),
   },
-  (t) => [householdKey("connections", t)],
+  (t) => [householdKey("provider_keys", t)],
 );
 
 export const bankLinks = pgTable(
@@ -44,7 +44,7 @@ export const bankLinks = pgTable(
   {
     id: uuid("id").primaryKey(),
     householdId: householdId(),
-    connectionId: uuid("connection_id").notNull(),
+    providerKeyId: uuid("provider_key_id").notNull(),
     accountId: uuid("account_id").notNull().unique(),
     providerAccountId: text("provider_account_id").notNull(),
     providerName: text("provider_name").notNull().default(""),
@@ -57,7 +57,9 @@ export const bankLinks = pgTable(
     status: text("status").notNull().default("active"),
     bankBalanceMinor: minor("bank_balance_minor"),
     bankBalanceOn: date("bank_balance_on", { mode: "string" }),
-    bankRowsWaiting: boolean("bank_rows_waiting").notNull().default(false),
+    bankTransactionsWaiting: boolean("bank_transactions_waiting")
+      .notNull()
+      .default(false),
     version: version(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -65,15 +67,15 @@ export const bankLinks = pgTable(
   },
   (t) => [
     unique("bank_links_provider_account_key").on(
-      t.connectionId,
+      t.providerKeyId,
       t.providerAccountId,
     ),
     householdKey("bank_links", t),
     householdReference(
-      "bank_links_connection_fk",
+      "bank_links_provider_key_fk",
       t,
-      t.connectionId,
-      connections,
+      t.providerKeyId,
+      providerKeys,
     ),
     householdReference("bank_links_account_fk", t, t.accountId, accounts),
   ],
@@ -137,7 +139,7 @@ export const bankBalances = pgTable(
   ],
 );
 
-/** The Transactions a Member keeps on a Bank link although no bank row backs them. Server-only, never synced. */
+/** The Transactions a Member keeps on a Bank link although no bank transaction backs them. Server-only, never synced. */
 export const bankKeptTransactions = pgTable(
   "bank_kept_transactions",
   {

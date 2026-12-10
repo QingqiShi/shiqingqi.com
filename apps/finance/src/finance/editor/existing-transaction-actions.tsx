@@ -15,12 +15,12 @@ import type { TransactionForm } from "./use-transaction-form.ts";
 
 interface ExistingTransactionActionsProps {
   form: TransactionForm;
-  makeRule: () => void;
+  makeRecurringRule: () => void;
 }
 
 export function ExistingTransactionActions({
   form,
-  makeRule,
+  makeRecurringRule,
 }: ExistingTransactionActionsProps) {
   const {
     data,
@@ -51,14 +51,14 @@ export function ExistingTransactionActions({
               {t({ en: "Refund", zh: "退款" })}
             </Button>
           ) : null}
-          {existing.ruleId === null ? (
+          {existing.recurringRuleId === null ? (
             <Button
               size="sm"
               look="outline"
               icon={<RepeatIcon weight="bold" />}
-              onClick={makeRule}
+              onClick={makeRecurringRule}
             >
-              {t({ en: "Make this a rule", zh: "设为周期规则" })}
+              {t({ en: "Make this a recurring rule", zh: "设为周期规则" })}
             </Button>
           ) : null}
           {canPayInInstalments(existing, existingEntries) &&

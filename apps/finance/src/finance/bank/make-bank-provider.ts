@@ -8,19 +8,19 @@ import { buildFakeBankFixture } from "./build-fake-bank-fixture.ts";
 import { credentialCipher } from "./credential-cipher.ts";
 import { createFakeBankClient } from "./lunchflow/create-fake-bank-client.ts";
 import type { BankClient } from "./lunchflow/types.ts";
-import type { BankConnection } from "./types.ts";
+import type { ProviderAccess } from "./types.ts";
 
 interface BankProviderSource {
   /** Dev and e2e: a bank made up from the Household's own data. */
   fake: () => boolean;
-  /** The key that seals each Connection's credential, or null when it is not set. */
+  /** The key that seals each provider key's credential, or null when it is not set. */
   credentialKey: () => Uint8Array | null;
   createClient: (apiKey: string) => BankClient;
 }
 
 /**
  * Each Household reaches Lunch Flow with the API key its owner stored on its
- * Connection. A Household without one, or with one that no longer opens, is
+ * provider key. A Household without one, or with one that no longer opens, is
  * not connected. In fake mode any stored key gives the fake bank, and every
  * key is taken without a check.
  */
@@ -32,7 +32,7 @@ export function makeBankProvider(source: BankProviderSource) {
       db: FinanceDb,
       householdId: string,
       now: Date,
-    ): Promise<BankConnection> => {
+    ): Promise<ProviderAccess> => {
       const found = await withHousehold(db, householdId, async (scope) => {
         const credential = await bankLinkRepository.findCredential(scope);
         if (!credential || !source.fake()) return { credential };

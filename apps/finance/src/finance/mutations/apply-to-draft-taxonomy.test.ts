@@ -272,14 +272,14 @@ describe("upsertCategory", () => {
 });
 
 describe("upsertPayee and mergePayee", () => {
-  it("move the Transactions and Rule templates of a merged Payee, and refuse to change it after", async () => {
+  it("move the Transactions and Recurring rule templates of a merged Payee, and refuse to change it after", async () => {
     const shopId = randomUUID();
-    const ruleId = randomUUID();
+    const recurringRuleId = randomUUID();
     await push(mutation("upsertPayee", { id: shopId, name: "Corner Shop" }));
     await recordExpense({ payeeId: shopId });
     await push(
-      mutation("upsertRule", {
-        id: ruleId,
+      mutation("upsertRecurringRule", {
+        id: recurringRuleId,
         name: "Milk",
         unit: "month",
         startsOn: "2026-12-01",
@@ -302,7 +302,7 @@ describe("upsertPayee and mergePayee", () => {
         searchText: "grocer groceries",
       }),
     ]);
-    expect(rows.rules).toMatchObject([
+    expect(rows.recurringRules).toMatchObject([
       { template: { payeeId: home.grocerId } },
     ]);
     await expectRefused(

@@ -29,8 +29,11 @@ import type {
   RequiredField,
 } from "./marked-fields.ts";
 import { PayeeFields, usePayeeSuggestion } from "./payee-fields.tsx";
+import {
+  RecurringRuleOffer,
+  useRecurringRuleOffer,
+} from "./recurring-rule-offer.tsx";
 import { ReviewNotice } from "./review-notice.tsx";
-import { RuleOffer, useRuleOffer } from "./rule-offer.tsx";
 import { TransferFields } from "./transfer-fields.tsx";
 import { useEditorData, type EditorData } from "./use-editor-data.ts";
 import { useTransactionForm } from "./use-transaction-form.ts";
@@ -69,7 +72,7 @@ export interface EditorHost {
   refund: (transactionId: string) => void;
   /**
    * Reads a Transaction's labels before a save. The function it returns
-   * gives the "Teach the AI" action for the toast after the save, when the
+   * gives the "Update AI instructions" action for the toast after the save, when the
    * save corrected the AI's labels.
    */
   watchCorrection: (transactionId: string) => () => ToastAction | undefined;
@@ -202,7 +205,8 @@ function EditorForm({
     handleKeyDown,
   } = form;
   const suggestion = usePayeeSuggestion(form);
-  const { offeredCadence, makeRule, decline } = useRuleOffer(form);
+  const { offeredCadence, makeRecurringRule, decline } =
+    useRecurringRuleOffer(form);
 
   return (
     <form
@@ -235,9 +239,9 @@ function EditorForm({
       <DetailFields form={form} />
 
       {offeredCadence === null ? null : (
-        <RuleOffer
+        <RecurringRuleOffer
           cadence={offeredCadence}
-          onMake={makeRule}
+          onMake={makeRecurringRule}
           onDecline={decline}
         />
       )}
@@ -274,7 +278,10 @@ function EditorForm({
         </Callout>
       ) : null}
 
-      <ExistingTransactionActions form={form} makeRule={makeRule} />
+      <ExistingTransactionActions
+        form={form}
+        makeRecurringRule={makeRecurringRule}
+      />
 
       <Text look="caption" tone="muted" css={styles.hint}>
         {t({

@@ -143,11 +143,11 @@ export function checkTransactionRows(
     );
   }
   if (
-    transaction.ruleId &&
-    changed("ruleId") &&
-    !draft.get("rules", transaction.ruleId)
+    transaction.recurringRuleId &&
+    changed("recurringRuleId") &&
+    !draft.get("recurringRules", transaction.recurringRuleId)
   ) {
-    invalid("Unknown rule");
+    invalid("Unknown recurring rule");
   }
 }
 
@@ -261,7 +261,7 @@ function createTransaction(scope: MutationScope, input: TransactionInput) {
     categoryId: input.categoryId,
     payeeId: input.payeeId,
     memberId: input.memberId,
-    ruleId: input.ruleId,
+    recurringRuleId: input.recurringRuleId,
     refundOfId: input.refundOfId,
     note: input.note,
     source,
@@ -397,7 +397,7 @@ export function namedRowReads(shape: {
   payeeId?: string | null;
   memberId?: string | null;
   refundOfId?: string | null;
-  ruleId?: string | null;
+  recurringRuleId?: string | null;
   entries: readonly { id?: string; accountId: string }[];
   tagIds: readonly string[];
 }) {
@@ -415,7 +415,7 @@ export function namedRowReads(shape: {
     read.get("payees", [shape.payeeId]),
     read.get("members", [shape.memberId]),
     read.get("transactions", [shape.refundOfId]),
-    read.get("rules", [shape.ruleId]),
+    read.get("recurringRules", [shape.recurringRuleId]),
   ];
 }
 
@@ -508,7 +508,7 @@ function unconfirm(
         categoryId: row.categoryId,
         payeeId: row.payeeId,
         memberId: row.memberId,
-        ruleId: row.ruleId,
+        recurringRuleId: row.recurringRuleId,
         refundOfId: row.refundOfId,
         note: row.note,
         needsReview: row.needsReview,

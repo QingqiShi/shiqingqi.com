@@ -51,7 +51,7 @@ function seedRows(): Partial<SyncRows> {
     transactions: [first.transaction, second.transaction],
     entries: [first.entry, second.entry],
     transactionTags: [],
-    accountBalanceDays: (
+    dailyBalances: (
       [
         ["2026-10-01", 100_000],
         ["2026-10-03", 98_000],

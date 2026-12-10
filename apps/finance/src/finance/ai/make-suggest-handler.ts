@@ -13,10 +13,10 @@ import {
 import { readFinanceBody } from "../http/read-finance-body.ts";
 import { wireFields } from "../sync/wire-fields.ts";
 import {
-  labelBankRows,
+  labelBankTransactions,
   type LabellingModel,
   type RowLabel,
-} from "./label-bank-rows.ts";
+} from "./label-bank-transactions.ts";
 import type { SuggestResponse } from "./types.ts";
 
 export interface SuggestHandlerDependencies extends FinanceRequestGuardDependencies {
@@ -37,7 +37,7 @@ const REF = "1";
 
 /**
  * `POST /api/ai/suggest`: the editor's Suggest button. It runs the
- * labeller that labels bank rows on one row: the Transaction's bank text
+ * labeller that labels bank transactions on one row: the Transaction's bank text
  * when it came from the bank, else the text the Member typed.
  */
 export function makeSuggestHandler(dependencies: SuggestHandlerDependencies) {
@@ -55,12 +55,12 @@ export function makeSuggestHandler(dependencies: SuggestHandlerDependencies) {
     }
 
     const db = dependencies.getDb();
-    const { context, bankRow } = await withHousehold(
+    const { context, bankTransaction } = await withHousehold(
       db,
       session.householdId,
       async (scope) => ({
         context: await labellingContextRepository.load(scope),
-        bankRow: input.transactionId
+        bankTransaction: input.transactionId
           ? (
               await bankTransactionRepository.findByTransactionId(
                 scope,
@@ -79,7 +79,7 @@ export function makeSuggestHandler(dependencies: SuggestHandlerDependencies) {
 
     let label: RowLabel;
     try {
-      const results = await labelBankRows(
+      const results = await labelBankTransactions(
         model,
         context,
         [
@@ -88,8 +88,8 @@ export function makeSuggestHandler(dependencies: SuggestHandlerDependencies) {
             date: input.date,
             amountMinor: input.amountMinor,
             accountId: input.accountId,
-            merchant: bankRow ? bankRow.merchant : input.text,
-            description: bankRow ? bankRow.description : "",
+            merchant: bankTransaction ? bankTransaction.merchant : input.text,
+            description: bankTransaction ? bankTransaction.description : "",
           },
         ],
         (search) =>

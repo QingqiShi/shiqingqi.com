@@ -14,7 +14,7 @@ import {
 } from "../http/guard-finance-request.ts";
 import { readFinanceBody } from "../http/read-finance-body.ts";
 import { findPastTransactions } from "./find-past-transactions.ts";
-import type { LabellingModel } from "./label-bank-rows.ts";
+import type { LabellingModel } from "./label-bank-transactions.ts";
 import {
   UnreadableAnswer,
   readQuickAdd,

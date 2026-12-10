@@ -14,6 +14,7 @@ import type {
   ReplicaTables,
   ReplicaWrite,
 } from "./types.ts";
+import { upgradeStoredOutboxEntry } from "./upgrade-stored-outbox-entry.ts";
 
 // Older devices keep the unused stores `reports` and `monthTotals`. Do not
 // raise the version to remove them: the upgrade also deletes the Outbox.
@@ -26,6 +27,18 @@ const OUTBOX_STORE = "outbox";
 // DB_VERSION is not necessary, and the upgrade does not delete the Outbox.
 const EXCHANGE_RATE_STORE = "fxRates";
 const META_KEY = "meta";
+// Two synced tables were renamed. A device keeps the stores that it made with
+// the old names, and a new DB_VERSION would delete the Outbox.
+const LEGACY_STORE_NAMES: Partial<Record<SyncTableName, string>> = {
+  recurringRules: "rules",
+  dailyBalances: "accountBalanceDays",
+};
+
+function storeOf(table: SyncTableName) {
+  return LEGACY_STORE_NAMES[table] ?? table;
+}
+
+const SYNC_STORE_NAMES = SYNC_TABLE_NAMES.map(storeOf);
 
 export function replicaDbName(householdId: string) {
   return `finance-replica-${householdId}`;
@@ -108,7 +121,7 @@ function openDb(name: string, onClose: () => void, onDeleted: () => void) {
     request.onupgradeneeded = () => {
       const db = request.result;
       for (const store of [...db.objectStoreNames]) db.deleteObjectStore(store);
-      for (const table of SYNC_TABLE_NAMES) db.createObjectStore(table);
+      for (const store of SYNC_STORE_NAMES) db.createObjectStore(store);
       db.createObjectStore(EXCHANGE_RATE_STORE);
       db.createObjectStore(META_STORE);
       db.createObjectStore(OUTBOX_STORE, {
@@ -136,7 +149,7 @@ function openDb(name: string, onClose: () => void, onDeleted: () => void) {
 /** The stores a write touches; a write that leaves the outbox alone does not wait for an outbox write. */
 function scopeOf(batch: ReplicaWrite) {
   const stores: string[] = [];
-  if (batch.clearTables || batch.tables) stores.push(...SYNC_TABLE_NAMES);
+  if (batch.clearTables || batch.tables) stores.push(...SYNC_STORE_NAMES);
   if (batch.exchangeRates) stores.push(EXCHANGE_RATE_STORE);
   if (batch.meta) stores.push(META_STORE);
   if (batch.outboxPut?.length || batch.outboxDelete?.length) {
@@ -196,7 +209,7 @@ async function readTable(
   table: SyncTableName,
   into: WritableTables,
 ) {
-  const store = transaction.objectStore(table);
+  const store = transaction.objectStore(storeOf(table));
   const [keys, values] = await Promise.all([
     promisify(store.getAllKeys()),
     promisify<unknown[]>(store.getAll()),
@@ -259,7 +272,7 @@ export function openReplicaDb(
     async load() {
       const handle = await db();
       const transaction = handle.transaction(
-        [...SYNC_TABLE_NAMES, EXCHANGE_RATE_STORE, META_STORE, OUTBOX_STORE],
+        [...SYNC_STORE_NAMES, EXCHANGE_RATE_STORE, META_STORE, OUTBOX_STORE],
         "readonly",
       );
       const tables: WritableTables = emptyReplicaTables();
@@ -275,7 +288,9 @@ export function openReplicaDb(
         meta: isStoredMeta(metaValue) ? metaValue : null,
         tables,
         exchangeRates,
-        outbox: outboxValues.filter(isStoredOutboxEntry),
+        outbox: outboxValues
+          .filter(isStoredOutboxEntry)
+          .map(upgradeStoredOutboxEntry),
       };
     },
 
@@ -287,7 +302,7 @@ export function openReplicaDb(
           .objectStore(OUTBOX_STORE)
           .getAll(),
       );
-      return values.filter(isStoredOutboxEntry);
+      return values.filter(isStoredOutboxEntry).map(upgradeStoredOutboxEntry);
     },
 
     async write(batch) {
@@ -301,13 +316,13 @@ export function openReplicaDb(
       const done = completion(transaction);
       if (batch.clearTables) {
         for (const table of SYNC_TABLE_NAMES) {
-          transaction.objectStore(table).clear();
+          transaction.objectStore(storeOf(table)).clear();
         }
       }
       for (const table of SYNC_TABLE_NAMES) {
         const writes = batch.tables?.[table];
         if (!writes) continue;
-        const store = transaction.objectStore(table);
+        const store = transaction.objectStore(storeOf(table));
         for (const key of writes.delete) store.delete(key);
         for (const row of writes.put) store.put(row, rowKey(table, row));
       }

@@ -166,7 +166,7 @@ function namesPayee(template: unknown, payeeId: string) {
 }
 
 /**
- * Folds one Payee into another: its Transactions and Rule templates move to
+ * Folds one Payee into another: its Transactions and Recurring rule templates move to
  * the other Payee, and it is soft-deleted with a pointer to where it went.
  */
 function mergePayee(scope: MutationScope, args: MutationArgs<"mergePayee">) {
@@ -183,11 +183,11 @@ function mergePayee(scope: MutationScope, args: MutationArgs<"mergePayee">) {
       updatedAt: context.now,
     });
   }
-  for (const rule of draft.where("rules", {})) {
-    if (!namesPayee(rule.template, from.id)) continue;
-    draft.put("rules", rule.id, {
-      ...rule,
-      template: { ...rule.template, payeeId: into.id },
+  for (const recurringRule of draft.where("recurringRules", {})) {
+    if (!namesPayee(recurringRule.template, from.id)) continue;
+    draft.put("recurringRules", recurringRule.id, {
+      ...recurringRule,
+      template: { ...recurringRule.template, payeeId: into.id },
       updatedAt: context.now,
     });
   }
@@ -298,7 +298,7 @@ export const taxonomyMutations = {
       ({ fromId, intoId }) => [
         read.get("payees", [fromId, intoId]),
         read.where("transactions", { payeeId: fromId }),
-        read.where("rules", {}),
+        read.where("recurringRules", {}),
       ],
     ],
     apply: mergePayee,

@@ -1,4 +1,4 @@
-import type { BalanceSeries } from "../domain/balance/compute-balance-days.ts";
+import type { BalanceSeries } from "../domain/balance/compute-daily-balances.ts";
 import type { FxIndex } from "../domain/balance/create-fx-index.ts";
 import {
   accountBalanceAt,

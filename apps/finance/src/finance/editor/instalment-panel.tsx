@@ -86,7 +86,7 @@ export function InstalmentPanel({
         .filter((part) => part !== "")
         .join(" · ")
         .slice(0, 200),
-      rule: (itemName || instalmentsWord).slice(0, 200),
+      recurringRule: (itemName || instalmentsWord).slice(0, 200),
       group: t({ en: "Loans", zh: "贷款" }),
     },
     createId: () => crypto.randomUUID(),
@@ -141,7 +141,7 @@ export function InstalmentPanel({
       <div css={stack.item}>
         <span>
           {t({
-            en: "This purchase becomes the first monthly payment. A loan account, left out of net worth, tracks what is still owed, and a rule posts the other payments.",
+            en: "This purchase becomes the first monthly payment. A loan account, left out of net worth, tracks what is still owed, and a recurring rule posts the other payments.",
             zh: "这笔消费记为第一期还款。系统会新建一个不计入净资产的贷款账户来记录剩余欠款，并由周期规则记下之后每期的还款。",
           })}
         </span>
