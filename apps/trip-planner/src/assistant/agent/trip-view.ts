@@ -8,9 +8,9 @@ import { storedTripSchema } from "#src/trips/trip-schema.ts";
 import type { Day, TripEvent, Trip } from "#src/trips/types.ts";
 
 /**
- * The version of a trip, which changes with each change to it. It is not
- * the revision: a save of the same author soon after goes into the same
- * revision (`trips_save`).
+ * The version of a trip: a digest that changes with each change to the
+ * trip. It is not the revision number: a save by the same author soon after
+ * the last one goes into the same revision (`trips_save`).
  */
 function version(trip: Trip): string {
   return digest(trip);

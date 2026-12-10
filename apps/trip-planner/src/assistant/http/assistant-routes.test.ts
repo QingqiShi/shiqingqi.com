@@ -98,7 +98,7 @@ function proposingModel() {
 
 let turnModel = proposingModel;
 
-/** A turn that writes a few words and then hangs. */
+/** A turn that writes a few words and then never finishes. */
 function hangingModel() {
   return new MockLanguageModelV4({
     doStream: {
@@ -340,7 +340,7 @@ it("tells the assistant that the user deleted a memory file, so that it does not
   expect(JSON.stringify(last)).toContain("/memories/me/seats.md");
 });
 
-it("lets no one who is not a member send to or read the assistant of a trip", async () => {
+it("keeps a non-member from sending to or reading a trip's assistant", async () => {
   expect(
     (await cy.call("send", { tripId, text: "Delete every day." })).status,
   ).toBe(404);
@@ -348,7 +348,7 @@ it("lets no one who is not a member send to or read the assistant of a trip", as
   expect((await cy.call("version", { tripId })).status).toBe(404);
 });
 
-it("starts a new conversation after four quiet hours, with the summary of the old one", async () => {
+it("starts a new conversation after four hours without a message, and writes the old one's summary", async () => {
   const before = await (
     await ana.call<AssistantState>("state", { tripId })
   ).body();
@@ -406,7 +406,7 @@ it("answers a database error with a bare 500, and logs no query text", async () 
   logged.mockRestore();
 });
 
-it("keeps a conversation that starts a trip to its starter, who goes on with it", async () => {
+it("keeps a conversation that starts a trip private to its user, who can continue it", async () => {
   async function sendNew(user: typeof ana, text: string) {
     const { status, response } = await user.call("send", {
       tripId: null,

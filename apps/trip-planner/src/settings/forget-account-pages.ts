@@ -1,7 +1,7 @@
 /**
- * Removes every page that the service worker kept, so that this device does
- * not show the trips or the account again when it has no network. The
- * precache stays: it holds the offline page and no page of a user.
+ * Removes every page that the service worker cached, so that this device
+ * cannot show the user's trips or account offline. The precache stays: it
+ * holds the offline page and no page of a user.
  */
 export async function forgetAccountPages() {
   if (!("caches" in globalThis)) return;

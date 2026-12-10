@@ -17,9 +17,9 @@ const anthropicPasses = z.object({
 });
 
 /**
- * Adds what one step of the model used. When the API compacts the context
- * in the step, it bills each pass, and the step's usage can keep the cache
- * tokens of the last pass only; then the passes give the billed numbers.
+ * Adds the usage of one model step. When the API compacts the context during
+ * a step, it bills every pass, but the step's usage can count the cache
+ * tokens of the last pass only. The billed numbers then come from the passes.
  */
 export function addStepUse(
   use: ModelUse,

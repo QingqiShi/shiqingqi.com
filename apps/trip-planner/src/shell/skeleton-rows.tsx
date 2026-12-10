@@ -2,7 +2,7 @@ import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { Skeleton } from "@tuja/ui/components/skeleton";
 
-/** Rows of a list before they can show. */
+/** The loading skeleton of the rows of a list. */
 export function SkeletonRows({ rows }: { rows: number }) {
   return (
     <List>

@@ -1,6 +1,6 @@
 import { SkeletonRows } from "./skeleton-rows.tsx";
 
-/** The list of trips before it can show. */
+/** The loading skeleton of the trip list. */
 export function TripsSkeleton() {
   return (
     <div aria-busy>

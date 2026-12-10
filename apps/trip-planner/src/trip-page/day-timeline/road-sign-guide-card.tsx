@@ -234,9 +234,9 @@ function SignGlyph({ glyph, size }: { glyph: RoadSignGlyph; size: number }) {
 }
 
 /**
- * A road-sign crib guide: the signs themselves drawn as pictographs. The
- * collapsed header keeps the full strip of glyphs visible as a teaser; tap to
- * unfold each sign with its name and what to do about it.
+ * A guide to road signs, each drawn as a pictograph. When folded, the header
+ * shows a strip of every sign. Opened, it lists each sign with its name and
+ * meaning.
  */
 export function RoadSignGuideCard({
   guide,

@@ -72,9 +72,9 @@ async function readTurn(
 
 /**
  * The user's conversation with the trip assistant in one trip, or with a
- * null trip on New trip, where the conversation makes the trip. It lives
- * above the sheet and the panel, so that a stream goes on, and the text in
- * the field stays, while they are closed.
+ * null trip on New trip, where the conversation creates the trip. It lives
+ * above the sheet and the panel, so that the stream continues and the text in
+ * the field stays while they are closed.
  */
 export function useTripAssistant(
   tripId: string | null,
@@ -126,7 +126,7 @@ export function useTripAssistant(
     refreshedForRef.current = null;
   }, [shownVersion]);
 
-  /** Reads the page again for this version of the trip, once; null for a version that is not known. */
+  /** Refreshes the page once for this version of the trip. A null version is not known, so it always refreshes. */
   const refreshFor = (version: string | null) => {
     if (
       version !== null &&
@@ -147,8 +147,9 @@ export function useTripAssistant(
     };
   }, []);
 
-  // On New trip, the conversation in view, once known: when it makes the
-  // trip, it moves into the trip, and only its id still finds it.
+  // On New trip, the id of the conversation in view, once known. When the
+  // conversation creates the trip, it moves into that trip, and only its id
+  // can still find it.
   const newTripConversationRef = useRef<string | null>(null);
 
   const readState = (signal: AbortSignal) => {
@@ -178,7 +179,7 @@ export function useTripAssistant(
 
   const isStreamingNow = () => streamingRef.current;
 
-  /** Reads the conversation again, unless a stream here shows it now. */
+  /** Reads the conversation again, unless a stream in this page is showing it. */
   const load = async () => {
     if (isStreamingNow()) return;
     const next = await fetchState();
@@ -190,13 +191,13 @@ export function useTripAssistant(
     setLive(null);
   };
 
-  /** A stream here broke, and no read of the conversation came after it. */
+  /** A stream in this page broke, and no read of the conversation has happened since. */
   const isUnsettled = live !== null && !isStreaming;
   const isRunning =
     isStreaming || isUnsettled || (state?.runningTurnId ?? null) !== null;
 
-  // A turn that runs with no stream here, such as one sent before the page
-  // loaded again, shows when it ends.
+  // A turn that runs with no stream in this page, such as one sent before the
+  // page reloaded, is polled until it ends.
   const poll = useEffectEvent(() => {
     void load();
   });
@@ -208,7 +209,7 @@ export function useTripAssistant(
     };
   }, [isStreaming, state, isUnsettled]);
 
-  /** Adds drafts to the field when all of them fit together; else says why not. */
+  /** Adds drafts to the field when all of them fit together; otherwise says why not. */
   const addDrafts = (drafts: readonly (DraftAttachment | AttachFailure)[]) => {
     const failed = drafts.find((each) => typeof each === "string");
     const ready = drafts.filter((each) => typeof each !== "string");
@@ -227,7 +228,7 @@ export function useTripAssistant(
     addDrafts(drafts);
   };
 
-  /** Puts a long pasted text in the field as a file, as its text would only go to the attachment reader. */
+  /** Puts a long pasted text in the field as a file, because only the attachment reader reads its text. */
   const addPastedText = (text: string) => {
     const used = new Set(attachmentsRef.current.map((each) => each.name));
     let name = pastedName;
@@ -250,7 +251,7 @@ export function useTripAssistant(
     return stopped !== null;
   };
 
-  /** Stops the turn whose stream is read here. */
+  /** Stops the turn whose stream this page is reading. */
   const stopStreamed = async (conversationId: string, turnId: string) => {
     const reading = readingRef.current;
     if (!(await requestStop(conversationId, turnId))) return;
@@ -259,7 +260,7 @@ export function useTripAssistant(
     }, STOPPED_STREAM_MS);
   };
 
-  /** Stops the turn that runs now. One that has not started here yet stops as it starts. */
+  /** Stops the running turn. A message whose stream has not started yet is stopped as soon as it starts. */
   const stop = async () => {
     if (!isRunning || stopTapped) return;
     putStopTapped(true);
@@ -268,8 +269,8 @@ export function useTripAssistant(
       await stopStreamed(live.conversation.id, live.conversation.turnId);
       return;
     }
-    // Before the start of its stream, a turn can run already: it then reads
-    // the files of the message.
+    // A turn can already be running before its stream starts: it is then
+    // reading the files of the message.
     const running = live
       ? await settle(readState(unmountedRef.current.signal))
       : state;
@@ -360,7 +361,7 @@ export function useTripAssistant(
               ? "attachments"
               : "request_failed";
     }
-    // A stream that broke after the start has not failed: the turn goes on
+    // A stream that broke after the start has not failed: the turn continues
     // on the server, and the state shows it.
     const next = started ? await fetchState() : null;
     streamingRef.current = false;
@@ -397,7 +398,7 @@ export function useTripAssistant(
     } else if (outcome.status === "busy") {
       setDecideFailure("busy");
     } else if (outcome.status === "conflict" && decision === "undo") {
-      // A denied proposal says why on its card; an undo stays to try again.
+      // A denied proposal says why on its card; an undo that conflicts stays available, so the user can try again.
       setDecideFailure("conflict");
     }
     await load();
@@ -452,18 +453,19 @@ export function useTripAssistant(
     return true;
   };
 
-  /** Ends the open conversation, with its summary, and opens a clean one. */
+  /** Ends the open conversation and writes its summary, then opens a new one. */
   const startNew = () =>
     tripId === null
       ? Promise.resolve(false)
       : switchTo("new", () => assistantApi.startNew(tripId));
 
-  /** Goes on with an earlier conversation, which becomes the one in view. */
+  /** Reopens an earlier conversation, which becomes the one in view. */
   const reopen = (conversationId: string) =>
     switchTo(conversationId, () => assistantApi.reopen(conversationId));
 
-  // A message after 4 quiet hours goes to a new conversation: the one in view
-  // then gives way, before the state of the new one comes.
+  // A message sent after 4 hours with no activity goes to a new conversation:
+  // the conversation in view is then replaced, before the state of the new one
+  // arrives.
   const isNewConversation =
     live?.conversation != null &&
     live.conversation.id !== state?.conversation?.id;
@@ -525,9 +527,9 @@ export function useTripAssistant(
       ...(live?.links ?? []),
     ]),
     days: state?.days ?? [],
-    /** The trip of the conversation; null on New trip, also after the conversation made one. */
+    /** The trip of the conversation; null on New trip, even after the conversation created one. */
     tripId,
-    /** The trip that this conversation made, once it has. */
+    /** The trip that this conversation created, once it has created one. */
     createdTrip:
       transcript.findLast(
         (item): item is Extract<TranscriptItem, { type: "trip" }> =>

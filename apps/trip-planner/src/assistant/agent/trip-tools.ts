@@ -32,10 +32,10 @@ import { tripOf, type TurnContext } from "./turn-trust.ts";
 const MAX_OPS = 60;
 const MAX_OPTIONS = 5;
 
-/** How long a tool waits for Google. The lookups not done by then are saved after the turn, with no word to the model. */
+/** How long a tool waits for Google. A lookup that is not done by then finishes and saves after the turn, and the model is not told. */
 const PLACES_WAIT_MS = 20_000;
 
-/** Where the map found the places that the change brought, which were not in the trip `before`. */
+/** The places that the lookup found for the changed trip, leaving out those that the trip `before` already had. */
 async function searchedPlaces(
   context: TurnContext,
   tripId: string,
@@ -93,7 +93,7 @@ interface ValidatedChange {
   ids: ReadonlyMap<string, string>;
 }
 
-/** Checks a change on a copy of the newest trip, as the model read it. */
+/** Checks a change against the newest trip, and denies it when the trip changed since the model read it. */
 async function validate(
   context: TurnContext,
   input: ChangeInput,

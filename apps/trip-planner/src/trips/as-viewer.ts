@@ -7,7 +7,7 @@ export type Transaction = Parameters<Parameters<TripsDb["transaction"]>[0]>[0];
 /**
  * Runs queries as `trips_app`, the role that row-level security limits to
  * the rows of this user. The role and the setting end with the transaction,
- * so they never reach another request on a pooled connection.
+ * so they cannot leak to another request on a pooled connection.
  */
 export function asViewer<T>(
   db: TripsDb,

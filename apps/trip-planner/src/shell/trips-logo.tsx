@@ -10,9 +10,9 @@ interface TripsLogoProps {
  * the same drawing, and the icons are made from it.
  */
 export function TripsLogo({ css }: TripsLogoProps) {
-  // A TabView draws its header in the sidebar and in the rail. With fixed
-  // ids, the copy on screen takes its gradients from the hidden copy and
-  // shows no colour.
+  // A TabView draws its header twice, in the sidebar and in the rail. With
+  // fixed ids, the visible copy would take its gradients from the hidden copy
+  // and show no colour.
   const id = useId();
   const paint = (name: string) => `url(#${id}${name})`;
   return (

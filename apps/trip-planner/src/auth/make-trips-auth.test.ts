@@ -127,7 +127,7 @@ function newBrowser() {
 
 type Person = Awaited<ReturnType<typeof signUp>>;
 
-/** Signs a new user up as a person does: an emailed link, then a passkey. */
+/** Signs a new user up the way a visitor does: an emailed link, then a passkey. */
 async function signUp(name: string) {
   const email = `${name}-${crypto.randomUUID()}@example.com`;
   const browser = newBrowser();
@@ -222,7 +222,7 @@ it("deletes the trips that only the user owns, leaves the others, and changes no
   await inviteBy(mara, shared);
   const noorsInvite = await inviteBy(noor, shared);
   const noorsMembers = await membersOf(joined);
-  // A recovery that Mara asked for, unused: its code and link end with the account.
+  // Mara asked for a recovery and has not used it: it is deleted with the account.
   await mara.browser.post("requestRecovery", { email: mara.email });
   await Promise.all(afterTasks);
   expect(await db.$count(recoveries, eq(recoveries.userId, mara.userId))).toBe(
@@ -296,7 +296,7 @@ it("takes an editor out of the trip and leaves the trip as it was", async () => 
   );
 });
 
-it("deletes nothing for a visitor who is not signed in, or with a passkey or check of another user", async () => {
+it("deletes nothing for a visitor who is not signed in, or when the passkey or the check belongs to another user", async () => {
   const mara = await signUp("mara");
   const noor = await signUp("noor");
   const visitor = { browser: newBrowser(), device: mara.device };
@@ -334,7 +334,7 @@ it("deletes nothing for a visitor who is not signed in, or with a passkey or che
     body: { error: "challenge_invalid" },
   });
 
-  // The role of the pages cannot run the deletion of trips.
+  // A signed-in user's database role cannot call `trips_forget_user`.
   await expect(
     asViewer(db, noor.userId, (tx) =>
       tx.execute(sql`select public.trips_forget_user(${mara.userId})`),

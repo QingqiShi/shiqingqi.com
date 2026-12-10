@@ -4,7 +4,7 @@ import { getTripsDb } from "#src/db/get-trips-db.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 
-/** Clears the coordinates that are too old to keep, with no viewer (`trips_expire_place_locations`), and gives how many. */
+/** Clears the coordinates that are too old to keep and returns how many it cleared. It runs with no viewer, through `trips_expire_place_locations`. */
 export async function expireLocations(
   db: TripsDb = getTripsDb(),
 ): Promise<number> {

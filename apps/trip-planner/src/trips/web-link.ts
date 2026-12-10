@@ -13,7 +13,7 @@ function is(text: string): boolean {
   );
 }
 
-/** The first link field of a thing or of the fields of an op that holds text but no web link, or null. */
+/** The name of the first link field that holds text that is not a web link, or null. `fields` is a thing of a trip or the fields of an op. */
 function badField(fields: object): string | null {
   for (const key of LINK_FIELDS) {
     const value: unknown = Reflect.get(fields, key);
@@ -24,7 +24,7 @@ function badField(fields: object): string | null {
   return null;
 }
 
-/** The first link field in a trip that holds no web link, or null. */
+/** The name of the first link field in a trip that holds text that is not a web link, or null. */
 function badIn(trip: Trip): string | null {
   for (const day of trip.days) {
     const things = [

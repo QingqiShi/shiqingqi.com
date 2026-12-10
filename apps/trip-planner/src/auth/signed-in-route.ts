@@ -7,7 +7,7 @@ import type { TripsDb } from "#src/db/types.ts";
 import { resolveSession } from "./resolve-session.ts";
 import { tripsSessionCookie } from "./trips-session-cookie.ts";
 
-/** A JSON answer that no cache keeps. */
+/** A JSON response that no cache stores (`Cache-Control: no-store`). */
 export function json(body: unknown, status = 200) {
   return Response.json(body, {
     status,
@@ -15,7 +15,7 @@ export function json(body: unknown, status = 200) {
   });
 }
 
-/** The user id of a signed-in request that a page of this app sent, or the refusal. */
+/** The user id of a signed-in request from a page of this app. Otherwise the error response: 403 for another origin, 401 when there is no live session. */
 export async function requireUserId(
   request: Request,
   db: TripsDb = getTripsDb(),
@@ -31,7 +31,7 @@ export async function requireUserId(
   return resolved?.session.userId ?? json({ error: "unauthorized" }, 401);
 }
 
-/** A route for a signed-in user: `run` gets the user id, the body that `schema` read, and the request. */
+/** A route for a signed-in user. It calls `run` with the user id, the body that `schema` parsed, and the request. */
 export function signedInRoute<T>(
   schema: z.ZodType<T>,
   run: (userId: string, body: T, request: Request) => Promise<Response>,

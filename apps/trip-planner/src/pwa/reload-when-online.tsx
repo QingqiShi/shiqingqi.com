@@ -3,9 +3,9 @@
 import { useEffect } from "react";
 
 /**
- * Loads the page again when the device comes online, so that the page that
- * had no copy on this device takes the place of the offline page. An
- * installed app has no reload button.
+ * Reloads the page when the device comes online. A page that this device had
+ * no copy of showed the offline page, and the reload replaces it with the
+ * real page. An installed app has no reload button.
  */
 export function ReloadWhenOnline() {
   useEffect(() => {

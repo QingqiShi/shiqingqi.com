@@ -13,15 +13,15 @@ import type { LatLng } from "#src/places/types.ts";
 import { loadGoogleMaps } from "./load-google-maps.ts";
 
 const DEFAULT_MAX_ZOOM = 15;
-/** Half of a pin, which is 2rem across. */
+/** Half the width of a pin, which is 2rem. */
 const HALF_PIN_PX = 16;
 export const GAP_PX = 8;
-/** Google's logo and terms row on the lower edge, which must stay in sight. */
+/** The row with Google's logo and terms along the lower edge, which must stay visible. */
 export const GOOGLE_FOOTER_PX = 26;
 /** The zoom buttons at the top right, with Google's margin. */
 const ZOOM_CONTROL_PX = 50;
 
-/** Takes the names of Google's own points of interest off the map. */
+/** Hides the labels of Google's own points of interest. */
 export const NO_POI_LABELS: google.maps.MapTypeStyle[] = [
   {
     featureType: "poi",
@@ -32,7 +32,7 @@ export const NO_POI_LABELS: google.maps.MapTypeStyle[] = [
 
 const hasFinePointer = () => window.matchMedia("(pointer: fine)").matches;
 
-/** Fits the map to the points, with a pin on each whole and clear of Google's controls. */
+/** Fits the map to the points, with room so that each pin shows whole and clear of Google's controls. */
 function fitToPoints(map: google.maps.Map, points: LatLng[], maxZoom: number) {
   const bounds = new google.maps.LatLngBounds();
   for (const point of points) bounds.extend(point);
@@ -50,7 +50,7 @@ function fitToPoints(map: google.maps.Map, points: LatLng[], maxZoom: number) {
 
 interface GoogleMapProps {
   points: LatLng[];
-  /** A new key shows the points again. */
+  /** A new key fits the map to the points again. */
   pointsKey?: string;
   maxZoom?: number;
   mapStyles: google.maps.MapTypeStyle[];
@@ -59,9 +59,9 @@ interface GoogleMapProps {
 }
 
 /**
- * A Google map in the colours of the theme that fills its box and first shows
- * `points`. `children` gets the map once it is there. Google takes the colours
- * only when the map is made, so a new theme makes a new map.
+ * A Google map that fills its box, in the colours of the theme, and first fits
+ * `points`. `children` receives the map once it exists. Google applies the
+ * colours only when it creates the map, so a new theme creates a new map.
  */
 export function GoogleMap(props: GoogleMapProps) {
   const theme = useResolvedTheme();

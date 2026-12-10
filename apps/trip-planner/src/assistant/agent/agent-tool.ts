@@ -15,8 +15,9 @@ export interface ToolCall {
 }
 
 /**
- * A tool that the assistant can call, free of any one framework: the turn
- * runner wraps it for the AI SDK, and an MCP server could wrap the same.
+ * A tool that the assistant can call. It does not depend on a framework:
+ * the turn runner wraps it for the AI SDK, and an MCP server could wrap it
+ * too.
  */
 export interface AgentTool {
   description: string;
@@ -50,7 +51,7 @@ export class ToolCallError extends Error {
 
 /**
  * Runs a tool. Every error becomes a `ToolCallError`, whose message is
- * written for the model and holds nothing of the server's own error.
+ * written for the model and leaves out the server's own error.
  */
 export async function callAgentTool(
   tool: AgentTool,

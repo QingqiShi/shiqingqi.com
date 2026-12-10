@@ -22,9 +22,9 @@ export type AttachFailure =
 const JPEG_QUALITY = 0.85;
 
 /**
- * The image as a JPEG with its long edge at most `IMAGE_LONG_EDGE`, so that
- * a photo from a phone fits the limits. JPEG has no transparency, so the
- * image goes on white, as a screenshot shows it.
+ * Converts the image to a JPEG whose long edge is at most `IMAGE_LONG_EDGE`,
+ * so that a photo from a phone fits the limits. JPEG has no transparency, so
+ * the image is drawn on a white background, as a screenshot shows it.
  */
 async function scaleImage(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file, {

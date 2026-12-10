@@ -21,9 +21,10 @@ import { opSchema, type DraftOp, type Op } from "./op-schema.ts";
 export type ApplyResult =
   | { status: "applied"; trip: Trip }
   /**
-   * The thing that the op at `index` changes is not as its sender saw it.
-   * `current` is that thing now, or null when it is gone, and `expect` is
-   * its digest: send the op again with it to keep the sender's change.
+   * The thing that the op at `index` changes is not as the sender saw it.
+   * `current` is that thing now, or null when it is gone. `expect` is its
+   * digest: to keep the sender's change, send the op again with this
+   * `expect`.
    */
   | {
       status: "conflict";
@@ -31,7 +32,7 @@ export type ApplyResult =
       current: unknown;
       expect: string | null;
     }
-  /** The op at `index` cannot apply, or makes a trip that is not valid. */
+  /** The op at `index` cannot apply, or makes the trip invalid. */
   | { status: "denied"; index: number; reason: string };
 
 export type { DraftOp };
@@ -44,19 +45,20 @@ function isAdd(op: DraftOp): op is AddOp {
 }
 
 /**
- * Applies a batch of ops to a trip, in order, all or none. It changes
- * nothing it is given and does no I/O, so the server, the save queue and
- * the model all use it.
+ * Applies a batch of ops to a trip, in order, all or none. It does not
+ * change its arguments and does no I/O, so the server, the save queue and
+ * the model can all use it.
  *
- * - Each op that is not an add must carry `expect`, the digest of the thing
- *   it changes as the trip stands at that op (`withExpect` makes them).
- * - Dates stay in place and the plans of days move between them. Adding or
- *   removing a day moves each later day by one date.
- * - An event that the batch empties, by taking its last item or clearing
- *   its text and highlight, goes. An event that the batch adds stays, also
- *   with nothing in it, unless the batch then empties it.
- * - A stay that would repeat a night that is gone or later gets its own copy
- *   of that night's lodging.
+ * - Each op except an add must carry `expect`: the digest of the thing it
+ *   changes, in the trip as it stands when that op applies (`withExpect`
+ *   adds them).
+ * - Moving a day keeps the dates where they are, so the contents of the day
+ *   change date. Adding or removing a day moves each later day by one date.
+ * - An event that the batch empties, by removing its last item or clearing
+ *   its text and highlight, is removed. An event that the batch adds stays
+ *   even when it is empty, unless the batch later empties it.
+ * - A night that would repeat a night that is gone or later gets its own
+ *   copy of that night's lodging.
  */
 export function applyOps(trip: Trip, ops: readonly Op[]): ApplyResult {
   let state = structuredClone(trip);
@@ -113,8 +115,9 @@ export function applyOps(trip: Trip, ops: readonly Op[]): ApplyResult {
 }
 
 /**
- * The ops with `expect` filled from the trip as each op would find it, for
- * a sender who applies a batch to the trip it shows.
+ * Adds `expect` to each op that needs one. Each digest is of the thing as
+ * that op finds it: in the trip with the ops before it applied. For a
+ * sender that applies the batch to the trip that it shows.
  */
 export function withExpect(trip: Trip, ops: readonly DraftOp[]): Op[] {
   let state = trip;
@@ -127,16 +130,17 @@ export function withExpect(trip: Trip, ops: readonly DraftOp[]): Op[] {
       const guard = guardOf(state, draft);
       op = { ...draft, expect: guard === undefined ? "gone" : digest(guard) };
     }
-    // When the op cannot apply, the rest is stamped against the trip as it
-    // is. `applyOps` denies this op in its turn.
+    // When an op cannot apply, the ops after it get their `expect` from the
+    // trip as it was before that op. `applyOps` denies that op anyway.
     state = step(state, op, touched) ?? state;
     return op;
   });
 }
 
 /**
- * The trip after the drafts, as `applyOps` makes it, but with no check of
- * `expect` and with each event kept; undefined when a draft cannot apply.
+ * The trip after the drafts, made as `applyOps` makes it, except that it
+ * does not check `expect` and keeps every event, even an empty one.
+ * Undefined when a draft cannot apply.
  */
 export function applyDrafts(
   trip: Trip,
@@ -168,9 +172,9 @@ function step(trip: Trip, op: Op, touched: Set<string>): Trip | undefined {
 }
 
 /**
- * The link field that an op sets to something other than a web link, or
- * null. Only what the op sets is checked, so that an older link of a thing
- * does not block other changes to it.
+ * The name of a link field that the op sets to text that is not a web link,
+ * or null. Only the fields that the op sets are checked, so an old bad link
+ * on a thing does not block other changes to it.
  */
 function badLinkOf(op: DraftOp): string | null {
   switch (op.op) {
@@ -184,7 +188,7 @@ function badLinkOf(op: DraftOp): string | null {
   }
 }
 
-/** The digest that an op on this trip carries as `expect`, or null for an add or a thing that is gone. */
+/** The digest that an op carries as `expect` when it applies to `trip`. Null for an add, or when the thing is gone. */
 export function expectedOf(trip: Trip, op: DraftOp): string | null {
   if (isAdd(op)) return null;
   const guard = guardOf(trip, op);
@@ -192,16 +196,15 @@ export function expectedOf(trip: Trip, op: DraftOp): string | null {
 }
 
 /**
- * What `expect` digests for an op: the thing that the op changes and, for
- * a move or a remove, each other thing that the op takes away or relies
- * on. That is where the thing is, a day, an event or a list, because a
- * remove takes the thing from the place where someone else put it and a
- * move writes over that place. It is not the position among the things
- * beside it, which changes each time that a neighbour moves. For a day it
- * is also who is there that day, which goes with the day. For the stay of
- * a day it is also which stays that day and the day it repeats have,
- * because a repeat hides the stays of its own day and ends the nights of
- * the day it repeats.
+ * What `expect` digests for an op. By default it is the thing that the op
+ * changes (`thingOf`). A move or a remove adds where the thing is: its day,
+ * event or list. A remove would take the thing from a place where someone
+ * else put it, and a move would write over that place. The position among
+ * neighbouring things is left out, because it changes each time a neighbour
+ * moves. A remove of a day adds who is there that day, because that goes
+ * with the day. A change to the night of a day adds the ids of the lodging
+ * of that day and of the day it repeats, because a repeat hides the
+ * lodging of its own day and ends the nights of the day it repeats.
  */
 function guardOf(trip: Trip, op: DraftOp): unknown {
   switch (op.op) {
@@ -246,23 +249,24 @@ function guardOf(trip: Trip, op: DraftOp): unknown {
 }
 
 /**
- * The `expect` of an editor that was open before `guardOf` covered more
- * than the thing: the digest of the thing only. `applyOps` takes it too, so
- * that such an editor saves as it did before, with no more protection than
- * it had. Remove this function when no such editor is open any more.
+ * The digest of the thing only, which an editor that was open before
+ * `guardOf` covered more than the thing still sends as `expect`.
+ * `applyOps` accepts it too, so that such an editor saves as before, with
+ * no more protection than it had. Remove this function when no such editor
+ * is open any more.
  */
 function expectBeforeGuards(trip: Trip, op: DraftOp): string | null {
-  // An old `setNight` does not see a stay that is new on its day or on the
-  // day it repeats, and can hide that stay. Thus it gets a conflict.
+  // An old `setNight` cannot see a lodging that was added to its day or to
+  // the day it repeats, and could hide it. So it always gets a conflict.
   if (op.op === "setNight") return null;
   const thing = thingOf(trip, op);
   return thing === undefined ? null : digest(thing);
 }
 
 /**
- * The thing that an op changes: the fields that a set changes; all of a
- * thing that a move or a remove takes, with what it holds; the order of
- * the days for a move of a day.
+ * The thing that an op changes. For a set op, only the fields that it sets.
+ * For a move or a remove, the whole thing with what it holds. For
+ * `moveDay`, the order of the days.
  */
 function thingOf(trip: Trip, op: DraftOp): unknown {
   switch (op.op) {
@@ -488,10 +492,10 @@ function applyOne(trip: Trip, op: DraftOp, touched: Set<string>) {
   }
 }
 
-/** Where a day goes in front of the day `before`, or last. */
+/** The index where a day goes: in front of the day `before`, or last. */
 function dayIndexBefore(trip: Trip, before: string | undefined) {
   const at = before ? dayIndex(trip, before) : -1;
-  // As in `insertBefore`: a day whose `before` is gone goes last.
+  // As in `insertBefore`: when `before` is gone, the day goes last.
   return at < 0 ? trip.days.length : at;
 }
 
@@ -508,8 +512,8 @@ function isEmptyEvent(event: TripEvent) {
 }
 
 /**
- * Puts the copy of a lodging on each map that marks the lodging, when the
- * lodging itself is gone.
+ * When the lodging `id` is gone, replaces its id with `copyId` on each map
+ * that marks it.
  */
 function moveOnMaps(trip: Trip, id: string, copyId: string) {
   if (findItem(trip, id)) return;
@@ -524,11 +528,12 @@ function moveOnMaps(trip: Trip, id: string, copyId: string) {
 }
 
 /**
- * A stay repeats only an earlier night. One that would repeat a night that
- * is gone or now later repeats the night that one repeated, if that is
- * still earlier; else it gets its own copy of that lodging. The ids of the
- * copies come from the ids they copy, so every caller makes the same ones,
- * and a stay that holds a copy already gets no second one.
+ * A night can repeat only an earlier night. When a night would repeat a
+ * night that is gone or now later, it repeats what that night repeated if
+ * that is still earlier. Otherwise it gets its own copy of the lodging. The
+ * id of a copy comes from the id of the lodging and the day, so every
+ * caller makes the same ids, and a night that already holds a copy gets no
+ * second one.
  */
 function keepStaysEarlier(trip: Trip, before: Day[]) {
   trip.days.forEach((day, i) => {

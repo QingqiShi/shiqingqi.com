@@ -4,10 +4,10 @@ import type { Researcher } from "./research/research-agent.ts";
 import type { TurnEvent } from "./turn-events.ts";
 
 /**
- * Whether a turn holds content that no member wrote in their own words,
- * such as a long paste, an attachment or a page from the web. Once a turn
- * is tainted, it stays so: its changes can only be proposed, and it writes
- * no memory.
+ * Tracks whether a turn holds content that no member wrote in their own
+ * words, such as a long paste, an attachment or a page from the web. Once a
+ * turn is tainted, it stays tainted: it can only propose changes, and it
+ * writes no memory.
  */
 export class TurnTrust {
   #reason: string | null = null;
@@ -29,9 +29,10 @@ export class TurnTrust {
   #memoryHeld = false;
 
   /**
-   * Whether memory cannot change in a turn that is not tainted: its message
-   * is a tapped option, which the model wrote, in a conversation that holds
-   * content that no member wrote. Changes to the trip stay allowed.
+   * Whether memory is read-only in a turn that is not tainted. It is when
+   * the turn's message is a tapped option, which the model wrote, and the
+   * conversation holds content that no member wrote. Changes to the trip stay
+   * allowed.
    */
   get memoryHeld(): boolean {
     return this.#memoryHeld;
@@ -65,7 +66,7 @@ export interface TurnContext {
 export const NO_TRIP =
   "There is no trip yet: this conversation starts a new one. Make it with create_trip first.";
 
-/** The trip of the turn; a denial for the model when there is none yet. */
+/** The id of the turn's trip. Throws a denial, which the model reads, when there is no trip yet. */
 export function tripOf(context: TurnContext): string {
   if (context.tripId === null) throw new ToolDenied(NO_TRIP);
   return context.tripId;

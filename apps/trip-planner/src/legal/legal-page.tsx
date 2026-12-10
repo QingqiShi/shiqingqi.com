@@ -8,7 +8,7 @@ import { PageHeader } from "@tuja/ui/components/page-header";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type { ReactNode } from "react";
 
-/** The terms or the privacy page: a title, the date of the text, and short sections, with a way back home. */
+/** The page for the terms or the privacy policy: a title, the date the text last changed, short sections, and a link back to the landing page. */
 export function LegalPage({
   title,
   updated,

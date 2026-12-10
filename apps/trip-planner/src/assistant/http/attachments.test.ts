@@ -308,7 +308,7 @@ it("asks before a change and denies a memory write in a turn whose message has a
   expect(denials).toMatch(/Memory cannot change/);
 });
 
-it("sends a long text that came as plain text through the attachment reader, never to the assistant", async () => {
+it("sends a long pasted text through the attachment reader, never to the assistant", async () => {
   const long = `${"Hotel Exemplo, Rua Exemplo 1, Porto. ".repeat(80)}${SECRET}`;
 
   const { status } = await post(

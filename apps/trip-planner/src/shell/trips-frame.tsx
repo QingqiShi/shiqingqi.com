@@ -77,9 +77,9 @@ function TripNav({
 }
 
 /**
- * The trips beside the open trip where both fit. Where they do not, `/` is
- * the list, and a trip opens over it with a way back. A visitor with no trip
- * gets the page alone.
+ * Shows the trip list beside the open trip when both fit. When they do not
+ * fit, `/` is the list, and a trip opens over it with a back link. A visitor
+ * with no trips sees the page alone.
  */
 export function TripsFrame({
   trips,
@@ -119,8 +119,8 @@ export function TripsFrame({
       ? { href: listHref, label: listLabel }
       : null;
 
-  // With no trip, a list column is an empty box, and on a phone it is the
-  // whole page.
+  // With no trips, the list column would be an empty box, and on a phone it
+  // would take the whole page.
   if (trips.length === 0) {
     return (
       <NavigationStack

@@ -91,7 +91,7 @@ it("puts an old revision back as a new revision, and keeps the one it replaces, 
   await ageAll(tripId);
   await renameFirstDay(owner, tripId, "Colosseum");
 
-  // The save of a minute ago would take a later save of the owner.
+  // The owner's last save is recent, so an ordinary save by the owner would go into the same revision.
   const seen = await newest(owner, tripId);
   expect(await tripHistory.restore(db, owner, tripId, seen, 1)).toEqual({
     status: "restored",
@@ -105,7 +105,7 @@ it("puts an old revision back as a new revision, and keeps the one it replaces, 
   expect(await firstDayTitle(owner, tripId)).toBe("Arrive");
 });
 
-it("denies a restore when the trip changed after the user saw it, and changes nothing", async () => {
+it("rejects a restore when the trip changed after the user saw it, and changes nothing", async () => {
   const owner = await addUser();
   const editor = await addUser();
   const tripId = await newTrip(owner);

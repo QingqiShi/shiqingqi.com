@@ -13,8 +13,8 @@ import { useState } from "react";
 import { useTripApi } from "#src/trips/trip-api.ts";
 
 /**
- * Asks an owner to confirm that a trip goes for everyone. Delete deletes it,
- * gives `announce` the words that say so, and opens the list of trips.
+ * Asks an owner to confirm deleting a trip for everyone. Delete deletes it,
+ * passes `announce` a message that says so, and opens the trip list.
  */
 export function DeleteTripConfirm({
   tripId,
@@ -25,7 +25,7 @@ export function DeleteTripConfirm({
   tripId: string;
   title: string;
   onCancel: () => void;
-  /** Shows a message that stays when the user leaves the trip. */
+  /** Shows a message that stays after the user leaves the trip. */
   announce: (message: string) => void;
 }) {
   const api = useTripApi();
@@ -42,7 +42,7 @@ export function DeleteTripConfirm({
       </Text>
       <Text as="p" tone="muted">
         {t({
-          en: "This deletes the trip for everyone on it, with its history. You cannot take this back.",
+          en: "This deletes the trip for everyone on it, with its history. You cannot undo this.",
           zh: "这会为所有成员删除这个行程及其历史记录，且无法恢复。",
         })}
       </Text>

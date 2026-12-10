@@ -15,7 +15,7 @@ import { tripView } from "../trip-view.ts";
 import { researchCards, type CardAction } from "./research-cards.ts";
 import { cleanItem, shownCards } from "./research-list.ts";
 
-/** What a step answers, with the trip that it saved, if it saved one. */
+/** The outcome of a step, and the trip that the step saved, or null when it saved none. */
 interface Applied {
   outcome: ChangeOutcome;
   saved: { tripId: string; trip: Trip } | null;
@@ -30,11 +30,12 @@ class Abort extends Error {
 }
 
 /**
- * The user tapped "Add to day N" or "Save as backup" on a research card.
+ * Handles a tap on "Add to day N" or "Save as backup" on a research card.
  * The server builds the ops from the card that it stored, never from the
- * request, and saves them as the user: a direct change with Undo, also
- * after a turn that only proposes, because the user decided. Each action
- * of a card takes effect once; after an Undo it can be done again.
+ * request, and saves them as the user. The result is a direct change that
+ * can be undone, even when the turn only proposes changes, because the user
+ * decided. Each action on a card takes effect once; after an undo it can be
+ * done again.
  */
 async function act(
   db: TripsDb,

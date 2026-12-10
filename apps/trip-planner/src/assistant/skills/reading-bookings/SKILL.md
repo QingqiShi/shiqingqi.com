@@ -14,14 +14,14 @@ One wrong date makes the whole day wrong, so check before you write. Copy names,
 - **The next day.** Night flights and trains often land a day later, shown by `+1` or only by a date.
 - **Local times.** Each time is local to its place: a departure to where it leaves, an arrival to where it lands. Write it as it is, and never move it to the trip's time zone.
 - **Nights.** Checkout date minus check-in date is the number of nights. When the booking says another number, stop and ask.
-- **The neighbours.** Compare with the stays of the days around it: no night with two stays, and none without one.
+- **The neighbouring days.** Compare with the stays of the days before and after: no night with two stays, and none without one.
 - **Pick-up and return** of a car can be in different places.
 - **Numbers.** A confirmation number, a booking reference (PNR) and an e-ticket number are different things.
 - **Status.** A booking on a waiting list, unpaid or not yet confirmed is `pending`, not `booked`.
 
 ## Flight
 
-On the departure day, an event at the departure time with `highlight.kind: "flight"` and the flight number as its label, holding a `flight` item. An arrival a day later is `to.dayOffset: 1`; the flight stays on the day it leaves. The booking reference and the luggage go in `note`. The e-ticket number is not needed. Each leg of a connection is its own `flight` item; a connection that looks short gets a `tip` of kind `warn`. Passengers who are people of the trip go by the trip's names.
+On the departure day, an event at the departure time with `highlight.kind: "flight"` and the flight number as its label, holding a `flight` item. An arrival a day later is `to.dayOffset: 1`; the flight stays on the day it leaves. The booking reference and the luggage go in `note`. The e-ticket number is not needed. Each leg of a connection is its own `flight` item; a connection that looks short gets a `tip` of kind `warn`. Passengers who are travelers of the trip go by the trip's names.
 
 ## Stay
 

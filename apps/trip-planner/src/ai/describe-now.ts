@@ -2,7 +2,7 @@ import { dateInZone, minutesInZone } from "#src/trip-page/resolve-day.ts";
 import { dayNumber } from "#src/trips/day-number.ts";
 import type { Trip } from "#src/trips/types.ts";
 
-/** The time now on the trip's clock and the day of the trip that it is, for "tonight" and "tomorrow". */
+/** The current time on the trip's clock and which day of the trip it is, so that the model can resolve "tonight" and "tomorrow". */
 export function describeNow(trip: Trip, now: Date): string {
   const date = dateInZone(now, trip.timeZone);
   const minutes = minutesInZone(now, trip.timeZone);

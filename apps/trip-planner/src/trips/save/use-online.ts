@@ -9,7 +9,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** Whether the browser has a connection. The server takes it that it has. */
+/** Whether the browser is online. On the server it is always true. */
 export function useOnline() {
   return useSyncExternalStore(
     subscribe,

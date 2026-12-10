@@ -66,30 +66,30 @@ async function* lines(response: Response): AsyncGenerator<StreamLine> {
 }
 
 /**
- * The trip assistant, from the browser, as the signed-in member. Each call
- * throws `ApiError` on a denial: 401 with no session, 404 for a trip,
- * conversation, change or memory that is not the user's to use, 409
- * `busy` while a turn of the user runs in the trip, and 400
+ * Calls the trip assistant from the browser as the signed-in member. Each
+ * call throws `ApiError` when the server denies it: 401 with no session, 404
+ * for a trip, conversation, change or memory that the user may not use, 409
+ * `busy` while a turn of the user is running in the trip, and 400
  * `invalid_body`.
  */
 export const assistantApi = {
   /**
-   * Sends the user's message, and yields what happens in the turn: first
-   * `started` with the conversation that it went to (a new one after 4 hours of
-   * quiet), then the turn's events, `done` last. The turn runs on the
-   * server whatever happens here: when the stream breaks or the page goes
-   * away, it has not failed; poll `state` until `runningTurnId` is null. An
-   * abort only stops the reading, and makes the generator throw. 400
-   * `invalid_body` for an empty text or one over `MAX_MESSAGE_CHARS`.
+   * Sends the user's message and yields the events of the turn: `started`
+   * first, with the conversation that the message went to (a new one after 4
+   * hours with no message), and `done` last. The turn runs on the server
+   * whatever happens here. When the stream breaks or the page closes, the
+   * turn has not failed: poll `state` until `runningTurnId` is null. Aborting
+   * only stops the reading, and makes the generator throw. The server answers
+   * 400 `invalid_body` for an empty text or one over `MAX_MESSAGE_CHARS`.
    */
   async *send(
     input: {
       /** Null on New trip: the message goes to the user's conversation that starts a trip. */
       tripId: string | null;
       text: string;
-      /** Up to 4 images, PDFs or pasted texts (`text/plain`), within the limits of `attachments.ts`. */
+      /** Up to 4 images, PDFs or pasted texts (`text/plain`), within the limits of `check-attachments.ts`. */
       files?: readonly { name: string; blob: Blob }[];
-      /** The language of the screen: the server names a long text that it makes an attachment in it. */
+      /** The language of the screen: the server uses it to name a long pasted text that it turns into an attachment. */
       locale?: SupportedLocale;
     },
     signal?: AbortSignal,
@@ -134,29 +134,30 @@ export const assistantApi = {
   },
 
   /**
-   * The user's open conversation with its transcript, whether a turn runs, and
-   * the trip's version. It makes nothing. Poll it while `runningTurnId`
-   * is set and no stream is read. With a null trip: the user's conversation that
-   * starts a trip, when it moved in the last 4 hours.
+   * Reads the user's open conversation with its transcript, whether a turn is
+   * running, and the trip's version. It creates nothing. Poll it while
+   * `runningTurnId` is set and no stream is being read. With a null trip, it
+   * reads the user's conversation that starts a trip, if that conversation
+   * was active in the last 4 hours.
    */
   state(tripId: string | null, signal?: AbortSignal): Promise<AssistantState> {
     return post("/api/assistant/state", { tripId }, signal);
   },
 
   /**
-   * The trip's version, for any member: when it is not `digest(trip)` of
-   * the trip on screen, read the trip again.
+   * Reads the trip's version, for any member. When it differs from
+   * `digest(trip)` of the trip on screen, read the trip again.
    */
   version(tripId: string, signal?: AbortSignal): Promise<{ version: string }> {
     return post("/api/assistant/version", { tripId }, signal);
   },
 
-  /** Ends the open conversation, with its summary, and opens a clean one. An open conversation with no message stays. */
+  /** Ends the open conversation and writes its summary, then opens a new one. An open conversation with no messages is kept as it is. */
   startNew(tripId: string): Promise<AssistantState> {
     return post("/api/assistant/new", { tripId });
   },
 
-  /** The user's earlier conversations in the trip with their summaries, the newest first, with the open one. */
+  /** Lists the user's conversations in the trip that have messages, including the open one, newest first, each with its summary. */
   conversations(
     tripId: string,
   ): Promise<{ conversations: ConversationInfo[] }> {
@@ -176,15 +177,15 @@ export const assistantApi = {
   },
 
   /**
-   * Stops a turn that runs in the user's conversation; one that has ended
-   * stays as it is. The turn ends a moment later, as `stopped`, and keeps
-   * what it saved before.
+   * Stops a turn that is running in the user's conversation; a turn that has
+   * already ended is left as it is. The running turn ends shortly after, with
+   * status `stopped`, and keeps what it saved before.
    */
   stop(conversationId: string, turnId: string): Promise<{ ok: true }> {
     return post("/api/assistant/stop", { conversationId, turnId });
   },
 
-  /** Goes on with an earlier conversation: it becomes the open one, and the one open before ends with its summary. */
+  /** Reopens an earlier conversation, so that it becomes the open one. The conversation that was open ends, and its summary is written. */
   reopen(conversationId: string): Promise<AssistantState> {
     return post("/api/assistant/conversations/reopen", { conversationId });
   },
@@ -203,9 +204,10 @@ export const assistantApi = {
 
   /**
    * Taps a button on a research card: "add" puts the place in the day,
-   * "backup" saves it there as an option. The server builds the change from
-   * the card that it stored, saves it with Undo, and does each action of a
-   * card once. After `done`, read the trip again, then `state`.
+   * "backup" saves it there as a backup. The server builds the change from
+   * the card that it stored, saves it as a change that can be undone, and
+   * performs each action of a card only once. After `done`, read the trip
+   * again, then `state`.
    */
   cardAction(input: {
     changeId: string;
@@ -222,8 +224,9 @@ export const assistantApi = {
   },
 
   /**
-   * Writes a memory file in place of any at its path. 422 `invalid` for a
-   * path that is not like `preferences.md`, `full` for a scope of 100 files.
+   * Writes a memory file, replacing any file at its path. The server answers
+   * 422 `invalid` for a path that is not like `preferences.md`, and 422
+   * `full` when the scope already holds 100 files.
    */
   writeMemory(input: {
     tripId: string;

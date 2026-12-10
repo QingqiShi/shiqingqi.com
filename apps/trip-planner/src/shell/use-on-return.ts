@@ -1,9 +1,9 @@
 import { useEffect, useEffectEvent } from "react";
 
 /**
- * Calls `onReturn` when the user comes back to the page after it was out
- * of view or lost focus, such as from another tab where they changed the
- * trip. It calls once for each return, and not while the browser is offline.
+ * Calls `onReturn` when the user returns to the page after it was hidden or
+ * lost focus, for example after changing the trip in another tab. It calls
+ * once per return, and not while the browser is offline.
  */
 export function useOnReturn(onReturn: () => void) {
   const returned = useEffectEvent(onReturn);

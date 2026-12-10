@@ -15,7 +15,7 @@ type Checklist = ChecklistData & { id: string };
 
 const EMPTY: Record<string, boolean> = {};
 
-/** localStorage namespace per trip. */
+/** The localStorage key of the ticks of a trip. */
 function storageKeyFor(tripId: string) {
   return `${tripId}-trip-checklist`;
 }
@@ -33,14 +33,14 @@ function parse(raw: string | null): Record<string, boolean> {
     const value: unknown = JSON.parse(raw);
     if (isBooleanRecord(value)) return value;
   } catch {
-    // Ignore malformed storage.
+    // Malformed storage reads as no ticks.
   }
   return EMPTY;
 }
 
-// A tiny localStorage-backed store read via useSyncExternalStore — SSR-safe
-// (server snapshot is empty) and free of setState-in-effect. One store per
-// trip so each trip's ticks live under their own key.
+// A store of ticks in localStorage, read with useSyncExternalStore. The server
+// snapshot is empty, and no effect has to set state. There is one store per
+// trip, so each trip's ticks have their own key.
 interface ChecklistStore {
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => Record<string, boolean>;
@@ -88,7 +88,7 @@ function createStore(storageKey: string): ChecklistStore {
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(snapshot));
     } catch {
-      // Ignore write failures (private mode / quota).
+      // Storage is blocked or full. The tick stays only for this visit.
     }
     notify();
   };
@@ -96,8 +96,8 @@ function createStore(storageKey: string): ChecklistStore {
   return { subscribe, getSnapshot, setChecked };
 }
 
-// Cached per key so subscribe/getSnapshot identities stay stable across
-// renders, as useSyncExternalStore requires.
+// One store per key, so subscribe and getSnapshot keep the same identity
+// across renders, which useSyncExternalStore requires.
 const stores = new Map<string, ChecklistStore>();
 
 function getStore(storageKey: string): ChecklistStore {

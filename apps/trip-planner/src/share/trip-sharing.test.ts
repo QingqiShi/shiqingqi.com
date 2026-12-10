@@ -80,7 +80,7 @@ it("makes the user who accepts an invite an editor of that trip only, and only o
   expect(await rolesOf(late)).toEqual({});
 });
 
-it("keeps the role of a member who accepts, and keeps the invite for another person", async () => {
+it("keeps the role of a member who accepts, and keeps the invite open for someone else", async () => {
   const { token } = await newInvite(lisbon);
 
   expect(await tripSharing.acceptInvite(db, owner, token)).toBe(lisbon);
@@ -89,7 +89,7 @@ it("keeps the role of a member who accepts, and keeps the invite for another per
   expect(await tripSharing.isInviteOpen(db, token)).toBe(true);
 });
 
-it("lets nobody join with an invite that is past its time, was ended, or never was", async () => {
+it("lets nobody join with an invite that has expired, was ended, or never existed", async () => {
   const old = await newInvite(lisbon, new Date(NOW.getTime() - 8 * DAY_MS));
   const ended = await newInvite(lisbon);
   const guest = await addUser();
@@ -131,8 +131,8 @@ it("lets only an owner of the trip make, see and end its invites", async () => {
   );
 });
 
-it("records the owner who made an invite, also when the insert does not name them", async () => {
-  // The code of the deployment before `created_by` inserts no value.
+it("records the owner who made an invite, even when the insert does not name them", async () => {
+  // Code deployed before `created_by` existed inserts no value for it.
   const [row] = await asViewer(db, owner, (tx) =>
     tx
       .insert(tripInvites)
@@ -169,13 +169,13 @@ it("shows the members and their emails to an owner of the trip only", async () =
   for (const other of [editor, stranger]) {
     expect(await tripSharing.listMembers(db, other, porto)).toEqual([]);
   }
-  // The role reads the users only through the function.
+  // The database role reads users only through the function.
   await expect(
     asViewer(db, owner, (tx) => tx.execute(sql`select email from users`)),
   ).rejects.toThrow();
 });
 
-it("lets only an owner take an editor out of the trip, and never an owner", async () => {
+it("lets only an owner remove an editor from the trip, and never an owner", async () => {
   const editor = await addUser();
   const second = await addUser();
   await tripSharing.acceptInvite(db, editor, (await newInvite(porto)).token);
@@ -195,7 +195,7 @@ it("lets only an owner take an editor out of the trip, and never an owner", asyn
   expect(await rolesOf(editor)).toEqual({ [porto]: "editor" });
 });
 
-it("gives a visitor who is not signed in nothing but the answer that an invite is open", async () => {
+it("tells a visitor who is not signed in only whether an invite is open", async () => {
   const { token } = await newInvite(lisbon);
 
   expect(await tripSharing.acceptInvite(db, "", token)).toBeNull();
@@ -208,7 +208,7 @@ it("gives a visitor who is not signed in nothing but the answer that an invite i
   expect(await tripSharing.isInviteOpen(db, token)).toBe(true);
 });
 
-it("refuses an invite more than the trip has room for", async () => {
+it("refuses a new invite when the trip already has the most open invites", async () => {
   const open = await tripSharing.listInvites(db, owner, porto, new Date());
   for (let made = open.length; made < tripSharing.maxOpenInvites; made += 1) {
     await newInvite(porto);

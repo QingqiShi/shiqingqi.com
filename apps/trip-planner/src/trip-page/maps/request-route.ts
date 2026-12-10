@@ -2,16 +2,16 @@ import type { LatLng } from "#src/places/types.ts";
 import type { TravelMode } from "#src/trips/types.ts";
 import { loadGoogleMaps } from "./load-google-maps.ts";
 
-/** Where a route goes: the place that Google found, or the words of the trip. */
+/** A stop of a route: a location that Google found, or the text of the stop from the trip. */
 type RouteStop = LatLng | string;
 
 export interface Route {
   path: LatLng[];
-  /** How long and how far, in the words of Google. */
+  /** The travel time and distance, as Google words them. */
   summary: string | null;
 }
 
-/** The routes of this visit. Google does not let a client store them. */
+/** The routes found during this visit. They are not stored longer, because Google does not let a client store them. */
 const routes = new Map<string, Promise<Route | null>>();
 
 const GOOGLE_MODE = {
@@ -46,8 +46,9 @@ async function computeRoute(
 }
 
 /**
- * Google takes no stops on the way of a transit route, so each hop is a route
- * of its own. Its time depends on when Google is asked, so it has no summary.
+ * Google's transit routes take no intermediate stops, so each hop is requested
+ * as a route of its own. The time depends on when Google is asked, so the
+ * route has no summary.
  */
 async function computeTransitRoute(stops: RouteStop[]): Promise<Route | null> {
   const hops = await Promise.all(
@@ -61,9 +62,9 @@ async function computeTransitRoute(stops: RouteStop[]): Promise<Route | null> {
 }
 
 /**
- * The route through the stops, in order, or null when Google knows none. It
- * rejects when Google could not be asked. Each route is asked for once per
- * visit; one that failed can be asked for again.
+ * The route through the stops, in order, or null when Google has none. It
+ * rejects when the request to Google fails. Each route is requested once per
+ * visit; a request that failed can be repeated.
  */
 export function requestRoute(
   stops: RouteStop[],

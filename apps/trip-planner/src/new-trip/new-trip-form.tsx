@@ -16,7 +16,7 @@ import { deviceTimeZone } from "#src/time-zones/time-zone-label.ts";
 import { addDays, daysBetween } from "#src/trips/ops/add-days.ts";
 import { useTripApi } from "#src/trips/trip-api.ts";
 
-/** What the user has typed in the New trip sheet so far. */
+/** What the user has typed so far in the Blank trip sheet. */
 export interface NewTripDraft {
   title: string;
   firstDate: string;
@@ -27,7 +27,7 @@ export interface NewTripDraft {
 /** The most days a trip can have when it is made. */
 const MAX_DAYS = 1000;
 
-/** Today on the device's calendar, as `YYYY-MM-DD`. */
+/** Today's date in the device's time zone, as `YYYY-MM-DD`. */
 function localToday() {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -45,9 +45,9 @@ function newDraft(): NewTripDraft {
 
 /**
  * The fields of a new trip: its title, its first and last day, and its time
- * zone. Create makes the trip and opens it to read; a failure keeps
- * what the user typed. It starts from `draft`, and gives each change to
- * `onDraftChange`.
+ * zone. Create makes the trip and opens it. When creating fails, the form
+ * keeps what the user typed. The form starts from `draft` and passes each
+ * change to `onDraftChange`.
  */
 export function NewTripForm({
   titleRef,

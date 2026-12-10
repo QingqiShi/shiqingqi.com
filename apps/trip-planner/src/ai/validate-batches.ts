@@ -20,9 +20,9 @@ export interface ValidatedBatch {
   summary: string;
   ops: DraftOp[];
   /**
-   * `ops` with the `expect` of each, from the trip with the batches before
-   * this one. With these, the batch applies only while each thing that it
-   * changes is as the model read it.
+   * `ops` with an `expect` added to each, computed on the trip as the earlier
+   * batches leave it. With these, the batch applies only while each thing that
+   * it changes is still as the model read it.
    */
   sent: Op[];
 }
@@ -37,9 +37,9 @@ export type BatchValidation =
   | { ok: false; reason: string };
 
 /**
- * Applies the batches in order, each one whole on the trip with the batches
- * before it, as the save queue does. The validation fails at the first
- * op that does not apply, with the reason.
+ * Applies the batches in order, each one whole, on the trip as the earlier
+ * batches leave it, as the save queue does. It fails at the first op that
+ * does not apply, and gives the reason.
  */
 export function validateBatches(
   trip: Trip,
@@ -104,8 +104,8 @@ export function validateBatches(
 
 /**
  * The first add or move of an event or an item whose `before` is not in the
- * day or list where the thing goes. `applyOps` puts such a thing last; from
- * the model it means that it mixed up two days.
+ * day or list that the thing goes into. `applyOps` puts such a thing last;
+ * when the model sends one, it has mixed up two days.
  */
 function strayBefore(
   before: Trip,
@@ -137,9 +137,9 @@ function strayBefore(
 }
 
 /**
- * The first id that the ops put on a map of places which names no place of
- * the trip. `applyOps` takes one, because a place can go while its
- * map stays; from the model it is a mistake.
+ * The first id that the ops put on a map of places and that names no place
+ * of the trip. `applyOps` accepts such an id, because a place can be removed
+ * while its map stays; from the model it is a mistake.
  */
 function lostPlace(
   before: Trip,
@@ -163,7 +163,7 @@ function lostPlace(
   return null;
 }
 
-/** The op, checked as `applyOps` checks it but with no `expect`, or why it is not an op. */
+/** The op, validated as `applyOps` does but without `expect`, or the reason that it is not valid. */
 function readOp(raw: Record<string, unknown>): DraftOp | string {
   const draft = { ...raw };
   // The model can send an `expect`. The server adds the correct one.
@@ -184,11 +184,11 @@ function namedId(op: DraftOp): string {
 }
 
 /**
- * The days that are new, gone, or hold other plans or travelers. A day keeps
- * its date while the plans of days move between dates, so a move of a day
- * changes the date of each day that it passes; the other ops that change
- * dates (`addDay`, `removeDay`, `setFirstDate`) move every later day, and
- * those days are not named for it.
+ * The days that are new, removed, or have other plans or travelers. A
+ * `moveDay` changes the date of each day that it passes, so those days count
+ * as changed. The other ops that change dates (`addDay`, `removeDay`,
+ * `setFirstDate`) move every later day, and those days are not listed for
+ * that.
  */
 function changedDays(
   before: Trip,

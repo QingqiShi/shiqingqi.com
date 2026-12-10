@@ -6,10 +6,10 @@ import { storedTripSchema } from "./trip-schema.ts";
 
 /**
  * Saves a trip document as the newest revision of the trip with this id,
- * and makes the trip when it is not there. A document that fails the schema
- * is refused. A document that any revision of the trip already holds adds
- * nothing, so that a seed of an older commit does not put an older document
- * back over a newer one.
+ * and creates the trip when it does not exist. It throws when the document
+ * fails the schema. When any revision of the trip already holds the
+ * document, it saves nothing, so that seeding from an older commit does not
+ * put an older document over a newer one.
  */
 export async function importTrip(
   db: TripsDb,
@@ -28,8 +28,8 @@ export async function importTrip(
       .select({ document: tripRevisions.document })
       .from(tripRevisions)
       .where(eq(tripRevisions.tripId, tripId));
-    // A revision from a build with another schema can fail this schema. It
-    // is then not the same document.
+    // A revision that a build with another schema saved can fail this
+    // schema. It then counts as a different document.
     const isKnown = revisions.some((revision) => {
       const stored = storedTripSchema.safeParse(revision.document);
       return stored.success && isDeepStrictEqual(stored.data, trip);

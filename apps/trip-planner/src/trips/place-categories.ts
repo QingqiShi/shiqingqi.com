@@ -1,4 +1,4 @@
-/** What a place to go is, as whoever adds it says. It sets its pin on a map. */
+/** The kind of a place, as the person who adds it chooses. It sets the place's pin on a map. */
 export const PLACE_CATEGORIES = [
   "food",
   "shopping",

@@ -40,9 +40,10 @@ async function readSkill(name: string): Promise<TripSkill> {
 let skills: readonly TripSkill[] | null = null;
 
 /**
- * How this app plans trips, in a fixed order, so that the model request's
- * prefix stays the same. When the files cannot be read, there are none: the
- * assistant then works without them, and the log says so.
+ * The skill files that tell the assistant how to plan trips, always in the
+ * same order, so that the prefix of the model request stays the same. When
+ * the files cannot be read, this returns none: the assistant then works
+ * without skills, and the error is logged.
  */
 export async function getTripSkills(): Promise<readonly TripSkill[]> {
   try {

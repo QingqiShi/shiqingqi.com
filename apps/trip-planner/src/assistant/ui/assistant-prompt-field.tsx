@@ -49,7 +49,7 @@ function useNotices() {
         zh: "助手还在回答你上一条消息，请等它答完再发送。",
       }),
       attachments: t({
-        en: "The attachments were not taken: at most 4 in a message, a PDF up to 3 MB, 4 MB in all, as images, PDFs or text.",
+        en: "The attachments were not accepted: a message can have at most 4, a PDF can be up to 3 MB, and all together up to 4 MB. Only images, PDFs and text are accepted.",
         zh: "附件没有被接收：一条消息最多 4 个，PDF 最大 3 MB，合计不超过 4 MB，只收图片、PDF 和文字。",
       }),
       request_failed: t({
@@ -59,7 +59,7 @@ function useNotices() {
     } satisfies Record<SendFailure, string>,
     attach: {
       too_many: t({
-        en: "A message takes at most 4 attachments.",
+        en: "A message can have at most 4 attachments.",
         zh: "一条消息最多带 4 个附件。",
       }),
       too_large: t({
@@ -169,7 +169,7 @@ function useStatusLine(
 /**
  * The field where the user writes to the assistant, with the files that
  * go with the message: "+" adds photos and PDFs, a pasted image becomes a
- * file, and a pasted text over the limit becomes a file too, as only the
+ * file, and a pasted text over the limit becomes a file too, because only the
  * attachment reader may see it.
  */
 export function AssistantPromptField({
@@ -310,10 +310,10 @@ export function AssistantPromptField({
         }
       }}
       onFocus={(event) => {
-        // A sheet or a column that closes gives the focus back to this
-        // field. That focus comes from the sheet, from the column that
-        // leaves (it is inert), or from nothing, and must not open it again.
-        // A tap opens it through the click.
+        // When a sheet or a column closes, it gives the focus back to this
+        // field. That focus comes from the sheet, from the column that is
+        // leaving (it is inert), or from nothing, and must not open the
+        // conversation again. A tap opens it through the click.
         const from = event.relatedTarget;
         if (
           from instanceof Element &&

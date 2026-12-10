@@ -48,7 +48,7 @@ describe("trip", () => {
 });
 
 describe("days", () => {
-  it("adds an empty day in place and moves each later plan one date on", () => {
+  it("adds an empty day where asked and moves each later day one date later", () => {
     const trip = applied(lisbon, [
       { op: "addDay", id: "restday", before: "day2sample" },
     ]);
@@ -63,7 +63,7 @@ describe("days", () => {
     expect(day(trip, "restday").title).toBeUndefined();
   });
 
-  it("removes a day, moves each later plan one date back, and drops who was there that day", () => {
+  it("removes a day, moves each later day one date earlier, and removes the travelers' presence on that day", () => {
     const trip = applied(lisbon, [{ op: "removeDay", id: "day1sample" }]);
     expect(plans(trip)).toEqual([
       ["2027-04-16", "day0sample"],
@@ -76,7 +76,7 @@ describe("days", () => {
     });
   });
 
-  it("moves a plan between the dates, which stay where they were", () => {
+  it("moves a day to a new position, and the dates stay where they were", () => {
     const trip = applied(lisbon, [
       { op: "moveDay", id: "day4sample", before: "day1sample" },
     ]);
@@ -159,7 +159,7 @@ describe("stays", () => {
     expect(applyOps(withHostel, stale).status).toBe("conflict");
   });
 
-  it("denies to end the nights of a stay when its day has gained another stay", () => {
+  it("denies ending the nights of a stay when its day has gained another stay", () => {
     const stale = withExpect(lisbon, removeItemOps(lisbon, "l0baixa"));
     const withSecond = applied(lisbon, [
       {
@@ -172,7 +172,7 @@ describe("stays", () => {
     expect(applyOps(withSecond, stale).status).toBe("conflict");
   });
 
-  it("gives a conflict to a stay change from an editor that was open before the stay guard covered the stays", () => {
+  it("gives a conflict to a `setNight` from an editor that was open before `expect` covered the lodging", () => {
     const { lodging: _lodging, ...own } = day(lisbon, "day4sample").night;
     const older = [
       {
@@ -376,7 +376,7 @@ describe("a batch", () => {
     });
   });
 
-  it("denies a link that is not an http or https address with no user, from any op that sets one", () => {
+  it("denies a link that is not an http or https address with no user name or password, from any op that sets one", () => {
     for (const drafts of [
       [
         {
@@ -427,7 +427,7 @@ describe("a batch", () => {
     expect(result.status === "denied" && result.reason).toMatch(/Duplicate/);
   });
 
-  it("denies a change to a thing that someone else changed, and keeps the sender's change when sent again", () => {
+  it("gives a conflict for a change to a thing that someone else changed, and applies it when sent again with the current `expect`", () => {
     const mine = withExpect(lisbon, [
       { op: "setItem", id: "i0castle", fields: { note: "Go early" } },
     ]);
@@ -459,7 +459,7 @@ describe("a batch", () => {
       { op: "setItem", id: "i0view", fields: { note: "Best at dusk" } },
     ]);
     expect(applyOps(other, mine).status).toBe("applied");
-    // A thing that is gone is a conflict with nothing current.
+    // A thing that is gone gives a conflict whose `current` is null.
     const gone = applied(lisbon, [{ op: "removeItem", id: "i0castle" }]);
     expect(applyOps(gone, mine)).toMatchObject({
       status: "conflict",
@@ -468,7 +468,7 @@ describe("a batch", () => {
     });
   });
 
-  it("denies a remove or a move of a thing that someone else put in a different place, but not one whose neighbour moved", () => {
+  it("gives a conflict for a remove or a move of a thing that someone else put in a different place, but not when only its neighbour moved", () => {
     const remove = withExpect(lisbon, [{ op: "removeItem", id: "p0lx" }]);
     const move = withExpect(lisbon, [
       {
@@ -503,7 +503,7 @@ describe("a batch", () => {
     expect(applyOps(neighbourMoved, removeView).status).toBe("applied");
   });
 
-  it("denies the removal of a day on which someone else marked a traveler present", () => {
+  it("gives a conflict for the removal of a day on which someone else marked a traveler present", () => {
     const added = applied(lisbon, [{ op: "addDay", id: "restday" }]);
     const remove = withExpect(added, [{ op: "removeDay", id: "restday" }]);
     const marked = applied(added, [
@@ -518,7 +518,7 @@ describe("a batch", () => {
     expect(applyOps(added, remove).status).toBe("applied");
   });
 
-  it("takes the digest of an editor that was open before a move or a remove covered the place", () => {
+  it("accepts the `expect` of an editor that was open before it covered where a thing is, for a move or a remove", () => {
     const castle = lisbon.days[0].events
       .flatMap((event) => event.items)
       .find((item) => item.id === "i0castle");

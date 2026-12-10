@@ -11,7 +11,7 @@ import { dayHighlights } from "../day-highlights.ts";
 import { TripText } from "../trip-text.tsx";
 import { Glyph } from "./glyph.tsx";
 
-/** The first fixed commitments of the day, one line each. */
+/** The first `limit` highlights of the day, one line each. */
 export function HighlightLines({ day, limit }: { day: Day; limit: number }) {
   // The stay bar shows where the night is, so the check-in and the
   // check-out give their lines to the rest of the day.

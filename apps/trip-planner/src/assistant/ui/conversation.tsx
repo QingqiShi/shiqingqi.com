@@ -25,7 +25,7 @@ import type { TripAssistantModel } from "./use-trip-assistant.ts";
 
 type ChangeItem = Extract<TranscriptItem, { type: "change" }>;
 
-/** A stored line of one of these is a change that the server denied before it kept it. */
+/** A stored `tool` line for one of these tools has no change behind it: the server denied the change before saving it. */
 const CHANGE_TOOLS = new Set([
   "change_trip",
   // Conversations from before `change_trip` hold these.

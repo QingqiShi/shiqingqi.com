@@ -12,11 +12,11 @@ export interface TripRevision {
   number: number;
   /** When the revision was last saved. */
   savedAt: Date;
-  /** `savedAt` as Postgres text, which keeps the microseconds that a `Date` drops: the guard of a restore. */
+  /** `savedAt` as Postgres text. It keeps the microseconds that a `Date` drops, and `restore` uses it to detect that the trip changed. */
   stamp: string;
   /** Who saved it: the viewer, another member, or nobody known (an imported trip, or a user who left). */
   author: "you" | "member" | "unknown";
-  /** Null for a document that this build cannot read. */
+  /** Null when this build cannot read the stored document. */
   trip: Trip | null;
 }
 
@@ -89,9 +89,9 @@ async function list(
 }
 
 /**
- * One revision of a trip, with the newest revision, which a restore must name
- * as the one that the user saw. Null when the user cannot change the trip
- * or the revision is not there.
+ * One revision of a trip, together with the newest revision. A restore must
+ * name the newest revision as the one the user saw. Null when the user cannot
+ * change the trip or the revision does not exist.
  */
 async function read(
   db: TripsDb,
@@ -127,9 +127,9 @@ async function read(
 }
 
 /**
- * Puts an older revision of a trip back as its newest revision, as the user
- * (`trips_restore`). `seen` is the newest revision that the user saw: when
- * the trip changed since, nothing changes and the answer is a conflict.
+ * Saves an older revision of a trip as its new newest revision, as the user,
+ * by calling `trips_restore`. `seen` is the newest revision the user saw. If
+ * the trip changed since, nothing changes and the result is a conflict.
  */
 async function restore(
   db: TripsDb,
@@ -155,5 +155,5 @@ async function restore(
   }
 }
 
-/** The revisions of a trip, for the members who can change it. Each function runs as the user, and the database checks that the user may do it. */
+/** The revisions of a trip, for members who can change it. Each function runs as the user, and the database checks the user's permission. */
 export const tripHistory = { list, read, restore };

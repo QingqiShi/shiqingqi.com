@@ -1,10 +1,9 @@
 /**
- * WMO weather-interpretation codes (Open-Meteo's `weather_code`) folded into the
- * handful of conditions the planner cares about, each with a Chinese label.
+ * WMO weather-interpretation codes (Open-Meteo's `weather_code`), grouped into
+ * the few conditions that the trip page shows.
  *
- * Pure and isomorphic on purpose: the server fetch derives the label from a code
- * and the client badge derives an icon from the same code, so both share one
- * source of truth for what a code means.
+ * The condition name and the icon both come from the group, so one function
+ * decides what a code means.
  *
  * Code reference: https://open-meteo.com/en/docs (WMO 4677 subset).
  */
@@ -20,7 +19,7 @@ export type WmoGroup =
   | "snow"
   | "thunder";
 
-/** Collapse a raw WMO code into one of the planner's coarse condition groups. */
+/** The condition group of a WMO code. */
 export function wmoGroup(code: number): WmoGroup {
   if (code <= 0) return "clear"; // 0 clear sky
   if (code <= 2) return "partly"; // 1–2 mainly clear / partly cloudy

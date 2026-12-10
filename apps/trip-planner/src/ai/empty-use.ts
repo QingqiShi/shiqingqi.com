@@ -1,4 +1,4 @@
-/** What the requests to the model used, so far. */
+/** The usage of the requests to the model so far. */
 export interface ModelUse {
   rounds: number;
   inputTokens: number;

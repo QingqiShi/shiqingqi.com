@@ -2,10 +2,10 @@ import { stable } from "./summarize-change.ts";
 import type { TripRevision } from "./trip-history.ts";
 
 /**
- * The older revision that each restored revision puts back, by revision.
- * A revision whose trip is the same as an older revision's, but not the same
- * as the revision right before it, is a restore of the newest such revision.
- * `revisions` is newest first, as the history lists them.
+ * Maps the number of each restoring revision to the older revision it puts
+ * back. A revision is a restore when its trip equals an older revision's trip
+ * but not the trip of the revision right before it. It puts back the newest
+ * such older revision. `revisions` is newest first, as the history lists them.
  */
 export function restoredFrom(
   revisions: readonly TripRevision[],

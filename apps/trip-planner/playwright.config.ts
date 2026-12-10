@@ -13,7 +13,7 @@ const databasePort = execFileSync(
   { encoding: "utf8" },
 ).trim();
 const baseURL = process.env.BASE_URL ?? `http://localhost:${port}`;
-// The build with a database in memory, where each user who signs up owns the sample trip.
+// The production build, with an in-memory database in which each user who signs up owns the sample trip.
 const start = `pnpm exec tsx src/db/dev/run-with-local-trips.ts --memory --db-port ${databasePort} -- next start -p ${port}`;
 
 export default defineConfig({

@@ -14,8 +14,8 @@ export const MAX_ITEMS = 8;
 
 /**
  * One place in a research list, as the server keeps it. Each field comes
- * from a web page, so it is data: capped, on one line, as `clampText` and
- * `cleanUrl` make it.
+ * from a web page, so it is data. `clampText` and `cleanUrl` cap it and put
+ * it on one line.
  */
 export const researchItem = z.strictObject({
   /** The server's id of the item, which `show_cards` names. */
@@ -61,9 +61,10 @@ const IPV4 = /^\d+\.\d+\.\d+\.\d+$/;
 const NOT_IN_URL = /[<>"'`\s\p{Cc}\p{Cf}]/u;
 
 /**
- * A public http or https page, normalized, or null: no user or password,
- * no `#part`, no IP address or local name for a host, and at most
- * `FIELD_CAPS.url` characters with nothing that could end a quote or a tag.
+ * Returns a normalized public http or https URL, or null. The URL must have
+ * no user or password, no `#fragment`, no IP address or local name as its
+ * host, at most `FIELD_CAPS.url` characters, and nothing that could end a
+ * quote or a tag.
  */
 export function cleanUrl(text: string): string | null {
   const raw = text.trim();
@@ -80,7 +81,7 @@ export function cleanUrl(text: string): string | null {
   return href.length > FIELD_CAPS.url || NOT_IN_URL.test(href) ? null : href;
 }
 
-/** An item that the web gave, with each field made safe again, or null when its page address is not one to keep. */
+/** Cleans an item from the web, or returns null when its URL cannot be kept. */
 export function cleanItem<T extends Omit<ResearchItem, "id">>(
   item: T,
 ): T | null {

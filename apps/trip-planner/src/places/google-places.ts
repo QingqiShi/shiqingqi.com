@@ -13,13 +13,13 @@ const DETAILS_WITH_ADDRESS_FIELDS = "location,formattedAddress";
 export interface PlaceDetails {
   lat: number;
   lng: number;
-  /** Only when asked for. Google does not let it be stored. */
+  /** Only when requested. Google does not allow storing it. */
   formattedAddress?: string;
 }
 
 /**
- * Google's Places API (New), with the server's key. A request that Google
- * does not answer, or answers with an error, throws.
+ * A client for Google's Places API (New), using the server's key. It throws
+ * when Google does not answer a request, or answers with an error.
  */
 export interface GooglePlaces {
   /** The id of the first place that the text finds, or null when it finds none. */
@@ -101,7 +101,7 @@ export function googlePlaces(
   };
 }
 
-/** The client with `TRIPS_GOOGLE_PLACES_KEY`, or null when it is not set, as in local development and tests. */
+/** The client that uses `TRIPS_GOOGLE_PLACES_KEY`, or null when the key is not set, as in local development and tests. */
 export function getGooglePlaces(): GooglePlaces | null {
   const key = process.env.TRIPS_GOOGLE_PLACES_KEY;
   return key ? googlePlaces(key) : null;

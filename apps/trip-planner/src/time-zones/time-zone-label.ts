@@ -11,9 +11,9 @@ export function deviceTimeZone(): string {
 }
 
 /**
- * The name of a time zone that a person reads: its city in `locale`, such
- * as "Tokyo", or "东京" in Chinese, for "Asia/Tokyo". An old name of a zone
- * gets the city of its current name.
+ * The display name of a time zone: its city in `locale`, such as "Tokyo",
+ * or "东京" in Chinese, for "Asia/Tokyo". An old zone name gets the city of
+ * its current name.
  */
 export function timeZoneLabel(zone: string, locale: string): string {
   const current = currentTimeZone(zone);

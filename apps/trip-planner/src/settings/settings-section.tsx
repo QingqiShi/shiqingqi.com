@@ -4,9 +4,9 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type { ReactNode } from "react";
 
 /**
- * A Settings section (level 2) or a part of one with a title of its own (level
- * 3). A part's title is a step above the labels of its fields, and its
- * description is help text, like a field's.
+ * A section of Settings (level 2), or a subsection of one with its own title
+ * (level 3). A subsection's title is one step larger than the labels of its
+ * fields, and its description is help text, like a field's.
  */
 export function SettingsSection({
   level,

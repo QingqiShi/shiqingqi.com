@@ -4,13 +4,13 @@ import type { Trip } from "#src/trips/types.ts";
 export interface PlaceQuery {
   /** The name of the first item that has the query, or the stop itself. */
   name: string;
-  /** True when only the stops of legs have it, which have no query of their own. */
+  /** True when only leg stops use this query. A stop has a name but no query field of its own. */
   isStop: boolean;
 }
 
 /**
- * The texts that find the things of a trip on a map: every place, place to
- * eat and lodging, and every stop of a leg, which the route maps pin.
+ * The queries that find a trip's places on a map: every place, restaurant
+ * and lodging, and every stop of a leg, which the route maps pin.
  */
 export function tripPlaceQueries(trip: Trip): Map<string, PlaceQuery> {
   const queries = new Map<string, PlaceQuery>();

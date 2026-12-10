@@ -12,10 +12,11 @@ export type ChangeKind = (typeof assistantChangeKinds)[number];
 export type ChangeStatus = (typeof assistantChangeStatuses)[number];
 
 /**
- * - `applied` starts as `applied`, or `denied` when the server denied it.
- * - `proposal` and `research` start as `pending`.
+ * - An `applied` change starts with status `applied`, or `denied` when the
+ *   server denied it.
+ * - `proposal` and `research` changes start as `pending`.
  * - An action of a research card is an `applied` change with `parentId` and
- *   `actionKey`; the same action of the same card is recorded once.
+ *   `actionKey`; the same action of the same card is recorded only once.
  */
 export type NewChange =
   | {
@@ -59,10 +60,10 @@ export interface StoredChange {
 }
 
 /**
- * Records a change in a conversation of the viewer and gives its id. Null for a
- * conversation that is not the viewer's, for a trip that the viewer cannot
- * change, for a research card that is not pending, and for an action of a
- * card that is recorded already: then roll back anything that the caller
+ * Records a change in a conversation of the viewer and returns its id. Null
+ * when the conversation is not the viewer's, when the viewer cannot change the
+ * trip, when the research card is not pending, and when the action of the card
+ * was already recorded. After a null, roll back anything that the caller
  * applied in the same transaction.
  */
 function record(
@@ -91,7 +92,8 @@ export interface DecidedChange {
 }
 
 /**
- * Moves a change of the viewer to its next status, under a lock of its row:
+ * Moves a change of the viewer to its next status, while holding a lock on
+ * its row:
  * - accept: a pending proposal becomes `accepted`;
  * - skip: a pending proposal or research card becomes `skipped`;
  * - deny: a pending proposal becomes `denied`;
@@ -99,9 +101,9 @@ export interface DecidedChange {
  *   ops becomes `undone`.
  *
  * Null when the move is not allowed, such as a second accept. Apply the
- * returned ops in the same transaction, then `setResult` for an
- * accept; when the apply fails, roll the transaction back so that the
- * status goes back too.
+ * returned ops in the same transaction, then call `setResult` after an
+ * accept. When applying fails, roll the transaction back, so that the status
+ * returns to what it was.
  */
 function decide(
   tx: Transaction,
@@ -168,7 +170,8 @@ async function get(
 }
 
 /**
- * What the assistant changed or offered, of the viewer. Each function takes
- * a transaction of `asViewer`; apply the ops of a change in the same one.
+ * The changes that the assistant applied or proposed for the viewer. Each
+ * function takes a transaction from `asViewer`; apply the ops of a change in
+ * the same one.
  */
 export const changes = { record, decide, setResult, list, get };

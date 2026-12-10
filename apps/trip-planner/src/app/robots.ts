@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 import { BASE_URL } from "#src/base-url.ts";
 
-// A crawler must read a page to find its `noindex`. Thus no page is
-// disallowed here: a disallowed page that has a link to it can stay in the
+// A crawler must read a page to see its `noindex`, so no page is disallowed
+// here: a disallowed page that other pages link to can still stay in the
 // index.
 export default function robots(): MetadataRoute.Robots {
   return {

@@ -27,11 +27,11 @@ function codesOf(value: unknown): string[] {
 }
 
 /**
- * An error for a log: the name of each error along its `cause` chain, and a
- * code such as Postgres's SQLSTATE, the HTTP status of a model request or
- * the API's error type, such as `overloaded_error`. Never the message: a
- * query error's message holds every parameter of the query, such as a whole
- * trip.
+ * Describes an error for a log: the name of each error along its `cause`
+ * chain, plus a code when there is one, such as Postgres's SQLSTATE, the HTTP
+ * status of a model request or the API's error type (`overloaded_error`).
+ * It never includes the message, because the message of a query error holds
+ * every parameter of the query, which can be a whole trip.
  */
 export function describeError(error: unknown): string {
   const links: string[] = [];

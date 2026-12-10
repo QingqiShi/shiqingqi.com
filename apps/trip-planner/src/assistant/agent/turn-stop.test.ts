@@ -258,7 +258,7 @@ it("keeps what a stopped turn saved and what the user saw, and the next turn goe
   );
 });
 
-it("starts no tool after the stop is stored, also before the turn has found it", async () => {
+it("starts no tool after the stop is stored, even before the turn has found it", async () => {
   const conversation = await newConversation();
   const before = await conversation.dinnerTime();
 

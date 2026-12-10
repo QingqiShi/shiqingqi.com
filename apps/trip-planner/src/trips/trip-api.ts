@@ -9,7 +9,7 @@ import type { ChangeResult } from "./write-trips.ts";
 
 type AppliedChange = Extract<ChangeResult, { status: "applied" }>;
 
-/** An answer of `change`. A change that lands comes with where the places of the trip are. */
+/** An answer of `change`. An applied change also carries the locations of the trip's places. */
 export type ChangeAnswer =
   | Exclude<ChangeResult, AppliedChange>
   | (AppliedChange & { locations: TripLocations });
@@ -19,23 +19,23 @@ export interface ReadTrip {
   locations: TripLocations;
 }
 
-/** The answers of `change` that are not a failed request. */
+/** The statuses that `change` answers with. Any other status is a failed request. */
 const ANSWERS = new Set([200, 404, 409, 422]);
 
 /**
- * Makes, changes and deletes trips from the browser, as the signed-in user.
+ * Creates, changes and deletes trips from the browser, as the signed-in user.
  * A failed request, such as one with no session (401), throws `ApiError`.
  * A page that the client has fetched shows the old trip until
  * `router.refresh()`; `useTripApi` does that after each change.
  */
 export const tripApi = {
-  /** Makes a trip with the user as its owner, and gives its id, which is its path. */
+  /** Creates a trip with the user as its owner, and returns its id, which is its path. */
   async create(input: NewTrip): Promise<string> {
     const { tripId } = await postJson<{ tripId: string }>("/api/trips", input);
     return tripId;
   },
 
-  /** The newest trip with where its places are, or null when the user is not a member of it. */
+  /** The newest trip with the locations of its places, or null when the user is not a member of it. */
   async read(tripId: string): Promise<ReadTrip | null> {
     try {
       return await postJson<ReadTrip>("/api/trips/read", { tripId });
@@ -75,7 +75,7 @@ export const tripApi = {
   },
 };
 
-/** `tripApi`, with a refresh of the pages of the app after each change that lands. */
+/** `tripApi`, which also refreshes the app's pages after each change that the server applies. */
 export function useTripApi(): typeof tripApi {
   const router = useRouter();
   return {

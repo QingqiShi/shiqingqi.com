@@ -57,7 +57,7 @@ it("gives a user the trips that the user is a member of, and a visitor none", as
   expect(await idsOf(null)).toEqual([]);
 });
 
-it("shows the reader's role no row of another user, with no filter in the query", async () => {
+it("shows the `trips_app` role no row of another user, with no filter in the query", async () => {
   function countsAs(userId: string | null) {
     return db.transaction(async (tx) => {
       await tx.execute(sql`set local role trips_app`);
@@ -83,7 +83,7 @@ it("shows the reader's role no row of another user, with no filter in the query"
   expect(await countsAs(null)).toEqual({ trips: 0, revisions: 0, members: 0 });
 });
 
-it("lets the reader's role reach no table of sign-in, and write nothing", async () => {
+it("lets the `trips_app` role reach no table of sign-in, and write nothing", async () => {
   function asReader(statement: ReturnType<typeof sql>) {
     return db.transaction(async (tx) => {
       await tx.execute(

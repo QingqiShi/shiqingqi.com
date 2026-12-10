@@ -13,7 +13,7 @@ export type PinKind = PlacedItem["type"];
 /** What a pin shows: the category of a place, food for a place to eat, a lodging for a lodging. */
 export type PinCategory = PlaceCategory | "hotel";
 
-/** Something of one day of the trip that can stand on a map. */
+/** A place, place to eat or lodging of one day of the trip that can be pinned on a map. */
 export interface PinSource {
   query: string;
   name: string;
@@ -56,8 +56,8 @@ export function pinSource(
   };
 }
 
-// React Compiler does not keep this pass between renders, so it is kept
-// here for as long as the trip is.
+// React Compiler does not keep the result of this pass between renders, so it
+// is cached here for as long as the trip object lives.
 const sourcesOfTrip = new WeakMap<Trip, PinSource[]>();
 
 /** Every place, place to eat and lodging of the trip, by day. */

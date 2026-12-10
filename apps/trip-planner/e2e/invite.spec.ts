@@ -17,7 +17,7 @@ test("a companion opens an invite link, signs up and joins the trip, until the o
   await signUp(page);
   await expect(tripTitle(page)).toBeVisible();
   await page.getByRole("button", { name: "Share" }).click();
-  // Each owner of the sample trip in this database can have left a link on it.
+  // Each owner of the sample trip in this database can already have made a link.
   await page
     .getByRole("button", { name: /^Make (an invite|another) link$/ })
     .click();
@@ -31,7 +31,7 @@ test("a companion opens an invite link, signs up and joins the trip, until the o
   ).toBeVisible();
   await expect(companion.getByText("Lisbon")).toHaveCount(0);
   await companion.getByRole("link", { name: "Sign in or sign up" }).click();
-  // A guest of this database owns no trip.
+  // A guest of this database is not an owner of any trip.
   const email = await signUp(companion, "guest");
 
   // The sign-up comes back to the invite, and the trip is still closed.
@@ -46,7 +46,7 @@ test("a companion opens an invite link, signs up and joins the trip, until the o
   await expect(companion).toHaveURL(new RegExp(`${tripPath}$`));
   await expect(companion.getByRole("button", { name: "Share" })).toHaveCount(0);
 
-  // The link was for one person.
+  // The link works for one person only.
   await companion.goto(link);
   await expect(
     companion.getByRole("heading", { name: "This invite has ended" }),

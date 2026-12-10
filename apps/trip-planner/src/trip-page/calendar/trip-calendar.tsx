@@ -105,7 +105,7 @@ export function TripCalendar(props: Omit<CalendarProps, "stays">) {
 }
 
 // `show.wide` measures the split view, which is wider than the calendar by
-// the sidebar. So the calendar measures itself.
+// the width of the sidebar, so the calendar uses its own width.
 const NARROW = "@container (width < 44rem)";
 
 const styles = stylex.create({

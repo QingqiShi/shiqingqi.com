@@ -7,7 +7,7 @@ const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 export const inviteToken = {
   create: generateToken,
   isValid: (value: string): boolean => TOKEN_PATTERN.test(value),
-  /** What the database holds of a token, so that a copy of the table lets nobody join. */
+  /** The hash of a token, which is all the database stores, so that a copy of the table lets nobody join. */
   hash: (token: string): string =>
     Buffer.from(hashToken(token)).toString("hex"),
 };

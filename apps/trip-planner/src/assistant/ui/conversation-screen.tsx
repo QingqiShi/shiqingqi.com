@@ -39,7 +39,7 @@ export function ConversationScreen({ id }: { id: string }) {
   );
 }
 
-/** Takes an earlier conversation up again, in place of the prompt. */
+/** Lets the user reopen an earlier conversation, in place of the prompt. */
 export function ContinueBar({
   id,
   model,
@@ -61,7 +61,7 @@ export function ContinueBar({
       ) : (
         <Text as="p" look="caption" tone="muted">
           {t({
-            en: "Going on with it ends the conversation you are in now, and writes its summary.",
+            en: "Continuing it ends the conversation you are in now and writes its summary.",
             zh: "接着这段聊，会结束你现在的对话，并为它写好小结。",
           })}
         </Text>

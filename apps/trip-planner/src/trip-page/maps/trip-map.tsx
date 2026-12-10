@@ -43,7 +43,7 @@ function dayRanges(days: number[]): string {
     .join(", ");
 }
 
-/** The pins of a city by the day that has them first, in the order of the trip. */
+/** The pins of a city grouped by day, in trip order. */
 function pinsByDay(city: TripCity): [number, MapPin[]][] {
   return [...Map.groupBy(city.pins, (pin) => pin.dayIndex)].toSorted(
     ([a], [b]) => a - b,

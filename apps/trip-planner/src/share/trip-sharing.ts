@@ -19,9 +19,8 @@ export interface TripMember {
 }
 
 /**
- * The open invites of a trip, the one that ends last first. Row-level
- * security gives them only to an owner of the trip; any other user gets
- * none.
+ * The open invites of a trip, latest expiry first. Row-level security
+ * returns them only to an owner of the trip; any other user gets none.
  */
 function listInvites(
   db: TripsDb,
@@ -41,9 +40,10 @@ function listInvites(
 }
 
 /**
- * Makes an invite for a trip and gives its token, which is not stored and
- * cannot be read again. Row-level security lets only an owner of the trip
- * add the row; the check here gives a clear answer.
+ * Creates an invite for a trip and returns its token. The token is not
+ * stored, so it cannot be read again. Row-level security lets only an owner
+ * of the trip add the row; the check here lets the caller get a clear
+ * "forbidden".
  */
 async function createInvite(
   db: TripsDb,
@@ -53,7 +53,7 @@ async function createInvite(
 ): Promise<{ invite: TripInvite; token: string } | "forbidden" | "full"> {
   const token = inviteToken.create();
   return asViewer(db, userId, async (tx) => {
-    // The role sees only the member rows of this user.
+    // The database role sees only this user's own member rows.
     const owned = await tx
       .select({ tripId: tripMembers.tripId })
       .from(tripMembers)
@@ -96,7 +96,7 @@ async function endInvite(
   return ended.length > 0;
 }
 
-/** True while a person can join with the token. An invite that ended and one that never was give the same answer. */
+/** True while someone can join with the token. An invite that has ended and one that never existed give the same answer. */
 async function isInviteOpen(db: TripsDb, token: string): Promise<boolean> {
   if (!inviteToken.isValid(token)) return false;
   const [{ open }] = await asViewer(db, null, (tx) =>
@@ -110,9 +110,9 @@ async function isInviteOpen(db: TripsDb, token: string): Promise<boolean> {
 }
 
 /**
- * Makes the user an editor of the trip of an open invite, which ends the
- * invite, and gives the id of the trip. A user who is a member already
- * keeps the role, and the invite stays open for another person. Null when
+ * Makes the user an editor of the invite's trip, ends the invite, and
+ * returns the trip's id. When the user is already a member, the user keeps
+ * their role and the invite stays open for someone else. Returns null when
  * the invite is not open.
  */
 async function acceptInvite(
@@ -149,7 +149,7 @@ async function listMembers(
   );
 }
 
-/** Takes an editor out of a trip. Only an owner of the trip does it, and an owner stays. */
+/** Removes an editor from a trip. Only an owner of the trip can do it, and an owner cannot be removed. */
 async function removeMember(
   db: TripsDb,
   userId: string,
@@ -165,8 +165,8 @@ async function removeMember(
 }
 
 /**
- * The ids of the trips that only this user owns, which a deletion of the
- * user's account deletes for every member.
+ * The ids of the trips that only this user owns. Deleting the user's account
+ * deletes these trips for all their members.
  */
 async function listTripsOwnedAlone(
   db: TripsDb,

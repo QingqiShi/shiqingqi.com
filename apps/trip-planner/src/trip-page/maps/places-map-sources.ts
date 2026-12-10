@@ -5,8 +5,9 @@ import type { Trip } from "#src/trips/types.ts";
 import { pinSource, type PinSource } from "./trip-pin-sources.ts";
 
 /**
- * The places that a map of a day names. One that has left the trip is left
- * out, and tonight's lodging is of that day also when an earlier night holds it.
+ * The pin sources for the map of one day, from the ids of its places. An id
+ * that is no longer in the trip is skipped. Tonight's lodging belongs to the
+ * map's day, even when an earlier day holds it.
  */
 export function placesMapSources(
   trip: Trip,

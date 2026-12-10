@@ -19,12 +19,12 @@ export async function getSharing(
   return { members, invites };
 }
 
-/** True while a person can join a trip with the token of this invite link. */
+/** True while someone can join a trip with the token of this invite link. */
 export function isInviteOpen(token: string): Promise<boolean> {
   return tripSharing.isInviteOpen(getTripsDb(), token);
 }
 
-/** The ids of the trips that a deletion of the user's account deletes: those that no other user owns. */
+/** The ids of the trips that deleting the user's account deletes: the trips that no other user owns. */
 export function getTripsOwnedAlone(userId: string): Promise<string[]> {
   return tripSharing.listTripsOwnedAlone(getTripsDb(), userId);
 }

@@ -1,7 +1,7 @@
-/** Why an op cannot apply, for the sender. */
+/** Thrown when an op cannot apply. The message is the reason, which goes to the sender. */
 export class OpDenied extends Error {}
 
-/** The first issue of a failed parse, with where it is. */
+/** The first issue of a failed parse, prefixed with its path. */
 export function issueText(error: {
   issues: { path: PropertyKey[]; message: string }[];
 }): string {

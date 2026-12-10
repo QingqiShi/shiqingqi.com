@@ -12,7 +12,7 @@ export const getHistory = {
     return tripHistory.list(getTripsDb(), viewerId, tripId);
   },
 
-  /** One revision of the trip, with the newest one. */
+  /** One revision of the trip, together with the newest revision. */
   async revision(tripId: string, revision: number) {
     const viewerId = await getViewerId();
     if (viewerId === null) return null;

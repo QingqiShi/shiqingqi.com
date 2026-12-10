@@ -1,12 +1,11 @@
 import type { TravelMode } from "@/trips/types";
 
 /**
- * Build a Google Maps *directions* deep-link that opens with the route
- * preloaded. `origin` omitted = Maps uses the device's current location.
- * Usually a single hop (one origin, one destination) so the link drops the
- * user straight onto the next leg; pass `waypoints` for a leg that should route
- * through intermediate stops in one navigation (e.g. roadside rest stops on a
- * long drive), each of which the user can skip in the Maps UI.
+ * A link that opens Google Maps with the directions already loaded. Without
+ * `origin`, Maps starts from the device's current location. A link usually has
+ * one origin and one destination, which takes the user straight to the next
+ * leg. Pass `waypoints` when one navigation should go through stops on the way
+ * (e.g. rest stops on a long drive); the user can skip each in Maps.
  */
 export function googleMapsDirectionsUrl({
   origin,

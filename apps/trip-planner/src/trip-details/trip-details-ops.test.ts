@@ -20,7 +20,7 @@ describe("tripDetailsOps", () => {
     expect(tripDetailsOps(opened, opened)).toEqual([]);
   });
 
-  it("takes a line away when the user empties it, and moves the days with a new first day", () => {
+  it("removes a line when the user empties it, and moves the days with a new first day", () => {
     expect(
       tripDetailsOps(opened, {
         ...opened,

@@ -142,7 +142,7 @@ export function placeItem(
     const found = findEvent(trip, place.eventId);
     if (!found) throw new OpDenied(`No event ${place.eventId}.`);
     if (item.type === "lodging") {
-      throw new OpDenied("A lodging belongs in the stay of a day.");
+      throw new OpDenied("A lodging belongs in the night of a day.");
     }
     insertBefore(found.event.items, item, before);
     return;
@@ -187,8 +187,8 @@ export function insertBefore<T extends { id: string }>(
   before: string | undefined,
 ) {
   const at = before ? entries.findIndex((each) => each.id === before) : -1;
-  // When another user removed `before`, the entry goes last. Thus the
-  // change of this user stays.
+  // When another user removed `before`, the entry goes last, so this
+  // user's change is kept.
   entries.splice(at < 0 ? entries.length : at, 0, entry);
 }
 

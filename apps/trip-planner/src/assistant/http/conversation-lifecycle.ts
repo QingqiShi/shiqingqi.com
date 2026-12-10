@@ -20,9 +20,10 @@ export type ConversationResult =
   | { status: "busy" };
 
 /**
- * When the open conversation last moved: its last message, or the time that
- * the user went to it from another conversation (reopen ends the one before,
- * so that its end is that time). A reopened old conversation is thus fresh.
+ * When the open conversation was last active: the time of its last message,
+ * or the time when the user switched to it from another conversation.
+ * Reopening ends the conversation that was open, so its end time is the time
+ * of the switch. A reopened old conversation therefore counts as fresh.
  */
 function lastActive(open: Conversation, all: readonly Conversation[]): number {
   return Math.max(
@@ -57,8 +58,8 @@ async function replace(
 
 /**
  * The conversation that a new message of the user goes to: the open one, or,
- * when that has been still for `CONVERSATION_IDLE_MS`, a new one after the
- * summary of the old one is written.
+ * when the open one has had no activity for `CONVERSATION_IDLE_MS`, a new one,
+ * started after the summary of the old one is written.
  */
 async function forMessage(
   db: TripsDb,
@@ -83,7 +84,7 @@ async function forMessage(
   return replace(db, userId, tripId, open, model);
 }
 
-/** Ends the open conversation with its summary and starts a clean one. An open conversation with no message stays. */
+/** Ends the open conversation and writes its summary, then starts a new one. An open conversation with no messages is kept as it is. */
 async function startNew(
   db: TripsDb,
   userId: string,
@@ -99,7 +100,7 @@ async function startNew(
   return replace(db, userId, tripId, open, model);
 }
 
-/** Goes on with an earlier conversation; the open one ends with its summary. */
+/** Reopens an earlier conversation; the open one ends, and its summary is written. */
 async function reopen(
   db: TripsDb,
   userId: string,
@@ -136,8 +137,9 @@ function isFresh(open: Conversation, now: Date): boolean {
 }
 
 /**
- * The user's open conversation that starts a new trip, when it moved in
- * the last `CONVERSATION_IDLE_MS`, without making one. The newest open one counts.
+ * The user's open conversation that starts a new trip, if it was active in
+ * the last `CONVERSATION_IDLE_MS`. It creates none. Only the newest open one
+ * counts.
  */
 async function openForNewTrip(
   tx: Transaction,
@@ -151,8 +153,8 @@ async function openForNewTrip(
 
 /**
  * The conversation that a message on New trip goes to: the fresh open one,
- * or a new one. Open ones that went still end; they need no summary, as no
- * trip takes it.
+ * or a new one. Open conversations that are no longer fresh are ended without
+ * a summary, because no trip would use it.
  */
 async function forNewTrip(
   db: TripsDb,

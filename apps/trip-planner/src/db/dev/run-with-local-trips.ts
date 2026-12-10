@@ -14,10 +14,10 @@ const APP_DIR = path.resolve(import.meta.dirname, "../../..");
 /**
  * Copies the made-up trip into the local database, so that a change to its
  * file shows after a restart. It also makes every user of the local database
- * an owner of it, now and at each sign-up: a trip shows only to its members,
- * and a local database has no other way to get one. A user
- * whose address starts with `guest` gets none, so that an invite can be the
- * way in.
+ * an owner of that trip, now and at each sign-up, because a trip shows only
+ * to its members and a local database has no other way to add one. A user
+ * whose address starts with `guest` is not made an owner, so that an invite
+ * is the way in.
  */
 async function seed(connectionString: string) {
   const pool = new Pool({ connectionString, max: 1 });

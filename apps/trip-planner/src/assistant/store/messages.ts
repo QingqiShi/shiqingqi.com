@@ -5,7 +5,7 @@ import type { Transaction } from "#src/trips/as-viewer.ts";
 import { callFunction, jsonb } from "./call-function.ts";
 
 export interface NewMessage {
-  /** `model`: a message as the model SDK gave it. `event`: a later event, such as an accepted card. */
+  /** `model`: a message exactly as the model SDK produced it. `event`: something that happened after the turn, such as the user accepting a card. */
   kind: "model" | "event";
   message: unknown;
   /** The names of attached files and the items read from them; never the files. */
@@ -15,7 +15,7 @@ export interface NewMessage {
 export interface StoredMessage {
   seq: number;
   kind: "model" | "event";
-  /** As it was given, with its keys in the same order. */
+  /** Exactly as stored, with its keys in the same order. */
   message: unknown;
   attachments: unknown;
   turnId: string | null;
@@ -23,9 +23,10 @@ export interface StoredMessage {
 }
 
 /**
- * The text of the JSON, kept as a `jsonb` string. A `jsonb` object would
- * sort its keys, which changes the prefix that the model's cache compares,
- * and it denies `\u0000` and a lone surrogate.
+ * Turns the value into JSON text, which is stored as a `jsonb` string. A
+ * `jsonb` object would reorder its keys, which changes the prefix that the
+ * model's cache compares, and `jsonb` also rejects `\u0000` and a lone
+ * surrogate.
  */
 function encode(value: unknown): string | null {
   return value === undefined || value === null ? null : JSON.stringify(value);
@@ -35,7 +36,7 @@ function decode(value: unknown): unknown {
   return typeof value === "string" ? JSON.parse(value) : value;
 }
 
-/** The messages of a conversation of the viewer, in order. Row-level security gives no rows of another user. */
+/** The messages of a conversation of the viewer, in order. Row-level security returns no rows of another user. */
 async function read(
   tx: Transaction,
   conversationId: string,
@@ -60,12 +61,12 @@ async function read(
 }
 
 /**
- * Adds messages to the end of a conversation of the viewer and gives the `seq`
- * of the first. A running turn passes its own id, and can add to its
- * conversation after the conversation ended. Null while another turn holds the
- * conversation, and for a `model` message in an ended conversation that no running
- * turn holds; an `event` goes into an ended conversation too. A message over
- * 1 MiB throws.
+ * Appends messages to a conversation of the viewer and returns the `seq` of
+ * the first one. A running turn passes its own id, which lets it keep adding
+ * to its conversation after the conversation has ended. Null while another
+ * turn holds the conversation, and for a `model` message to an ended
+ * conversation that no running turn holds. An `event` is added to an ended
+ * conversation too. A message over 1 MiB throws.
  */
 async function append(
   tx: Transaction,

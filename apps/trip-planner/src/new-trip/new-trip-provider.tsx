@@ -5,14 +5,14 @@ import { Sheet } from "@tuja/ui/components/sheet";
 import { createContext, use, useRef, useState, type ReactNode } from "react";
 import { NewTripForm, type NewTripDraft } from "./new-trip-form.tsx";
 
-/** Opens the sheet of a blank trip, which grows from `trigger` on a phone. */
+/** Opens the Blank trip sheet. On a phone, the sheet grows out of `trigger`. */
 type OpenBlankTrip = (trigger: HTMLElement) => void;
 
 const BlankTripContext = createContext<OpenBlankTrip | null>(null);
 
 /**
- * Holds the one sheet of a blank trip, above the frame. It keeps what the
- * user typed when the sheet closes, until a trip is made.
+ * Holds the one Blank trip sheet, above the app frame. It keeps what the
+ * user typed after the sheet closes, until a trip is made.
  */
 export function NewTripProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -47,8 +47,8 @@ export function NewTripProvider({ children }: { children: ReactNode }) {
           onDraftChange={setDraft}
           onCreated={() => {
             setDraft(null);
-            // The page goes to the new trip. Thus the card must not shrink
-            // back into the link on the page that goes.
+            // The page is about to navigate to the new trip, so the sheet
+            // must not shrink back into the link on the page that goes away.
             triggerRef.current = null;
             setIsOpen(false);
           }}

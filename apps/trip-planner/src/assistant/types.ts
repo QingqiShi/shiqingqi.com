@@ -36,9 +36,10 @@ export interface AttachmentChip {
 }
 
 /**
- * Why a proposal could not be saved when the user accepted it:
- * `trip_changed`, a thing that it changes was changed since;
- * `no_longer_fits`, its changes cannot apply to the trip as it is now.
+ * Why a proposal could not be saved when the user accepted it.
+ * `trip_changed`: something that the proposal changes was changed after the
+ * proposal was made. `no_longer_fits`: its changes cannot be applied to the
+ * trip as it is now.
  */
 export type DenialReason = "trip_changed" | "no_longer_fits";
 
@@ -56,7 +57,7 @@ export type TranscriptItem =
       attachments?: AttachmentChip[];
     }
   | { type: "assistant"; key: string; text: string }
-  /** A compact line for one tool call, such as `read_trip` or `memory`, or a change that the server denied. */
+  /** A compact line for one tool call, such as `read_trip` or `memory`, or for a change that the server denied. */
   | {
       type: "tool";
       key: string;
@@ -127,9 +128,9 @@ export interface AssistantState {
   /** The open conversation, or null when the user has none in this trip yet. */
   conversation: ConversationInfo | null;
   transcript: TranscriptItem[];
-  /** The turn of the user that runs in this trip now: poll again, and send nothing. */
+  /** The user's turn that is running in this trip: poll again, and do not send. */
   runningTurnId: string | null;
-  /** The trip's version now, as `digest(trip)` gives it in the browser; null where there is no trip yet. */
+  /** The trip's current version, as `digest(trip)` gives it in the browser; null when there is no trip yet. */
   version: string | null;
   /** The web addresses of the conversation's research lists: only these show as links in the assistant's text. */
   links: string[];
@@ -174,9 +175,9 @@ export interface MemoryLists {
 
 export type DecideOutcome =
   | { status: "done"; version?: string }
-  /** Not in a state for this, such as a second accept. */
+  /** The change is not in a status that allows this, such as a second accept. */
   | { status: "not_allowed" }
-  /** The trip changed in what the change touches: a proposal is now denied; an undo can be tried again. */
+  /** The trip changed where this change touches it: a proposal is now denied; an undo can be tried again. */
   | { status: "conflict" }
   /** A turn runs: try again when it ends. */
   | { status: "busy" };

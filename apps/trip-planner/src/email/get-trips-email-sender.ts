@@ -5,10 +5,12 @@ import type { EmailSender } from "@tuja/server-email/types";
 import { DEV } from "esm-env";
 
 /**
- * `TRIPS_EMAIL_DIR` writes each email to that folder and sends nothing
- * (dev and e2e); else `RESEND_API_KEY` with `TRIPS_EMAIL_FROM` sends through
- * Resend; else `next dev` writes to `.trips-mail`; else Trips sends no
- * email.
+ * Picks how Trips sends email, by the first rule that applies:
+ * 1. `TRIPS_EMAIL_DIR` is set: write each email to that folder and send
+ *    nothing (dev and e2e).
+ * 2. `RESEND_API_KEY` and `TRIPS_EMAIL_FROM` are set: send through Resend.
+ * 3. Under `next dev`: write each email to `.trips-mail`.
+ * 4. Otherwise Trips sends no email.
  */
 export function getTripsEmailSender(): EmailSender | null {
   return getEmailSender({

@@ -28,9 +28,9 @@ function TabLink(props: TabViewLinkProps) {
 }
 
 /**
- * The frame of every page but the offline page: Trips and Settings. A
- * visitor who is not signed in gets the landing page at home, which stands
- * alone.
+ * The frame of every page except the offline page. It holds the Trips and
+ * Settings tabs. A visitor who is not signed in gets the landing page at
+ * home, which has no frame.
  */
 export function AppFrame({
   signedIn,
@@ -39,9 +39,9 @@ export function AppFrame({
   children,
 }: {
   signedIn: boolean;
-  /** The visitor is a member of a trip. Without one, home is an empty state whose action is New trip. */
+  /** The visitor is a member of at least one trip. Otherwise, home is an empty state with New trip as its action. */
   hasTrips: boolean;
-  /** The visitor collapsed the sidebar, from the cookie that the `TabView` keeps. */
+  /** Whether the visitor collapsed the sidebar, read from the cookie that `TabView` keeps. */
   defaultCollapsed: boolean;
   children: ReactNode;
 }) {
@@ -84,8 +84,8 @@ export function AppFrame({
         },
       ]}
     >
-      {/* A page can say a thing here that stays when the user goes to
-          another page, such as that a trip is deleted. */}
+      {/* A page can show a toast here that stays when the user goes to
+          another page, such as the one that says a trip was deleted. */}
       <AppToasts>{children}</AppToasts>
     </TabView>
   );

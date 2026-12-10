@@ -12,7 +12,7 @@ import { tabViewWidth } from "@tuja/ui/primitives/view-width.stylex";
 import type { StyleProp } from "@tuja/ui/types";
 import { useNewTripHref } from "./use-new-trip-href.ts";
 
-/** The link to New trip, where a trip starts from a conversation, such as the action of an empty list. */
+/** A link to the New trip page, where the user starts a trip in a conversation with the assistant. For example, it is the action of an empty trip list. */
 export function NewTripButton({
   iconOnly = false,
   size = "md",
@@ -21,7 +21,7 @@ export function NewTripButton({
 }: {
   iconOnly?: boolean;
   size?: "md" | "lg";
-  /** The default look, for a place where New trip is one way among others, such as the top of the sidebar. */
+  /** Uses the default button look instead of the primary look, where New trip is one action among others, such as the top of the sidebar. */
   quiet?: boolean;
   css?: StyleProp;
 }) {
@@ -41,7 +41,7 @@ export function NewTripButton({
   );
 }
 
-/** New trip at the top of the sidebar, and as an icon in the rail. */
+/** The New trip button at the top of the sidebar, and an icon in the rail. */
 export function NewTripRailAction() {
   return (
     <div css={styles.railLine}>
@@ -56,9 +56,9 @@ export function NewTripRailAction() {
 }
 
 /**
- * New trip as the action of the empty trip list where the rail shows. Where
- * the tab bar shows, `NewTripFloatingButton` is the action, in reach of the
- * thumb.
+ * The New trip button in the empty trip list, shown only where the rail
+ * shows. Where the tab bar shows, `NewTripFloatingButton` is the action
+ * instead, within reach of the thumb.
  */
 export function NewTripEmptyAction() {
   return (
@@ -68,7 +68,7 @@ export function NewTripEmptyAction() {
   );
 }
 
-/** New trip over the trip list, in reach of the thumb, where the tab bar shows and the rail does not. */
+/** The New trip button over the trip list, within reach of the thumb. It shows only where the tab bar shows, not the rail. */
 export function NewTripFloatingButton() {
   return (
     <div css={styles.barOnly}>

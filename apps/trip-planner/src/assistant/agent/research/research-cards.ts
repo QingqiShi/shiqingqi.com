@@ -15,12 +15,12 @@ function addDays(date: string, days: number): string {
 }
 
 /**
- * A search on Booking.com for places to stay in the list's area, with the
- * dates of the list kept inside the trip and the trip's travellers. The
- * server makes it: the model never writes a link.
+ * A Booking.com search URL for places to stay in the list's area. It uses
+ * the list's dates, limited to the trip's dates, and the trip's travelers.
+ * The server builds it: the model never writes a link.
  *
- * It searches the area, not the place: Booking.com drops the dates and the
- * travellers too when it does not know the name that it gets.
+ * It searches the area, not the place: Booking.com also drops the dates and
+ * the travelers when it does not know the name that it gets.
  */
 function bookingSearchUrl(
   brief: Pick<ResearchBrief, "area" | "dates" | "people">,

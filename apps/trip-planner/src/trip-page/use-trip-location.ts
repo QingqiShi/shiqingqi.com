@@ -16,7 +16,7 @@ export type TripLocation =
 const DAY_HASH = /^#day-(\d+)$/;
 const CALENDAR_HASH = "#calendar";
 const MAP_HASH = "#map";
-// The name of the calendar before it was one. Old links still open it.
+// The earlier name of the calendar view. Old links that use it still open the calendar.
 const OVERVIEW_HASH = "#overview";
 
 const listeners = new Set<() => void>();

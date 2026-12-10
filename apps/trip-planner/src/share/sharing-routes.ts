@@ -31,8 +31,8 @@ const createInvite = signedInRoute(
 const endInvite = signedInRoute(
   z.object({ inviteId: z.uuid() }),
   async (userId, { inviteId }) => {
-    // An invite that is gone already gives the same answer: the owner wanted
-    // it ended, and it is.
+    // Ending an invite that is already gone gives the same answer: the owner
+    // wanted it ended, and it is.
     await tripSharing.endInvite(getTripsDb(), userId, inviteId);
     return json({ ok: true });
   },
@@ -42,8 +42,8 @@ const acceptInvite = signedInRoute(
   z.object({ token: z.string() }),
   async (userId, { token }) => {
     const tripId = await tripSharing.acceptInvite(getTripsDb(), userId, token);
-    // One answer for an invite that was used, ended, is past its time, or
-    // never was.
+    // The answer is the same whether the invite was used, ended, expired, or
+    // never existed.
     return tripId === null
       ? json({ error: "invite_invalid" }, 410)
       : json({ tripId });
@@ -53,7 +53,7 @@ const acceptInvite = signedInRoute(
 const removeMember = signedInRoute(
   z.object({ tripId: z.uuid(), userId: z.uuid() }),
   async (userId, { tripId, userId: memberId }) => {
-    // A person who is no member already gives the same answer.
+    // Removing someone who is not a member gives the same answer.
     await tripSharing.removeMember(getTripsDb(), userId, tripId, memberId);
     return json({ ok: true });
   },

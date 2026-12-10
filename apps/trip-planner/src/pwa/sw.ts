@@ -11,11 +11,9 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
-// Trip data is compiled into the page bundle and checklists live in
-// localStorage, so a trip a visitor has opened once is fully readable offline:
 // defaultCache keeps the last network-first copy of each visited page (HTML
-// and RSC payloads) plus all static assets. Live weather and map embeds
-// degrade gracefully — the page already ships seasonal fallbacks.
+// and RSC payloads) plus all static assets, so a trip that a visitor has
+// opened once can be read offline. Checklist ticks live in localStorage.
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,

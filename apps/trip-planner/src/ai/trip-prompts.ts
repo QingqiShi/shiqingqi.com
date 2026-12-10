@@ -59,7 +59,7 @@ The kinds and their fields:
 - roadSignGuide, a guide to the road signs to know: title, signs [{"glyph":GLYPH,"name":string,"meaning":string}], note?. GLYPH is one of "roadColors", "noEntry", "oneWay", "giveWay", "priority", "noParking", "ztl", "speedLimit" and "speedCamera".
 - lodging, only in the "lodging" list: name, query?, address?, phone?, checkIn?, checkOut?, room?, note?, status? ("booked", "option" or "pending"), recommended? (true for the option you suggest among several)
 - flight: number, airline?, passenger?, statusLabel? (a short status, such as "Checked in"), from {code (3 letters), city, time?, scheduledTime?, terminal?, dayOffset?}, to {the same fields}, track? (URL of a page that tracks the flight), note?. "time" is the time now expected, "scheduledTime" the time in the booking when the two differ, and "dayOffset" the number of days after the event's date, from -1 to 2, such as 1 for a landing the next day.
-Each field is text, also a number such as a party of "3 people", except where the list gives choices, a number, true or false, a list or an object. "query" is the text to find the thing on a map; leave it out when it is the name.
+Each field is text, even when it holds a number, such as a party of "3 people", except where the list gives choices, a number, true or false, a list or an object. "query" is the text to find the thing on a map; leave it out when it is the name.
 
 Nights and travelers:
 - {"op":"setNight","dayId":DAY,"fields":{"summary"?,"note"?,"bookingUrl"?,"sameLodgingAs"?:{"dayId":DAY,"label":string}|null}}: "summary" is a short line about the night, "bookingUrl" the web address (URL) of the night's booking or of a page to book it.

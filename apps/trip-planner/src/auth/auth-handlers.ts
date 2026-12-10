@@ -17,7 +17,7 @@ function hasRedis() {
   );
 }
 
-/** The limits of Finance's sign-in. Without Redis they are off, which only a local server permits. */
+/** The rate limits of Trips sign-in. Without Redis they are off, which `limitRequest` below allows only on a local server. */
 const limiter = makeRateLimiter<AuthRateLimitBucket>({
   prefix: "trips:rate:auth",
   limits: {
@@ -36,7 +36,7 @@ export const authHandlers = makeTripsAuth({
   authSecret: getAuthSecret,
   isAllowedOrigin: isAllowedTripsOrigin,
   limitRequest: (bucket, identifier) => {
-    // Sign-up is open to everyone, so a deployment never answers without a limit.
+    // Anyone can sign up, so a deployment must never answer a request without a rate limit.
     if (process.env.VERCEL_URL && !hasRedis()) {
       throw new Error(
         "Trips needs Upstash Redis for its rate limits: set KV_REST_API_URL and KV_REST_API_TOKEN.",

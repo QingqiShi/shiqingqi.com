@@ -6,7 +6,7 @@ function addDays(iso: string, count: number): string {
     .slice(0, 10);
 }
 
-/** The date before a date. */
+/** The date of the day before `iso`. */
 export function dayBefore(iso: string): string {
   return addDays(iso, -1);
 }
