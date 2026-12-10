@@ -12,9 +12,9 @@ import { loadOrdersStamp } from "./load-live-message-log.ts";
 /**
  * A string that changes when the Desk has something new to show: a team
  * session begins, resumes or ends, one of the latest team session's orders
- * changes, a runner start fails, or the user's latest start request moves
- * on, also when it only expires. A page that reads the latest start request
- * itself passes that read as `startRequest`.
+ * changes, a runner start fails, or the state of the user's latest start
+ * request changes, also when the request only expires. A page that reads
+ * the latest start request itself passes that read as `startRequest`.
  */
 export async function loadDeskStamp(
   db: FundDb,
@@ -41,7 +41,7 @@ export async function loadDeskStamp(
     latest === undefined ? "" : await loadOrdersStamp(db, latest.id),
     report?.id ?? "",
     request?.id ?? "",
-    // A session that begins or resumes changes the latest session's id or status, so the phase leaves session starts out.
+    // A session that begins or resumes already changes the latest session's id or status above, so the phase here is computed without the time of the last session start.
     request === null ? "" : startRequestPhase(request, new Date(), null),
   ].join("|");
 }

@@ -120,8 +120,9 @@ function scheduleKeys(schedule: Schedule): string {
 /**
  * Both jobs update the same checkout and then run from it, so each holds
  * this lock from before its update until its runner process ends. Otherwise
- * one job could check out or install under a runner process that the other
- * started, before the runner lock in the team folder stops it.
+ * one job could change the checkout while a runner process that the other
+ * job started runs from it. The runner lock in the team folder cannot
+ * prevent that, because a runner process takes it only after the update.
  */
 function checkoutLock(job: RunnerJob): string {
   return `${job.runnerDir}.lock`;
@@ -188,7 +189,7 @@ export function launchdPlist(job: DailyStart): string {
   });
 }
 
-/** The property list of the listener: a poll of the site every 30 seconds. It does not poll while either job's runner process works, so the site keeps a request that comes then. */
+/** The property list of the listener: a poll of the site every 30 seconds. It does not poll while either job's runner process works, so a request that the user makes then waits on the site. */
 export function listenerPlist(job: RunnerJob): string {
   return plist({
     label: START_ON_REQUEST_LABEL,

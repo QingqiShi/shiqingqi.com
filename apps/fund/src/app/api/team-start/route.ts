@@ -5,18 +5,18 @@ import {
   cancelStartRequest,
   requestStart,
 } from "#src/fund/team-start/request-start.ts";
-import { startDoorbell } from "#src/fund/team-start/start-doorbell.ts";
+import { waitingRequestId } from "#src/fund/team-start/waiting-request-id.ts";
 
 /** The user asks the team to start work. The Mac's listener picks the request up. */
 export async function POST(request: Request) {
   return signedInRoute(z.object({}), async () => {
-    const doorbell = startDoorbell();
+    const copy = waitingRequestId();
     const db = getFundDb();
     const pending = await requestStart(db);
     try {
-      await doorbell.ring(pending);
+      await copy?.save(pending);
     } catch (error) {
-      // The Mac would never hear this request, so it must not wait on the Desk for 15 minutes.
+      // The listener would never claim this request, so the Desk must not show it as waiting for 15 minutes.
       await cancelStartRequest(db);
       throw error;
     }
