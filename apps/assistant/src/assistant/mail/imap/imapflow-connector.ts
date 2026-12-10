@@ -5,14 +5,14 @@ import {
   type MessageAddressObject,
   type SearchObject,
 } from "imapflow";
-import { MailboxAuthError } from "#src/assistant/mail/imap/mailbox-auth-error.ts";
+import { MailAccountAuthError } from "#src/assistant/mail/imap/mail-account-auth-error.ts";
 import { MoveUnsupportedError } from "#src/assistant/mail/imap/move-unsupported-error.ts";
 import type {
   FetchedMessage,
   MailAddress,
-  MailboxConnector,
-  MailboxFolder,
-  MailboxSession,
+  ImapConnector,
+  MailFolder,
+  ImapSession,
   MovedMessages,
 } from "#src/assistant/mail/imap/types.ts";
 
@@ -124,7 +124,7 @@ function ascending(uids: number[] | false | undefined): number[] {
 
 /** An imapflow connector with no logging, so no secret reaches a log. Only tests turn `tls` off. */
 export const createImapflowConnector =
-  ({ tls }: { tls: boolean }): MailboxConnector =>
+  ({ tls }: { tls: boolean }): ImapConnector =>
   async (server, auth) => {
     const client = new ImapFlow({
       host: server.host,
@@ -143,7 +143,7 @@ export const createImapflowConnector =
       await client.connect();
     } catch (error) {
       if (isRefusedLogin(error)) {
-        throw new MailboxAuthError(
+        throw new MailAccountAuthError(
           refusalMessage(error),
           error.serverResponseCode,
         );
@@ -225,10 +225,10 @@ export const createImapflowConnector =
       return { uidValidity: Number(copied.uidValidity), uidMap };
     }
 
-    const session: MailboxSession = {
+    const session: ImapSession = {
       async listFolders() {
         const listed = await client.list();
-        return listed.map((folder): MailboxFolder => ({
+        return listed.map((folder): MailFolder => ({
           path: folder.path,
           name: folder.name,
           delimiter: folder.delimiter || null,

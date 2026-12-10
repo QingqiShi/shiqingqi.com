@@ -7,22 +7,22 @@ import {
 } from "#src/assistant/db/schema.ts";
 import type { UserScope } from "#src/assistant/db/types.ts";
 import {
-  openReportMailboxes,
+  openReportMailAccounts,
   readReportAccounts,
   reportContent,
   reportMailStart,
-  runReportOverMailboxes,
+  runReportOverMailAccounts,
   type ReportBuildDeps,
 } from "./build-morning-report.ts";
 import type { ClaimedReportPreview } from "./claim-report-preview.ts";
 import { localClock } from "./due-report-date.ts";
 import { MORNING_REPORT_BUDGET_MS } from "./make-morning-report-cron.ts";
-import { previewMailboxSession } from "./preview-mailbox-session.ts";
+import { previewImapSession } from "./preview-imap-session.ts";
 
-/** A preview changes no calendar: every write tool refuses with this. */
+/** A preview changes no calendar: every write tool denies with this. */
 const readOnlyCalendars: CalendarPolicy = () => ({
   canWrite: false,
-  refusal:
+  denial:
     "This is a preview, so the calendar was not changed. Say in the report what you would change.",
 });
 
@@ -73,11 +73,11 @@ async function buildPreview(
   }: ClaimedReportPreview,
   deps: ReportBuildDeps | null,
 ) {
-  if (!deps) return { error: "no-mailbox" as const };
+  if (!deps) return { error: "no-mail-account" as const };
   const { models } = deps;
   if (!models) return { error: "no-model" as const };
   const accounts = await readReportAccounts(scope);
-  if (accounts.length === 0) return { error: "no-mailbox" as const };
+  if (accounts.length === 0) return { error: "no-mail-account" as const };
   const mailStart = reportMailStart({
     recentReports,
     timeZone: settings.timeZone,
@@ -89,21 +89,21 @@ async function buildPreview(
       Math.min(...accounts.map((account) => mailStart(account.id).getTime())),
     ),
   );
-  const mailboxes = await openReportMailboxes(
+  const mailAccounts = await openReportMailAccounts(
     scope,
     deps,
     (session, accountId) =>
-      previewMailboxSession(session, markedRead.get(accountId) ?? new Set()),
+      previewImapSession(session, markedRead.get(accountId) ?? new Set()),
   );
   try {
-    if (mailboxes.accounts.length === 0) {
-      return { error: "no-mailbox" as const };
+    if (mailAccounts.accounts.length === 0) {
+      return { error: "no-mail-account" as const };
     }
-    const agent = await runReportOverMailboxes(
+    const agent = await runReportOverMailAccounts(
       { ...scope, endsAt: startedAt.getTime() + MORNING_REPORT_BUDGET_MS },
       { ...deps, models },
       {
-        mailboxes,
+        mailAccounts,
         settings,
         today: localDate,
         mailWindow,
@@ -119,14 +119,14 @@ async function buildPreview(
         status: "written",
         agent,
         accounts,
-        mailboxes,
+        mailAccounts,
       }),
       todoChanges: agent.todoChanges,
       localDate,
       builtAt: deps.now(),
     };
   } finally {
-    await mailboxes.finish();
+    await mailAccounts.finish();
   }
 }
 

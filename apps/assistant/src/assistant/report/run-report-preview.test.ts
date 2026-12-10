@@ -1,7 +1,7 @@
 import { MockLanguageModelV3 } from "ai/test";
 import { describe, expect, it } from "vitest";
-import { ToolRefusal } from "#src/assistant/agent/agent-tool.ts";
-import { RunMailboxes } from "#src/assistant/agent/mail/run-mailboxes.ts";
+import { ToolDenied } from "#src/assistant/agent/agent-tool.ts";
+import { RunMailAccounts } from "#src/assistant/agent/mail/run-mail-accounts.ts";
 import { createFakeCalendarServer } from "#src/assistant/calendar/testing/create-fake-calendar-server.ts";
 import {
   agentActions,
@@ -12,7 +12,7 @@ import {
 } from "#src/assistant/db/schema.ts";
 import { scopeTo } from "#src/assistant/db/scope-to.ts";
 import { mailDeps } from "#src/assistant/mail/testing/insert-account.ts";
-import { previewMailboxSession } from "./preview-mailbox-session.ts";
+import { previewImapSession } from "./preview-imap-session.ts";
 import {
   readReportPreview,
   REPORT_PREVIEW_STALE_MS,
@@ -73,7 +73,7 @@ describe("a preview of the next morning report", () => {
         agenda: null,
         mailCount: 0,
         ranOutOfTime: false,
-        unreadMailboxes: [],
+        unreadMailAccounts: [],
         doneTodos: [],
       },
       builtAt: new Date("2026-11-01T08:00:00Z"),
@@ -123,7 +123,7 @@ describe("a preview of the next morning report", () => {
     expect(preview.openTodos).toBe(2);
   });
 
-  it("refuses every calendar write of its agent", async () => {
+  it("denies every calendar write of its agent", async () => {
     const calendar = createFakeCalendarServer({
       user: "me@icloud.com",
       password: "app-password",
@@ -225,7 +225,7 @@ describe("a preview of the next morning report", () => {
         agenda: null,
         mailCount: 0,
         ranOutOfTime: false,
-        unreadMailboxes: [],
+        unreadMailAccounts: [],
         doneTodos: [],
       },
       todoChanges: {
@@ -257,16 +257,16 @@ describe("a preview of the next morning report", () => {
   });
 
   it("refuses every write through its session, also after a new login", async () => {
-    const mailboxes = await RunMailboxes.open(
+    const mailAccounts = await RunMailAccounts.open(
       db,
       userId,
       mailDeps({ connector: server.connector, now }),
       {
-        decorateSession: (session) => previewMailboxSession(session, new Set()),
+        decorateSession: (session) => previewImapSession(session, new Set()),
       },
     );
-    const expectRefusals = () =>
-      mailboxes.use("a1", async ({ session }) => {
+    const expectDenials = () =>
+      mailAccounts.use("a1", async ({ session }) => {
         await session.openFolder("INBOX");
         for (const write of [
           session.createFolder("New"),
@@ -277,14 +277,14 @@ describe("a preview of the next morning report", () => {
           session.removeFlags([invoiceUid], ["\\Seen"]),
           session.moveMessages([invoiceUid], "Archive"),
         ]) {
-          await expect(write).rejects.toBeInstanceOf(ToolRefusal);
+          await expect(write).rejects.toBeInstanceOf(ToolDenied);
         }
       });
 
-    await expectRefusals();
+    await expectDenials();
     server.dropConnections();
-    await expectRefusals();
-    await mailboxes.finish();
+    await expectDenials();
+    await mailAccounts.finish();
 
     expect(server.log.logins).toBe(2);
     expect(server.log.writes).toEqual([]);
@@ -292,7 +292,7 @@ describe("a preview of the next morning report", () => {
     expect(server.flagsOf("INBOX", invoiceUid)).toEqual([]);
   });
 
-  it("refuses a second start while one runs, and accepts one once the running row is stale", async () => {
+  it("denies a second start while one runs, and accepts one once the running row is stale", async () => {
     const running = () =>
       db.insert(morningReportPreviews).values({
         userId,
@@ -321,7 +321,7 @@ describe("a preview of the next morning report", () => {
   it("ends in a failed row when there is no model, no mail set-up or no submitted report", async () => {
     const outcomes = [
       { deps: buildDeps(null), error: "no-model" },
-      { deps: null, error: "no-mailbox" },
+      { deps: null, error: "no-mail-account" },
       { deps: buildDeps(silentAgent()), error: "no-report" },
     ];
     for (const { deps, error } of outcomes) {
@@ -349,12 +349,12 @@ describe("a preview of the next morning report", () => {
     });
   });
 
-  it("ends in a failed row when no mailbox can be read", async () => {
+  it("ends in a failed row when no mail account can be read", async () => {
     server.failNextConnects(new Error("The server is down"));
     expect(await start(buildDeps(silentAgent()))).toBe(204);
     expect(await previewRow()).toMatchObject({
       status: "failed",
-      error: "no-mailbox",
+      error: "no-mail-account",
     });
   });
 });

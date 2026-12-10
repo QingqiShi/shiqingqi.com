@@ -39,7 +39,7 @@ describe("readReportPreview", () => {
     agenda: null,
     mailCount: 0,
     ranOutOfTime: false,
-    unreadMailboxes: [],
+    unreadMailAccounts: [],
     doneTodos: [],
   };
   const storePreview = (
@@ -145,7 +145,7 @@ describe("readReport", () => {
         agenda: null,
         mailCount: 0,
         ranOutOfTime: false,
-        unreadMailboxes: [],
+        unreadMailAccounts: [],
         doneTodos: [],
         waitingTodoIds: [named.id, unnamed.id, userEnded.id],
         repliedTodoIds: [replied.id, userMarked.id],
@@ -197,7 +197,7 @@ describe("readReport", () => {
         agenda: null,
         mailCount: 0,
         ranOutOfTime: false,
-        unreadMailboxes: [],
+        unreadMailAccounts: [],
         doneTodos: [],
       },
       builtAt: new Date("2026-11-02T09:00:00Z"),
@@ -219,9 +219,9 @@ describe("searchTodos", () => {
     return found.map((todo) => todo.title);
   }
 
-  it("finds the text in a title, a detail or a step, open or done, in any case", async () => {
+  it("finds the text in a title, a detail or an item, open or done, in any case", async () => {
     const userId = await insertUser(db);
-    const [, , withStep] = await db
+    const [, , withChecklistItem] = await db
       .insert(todos)
       .values([
         { userId, title: "Pay the INVOICE" },
@@ -243,7 +243,7 @@ describe("searchTodos", () => {
     await db.insert(todoChecklistItems).values({
       id: crypto.randomUUID(),
       userId,
-      todoId: withStep.id,
+      todoId: withChecklistItem.id,
       text: "Find the invoice",
     });
 
@@ -286,7 +286,7 @@ describe("searchTodos", () => {
       id: crypto.randomUUID(),
       userId: stranger,
       todoId: theirs.id,
-      text: "Secret step",
+      text: "Secret item",
     });
 
     expect(await titlesFound(userId, "secret")).toEqual([]);

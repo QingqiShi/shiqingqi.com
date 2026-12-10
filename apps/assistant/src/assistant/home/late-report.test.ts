@@ -6,7 +6,7 @@ const base = {
   reportHour: 8,
   newestReportDate: "2026-11-08",
   reportRunning: false,
-  hasMailbox: true,
+  hasMailAccount: true,
 };
 
 describe("lateReport", () => {

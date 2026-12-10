@@ -35,7 +35,7 @@ function bare<Kind extends string>(kind: Kind) {
  * says of it. Parsing it cuts long text and drops any other field.
  */
 export const agentActivity = z.discriminatedUnion("kind", [
-  /** The call's input or a mail or event id in it is not valid; the tool will refuse it. */
+  /** The call's input or a mail or event id in it is not valid; the tool will deny it. */
   bare("other"),
   bare("list_accounts"),
   bare("list_folders"),

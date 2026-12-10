@@ -14,7 +14,7 @@ import {
   type ReportSettings,
 } from "../report/read-report-settings.ts";
 import { countOpenTodos, readReport } from "../report/read-report.ts";
-import { hasCalendarAccount } from "../report/todo-calendar-slots.ts";
+import { hasCalendarAccount } from "../report/todo-calendar-time-blocks.ts";
 import { getDateLocale } from "../shell/get-date-locale.ts";
 import { ReportView } from "./report-view.tsx";
 
@@ -35,7 +35,7 @@ export async function NoReportYet({
     eq(mailAccounts.userId, scope.userId),
   );
   const clock = localClock(new Date(), settings.timeZone);
-  const hour = `${String(settings.digestHour).padStart(2, "0")}:00`;
+  const hour = `${String(settings.reportHour).padStart(2, "0")}:00`;
   return (
     <div css={stack.item}>
       <Heading level={headingLevel}>
@@ -48,10 +48,10 @@ export async function NoReportYet({
         <Text as="p" look="bodySmall" tone="muted">
           {accounts === 0
             ? t({
-                en: "Connect a mailbox. Each morning at {hour}, the assistant reads the mail of the last 24 hours and writes down what needs you.",
-                zh: "请先连接邮箱。每天早上 {hour}，助手会读取过去 24 小时的邮件，告诉你需要处理什么。",
+                en: "Connect a mail account. Each morning at {hour}, the assistant reads the mail of the last 24 hours and writes down what needs you.",
+                zh: "请先连接邮箱账户。每天早上 {hour}，助手会读取过去 24 小时的邮件，告诉你需要处理什么。",
               }).replace("{hour}", hour)
-            : clock.hour >= settings.digestHour
+            : clock.hour >= settings.reportHour
               ? t({
                   en: "Your first morning report comes within the hour.",
                   zh: "第一份晨报会在一小时内送到。",
@@ -65,11 +65,11 @@ export async function NoReportYet({
       {accounts === 0 ? (
         <div>
           <Button
-            href={getLocalePath("/settings/mailboxes", locale)}
+            href={getLocalePath("/settings/mail-accounts", locale)}
             look="primary"
             size="sm"
           >
-            {t({ en: "Connect a mailbox", zh: "连接邮箱" })}
+            {t({ en: "Connect a mail account", zh: "连接邮箱账户" })}
           </Button>
         </div>
       ) : null}

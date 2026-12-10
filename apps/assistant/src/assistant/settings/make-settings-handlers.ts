@@ -10,21 +10,21 @@ import {
   guardRequest,
   type RequestGuardDependencies,
 } from "#src/assistant/http/guard-request.ts";
-import { ORGANISE_NOTES_MAX_CHARS } from "#src/assistant/organise/organise-notes-max-chars.ts";
+import { ORGANISE_INSTRUCTIONS_MAX_CHARS } from "#src/assistant/organise/organise-instructions-max-chars.ts";
 import { isPushServiceEndpoint } from "#src/assistant/push/is-push-service-endpoint.ts";
 import { pushDevices } from "#src/assistant/push/push-devices.ts";
 import { isTimeZone } from "#src/assistant/report/due-report-date.ts";
 
 const settingsBody = z.object({
   timeZone: z.string().max(64).refine(isTimeZone),
-  digestHour: z.int().min(0).max(23),
+  reportHour: z.int().min(0).max(23),
   locale: z.enum(USER_LOCALES),
 });
 
 const switchBody = z.object({ enabled: z.boolean() });
 
 const notesBody = z.object({
-  notes: z.string().trim().max(ORGANISE_NOTES_MAX_CHARS),
+  instructions: z.string().trim().max(ORGANISE_INSTRUCTIONS_MAX_CHARS),
 });
 
 const PUSH_ENDPOINT = z.string().max(2048).refine(isPushServiceEndpoint);
@@ -87,15 +87,17 @@ export function makeSettingsHandlers(
       return assistantNoContent();
     },
 
-    /** Saves the user's notes on where mail goes, which the organise model reads. */
-    saveOrganiseNotes: async (request: Request): Promise<Response> => {
+    /** Saves the user's instructions on where mail goes, which the organise model reads. */
+    saveOrganiseInstructions: async (request: Request): Promise<Response> => {
       const session = await guardRequest(deps, request, { write: true });
       if (session instanceof Response) return session;
       const body = notesBody.safeParse(await request.json().catch(() => null));
       if (!body.success) {
         return assistantJson({ error: "invalid-body" }, { status: 400 });
       }
-      await saveSettings(session, { organiseNotes: body.data.notes });
+      await saveSettings(session, {
+        organiseInstructions: body.data.instructions,
+      });
       return assistantNoContent();
     },
 

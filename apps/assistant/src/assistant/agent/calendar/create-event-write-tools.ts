@@ -22,7 +22,7 @@ import {
   repeats,
 } from "#src/assistant/calendar/ics/read-ics-events.ts";
 import type { AgentActionKind } from "#src/assistant/db/schema.ts";
-import { agentTool, ToolRefusal, type AgentTools } from "../agent-tool.ts";
+import { agentTool, ToolDenied, type AgentTools } from "../agent-tool.ts";
 import type { AgentRunContext } from "../run-agent.ts";
 import {
   calendarKey,
@@ -82,7 +82,7 @@ export function createEventWriteTools({
 }) {
   function source(id: string | undefined) {
     if (id === undefined) return null;
-    if (!sourceMail) throw new ToolRefusal("This run has no mail ids.");
+    if (!sourceMail) throw new ToolDenied("This run has no mail ids.");
     return sourceMail(id);
   }
 
@@ -93,7 +93,7 @@ export function createEventWriteTools({
     task: () => Promise<T>,
   ): Promise<T> {
     if (stats[counter] >= limit) {
-      throw new ToolRefusal(
+      throw new ToolDenied(
         `This run has done ${String(limit)} of these, the most it may. Leave the rest for the next run.`,
       );
     }
@@ -120,8 +120,8 @@ export function createEventWriteTools({
       ? await calendars.calendar(key)
       : await calendars.defaultCalendar();
     if (!calendar.canWrite) {
-      throw new ToolRefusal(
-        calendar.refusal ??
+      throw new ToolDenied(
+        calendar.denial ??
           `Calendar ${calendar.key} ("${calendar.name}") is not one the user lets you change.`,
       );
     }
@@ -137,25 +137,25 @@ export function createEventWriteTools({
     if (!object) {
       const why = "it is no longer in the calendar.";
       handles.forget(id, why);
-      throw new ToolRefusal(`Event ${id}: ${why}`);
+      throw new ToolDenied(`Event ${id}: ${why}`);
     }
     if (ref.etag !== null && object.etag !== ref.etag) {
       const why =
         "it changed since this run listed it. List the events again to see it as it is now.";
       handles.forget(id, why);
-      throw new ToolRefusal(`Event ${id}: ${why}`);
+      throw new ToolDenied(`Event ${id}: ${why}`);
     }
     const events = readIcsEvents(object.data, timeZone);
     if (events.length === 0) {
-      throw new ToolRefusal(`Event ${id} has no event the tools can read.`);
+      throw new ToolDenied(`Event ${id} has no event the tools can read.`);
     }
     if (repeats(events)) {
-      throw new ToolRefusal(
+      throw new ToolDenied(
         `Event ${id} repeats. The user changes repeating events in the Calendar app.`,
       );
     }
     if (events[0].hasAttendees) {
-      throw new ToolRefusal(
+      throw new ToolDenied(
         `Event ${id} has attendees: a change could send them mail. The user changes it in the Calendar app.`,
       );
     }
@@ -221,7 +221,7 @@ export function createEventWriteTools({
 
   return {
     create_event: agentTool({
-      description: `Puts a new event into the calendar that fits it, such as a work calendar for a work meeting; without calendar, into the default one. The people a shared calendar is shared with see its events. It refuses an event that is over, or one a calendar has already: the same title and start, or another event from the same mail at the same time. It then gives that event's id. At most ${String(limits.creates)} per run.`,
+      description: `Puts a new event into the calendar that fits it, such as a work calendar for a work meeting; without calendar, into the default one. The people a shared calendar is shared with see its events. It denies an event that is over, or one a calendar has already: the same title and start, or another event from the same mail at the same time. It then gives that event's id. At most ${String(limits.creates)} per run.`,
       inputSchema: z.object({
         calendar: calendarKey.optional(),
         title: z.string().trim().min(1).max(200),
@@ -241,12 +241,12 @@ export function createEventWriteTools({
             const span = spanOfTiming(timing);
             const at = now().getTime();
             if (span.end <= at) {
-              throw new ToolRefusal(
+              throw new ToolDenied(
                 "That event is over. Only events to come go into the calendar.",
               );
             }
             if (span.start > at + limits.futureDays * DAY) {
-              throw new ToolRefusal(
+              throw new ToolDenied(
                 `That event starts more than ${String(limits.futureDays)} days from now. Check its date.`,
               );
             }
@@ -257,7 +257,7 @@ export function createEventWriteTools({
               mail?.messageId ?? null,
             );
             if (same) {
-              throw new ToolRefusal(
+              throw new ToolDenied(
                 `The calendar has this event already: ${JSON.stringify(same)}. Use update_event on ${same.id} to change its title, time or details.`,
               );
             }
@@ -332,7 +332,7 @@ export function createEventWriteTools({
           let timing: EventTiming | undefined;
           if (hasTimeChange(input)) {
             if (input.start === undefined || input.allDay === undefined) {
-              throw new ToolRefusal(
+              throw new ToolDenied(
                 "For new times, give start and allDay, with the end and zones.",
               );
             }
@@ -361,7 +361,7 @@ export function createEventWriteTools({
             data = editEventIcs(found.object.data, edit);
           } catch (error) {
             if (error instanceof IcsEditError) {
-              throw new ToolRefusal(`Event ${input.id}: ${error.message}`);
+              throw new ToolDenied(`Event ${input.id}: ${error.message}`);
             }
             throw error;
           }
@@ -375,7 +375,7 @@ export function createEventWriteTools({
           } catch (error) {
             if (!isStale(error)) throw error;
             handles.forget(input.id, "it changed while this run wrote it.");
-            throw new ToolRefusal(
+            throw new ToolDenied(
               `Event ${input.id} changed while this run wrote it. List the events again.`,
             );
           }
@@ -424,7 +424,7 @@ export function createEventWriteTools({
           } catch (error) {
             if (!isStale(error)) throw error;
             handles.forget(input.id, "it changed while this run deleted it.");
-            throw new ToolRefusal(
+            throw new ToolDenied(
               `Event ${input.id} changed while this run deleted it. List the events again.`,
             );
           }

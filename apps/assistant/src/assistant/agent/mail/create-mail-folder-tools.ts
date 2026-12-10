@@ -1,40 +1,40 @@
 import { z } from "zod";
-import type { MailboxFolder } from "#src/assistant/mail/imap/types.ts";
-import { agentTool, ToolRefusal, type AgentTools } from "../agent-tool.ts";
+import type { MailFolder } from "#src/assistant/mail/imap/types.ts";
+import { agentTool, ToolDenied, type AgentTools } from "../agent-tool.ts";
 import type { AgentRunContext } from "../run-agent.ts";
 import { accountKey, reason } from "./constants.ts";
 import {
   delimiterOf,
-  destinationRefusal,
+  destinationDenial,
   findFolderNamed,
   isInbox,
   newFolderName,
-} from "./destination-refusal.ts";
+} from "./destination-denial.ts";
 import type { MailHandles } from "./mail-handles.ts";
-import type { HeldMailbox, RunMailboxes } from "./run-mailboxes.ts";
+import type { HeldMailAccount, RunMailAccounts } from "./run-mail-accounts.ts";
 import type { MailToolStats } from "./types.ts";
 
 export function createMailFolderTools({
   limits,
-  mailboxes,
+  mailAccounts,
   handles,
   run,
   stats,
 }: {
   limits: { folderChangesPerAccount: number };
-  mailboxes: RunMailboxes;
+  mailAccounts: RunMailAccounts;
   handles: MailHandles;
   run: AgentRunContext;
   stats: MailToolStats;
 }) {
   const folderChangesIn = new Map<string, number>();
 
-  /** Takes one of the account's folder changes, or refuses when none is left. */
-  function takeFolderChange(mailbox: HeldMailbox) {
-    const key = mailbox.account.key;
+  /** Takes one of the account's folder changes, or denies when none is left. */
+  function takeFolderChange(mailAccount: HeldMailAccount) {
+    const key = mailAccount.account.key;
     const made = folderChangesIn.get(key) ?? 0;
     if (made >= limits.folderChangesPerAccount) {
-      throw new ToolRefusal(
+      throw new ToolDenied(
         `This run has made, renamed or deleted ${String(made)} folders in ${key}, the most it may.`,
       );
     }
@@ -42,21 +42,24 @@ export function createMailFolderTools({
   }
 
   /** The folders inside `folder`, at any depth. */
-  function foldersInside(mailbox: HeldMailbox, folder: MailboxFolder) {
-    const delimiter = folder.delimiter ?? delimiterOf(mailbox.folders);
+  function foldersInside(mailAccount: HeldMailAccount, folder: MailFolder) {
+    const delimiter = folder.delimiter ?? delimiterOf(mailAccount.folders);
     if (!delimiter) return [];
-    return mailbox.folders.filter((other) =>
+    return mailAccount.folders.filter((other) =>
       other.path.startsWith(`${folder.path}${delimiter}`),
     );
   }
 
   /** Why a folder may not be renamed or deleted, or null when it may. */
-  function folderChangeRefusal(mailbox: HeldMailbox, folder: MailboxFolder) {
+  function folderChangeDenial(
+    mailAccount: HeldMailAccount,
+    folder: MailFolder,
+  ) {
     if (isInbox(folder)) return "INBOX is never renamed or deleted.";
     if (folder.specialUse !== null) {
       return `"${folder.path}" (${folder.specialUse}) is never renamed or deleted.`;
     }
-    const special = foldersInside(mailbox, folder).find(
+    const special = foldersInside(mailAccount, folder).find(
       (inside) => inside.specialUse !== null,
     );
     if (special) {
@@ -80,39 +83,39 @@ export function createMailFolderTools({
       }),
       describe: ({ name }) => ({ kind: "create_folder", folder: name }),
       execute: (input) =>
-        mailboxes.use(input.account, async (mailbox) => {
-          const delimiter = delimiterOf(mailbox.folders);
+        mailAccounts.use(input.account, async (mailAccount) => {
+          const delimiter = delimiterOf(mailAccount.folders);
           const name = newFolderName(input.name, delimiter);
-          if (!name) throw new ToolRefusal("That folder name is empty.");
+          if (!name) throw new ToolDenied("That folder name is empty.");
           let path = name;
           if (input.parent !== undefined) {
-            const parent = mailbox.folder(input.parent);
+            const parent = mailAccount.folder(input.parent);
             if (parent.specialUse !== null) {
-              throw new ToolRefusal(
+              throw new ToolDenied(
                 `No folder is made inside "${parent.path}" (${parent.specialUse}).`,
               );
             }
             if (!delimiter) {
-              throw new ToolRefusal(
-                "This mailbox has no folders inside folders.",
+              throw new ToolDenied(
+                "This mail account has no folders inside folders.",
               );
             }
             path = `${parent.path}${delimiter}${name}`;
           }
-          const existing = findFolderNamed(path, mailbox.folders);
+          const existing = findFolderNamed(path, mailAccount.folders);
           if (existing) {
             return {
               folder: existing.path,
               created: false,
-              canMoveHere: destinationRefusal(existing) === null,
+              canMoveHere: destinationDenial(existing) === null,
             };
           }
-          takeFolderChange(mailbox);
-          await mailbox.session.createFolder(path);
+          takeFolderChange(mailAccount);
+          await mailAccount.session.createFolder(path);
           stats.createdFolders += 1;
-          await mailbox.refreshFolders();
+          await mailAccount.refreshFolders();
           await run.logAction({
-            accountId: mailbox.account.id,
+            accountId: mailAccount.account.id,
             kind: "create_folder",
             toFolder: path,
             reason: input.reason,
@@ -143,34 +146,34 @@ export function createMailFolderTools({
         newName: name,
       }),
       execute: (input) =>
-        mailboxes.use(input.account, async (mailbox) => {
-          const folder = mailbox.folder(input.folder);
-          const refusal = folderChangeRefusal(mailbox, folder);
-          if (refusal) throw new ToolRefusal(refusal);
-          const delimiter = delimiterOf(mailbox.folders);
+        mailAccounts.use(input.account, async (mailAccount) => {
+          const folder = mailAccount.folder(input.folder);
+          const denial = folderChangeDenial(mailAccount, folder);
+          if (denial) throw new ToolDenied(denial);
+          const delimiter = delimiterOf(mailAccount.folders);
           const name = newFolderName(input.name, delimiter);
-          if (!name) throw new ToolRefusal("That folder name is empty.");
+          if (!name) throw new ToolDenied("That folder name is empty.");
           let parentPath: string | null =
             delimiter && folder.path.includes(delimiter)
               ? folder.path.slice(0, folder.path.lastIndexOf(delimiter))
               : null;
           if (input.parent !== undefined) parentPath = input.parent;
           if (parentPath !== null) {
-            const parent = mailbox.folder(parentPath);
+            const parent = mailAccount.folder(parentPath);
             if (parent.specialUse !== null) {
-              throw new ToolRefusal(
+              throw new ToolDenied(
                 `No folder goes inside "${parent.path}" (${parent.specialUse}).`,
               );
             }
             if (
               parent.path === folder.path ||
-              foldersInside(mailbox, folder).includes(parent)
+              foldersInside(mailAccount, folder).includes(parent)
             ) {
-              throw new ToolRefusal("A folder cannot go inside itself.");
+              throw new ToolDenied("A folder cannot go inside itself.");
             }
             if (!delimiter) {
-              throw new ToolRefusal(
-                "This mailbox has no folders inside folders.",
+              throw new ToolDenied(
+                "This mail account has no folders inside folders.",
               );
             }
           }
@@ -181,24 +184,24 @@ export function createMailFolderTools({
           if (path === folder.path) {
             return { folder: path, renamed: false };
           }
-          const existing = findFolderNamed(path, mailbox.folders);
+          const existing = findFolderNamed(path, mailAccount.folders);
           if (existing && existing.path !== folder.path) {
-            throw new ToolRefusal(
+            throw new ToolDenied(
               `"${existing.path}" exists already. To merge the two, move the mail of one into the other.`,
             );
           }
-          takeFolderChange(mailbox);
-          await mailbox.session.renameFolder(folder.path, path);
+          takeFolderChange(mailAccount);
+          await mailAccount.session.renameFolder(folder.path, path);
           stats.renamedFolders += 1;
           handles.renameFolder(
-            mailbox.account.key,
+            mailAccount.account.key,
             folder.path,
             path,
             delimiter,
           );
-          await mailbox.refreshFolders();
+          await mailAccount.refreshFolders();
           await run.logAction({
-            accountId: mailbox.account.id,
+            accountId: mailAccount.account.id,
             kind: "rename_folder",
             fromFolder: folder.path,
             toFolder: path,
@@ -218,30 +221,30 @@ export function createMailFolderTools({
       }),
       describe: ({ folder }) => ({ kind: "delete_folder", folder }),
       execute: (input) =>
-        mailboxes.use(input.account, async (mailbox) => {
-          const folder = mailbox.folder(input.folder);
-          const refusal = folderChangeRefusal(mailbox, folder);
-          if (refusal) throw new ToolRefusal(refusal);
-          if (foldersInside(mailbox, folder).length > 0) {
-            throw new ToolRefusal(
+        mailAccounts.use(input.account, async (mailAccount) => {
+          const folder = mailAccount.folder(input.folder);
+          const denial = folderChangeDenial(mailAccount, folder);
+          if (denial) throw new ToolDenied(denial);
+          if (foldersInside(mailAccount, folder).length > 0) {
+            throw new ToolDenied(
               `"${folder.path}" holds other folders. Delete or move them first.`,
             );
           }
           if (folder.selectable) {
-            await mailbox.select(folder.path, false);
-            const held = await mailbox.session.searchUids({});
+            await mailAccount.select(folder.path, false);
+            const held = await mailAccount.session.searchUids({});
             if (held.length > 0) {
-              throw new ToolRefusal(
+              throw new ToolDenied(
                 `"${folder.path}" holds ${String(held.length)} mails. Move them out first.`,
               );
             }
           }
-          takeFolderChange(mailbox);
-          await mailbox.session.deleteEmptyFolder(folder.path);
+          takeFolderChange(mailAccount);
+          await mailAccount.session.deleteEmptyFolder(folder.path);
           stats.deletedFolders += 1;
-          await mailbox.refreshFolders();
+          await mailAccount.refreshFolders();
           await run.logAction({
-            accountId: mailbox.account.id,
+            accountId: mailAccount.account.id,
             kind: "delete_folder",
             fromFolder: folder.path,
             reason: input.reason,

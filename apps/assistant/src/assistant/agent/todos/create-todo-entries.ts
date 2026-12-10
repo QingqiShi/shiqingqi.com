@@ -1,4 +1,4 @@
-import { ToolRefusal } from "../agent-tool.ts";
+import { ToolDenied } from "../agent-tool.ts";
 import type { NewTodo, StoredTodo } from "./types.ts";
 
 type Entry =
@@ -25,17 +25,17 @@ export function createTodoEntries({
   function open(key: string) {
     const entry = entries.get(key);
     if (!entry) {
-      throw new ToolRefusal(
+      throw new ToolDenied(
         `Unknown to-do "${key}". Use an id that list_todos gives.`,
       );
     }
-    if (entry.done) throw new ToolRefusal(`To-do ${key} is done already.`);
+    if (entry.done) throw new ToolDenied(`To-do ${key} is done already.`);
     return entry;
   }
 
   function takeChange() {
     if (changeCount >= limits.changes) {
-      throw new ToolRefusal(
+      throw new ToolDenied(
         `This run has changed ${String(changeCount)} to-dos, the most it may.`,
       );
     }
@@ -58,7 +58,7 @@ export function createTodoEntries({
     const receivedAt = receivedAtOf(mail);
     const since = waitingSinceOf(entry);
     if (since && receivedAt <= since) {
-      throw new ToolRefusal(
+      throw new ToolDenied(
         `That mail came before to-do ${key} began to wait, so it is not the reply.`,
       );
     }

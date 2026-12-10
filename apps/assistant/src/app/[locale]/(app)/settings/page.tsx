@@ -4,7 +4,7 @@ import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { requirePageSession } from "#src/assistant/auth/require-page-session.ts";
 import { getUserScope } from "#src/assistant/db/get-user-scope.ts";
-import { readMailboxHealth } from "#src/assistant/mailboxes/read-mailbox-health.ts";
+import { readMailAccountHealth } from "#src/assistant/mail-accounts/read-mail-account-health.ts";
 import { SettingsMenuPage } from "#src/assistant/settings/settings-menu-page.tsx";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -15,6 +15,8 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
   const session = await requirePageSession(locale, "/settings");
-  const mailboxes = await readMailboxHealth(getUserScope(session));
-  return <SettingsMenuPage mailboxNeedsYou={mailboxes.reconnect.length > 0} />;
+  const mailAccounts = await readMailAccountHealth(getUserScope(session));
+  return (
+    <SettingsMenuPage mailAccountNeedsYou={mailAccounts.reconnect.length > 0} />
+  );
 }

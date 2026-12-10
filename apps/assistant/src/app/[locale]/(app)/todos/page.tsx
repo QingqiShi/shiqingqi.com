@@ -17,7 +17,7 @@ import {
   listTodos,
   searchTodos,
 } from "#src/assistant/report/read-report.ts";
-import { hasCalendarAccount } from "#src/assistant/report/todo-calendar-slots.ts";
+import { hasCalendarAccount } from "#src/assistant/report/todo-calendar-time-blocks.ts";
 import { todoLimits } from "#src/assistant/report/todo-limits.ts";
 import { sharedTodoText } from "#src/assistant/report-page/shared-todo-text.ts";
 import { toTodoItemData } from "#src/assistant/report-page/to-todo-item-data.ts";

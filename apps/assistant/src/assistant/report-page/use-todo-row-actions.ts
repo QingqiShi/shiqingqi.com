@@ -6,7 +6,7 @@ import type {
   WaitingChange,
 } from "../report/change-waiting.ts";
 import { datesInOrder } from "../report/dates-in-order.ts";
-import { rearrange } from "../report/rearrange.ts";
+import { reorder } from "../report/reorder.ts";
 import type { UserTodoChange } from "../report/user-todos.ts";
 import { closeRow, reopenRow } from "./close-row.ts";
 import { viewOfTodo } from "./group-open-todos.ts";
@@ -24,7 +24,7 @@ import type {
   WordedToast,
 } from "./todo-store-provider.tsx";
 import type { RunTodoOp } from "./use-optimistic-todos.ts";
-import type { ReleaseSlots } from "./use-todo-slot-actions.ts";
+import type { ReleaseTimeBlocks } from "./use-todo-time-block-actions.ts";
 
 /** Taking the due date before the start date also takes the start date away. */
 function withStartInOrder(row: TodoItemData | undefined, edit: TodoEdit) {
@@ -58,13 +58,13 @@ export function useTodoRowActions({
   rows,
   run,
   today,
-  slotRelease,
+  timeBlockRelease,
   showDeleted,
 }: {
   rows: TodoRows;
   run: RunTodoOp;
   today: string;
-  slotRelease: ReleaseSlots;
+  timeBlockRelease: ReleaseTimeBlocks;
   showDeleted: ShowDeleted;
 }): Pick<
   TodoStore,
@@ -104,7 +104,7 @@ export function useTodoRowActions({
     op: TodoOp,
     change: UserTodoChange,
     onAnswer?: (response: Response) => Promise<void>,
-    refusalToast?: Parameters<RunTodoOp>[2],
+    denialToast?: Parameters<RunTodoOp>[2],
   ) {
     run(
       op,
@@ -115,7 +115,7 @@ export function useTodoRowActions({
         });
         await onAnswer?.(response);
       },
-      refusalToast,
+      denialToast,
     );
   }
 
@@ -129,7 +129,7 @@ export function useTodoRowActions({
     row: TodoItemData | undefined,
     { quiet = false } = {},
   ) {
-    const release = slotRelease(row ? [row] : [], "close");
+    const release = timeBlockRelease(row ? [row] : [], "close");
     const closedToast: WordedToast = {
       message: copy.done,
       action: {
@@ -145,7 +145,7 @@ export function useTodoRowActions({
       closeRow(id, new Date().toISOString()),
       { done: true },
       (response) => release.tell(response, closedToast),
-      release.refusalToast,
+      release.denialToast,
     );
     if (!quiet) showToast(closedToast);
   }
@@ -159,12 +159,12 @@ export function useTodoRowActions({
         detail: null,
         dueDate,
         startDate: null,
-        calendarSlot: null,
+        calendarTimeBlock: null,
         waitingOn: null,
         followUpDate: null,
         waitingNote: null,
         checklist: [],
-        createdBy: "owner",
+        createdBy: "user",
         doneAt: null,
         doneReason: null,
         reAdded: false,
@@ -229,7 +229,7 @@ export function useTodoRowActions({
       const row = rows.find((entry) => entry.id === id);
       if (!row) return;
       const index = rows.indexOf(row);
-      const release = slotRelease([row], "delete");
+      const release = timeBlockRelease([row], "delete");
       const deletedToast = showDeleted([row], copy.deleted, () => {
         run(
           (list) =>
@@ -248,7 +248,7 @@ export function useTodoRowActions({
           });
           await release.tell(response, deletedToast);
         },
-        release.refusalToast,
+        release.denialToast,
       );
     },
     setWaiting: (id, change) => {
@@ -285,7 +285,7 @@ export function useTodoRowActions({
     },
     reorder: (ids) => {
       run(
-        (list) => rearrange(list, ids),
+        (list) => reorder(list, ids),
         () =>
           assistantFetch("/api/todos/order", {
             method: "PUT",

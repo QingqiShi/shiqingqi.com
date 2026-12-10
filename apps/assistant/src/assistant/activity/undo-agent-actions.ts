@@ -17,24 +17,24 @@ import {
   type SyncErrorCode,
 } from "#src/assistant/mail/accounts/describe-sync-error.ts";
 import {
-  openMailboxSession,
-  type MailboxDeps,
-} from "#src/assistant/mail/accounts/open-mailbox-session.ts";
+  openImapSession,
+  type MailAccountDeps,
+} from "#src/assistant/mail/accounts/open-imap-session.ts";
 import { ownAccount } from "#src/assistant/mail/accounts/own-account.ts";
-import { resolveMailboxAuth } from "#src/assistant/mail/accounts/resolve-mailbox-auth.ts";
+import { resolveMailAccountAuth } from "#src/assistant/mail/accounts/resolve-mail-account-auth.ts";
 import type {
-  MailboxFolder,
-  MailboxSession,
+  MailFolder,
+  ImapSession,
 } from "#src/assistant/mail/imap/types.ts";
 import { uidWithMessageId } from "#src/assistant/mail/view/find-mail-anywhere.ts";
-import { TODO_UNDO_REFUSALS, undoTodoAction } from "./undo-todo-action.ts";
+import { TODO_UNDO_DENIED, undoTodoAction } from "./undo-todo-action.ts";
 
-export interface UndoDeps extends MailboxDeps {
+export interface UndoDeps extends MailAccountDeps {
   calendarConnector: CalendarConnector;
 }
 
 /** Why an action was not undone. Nothing changed for it. */
-export const UNDO_REFUSALS = [
+export const UNDO_DENIED = [
   /** The mail is not in `folder` any more. */
   "mail-gone",
   /** `folder`, which the undo needs, does not exist any more. */
@@ -49,24 +49,24 @@ export const UNDO_REFUSALS = [
   "event-gone",
   /** The event changed in the calendar since the assistant wrote it. */
   "event-changed",
-  /** The mailbox is no longer connected. */
+  /** The mail account is no longer connected. */
   "account-gone",
-  /** The mailbox at `address` refused the login: it must be connected again. */
+  /** The mail account at `address` refused the login: it must be connected again. */
   "login-refused",
-  /** The app could not log in to the mailbox at `address` this time. */
+  /** The app could not log in to the mail account at `address` this time. */
   "login-failed",
   /** A mail or calendar command failed. */
   "failed",
-  ...TODO_UNDO_REFUSALS,
+  ...TODO_UNDO_DENIED,
 ] as const;
-export type UndoRefusal = (typeof UNDO_REFUSALS)[number];
+export type UndoDenied = (typeof UNDO_DENIED)[number];
 
 export type UndoOutcome =
   | { actionId: string; undone: true }
   | {
       actionId: string;
       undone: false;
-      refusal: UndoRefusal;
+      denial: UndoDenied;
       folder?: string;
       address?: string;
       /** For `login-refused`: why only a new connect can fix the login. */
@@ -77,23 +77,23 @@ type UndoTarget = { actionIds: readonly string[] } | { runId: string };
 
 type ActionRow = typeof agentActions.$inferSelect;
 
-/** What a refused undo throws inside this module; it changes nothing. */
-class Refused extends Error {
-  readonly refusal: UndoRefusal;
+/** What a denied undo throws inside this module; it changes nothing. */
+class Denied extends Error {
+  readonly denial: UndoDenied;
   readonly folder: string | undefined;
   readonly address: string | undefined;
   readonly code: SyncErrorCode | undefined;
 
   constructor(
-    refusal: UndoRefusal,
+    denial: UndoDenied,
     {
       folder,
       address,
       code,
     }: { folder?: string; address?: string; code?: SyncErrorCode } = {},
   ) {
-    super(refusal);
-    this.refusal = refusal;
+    super(denial);
+    this.denial = denial;
     this.folder = folder;
     this.address = address;
     this.code = code;
@@ -127,13 +127,13 @@ const eventDetail = z.object({
   undo: z.object({ etag: z.string().nullable() }).optional(),
 });
 
-/** One logged-in mailbox for the undo, with the folder it has open. */
-class UndoMailbox {
-  readonly session: MailboxSession;
-  #folders: MailboxFolder[] | null = null;
+/** One logged-in mail account for the undo, with the folder it has open. */
+class UndoMailAccount {
+  readonly session: ImapSession;
+  #folders: MailFolder[] | null = null;
   #open: { path: string; write: boolean; uidValidity: number } | null = null;
 
-  constructor(session: MailboxSession) {
+  constructor(session: ImapSession) {
     this.session = session;
   }
 
@@ -220,11 +220,11 @@ export async function undoAgentActions(
     .orderBy(desc(agentActions.createdAt));
   if (rows.length === 0) return null;
 
-  const mailboxes = new Map<string, Promise<UndoMailbox>>();
+  const heldAccounts = new Map<string, Promise<UndoMailAccount>>();
   const calendars = new Map<string, Promise<CalendarSession>>();
 
   async function storedAccount(accountId: string | null) {
-    if (accountId === null) throw new Refused("account-gone");
+    if (accountId === null) throw new Denied("account-gone");
     const account = (
       await db
         .select({
@@ -236,14 +236,14 @@ export async function undoAgentActions(
         .from(mailAccounts)
         .where(ownAccount(userId, accountId))
     ).at(0);
-    if (!account) throw new Refused("account-gone");
+    if (!account) throw new Denied("account-gone");
     return account;
   }
 
   /**
    * Refuses after a failed login: try later, or connect again. A refused
    * login goes on the account, as a run puts it, and asks for a new connect
-   * when the account then waits for one, so that Mailboxes offers it.
+   * when the account then waits for one, so that Mail accounts offers it.
    */
   async function refuseLogin(
     error: unknown,
@@ -259,30 +259,30 @@ export async function undoAgentActions(
         now(),
       );
       if (RECONNECT_CODES.has(recorded)) {
-        throw new Refused("login-refused", {
+        throw new Denied("login-refused", {
           address: account.address,
           code: recorded,
         });
       }
     }
-    throw new Refused("login-failed", { address: account.address });
+    throw new Denied("login-failed", { address: account.address });
   }
 
-  function mailboxOf(accountId: string | null) {
+  function mailAccountOf(accountId: string | null) {
     const key = accountId ?? "";
-    let mailbox = mailboxes.get(key);
-    if (!mailbox) {
-      mailbox = storedAccount(accountId).then(
+    let mailAccount = heldAccounts.get(key);
+    if (!mailAccount) {
+      mailAccount = storedAccount(accountId).then(
         async (account) =>
-          new UndoMailbox(
-            await openMailboxSession(db, userId, account, deps).catch(
+          new UndoMailAccount(
+            await openImapSession(db, userId, account, deps).catch(
               (error: unknown) => refuseLogin(error, account),
             ),
           ),
       );
-      mailboxes.set(key, mailbox);
+      heldAccounts.set(key, mailAccount);
     }
-    return mailbox;
+    return mailAccount;
   }
 
   function calendarOf(accountId: string | null) {
@@ -290,14 +290,14 @@ export async function undoAgentActions(
     let calendar = calendars.get(key);
     if (!calendar) {
       calendar = storedAccount(accountId).then(async (account) => {
-        const auth = await resolveMailboxAuth(
+        const auth = await resolveMailAccountAuth(
           db,
           userId,
           account,
           deps.auth,
         ).catch((error: unknown) => refuseLogin(error, account));
         if (!("pass" in auth)) {
-          throw new Refused("failed", { address: account.address });
+          throw new Denied("failed", { address: account.address });
         }
         return deps.calendarConnector({ user: auth.user, pass: auth.pass });
       });
@@ -308,7 +308,7 @@ export async function undoAgentActions(
 
   /**
    * The etag the event has when nobody but the agents changed it since:
-   * that of the last write or undo of any action on it. Refuses while a
+   * that of the last write or undo of any action on it. Denies while a
    * later action on the event is in place, or when somebody changed the
    * event between this action and the next, because the undo would then
    * overwrite that change.
@@ -340,12 +340,12 @@ export async function undoAgentActions(
         (write) =>
           write.id !== row.id &&
           // The order of two writes at the same time is not known. Keep the
-          // write as later, so that the undo refuses and removes no change.
+          // write as later, so that the undo denies and removes no change.
           write.createdAt.getTime() >= row.createdAt.getTime(),
       )
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     if (later.some((write) => write.undoneAt === null)) {
-      throw new Refused("event-changed");
+      throw new Denied("event-changed");
     }
     const next = later.at(0);
     if (
@@ -353,7 +353,7 @@ export async function undoAgentActions(
       row.kind !== "delete_event" &&
       (next.detail.previous?.etag ?? null) !== (own.etag ?? null)
     ) {
-      throw new Refused("event-changed");
+      throw new Denied("event-changed");
     }
     let latest: { at: number; etag: string | null } | null = null;
     for (const { detail, ...write } of writes) {
@@ -371,75 +371,75 @@ export async function undoAgentActions(
   }
 
   async function undoMove(row: ActionRow) {
-    const mailbox = await mailboxOf(row.accountId);
+    const mailAccount = await mailAccountOf(row.accountId);
     const detail = mailDetail.safeParse(row.detail ?? {}).data ?? {};
     const from = row.fromFolder ?? "";
     const to = row.toFolder ?? "";
-    if (!(await mailbox.has(from)))
-      throw new Refused("folder-gone", { folder: from });
-    const uid = await mailbox.find(to, row.messageId ?? "", {
+    if (!(await mailAccount.has(from)))
+      throw new Denied("folder-gone", { folder: from });
+    const uid = await mailAccount.find(to, row.messageId ?? "", {
       uidValidity: detail.toUidValidity,
       uid: detail.toUid,
     });
-    if (uid === null) throw new Refused("mail-gone", { folder: to });
-    await mailbox.session.moveMessages([uid], from);
+    if (uid === null) throw new Denied("mail-gone", { folder: to });
+    await mailAccount.session.moveMessages([uid], from);
   }
 
   async function undoFlag(row: ActionRow, kind: keyof typeof FLAG_UNDO) {
-    const mailbox = await mailboxOf(row.accountId);
+    const mailAccount = await mailAccountOf(row.accountId);
     const detail = mailDetail.safeParse(row.detail ?? {}).data ?? {};
     const { flag, set } = FLAG_UNDO[kind];
     const folder = row.fromFolder ?? "";
-    const uid = await mailbox.find(folder, row.messageId ?? "", detail);
-    if (uid === null) throw new Refused("mail-gone", { folder });
-    if (set) await mailbox.session.addFlags([uid], [flag]);
-    else await mailbox.session.removeFlags([uid], [flag]);
+    const uid = await mailAccount.find(folder, row.messageId ?? "", detail);
+    if (uid === null) throw new Denied("mail-gone", { folder });
+    if (set) await mailAccount.session.addFlags([uid], [flag]);
+    else await mailAccount.session.removeFlags([uid], [flag]);
   }
 
   async function undoFolder(row: ActionRow) {
-    const mailbox = await mailboxOf(row.accountId);
+    const mailAccount = await mailAccountOf(row.accountId);
     if (row.kind === "create_folder") {
       const path = row.toFolder ?? "";
-      if (!(await mailbox.has(path))) return;
-      if ((await mailbox.inside(path)).length > 0) {
-        throw new Refused("folder-has-folders", { folder: path });
+      if (!(await mailAccount.has(path))) return;
+      if ((await mailAccount.inside(path)).length > 0) {
+        throw new Denied("folder-has-folders", { folder: path });
       }
-      const folder = (await mailbox.folders()).find(
+      const folder = (await mailAccount.folders()).find(
         (entry) => entry.path === path,
       );
       if (folder?.selectable) {
-        await mailbox.select(path, false);
-        if ((await mailbox.session.searchUids({})).length > 0) {
-          throw new Refused("folder-not-empty", { folder: path });
+        await mailAccount.select(path, false);
+        if ((await mailAccount.session.searchUids({})).length > 0) {
+          throw new Denied("folder-not-empty", { folder: path });
         }
       }
-      await mailbox.session.deleteEmptyFolder(path);
+      await mailAccount.session.deleteEmptyFolder(path);
     } else if (row.kind === "rename_folder") {
       const old = row.fromFolder ?? "";
       const renamed = row.toFolder ?? "";
-      const hasOld = await mailbox.has(old);
-      const hasRenamed = await mailbox.has(renamed);
+      const hasOld = await mailAccount.has(old);
+      const hasRenamed = await mailAccount.has(renamed);
       if (hasOld && !hasRenamed) return;
-      if (!hasRenamed) throw new Refused("folder-gone", { folder: renamed });
-      if (hasOld) throw new Refused("folder-exists", { folder: old });
-      await mailbox.session.renameFolder(renamed, old);
+      if (!hasRenamed) throw new Denied("folder-gone", { folder: renamed });
+      if (hasOld) throw new Denied("folder-exists", { folder: old });
+      await mailAccount.session.renameFolder(renamed, old);
     } else {
       const path = row.fromFolder ?? "";
-      if (await mailbox.has(path)) return;
-      await mailbox.session.createFolder(path);
+      if (await mailAccount.has(path)) return;
+      await mailAccount.session.createFolder(path);
     }
-    mailbox.folderChanged();
+    mailAccount.folderChanged();
   }
 
   /** Returns the etag the event has after the undo, when it still exists. */
   async function undoEvent(row: ActionRow): Promise<string | null> {
     const detail = eventDetail.safeParse(row.detail).data;
-    if (!detail) throw new Refused("failed");
+    if (!detail) throw new Denied("failed");
     const session = await calendarOf(row.accountId);
     const current = await session.getEvent(detail.href);
     if (row.kind === "delete_event") {
-      if (!detail.previous) throw new Refused("failed");
-      if (current) throw new Refused("event-changed");
+      if (!detail.previous) throw new Denied("failed");
+      if (current) throw new Denied("event-changed");
       await knownEtag(row, detail);
       const filename = decodeURIComponent(
         new URL(detail.href).pathname.split("/").at(-1) ?? "",
@@ -455,17 +455,17 @@ export async function undoAgentActions(
     }
     if (!current) {
       if (row.kind === "create_event") return null;
-      throw new Refused("event-gone");
+      throw new Denied("event-gone");
     }
     const known = await knownEtag(row, detail);
     if (known !== null && current.etag !== known) {
-      throw new Refused("event-changed");
+      throw new Denied("event-changed");
     }
     if (row.kind === "create_event") {
       await session.deleteEvent(detail.href, current.etag);
       return null;
     }
-    if (!detail.previous) throw new Refused("failed");
+    if (!detail.previous) throw new Denied("failed");
     const written = await session.updateEvent(
       detail.href,
       detail.previous.ics,
@@ -498,7 +498,7 @@ export async function undoAgentActions(
         kind,
         row.detail,
       );
-      if ("refusal" in result) throw new Refused(result.refusal);
+      if ("denial" in result) throw new Denied(result.denial);
       await markUndone(tx, row, {
         ...row.detail,
         undo: { kept: result.kept },
@@ -550,11 +550,11 @@ export async function undoAgentActions(
         await undoOne(row);
         outcomes.push({ actionId: row.id, undone: true });
       } catch (error) {
-        if (error instanceof Refused) {
+        if (error instanceof Denied) {
           outcomes.push({
             actionId: row.id,
             undone: false,
-            refusal: error.refusal,
+            denial: error.denial,
             ...(error.folder === undefined ? {} : { folder: error.folder }),
             ...(error.address === undefined ? {} : { address: error.address }),
             ...(error.code === undefined ? {} : { code: error.code }),
@@ -565,13 +565,13 @@ export async function undoAgentActions(
             row.kind,
             error instanceof Error ? error.message : String(error),
           );
-          outcomes.push({ actionId: row.id, undone: false, refusal: "failed" });
+          outcomes.push({ actionId: row.id, undone: false, denial: "failed" });
         }
       }
     }
   } finally {
-    for (const mailbox of mailboxes.values()) {
-      await mailbox
+    for (const mailAccount of heldAccounts.values()) {
+      await mailAccount
         .then((opened) => opened.session.close())
         .catch(() => undefined);
     }

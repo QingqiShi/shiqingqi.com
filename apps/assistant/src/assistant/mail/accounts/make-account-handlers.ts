@@ -5,8 +5,8 @@ import {
   assistantNoContent,
 } from "#src/assistant/http/assistant-json.ts";
 import { guardRequest } from "#src/assistant/http/guard-request.ts";
+import { MailAccountAuthError } from "#src/assistant/mail/imap/mail-account-auth-error.ts";
 import { MAIL_SERVERS } from "#src/assistant/mail/imap/mail-servers.ts";
-import { MailboxAuthError } from "#src/assistant/mail/imap/mailbox-auth-error.ts";
 import type { MailHandlerDeps } from "#src/assistant/mail/types.ts";
 import { checkAccount } from "./check-account.ts";
 import { ownAccount } from "./own-account.ts";
@@ -27,7 +27,7 @@ async function readJson(request: Request): Promise<unknown> {
 
 export function makeAccountHandlers(deps: MailHandlerDeps) {
   /**
-   * Connects a mailbox with an app-specific password. The password is tried
+   * Connects a mail account with an app-specific password. The password is tried
    * on the IMAP server first, and only a login the server accepts is stored.
    */
   function connectWithPassword(provider: "icloud" | "gmail") {
@@ -44,13 +44,13 @@ export function makeAccountHandlers(deps: MailHandlerDeps) {
       const address = body.data.address.toLowerCase();
       const password = body.data.appPassword.replace(/\s+/g, "");
       try {
-        const mailbox = await mail.connector(MAIL_SERVERS[provider], {
+        const mailAccount = await mail.connector(MAIL_SERVERS[provider], {
           user: address,
           pass: password,
         });
-        await mailbox.close().catch(() => undefined);
+        await mailAccount.close().catch(() => undefined);
       } catch (error) {
-        if (error instanceof MailboxAuthError) {
+        if (error instanceof MailAccountAuthError) {
           return assistantJson({ error: "login-refused" }, { status: 400 });
         }
         return assistantJson(
@@ -76,7 +76,7 @@ export function makeAccountHandlers(deps: MailHandlerDeps) {
     /** Gmail without OAuth, for when Google ends the OAuth access of an unverified app. */
     connectGmail: connectWithPassword("gmail"),
 
-    /** Forgets an account and its login. The mailbox itself is not touched. */
+    /** Forgets an account and its login. The mail account itself is not touched. */
     remove: async (request: Request, accountId: string): Promise<Response> => {
       const session = await guardRequest(deps, request, { write: true });
       if (session instanceof Response) return session;

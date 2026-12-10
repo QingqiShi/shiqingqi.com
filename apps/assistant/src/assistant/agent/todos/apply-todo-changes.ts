@@ -7,7 +7,7 @@ import {
 } from "#src/assistant/db/schema.ts";
 import type { AssistantDb } from "#src/assistant/db/types.ts";
 import {
-  freeSlotsOf,
+  freeTimeBlocksOf,
   orCloseFailure,
   type CloseFailure,
 } from "#src/assistant/report/close-todos.ts";
@@ -51,7 +51,7 @@ function waitOf(row: {
  * row is read again under a lock, so a field that the user set during the run
  * stays as the user set it, and dates that no longer fit the user's stay as they
  * are. A wait that the user began during the run does not end by a mail from
- * before it. A close also frees the to-do's slot. When that fails, that one
+ * before it. A close also frees the to-do's time block. When that fails, that one
  * to-do stays open and the rest of the changes go on; the result names it.
  */
 export async function applyTodoChanges(
@@ -278,7 +278,7 @@ export async function applyTodoChanges(
           )
           .returning({ title: todos.title });
         if (rows.length > 0) {
-          await freeSlotsOf(savepoint, userId, calendar, [id], now);
+          await freeTimeBlocksOf(savepoint, userId, calendar, [id], now);
         }
         return rows;
       }),

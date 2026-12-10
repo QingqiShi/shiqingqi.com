@@ -9,8 +9,8 @@ import { ownTodo } from "./own-todo.ts";
 import {
   CALENDAR_TIMEOUT_MS,
   deleteIfUnchanged,
-  NO_SLOT,
-} from "./todo-calendar-slots.ts";
+  NO_TIME_BLOCK,
+} from "./todo-calendar-time-blocks.ts";
 
 /** Why a close or a delete did not happen. The to-dos stay as they were. */
 export type CloseFailure = "calendar-unreachable" | "calendar-disconnected";
@@ -20,7 +20,7 @@ class CloseFailed extends Error {
   readonly failure: CloseFailure;
 
   constructor(failure: CloseFailure) {
-    super(`A to-do's slot was not freed: ${failure}`);
+    super(`A to-do's time block was not freed: ${failure}`);
     this.name = "CloseFailed";
     this.failure = failure;
   }
@@ -52,7 +52,7 @@ async function withinCalendarTime(
   } catch (error) {
     if (error instanceof CloseFailed) throw error;
     console.error(
-      "Freeing a to-do's slot failed",
+      "Freeing a to-do's time block failed",
       error instanceof Error ? error.message : String(error),
     );
     throw new CloseFailed("calendar-unreachable");
@@ -62,13 +62,13 @@ async function withinCalendarTime(
 }
 
 /**
- * Frees the slots to come of these to-dos, as part of their close or delete in
- * `tx`. It deletes each event and then takes the slot off the row. An event that
- * changed in the calendar stays there, and the row lets it go. A slot that has
+ * Frees the time blocks to come of these to-dos, as part of their close or delete in
+ * `tx`. It deletes each event and then takes the time block off the row. An event that
+ * changed in the calendar stays there, and the row lets it go. A time block that has
  * begun stays as a record of the time. It throws `CloseFailed` when an event
  * cannot be deleted, so that `tx` rolls back. Gives the ids whose event it deleted.
  */
-export async function freeSlotsOf(
+export async function freeTimeBlocksOf(
   tx: AssistantDb,
   userId: string,
   calendar: CalendarDeps | null,
@@ -126,7 +126,7 @@ export async function freeSlotsOf(
   });
   await tx
     .update(todos)
-    .set(NO_SLOT)
+    .set(NO_TIME_BLOCK)
     .where(
       and(
         eq(todos.userId, userId),
@@ -139,7 +139,7 @@ export async function freeSlotsOf(
   return freed;
 }
 
-/** Runs a transaction that frees slots, and gives the failure in place of a throw. */
+/** Runs a transaction that frees time blocks, and gives the failure in place of a throw. */
 export async function orCloseFailure<T>(
   work: Promise<T>,
 ): Promise<T | CloseFailure> {
@@ -173,7 +173,7 @@ function lockTodos(
 }
 
 /**
- * Closes many to-dos and frees their slots, all or none. It gives back those
+ * Closes many to-dos and frees their time blocks, all or none. It gives back those
  * that it closed, because one that is done already must stay done after an
  * undo, and those whose event it deleted. False when the user lacks one of them.
  */
@@ -190,7 +190,13 @@ export function closeTodos(
       const closed = rows
         .filter((row) => row.doneAt === null)
         .map((row) => row.id);
-      const freed = await freeSlotsOf(tx, scope.userId, calendar, closed, now);
+      const freed = await freeTimeBlocksOf(
+        tx,
+        scope.userId,
+        calendar,
+        closed,
+        now,
+      );
       await tx
         .update(todos)
         .set({ doneAt: now, updatedAt: now })
@@ -226,7 +232,7 @@ export async function reopenTodos(
 }
 
 /**
- * Hides many to-dos and frees their slots, all or none. Gives back those whose
+ * Hides many to-dos and frees their time blocks, all or none. Gives back those whose
  * event it deleted. False when the user lacks one of them.
  */
 export function deleteTodos(
@@ -239,7 +245,13 @@ export function deleteTodos(
     scope.db.transaction(async (tx) => {
       const rows = await lockTodos(tx, scope, ids);
       if (rows.length !== ids.length) return false;
-      const freed = await freeSlotsOf(tx, scope.userId, calendar, ids, now);
+      const freed = await freeTimeBlocksOf(
+        tx,
+        scope.userId,
+        calendar,
+        ids,
+        now,
+      );
       await tx
         .update(todos)
         .set({ deletedAt: now, updatedAt: now })

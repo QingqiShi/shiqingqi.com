@@ -77,7 +77,7 @@ async function applyChanges(changes: Partial<TodoChanges>) {
         agenda: null,
         mailCount: 0,
         ranOutOfTime: false,
-        unreadMailboxes: [],
+        unreadMailAccounts: [],
         doneTodos: [],
       },
       builtAt: NOW,
@@ -163,7 +163,7 @@ describe("undo of an add", () => {
 
     expect((await undo(runId))?.at(0)).toMatchObject({
       undone: false,
-      refusal: "todo-changed",
+      denial: "todo-changed",
     });
 
     expect((await readTodo(added.id))?.deletedAt).toBeNull();
@@ -190,7 +190,7 @@ describe("undo of an add", () => {
 
     expect((await undo(runId))?.at(0)).toMatchObject({
       undone: false,
-      refusal: "todo-changed",
+      denial: "todo-changed",
     });
     expect((await readTodo(added.id))?.deletedAt).toBeNull();
   });
@@ -273,7 +273,7 @@ describe("undo of an update", () => {
     expect(action.detail).toMatchObject({ undo: { kept: ["dueDate"] } });
   });
 
-  it("is refused when every field changed since", async () => {
+  it("is denied when every field changed since", async () => {
     const todo = await insertTodo({ dueDate: "2026-11-03" });
     const runId = await applyChanges({
       updated: [{ id: todo.id, edit: { dueDate: "2026-11-05" }, reason: "R" }],
@@ -284,7 +284,7 @@ describe("undo of an update", () => {
 
     expect((await undo(runId))?.at(0)).toMatchObject({
       undone: false,
-      refusal: "todo-changed",
+      denial: "todo-changed",
     });
     expect((await readTodo(todo.id))?.dueDate).toBe("2026-11-06");
   });
@@ -305,7 +305,7 @@ describe("undo of an update", () => {
     );
 
     expect((await undo(runId))?.at(0)).toMatchObject({
-      refusal: "todo-changed",
+      denial: "todo-changed",
     });
     expect((await readTodo(todo.id))?.dueDate).toBe("2026-11-10");
   });
@@ -351,7 +351,7 @@ describe("undo of a completion", () => {
 
     expect((await undo(runId))?.at(0)).toMatchObject({
       undone: false,
-      refusal: "todo-changed",
+      denial: "todo-changed",
     });
     expect((await readTodo(todo.id))?.doneAt).toEqual(LATER);
   });
@@ -423,7 +423,7 @@ describe("undo of a wait", () => {
     );
 
     expect((await undo(runId))?.at(0)).toMatchObject({
-      refusal: "todo-changed",
+      denial: "todo-changed",
     });
     expect((await readTodo(todoId))?.waitingOn).toBe("Kim");
   });

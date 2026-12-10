@@ -14,7 +14,7 @@ import { useUnseenReport } from "./home-status-provider.tsx";
 
 /**
  * The switch between the views of the home page, each at its own address.
- * When a report comes while the plan shows, the plan stays, and a dot on
+ * When a report comes while the today view shows, that view stays, and a dot on
  * Report says that a report waits.
  */
 export function HomeViewSwitch({ view }: { view: HomeView }) {
@@ -42,7 +42,7 @@ export function HomeViewSwitch({ view }: { view: HomeView }) {
             ? t({ en: "Report, new", zh: "晨报，新的" })
             : undefined,
         },
-        { value: "today", label: t({ en: "Plan", zh: "计划" }) },
+        { value: "today", label: t({ en: "Today", zh: "今天" }) },
       ]}
       onChange={(next) => {
         if (next === shown) return;

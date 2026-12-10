@@ -40,7 +40,7 @@ export async function claimReportPreview(
   const localDate = nextReportDate({
     now,
     timeZone: settings.timeZone,
-    reportHour: settings.digestHour,
+    reportHour: settings.reportHour,
     latestReportDate: recentReports.at(0)?.localDate ?? null,
   });
   const mailWindow = {

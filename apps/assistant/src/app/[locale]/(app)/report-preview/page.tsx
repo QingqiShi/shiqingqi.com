@@ -6,7 +6,7 @@ import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import type { Metadata } from "next";
 import { requirePageSession } from "#src/assistant/auth/require-page-session.ts";
 import { getUserScope } from "#src/assistant/db/get-user-scope.ts";
-import { readMailboxHealth } from "#src/assistant/mailboxes/read-mailbox-health.ts";
+import { readMailAccountHealth } from "#src/assistant/mail-accounts/read-mail-account-health.ts";
 import { localClock } from "#src/assistant/report/due-report-date.ts";
 import { readReportPreview } from "#src/assistant/report/read-report-preview.ts";
 import { readReportSettings } from "#src/assistant/report/read-report-settings.ts";
@@ -24,10 +24,10 @@ export default async function Page({ params }: PageProps) {
   const session = await requirePageSession(locale, "/report-preview");
   const scope = getUserScope(session);
   const now = new Date();
-  const [preview, settings, mailboxes] = await Promise.all([
+  const [preview, settings, mailAccounts] = await Promise.all([
     readReportPreview(scope, now),
     readReportSettings(scope),
-    readMailboxHealth(scope),
+    readMailAccountHealth(scope),
   ]);
   return (
     <PageWithBack
@@ -44,7 +44,7 @@ export default async function Page({ params }: PageProps) {
         timeZone={settings.timeZone}
         locale={locale}
         dateLocale={await getDateLocale(locale)}
-        hasMailbox={mailboxes.connected > 0}
+        hasMailAccount={mailAccounts.connected > 0}
       />
     </PageWithBack>
   );

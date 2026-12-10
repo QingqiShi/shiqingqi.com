@@ -21,7 +21,7 @@ describe("the proxy, for a request without a Referer", () => {
     "/api/todos/capture-tokens",
     "/api/todos/bulk",
     "/api/settings/capture-tokens",
-  ])("refuses %s", async (path) => {
+  ])("denies %s", async (path) => {
     expect(await statusOf(path)).toBe(403);
   });
 });

@@ -5,7 +5,7 @@ import { tsdavConnector } from "#src/assistant/calendar/caldav/tsdav-connector.t
 import { getMailDeps } from "#src/assistant/mail/get-mail-deps.ts";
 import type { ReportBuildDeps } from "./build-morning-report.ts";
 
-/** What a report run needs in the running app, or null when no mailbox can be read. */
+/** What a report run needs in the running app, or null when no mail account can be read. */
 export function getReportBuildDeps(): ReportBuildDeps | null {
   const mail = getMailDeps();
   return mail

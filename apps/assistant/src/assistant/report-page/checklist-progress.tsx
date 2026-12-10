@@ -8,25 +8,25 @@ import { Text } from "@tuja/ui/components/text";
 import { rhythm } from "@tuja/ui/tokens.stylex";
 import type { ChecklistItem } from "../report/own-todo.ts";
 
-/** How far a checklist has come, such as 2/5. Nothing when it has no steps. */
-export function checklistProgress(steps: readonly ChecklistItem[]) {
-  return steps.length === 0
+/** How far a checklist has come, such as 2/5. Nothing when it has no items. */
+export function checklistProgress(items: readonly ChecklistItem[]) {
+  return items.length === 0
     ? undefined
-    : `${String(steps.filter((step) => step.done).length)}/${String(steps.length)}`;
+    : `${String(items.filter((item) => item.done).length)}/${String(items.length)}`;
 }
 
 /** The progress of a to-do's checklist. It opens the checklist where the to-do can change. */
 export function ChecklistProgress({
-  steps,
+  items,
   onOpen,
 }: {
-  steps: readonly ChecklistItem[];
+  items: readonly ChecklistItem[];
   onOpen?: () => void;
 }) {
   const label = t({
     en: "Checklist: {progress} done",
     zh: "清单：已完成 {progress}",
-  }).replace("{progress}", checklistProgress(steps) ?? "");
+  }).replace("{progress}", checklistProgress(items) ?? "");
   return onOpen ? (
     <Button
       look="ghost"
@@ -35,12 +35,12 @@ export function ChecklistProgress({
       aria-label={label}
       onClick={onOpen}
     >
-      {checklistProgress(steps)}
+      {checklistProgress(items)}
     </Button>
   ) : (
     <Text look="caption" tone="muted" aria-label={label} css={styles.label}>
       <ListChecksIcon weight="bold" aria-hidden />
-      <span>{checklistProgress(steps)}</span>
+      <span>{checklistProgress(items)}</span>
     </Text>
   );
 }

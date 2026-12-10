@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { provenSession } from "#src/assistant/auth/proven-session.ts";
+import { verifiedSession } from "#src/assistant/auth/verified-session.ts";
 import { createFakeCalendarServer } from "#src/assistant/calendar/testing/create-fake-calendar-server.ts";
 import { agentActions, agentRuns } from "#src/assistant/db/schema.ts";
 import { scopeTo } from "#src/assistant/db/scope-to.ts";
@@ -80,7 +80,7 @@ function post(
       Promise.resolve(
         session === null
           ? null
-          : provenSession({ sessionId: randomUUID(), userId: session }),
+          : verifiedSession({ sessionId: randomUUID(), userId: session }),
       ),
     getUndoDeps: () => ({
       ...mailDeps({ connector: mail.connector }),
@@ -116,7 +116,7 @@ describe("the undo route", () => {
     expect(await undoneAt()).not.toBeNull();
   });
 
-  it("refuses a request without a session or from another origin", async () => {
+  it("denies a request without a session or from another origin", async () => {
     expect((await post({ runId }, { session: null })).status).toBe(401);
     expect(
       (await post({ runId }, { origin: "https://evil.example" })).status,

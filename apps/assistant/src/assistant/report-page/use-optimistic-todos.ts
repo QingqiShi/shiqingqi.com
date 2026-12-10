@@ -22,13 +22,13 @@ interface PendingOp {
 export type RunTodoOp = (
   op: TodoOp,
   request: () => Promise<unknown>,
-  refusalToast?: (error: unknown, retry: () => void) => ToastOptions,
+  denialToast?: (error: unknown, retry: () => void) => ToastOptions,
 ) => void;
 
 /**
  * Makes the function that shows a change at once and sends the requests one by
- * one, in the order of the changes. A refused change goes away, and the
- * changes after it stay. `onRefused` gets a way to try the change again.
+ * one, in the order of the changes. A denied change goes away, and the
+ * changes after it stay. `onDenied` gets a way to try the change again.
  */
 function createOpRunner(
   setPending: Dispatch<SetStateAction<readonly PendingOp[]>>,
@@ -41,7 +41,7 @@ function createOpRunner(
     op: TodoOp,
     request: () => Promise<unknown>,
     onSent: (save: Promise<unknown>) => void,
-    onRefused: (error: unknown, retry: () => void) => void,
+    onDenied: (error: unknown, retry: () => void) => void,
   ) {
     const key = nextKey;
     nextKey += 1;
@@ -57,8 +57,8 @@ function createOpRunner(
       },
       (error: unknown) => {
         settle();
-        onRefused(error, () => {
-          runOp(op, request, onSent, onRefused);
+        onDenied(error, () => {
+          runOp(op, request, onSent, onDenied);
         });
       },
     );
@@ -127,11 +127,11 @@ export function useOptimisticTodos({
   function run(
     op: TodoOp,
     request: () => Promise<unknown>,
-    refusalToast?: (error: unknown, retry: () => void) => ToastOptions,
+    denialToast?: (error: unknown, retry: () => void) => ToastOptions,
   ) {
     runOp(op, request, clearCachedPagesAfter, (error, retry) => {
       showToast(
-        refusalToast?.(error, retry) ?? {
+        denialToast?.(error, retry) ?? {
           message: copy.failed,
           action: { label: copy.retry, onAction: retry },
         },

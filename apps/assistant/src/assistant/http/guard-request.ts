@@ -10,7 +10,7 @@ export interface RequestGuardDependencies {
 /**
  * The checks every session route runs first, in order: the database is set
  * up, a write comes from the same origin, and there is a session. Returns
- * the session, or the response that refuses the request.
+ * the session, or the response that denies the request.
  */
 export async function guardRequest(
   dependencies: RequestGuardDependencies,

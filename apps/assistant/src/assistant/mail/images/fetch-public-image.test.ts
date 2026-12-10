@@ -50,7 +50,7 @@ function allowTestServer(address: string) {
 }
 
 describe("fetchPublicImage", () => {
-  it("refuses loopback, by address and by a name that resolves to it", async () => {
+  it("denies loopback, by address and by a name that resolves to it", async () => {
     const resolve = resolver({ "images.example": "127.0.0.1" });
 
     const results = await Promise.all([
@@ -63,11 +63,11 @@ describe("fetchPublicImage", () => {
       }),
     ]);
 
-    expect(results).toEqual(Array(3).fill({ ok: false, reason: "refused" }));
+    expect(results).toEqual(Array(3).fill({ ok: false, reason: "denied" }));
     expect(requests).toEqual([]);
   });
 
-  it("refuses names that resolve to private, link-local or IPv4-mapped addresses", async () => {
+  it("denies names that resolve to private, link-local or IPv4-mapped addresses", async () => {
     const table = {
       "private.example": "10.1.2.3",
       "metadata.example": "169.254.169.254",
@@ -79,11 +79,11 @@ describe("fetchPublicImage", () => {
     for (const host of Object.keys(table)) {
       expect(
         await fetchPublicImage(`http://${host}/a.png`, { resolve }),
-      ).toEqual({ ok: false, reason: "refused" });
+      ).toEqual({ ok: false, reason: "denied" });
     }
   });
 
-  it("checks each redirect again and refuses one to a private address", async () => {
+  it("checks each redirect again and denies one to a private address", async () => {
     const resolve = resolver({
       "cdn.example": "127.0.0.1",
       "internal.example": "10.0.0.8",
@@ -106,11 +106,11 @@ describe("fetchPublicImage", () => {
     );
 
     expect(direct).toEqual({ ok: true, contentType: "image/png", body: PNG });
-    expect(toMetadata).toEqual({ ok: false, reason: "refused" });
-    expect(toInternal).toEqual({ ok: false, reason: "refused" });
+    expect(toMetadata).toEqual({ ok: false, reason: "denied" });
+    expect(toInternal).toEqual({ ok: false, reason: "denied" });
   });
 
-  it("refuses an SVG", async () => {
+  it("denies an SVG", async () => {
     server.removeAllListeners("request");
     server.on("request", (_request, response) => {
       response

@@ -8,8 +8,8 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { readRejectedTodos } from "../agent/todos/read-open-todos.ts";
 import type { AssistantSession } from "../auth/types.ts";
 import { getUserScope } from "../db/get-user-scope.ts";
-import { ConnectMailboxFirst } from "../mailboxes/connect-mailbox-first.tsx";
-import { readMailboxHealth } from "../mailboxes/read-mailbox-health.ts";
+import { ConnectMailAccountFirst } from "../mail-accounts/connect-mail-account-first.tsx";
+import { readMailAccountHealth } from "../mail-accounts/read-mail-account-health.ts";
 import { readReportSettings } from "../report/read-report-settings.ts";
 import { PushToggle } from "./push-toggle.tsx";
 import { RejectedTodoList } from "./rejected-todo-list.tsx";
@@ -26,13 +26,13 @@ export async function ReportSettingsSection({
 }) {
   const scope = getUserScope(session);
   const [
-    { timeZone, digestHour, locale: reportLocale },
+    { timeZone, reportHour, locale: reportLocale },
     rejectedTodos,
-    mailboxes,
+    mailAccounts,
   ] = await Promise.all([
     readReportSettings(scope),
     readRejectedTodos(scope, new Date()),
-    readMailboxHealth(scope),
+    readMailAccountHealth(scope),
   ]);
   const timeZones = Intl.supportedValuesOf("timeZone");
   if (!timeZones.includes(timeZone)) timeZones.push(timeZone);
@@ -52,16 +52,16 @@ export async function ReportSettingsSection({
           title={t({ en: "Morning report", zh: "晨报" })}
         >
           <SettingsForm
-            initial={{ timeZone, digestHour, locale: reportLocale }}
+            initial={{ timeZone, reportHour, locale: reportLocale }}
             timeZones={timeZones}
           />
         </SettingsSection>
         <SettingsSection level={3} title={t({ en: "Preview", zh: "预览" })}>
-          {mailboxes.connected === 0 ? (
-            <ConnectMailboxFirst
+          {mailAccounts.connected === 0 ? (
+            <ConnectMailAccountFirst
               why={t({
-                en: "The preview reads your mailboxes, and none is connected yet.",
-                zh: "预览要读取你的邮箱，而现在还没有连接任何邮箱。",
+                en: "The preview reads your mail accounts, and none is connected yet.",
+                zh: "预览要读取你的邮箱账户，而现在还没有连接任何邮箱账户。",
               })}
             />
           ) : (

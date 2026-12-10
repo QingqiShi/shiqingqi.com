@@ -24,7 +24,7 @@ const ACTIVITY_PAGE_RUNS = 200;
 const INTERRUPTED_AFTER_MS = 15 * 60_000;
 
 type ActivityRunStatus =
-  "done" | "stopped" | "failed" | "running" | "interrupted";
+  "done" | "limit-reached" | "failed" | "running" | "interrupted";
 
 export interface ActivityMail {
   actionId: string;
@@ -347,7 +347,7 @@ function buildActivity(
     const quietTask =
       own.length === 0 &&
       ((run.task === "organise" &&
-        (status === "done" || status === "stopped")) ||
+        (status === "done" || status === "limit-reached")) ||
         (run.task === "report-preview" && status === "done"))
         ? run.task
         : null;

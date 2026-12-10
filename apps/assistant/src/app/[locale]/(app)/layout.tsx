@@ -8,7 +8,7 @@ import { requirePageSession } from "#src/assistant/auth/require-page-session.ts"
 import { getUserScope } from "#src/assistant/db/get-user-scope.ts";
 import { isAssistantConfigured } from "#src/assistant/db/is-assistant-configured.ts";
 import { ASSISTANT_PATH_HEADER } from "#src/assistant/http/constants.ts";
-import { readMailboxHealth } from "#src/assistant/mailboxes/read-mailbox-health.ts";
+import { readMailAccountHealth } from "#src/assistant/mail-accounts/read-mail-account-health.ts";
 import { AppFrame } from "#src/assistant/shell/app-frame.tsx";
 import { DateLocaleProvider } from "#src/assistant/shell/date-locale-provider.tsx";
 import { getDateLocale } from "#src/assistant/shell/get-date-locale.ts";
@@ -31,11 +31,11 @@ export default async function Layout({
     safeNextPath((await headers()).get(ASSISTANT_PATH_HEADER)),
   );
   const scope = getUserScope(session);
-  const mailboxes = await readMailboxHealth(scope);
+  const mailAccounts = await readMailAccountHealth(scope);
   return (
     <DateLocaleProvider dateLocale={await getDateLocale(locale)}>
       <AppFrame
-        mailboxNeedsYou={mailboxes.reconnect.length > 0}
+        mailAccountNeedsYou={mailAccounts.reconnect.length > 0}
         defaultCollapsed={
           (await cookies()).get(SIDEBAR_COLLAPSED_COOKIE)?.value === "1"
         }

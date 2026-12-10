@@ -3,7 +3,7 @@ import { todos } from "#src/assistant/db/schema.ts";
 import type { UserScope } from "#src/assistant/db/types.ts";
 import { datesInOrder } from "./dates-in-order.ts";
 import { ownTodo } from "./own-todo.ts";
-import type { TodoRefusal } from "./user-todos.ts";
+import type { TodoDenied } from "./user-todos.ts";
 import { withUserField } from "./with-user-field.ts";
 
 /** The date of one to-do, for a change of many in one request. */
@@ -30,7 +30,7 @@ export async function changeDueDates(
   scope: UserScope,
   changes: readonly DueDateChange[],
   now: Date,
-): Promise<DueDateChange[] | TodoRefusal> {
+): Promise<DueDateChange[] | TodoDenied> {
   const ids = [...new Set(changes.map((change) => change.id))];
   if (ids.length !== changes.length) return "not-found";
   const changeOf = new Map(changes.map((change) => [change.id, change]));

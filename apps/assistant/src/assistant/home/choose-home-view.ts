@@ -2,12 +2,13 @@ import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import type { SupportedLocale } from "@tuja/i18n/types";
 import type { HomeStatus, HomeView } from "./types.ts";
 
-const VIEW_PARAMS = { report: "report", today: "plan" } as const;
+const VIEW_PARAMS = { report: "report", today: "today" } as const;
+const OLD_TODAY_PARAM = "plan";
 
 /** The view that `?view=` asks for, or null when it asks for none. */
 export function askedHomeView(asked?: string | string[]): HomeView | null {
   if (asked === VIEW_PARAMS.report) return "report";
-  if (asked === VIEW_PARAMS.today) return "today";
+  if (asked === VIEW_PARAMS.today || asked === OLD_TODAY_PARAM) return "today";
   return null;
 }
 

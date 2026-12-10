@@ -1,5 +1,5 @@
 import type { MailProvider } from "#src/assistant/db/schema.ts";
-import type { MailboxFolder } from "#src/assistant/mail/imap/types.ts";
+import type { MailFolder } from "#src/assistant/mail/imap/types.ts";
 
 /** Folders whose mail the user wrote, threw away, or that only show mail of other folders again. */
 const SKIPPED_SPECIAL_USES = new Set([
@@ -19,7 +19,7 @@ const SKIPPED_SPECIAL_USES = new Set([
  */
 export function reportFolders(
   provider: MailProvider,
-  folders: readonly MailboxFolder[],
+  folders: readonly MailFolder[],
 ): string[] {
   const selectable = folders.filter((folder) => folder.selectable);
   if (provider === "gmail") {

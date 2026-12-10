@@ -17,7 +17,7 @@ export function makeReportPreviewHandlers(
     /** The scope of the user of the session. */
     userScope: (session: AssistantSession) => UserScope;
     now: () => Date;
-    /** Null when no mailbox can be read: then the preview ends as failed. */
+    /** Null when no mail account can be read: then the preview ends as failed. */
     getBuildDeps: () => ReportBuildDeps | null;
     /** Runs the work once the response is sent. */
     runInBackground: (work: () => Promise<void>) => void;

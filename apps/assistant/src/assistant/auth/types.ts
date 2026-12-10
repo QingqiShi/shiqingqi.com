@@ -1,1 +1,1 @@
-export type { AssistantSession } from "./proven-session.ts";
+export type { AssistantSession } from "./verified-session.ts";

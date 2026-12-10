@@ -143,8 +143,8 @@ export function ActivitySentence({
         : t({ en: "Working on a step", zh: "正在处理一步" });
     case "list_accounts":
       return ended
-        ? t({ en: "Looked at the mailboxes", zh: "查看了邮箱" })
-        : t({ en: "Looking at the mailboxes", zh: "正在查看邮箱" });
+        ? t({ en: "Looked at the mail accounts", zh: "查看了邮箱账户" })
+        : t({ en: "Looking at the mail accounts", zh: "正在查看邮箱账户" });
     case "list_folders":
       return ended
         ? t({ en: "Looked at the folders", zh: "查看了文件夹" })

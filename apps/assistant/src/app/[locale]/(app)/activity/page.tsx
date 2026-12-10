@@ -10,8 +10,8 @@ import { readActivity } from "#src/assistant/activity/read-activity.ts";
 import { ActivityView } from "#src/assistant/activity-page/activity-view.tsx";
 import { requirePageSession } from "#src/assistant/auth/require-page-session.ts";
 import { getUserScope } from "#src/assistant/db/get-user-scope.ts";
-import { MailboxesLink } from "#src/assistant/mailboxes/mailboxes-link.tsx";
-import { readMailboxHealth } from "#src/assistant/mailboxes/read-mailbox-health.ts";
+import { MailAccountsLink } from "#src/assistant/mail-accounts/mail-accounts-link.tsx";
+import { readMailAccountHealth } from "#src/assistant/mail-accounts/read-mail-account-health.ts";
 import { readReportSettings } from "#src/assistant/report/read-report-settings.ts";
 import { fillTemplate } from "#src/assistant/shell/fill-template.tsx";
 import { getDateLocale } from "#src/assistant/shell/get-date-locale.ts";
@@ -38,9 +38,9 @@ export default async function Page({
   const session = await requirePageSession(locale, "/activity");
   const scope = getUserScope(session);
   const now = new Date();
-  const [settings, mailboxes] = await Promise.all([
+  const [settings, mailAccounts] = await Promise.all([
     readReportSettings(scope),
-    readMailboxHealth(scope),
+    readMailAccountHealth(scope),
   ]);
   const activity = await readActivity(scope, {
     before: beforeOf((await searchParams).before),
@@ -57,21 +57,21 @@ export default async function Page({
           title={title}
           description={keepHyphenated(
             t({
-              en: "What the assistant did in your mailbox, calendar and to-dos, and why. Undo anything that is not what you want.",
-              zh: "助手在你的邮箱、日历和待办里做了什么、为什么这样做。不合你意的都可以撤销。",
+              en: "What the assistant did in your mail account, calendar and to-dos, and why. Undo anything that is not what you want.",
+              zh: "助手在你的邮箱账户、日历和待办里做了什么、为什么这样做。不合你意的都可以撤销。",
             }),
           )}
         />
         {activity.entries.length === 0 ? (
           <Text as="p" tone="muted">
-            {mailboxes.connected === 0
+            {mailAccounts.connected === 0
               ? fillTemplate(
                   t({
-                    en: "Nothing yet. Once you connect a mailbox in {mailboxes}, this page lists each run that files your mail or writes the morning report, with what it changed and why.",
-                    zh: "还没有记录。在{mailboxes}中连接邮箱后，助手每次整理邮件或写晨报都会列在这里，写明改了什么、为什么。",
+                    en: "Nothing yet. Once you connect a mail account in {mailAccounts}, this page lists each run that files your mail or writes the morning report, with what it changed and why.",
+                    zh: "还没有记录。在{mailAccounts}中连接邮箱账户后，助手每次整理邮件或写晨报都会列在这里，写明改了什么、为什么。",
                   }),
                   {
-                    mailboxes: <MailboxesLink />,
+                    mailAccounts: <MailAccountsLink />,
                   },
                 )
               : t({
@@ -89,7 +89,7 @@ export default async function Page({
               locale,
               dateLocale: await getDateLocale(locale),
             }}
-            reconnect={mailboxes.reconnect}
+            reconnect={mailAccounts.reconnect}
           />
         )}
       </div>

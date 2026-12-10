@@ -15,7 +15,7 @@ import { controlSize, rhythm, space } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
 import { Anchor } from "#src/links/anchor.tsx";
 import { ReconnectCallout } from "../home-page/reconnect-callout.tsx";
-import type { MailboxHealth } from "../mailboxes/read-mailbox-health.ts";
+import type { MailAccountHealth } from "../mail-accounts/read-mail-account-health.ts";
 import type {
   ReportItemView,
   ReportView as Report,
@@ -122,16 +122,16 @@ function headlineOf(report: Report) {
 function Notes({
   report,
   locale,
-  coveredMailboxes,
+  coveredMailAccounts,
 }: {
   report: Report;
   locale: SupportedLocale;
-  /** Mailboxes that a callout above already asks to connect again, which the note on missing mail leaves out. */
-  coveredMailboxes: readonly string[];
+  /** Mail accounts that a callout above already asks to connect again, which the note on missing mail leaves out. */
+  coveredMailAccounts: readonly string[];
 }) {
   const { content } = report;
-  const unreadMailboxes = content.unreadMailboxes.filter(
-    (box) => !coveredMailboxes.includes(box.address),
+  const unreadMailAccounts = content.unreadMailAccounts.filter(
+    (box) => !coveredMailAccounts.includes(box.address),
   );
   const notes: string[] = [];
   if (content.status === "no-model" || content.status === "failed") {
@@ -167,7 +167,7 @@ function Notes({
   }
   return (
     <>
-      {unreadMailboxes.length > 0 ? (
+      {unreadMailAccounts.length > 0 ? (
         <Callout
           intent="warning"
           title={t({
@@ -176,14 +176,14 @@ function Notes({
           })}
         >
           {t({
-            en: "These mailboxes could not be read: {addresses}. The first report that can read them will include their mail.",
-            zh: "这些邮箱无法读取：{addresses}。下一份能读取它们的报告会补上这些邮件。",
+            en: "These mail accounts could not be read: {addresses}. The first report that can read them will include their mail.",
+            zh: "这些邮箱账户无法读取：{addresses}。下一份能读取它们的报告会补上这些邮件。",
           }).replace(
             "{addresses}",
-            unreadMailboxes.map((box) => box.address).join(", "),
+            unreadMailAccounts.map((box) => box.address).join(", "),
           )}{" "}
-          <Anchor href={getLocalePath("/settings/mailboxes", locale)}>
-            {t({ en: "Check your mailboxes", zh: "检查邮箱" })}
+          <Anchor href={getLocalePath("/settings/mail-accounts", locale)}>
+            {t({ en: "Check your mail accounts", zh: "检查邮箱账户" })}
           </Anchor>
         </Callout>
       ) : null}
@@ -228,7 +228,7 @@ export function ReportView({
   preview = false,
   status,
   note,
-  mailboxHealth,
+  mailAccountHealth,
   controls,
 }: {
   report: Report;
@@ -256,8 +256,8 @@ export function ReportView({
   status?: ReactNode;
   /** See `DayHead`. */
   note?: ReactNode;
-  /** Its mailboxes to connect again get a callout above the report's own notes, which then leave them out. */
-  mailboxHealth?: MailboxHealth;
+  /** Its mail accounts to connect again get a callout above the report's own notes, which then leave them out. */
+  mailAccountHealth?: MailAccountHealth;
   /** See `DayHead`. */
   controls?: ReactNode;
 }) {
@@ -391,12 +391,14 @@ export function ReportView({
             locale={locale}
           />
         </header>
-        {mailboxHealth ? <ReconnectCallout health={mailboxHealth} /> : null}
+        {mailAccountHealth ? (
+          <ReconnectCallout health={mailAccountHealth} />
+        ) : null}
         <Notes
           report={report}
           locale={locale}
-          coveredMailboxes={
-            mailboxHealth?.reconnect.map(({ address }) => address) ?? []
+          coveredMailAccounts={
+            mailAccountHealth?.reconnect.map(({ address }) => address) ?? []
           }
         />
         {hasAsks && hasTells ? (

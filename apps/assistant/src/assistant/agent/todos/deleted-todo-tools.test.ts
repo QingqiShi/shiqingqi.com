@@ -78,13 +78,13 @@ describe("the to-do tools", () => {
       return { output, added: run.changes.added };
     }
 
-    it("refuses a new to-do from the mail of the deleted one", async () => {
+    it("denies a new to-do from the mail of the deleted one", async () => {
       expect(
         (await add({ title: "Something else", mail: "m1" })).output,
       ).toContain("deleted a to-do from this mail");
     });
 
-    it("refuses the same title unless it names the deleted to-do and a new mail", async () => {
+    it("denies the same title unless it names the deleted to-do and a new mail", async () => {
       expect(
         (await add({ title: "pay the invoice", mail: "m2" })).output,
       ).toContain("deleted a to-do with this title");
@@ -177,7 +177,7 @@ describe("the to-do tools", () => {
       return { output, added: run.changes.added };
     }
 
-    it("refuses the title and the mail of a rejected to-do, and takes others", async () => {
+    it("denies the title and the mail of a rejected to-do, and takes others", async () => {
       expect(
         (await add({ title: "read the newsletter", mail: "m2" })).output,
       ).toContain("should not have been added");

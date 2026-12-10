@@ -30,7 +30,7 @@ const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
 });
 
 export const DEFAULT_TIME_ZONE = "Europe/London";
-export const DEFAULT_DIGEST_HOUR = 8;
+export const DEFAULT_REPORT_HOUR = 8;
 
 export const USER_LOCALES = ["en", "zh"] as const;
 export type UserLocale = (typeof USER_LOCALES)[number];
@@ -67,20 +67,20 @@ export const userSettings = pgTable(
     userId: userId().primaryKey(),
     timeZone: text("time_zone").notNull().default(DEFAULT_TIME_ZONE),
     /** The local hour of the morning report. */
-    digestHour: smallint("digest_hour").notNull().default(DEFAULT_DIGEST_HOUR),
+    reportHour: smallint("report_hour").notNull().default(DEFAULT_REPORT_HOUR),
     /** The language of the pages and of the reports the model writes. */
     locale: text("locale", { enum: USER_LOCALES }).notNull().default("en"),
     /** Off until the user turns it on: then a cron runs an agent that files the inbox mail. */
     organiseEnabled: boolean("organise_enabled").notNull().default(false),
-    /** The user's own rules for the organise agent. */
-    organiseNotes: text("organise_notes").notNull().default(""),
+    /** The user's own instructions for the organise agent. */
+    organiseInstructions: text("organise_instructions").notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     check(
-      "user_settings_digest_hour_check",
-      sql`${t.digestHour} between 0 and 23`,
+      "user_settings_report_hour_check",
+      sql`${t.reportHour} between 0 and 23`,
     ),
   ],
 );
@@ -91,7 +91,7 @@ export type MailProvider = (typeof MAIL_PROVIDERS)[number];
 const MAIL_ACCOUNT_STATUSES = ["ok", "error", "reconnect"] as const;
 export type MailAccountStatus = (typeof MAIL_ACCOUNT_STATUSES)[number];
 
-/** A connected mailbox. `credential` is sealed with `ASSISTANT_CREDENTIAL_KEY` (see `account-credential.ts`). */
+/** A connected mail account. `credential` is sealed with `ASSISTANT_CREDENTIAL_KEY` (see `account-credential.ts`). */
 export const mailAccounts = pgTable(
   "mail_accounts",
   {
@@ -109,7 +109,7 @@ export const mailAccounts = pgTable(
     lastErrorCode: text("last_error_code"),
     lastErrorMessage: text("last_error_message"),
     lastErrorAt: timestamp("last_error_at", { withTimezone: true }),
-    /** The last failed mailbox write; cleared by a write run without failures. */
+    /** The last failed write to the mail account; cleared by a write run without failures. */
     writeErrorCode: text("write_error_code"),
     writeErrorMessage: text("write_error_message"),
     writeErrorAt: timestamp("write_error_at", { withTimezone: true }),
@@ -145,7 +145,7 @@ export const morningReports = pgTable(
   (t) => [unique("morning_reports_date_key").on(t.userId, t.localDate)],
 );
 
-const TODO_CREATORS = ["owner", "report"] as const;
+const TODO_CREATORS = ["user", "report"] as const;
 export type TodoCreator = (typeof TODO_CREATORS)[number];
 
 const TODO_EDITABLE_FIELDS = [
@@ -209,7 +209,7 @@ export const todos = pgTable(
       .notNull()
       .default("report"),
     /** The fields that the user set: the report agent leaves them as they are. */
-    userEditedFields: text("owner_edited_fields", {
+    userEditedFields: text("user_edited_fields", {
       enum: TODO_EDITABLE_FIELDS,
     })
       .array()
@@ -241,7 +241,7 @@ export const todos = pgTable(
     index("todos_report_idx").on(t.createdReportId),
     check("todos_start_not_after_due", sql`${t.startDate} <= ${t.dueDate}`),
     check(
-      "todos_calendar_slot_whole",
+      "todos_calendar_time_block_whole",
       sql`(${t.calendarHref} is null) = (${t.calendarUrl} is null) and (${t.calendarHref} is null) = (${t.calendarStart} is null) and (${t.calendarHref} is null) = (${t.calendarEnd} is null) and (${t.calendarHref} is not null or ${t.calendarAccountId} is null)`,
     ),
     check(
@@ -333,7 +333,7 @@ const REPORT_PREVIEW_STATUSES = ["running", "done", "failed"] as const;
  */
 const REPORT_PREVIEW_ERRORS = [
   "no-model",
-  "no-mailbox",
+  "no-mail-account",
   "no-report",
   "error",
 ] as const;
@@ -359,8 +359,13 @@ export const morningReportPreviews = pgTable("morning_report_previews", {
 const AGENT_TASKS = ["organise", "report", "report-preview"] as const;
 export type AgentTask = (typeof AGENT_TASKS)[number];
 
-/** `stopped`: the run reached its step or time limit before the model finished. */
-const AGENT_RUN_STATUSES = ["running", "done", "stopped", "failed"] as const;
+/** `limit-reached`: the run reached its step or time limit before the model finished. */
+const AGENT_RUN_STATUSES = [
+  "running",
+  "done",
+  "limit-reached",
+  "failed",
+] as const;
 export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
 
 /** One run of an agent for a user: what the model did and said, step by step. */
@@ -432,7 +437,7 @@ export const agentActions = pgTable(
       .notNull()
       .references(() => agentRuns.id, { onDelete: "cascade" }),
     userId: userId(),
-    /** The mailbox, or the iCloud account whose calendar changed. */
+    /** The mail account, or the iCloud account whose calendar changed. */
     accountId: uuid("account_id").references(() => mailAccounts.id, {
       onDelete: "set null",
     }),

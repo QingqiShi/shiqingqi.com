@@ -1,7 +1,7 @@
 import type {
   FetchedMessage,
-  MailboxFolder,
-  MailboxSession,
+  MailFolder,
+  ImapSession,
 } from "#src/assistant/mail/imap/types.ts";
 import {
   isSyntheticMessageId,
@@ -20,7 +20,7 @@ const VIRTUAL = new Set(["\\All", "\\Flagged", "\\Important"]);
  * same Message-ID counts. Null when the folder does not hold it.
  */
 export async function uidWithMessageId(
-  session: MailboxSession,
+  session: ImapSession,
   messageId: string,
   hintUids: readonly number[] = [],
 ): Promise<number | null> {
@@ -36,7 +36,7 @@ export async function uidWithMessageId(
   return null;
 }
 
-function searchRank(folder: MailboxFolder, likely: string | null) {
+function searchRank(folder: MailFolder, likely: string | null) {
   if (folder.path === likely) return 0;
   if (folder.path.toUpperCase() === "INBOX") return 1;
   if (folder.specialUse === null) return 2;
@@ -49,10 +49,10 @@ function searchRank(folder: MailboxFolder, likely: string | null) {
  * unread. Null when no folder holds it.
  */
 export async function findMailAnywhere(
-  session: MailboxSession,
+  session: ImapSession,
   messageId: string,
   { maxBytes, likely = null }: { maxBytes: number; likely?: string | null },
-): Promise<{ folder: MailboxFolder; message: FetchedMessage } | null> {
+): Promise<{ folder: MailFolder; message: FetchedMessage } | null> {
   if (isSyntheticMessageId(messageId)) return null;
   const folders = (await session.listFolders())
     .filter((folder) => folder.selectable)

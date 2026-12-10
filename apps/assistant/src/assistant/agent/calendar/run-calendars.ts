@@ -6,15 +6,15 @@ import type {
 import { mailAccounts } from "#src/assistant/db/schema.ts";
 import type { AssistantDb } from "#src/assistant/db/types.ts";
 import {
-  resolveMailboxAuth,
-  type MailboxAuthDeps,
+  resolveMailAccountAuth,
+  type MailAccountAuthDeps,
   type StoredAccount,
-} from "#src/assistant/mail/accounts/resolve-mailbox-auth.ts";
-import { ToolRefusal } from "../agent-tool.ts";
+} from "#src/assistant/mail/accounts/resolve-mail-account-auth.ts";
+import { ToolDenied } from "../agent-tool.ts";
 
 export interface CalendarDeps {
   calendarConnector: CalendarConnector;
-  auth: MailboxAuthDeps;
+  auth: MailAccountAuthDeps;
 }
 
 /** A calendar as the model knows it: by a short key such as `c1`. */
@@ -28,13 +28,13 @@ export interface RunCalendar {
   shared: boolean;
   canWrite: boolean;
   /** What a write tool tells the model when `canWrite` is false; absent, it says the user does not let the model change the calendar. */
-  refusal?: string;
+  denial?: string;
 }
 
 /** Which calendars the agent may change. */
 export type CalendarPolicy = (
   calendar: Pick<RunCalendar, "accountId" | "url" | "name">,
-) => Pick<RunCalendar, "canWrite" | "refusal">;
+) => Pick<RunCalendar, "canWrite" | "denial">;
 
 /** The user lets the agent change every calendar; a setting per calendar can take its place. */
 const writeEveryCalendar: CalendarPolicy = () => ({ canWrite: true });
@@ -115,7 +115,7 @@ export class RunCalendars {
     };
     for (const account of this.#accounts) {
       try {
-        const auth = await resolveMailboxAuth(
+        const auth = await resolveMailAccountAuth(
           this.#db,
           this.#userId,
           account,
@@ -164,7 +164,7 @@ export class RunCalendars {
     const { calendars } = await this.load();
     const found = calendars.find((calendar) => calendar.key === key);
     if (!found) {
-      throw new ToolRefusal(
+      throw new ToolDenied(
         `Unknown calendar "${key}". Use a key that list_calendars gives.`,
       );
     }
@@ -176,7 +176,7 @@ export class RunCalendars {
     const { calendars } = await this.load();
     const found = calendars.find((calendar) => calendar.isDefault);
     if (!found) {
-      throw new ToolRefusal(
+      throw new ToolDenied(
         "No calendar is the default. Name one from list_calendars.",
       );
     }
@@ -185,8 +185,7 @@ export class RunCalendars {
 
   async session(calendar: RunCalendar): Promise<CalendarSession> {
     const session = (await this.load()).sessions.get(calendar.accountId);
-    if (!session)
-      throw new ToolRefusal(`Calendar ${calendar.key} is not open.`);
+    if (!session) throw new ToolDenied(`Calendar ${calendar.key} is not open.`);
     return session;
   }
 }

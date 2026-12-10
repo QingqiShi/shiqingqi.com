@@ -4,10 +4,10 @@ import { z } from "zod";
 import { OTHER_ACTIVITY, type AgentActivity } from "./agent-activity.ts";
 
 /** A guardrail said no. The model gets the message, and the run goes on. */
-export class ToolRefusal extends Error {
+export class ToolDenied extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "ToolRefusal";
+    this.name = "ToolDenied";
   }
 }
 
@@ -24,7 +24,7 @@ export interface AgentTool {
    * not pay for the schemas of tools it does not use.
    */
   loadUpFront: boolean;
-  /** What a call with this input is doing. It never throws, also for an input that the tool will refuse. */
+  /** What a call with this input is doing. It never throws, also for an input that the tool will deny. */
   describe: (input: unknown) => AgentActivity;
   /** Checks the input again with `inputSchema`, so that no caller can skip the check. */
   execute: (input: unknown) => Promise<unknown>;
@@ -59,7 +59,7 @@ export function agentTool<Schema extends z.ZodType>(definition: {
 
 const MAX_ERROR_CHARS = 300;
 
-/** What the model gets back from a refused or failed call. */
+/** What the model gets back from a denied or failed call. */
 interface ToolErrorResult {
   error: string;
 }
@@ -69,7 +69,7 @@ export type ToolCallObserver = (activity: AgentActivity) => () => void;
 
 /**
  * Runs a tool and turns every error into a result for the model, so that a
- * refusal or a failed server command never stops the run.
+ * denial or a failed server command never stops the run.
  */
 export async function callAgentTool(
   agentTool: AgentTool,
@@ -80,7 +80,7 @@ export async function callAgentTool(
   try {
     return await agentTool.execute(input);
   } catch (error) {
-    if (error instanceof ToolRefusal) {
+    if (error instanceof ToolDenied) {
       return { error: error.message } satisfies ToolErrorResult;
     }
     if (error instanceof z.ZodError) {

@@ -15,7 +15,7 @@ import { datesInOrder } from "#src/assistant/report/dates-in-order.ts";
 import { todoSource } from "#src/assistant/report/own-todo.ts";
 
 /** Why the undo of a change to a to-do did not happen. Nothing changed for it. */
-export const TODO_UNDO_REFUSALS = [
+export const TODO_UNDO_DENIED = [
   /** The to-do is deleted. */
   "todo-gone",
   /** The to-do changed since, and the undo would take that change away. */
@@ -23,10 +23,10 @@ export const TODO_UNDO_REFUSALS = [
   /** The to-do is closed now. */
   "todo-closed",
 ] as const;
-type TodoUndoRefusal = (typeof TODO_UNDO_REFUSALS)[number];
+type TodoUndoDenied = (typeof TODO_UNDO_DENIED)[number];
 
 type Scope = { tx: AssistantDb; userId: string; now: Date };
-type Result = { refusal: TodoUndoRefusal } | { kept: TodoPlainField[] };
+type Result = { denial: TodoUndoDenied } | { kept: TodoPlainField[] };
 
 const UNDONE: Result = { kept: [] };
 
@@ -93,7 +93,7 @@ async function undoAdd(scope: Scope, todoId: string): Promise<Result> {
     row.calendarAccountId ||
     steps.length > 0
   ) {
-    return { refusal: "todo-changed" };
+    return { denial: "todo-changed" };
   }
   await writeRow(scope, todoId, {
     deletedAt: scope.now,
@@ -112,8 +112,8 @@ async function undoUpdate(
   { todoId, before, after }: TodoActionDetail,
 ): Promise<Result> {
   const row = await selectRow(scope, todoId);
-  if (!row || row.deletedAt) return { refusal: "todo-gone" };
-  if (row.doneAt) return { refusal: "todo-closed" };
+  if (!row || row.deletedAt) return { denial: "todo-gone" };
+  if (row.doneAt) return { denial: "todo-closed" };
   const fields = TODO_PLAIN_FIELDS.filter((field) => field in after);
   const unchanged = fields.filter(
     (field) =>
@@ -135,7 +135,7 @@ async function undoUpdate(
     rowSource?.accountId === after.source.accountId &&
     rowSource.messageId === after.source.messageId;
   if (restored.size === 0 && !sourceGoesBack) {
-    return { refusal: "todo-changed" };
+    return { denial: "todo-changed" };
   }
   await writeRow(scope, todoId, {
     ...values,
@@ -155,9 +155,9 @@ async function undoWait(
   { todoId, before, after }: TodoActionDetail,
 ): Promise<Result> {
   const row = await selectRow(scope, todoId);
-  if (!row || row.deletedAt) return { refusal: "todo-gone" };
-  if (row.doneAt) return { refusal: "todo-closed" };
-  if (!sameWait(row, after)) return { refusal: "todo-changed" };
+  if (!row || row.deletedAt) return { denial: "todo-gone" };
+  if (row.doneAt) return { denial: "todo-closed" };
+  if (!sameWait(row, after)) return { denial: "todo-changed" };
   await writeRow(scope, todoId, storedWait(before));
   return UNDONE;
 }
@@ -171,9 +171,9 @@ async function undoCompletion(
   { todoId, before, doneAt }: TodoActionDetail,
 ): Promise<Result> {
   const row = await selectRow(scope, todoId);
-  if (!row || row.deletedAt) return { refusal: "todo-gone" };
+  if (!row || row.deletedAt) return { denial: "todo-gone" };
   if (!row.doneAt) return UNDONE;
-  if (row.doneAt.toISOString() !== doneAt) return { refusal: "todo-changed" };
+  if (row.doneAt.toISOString() !== doneAt) return { denial: "todo-changed" };
   await writeRow(scope, todoId, {
     ...storedWait(before),
     doneAt: null,
@@ -192,7 +192,7 @@ export function undoTodoAction(
   rawDetail: unknown,
 ): Promise<Result> {
   const detail = todoActionDetail.safeParse(rawDetail).data;
-  if (!detail) return Promise.resolve({ refusal: "todo-gone" });
+  if (!detail) return Promise.resolve({ denial: "todo-gone" });
   switch (kind) {
     case "add_todo":
       return undoAdd(scope, detail.todoId);

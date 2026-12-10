@@ -44,9 +44,9 @@ function makeHandler() {
 
 describe("a user cron handler", () => {
   // The proxy lets every request under /api/cron/ through without a
-  // Referer, so the handler must refuse a request without the secret.
+  // Referer, so the handler must deny a request without the secret.
   it.each([undefined, "Bearer wrong-secret"])(
-    "refuses the Authorization header %s",
+    "denies the Authorization header %s",
     async (authorization) => {
       const response = await makeHandler()(
         new Request("https://assistant.qingqi.dev/api/cron/test", {

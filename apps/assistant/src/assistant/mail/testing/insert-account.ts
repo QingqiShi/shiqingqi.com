@@ -7,9 +7,9 @@ import {
   accountCredential,
   type AccountCredential,
 } from "#src/assistant/mail/accounts/account-credential.ts";
-import type { MailboxConnector } from "#src/assistant/mail/imap/types.ts";
+import type { ImapConnector } from "#src/assistant/mail/imap/types.ts";
 import type { Fetch } from "#src/assistant/mail/oauth/types.ts";
-import type { MailboxDeps } from "../accounts/open-mailbox-session.ts";
+import type { MailAccountDeps } from "../accounts/open-imap-session.ts";
 import { saveAccount } from "../accounts/save-account.ts";
 
 export const TEST_CREDENTIAL_KEY = new Uint8Array(randomBytes(32));
@@ -66,10 +66,10 @@ export function mailDeps({
   fetch = () => Promise.reject(new Error("No fetch in this test")),
   now = () => new Date(),
 }: {
-  connector: MailboxConnector;
+  connector: ImapConnector;
   fetch?: Fetch;
   now?: () => Date;
-}): MailboxDeps {
+}): MailAccountDeps {
   return {
     connector,
     auth: {

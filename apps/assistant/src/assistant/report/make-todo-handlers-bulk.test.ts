@@ -159,7 +159,7 @@ describe("the user's to-do requests", () => {
   describe("a rejection", () => {
     async function insertDeleted(
       userId: string,
-      createdBy: "report" | "owner" = "report",
+      createdBy: "report" | "user" = "report",
     ) {
       const [row] = await db
         .insert(todos)
@@ -186,10 +186,10 @@ describe("the user's to-do requests", () => {
       });
     });
 
-    it("refuses all when one was written by the user, is open, or is someone else's", async () => {
+    it("denies all when one was written by the user, is open, or is someone else's", async () => {
       const good = await insertDeleted(userId);
       const others = [
-        await insertDeleted(userId, "owner"),
+        await insertDeleted(userId, "user"),
         (await insertTodo(userId)).id,
         await insertDeleted(stranger),
       ];
@@ -227,10 +227,10 @@ describe("the user's to-do requests", () => {
       await reject([id], "Not this kind");
 
       const removed = await handlers.removeRejection(request("DELETE"), id);
-      const refused = await handlers.removeRejection(request("DELETE"), theirs);
+      const denied = await handlers.removeRejection(request("DELETE"), theirs);
 
       expect(removed.status).toBe(204);
-      expect(refused.status).toBe(404);
+      expect(denied.status).toBe(404);
       expect(await stored(id)).toMatchObject({
         rejectedAt: null,
         rejectionNote: null,

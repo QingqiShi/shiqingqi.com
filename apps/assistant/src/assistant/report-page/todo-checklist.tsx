@@ -16,7 +16,7 @@ import { controlHeight, rhythm } from "@tuja/ui/tokens.stylex";
 import { mergeRefs } from "@tuja/ui/utils/merge-refs";
 import { useId, useRef, useState } from "react";
 import type { ChecklistItem } from "../report/own-todo.ts";
-import { spanOfMove } from "../report/rearrange.ts";
+import { spanOfMove } from "../report/reorder.ts";
 import { todoLimits } from "../report/todo-limits.ts";
 import { checklistProgress } from "./checklist-progress.tsx";
 import { TickBox } from "./tick-box.tsx";
@@ -25,12 +25,12 @@ import { useTodoStore } from "./todo-store-provider.tsx";
 import { oneLine, useEnterOutsideIme } from "./use-enter-outside-ime.ts";
 import { useMoveLabels } from "./use-move-labels.ts";
 
-function StepMenu({
-  step,
+function ChecklistItemMenu({
+  item,
   moves,
   onDelete,
 }: {
-  step: ChecklistItem;
+  item: ChecklistItem;
   moves: TodoMoves;
   onDelete: () => void;
 }) {
@@ -43,15 +43,15 @@ function StepMenu({
   const up = noteMove(moves.up);
   const down = noteMove(moves.down);
   const moreActions = t({
-    en: "More actions: {step}",
-    zh: "更多操作：{step}",
-  }).replace("{step}", step.text);
+    en: "More actions: {item}",
+    zh: "更多操作：{item}",
+  }).replace("{item}", item.text);
   return (
     <Popover
       open={open}
       onOpenChange={setOpen}
       placement="bottom-end"
-      aria-label={t({ en: "Step actions", zh: "步骤操作" })}
+      aria-label={t({ en: "Checklist item actions", zh: "清单项操作" })}
       trigger={(triggerProps) => (
         <Button
           {...triggerProps}
@@ -84,41 +84,41 @@ function StepMenu({
   );
 }
 
-function StepRow({
+function ChecklistItemRow({
   todoId,
-  step,
+  item,
   place,
   takeFocus,
 }: {
   todoId: string;
-  step: ChecklistItem;
+  item: ChecklistItem;
   place: number;
   takeFocus: boolean;
 }) {
-  const { changeStep, removeStep } = useTodoStore();
+  const { changeChecklistItem, removeChecklistItem } = useTodoStore();
   const {
     ref: itemRef,
     css: itemCss,
     handle,
     moveUp,
     moveDown,
-  } = useReorderItem(step.id, step.text);
-  const [seenText, setSeenText] = useState(step.text);
-  const [draft, setDraft] = useState(step.text);
+  } = useReorderItem(item.id, item.text);
+  const [seenText, setSeenText] = useState(item.text);
+  const [draft, setDraft] = useState(item.text);
   const textRef = useRef<HTMLTextAreaElement>(null);
 
   // A change that the server refused takes the text back, and the field follows.
-  if (seenText !== step.text) {
-    setSeenText(step.text);
-    setDraft(step.text);
+  if (seenText !== item.text) {
+    setSeenText(item.text);
+    setDraft(item.text);
   }
 
   function saveText() {
     const text = oneLine(draft);
-    if (text && text !== step.text) {
-      changeStep(todoId, step.id, { text });
+    if (text && text !== item.text) {
+      changeChecklistItem(todoId, item.id, { text });
     } else {
-      setDraft(step.text);
+      setDraft(item.text);
     }
   }
 
@@ -127,21 +127,21 @@ function StepRow({
   });
 
   return (
-    <li ref={itemRef} css={[cluster.tight, styles.step, itemCss]}>
+    <li ref={itemRef} css={[cluster.tight, styles.item, itemCss]}>
       <div css={styles.firstLine}>
         <TickBox
-          label={step.text}
-          checked={step.done}
+          label={item.text}
+          checked={item.done}
           look="done"
           autoFocus={takeFocus}
           onChange={(done) => {
-            changeStep(todoId, step.id, { done });
+            changeChecklistItem(todoId, item.id, { done });
           }}
         />
       </div>
-      <div css={styles.stepText}>
+      <div css={styles.itemText}>
         <Textarea
-          label={t({ en: "Step {place}", zh: "第 {place} 步" }).replace(
+          label={t({ en: "Item {place}", zh: "第 {place} 项" }).replace(
             "{place}",
             String(place),
           )}
@@ -153,7 +153,7 @@ function StepRow({
           autoGrow
           value={draft}
           maxLength={todoLimits.checklistItemChars}
-          tone={step.done ? "muted" : "default"}
+          tone={item.done ? "muted" : "default"}
           onChange={(event) => {
             setDraft(event.target.value);
           }}
@@ -163,11 +163,11 @@ function StepRow({
       </div>
       <div css={styles.actions}>
         {handle}
-        <StepMenu
-          step={step}
+        <ChecklistItemMenu
+          item={item}
           moves={{ up: moveUp, down: moveDown }}
           onDelete={() => {
-            removeStep(todoId, step.id);
+            removeChecklistItem(todoId, item.id);
           }}
         />
       </div>
@@ -176,38 +176,38 @@ function StepRow({
 }
 
 /**
- * The steps of a to-do, in its editor. Each change of a step saves at once, as a
- * tick must. Only the text in the box for a new step waits for Save.
+ * The items of a to-do, in its editor. Each change of an item saves at once, as a
+ * tick must. Only the text in the box for a new item waits for Save.
  */
 export function TodoChecklist({
   todoId,
-  steps,
+  items,
   takeFocus,
-  newStep,
-  onNewStepChange,
+  newChecklistItem,
+  onNewChecklistItemChange,
 }: {
   todoId: string;
-  steps: readonly ChecklistItem[];
+  items: readonly ChecklistItem[];
   /** The editor opened on the checklist. */
   takeFocus: boolean;
-  newStep: string;
-  onNewStepChange: (text: string) => void;
+  newChecklistItem: string;
+  onNewChecklistItemChange: (text: string) => void;
 }) {
-  const { addStep, reorderSteps } = useTodoStore();
+  const { addChecklistItem, reorderChecklistItems } = useTodoStore();
   const labels = useMoveLabels();
   const headingId = useId();
-  const ids = steps.map((step) => step.id);
-  const firstOpen = steps.find((step) => !step.done)?.id;
-  const addLabel = t({ en: "Add a step", zh: "添加一步" });
+  const ids = items.map((item) => item.id);
+  const firstOpen = items.find((item) => !item.done)?.id;
+  const addLabel = t({ en: "Add an item", zh: "添加一项" });
 
-  function addNewStep() {
-    const text = newStep.trim();
+  function addNewChecklistItem() {
+    const text = newChecklistItem.trim();
     if (!text) return;
-    addStep(todoId, text);
-    onNewStepChange("");
+    addChecklistItem(todoId, text);
+    onNewChecklistItemChange("");
   }
 
-  const enterKeys = useEnterOutsideIme(addNewStep);
+  const enterKeys = useEnterOutsideIme(addNewChecklistItem);
 
   return (
     <div role="group" aria-labelledby={headingId} css={stack.tight}>
@@ -216,26 +216,26 @@ export function TodoChecklist({
           {t({ en: "Checklist", zh: "清单" })}
         </Text>
         <Text look="caption" tone="muted">
-          {checklistProgress(steps)}
+          {checklistProgress(items)}
         </Text>
       </div>
-      {steps.length > 0 ? (
+      {items.length > 0 ? (
         <ReorderList
           {...labels}
           ids={ids}
           keyboard={false}
           onMove={(from, to) => {
-            reorderSteps(todoId, spanOfMove(ids, from, to));
+            reorderChecklistItems(todoId, spanOfMove(ids, from, to));
           }}
         >
-          <ul css={styles.steps}>
-            {steps.map((step, index) => (
-              <StepRow
-                key={step.id}
+          <ul css={styles.items}>
+            {items.map((item, index) => (
+              <ChecklistItemRow
+                key={item.id}
                 todoId={todoId}
-                step={step}
+                item={item}
                 place={index + 1}
-                takeFocus={takeFocus && step.id === firstOpen}
+                takeFocus={takeFocus && item.id === firstOpen}
               />
             ))}
           </ul>
@@ -247,11 +247,11 @@ export function TodoChecklist({
         placeholder={addLabel}
         size="sm"
         leading={<PlusIcon weight="bold" />}
-        value={newStep}
+        value={newChecklistItem}
         maxLength={todoLimits.checklistItemChars}
         autoFocus={takeFocus && firstOpen === undefined}
         onChange={(event) => {
-          onNewStepChange(event.target.value);
+          onNewChecklistItemChange(event.target.value);
         }}
         {...enterKeys}
       />
@@ -266,12 +266,12 @@ const styles = stylex.create({
   heading: {
     alignItems: "baseline",
   },
-  steps: {
+  items: {
     listStyleType: "none",
     margin: 0,
     padding: 0,
   },
-  step: {
+  item: {
     flexWrap: "nowrap",
     alignItems: "flex-start",
     gap: rhythm.inline,
@@ -282,7 +282,7 @@ const styles = stylex.create({
     flexShrink: 0,
     minBlockSize: controlHeight.sm,
   },
-  stepText: {
+  itemText: {
     flexGrow: 1,
     minInlineSize: 0,
   },

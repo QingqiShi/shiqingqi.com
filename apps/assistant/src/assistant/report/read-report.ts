@@ -48,7 +48,7 @@ export interface TodoView {
   dueDate: string | null;
   startDate: string | null;
   /** The time that it holds on the calendar. */
-  calendarSlot: { start: Date; end: Date } | null;
+  calendarTimeBlock: { start: Date; end: Date } | null;
   /** Who or what it waits on. */
   waitingOn: string | null;
   followUpDate: string | null;
@@ -84,7 +84,7 @@ export interface ReportView {
   agenda: AgendaItem[] | null;
   /** The to-dos this report closed that are still closed. */
   doneTodos: TodoView[];
-  /** The to-dos this report meant to close that are still open, because the calendar did not free their slot. */
+  /** The to-dos this report meant to close that are still open, because the calendar did not free their time block. */
   keptOpenTodos: TodoView[];
   /** The to-dos this report made wait that still wait, and that no line of `needsAction` shows. */
   waitingTodos: TodoView[];
@@ -145,7 +145,7 @@ function toTodoView(
     detail: row.detail,
     dueDate: row.dueDate,
     startDate: row.startDate,
-    calendarSlot:
+    calendarTimeBlock:
       row.calendarAccountId && row.calendarStart && row.calendarEnd
         ? { start: row.calendarStart, end: row.calendarEnd }
         : null,
@@ -368,7 +368,7 @@ function containsPattern(term: string) {
 }
 
 /**
- * The to-dos, open and done, whose title, detail or a checklist step holds
+ * The to-dos, open and done, whose title, detail or a checklist item holds
  * `term`, whatever its case: the open ones in the user's order, then the done
  * ones, newest first. `hasMore` says that the list stops before the last match.
  */

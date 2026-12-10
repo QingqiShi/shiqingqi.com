@@ -1,7 +1,7 @@
 import { cache } from "react";
 import "server-only";
-import { provenUserId } from "../auth/proven-session.ts";
 import type { AssistantSession } from "../auth/types.ts";
+import { verifiedUserId } from "../auth/verified-session.ts";
 import { getAssistantDb } from "./get-assistant-db.ts";
 import { scopeTo, type UserScope } from "./scope-to.ts";
 
@@ -16,5 +16,5 @@ const scopeOf = cache((userId: string): UserScope =>
  * gives the same scope, so the reads that `cache` keeps per scope run once.
  */
 export function getUserScope(session: AssistantSession): UserScope {
-  return scopeOf(provenUserId(session));
+  return scopeOf(verifiedUserId(session));
 }

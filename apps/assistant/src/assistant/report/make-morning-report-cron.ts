@@ -36,7 +36,7 @@ interface MorningReportCronTotals {
  */
 export function makeMorningReportCron(
   dependencies: UserCronDependencies & {
-    /** Null when the credential key is missing: then no mailbox can be read. */
+    /** Null when the credential key is missing: then no mail account can be read. */
     getBuildDeps: () => ReportBuildDeps | null;
     /** Null when the VAPID keys are not set: then the report is built but not pushed. */
     getPushSender: () => PushSender | null;

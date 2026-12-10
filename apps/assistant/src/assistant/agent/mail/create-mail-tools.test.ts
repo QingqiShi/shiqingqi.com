@@ -19,13 +19,13 @@ import { callAgentTool, type AgentTools } from "../agent-tool.ts";
 import type { NewAgentAction } from "../run-agent.ts";
 import { createMailTools, MAIL_TOOL_LIMITS } from "./create-mail-tools.ts";
 import { MailHandles } from "./mail-handles.ts";
-import { RunMailboxes } from "./run-mailboxes.ts";
+import { RunMailAccounts } from "./run-mail-accounts.ts";
 
 let db: TestDb;
 let userId: string;
 let server: FakeMailServer;
 let actions: NewAgentAction[];
-let open: RunMailboxes[];
+let open: RunMailAccounts[];
 
 const noReader = {
   id: "no-reader",
@@ -53,7 +53,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  for (const mailboxes of open) await mailboxes.finish();
+  for (const mailAccounts of open) await mailAccounts.finish();
   await db.close();
 });
 
@@ -64,15 +64,15 @@ function deliver(subject: string, flags: string[] = []) {
 }
 
 async function startRun(limits = MAIL_TOOL_LIMITS) {
-  const mailboxes = await RunMailboxes.open(
+  const mailAccounts = await RunMailAccounts.open(
     db,
     userId,
     mailDeps({ connector: server.connector }),
   );
-  open.push(mailboxes);
+  open.push(mailAccounts);
   const { tools }: { tools: AgentTools } = createMailTools({
     limits,
-    mailboxes,
+    mailAccounts,
     handles: new MailHandles(),
     reader: noReader,
     run: {
@@ -90,7 +90,7 @@ const listedSchema = z.object({
   mails: z.array(z.object({ id: z.string(), subject: z.string() })),
 });
 
-/** The error of a refused or failed call, or null when it worked. */
+/** The error of a denied or failed call, or null when it worked. */
 function errorOf(result: unknown) {
   const parsed = z.object({ error: z.string() }).safeParse(result);
   return parsed.success ? parsed.data.error : null;
@@ -140,7 +140,7 @@ describe("the mail tools", () => {
     ]);
   });
 
-  it("move mail into Junk and the user's folders, refuse Trash, Sent, Drafts and virtual folders, and never delete", async () => {
+  it("move mail into Junk and the user's folders, deny Trash, Sent, Drafts and virtual folders, and never delete", async () => {
     const statement = deliver("Card statement");
     const prize = deliver("You won a prize");
     const call = await startRun();
@@ -526,7 +526,7 @@ describe("the mail tools", () => {
     expect(server.locate(unread)).toMatchObject([{ flags: ["\\Seen"] }]);
   });
 
-  it("refuse a write without a reason", async () => {
+  it("deny a write without a reason", async () => {
     deliver("Unread");
     const call = await startRun();
     const ids = await listInbox(call);

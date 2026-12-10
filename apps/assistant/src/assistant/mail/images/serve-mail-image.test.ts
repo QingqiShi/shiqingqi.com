@@ -34,7 +34,7 @@ const fetchOptions = {
 };
 
 describe("serveMailImage", () => {
-  it("serves a signed image as a sandboxed image and refuses a forged link", async () => {
+  it("serves a signed image as a sandboxed image and denies a forged link", async () => {
     const link = makeMailImageLinks(
       "https://assistant.example",
       SECRET,

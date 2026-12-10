@@ -37,7 +37,7 @@ const restrictedPlugin = {
     "buddy-raw-sql": noRestrictedSyntax,
     "assistant-owner-db": builtinRules.get("no-restricted-imports"),
     "assistant-user-scope": builtinRules.get("no-restricted-imports"),
-    "assistant-proven-session": builtinRules.get("no-restricted-imports"),
+    "assistant-verified-session": builtinRules.get("no-restricted-imports"),
     "assistant-owner-tables": builtinRules.get("no-restricted-imports"),
     "assistant-owner-sql": noRestrictedSyntax,
     "assistant-dynamic-import": noRestrictedSyntax,
@@ -1033,7 +1033,7 @@ export default defineConfig([
       ],
     },
   },
-  // Only the session read proves a session, so `getUserScope` cannot take a
+  // Only the session read verifies a session, so `getUserScope` cannot take a
   // user id that a request sends.
   {
     files: ["apps/assistant/src/**/*.{ts,tsx}"],
@@ -1044,13 +1044,13 @@ export default defineConfig([
       "apps/assistant/src/**/*.test.{ts,tsx}",
     ],
     rules: {
-      "restricted/assistant-proven-session": [
+      "restricted/assistant-verified-session": [
         "error",
         {
           patterns: [
             {
-              regex: "/auth/proven-session(\\.ts)?$",
-              importNames: ["provenSession", "AssistantSession"],
+              regex: "/auth/verified-session(\\.ts)?$",
+              importNames: ["verifiedSession", "AssistantSession"],
               allowTypeImports: true,
               message:
                 "A session comes from the session cookie: `requirePageSession` or the handler's `getSession`.",
@@ -1069,7 +1069,7 @@ export default defineConfig([
         "error",
         {
           selector:
-            "ImportExpression[source.value=/get-assistant-db|scope-to|list-user-ids|proven-session|db.schema|^pg$|^drizzle-orm.(node-postgres|pglite)/]",
+            "ImportExpression[source.value=/get-assistant-db|scope-to|list-user-ids|verified-session|db.schema|^pg$|^drizzle-orm.(node-postgres|pglite)/]",
           message:
             "Import the database modules with a static import, so that the import rules of Assistant apply.",
         },

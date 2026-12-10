@@ -1,10 +1,10 @@
-import { ToolRefusal } from "../agent-tool.ts";
+import { ToolDenied } from "../agent-tool.ts";
 
 /** Where one event is, as the run last saw it. */
 export interface EventRef {
   calendarKey: string;
   url: string;
-  /** The version the run saw; a write sends it, so a change since then is refused. */
+  /** The version the run saw; a write sends it, so a change since then is denied. */
   etag: string | null;
   title: string;
   /** The start of one occurrence of a repeating event, which gets an id of its own. */
@@ -64,10 +64,10 @@ export class EventHandles {
 
   get(id: string): EventRef {
     const gone = this.#gone.get(id);
-    if (gone) throw new ToolRefusal(`Event ${id}: ${gone}`);
+    if (gone) throw new ToolDenied(`Event ${id}: ${gone}`);
     const ref = HANDLE.test(id) ? this.#refs.get(id) : undefined;
     if (!ref) {
-      throw new ToolRefusal(
+      throw new ToolDenied(
         `Unknown event id "${id}". Use the ids that list_events or create_event gave in this run.`,
       );
     }

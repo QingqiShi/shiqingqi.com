@@ -7,8 +7,8 @@ import { needsSecureCookie } from "@tuja/server-auth/needs-secure-cookie";
 import { readRequestCookie } from "@tuja/server-auth/read-request-cookie";
 import { signInPath } from "@tuja/server-auth/sign-in-path";
 import { assistantJson, NO_STORE } from "#src/assistant/http/assistant-json.ts";
+import { MailAccountAuthError } from "#src/assistant/mail/imap/mail-account-auth-error.ts";
 import { MAIL_SERVERS } from "#src/assistant/mail/imap/mail-servers.ts";
-import { MailboxAuthError } from "#src/assistant/mail/imap/mailbox-auth-error.ts";
 import { buildAuthorizeUrl } from "#src/assistant/mail/oauth/build-authorize-url.ts";
 import { createPkce } from "#src/assistant/mail/oauth/create-pkce.ts";
 import { emailOfIdToken } from "#src/assistant/mail/oauth/email-of-id-token.ts";
@@ -52,12 +52,12 @@ function redirect(location: string, cookie?: string) {
   return new Response(null, { status: 303, headers });
 }
 
-function mailboxesUrl(
+function mailAccountsUrl(
   origin: string,
   locale: SupportedLocale,
   query: Record<string, string>,
 ) {
-  const url = new URL(getLocalePath("/settings/mailboxes", locale), origin);
+  const url = new URL(getLocalePath("/settings/mail-accounts", locale), origin);
   for (const [name, value] of Object.entries(query)) {
     url.searchParams.set(name, value);
   }
@@ -86,14 +86,17 @@ export function makeConnectHandlers(deps: ConnectHandlerDeps) {
       const session = await deps.getSession(request);
       if (!session) {
         return redirect(
-          new URL(signInPath(locale, "/settings/mailboxes"), origin).toString(),
+          new URL(
+            signInPath(locale, "/settings/mail-accounts"),
+            origin,
+          ).toString(),
         );
       }
       const client = deps.oauthClient(provider);
       const secret = deps.authSecret();
       if (!client || !secret || !deps.getMailDeps()) {
         return redirect(
-          mailboxesUrl(origin, locale, { error: "not-configured" }),
+          mailAccountsUrl(origin, locale, { error: "not-configured" }),
         );
       }
       const state = randomBytes(24).toString("base64url");
@@ -139,7 +142,7 @@ export function makeConnectHandlers(deps: ConnectHandlerDeps) {
           : null;
       const locale = payload?.locale ?? "en";
       const fail = (error: ConnectErrorCode) =>
-        redirect(mailboxesUrl(origin, locale, { error }), clear);
+        redirect(mailAccountsUrl(origin, locale, { error }), clear);
 
       const session = deps.isConfigured()
         ? await deps.getSession(request)
@@ -184,14 +187,14 @@ export function makeConnectHandlers(deps: ConnectHandlerDeps) {
       if (!address) return fail("no-email");
 
       try {
-        const mailbox = await mail.connector(MAIL_SERVERS[provider], {
+        const mailAccount = await mail.connector(MAIL_SERVERS[provider], {
           user: address,
           accessToken: tokens.accessToken,
         });
-        await mailbox.close().catch(() => undefined);
+        await mailAccount.close().catch(() => undefined);
       } catch (error) {
         return fail(
-          error instanceof MailboxAuthError
+          error instanceof MailAccountAuthError
             ? "imap-refused"
             : "mail-server-unreachable",
         );
@@ -212,7 +215,7 @@ export function makeConnectHandlers(deps: ConnectHandlerDeps) {
       });
       deps.runAfter(() => checkAccount(scope, accountId, mail));
       return redirect(
-        mailboxesUrl(origin, locale, { connected: provider }),
+        mailAccountsUrl(origin, locale, { connected: provider }),
         clear,
       );
     },

@@ -14,7 +14,7 @@ export function patchRow(id: string, patch: Partial<TodoItemData>): TodoOp {
 
 export function patchChecklist(
   todoId: string,
-  change: (steps: readonly ChecklistItem[]) => readonly ChecklistItem[],
+  change: (items: readonly ChecklistItem[]) => readonly ChecklistItem[],
 ): TodoOp {
   return (rows) =>
     rows.map((row) =>

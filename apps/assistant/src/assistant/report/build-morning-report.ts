@@ -5,9 +5,9 @@ import {
   type CalendarPolicy,
 } from "#src/assistant/agent/calendar/run-calendars.ts";
 import {
-  RunMailboxes,
+  RunMailAccounts,
   type SessionDecorator,
-} from "#src/assistant/agent/mail/run-mailboxes.ts";
+} from "#src/assistant/agent/mail/run-mail-accounts.ts";
 import { applyTodoChanges } from "#src/assistant/agent/todos/apply-todo-changes.ts";
 import {
   readDeletedTodos,
@@ -22,7 +22,7 @@ import {
   type UserLocale,
 } from "#src/assistant/db/schema.ts";
 import type { UserScope } from "#src/assistant/db/types.ts";
-import type { MailboxDeps } from "#src/assistant/mail/accounts/open-mailbox-session.ts";
+import type { MailAccountDeps } from "#src/assistant/mail/accounts/open-imap-session.ts";
 import { dueReportDate, LAST_TRY_HOUR, localClock } from "./due-report-date.ts";
 import {
   addDays,
@@ -42,17 +42,17 @@ type ReportWindowInput = Pick<
   "today" | "mailWindow" | "mailStart" | "task"
 >;
 
-/** A mailbox that fails to open gets this many more tries in the run, this long apart. */
+/** A mail account that fails to open gets this many more tries in the run, this long apart. */
 const LOGIN_RETRIES = 2;
 const LOGIN_RETRY_WAIT_MS = 60_000;
 
-/** A report looks back over at most this many stored reports for the mail a mailbox missed. */
+/** A report looks back over at most this many stored reports for the mail a mail account missed. */
 const MAX_REPORTS_BACK = 7;
 
 export interface ReportBuildDeps {
   /** Null when no API key is set: then the runs try again until the last try of the day. */
   models: AgentModels | null;
-  mail: MailboxDeps;
+  mail: MailAccountDeps;
   calendarConnector: CalendarConnector;
   now: () => Date;
   sleep: (ms: number) => Promise<void>;
@@ -83,7 +83,7 @@ export function readReportAccounts({ db, userId }: UserScope) {
     .where(eq(mailAccounts.userId, userId));
 }
 
-/** The user's newest reports, newest first: enough to find the mail a mailbox missed. */
+/** The user's newest reports, newest first: enough to find the mail a mail account missed. */
 export function readRecentReports({
   db,
   userId,
@@ -108,7 +108,7 @@ async function readPlan(scope: UserScope, builtAt: Date) {
   const localDate = dueReportDate({
     now: builtAt,
     timeZone: settings.timeZone,
-    reportHour: settings.digestHour,
+    reportHour: settings.reportHour,
     latestReportDate: recentReports.at(0)?.localDate ?? null,
   });
   if (!localDate) return null;
@@ -125,7 +125,7 @@ function firstMailDay(
 ) {
   let since: string | null = null;
   for (const { content } of recentReports) {
-    const missed = content.unreadMailboxes.some(
+    const missed = content.unreadMailAccounts.some(
       (box) => box.accountId === accountId,
     );
     if (!missed) break;
@@ -155,13 +155,13 @@ export function reportMailStart({
   };
 }
 
-/** Opens the user's mailboxes for a report run: one that fails to open gets more tries. */
-export function openReportMailboxes(
+/** Opens the user's mail accounts for a report run: one that fails to open gets more tries. */
+export function openReportMailAccounts(
   { db, userId }: UserScope,
   deps: Pick<ReportBuildDeps, "mail" | "sleep">,
   decorateSession?: SessionDecorator,
 ) {
-  return RunMailboxes.open(db, userId, deps.mail, {
+  return RunMailAccounts.open(db, userId, deps.mail, {
     decorateSession,
     loginRetries: {
       times: LOGIN_RETRIES,
@@ -171,21 +171,21 @@ export function openReportMailboxes(
 }
 
 /**
- * Runs the report agent over open mailboxes, with the calendars, the open
- * to-dos and the catch-up for mailboxes that earlier reports missed.
+ * Runs the report agent over open mail accounts, with the calendars, the open
+ * to-dos and the catch-up for mail accounts that earlier reports missed.
  */
-export async function runReportOverMailboxes(
+export async function runReportOverMailAccounts(
   scope: UserScope & { endsAt: number },
   deps: Pick<ReportBuildDeps, "mail" | "calendarConnector" | "now"> & {
     models: AgentModels;
   },
   {
-    mailboxes,
+    mailAccounts,
     settings,
     calendarPolicy,
     ...reportWindow
   }: ReportWindowInput & {
-    mailboxes: RunMailboxes;
+    mailAccounts: RunMailAccounts;
     settings: ReportSettings;
     /** Which calendars the agent may change; by default, all of them. */
     calendarPolicy?: CalendarPolicy;
@@ -197,7 +197,7 @@ export async function runReportOverMailboxes(
     {
       ...reportWindow,
       models: deps.models,
-      mailboxes,
+      mailAccounts,
       calendars: await RunCalendars.open(
         db,
         userId,
@@ -220,17 +220,17 @@ export function reportContent({
   status,
   agent,
   accounts,
-  mailboxes,
+  mailAccounts,
 }: {
   mailDate: string;
   status: MorningReportContentV2["status"];
   agent: ReportAgentResult | null;
   /** Every account the report should read. */
   accounts: readonly { id: string; address: string }[];
-  mailboxes: RunMailboxes;
+  mailAccounts: RunMailAccounts;
 }): MorningReportContentV2 {
   const report = agent?.report ?? null;
-  const opened = new Set(mailboxes.accounts.map((account) => account.id));
+  const opened = new Set(mailAccounts.accounts.map((account) => account.id));
   return {
     version: 2,
     mailDate,
@@ -243,7 +243,7 @@ export function reportContent({
     ...(agent?.calendarUnread ? { calendarUnread: true } : {}),
     mailCount: agent?.mailCount ?? 0,
     ranOutOfTime: agent?.run.forcedFinish ?? false,
-    unreadMailboxes: accounts
+    unreadMailAccounts: accounts
       .filter((account) => !opened.has(account.id))
       .map((account) => ({
         accountId: account.id,
@@ -268,11 +268,11 @@ export function reportContent({
  * report, and code reads the day's calendar. The report and the agent's
  * to-do changes are stored in one transaction. Only then is the mail of that
  * window marked read. The agent's calendar changes happen during its run and
- * stay, whatever the run stores. A mailbox that cannot be read does not delay
+ * stay, whatever the run stores. A mail account that cannot be read does not delay
  * the report: the report says so, and the next report that can read the
- * mailbox also covers the mail it missed. Returns null when none is due, the
- * user has no mailbox, or another run stored the day first. Returns "retry"
- * and stores nothing when no mailbox can be read or the agent submits no
+ * mail account also covers the mail it missed. Returns null when none is due, the
+ * user has no mail account, or another run stored the day first. Returns "retry"
+ * and stores nothing when no mail account can be read or the agent submits no
  * report, until the last try of the day. The mail is never stored.
  */
 export async function buildMorningReport(
@@ -292,18 +292,18 @@ export async function buildMorningReport(
   if (!deps.models && !lastTry) return "retry";
   const mailWindow = reportMailWindow(
     localDate,
-    settings.digestHour,
+    settings.reportHour,
     settings.timeZone,
   );
-  const mailboxes = await openReportMailboxes(scope, deps);
+  const mailAccounts = await openReportMailAccounts(scope, deps);
   try {
     let agent: ReportAgentResult | null = null;
-    if (deps.models && mailboxes.accounts.length > 0) {
-      agent = await runReportOverMailboxes(
+    if (deps.models && mailAccounts.accounts.length > 0) {
+      agent = await runReportOverMailAccounts(
         scope,
         { ...deps, models: deps.models },
         {
-          mailboxes,
+          mailAccounts,
           settings,
           today: localDate,
           mailWindow,
@@ -330,7 +330,7 @@ export async function buildMorningReport(
       status,
       agent,
       accounts: plan.accounts,
-      mailboxes,
+      mailAccounts,
     });
 
     const stored = await db.transaction(async (tx) => {
@@ -408,6 +408,6 @@ export async function buildMorningReport(
       calendarChanges: agent?.calendarChanges ?? 0,
     };
   } finally {
-    await mailboxes.finish();
+    await mailAccounts.finish();
   }
 }

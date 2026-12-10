@@ -13,7 +13,7 @@ import {
   listReports,
   readReport,
 } from "#src/assistant/report/read-report.ts";
-import { hasCalendarAccount } from "#src/assistant/report/todo-calendar-slots.ts";
+import { hasCalendarAccount } from "#src/assistant/report/todo-calendar-time-blocks.ts";
 import { formatDay } from "#src/assistant/report-page/format-day.ts";
 import { ReportView } from "#src/assistant/report-page/report-view.tsx";
 import { getDateLocale } from "#src/assistant/shell/get-date-locale.ts";

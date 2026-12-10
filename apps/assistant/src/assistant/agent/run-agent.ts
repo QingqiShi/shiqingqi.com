@@ -279,9 +279,11 @@ export async function runAgent(
     });
     text = result.text.trim() ? cut(result.text.trim(), MAX_TEXT_CHARS) : null;
     status =
-      result.finishReason === "tool-calls" && !finished() ? "stopped" : "done";
+      result.finishReason === "tool-calls" && !finished()
+        ? "limit-reached"
+        : "done";
   } catch (error) {
-    status = isAbort(error) ? "stopped" : "failed";
+    status = isAbort(error) ? "limit-reached" : "failed";
     errorMessage = cut(
       error instanceof Error ? error.message : String(error),
       MAX_ERROR_CHARS,

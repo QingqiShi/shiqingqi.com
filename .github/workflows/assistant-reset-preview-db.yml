@@ -27,9 +27,9 @@ jobs:
           cs_role_name: neondb_owner
           cs_database: neondb
       # Production and previews use the same ASSISTANT_CREDENTIAL_KEY and VAPID
-      # keys. Thus a preview can open the real mailboxes with the copied logins
+      # keys. Thus a preview can open the real mail accounts with the copied logins
       # and push to the real devices. A copied capture token would work on a preview.
-      - name: Delete production sign-in sessions, capture tokens, mailbox logins and push subscriptions
+      - name: Delete production sign-in sessions, capture tokens, mail account logins and push subscriptions
         env:
           DATABASE_URL: ${{ steps.reset.outputs.db_url }}
         run: |

@@ -6,7 +6,7 @@ import { Divider } from "@tuja/ui/components/divider";
 import { listSurface } from "@tuja/ui/components/list.stylex";
 import { ReorderList, useReorderItem } from "@tuja/ui/components/reorder-list";
 import { Fragment } from "react";
-import { spanOfMove } from "../report/rearrange.ts";
+import { spanOfMove } from "../report/reorder.ts";
 import type { TodoItemData } from "./to-todo-item-data.ts";
 import { TodoItem } from "./todo-item.tsx";
 import { useTodoStore } from "./todo-store-provider.tsx";

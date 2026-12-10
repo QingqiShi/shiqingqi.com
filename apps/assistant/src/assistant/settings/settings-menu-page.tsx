@@ -6,14 +6,14 @@ import { SettingsMenu } from "./settings-menu.tsx";
 
 /** `/settings`: the menu of sections, then the way to sign out. */
 export function SettingsMenuPage({
-  mailboxNeedsYou,
+  mailAccountNeedsYou,
 }: {
-  mailboxNeedsYou: boolean;
+  mailAccountNeedsYou: boolean;
 }) {
   return (
     <div css={stack.group}>
       <PageHeader size="sm" title={t({ en: "Settings", zh: "设置" })} />
-      <SettingsMenu mailboxNeedsYou={mailboxNeedsYou} />
+      <SettingsMenu mailAccountNeedsYou={mailAccountNeedsYou} />
       <div>
         <SignOutButton />
       </div>

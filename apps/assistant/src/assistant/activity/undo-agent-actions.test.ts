@@ -11,7 +11,7 @@ import { EventHandles } from "#src/assistant/agent/calendar/event-handles.ts";
 import { RunCalendars } from "#src/assistant/agent/calendar/run-calendars.ts";
 import { createMailTools } from "#src/assistant/agent/mail/create-mail-tools.ts";
 import { MailHandles } from "#src/assistant/agent/mail/mail-handles.ts";
-import { RunMailboxes } from "#src/assistant/agent/mail/run-mailboxes.ts";
+import { RunMailAccounts } from "#src/assistant/agent/mail/run-mail-accounts.ts";
 import type { AgentRunContext } from "#src/assistant/agent/run-agent.ts";
 import {
   createFakeCalendarServer,
@@ -45,7 +45,7 @@ let userId: string;
 let mail: FakeMailServer;
 let calendar: FakeCalendarServer;
 let home: string;
-let open: RunMailboxes[];
+let open: RunMailAccounts[];
 let clock: number;
 let clockStep: number;
 
@@ -85,7 +85,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  for (const mailboxes of open) await mailboxes.finish();
+  for (const mailAccounts of open) await mailAccounts.finish();
   await db.close();
 });
 
@@ -124,10 +124,10 @@ async function startRun(user = userId) {
     },
     addUsage: () => undefined,
   };
-  const mailboxes = await RunMailboxes.open(db, user, deps());
-  open.push(mailboxes);
+  const mailAccounts = await RunMailAccounts.open(db, user, deps());
+  open.push(mailAccounts);
   const mailTools = createMailTools({
-    mailboxes,
+    mailAccounts,
     handles: new MailHandles(),
     reader: noReader,
     run: context,
@@ -276,7 +276,7 @@ describe("undoing what an agent did", () => {
     expect(outcomes).toContainEqual(
       expect.objectContaining({
         undone: false,
-        refusal: "folder-not-empty",
+        denial: "folder-not-empty",
         folder: "Travel",
       }),
     );
@@ -286,7 +286,7 @@ describe("undoing what an agent did", () => {
     expect(mail.log.deletedFolders).toEqual([]);
   });
 
-  it("refuses a move whose mail the user moved on, and changes nothing", async () => {
+  it("denies a move whose mail the user moved on, and changes nothing", async () => {
     const letter = deliver("INBOX", "Council tax");
     const { runId, call } = await startRun();
     const ids = await idsIn(call, "INBOX");
@@ -302,7 +302,7 @@ describe("undoing what an agent did", () => {
     expect(await undo({ runId })).toEqual([
       expect.objectContaining({
         undone: false,
-        refusal: "mail-gone",
+        denial: "mail-gone",
         folder: "Receipts",
       }),
     ]);
@@ -311,7 +311,7 @@ describe("undoing what an agent did", () => {
     expect((await actionsOf(runId))[0].undoneAt).toBeNull();
   });
 
-  it("asks to try later after a refused login, and to connect again once the mailbox waits for a new connect", async () => {
+  it("asks to try later after a refused login, and to connect again once the mail account waits for a new connect", async () => {
     deliver("INBOX", "Council tax");
     const { runId, call } = await startRun();
     const ids = await idsIn(call, "INBOX");
@@ -334,7 +334,7 @@ describe("undoing what an agent did", () => {
     expect(await undoWithChangedPassword()).toEqual([
       expect.objectContaining({
         undone: false,
-        refusal: "login-failed",
+        denial: "login-failed",
         address: "me@icloud.com",
       }),
     ]);
@@ -343,14 +343,14 @@ describe("undoing what an agent did", () => {
       lastErrorCode: "password_refused",
     });
 
-    // The crons set this after two hours of refusals.
+    // The crons set this after two hours of denials.
     await db
       .update(mailAccounts)
       .set({ status: "reconnect", lastErrorCode: "login_refused" });
     expect(await undoWithChangedPassword()).toEqual([
       expect.objectContaining({
         undone: false,
-        refusal: "login-refused",
+        denial: "login-refused",
         address: "me@icloud.com",
         code: "login_refused",
       }),
@@ -455,7 +455,7 @@ describe("undoing what an agent did", () => {
     const latest = calendar.events(home)[0].data;
 
     expect(await undo({ runId: first })).toEqual([
-      expect.objectContaining({ undone: false, refusal: "event-changed" }),
+      expect.objectContaining({ undone: false, denial: "event-changed" }),
     ]);
     expect(calendar.events(home)[0].data).toBe(latest);
 
@@ -538,7 +538,7 @@ describe("undoing what an agent did", () => {
       .where(eq(agentActions.id, moved?.id ?? ""));
 
     expect(await undo({ actionIds: [made?.id ?? ""] })).toEqual([
-      expect.objectContaining({ undone: false, refusal: "event-changed" }),
+      expect.objectContaining({ undone: false, denial: "event-changed" }),
     ]);
     expect(calendar.events(home)).toHaveLength(1);
   });
@@ -557,12 +557,12 @@ describe("undoing what an agent did", () => {
     calendar.putEvent(home, made.url.split("/").at(-1) ?? "", edited);
 
     expect(await undo({ runId })).toEqual([
-      expect.objectContaining({ undone: false, refusal: "event-changed" }),
+      expect.objectContaining({ undone: false, denial: "event-changed" }),
     ]);
     expect(calendar.events(home).map((event) => event.data)).toEqual([edited]);
   });
 
-  it("refuses the actions of another user", async () => {
+  it("denies the actions of another user", async () => {
     const receipt = deliver("INBOX", "Your Uber receipt");
     const { runId, call } = await startRun();
     const ids = await idsIn(call, "INBOX");

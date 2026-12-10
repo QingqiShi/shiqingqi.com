@@ -12,7 +12,7 @@ export function liveTodo(scope: UserScope, todoId: string) {
   return and(ownTodo(scope), eq(todos.id, todoId));
 }
 
-/** One step of a to-do's checklist. */
+/** One item of a to-do's checklist. */
 export interface ChecklistItem {
   id: string;
   text: string;

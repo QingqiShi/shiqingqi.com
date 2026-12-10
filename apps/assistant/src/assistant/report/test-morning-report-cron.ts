@@ -11,7 +11,7 @@ import {
   createTestDb,
   type TestDb,
 } from "#src/assistant/db/testing/create-test-db.ts";
-import type { MailboxConnector } from "#src/assistant/mail/imap/types.ts";
+import type { ImapConnector } from "#src/assistant/mail/imap/types.ts";
 import {
   createFakeMailServer,
   rawMail,
@@ -92,7 +92,7 @@ function scriptedReader() {
 
 export function runCron(
   agent: AgentModels["agent"] | null,
-  connector: MailboxConnector = server.connector,
+  connector: ImapConnector = server.connector,
 ) {
   const handler = makeMorningReportCron({
     isConfigured: () => true,

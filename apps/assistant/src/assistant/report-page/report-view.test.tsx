@@ -70,7 +70,7 @@ describe("ReportView", () => {
       leftOut: 4,
       notRead: 0,
       ranOutOfTime: false,
-      unreadMailboxes: [],
+      unreadMailAccounts: [],
     };
     await db.insert(morningReports).values({
       userId,
@@ -141,7 +141,7 @@ describe("ReportView", () => {
           agenda: null,
           mailCount: 2,
           ranOutOfTime: false,
-          unreadMailboxes: [],
+          unreadMailAccounts: [],
           doneTodos: [],
         } satisfies MorningReportContentV2,
         builtAt: new Date("2026-11-02T09:00:00Z"),
@@ -217,7 +217,7 @@ describe("ReportView", () => {
           agenda: null,
           mailCount: 1,
           ranOutOfTime: false,
-          unreadMailboxes: [],
+          unreadMailAccounts: [],
           doneTodos: [],
         } satisfies MorningReportContentV2,
         builtAt: new Date("2026-11-02T09:00:00Z"),

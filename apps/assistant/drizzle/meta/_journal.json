@@ -155,6 +155,13 @@
       "when": 1794918211711,
       "tag": "0021_user_scoping",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796890840551,
+      "tag": "0022_rename_glossary_names",
+      "breakpoints": true
     }
   ]
 }

@@ -16,10 +16,10 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { rhythm, space } from "@tuja/ui/tokens.stylex";
 import { Anchor } from "#src/links/anchor.tsx";
 import type { ActivityEntry, ActivityRun } from "../activity/read-activity.ts";
-import { AddressText } from "../mailboxes/address-text.tsx";
-import { MailboxesLink } from "../mailboxes/mailboxes-link.tsx";
-import type { MailboxHealth } from "../mailboxes/read-mailbox-health.ts";
-import { ReconnectCause } from "../mailboxes/reconnect-cause.tsx";
+import { AddressText } from "../mail-accounts/address-text.tsx";
+import { MailAccountsLink } from "../mail-accounts/mail-accounts-link.tsx";
+import type { MailAccountHealth } from "../mail-accounts/read-mail-account-health.ts";
+import { ReconnectCause } from "../mail-accounts/reconnect-cause.tsx";
 import { LAST_TRY_HOUR, localClock } from "../report/due-report-date.ts";
 import { daysBetween, formatDay } from "../report-page/format-day.ts";
 import { fillTemplate } from "../shell/fill-template.tsx";
@@ -51,7 +51,7 @@ function TaskName({ run }: { run: ActivityRun }) {
     case "report-preview":
       return t({ en: "Morning report preview", zh: "晨报预览" });
     case "organise":
-      return t({ en: "Inbox tidy", zh: "整理收件箱" });
+      return t({ en: "Organise", zh: "整理邮件" });
   }
 }
 
@@ -69,10 +69,10 @@ function StatusBadge({ run }: { run: ActivityRun }) {
           {t({ en: "Interrupted", zh: "中断" })}
         </Badge>
       );
-    case "stopped":
+    case "limit-reached":
       return (
         <Badge size="sm" intent="neutral">
-          {t({ en: "Ran out of time", zh: "时间用完" })}
+          {t({ en: "Hit its limit", zh: "到达上限" })}
         </Badge>
       );
     case "running":
@@ -86,10 +86,10 @@ function StatusBadge({ run }: { run: ActivityRun }) {
   }
 }
 
-type Reconnect = MailboxHealth["reconnect"];
+type Reconnect = MailAccountHealth["reconnect"];
 
 /**
- * Why a run failed and what happens next, per task. A mailbox that refused
+ * Why a run failed and what happens next, per task. A mail account that refused
  * its login before the run ended comes first, because only the user can
  * fix it.
  */
@@ -104,23 +104,23 @@ function FailedRunNote({
 }) {
   const end = run.endedAt ?? run.startedAt;
   const refused = reconnect.filter(
-    (mailbox) => mailbox.since === null || mailbox.since <= end,
+    (mailAccount) => mailAccount.since === null || mailAccount.since <= end,
   );
-  const mailboxes = <MailboxesLink />;
+  const mailAccounts = <MailAccountsLink />;
   const lastTry =
     localClock(run.startedAt, place.timeZone).hour >= LAST_TRY_HOUR;
   const refusedLogin = t({
-    en: "The assistant skips {address} until you connect it again in {mailboxes}. {cause}",
-    zh: "在你到{mailboxes}重新连接之前，助手会跳过 {address}。{cause}",
+    en: "The assistant skips {address} until you connect it again in {mailAccounts}. {cause}",
+    zh: "在你到{mailAccounts}重新连接之前，助手会跳过 {address}。{cause}",
   });
   return (
     <div css={stack.text}>
-      {refused.map((mailbox) => (
-        <Text key={mailbox.address} as="p" look="bodySmall" measure="none">
+      {refused.map((mailAccount) => (
+        <Text key={mailAccount.address} as="p" look="bodySmall" measure="none">
           {fillTemplate(refusedLogin, {
-            address: <AddressText address={mailbox.address} />,
-            mailboxes,
-            cause: <ReconnectCause code={mailbox.code} />,
+            address: <AddressText address={mailAccount.address} />,
+            mailAccounts,
+            cause: <ReconnectCause code={mailAccount.code} />,
           })}
         </Text>
       ))}
@@ -336,7 +336,7 @@ export function ActivityView({
   earlier: Date | null;
   now: Date;
   place: Place;
-  /** Mailboxes that must be connected again. */
+  /** Mail accounts that must be connected again. */
   reconnect: Reconnect;
 }) {
   const today = localClock(now, place.timeZone).date;

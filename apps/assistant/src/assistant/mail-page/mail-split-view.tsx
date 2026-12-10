@@ -18,8 +18,6 @@ interface MailFrameLabels {
   home: string;
   /** Home's Report view, at `/?view=report`. */
   homeReport: string;
-  /** Home's Plan view, at `/?view=plan`. */
-  homePlan: string;
   pages: [path: string, label: string][];
 }
 
@@ -53,9 +51,7 @@ export function MailSplitView({
     from === null || from === "/"
       ? homeView === "report"
         ? labels.homeReport
-        : homeView === "today"
-          ? labels.homePlan
-          : labels.home
+        : labels.home
       : reportDate
         ? formatDay(reportDate, dateLocale)
         : labels.pages.find(

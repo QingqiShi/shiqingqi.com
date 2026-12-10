@@ -105,7 +105,7 @@ describe("the morning report cron", () => {
       ],
       mailCount: 4,
       ranOutOfTime: false,
-      unreadMailboxes: [],
+      unreadMailAccounts: [],
       doneTodos: [
         {
           id: passportTodo.id,
@@ -195,7 +195,7 @@ describe("the morning report cron", () => {
     expect(await runCron(failingAgent())).toMatchObject({ built: 0 });
   });
 
-  it("reads a mailbox whose server cannot move mail, and keeps saying that it cannot", async () => {
+  it("reads a mail account whose server cannot move mail, and keeps saying that it cannot", async () => {
     setServer(
       createFakeMailServer({
         user: "me@icloud.com",
@@ -214,7 +214,7 @@ describe("the morning report cron", () => {
     const [report] = await db.select().from(morningReports);
     expect(report.content).toMatchObject({
       status: "written",
-      unreadMailboxes: [],
+      unreadMailAccounts: [],
     });
     expect(seenOf("INBOX", mails.invoice)).toBe(true);
     const [account] = await db.select().from(mailAccounts);
@@ -316,7 +316,7 @@ describe("the morning report cron", () => {
     expect(seenOf("INBOX", uids.late)).toBe(false);
   });
 
-  it("retries while no mailbox can be read, and at the last try of the day stores a report that says so", async () => {
+  it("retries while no mail account can be read, and at the last try of the day stores a report that says so", async () => {
     await db.update(mailAccounts).set({ status: "reconnect" });
     deliverDay();
     const agent = reportAgent();
@@ -339,7 +339,7 @@ describe("the morning report cron", () => {
     expect(report.content).toMatchObject({
       status: "failed",
       mailCount: 0,
-      unreadMailboxes: [{ accountId, address: "me@icloud.com" }],
+      unreadMailAccounts: [{ accountId, address: "me@icloud.com" }],
     });
     expect(agent.seen.prompt).toBe("");
     expect(pushed.map((message) => message.title)).toEqual([

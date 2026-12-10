@@ -3,7 +3,7 @@ import { hashToken } from "@tuja/server-auth/hash-token";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { provenSession } from "#src/assistant/auth/proven-session.ts";
+import { verifiedSession } from "#src/assistant/auth/verified-session.ts";
 import {
   captureTokens,
   todos,
@@ -38,7 +38,7 @@ beforeEach(async () => {
     getDb: () => db,
     userScope: (session) => scopeTo(db, session.userId),
     getSession: () =>
-      Promise.resolve(provenSession({ sessionId: randomUUID(), userId })),
+      Promise.resolve(verifiedSession({ sessionId: randomUUID(), userId })),
     now: () => now,
   });
 });
@@ -75,7 +75,7 @@ describe("a capture request", () => {
     const [row] = await rowsOf(userId);
     expect(row).toMatchObject({
       title: "Call mum",
-      createdBy: "owner",
+      createdBy: "user",
       userEditedFields: ["title"],
     });
     expect(await response.json()).toEqual({
@@ -173,7 +173,7 @@ describe("a capture request", () => {
     expect((await capture(`Bearer ${token}`)).status).toBe(201);
   });
 
-  it("refuses a body over the limit", async () => {
+  it("denies a body over the limit", async () => {
     const token = await tokenOf(userId);
 
     const answer = await capture(
@@ -185,7 +185,7 @@ describe("a capture request", () => {
     expect(await rowsOf(userId)).toEqual([]);
   });
 
-  it("refuses a body that does not hold one fitting text", async () => {
+  it("denies a body that does not hold one fitting text", async () => {
     const token = await tokenOf(userId);
     const bodies = [
       null,

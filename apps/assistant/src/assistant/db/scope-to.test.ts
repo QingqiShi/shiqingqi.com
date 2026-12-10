@@ -157,7 +157,9 @@ describe("a user scope", () => {
   });
 
   it("cannot write a row for another user, nor take another user's row in an upsert", async () => {
-    await db.insert(userSettings).values({ userId: bob, organiseNotes: "B" });
+    await db
+      .insert(userSettings)
+      .values({ userId: bob, organiseInstructions: "B" });
     const { db: scoped } = scopeTo(db, alice);
 
     await expect(
@@ -166,14 +168,14 @@ describe("a user scope", () => {
     await expect(
       scoped
         .insert(userSettings)
-        .values({ userId: bob, organiseNotes: "A" })
+        .values({ userId: bob, organiseInstructions: "A" })
         .onConflictDoUpdate({
           target: userSettings.userId,
-          set: { organiseNotes: "A" },
+          set: { organiseInstructions: "A" },
         }),
     ).rejects.toThrow();
     expect(await db.select().from(userSettings)).toMatchObject([
-      { userId: bob, organiseNotes: "B" },
+      { userId: bob, organiseInstructions: "B" },
     ]);
   });
 
@@ -241,14 +243,14 @@ describe("a user scope", () => {
     expect(await scoped.select({ id: users.id }).from(users)).toEqual([
       { id: alice },
     ]);
-    const refusal: unknown = await scoped
+    const denial: unknown = await scoped
       .select()
       .from(passkeys)
       .then(
         () => null,
         (error: unknown) => error,
       );
-    expect(String(Reflect.get(Object(refusal), "cause"))).toMatch(
+    expect(String(Reflect.get(Object(denial), "cause"))).toMatch(
       /permission denied/,
     );
   });
@@ -263,11 +265,11 @@ describe("a user scope", () => {
     expect(rows[0].morning_reports).toBeNull();
   });
 
-  it("refuses a scope without a user id", () => {
+  it("denies a scope without a user id", () => {
     expect(() => scopeTo(db, "")).toThrow();
   });
 
-  it("refuses an owner that is not on a pg Pool", async () => {
+  it("denies an owner that is not on a pg Pool", async () => {
     const client = await PGlite.create();
     try {
       await expect(
@@ -280,7 +282,7 @@ describe("a user scope", () => {
 });
 
 describe("a transaction of a user scope", () => {
-  it("refuses the transaction, a savepoint and a query kept past its end", async () => {
+  it("denies the transaction, a savepoint and a query kept past its end", async () => {
     await insertRows(db, bob);
     const scope = scopeTo(db, alice);
     const kept: (() => PromiseLike<unknown>)[] = [];
@@ -305,7 +307,7 @@ describe("a transaction of a user scope", () => {
 
   // A regression test: a query that the work did not await ran as the owner
   // while the COMMIT or the ROLLBACK ran.
-  it("refuses a query from the end of the work, also while COMMIT or ROLLBACK runs", async () => {
+  it("denies a query from the end of the work, also while COMMIT or ROLLBACK runs", async () => {
     await insertRows(db, bob);
     let hold = Promise.withResolvers<null>();
     let held = Promise.withResolvers<null>();
@@ -341,7 +343,7 @@ describe("a transaction of a user scope", () => {
     }
   });
 
-  it("runs a query and a transaction of the same scope in it, on its connection, and refuses another scope's", async () => {
+  it("runs a query and a transaction of the same scope in it, on its connection, and denies another scope's", async () => {
     await withOneConnection(async (owner) => {
       const userId = await insertUser(owner);
       const otherUserId = await insertUser(owner);
@@ -424,7 +426,7 @@ describe("a transaction of a user scope", () => {
     expect(await titlesOf(db)).toEqual(["after", "before"]);
   });
 
-  it("refuses a second savepoint while one is open", async () => {
+  it("denies a second savepoint while one is open", async () => {
     const scope = scopeTo(db, alice);
 
     const outcomes = await scope.db.transaction(async () => {

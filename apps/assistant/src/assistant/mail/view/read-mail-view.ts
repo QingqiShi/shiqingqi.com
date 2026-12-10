@@ -9,14 +9,14 @@ import type { UserScope } from "#src/assistant/db/types.ts";
 import { recordAccountError } from "#src/assistant/mail/accounts/check-account.ts";
 import { describeSyncError } from "#src/assistant/mail/accounts/describe-sync-error.ts";
 import {
-  openMailboxSession,
-  type MailboxDeps,
-} from "#src/assistant/mail/accounts/open-mailbox-session.ts";
+  openImapSession,
+  type MailAccountDeps,
+} from "#src/assistant/mail/accounts/open-imap-session.ts";
 import { ownAccount } from "#src/assistant/mail/accounts/own-account.ts";
 import type { MailImageLinks } from "#src/assistant/mail/images/make-mail-image-links.ts";
 import type {
   MailAddress,
-  MailboxSession,
+  ImapSession,
 } from "#src/assistant/mail/imap/types.ts";
 import { findMailAnywhere } from "./find-mail-anywhere.ts";
 import { type MailFrame, mailFrameDocument } from "./mail-frame-document.ts";
@@ -56,9 +56,9 @@ interface MailProblem<Kind extends string> {
 
 export type MailViewResult =
   | { kind: "found"; account: MailAccountView; mail: MailView }
-  /** No folder holds it: deleted, or never in this mailbox. */
+  /** No folder holds it: deleted, or never in this mail account. */
   | MailProblem<"not-found">
-  /** Only a new connect can open the mailbox, for the reason that `code` names. */
+  /** Only a new connect can open the mail account, for the reason that `code` names. */
   | (MailProblem<"reconnect"> & { code: string | null })
   /** The mail server or the app's setup failed; a later try can work. */
   | MailProblem<"unavailable">;
@@ -116,7 +116,7 @@ async function likelyFolder(
 }
 
 async function readFound(
-  session: MailboxSession,
+  session: ImapSession,
   messageId: string,
   likely: string | null,
   imageLinks: Promise<MailImageLinks | null>,
@@ -157,12 +157,12 @@ async function readFound(
 
 /**
  * Null when the account is not the user's. A login that only a new connect
- * can fix goes on the account, as a run puts it, so that Mailboxes and Home
+ * can fix goes on the account, as a run puts it, so that Mail accounts and Home
  * ask for that connect.
  */
 export async function readMailView(
   scope: UserScope,
-  deps: MailboxDeps | null,
+  deps: MailAccountDeps | null,
   accountId: string,
   messageId: string,
   imageLinks: Promise<MailImageLinks | null>,
@@ -193,9 +193,9 @@ export async function readMailView(
   if (!deps) return problem("unavailable");
 
   const likely = likelyFolder(scope, accountId, messageId).catch(() => null);
-  let session: MailboxSession | null = null;
+  let session: ImapSession | null = null;
   try {
-    session = await openMailboxSession(scope.db, scope.userId, stored, deps);
+    session = await openImapSession(scope.db, scope.userId, stored, deps);
     const mail = await readFound(session, messageId, await likely, imageLinks);
     return mail ? { kind: "found", account, mail } : await problem("not-found");
   } catch (error) {

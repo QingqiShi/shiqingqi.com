@@ -1,11 +1,11 @@
 import type { SupportedLocale } from "@tuja/i18n/types";
 import type { UserScope } from "#src/assistant/db/types.ts";
 import { lateReport } from "../home/late-report.ts";
-import { readMailboxHealth } from "../mailboxes/read-mailbox-health.ts";
+import { readMailAccountHealth } from "../mail-accounts/read-mail-account-health.ts";
 import { localClock } from "../report/due-report-date.ts";
 import type { ReportSettings } from "../report/read-report-settings.ts";
 import { countOpenTodos, readReport } from "../report/read-report.ts";
-import { hasCalendarAccount } from "../report/todo-calendar-slots.ts";
+import { hasCalendarAccount } from "../report/todo-calendar-time-blocks.ts";
 import { DayHead } from "../report-page/day-head.tsx";
 import { formatDay } from "../report-page/format-day.ts";
 import { NoReportYet } from "../report-page/latest-report.tsx";
@@ -33,11 +33,11 @@ export async function HomeReport({
   /** A run writes today's report now. */
   reportRunning: boolean;
 }) {
-  const [report, openTodos, hasCalendar, mailboxes] = await Promise.all([
+  const [report, openTodos, hasCalendar, mailAccounts] = await Promise.all([
     readReport(scope, null),
     countOpenTodos(scope),
     hasCalendarAccount(scope),
-    readMailboxHealth(scope),
+    readMailAccountHealth(scope),
   ]);
   const today = localClock(now, settings.timeZone).date;
   const dateLocale = await getDateLocale(locale);
@@ -52,7 +52,7 @@ export async function HomeReport({
             controls={<HomeViewSwitch view="report" />}
           />
         </header>
-        <ReconnectCallout health={mailboxes} />
+        <ReconnectCallout health={mailAccounts} />
         <NoReportYet
           scope={scope}
           settings={settings}
@@ -65,10 +65,10 @@ export async function HomeReport({
   const late = lateReport({
     now,
     timeZone: settings.timeZone,
-    reportHour: settings.digestHour,
+    reportHour: settings.reportHour,
     newestReportDate: report.localDate,
     reportRunning,
-    hasMailbox: mailboxes.connected > 0,
+    hasMailAccount: mailAccounts.connected > 0,
   });
   return (
     <>
@@ -95,7 +95,7 @@ export async function HomeReport({
             />
           ) : null
         }
-        mailboxHealth={mailboxes}
+        mailAccountHealth={mailAccounts}
         controls={<HomeViewSwitch view="report" />}
       />
       <MarkReportSeen key={report.id} reportId={report.id} />

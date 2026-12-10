@@ -20,8 +20,8 @@ import type {
   MailView,
   MailViewResult,
 } from "#src/assistant/mail/view/read-mail-view.ts";
-import { ReconnectCause } from "#src/assistant/mailboxes/reconnect-cause.tsx";
-import { ReconnectLink } from "#src/assistant/mailboxes/reconnect-link.tsx";
+import { ReconnectCause } from "#src/assistant/mail-accounts/reconnect-cause.tsx";
+import { ReconnectLink } from "#src/assistant/mail-accounts/reconnect-link.tsx";
 import { Folder } from "#src/assistant/shell/folder.tsx";
 import { keepTogether } from "#src/assistant/shell/keep-together.ts";
 import { Anchor } from "#src/links/anchor.tsx";
@@ -238,8 +238,8 @@ function Problem({
 }) {
   const messages = {
     "not-found": t({
-      en: "This mail is no longer in the mailbox. It may have been deleted.",
-      zh: "邮箱里已经没有这封邮件了，可能已被删除。",
+      en: "This mail is no longer in the mail account. It may have been deleted.",
+      zh: "邮箱账户里已经没有这封邮件了，可能已被删除。",
     }),
     reconnect: (
       <>
@@ -301,7 +301,6 @@ function MailFrame({ children }: { children: ReactNode }) {
         mail: t({ en: "Mail", zh: "邮件" }),
         home: t({ en: "Today", zh: "今天" }),
         homeReport: t({ en: "Report", zh: "晨报" }),
-        homePlan: t({ en: "Plan", zh: "计划" }),
         pages: [
           ["/todos/done", t({ en: "Done", zh: "已完成" })],
           ["/todos", t({ en: "To-dos", zh: "待办" })],
@@ -357,7 +356,7 @@ export function MailPageSkeleton() {
   );
 }
 
-/** One mail, read live from the mailbox, or why it cannot show. */
+/** One mail, read live from the mail account, or why it cannot show. */
 export function MailPageView({
   result,
   openHref,
