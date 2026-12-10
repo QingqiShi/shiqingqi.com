@@ -11,7 +11,7 @@ import {
 
 /**
  * Two rows and one numeric column — the least that still shows what the
- * component is: a ruled head, seamed rows, and figures aligned to the end. The
+ * component is: a ruled head, rules between the rows, and figures aligned to the end. The
  * current row, the foot and the sticky head belong to the Table page, where a
  * reader can scroll them; here they would only crowd the plate.
  *

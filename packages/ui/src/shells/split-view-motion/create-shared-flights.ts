@@ -23,13 +23,13 @@ import type {
   SplitViewSnapshot,
 } from "./types.ts";
 
-/** The time, in seconds, between two Shared elements that set off. */
+/** The delay, in seconds, between the starts of two Shared elements. */
 const STAGGER = 0.0096;
 
 /**
- * `before` with its boxes from the top-left corner of the view at `origin`.
- * Where the page scrolls the view, the view moves between a snapshot and
- * its motion, but the page that leaves still shows where it showed.
+ * `before` with its boxes measured from the top-left corner of the view at
+ * `origin`. When the page scrolls the view, the view moves between the
+ * snapshot and the motion, but the page that leaves still shows where it was.
  */
 function fromOrigin(before: SplitViewSnapshot, origin: DOMRect) {
   if (before.origin === null) return before;
@@ -47,7 +47,7 @@ function fromOrigin(before: SplitViewSnapshot, origin: DOMRect) {
   return { ...before, marks };
 }
 
-/** Where `element` shows now, as `ShownMark` keeps it. */
+/** The `ShownMark` of `element` as it shows now. */
 function markOf(
   element: SplitViewMarkElement,
   rect: Rect,
@@ -59,8 +59,8 @@ function markOf(
 const NOTHING_SHOWN: SplitViewSnapshot = { marks: new Map(), origin: null };
 
 /**
- * Adds an element that the Shared element `name` shows in, and gives the
- * cleanup that takes it off.
+ * Adds an element that the Shared element `name` shows in, and returns the
+ * cleanup that removes it.
  *
  * @internal
  */
@@ -111,7 +111,7 @@ export function createSharedFlights(
   let flights = new Map<string, Flight<ShownMark>>();
   let holders: Holder[] = [];
 
-  /** The one element of the Shared element `name` that shows, in `within` where given, with its options. */
+  /** The one element of the Shared element `name` that shows, inside `within` when given, with its options. Null unless exactly one shows. */
   function shownMark(name: string, within?: Element) {
     const found = [...(marks.get(name) ?? [])].filter(
       ([element]) =>
@@ -149,8 +149,8 @@ export function createSharedFlights(
   }
 
   /**
-   * The edge of the new screen, where a Shared element flies to or from the
-   * screen under it, so that it flies under the new screen too.
+   * The edge of the new screen, when a Shared element flies to or from the
+   * screen under it, so that the element also flies under the new screen.
    */
   function underOf(from: ShownMark, to: ShownMark): FlightUnder | null {
     const current = pushNow();
@@ -165,7 +165,7 @@ export function createSharedFlights(
   function landParts() {
     if (!holders.some((holder) => holder.isWaiting)) return;
     const origin = view.getBoundingClientRect();
-    // The page that a form leaves still shows while it moves, so a part
+    // The page that a form leaves is still shown while it moves, so the part
     // is looked for only in the new form.
     const find = (name: string, within: Element) => {
       const found = shownMark(name, within);

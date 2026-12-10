@@ -29,10 +29,10 @@ import { DATA_INLINE_CHAT_INPUT, useInlineChat } from "./inline-chat-context";
 const RISE_SPRING = springOf(springRoles.surface);
 const FLIGHT_SPRING = springOf(springRoles.flight);
 const REDUCED_FADE = cssTween(duration._150, easing.ease);
-/** How far below its place, in px, a side starts as it comes and ends as it leaves. */
+/** The distance in px below its place from which a side enters and to which it leaves. */
 const RISE = 24;
 
-/** The chat input in `side` and its box, or `null` when it has none. */
+/** The chat input in `side` and its bounding box, or `null` when `side` has no visible chat input. */
 function inputBoxIn(side: HTMLElement) {
   const element = side.querySelector<HTMLElement>(
     `[${DATA_INLINE_CHAT_INPUT}]`,
@@ -59,9 +59,9 @@ interface InlineChatSwitchProps {
 
 /**
  * Shows the list or the open chat. On a swap, the side that leaves stays on
- * the page, out of the layout, until it is out of sight, and the chat input
- * flies between its place in the hero and its place in the chat. A swap
- * during a swap turns each part from where it is.
+ * the page, out of the layout, until it has faded out, and the chat input
+ * flies between its place in the hero and its place in the chat. When the
+ * user swaps again during a swap, each part reverses from its current state.
  */
 export function InlineChatSwitch({
   browseContent,
@@ -82,9 +82,9 @@ export function InlineChatSwitch({
 
   const finish = useEffectEvent(finishSwap);
 
-  // The scroll of the screen as its last scroll event gave it. The way back
-  // of the screen puts the scroll at the top before it closes the chat, and
-  // that event comes after the swap, so this is where the visitor was.
+  // The scroll position as of the last scroll event. Back scrolls to the top
+  // before it closes the chat, and that scroll event arrives after the swap,
+  // so this still holds where the user was.
   useEffect(() => {
     const scroller = screenScrollerOf(containerRef.current);
     const target = scrollEventTargetOf(scroller);
@@ -103,9 +103,9 @@ export function InlineChatSwitch({
     const chat = chatRef.current;
     if (leaving === null || browse === null || chat === null) return;
 
-    // The list comes back where the visitor left it. The side that leaves
-    // is out of the layout now, so it takes the change of the scroll as an
-    // offset and stays where it showed.
+    // The list returns to where the user left it. The side that leaves is out
+    // of the layout now, so the change in scroll position offsets it, which
+    // keeps it where it showed.
     const scroller = screenScrollerOf(containerRef.current);
     if (isChatActive) {
       browseScrollRef.current = scrollBeforeRef.current;
@@ -117,8 +117,8 @@ export function InlineChatSwitch({
     leaver.style.setProperty("position", "relative");
     leaver.style.setProperty("top", px(shift));
 
-    // Each side binds the two values, so that it keeps its pose until the
-    // input lands too.
+    // Each side is bound to both values, so it holds its pose until the input
+    // has landed too.
     const bindings = [
       bind(browse, [rise, flight], {
         rest: "clear",
@@ -148,9 +148,9 @@ export function InlineChatSwitch({
       );
     }
 
-    // The chat can change its layout while the input flies, such as when
-    // the first message replaces the empty state, so the flight reads the
-    // two boxes again at each such change.
+    // The chat layout can change while the input flies, such as when the
+    // first message replaces the empty state. The flight measures the two
+    // boxes again after each change.
     let flightBindings: Binding[] = [];
     const planFlight = () => {
       for (const binding of flightBindings) binding.unbind();
@@ -169,8 +169,9 @@ export function InlineChatSwitch({
       }
       const from = heroInput.box;
       const to = chatInput.box;
-      // Each form of the input moves and stretches with the one box. Its
-      // side rises too, so the pose takes that rise off.
+      // Both inputs follow one box, moving and scaling from the hero box to
+      // the chat box. Each input's side also rises, so the pose subtracts
+      // that rise.
       const poseOf =
         (own: Rect, riseOf: (t: number) => number) =>
         (at: number, risen: number) => ({

@@ -56,23 +56,24 @@ interface PendingMove {
   readonly timer: ReturnType<typeof setTimeout>;
 }
 
-/** How near the edge of the scroller, in px, the pointer scrolls it, and how far it scrolls in a frame at most. */
+/** How close to the edge of the scroller, in px, the pointer must be to scroll it, and the most it scrolls in one frame. */
 const EDGE = 56;
 const MAX_STEP = 18;
-/** How long, in ms, a move waits for the new order before the rows go back. */
+/** How long, in ms, a move waits for the new order before the rows return to their old places. */
 const ORDER_WAIT = 400;
 const NO_DRAG_ON = "button, a, input, textarea, select, [contenteditable]";
 
 const spring = springOf(springRoles.move);
 /**
- * The presses that a row has taken for a drag. A list in a row of another
- * list sees the same press after the inner list, so all lists share this set.
+ * The presses that a row has already taken for a drag. A list inside a row of
+ * another list sees the same press after the inner list does, so all lists
+ * share this set.
  */
 const claimed = new WeakSet<Event>();
 
 /**
- * The ids from `first` to `last` around `index` that are not fixed, or null
- * when the row is fixed.
+ * The run of rows around `index` that are not fixed, as the indices `first`
+ * to `last`, or null when the row itself is fixed.
  *
  * @internal
  */
@@ -357,7 +358,7 @@ export function createReorderController(
     try {
       capture.setPointerCapture(event.pointerId);
     } catch {
-      // A pointer that is gone cannot be captured. The drag ends at once.
+      // A pointer that no longer exists cannot be captured, so the drag ends at once.
       session = null;
       return false;
     }

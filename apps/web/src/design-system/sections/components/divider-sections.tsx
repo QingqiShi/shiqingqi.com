@@ -112,14 +112,14 @@ export function DividerSections() {
           <div css={[stack.item, fill.inline]}>
             <Text look="bodySmall" tone="muted">
               {t({
-                en: "An accent stroke for marquee moments — wider and bolder for emphasis.",
+                en: "An accent stroke for key moments, wider and bolder for emphasis.",
                 zh: "用于核心时刻的点睛笔触——更宽更明显以突出重点。",
               })}
             </Text>
             <Divider look="decorative" css={styles.decorativeAccent} />
             <Text look="bodySmall" tone="muted">
               {t({
-                en: "Pair with hero typography or section transitions for richest effect.",
+                en: "Pair it with hero typography or section transitions for the strongest effect.",
                 zh: "搭配英雄文字排版或区段转换，可获得最佳效果。",
               })}
             </Text>

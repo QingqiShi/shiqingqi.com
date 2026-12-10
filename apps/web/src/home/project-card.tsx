@@ -57,7 +57,7 @@ const styles = stylex.create({
     color: color.mutedForeground,
   },
   // This box has the same size as the brand logos on the other cards. That
-  // size is not a step of a type role or of controlSize, thus the icon fills
+  // size is not a step of a type role or of controlSize, so the icon fills
   // the box.
   logo: {
     inlineSize: "64px",

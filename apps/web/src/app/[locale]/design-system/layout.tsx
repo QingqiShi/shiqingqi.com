@@ -21,7 +21,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     zh: "设计系统 | 石清琪",
   });
   const description = t({
-    en: "Explore Qingqi Shi's design system - tokens, primitives, and components that power a refined visual language across modern web applications.",
+    en: "Explore Qingqi Shi's design system: the tokens, primitives and components behind one visual language across web applications.",
     zh: "探索石清琪的设计系统 — 为现代网页应用提供精致视觉语言的设计令牌、原语与组件。",
   });
   const url =

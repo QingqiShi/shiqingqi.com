@@ -37,7 +37,7 @@ export function EffectLayerSections() {
       <SpecimenSection label={t({ en: "Set up", zh: "设置" })} leadsWithText>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "Mount EffectLayerProvider once, high in the tree, inside a <body> with position: relative, so that its <canvas> elements cover the document and no more. Until an element registers with an effect, it mounts no <canvas> and requests no GPU device, so a page with no effects pays nothing for it.",
+            en: "Mount EffectLayerProvider once, high in the tree, inside a <body> with position: relative, so that its <canvas> elements cover the document and no more. The provider mounts no <canvas> and requests no GPU device until an element registers with an effect, so a page with no effects pays nothing for it.",
             zh: "在树的高处挂载一次 EffectLayerProvider，放在设置了 position: relative 的 <body> 内，使它的 <canvas> 元素恰好覆盖整个文档。在有元素为效果登记之前，它不挂载任何 <canvas>，也不请求 GPU 设备，因此没有效果的页面不必为它付出任何代价。",
           })}
         </Text>
@@ -95,7 +95,7 @@ export function EffectLayerSections() {
       >
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "Every effect reads every registered element, so an effect can draw around its own elements and react to the others. To make an element one the effects see and flow around, without an effect of its own, attach the ref from useEffectElement to it. The layer measures its border box, its corner radii and its background colour, and measures it again when any of them changes.",
+            en: "Every effect reads every registered element, so an effect can draw around its own elements and react to the others. To make the effects see an element and flow around it, without giving it an effect of its own, attach the ref from useEffectElement to it. The layer measures its border box, its corner radii and its background colour, and measures it again when any of them changes.",
             zh: "每个效果都能读取所有已登记的元素，因此效果可以围绕自己的元素绘制，并对其他元素作出反应。若想让一个元素被效果看到并让效果绕开它，而它本身没有效果，就把 useEffectElement 返回的 ref 挂到它上面。效果层会测量它的边框盒、圆角半径和背景色，并在其中任何一项变化时重新测量。",
           })}
         </Text>

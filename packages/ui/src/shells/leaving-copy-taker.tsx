@@ -13,15 +13,17 @@ const CURRENT_PAGE_NODE =
 export interface LeavingCopy {
   key: string;
   nodes: DocumentFragment;
-  /** The scroll of the page's column. */
+  /** The scroll position of the page's column. */
   top: number;
-  /** The scroll of the page, where it scrolled the content of another view. */
+  /** The scroll position of the page, when it scrolled the content of another view. */
   pageTop?: number;
 }
 
 /**
- * The children of `node`, as a copy that nothing can reach by id or by name. It
- * goes inside a page that is `inert` and hidden from assistive technology.
+ * A copy of the children of `node`, without the attributes that find an
+ * element (`id`, `name`, `for`), so that nothing can reach the copy by them.
+ * The copy goes inside a page that is `inert` and hidden from assistive
+ * technology.
  */
 function copyOf(node: Element) {
   const copy = node.cloneNode(true);
@@ -41,17 +43,17 @@ function copyOf(node: Element) {
 interface LeavingCopyTakerProps {
   view: HTMLElement | null;
   pageKey: string;
-  /** The page whose copy shows as it leaves. Another page needs no copy. */
+  /** The page to copy when it leaves. Other pages need no copy. */
   copyKey: string | null;
   copyRef: RefObject<LeavingCopy | null>;
 }
 
 /**
- * The router gives one element for the content of every URL, which renders the
- * segment of the current URL, so a page that leaves cannot show its old content
- * from React. This takes a copy of its DOM in the commit that removes it. Only
- * `getSnapshotBeforeUpdate` runs before React changes the DOM, and no hook does
- * it, so this is a class.
+ * The router gives one element for the content of every URL, and that element
+ * renders the segment of the current URL. So a page that leaves cannot show its
+ * old content from React. This component copies the DOM of that page in the
+ * commit that removes it. Only `getSnapshotBeforeUpdate` runs before React
+ * changes the DOM, and no hook does, so this is a class.
  *
  * @internal
  */
@@ -76,7 +78,7 @@ export class LeavingCopyTaker extends Component<LeavingCopyTakerProps> {
     }
     return null;
   }
-  // React warns about a snapshot without this method.
+  // React warns when a component returns a snapshot but has no `componentDidUpdate`.
   override componentDidUpdate() {}
   override render() {
     return null;

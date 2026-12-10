@@ -14,11 +14,11 @@ import {
 import type { MotionEngine } from "../motion/create-motion-engine.ts";
 
 /**
- * The hover fill of a Segment track, on the fill and the spring of the hover
- * fill of a `NavList`. It stays on the last segment across a gap between two
- * segments, and glides under the indicator over the selected segment. A pointer
- * that is on a segment when the fill attaches, as after a page load, shows the
- * fill at once.
+ * The hover fill of a Segment track. It uses the same fill and spring as the
+ * hover fill of a `NavList`. It stays on the last segment while the pointer
+ * crosses a gap between two segments, and glides under the indicator over the
+ * selected segment. When the fill attaches while the pointer is already on a
+ * segment, as after a page load, the fill shows at once.
  *
  * @internal
  */

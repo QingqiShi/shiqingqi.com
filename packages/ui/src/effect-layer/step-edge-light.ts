@@ -16,11 +16,11 @@ export interface EdgeLight {
 /** @internal */
 export const NO_EDGE_LIGHT: EdgeLight = { amount: 0, lean: 0 };
 
-/** Seconds of the time constants of the light as it comes in, goes and leans. */
+/** The time constants, in seconds, of the light as it comes in, goes out and leans. */
 const COME_IN_SECONDS = 0.1;
 const GO_SECONDS = 0.2;
 const LEAN_SECONDS = 0.08;
-/** This near its goal, a value is at its goal. */
+/** A value this close to its goal counts as at its goal. */
 const NEAR = 0.002;
 
 function approach(value: number, goal: number, seconds: number, tau: number) {
@@ -29,10 +29,11 @@ function approach(value: number, goal: number, seconds: number, tau: number) {
 }
 
 /**
- * The light after `delta` seconds, with `pointer` the lean the pointer asks
- * for, or `null` when no pointer asks for light. The light comes in where the
- * pointer is and then follows it, and it stays where it is as it goes. Under
- * reduced motion it comes and goes at once, and does not follow the pointer.
+ * The light after `delta` seconds. `pointer` is the lean that the pointer
+ * asks for, or `null` when no pointer asks for light. The light appears at
+ * the pointer and then follows it. When the pointer goes, the light fades out
+ * where it is. Under reduced motion it comes and goes at once, and does not
+ * follow the pointer.
  *
  * @internal
  */

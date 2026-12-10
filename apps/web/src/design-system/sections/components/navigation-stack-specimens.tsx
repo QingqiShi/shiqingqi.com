@@ -21,8 +21,8 @@ function DemoLink(props: ComponentProps<"a"> & { href: string }) {
   return <Link {...props} scroll={false} />;
 }
 
-// The specimen source plugin prints each component that the code names. This
-// lower-case name keeps the link of this site out of the shown code.
+// The specimen source plugin prints the name of each component that the code
+// uses. A lowercase name keeps this site's own link out of the shown code.
 const linkComponent = DemoLink;
 
 function StackFrame({ children }: { children: ReactNode }) {

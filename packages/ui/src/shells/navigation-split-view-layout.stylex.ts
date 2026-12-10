@@ -19,7 +19,7 @@ export const splitViewWidths = stylex.defineConsts({
  * destinations to the sidebar and takes no width of its own, so the two
  * never disagree. A view also stacks its list at each width while it sets
  * `--split-view-stacked` to 1, as it does beside the collapsed rail of a
- * `TabView`. Each of the two queries reads it, so that one of them holds.
+ * `TabView`. Both queries read it, so exactly one of them holds.
  * `detailBeside` is where the detail fits beside at least
  * 20rem of content and the rail of a `TabView`. The view measures the same
  * width in script, `DETAIL_BESIDE_MIN_REM` in `split-view/use-view-widths-reached.ts`,

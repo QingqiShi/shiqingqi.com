@@ -84,7 +84,7 @@ export const brand = stylex.defineVars({
       </DocNote>
       <DocNote>
         {t({
-          en: "A Tone has no contrast floor, so use a token wherever one fits.",
+          en: "A Tone guarantees no minimum contrast, so use a token wherever one fits.",
           zh: "色调没有对比度下限，只要有合适的令牌，就用令牌。",
         })}
       </DocNote>

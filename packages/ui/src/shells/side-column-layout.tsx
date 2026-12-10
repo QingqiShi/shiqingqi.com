@@ -42,8 +42,8 @@ const REDUCED_FADE = cssTween(duration._150, easing.ease);
 export interface SideColumnState {
   /**
    * Whether the column has room beside the main content: `null` until the
-   * layout has measured itself. Where it is `false`, the layout shows no
-   * column, and the app shows its own form, such as a `Sheet`.
+   * layout has measured itself. When it is `false`, the layout shows no
+   * column, and the app shows the content in another form, such as a `Sheet`.
    */
   isAvailable: boolean | null;
 }
@@ -51,15 +51,15 @@ export interface SideColumnState {
 interface SideColumnLayoutProps {
   /**
    * The main content, or a function of the `SideColumnState` that returns
-   * it, so that the content can show a `Sheet` in place of the column where
-   * the column has no room.
+   * it, so that the content can show a `Sheet` instead of the column when the
+   * column has no room.
    *
    * @zh 主内容，或一个接收 `SideColumnState` 并返回主内容的函数，以便在侧栏放不下时由内容改用 `Sheet` 显示。
    */
   children: ReactNode | ((state: SideColumnState) => ReactNode);
   /**
-   * Whether the column is open. The layout follows it, and the app changes
-   * it, through `onClose` among others.
+   * Whether the column is open. The layout follows this value, and the app
+   * changes it, for example in `onClose`.
    *
    * @zh 侧栏是否打开。布局跟随该值，由应用修改它，例如在 `onClose` 中。
    */
@@ -84,8 +84,8 @@ interface SideColumnLayoutProps {
    */
   closeLabel: string;
   /**
-   * What the column shows under its title, in its own scroll, such as a
-   * conversation.
+   * The content of the column under its title, in its own scroll region, such
+   * as a conversation.
    *
    * @zh 侧栏在标题下方显示的内容，单独滚动，例如一段对话。
    */
@@ -117,9 +117,8 @@ interface SideColumnLayoutProps {
    */
   initialFocusRef?: RefObject<HTMLElement | null>;
   /**
-   * The element that takes focus back when the column closes, where no
-   * element had focus as it opened. A press on a button does not give it
-   * focus in Safari.
+   * The element that gets focus back when the column closes, when no element
+   * had focus as it opened. Pressing a button does not focus it in Safari.
    *
    * @zh 侧栏关闭时取回焦点的元素，用于打开时没有元素获得焦点的情况。在 Safari 中，按下按钮不会让按钮获得焦点。
    */
@@ -134,19 +133,19 @@ interface SideColumnLayoutProps {
 }
 
 /**
- * Main content and a column at its inline end, such as an assistant beside
- * the page that it talks about. The column pushes the content: the content
- * gets narrower, and keeps the page scroll. The column stays on the screen,
- * at its inline end and as tall as the screen, also where the layout sits in
+ * Main content with a column at its inline end, such as an assistant beside
+ * the page it talks about. The column pushes the content: the content gets
+ * narrower and keeps the page scroll. The column stays fixed on the screen,
+ * at its inline end and as tall as the screen, even when the layout sits in
  * a box with padding, such as the content column of a `NavigationSplitView`.
  * Its title and its `footer` stay in view, and its content scrolls in its
- * own scroll. In a `SheetBoundary`, the layout is as tall as
- * that box, and the main content scrolls in its own box too.
+ * own scroll region. In a `SheetBoundary`, the layout is as tall as that
+ * box, and the main content scrolls in its own box too.
  *
  * The layout measures its own width, not the screen's. The column shows only
- * where the layout has room for the column and `mainMinInlineSize` of
- * content beside it. Where it has not, the layout shows no column, and
- * `children` as a function gets `isAvailable: false`, so that the app can
+ * when the layout has room for the column and `mainMinInlineSize` of
+ * content beside it. Otherwise the layout shows no column, and `children`,
+ * when it is a function, gets `isAvailable: false`, so that the app can
  * show the same content in a `Sheet`.
  *
  * The app owns `isOpen`. When the person opens the column, it slides in from
@@ -242,18 +241,18 @@ export function SideColumnLayout({
 
 interface SideColumnProps {
   isOpen: boolean;
-  /** Whether the column is closed, and shows only while it moves out. */
+  /** Whether the column is closed and still showing while it moves out. */
   isLeaving: boolean;
   /**
    * Whether the person opened the column since it last showed, so that it
    * comes in and takes focus as it mounts.
    */
   enters: boolean;
-  /** Whether the page scrolls the main content, and the column stays on the screen. */
+  /** Whether the page scrolls the main content, so the column is fixed to the screen. */
   sticks: boolean;
   /** Called when the column that comes in has started its motion. */
   onEntered: () => void;
-  /** Called when the column that leaves is out of view. */
+  /** Called when the column has moved out of view. */
   onLeft: () => void;
   onClose: () => void;
   title: string;
@@ -338,9 +337,9 @@ function SideColumn({
     openerRef.current = null;
   }, [isOpen, initialFocusRef, returnFocusRef, onEntered]);
 
-  // The engine stops each motion when React runs the effects again, as it
-  // does in development. Thus this effect starts the motion from the target,
-  // and not from a change of `isOpen`.
+  // The motion engine stops each motion when React runs the effects again, as
+  // it does in development. So this effect starts the motion from the target
+  // value, not from a change of `isOpen`.
   useLayoutEffect(() => {
     const target = isOpen ? 1 : 0;
     if (shown.target === target) return;
@@ -394,9 +393,9 @@ function SideColumn({
       </ColumnAside>
     );
   }
-  // An ancestor that moves, such as a sidebar that folds, holds its fixed
-  // descendants. Thus the fixed column goes to the body, and the room
-  // stays in the flow.
+  // A moving ancestor, such as a sidebar that folds, becomes the containing
+  // block of its fixed descendants. So the fixed column goes to the body, and
+  // an empty room box stays in the flow.
   return (
     <>
       {isLeaving ? null : <div ref={setRoom} css={styles.room} />}
@@ -434,8 +433,8 @@ function ColumnAside({
     <aside
       ref={mergeRefs<HTMLElement>(columnRef, ref)}
       aria-labelledby={titleId}
-      // Only a script gives focus to the column, as it opens. The column is
-      // not a control, so it shows no focus ring.
+      // Only a script focuses the column, when it opens. The column is not a
+      // control, so it shows no focus ring.
       tabIndex={-1}
       inert={isLeaving}
       onKeyDown={(event) => {
@@ -450,13 +449,13 @@ function ColumnAside({
   );
 }
 
-/** The column fixed to the screen, over the effects of the page. */
+/** The column fixed to the screen. It occludes the effects of the page. */
 function OccludingAside(props: ColumnAsideProps) {
   const occluder = useEffectOccluder();
   return <ColumnAside {...props} ref={occluder} />;
 }
 
-/** The scroller of the column, a Scroll region in the attachment of the column. */
+/** The scroller of the column. It is a scroll region, and its children attach to it. */
 function ColumnScroller({ children }: { children: ReactNode }) {
   const region = useScrollRegion();
   const { scroller, content } = region;
@@ -478,13 +477,13 @@ const styles = stylex.create({
   filled: {
     blockSize: "100%",
   },
-  // The column that moves out past the end of the layout does not make the
-  // box around it scroll.
+  // A column that moves out past the end of the layout must not make the box
+  // around it scroll.
   clipped: {
     overflow: "clip",
   },
-  // The probe is as wide as the column and the least main content. Its box
-  // clips it, so that it never makes the page wider.
+  // The probe is as wide as the column plus the minimum main content. Its box
+  // clips it, so it never makes the page wider.
   probeBox: {
     position: "absolute",
     inset: 0,
@@ -516,26 +515,26 @@ const styles = stylex.create({
     flexShrink: 0,
     boxSizing: "border-box",
     inlineSize: sideColumnTokens.inlineSize,
-    // The spring of the column swings past its rest, to the inline start.
-    // Thus that side stays open, and the edge line of the column stays in
-    // view. `clip-path` has no logical sides.
+    // The spring of the column overshoots its rest position toward the inline
+    // start. So that side is left unclipped, and the edge line of the column
+    // stays in view. `clip-path` has no logical sides.
     clipPath: {
       default: "inset(0 0 0 -100vw)",
       ":dir(rtl)": "inset(0 -100vw 0 0)",
     },
     outlineStyle: "none",
   },
-  // Where the page scrolls the main content, the flow keeps only the room of
-  // the column, and the column is fixed to the edges of the screen. Thus the
-  // column reaches the edges also where the layout sits in a box with
+  // When the page scrolls the main content, the flow keeps only an empty room
+  // as wide as the column, and the column is fixed to the edges of the screen.
+  // So the column reaches the edges even when the layout sits in a box with
   // padding, such as the content column of a `NavigationSplitView`.
   room: {
     flexShrink: 0,
     inlineSize: sideColumnTokens.inlineSize,
   },
   // Safari on iOS samples the middle of the top and the bottom edge of the
-  // screen. The column shows only where the main content beside it is at
-  // least as wide, so it never covers those points.
+  // screen. The column shows only when the main content beside it is at
+  // least as wide as the column, so it never covers those points.
   fixed: {
     position: "fixed",
     insetBlock: 0,
@@ -545,8 +544,8 @@ const styles = stylex.create({
   width: (inlineSize: number) => ({
     inlineSize: `${String(inlineSize)}px`,
   }),
-  // The column that goes takes no width at once, so the main content takes
-  // its room, and the column shows over the end of it while it moves out.
+  // A leaving column takes no width at once, so the main content takes its
+  // room, and the column shows over the end of the content while it moves out.
   leaving: {
     marginInlineStart: `calc(-1 * ${sideColumnTokens.inlineSize})`,
     zIndex: layer.raised,

@@ -6,11 +6,11 @@ import { ErrorScreen } from "#src/site-shell/error-screen.tsx";
 
 /**
  * Catch-all error boundary for the [locale] segment. It renders directly below
- * [locale]/layout.tsx, so surfaces whose chrome lives in a child layout — the
- * tool pages' screen, the design system's sidebar — fall back to this screen
- * of its own. The tool pages additionally get (with-header)/error.tsx, and the
- * movie database movie-database/error.tsx, which keep their screen in place on
- * error so users can still navigate away. This boundary is above the
+ * [locale]/layout.tsx, so a surface whose chrome lives in a child layout (the
+ * tool pages' screen, the design system's sidebar) falls back to this screen
+ * of its own. The tool pages also get (with-header)/error.tsx, and the movie
+ * database gets movie-database/error.tsx. Both keep their screen in place on
+ * error, so users can still navigate away. This boundary is above the
  * translations, so it reads the locale from the URL.
  */
 export default function LocaleError({

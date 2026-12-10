@@ -16,7 +16,7 @@ export const EFFECT_SETTING_DEFAULTS = {
 } as const satisfies Required<EffectSettings>;
 
 /**
- * A setting that is a finite number, or else the fallback.
+ * `value` when it is a finite number, else `fallback`.
  *
  * @internal
  */

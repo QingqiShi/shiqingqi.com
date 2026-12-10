@@ -1,36 +1,36 @@
 /**
- * The one `requestAnimationFrame` of a motion engine, and its clock. Each
- * frame first runs the reads queued for it, then the writes, then the tasks
- * that run every frame, so that a frame writes from the layout it read. A
- * task queued while a frame runs goes to the next frame, except a write
- * that a read queues, which this frame runs. The loop requests no frame
- * while it has no task.
+ * The single `requestAnimationFrame` of a motion engine, and its clock. Each
+ * frame runs the queued reads first, then the writes, then the tasks that run
+ * every frame, so a frame writes from the layout it just read. A task queued
+ * while a frame runs goes to the next frame, except a write queued by a read,
+ * which runs in the same frame. The loop requests no frame while it has no
+ * task.
  *
- * The clock tells the time that the screen shows the motion at. It can be
+ * The clock gives the time that the screen shows the motion at. It can lag
  * behind `performance.now()`:
  *
- * - A long task, such as a React commit, holds back the frames of the page.
- *   While the page writes the motion once a frame, the motion then goes on
- *   from the frame before and does not jump to where the time is: a frame
- *   shows at most one usual gap between frames of motion, and the first
- *   frame after a start at most 1/60 s. A page whose every frame is slow
+ * - A long task, such as a React commit, holds back the page's frames. While
+ *   the page writes the motion once a frame, the motion then continues from
+ *   the previous frame instead of jumping to the current time. A frame
+ *   advances the motion by at most one usual gap between frames, and the first
+ *   frame after a start by at most 1/60 s. A page where every frame is slow
  *   keeps to the time, because its usual gap is long.
- * - A Web Animation that starts while no motion of the loop shows on the
- *   compositor starts on the first frame that shows it, which a busy page
- *   can make late. Until the browser tells that time, the clock stays at
- *   the start. A read of the clock between frames, such as for a new
- *   target, takes the frame that gave the animation to the browser as its
- *   start, so that the motion goes on from about where the screen shows it.
+ * - A Web Animation that starts while no motion of the loop is on the
+ *   compositor starts on the first frame that shows it, which a busy page can
+ *   delay. Until the browser reports that start time, the clock stays at the
+ *   start. When the clock is read between frames, such as for a new target, it
+ *   takes the frame that handed the animation to the browser as the start, so
+ *   that the motion continues from about where the screen shows it.
  *
- * A Web Animation that plays on the compositor runs on while a long task
- * holds the page, so while one plays, the clock keeps to the time. A hidden
- * page shows no frames, so there the clock keeps to the time too, and each
- * motion comes to rest on time.
+ * A Web Animation on the compositor keeps running during a long task, so while
+ * one plays, the clock keeps to the time. A hidden page shows no frames, so
+ * there the clock keeps to the time too, and each motion comes to rest on
+ * time.
  *
  * @internal
  */
 export interface FrameLoop {
-  /** The time that the screen shows the motion at, in seconds, on the clock of `document.timeline`, less what the loop held back. */
+  /** The time that the screen shows the motion at, in seconds on the clock of `document.timeline`, minus the delay that the loop has held back. */
   now(): number;
   /** Runs `task` once at the start of the next frame, however often it is queued. */
   read(task: () => void): void;
@@ -44,7 +44,7 @@ export interface FrameLoop {
   start(): void;
   /**
    * Puts `animation`, a new Web Animation of a motion from `start` to
-   * `end`, on the clock. Gives the function to call when the animation
+   * `end`, on the clock. Returns a function to call when the animation
    * stops.
    */
   sync(animation: SyncedAnimation, start: number, end: number): () => void;
@@ -53,7 +53,7 @@ export interface FrameLoop {
 }
 
 /**
- * What the clock sets of a Web Animation.
+ * The parts of a Web Animation that the clock uses.
  *
  * @internal
  */
@@ -62,15 +62,15 @@ interface SyncedAnimation {
   readonly ready: Promise<unknown>;
 }
 
-/** The most of a motion, in seconds, that the first frame after its start shows. */
+/** The most motion, in seconds, that the first frame after a start shows. */
 const FIRST_FRAME = 1 / 60;
-/** The most of a motion, in seconds, that a later frame shows, after a long frame. */
+/** The most motion, in seconds, that a later frame shows after a long frame. */
 const MAX_FRAME = 1 / 30;
-/** How much of each new gap between frames goes into the pace of the frames. */
+/** The weight of each new gap between frames in the running estimate of the usual gap, `pace`. */
 const PACE_WEIGHT = 0.25;
-/** How many frames the clock waits for a Web Animation to start, before it starts it. */
+/** How many frames the clock waits for the browser to start a Web Animation before it starts the animation itself. */
 const START_FRAMES = 6;
-/** How long, in seconds, the clock waits for a Web Animation to start while no frame comes. */
+/** How long, in seconds, the clock waits for the browser to start a Web Animation while no frame comes. */
 const MAX_WAIT = 0.5;
 
 const isHidden = () =>
@@ -88,23 +88,23 @@ export function createFrameLoop(): FrameLoop {
   const time = () => performance.now() / 1000;
   /** How far, in seconds, the clock is behind `time()`. It only grows. */
   let lag = 0;
-  /** The last time the clock gave, so that it never goes back. */
+  /** The last time the clock returned, so that it never goes backwards. */
   let last = Number.NEGATIVE_INFINITY;
   /** The time the last frame showed, while the frames show motion. */
   let shown = Number.NaN;
   let isFresh = false;
-  /** The usual gap between frames, in seconds, or 0 before two frames came. */
+  /** The usual gap between frames, in seconds, or 0 before two frames have arrived. */
   let pace = 0;
-  /** When the last frame that ran a task of each frame came, on `time()`. */
+  /** The `time()` of the last frame that ran an every-frame task. */
   let lastRun = Number.NaN;
   const playing = new Set<SyncedAnimation>();
   let playedLastFrame = false;
-  /** The Web Animations that wait for the browser to start them, by the time of their start. */
+  /** The Web Animations that wait for the browser to start them, with their start times. */
   const starting = new Map<SyncedAnimation, number>();
   let startAt: number | null = null;
   let startFrames = 0;
   let waitedSince = 0;
-  /** The time of the frame that gave the waiting Web Animations to the browser. */
+  /** The time of the frame that handed the waiting Web Animations to the browser. */
   let givenAt: number | null = null;
   let isInFrame = false;
   let frameAt = 0;
@@ -132,7 +132,7 @@ export function createFrameLoop(): FrameLoop {
     return last;
   }
 
-  /** Starts each waiting Web Animation, as one that the browser started at `at`, in seconds on `time()`. */
+  /** Starts each waiting Web Animation as if the browser had started it at `at`, in seconds on `time()`. */
   function begin(at: number) {
     if (startAt === null) return;
     lag = Math.max(lag, at - startAt);
@@ -190,8 +190,8 @@ export function createFrameLoop(): FrameLoop {
       for (const task of currentWrites) task(frame);
       for (const task of [...repeats]) task(frame);
     } finally {
-      // A Web Animation that a task of the frame makes at the end of the
-      // task also goes to the browser in this frame.
+      // A Web Animation that a task creates when it ends also goes to the
+      // browser in this frame.
       queueMicrotask(leaveFrame);
     }
     playedLastFrame = playing.size > 0;
@@ -273,8 +273,8 @@ export function createFrameLoop(): FrameLoop {
       }
       return () => {
         if (playing.delete(animation) && playing.size === 0) {
-          // A motion that takes the place of a cut one in the same frame
-          // still joins the clock. After a motion that came to its end, the
+          // A motion that replaces a cancelled one in the same frame still
+          // counts as playing. After a motion that has reached its end, the
           // screen shows no motion.
           playedLastFrame = now() < end;
           if (playedLastFrame) schedule();

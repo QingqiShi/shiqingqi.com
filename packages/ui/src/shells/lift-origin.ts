@@ -2,12 +2,12 @@ import { isRendered } from "../focus/is-rendered.ts";
 import { normalizeUrl } from "./normalize-url.ts";
 
 /**
- * The link that a sheet lifts out of and goes back into: the column link
- * that was pressed, or else a link in the content that opens `href`, the
+ * The link that a sheet lifts out of and goes back into. It is the column
+ * link that was pressed, or else a link in the content that opens `href`, the
  * URL of the sheet. That link can be a column link or a plain link, such as
  * the row of a list that changes the URL itself. Only a link that shows on
- * the screen counts, so the sheet slides where its row scrolled away, went,
- * or is under another page.
+ * the screen counts. When the row has scrolled away, is gone, or is under
+ * another page, the sheet slides instead.
  *
  * @internal
  */

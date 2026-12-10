@@ -14,9 +14,10 @@ const isVertical = (liquid: Liquid) => {
 };
 
 /**
- * A vertical track draws in its own frame: the page turned over the
- * diagonal through the origin, so that the liquid runs along x there as on
- * a horizontal track. The turn is its own inverse.
+ * Converts a page point to the track's frame. A vertical track draws in a
+ * frame where the page is mirrored over the diagonal through the origin, so
+ * that the liquid runs along x there as on a horizontal track. Applying the
+ * mirror twice gives the original point.
  *
  * @internal
  */

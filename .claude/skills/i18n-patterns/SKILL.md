@@ -13,9 +13,9 @@ Translations are written **inline** using the `t()` function. A Babel plugin tra
 Source: t({ en: "Hello", zh: "你好" })
   ↓ Babel plugin
 Server: __i18n_lookup("a8cfb50c")                — reads from server JSON bundle
-Client: i18nLookup(_translations, "a8cfb50c")   — reads the translations that
-        const _translations = useI18nTranslations() reads from React context
-        at the top of the enclosing component or hook
+Client: i18nLookup(_translations, "a8cfb50c")   — _translations is declared at the top
+        of the enclosing component or hook:
+        const _translations = useI18nTranslations()   // reads React context
 ```
 
 ## Supported Locales

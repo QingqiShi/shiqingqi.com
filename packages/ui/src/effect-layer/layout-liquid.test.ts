@@ -38,9 +38,10 @@ function threeSegments(width = 100): LiquidControl {
 }
 
 /**
- * Lays one control's liquid out frame by frame, 60 a second, with the CPU
- * reference in the GPU's place: it runs each step the layout asks for, and
- * sends the particles back a frame later, as the GPU's readback does.
+ * Lays one control's liquid out frame by frame at 60 frames a second. The
+ * CPU reference simulation stands in for the GPU: it runs each step that the
+ * layout asks for, and returns the particles one frame later, as the GPU
+ * readback does.
  */
 function createRun(control: LiquidControl, reducedMotion = false) {
   const box = { x: 0, y: 0, width: 300, height: 2 * control.radius };
@@ -151,7 +152,7 @@ describe("layoutLiquid", () => {
   it("follows a held drag that moves on after the finger has paused", () => {
     // Round segments give the body the fewest particles, and each step costs
     // the square of that count. The pause is about twice the time after which
-    // the old fault made the held body settle.
+    // the earlier bug made the held body settle.
     const control = threeSegments(32);
     const run = createRun(control);
     run({ ...rest, position: 0 });

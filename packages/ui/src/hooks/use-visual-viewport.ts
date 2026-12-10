@@ -19,8 +19,8 @@ function layoutViewport(): ViewportReading {
 function getSnapshot() {
   const viewport = window.visualViewport ?? layoutViewport();
   // A zoomed page keeps the last area, so that a box placed from it stays
-  // where it was. A page that is zoomed before the first read takes the
-  // layout viewport, which is the best place it has.
+  // where it was. A page that is already zoomed at the first read has no last
+  // area, so it takes the layout viewport.
   const isZoomed = viewport.scale > 1.01;
   if (isZoomed && snapshot) return snapshot;
   // iOS can keep `offsetTop` after the keyboard closes, so the top comes

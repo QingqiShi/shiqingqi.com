@@ -29,8 +29,8 @@ const LIGHT_COLORS = {
 
 /**
  * Resolve the canvas's computed `background-color` (which is `color.background`)
- * to a normalised RGB triple for the shader's `u_colorBackground`, keeping the
- * gradient's base colour sourced from the same token as the page background.
+ * to a normalised RGB triple for the shader's `u_colorBackground`. The
+ * gradient's base colour then comes from the same token as the page background.
  */
 function readCanvasBackground(
   canvas: HTMLCanvasElement,

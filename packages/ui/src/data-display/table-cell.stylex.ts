@@ -9,7 +9,7 @@ const STICKY_COLUMN = ":is([data-sticky-column])";
 const IN_STICKY_COLUMN_TABLE = ":is([data-sticky-column] *)";
 /**
  * A cell in a row that sets `data-row-fill`. Such a row paints an opaque fill,
- * also at rest, so its sticky cell can take the fill of the row at each frame
+ * including at rest, so its sticky cell can take the fill of the row at each frame
  * of a transition.
  */
 const IN_FILLED_ROW = ":is([data-row-fill] > *)";
@@ -53,8 +53,8 @@ export const styles = stylex.create({
     },
     // The condition on the row must win over the condition on the table.
     // StyleX gives a higher priority only to a nested condition, and a
-    // `stylex.when` key cannot hold one. Thus these two conditions are
-    // selectors.
+    // `stylex.when` key cannot hold one. So these two conditions are
+    // written as selectors.
     backgroundColor: {
       default: null,
       ":first-child": {
@@ -67,7 +67,7 @@ export const styles = stylex.create({
     },
   },
   // A figure broken across lines no longer reads as one value, so a narrow
-  // table scrolls rather than wrap it.
+  // table scrolls instead of wrapping it.
   muted: {
     color: color.mutedForeground,
   },

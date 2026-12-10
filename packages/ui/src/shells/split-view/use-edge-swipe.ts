@@ -14,10 +14,10 @@ import { isViewStacked } from "../split-view-motion/is-view-stacked.ts";
 import type { SplitViewBackLink } from "./types.ts";
 
 /**
- * The swipe back from the inline-start edge of the content, where the
- * content fills the view, as on a phone. The screen follows the finger, and
- * the swipe goes back where it is let go far enough or fast enough. Else
- * the screen springs back in.
+ * The swipe back from the inline-start edge of the content, when the content
+ * fills the view, as on a phone. The screen follows the finger. When the
+ * finger lifts after a swipe that went far enough or fast enough, the view
+ * goes back. Otherwise the screen springs back in.
  *
  * @internal
  */

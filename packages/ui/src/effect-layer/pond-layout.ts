@@ -4,8 +4,8 @@ import { EFFECT_GROUP } from "./target-layout.ts";
 
 /**
  * One stone in a pond: where it landed, in the element's own px, and the
- * first `count` entries of the slope of its rings, outward from `origin`,
- * at each `PROFILE_STEP` of distance.
+ * first `count` entries of `profile`, the slope of its rings at each
+ * `PROFILE_STEP` of distance outward from `origin`.
  *
  * @internal
  */

@@ -48,7 +48,7 @@ export function ResetSection() {
     <SpecimenSection label={t({ en: "Reset", zh: "重置" })}>
       <SectionIntro>
         {t({
-          en: "Neutralise browser defaults without abandoning semantics. Reach for buttonReset when a distinctive control needs full styling control but must stay a keyboard- and screen-reader-friendly <button>.",
+          en: "Resets browser defaults and keeps the semantics. Use buttonReset when a custom-styled control must stay a <button> that works with a keyboard and a screen reader.",
           zh: "在不放弃语义的前提下抹平浏览器默认样式。当某个独特控件需要完全掌控样式、又必须保持对键盘和屏幕阅读器友好的 <button> 时，使用 buttonReset。",
         })}
       </SectionIntro>
@@ -95,7 +95,7 @@ export function A11ySection() {
       token: "a11y.srOnly",
       meta: "clip-path:inset(50%) · 1px box",
       description: t({
-        en: "Visually hidden, still announced — the canonical accessible-name primitive.",
+        en: "Hidden on screen, still announced by a screen reader: the standard primitive for an accessible name.",
         zh: "视觉上隐藏但仍会被朗读——标准的可访问名称原语。",
       }),
     },
@@ -135,7 +135,7 @@ export function A11ySection() {
       token: "a11y.touchRow",
       meta: "min-block-size 44px · (pointer: coarse) · no tap flash",
       description: t({
-        en: "The touch target for a control that abuts its neighbours, such as a nav link in a list of rows. A hit area past its box would cover the next row, so on a touch screen the control itself grows to at least 44px tall.",
+        en: "The touch target for a control that touches its neighbours, such as a nav link in a list of rows. A hit area past its box would cover the next row, so on a touch screen the control itself grows to at least 44px tall.",
         zh: "用于与相邻控件紧挨着的控件的触摸目标，例如一列行中的导航链接。超出其边框的点按区域会盖住下一行，所以在触摸屏上控件本身会增高到至少 44px。",
       }),
     },
@@ -145,7 +145,7 @@ export function A11ySection() {
     <SpecimenSection label={t({ en: "Accessibility", zh: "无障碍" })}>
       <SectionIntro>
         {t({
-          en: "The accessibility primitives that ship in the base of every component — surfaced in this section so a custom control built from primitives can inherit the same guarantees rather than reinventing them.",
+          en: "The accessibility primitives that every component includes in its base. A custom control built from primitives gets the same guarantees without rebuilding them.",
           zh: "随每个组件基座一同交付的无障碍原语——在此单独呈现，让由原语搭建的自定义控件能继承同样的保证，而无需重新发明。",
         })}
       </SectionIntro>
@@ -175,7 +175,7 @@ export function A11ySection() {
         </Specimen>
         <Specimen
           caption={t({
-            en: "focusRing — Tab to reveal",
+            en: "focusRing: Tab to reveal",
             zh: "focusRing —— 按 Tab 显示",
           })}
         >
@@ -194,7 +194,7 @@ export function A11ySection() {
         </Specimen>
         <Specimen
           caption={t({
-            en: "focusRingInset — ring stays inside a clipped frame",
+            en: "focusRingInset: the ring stays inside a clipped frame",
             zh: "focusRingInset —— 焦点环留在被裁切外框内",
           })}
         >
@@ -230,7 +230,6 @@ import { buttonReset } from "@tuja/ui/primitives/reset.stylex";
 }
 
 const styles = stylex.create({
-  // Reset + a11y specimens
   customControl: {
     gap: controlSize._2,
     paddingBlock: space._1,

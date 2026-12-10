@@ -19,11 +19,10 @@ interface AvatarBaseProps extends Omit<
    */
   name: string;
   /**
-   * Portrait layered over the monogram, rendered decoratively since the root
+   * Portrait layered over the monogram. It is decorative, because the root
    * already carries the accessible name. A URL that 404s falls back to the
-   * monogram with no error handling needed at the callsite; keep the
-   * portrait opaque, since a transparent pixel lets the monogram show
-   * through it too.
+   * monogram, so the call site needs no error handling. Keep the portrait
+   * opaque, because the monogram shows through a transparent pixel.
    *
    * @zh 叠加在字母缩写之上的头像图片，以装饰性方式渲染，因为根元素已承载无障碍名称。可能 404 的地址无需在调用处额外处理——加载失败时字母缩写会显现；请保持头像不透明，否则透明像素会让字母缩写透出。
    */
@@ -36,7 +35,7 @@ interface AvatarBaseProps extends Omit<
    */
   initials?: string;
   /**
-   * Diameter and type scale, in rem so the medallion scales with the user's
+   * Diameter and type scale, in rem so the avatar scales with the user's
    * font size.
    *
    * @zh 直径与字号阶梯，以 rem 为单位，使头像随用户字号缩放。
@@ -51,7 +50,7 @@ interface AvatarBaseProps extends Omit<
    */
   shape?: "circle" | "square";
   /**
-   * `"subtle"` (the default) is a quiet tinted medallion for anyone present.
+   * `"subtle"` (the default) is a quiet tinted avatar for anyone present.
    * `"solid"` inverts it, so the people a view is actually about stand out
    * from a row of their peers.
    *
@@ -94,7 +93,7 @@ type AvatarBadgeProps =
 
 type AvatarProps = AvatarBaseProps & AvatarBadgeProps;
 
-/** Array.from takes an astral-plane character whole, unlike string indexing. */
+/** Array.from keeps a character outside the BMP in one piece, unlike string indexing. */
 function monogramFrom(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return "";
@@ -105,7 +104,7 @@ function monogramFrom(name: string): string {
 }
 
 /**
- * A medallion for one person or organisation: their portrait or logo, or else
+ * An avatar for one person or organisation: their portrait or logo, or else
  * a monogram derived from their name, with an optional badge in the corner.
  */
 export function Avatar({
@@ -180,7 +179,7 @@ export function Avatar({
 }
 
 const styles = stylex.create({
-  // Not clipped, so the badge can hang off the medallion's edge.
+  // Not clipped, so the badge can hang off the avatar's edge.
   root: {
     position: "relative",
     display: "inline-flex",
@@ -199,7 +198,7 @@ const styles = stylex.create({
     lineHeight: font.lineHeight_0,
     userSelect: "none",
   },
-  // Drawn above the image, so a logo that fills the medallion with the page's
+  // Drawn above the image, so a logo that fills the avatar with the page's
   // own colour, such as a black square on the dark page, keeps its edge.
   edge: {
     "::after": {
@@ -269,8 +268,8 @@ const initialsRoles = {
   lg: typeRole.body,
 };
 
-// The badge stays legible below a certain size, so `sm` and `md` share one
-// diameter and only `lg` steps up.
+// The badge is hard to read when it is smaller than `space._3`, so `sm` and
+// `md` share one diameter and only `lg` steps up.
 const badgeSizeStyles = stylex.create({
   sm: {
     inlineSize: space._3,

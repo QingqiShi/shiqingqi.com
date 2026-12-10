@@ -1,7 +1,7 @@
 /**
- * Whether a click opens the link in place, with no key and no other button.
- * A click that is not plain stays with the browser, which opens the link in a
- * new tab or window.
+ * Whether a click is a plain click: the primary button, with no modifier key
+ * held. The browser handles any other click itself, for example by opening
+ * the link in a new tab or window.
  */
 export function isPlainClick(
   event: Pick<

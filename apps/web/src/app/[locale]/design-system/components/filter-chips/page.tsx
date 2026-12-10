@@ -19,7 +19,7 @@ export default function FilterChipsPage() {
     <DocPage
       path="/design-system/components/filter-chips"
       description={t({
-        en: "One filter of a list as a row of chips, with an optional count each, that scrolls sideways when it is too long.",
+        en: "One filter for a list, as a row of chips with an optional count on each. The row scrolls sideways when it is too long.",
         zh: "以一行筛选项为列表选择一个筛选条件，每项可带数字，过长时横向滚动。",
       })}
     >

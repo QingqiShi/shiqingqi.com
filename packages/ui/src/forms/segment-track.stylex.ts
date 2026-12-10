@@ -78,8 +78,8 @@ export const segmentSurfaces = stylex.create({
  * so the shown segment paints the surface itself there. `content` goes on
  * each child of a segment, so it hides while the effect draws it, and the
  * segment keeps its own fill and focus ring. A track can also have
- * one hover fill under its indicator, on the motion of `createSegmentHover`:
- * `hover` on the fill, and `hoverFill` on each segment until the motion starts.
+ * one hover fill under its indicator, which `createSegmentHover` moves:
+ * `hover` on the fill, and `hoverFill` on each segment until the fill is drawn.
  *
  * @internal
  */
@@ -156,7 +156,7 @@ export const segmentTrack = stylex.create({
   // The segment that looks selected names the anchor and gives up its own
   // fill. Where there is no anchor positioning it paints the surface itself,
   // unless the effect draws the indicator over the track. WebKit moves a box
-  // on the main thread while an anchor is in it. Thus while a motion moves a
+  // on the main thread while an anchor is in it. So while a motion moves a
   // box that holds the track, no segment is the anchor, and the shown segment
   // paints the surface at once, unless the effect draws it.
   shown: {

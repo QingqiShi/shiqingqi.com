@@ -4,8 +4,8 @@ import { createContext, use, type ReactNode } from "react";
 import type { StyleProp } from "../types.ts";
 import { ControlGroupBlur } from "./control-group-blur.tsx";
 
-// Whether the row is holding at its offset; every group reads it so they
-// blur and melt together.
+// Whether the row is stuck at its offset. Every group reads it, so they all
+// blur and fade out together.
 /** @internal */
 export const StuckContext = createContext(false);
 
@@ -30,7 +30,7 @@ interface StickyControlGroupProps {
 
 /**
  * One group of a sticky row's controls, with the page blurred around it
- * while the row holds. The controls sit directly on the blur, in a row, with
+ * while the row is stuck. The controls sit directly on the blur, in a row, with
  * no surface of their own.
  */
 export function StickyControlGroup({ children, css }: StickyControlGroupProps) {

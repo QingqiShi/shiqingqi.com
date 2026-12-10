@@ -46,8 +46,8 @@ const styles = stylex.create({
   head: {
     position: "sticky",
     insetBlockStart: tableTokens.headInset,
-    // The plane of the stuck head. The table's scroller keeps it inside
-    // itself.
+    // The head sits above the rows. The table's scroller isolates this layer,
+    // so it stays inside the scroller.
     zIndex: layer.raised,
     backgroundColor: tableTokens.headBackground,
   },

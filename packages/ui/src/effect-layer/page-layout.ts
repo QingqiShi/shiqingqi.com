@@ -7,8 +7,8 @@ const ALL_STAGES: ("vertex" | "fragment" | "compute")[] = [
 ];
 
 /**
- * The page this frame. Coordinates are page coordinates, CSS px from the
- * top-left corner of the document, for fixed elements too.
+ * The page state for this frame. Coordinates are page coordinates, CSS px
+ * from the top-left corner of the document, for fixed elements too.
  *
  * - `elementCount` is how many entries of `effectElements` are in use; the
  *   buffer can be longer.
@@ -67,8 +67,9 @@ export const EffectElement = d.struct({
 
 /**
  * One scope, in the order of `EffectFrame.scopes`: its `id`, which stays the
- * same across frames, so a compute pass can keep it, and the index in
- * `effectElements` of its Effect container, or `NO_INDEX` on the page.
+ * same across frames, so that a compute pass can keep state per scope, and
+ * the index in `effectElements` of its Effect container, or `NO_INDEX` on
+ * the page.
  *
  * @internal
  */
@@ -87,7 +88,7 @@ export const EffectRange = d.vec2u;
 /**
  * Group 0 of every effect's pipelines, render or compute: the page this
  * frame, every registered element, every scope, the elements of each scope
- * on each attachment, as `effectRange` reads them, and one texture that holds
+ * on each attachment, as `effectRanges` holds them, and one texture that holds
  * the snapshot of the content of each element that has one, with its
  * sampler.
  *

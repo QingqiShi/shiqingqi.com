@@ -41,7 +41,7 @@ export function CheckboxSections() {
       >
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "A done task recedes, a box that picks an item for an action is round, and a preview shows the state with no box. A tick marks one of several and a dot the only choice, so a round box still shows a tick.",
+            en: "A ticked done box takes the muted colour of a finished task. A selection box is round and picks an item for an action. A read-only box shows the state with no way to change it. A tick means one of several and a dot means the only choice, so the round box still shows a tick.",
             zh: "已完成的任务退后，为操作选中条目的方框是圆形，预览只显示状态而没有方框。勾表示多个选择中的一个，圆点表示唯一的选择，所以圆形方框勾选后仍显示勾。",
           })}
         </Text>

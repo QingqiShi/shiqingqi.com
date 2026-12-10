@@ -8,8 +8,9 @@ import type {
 } from "./types.ts";
 
 /**
- * The URL of the history entry before this one, where the browser tells it,
- * and else where a column link of the view pushed this entry.
+ * The URL of the history entry before this one. It comes from the browser
+ * when the browser reports it, and otherwise from the push that a column link
+ * of the view made to reach this entry.
  */
 function previousEntryUrl(pushed: { from: string; to: string } | null) {
   if ("navigation" in window && window.navigation.currentEntry !== null) {
@@ -50,8 +51,10 @@ export function useColumnHistory({
   }, [deepestKey, deepestBackHref]);
 
   const takeOff = (href: string) => {
-    // The back link of a destination that still opens leads to this URL, and
-    // this navigation ends the one that is pending.
+    // While a destination that the user opened from the list is still loading,
+    // the content shows a back link to the list's URL, which is still the
+    // current URL. Replacing the current URL with itself starts a navigation
+    // that takes the place of the pending one.
     if (normalizeUrl(href) === normalizeUrl(window.location.href)) {
       replace(href);
       return;
@@ -71,7 +74,7 @@ export function useColumnHistory({
     pressedRef.current = event.currentTarget;
     const target = normalizeUrl(href);
     if (target === normalizeUrl(window.location.href)) {
-      // The router loads the page again on a link to the page that shows.
+      // A link to the page that already shows makes the router load it again.
       if (!isRouted) event.preventDefault();
       return;
     }

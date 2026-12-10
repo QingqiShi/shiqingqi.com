@@ -14,9 +14,9 @@ export function LinkStatus({
 
 type LinkProps = Omit<ComponentProps<typeof NextLink>, "prefetch"> & {
   /**
-   * Prefetch the page once the visitor shows intent: a mouse or a pen enters
+   * Prefetch the page once the user shows intent: a mouse or a pen enters
    * the link, or the keyboard moves focus to it. A tap does not prefetch,
-   * because the click follows at once. For a few links that the visitor opens
+   * because the click follows at once. For a few links that the user opens
    * often, such as an app's main destinations.
    */
   prefetchOnIntent?: boolean;

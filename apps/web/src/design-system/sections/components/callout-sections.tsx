@@ -17,7 +17,7 @@ export function CalloutSections() {
           <Specimen caption="info">
             <Callout intent="info" title={t({ en: "Heads up", zh: "请注意" })}>
               {t({
-                en: "Your export keeps running in the background — we'll email you when it's ready.",
+                en: "Your export keeps running in the background. We'll email you when it's ready.",
                 zh: "导出将在后台继续运行——完成后我们会通过邮件通知你。",
               })}
             </Callout>
@@ -84,7 +84,7 @@ export function CalloutSections() {
         <Specimen caption={t({ en: "no title", zh: "无标题" })}>
           <Callout intent="info">
             {t({
-              en: "Omit the title for a single, concise line — the icon and tint still carry the Intent.",
+              en: "Omit the title for a single short line. The icon and tint still carry the Intent.",
               zh: "省略标题即为单行简讯——图标与着色依旧传达意图色。",
             })}
           </Callout>
@@ -147,7 +147,7 @@ export function CalloutSections() {
       >
         <SectionIntro>
           {t({
-            en: "Pair onDismiss with a required dismissLabel to add an accessible inline close button.",
+            en: "Pass onDismiss to add an inline close button. dismissLabel is required and names the button for screen readers.",
             zh: "将 onDismiss 与必填的 dismissLabel 搭配，即可添加带无障碍名称的行内关闭按钮。",
           })}
         </SectionIntro>

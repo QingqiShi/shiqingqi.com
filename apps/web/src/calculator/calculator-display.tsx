@@ -104,10 +104,10 @@ export function CalculatorDisplay({
       <ScrollMask
         ref={containerRef}
         orientation="horizontal"
-        // Half the default reach on both counts: the display's digits are
-        // several times taller than ordinary text, so the default mask spreads
-        // a clipped glyph over the whole band and reads as a block rather than
-        // as the digit continuing past the edge.
+        // Radius and depth are both half the default. The display's digits are
+        // several times taller than ordinary text, so with the default mask a
+        // clipped digit smears over the whole band and looks like a block, not
+        // like the digit continuing past the edge.
         radius={4}
         depth={space._2}
         css={styles.container}
@@ -129,9 +129,9 @@ const styles = stylex.create({
     position: "relative",
   },
   container: {
-    // ScrollMask owns the overflow (auto on the scroll axis); the region's own
-    // height stays here, and the end-alignment moves inside to the scroller,
-    // which is what the text is laid out in.
+    // ScrollMask owns the overflow (auto on the scroll axis). This style keeps
+    // only the height. The end alignment is on `content`, the scroller that
+    // lays out the text.
     height: "100%",
   },
   content: {

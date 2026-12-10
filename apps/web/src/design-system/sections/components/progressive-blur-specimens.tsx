@@ -14,10 +14,10 @@ import { border, rhythm, space } from "@tuja/ui/tokens.stylex";
 import { useState } from "react";
 
 /**
- * A bounded mock page with a centred dialog floating over it — the case the
- * measured ramp exists for. The blur radiates on all four sides and the page is
- * sharp again well before the mock page's own edges. Shared with the melt demo
- * below, so that demo toggles the same shape this one introduces.
+ * A bounded mock page with a centred dialog floating over it, which is the
+ * case the measured ramp is for. The blur radiates on all four sides, and the
+ * page is sharp again well before the mock page's own edges. The melt demo
+ * below reuses it, so that demo toggles the same shape this one introduces.
  */
 export function BlurredDialogMock({ isShown }: { isShown?: boolean }) {
   return (
@@ -97,22 +97,22 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     gap: rhythm.item,
-    // Tall enough for the ramp to read as a ramp — the blur runs from the
-    // dialog out to the box's edge, so a short box spends the whole reach at
-    // full strength and the demo looks like one flat blur — and no taller,
-    // since page the ramp never reaches is page with nothing to show.
+    // Tall enough for the ramp to read as a ramp, and no taller. The blur runs
+    // from the dialog out to the box's edge, so a short box spends the whole
+    // reach at full strength and the demo looks like one flat blur. Page that
+    // the ramp never reaches has nothing to show.
     minBlockSize: "24rem",
     padding: space._4,
-    // No clip: the blur fills this box and takes its corners, and a
+    // No clip: the blur fills this box and takes its corners. A
     // squircle-cornered clip above the layers makes Chrome drop their masks.
     borderWidth: border.size_1,
     borderStyle: "solid",
     borderColor: color.border,
     backgroundColor: color.card,
   },
-  // The copy runs the height of the mock rather than sitting in a block at the
-  // top: the ramp is only visible where there is page under it, so a dialog
-  // centred over a single block would show its blur above and nowhere else.
+  // The copy spans the height of the mock instead of sitting in one block at
+  // the top. The ramp only shows where there is page under it, so a dialog
+  // centred over a single block would show its blur only on the side above it.
   mockContent: {
     flexGrow: 1,
     justifyContent: "space-between",

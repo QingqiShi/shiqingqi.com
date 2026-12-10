@@ -146,10 +146,9 @@ export function MediaDetailContent({
           ) : null}
           <div css={styles.headerInfo}>
             {detail ? (
-              // TMDB returns voteAverage=0 + voteCount=0 for titles nobody
-              // has rated yet — that's "not yet rated", not an actual zero.
-              // Drop the row entirely in that case (matches the MediaPoster
-              // precedent) rather than render a misleading "0 (0)".
+              // TMDB returns voteAverage 0 and voteCount 0 for a title with no
+              // ratings yet. That is not a rating of zero, so the row is
+              // dropped, as MediaPoster does, instead of showing "0 (0)".
               detail.voteCount > 0 && (
                 <div
                   css={[row.tight, styles.ratingRow]}

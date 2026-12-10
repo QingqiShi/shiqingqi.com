@@ -9,8 +9,9 @@ import { passkeyClient } from "../passkey-client.ts";
 import { EmailCodeForm } from "./email-code-form.tsx";
 
 /**
- * Asks for the user's email, then for its code, which opens the user's
- * recovery link. The answers do not say whether a user has the address.
+ * Asks for an email address, then for the code that is sent to it. The code
+ * leads to the recovery link. The answers never reveal whether an account uses
+ * the address.
  */
 export function RecoveryRequestForm({
   next,

@@ -33,7 +33,7 @@ export const tabViewStyles = stylex.create({
     blockSize: "100%",
   },
   // StyleX writes a plain custom property outside its cascade layers, but a
-  // custom property in a container query inside them. Thus a plain default
+  // custom property in a container query inside them. So a plain default
   // wins over the container query, and each form must set its own value.
   root: {
     // No bar floats over the top of the page, so sticky chrome parks under
@@ -145,9 +145,10 @@ export const tabViewStyles = stylex.create({
     marginBlockEnd: 0,
     paddingBlockStart: rhythm.item,
   },
-  // The screen rises with a transform. WebKit anchors the scroll of the page
-  // through it, and the scroll that a view restores then follows the rise.
-  // The rail has the first column, also where it does not show.
+  // The screen rises with a transform. WebKit would anchor the page scroll to
+  // it, and the scroll that a view restores would then follow the rise, so
+  // scroll anchoring is off. The rail has the first column, even where it
+  // does not show.
   content: {
     position: "relative",
     gridColumnStart: { default: "auto", [tabViewWidth.fromRail]: 2 },
@@ -157,8 +158,8 @@ export const tabViewStyles = stylex.create({
   screen: {
     display: "contents",
   },
-  // A screen can mount while it is hidden, and it must lay out, as a component
-  // can measure itself once as it mounts.
+  // A screen can mount while it is hidden. It must still lay out, because a
+  // component can measure itself once, as it mounts.
   screenHidden: {
     display: "block",
     visibility: "hidden",

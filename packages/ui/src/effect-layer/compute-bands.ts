@@ -113,8 +113,8 @@ export function computeBands({
 }
 
 /**
- * The scissor rect for the part of a band drawn this frame. It takes whole
- * pixels that cover the drawn part, inside the backing store.
+ * The scissor rect for the part of a band drawn this frame: whole pixels
+ * that cover that part, kept inside the backing store.
  *
  * @internal
  */

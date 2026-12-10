@@ -119,7 +119,10 @@ function readComponent(text: string, percentOf: number) {
   return text.endsWith("%") ? (value / 100) * percentOf : value;
 }
 
-/** Each colour space's three components, as linear sRGB. */
+/**
+ * Converts three components in the colour space `name` to linear sRGB, or
+ * gives `null` for a space that is not supported.
+ */
 function toLinearSrgb(name: string, parts: readonly string[]): Vector | null {
   const read = (scales: Vector, from = 0): Vector => [
     readComponent(parts[from], scales[0]),

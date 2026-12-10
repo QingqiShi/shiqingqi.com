@@ -18,10 +18,11 @@ import { Portal } from "./portal.tsx";
 
 interface PopoverBaseProps {
   /**
-   * Renders the trigger: spread the supplied props onto whatever element
-   * opens the popover (a `Button`, a bare `<button>`) to wire up
-   * the anchor ref, open state, and ARIA. A callback, not a node, since
-   * cloning can't type an injected ref and `aria-*` without `any`.
+   * Renders the trigger. Spread the supplied props onto the element that
+   * opens the popover, such as a `Button` or a bare `<button>`. The props
+   * carry the anchor ref, the open state and the ARIA attributes. It is a
+   * callback and not a node, because cloning cannot type an injected ref and
+   * `aria-*` props without `any`.
    *
    * @zh 渲染打开浮层的元素。把传入的 props 展开到该元素上——它们带着锚点 ref、打开状态和 ARIA 连线。
    */
@@ -47,16 +48,17 @@ interface PopoverBaseProps {
    */
   offset?: number;
   /**
-   * Where to render the portal, which is what keeps the popover out of a
-   * clipping or transformed ancestor. Defaults to `document.body`; pass `null`
-   * to defer rendering until a target is available.
+   * Where the popover portals to. A portal keeps the popover out of a
+   * clipping or transformed ancestor. Defaults to `document.body`; pass
+   * `null` to wait for a target before rendering.
    *
    * @zh 面板 portal 到哪里。传入 null 可延迟渲染，直到目标可用。
    */
   portalTarget?: Element | DocumentFragment | null;
   /**
-   * Accessible name for the popover. Defaults to naming it by its trigger,
-   * which is right whenever the trigger says what the popover is about.
+   * Accessible name for the popover. When omitted, the trigger names the
+   * popover, which is right whenever the trigger says what the popover is
+   * about.
    *
    * @zh 为面板命名。省略时改由触发元素命名——只要触发元素说清了面板的内容，这就是对的。
    */
@@ -83,9 +85,9 @@ interface PopoverBaseProps {
 }
 
 /**
- * A controlled popover whose parent never hears about the toggle is a dead
- * control: `useControlled` hands back a no-op setter while `open` is supplied,
- * so without `onOpenChange` nothing can ever close it.
+ * A controlled popover without `onOpenChange` can never close: `useControlled`
+ * returns a no-op setter while `open` is supplied, so the parent never hears
+ * about the toggle.
  */
 type PopoverStateProps =
   | {
@@ -123,11 +125,12 @@ type PopoverStateProps =
 type PopoverProps = PopoverBaseProps & PopoverStateProps;
 
 /**
- * Arbitrary content hung off a trigger, placed against the viewport so it
- * always lands on screen; it closes on Escape, an outside pointer, or lost
- * focus, but does not trap focus or lock scroll — for a modal use `Sheet`,
- * for a menu of commands `MenuButton`. It unmounts when closed and remounts
- * on every open, so lift any state a consumer needs to keep.
+ * Content of any kind that opens from a trigger. It is placed against the
+ * viewport, so it always lands on screen. It closes on Escape, on a pointer
+ * outside it, or when focus leaves it. It does not trap focus or lock
+ * scroll: for a modal use `Sheet`, and for a menu of commands use
+ * `MenuButton`. It unmounts when closed and remounts on every open, so lift
+ * any state that the consumer needs to keep.
  */
 export function Popover({
   trigger,
@@ -198,7 +201,7 @@ interface PopoverContentProps extends Omit<
 
 /**
  * The fixed box of the content. It declares its occluder inside the
- * portal, so the cover is on the viewport, as the box is.
+ * portal, so the occluder is on the viewport, as the box is.
  */
 function PopoverContent({ ref, css, ...props }: PopoverContentProps) {
   const occluderRef = useEffectOccluder();
@@ -218,9 +221,10 @@ const styles = stylex.create({
     paddingInline: space._3,
     // Portalled content inherits from `<body>`, not from the trigger's context.
     color: color.foreground,
-    // Caps the box just inside the gutter `usePopover`'s placement maths keeps,
-    // so a tall panel scrolls itself rather than running off screen. `contain`
-    // stops a flick that reaches the end scrolling the page behind it.
+    // Caps the box just inside the gutter that `usePopover`'s placement keeps,
+    // so a tall panel scrolls itself and does not run off screen. `contain`
+    // stops a flick that reaches the end of the panel from scrolling the page
+    // behind it.
     maxBlockSize: `calc(100dvh - ${space._1} * 2)`,
     maxInlineSize: `calc(100dvw - ${space._1} * 2)`,
     overflowY: "auto",

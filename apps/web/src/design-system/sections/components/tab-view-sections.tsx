@@ -35,7 +35,7 @@ export function TabViewSections() {
         </DocNote>
         <DocNote>
           {t({
-            en: "The visitor can collapse the sidebar to the rail; pass defaultCollapsed from the cookie so the first paint agrees.",
+            en: "The user can collapse the sidebar to the rail. Pass defaultCollapsed from the cookie, so that the first paint matches.",
             zh: "访客可以把侧边栏收成图标侧轨；把 cookie 的值传给 defaultCollapsed，首次绘制就与之一致。",
           })}
         </DocNote>

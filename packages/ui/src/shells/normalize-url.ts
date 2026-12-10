@@ -1,6 +1,6 @@
 /**
- * The URL without its fragment and with its params in order, to compare two
- * URLs.
+ * The URL without its fragment and with its query params sorted, so that two
+ * URLs can be compared.
  *
  * @internal
  */

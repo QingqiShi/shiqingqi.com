@@ -51,10 +51,11 @@ function dismissDistance(height: number) {
 }
 
 /**
- * The velocity of a drag let go at `now`, in px per ms, down positive, read
- * across the samples of the `VELOCITY_WINDOW` ms before `now`. A pointer
- * that stopped before it let go has a speed that falls to 0 over that span.
- * 0 with no sample in the span.
+ * The velocity of a drag let go at `now`, in px per ms, down positive. It
+ * divides the distance that the samples of the last `VELOCITY_WINDOW` ms
+ * cover by the time from the first of them to `now`. A pointer that stopped
+ * before it let go therefore has a speed that falls to 0 over that span.
+ * Returns 0 when no sample is in the span.
  *
  * @internal
  */

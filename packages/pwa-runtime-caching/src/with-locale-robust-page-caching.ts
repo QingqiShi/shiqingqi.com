@@ -37,7 +37,7 @@ function createLocaleRobustCachingPlugin(cacheName: string): SerwistPlugin {
  * redirected) and opaqueredirects (status 0), so a Chinese payload can end up
  * stored under an English URL key and replayed whenever the network fails.
  * Rejecting those isn't enough on its own: an entry cached under one locale
- * goes stale the moment the visitor switches to the other, so observing a
+ * goes stale the moment the user switches to the other, so observing a
  * redirect also evicts what the cache already holds for that URL.
  */
 export function withLocaleRobustPageCaching(

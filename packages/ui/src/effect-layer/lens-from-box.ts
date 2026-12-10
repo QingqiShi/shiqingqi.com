@@ -2,10 +2,11 @@
  * A Black hole as the shader bends light around it. Lengths are CSS px and
  * positions are page coordinates.
  *
- * Its mass fills its border box, round corners too. Light that passes at a
- * distance `r` from a point mass bends by `mass / r`, away from it as seen,
- * and the lens adds up the bends of all its points. Far away the bend fades
- * faster than that, so that a beam far from every Black hole runs straight.
+ * Its mass is spread over its border box, rounded corners included. Light
+ * that passes a point mass at distance `r` bends by `mass / r`, seen as
+ * moving away from the mass, and the lens adds up the bends of all its
+ * points. Far from the lens the bend falls off faster than that, so that a
+ * beam far from every Black hole runs straight.
  *
  * @internal
  */
@@ -39,18 +40,19 @@ export interface PageRect {
 const RING_GAP_SCALE = 0.3;
 const RING_GAP = 12;
 /**
- * Past this many times its own size, a box bends light as a point mass of the
- * same mass does, to within a tenth of a pixel. The shader then uses the
- * point mass, which costs less, and which 32-bit floats keep exact where the
- * box's small sum of large terms would not be.
+ * Farther than this many times its own size, a box bends light like a point
+ * mass of the same mass, to within 0.1 px. The shader then uses the point
+ * mass, which is cheaper and stays accurate in 32-bit floats, where the box
+ * formula adds large terms to get a small result.
  *
  * @internal
  */
 export const POINT_MASS_DISTANCE = 8;
-/** How many ring radii from the centre the bend has halved. */
+/** The distance from the centre, in ring radii, at which the bend has halved. */
 const FALLOFF_RINGS = 5;
 /**
- * The largest multiple of its mass that the `mass` setting gives.
+ * The largest `mass` setting that the lens uses, as a multiple of the mass
+ * that its size gives.
  *
  * @internal
  */
@@ -69,9 +71,10 @@ function cornerBendX(u: number, v: number) {
 }
 
 /**
- * How a box of unit density bends light at a page point, as seen from its
- * centre. Each corner adds the double integral of `(u, v) / (u² + v²)` up to
- * it, which is smooth everywhere outside the box.
+ * How a box of unit density bends light at the point (`x`, `y`), measured
+ * from the box's centre. Each corner adds the double integral of
+ * `(u, v) / (u² + v²)` up to it. The result is smooth everywhere outside the
+ * box.
  */
 function boxBend(halfWidth: number, halfHeight: number, x: number, y: number) {
   const left = x + halfWidth;
@@ -93,11 +96,10 @@ function boxBend(halfWidth: number, halfHeight: number, x: number, y: number) {
 }
 
 /**
- * Half the size of the box whose bend outside it equals the bend of the
- * lens. A uniform disc bends light outside it as a point mass at its centre
- * does, so a box with round corners of radius r bends light as the box r
- * smaller does, when that box holds the same mass spread over the corners.
- * A circle is then a point mass.
+ * Half the size of the box that bends light outside it as the lens does. A
+ * uniform disc bends light outside it as a point mass at its centre does,
+ * so a box with corners of radius r bends light like a box r smaller that
+ * holds the same mass. A circle is then a point mass.
  */
 function massHalfSize(lens: {
   readonly halfWidth: number;
@@ -111,10 +113,11 @@ function massHalfSize(lens: {
 }
 
 /**
- * The lens of an element. `massScale` multiplies the mass its size gives: at
- * 1, light from straight behind its centre shows as a ring that clears each
- * side of the element by a gap, and more than that beside the long sides,
- * as a real lens rounds its ring.
+ * The lens of an element. `massScale` multiplies the mass that the
+ * element's size gives. At 1, light from straight behind its centre shows as
+ * a ring that clears each side of the element by a gap, and by more than
+ * that beside the long sides, so that the ring is rounder, as with a real
+ * lens.
  *
  * @internal
  */
@@ -142,8 +145,9 @@ export function lensFromBox(
     (FALLOFF_RINGS * Math.max(sideRing, endRing)) ** 2 * Math.max(scale, 0.01);
   const cornerRadius = Math.min(inner, meanRadius);
   const held = massHalfSize({ halfWidth, halfHeight, cornerRadius });
-  // The density that bends light at a ring point by its distance from the
-  // centre, so that light from the centre shows there, with the fade made up.
+  // The density at which light from the centre shows at this ring point: the
+  // bend there equals the point's distance from the centre, after allowing
+  // for the fade.
   const densityFor = (x: number, y: number) => {
     const ring = Math.hypot(x, y);
     const bend = boxBend(held.halfWidth, held.halfHeight, x, y);
@@ -165,8 +169,8 @@ export function lensFromBox(
 }
 
 /**
- * How far light that passes a lens at a page point bends, away from the lens
- * as seen. The shader does the same per pixel.
+ * The bend of light that passes a lens at a page point, seen as moving away
+ * from the lens. The shader does the same for each pixel.
  *
  * @internal
  */
@@ -189,8 +193,8 @@ function lensBend(lens: Lens, x: number, y: number) {
 }
 
 /**
- * Where the light seen at a page point comes from, behind every lens: the
- * point minus the bend of each.
+ * The point behind every lens whose light shows at a page point: the point
+ * minus the bend of each lens.
  *
  * @internal
  */
@@ -206,9 +210,8 @@ function sourceOf(lenses: readonly Lens[], x: number, y: number) {
 }
 
 /**
- * Where the light seen at a page point comes from, as `sourceOf`, but with
- * no bend from a lens whose element covers the point. A lens does not bend
- * light at its own centre.
+ * Like `sourceOf`, but a lens whose element covers the point adds no bend.
+ * A lens does not bend light inside its own element.
  *
  * @internal
  */
@@ -228,9 +231,8 @@ export function sourceBehind(
 }
 
 /**
- * The angle at which a beam that starts at `origin`, a point behind every
- * lens, is seen to pass through the page point `to`, however the lenses bend
- * it on the way.
+ * The angle at which a beam must leave `origin`, a point behind every lens,
+ * to be seen at the page point `to` after the lenses bend it.
  *
  * @internal
  */
@@ -244,8 +246,8 @@ export function aimBehindLenses(
 }
 
 /**
- * The lens whose centre is nearest a page point, other than one centred on
- * it, or `null`.
+ * The lens whose centre is nearest a page point, ignoring a lens centred
+ * exactly on it, or `null` when there is none.
  *
  * @internal
  */

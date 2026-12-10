@@ -38,8 +38,9 @@ interface SheetLiftOptions {
 
 /**
  * Brings a Sheet's card in while `isShown`, and takes it out when `isShown`
- * turns false, from wherever it is, as `createSheetMotion` tells. It gives
- * the motion to a drag, or `null` before the sheet mounts.
+ * turns false, from wherever the card is, as `createSheetMotion` defines. It
+ * returns the motion so that a drag can use it, or `null` before the sheet
+ * mounts.
  *
  * @internal
  */

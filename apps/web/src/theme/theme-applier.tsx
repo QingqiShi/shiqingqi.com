@@ -7,7 +7,7 @@ import { useLayoutEffect } from "react";
 import { getDocumentClassName } from "./global-styles.ts";
 import { prePaintThemeColorAttribute, themeColors } from "./theme-hack.ts";
 
-/** Puts the stored Theme on the document and tints the mobile browser chrome to match. */
+/** Puts the stored Theme on the document and sets the `theme-color` meta tag, which tints the mobile browser's toolbar. */
 export function ThemeApplier() {
   const [theme] = useTheme();
   const resolvedTheme = useResolvedTheme();

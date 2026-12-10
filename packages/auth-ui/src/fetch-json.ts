@@ -1,9 +1,10 @@
 import { ApiError } from "./api-error.ts";
 
 /**
- * Sends a same-origin JSON request to a route of the app. On a refusal it throws
- * `ApiError` with the body's `error` code, or `request_failed` when the
- * body has none, the body itself, and the wait that a 429 asks for.
+ * Sends a same-origin JSON request to a route of the app. When the response is
+ * not ok, it throws an `ApiError`. The error has the body's `error` code (or
+ * `request_failed` when the body has none), the parsed body, and the wait
+ * that a 429 asks for.
  */
 export async function fetchJson(
   path: string,

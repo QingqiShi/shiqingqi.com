@@ -29,17 +29,18 @@ import { BUDDY_ORIGIN } from "#src/buddy-origin.mjs";
 import { SiteNavigationStack } from "./site-navigation-stack.tsx";
 
 /**
- * The site's 404: what happened, then somewhere to go. Rendered by both
- * `not-found.tsx` files, and it owns the Shell so the two cannot drift apart on
- * chrome or on the header clearance the chrome forces.
+ * The site's 404: what happened, then somewhere to go. Both `not-found.tsx`
+ * files render it. It owns the Shell, so the two cannot drift apart on chrome
+ * or on the header clearance that the chrome needs.
  *
- * Deliberately a Server Component. `not-found.tsx` is not one of the page/layout
- * entry points the i18n Codegen traces, so it gets no client Bundle — every
- * Translation here has to compile to the server lookup, and any client component
- * it renders has to take its copy as a prop (as the header chrome already does).
- * That also rules out the app's `Card`, which calls `t()` internally, hence
- * composing the destination links from `cardSurface` — the escape hatch
- * `@tuja/ui`'s `Card` documents for a card that is a link.
+ * It is a Server Component on purpose. `not-found.tsx` is not one of the
+ * page/layout entry points that the i18n Codegen traces, so it gets no client
+ * Bundle. Every Translation here must compile to the server lookup, and any
+ * client component it renders must take its copy as a prop (as the header
+ * chrome already does). That also rules out the app's `Card`, which calls
+ * `t()` internally. So the destination links are composed from `cardSurface`,
+ * the escape hatch that `@tuja/ui`'s `Card` documents for a card that is a
+ * link.
  *
  * The Locale comes from the server locale store, the same source the server
  * `t()` lookup reads, so the copy and the localized hrefs cannot disagree.
@@ -47,10 +48,10 @@ import { SiteNavigationStack } from "./site-navigation-stack.tsx";
 export function NotFoundScreen() {
   const locale = getLocale();
 
-  // Deliberately the same `t()` pairs the home page's Projects use, so the two
-  // surfaces read identically and the Keys dedupe in the Bundle. They are two
-  // copies of the strings, though — there is no Project registry to share, so
-  // editing one side means editing the other.
+  // These are the same `t()` pairs as the home page's Projects, so the two
+  // surfaces read identically and the Keys dedupe in the Bundle. The strings
+  // are still two copies, because there is no Project registry to share: edit
+  // both sides together.
   const destinations = [
     {
       href: getLocalePath("/movie-database", locale),
@@ -143,8 +144,9 @@ const styles = stylex.create({
   screen: {
     // Fills the viewport and centres the block in it, so a screen this short
     // doesn't sit in a column of dead space. The block start padding clears the
-    // Shell's floating header controls, which content otherwise flows past —
-    // same `space._10 + safe-area` expression their own strip uses.
+    // Shell's floating header controls, which content otherwise flows past. It
+    // builds on the `space._10 + safe-area` expression that their own strip
+    // uses.
     minBlockSize: "100dvh",
     paddingBlockStart: `calc(${space._10} + ${safeArea.blockStart} + ${space._5})`,
     paddingBlockEnd: space._9,

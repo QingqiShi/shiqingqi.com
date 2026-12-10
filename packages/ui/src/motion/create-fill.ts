@@ -7,24 +7,24 @@ import { px } from "./px.ts";
 import { springOf, springRoles, type Spring } from "./spring-roles.ts";
 
 /**
- * The media query of a pointer that can show a hover fill.
+ * The media query that matches a pointer that can hover, so that a hover fill can show.
  *
  * @internal
  */
 export const CAN_HOVER_QUERY = "(hover: hover) and (pointer: fine)";
 /**
- * The spring of a hover fill, as it glides and as it fades.
+ * The spring of a hover fill, both when it glides and when it fades.
  *
  * @internal
  */
 export const HOVER_SPRING = springOf(springRoles.surface);
 /**
- * A fill this faint or fainter has no place to glide from.
+ * A fill at or below this opacity has no position to glide from.
  *
  * @internal
  */
 export const FADED = 0.05;
-/** The scale a fill grows in from, where it has no row to come from. */
+/** The scale a fill grows in from when it has no previous row to move from. */
 const GROW_FROM = 0.92;
 /** The scale of a fill while a press holds it. */
 const PRESSED_SCALE = 0.97;
@@ -38,18 +38,18 @@ export interface Box {
 }
 
 /**
- * The box of `element` in the coordinates of a fill under `holder`: from the
- * padding box of `holder`, in the px of `holder`.
+ * The box of `element` in the coordinates of a fill inside `holder`: measured
+ * from the padding box of `holder`, in the px of `holder`.
  *
  * @internal
  */
 export function boxIn(holder: HTMLElement, element: Element): Box {
   const origin = holder.getBoundingClientRect();
   const { left, top, width, height } = element.getBoundingClientRect();
-  // An ancestor can have a scale, such as a motion or a thumbnail, and the fill
-  // is in that scale too. Remove the scale from the measure, or the scale
-  // applies two times to the fill. `offsetWidth` is a rounded value and has no
-  // scale, so compare it only with a rounded value.
+  // An ancestor can have a scale, such as from a motion or a thumbnail, and the
+  // fill is scaled by it too. Divide the scale out of the measurements, or it
+  // would apply to the fill twice. `offsetWidth` is rounded and ignores scale,
+  // so compare it with the rounded width.
   const scale =
     Math.round(origin.width) === holder.offsetWidth
       ? 1
@@ -63,8 +63,8 @@ export function boxIn(holder: HTMLElement, element: Element): Box {
 }
 
 /**
- * One element under a list of rows, which springs from row to row, such as
- * the hover fill of a `NavList` or of a Segment track.
+ * One element inside a list of rows that springs from row to row, such as the
+ * hover fill of a `NavList` or a Segment track.
  *
  * @internal
  */
@@ -79,9 +79,9 @@ export interface Fill {
 }
 
 /**
- * The fill fades through a filter, not through `opacity`. The style of a Segment
- * track fill sets `opacity` and hides the fill while the effect layer draws the
- * indicator. An inline `opacity` overrides that style.
+ * The fill fades with a `filter`, not with `opacity`. The style of a Segment
+ * track fill sets `opacity` to hide the fill while the effect layer draws the
+ * indicator, and an inline `opacity` would override it.
  *
  * @internal
  */
@@ -109,7 +109,8 @@ export function createFill(
 }
 
 /**
- * Puts a fill at `at` shown, at once. It is smaller while it is faint.
+ * Sets how visible the fill is, from 0 to 1, with no motion. A fainter fill is
+ * also smaller.
  *
  * @internal
  */
@@ -119,7 +120,7 @@ export function setShown(fill: Fill, at: number) {
 }
 
 /**
- * Shows a fill, or hides it, and grows it or shrinks it with the fade.
+ * Fades a fill in or out, and grows or shrinks it along with the fade.
  *
  * @internal
  */
@@ -138,14 +139,14 @@ export function placeAt(fill: Fill, box: Box) {
 }
 
 /**
- * How a fill trails, as a row below a panel trails the panel: on the spring
- * `link`, behind a leader that is where `lead` puts it.
+ * How a fill trails a leader, as a row below a panel trails the panel: through
+ * the spring `link`, behind a leader that `lead` positions.
  *
  * @internal
  */
 export interface FillTrail {
   readonly link: Spring;
-  /** Where the leader is, as a share of the way that is left to the fill, and how fast it comes closer, in 1/s. */
+  /** The leader's position as a share of the remaining distance to the fill, and how fast it closes that distance, in 1/s. */
   readonly lead: { readonly share: number; readonly rate: number };
 }
 
@@ -198,8 +199,8 @@ export function follow(fill: Fill, box: Box) {
 }
 
 /**
- * Shows a hover fill at `to`. A fill that shows glides there. With `growsIn`,
- * or from faint, it grows in there.
+ * Shows a hover fill at `to`. A fill that is already visible glides there.
+ * With `growsIn`, or when the fill is faint, it grows in at `to` instead.
  *
  * @internal
  */

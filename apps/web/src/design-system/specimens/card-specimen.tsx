@@ -7,9 +7,9 @@ import { space } from "@tuja/ui/tokens.stylex";
 
 /**
  * One card. This tile is the only one whose subject is itself a bordered
- * surface, so a nested border is unavoidable here — which is exactly why it gets
- * one and not two. A second card would stack three surfaces inside each other
- * and make this the busiest tile in the grid to name the simplest component.
+ * surface, so it has a nested border. It gets one card and not two: a second
+ * would stack three surfaces inside each other and make this the busiest tile
+ * in the grid, for the simplest component.
  *
  * The `css` override tightens the padding to specimen scale, using the same
  * escape hatch the component documents.

@@ -69,8 +69,10 @@ export const NavViewContext = createContext<NavViewValue>({
 });
 
 /**
- * Whether a row to `href` shows as current: `current`, until the view around it
- * says otherwise. A row with no `href` takes no action of the view.
+ * Whether a row to `href` shows as current. It follows `current` until the
+ * view around the list waits for a destination: then only the link to that
+ * destination shows as current. In a page view no link does. A row with no
+ * `href` always follows `current`.
  *
  * @internal
  */
@@ -89,8 +91,8 @@ export const navListStyles = stylex.create({
     paddingInline: navListTokens.rowInset,
   },
   /**
-   * The look of a row that takes an action: a `NavLink`, or the button of a
-   * group in a group. Compose it after `a11y.touchRow`, because it sets the
+   * The look of a row that takes an action: a `NavLink`, or the toggle button
+   * of a `NavGroup`. Compose it after `a11y.touchRow`, because it sets the
    * height for each pointer.
    */
   rowControl: {
@@ -142,8 +144,8 @@ export const navListStyles = stylex.create({
 });
 
 /**
- * The icon at the start of a row, which sheds the dust of a change of page and
- * pulls it in.
+ * The icon at the start of a row. When the current page changes, dust leaves
+ * the icon of the old row and is pulled into the icon of the new row.
  *
  * @internal
  */

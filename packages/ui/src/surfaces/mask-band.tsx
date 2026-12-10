@@ -60,10 +60,10 @@ const styles = stylex.create({
   hidden: {
     visibility: "hidden",
   },
-  // Show/hide melts the radius, not opacity: opacity below 1 makes an
+  // Show/hide animates the radius, not opacity: opacity below 1 makes an
   // ancestor a backdrop root, blocking the filters beneath it. Visibility
-  // transitions instead of flipping, so layers stay visible until the melt
-  // ends.
+  // transitions instead of flipping, so layers stay visible until the radius
+  // reaches 0.
   layer: {
     position: "absolute",
     inset: 0,

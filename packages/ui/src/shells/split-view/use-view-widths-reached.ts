@@ -6,22 +6,22 @@ import {
 } from "../split-view-motion/is-view-stacked.ts";
 
 /**
- * The narrowest view, in rem, where the detail shows beside the content:
- * 4.75rem that a sidebar can keep, 20rem of content, the detail and 2rem of
- * room. It is the same width as `splitViewQueries.detailBeside`.
+ * The narrowest view width, in rem, at which the detail shows beside the
+ * content: 4.75rem that a sidebar can keep, 20rem of content, the detail and
+ * 2rem of room. It is the same width as `splitViewQueries.detailBeside`.
  */
 const DETAIL_BESIDE_MIN_REM = 50.75;
 
 /**
- * The narrowest `TabView`, in rem, where the detail of a view in it shows
- * beside the content: `DETAIL_BESIDE_MIN_REM` and the rail of icons, which the
- * `TabView` shows while the detail does. The view is wider while the detail is
- * in a sheet, as the sidebar then takes no width beside it, so its own width
- * cannot decide this.
+ * The narrowest `TabView` width, in rem, at which the detail of a view in it
+ * shows beside the content: `DETAIL_BESIDE_MIN_REM` plus the rail of icons,
+ * which the `TabView` shows while the detail is beside the content. The view
+ * is wider while the detail is in a sheet, because the sidebar then takes no
+ * width beside it, so the view's own width cannot decide this.
  */
 const DETAIL_BESIDE_MIN_TAB_VIEW_REM = DETAIL_BESIDE_MIN_REM + 4;
 
-/** The widths of a view, in rem and in order, where its columns change. */
+/** The widths of a view, in rem and in ascending order, at which its columns change. */
 const VIEW_WIDTHS_REM = [
   STACKED_BELOW_REM,
   STACK_PAGE_BELOW_REM,

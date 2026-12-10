@@ -10,8 +10,9 @@ const {
 const PARTICLE_WORDS = LiquidParticle.stride / WORD;
 
 /**
- * Writes the particles into `floats`, as their `LiquidSlot`: them, the walls
- * and their extent, with zeros in the rest of the slot.
+ * Writes the particles into `floats` in the layout of a `LiquidSlot`: the
+ * particles, the walls and the extent of the particles along `x`, with zeros
+ * in the rest of the slot.
  *
  * @internal
  */
@@ -40,9 +41,9 @@ export function writeLiquidSlot(
 }
 
 /**
- * Reads the first `count` particles and the walls of the `LiquidSlot` at
- * `byteOffset` into `floats`, into arrays of their own. The particles come
- * back each frame the liquid moves, so this reads the words in place.
+ * Copies the walls and the first `count` particles of the `LiquidSlot` at
+ * `byteOffset` in `floats` into arrays of their own. The particles come back
+ * each frame that the liquid moves, so it reads straight from `floats`.
  *
  * @internal
  */

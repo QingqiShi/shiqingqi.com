@@ -29,7 +29,7 @@ export const stripCorner = (vertex: number) => {
 
 /**
  * The clip-space position of the corner at `vertex` of a quad over the
- * element's border box and `margin` CSS px round it, as a triangle strip.
+ * element's border box and `margin` CSS px around it, as a triangle strip.
  *
  * @internal
  */

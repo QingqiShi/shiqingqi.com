@@ -95,7 +95,7 @@ export function ToastSections() {
       <SpecimenSection label={t({ en: "Placement", zh: "位置" })} leadsWithText>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "Toasts sit centred at the bottom of the screen, a gap above the safe area. Where an app has chrome along the bottom, such as a tab bar, set toastTokens.clearance to the chrome's height, safe area included. The provider adds the gap above it.",
+            en: "Toasts sit centred at the bottom of the screen, a gap above the safe area. Where an app has controls along the bottom, such as a tab bar, set toastTokens.clearance to their height, safe area included. The provider adds the gap above it.",
             zh: "提示居中显示在屏幕底部，与安全区域隔开一段间距。如果应用底部有界面元素（例如标签栏），把 toastTokens.clearance 设为它的高度（含安全区域）。提供者会在其上方加上间距。",
           })}
         </Text>

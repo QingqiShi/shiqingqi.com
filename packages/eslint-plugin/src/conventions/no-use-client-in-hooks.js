@@ -1,10 +1,10 @@
 /**
  * ESLint rule: no-use-client-in-hooks
  *
- * The `"use client"` directive marks a seam between server code and client
- * code. A hook can run only inside a client component. So a module that
- * exports only hooks is never a seam, and the directive there does
- * nothing.
+ * The `"use client"` directive marks the boundary where server code hands
+ * over to client code. A hook can run only inside a client component. So a
+ * module that exports only hooks is never such a boundary, and the
+ * directive there does nothing.
  *
  * The rule finds the directive in the directive prologue: the leading
  * string-literal statements at the top of the file. It then asks whether
@@ -40,7 +40,7 @@ const noUseClientInHooks = {
     fixable: "code",
     messages: {
       notASeam:
-        '"use client" does nothing here: this module exports only hooks ({{exports}}), and a hook can only run inside a client component, so the module is never a server/client seam. Remove the directive.',
+        '"use client" does nothing here: this module exports only hooks ({{exports}}), and a hook can only run inside a client component, so the module is never a server/client boundary. Remove the directive.',
     },
     schema: [],
   },

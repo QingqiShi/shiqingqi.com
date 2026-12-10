@@ -8,11 +8,11 @@ import {
   type Rect,
 } from "./play-layout.ts";
 
-/** How many levels under its root a box can be and still move on its own. */
+/** How many levels below its root a box can sit and still move on its own. */
 const MAX_DEPTH = 24;
-/** How many boxes one capture reads at most. */
+/** The most boxes that one capture reads. */
 const MAX_BOXES = 2000;
-/** A change of width or height smaller than this, in px, keeps the size. */
+/** A change in width or height below this, in px, counts as the same size. */
 const SAME_SIZE = 0.5;
 
 const STILL: Offset = { dx: 0, dy: 0 };
@@ -28,15 +28,15 @@ function isSameSize(first: Rect, second: Rect) {
   );
 }
 
-/** The children of `element` that a move can go into: not the parts of an SVG drawing. */
+/** The children of `element` that a move can descend into. The parts of an SVG drawing are excluded. */
 function childrenOf(element: Element) {
   return element instanceof SVGElement ? [] : element.children;
 }
 
 /**
- * Calls `visit` for each element in `root`, not `root` itself, from the
- * outside in. The walk goes into an element only where `visit` returns
- * `true`.
+ * Calls `visit` for each element inside `root`, outermost first, but not for
+ * `root` itself. The walk descends into an element only when `visit` returns
+ * `true` for it.
  */
 function walk(root: Element, visit: (element: Element) => boolean) {
   const go = (element: Element, depth: number) => {
@@ -47,8 +47,8 @@ function walk(root: Element, visit: (element: Element) => boolean) {
 }
 
 /**
- * Whether a move can move `element`: it does not move an inline box, nor a
- * box that another style gives a `translate`.
+ * Whether a move can move `element`. A move does not move an inline box or a
+ * box whose `translate` another style sets.
  */
 function canMove(element: Element): element is HTMLElement | SVGSVGElement {
   if (!(element instanceof HTMLElement || element instanceof SVGSVGElement)) {
@@ -60,14 +60,14 @@ function canMove(element: Element): element is HTMLElement | SVGSVGElement {
 }
 
 /**
- * The boxes in `root`, not `root` itself, that show in `bounds`, as the
- * screen shows them now, also mid motion, relative to `origin`. A box that
- * does not show in `bounds` is not read, and nor are the boxes in it, so a
- * long list costs only the rows that show. A box with no size, such as one
- * with `display: contents`, is not kept, but the boxes in it are. A box in
- * `moving`, such as one that a move of `playLayout` still moves, is read
- * also where it does not show, and so are the boxes that hold it, so that
- * the next move turns it from where it is.
+ * The boxes inside `root`, not `root` itself, that overlap `bounds`, measured
+ * as the screen shows them now, including mid motion, relative to `origin`. A
+ * box that does not overlap `bounds` is not read, and neither are the boxes
+ * inside it, so a long list costs only the rows that are visible. A box with
+ * no size, such as one with `display: contents`, is not kept, but the boxes
+ * inside it are. A box in `moving`, such as one that a `playLayout` move is
+ * still moving, is read even when it is outside `bounds`, and so are the boxes
+ * that contain it, so that the next move turns it from where it is.
  *
  * @internal
  */
@@ -102,19 +102,20 @@ export function captureBoxes(
 }
 
 /**
- * The boxes in `root` that move as one from their boxes in `before` to
- * their boxes in the layout now, each with its box in `before`. A box that
- * keeps its size moves as one, with all that it holds. A box that changes
- * its size does not move: the boxes in it are picked by the same rule. Thus
- * in a list that gets narrower, an amount at the inline end moves and the
- * text at the start stays, and text that wraps again changes at once. A box
- * that is not in `before`, such as one that did not show, does not move.
+ * The boxes inside `root` that move as one unit from their boxes in `before`
+ * to their boxes in the current layout, each paired with its box in `before`.
+ * A box that keeps its size moves as one with everything it contains. A box
+ * that changes size does not move; the boxes inside it are picked by the same
+ * rule. So in a list that gets narrower, an amount at the inline end moves
+ * while the text at the start stays, and text that rewraps changes at once. A
+ * box that is not in `before`, such as one that was not visible, does not
+ * move.
  *
- * Nothing moves that is in `avoid` or holds an element of it, such as a
- * Shared element that flies, but the other boxes in a box that holds one
- * can move. Where `root` shows `offset` from its place as the move starts,
- * a box moves only where it shows at another place in `root`. Read it with
- * the motion at its layout pose.
+ * Nothing moves that is in `avoid` or contains an element of it, such as a
+ * Shared element that flies, but the other boxes inside a box that contains
+ * one can move. When `root` is shown `offset` away from its place as the move
+ * starts, a box moves only if it is at a different place inside `root`. Read
+ * it with the motion at its layout pose.
  *
  * @internal
  */

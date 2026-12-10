@@ -98,19 +98,23 @@ function viewportTargetOf(frame: EffectFrame) {
  * their fill colour that float off their edge, and elements with the
  * dust attractor role pull them in. The particles live once, on the GPU, in
  * page coordinates, so they cross band edges and draw on whichever scroll
- * `<canvas>` element they are over. The particles of an element on the
- * viewport, or of one whose dust is on the viewport, live in viewport
- * coordinates instead, so they keep their place on the screen while the page
- * scrolls, and draw on the viewport's `<canvas>` element, which the effect
- * holds while they can live, also after the element has gone. A click on an
- * element sheds its burst in one go, fast and short lived, and the attractors pull
- * those particles at once. Each particle keeps the scope of the
- * element that shed it: only the attractors and obstacles of that scope act on it,
- * it draws only inside its Effect container, and it dies once it leaves the
- * container's box. While no element that sheds dust is near
- * the viewport and the last particle has died, it asks for no frame and
- * draws nothing. Under reduced motion nothing moves: still motes sit around
- * each element that sheds dust.
+ * `<canvas>` element they are over.
+ *
+ * The particles of an element on the viewport, or of one whose dust is on the
+ * viewport, live in viewport coordinates instead, so they keep their place on
+ * the screen while the page scrolls. They draw on the viewport's `<canvas>`
+ * element, which the effect holds while they can live, also after the element
+ * has gone.
+ *
+ * A click on an element sheds its burst in one go: the particles are fast and
+ * short lived, and the attractors pull them in at once. Each particle keeps
+ * the scope of the element that shed it. Only the attractors and obstacles of
+ * that scope act on it, it draws only inside its Effect container, and it
+ * dies once it leaves the container's box.
+ *
+ * While no element that sheds dust is near the viewport and the last particle
+ * has died, the effect asks for no frame and draws nothing. Under reduced
+ * motion nothing moves: still motes sit around each element that sheds dust.
  *
  * @internal
  */
@@ -126,7 +130,7 @@ export const dustEffect: Effect = {
      */
     const lastShed = new Map<number, number>();
     const bursts = createDustBursts();
-    /** Whether the motes of this frame draw over a light backdrop, a dark one. */
+    /** The backdrops the motes of this frame draw over: light, dark or both. */
     const moteDarkness = new Set<boolean>();
     const triangles: GPUPrimitiveState = { topology: "triangle-list" };
     const shaders = {

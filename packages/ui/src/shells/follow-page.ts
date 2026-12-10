@@ -11,8 +11,8 @@ export interface SplitViewPage<Column> {
   readonly deep: boolean;
   readonly motion: number;
   /**
-   * What the page showed when it left, where that was not its content: the
-   * skeleton of a wait, nothing yet, or the DOM that another view left.
+   * What the page showed as it left, when that was not its own content: the
+   * skeleton of a wait, nothing yet, or a copy of the DOM that another view left.
    */
   readonly leftAs?: "skeleton" | "blank" | "copy";
 }
@@ -31,11 +31,11 @@ export interface SplitViewPages<Column> {
 }
 
 /**
- * The pages after the column shows `next`, and how the column got there:
+ * The pages once the column shows `next`, and the change that got it there:
  * one page deeper (`"push"`), back one page (`"pop"`), or to another page
  * at the same depth (`"swap"`). A push keeps the page it leaves under the
- * new one. A pop shows the page under again, where it is the one that
- * `next` names. The page that goes leaves with `motion`.
+ * new one. A pop shows the page under again, when `next` is that page. The
+ * page that leaves gets `motion`.
  *
  * @internal
  */
@@ -76,10 +76,10 @@ export function followPage<Column>(
 }
 
 /**
- * The pages after the column shows `next`, where the router owns the content:
- * the column keeps no page under the new one, as that page would show the new
- * content. The page that goes leaves with `motion`, and `leftAs` tells what it
- * showed where that was not its content.
+ * The pages once the column shows `next`, when the router owns the content.
+ * The column keeps no page under the new one, because that page would show
+ * the new content too. The page that leaves gets `motion`, and `leftAs` says
+ * what it showed when that was not its content.
  *
  * @internal
  */
@@ -96,8 +96,8 @@ export function replacePage<Column>(
 }
 
 /**
- * The pages once every motion up to `motion` has ended: a page that left in
- * one of them goes.
+ * The pages once every motion up to `motion` has ended. A page that left in
+ * one of those motions is dropped.
  *
  * @internal
  */

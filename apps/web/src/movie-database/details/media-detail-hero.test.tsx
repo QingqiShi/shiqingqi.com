@@ -2,12 +2,11 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "#src/testing/test-utils.tsx";
 import { MediaDetailHero } from "./media-detail-hero";
 
-// TMDB returns voteAverage=0 + voteCount=0 for titles that have never been
-// rated. The old code rendered a "0" badge with aria-label
-// "User rating: 0 out of 10, based on 0 votes" — a falsehood that
-// misrepresented "not yet rated" as "rated zero". These tests pin the
-// MediaPoster-style guard: show the badge when there's at least one vote,
-// drop it entirely otherwise.
+// TMDB returns voteAverage 0 and voteCount 0 for a title that nobody has
+// rated. The old code showed a "0" badge labelled "User rating: 0 out of 10,
+// based on 0 votes", which claimed a rating of zero. These tests check the
+// guard that MediaPoster also has: the badge shows when there is at least one
+// vote and is dropped otherwise.
 describe("MediaDetailHero rating badge", () => {
   it("does not render the rating badge when the title has no votes yet", () => {
     render(

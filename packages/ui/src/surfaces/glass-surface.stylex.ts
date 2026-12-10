@@ -18,8 +18,8 @@ export const glassTokens = stylex.defineVars({
  * what it sits on, like a lens, so it is the one exception to "nothing casts
  * a shadow".
  *
- * `glassTokens` is the per-surface dial, set the way `cornerTokens.height`
- * is: override the var in a local `stylex.create` block.
+ * A surface sets `glassTokens` for itself, as it does `cornerTokens.height`:
+ * override the var in a local `stylex.create` block.
  *
  * The consumer positions the element — the rim below is an absolute
  * pseudo-element — and pairs it with a `corner.*` preset or its own radius;

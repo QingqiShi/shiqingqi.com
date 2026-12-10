@@ -28,8 +28,8 @@ export const SplitViewContext = createContext<SplitViewState | null>(null);
  * row of a list. It renders the view's `linkComponent` and follows the
  * history rule of the view. J and K move focus between the column links of
  * one column. Pass it as the link component of a row, such as `ListRow`'s.
- * With `linkStatus`, it tells the view while the navigation to it is pending,
- * from any column, and the view answers at once. Use it for each link that
+ * With `linkStatus`, it tells the view while its navigation is pending,
+ * whichever column it is in, and the view responds at once. Use it for each link that
  * changes what the view shows. A plain link leaves the view as it is until the
  * router has the new page.
  *

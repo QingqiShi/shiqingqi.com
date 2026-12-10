@@ -1,12 +1,11 @@
 /**
  * The counterpart to `get-design-system-route-labels.ts`: that module names
- * each route, this one describes it in a sentence. The overview grid renders
- * every description as a tile blurb, and some foundation sections read a few
- * of them again for their own link cards, so a route reads the same way
- * wherever it is described.
+ * each route, this one describes it in a sentence. The overview grid shows
+ * each description as a tile blurb, and some foundation sections show a few
+ * of them again in their link cards, so a route reads the same wherever it
+ * is described.
  *
- * Server-only, and that is the whole design — see
- * `get-design-system-route-labels.ts` for why.
+ * Server-only, for the reason given in `get-design-system-route-labels.ts`.
  */
 
 import "server-only";
@@ -14,9 +13,10 @@ import { t } from "@tuja/i18n";
 import type { DesignSystemPath } from "#src/design-system/routes/types.ts";
 
 /**
- * One sentence about every registered route, in registry order. Total over
- * `DesignSystemPath`, so a route added to `../routes/design-system-routes.ts`
- * without a description here fails to compile.
+ * One sentence about every registered route, in registry order. It covers
+ * every `DesignSystemPath`, so a route added to
+ * `../routes/design-system-routes.ts` without a description here fails to
+ * compile.
  */
 export function getDesignSystemRouteDescriptions(): Record<
   DesignSystemPath,
@@ -84,7 +84,7 @@ export function getDesignSystemRouteDescriptions(): Record<
       zh: "标题基础组件，语义层级与视觉字号相互独立。",
     }),
     "/design-system/components/code-block": t({
-      en: "Source drawn as coloured runs, each part a box of its own, so a change slides, rises in, or fades where it stood.",
+      en: "Source code drawn as coloured runs. Each part sits in its own box, so a change slides, rises in or fades out in place.",
       zh: "以彩色片段绘制的源码，每个 part 各占一格，改动时会滑动、升起或原地淡出。",
     }),
     "/design-system/components/button": t({
@@ -112,7 +112,7 @@ export function getDesignSystemRouteDescriptions(): Record<
       zh: "六种意图色加默认样式的紧凑状态与标签指示器、状态圆点，以及容纳它们的事实行。",
     }),
     "/design-system/components/avatar": t({
-      en: "A portrait or monogram medallion with an optional corner badge.",
+      en: "A portrait or monogram, with an optional corner badge.",
       zh: "头像或字母缩写徽章，可附带角标。",
     }),
     "/design-system/components/table": t({
@@ -200,7 +200,7 @@ export function getDesignSystemRouteDescriptions(): Record<
       zh: "单选的宽裕形态，适合需要说明的选项。",
     }),
     "/design-system/components/slider": t({
-      en: "A panel in a groove that springs by steps and melts while you drag it.",
+      en: "A panel in a groove that springs between steps and turns liquid while you drag it.",
       zh: "凹槽里的面板随步长弹动，拖动时化为液体。",
     }),
     "/design-system/components/page-header": t({
@@ -260,7 +260,7 @@ export function getDesignSystemRouteDescriptions(): Record<
       zh: "滚动区域在仍可继续滚动的每条边上，将移出视野的内容渐进虚化。",
     }),
     "/design-system/components/sticky-controls": t({
-      en: "A row of page chrome parked under the header strip, blurring the page around its controls while it holds.",
+      en: "A row of page controls that stays under the header strip while you scroll, and blurs the page around itself while it stays.",
       zh: "停在页头下方的一行页面控件，停住期间在控件周围渐进虚化页面。",
     }),
     "/design-system/components/header-footer-layout": t({
@@ -272,15 +272,15 @@ export function getDesignSystemRouteDescriptions(): Record<
       zh: "应用骨架：宽屏上目标页在侧边栏里，窄屏上是图标侧轨，手机上是一枚悬浮标签栏。",
     }),
     "/design-system/components/navigation-split-view": t({
-      en: "A list in the sidebar, the content and the detail of what is picked, side by side; where they have no room, the list is the first page and the detail opens in a sheet.",
+      en: "A list in a sidebar, the content, and the detail of the picked item, side by side. When they do not fit, the list becomes the first page and the detail opens in a sheet.",
       zh: "侧边栏里的列表、内容与所选项的详情并排显示；放不下时，列表是第一页，详情在面板中打开。",
     }),
     "/design-system/components/navigation-stack": t({
-      en: "A screen of one page, with the way back at its top; the next screen slides in over it.",
+      en: "One screen at a time, with the way back at its top. The next screen slides in over it.",
       zh: "只有一页的画面，返回的路在顶部；下一个画面从它上方滑入。",
     }),
     "/design-system/components/side-column-layout": t({
-      en: "A column beside the page, such as an assistant. The page makes room for it, and where it does not fit, a sheet takes its place.",
+      en: "A column beside the page, such as an assistant. The page makes room for it, and when the column does not fit, a sheet takes its place.",
       zh: "页面旁的一栏，例如助手。页面为它让出空间；放不下时，由面板代替它。",
     }),
     "/design-system/primitives": t({

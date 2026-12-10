@@ -16,8 +16,8 @@ const STUCK_TOLERANCE = 0.5;
  * of an edge from its offset to the same edge of `scrollport`, the box it
  * sticks to, in viewport coordinates. A fixed box counts as a sticky box, so
  * that a box that is fixed at one breakpoint and sticky at another is one
- * sticky attachment. It is `Infinity` for a box that is neither, for a box with
- * no box, and for a box with no sticky offset.
+ * sticky attachment. It is `Infinity` for a box that is neither, for an
+ * element with an empty box, and for a box with no sticky offset.
  *
  * @internal
  */
@@ -100,8 +100,8 @@ function stuckRootMargins(
  * `IntersectionObserver` watches the box against the scroller less its
  * sticky offsets, and one watches the box's container against the scroller
  * less the offsets and the box's size, for the end of the container that
- * pushes the box out. A call only signals. `watchStuck` then reads whether
- * the box is stuck.
+ * pushes the box out. A call is only a signal: `watchStuck` then reads
+ * whether the box is stuck.
  *
  * @internal
  */
@@ -139,7 +139,7 @@ export function observeStuck(
     disconnect();
     armed = margins;
     // An observer reports the state at once when it starts to observe.
-    // Thus, skip that first report, and report a change only after it.
+    // So skip that first report, and report a change only after it.
     const watch = (
       target: Element,
       rootMargin: string,
@@ -199,13 +199,13 @@ export function observeStuck(
 const NEAR_OFFSET = 2;
 
 /**
- * Whether a sticky box is stuck to its scroller, and a call to `onChange`
- * each time that changes: the viewport for `scroller` `null`, or else the
- * scroller of a Scroll region. It is the one stuck state of the box: the
- * plane of the box and the `<canvas>` element of its effects both follow it.
- * It reads the box when `observeStuck` signals, after a resize, and on each
- * scroll of its scroller while the box is near its sticky offset, which
- * includes the time it is stuck. Without `IntersectionObserver` or
+ * Tracks whether a sticky box is stuck to its scroller, and calls
+ * `onChange` each time that changes: the viewport for `scroller` `null`, or
+ * else the scroller of a Scroll region. It is the one stuck state of the
+ * box: the plane of the box and the `<canvas>` element of its effects both
+ * follow it. It reads the box when `observeStuck` signals, after a resize,
+ * and on each scroll of its scroller while the box is near its sticky
+ * offset, including while the box is stuck. Without `IntersectionObserver` or
  * `ResizeObserver`, it reads the box on each scroll.
  *
  * @internal

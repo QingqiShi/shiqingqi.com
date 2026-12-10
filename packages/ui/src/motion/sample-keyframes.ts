@@ -1,8 +1,8 @@
 import type { Styles } from "./px.ts";
 
-/** Samples a second. */
+/** Samples per second. */
 const RATE = 120;
-/** How far a mixed number may be from its sample, by unit. */
+/** How far an interpolated number may differ from its sample, by unit. */
 const TOLERANCE: Readonly<Record<string, number>> = {
   px: 0.25,
   "%": 0.02,
@@ -10,7 +10,7 @@ const TOLERANCE: Readonly<Record<string, number>> = {
   "": 0.002,
 };
 const OTHER_TOLERANCE = 0.01;
-/** The size of a length, in px, that a factor of an unknown length is taken to scale. */
+/** The length, in px, that a factor of a custom property of unknown length is assumed to scale. */
 const UNKNOWN_LENGTH = 16;
 /**
  * A number in a CSS value, with its unit, or with the custom property that
@@ -21,7 +21,7 @@ const NUMBER =
   /(?<![\w#.])-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?([a-z%]*)(?=\s*\*\s*var\((--[\w-]+)\)|)/gi;
 
 /**
- * Gives the length, in px, of the custom property `name`, or null where it
+ * Returns the length, in px, of the custom property `name`, or null when it
  * is not a length.
  *
  * @internal
@@ -63,7 +63,7 @@ function toleranceOf(
   return TOLERANCE[unit] ?? OTHER_TOLERANCE;
 }
 
-/** Whether a straight line from `from` to `to` gives `sample` at a share `t` of the way. */
+/** Whether a straight line from `from` to `to` gives `sample` at the fraction `t` of the way. */
 function reproduces(from: Parsed, to: Parsed, sample: Parsed, t: number) {
   if (from.shape !== sample.shape || to.shape !== sample.shape) return false;
   return sample.numbers.every((number, index) => {
@@ -107,12 +107,12 @@ function spans(samples: readonly Sample[], from: number, to: number) {
 
 /**
  * Keyframes for the styles that `styleAt` gives over `length` seconds. It
- * samples at 120Hz, and keeps a sample only where a straight line between
- * the samples it keeps does not give it within a tolerance, such as 0.25px.
- * A value that cannot mix, such as `visibility`, keeps the samples on each
- * side of its change. A factor of a custom property, as in
- * `calc(0.5 * var(--space))`, takes the tolerance of a px over the length
- * that `lengthOf` gives the property.
+ * samples at 120 Hz and keeps a sample only when a straight line between the
+ * samples it keeps would miss it by more than a tolerance, such as 0.25px. A
+ * value that cannot be interpolated, such as `visibility`, keeps the samples
+ * on each side of its change. A factor of a custom property, as in
+ * `calc(0.5 * var(--space))`, has the px tolerance divided by the length that
+ * `lengthOf` gives the property.
  *
  * @internal
  */

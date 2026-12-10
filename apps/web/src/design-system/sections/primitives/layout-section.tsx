@@ -48,7 +48,7 @@ export function LayoutSection() {
       token: "viewportFill.absolute",
       meta: "position:absolute · 100vw × 100dvh",
       description: t({
-        en: "One viewport-sized layer inside the anchor — a scrim, a modal backdrop, a blur box.",
+        en: "One viewport-sized layer inside the anchor: a scrim, a modal backdrop, a blur box.",
         zh: "锚点内与视口等大的图层——遮罩、模态背景、虚化层。",
       }),
     },
@@ -88,7 +88,7 @@ export function LayoutSection() {
       token: "imageCover.base",
       meta: "object-fit:cover · 100%",
       description: t({
-        en: "Fill the frame and crop the overflow — poster art, avatars.",
+        en: "Fill the frame and crop the overflow, for poster art and avatars.",
         zh: "填满外框并裁掉溢出——海报、头像。",
       }),
     },
@@ -106,7 +106,7 @@ export function LayoutSection() {
     <SpecimenSection label={t({ en: "Layout", zh: "布局" })}>
       <SectionIntro>
         {t({
-          en: "Position fills, scroll containers, truncation, and image fit — the recurring layout primitives that would otherwise be copy-pasted property clusters.",
+          en: "Position fills, scroll containers, truncation, and image fit: layout primitives that replace property groups you would otherwise copy and paste.",
           zh: "定位填充、滚动容器、文本截断与图像适配——否则就得到处复制粘贴的重复布局原语。",
         })}
       </SectionIntro>
@@ -125,7 +125,7 @@ export function LayoutSection() {
         </Specimen>
         <Specimen
           caption={t({
-            en: "absoluteFill.all — overlay",
+            en: "absoluteFill.all: overlay",
             zh: "absoluteFill.all —— 覆盖层",
           })}
         >
@@ -192,7 +192,6 @@ export function LayoutSection() {
 }
 
 const styles = stylex.create({
-  // Layout specimens
   truncateBox: {
     inlineSize: "100%",
     maxInlineSize: "220px",

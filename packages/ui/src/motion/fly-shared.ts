@@ -8,20 +8,21 @@ import { px, UNCLIPPED, writeStyles, type Styles } from "./px.ts";
 import type { Spring } from "./spring-roles.ts";
 
 /**
- * Shared elements whose shapes differ more than this keep their content's shape.
+ * When the aspect ratios of a Shared element's two ends differ by more than
+ * this factor, each end keeps the shape of its content instead of stretching.
  *
  * @internal
  */
 export const CONTAIN_ASPECT = 1.6;
-/** How far a Shared element that dips fades out at the middle of its flight. */
+/** How far, from 0 to 1, a Shared element that dips fades out at the middle of its flight. */
 const DIP = 0.85;
-/** How close to its target the progress of a flight is at rest. */
+/** How close to its target the progress of a flight must be to count as at rest. */
 const REST = 2e-4;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /**
  * The text styles that a copy takes from the element it copies, so that it
- * looks the same out of its place.
+ * looks the same away from its original position.
  */
 const TEXT_STYLES = [
   "color",
@@ -37,8 +38,8 @@ const TEXT_STYLES = [
 ] as const;
 
 /**
- * An element that a Shared element shows in: an HTML element, or a part of
- * an SVG drawing, such as the line of a chart.
+ * The element that a Shared element is shown in: an HTML element, or a part
+ * of an SVG drawing, such as the line of a chart.
  *
  * @internal
  */
@@ -208,7 +209,7 @@ export function aspect({ width, height }: Rect) {
 }
 
 /**
- * The live edge of a screen that the copies of a flight go under.
+ * The moving edge of a screen that the copies of a flight go under.
  *
  * @internal
  */
@@ -218,12 +219,12 @@ export interface FlightUnder {
 }
 
 /**
- * A Shared element on its way from where it showed to where it shows now:
- * a copy of each end flies in a layer over the page, and the ends wait out
- * of sight. Ends of a like shape stretch with the box and cross-fade; ends
- * of unlike shapes keep the shape of their content, and the new one shows
- * late. A part of an SVG drawing stretches its drawing, and its lines keep
- * their width.
+ * A Shared element on its way from where it was shown to where it is shown
+ * now. A copy of each end flies in a layer over the page while the real ends
+ * stay out of sight. When the two ends have similar shapes, the copies stretch
+ * with the box and cross-fade. When the shapes differ, each copy keeps the
+ * shape of its content, and the new one appears late. A part of an SVG
+ * drawing stretches its drawing, and its lines keep their width.
  *
  * @internal
  */
@@ -233,19 +234,20 @@ export interface Flight<Form extends SharedForm = SharedForm> {
   readonly progress: MotionValue;
   /** Where the element shows now. */
   rect(): Rect;
-  /** Copies the new form again where it drew its content since. */
+  /** Copies the destination again when its content has been redrawn since. */
   refresh(): void;
   isMoving(): boolean;
-  /** Stops the flight and takes off every style and copy it made. */
+  /** Stops the flight and removes every style and copy it made. */
   drop(): void;
 }
 
 /**
- * Flies a Shared element from `origin` to `destination` with `spring`,
- * after `delay` seconds, from `start`. `"cross"` cross-fades its two forms.
- * `"dip"` fades it out most of the way at the middle of its flight and back
- * in as it lands, for a label that rides along with a part that changes
- * shape. With `under`, the copies go under the edge of a screen that moves.
+ * Flies a Shared element from `origin` to `destination` on `spring`,
+ * starting from `start` after `delay` seconds. `"cross"` cross-fades its two
+ * forms. `"dip"` fades the element almost fully out at the middle of its
+ * flight and back in as it lands, for a label that rides along with a part
+ * that changes shape. With `under`, the copies go under the edge of a moving
+ * screen.
  *
  * @internal
  */
@@ -284,8 +286,8 @@ export function flyShared<Form extends SharedForm>(
   const to = copyForMotion(destination, layer);
   origin.element.style.opacity = "0";
   destination.element.style.opacity = "0";
-  // An element that has just mounted can still draw its content, such as
-  // a chart that measures its width first. The copy follows it.
+  // An element that has just mounted may still be drawing its content, such as
+  // a chart that measures its width first. The copy follows those changes.
   let isStale = false;
   const watcher = new MutationObserver(() => {
     isStale = true;
@@ -316,8 +318,8 @@ export function flyShared<Form extends SharedForm>(
       const box = mixRect(origin.rect, destination.rect, p);
       const opacity = opacities(p)[end].toFixed(3);
       const edge = under === null ? null : under.edgeAt(underProgress);
-      // Cuts the copy off at the edge of the screen that it goes under. The
-      // copy starts at `left` in the layer, and a px of it is `scale` px there.
+      // Clips the copy at the edge of the screen that it goes under. The copy
+      // starts at `left` in the layer, and one px of it is `scale` px there.
       const clip = (left: number, scale: number) =>
         edge === null
           ? ""

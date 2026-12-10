@@ -15,11 +15,11 @@ import { TO_LIGHT, refractionOffset } from "./refraction-offset.ts";
 
 const MIN_ALPHA = 1 / 512;
 /**
- * The light that a slope gains or loses over the flat water, as a share.
- * A face of a crest glints along its steepest line, fully where it gains
- * `GLINT_FULL`, and the glint dims by `GLINT_SHINE` as the face turns from
- * the light. A face that turns away is in shade, fully where it loses
- * `SHADE_FULL`.
+ * The light that a slope gains or loses against flat water, as a share. The
+ * face of a crest glints along its steepest line: the glint is full where
+ * the face gains `GLINT_FULL`, and it dims with the exponent `GLINT_SHINE` as
+ * the face turns from the light. A face turned away is in shade, fully where
+ * it loses `SHADE_FULL`.
  */
 const GLINT_FULL = 0.06;
 const GLINT_SHINE = 1.5;
@@ -65,11 +65,11 @@ const slopeAt = (instance: number, stone: number, distance: number) => {
 /**
  * The water of one instance at a pixel. The height of the water is the sum
  * of the rings of its stones, and so are its slope and its curve. The slope
- * tilts the surface: it bends the element's content under it, when the pond
- * owns the content, and the slopes that face the light glint over it, and
- * the slopes that face away are in shade. The light is the liquid's, so the
- * water belongs with it. The tilt fades out over the shore, and nothing
- * shows outside the element.
+ * tilts the surface. When the pond owns the content, the tilt bends the
+ * element's content under it. The slopes that face the light glint over the
+ * content, and the slopes that face away are in shade. The light is the
+ * Liquid effect's, so the two look alike. The tilt fades out over the shore,
+ * and nothing shows outside the element.
  */
 const pondFragment = tgpu.fragmentFn({
   in: instancedQuadVarying,

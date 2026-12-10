@@ -21,7 +21,7 @@ export function MotionSections() {
         <MotionTransitionPresets />
         <DocNote>
           {t({
-            en: "Give easing.spring 4 times what a move needs: it is 95% there at about a quarter.",
+            en: "Set the duration of easing.spring to 4 times what the move needs: the spring has covered 95% of the distance after about a quarter of that time.",
             zh: "easing.spring 的时长请设为动作所需的四倍：它在约四分之一处就已走完 95%。",
           })}
         </DocNote>
@@ -52,7 +52,7 @@ export function MotionSections() {
         </DocNote>
         <DocNote>
           {t({
-            en: "For a new layout: captureLayout, change the layout, then playLayout.",
+            en: "When the layout changes, call captureLayout, change the layout, then call playLayout.",
             zh: "换布局时：先 captureLayout，再改变布局，然后调用 playLayout。",
           })}
         </DocNote>

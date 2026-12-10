@@ -54,8 +54,8 @@ export function LabControl({ control, props, onChange }: LabControlProps) {
   }
 
   if (kind === "enum") {
-    // The value of an option is a string. Thus a number member goes in the
-    // option as text, and changes back to the number when the visitor selects it.
+    // The value of an option is a string, so a number member goes in the
+    // option as text and turns back into the number when the visitor selects it.
     const memberByValue = new Map(
       (members ?? []).map((member) => [String(member), member]),
     );

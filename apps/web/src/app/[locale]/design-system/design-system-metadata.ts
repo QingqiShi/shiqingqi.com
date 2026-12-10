@@ -10,12 +10,12 @@ import type {
 } from "#src/design-system/routes/types.ts";
 
 /**
- * Metadata for a design-system sub-route: a self-canonical plus en/zh hreflang
- * derived from the route's locale-agnostic path. Without per-page `alternates`,
- * sub-pages shallow-inherit the layout's `/design-system` canonical and would
- * point crawlers at the overview instead of themselves. The title is the
- * route's registered name, and composes against the layout's
- * `%s | Design System | Qingqi Shi` template.
+ * Metadata for a design-system sub-route: a canonical URL pointing at itself,
+ * plus en/zh hreflang derived from the route's locale-agnostic path. Without
+ * per-page `alternates`, sub-pages inherit the layout's `/design-system`
+ * canonical (a shallow merge) and would point crawlers at the overview instead
+ * of themselves. The title is the route's registered name, inserted into the
+ * layout's `%s | Design System | Qingqi Shi` template.
  *
  * The documentation view also takes the route's registered description, with
  * matching Open Graph and Twitter cards, so the overview tile and the meta

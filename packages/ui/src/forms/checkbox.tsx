@@ -33,8 +33,8 @@ interface CheckboxProps extends Omit<
   "type" | "size" | "children" | "className" | "style"
 > {
   /**
-   * Visible text that labels the checkbox. Always rendered into the DOM so it
-   * names the control; pass `labelHidden` to keep it screen-reader-only.
+   * Visible text that labels the checkbox. It is always in the DOM and names
+   * the control. Pass `labelHidden` to keep it for screen readers only.
    *
    * @zh 命名复选框的可见文本；即使被隐藏，也是无障碍名称所必需的。
    */
@@ -54,8 +54,8 @@ interface CheckboxProps extends Omit<
    */
   description?: string;
   /**
-   * Error message shown beneath the label. Presence flips `aria-invalid` and
-   * appends the message to `aria-describedby`.
+   * Error message shown beneath the label. It sets `aria-invalid` and adds the
+   * message to `aria-describedby`.
    *
    * @zh 标签下方的错误消息；切换 `aria-invalid` 并加入 `aria-describedby`。
    */
@@ -102,7 +102,7 @@ interface CheckboxProps extends Omit<
    */
   readOnly?: boolean;
   /**
-   * StyleX styles merged over the root wrapper — the config-layer escape hatch.
+   * StyleX styles merged over the root wrapper, composed last.
    *
    * @zh 合并到根容器上的 StyleX 样式——逃生舱口。
    */

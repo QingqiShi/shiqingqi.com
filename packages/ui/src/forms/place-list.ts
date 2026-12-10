@@ -1,7 +1,8 @@
-/** The gap between the field and the list, and the least room it leaves at the edge of the screen, in px. */
+/** The gap between the field and the list, in px. */
 const GAP = 4;
+/** The room the list leaves at the edge of the screen, in px. */
 const EDGE = 8;
-/** Below this room, in px, the list opens above the field if there is more room there. */
+/** When the room below the field is less than this, in px, the list opens above it if there is more room there. */
 const LEAST_ROOM = 176;
 
 /**

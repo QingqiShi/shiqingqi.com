@@ -12,19 +12,19 @@ import {
 import { useBackOverride } from "#src/site-shell/back-override-provider.tsx";
 import { useAIChatContext } from "./ai-chat-provider.tsx";
 
-/** Marks the box of the chat input in the hero and in the open chat, which is one input that flies between the two. */
+/** Marks the chat input box in the hero and in the open chat. These are one input, which flies between the two places. */
 export const DATA_INLINE_CHAT_INPUT = "data-inline-chat-input";
 
 type InlineChatSide = "browse" | "chat";
 
 interface InlineChatState {
   isChatActive: boolean;
-  /** The side that still shows while it leaves, or `null` when the swap is at rest. */
+  /** The side that is still showing while it leaves, or `null` when no swap is running. */
   leaving: InlineChatSide | null;
   openChat: () => void;
   openChatWithConversation: () => void;
   closeChat: () => void;
-  /** Takes the side that leaves off the page. */
+  /** Removes the side that left from the page. */
   finishSwap: () => void;
 }
 

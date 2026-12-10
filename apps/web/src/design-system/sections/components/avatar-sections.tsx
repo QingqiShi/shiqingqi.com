@@ -67,7 +67,7 @@ export function AvatarSections() {
         </SpecimenGrid>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "Subtle is the resting state for anyone present. Reserve solid for the few people a view is actually about, so they stand out of a row of their peers.",
+            en: "Subtle is the default look. Use solid only for the few people a view is about, so they stand out from the others in a row.",
             zh: "柔和样式用于仅仅在场的人。将实心样式留给该视图真正关注的少数人，使他们从同伴中脱颖而出。",
           })}
         </Text>
@@ -101,7 +101,7 @@ export function AvatarSections() {
         </SpecimenGrid>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "A circle is a person. A square is an organisation, such as a bank: its logo is usually drawn as a square app icon, so a circle would crop it, and the square tells it apart from the people beside it.",
+            en: "A circle is a person. A square is an organisation, such as a bank. Its logo is usually a square app icon that a circle would crop, and the square tells it apart from the people beside it.",
             zh: "圆形代表人。方形代表机构，例如银行：机构标志通常按方形应用图标绘制，圆形会将其裁切；方形也让它与旁边的人区分开来。",
           })}
         </Text>
@@ -124,7 +124,7 @@ export function AvatarSections() {
         </SpecimenGrid>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "Without a portrait the monogram comes from the first and last words of the name. A single word — including an unspaced CJK name — yields one character rather than two unrelated ones; initials overrides the derivation entirely.",
+            en: "Without a portrait, the monogram is the first character of the first word and of the last word of the name. A name of one word, including a CJK name with no spaces, gives one character, not two unrelated ones. initials replaces the derived monogram.",
             zh: "没有头像时，字母缩写取自姓名的首词与末词。单个词——包括没有空格的中日韩姓名——只取一个字符，而非两个不相关的字符；initials 可完全覆盖该推导。",
           })}
         </Text>
@@ -162,7 +162,7 @@ export function AvatarSections() {
         </SpecimenGrid>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "The badge is drawn, so it says nothing on its own — badgeLabel carries its meaning and is required whenever a badge is set. Keeping it out of name is also what stops the label from corrupting the monogram.",
+            en: "The badge is only a drawing, so badgeLabel gives it a meaning, and it is required whenever a badge is set. Keep the label out of name, or it changes the monogram.",
             zh: "角标只是图形，本身不表达任何信息——badgeLabel 承载其含义，且在设置角标时必填。把它与 name 分开，也避免了标签污染字母缩写。",
           })}
         </Text>

@@ -1,9 +1,10 @@
 import type { d } from "typegpu";
 import type { EffectBuffer } from "./types.ts";
 
-// A storage entry of a runtime-sized array holds a function that gives
-// the array of a size. A schema is a function too, so that it can make
-// a value, but it does not give a schema.
+// A storage entry for a runtime-sized array holds a function that takes a
+// length and returns the array schema. Every schema is also a function, which
+// makes a value, but none of them returns a schema, so `Sized` leaves a plain
+// schema as it is.
 type Sized<Schema> = Schema extends ((
   count: number,
 ) => infer Array extends d.AnyWgslData)
@@ -25,8 +26,8 @@ type ResourceFor<Entry> = Entry extends {
         : never;
 
 /**
- * The resource of each entry of a TypeGPU bind group layout with `Entries`:
- * a buffer, a texture view or a sampler.
+ * The resource that each entry of a TypeGPU bind group layout with `Entries`
+ * takes: a buffer, a texture view or a sampler.
  *
  * @internal
  */
@@ -36,8 +37,8 @@ export type BindGroupInput<Entries> = {
 
 /**
  * A bind group layout of a `*-layout.ts` module, as
- * `codegen/generate-wgsl.ts` resolves it: the index of its group, the entry
- * of each resource, and the bind group entries of the resources.
+ * `codegen/generate-wgsl.ts` resolves it: its group `index`, its layout
+ * `entries`, and `bind`, which turns the resources into bind group entries.
  * `Entries` are the entries of the TypeGPU layout, which give the schema of
  * each resource.
  *
@@ -51,7 +52,8 @@ export interface EffectLayout<Entries> {
 }
 
 /**
- * What makes a bind group layout, of a layout with any entries.
+ * The parts of an `EffectLayout` that `bindGroupLayoutOf` needs to make a GPU
+ * bind group layout, whatever its entries.
  *
  * @internal
  */
@@ -61,7 +63,7 @@ export type AnyEffectLayout = Pick<
 >;
 
 /**
- * A bind group, and the index of the group that its layout declares.
+ * A bind group with the group index that its layout declares.
  *
  * @internal
  */
@@ -76,7 +78,8 @@ const deviceLayouts = new WeakMap<
 >();
 
 /**
- * The bind group layout of `layout` on `device`, made once per device.
+ * The bind group layout of `layout` on `device`, which it makes once per
+ * device.
  *
  * @internal
  */
@@ -118,8 +121,9 @@ export function createBindGroup<Entries>(
 }
 
 /**
- * The bind group of the resources that `resources` returns, made again when
- * one of them is replaced, such as a packed buffer that grew.
+ * Returns a getter for the bind group of the resources that `resources`
+ * returns. The getter makes the bind group again when any resource is a
+ * different object than before, such as a packed buffer that grew.
  *
  * @internal
  */

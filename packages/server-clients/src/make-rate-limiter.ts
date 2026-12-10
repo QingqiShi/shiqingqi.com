@@ -57,8 +57,8 @@ export function makeRateLimiter<Bucket extends string>({
 
     /**
      * Gives back one request that `limit` counted, for a request that failed
-     * on the server. Near the end of a window, the token can go to the next
-     * window instead.
+     * on the server. When the window has moved on since `limit` counted the
+     * request, the refund goes to the new window.
      */
     refund: async (bucket: Bucket, identifier: string): Promise<void> => {
       if (!isOn()) return;

@@ -36,9 +36,9 @@ type FlowBlockProps = Omit<HTMLAttributes<HTMLElement>, "className" | "style"> &
 
 /**
  * A box that moves as one when a `Disclosure` above it opens or closes. Only
- * the blocks move, so a box in the flow under a `Disclosure` is in one of these
- * or in a component that is one: `Card`, `List`, `Section`, `Divider`,
- * `Disclosure` and each sticky box.
+ * the blocks move, so every box in the flow under a `Disclosure` is one of
+ * these or sits inside a component that is one: `Card`, `List`, `Section`,
+ * `Divider`, `Disclosure` and each sticky box.
  */
 export function FlowBlock({
   as = "div",

@@ -18,7 +18,7 @@ import {
 import { useSettingRowControl } from "./setting-row-context.ts";
 import { useFieldAria } from "./use-field-aria.ts";
 
-/** A single choice for the {@link Select} `options` config layer. */
+/** One choice in the `options` prop of {@link Select}. */
 interface SelectOption {
   /** Submitted value; also the option's React key. */
   value: string;
@@ -53,15 +53,15 @@ interface SelectProps extends Omit<
    */
   description?: string;
   /**
-   * Error message shown beneath the control. Presence flips `aria-invalid` and
-   * appends the message to `aria-describedby`.
+   * Error message shown beneath the control. It sets `aria-invalid` and adds
+   * the message to `aria-describedby`.
    *
    * @zh 控件下方的错误消息；切换 `aria-invalid` 并加入 `aria-describedby`。
    */
   error?: string;
   /**
-   * Config-layer option list; omit it and pass `<option>` `children` instead
-   * for the escape hatch (option groups, custom attributes).
+   * The options, rendered in order as `<option>`s. Omit it and pass `<option>`
+   * `children` instead for option groups or custom attributes.
    *
    * @zh 配置层选项，按顺序渲染为 `<option>`。
    */
@@ -80,14 +80,13 @@ interface SelectProps extends Omit<
    */
   size?: "sm" | "md" | "lg";
   /**
-   * `<option>` or `<optgroup>` elements — the escape hatch when `options` is
-   * not enough.
+   * `<option>` or `<optgroup>` elements, for when `options` is not enough.
    *
    * @zh `<option>` / `<optgroup>` 元素——当 `options` 不够用时的逃生舱口。
    */
   children?: ReactNode;
   /**
-   * StyleX styles merged over the field root — the config-layer escape hatch.
+   * StyleX styles merged over the field root, composed last.
    *
    * @zh 合并到根容器上的 StyleX 样式——逃生舱口。
    */
@@ -95,11 +94,12 @@ interface SelectProps extends Omit<
 }
 
 /**
- * A labelled wrapper around a native `<select>`, chosen over a custom listbox
- * for its built-in keyboard handling, platform picker, and reliability.
+ * A labelled wrapper around a native `<select>`. It is a native control, not a
+ * custom listbox, for its keyboard handling and its picker on a phone.
  *
- * Shares the same field chrome as `TextField` / `Textarea`; only the native
- * chevron is swapped for a themed one in the trailing-affix slot.
+ * It has the same label, description, error and frame as `TextField` and
+ * `Textarea`. Only the native chevron is replaced, by a themed one in the
+ * trailing slot.
  */
 export function Select({
   label,

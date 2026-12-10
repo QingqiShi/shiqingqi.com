@@ -81,8 +81,8 @@ function segmentAt(segments: Press["segments"], x: number) {
 }
 
 /**
- * Where the plain indicator is inside the track at `index`, in CSS px from
- * the start and from the end of the track along it.
+ * Where the indicator sits in the track at `index`: its distance in CSS px
+ * from the start and from the end of the track, along the track.
  */
 function insetAt(press: Press, index: number): Span {
   const { segments, padding } = press;
@@ -102,11 +102,11 @@ function spanOf(rect: DOMRect, vertical: boolean): Span {
 }
 
 /**
- * Pointer-drag mechanics for a track of segments, the drag of the `Switch`
+ * Pointer drag for a track of segments. It works like the drag of a `Switch`,
  * with a stop at each segment. A press on a segment moves the indicator
- * there at once. A move of `DRAG_THRESHOLD` along the track then drags it:
- * its centre follows the pointer between the first and the last segment,
- * and its length follows the segments under it. `end` gives the pressed
+ * there at once. Once the pointer has moved `DRAG_THRESHOLD` along the track,
+ * the press is a drag: the indicator's centre follows the pointer between the
+ * first and the last segment, and its length follows the segments under it. `end` gives the pressed
  * segment, or after a drag the segment under the indicator's centre. Each
  * segment is a native control, so the track captures the pointer only once
  * the press is a drag: a capture at the press would take the press away

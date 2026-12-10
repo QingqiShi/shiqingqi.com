@@ -16,10 +16,13 @@ import { settingsEqual } from "./settings-equal.ts";
 import type { EffectSettings, MeasuredElement } from "./types.ts";
 
 /**
- * Where a registration puts its element: the scope it is in, the scope it
- * holds as an Effect container, or `null`, whether it is an occluder,
- * whether that occluder is modal, and the Effect attachment it declares, which is
- * the page when it declares none.
+ * Where a registration puts its element:
+ * - `scope` is the scope the element is in.
+ * - `holds` is the scope it holds as an Effect container, or `null`.
+ * - `occludes` tells whether it is an occluder, and `modal` whether that
+ *   occluder is modal.
+ * - `attachment` is the Effect attachment it declares, which is the page when
+ *   it declares none.
  *
  * @internal
  */
@@ -32,12 +35,12 @@ interface EffectPlacement {
 }
 
 /**
- * One registered element. An element registered more than once, by several
- * effect hooks for example, is one entry: its roles are every role the
- * registrations add, each effect's settings come from the latest
- * registration that has them, its scope and its attachment from the latest
- * registration, and the scope it holds from the latest registration that
- * holds one.
+ * One registered element. An element that registers more than once, through
+ * several effect hooks for example, is one entry:
+ * - its roles are all the roles that the registrations add;
+ * - each effect's settings come from the latest registration that has them;
+ * - its scope and its attachment come from the latest registration;
+ * - the scope it holds comes from the latest registration that holds one.
  *
  * @internal
  */
@@ -49,9 +52,9 @@ interface RegisteredElement extends EffectPlacement {
   readonly settings: EffectSettings;
   readonly attachment: EffectAttachmentRef;
   /**
-   * The attachment that the element is on: its own sticky attachment when it is a
-   * sticky box on `attachment`, the parent of a Scroll region when it is the
-   * scroller of that region, else `attachment`.
+   * The attachment that the element is on: its own sticky attachment when it
+   * is a sticky box on `attachment`, the parent of a Scroll region when it is
+   * the scroller of that region, else `attachment`.
    */
   readonly ownAttachment: EffectAttachmentRef;
   /** Every attachment that the elements on `ownAttachment` can draw on now. */

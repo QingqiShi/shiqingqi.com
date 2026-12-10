@@ -17,8 +17,9 @@ import type {
 } from "./types.ts";
 
 /**
- * How deep each screen of a stack is, so that a change of it pushes or pops:
- * a URL with no sidebar is 0, the sidebar as a page, and the content over it.
+ * How deep each screen of a stack is. A change of depth pushes or pops. A
+ * URL with no sidebar is 0, the sidebar as a page is 1, and the content over
+ * it is 2.
  *
  * @internal
  */
@@ -38,8 +39,8 @@ export function useStackOpening({
   linkStatus: ComponentType<TabLinkStatusProps> | null;
   replace: (href: string) => void;
 }) {
-  // A navigation that the view replaces the history entry with goes through
-  // `replace`, not through a link, so no link can tell that it is pending.
+  // A navigation that replaces the history entry goes through `replace`, not
+  // through a link, so no link can report that it is pending.
   const hasSidebar = sidebar != null;
   const [replacing, setReplacing] = useOptimistic<string | null>(null);
   const [, startReplacing] = useTransition();
@@ -62,9 +63,10 @@ export function useStackOpening({
       replace(href);
     });
   };
-  // Pending decides which page of the stack shows, so that the stack answers
-  // at once. A destination that opens deeper than a URL with no sidebar waits
-  // in place, as the page that shows there still has the content of that URL.
+  // The pending navigation decides which page of the stack shows, so the
+  // stack responds at once. A destination that opens deeper than a URL with no
+  // sidebar waits in place, because the page that shows there still has the
+  // content of that URL.
   const isAtStackRoot = hasSidebar && content.back == null;
   const depth = opensStackRoot
     ? STACK_ROOT_DEPTH

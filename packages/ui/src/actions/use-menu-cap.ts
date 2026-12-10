@@ -3,8 +3,8 @@ import { observeViewport } from "../surfaces/observe-viewport.ts";
 
 /**
  * The part of the viewport, in px, that an open menu may fill: clear of the
- * screen edges and the safe area. The edges come from the menu's own block
- * scroll margins, which resolve them to pixels.
+ * screen edges and the safe area. The menu's own block scroll margins give the
+ * edges, resolved to pixels.
  */
 function viewportRoom(menu: HTMLElement) {
   const computed = getComputedStyle(menu);
@@ -16,14 +16,14 @@ function viewportRoom(menu: HTMLElement) {
   };
 }
 
-/** The least share of the viewport a Sheet needs under its bar to open down. */
+/** The least share of the viewport that a Sheet needs below its bar to open down. */
 const SHEET_ROOM_BELOW = 1 / 3;
 
 /**
  * A Sheet spans its bar and grows into the room beside it, so it opens away
  * from the nearer viewport edge: down from a bar at the top, up from a bar at
- * the foot. The share above is generous on purpose — a bar in mid-page has
- * room either way, and it keeps opening down.
+ * the bottom. The share above is generous on purpose: a bar in the middle of
+ * the page has room either way, and it keeps opening down.
  *
  * @internal
  */
@@ -34,8 +34,8 @@ export function sheetOpensUpward(trigger: HTMLElement) {
 
 /**
  * Whether a corner menu grows up from its trigger. It keeps the corner it was
- * given while it fits on that side, and opens the other way when it does not
- * and there is more room there.
+ * given while it fits on that side. When it does not fit and there is more
+ * room on the other side, it opens the other way.
  *
  * @internal
  */
@@ -63,10 +63,10 @@ export function cornerOpensUpward({
 
 /**
  * Caps the popup to the room left on the side it opens into, so that a menu
- * taller than that room scrolls inside itself, remeasured while a sticky bar
- * slides. Writes to the node, not state, so scrolling does not re-render the
- * popup, and the cap survives close — otherwise the menu would snap to full
- * height mid-animation.
+ * taller than that room scrolls inside itself. It measures again while a
+ * sticky bar slides. It writes to the node, not to state, so scrolling does
+ * not re-render the popup. The cap survives closing, because otherwise the
+ * menu would snap to full height mid-animation.
  *
  * @internal
  */

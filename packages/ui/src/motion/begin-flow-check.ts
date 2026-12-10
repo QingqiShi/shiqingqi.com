@@ -25,7 +25,7 @@ function paintsSurface(style: CSSStyleDeclaration) {
   if (style.backgroundImage !== "none" || style.boxShadow !== "none") {
     return true;
   }
-  // A border on the top only does not change with the height.
+  // A border on the top edge alone stays in place when the height changes.
   return (["Right", "Bottom", "Left"] as const).some(
     (side) =>
       Number.parseFloat(style[`border${side}Width`]) > 0 &&
@@ -34,13 +34,13 @@ function paintsSurface(style: CSSStyleDeclaration) {
   );
 }
 
-// A clip of the whole box is how `a11y.srOnly` hides a text from the eye.
+// `a11y.srOnly` hides text from sight by clipping the whole box.
 const showsNothing = (style: CSSStyleDeclaration) =>
   style.display === "none" ||
   style.visibility === "hidden" ||
   style.clipPath === "inset(50%)";
 
-// Such a box paints all that it holds after each positioned box before it.
+// A box like this paints its content above every positioned box that comes before it.
 const paintsAsLayer = (style: CSSStyleDeclaration) =>
   style.position !== "static" ||
   style.zIndex !== "auto" ||
@@ -57,7 +57,7 @@ function rectOfText(text: Text) {
 
 interface Place {
   readonly x: number;
-  /** A scroll that a layout clamps must not count. */
+  /** The top edge in the scroller's content, which a scroll that the layout clamps does not change. */
   readonly y: number;
   readonly top: number;
   readonly bottom: number;
@@ -65,16 +65,16 @@ interface Place {
 }
 
 /**
- * The check of a press in development: it walks the whole document, so it does
- * not ship. It reports what the blocks do not cover, as each one shows a jump
- * or a wrong paint at the press:
+ * The development check for a press. It walks the whole document, so it does
+ * not ship. It warns about what the blocks do not cover, because each case
+ * shows a jump or a wrong paint at the press:
  *
- * - an element or a text in the flow that moves outside each registered block;
- * - a surface that changes its height, and no block with a skin paints it;
- * - a `position: fixed` box in a block that moves, as it then moves with it;
- * - a positioned box with no `z-index`, before a block that moves and under it,
- *   when the block is not over the box already;
- * - a block that moves and has its own CSS `translate`, as the motion replaces it;
+ * - an element or text in the flow that moves outside every registered block;
+ * - a surface that changes its height when no block with a skin paints it;
+ * - a `position: fixed` box inside a moving block, which moves with the block;
+ * - a positioned box with no `z-index` that comes before a moving block and
+ *   sits under it, when the block is not already above the box;
+ * - a moving block with its own CSS `translate`, which the motion replaces;
  * - a scroller around the panel that no Scroll region declares.
  *
  * @internal
@@ -202,7 +202,7 @@ export function beginFlowCheck(
       let delta: FlowOffset | null = null;
       let staysOnScreen = isOnScreen;
       if (from !== undefined && to !== undefined) {
-        // A stuck box stays on the screen when the scroll changes.
+        // A stuck box stays on the screen while the scroll changes.
         staysOnScreen ||=
           style.position === "sticky" &&
           Math.abs(to.top - from.top) < TOLERANCE;
@@ -217,7 +217,7 @@ export function beginFlowCheck(
           parentDelta !== null &&
           Math.abs(delta.dx - parentDelta.dx) < TOLERANCE &&
           Math.abs(delta.dy - parentDelta.dy) < TOLERANCE;
-        // What a scroll anchor keeps above the screen shows no jump.
+        // A box above the screen that scroll anchoring holds shows no jump.
         const isAboveScreen =
           staysOnScreen && Math.max(from.bottom, to.bottom) <= 0;
         if (isOff && !isSame && !isAboveScreen) {
@@ -235,7 +235,7 @@ export function beginFlowCheck(
         }
         if (
           Math.abs(to.height - from.height) >= TOLERANCE &&
-          // A lower edge past the screen shows no jump, such as that of the page.
+          // A lower edge below the screen shows no jump, as with the page's own.
           Math.min(from.bottom, to.bottom) < window.innerHeight - TOLERANCE &&
           !surfaces.has(element) &&
           paintsSurface(style)

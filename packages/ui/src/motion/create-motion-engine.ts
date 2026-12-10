@@ -12,15 +12,15 @@ export interface MotionEngine {
   /** Whether a value of the engine moves now. */
   readonly isMoving: boolean;
   /**
-   * Runs `read` with every binding of the engine at its layout pose: no
-   * transform it wrote is on its element, and its other styles show the
-   * pose of now. Then each binding that `read` did not take off plans again
-   * from its values, in the same task, so nothing shows the change.
+   * Runs `read` with every binding of the engine at its layout pose: none of
+   * the transforms it wrote are on its element, and its other styles show the
+   * current pose. Then each binding that `read` did not remove plans again
+   * from its values, in the same task, so the screen never shows the change.
    */
   measure<T>(read: () => T): T;
   /** Calls `listener` each time the last moving value of the engine comes to rest. */
   onRest(listener: () => void): () => void;
-  /** Stops every value and takes off every binding. The engine stays usable. */
+  /** Stops every value and removes every binding. The engine stays usable. */
   destroy(): void;
 }
 

@@ -161,7 +161,7 @@ interface ScrollMaskProps extends Omit<
   css?: StyleProp;
   /**
    * StyleX styles merged over the SCROLLER's own — padding, the layout of
-   * the children, scroll manners, scrollbar treatment, and the focus ring.
+   * the children, scroll behaviour, scrollbar treatment, and the focus ring.
    * The ref and the native attributes land on the scroller too. Corners go
    * on the root: a radius set here is taken over by the root's, so it does
    * not survive. With a chrome slot, scroll-axis padding belongs inside the

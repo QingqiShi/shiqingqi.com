@@ -68,15 +68,15 @@ interface SheetBaseProps {
   /**
    * Below `md`, the element the card lifts out of, such as the row that
    * opened it. The card grows out of it, and shrinks back into it to leave,
-   * where it still shows. The sheet calls it each time the card comes or
-   * goes. Without it, or where it gives `null`, the card slides.
+   * if it still shows. The sheet calls it each time the card comes or goes.
+   * Without it, or when it returns `null`, the card slides.
    *
    * @zh 在 `md` 以下，卡片从中升起的元素，例如打开它的那一行。卡片从它长出，离场时缩回到它之中（若它仍可见）。每次卡片出现或离开时都会调用它。不传或返回 `null` 时，卡片滑入滑出。
    */
   liftFrom?: () => HTMLElement | null;
   /**
-   * Called on each frame that the card or the dimmed page moves, with how
-   * far the card is in: 0 away and 1 at rest. Use it to move the page
+   * Called on each frame where the card or the dimmed page moves, with how
+   * far the card is in: 0 when it is away and 1 at rest. Use it to move the page
    * behind with the card.
    *
    * @zh 卡片或压暗的页面移动时每一帧调用，参数为卡片到位的程度：0 为离开，1 为静止到位。可用它让后方页面随卡片一起移动。
@@ -191,14 +191,15 @@ export function Sheet(props: SheetProps) {
     />
   );
   if (boundary === null) return null;
-  // In a boundary, the sheet keeps the attachment of the boundary, so it moves
-  // with the frame and not with the viewport.
+  // In a boundary, the sheet keeps the boundary's attachment, so it moves
+  // with the boundary and not with the viewport.
   if (boundary !== undefined) return createPortal(frame, boundary);
 
   return (
     // Safari on iOS paints no fixed box below the top of its bottom toolbar,
-    // so the box that dims the page and the card are in the document. Then nothing of the sheet
-    // is in the boxes that Safari samples for the colour of its chrome.
+    // so the box that dims the page and the card are placed in the document,
+    // not fixed. Nothing of the sheet is then in the boxes that Safari
+    // samples for the colour of its chrome.
     <Portal target={undefined}>{frame}</Portal>
   );
 }

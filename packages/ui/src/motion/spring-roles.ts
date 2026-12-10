@@ -22,18 +22,17 @@ interface SystemSpring {
 }
 
 /**
- * How heavy a thing that moves is, on the system spring. A heavier role
- * moves slower, with the same bounce, because the damping ratio stays the
- * system's.
+ * The mass of a moving element on the system spring. A heavier role moves
+ * slower with the same bounce, because the damping ratio stays the system's.
  */
 export interface SpringRole {
   readonly mass: number;
 }
 
 /**
- * A move of a fixed length, such as a fade, or a short fade in place of a
- * slide under reduced motion. `easing` maps the share of the time to the
- * share of the way, and is linear when it is left out.
+ * A move with a fixed duration, such as a fade, or a short fade that replaces
+ * a slide under reduced motion. `easing` maps the share of the time to the
+ * share of the way, and is linear when omitted.
  */
 export interface Tween {
   readonly duration: number;
@@ -47,14 +46,14 @@ const systemSpring: SystemSpring = {
 };
 
 /**
- * The masses of the things that move in the package, from the lightest. A
+ * The masses of the things that move in the package, lightest first. A
  * small part moves faster than a big one, and each comes to rest soon after
  * its bounce.
  */
 export const springRoles = {
   /**
-   * The link that hangs what lies below a panel on the panel as it opens or
-   * closes, so that it trails the panel by a moment.
+   * The spring that makes what lies below a panel trail the panel by a moment
+   * as it opens or closes.
    */
   trail: { mass: 0.05 },
   /** A popover, a menu, a toast, a Sheet's card, a screen that rises, a control. */

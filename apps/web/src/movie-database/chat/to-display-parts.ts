@@ -23,10 +23,10 @@ function isWebSearchCodeExecution(part: Part) {
 }
 
 /**
- * Shapes an assistant message's parts for display. A cited span arrives as a
- * text part of its own, so text parts with only sources between them become
- * one part, and the sentence stays in one paragraph. Tool parts that are
- * internal steps of web search are dropped.
+ * Prepares an assistant message's parts for display. Each cited span arrives
+ * as a text part of its own. This merges text parts that have only source
+ * parts between them, so the sentence stays in one paragraph. It drops the
+ * `code_execution` tool parts that web search runs on its own.
  */
 export function toDisplayParts(parts: UIMessage["parts"]): UIMessage["parts"] {
   const result: Part[] = [];

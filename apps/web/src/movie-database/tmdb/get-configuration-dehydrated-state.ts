@@ -7,9 +7,9 @@ import { getQueryClient } from "./get-query-client.ts";
 /**
  * Starts a server-side configuration prefetch and returns the dehydrated
  * state for a HydrationBoundary. A server component that renders
- * PosterImage outside the page-level HydrationBoundary must wrap the
- * subtree with this state, or PosterImage's useSuspenseQuery runs its
- * client-only queryFn during SSR.
+ * PosterImage outside the page-level HydrationBoundary must wrap its
+ * subtree in a HydrationBoundary that gets this state. Otherwise
+ * PosterImage's useSuspenseQuery runs its client-only queryFn during SSR.
  */
 export function getConfigurationDehydratedState() {
   const queryClient = getQueryClient();

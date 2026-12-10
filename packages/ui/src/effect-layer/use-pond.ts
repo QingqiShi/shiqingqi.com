@@ -12,9 +12,9 @@ const POND_ROLE = roleBits(["pond"]);
  * returned `ref` to the element. A press with the primary button drops a
  * stone where it lands, and a cancelled press calms the water. Rings travel
  * out from where each stone lands and fade out over the shore. The rings of
- * a new stone add to the rings that run already, as on water. Water is seen
- * through: the effect layer draws the element's content bent through the
- * rings, from its content snapshot, and lights the same water, so that the
+ * a new stone add to the rings that already run, as on water. The effect
+ * layer draws the element's content, from its content snapshot, bent through
+ * the rings as if seen through water. It lights the same water, so that the
  * slopes that face the light glint and the slopes that face away are in
  * shade. Outside an `EffectLayerProvider`, without WebGPU, or under reduced
  * motion, nothing shows.
@@ -35,8 +35,8 @@ export function usePond({ pressDelay = 0 }: { pressDelay?: number } = {}) {
   const engine = useMotionEngine();
   const register = useEffectRegistration(POND_ROLE, NO_SETTINGS);
   const elementRef = useRef<HTMLElement | null>(null);
-  // React calls the cleanup of `ref` at each render. Thus only an unmount
-  // calms the pond.
+  // React runs the cleanup of `ref` on each render, so only this effect's
+  // cleanup, which runs on unmount, can calm the pond.
   const pondRef = useRef<HTMLElement | null>(null);
   useEffect(
     () => () => {

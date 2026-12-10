@@ -7,7 +7,7 @@ description: TMDB API code generation workflow with selective Zod schemas using 
 
 ## Overview
 
-This project uses automatic code generation for TMDB API integration with selective Zod schema generation for optimal performance.
+This project generates its TMDB API code, and generates Zod schemas only for the endpoints that need them.
 
 ## Critical Rule
 
@@ -21,7 +21,7 @@ Always use `pnpm codegen:tmdb` to regenerate after making changes to endpoint co
 
 The project uses a **selective** approach to Zod schema generation:
 
-- **Performance optimization**: 98.7% size reduction (from 16K lines to ~200 lines)
+- **Size**: 98.7% smaller, from 16K lines to about 200 lines
 - **On-demand schemas**: Only generates Zod schemas for endpoints that need them
 - **AI tool compatibility**: Schemas are generated for endpoints requiring OpenAI Structured Outputs validation
 
@@ -33,7 +33,7 @@ Zod schemas are only generated for endpoints marked with `needsZodSchema: true` 
 
 - Most endpoints only need TypeScript types
 - Zod schemas are only required for AI tools using OpenAI Structured Outputs
-- Dramatically improves developer experience (faster builds, smaller bundles, better IDE performance)
+- Fewer lines mean faster builds, smaller bundles and a more responsive IDE
 
 ## Configuration
 
@@ -158,25 +158,8 @@ Regenerate TMDB code when:
 
 ## Best Practices
 
-1. **Never edit generated files** - Always use `pnpm codegen:tmdb`
-2. **Minimal Zod schemas** - Only set `needsZodSchema: true` when needed for AI tools
-3. **Check generation** - Verify generated files after running codegen
-4. **Commit config changes** - `endpoints.js` is version-controlled
-5. **Commit generated files too** - They're tracked in the repository, so commit the regenerated output alongside the config change
-
-## Performance Impact
-
-### Before Selective Generation
-
-- 16,000+ lines of Zod schemas
-- Slow builds and IDE performance
-- Large bundle size
-
-### After Selective Generation
-
-- ~200 lines of Zod schemas (98.7% reduction)
-- Fast builds and responsive IDE
-- Minimal bundle impact
+1. **Check generation** - Verify generated files after running codegen
+2. **Commit config changes** - `endpoints.js` is version-controlled
 
 ## Common Workflows
 
@@ -212,7 +195,7 @@ import { newSchema } from "#src/_generated/tmdb-zod.ts";
 
 ```bash
 # Regenerate from scratch (run from apps/web)
-rm -rf src/_generated
+rm -f src/_generated/tmdb-*.ts
 pnpm codegen:tmdb
 ```
 

@@ -17,9 +17,9 @@ import {
 } from "./spring-roles.ts";
 
 /**
- * A number that springs to its targets. It reads its value from the exact
- * path of its spring, so it is right at any time, also while a binding
- * plays it on the compositor.
+ * A number that springs toward its targets. It reads its value from the exact
+ * path of its spring, so the value is correct at any time, including while a
+ * binding plays it on the compositor.
  */
 export interface MotionValue {
   get(): number;
@@ -30,23 +30,24 @@ export interface MotionValue {
   /**
    * Puts it at `value`, at rest, with no motion: a drag writes each move
    * with it. The next motion starts at `velocity`, such as the speed of the
-   * drag, unless it is given another.
+   * drag, unless that motion is given a velocity of its own.
    */
   set(value: number, options?: { velocity?: number }): void;
   /**
-   * Springs to `target` from where it is, at the speed it has. `from`
-   * replaces where it is, such as where a moved element shows now, and
-   * `velocity` replaces its speed, such as the speed of a drag at its release. After a
-   * `delay`, in seconds, it turns to `target`; until then it keeps its
-   * motion. Under reduced motion, it snaps to `target`, or takes `reduced`,
-   * such as a short fade, in place of the spring. A `tween` replaces the
-   * spring always, also under reduced motion, such as for a cross-fade.
-   * `precision` replaces the value's own for this motion.
+   * Springs to `target` from where it is, at its current speed. `from`
+   * replaces the start position, such as where a moved element shows now, and
+   * `velocity` replaces the start speed, such as the speed of a drag at its
+   * release. After a `delay`, in seconds, it turns to `target`; until then it
+   * keeps its current motion. Under reduced motion, it snaps to `target`, or
+   * uses `reduced`, such as a short fade, in place of the spring. A `tween`
+   * always replaces the spring, including under reduced motion, such as for a
+   * cross-fade. `precision` replaces the value's own for this motion.
    *
-   * With `trail`, the value hangs on the spring `trail.link` on a leader that
-   * springs to `target`, and trails it, as what lies below a panel trails
-   * the panel. The leader starts where the value starts, or at
-   * `trail.leader`, such as where the panel is that a row below it trails.
+   * With `trail`, the value hangs on a leader through the spring `trail.link`.
+   * The leader springs to `target`, and the value trails it, as what lies below
+   * a panel trails the panel. The leader starts where the value starts, or at
+   * `trail.leader`, such as the position of the panel that a row below it
+   * trails.
    */
   to(
     target: number,
@@ -74,7 +75,7 @@ interface Motion {
 }
 
 /**
- * The motion a value has: its path, from `start` on the clock of the engine.
+ * The motion of a value: its path, starting at `start` on the clock of the engine.
  *
  * @internal
  */
@@ -125,14 +126,14 @@ export function endOf({ path, start }: Plan) {
 }
 
 /**
- * Fits a value from 0 to 1, such as a progress or an opacity. A value in px
- * takes 0.5.
+ * The default `precision`. It suits a value from 0 to 1, such as a progress or
+ * an opacity. A value in px takes 0.5.
  */
 const DEFAULT_PRECISION = 1e-3;
 
 /**
- * `precision` is how close to its target, in its own units, the value must
- * be to be at rest.
+ * `precision` is how close to its target, in the value's own units, the value
+ * must be to count as at rest.
  */
 export function createMotionValue(
   engine: MotionEngine,

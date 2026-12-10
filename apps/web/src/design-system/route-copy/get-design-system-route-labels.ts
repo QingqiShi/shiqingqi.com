@@ -1,19 +1,18 @@
 /**
  * The counterpart to `../routes/`: those modules own the structure of the
- * design-system route map, this one owns the words. Every place a route is
- * named — the sidebar, the overview grid, the page `h1`, the breadcrumb and
- * the page metadata — reads its name from here, so renaming a route is one
- * edit.
+ * design-system route map, this one owns the words. The sidebar, the overview
+ * grid, the page `h1`, the breadcrumb and the page metadata all read a
+ * route's name from here, so renaming a route is one edit.
  *
- * Server-only, and that is the whole design. The i18n `t()` transform compiles
- * to a React hook inside `"use client"` files and to a `server-only` lookup
- * everywhere else, so one module cannot serve both graphs. Resolving the copy
- * here and handing it to the two client consumers (`design-system-nav.tsx`,
- * `overview-browser.tsx`) as props is what lets a single map cover both.
+ * Server-only. The i18n `t()` transform compiles to a React hook inside
+ * `"use client"` files and to a `server-only` lookup everywhere else, so one
+ * module cannot serve both. This module resolves the copy on the server and
+ * passes it as props to the two client consumers (`design-system-nav.tsx`,
+ * `overview-browser.tsx`), so one map covers both.
  *
  * Every export here is called from a server component or from
- * `generateMetadata`, which is render scope the `no-t-outside-render` rule
- * cannot follow across a module boundary.
+ * `generateMetadata`. The `no-t-outside-render` rule cannot follow that call
+ * across a module boundary.
  */
 
 import "server-only";
@@ -21,7 +20,7 @@ import { t } from "@tuja/i18n";
 import type { DesignSystemPath } from "#src/design-system/routes/types.ts";
 
 /**
- * The name of every registered route, in registry order. Total over
+ * The name of every registered route, in registry order. It covers every
  * `DesignSystemPath`, so a route added to `../routes/design-system-routes.ts`
  * without a name here fails to compile.
  */

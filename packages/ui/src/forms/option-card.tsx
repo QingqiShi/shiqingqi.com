@@ -41,10 +41,10 @@ export type OptionCardLook = "row" | "tile";
 export type OptionCardDescriptionLines = 1 | 2;
 
 /**
- * Whether the card is one of a mutually exclusive set or an independent
- * toggle. It is the card's ARIA role because the two are a real semantic
- * difference — a radio announces "one of N", a checkbox announces "on/off" —
- * not two looks.
+ * Whether the card is one of a set of which only one can be chosen, or an
+ * independent toggle. It is the card's ARIA role because the two mean
+ * different things to a screen reader: a radio announces "one of N" and a
+ * checkbox announces "on/off". They are not two looks.
  */
 export type OptionCardRole = "radio" | "checkbox";
 
@@ -91,8 +91,8 @@ interface OptionCardOwnProps {
    */
   look?: OptionCardLook;
   /**
-   * Bespoke content under the description — the escape hatch to the custom
-   * layer. It stays out of the accessible name.
+   * Custom content under the description. It stays out of the accessible
+   * name.
    *
    * @zh 说明下方的自定义内容——通往自定义层的逃生舱口，不会进入可访问名称。
    */

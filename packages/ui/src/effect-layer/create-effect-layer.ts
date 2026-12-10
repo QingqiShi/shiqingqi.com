@@ -5,9 +5,9 @@
 // element.
 // The attachment of an element comes from EffectAttachmentContext. Measurement
 // gives only the geometry. It does not choose the <canvas> element.
-// The scroll <canvas> elements are in the scrolled content, thus the
-// compositor moves them with the content. Do not measure elements again on
-// scroll to move their effects. That is one frame late.
+// The scroll <canvas> elements are in the scrolled content, so the compositor
+// moves them with the content. Do not measure elements again on scroll to
+// move their effects: that is one frame late.
 // While a modal occluder shows, the page and each Scroll region under
 // it have no <canvas> element. Their elements keep their state.
 import {
@@ -104,7 +104,8 @@ interface EffectLayerOptions {
  * as `trackElements` describes, and a frame reads the last measurement of
  * each. A frame draws only when something changed: a scroll, a resize, a
  * change of effects, an element that moved or changed fill, a change of the
- * page's backdrop, or an effect that asks for the next frame. The rest of the time no frame runs.
+ * page's backdrop, or an effect that asks for the next frame. At other
+ * times no frame runs.
  *
  * @internal
  */

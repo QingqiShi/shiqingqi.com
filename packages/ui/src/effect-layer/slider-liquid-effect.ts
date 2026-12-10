@@ -53,10 +53,10 @@ export const sliderLiquidReader: RoleReader<SliderLiquidReading> = {
 };
 
 /**
- * How the far edge of the liquid swells as it moves: it lags the panel's
- * speed by `lag` seconds of travel, up to `most` of the panel's height,
- * and springs back loosely, so it wobbles once or twice when the panel
- * stops.
+ * How the far edge of the liquid swells as it moves. The bulge aims for the
+ * distance the panel travels in `lag` seconds, at most `most` of the panel's
+ * height, and follows it on a loose spring, so it wobbles once or twice when
+ * the panel stops.
  */
 const BULGE = { lag: 0.014, most: 0.32 };
 // The system springs settle without a wobble. Liquid that sloshes back
@@ -87,14 +87,14 @@ function stepBulge(bulge: Bulge, view: SliderLiquidView, delta: number) {
 }
 
 /**
- * The effect behind a Slider's liquid panel. While a press melts the
- * panel, as `sliderLiquidRuns` tells, it draws the panel as clear liquid
- * over the groove: the groove's content shows through it from the
- * snapshot, bent under its rim, and its far edge swells and wobbles as the
- * panel moves. It marks the groove with `markEffectDrawn` while it draws,
- * so the Slider fades its own panel out as the liquid fades in. It draws
- * nothing under reduced motion, or until the groove has a snapshot: then
- * the Slider keeps its solid panel.
+ * The effect behind a Slider's liquid panel. While a press melts the panel,
+ * as `sliderLiquidRuns` records, it draws the panel as clear liquid over the
+ * groove. The groove's content shows through the liquid from the snapshot,
+ * bent under its rim, and the far edge swells and wobbles as the panel
+ * moves. While it draws, it marks the groove with `markEffectDrawn`, so the
+ * Slider fades its own panel out as the liquid fades in. It draws nothing
+ * under reduced motion, or until the groove has a snapshot, and the Slider
+ * keeps its solid panel then.
  *
  * @internal
  */

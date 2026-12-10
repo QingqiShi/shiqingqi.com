@@ -3,9 +3,9 @@ import { Progress } from "@tuja/ui/components/progress";
 import { fill } from "@tuja/ui/primitives/layout.stylex";
 
 /**
- * One bar, part-filled, at the thickest size — at thumbnail scale a thin track
- * would read as a `Divider`, and the split between fill and remainder is the
- * only thing that says "progress".
+ * One part-filled bar at the thickest size. At thumbnail scale a thin track
+ * would read as a `Divider`, and only the split between the fill and the rest
+ * says "progress".
  */
 export function ProgressSpecimen() {
   return (

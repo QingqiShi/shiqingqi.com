@@ -146,7 +146,7 @@ export function OverviewBrowser({
   // No "nothing found" heading: the result count above already says so, and an
   // empty state that repeats it spends its one line saying nothing new.
   const emptyHint = t({
-    en: "Try another word — a name like “Switch”, or the job it does: “modal”, “dropdown”, “toggle”.",
+    en: "Try another word, such as a name like “Switch” or the job it does: “modal”, “dropdown”, “toggle”.",
     zh: "换个词试试——可以是名称（如“开关”），也可以是用途：“modal”“dropdown”“toggle”。",
   });
   const clearLabel = t({ en: "Clear search", zh: "清除搜索" });

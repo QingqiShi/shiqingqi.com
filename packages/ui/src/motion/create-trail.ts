@@ -15,9 +15,9 @@ interface Trail {
 }
 
 /**
- * A value that hangs on `leader` by the spring `link`, and trails each motion
- * of the leader from where it is, at its speed. Under reduced motion, it
- * moves in step with the leader.
+ * A value that hangs on `leader` through the spring `link`. It trails each
+ * motion of the leader, starting from its own current position and speed.
+ * Under reduced motion, it moves in step with the leader.
  *
  * @internal
  */

@@ -54,7 +54,7 @@ import { red, red_rgb } from "./_generated/palette/hues/red.stylex.ts";
 //
 // To change a token's palette mapping, edit the entry below. To change palette
 // values themselves, edit `packages/system-palette-codegen/src/system-hues.ts` and run
-// `pnpm codegen:palette`.
+// `pnpm codegen:palette` in `apps/web`.
 
 const light = {
   // The page, and the text on it. `foreground` clears the Lc 75 body floor

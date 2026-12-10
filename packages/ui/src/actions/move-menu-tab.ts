@@ -2,11 +2,12 @@ import type { KeyboardEvent } from "react";
 import { getTabbableElements } from "../focus/get-tabbable-elements.ts";
 
 /**
- * Tab through an open menu as if it sat right after its trigger. The popup is
- * portalled to the end of the document, so the browser's own order would skip
- * it from the trigger and leave the page from its last control. The handler is
- * for the `onKeyDown` of the container, which React reaches through the
- * portal, and is true for a key that it used.
+ * Makes Tab move through an open menu as if the menu sat right after its
+ * trigger. The popup is portalled to the end of the document, so in the
+ * browser's own order Tab would skip it from the trigger and leave the page
+ * from its last control. The handler is for the `onKeyDown` of the container,
+ * which React reaches through the portal. It returns true when it used the
+ * key.
  *
  * @internal
  */

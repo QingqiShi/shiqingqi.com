@@ -7,12 +7,12 @@ import { wireframe } from "./specimen.stylex.ts";
 import { WireframeBar } from "./wireframe-bar.tsx";
 
 /**
- * A miniature page rather than the real `StickyControls`: the component holds
+ * A miniature page rather than the real `StickyControls`: the component stays
  * at its offset only while the page scrolls under it, and a tile neither
- * scrolls nor may move — a live row would slide around inside the plate as the
- * overview scrolled, and would blur nothing until it happened to reach its
- * offset. The diagram stages the state worth seeing instead: a row of controls
- * parked over a page, with the page blurred around them, drawn with the real
+ * scrolls nor may move. A live row would slide around inside the plate as the
+ * overview scrolled, and would blur nothing until it reached its offset. The
+ * diagram shows the state worth seeing instead: a row of controls stuck over a
+ * page, with the page blurred around them, drawn with the real
  * `ProgressiveBlur` at a radius scaled to the tile.
  */
 export function StickyControlsSpecimen() {

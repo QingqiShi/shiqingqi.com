@@ -14,7 +14,7 @@ interface DividerProps {
    */
   orientation?: "horizontal" | "vertical";
   /**
-   * Weight / treatment of the rule. Defaults to `"subtle"`.
+   * Weight and style of the line. Defaults to `"subtle"`.
    *
    * @zh 分隔线的粗细与样式处理。
    */

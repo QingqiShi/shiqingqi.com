@@ -19,7 +19,7 @@ export default function SideColumnLayoutPage() {
     <DocPage
       path="/design-system/components/side-column-layout"
       description={t({
-        en: "Main content and a column at its end, such as an assistant beside the page it talks about. The column pushes the content, keeps its own scroll, and tells the page where it has no room.",
+        en: "Main content and a column at its end, such as an assistant beside the page it talks about. The column pushes the content aside, keeps its own scroll, and tells the page when there is no room for it.",
         zh: "主内容与其末端的一栏，例如页面旁讨论该页面的助手。侧栏推开内容，自己单独滚动，并在放不下时告诉页面。",
       })}
     >

@@ -7,14 +7,14 @@ import { rhythm, space } from "@tuja/ui/tokens.stylex";
 import { WireframeBar } from "./wireframe-bar.tsx";
 
 /**
- * The open state, which is the only state worth a tile — and which the real
- * `Popover` reaches by clicking and then portals to a viewport-fixed layer, so
- * an inert plate cannot host it. The trigger is the real `Button` and the panel
- * wears the component's own `popoverSurface` skin; only the placement is drawn.
+ * The open state, the only state worth a tile. The real `Popover` opens on a
+ * click and portals to a layer fixed to the viewport, so an inert plate cannot
+ * host it. The trigger is the real `Button` and the panel wears the
+ * component's own `popoverSurface` skin; only the placement is drawn.
  *
- * Lines of prose inside, not a stack of commands: the panel holding arbitrary
- * content is what separates this tile from Menu button's, which is otherwise
- * the same shape.
+ * The panel holds lines of prose, not a stack of commands: a panel that holds
+ * arbitrary content is what sets this tile apart from Menu button's, which
+ * has the same shape otherwise.
  */
 export function PopoverSpecimen() {
   return (

@@ -43,7 +43,7 @@ interface SectionProps extends Omit<
    */
   icon?: ReactNode;
   /**
-   * Controls parked at the end of the heading row — a "see all" link, a filter.
+   * Controls at the end of the heading row, such as a "see all" link or a filter.
    * Unlike `icon` these are real content, so they stay in the accessibility
    * tree and may be interactive.
    *

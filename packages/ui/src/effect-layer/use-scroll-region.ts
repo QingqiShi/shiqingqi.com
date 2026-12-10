@@ -50,15 +50,15 @@ export interface ScrollRegionRef {
  * measures nothing. The region takes part in the stacking context around
  * it: chrome in the scroller that must stay over the effects needs
  * `layer.raised`. The scroll is vertical; a region that scrolls only
- * horizontally keeps its elements on the parent attachment. The effect hooks of
- * the scroller itself are on the parent attachment. Where the scroller does not
- * scroll on the block axis, such as where its `overflow` is `visible` at one
- * width, so that the page scrolls its content, the region is not there: its
- * elements and its sticky boxes are on the parent attachment. A sticky box in
- * the region sticks to the scroller, so `useEffectSticky` watches it against
- * the scroller. Inside `<EffectAttachment value="containing-block">`, the refs do
- * nothing. Outside an `EffectLayerProvider`, they give the scroller only to
- * that watch.
+ * horizontally keeps its elements on the parent attachment. The effect hooks
+ * of the scroller itself are on the parent attachment. When the scroller does
+ * not scroll on the block axis, for example because its `overflow` is
+ * `visible` at one width and the page scrolls its content instead, the region
+ * does not exist: its elements and its sticky boxes are on the parent
+ * attachment. A sticky box in the region sticks to the scroller, so
+ * `useEffectSticky` watches it against the scroller. Inside
+ * `<EffectAttachment value="containing-block">`, the refs do nothing. Outside
+ * an `EffectLayerProvider`, they only give the scroller to that watch.
  */
 export function useScrollRegion(): ScrollRegionRef {
   const registry = use(EffectLayerContext);

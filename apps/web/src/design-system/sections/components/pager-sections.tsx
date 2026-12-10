@@ -15,7 +15,7 @@ export function PagerSections() {
           zh: "把它放在连续页面的末尾。",
         })}
         lead={t({
-          en: "Pager links to the page before and the page after, so a reader can go through the pages in order. Each link is one target: hover over it or tab to it, and the whole of it answers.",
+          en: "Pager links to the page before and the page after, so a reader can go through the pages in order. Each link is one target: when you hover over it or tab to it, the whole link responds.",
           zh: "Pager 链接到上一页和下一页，读者可以按顺序读下去。每个链接都是一个完整的目标：悬停在它上面或用 Tab 键移到它上面，它会整体响应。",
         })}
       >
@@ -39,7 +39,7 @@ export function PagerSections() {
         </Example>
         <DocNote>
           {t({
-            en: "The fill hangs outside the column, so at rest the carets line up with the column.",
+            en: "The hover fill extends outside the column, so at rest the carets line up with the column.",
             zh: "底色悬出栏外，因此静止时箭头与栏对齐。",
           })}
         </DocNote>

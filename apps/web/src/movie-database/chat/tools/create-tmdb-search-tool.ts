@@ -9,9 +9,9 @@ import {
 } from "./to-compact-media-results";
 import { toolError } from "./tool-error";
 
-// The TMDB OpenAPI spec flattens the multi-search union type, omitting fields
-// that only appear for specific media_type values. The API returns these fields
-// at runtime (verified against the live API on 2026-03-28).
+// The TMDB OpenAPI spec flattens the multi-search union and leaves out the
+// fields that only some media_type values have. The API does return them at
+// runtime (checked against the live API on 2026-03-28).
 type MultiSearchResult = NonNullable<
   ResponseType<"/3/search/multi", "get">["results"]
 >[number] & {

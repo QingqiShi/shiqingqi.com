@@ -14,9 +14,9 @@ export const LiquidParticle = d.struct({
 });
 
 /**
- * What the liquid's simulation and its drawing share: a slot of the
- * simulation buffer, which holds one body's particles, the walls that held
- * them at the last step, and how far along the track they reach, from the
+ * A slot of the simulation buffer, which the liquid's simulation and its
+ * drawing share. It holds one body's particles, the walls that held them at
+ * the last step, and `extent`, how far along the track they reach, from the
  * least x to the greatest. The simulation keeps each body's slot across
  * frames, and the drawing reads the particles from it.
  *
@@ -30,8 +30,8 @@ export const LiquidSlot = d.struct({
 
 /**
  * One control's liquid on the GPU, as `LiquidInstanceRecord` describes it,
- * with its booleans as `flags`, and the corners as their radius and their
- * exponent, or zero for a pill.
+ * with its booleans packed into `flags` and its corners as a radius and an
+ * exponent, or zeros for a pill.
  *
  * @internal
  */
@@ -95,10 +95,11 @@ export const liquidLayout = tgpu
   .$idx(EFFECT_GROUP);
 
 /**
- * One body's step on the GPU: the pill the liquid is pulled to, its goal
- * and its span, the aim across the track, the reach of the particles, the
- * walls the control gives, the step on the liquid's clock, and the slot of
- * the simulation buffer with the number of particles in it.
+ * One body's simulation step on the GPU: the goal and the span of the pill
+ * that pulls the liquid, the aim across the track, the reach of the
+ * particles, the walls the control gives, the length of the step in seconds
+ * on the liquid's clock, and the slot of the simulation buffer with the
+ * number of particles in it.
  *
  * @internal
  */

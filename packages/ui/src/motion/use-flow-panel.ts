@@ -29,7 +29,7 @@ const REDUCED_FADE = cssTween(duration._150, easing.ease);
 interface FlowPanelOptions {
   /** `motion` is `null` under reduced motion. */
   onAim?: (motion: FlowMotion | null, isOpen: boolean) => void;
-  /** Comes once after each run of `onAim`, also when the panel unmounts. */
+  /** Called once after each run of `onAim`, including when the panel unmounts. */
   onEnd?: () => void;
 }
 
@@ -111,7 +111,7 @@ export function useFlowPanel<Content extends HTMLElement = HTMLDivElement>(
       .to(isOpen ? 1 : 0, { reduced: REDUCED_FADE })
       .finished.then((landed) => {
         if (!landed) return;
-        // A React update comes after the next paint, so this hides the panel.
+        // A React update would come after the next paint, so this hides the panel directly.
         const rest = () => {
           motionRef.current?.end();
           motionRef.current = null;

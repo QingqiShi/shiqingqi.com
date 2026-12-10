@@ -1,7 +1,6 @@
 /**
- * One stone in a pond as the screen shows it in this frame: where it landed,
- * in the element's own px, and the slope of its rings at the time of the
- * frame.
+ * One stone in a pond as it looks in this frame: where it landed, in the
+ * element's own px, and the slope of its rings at the time of the frame.
  *
  * @internal
  */
@@ -12,8 +11,8 @@ export interface PondStoneView {
 }
 
 /**
- * The water of one pond as the screen shows it in this frame: the size of
- * the pond, in the element's own px, and each stone whose rings run in it.
+ * The water of one pond as it looks in this frame: the size of the pond, in
+ * the element's own px, and each stone whose rings run in it.
  * The height of the water is the sum of the rings of all its stones.
  *
  * @internal
@@ -49,7 +48,7 @@ export const pondRuns = {
   delete(element: Element) {
     runs.delete(element);
   },
-  /** Calls `listener` each time rings start. Gives the function that stops it. */
+  /** Calls `listener` each time rings start. Returns a function that stops it. */
   onStart(listener: () => void) {
     wake = listener;
     return () => {

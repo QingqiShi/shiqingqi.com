@@ -12,8 +12,8 @@ import { tabViewTokens } from "../tab-view.stylex.ts";
 export const viewFrameStyles = stylex.create({
   // The view is as tall as its content, and the page scrolls it. Inside a
   // `TabView` below 34rem, the view goes under the floating tab bar, and each
-  // column keeps its content above the bar. The displays start again from
-  // their defaults in a view in a column of another.
+  // column keeps its content above the bar. A view inside a column of another
+  // view resets the displays to their defaults.
   view: {
     position: "relative",
     containerType: "inline-size",
@@ -23,18 +23,18 @@ export const viewFrameStyles = stylex.create({
     [splitViewDisplay.stacked]: "none",
     [splitViewDisplay.unstacked]: "contents",
   },
-  // The list is the first page of the stack at each width, as the queries of
-  // `splitViewQueries` read it. Each view sets it, so that a view in the
-  // content of another does not take the value of that one.
+  // These say whether the list is the first page of the stack at each width,
+  // as the queries of `splitViewQueries` read it. Each view sets it, so that a
+  // view inside the content of another does not inherit the other's value.
   sidebarBeside: {
     "--split-view-stacked": "0",
   },
   sidebarStacked: {
     "--split-view-stacked": "1",
   },
-  // Beside the collapsed rail of a `TabView`, the view is a stack, but the
-  // content column keeps the composition that it has beside the sidebar,
-  // from the width where the sidebar shows there.
+  // Beside the collapsed rail of a `TabView`, the view is a stack. From the
+  // width at which the sidebar shows there, the content column keeps the
+  // layout that it has beside the sidebar.
   contentBesideRail: {
     [splitViewDisplay.stacked]: {
       default: null,
@@ -66,7 +66,7 @@ export const viewFrameStyles = stylex.create({
   },
   // The columns lie side by side and reach the edges of the view.
   columns: {
-    // The bar or the safe area under the columns.
+    // The tab bar or the safe area below the columns.
     [splitViewTokens.columnInsetBlockEnd]: `max(${tabViewTokens.barClearance}, env(safe-area-inset-bottom))`,
     position: "relative",
     display: "flex",
@@ -78,9 +78,9 @@ export const viewFrameStyles = stylex.create({
   columnsWithoutBar: {
     [tabViewTokens.barClearance]: "0px",
   },
-  // A custom property set in a container query goes into a cascade layer, and one
-  // set without a condition does not. Thus these set a display of
-  // `splitViewDisplay` only in a container query, and the default comes from `view`.
+  // A custom property set in a container query goes into a cascade layer, and
+  // one set without a condition does not. So these set a `splitViewDisplay`
+  // property only in a container query, and the default comes from `view`.
   stackedBelowSidebar: {
     [splitViewDisplay.stacked]: {
       default: null,

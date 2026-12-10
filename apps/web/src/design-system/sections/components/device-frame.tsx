@@ -27,9 +27,9 @@ interface DeviceFrameProps<TValue extends string> {
 }
 
 /**
- * A live app in a frame of a width the reader picks, so that a shell that
- * fits itself to its own width shows each of its forms without a resize of
- * the window.
+ * A live app in a frame whose width the reader picks, so that a shell that
+ * fits itself to its own width shows each of its forms without the reader
+ * resizing the window.
  */
 export function DeviceFrame<TValue extends string>({
   label,

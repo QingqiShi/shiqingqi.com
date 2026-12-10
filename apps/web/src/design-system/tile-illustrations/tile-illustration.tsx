@@ -98,7 +98,7 @@ const styles = stylex.create({
       [pointer.canHover]: {
         default: null,
         // The hover rule is more specific than the reduced-motion rule at
-        // the end of this object. Thus the hover rule must also hold still.
+        // the end of this object, so the hover rule must also hold still.
         [stylex.when.ancestor(":hover", tileMarker)]: {
           default: ENGAGED_SCALE,
           [motionConstants.REDUCED_MOTION]: 1,
@@ -112,7 +112,7 @@ const styles = stylex.create({
     },
   },
   // The art starts past the edge it bleeds off by the lean distance, and the
-  // layer clips that part. Thus the lean cannot open a gap between the cut edge
+  // layer clips that part. So the lean cannot open a gap between the cut edge
   // and the card edge.
   bleedsInlineEnd: {
     insetInlineEnd: `-${String(LEAN.x)}px`,

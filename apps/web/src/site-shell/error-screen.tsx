@@ -11,11 +11,10 @@ import { space } from "@tuja/ui/tokens.stylex";
 import { useParams } from "next/navigation";
 import { useEffect } from "react";
 
-// Error boundaries render outside the normal provider tree — the i18n
-// ClientTranslationsProvider is not guaranteed to sit above them — so this
-// screen is deliberately self-contained: it reads the locale straight from the
-// route params and carries its own copy rather than going through `t()`, which
-// would throw on a missing key when no provider is present.
+// An error boundary can render outside the providers, so
+// ClientTranslationsProvider may not sit above it. This screen therefore
+// stands alone: it reads the locale from the route params and holds its own
+// copy instead of calling `t()`, which would fail without that provider.
 const copy = {
   en: {
     heading: "Something went wrong",

@@ -4,16 +4,16 @@ import { safeArea, space } from "../tokens.stylex.ts";
 
 const BAR_INSET_BLOCK_END = `max(${space._3}, calc(env(safe-area-inset-bottom) + ${space._1}))`;
 
-/** The `TabView` dial. */
+/** The sizes of a `TabView`. */
 export const tabViewTokens = stylex.defineVars({
   /**
-   * The strip from the bottom of the screen to the top of the floating tab
-   * bar, safe area included, below 34rem, and 0 from 34rem, where the
-   * rail holds the destinations, and while a screen hides the bar (the
-   * `hidesTabBar` of `NavigationStack`). Inside a `TabView`, it follows the width of
-   * the view, not of the screen. `TabView` does not pad its content by it:
-   * each layout in it keeps its content, floating actions and sticky
-   * footers above it. `NavigationSplitView` does so for its columns.
+   * The height from the bottom of the screen to the top of the floating tab
+   * bar, safe area included. It applies below 34rem. It is 0 from 34rem, where
+   * the rail holds the destinations, and while a screen hides the bar (the
+   * `hidesTabBar` of `NavigationStack`). Inside a `TabView`, it follows the
+   * width of the view, not of the screen. `TabView` does not pad its content
+   * by it. Each layout in it keeps its content, floating actions and sticky
+   * footers above it, and `NavigationSplitView` does so for its columns.
    */
   barClearance: {
     default: `calc(${tabBarTokens.blockSize} + ${BAR_INSET_BLOCK_END})`,
@@ -44,8 +44,8 @@ export const tabBarShown = stylex.defineVars({
 });
 
 /**
- * The form of the rail, which the view sets for each width: the `display` of the parts of the icon rail and of the
- * labelled sidebar, and the width, the inline padding and the alignment of
+ * The form of the rail, which the view sets for each width: the `display` of
+ * the parts of the icon rail and of the labelled sidebar, and the width, the inline padding and the alignment of
  * the slots of the column that holds them.
  *
  * @internal

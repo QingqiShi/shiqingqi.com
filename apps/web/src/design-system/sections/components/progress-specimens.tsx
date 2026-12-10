@@ -7,7 +7,7 @@ import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
 import { StateReadout } from "#src/design-system/specimen-section.tsx";
 
-/** Steps a controlled value so a visitor can watch `aria-valuenow` track it. */
+/** Steps a controlled value so a user can watch `aria-valuenow` track it. */
 export function ProgressStepper() {
   const STEP = 20;
   const [value, setValue] = useState(40);

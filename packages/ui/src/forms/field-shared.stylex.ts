@@ -13,12 +13,12 @@ import {
 } from "../tokens.stylex.ts";
 
 /**
- * Shared form-field chrome that `TextField`, `Textarea`, and future choice
- * controls compose so their label / description / error / control box read
- * identically.
+ * The styles that `TextField`, `Textarea` and future choice controls share, so
+ * that their label, description, error and control box look the same.
  *
- * Exported, like `button-shared.stylex`, so a consumer can tune the chrome
- * centrally — but `TextField` / `Textarea` stay the public entry point.
+ * It is exported, like `button-shared.stylex`, so a consumer can change these
+ * styles in one place. `TextField` and `Textarea` remain the public entry
+ * points.
  *
  * The type comes from a `typeRole`, composed first beside each style:
  * `control` for the label, the control box and the affixes, `bodySmall` for
@@ -26,11 +26,12 @@ import {
  */
 
 /**
- * Horizontal padding of the control box, published as a CSS variable so
- * adornment-aware padding modifiers (`hasLeadingAffix` / `hasTrailingAffix`)
- * and the absolutely-positioned affix slots can extend it without hard-coding
- * the per-size value. Set it via {@link fieldSizeInline} on an ancestor of the
- * control (or on the control itself when there is no adornment wrapper).
+ * Horizontal padding of the control box, set as a CSS variable. The padding
+ * modifiers for a leading or trailing affix (`hasLeadingAffix` and
+ * `hasTrailingAffix`) and the absolutely positioned affix slots add to it, so
+ * they need not repeat the value of each size. Set it with
+ * {@link fieldSizeInline} on an ancestor of the control, or on the control
+ * itself when it has no affix wrapper.
  */
 export const fieldVars = stylex.defineVars({
   paddingInline: controlSize._4,
@@ -167,7 +168,7 @@ export const fieldStyles = stylex.create({
     resize: "vertical",
     blockSize: "auto",
   },
-  // Disable manual resize + hide the scrollbar while a textarea auto-grows.
+  // While a textarea grows to fit its text, it has no resize handle and no scrollbar.
   noResize: {
     resize: "none",
     overflow: "hidden",
@@ -235,10 +236,10 @@ export const fieldStyles = stylex.create({
   },
 });
 
-// Per-size horizontal padding — sets the shared variable so both the control
-// padding and the affix offsets scale together. Also gives
-// `corner.squircle_round` the height that its corners close at. Apply to the affix wrapper (or
-// directly to the control when there is no wrapper).
+// Horizontal padding for each size. It sets the shared variable, so the
+// padding of the control and the offsets of the affixes scale together. It
+// also gives `corner.squircle_round` the height at which its corners close.
+// Apply it to the affix wrapper, or to the control when there is no wrapper.
 export const fieldSizeInline = stylex.create({
   sm: {
     [fieldVars.paddingInline]: controlSize._3,

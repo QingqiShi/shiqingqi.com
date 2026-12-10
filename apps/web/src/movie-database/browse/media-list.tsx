@@ -11,10 +11,10 @@ import { useMediaFilters } from "#src/movie-database/browse/filters/use-media-fi
 import { MediaGrid } from "#src/movie-database/media-grid.tsx";
 import { mediaListQuery } from "#src/movie-database/tmdb/queries/media-list-query.ts";
 
-// The grid is the default view, and LyteNyte plus its two stylesheets is a lot
-// of bytes to hand every visitor for a mode most of them never open. Loaded on
-// demand, but still server-rendered, so a shared `?view=table` link paints the
-// table rather than a hole.
+// The grid is the default view, and LyteNyte plus its two stylesheets add a lot
+// of bytes for a mode that most users never open. The table loads on demand
+// but is still server-rendered, so a shared `?view=table` link paints the
+// table and not a blank space.
 const MediaTable = dynamic(() =>
   import("#src/movie-database/browse/table/media-table.tsx").then(
     (mod) => mod.MediaTable,
@@ -46,15 +46,15 @@ export function MediaList({ initialPage }: MediaListProps) {
 
   const queryResult = useSuspenseInfiniteQuery(tmdbQueryOptions);
 
-  // Identifies the result set. Both views use it to start over when the filters
-  // change: the poster grid remounts, the table clears its search and
-  // returns its viewport to the first row.
+  // Identifies the result set. Both views use it to start over when the
+  // filters change: the poster grid remounts, and the table clears its search
+  // and scrolls back to the first row.
   const resultsKey = JSON.stringify(tmdbQueryOptions.queryKey);
 
-  // Captured here rather than inside `MediaGrid` so it stays the
-  // server-rendered page count. Switching to the table, scrolling in more
-  // pages and switching back remounts the grid, and a per-mount capture would
-  // hand the grid every accumulated card as its initial render.
+  // Captured here and not inside `MediaGrid`, so that it stays the
+  // server-rendered page count. When the user switches to the table, loads
+  // more pages and switches back, the grid remounts, and a capture on each
+  // mount would give the grid every accumulated card as its initial render.
   const [initialItemCount] = useState(() => queryResult.data.length);
 
   const notFoundLabel =
@@ -71,7 +71,7 @@ export function MediaList({ initialPage }: MediaListProps) {
   if (view === "table") {
     return (
       // A local boundary, because the lazy chunk suspends on the first switch
-      // to this view. Without it the suspension reaches the page's boundary
+      // to this view. Without it the suspension would reach the page's boundary
       // around the list, so clicking "Table" would show the poster skeleton.
       <Suspense fallback={<div css={styles.tablePlaceholder} />}>
         <MediaTable
@@ -95,8 +95,9 @@ export function MediaList({ initialPage }: MediaListProps) {
 }
 
 const styles = stylex.create({
-  // Holds the space the table is about to occupy, so the page does not jump
-  // while the grid chunk downloads. Same sizing as `MediaTable`'s grid shell.
+  // Reserves the space that the table is about to fill, so the page does not
+  // jump while the grid chunk downloads. It has the same size as `MediaTable`'s
+  // grid shell.
   tablePlaceholder: {
     blockSize: {
       default: "60dvh",

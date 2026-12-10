@@ -5,7 +5,7 @@ import { springRoles } from "../../motion/spring-roles.ts";
 import { show, springValue } from "./show.ts";
 import type { Part, ShownMark } from "./types.ts";
 
-/** Where on its way the rest of a Shared element that holds others starts to show. */
+/** The progress at which the rest of a Shared element that holds others starts to show. */
 const LATE_FROM = 0.7;
 /** How long, in seconds, a Shared element that holds others waits for the new form to draw them. */
 const PART_WAIT = 0.25;
@@ -25,18 +25,18 @@ export interface LandedPart {
 
 /**
  * A Shared element that holds others, such as a chart that holds its line
- * and its labels: the ones it holds fly on their own, the form it leaves
- * stays where it is, and the rest of the form it goes to shows only as
- * they land. A new form can draw what it holds a moment after it mounts,
- * such as a chart that measures its width first, so the motion waits for
- * the parts that it has not drawn yet, and they set off together.
+ * and its labels. The held elements fly on their own, the form it leaves
+ * stays where it is, and the rest of the form it goes to shows only as the
+ * held elements land. A new form can draw its held elements a moment after
+ * it mounts, such as a chart that measures its width first. So the motion
+ * waits for the parts that are not drawn yet, and they all set off together.
  *
  * @internal
  */
 export interface Holder extends Part {
   readonly progress: MotionValue;
   readonly isWaiting: boolean;
-  /** The waiting parts that `find` finds in the new form now, which stop waiting. */
+  /** Looks up the waiting parts in the new form with `find`. The parts it finds stop waiting. */
   land(find: (name: string, within: Element) => ShownMark | null): LandedPart[];
 }
 

@@ -57,9 +57,9 @@ test.describe("Movie and TV Show Browsing", () => {
     // trigger load-more.
     await page.waitForLoadState("networkidle");
 
-    // The page scrolls the screen, unless a box in it scrolls.
-    // With `sweep`, the box first scrolls from its top to its bottom in steps
-    // of a viewport, as a person does.
+    // The page scrolls, unless a box inside it does. With `sweep`, the box
+    // first scrolls from its top to its bottom in steps of one viewport, as a
+    // person would.
     const scrollHeight = (sweep: boolean) =>
       page.evaluate(async (sweeps) => {
         const scroller =

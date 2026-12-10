@@ -5,7 +5,8 @@ import { CROSS_FADE, show } from "./show.ts";
 import type { Part } from "./types.ts";
 
 /**
- * A fade of an element over `CROSS_FADE` seconds, out over what replaced it, or in.
+ * A fade of an element over `CROSS_FADE` seconds: out, over what replaced it,
+ * or in.
  *
  * @internal
  */

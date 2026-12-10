@@ -41,10 +41,9 @@ export function MediaDetailHero({
       {backdropPath && <BackdropImage backdropPath={backdropPath} />}
       <div css={[stack.item, styles.hero]}>
         {voteCount > 0 && (
-          // TMDB returns voteAverage=0 + voteCount=0 for titles nobody has
-          // rated yet — that's "not yet rated", not an actual zero score.
-          // Hide the badge entirely (matches the MediaPoster precedent)
-          // rather than render a misleading "0 out of 10".
+          // TMDB returns voteAverage 0 and voteCount 0 for a title with no
+          // ratings yet. That is not a score of zero, so the badge is hidden,
+          // as MediaPoster does, instead of showing "0 out of 10".
           <div
             css={[corner.radius_round, styles.ratingContainer]}
             role="img"

@@ -69,17 +69,17 @@ export interface OptionCardGroupBaseProps<TValue extends string> extends Omit<
 }
 
 /**
- * A group needs an accessible name (WCAG 1.3.1) — the card labels name the
- * options, never the group. Exactly one of `aria-label` / `aria-labelledby` is
- * required at the type level so an unnamed group cannot ship.
+ * A group needs an accessible name (WCAG 1.3.1): the card labels name the
+ * options, never the group. The types require exactly one of `aria-label` and
+ * `aria-labelledby`, so a group cannot ship without a name.
  * @internal
  */
 export type OptionCardGroupNaming =
   | {
       /**
-       * Names the group. Required unless `aria-labelledby` is given — one of
-       * the two is enforced at the type level, because the card labels name
-       * the options, never the group.
+       * Names the group. Required unless `aria-labelledby` is given: the
+       * types require one of the two, because the card labels name the
+       * options, never the group.
        *
        * @zh 为该组命名。除非提供 `aria-labelledby`，否则必填——类型层面强制二选一，因为卡片标签只命名选项，不命名整个组。
        */
@@ -88,8 +88,8 @@ export type OptionCardGroupNaming =
     }
   | {
       /**
-       * Id of a visible element that names the group — usually the question
-       * above it. Mutually exclusive with `aria-label`.
+       * The id of a visible element that names the group, usually the
+       * question above it. Not allowed with `aria-label`.
        *
        * @zh 为该组命名的可见元素 id——通常是其上方的问题，与 `aria-label` 互斥。
        */
@@ -101,13 +101,13 @@ type OptionCardGroupProps<TValue extends string> =
   SingleSelectProps<TValue> | MultipleSelectProps<TValue>;
 
 /**
- * The card-sized answer to a question: a controlled group of `OptionCard`s
- * driven by an options array, single-select by default and
- * `selection="multiple"` for independent toggles.
+ * The card-sized answer to a question: a controlled group of `OptionCard`s,
+ * built from an array of options. It is single-select by default; with
+ * `selection="multiple"`, each card toggles on its own.
  *
- * For a card carrying bespoke content, render `OptionCard`s yourself in an
- * `OptionCardStack`, and drive them with `useRadioGroup` for the same keyboard
- * model.
+ * For a card with custom content, render the `OptionCard`s yourself in an
+ * `OptionCardStack`, and call `useRadioGroup` to get the same keyboard
+ * behaviour.
  */
 export function OptionCardGroup<TValue extends string>(
   props: OptionCardGroupProps<TValue>,

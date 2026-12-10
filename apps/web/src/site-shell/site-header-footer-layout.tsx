@@ -20,12 +20,13 @@ interface SiteHeaderFooterLayoutProps {
 }
 
 /**
- * The site's application of `HeaderFooterLayout`: it fills the two floating
- * header control groups with the standard back, theme, and language controls so
- * every header/footer page gets identical chrome from one place, and forwards
- * the background, footer, and content-width slots. The back button and theme
- * toggle sit on their own compositing layers (`FixedContainerContent`) to avoid
- * flashing during view transitions, matching the rest of the fixed chrome.
+ * `HeaderFooterLayout` set up for this site. It puts the back, theme and
+ * language controls in the two header groups, so every page with a header and
+ * footer gets the same controls from one place. It passes the background,
+ * footer and content-width props through. The back button and the theme
+ * switch sit in `FixedContainerContent`, which gives them their own
+ * compositing layer, so that they do not flash during view transitions, as the
+ * other fixed controls do not.
  */
 export function SiteHeaderFooterLayout({
   locale,

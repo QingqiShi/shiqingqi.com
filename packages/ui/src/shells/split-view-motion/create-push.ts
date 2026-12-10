@@ -29,7 +29,7 @@ const DIM = {
   columns: { light: 0.07, dark: 0.21 },
   stacked: { light: 0.1, dark: 0.5 },
 } as const;
-/** The progress at which the new screen is out, and the progress above which it shows again. */
+/** The progress below which the new screen is out, and the progress above which it shows again. */
 const OUT_BELOW = 0.001;
 const IN_ABOVE = 0.01;
 /** The opacity of `color.overlay`, which the dim layer paints. */
@@ -48,24 +48,24 @@ function dimOf(page: HTMLElement) {
 }
 
 /**
- * The screen under a new one and the new one: the new one comes in from the
- * inline end over the one under it, which moves back a little and dims.
- * `progress` is 1 where the new one is in.
+ * A new screen coming in over the screen under it. The new screen comes in
+ * from the inline end, and the screen under moves back a little and dims.
+ * `progress` is 1 when the new screen is fully in.
  *
  * @internal
  */
 export interface Push extends Part {
   readonly progress: MotionValue;
-  /** Fades the new screen out where it is, in place of the move out, as under reduced motion. */
+  /** Fades the new screen out where it is, instead of moving it out, as under reduced motion. */
   fadeOut(): void;
   /** Whether `fadeOut` started. */
   readonly isFadingOut: boolean;
   readonly front: HTMLElement;
   readonly back: HTMLElement | null;
-  /** Where the inline-start edge of the new screen is at `progress`, from the view's. */
+  /** Where the inline-start edge of the new screen is at `progress`, measured from the view's. */
   readonly edgeAt: (progress: number) => number;
   setBack(back: HTMLElement | null): void;
-  /** Moves the new screen to `front`, and leaves the one it was where it shows now. */
+  /** Makes `front` the new screen. The element that was the new screen stays as it shows now. */
   setFront(front: HTMLElement): void;
 }
 
@@ -91,18 +91,18 @@ export function createPush(
     ? 0
     : DIM[presentation][isDark(fill) ? "dark" : "light"];
   const parallax = isReduced ? 0 : PARALLAX[presentation];
-  // The spring swings back a little after the new screen is out, which would
-  // show a strip of it at the edge. Thus the screen stays hidden until it
-  // comes in again by more than that swing.
+  // After the new screen is out, the spring swings back a little, which would
+  // show a strip of it at the edge. So the screen stays hidden until it comes
+  // in again by more than that swing.
   let isOut = initial <= OUT_BELOW;
   const frontPose = (p: number, gone: number): Styles => {
     isOut = p <= (isOut ? IN_ABOVE : OUT_BELOW);
     return poseOfFront(p, gone);
   };
   const poseOfFront = (p: number, gone: number): Styles => ({
-    // The column around a page of a stack has no fill, so a spring past its
-    // end would show the canvas beside the page. Beside the sidebar, it would
-    // move the start of the page out of the column.
+    // In a stack, the column around a page has no fill, so a spring that
+    // overshoots its end would show the canvas beside the page. Beside the
+    // sidebar, it would move the start of the page out of the column.
     transform: `translateX(${px(width * (isInStack ? Math.max(0, 1 - p) : 1 - p))})`,
     visibility: isOut ? "hidden" : "visible",
     "content-visibility": "visible",
@@ -138,7 +138,7 @@ export function createPush(
               };
             },
             // Not every browser animates `content-visibility`, so the page
-            // under also shows while it moves.
+            // under is also made visible while it moves.
             hold: { "content-visibility": "visible" },
           },
           {

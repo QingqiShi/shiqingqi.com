@@ -7,7 +7,7 @@ const DUST = roleBits(["dust"]);
 export interface DustOptions {
   /**
    * How much dust the element sheds: particles a second along every 100 px
-   * of its edge. It sheds more while an dust attractor pulls at it or a
+   * of its edge. It sheds more while a dust attractor pulls at it or a
    * pointer is near it. At 0 it sheds nothing, and with no `burst` the
    * element is a registered element until the density goes up.
    *

@@ -5,9 +5,10 @@ import { PAGE_SCOPE } from "./plan-scopes.ts";
 import { targetLayout } from "./target-layout.ts";
 
 /**
- * How much of a page point shows for an effect in the scope at this index of
- * `effectScopes`: 1 inside its Effect container and each one around it, 0
- * outside, with an anti-aliased edge one pixel wide. 1 on the page.
+ * How much of an effect in the scope at this index of `effectScopes` shows at
+ * a page point: 1 inside its Effect container and every container around it,
+ * 0 outside, with an anti-aliased edge one pixel wide. Always 1 in the page
+ * scope.
  *
  * @internal
  */

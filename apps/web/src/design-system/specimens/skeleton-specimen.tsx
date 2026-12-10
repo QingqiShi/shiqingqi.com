@@ -5,12 +5,12 @@ import { fill } from "@tuja/ui/primitives/layout.stylex";
 import { row, stack } from "@tuja/ui/primitives/stack.stylex";
 
 /**
- * The avatar-and-lines shape skeletons are usually arranged into, trimmed to two
- * lines. The staggered delays stay, so that when the pulse does run it reads as
- * a wave rather than one flat blink.
+ * The avatar-and-lines shape that skeletons are usually arranged into, trimmed
+ * to two lines. The staggered delays stay, so that when the pulse runs it reads
+ * as a wave and not as one flat blink.
  *
- * Holding it still until the tile is engaged is the plate's job, not this file's:
- * it sets `motionTokens.playState` and the pulse inherits it.
+ * The plate keeps it still until the tile is engaged, not this file: the plate
+ * sets `motionTokens.playState` and the pulse inherits it.
  */
 export function SkeletonSpecimen() {
   return (

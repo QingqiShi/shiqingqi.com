@@ -22,9 +22,9 @@ export type MediaRowItem = MediaListItem & {
 };
 
 /**
- * Selects which horizontal inset to use. `"chat"` matches the two-level
- * padding inside `ChatMessageList`; `"standalone"` matches the single-level
- * page padding used by the movie-database landing page.
+ * Selects the horizontal inset. `"chat"` matches the two levels of padding
+ * inside `ChatMessageList`; `"standalone"` matches the single level of page
+ * padding on the movie-database landing page.
  */
 export type MediaRowInset = "chat" | "standalone";
 
@@ -110,8 +110,8 @@ function FocusCard({ item }: { item: MediaListItem }) {
 const chatInsetStart = `calc(${space._3} + ${pageGutter.inlineStart})`;
 const chatInsetEnd = `calc(${space._3} + ${pageGutter.inlineEnd})`;
 
-// Both insets zero the block padding: the room a card needs to grow on hover
-// comes from the row's clip margin, which the layout does not pay for.
+// Both insets set the block padding to 0. The room that a hovered card needs
+// to grow comes from the row's clip margin, which takes no layout space.
 const chatStyles = stylex.create({
   root: {
     marginInlineStart: `calc(-1 * ${chatInsetStart})`,
@@ -126,7 +126,7 @@ const chatStyles = stylex.create({
   },
 });
 
-// A standalone row spans the page and its cards rest on the wide page column.
+// A standalone row spans the page, and its cards line up with the wide page column.
 const standaloneStyles = stylex.create({
   root: {
     marginInline: 0,

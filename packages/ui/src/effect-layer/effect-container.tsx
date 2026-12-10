@@ -13,8 +13,8 @@ interface EffectContainerProps {
    */
   value: EffectContainerRef;
   /**
-   * The content of the container. Each effect hook in it, at any depth, is
-   * in the container's scope, also when its element is portalled out.
+   * The content of the container. Every effect hook in it, at any depth, is
+   * in the container's scope, even when its element is portalled out.
    *
    * @zh 容器的内容。其中任意层级的效果 Hook 都属于该容器的作用域，即使它的元素被传送到容器之外。
    */

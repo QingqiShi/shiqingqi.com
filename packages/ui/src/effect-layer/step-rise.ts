@@ -18,9 +18,9 @@ export interface Rise {
 }
 
 /**
- * Moves the rise on by `delta` seconds towards `goal`: on the system
- * spring, or straight to it under reduced motion, where no
- * frame follows on its own.
+ * Moves the rise towards `goal` by `delta` seconds along the system spring.
+ * Under reduced motion it jumps straight to `goal`, because no frame follows
+ * on its own.
  *
  * @internal
  */

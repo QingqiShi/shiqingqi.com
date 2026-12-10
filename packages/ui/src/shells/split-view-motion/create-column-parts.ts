@@ -15,7 +15,7 @@ import { SELECTOR } from "./is-view-stacked.ts";
 import { CROSS_FADE, keepMoving } from "./show.ts";
 import type { Part, SplitViewChange } from "./types.ts";
 
-/** Where, in px, the box that holds `column` ends inside its padding. */
+/** The right edge, in px, of the box that holds `column`, minus its end padding. */
 function innerEndOf(column: HTMLElement) {
   const columns = column.parentElement;
   if (columns === null) return column.getBoundingClientRect().right;
@@ -32,8 +32,8 @@ function gapBefore(column: HTMLElement) {
 }
 
 /**
- * The sidebar that the user collapses, where it shows beside `box`, the
- * box of the content, or else null. It reads the layout.
+ * The sidebar that the user can collapse, when it shows beside `box`, the
+ * box of the content, and otherwise null. It reads the layout.
  */
 function ridingOf(view: HTMLElement, box: DOMRect): Riding | null {
   const column = view.querySelector<HTMLElement>(SELECTOR.sidebar);
@@ -101,7 +101,7 @@ export function createColumnParts(
   let detail: Detail | null = null;
   let offset: Offset | null = null;
   let fades: Part[] = [];
-  /** A swipe let go to go back holds the screen out until the view pops it. */
+  /** After a released swipe back, the screen stays out until the view pops it. */
   let awaitingPop: ReturnType<typeof setTimeout> | undefined;
 
   function slideNow() {
@@ -128,9 +128,9 @@ export function createColumnParts(
         push.drop();
         push = null;
       } else {
-        // A fade that ends removes the styles that it wrote, also where the
-        // push that waits for the pop wrote them. Thus the push writes its
-        // pose again before the fades end.
+        // A fade that ends removes the styles it wrote, including those that
+        // the push waiting for the pop wrote. So the push writes its pose
+        // again.
         push.progress.set(push.progress.get());
       }
     }
@@ -185,8 +185,8 @@ export function createColumnParts(
     ) {
       fadeOut(pageOf("leaving"));
     }
-    // A sidebar that the user collapses goes at once: its button is in
-    // it, and it shows at its new place, so it must not fade out.
+    // A sidebar that the user collapses must not fade out, because its button
+    // is in it and shows at its new place.
     const sidebar = view.querySelector<HTMLElement>(SELECTOR.sidebar);
     if (change.sidebar === "in" && sidebar !== null) {
       fades.push(createFade(engine, sidebar, "in"));
@@ -200,8 +200,9 @@ export function createColumnParts(
     }
   }
 
-  // Each `plan*` reads the layout while the motion is at its layout pose,
-  // and gives the step that starts the motion after all the reads.
+  // Each `plan*` function reads the layout while the motion is at its layout
+  // pose, and returns the function that starts the motion once all the reads
+  // are done.
   const noStart = () => {};
 
   function planContent(
@@ -227,7 +228,13 @@ export function createColumnParts(
         : change;
     if (kind === "swap") {
       if (leaving === null) return noStart;
-      // The screen on top goes out over the sidebar, and it stays in front.
+      // When the sidebar shows as the root of the stack, this swap comes on the
+      // way back to the list. When the user presses the back link, the depth
+      // drops at once, and the pop starts to slide the content page out over
+      // the sidebar. The router delivers the list's page only afterwards, at
+      // the same depth, so the view sees a swap. The page that leaves is still
+      // sliding out and must stay in front of the sidebar until it is gone, so
+      // the swap does not fade it out or make the new page the one that slides.
       if (stackRoot?.dataset.splitViewStack === "root" && !isBesideRoot) {
         return noStart;
       }
@@ -236,8 +243,8 @@ export function createColumnParts(
         fades.push(createFade(engine, leaving, "out"));
       };
     }
-    // Beside the content, the sidebar has no part: the pages of the content
-    // move over each other in their column.
+    // Beside the content, the sidebar plays no part in the motion: the content
+    // pages move over each other in their column.
     const part = isBesideRoot ? null : rootPart;
     let back: HTMLElement | null;
     let front: HTMLElement | null;
@@ -251,8 +258,10 @@ export function createColumnParts(
       back = kind === "push" ? (under ?? leaving) : current;
       front = kind === "push" ? current : leaving;
     }
-    // A change of the depth that keeps the page, such as from the URL of the
-    // list, moves nothing beside the sidebar.
+    // The depth can change while the content column keeps its page, as when
+    // the user opens a destination from the list's URL and the router has not
+    // loaded it yet. Beside the sidebar, no page then comes or goes, so nothing
+    // moves until the router delivers the new page.
     if (front === null || (isBesideRoot && back === null)) return noStart;
     const target = kind === "push" ? 1 : 0;
     const running = push;
@@ -307,7 +316,7 @@ export function createColumnParts(
     }
     running?.drop();
     detail = null;
-    // The column moves its width and the gap before it, so that it leaves
+    // The column moves by its width plus the gap before it, so that it leaves
     // the view and the content keeps the gap.
     const width = column.getBoundingClientRect().width + gapBefore(column);
     const fill = opaqueFillOf(column);

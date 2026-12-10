@@ -5,10 +5,11 @@ import type {
 } from "./types.ts";
 
 /**
- * The content of a view beside the collapsed rail of a `TabView`. A press of
- * the button that collapses the sidebar keeps the content of the URL of the
- * list on the screen. That content gets a `back` to the list, which has the
- * same URL, so `leave` goes there with no navigation.
+ * The content of a view beside the collapsed rail of a `TabView`. When the
+ * user presses the button that collapses the sidebar, the content of the
+ * list's URL stays on the screen. That content gets a `back` to the list,
+ * which has the same URL, so `leave` goes back to the list without
+ * navigating.
  *
  * @internal
  */

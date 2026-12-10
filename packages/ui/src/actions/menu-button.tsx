@@ -55,13 +55,12 @@ interface MenuButtonBaseProps {
   menuContent: ReactNode;
   /**
    * Which of the trigger's logical corners the menu expands from, or
-   * `"sheet"` to span the bar the trigger sits in. Pick a corner that grows
-   * the menu back across the trigger.
-   * A menu that opens across a screen edge moves back in, one gutter from it.
-   * The menu opens over the page and its chrome, such as a tab bar. A corner
-   * menu with too little room above or below its trigger grows the other way
-   * when there is more room there, and a menu taller than the room scrolls
-   * inside itself.
+   * `"sheet"` to span the bar the trigger sits in. Pick a corner from which the
+   * menu grows back across the trigger. A menu that would open across a screen
+   * edge moves back in, to one gutter from the edge. The menu opens over the
+   * page and its chrome, such as a tab bar. A corner menu with too little room
+   * above or below its trigger grows the other way when there is more room
+   * there. A menu taller than the room scrolls inside itself.
    *
    * @zh 菜单从触发元素的哪个逻辑角展开，或使用 `"sheet"` 横跨触发按钮所在的工具栏。请选择朝触发按钮方向展开的角。展开时越过屏幕边缘的菜单会移回屏幕内，离边缘一个边距。菜单浮在页面及其外框（例如标签栏）之上。从角展开的菜单若在触发按钮上方或下方放不下，而另一侧空间更大，就改向另一侧展开；比可用空间还高的菜单在自身内部滚动。
    */
@@ -74,10 +73,10 @@ interface MenuButtonBaseProps {
   disabled?: boolean;
   /**
    * ARIA role for the popup content. `"menu"` moves focus into the popup on
-   * open and roves its `role="menuitem"` children; `"group"` leaves focus on
-   * the trigger and the arrow keys to the browser — use it when the popup
-   * holds controls rather than commands, so it isn't announced as an empty
-   * menu.
+   * open and moves it between the `role="menuitem"` children with the arrow
+   * keys. `"group"` leaves focus on the trigger and leaves the arrow keys to
+   * the browser. Use `"group"` when the popup holds controls rather than
+   * commands, so that a screen reader does not announce an empty menu.
    *
    * @zh 弹层内容的 ARIA 角色。`"menu"` 会在打开时把焦点移入弹层，并在其 `role="menuitem"` 子元素间移动焦点；`"group"` 让焦点留在触发按钮上，方向键交还浏览器——弹层装的是控件而非命令时使用，避免被宣读为空菜单。
    */
@@ -85,9 +84,9 @@ interface MenuButtonBaseProps {
 }
 
 /**
- * A controlled menu whose parent never hears about the toggle is a dead
- * control: `useControlled` hands back a no-op setter while `open` is supplied,
- * so without `onOpenChange` nothing can ever close it.
+ * A controlled menu needs `onOpenChange`. While `open` is supplied,
+ * `useControlled` returns a no-op setter, so without `onOpenChange` nothing
+ * can close the menu.
  */
 type MenuButtonStateProps =
   | {
@@ -117,10 +116,10 @@ type MenuButtonStateProps =
 type MenuButtonProps = MenuButtonBaseProps & MenuButtonStateProps;
 
 /**
- * How far a corner menu moves sideways so that, open, it stays one page gutter
- * from both screen edges. The menu is measured from where it would sit without
- * its current move. Where the menu is wider than the screen, its left edge
- * stays in view.
+ * How far a corner menu moves sideways so that, when open, it stays one page
+ * gutter inside both screen edges. The measurement uses the position that the
+ * menu would have without its current move. When the menu is wider than the
+ * screen, its left edge stays in view.
  */
 function inlineShiftIntoView(menu: HTMLElement) {
   const { left, width } = menu.getBoundingClientRect();
@@ -193,9 +192,10 @@ export function MenuButton({
     );
   };
 
-  // Before the cap and the morph, which measure the menu where it is placed.
-  // A parent can open the menu without the click, and the trigger can move
-  // while it is open, such as with a scroller that scrolls on its own.
+  // Runs before the cap and the morph, which measure the menu where it is
+  // placed. It also covers a parent that opens the menu without a click, and a
+  // trigger that moves while the menu is open, such as in a scroller that
+  // scrolls on its own.
   useLayoutEffect(() => {
     if (!isMenuShown) return;
     placeAnchor();
@@ -227,10 +227,11 @@ export function MenuButton({
     }
   }, [isMenuShown]);
 
-  // Safari does not focus a link or a button on a press: it moves focus to
-  // the nearest focusable ancestor, or clears it. If the menu closes on that
-  // blur, it is inert before the click, and the pressed item never gets the
-  // click. A key ends the press, so that a Tab out of the menu closes it.
+  // On a press, Safari does not focus a link or a button. It moves focus to
+  // the nearest focusable ancestor, or clears it. If the menu closed on that
+  // blur, it would be inert before the click, and the pressed item would never
+  // get the click. So a blur during a press that began in the menu does not
+  // close it. A key ends the press, so that a Tab out of the menu closes it.
   const pressBeganInMenuRef = useRef(false);
   useEffect(() => {
     if (!isMenuShown) return;
@@ -251,12 +252,12 @@ export function MenuButton({
     };
   }, [isMenuShown]);
 
-  // Escape and backdrop click restore focus to the trigger. onBlur doesn't:
-  // by then focus has already moved to wherever the user tabbed.
-  // `preventScroll`, because the trigger is on screen under its own open menu,
-  // yet a trigger in a scroller's sticky chrome sits inside that scroller's
-  // scroll-padding — the default reveal scrolls the scroller and cannot ever
-  // satisfy it.
+  // Escape and a backdrop click restore focus to the trigger. onBlur does
+  // not, because by then focus has already moved to wherever the user tabbed.
+  // `preventScroll` is set because the trigger is on screen under its own open
+  // menu. A trigger in a scroller's sticky chrome sits inside that scroller's
+  // scroll padding, so the default scroll into view would scroll the scroller
+  // and never finish.
   const closeAndRestoreFocus = () => {
     setIsMenuShown(false);
     document.getElementById(targetId)?.focus({ preventScroll: true });
@@ -267,10 +268,10 @@ export function MenuButton({
     close: closeAndRestoreFocus,
   });
 
-  // A parent that closes the menu leaves focus in a box that is about to go
-  // inert, so the trigger takes it back. Focus that has already landed on an
-  // element outside the menu is the user's own move — usually a Tab out —
-  // and must stay where it is.
+  // When a parent closes the menu, focus stays in a box that is about to
+  // go inert, so the trigger takes it back. Focus that has already landed on an
+  // element outside the menu is the user's own move, usually a Tab out, and
+  // must stay where it is.
   const wasMenuShownRef = useRef(isMenuShown);
   useEffect(() => {
     const wasMenuShown = wasMenuShownRef.current;

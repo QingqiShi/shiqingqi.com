@@ -86,9 +86,9 @@ function Case({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * Elements made for checking Effect containers: dust in a container beside a
- * attractor on the page; dust on the page beside a container that holds an attractor;
- * and an element with rings close to its container's edge.
+ * Elements made for checking Effect containers: dust in a container beside an
+ * attractor on the page; dust on the page beside a container that holds an
+ * attractor; and an element with rings close to its container's edge.
  */
 export function EffectContainerTestBench() {
   return (

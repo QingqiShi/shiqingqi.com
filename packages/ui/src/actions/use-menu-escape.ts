@@ -12,20 +12,20 @@ interface MenuEscapeOptions {
 }
 
 /**
- * The Escape key of an open menu. The handler that comes back is for the
- * `onKeyDown` of the container, and is true for a key that it used.
+ * Handles the Escape key of an open menu. The handler that it returns is for
+ * the `onKeyDown` of the container, and returns true when it used the key.
  *
- * A key that closes the menu is marked as used with `preventDefault`.
- * `stopPropagation` alone does not stop a listener on the document where the
- * document is the React root, as in a Next app. Such a listener, for example
- * the keys of a `NavigationSplitView` that take its detail off, reads
- * `defaultPrevented`.
+ * A key that closes the menu is marked as used with `preventDefault`, because
+ * `stopPropagation` alone does not stop a listener on the document when the
+ * document is the React root, as in a Next app. Such a listener reads
+ * `defaultPrevented`. An example is the keys of a `NavigationSplitView` that
+ * take its detail off.
  *
- * Safari leaves focus on an ancestor of the menu, or on nothing, after a press
- * on the trigger or on a control in the popup. An Escape then starts above the
- * container, and the handler does not get it. A listener on the document
- * takes it in the capture phase, which comes before the listeners that take
- * a detail off.
+ * After a press on the trigger or on a control in the popup, Safari leaves
+ * focus on an ancestor of the menu, or on nothing. An Escape then starts above
+ * the container, so the handler never gets it. A listener on the document gets
+ * it in the capture phase, which comes before the listeners that take a detail
+ * off.
  *
  * @internal
  */

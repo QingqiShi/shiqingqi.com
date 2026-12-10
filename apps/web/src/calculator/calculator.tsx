@@ -23,9 +23,8 @@ import {
   buttons,
 } from "./constants.ts";
 
-// Visual layout for arrow-key navigation. Mirrors the rendered grid; the "0"
-// button visually spans cols 0-1, so it appears twice here so navigating Down
-// from "1" or "2" both land on it.
+// The rendered grid, for arrow-key navigation. The "0" button spans two
+// columns, so it appears twice: Down from "1" or from "2" then lands on it.
 const VISUAL_GRID: readonly (readonly string[])[] = [
   [BUTTON_CLEAR, BUTTON_NEGATE, BUTTON_PERCENT, "÷"],
   ["7", "8", "9", "×"],

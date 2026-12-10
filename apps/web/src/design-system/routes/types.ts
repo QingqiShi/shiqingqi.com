@@ -31,11 +31,11 @@ export interface DesignSystemRoute {
   /** Locale-agnostic path; resolved per-locale by the consumer at render. */
   path: string;
   /**
-   * Extra words the search matches, beyond the route's own name. Never
-   * rendered, so they need no `t()` and no translation: they are the industry
-   * names a visitor arrives with, deliberately including the ones the system
-   * does not use — searching "tag" or "pill" should land on Button and teach the
-   * word the system actually uses.
+   * Extra words the search matches, beyond the route's own name. They are
+   * never rendered, so they need no `t()` and no translation. They are the
+   * industry names a visitor arrives with, including names the system does not
+   * use: searching "tag" or "pill" lands on Badge and Button, and teaches the
+   * word the system uses.
    */
   keywords?: readonly string[];
   /**
@@ -48,7 +48,7 @@ export interface DesignSystemRoute {
 /** A route's two views: its documentation, and its Lab. */
 export type DesignSystemView = "docs" | "lab";
 
-/** Union of every registered path — lets consumers type copy maps for exhaustiveness. */
+/** Union of every registered path, so a copy map can be checked for every path. */
 export type DesignSystemPath = (typeof DESIGN_SYSTEM_ROUTES)[number]["path"];
 
 /** The path of every route that sets `lab: true`. */
@@ -58,8 +58,8 @@ export type DesignSystemLabPath = Extract<
 >["path"];
 
 /**
- * Just the paths of the given sections, so the illustration map can be total
- * over them and a new route there without art fails to compile.
+ * Just the paths of the given sections. The illustration map covers all of
+ * them, so a new route there without art fails to compile.
  */
 export type DesignSystemSectionPath<S extends DesignSystemSectionId> = Extract<
   (typeof DESIGN_SYSTEM_ROUTES)[number],

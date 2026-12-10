@@ -90,7 +90,7 @@ function scrollContentByKey(view: HTMLElement, event: KeyboardEvent) {
 
 /**
  * The keys of the view. See `NavigationSplitView`. `detailBack` is the way
- * back of the detail, or null with no detail: Esc and ← take off only a
+ * back of the detail, or null with no detail: Esc and ← only remove a
  * detail, and never leave a screen.
  *
  * @internal

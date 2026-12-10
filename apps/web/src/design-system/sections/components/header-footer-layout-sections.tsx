@@ -74,19 +74,19 @@ export function HeaderFooterLayoutSections() {
       </Heading>
       <Text tone="muted">
         {t({
-          en: "A reading page gets one centred measure and room to breathe. A back link on the left, utilities on the right, and nothing else competes with the text.",
+          en: "A reading page gets one centred column of readable width. A back link sits on the left and utilities on the right, and nothing else competes with the text.",
           zh: "阅读页有一个居中的版心和充裕的留白。左侧是返回链接，右侧是实用控件，没有其他元素与正文争夺注意力。",
         })}
       </Text>
       <Text tone="muted">
         {t({
-          en: "The background runs edge to edge beneath the content. Each floating group takes the pointer only on its own controls, so text stays selectable up to the top edge.",
+          en: "The background runs edge to edge beneath the content. Each floating group captures the pointer only on its own controls, so text stays selectable up to the top edge.",
           zh: "背景在内容下方满幅延展。每组悬浮控件只在控件本身上接收指针，因此文字直到顶部边缘都可以选中。",
         })}
       </Text>
       <Text tone="muted">
         {t({
-          en: "The footer shares the column's width and gutters, so the page reads as one measure from headline to colophon.",
+          en: "The footer shares the column's width and gutters, so the page reads as one column from headline to footer.",
           zh: "页脚与内容列共享宽度和边距，从标题到版权信息整页保持同一版心。",
         })}
       </Text>
@@ -103,7 +103,7 @@ export function HeaderFooterLayoutSections() {
           zh: "让控件悬浮，页面从它们下方滚过。",
         })}
         lead={t({
-          en: "Two floating groups hold the controls, and the footer ends the column. Once a full page leaves the top, it blurs around each group.",
+          en: "Two floating groups hold the controls, and the footer ends the column. On a page that fills the window, the content blurs around each group once the page scrolls down from the top.",
           zh: "两组悬浮控件分居两侧，页脚位于内容列末尾。完整的页面一旦离开顶部，就会在每组控件周围虚化。",
         })}
       >

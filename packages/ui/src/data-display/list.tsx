@@ -20,8 +20,8 @@ interface ListProps extends Omit<
    * `card` puts the rows on a bordered surface with a divider between them.
    * `plain` is for rows inside a card or a section that has its own surface:
    * no dividers, and each row shows a rounded hover fill under the pointer. The
-   * plain list reaches into the gutter by the hover fill's padding, so the text of
-   * its rows lines up with the text around it. Defaults to `card`.
+   * plain list extends sideways into the margin by the padding of the hover
+   * fill, so the text of its rows lines up with the text around it. Defaults to `card`.
    *
    * @zh `card` 把各行放在带边框的表面上，行与行之间有分隔线。`plain` 用于已有自身表面的卡片或分区中的行：没有分隔线，指针悬停时每行显示一块圆角底板。plain 列表向两侧伸出与底板内边距相同的距离，使各行文字与列表周围的文字对齐。默认为 `card`。
    */

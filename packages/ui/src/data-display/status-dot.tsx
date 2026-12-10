@@ -35,7 +35,7 @@ interface StatusDotProps extends Omit<
 }
 
 /**
- * A small round mark that says something waits, beside a label or at the
+ * A small round mark that says something needs attention, beside a label or at the
  * corner of an icon. It has no margin of its own: the row it sits in sets
  * the gap. Its meaning goes in `label`, as text only a screen reader reads.
  */

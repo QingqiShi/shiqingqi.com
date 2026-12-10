@@ -72,19 +72,20 @@ export function SheetFrame({
   const closeCornerRef = useRef<HTMLDivElement>(null);
   const area = useVisualViewport();
   const recede = use(SheetRecedeContext);
-  // The page scrolls again as soon as it shows with no dim, also while the
-  // card still settles into its row.
+  // The page scrolls again as soon as the dim is gone, even while the card
+  // still settles into its row.
   const [isUndimmed, setIsUndimmed] = useState(false);
   if (isShown && isUndimmed) setIsUndimmed(false);
   const isLocked = !isContained && !isUndimmed;
-  // Before the motion measures the card, so one layout takes both.
+  // This runs before the motion measures the card, so one layout serves both.
   useLayoutEffect(() => {
     if (!isLocked) return;
     const unlock = lockPageScroll();
     // The dim goes one screen past the end of the page, so the browser does
-    // not pull the scroll back where the page gets shorter, as where a split
-    // view stops scrolling the page on a wider screen. Then the page shows
-    // above the screen.
+    // not pull the scroll position back when the page gets shorter, such as
+    // when a split view stops scrolling the page on a wider screen. The page
+    // would then show above the screen, so this handler scrolls it back to
+    // its end.
     const keepPageOnScreen = () => {
       if (window.scrollY === 0) return;
       const end = Math.max(0, document.body.offsetHeight - window.innerHeight);
@@ -148,9 +149,9 @@ export function SheetFrame({
   const cardMergedRef = mergeRefs(cardRef, container, flowRef);
 
   // The page scroll lock makes the body positioned, with no top margin,
-  // while the sheet is open. So the body is the containing block of the dim
-  // and the anchor. The top of the body is the top of the document. The area
-  // places the anchor as it is.
+  // while the sheet is open. The body is then the containing block of the dim
+  // and the anchor, and the top of the body is the top of the document. The
+  // area places the anchor as it is.
   const visibleBottom = area ? `${String(area.top + area.height)}px` : "100dvh";
   const visibleHeight = area ? `${String(area.height)}px` : "100dvh";
 

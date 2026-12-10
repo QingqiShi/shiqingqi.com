@@ -122,9 +122,9 @@ export function observeMove(
 
   function onEntries(entries: IntersectionObserverEntry[]) {
     const entry = entries[entries.length - 1];
-    // The viewport size can be different from the size that made the margin,
-    // for example because of a scroll bar. Thus, compare a fixed element with
-    // its own box. The root bounds move with the root element on scroll.
+    // The viewport size can differ from the size that made the margin, for
+    // example because of a scroll bar. So compare a fixed element with its
+    // own box. The root bounds move with the root element on scroll.
     const expected = root === null ? area.rect : entry.rootBounds;
     if (expected === null || !edgesMatch(entry.boundingClientRect, expected)) {
       onMove();

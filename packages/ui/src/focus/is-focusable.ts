@@ -74,8 +74,8 @@ export function isFocusable(
   const renderTarget = renderTargetOf(element, usemapImages);
   if (renderTarget === null) return false;
   // `checkVisibility` arrived in Chrome 105, Firefox 106 and Safari 17.4, all
-  // below the package floor the README sets. But a browser below the floor
-  // must degrade and not throw, so there the computed styles give the answer.
+  // below the package floor the README sets. A browser below the floor must
+  // still degrade without throwing, so there the computed styles decide.
   return typeof renderTarget.checkVisibility === "function"
     ? renderTarget.checkVisibility(CHECK_VISIBILITY_OPTIONS)
     : isRendered(renderTarget, CHECK_VISIBILITY_OPTIONS);

@@ -57,7 +57,7 @@ export function DetailColumn({
 }: {
   detail: NavigationSplitViewDetail;
   pages: readonly ColumnPage[];
-  /** Whether the page scrolls the content, and the detail stays on the screen. */
+  /** Whether the page scrolls the content, so the detail stays on the screen. */
   sticks: boolean;
   isLeaving: boolean;
   close: (() => void) | null;
@@ -95,9 +95,9 @@ export function DetailColumn({
 }
 
 const detailStyles = stylex.create({
-  // Below `detailBeside`, the view shows the detail in a sheet. The column
-  // shows there only for the first frame, before the view measures itself,
-  // and it then stays out of the way.
+  // Below `detailBeside`, the view shows the detail in a sheet. The view
+  // renders this column there only for the first frame, before it has measured
+  // itself, and this style hides it.
   base: {
     display: { default: "none", [splitViewQueries.detailBeside]: "flex" },
     position: "relative",
@@ -108,7 +108,7 @@ const detailStyles = stylex.create({
     borderInlineStartStyle: "solid",
     borderInlineStartColor: color.border,
   },
-  // Where the page scrolls the content, the detail stays on the screen, as
+  // When the page scrolls the content, the detail stays on the screen, as
   // tall as the screen, and scrolls its own content.
   sticks: {
     position: "sticky",
@@ -120,8 +120,8 @@ const detailStyles = stylex.create({
   content: {
     paddingBlockStart: rhythm.tight,
   },
-  // The detail that goes takes no width at once, so the content takes its
-  // width, and it shows over the end of the content only while it moves out.
+  // A leaving detail takes no width at once, so the content takes its width,
+  // and the detail shows over the end of the content only while it moves out.
   leaving: {
     marginInlineStart: `calc(-1 * ${splitViewWidths.detail})`,
     visibility: "hidden",

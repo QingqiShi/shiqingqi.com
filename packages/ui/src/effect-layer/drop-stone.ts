@@ -10,13 +10,13 @@ interface Stone {
   readonly start: number;
   /** How long its rings run, in seconds from `start`. */
   end: number;
-  /** Whether a newer stone makes it calm early. */
+  /** Whether newer stones make its rings fade out early. */
   calming: boolean;
 }
 
 /** The rings that run in one element. */
 interface Pond {
-  /** Drops `stone` in the pond, with the rings that run already. */
+  /** Adds the rings of `stone` to the rings that already run. */
   add(stone: Stone): void;
   /** Stops the rings. */
   stop(): void;
@@ -25,11 +25,11 @@ interface Pond {
 const ponds = new WeakMap<HTMLElement, Pond>();
 
 /**
- * Drops a stone at (`x`, `y`) in `element`, in its own px, whose rings
- * start on `loop` after `delay` seconds. The rings of each stone add to the
- * rings that run already, as on water. `pondRuns` gives the effect layer
- * the water as it is at each frame, so that it bends the element's content
- * and lights it.
+ * Drops a stone at (`x`, `y`) in `element`, in the element's own px. Its
+ * rings start `delay` seconds from now on the clock of `loop`, and add to
+ * the rings that already run, as on water. Each frame, `pondRuns` gives the
+ * effect layer the state of the water, so that the layer bends the element's
+ * content and lights it.
  *
  * @internal
  */

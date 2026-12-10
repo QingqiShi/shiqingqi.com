@@ -33,7 +33,7 @@ interface PageHeaderProps extends Omit<
   eyebrow?: ReactNode;
   /**
    * The page's own actions, such as an "Add" button or a month switcher, at
-   * the end of the header. Where the header is too narrow for the title and
+   * the end of the header. When the header is too narrow for the title and
    * the actions side by side, they move under the title.
    *
    * @zh 页面自身的操作，例如「添加」按钮或月份切换器，位于标题区末尾。标题区宽度不足以让标题与操作并排时，操作移到标题下方。
@@ -129,8 +129,8 @@ export function PageHeader({
   );
 }
 
-// How far a control of the `sm` height comes out of the line of the small
-// title, on each side.
+// How far, on each side, a control of the `sm` height extends beyond the
+// line of the small title.
 const smActionsOverhang = `max(0px, calc((${controlHeight.sm} - ${font.uiHeading3} * ${latinType.lineHeightHeading}) / 2))`;
 
 const styles = stylex.create({

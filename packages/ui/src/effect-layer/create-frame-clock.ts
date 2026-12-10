@@ -1,8 +1,8 @@
 /**
- * The `delta` of each frame of the effect layer's loop. A frame that an
- * earlier frame asked for gets the seconds since that frame, at most
- * `maxDelta`. Any other frame, the first one after the loop was idle, gets
- * 0, as the first frame of all does: an effect that starts to move then
+ * The `delta` of each frame of the effect layer's loop. When the previous
+ * frame called `follow`, the delta is the seconds since that frame, capped at
+ * `maxDelta`. Any other frame, such as the first one after the loop was idle,
+ * gets 0, as the first frame of all does. An effect that starts to move then
  * takes its first step, and does not jump by the idle time.
  *
  * @internal
@@ -16,7 +16,7 @@ export function createFrameClock(maxDelta: number) {
       last = null;
       return delta;
     },
-    /** The frame at `now` asks for the next frame, which follows it. */
+    /** Marks the frame at `now` as followed by a frame, which will measure its delta from `now`. */
     follow(now: number) {
       last = now;
     },

@@ -41,9 +41,9 @@ const NO_BEAM: EffectInput<typeof Beam> = {
 };
 
 /**
- * `scene` for one scope on one kind of target, with at most `MAX_LENSES`
- * lenses, as `lensesOfScope` gives them. It takes the first `MAX_BEAMS`
- * beams.
+ * `scene` for one scope on one kind of target. `lenses` are as
+ * `lensesOfScope` gives them, at most `MAX_LENSES`. Only the first
+ * `MAX_BEAMS` beams are used.
  *
  * @internal
  */

@@ -298,7 +298,7 @@ function startLoop(
 /**
  * Build the WebGL pipeline for `canvas`. The returned handle exposes the
  * canvas plus `start`, which begins the render loop and returns its cleanup.
- * `undefined` when the browser gives us no WebGL context.
+ * It returns `undefined` when the browser gives no WebGL context.
  */
 export function createFlowGradientRenderer(
   canvas: HTMLCanvasElement,

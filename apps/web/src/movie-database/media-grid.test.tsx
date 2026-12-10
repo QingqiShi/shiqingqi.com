@@ -110,8 +110,8 @@ describe("MediaGrid", () => {
       />,
     );
 
-    // Simulate navigation back: component re-renders with fewer items while
-    // the caller's captured `initialItemCount` still describes the first one.
+    // Simulates going back: the grid re-renders with fewer items, while the
+    // caller's `initialItemCount` still holds the count from the first render.
     expect(() => {
       rerender(
         <MediaGrid

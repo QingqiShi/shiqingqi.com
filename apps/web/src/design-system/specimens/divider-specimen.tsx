@@ -5,9 +5,9 @@ import { fill } from "@tuja/ui/primitives/layout.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 
 /**
- * A rule doing its job: two pieces of content, separated. All three looks and
- * both orientations would need five elements to say one word, and at this size
- * `bold` differs from `subtle` by a single pixel.
+ * A Divider between two pieces of content. Showing all three looks and both
+ * orientations would take five elements, and at this size `bold` differs from
+ * `subtle` by one pixel.
  */
 export function DividerSpecimen() {
   return (

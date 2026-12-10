@@ -12,35 +12,6 @@ const traverse = require("@babel/traverse").default;
  */
 
 /**
- * A Babel plugin for transforming breakpoints into static media queries.
- *
- * This plugin reads breakpoint values from `src/breakpoints.stylex.ts` (defined using
- * `stylex.defineConsts`) and transforms breakpoint references into media query strings.
- *
- * This provides a future-proof migration path: breakpoints are defined in StyleX format,
- * but this plugin handles media query ordering until StyleX natively supports it.
- *
- * @example
- *
- * The breakpoints plugin must be placed before the stylex plugin.
- *
- * ```js
- * // src/breakpoints.stylex.ts
- * export const breakpoints = stylex.defineConsts({
- *   sm: 320,
- *   md: 768,
- *   lg: 1080,
- *   xl: 2000,
- * });
- * ```
- *
- * This transforms `breakpoints.sm` into `"@media (min-width: 320px)"`.
- * Media query ordering is handled by this plugin using mobile-first approach.
- *
- * @param {Babel} babel - The Babel object.
- * @returns {import('@babel/core').PluginObj<PluginPass>} The plugin object.
- */
-/**
  * Parse every `stylex.defineConsts` const from src/breakpoints.stylex.ts using
  * Babel AST parsing, keyed by the name it is bound to: `breakpoints`, and
  * `pointer` for the hover condition. This function is called once at plugin
@@ -126,6 +97,31 @@ function parseBreakpointsFromFile(rootDir) {
 }
 
 /**
+ * A Babel plugin for transforming breakpoints into static media queries.
+ *
+ * This plugin reads breakpoint values from `src/breakpoints.stylex.ts` (defined using
+ * `stylex.defineConsts`) and transforms breakpoint references into media query strings.
+ *
+ * This provides a future-proof migration path: breakpoints are defined in StyleX format,
+ * but this plugin handles media query ordering until StyleX natively supports it.
+ *
+ * @example
+ *
+ * The breakpoints plugin must be placed before the stylex plugin.
+ *
+ * ```js
+ * // src/breakpoints.stylex.ts
+ * export const breakpoints = stylex.defineConsts({
+ *   sm: 320,
+ *   md: 768,
+ *   lg: 1080,
+ *   xl: 2000,
+ * });
+ * ```
+ *
+ * This transforms `breakpoints.sm` into `"@media (min-width: 320px)"`.
+ * Media query ordering is handled by this plugin using mobile-first approach.
+ *
  * @param {import('@babel/core')} babel
  * @param {{ rootDir?: string }} options
  * @returns {import('@babel/core').PluginObj}
@@ -133,16 +129,12 @@ function parseBreakpointsFromFile(rootDir) {
 module.exports = function (babel, options) {
   const { types: t } = babel;
 
-  // Parse breakpoints ONCE at plugin initialization (module scope)
-  // This is shared across all files being compiled
+  // Parsed once when the plugin loads, and shared by every file it compiles.
   const rootDir = options.rootDir || process.cwd();
   const breakpoints = parseBreakpointsFromFile(rootDir);
 
   return {
     name: "stylex-breakpoints",
-    manipulateOptions(_opts, _parserOpts) {
-      // Ensure this plugin runs before StyleX by manipulating parse order
-    },
     visitor: {
       CallExpression: {
         /** @param {import('@babel/traverse').NodePath<import('@babel/types').CallExpression>} path */

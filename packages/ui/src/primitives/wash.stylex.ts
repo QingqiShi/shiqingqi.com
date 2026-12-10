@@ -9,8 +9,8 @@ export const washTokens = stylex.defineVars({
 // A Wash is a broad gradient that gives a surface some volume: one tone
 // drifting toward transparent across it. It has no bright spot anywhere — a
 // bright spot reads as a light source, and only Glass is lit.
-// `washTokens.tone` is the per-surface dial, set the way `cornerTokens.height`
-// is: override the var in a local `stylex.create` block.
+// A surface sets `washTokens.tone` for itself, as it does `cornerTokens.height`:
+// override the var in a local `stylex.create` block.
 export const wash = stylex.create({
   toBottom: {
     backgroundImage: `linear-gradient(to bottom, ${washTokens.tone}, transparent)`,

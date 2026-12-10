@@ -40,8 +40,8 @@ export function SidebarColumns({
   /** The view's own button that collapses the sidebar, or null. */
   toggle: ReactNode;
   /**
-   * Whether the list is a page at each width, because the `TabView` around
-   * shows its rail of icons. Its rows then stay in the page column of a list.
+   * Whether the list is a page at each width, because the enclosing
+   * `TabView` shows its rail of icons. Its rows then stay in the page column of a list.
    */
   isStackedByRail: boolean;
   showsStackRoot: boolean;

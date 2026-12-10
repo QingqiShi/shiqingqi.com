@@ -48,7 +48,7 @@ export function MenuSections() {
           <div css={[stack.item, styles.notes]}>
             <SectionIntro>
               {t({
-                en: 'The same component with popupRole="group". This popup holds controls, not commands, so it is announced as a group, focus stays on the trigger when it opens, and the arrow keys are left to the browser — Tab moves between the controls and Escape still closes. That is the group contract, not a menu that stopped working.',
+                en: 'The same component with popupRole="group". This popup holds controls, not commands. A screen reader announces it as a group, focus stays on the trigger when it opens, and the browser handles the arrow keys. Tab moves between the controls, and Escape still closes the popup. A group is meant to work this way: the menu has not stopped working.',
                 zh: '同一个组件改用 popupRole="group"。这个弹层装的是控件而非命令，因此会被宣读为分组，打开时焦点留在触发按钮上，方向键交还浏览器——用 Tab 在控件间移动，Escape 依然可关闭。这是分组契约，而非菜单失灵。',
               })}
             </SectionIntro>
@@ -63,7 +63,7 @@ export function MenuSections() {
       <SpecimenSection>
         <SectionIntro>
           {t({
-            en: 'Two conventions live inside menuContent rather than on a prop: caption a group of controls with MenuLabel, and mark one MenuItem with data-menu-autofocus="true" to choose where focus lands when a menu opens.',
+            en: 'Two conventions go inside menuContent instead of on a prop. Caption a group of controls with MenuLabel. Mark one MenuItem with data-menu-autofocus="true" to choose where focus lands when the menu opens.',
             zh: 'menuContent 内部有两项约定，而非通过 prop 表达：用 MenuLabel 为一组控件添加标题；给某个 MenuItem 标上 data-menu-autofocus="true"，以决定菜单打开时焦点落在哪里。',
           })}
         </SectionIntro>
@@ -73,10 +73,10 @@ export function MenuSections() {
 }
 
 const styles = stylex.create({
-  // A stage is only as wide as the popup it holds, so from `md` up the section's
-  // copy takes the column beside it instead of sitting under a band of empty
-  // card. The stage column is that popup width — `space._13`, the same token the
-  // popups below set as their own `inlineSize`. Stacked below `md`, where the
+  // A stage is only as wide as its popup. From `md` up, the section's copy sits
+  // in the column beside the stage instead of under a band of empty card. The
+  // stage column is the popup's width: `space._13`, the same token the popups
+  // below use as their `inlineSize`. Below `md` the copy stacks, because the
   // popup is nearly the full page width.
   demoLayout: {
     display: "grid",
@@ -87,9 +87,9 @@ const styles = stylex.create({
     gap: rhythm.group,
     alignItems: "start",
   },
-  // The copy gets an explicit cell. A `Specimen` adds its open code panel to the
-  // grid as a second item that spans both tracks, which would push the copy down
-  // a row.
+  // The copy gets an explicit cell. When a `Specimen`'s code panel is open, it
+  // joins the grid as a second item that spans both tracks and would push the
+  // copy down a row.
   notes: {
     minInlineSize: 0,
     gridColumn: { default: "auto", [breakpoints.md]: "2" },

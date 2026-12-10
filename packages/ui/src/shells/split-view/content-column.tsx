@@ -145,7 +145,7 @@ export function ContentColumn({
   onUnderToggle: ((isUnder: boolean) => void) | null;
   hasSidebar: boolean;
   /**
-   * Whether the view is a stack because the `TabView` around shows its rail
+   * Whether the view is a stack because the enclosing `TabView` shows its rail
    * of icons. The content then keeps the composition that it has beside the
    * sidebar, and it shows its `back`.
    */
@@ -206,8 +206,11 @@ export function ContentColumn({
       top={(page) => {
         // The DOM that another view left has its own top.
         if (page.leftAs === "copy") return null;
-        // The back link of a destination that still opens leads to
-        // this URL, and this navigation ends the one that is pending.
+        // While a destination that the user opened from the list is still
+        // loading, the page that shows has no back link of its own. It gets
+        // one to the current URL, which is still the list's URL. A press on it
+        // navigates to that URL, and that navigation takes the place of the
+        // pending one.
         const back =
           page.column.back ??
           (hasSidebar &&

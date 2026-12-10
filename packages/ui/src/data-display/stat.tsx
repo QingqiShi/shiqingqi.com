@@ -22,7 +22,7 @@ interface StatProps extends Omit<
   label: ReactNode;
   /**
    * The figure itself, such as "£2,184.20": the largest text of the stat,
-   * in figures of one width.
+   * in tabular figures, whose digits share one width.
    *
    * @zh 数值本身，例如「£2,184.20」：统计项中最大的文字，数字等宽。
    */

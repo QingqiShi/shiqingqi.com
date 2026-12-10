@@ -53,8 +53,9 @@ interface PopoverContentProps {
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
 }
 
-// Gutter kept between the popover and each viewport edge. Paired with the
-// `space._1` cap on the surface — equal at a 16px root, near enough above it.
+// The gap that the popover keeps from each viewport edge. It pairs with the
+// `space._1` cap on the surface: the two are equal at a 16px root font size
+// and close above it.
 const VIEWPORT_PADDING = 8;
 
 /**
@@ -89,8 +90,8 @@ export function usePopover({
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  // Focus lives inside a popup that unmounts on close, so whether it was ours
-  // to give back has to be known before the node goes away.
+  // The popup unmounts on close, so the hook has to track before then whether
+  // the popup holds focus.
   const ownsFocusRef = useRef(false);
   const positionRef = useRef<(() => void) | null>(null);
   const [place] = useState(() => () => {
@@ -119,15 +120,16 @@ export function usePopover({
     const position = () => {
       const rtl = getComputedStyle(trigger).direction === "rtl";
       // A portalled popup inherits the document's direction, not the anchor's,
-      // so carry it across or RTL content lays out backwards. Written only on a
-      // change: `dir` doesn't diff, and the layout reads below would then have
-      // to force a fresh layout on every reposition.
+      // so copy the anchor's direction or RTL content lays out backwards. Write
+      // `dir` only when it changes: the browser does not skip a write of the
+      // same value, so every write would force a new layout for the reads
+      // below.
       const dir = rtl ? "rtl" : "ltr";
       if (content.dir !== dir) content.dir = dir;
       const { top, left } = computePopoverPosition({
         anchor: trigger.getBoundingClientRect(),
-        // Layout size, not the visual box: the entry animation scales the popup,
-        // and a transformed rect would feed the maths a moving target.
+        // The layout size, not the visual box: the entry animation scales the
+        // popup, so a transformed rect would change while the animation runs.
         popover: { width: content.offsetWidth, height: content.offsetHeight },
         placement,
         offset,
@@ -145,10 +147,11 @@ export function usePopover({
     position();
     positionRef.current = position;
     const unobserveViewport = observeViewport(position);
-    // A popup measured once at open keeps that placement even if async content
-    // or a validation message later grows it past the edge it was flipped to
-    // fit. A ResizeObserver already reports once per frame, after layout, so it
-    // repositions the popup itself. Absent in jsdom, hence the guard.
+    // A popup that is placed once at open keeps that placement when async
+    // content or a validation message later grows it past the edge it was
+    // flipped to fit. A ResizeObserver reports once per frame, after layout, so
+    // it can place the popup again. jsdom has no ResizeObserver, hence the
+    // guard.
     const observer =
       typeof ResizeObserver === "undefined"
         ? null
@@ -166,18 +169,19 @@ export function usePopover({
   useLayoutEffect(() => {
     if (!open) return;
     const content = contentRef.current;
-    // Captured for the cleanup: the popup unmounts before it runs, and the
-    // trigger outlives every open/close cycle.
+    // Read now for the cleanup, which runs after the popup unmounts. The
+    // trigger stays mounted through every open and close.
     const trigger = triggerRef.current;
     if (!content) return;
 
-    // Per the WAI-ARIA non-modal dialog pattern, opening moves focus in — with
-    // a portalled popup nothing else would put it within Tab's reach.
-    // `.at`, not destructuring: an empty list is the common case (a popover of
-    // plain text), and indexing would type the miss away.
+    // The WAI-ARIA non-modal dialog pattern moves focus into the popup on
+    // open. A portalled popup is far from the trigger in the DOM, so Tab would
+    // not reach it otherwise.
+    // Use `.at(0)`, not indexing: a popover of plain text has no tabbable
+    // element, and indexing would type the miss as an element.
     (getTabbableElements(content).at(0) ?? content).focus();
-    // Set here rather than from the `focusin` listener below, which is a passive
-    // effect and so isn't attached yet when this focus lands.
+    // Set here, not in the `focusin` listener below: that listener is added in
+    // a passive effect, so it is not attached yet when this focus lands.
     ownsFocusRef.current = true;
 
     return () => {
@@ -199,24 +203,25 @@ export function usePopover({
       if (!(target instanceof Node)) return;
       if (contentRef.current?.contains(target)) return;
       if (triggerRef.current?.contains(target)) return;
-      // Focus hasn't moved yet, so leave `ownsFocusRef` alone: closing hands it
-      // back to the trigger, then the browser's own click handling moves it on
-      // to whatever was clicked.
+      // Focus has not moved yet, so leave `ownsFocusRef` alone. Closing gives
+      // focus back to the trigger, and then the browser's click handling moves
+      // it to the element that was clicked.
       dismiss();
     };
 
-    // Watched on the document rather than as a blur on either element, so it
-    // reads the same whether focus started on the trigger or inside the popup,
-    // and whether it moved by Tab or by script. It only observes — nothing here
-    // moves focus, so the popup still never traps it.
+    // Listen on the document, not for a blur on either element. That way one
+    // listener covers focus that starts on the trigger or inside the popup, and
+    // focus that moves by Tab or by script. It only observes: it never moves
+    // focus, so the popup still does not trap it.
     const handleFocusIn = (event: globalThis.FocusEvent) => {
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (contentRef.current?.contains(target)) return;
-      // The popup no longer holds focus, so closing must not yank it back.
+      // The popup no longer holds focus, so closing must not take it back.
       ownsFocusRef.current = false;
-      // Focus landing on `<body>` was dropped rather than moved on, and the
-      // trigger is still part of the popover; neither is a departure.
+      // Focus that lands on `<body>` was lost, not moved to another element,
+      // and focus on the trigger is still inside the popover. Neither closes
+      // the popover.
       if (target === document.body) return;
       if (triggerRef.current?.contains(target)) return;
       dismiss();
@@ -232,9 +237,9 @@ export function usePopover({
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape" || !open) return;
-    // So that an enclosing dialog or screen does not also use the keystroke.
-    // A listener on the document still gets it where the document is the
-    // React root, as in a Next app, and reads `defaultPrevented`.
+    // Stop an enclosing dialog or screen from also handling the keystroke. A
+    // listener on the document still receives it when the document is the React
+    // root, as in a Next app, and reads `defaultPrevented`.
     event.preventDefault();
     event.stopPropagation();
     setOpen(false);
@@ -248,7 +253,7 @@ export function usePopover({
     "aria-expanded": open,
     "aria-haspopup": "dialog",
     // Only while open: the popup unmounts on close, and an `aria-controls`
-    // pointing at nothing is worse than none at all.
+    // that points at nothing is worse than none.
     "aria-controls": open ? contentId : undefined,
     onClick: toggle,
     onKeyDown: handleKeyDown,

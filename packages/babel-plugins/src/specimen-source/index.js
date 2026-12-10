@@ -32,10 +32,11 @@ const { sourceAttribute, tokeniseAt } = require("./source-attribute");
  */
 module.exports = function specimenSourcePlugin({ types: t }) {
   return {
-    // The i18n plugin and React Compiler both rewrite the AST before any
-    // visitor of this plugin runs. pre() runs before all visitors, and
-    // Babel runs each plugin's pre() in list order, so this plugin reads
-    // the module first.
+    // The i18n plugin rewrites the AST in its own pre(), and React Compiler
+    // rewrites it in its Program visitor, so both change it before any visitor
+    // of this plugin runs. Babel runs every plugin's pre() in list order,
+    // before any visitor. This plugin is listed first, so its pre() reads the
+    // original module.
     pre(file) {
       const code = file.code;
       if (!code) return;

@@ -1,7 +1,7 @@
 /**
  * Runs `worker` on each item, with at most `limit` running at once, and
- * resolves with the results in the order of the items. It works on the items
- * as they were at the call.
+ * resolves with the results in the order of the items. It copies the items
+ * first, so a change to the array during the run has no effect.
  */
 export async function mapLimited<T, R>(
   items: readonly T[],

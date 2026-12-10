@@ -1,8 +1,8 @@
 import type { EffectPointer } from "./types.ts";
 
-/** How fast the velocity follows the pointer and falls once it stops, in ms. */
+/** The time constant, in ms, with which the velocity follows the pointer and falls once it stops. */
 const VELOCITY_TIME_CONSTANT = 50;
-/** How long a pointer can go without an event before its velocity falls. */
+/** How long a pointer can go without an event before its velocity falls, in ms. */
 const IDLE_GRACE = 32;
 
 /**
@@ -19,8 +19,8 @@ function smoothVelocity(current: number, sample: number, elapsed: number) {
 }
 
 /**
- * A velocity `idle` ms after the last pointer event: it holds through the gap
- * between two events, then falls towards 0.
+ * The velocity `idle` ms after the last pointer event. It holds through the
+ * gap between two events, then falls towards 0.
  *
  * @internal
  */

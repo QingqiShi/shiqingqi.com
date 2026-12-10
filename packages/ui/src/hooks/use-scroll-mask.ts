@@ -34,12 +34,12 @@ export function useScrollMask(
 
     el.addEventListener("scroll", update, { passive: true });
 
-    // ResizeObserver fires its callback asynchronously after observe(),
-    // which handles initial state without a synchronous setState in the effect.
-    // The container's own box and each direct child are watched, so content
-    // that grows (items streamed in, filmography resolving more credits) is
-    // remeasured even when the container is unchanged.
-    // Falls back to a rAF-deferred call in environments without ResizeObserver (e.g. jsdom).
+    // ResizeObserver calls back asynchronously after observe(), so the initial
+    // state is set without a synchronous setState in the effect. The observer
+    // watches the container's own box and each direct child, so content that
+    // grows (items streamed in, a filmography that loads more credits) is
+    // measured again even when the container does not change.
+    // Without ResizeObserver (jsdom), update runs in a requestAnimationFrame.
     let unobserve: (() => void) | undefined;
     if (typeof ResizeObserver === "undefined") {
       requestAnimationFrame(update);

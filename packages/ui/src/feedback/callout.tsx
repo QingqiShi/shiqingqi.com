@@ -188,8 +188,9 @@ export function Callout({
 const controlLineBox = `calc(${font.uiBody} * ${font.lineHeightBody})`;
 
 const styles = stylex.create({
-  // A grid that starts its items keeps each as wide as its content, such as
-  // the `below` slot of a `ListRow`. A callout spans its column there too.
+  // In a grid whose items align to the start, each item is only as wide as
+  // its content, such as in the `below` slot of a `ListRow`. A callout still
+  // spans its column there.
   base: {
     display: "flex",
     justifySelf: "stretch",
@@ -235,8 +236,8 @@ const styles = stylex.create({
   body: {
     color: color.foreground,
   },
-  // The button is taller than the first line. It centres on that line, so
-  // that it does not push the box taller.
+  // The button is taller than the first line, so the margin centres it on
+  // that line instead of letting it push the box taller.
   dismiss: {
     marginBlock: `calc((${controlLineBox} - ${controlHeight.sm}) / 2)`,
   },

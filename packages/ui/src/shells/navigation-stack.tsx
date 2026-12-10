@@ -104,13 +104,12 @@ interface NavigationStackProps {
 
 /**
  * A screen of one pane: its content in the page column, with the way back at
- * its top. Use it for each screen that has
- * nothing beside it, in a `TabView` or by itself. A screen with a list beside
- * its content, or a detail, is a `NavigationSplitView`.
+ * its top. Use it for each screen that has nothing beside it, in a `TabView`
+ * or by itself. A screen with a list or a detail beside its content is a
+ * `NavigationSplitView`.
  *
  * The page scrolls the content, so that the browser can shrink its bars as
- * the page scrolls. Outside a `TabView`, the screen is
- * the `<main>` landmark.
+ * the page scrolls. Outside a `TabView`, the screen is the `<main>` landmark.
  */
 export function NavigationStack({
   label,

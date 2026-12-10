@@ -23,7 +23,7 @@ export function ProgressiveBlurSections() {
       >
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "A stack of blurred layers radiating from the floating element on every side, strongest against it and easing to sharp further out. The floating element is passed in, so the ramp runs out of its rect — measured, or reach in from the box's edges — and no callsite states a direction. Each layer is masked by a rounded rect around that element, so the field stays round the whole way out. Each also carries a share of a faint Wash of the page colour, so anything glaring behind the element is washed out rather than left at full contrast, and the Wash eases away with the blur. The layers are aria-hidden and ignore pointer events, so a dismissal click outside the element passes straight through to whatever sits behind it.",
+            en: "A stack of blurred layers radiates from the floating element on every side. The blur is strongest against the element and eases to sharp further out. You pass the floating element in, so the ramp starts at its rectangle, either measured or taken inward from the box's edges with reach, and you never state a direction. Each layer is masked by a rounded rectangle around the element, so the blurred area stays round all the way out. Each layer also carries a share of a faint Wash of the page colour, so bright content behind the element is washed out instead of staying at full contrast. The Wash fades out along with the blur. The layers are aria-hidden and ignore pointer events, so a click outside the element that dismisses it passes straight through to whatever is behind.",
             zh: "一组虚化图层从悬浮元素向四周辐射，紧贴元素处最强，越向外越清晰。悬浮元素作为子元素传入，坡度自它的矩形向外展开——或由测量得出，或由 reach 从虚化框边缘内推——因此调用处无需指定方向。每一层都由环绕该元素的圆角矩形遮罩，因此虚化范围由内到外始终是圆的。每一层还各自带有一份淡淡的页面底色淡彩，元素背后过于刺眼的内容会被冲淡，而不是保持原有的强对比，淡彩也随虚化一同向外淡出。这些图层对无障碍隐藏且不响应指针事件，元素之外的关闭点击会直接穿透到后方内容。",
           })}
         </Text>
@@ -44,9 +44,9 @@ export function ProgressiveBlurSections() {
 }
 
 /**
- * A popup hanging off a trigger at the end of a bar — the static box `reach`
- * exists for. The blur's box is the popup plus 96px on every side: a fixed box
- * that follows the popup. The clip box stands in for the viewport, so it holds
+ * A popup attached to a trigger at the end of a bar: the static box that
+ * `reach` is for. The blur's box is the popup plus 96px on every side, a fixed
+ * box that follows the popup. The clip box stands in for the viewport: it holds
  * that box and cuts it at its edges.
  */
 function BlurredPopupMock() {
@@ -91,7 +91,7 @@ function BlurredPopupMock() {
           </Text>
           <Text look="bodySmall" tone="muted">
             {t({
-              en: "Sorting changes this view only — the shared list keeps its own order.",
+              en: "Sorting changes this view only. The shared list keeps its own order.",
               zh: "排序只影响当前视图——共享清单保留自己的顺序。",
             })}
           </Text>
@@ -107,13 +107,13 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     gap: rhythm.tight,
-    // Tall enough for the ramp to read as a ramp — the blur runs from the
-    // dialog out to the box's edge, so a short box spends the whole reach at
-    // full strength and the demo looks like one flat blur — and no taller,
-    // since page the ramp never reaches is page with nothing to show.
+    // Tall enough for the ramp to read as a ramp, and no taller. The blur runs
+    // from the dialog out to the box's edge, so a short box spends the whole
+    // reach at full strength and the demo looks like one flat blur. Page that
+    // the ramp never reaches has nothing to show.
     minBlockSize: "24rem",
     padding: space._4,
-    // No clip: the blur fills this box and takes its corners, and a
+    // No clip: the blur fills this box and takes its corners. A
     // squircle-cornered clip above the layers makes Chrome drop their masks.
     borderWidth: border.size_1,
     borderStyle: "solid",
@@ -123,7 +123,7 @@ const styles = stylex.create({
   mockBar: {
     gap: rhythm.item,
   },
-  // The popup hangs from this cell, so it anchors to the trigger rather than
+  // The popup is positioned from this cell, so it anchors to the trigger, not
   // to the mock page.
   mockAnchor: {
     position: "relative",

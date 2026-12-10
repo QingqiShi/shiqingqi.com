@@ -31,8 +31,8 @@ export const GPU_MAP_MODE = {
 } as const;
 
 /**
- * Draws a premultiplied colour over what the pass holds already, the way the
- * `<canvas>` elements composite over the page.
+ * Blends a premultiplied colour over what the render target already holds,
+ * the way the `<canvas>` elements composite over the page.
  *
  * @internal
  */
@@ -42,7 +42,7 @@ export const PREMULTIPLIED_BLEND: GPUBlendState = {
 };
 
 /**
- * The most device pixels for each CSS px that the effect layer draws at.
+ * The most device pixels per CSS px that the effect layer draws at.
  *
  * @internal
  */

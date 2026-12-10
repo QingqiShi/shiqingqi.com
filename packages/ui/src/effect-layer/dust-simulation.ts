@@ -61,7 +61,7 @@ const SWIRL = 0.12;
 const ABSORB_DISTANCE = 1;
 /**
  * The air parts around an obstacle within `OBSTACLE_RANGE` of its edge, so
- * dust flows round it with some room to spare.
+ * dust flows around it with some room to spare.
  */
 const OBSTACLE_RANGE = 28;
 const OBSTACLE_PUSH = 30;
@@ -135,7 +135,7 @@ const curlNoise = tgpu.fn(
 });
 
 /**
- * How near an dust attractor of the scope at this index of `effectScopes`
+ * How near a dust attractor of the scope at this index of `effectScopes`
  * pulls at a page point: 0 at an attractor's edge, 1 at its reach and beyond. An attractor
  * does not pull at its own dust.
  */
@@ -264,15 +264,16 @@ const spawn = tgpu.fn(
  * - A particle leaves its element's edge slowly and floats on a soft curl
  *   noise field, like dust in still air.
  * - After a few seconds the air of every dust attractor in reach takes it: a
- *   sink flow, faster closer to the attractor's edge, so it accelerates on the way
- *   in. It dies at the edge.
- * - A particle of a burst flies off the edge fast and slows down soon, the
+ *   sink flow, faster closer to the attractor's edge, so the particle
+ *   accelerates on the way in. It dies at the edge.
+ * - A particle of a burst flies off the edge fast and slows down soon. The
  *   attractors take it at once and pull it in faster, and it dies sooner.
  * - A particle of an element whose dust is on the viewport moves in
- *   viewport coordinates, so a scroll does not move it on the screen. It meets the elements at its
- *   page position, and the air's noise stays with the screen.
- * - Every other registered element is an obstacle that it slides around,
- *   and so is its own element unless it is a particle of a burst.
+ *   viewport coordinates, so a scroll does not move it on the screen. It
+ *   meets the elements at its page position, and the air's noise stays with
+ *   the screen.
+ * - Every other registered element is an obstacle that the particle slides
+ *   around. Its own element is one too, unless the particle is from a burst.
  * - A moving pointer drags the air near it.
  * - Only the elements of the particle's own scope act on it. In an Effect
  *   container's scope it dies once it leaves the container's border box,
@@ -415,7 +416,7 @@ export const dustSimulation = tgpu.computeFn({
   const closeness = 1 - std.clamp(contactDistance / OBSTACLE_RANGE, 0, 1);
   // Air that heads into an obstacle turns along its edge instead, away from
   // the middle of the obstacle and more so the way it leans, so it parts
-  // and flows round. Right at the parting point each particle picks a side.
+  // and flows around. Right at the parting point each particle picks a side.
   const inward = std.min(std.dot(wanted, contactNormal), 0) * closeness;
   const edge = d.vec2f(-contactNormal.y, contactNormal.x);
   const around =

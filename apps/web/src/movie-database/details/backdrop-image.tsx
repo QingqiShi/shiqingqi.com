@@ -11,12 +11,11 @@ interface BackdropImageProps {
 }
 
 /**
- * A component that renders a backdrop image with responsive sizing.
- * If the required configuration is unavailable, nothing is rendered.
- * The component generates `srcSet` for responsive image handling.
+ * Renders a backdrop image with a `srcSet` for responsive sizes. Renders
+ * nothing when the TMDB configuration has no image base URL or backdrop sizes.
  *
- * The backdrop is purely decorative reinforcement of the adjacent heading,
- * so the `<img>` carries `alt=""` (WAI-ARIA 1.2 decorative-image pattern).
+ * The backdrop only decorates the heading next to it, so the `<img>` has
+ * `alt=""` (the WAI-ARIA 1.2 decorative-image pattern).
  */
 export async function BackdropImage({ backdropPath }: BackdropImageProps) {
   const config = await getConfiguration();

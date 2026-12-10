@@ -62,7 +62,7 @@ function applyEdits(code, from, to, edits) {
 }
 
 /**
- * Strip the common left edge and the blank lines at either end.
+ * Strip the indent that every line shares, and the blank lines at either end.
  *
  * @param {string} text
  * @returns {string}

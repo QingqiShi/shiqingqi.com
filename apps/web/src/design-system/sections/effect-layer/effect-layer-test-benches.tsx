@@ -54,7 +54,7 @@ export function EffectLayerTestBenches() {
         <div css={styles.debugLink}>
           <Button
             href="?effects=debug"
-            // The effect layer reads its mode one time, on page load. Thus,
+            // The effect layer reads its mode once, when the page loads, so
             // this link must load the page.
             linkComponent={PlainAnchor}
             look="outline"

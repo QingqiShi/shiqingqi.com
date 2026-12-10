@@ -62,9 +62,9 @@ function isHovered(element: Element, pointer: EffectPointer) {
 }
 
 /**
- * How far the pointer is across the page from the left of the control's box,
- * in CSS px, or `null` when it neither is over the control nor presses it.
- * A control can be on any attachment, so its place comes from the browser.
+ * How far the pointer is from the left of the control's box, in CSS px, or
+ * `null` when it is neither over the control nor pressing it. A control can
+ * be on any attachment, so the browser gives the position of its box.
  */
 function pointerFromLeft(
   { element, settings }: EffectElementRecord,

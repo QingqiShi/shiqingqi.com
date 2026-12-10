@@ -26,7 +26,7 @@ export interface DustAttractorOptions {
 }
 
 /**
- * Makes an element an dust attractor, which pulls in the dust that `useDust`
+ * Makes an element a dust attractor, which pulls in the dust that `useDust`
  * elements shed: attach the returned ref to the element. Dust in reach
  * speeds up towards the element and vanishes at its edge. An element can
  * shed dust and pull it in at once; it does not pull in its own dust. The

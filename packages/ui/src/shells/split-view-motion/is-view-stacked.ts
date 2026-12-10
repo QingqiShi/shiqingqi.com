@@ -11,9 +11,9 @@ export const SELECTOR = {
   sidebar: ":scope > * > [data-split-view-sidebar]",
   /** In a page: the box that pads what the page shows. */
   padded: "[data-split-view-padded]",
-  /** In the sidebar: the button that collapses it, where the view has its own. */
+  /** In the sidebar: the button that collapses it, when the view has its own. */
   toggle: ":scope > [data-split-view-toggle]",
-  /** In the sidebar: the room of that button at the end of the `header`. */
+  /** In the sidebar: the space reserved for that button at the end of the `header`. */
   toggleRoom: "[data-split-view-toggle-room]",
   stackRoot:
     ":scope > * > [data-split-view-sidebar] > [data-split-view-pages] > [data-split-view-stack]",
@@ -29,8 +29,8 @@ export const SELECTOR = {
 export const STACKED_BELOW_REM = 30;
 /**
  * The width of a view, in rem, below which the full sidebar does not fit beside
- * the content. A sidebar that is a page of the stack has no other form, so the
- * view stacks up to here. It is the same width as
+ * the content. A sidebar that is a page of the stack has no other form, so
+ * the view stacks up to this width. It is the same width as
  * `splitViewQueries.contentBesideSidebar`.
  *
  * @internal
@@ -38,7 +38,7 @@ export const STACKED_BELOW_REM = 30;
 export const STACK_PAGE_BELOW_REM = 48;
 
 /**
- * `px` in rem. It reads the style of the root.
+ * Converts `px` to rem, using the font size of the root element.
  *
  * @internal
  */

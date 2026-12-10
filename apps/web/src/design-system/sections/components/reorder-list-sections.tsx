@@ -32,7 +32,7 @@ export function ReorderListSections() {
         </DocNote>
         <DocNote>
           {t({
-            en: "Where each row has a menu, turn keyboard off and put moveUp and moveDown in the menu, so that a row is one stop for Tab.",
+            en: "When each row has a menu, turn keyboard off and put moveUp and moveDown in the menu, so each row is one Tab stop.",
             zh: "每行都有菜单时，可关闭 keyboard，并把 moveUp 和 moveDown 放进菜单，让每行只占一个 Tab 停靠点。",
           })}
         </DocNote>

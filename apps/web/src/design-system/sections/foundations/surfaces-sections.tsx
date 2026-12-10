@@ -106,7 +106,7 @@ export function SurfacesSections() {
           zh: "嵌套的圆角要减去内缩。",
         })}
         lead={t({
-          en: "Give a surface inside another one's corner the outer radius less the inset between them. With the same radius, the gap widens at the corner.",
+          en: "For a surface inside another, use the outer radius minus the inset between them. With the same radius, the gap widens at the corner.",
           zh: "位于另一个表面角落里的表面，圆角取外层圆角减去两者之间的内缩。若取相同的圆角，角上的间隙就会变宽。",
         })}
       >

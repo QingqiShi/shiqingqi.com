@@ -42,7 +42,7 @@ export interface LayoutSnapshot {
   rectOf(element: Element): Rect | undefined;
 }
 
-/** How far, in px, an element shows from its place. */
+/** How far, in px, an element is displaced from its place in the layout. */
 export interface Offset {
   readonly dx: number;
   readonly dy: number;
@@ -123,8 +123,8 @@ function createMove(
 }
 
 /**
- * The move of `element` that still plays, or a new one. A move that a stop
- * or `MotionEngine.destroy` ended has no binding, so it goes.
+ * The move of `element` that is still playing, or a new one. A move that a
+ * stop or `MotionEngine.destroy` ended has no binding, so it is discarded.
  */
 function moveOf(
   engine: MotionEngine,
@@ -155,12 +155,12 @@ export function movingElements(engine: MotionEngine): Element[] {
 
 /**
  * Springs each of `elements` from its box in `snapshot` to its box in the
- * layout now. An element inside another that moves takes only its own move,
- * also inside one of `moving`, which moves on its own from the offset it
- * has there. An element that moves already turns from where it is, at the
- * speed it has. The move writes only `translate`, so it adds to the
- * `transform` of the element, and an element that another style gives a
- * `translate` does not move.
+ * current layout. An element inside another element that moves takes only its
+ * own move; this includes elements inside one of `moving`, which moves on its
+ * own from the offset it has there. An element that is already moving turns
+ * from where it is, at its current speed. The move writes only `translate`, so
+ * it adds to the element's `transform`, and an element whose `translate`
+ * another style sets does not move.
  */
 export function playLayout(
   engine: MotionEngine,

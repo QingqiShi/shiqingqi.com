@@ -9,9 +9,9 @@ import { ThemeSwitch } from "#src/theme/theme-switch.tsx";
 
 /**
  * Utility region pinned to the bottom of the design-system sidebar, as one
- * group of compact icon controls: the way back home (the shell has no global
- * header, so this is the only route back out), then the language picker and
- * the theme toggle that header-driven pages get from the fixed header chrome.
+ * group of compact icon controls: the link back home (the shell has no global
+ * header, so this is the only way back out), then the language picker and the
+ * theme toggle, which other pages get from the fixed header.
  */
 export function DesignSystemSidebarControls({
   locale,

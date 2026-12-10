@@ -6,7 +6,7 @@ const BASE = "https://app.invalid";
 
 /**
  * A `next` value is safe when it is a path on this origin, without a locale
- * prefix. Anything else could send the visitor to another site.
+ * prefix. Anything else could send the user to another site.
  */
 export function safeNextPath(next: string | null | undefined): string {
   if (!next?.startsWith("/")) return HOME;

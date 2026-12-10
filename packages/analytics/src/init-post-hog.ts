@@ -33,7 +33,7 @@ export async function initPostHog() {
     // view only, which hides every move between pages.
     capture_pageview: "history_change",
     // No cookies and no browser storage, so the site needs no consent banner.
-    // PostHog counts visitors with a hash it computes server-side instead.
+    // PostHog counts users with a hash it computes server-side instead.
     // Needs "Cookieless server hash mode" enabled in the PostHog project.
     cookieless_mode: "always",
     capture_exceptions: true,

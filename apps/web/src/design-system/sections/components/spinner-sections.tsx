@@ -35,7 +35,7 @@ export function SpinnerSections() {
         </SpecimenGrid>
         <SectionIntro>
           {t({
-            en: "sm, md and lg are fixed rem diameters. inline is 1em, so it takes the size of the text around it — that is what Button's loading state uses, so the spinner occupies exactly the box the icon it replaces did.",
+            en: "sm, md and lg are fixed diameters in rem. inline is 1em, so it takes the size of the surrounding text. Button's loading state uses it, so the spinner fills exactly the box of the icon it replaces.",
             zh: "sm、md、lg 为固定的 rem 直径。inline 为 1em，会取周围文字的字号——按钮的加载态正是使用它，因此加载指示器所占空间与被替换的图标完全一致。",
           })}
         </SectionIntro>
@@ -94,7 +94,7 @@ export function SpinnerSections() {
       >
         <SectionIntro>
           {t({
-            en: "Under prefers-reduced-motion the rotation is replaced by a gentle opacity pulse — never an infinite spin — so the busy affordance stays visible without vestibular motion.",
+            en: "Under prefers-reduced-motion, the rotation is replaced by a gentle opacity pulse, never an endless spin, so the spinner stays visible without vestibular motion.",
             zh: "在 prefers-reduced-motion 下，旋转会被柔和的透明度脉动取代——绝不无限旋转——使繁忙提示在不引发前庭不适的情况下保持可见。",
           })}
         </SectionIntro>

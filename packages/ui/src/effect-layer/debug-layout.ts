@@ -3,8 +3,8 @@ import { MAX_RECTS } from "./debug-colors.ts";
 import { EFFECT_GROUP } from "./target-layout.ts";
 
 /**
- * One rect of the minimap, in CSS px from the top-left corner of the
- * target, and its colour with straight alpha.
+ * One rect of the minimap, in CSS px from the top-left corner of the target,
+ * and its colour with straight (not premultiplied) alpha.
  *
  * @internal
  */

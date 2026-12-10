@@ -1,6 +1,5 @@
 /**
- * The ID of the fixed portal target element that the movie detail overlay
- * renders into.
+ * The ID of the fixed portal target element that overlays render into.
  *
  * @see PortalTargetProvider
  * @internal

@@ -1,10 +1,11 @@
 import { isToolUIPart, type UIMessage } from "ai";
 
-// Fingerprint identifying the set of resolved tool outputs across a conversation.
-// Stable across text-streaming chunks (new message/array refs don't change it),
-// but changes when a tool output is added OR when messages are replaced with a
-// different set (e.g. continueConversation / regenerate). Used to key a memoization
-// cache without deep-comparing tool outputs.
+// Returns a string that identifies the tool outputs that have arrived in a
+// conversation. It stays the same while text streams in, even though the
+// message and array references change. It changes when a tool output arrives,
+// and when the messages are replaced by a different set (for example by
+// continueConversation or regenerate). It serves as a memoization key, so the
+// tool outputs themselves are never compared deeply.
 export function toolOutputsFingerprint(
   messages: ReadonlyArray<UIMessage>,
 ): string {

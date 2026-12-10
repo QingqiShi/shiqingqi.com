@@ -57,9 +57,9 @@ interface MenuPopupProps {
 }
 
 /**
- * The open menu of a `MenuButton`, out of the page, so it covers the page and
- * its chrome. It renders inside the portal, so its effect hooks read the
- * attachment of the portal and not the one around the trigger.
+ * The open menu of a `MenuButton`, rendered in a portal outside the page, so
+ * it covers the page and its chrome. Its effect hooks read the attachment of
+ * the portal, not the attachment around the trigger.
  *
  * @internal
  */
@@ -196,11 +196,12 @@ const anchorInline = `calc(-1 * ${menuAnchorTokens.inlineSize})`;
 const anchorBlock = `calc(-1 * ${menuAnchorTokens.blockSize})`;
 
 const styles = stylex.create({
-  // A fixed 0×0 box that `placeMenuAnchor` puts on the trigger. `tooltip`, as
-  // a menu can belong to a control in a sheet. No inset: the placement writes
-  // `top` and `left`, and a logical inset would over-constrain it in RTL. A
-  // closed menu keeps its place while the page scrolls under it, so it hides
-  // once its close has played, and nothing of it is left for a hit test.
+  // A fixed 0×0 box that `placeMenuAnchor` puts on the trigger. Its z-index
+  // is `layer.tooltip`, because a menu can belong to a control in a sheet. It
+  // has no inset, because the placement writes `top` and `left`, and a logical
+  // inset would over-constrain it in RTL. A closed menu keeps its place while
+  // the page scrolls under it, so the box hides once the close has played, and
+  // a hit test finds nothing of it.
   anchor: {
     position: "fixed",
     inlineSize: 0,
@@ -225,17 +226,17 @@ const styles = stylex.create({
   },
   menuContainer: {
     position: "absolute",
-    // Not to scroll by: the page gutter and the safe area resolve here to
-    // pixels for `inlineShiftIntoView` and `useMenuCap` to read. The gutter
-    // tokens hold the left and the right safe-area insets, so they go on the
-    // physical sides.
+    // These margins are not for scrolling. They resolve the page gutter and
+    // the safe area to pixels, for `inlineShiftIntoView` and `useMenuCap` to
+    // read. The gutter tokens hold the left and the right safe-area insets, so
+    // they go on the physical sides.
     scrollMarginLeft: pageGutter.inlineStart,
     scrollMarginRight: pageGutter.inlineEnd,
     scrollMarginTop: `calc(${space._3} + ${safeArea.blockStart})`,
     scrollMarginBottom: `calc(${space._3} + env(safe-area-inset-bottom))`,
   },
-  // The anchor is on the inline-start top corner of the trigger, so an inset
-  // of minus its size reaches the trigger's other edge.
+  // The anchor sits on the inline-start top corner of the trigger, so an
+  // inset of minus the trigger's size reaches the trigger's other edge.
   topRight: {
     insetBlockStart: 0,
     insetInlineEnd: anchorInline,
@@ -286,10 +287,11 @@ const styles = stylex.create({
     opacity: 1,
   },
   // Sits at its final size from the start and only fades, so the type never
-  // scales. The margin puts it inside the surface's hairline, so a sticky title
-  // painting its own background never covers the edge. A menu can outgrow the
-  // room on the side it opens into, so it scrolls itself; `contain` keeps a
-  // flick that reaches the end from scrolling the page behind.
+  // scales. The margin keeps it inside the surface's hairline border, so a
+  // sticky title that paints its own background never covers the edge. A menu
+  // can be taller than the room on the side it opens into, so it scrolls
+  // inside itself. `contain` stops a flick that reaches the end from scrolling
+  // the page behind.
   content: {
     position: "relative",
     margin: border.size_1,
@@ -336,10 +338,10 @@ const styles = stylex.create({
     paddingInline: controlSize._3,
     color: color.mutedForeground,
   },
-  // z-index required: `Button`'s resting `transform`/`filter` makes every
-  // button its own stacking context, which would otherwise paint over this
-  // heading while scrolling past. This is the plane of the stuck title. The
-  // css of `useEffectSticky` comes after it.
+  // The z-index is required: a `Button`'s resting `transform` and `filter`
+  // make every button its own stacking context, which would otherwise paint
+  // over this heading as the buttons scroll past. This is the plane of the
+  // stuck title. The css of `useEffectSticky` comes after it.
   stickyMenuTitle: {
     position: "sticky",
     insetBlockStart: 0,
@@ -353,10 +355,10 @@ const styles = stylex.create({
   },
 });
 
-// A margin and not a transform, because a transform on an ancestor moves and
-// clips the blur's fixed box. The rect it comes from is physical, so the
-// margins are physical too. One of the two insets is auto, so only the margin
-// on the anchored side moves the menu.
+// A margin, not a transform, because a transform on an ancestor would move and
+// clip the blur's fixed box. The rect that the shift is measured from is
+// physical, so the margins are physical too. One of the two insets is auto, so
+// only the margin on the anchored side moves the menu.
 const dynamicStyles = stylex.create({
   inlineShift: (shift: number) => ({
     marginLeft: `${String(shift)}px`,

@@ -28,15 +28,16 @@ const FADE_OUT = 1.6;
 const FLICKER = 0.25;
 const MOTE_SPREAD = 26;
 /**
- * The longest streak and the widest dot, so a particle just past the drawn
- * part of a band still draws the part of it inside.
+ * The longest streak plus the widest dot, so that a particle just outside
+ * the drawn part of a band still draws the part of it that reaches inside.
  */
 const DRAWN_MARGIN = STREAK_MAX + RADIUS_MAX * BURST_RADIUS_SCALE + 1;
 
 /**
- * What each vertex passes on: `local` is CSS px from the head of the
- * particle, along and across its motion; `shape` the radius and the streak
- * length, CSS px; `color` premultiplied.
+ * What each vertex passes to the fragment function: `local` is the offset
+ * from the head of the particle in CSS px, along and across its motion;
+ * `shape` is the radius and the streak length in CSS px; `color` is
+ * premultiplied.
  */
 const dustVarying = {
   position: d.builtin.position,
@@ -62,7 +63,7 @@ const quadCorners = tgpu.privateVar(
 
 const QuadCorner = d.struct({ position: d.vec4f, local: d.vec2f });
 
-/** The corner of this vertex of a dot at `head`, with its streak behind it. */
+/** The quad corner for this vertex, over a dot at `head` and its streak behind it. */
 const quadCorner = tgpu.fn(
   [d.u32, d.vec2f, d.vec2f, d.f32, d.f32],
   QuadCorner,
@@ -95,9 +96,9 @@ const shade = tgpu.fn(
 
 /**
  * Each live particle as a soft dot, stretched along its velocity as it
- * speeds up. The first instance of a draw picks the dust that draws over a
- * light backdrop, 0, or a dark one, 1, and 2 more picks the dust that stays
- * on the viewport.
+ * speeds up. Bit 0 of the instance index picks the dust that draws over a
+ * light backdrop (0) or a dark one (1). Bit 1 picks the dust that stays on
+ * the viewport (1) or on the page (0).
  */
 const particleVertex = tgpu.vertexFn({
   in: { vertex: d.builtin.vertexIndex, instance: d.builtin.instanceIndex },
@@ -160,7 +161,7 @@ const particleVertex = tgpu.vertexFn({
 
 /**
  * Under reduced motion, still motes around each element that sheds dust.
- * The first instance picks the backdrop, as for `particleVertex`.
+ * The instance index picks the backdrop, as in `particleVertex`.
  */
 const moteVertex = tgpu.vertexFn({
   in: { vertex: d.builtin.vertexIndex, dark: d.builtin.instanceIndex },
@@ -224,7 +225,8 @@ const dustFragment = tgpu.fragmentFn({
 /**
  * The render shaders of the Dust effect: `particleVertex` draws the live
  * particles, `moteVertex` the still motes under reduced motion, both with
- * `fragment`, as a triangle list of `DUST_QUAD_VERTICES` vertices a quad.
+ * `fragment`, as a triangle list with `DUST_QUAD_VERTICES` vertices for each
+ * quad.
  *
  * @internal
  */

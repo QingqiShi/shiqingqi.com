@@ -8,8 +8,8 @@ import { splitViewTokens } from "../navigation-split-view.stylex.ts";
 
 const SIDEBAR_INLINE_SIZE = `calc(${splitViewTokens.sidebarInlineSize} + env(safe-area-inset-left))`;
 
-// A hidden column leaves the flow but keeps its box, its width and its
-// scroll, so that it shows again as it was.
+// A hidden column leaves the flow but keeps its box, its width and its scroll
+// position, so that it shows again as it was.
 /** @internal */
 export const sidebarStyles = stylex.create({
   base: {
@@ -18,32 +18,34 @@ export const sidebarStyles = stylex.create({
   full: {
     inlineSize: splitViewTokens.sidebarInlineSize,
   },
-  // Beside the content, the list is the sidebar: it lies on the canvas, which
-  // has the sidebar fill, in a `TabView` under the destinations of that view.
+  // Beside the content, the list is the sidebar. It lies on the canvas, which
+  // has the sidebar fill, and in a `TabView` it sits under the destinations of
+  // that view.
   onCanvas: {
     backgroundColor: {
       default: color.background,
       [splitViewQueries.contentBesideSidebar]: "transparent",
     },
   },
-  // In a `TabView` narrower than 72rem, the list gives way to a detail beside
-  // the content, and the rail of that view holds the destinations.
+  // In a `TabView` narrower than 72rem, the list is hidden when a detail shows
+  // beside the content, and the rail of that view holds the destinations.
   awayBesideDetail: {
     display: {
       default: "flex",
       [tabViewWidth.sidebarNarrow]: "none",
     },
   },
-  // Outside a `TabView`, the list always gives way to a detail.
+  // Outside a `TabView`, the list is always hidden when a detail shows.
   awayBesideDetailAlways: {
     display: "none",
   },
-  // The user collapsed the sidebar of a view with its own button: where the
-  // sidebar shows beside the content, it keeps its box, but it takes no room
+  // The user collapsed the sidebar of a view that has its own button. When
+  // the sidebar shows beside the content, it keeps its box, but takes no room
   // and is hidden. The button in it makes itself visible, over the content,
-  // at the place where it is in the sidebar. Where the view is narrower, the
-  // list stays the first page. Before the plane of a sticky box, which applies
-  // only while the sidebar is not stuck.
+  // at the position it has in the sidebar. When the view is narrower, the
+  // list stays the first page. The column applies the styles of its sticky
+  // box, from `useEffectSticky`, after these. While the sidebar is not stuck,
+  // those styles set a `zIndex` that overrides the one here.
   buttonOnly: {
     zIndex: {
       default: "auto",
@@ -97,9 +99,9 @@ export const sidebarStyles = stylex.create({
       [splitViewQueries.contentBesideSidebar]: "visible",
     },
   },
-  // Where the page scrolls the content, the sidebar beside it stays on the
-  // screen, as tall as the screen, and scrolls its own list. After the styles
-  // that put the sidebar at the root of the stack.
+  // When the page scrolls the content, the sidebar beside it stays on the
+  // screen, as tall as the screen, and scrolls its own list. These come after
+  // the styles that put the sidebar at the root of the stack.
   sticksAtRoot: {
     position: {
       default: "relative",
@@ -131,15 +133,15 @@ export const sidebarStyles = stylex.create({
       [splitViewQueries.contentBesideSidebar]: "100dvh",
     },
   },
-  // The slot of the footer of a sidebar that stays on the screen. Beside the
-  // content, the slot is fixed to the bottom of the viewport, and does not
-  // stick to the bottom of the sidebar. Safari on an iPad collapses the bar
-  // at its top while the page scrolls, and it changes `dvh` only after that
-  // motion ends, so the bottom of the sidebar jumps then. The bottom of the
-  // viewport does not move. The slot has no inline inset, so it stays at the
-  // inline start of the sidebar. It is as wide as the list, which a scrollbar
-  // that takes room makes narrower than the sidebar. A fixed box prints on
-  // each page, so the slot sticks in print.
+  // The footer slot of a sidebar that stays on the screen. Beside the content,
+  // the slot is fixed to the bottom of the viewport instead of sticking to the
+  // bottom of the sidebar. Safari on an iPad collapses its top bar while the
+  // page scrolls, and updates `dvh` only when that animation ends, so the
+  // bottom of the sidebar would jump then. The bottom of the viewport does not
+  // move. The slot has no inline inset, so it stays at the inline start of the
+  // sidebar. It is as wide as the list, which is narrower than the sidebar
+  // when a scrollbar takes space. A fixed box prints on every page, so in
+  // print the slot is sticky.
   footerSlot: {
     position: {
       default: "fixed",
@@ -151,7 +153,7 @@ export const sidebarStyles = stylex.create({
       [splitViewQueries.noSidebarBeside]: "auto",
     },
   },
-  // The fixed slot holds no room in the scroller, so the scroller pads its
+  // The fixed slot takes no space in the scroller, so the scroller pads its
   // end by the size of the slot, and the last row scrolls clear of the footer.
   scrollerAboveFooter: {
     paddingBlockEnd: {

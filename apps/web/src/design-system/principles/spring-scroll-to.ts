@@ -16,12 +16,12 @@ const OVERSHOOT_ROOM = 0.1;
 const NEAR = 0.15;
 
 /**
- * Springs `scroller`, or the page where it is null, on the system spring until
- * `target` is at the top of the scroller, less its scroll margin, or until the
- * scroller ends. Under reduced motion, it jumps. `finished` is true when it comes
- * to rest there, and false when the visitor scrolls, presses or types first, or
- * `stop` is called. `onNear` runs once, when it has gone most of the way, or when
- * it jumps there.
+ * Scrolls `scroller`, or the page when it is null, with the system spring
+ * until `target` is at the top of the scroller, minus its scroll margin, or
+ * until the scroller ends. Under reduced motion, it jumps instead. `finished`
+ * resolves to true when the scroll comes to rest there, and to false when the
+ * visitor scrolls, presses or types first, or `stop` is called. `onNear` runs
+ * once, when the scroll has covered most of the distance or when it jumps.
  */
 export function springScrollTo(
   target: Element,

@@ -22,13 +22,14 @@ import { DEV } from "esm-env";
 const licenseKey = process.env.NEXT_PUBLIC_LYTENYTE_LICENSE_KEY;
 // Truthiness, not `!== undefined`: a declared-but-blank env var arrives as `""`,
 // and handing that to `activateLicense` prints its multi-line "Invalid license
-// key" banner to every visitor's console. A blank key is a missing key.
+// key" banner to every user's console. A blank key is a missing key.
 const activated = licenseKey ? activateLicense(licenseKey) : false;
 
-// LyteNyte treats localhost as licensed and only logs for a key it can parse
-// but rejects, so a missing, misnamed or expired variable is silent right up
-// until the watermark appears on the deployed site. Say so where it can be
-// seen: the browser console of the environment that is actually affected.
+// LyteNyte treats localhost as licensed and logs only for a key that it can
+// parse but rejects. A missing, misnamed or expired variable therefore gives
+// no warning until the watermark appears on the deployed site. This warning
+// goes to the browser console of the affected environment, where it can be
+// seen.
 if (!activated && !DEV) {
   console.warn(
     "LyteNyte Grid PRO: NEXT_PUBLIC_LYTENYTE_LICENSE_KEY is missing or invalid — the grid will render an evaluation watermark.",

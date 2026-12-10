@@ -175,16 +175,16 @@ export interface SplitViewColumnState {
    */
   scroller: HTMLElement | null | undefined;
   /**
-   * Whether the view shows this column now, for a column that can stop its work
-   * while it does not show, such as a fetch. `false` only where the view knows
-   * that the column does not show: a column that shows at some widths is `true`
-   * until the view has measured itself, as on the server and in the first render
-   * on the client, where CSS decides what paints. Thus the server and the client
-   * agree, and a column that shows never paints what it shows for `false`. A
+   * Whether the view shows this column now. A column can use it to stop work
+   * such as a fetch while it does not show. It is `false` only when the view
+   * knows that the column does not show. A column that shows at some widths is
+   * `true` until the view has measured itself, as on the server and in the first
+   * render on the client, where CSS decides what paints. So the server and the
+   * client agree, and a column that shows never paints its `false` state. A
    * page under the one that shows, or one that leaves, takes the value of its
-   * column, as a motion can show it. The content at the root URL of a stack stays
-   * `false` while a link opens a page over the sidebar, because the new page takes
-   * its place.
+   * column, because a motion can show it. The content at the root URL of a
+   * stack stays `false` while a link opens a page over the sidebar, because the
+   * new page takes its place.
    */
   isShown: boolean;
   /**

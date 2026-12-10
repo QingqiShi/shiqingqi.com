@@ -144,9 +144,9 @@ const blackHoleVertex = tgpu.vertexFn({
 });
 
 /**
- * Each Light beam as the page would see it behind every Black hole. Each
- * pixel finds where its light comes from, `sourceOf` in `lens-from-box.ts`,
- * and lights it from the beams there.
+ * Each Light beam as seen through every Black hole. A pixel first finds
+ * the page point whose light the holes bend onto it (`sourceOf` in
+ * `lens-from-box.ts`), then lights that pixel from the beams at that point.
  */
 const blackHoleFragment = tgpu.fragmentFn({
   in: { position: d.builtin.position },

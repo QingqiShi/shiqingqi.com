@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from "react";
 
 /**
  * Whether `root` is at least as wide as `probe`, which is as wide as the
- * column and the least main content together: `null` until measured.
+ * column plus the minimum main content: `null` until measured.
  *
  * @internal
  */

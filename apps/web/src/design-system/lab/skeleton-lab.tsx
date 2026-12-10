@@ -19,8 +19,8 @@ function FramedSkeleton(props: ComponentProps<typeof Skeleton>) {
   );
 }
 
-// These are the largest sizes that the controls give. They are equal to
-// `space._14` and `space._12`, thus a Skeleton stays in its frame.
+// These are the largest sizes that the controls give. They equal `space._14`
+// and `space._12`, so a Skeleton stays in its frame.
 const FRAME_INLINE_PX = 320;
 const FRAME_BLOCK_PX = 160;
 

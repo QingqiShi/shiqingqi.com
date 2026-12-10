@@ -33,12 +33,12 @@ Fit a page into a reader's attention span: one to two screens, about 1,000–2,0
 - Generous space, large quiet specimens, a calm hierarchy from the type roles, `rhythm` tokens, precise alignment to the page column. Almost no boxes, borders or rules: let space and alignment do the grouping.
 - Colour only where it carries a meaning, specimens included. Default to neutral looks: no primary fill, primary Button or Intent unless colour or that Intent is what the section teaches, because one coloured example pulls all the attention to itself. A neutral specimen must still be plainly visible in light and dark.
 - Every specimen is made of real `@tuja/ui` components and tokens. Nothing fake or decorative.
-- One moment of delight per page is welcome if it answers what a person does and stays at the edge of attention: the system's springs and effect-layer hooks, never decoration that plays by itself. Respect reduced motion.
+- One moment of delight per page is welcome if it responds to what the person does and does not pull attention from the content. Build it from the system's springs and effect-layer hooks, never from decoration that plays by itself. Respect reduced motion.
 
 ## Code and preview
 
 - Where the code is the lesson, use `Example`: one card, the live preview on top and the code that makes it below, so the two read as cause and effect. It takes no `code` prop; the specimen-source Babel plugin builds the code from its children, so it cannot drift from the preview. `Specimen` works the same way, with the code behind a disclosure.
-- A link in a preview that goes nowhere uses `href="#"`, and the shown code keeps it. The layout's `PlaceholderLinkGuard` holds that click, so the page does not jump; never add a guard or `preventDefault` to a specimen.
+- A link in a preview that goes nowhere uses `href="#"`, and the shown code keeps it. The layout's `PlaceholderLinkGuard` stops that click, so the page does not jump; never add a guard or `preventDefault` to a specimen.
 - Use `UsageSnippet` only for code with no visual result, such as imports or `stylex.create`.
 - Never hide the styles that carry the lesson: put them in the shown code.
 - Under `/zh`, every code panel must match its preview. The plugin writes `t()` text in `Example` and `Specimen` code in the page's locale. Text you write by hand in a `UsageSnippet` does not localise: localise it yourself, or move the example into an `Example`.

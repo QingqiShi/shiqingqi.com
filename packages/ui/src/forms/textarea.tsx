@@ -48,9 +48,8 @@ interface TextareaProps extends Omit<
    */
   description?: string;
   /**
-   * Error message. When set, the control gets invalid styling + `aria-invalid`,
-   * the message renders with `role="alert"`, and it is appended to the
-   * control's `aria-describedby`.
+   * Error message. It styles the control as invalid, sets `aria-invalid`,
+   * renders with `role="alert"` and joins the control's `aria-describedby`.
    *
    * @zh 错误消息；设置 `aria-invalid`，以 `role="alert"` 渲染，并加入 `aria-describedby`。
    */
@@ -80,9 +79,9 @@ interface TextareaProps extends Omit<
    */
   tone?: "default" | "muted";
   /**
-   * Grow the textarea to fit its content instead of scrolling, disabling the
-   * manual resize handle. Off, the textarea is a fixed `rows`-tall box the
-   * user can drag to resize.
+   * Grows the textarea to fit its content instead of scrolling, and removes
+   * the resize handle. Without it, the textarea is a box of `rows` lines that
+   * the user can drag to resize.
    *
    * @zh 随内容自动增高而非滚动，并禁用手动调整手柄。关闭时，文本框固定为 `rows` 行高，可由用户拖动调整大小。
    */
@@ -105,9 +104,9 @@ interface TextareaProps extends Omit<
 }
 
 /**
- * Multi-line text input sharing `TextField`'s label / description / error
- * chrome, with an optional {@link TextareaProps.autoGrow} that grows the box
- * to fit its content. With focus it looks like a selected `OptionCard`, and
+ * Multi-line text input with the same label, description and error as
+ * `TextField`. With {@link TextareaProps.autoGrow}, the box grows to fit its
+ * content. With focus it looks like a selected `OptionCard`, and
  * while the user types, a little dust in the colour of its border floats
  * off its frame.
  *

@@ -70,16 +70,17 @@ function AttachmentCanvases({
 }
 
 /**
- * The `<canvas>` elements of the effect layer: two on the effect plane over
- * the page's content, which take turns to cover the document while it
- * scrolls; two in the content box of each Scroll region, which a portal puts
- * at the end of that box, so that they scroll with it and take turns to
- * cover it; and two fixed to the viewport over every other plane: one from
- * its top edge, and one from its bottom edge, for elements fixed to that
- * edge, which a mobile toolbar moves. They are inert, so every pointer, hit
- * test and text selection goes through to the content under them. Each
- * group mounts only while a registered element with a role needs it; the
- * debug view needs all of the page and the viewport.
+ * The `<canvas>` elements of the effect layer, in three groups. Two sit on
+ * the effect plane over the page's content and take turns to cover the
+ * document while it scrolls. Two sit in the content box of each Scroll
+ * region, where a portal puts them at the end of the box, so that they
+ * scroll with it and take turns to cover it. Two are fixed to the viewport
+ * over every other plane: one from its top edge, and one from its bottom
+ * edge for elements fixed to that edge, which a mobile toolbar moves. All of
+ * them are inert, so pointers, hit tests and text selection go through to
+ * the content under them. A group mounts only while a registered element
+ * with a role needs it; the debug view mounts all of the page group and the
+ * viewport group.
  *
  * @internal
  */

@@ -18,8 +18,8 @@ export const themeColors = { dark: gray._0, light: gray._100 };
 export const prePaintThemeColorAttribute = "data-pre-paint-theme-color";
 
 /**
- * This is a inline script hack we use to set the initial theme of the page to avoid flash of incorrect
- * theme.
+ * Inline script that sets the page's initial theme before first paint, so the
+ * page does not flash the wrong theme.
  */
 export const themeHack = `(function(){
     try{

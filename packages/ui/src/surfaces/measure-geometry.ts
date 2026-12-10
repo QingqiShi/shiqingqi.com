@@ -1,7 +1,7 @@
 import type { BlurGeometry } from "./build-blur-layers.ts";
 
 /**
- * A rect against the viewport, in px.
+ * A rect relative to the viewport, in px.
  *
  * @internal
  */
@@ -13,7 +13,7 @@ export interface ViewportRect {
 }
 
 /**
- * The blur's own box, in px.
+ * The size of the blur's own box, in px.
  *
  * @internal
  */
@@ -24,8 +24,8 @@ export interface BoxSize {
 
 /**
  * The union of the elements' viewport rects — `null` when there are none, or
- * the union is empty. An element with no box stands at the viewport origin, so
- * it is left out rather than dragging the union there.
+ * the union is empty. An element with no box reports the viewport origin, so
+ * it is left out rather than pulling the union toward the origin.
  *
  * @internal
  */

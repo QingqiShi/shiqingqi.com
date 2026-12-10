@@ -4,12 +4,12 @@ import { space } from "../tokens.stylex.ts";
 import { tabViewForm, tabViewTokens } from "./tab-view.stylex.ts";
 
 const SIDEBAR_PADDING_INLINE = space._2;
-/** The `header` alone, and the `header` with the button at the end of its first line. */
+/** Grid columns for the `header` alone, and for the `header` with the button at the end of its first line. */
 const ONE_COLUMN = "minmax(0, 1fr)";
 const WITH_TOGGLE = "minmax(0, 1fr) auto";
 /** A screen whose list shows in the sidebar, with the destinations above it. */
 const HAS_LIST_WITH_NAV = ":has([data-split-view-nav])";
-/** The same, but not a list that gives way to a detail below 72rem. */
+/** The same, but not for a list that a detail hides only below 72rem. */
 const HAS_LIST_WITH_NAV_ALWAYS = ':has([data-split-view-nav="always"])';
 /** A screen with a detail beside its content. */
 const HAS_DETAIL = ':has([data-split-view-column="detail"])';
@@ -19,8 +19,8 @@ const HAS_DETAIL = ':has([data-split-view-column="detail"])';
 // query, and a view in the content of another sets each of them again.
 /** @internal */
 export const formStyles = stylex.create({
-  // Below 72rem, the sidebar gives way to the rail while a detail shows beside
-  // the content.
+  // Below 72rem, the rail replaces the sidebar while a detail shows beside the
+  // content.
   form: {
     [tabViewForm.icons]: {
       default: null,
@@ -98,8 +98,8 @@ export const formStyles = stylex.create({
       [tabViewWidth.sidebarWide]: "flex-start",
     },
   },
-  // The user collapsed the sidebar: the rail of icons shows at each width
-  // from 34rem. After `form`.
+  // The user collapsed the sidebar: the rail of icons shows at every width
+  // from 34rem. This comes after `form`.
   collapsed: {
     [tabViewForm.icons]: {
       default: null,
@@ -117,8 +117,9 @@ export const formStyles = stylex.create({
       default: null,
       [tabViewWidth.fromRail]: ONE_COLUMN,
     },
-    // Under the first line of the `header`, which is the closest place to
-    // the end of that line, where the button is in the sidebar.
+    // The button goes on the row under the first line of the `header`, the
+    // nearest place to the end of that line, where the button is in the
+    // sidebar.
     [tabViewForm.toggleRow]: {
       default: null,
       [tabViewWidth.fromRail]: "2",

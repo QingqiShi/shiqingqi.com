@@ -116,56 +116,64 @@ function isStackPage(root: HTMLElement) {
 let scrollOwners = 0;
 
 /**
- * The scroll of each content page of a `NavigationSplitView` where the page
- * scrolls the content, as a column keeps the scroll of each page in a view
- * that does not fill the screen. Beside the content, the sidebar is no page,
- * and the scroll of the page is that of the content page that shows. The page in the flow shows at the scroll of the page.
- * Each page beside it, under it or leaving, is moved to show its own
- * scroll, so that it shows as it was while a motion moves it.
+ * The scroll of each content page of a `NavigationSplitView`, where the page
+ * scrolls the content. A column keeps the scroll of each page in a view that
+ * does not fill the screen, and this does the same for the page scroll. Beside
+ * the content, the sidebar is no page, and the scroll of the page is that of the
+ * content page that shows. The page in the flow shows at the scroll of the page.
+ * Each page beside it, under it or leaving is moved to show its own scroll, so
+ * that it looks as it did while a motion moves it.
  *
- * - `onPageScrolls` gets whether the page scrolls the content, each time
- *   that changes. Only a change of the width of the view can change it.
+ * - `onPageScrolls` gets whether the page scrolls the content, each time that
+ *   changes. Only a change of the width of the view can change it.
  * - `remember` keeps the scroll of the page that shows, when a navigation
  *   starts. Until the next `follow`, or for a short time, a scroll does not
- *   count, as the browser can restore the scroll of the entry it goes to.
+ *   count, because the browser can restore the scroll of the entry it goes to.
  *   Back and Forward change the entry before the router changes the page, and
- *   the old page can stay for a long time. Until `follow`, a scroll waits, as
- *   only a step that stays at the same page makes it the scroll of the entry.
- *   That step gets no `follow`, so the scroll counts when the user leaves.
- *   A `destroy` drops it, as the router has shown another page.
- * - `follow` scrolls the page after the page that shows changes: a page
- *   that a push or a swap shows starts at the top, and a page that a pop
- *   shows again goes back to its scroll.
+ *   the old page can stay for a long time. Until `follow`, a scroll waits,
+ *   because only a step that stays on the same page makes it the scroll of the
+ *   entry. That step gets no `follow`, so the scroll counts when the user
+ *   leaves. `destroy` discards a scroll that still waits, because the router has
+ *   shown another page.
+ * - `follow` scrolls the page after the page that shows changes. A page that a
+ *   push or a swap shows starts at the top, and a page that a pop shows again
+ *   goes back to its scroll.
  * - `align` moves each page beside the one that shows to its own scroll.
- *   `follow` does it, and a swipe back does it before it shows the page
- *   under.
+ *   `follow` does it, and a swipe back does it before it shows the page under.
  * - `hold` does not count a scroll for a short time, for a tab switch that hides
  *   the screen, which clamps the scroll.
  * - `setNavigating` tells whether a navigation of the view is pending. When it
  *   ends, the view is at the entry again, and a navigation that stays at the
  *   entry takes the page back to the scroll it left.
  *
- * With `ownsScroll`, the view opens a page before the router changes the URL,
- * so the browser would keep the scroll of the new page for the entry of the
- * old one, and restore that on Back. Thus while the page scrolls the content,
- * the browser restores no scroll, and Back and Forward go back to the scroll
- * that the page they show had. The browser keeps this setting for each history
- * entry, and a new entry takes it from the entry before. So it goes back on
- * when the last such view goes, and for a reload. Where the column scrolls, the
- * router's new page has a new scroller, so Back and Forward do the same there.
- * The scroll of the entry waits in the session storage, for a reload and for
- * Back to a view that went. From the start of a navigation until the URL
- * changes, a scroll does not count for the entry, as what shows is no longer
- * its page. A click that starts no navigation gives the entry back after a short
- * time. A view that mounts goes to the scroll of its entry. Each scroll that
- * goes back to a place, on a mount, on Back or on Forward, is a restoration: a
- * page that is still too short gets there as it grows, and the clamp is not its
- * scroll. An input stops the page going further, and a scroll that the view did
- * not make ends the restoration and counts. With `isOpening`, the view is the
- * skeleton of a destination that opens, at the URL of the screen that leaves: it
- * does not go to the scroll of the entry and does not keep it. A shorter new page clamps the scroll that a view mounts at, and a
- * loading fallback would keep that for the page that replaces it, so such a
- * scroll does not count for a short time, until the user scrolls.
+ * With `ownsScroll`, the view opens a page before the router changes the URL.
+ * The browser would then keep the scroll of the new page for the entry of the
+ * old one, and restore that on Back. So while the page scrolls the content, the
+ * browser restores no scroll, and Back and Forward go back to the scroll that
+ * the page they show had. The browser keeps this setting for each history
+ * entry, and a new entry takes it from the entry before. So the setting goes back
+ * to `auto` when the last such view is destroyed, and when the page is hidden,
+ * so that a reload restores the scroll. When the column scrolls, the
+ * router's new page has a new scroller, so Back and Forward behave the same
+ * way there.
+ *
+ * The scroll of the entry waits in session storage, for a reload and for Back to
+ * a view that went. From the start of a navigation until the URL changes, a
+ * scroll does not count for the entry, because what shows is no longer its
+ * page. A click that starts no navigation ends this after 1 s, and scrolls
+ * count for the entry again. A view that mounts goes to the scroll of its entry.
+ *
+ * Each scroll that goes back to a place, on a mount, on Back or on Forward, is a
+ * restoration. A page that is still too short gets there as it grows, and the
+ * clamped scroll is not its scroll. An input stops the page going further, and a
+ * scroll that the view did not make ends the restoration and counts.
+ *
+ * With `isOpening`, the view is the skeleton of a destination that opens, at the
+ * URL of the screen that leaves. It does not go to the scroll of the entry and
+ * does not keep it. When a view mounts at a scroll and the new page is shorter,
+ * the browser clamps that scroll. A loading fallback would keep the clamped
+ * scroll for the page that replaces it, so such a scroll does not count for a
+ * short time, until the user scrolls.
  *
  * @internal
  */

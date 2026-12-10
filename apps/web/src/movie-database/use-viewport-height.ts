@@ -18,9 +18,9 @@ function getServerSnapshot() {
 /**
  * Returns the current viewport height, updating on window resize.
  *
- * Uses `useSyncExternalStore` (matching the pattern in `use-media-query.ts`)
- * so the subscription identity is stable and React can tear-free read the
- * value during concurrent renders.
+ * Uses `useSyncExternalStore`, as `use-media-query.ts` does, so that the
+ * subscribe function stays the same and React reads the value without tearing
+ * during concurrent renders.
  */
 export function useViewportHeight() {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);

@@ -16,7 +16,7 @@ export const LIQUID_INDICATOR = "data-liquid-indicator";
 export const LIQUID_SEGMENT = "data-liquid-segment";
 
 /**
- * The attribute of a Segment track whose segments stand one over the next,
+ * The attribute of a Segment track whose segments are stacked vertically,
  * such as the rail of a TabView: the liquid moves down the track, and the
  * width of a segment is the height of its pill.
  *

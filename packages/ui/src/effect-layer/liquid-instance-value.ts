@@ -34,8 +34,8 @@ export interface TrackRing {
 /**
  * One control's liquid as a frame draws it, in page coordinates and CSS px:
  * a Switch's thumb or a segmented control's indicator. For a `vertical`
- * track, the coordinates are in the track's frame: the page turned over the
- * diagonal through the origin, so x runs down the track and y across it.
+ * track, the coordinates are in the track's frame: the page mirrored across
+ * the diagonal through the origin, so x runs down the track and y across it.
  *
  * @internal
  */
@@ -73,7 +73,7 @@ export interface LiquidInstanceRecord {
   readonly thumb: readonly [number, number, number];
   /** How solid the surface is, from 0 as clear water to 1 as the control's own solid surface. */
   readonly firm: number;
-  /** The selected surface's colour is light, so a light highlight on it does not show. */
+  /** Whether the selected surface's colour is light, so that a light highlight on it would not show. */
   readonly lightBody: boolean;
   /** The track's off fill and its on fill. */
   readonly off: readonly [number, number, number];
@@ -86,9 +86,9 @@ export interface LiquidInstanceRecord {
    */
   readonly rise: number;
   readonly riseGoal: number;
-  /** The effect paints the track, not only the liquid. */
+  /** Whether the effect paints the track, not only the liquid. */
   readonly cover: boolean;
-  /** The track shows through the liquid, as through a segmented control's indicator. */
+  /** Whether the track shows through the liquid, as through a segmented control's indicator. */
   readonly seeThrough: boolean;
   /** The corners of the rest shape, or none for a pill. */
   readonly corner?: { readonly radius: number; readonly exponent: number };
@@ -97,16 +97,16 @@ export interface LiquidInstanceRecord {
   /** How much of the liquid the effect draws: 1 in motion, 0 at rest, where the control draws it. */
   readonly body: number;
   /**
-   * Where the light over the lit edge is across the page, as `EdgeLight.lean`
-   * gives it.
+   * Where the light over the lit edge sits across the page, from -1 at one
+   * side of the body to 1 at the other, as `EdgeLight.lean` gives it.
    */
   readonly lean: number;
   /**
-   * The track runs down the page, as the rail of a TabView does, and not
-   * along it.
+   * Whether the track runs down the page, as the rail of a TabView does,
+   * rather than along it.
    */
   readonly vertical?: boolean;
-  /** The control's own edge, which the effect draws round the solid surface: ring, two shadows, inset ring. */
+  /** The control's own edge, which the effect draws around the solid surface: ring, two shadows, inset ring. */
   readonly edge: readonly [number, number, number, number];
   /** How much of the lit edge it draws, from 0 to 1. */
   readonly edgeLit: number;
@@ -118,12 +118,12 @@ export interface LiquidInstanceRecord {
   readonly leaving: readonly [number, number, number];
   /**
    * How the liquid draws the content of the track, such as its labels, from
-   * its snapshot, or none: then the content of the page shows through the
-   * liquid. With `"cover"`, the melted liquid draws the track and its
-   * content bent through itself, and covers the content of the page under
-   * it. With `"own"`, it draws the content of the segments in `owned`, bent
-   * where the liquid is and plain elsewhere, under itself, in place of the
-   * page's.
+   * the content's snapshot. When it is not set, the content of the page shows
+   * through the liquid. With `"cover"`, the melted liquid draws the track and
+   * its content bent through itself, and covers the content of the page
+   * under it. With `"own"`, the liquid draws the content of the segments in
+   * `owned` under itself, bent where the liquid is and plain elsewhere,
+   * instead of the page's.
    */
   readonly content?: ContentMode | undefined;
   /**

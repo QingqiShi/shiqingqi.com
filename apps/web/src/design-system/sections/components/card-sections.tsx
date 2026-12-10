@@ -97,7 +97,7 @@ export function CardSections() {
         </Specimen>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: 'intent="destructive" draws the edge in the destructive colour, for a card of actions that cannot be undone. A colour alone does not say it, so the title says it too.',
+            en: 'intent="destructive" draws the edge in the destructive colour, for a card of actions that cannot be undone. Colour alone does not say so, so the title says so too.',
             zh: 'intent="destructive" 以 destructive 色绘制卡片边缘，用于包含无法撤销操作的卡片。颜色本身无法表达危险，因此标题也要说明。',
           })}
         </Text>
@@ -119,7 +119,7 @@ export function CardSections() {
             <CardContent>
               <Text look="bodySmall" tone="muted">
                 {t({
-                  en: "Card is a stack, so it puts an item gap between its blocks. The blocks set no margin of their own: a bare element that composes cardSurface sets its own gap, with a stack.",
+                  en: "Card is a stack, so it puts an item gap between its blocks, and the blocks have no margin of their own. An element that composes cardSurface without Card must set its own gap with a stack.",
                   zh: "Card 本身是一个堆叠，会在各区块之间留出 item 间距。区块自身不设外边距：仅组合 cardSurface 的裸元素需用 stack 自行设置间距。",
                 })}
               </Text>
@@ -134,7 +134,7 @@ export function CardSections() {
         </Specimen>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "CardTitle renders a real heading — its visual size is fixed while level moves the rank, so a card stays reachable by heading navigation without distorting the outline.",
+            en: "CardTitle renders a real heading. Its visual size is fixed and level sets its rank, so heading navigation reaches the card without distorting the outline.",
             zh: "CardTitle 渲染为真实的标题元素——视觉字号固定，由 level 调整层级，因此卡片既可通过标题导航访问，又不会破坏文档大纲。",
           })}
         </Text>

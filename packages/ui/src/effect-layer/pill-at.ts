@@ -29,7 +29,9 @@ export function segmentOf({ target, span }: Pill): readonly [number, number] {
 }
 
 /**
- * Which way the liquid pours to `position` from `from`: an end stop always pours to that end.
+ * The direction, 1 or -1, in which the liquid moves along the track from stop
+ * `from` to stop `position`. Position 0 always gives -1, and the last stop
+ * always gives 1.
  *
  * @internal
  */
@@ -41,8 +43,9 @@ export function headingTo(position: number, from: number, last: number) {
 }
 
 /**
- * Where `pointerAt` is across the page against the rest shape of the pill of
- * `target` and `span`, as `EdgeLight.lean` gives it. A vertical track has its
+ * How far `pointerAt` is across the page from the centre of the rest shape
+ * of the pill of `target` and `span`, as a share of the shape's half width,
+ * clamped to -1 to 1: this is `EdgeLight.lean`. A vertical track has its
  * pill down the page, so across the page the shape is only as wide as a thumb.
  *
  * @internal

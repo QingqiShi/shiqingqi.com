@@ -4,7 +4,8 @@ import { rhythm, space } from "../tokens.stylex.ts";
 /**
  * `sidebarPage`: the list is in the sidebar of a `NavigationSplitView`, and the
  * sidebar is a page of the stack, not a column beside the content. The sidebar
- * is this container only there, so the query never holds anywhere else.
+ * is this container only in that case, so the query never matches anywhere
+ * else.
  *
  * @internal
  */

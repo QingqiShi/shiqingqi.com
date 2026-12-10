@@ -42,7 +42,7 @@ const centreShare = tgpu.workgroupVar(
   d.arrayOf(d.vec2f, LIQUID_WORKGROUP_SIZE),
 );
 
-/** The nearest point to `point` that a disk of `radius` fits in the track. */
+/** The nearest point to `point` at which a disk of `radius` fits inside the track. */
 const insideTrack = (point: d.v2f, radius: number, walls: d.v2f) => {
   "use gpu";
   const nearX = std.clamp(point.x, walls.x, walls.y);
@@ -219,12 +219,12 @@ const substep = (
  * The simulation of the Liquid effect: the substeps of `simulateLiquid`,
  * one workgroup per body that moves this frame, with one invocation per
  * particle. The particles sit in workgroup memory for the whole step, and
- * every pass over them is a gather: each invocation sums what the other
- * particles do to its own, in the same order every frame, so the result
- * is the same for the same input and no atomics are needed. The walls
- * are a sum that every invocation makes alike, for the same reason, and
- * the centre of the mass is a sum that the invocations make together, in
- * pairs in a fixed order.
+ * every pass over them is a gather: each invocation sums the effects of the
+ * other particles on its own particle, in the same order every frame, so
+ * the same input gives the same result and no atomics are needed. For the
+ * same reason, every invocation computes the walls the same way, and the
+ * invocations add up the centre of mass together, in pairs in a fixed
+ * order.
  *
  * @internal
  */
@@ -248,8 +248,9 @@ export const liquidSimulation = tgpu.computeFn({
   }
   std.workgroupBarrier();
 
-  // The walls for this step: the control's, but a wall that moves in stops
-  // where it would push a particle, and moves in only as the liquid leaves.
+  // The walls for this step are the control's. A wall that moves inward
+  // stops where it would push a particle, and moves in only as the liquid
+  // leaves.
   const reach = 1 - PARTICLE_RADIUS * step.scale;
   let leftmost = d.f32(1e30);
   let rightmost = d.f32(-1e30);

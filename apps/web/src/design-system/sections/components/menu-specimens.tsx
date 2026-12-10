@@ -20,8 +20,8 @@ import { SpecimenSection } from "#src/design-system/specimen-section.tsx";
 import { Specimen } from "#src/design-system/specimen.tsx";
 
 /**
- * The menu keyboard model spelled out next to the demo that performs it, so the
- * two can be read against each other key by key.
+ * The menu's keyboard behaviour, listed beside the demo that performs it, so a
+ * reader can compare the two key by key.
  */
 function KeyTable() {
   const rows = [
@@ -56,7 +56,7 @@ function KeyTable() {
     {
       keys: "Tab",
       effect: t({
-        en: "Leave the popup, which closes it where focus lands outside.",
+        en: "Leave the popup. It closes when focus lands outside it.",
         zh: "离开弹层；当焦点落到弹层之外时随即关闭。",
       }),
     },
@@ -83,10 +83,10 @@ function KeyTable() {
 }
 
 /**
- * The primary demo: a real `role="menu"` popup, so arrow keys, Home/End,
- * Escape, and focus entry are all live on the page that documents them. The
- * readout beside the stage reports the last item activated, which doubles as
- * the marker for `data-menu-autofocus`.
+ * The main demo: a real `role="menu"` popup, so the arrow keys, Home/End,
+ * Escape and focus entry all work on the page that documents them. The readout
+ * beside the stage shows the last item activated. That item also carries
+ * `data-menu-autofocus`, so the next open focuses it.
  */
 function MenuDemo() {
   const items = [
@@ -147,13 +147,13 @@ function MenuDemo() {
         <KeyTable />
         <SectionIntro>
           {t({
-            en: "Opening the menu moves focus inside it — onto the item marked data-menu-autofocus=\"true\", otherwise the first menuitem. Activation is the item's own business: the site's real menu items navigate, and the route change ends the popup.",
+            en: 'When the menu opens, focus moves into it, onto the item marked data-menu-autofocus="true" or else the first menuitem. Each item decides what activating it does. The site\'s own menu items navigate, and the route change closes the popup.',
             zh: '打开菜单会把焦点移入弹层——优先落在标记了 data-menu-autofocus="true" 的项，否则落在第一个 menuitem。激活做什么由该项自己决定：站点里真正的菜单项会跳转，路由切换随之结束弹层。',
           })}
         </SectionIntro>
         <SectionIntro>
           {t({
-            en: "While the popup is open, the page blurs around it — a Progressive blur, strongest against the popup's edge and sharp again a short way out. The popup itself keeps a crisp hairline edge.",
+            en: "While the popup is open, the page around it is blurred with a Progressive blur: strongest at the popup's edge, and sharp again a short way out. The popup itself keeps a crisp hairline edge.",
             zh: "弹层打开时，页面在它周围渐进虚化：紧贴弹层边缘处最强，稍远即恢复清晰。弹层本身保持一道清晰的细边。",
           })}
         </SectionIntro>
@@ -181,7 +181,7 @@ export function MenuItemSections() {
     >
       <SectionIntro>
         {t({
-          en: 'In a MenuButton menu, a MenuItem takes role="menuitem" and joins the arrow keys; in a Popover it stays a plain button. trailing adds muted text at the end of the row, and intent="destructive" marks a command that destroys something.',
+          en: 'In a MenuButton menu, a MenuItem takes role="menuitem" and responds to the arrow keys; in a Popover it stays a plain button. trailing adds muted text at the end of the row, and intent="destructive" marks a command that destroys something.',
           zh: '在 MenuButton 菜单中，MenuItem 会带上 role="menuitem" 并响应方向键；在 Popover 中它仍是普通按钮。trailing 在行尾加上弱化文字，intent="destructive" 标记会销毁内容的命令。',
         })}
       </SectionIntro>
@@ -209,10 +209,10 @@ export function MenuItemSections() {
 }
 
 const styles = stylex.create({
-  // A stage is only as wide as the popup it holds, so from `md` up the section's
-  // copy takes the column beside it instead of sitting under a band of empty
-  // card. The stage column is that popup width — `space._13`, the same token the
-  // popups below set as their own `inlineSize`. Stacked below `md`, where the
+  // A stage is only as wide as its popup. From `md` up, the section's copy sits
+  // in the column beside the stage instead of under a band of empty card. The
+  // stage column is the popup's width: `space._13`, the same token the popups
+  // below use as their `inlineSize`. Below `md` the copy stacks, because the
   // popup is nearly the full page width.
   demoLayout: {
     display: "grid",
@@ -223,9 +223,9 @@ const styles = stylex.create({
     gap: rhythm.group,
     alignItems: "start",
   },
-  // The copy gets an explicit cell. A `Specimen` adds its open code panel to the
-  // grid as a second item that spans both tracks, which would push the copy down
-  // a row.
+  // The copy gets an explicit cell. When a `Specimen`'s code panel is open, it
+  // joins the grid as a second item that spans both tracks and would push the
+  // copy down a row.
   notes: {
     minInlineSize: 0,
     gridColumn: { default: "auto", [breakpoints.md]: "2" },
@@ -252,24 +252,24 @@ const styles = stylex.create({
   keyEffect: {
     minInlineSize: 0,
   },
-  // A popup is out of flow, so each stage reserves the height of its own open
-  // popup — and not a pixel more — to keep the popup inside the section card.
-  // The four values are measured, not derived: open each popup and read its
-  // height off the popup element at 1440px and at 390px. Two per stage because
-  // `controlSize` is larger on touch, which makes every popup taller below `md`.
-  // Re-measure whenever either popup gains or loses an item.
+  // A popup is out of flow, so each stage reserves exactly the height of its
+  // open popup, to keep the popup inside the section card. The four values are
+  // measured: open each popup and read its height off the popup element at
+  // 1440px and at 390px. There are two per stage because `controlSize` is
+  // larger on touch, which makes every popup taller below `md`. Re-measure
+  // whenever either popup gains or loses an item.
   //
-  // The reservation stands at both widths deliberately. Leaning on the stacked
+  // The reservation stands at both widths on purpose. Relying on the stacked
   // copy below `md` to hold the card open would tie containment to how long that
-  // copy runs in a given locale — the shorter Chinese wording let the group
-  // popup out of the bottom of its card.
+  // copy is in a given locale: the shorter Chinese wording let the group popup
+  // out of the bottom of its card.
   //
-  // The stages pair this with `align.start`, which keeps the trigger at its
-  // natural height: let flex stretch it and the `topLeft`-anchored popup is
-  // pushed to the bottom of the stage.
+  // Each stage pairs this with `align.start`, which keeps the trigger at its
+  // natural height. If flex stretched the trigger, the `topLeft`-anchored popup
+  // would be pushed to the bottom of the stage.
   //
-  // A `Specimen` lays its stage out with flex, so each stage states its own
-  // width. Without it the stage shrinks to the trigger.
+  // A `Specimen` lays out its stage with flex, so each stage sets its own
+  // width. Without it, the stage shrinks to the trigger.
   menuStage: {
     inlineSize: "100%",
     minBlockSize: { default: "16rem", [breakpoints.md]: "13.25rem" },

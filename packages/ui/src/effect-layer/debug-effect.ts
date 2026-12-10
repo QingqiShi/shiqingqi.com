@@ -98,13 +98,16 @@ function minimapRects(
  * with its index under it, stripes in page space that must join across
  * bands, and dashed lines where the part drawn this frame ends. The page
  * between the strips stays clear, so that the content under it stays
- * readable. Each registered element gets a line on its
- * edge (green in the document, orange when fixed, violet for an Effect
- * container) and a band of its measured fill, clipped to its Effect
- * container. Inside each Effect container, a dashed violet line runs round
- * its edge, with the id of its scope under the top-left corner. The fixed
- * `<canvas>` element shows the minimap and the pointer: a ring, filled while
- * pressed, with a line for its velocity.
+ * readable.
+ *
+ * Each registered element gets a line on its edge (green in the document,
+ * orange when fixed, violet for an Effect container) and a band of its
+ * measured fill, clipped to its Effect container. Inside each Effect
+ * container, a dashed violet line runs around its edge, with the id of its
+ * scope under the top-left corner.
+ *
+ * The fixed `<canvas>` element shows the minimap and the pointer: a ring,
+ * filled while pressed, with a line for its velocity.
  *
  * @internal
  */

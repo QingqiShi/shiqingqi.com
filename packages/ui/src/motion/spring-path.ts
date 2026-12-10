@@ -3,7 +3,7 @@ import type { Spring, Tween } from "./spring-roles.ts";
 /** @internal */
 export interface MotionState {
   readonly value: number;
-  /** Units a second. */
+  /** Units per second. */
   readonly velocity: number;
 }
 
@@ -32,7 +32,7 @@ export function restingPath(value: number, velocity = 0): MotionPath {
 }
 
 /**
- * Damping ratios this close to 1 take the critically damped solution.
+ * A damping ratio within this distance of 1 is treated as critically damped.
  *
  * @internal
  */
@@ -113,8 +113,8 @@ function settleTimeOf(
 
 /**
  * The exact path of `spring` from `from` to `target`. It is at rest once its
- * energy puts it no further than `precision` from the target, in the units
- * of the value, such as 0.5 for a value in px.
+ * energy bounds it to within `precision` of the target. `precision` is in the
+ * units of the value, such as 0.5 for a value in px.
  *
  * @internal
  */
@@ -150,7 +150,7 @@ export function springPath(
   };
 }
 
-/** The share of the time, as a step for the slope of an easing. */
+/** The step, as a share of the duration, for measuring the slope of an easing. */
 const SLOPE_STEP = 1e-3;
 
 /** @internal */
@@ -180,7 +180,7 @@ export function tweenPath(
 }
 
 /**
- * `path` from `offset` seconds into it.
+ * The rest of `path` after its first `offset` seconds.
  *
  * @internal
  */

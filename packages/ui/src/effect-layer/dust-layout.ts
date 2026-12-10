@@ -13,7 +13,7 @@ import { EFFECT_GROUP } from "./target-layout.ts";
  * - `emitter` is the id of the element that shed it, so that element does
  *   not pull it in.
  * - `drift` is the seconds it floats before the dust attractors pull it.
- * - `intake` is 1 far from an dust attractor, falling to 0 at its edge.
+ * - `intake` is 1 far from a dust attractor, falling to 0 at its edge.
  * - `scope` is the id of the scope of the element that shed it, and
  *   `scopeIndex` the index of that scope in `effectScopes` this frame.
  * - `dark` is 1 when it draws over a dark backdrop, fixed at birth like its
@@ -62,8 +62,8 @@ export const DUST_BURST = 2;
  *
  * - `color` is the colour of the dust it sheds, packed like
  *   `DustParticle.color`.
- * - `reach` is how far from its edge an dust attractor pulls, in CSS px.
- * - `pull` is how fast an dust attractor pulls, as a multiple of the usual
+ * - `reach` is how far from its edge a dust attractor pulls, in CSS px.
+ * - `pull` is how fast a dust attractor pulls, as a multiple of the usual
  *   speed.
  * - `dark` is 1 when what its scope draws over is dark.
  * - `onViewport` is 1 when the dust it sheds stays on the viewport.
@@ -103,7 +103,7 @@ export const dustLayout = tgpu
 export const DustSpawn = d.u32;
 
 /**
- * The slots that can hold a live particle, from `firstSlot` on round the
+ * The slots that can hold a live particle, from `firstSlot` on, around the
  * ring; the last `bornCount` of them are shed this frame.
  *
  * @internal

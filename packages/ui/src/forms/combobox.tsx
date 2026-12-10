@@ -434,10 +434,11 @@ export function Combobox(props: ComboboxProps) {
           onClick?.(event);
         }}
         onMouseUp={(event) => {
-          // A browser puts the caret where the pointer lets go: Safari after
-          // focus selected the text, and each browser in selected text.
-          // Thus stop that on the press that gave focus, and while the field
-          // shows the picked option.
+          // A browser puts the caret where the pointer is released, which
+          // clears the selection: Safari does it after focus selected the text,
+          // and every browser does it inside selected text. So the handler
+          // stops that on the press that gave focus, and while the field shows
+          // the picked option.
           if (isFocusClickRef.current || showsPick) event.preventDefault();
           isFocusClickRef.current = false;
           onMouseUp?.(event);

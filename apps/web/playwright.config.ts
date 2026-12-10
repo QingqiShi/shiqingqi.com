@@ -10,12 +10,12 @@ import { defineConfig, devices } from "@playwright/test";
 // import path from 'path';
 // dotenv.config({ path: path.resolve(__dirname, '.env') });
 
-/* Per-worktree dev-server port (3000 in the main checkout). The port is
- * resolved by the shared scripts/get-worktree-port.mjs helper, run as a
- * subprocess rather than imported because Playwright's config loader
- * cannot transpile a native ESM `.mjs` import. The relative path matches
- * the dev:next script in package.json (Playwright runs from apps/web).
- * `BASE_URL` still wins so CI and preview deployments are unaffected. */
+/* Per-worktree dev-server port (3000 in the main checkout). The shared
+ * scripts/get-worktree-port.mjs helper resolves it. The config runs the helper
+ * as a subprocess, because Playwright's config loader cannot transpile a
+ * native ESM `.mjs` import. The relative path matches the dev:next script in
+ * package.json (Playwright runs from apps/web). `BASE_URL` still wins, so CI
+ * and preview deployments are unaffected. */
 const port = execFileSync("node", ["../../scripts/get-worktree-port.mjs"], {
   encoding: "utf8",
 }).trim();
@@ -23,9 +23,10 @@ const baseURL = process.env.BASE_URL ?? `http://localhost:${port}`;
 
 /* Specs that run in WebKit, the engine of Safari. */
 const webkitSpecs = /\.webkit\.spec\.ts$/;
-/* Only WebKit on macOS has the rules of Safari that these specs are for, such
- * as which element a press focuses. WebKit on Linux follows Chromium there,
- * so a spec would pass with the fault. CI runs them in its macOS job. */
+/* Only WebKit on macOS has the Safari behaviour that these specs test, such
+ * as which element a press focuses. WebKit on Linux behaves like Chromium
+ * there, so a spec would pass even with the fault present. CI runs them in its
+ * macOS job. */
 const runsWebkit = process.platform === "darwin";
 
 /**

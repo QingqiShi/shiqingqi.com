@@ -108,15 +108,16 @@ function later(callback: () => void) {
  * The snapshot of the content of each registered element with
  * `EFFECT_CONTENT`, in one texture, as `createContentAtlas` holds them, for
  * `contentAt`. Each snapshot is drawn ahead of the effects that use it, off
- * their frames, and again when the content changes: a change in it, a
- * change of an attribute of the element, a scroll of the element, its size,
- * the pixel ratio, a font or a stylesheet that loads, or the theme. A
- * transform of the element itself does not change the snapshot, which is in
- * the element's own px. While an effect draws
- * over the content and a transition in it runs, such as the colour of a
- * label, the snapshot is drawn again as soon as the last one is done. An
- * element has no snapshot until the first one is drawn, or when the browser
- * cannot draw it.
+ * their frames. It is drawn again when the content changes, an attribute of
+ * the element changes, the element scrolls or changes size, the pixel ratio
+ * changes, a font or a stylesheet loads, or the theme changes. A transform of
+ * the element itself does not change the snapshot, which is in the element's
+ * own px.
+ *
+ * While an effect draws over the content and a transition runs in it, such
+ * as the colour of a label, the snapshot is drawn again as soon as the
+ * previous draw is done. An element has no snapshot until the first one is
+ * drawn, or when the browser cannot draw it.
  *
  * @internal
  */

@@ -1,9 +1,9 @@
-// The ring light runs round this outline on the CPU and on the GPU, so both
+// The ring light runs around this outline on the CPU and on the GPU, so both
 // use these functions. Lengths are CSS px.
 
 /**
- * The radius the corners of a box of `width` by `height` can have: at most
- * half the shorter side.
+ * `radius` limited to what the corners of a box of `width` by `height` can
+ * have: at most half the shorter side.
  *
  * @internal
  */
@@ -30,9 +30,10 @@ export const outlineLength = (
 };
 
 /**
- * How far along the outline the point of it nearest to `(x, y)` is, from the
- * middle of the top edge, clockwise, on the outline of `outlineLength`. The
- * point is in the box's own space, from its top-left corner.
+ * The distance along the outline, clockwise from the middle of the top edge,
+ * of the outline point nearest `(x, y)`. The outline's total length is
+ * `outlineLength`. `(x, y)` is in the box's own space, from its top-left
+ * corner.
  *
  * @internal
  */
@@ -109,8 +110,8 @@ export const outlineParam = (
   if (localY > 0) {
     return 3 * a + 2 * quarter + 2 * b + (angle - Math.PI * 0.5) * radius;
   }
-  // The top-left arc runs from -π to -π/2. A point level with its centre
-  // measures +π.
+  // The top-left arc runs from -π to -π/2, but `atan2` gives +π for a point
+  // level with its centre, so subtract a full turn.
   if (angle > 0) {
     angle -= 2 * Math.PI;
   }

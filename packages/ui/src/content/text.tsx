@@ -234,7 +234,7 @@ const styles = stylex.create({
   },
 });
 
-// A centred or end-aligned paragraph also moves its capped box. Thus the text
+// A centred or end-aligned paragraph also moves its capped box, so the text
 // stays at the aligned position in a container wider than the Measure.
 const measureStyles = stylex.create({
   start: { maxInlineSize: measure.prose },

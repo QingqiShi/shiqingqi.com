@@ -50,8 +50,8 @@ const styles = stylex.create({
   },
 
   // A line of its own, because the AI button sits out of flow at its end. It
-  // steps out to the screen edges, so that the Refine sheet, which spans the
-  // bar, keeps one gutter from them.
+  // extends to the screen edges, so that the Refine sheet, which spans the
+  // bar, stays one gutter away from them.
   mobile: {
     display: { default: "flex", [breakpoints.md]: "none" },
     flexGrow: 1,
@@ -59,8 +59,8 @@ const styles = stylex.create({
   },
 
   trailingGroup: {
-    // Shrinkable so a crowded toolbar narrows the trailing content instead of
-    // pushing the row wider than the container.
+    // Shrinkable, so that a crowded toolbar narrows the trailing content
+    // instead of making the row wider than the container.
     minInlineSize: 0,
   },
 });

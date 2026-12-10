@@ -4,10 +4,10 @@ import { Avatar } from "@tuja/ui/components/avatar";
 import { specimenLayout } from "./specimen.stylex.ts";
 
 /**
- * A badged medallion beside a plain one — the pair that shows what the corner
- * slot does without a third avatar to compare against. Both fall back to the
- * monogram: a portrait here would be one specific person's face standing in for
- * the component, and the tile has no one to show.
+ * An Avatar with a badge beside one without. The pair shows what the corner
+ * slot does, with no third avatar to compare against. Both fall back to the
+ * monogram: a photo here would be one real person's face standing in for the
+ * component, and the tile has no one to show.
  */
 export function AvatarSpecimen() {
   return (

@@ -282,7 +282,7 @@ export function ButtonSections() {
         </SpecimenGrid>
         <SectionIntro>
           {t({
-            en: "The button keeps its width either way. With an icon the spinner takes the icon's place; without one it sits over the label, which stays in the layout reserving its space. Pointer events are off while busy, so a control that can't be used doesn't light up under the cursor.",
+            en: "The button keeps its width either way. With an icon the spinner takes the icon's place; without one it sits over the label, which stays in the layout to keep its space. Pointer events are off while busy, so a control that can't be used doesn't light up under the cursor.",
             zh: "两种情况下按钮宽度都保持不变。有图标时，加载指示器取代图标；没有图标时，它覆盖在标签之上，而标签仍留在布局中占据原有空间。忙碌期间指针事件被关闭，因此无法使用的控件不会在光标下产生响应。",
           })}
         </SectionIntro>

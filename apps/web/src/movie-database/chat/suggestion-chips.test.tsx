@@ -53,11 +53,10 @@ describe("SuggestionChips", () => {
         />,
       );
 
-      // This is the core regression: before the fix, chips had no
-      // disabled state at all, so a mid-stream click would silently
-      // route into `send()` and be swallowed by `if (isLoading) return`.
-      // With the fix, the native `disabled` attribute blocks onClick
-      // entirely — no silent no-op, no confusing phantom click.
+      // Regression: chips used to have no disabled state. A click while a
+      // reply was streaming reached `send()`, which dropped it at
+      // `if (isLoading) return`. The native `disabled` attribute now stops the
+      // click before onClick runs.
       await user.click(
         screen.getByRole("button", { name: "Recommend a thriller" }),
       );

@@ -37,9 +37,9 @@ interface ProviderSearchResultType {
 }
 
 /**
- * Helper that calls execute and returns the result as a plain object.
- * The tool's generic return type confuses ESLint's type resolver,
- * so we round-trip through JSON to get a clean object.
+ * Calls execute and returns the result as a plain object. ESLint's type
+ * resolver cannot follow the tool's generic return type, so the result goes
+ * through JSON to become a plain object.
  */
 async function executeTool(input: {
   id: number;

@@ -74,8 +74,8 @@ export function InlineChatView({
   const [attachedMedia, setAttachedMedia] = useState<AttachedMedia | null>(
     null,
   );
-  // Stop following new messages if the visitor scrolls up to read older ones,
-  // and start following them again once they scroll back to the bottom
+  // Stop following new messages when the user scrolls up to read older ones,
+  // and follow them again once the user scrolls back to the bottom.
   const [isPinned, setIsPinned] = useState(true);
 
   const visibleMessages = messages.filter(hasVisibleContent);
@@ -94,7 +94,7 @@ export function InlineChatView({
     const handleScroll = () => {
       const { clientHeight, scrollHeight, scrollTop } = scroller;
 
-      // Scrolling to the bottom only ever moves down, so moving up means the visitor scrolled
+      // Scrolling to the bottom only moves down, so moving up means the user scrolled
       if (scrollTop < prevScrollTop) {
         setIsPinned(false);
       }
@@ -110,8 +110,8 @@ export function InlineChatView({
     };
   }, []);
 
-  // `scrollToRow` keeps a row within the scroll padding of the scroller, which
-  // leaves room here for what stays below the last row.
+  // `scrollToRow` keeps a row within the scroller's scroll padding, so this
+  // padding reserves room for what stays below the last row.
   useEffect(() => {
     const inputArea = inputAreaRef.current;
     if (inputArea === null) return;
@@ -195,7 +195,7 @@ export function InlineChatView({
                 isPinned={isPinned}
                 listRef={setList}
                 onResize={() => {
-                  // The answer grows faster than a smooth scroll arrives.
+                  // The answer grows faster than a smooth scroll can follow.
                   if (isPinned && status !== "submitted") {
                     scrollToBottom("instant");
                   }

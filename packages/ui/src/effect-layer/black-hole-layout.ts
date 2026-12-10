@@ -36,7 +36,7 @@ export const Beam = d.struct({
 /**
  * What one scope draws on one kind of target: its Black holes and its Light
  * beams, whether its page is dark, and `scope`, the index in `effectScopes`
- * of the scope of every beam and lens.
+ * of the scope that holds all of its beams and lenses.
  *
  * @internal
  */

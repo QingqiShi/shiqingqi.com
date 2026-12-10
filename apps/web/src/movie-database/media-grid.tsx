@@ -45,8 +45,9 @@ export function MediaGrid({
     return <EmptyState icon="🙉" title={notFoundLabel} />;
   }
 
-  // The server does not know the width, so the CSS grid lays out the first
-  // cards. Once measured, it is empty and keeps measuring the columns.
+  // The server does not know the width, so a CSS grid lays out the first
+  // cards. Once the grid is measured, it renders no cards but stays in place
+  // to keep measuring its columns, and the virtualized grid takes over.
   return (
     <div css={styles.root}>
       <Grid ref={setGrid}>
@@ -86,7 +87,7 @@ function VirtualMediaGrid({ queryResult, tracks }: VirtualMediaGridProps) {
   } = queryResult;
   const { columnCount, columnWidth, gap } = tracks;
   const viewportHeight = useViewportHeight();
-  // The column of the screen scrolls the grid, and on a phone the page does.
+  // The grid scrolls with the split view's column, or with the page on a phone.
   const scroller = useSplitViewColumn()?.scroller ?? null;
 
   const rowCount = Math.ceil(items.length / columnCount);
@@ -114,12 +115,12 @@ function VirtualMediaGrid({ queryResult, tracks }: VirtualMediaGridProps) {
         }
       }}
       overscanCount={rowsPerViewport}
-      // The extra row shows that more titles load.
+      // The extra row shows that more titles are loading.
       rowCount={hasNextPage ? rowCount + 1 : rowCount}
       rowHeight={rowHeight}
       rowKey={rowKey}
       scrollElement={scroller ?? "window"}
-      // The card on hover reaches past the grid, and no gap follows the last row.
+      // A hovered card grows past the grid, and no gap follows the last row.
       style={{ overflow: "visible", marginBlockEnd: -gap }}
     />
   );
@@ -196,7 +197,7 @@ function columnKey({
 }
 
 const styles = stylex.create({
-  // The cells have a width in px, which must not hold the page at that width.
+  // The cells have widths in px, and these must not keep the page from shrinking.
   root: {
     contain: "inline-size",
   },

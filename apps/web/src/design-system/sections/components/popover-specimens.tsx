@@ -32,7 +32,7 @@ export function AnchoredPanelDemo() {
         </Text>
         <Text look="caption" tone="muted">
           {t({
-            en: "A popover is not a menu. Put prose, a field, or a small form in it — the component owns the surface, the placement, and the dismissal rules, and nothing else.",
+            en: "A popover is not a menu. Put text, a field or a small form in it. The component owns only the surface, the placement and the dismissal rules.",
             zh: "浮层不是菜单。这里可以放文字、输入框或一个小表单——组件只负责浮层表面、位置和关闭规则，其余都交给你。",
           })}
         </Text>
@@ -78,7 +78,7 @@ export function RailPopover({ label }: { label: string }) {
     >
       <Text look="bodySmall" tone="muted" css={styles.narrowPanel}>
         {t({
-          en: "This panel is wider than the trigger it hangs off, so against a window edge it slides back inside rather than running off screen.",
+          en: "This panel is wider than the trigger it is attached to, so against a window edge it slides back inside rather than running off screen.",
           zh: "这个面板比它挂靠的触发元素更宽，因此贴到窗口边缘时会滑回屏幕内，而不会跑出屏幕之外。",
         })}
       </Text>
@@ -126,7 +126,7 @@ export function DismissalDemo() {
         <div css={[stack.item, styles.narrowPanel]}>
           <Text look="bodySmall">
             {t({
-              en: "Tab through these two controls, then once more — focus leaves the panel instead of cycling back to the first.",
+              en: "Tab through these two controls, then once more. Focus leaves the panel instead of cycling back to the first.",
               zh: "用 Tab 走过这两个控件，再按一次——焦点会离开面板，而不会绕回第一个。",
             })}
           </Text>
@@ -189,8 +189,8 @@ export function PortalTargetDemo() {
 }
 
 const styles = stylex.create({
-  // The cap a popover's prose takes, so the panel reads as a paragraph rather
-  // than as a line running the width of the page.
+  // Caps the width of a popover's text, so the panel reads as a paragraph and
+  // not as a line running the width of the page.
   narrowPanel: {
     maxInlineSize: measure.short,
   },
@@ -206,8 +206,8 @@ const styles = stylex.create({
   code: {
     fontFamily: font.familyMono,
   },
-  // Dashed, because the box is a destination rather than a surface — nothing
-  // ever paints inside it where the reader can see.
+  // Dashed, because the box is only a destination, not a surface: nothing
+  // paints inside it that the reader can see.
   portalHost: {
     display: "flex",
     alignItems: "center",

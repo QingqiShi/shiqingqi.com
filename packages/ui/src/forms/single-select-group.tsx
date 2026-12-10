@@ -18,23 +18,24 @@ export type SingleSelectProps<TValue extends string> =
   OptionCardGroupBaseProps<TValue> &
     OptionCardGroupNaming & {
       /**
-       * Single renders a radiogroup with roving focus; multiple renders a
-       * plain group of independently tabbable checkboxes.
+       * `"single"` renders a radiogroup with roving focus. `"multiple"`
+       * renders a plain group of checkboxes that each take a Tab stop.
        *
        * @zh single 渲染为带漫游焦点的单选组；multiple 渲染为一组各自可 Tab 到达的复选框。
        */
       selection?: "single";
       /**
        * The selected value, or the selected values when `selection` is
-       * `"multiple"`. Controlled only — the answer is page state, so the
+       * `"multiple"`. Controlled only: the answer is page state, so the
        * parent owns it.
        *
        * @zh 选中的值；当 `selection` 为 `"multiple"` 时为选中值的数组。仅支持受控——答案属于页面状态，由父组件持有。
        */
       value: TValue;
       /**
-       * Called with the next value on click or keyboard select; with the
-       * next array whenever a multi-select card is toggled.
+       * Called with the next value when the user clicks or selects with the
+       * keyboard. With multiple selection, it is called with the next array
+       * each time the user toggles a card.
        *
        * @zh 点击或键盘选择时以下一个值调用；多选时每次切换卡片则以下一个数组调用。
        */
@@ -43,8 +44,8 @@ export type SingleSelectProps<TValue extends string> =
 
 /**
  * `OptionCardGroup`'s single-select mode: a WAI-ARIA radiogroup built on
- * `useRadioGroup` — roving tabindex, arrow/Home/End, focus following
- * selection — that skips disabled cards.
+ * `useRadioGroup`. It has a roving tabindex, arrow, Home and End keys, and
+ * focus that follows the selection, and it skips disabled cards.
  * @internal
  */
 export function SingleSelectGroup<TValue extends string>({

@@ -6,10 +6,10 @@
 export const EFFECT_DRAWN_ATTRIBUTE = "data-effect-drawn";
 
 /**
- * Marks an element with `data-effect-drawn` while an effect draws in its
- * place, so that its own styles can hide what the effect draws instead.
- * Those styles keep each box and each colour that an effect reads, so the
- * element tracker does not measure again for the mark.
+ * Sets `data-effect-drawn` on an element while an effect draws in its place,
+ * so that the element's own styles can hide what the element draws itself.
+ * Those styles keep every box and colour that an effect reads, so the element
+ * tracker does not measure again because of the attribute.
  *
  * @internal
  */

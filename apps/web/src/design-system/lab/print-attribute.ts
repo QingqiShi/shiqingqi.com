@@ -27,8 +27,8 @@ export function attributeValue(
   defaultValue: string | undefined,
 ): AttributeValue | null {
   if (value === undefined) return null;
-  // A prop that takes `null` on purpose, such as `linkStatus`, must print
-  // it, also when `null` is the default. The props type can need it.
+  // A prop that takes `null` on purpose, such as `linkStatus`, prints it
+  // even when `null` is the default, because the props type can require it.
   if (value === null) {
     return {
       kind: "tokens",

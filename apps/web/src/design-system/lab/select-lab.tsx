@@ -10,7 +10,7 @@ import { LabCanvas } from "./lab-canvas.tsx";
 
 /** A field fills its container, and the Canvas has no width to give it. */
 function SizedSelect(props: ComponentProps<typeof Select>) {
-  // A native select reads its first value only when it mounts. Thus a new key
+  // A native select reads its first value only when it mounts. So a new key
   // mounts it again when the placeholder comes or goes, or the options change.
   const key = [
     props.placeholder !== undefined,

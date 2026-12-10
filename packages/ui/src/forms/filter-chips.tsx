@@ -124,8 +124,8 @@ type FilterChipsProps<TValue extends string> = FilterChipsBaseProps<TValue> &
   );
 
 /**
- * One filter of a list among any number, as a row of chips that stays on one
- * line: All, Filed, Archived, Junk. It is one radiogroup, so Tab reaches the
+ * One filter for a list, with any number of options, as a row of chips that
+ * stays on one line: All, Filed, Archived, Junk. It is one radiogroup, so Tab reaches the
  * selected chip and the arrow keys move the selection. A row too wide for
  * its box scrolls sideways under blurred edges. For two to four views of
  * one thing, take `SegmentedControl`; for a long list that need not show,
@@ -204,7 +204,7 @@ export function FilterChips<TValue extends string>({
 
 const styles = stylex.create({
   // The selected chip has the primary fill, on which the colours of a badge
-  // are not legible. Thus the count takes the colour of the chip's text.
+  // are not legible. So the count takes the colour of the chip's text.
   selectedCount: {
     color: "inherit",
     backgroundColor: "color-mix(in oklab, currentColor 20%, transparent)",

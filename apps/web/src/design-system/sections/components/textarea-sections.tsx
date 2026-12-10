@@ -7,7 +7,7 @@ import { Specimen, SpecimenGrid } from "#src/design-system/specimen.tsx";
 
 export function TextareaSections() {
   const longReview = t({
-    en: "A quiet, patient film that trusts its audience. The cinematography lingers, and the score never overreaches — a rare balance.",
+    en: "A quiet, patient film that trusts its audience. The cinematography lingers and the score never overreaches, which is a rare balance.",
     zh: "一部安静而耐心的电影，充分信任观众。镜头从容停留，配乐也从不喧宾夺主——难得的平衡。",
   });
   return (

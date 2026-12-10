@@ -2,11 +2,12 @@ import { d, std } from "typegpu";
 import { pageLayout } from "./page-layout.ts";
 
 /**
- * The content of the element at `element` in `effectElements` at a page
- * point, premultiplied, from its snapshot, as `EFFECT_CONTENT` describes
- * it, or clear when it has none. A point outside the element's border box
- * reads the nearest point on its edge. To show the content bent, read it at
- * the point plus the bend, such as `refractionOffset`.
+ * The premultiplied colour of an element's content at a page point, read
+ * from the element's snapshot (`EFFECT_CONTENT` describes it). `element` is
+ * the element's index in `effectElements`. The colour is clear when the
+ * element has no snapshot. A point outside the element's border box reads
+ * the nearest point on its edge. To show the content bent, read it at the
+ * point plus the bend, such as `refractionOffset`.
  *
  * @internal
  */

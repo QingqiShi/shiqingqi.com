@@ -7,9 +7,9 @@ import {
 import { DEV } from "esm-env";
 import { useEffect, type ReactNode } from "react";
 
-// A remount of the [locale] tree (e.g. a locale switch) runs the effect again
-// while `window.serwist` stays the same, and Serwist's own re-register guard
-// is in development builds only.
+// A remount of the [locale] tree (for example a locale switch) runs the effect
+// again while `window.serwist` stays the same, and Serwist's own guard against
+// registering twice exists only in development builds.
 let registered = false;
 
 function ServiceWorkerRegistrar() {
@@ -43,11 +43,11 @@ export function SerwistProvider({ children }: { children: ReactNode }) {
       register={false}
       disable={DEV}
       // sw.ts runtime caching (defaultCache + withLocaleRobustPageCaching)
-      // already caches pages at fetch time, and the provider's CACHE_URLS
-      // message can reject uncaught.
+      // already caches pages when they are fetched, and the provider's
+      // CACHE_URLS message can reject with nothing to catch it.
       cacheOnNavigation={false}
-      // A reload when the device comes online discards what is on the
-      // screen, also a page load that is in progress.
+      // A reload when the device comes online discards what is on the screen,
+      // and also interrupts a page load in progress.
       reloadOnOnline={false}
     >
       <ServiceWorkerRegistrar />

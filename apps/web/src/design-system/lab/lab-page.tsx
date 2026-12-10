@@ -12,7 +12,7 @@ import type { DesignSystemLabPath } from "#src/design-system/routes/types.ts";
 
 /**
  * Next writes `LayoutProps` and `PageProps` from the files under `app/`, and
- * each one accepts only a route that has that file. Thus this type fails to
+ * each one accepts only a route that has that file. So this type fails to
  * compile when a route sets `lab: true` but has no `layout.tsx` or no
  * `lab/page.tsx`.
  */

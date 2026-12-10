@@ -50,7 +50,8 @@ const ECHO_THRESHOLD = 0.75;
 const ECHO_GAIN = 0.5;
 /**
  * How strong the even wake of colour behind a crest is, against the crest:
- * as a ring leaves the edge, once it has gone, and behind the still ring.
+ * as a ring leaves the edge (`start`), once it has travelled its full
+ * distance (`end`), and behind the still ring (`held`).
  */
 const WAKE = { start: 0.6, end: 0.08, held: 0.25 } as const;
 /** Where the still ring sits under reduced motion, as a share of the max radius. */
@@ -65,9 +66,9 @@ const HELD_RADIUS = 0.3;
 export type RippleCause = "hover" | "press" | "focus";
 
 /**
- * Where a ring is strongest, in the element's box space, where its edges are
- * at ±1: length 0 for an even ring, up to 1 for a ring that is gone on the
- * far side.
+ * The side where a ring is strongest, as a point in the element's box space,
+ * where its edges are at ±1: length 0 for an even ring, up to 1 for a ring
+ * that is gone on the far side.
  *
  * @internal
  */
@@ -260,9 +261,9 @@ function hoverStrength(pointerSpeed: number) {
 
 /**
  * The elements that the rings of `records[index]` fade out against, nearest
- * first: those of `peers`, its scope on its `<canvas>` element, that a ring
- * can get to. A box that touches or overlaps the element, such as a
- * container around it or a child inside it, is not one.
+ * first. They come from `peers`, its scope on its attachment, and a ring
+ * must be able to reach them. A box that touches or overlaps the element,
+ * such as a container around it or a child inside it, is not one.
  *
  * @internal
  */

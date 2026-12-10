@@ -68,8 +68,8 @@ describe("liquidReader", () => {
   const AT_REST = { position: 0, drag: null, pressed: false };
 
   /**
-   * A tracked segmented control with two segments, whose signals are
-   * counted in `signals`.
+   * A tracked segmented control with two segments. Each signal that its
+   * tracker sends is recorded in `signals`.
    */
   function setUp({ fixed = false, vertical = false, roles = LIQUID } = {}) {
     const observers = stubObservers();
@@ -141,7 +141,7 @@ describe("liquidReader", () => {
     expect(secondStart(after)).toBeCloseTo(160, 6);
   });
 
-  it("measures again after a segment changes size in a track that keeps its own", () => {
+  it("measures again after a segment changes size in a track whose own size stays the same", () => {
     const {
       observers,
       segments,

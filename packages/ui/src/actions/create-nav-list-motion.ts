@@ -20,23 +20,23 @@ import type { MotionValue } from "../motion/create-motion-value.ts";
 import { px, writeStyles } from "../motion/px.ts";
 
 /**
- * The attribute of each row that the hover fill can rest on: a link, or the
- * button of a group in a group.
+ * The attribute of each row that the hover fill can move to: a link, or the
+ * button of a nested group.
  *
  * @internal
  */
 export const NAV_ROW = "data-nav-row";
 
 /**
- * The attribute of the icon of a row, which sheds the dust of a change of
- * page and pulls it in.
+ * The attribute of the icon of a row. When the current page changes, dust
+ * leaves the icon of the old row and is pulled into the icon of the new row.
  *
  * @internal
  */
 export const NAV_ICON = "data-nav-icon";
 
 /**
- * The attribute of the hover fill while a press holds it.
+ * The attribute of a fill while the pointer is pressed on it.
  *
  * @internal
  */
@@ -50,22 +50,22 @@ const NAV_PRESSED = "data-pressed";
 export const NAV_MARKER = "data-nav-marker";
 
 const CURRENT = "[aria-current=page]";
-/** How long the new icon pulls the dust in after the last shed, in s. */
+/** How long the new icon keeps pulling dust in after the last burst, in s. */
 const PULL_SECONDS = 1;
-/** How far past the old icon the dust of a burst flies before it turns, in px. */
+/** How far past the old icon a burst of dust flies before it turns back, in px. */
 const FLIGHT = 40;
 /**
- * How fast the new icon pulls the dust in, as `useDustAttractor` takes it: at
- * least `PULL_STRENGTH`, and more from `PULL_FAR` px away. A spring takes the
- * same time for any distance, so a pull that grows with the distance lands
- * the dust as the marker settles.
+ * The strength of the pull, as `useDustAttractor` takes it. It is at least
+ * `PULL_STRENGTH`, and grows when the old icon is more than `PULL_FAR` px
+ * away. A spring takes the same time for any distance, so a pull that grows
+ * with the distance brings the dust in as the marker settles.
  */
 const PULL_STRENGTH = 1.5;
 const PULL_FAR = 150;
 
 /**
- * The row that shows the current page: the current link, or the row of the
- * closed group that holds it.
+ * The row that the marker sits on: the current link, or the row of the
+ * outermost closed group that contains it.
  *
  * @internal
  */
@@ -91,10 +91,10 @@ function farGap(from: Box, to: Box) {
 }
 
 /**
- * Whether half of `box`, against `origin`, shows inside every box that
- * clips `from` and inside the viewport. The scroll padding of a scroller
- * keeps its content clear of the chrome that sticks over its edges, so a
- * row under that chrome does not show.
+ * Whether at least half of `box`, placed against `origin`, is visible: inside
+ * every ancestor box that clips `from`, and inside the viewport. A scroller's
+ * scroll padding keeps its content clear of the chrome that sticks over its
+ * edges, so a row under that chrome counts as hidden.
  */
 function isSeen(from: Element, origin: DOMRect, box: Box) {
   let top = origin.top + box.y;
@@ -121,7 +121,7 @@ function isSeen(from: Element, origin: DOMRect, box: Box) {
   return bottom - top >= box.height / 2;
 }
 
-/** The box of the icon of `row` under `holder`, or `null` where none shows. */
+/** The box of the icon of `row` inside `holder`, or `null` when the row has no icon or the icon has no width. */
 function iconBoxOf(holder: HTMLElement, row: Element | null): Box | null {
   const icon = row?.querySelector(`[${NAV_ICON}]`);
   if (icon == null) return null;
@@ -137,13 +137,13 @@ function placeOn(element: HTMLElement, { x, y, width, height }: Box) {
   });
 }
 
-/** Puts `into` where `out` is, at its speed, and sends it to `target`. */
+/** Gives `into` the value and velocity of `out`, then moves it to `target`. */
 function carry(out: MotionValue, into: MotionValue, target: number) {
   into.set(out.get(), { velocity: out.getVelocity() });
   into.to(target);
 }
 
-/** Lets go of a press on the hover fill and on the marker. */
+/** Ends the press on the hover fill and on the marker. */
 function release({ hover, marker }: { hover: Fill; marker: Fill }) {
   for (const fill of [hover, marker]) {
     fill.pressed.to(0);
@@ -157,25 +157,26 @@ function boxOf(fill: Fill): Box {
 }
 
 /**
- * The motion of a `NavList`: the current-page marker and the hover fill that
- * glides under a fine pointer, each one element in `box`, under the rows, and
- * the wisp of dust that goes from the icon of the old row to the icon of the
- * new row when the current page changes. The two fills look the same, so the
- * hover fill hides on the marker's row, and where the marker has no row to
- * come from, it takes the place of the hover fill.
+ * The motion of a `NavList`. It has three parts: the marker of the current
+ * page, the hover fill that glides under a fine pointer, and a wisp of dust
+ * that moves from the icon of the old row to the icon of the new row when the
+ * current page changes. The marker and the hover fill are one element each,
+ * inside `box` and under the rows. They look the same, so the hover fill
+ * hides on the marker's row. When the marker has no visible row to move from
+ * and the pointer is on the new row, the marker starts at the hover fill.
  *
  * @internal
  */
 export interface NavListMotion {
   /**
-   * Starts the motion on the elements, and puts the marker on its row at
+   * Starts the motion on the elements and puts the marker on its row at
    * once. `list` holds the rows, and `box` holds the list and the fills.
-   * `shed` and `fan` are hidden elements that go on the old icon and on the
-   * new icon, for the effect layer to measure. `onPull` gets how far `fan`
-   * must pull dust in and how fast: with `shake` when `shed` must shed dust
-   * too, and with a reach of 0 when the pull ends. `canShed` tells whether the
-   * effect layer draws the dust of `shed` now. Else the marker moves with no
-   * dust.
+   * `shed` and `fan` are hidden elements that the motion places on the old
+   * icon and on the new icon, for the effect layer to measure. `onPull` gets
+   * how far and how strongly `fan` pulls dust in. It gets `shake` when `shed`
+   * must also emit dust, and a reach of 0 when the pull ends. `canShed` says
+   * whether the effect layer can draw the dust of `shed` now. When it cannot,
+   * the marker moves without dust.
    */
   attach(parts: {
     box: HTMLElement;
@@ -187,12 +188,13 @@ export interface NavListMotion {
     onPull: (reach: number, strength: number, shake: boolean) => void;
     canShed: () => boolean;
   }): () => void;
-  /** Moves the marker to the row of the current page, after the commit. */
+  /** Moves the marker to the row of the current page once the render has committed. */
   refresh(): void;
   /**
-   * A group moves the rows under the key `group`, until `endMove`. The fills go
-   * to their rows on the spring of the rows. `readTarget` runs a read in the
-   * layout that the rows go to, and `restRate` tells how a row goes there.
+   * Tells the motion that the group with the key `group` is moving the rows,
+   * until `endMove`. The fills then follow their rows on the spring of the
+   * rows. `readTarget` runs a read against the layout that the rows are moving
+   * to, and `restRate` says how a row moves there.
    */
   moveWithRows(
     group: string,
@@ -228,12 +230,12 @@ export function createNavListMotion(engine: MotionEngine): NavListMotion {
   let currentPage: Element | null = null;
   let hoverRow: Element | null = null;
   let isQueued = false;
-  /** The groups that move the rows. While one does, a layout does not move a fill. */
+  /** The groups that are moving the rows. While there is one, a layout change does not move a fill. */
   const movingGroups = new Map<
     string,
     { readTarget: ReadTarget; restRate: RestRateOf }
   >();
-  /** The icons that shed dust that is still on its way, while the pull lasts. */
+  /** The boxes of the old icons whose dust is still on its way, while the pull lasts. */
   let sources: Box[] = [];
   let cancelPullEnd: (() => void) | null = null;
   const rowOf = (target: EventTarget) =>
@@ -248,9 +250,9 @@ export function createNavListMotion(engine: MotionEngine): NavListMotion {
   }
 
   /**
-   * Puts the marker where the hover fill is, as it is, and springs it to
-   * `to`. The hover fill hides at once. They look the same, so nothing
-   * changes on the screen.
+   * Starts the marker from the box, visibility, size and press state that the
+   * hover fill has, and springs it to `to`. The hover fill hides at once. Both
+   * look the same, so the screen does not change.
    */
   function takeHover(to: Box) {
     if (parts === null) return;
@@ -270,8 +272,8 @@ export function createNavListMotion(engine: MotionEngine): NavListMotion {
   }
 
   /**
-   * Sheds a burst from the icon of `fromRow`, and pulls it into the icon of
-   * `toRow`, with the dust that is still on its way from other icons.
+   * Emits a burst of dust from the icon of `fromRow` and pulls it into the icon
+   * of `toRow`, together with the dust still on its way from other icons.
    */
   function passDust(fromRow: Element | null, toRow: Element, origin: DOMRect) {
     if (parts === null || engine.reducedMotion || !parts.canShed()) return;
@@ -353,8 +355,8 @@ export function createNavListMotion(engine: MotionEngine): NavListMotion {
     if (isOldSeen) {
       springTo(marker, to);
       showTo(marker, true);
-      // The hover fill fades on the marker's spring, as the marker comes
-      // over it. Thus the row does not go empty while the marker moves.
+      // The hover fill fades out on the marker's spring while the marker
+      // moves over it, so the row is never empty.
       if (isHovered) hover.shown.to(0, { spring: marker.spring });
       return;
     }
@@ -391,10 +393,10 @@ export function createNavListMotion(engine: MotionEngine): NavListMotion {
         canShed,
       };
       update(true);
-      // The rows move when a group opens or closes, when the fonts load and
-      // when the list changes width. Each of these changes the size of the
-      // list. The observer runs after the layout and before the paint, so
-      // the fills stay on their rows in the same frame.
+      // The rows move when a group opens or closes, when the fonts load, and
+      // when the list changes width. Each of these resizes the list. The
+      // observer runs after layout and before paint, so the fills stay on
+      // their rows in the same frame.
       const observer =
         typeof ResizeObserver === "undefined"
           ? null
@@ -465,8 +467,9 @@ export function createNavListMotion(engine: MotionEngine): NavListMotion {
         return;
       }
       if (movingGroups.size === 0) {
-        // From the marker's row, the fill grows in at the new row. A fill
-        // that glides out of the marker looks like the marker comes off.
+        // When the pointer comes from the marker's row, the fill grows in at
+        // the new row. A fill that glided out of the marker would look as if
+        // the marker came off.
         glideTo(hover, boxIn(box, row), wasOnMarker);
         return;
       }
@@ -478,7 +481,8 @@ export function createNavListMotion(engine: MotionEngine): NavListMotion {
       if (wasOnMarker || hover.shown.get() <= FADED) {
         placeAt(hover, at);
         setShown(hover, 0);
-        // On one spring, with the speed of the row, the fill stays on the row.
+        // The fill starts at the row's current position with the row's
+        // velocity, so that one spring keeps it on the row.
         const [x, y] = hover.box;
         x.set(at.x, { velocity: (to.x - at.x) * rest.rate });
         y.set(at.y, { velocity: (to.y - at.y) * rest.rate });

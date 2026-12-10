@@ -24,8 +24,8 @@ interface DeleteAccountSheetProps {
 }
 
 /**
- * Says what a deletion of the signed-in user's account takes, and deletes it
- * when the user confirms with a passkey of the account.
+ * Tells the signed-in user what deleting their account removes, and deletes it
+ * once the user confirms with a passkey of that account.
  */
 export function DeleteAccountSheet({
   isOpen,

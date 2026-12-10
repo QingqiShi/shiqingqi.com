@@ -263,7 +263,7 @@ export function SlotsDemo() {
       <SlotCard
         label={t({ en: "Label and description", zh: "标签与说明" })}
         description={t({
-          en: "The description is wired up as the card's description, so it is never read as part of the name.",
+          en: "The description is linked as the card's description, so it is never read as part of the name.",
           zh: "说明会被关联为该卡片的描述，因此不会被当作名称的一部分朗读。",
         })}
       />

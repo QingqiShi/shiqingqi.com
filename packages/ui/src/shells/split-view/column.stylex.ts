@@ -38,7 +38,7 @@ const ACCESSORY_INSET_BLOCK_END = `max(calc(${space._3} + ${tabViewTokens.barCle
 const SIDEBAR_INLINE_SIZE = `calc(${splitViewTokens.sidebarInlineSize} + env(safe-area-inset-left))`;
 /** @internal */
 export const columnStyles = stylex.create({
-  // The column clips what it holds, so its scroller goes inside it.
+  // The column clips its content, so its scroller goes inside it.
   column: {
     display: "flex",
     flexDirection: "column",
@@ -118,8 +118,8 @@ export const columnStyles = stylex.create({
     flexGrow: 1,
     minBlockSize: 0,
   },
-  // A node can mount while it is hidden, and it must lay out, as a component can
-  // measure itself once as it mounts.
+  // A node can mount while it is hidden, and it must still lay out, because a
+  // component can measure itself once when it mounts.
   nodeHidden: {
     flexGrow: 0,
     blockSize: 0,
@@ -141,8 +141,8 @@ export const columnStyles = stylex.create({
     marginBlockEnd: rhythm.tight,
   },
   // The way back at the start and the toolbar at the end, on one line. The
-  // line stays over content that covers the screen, such as a canvas. Where
-  // the line is short, the toolbar gives way and the way back keeps its size.
+  // line stays over content that covers the screen, such as a canvas. When
+  // the line is short, the toolbar shrinks and the way back keeps its size.
   topLine: {
     position: "relative",
     zIndex: layer.raised,
@@ -151,7 +151,7 @@ export const columnStyles = stylex.create({
     gap: rhythm.tight,
   },
   // Over content that fills the column from edge to edge, the line floats
-  // at the top with the gutters of a page.
+  // at the top, with the same gutters as a page.
   topFloats: {
     position: "absolute",
     insetBlockStart: CONTENT_PADDING_BLOCK_START,
@@ -194,8 +194,8 @@ export const columnStyles = stylex.create({
     paddingInlineEnd: `max(${space._2}, env(safe-area-inset-right))`,
   },
   // The close button overhangs the line of the breadcrumb, so that the
-  // breadcrumb sits on the line of the content's back link, and the detail's
-  // first line on the line of the content's title.
+  // breadcrumb lines up with the content's back link, and the detail's first
+  // line with the content's title.
   close: {
     marginBlock: `calc((1lh - ${controlHeight.sm}) / 2)`,
   },
@@ -211,9 +211,9 @@ export const columnStyles = stylex.create({
     flexShrink: 0,
   },
   // The accessory sticks to the bottom of the scroller, or of the screen
-  // where the page scrolls. At the end of the content, its place in the flow
-  // is the room the column keeps for it, and the negative margin puts that
-  // place where the accessory sticks.
+  // when the page scrolls. At the end of the content, its place in the flow
+  // is the space the column keeps for it, and the negative margin moves that
+  // place to where the accessory sticks.
   accessory: {
     position: "sticky",
     insetBlockEnd: ACCESSORY_INSET_BLOCK_END,
@@ -230,10 +230,10 @@ export const columnStyles = stylex.create({
   },
 });
 
-// Where the view fills the screen, the page scrolls the content, so that the
+// When the view fills the screen, the page scrolls the content, so that the
 // browser can shrink its bars as the page scrolls. A view in a box that does
-// not fill the screen always scrolls its columns, as the page does not scroll
-// them.
+// not fill the screen always scrolls its columns, because the page does not
+// scroll them.
 /** @internal */
 export const pageScrollStyles = stylex.create({
   // The page that shows is in the flow.
@@ -241,7 +241,7 @@ export const pageScrollStyles = stylex.create({
     position: "relative",
   },
   // A page beside it is as tall as its content, and `createPageScroll` moves it
-  // to show its scroll.
+  // to show its scroll position.
   pageAside: {
     position: "absolute",
     insetBlockEnd: "auto",
@@ -258,7 +258,7 @@ export const pageScrollStyles = stylex.create({
   },
 });
 
-// The sidebar scrolls with the page only where it is a page of the stack.
+// The sidebar scrolls with the page only when it is a page of the stack.
 // Beside the content, it stays on the screen and scrolls its own list.
 /** @internal */
 export const stackedPageScrollStyles = stylex.create({
@@ -323,7 +323,7 @@ export const contentStyles = stylex.create({
       [splitViewQueries.contentAlone]: pageGutter.inlineEnd,
     },
   },
-  // The button of a collapsed sidebar is over the top of the column. Where the
+  // The button of a collapsed sidebar is over the top of the column. When the
   // page column starts under it, the content starts below it.
   underToggle: {
     paddingBlockStart: {
@@ -331,15 +331,15 @@ export const contentStyles = stylex.create({
       [splitViewQueries.contentBesideSidebar]: `clamp(${CONTENT_PADDING_BLOCK_START}, calc((${TOGGLE_CLEARANCE} - max(${CONTENT_GUTTER_START}, ${PAGE_COLUMN_MARGIN})) * 999), calc(${space._2} + ${controlHeight.sm} + ${rhythm.tight} + ${safeArea.blockStart}))`,
     },
   },
-  // The node fills the column from edge to edge, and it keeps only the room of
-  // the tab bar or the safe area under it.
+  // The node fills the column from edge to edge, and it keeps only the space
+  // for the tab bar or the safe area below it.
   flush: {
     paddingBlockStart: 0,
     paddingBlockEnd: splitViewTokens.columnInsetBlockEnd,
     paddingInline: 0,
   },
-  // A swipe from the inline-start edge goes back, so the browser takes only
-  // the scroll and the zoom of a touch.
+  // A swipe from the inline-start edge goes back, so the browser handles only
+  // scrolling and zooming for a touch.
   swipes: {
     touchAction: {
       default: null,
@@ -351,11 +351,12 @@ export const contentStyles = stylex.create({
 // A sidebar that is a page of the stack: below the width where it fits beside
 // the content, it fills the frame, and the content shows over it. The screens
 // of a motion move inside the content column, so the column has no fill of its
-// own there, and each page has it.
+// own there, and each page has one.
 /** @internal */
 export const stackStyles = stylex.create({
-  // A row of a page has no current look, and it opens in place of the page. The
-  // sidebar is the container of the look of a `NavList` only while it is a page.
+  // While the sidebar is a page, a row shows no selected fill, and opening a
+  // row replaces the page. Only then is the sidebar the size container that a
+  // `NavList` queries.
   sidebar: {
     [stateFillTokens.selected]: {
       default: null,

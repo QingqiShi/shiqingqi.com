@@ -56,7 +56,7 @@ export function PageHeaderSections() {
           zh: "把页面自身的操作放在末尾。",
         })}
         lead={t({
-          en: "An action that works on the whole page, such as Add or Export, goes in actions. Where the header is too narrow for the title and the actions side by side, the actions move under the title.",
+          en: "An action that works on the whole page, such as Add or Export, goes in actions. When the header is too narrow for the title and the actions side by side, the actions move under the title.",
           zh: "作用于整个页面的操作，例如「添加」或「导出」，放进 actions。标题区宽度不足以让标题与操作并排时，操作会移到标题下方。",
         })}
       >
@@ -87,11 +87,11 @@ export function PageHeaderSections() {
 
       <RuleSection
         title={t({
-          en: "Make it small on a screen of an app.",
+          en: "Make it small on an app screen.",
           zh: "在应用的屏幕上用小号。",
         })}
         lead={t({
-          en: 'On a screen that a person opens many times a day, the content is what they came for. size="sm" sets the title and the description one step smaller, so the header names the screen and gives the room to what is below.',
+          en: 'On a screen that a person opens many times a day, the content is what they came for. size="sm" sets the title and the description one step smaller, so the header only names the screen and leaves the room to the content below.',
           zh: '一天要打开很多次的屏幕，访客是为内容而来。size="sm" 让标题与说明各小一级，标题区只点明这是哪个屏幕，把空间留给下方的内容。',
         })}
       >

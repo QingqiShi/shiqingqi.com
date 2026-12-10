@@ -117,11 +117,11 @@ function createFlowChange() {
 }
 
 /**
- * Gives a function that runs `update`, a state change, and moves each
- * `FlowBlock` on the page from where it shows to its place in the layout that
- * the change commits, as a `Disclosure` does. Each block moves itself on its
- * `translate`. A surface moves its lower edge, and hides its new content below
- * that edge. A new change adds its motion to the motion in progress, so
+ * Returns a function that runs `update`, a state change, and moves each
+ * `FlowBlock` on the page from where it is shown to its place in the layout
+ * that the change commits, as a `Disclosure` does. Each block moves itself with
+ * its `translate`. A surface moves its lower edge and hides its new content
+ * below that edge. A new change adds its motion to the motion in progress, so
  * nothing jumps. Under reduced motion, nothing moves.
  */
 export function useFlowChange(): (update: () => void) => void {

@@ -71,9 +71,8 @@ function findRenderFunction(path) {
  *
  * In a helper function that a component or hook calls, it is a new first
  * parameter, and each call of the helper passes the caller's translations.
- * React Compiler thinks that a call to a plain function is pure, so it
- * caches the helper's result by its arguments. The translations must be one
- * of them.
+ * React Compiler treats a call to a plain function as pure, so it caches the
+ * helper's result by its arguments. The translations must be one of them.
  *
  * @param {BabelTypes} t
  * @param {import('@babel/traverse').NodePath<import('@babel/types').CallExpression>} path

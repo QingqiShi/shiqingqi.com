@@ -12,32 +12,31 @@ import { writeStyles, type Styles } from "./px.ts";
 export interface BindOptions {
   /** The styles at these values. It must be pure, because the engine samples it ahead of time. */
   readonly pose: (...values: number[]) => Styles;
-  /** The pose of a motion that started under reduced motion. `pose` when it is left out. */
+  /** The pose for a motion that started under reduced motion. Defaults to `pose`. */
   readonly reducedPose?: (...values: number[]) => Styles;
-  /** Inline styles that stay on while a value moves, and come off at rest, where the pose does not write them. */
+  /** Inline styles that the pose does not write. They stay on while a value moves and come off at rest. */
   readonly hold?: Styles;
   /**
-   * At the end of a motion: `"keep"` leaves the last pose inline, and
-   * `"clear"` takes off every style the binding wrote. `"keep"` when it is
-   * left out.
+   * What happens when a motion ends: `"keep"` leaves the last pose inline, and
+   * `"clear"` removes every style the binding wrote. Defaults to `"keep"`.
    */
   readonly rest?: "keep" | "clear";
   /**
-   * `"auto"` plays on Web Animations where the element has them, and else
-   * writes once a frame. `"frame"` always writes once a frame, for a pose
-   * that the compositor must not run on its own.
+   * `"auto"` plays with Web Animations where the element supports them, and
+   * otherwise writes once a frame. `"frame"` always writes once a frame, for a
+   * pose that the compositor must not run by itself.
    */
   readonly renderer?: "auto" | "frame";
 }
 
 export interface Binding {
-  /** Stops the motion and takes off every style the binding wrote. */
+  /** Stops the motion and removes every style the binding wrote. */
   unbind(): void;
 }
 
 /**
  * The attribute that a bound element has while a motion moves it, so that
- * a test can wait until each motion on the page is at rest.
+ * a test can wait until every motion on the page is at rest.
  *
  * @internal
  */
@@ -45,14 +44,14 @@ const MOVING_ATTRIBUTE = "data-moving";
 
 const movers = new WeakMap<Element, number>();
 
-/** Counts the bindings that move `element` now, as more than one binding can. */
+/** Counts the bindings that currently move `element`, since more than one can. */
 function markMoving(element: Element, isMoving: boolean) {
   const count = (movers.get(element) ?? 0) + (isMoving ? 1 : -1);
   movers.set(element, count);
   element.toggleAttribute(MOVING_ATTRIBUTE, count > 0);
 }
 
-/** The properties that move a box without a change to the layout. */
+/** The properties that move a box without changing the layout. */
 const MOVES = new Set(["transform", "translate", "rotate", "scale"]);
 
 function withoutMoves(styles: Styles): Styles {
@@ -66,8 +65,8 @@ function listOf(values: MotionValue | readonly MotionValue[]) {
 }
 
 /**
- * Shows `values` on `element` through `pose`. Each new target of a value
- * plans the motion again from the path of each value, and not from the
+ * Shows `values` on `element` through `pose`. When a value gets a new target,
+ * the motion is planned again from the path of each value, not from the
  * styles on the element.
  */
 export function bind(

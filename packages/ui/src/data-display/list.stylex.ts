@@ -4,7 +4,7 @@ import { border, controlSize, font, rhythm, space } from "../tokens.stylex.ts";
 
 /**
  * The sizes of the leading box of a `ListRow` with a `leadingSize`, for a
- * placeholder that has to take the same place, such as a skeleton row.
+ * placeholder that must take up the same space, such as a skeleton row.
  */
 export const listRowSizes = stylex.defineVars({
   media_sm: space._5,
@@ -38,8 +38,9 @@ export const listRowTokens = stylex.defineVars({
 });
 
 /**
- * `columns`: the container around a `ListRow` with `columns` is wide enough
- * to hold the detail line and the extra lines in columns beside the name.
+ * `columns`: matches when the container around a `ListRow` with `columns` is
+ * wide enough for the detail line and the extra lines to sit in columns beside
+ * the name.
  *
  * @internal
  */

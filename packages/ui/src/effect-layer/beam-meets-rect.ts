@@ -45,9 +45,9 @@ export const BEAM_CUTOFF = 2.5;
 export const BEAM_DUST_RANGE = 1.8;
 
 /**
- * Whether light from a beam can show in a rectangle that every lens together
- * bends by at most `bend`: the beam, out to its range and widened by its soft
- * edge, meets the rectangle grown by `bend`.
+ * Whether light from a beam can show in a rectangle. The lenses together
+ * bend light by at most `bend`, so the check is whether the beam, out to its
+ * range and widened by its soft edge, meets the rectangle grown by `bend`.
  *
  * @internal
  */

@@ -54,8 +54,9 @@ export function useColumnPages({
   depthChange: "push" | "pop" | null;
   /**
    * The last press of the button that collapses the sidebar of the view, or
-   * of the `TabView` around it, and where the sidebar goes. The first paint and the hydration can also change
-   * whether the sidebar shows, and they are no motion.
+   * of the enclosing `TabView`, and where the sidebar goes. The first paint and
+   * the hydration can also change whether the sidebar shows, and they are no
+   * motion.
    */
   sidebarPress: { id: number; to: "in" | "out" } | null;
 }) {

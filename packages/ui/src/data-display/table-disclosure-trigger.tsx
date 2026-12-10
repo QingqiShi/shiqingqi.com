@@ -26,9 +26,9 @@ interface TableDisclosureTriggerProps extends Omit<
 }
 
 /**
- * The one control of a `TableDisclosure` row, for the keyboard and for a
- * screen reader: a `<button>` with `aria-expanded` and `aria-controls`. It
- * takes the type of the cell it is in. Put it in a cell of the row's
+ * The control that opens and closes a `TableDisclosure` row, for keyboard and
+ * screen-reader users: a `<button>` with `aria-expanded` and `aria-controls`.
+ * It inherits the font of the cell it is in. Put it in a cell of the row's
  * `summary`.
  */
 export function TableDisclosureTrigger({

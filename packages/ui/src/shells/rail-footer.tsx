@@ -8,8 +8,8 @@ import { sidebarEdge, tabViewForm } from "./tab-view.stylex.ts";
 
 /**
  * The `footer` at the bottom of the rail of a `TabView`. It is fixed to the
- * bottom of the viewport, and an empty box of its size keeps its room at the
- * end of the rail.
+ * bottom of the viewport, and an empty box of the same height keeps its space
+ * at the end of the rail.
  *
  * @internal
  */
@@ -49,13 +49,13 @@ const styles = stylex.create({
     flexShrink: 0,
     marginBlockStart: "auto",
   },
-  // The rail is as tall as `100dvh`. Safari on an iPad collapses the bar at
-  // its top while the page scrolls, and it changes `dvh` only after that
-  // motion ends, so the bottom of the rail jumps then. The bottom of the
-  // viewport does not move, so the footer is fixed to it, at the place that
-  // it has at the end of the rail. It has no inline inset, so it stays at the
-  // inline start of the content of the rail. A fixed box prints on each page,
-  // so the footer is in the flow in print.
+  // The rail is `100dvh` tall. Safari on an iPad collapses its top bar while
+  // the page scrolls, and updates `dvh` only when that animation ends, so the
+  // bottom of the rail would jump then. The bottom of the viewport does not
+  // move, so the footer is fixed to it, at the position it has at the end of
+  // the rail. It has no inline inset, so it stays at the inline start of the
+  // rail's content. A fixed box prints on every page, so in print the footer
+  // is in the flow.
   footer: {
     position: { default: "fixed", "@media print": "static" },
     insetBlockEnd: sidebarEdge.paddingBlockEnd,

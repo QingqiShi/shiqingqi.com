@@ -15,7 +15,7 @@ export type MultipleSelectProps<TValue extends string> =
       selection: "multiple";
       /** The selected values, in any order. */
       value: readonly TValue[];
-      /** Called with the next values whenever a card is toggled. */
+      /** Called with the next values each time the user toggles a card. */
       onChange: (next: TValue[]) => void;
     };
 

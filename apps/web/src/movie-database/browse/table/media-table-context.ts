@@ -8,8 +8,8 @@ import type { MediaListItem } from "#src/movie-database/types.ts";
  *
  * Cell renderers are ordinary components inside the app's React tree, so they
  * could each build their own formatters — but the grid mounts hundreds of
- * cells and remounts them on every scroll, and `Intl` constructors are the
- * expensive kind of cheap. Building them once above the grid keeps cell
+ * cells and remounts them on every scroll, and `Intl` constructors, cheap one at
+ * a time, add up at that count. Building them once above the grid keeps cell
  * renders to a context read.
  */
 interface MediaTableContextValue {

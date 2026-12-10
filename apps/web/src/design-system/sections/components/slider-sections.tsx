@@ -103,7 +103,7 @@ export function SliderSections() {
       >
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "readout is a slot, not a formatter: the Slider prints whatever you pass at the end of the groove, and moves it onto the panel once the panel covers it. The currency, the units and the decimal places are yours. Build the string with Intl.NumberFormat so it follows the reader's locale.",
+            en: "readout is a slot, not a formatter. The Slider shows whatever you pass at the end of the groove (the track), and moves it onto the panel (the filled part that you drag) once the panel covers it. You choose the currency, the units and the decimal places. Build the string with Intl.NumberFormat so that it follows the reader's locale.",
             zh: "readout 是一个插槽，而不是格式化器：滑块把你传入的内容印在凹槽末端，面板盖住它时再把它移到面板上。货币、单位和小数位都由你决定。请用 Intl.NumberFormat 生成字符串，让它跟随读者的地区设置。",
           })}
         </Text>
@@ -144,7 +144,7 @@ export function SliderSections() {
         </Text>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "onChange fires on every step of a drag, which is what the visible value should track. onCommit fires once, when the interaction ends: a pointer release, a key release, or focus leaving mid-gesture. It never fires if nothing moved. Drag the panel across the groove and watch the two tallies diverge.",
+            en: "onChange fires on every step of a drag, so use it for the value you show. onCommit fires once, when the interaction ends: when the pointer or a key is released, or when focus leaves mid-gesture. It never fires if nothing moved. Drag the panel across the groove and watch the two tallies diverge.",
             zh: "onChange 会在拖动的每一步触发，可见数值应当跟随它。onCommit 只在交互结束时触发一次：松开指针、松开按键，或在手势中途失去焦点。如果数值没有变化，它不会触发。把面板拖过整条凹槽，看看两边的计数如何拉开。",
           })}
         </Text>
@@ -161,7 +161,7 @@ export function SliderSections() {
       >
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "Slider carries the same field contract as TextField and Checkbox. label is required and lands on the input itself; labelHidden keeps it in the accessibility tree when a nearby cue already names the control; description is wired through aria-describedby; error turns the groove's edge and the handle destructive, sets aria-invalid, and announces itself. Drag the deposit to 5% or above to clear its error.",
+            en: "Slider follows the same field contract as TextField and Checkbox. label is required and goes on the input itself. labelHidden hides the label visually but keeps it in the accessibility tree, for when a nearby cue already names the control. description is linked through aria-describedby. error turns the groove's edge and the handle destructive, sets aria-invalid and is announced to screen readers. Drag the deposit to 5% or above to clear its error.",
             zh: "滑块与文本框、复选框共用同一套字段契约。label 必填，直接落在 input 上；当附近已有提示为控件命名时，labelHidden 会把它保留在无障碍树中；description 通过 aria-describedby 关联；error 会把凹槽边缘和把手变为 destructive 色、设置 aria-invalid 并主动播报。把首付比例拖到 5% 或以上即可清除错误。",
           })}
         </Text>
@@ -191,7 +191,7 @@ export function SliderSections() {
       >
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "Stepping comes from the platform, not from this component: a native range input lies under the panel and takes every key, and the Slider never calls preventDefault on one. That buys the full set of shortcuts, plus focus and value announcement, for free.",
+            en: "The browser handles stepping, not this component. A native range input sits under the panel and receives every key, and the Slider never calls preventDefault on a key. So the full set of shortcuts, plus focus and value announcement, comes for free.",
             zh: "步进来自平台，而不是这个组件：面板下面是一个原生 range 输入，接收每一次按键，滑块从不对按键调用 preventDefault。因此整套快捷键，连同焦点与数值播报，都是白得的。",
           })}
         </Text>
@@ -217,8 +217,8 @@ export function SliderSections() {
 }
 
 const styles = stylex.create({
-  // Sliders read better long than wide: enough travel for a fine step, capped
-  // so the track never runs the full width of the doc column.
+  // A slider needs enough travel for a fine step, but is capped so the groove
+  // never runs the full width of the doc column.
   column: {
     display: "flex",
     flexDirection: "column",

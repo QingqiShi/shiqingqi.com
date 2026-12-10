@@ -16,11 +16,11 @@ interface WireframeBarProps {
  * A single block of "content" inside a page miniature — the stand-in for a line
  * of text, a nav item, or a card.
  *
- * A component rather than composable styles because width is the only thing
- * that varies across the fourteen of them: as three styles per callsite, half
- * wrapped over five lines each to say "a darker bar, 55% wide". The dynamic
- * width style stays internal — it is the pattern `Skeleton` already uses, and
- * the widths are one-off proportions not worth naming.
+ * A component and not a set of composable styles, because width is the only
+ * thing that varies across the fourteen specimens that use it. As three styles
+ * at each use, half of them wrapped over five lines each to say "a darker bar,
+ * 55% wide". The dynamic width style stays internal, as in `Skeleton`, and the
+ * widths are one-off proportions not worth naming.
  */
 export function WireframeBar({ width, strong, css }: WireframeBarProps) {
   return (

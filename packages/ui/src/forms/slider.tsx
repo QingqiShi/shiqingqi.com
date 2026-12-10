@@ -59,8 +59,8 @@ interface SliderOwnProps extends Omit<
    */
   description?: string;
   /**
-   * Error message. Turns the groove's edge and the handle destructive,
-   * sets `aria-invalid`, renders with `role="alert"`, and joins
+   * Error message. It turns the groove's edge and the handle destructive,
+   * sets `aria-invalid`, renders with `role="alert"` and joins
    * `aria-describedby`.
    *
    * @zh 错误消息。把凹槽边缘和把手变为危险色，设置 `aria-invalid`，以 `role="alert"` 渲染，并加入 `aria-describedby`。
@@ -107,7 +107,7 @@ interface SliderOwnProps extends Omit<
    */
   size?: "sm" | "md" | "lg";
   /**
-   * StyleX styles merged over the root wrapper — the escape hatch.
+   * StyleX styles merged over the root wrapper, composed last.
    *
    * @zh 合并到根容器上的 StyleX 样式——逃生舱口。
    */

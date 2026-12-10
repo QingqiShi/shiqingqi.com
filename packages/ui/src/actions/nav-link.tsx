@@ -66,13 +66,14 @@ interface NavLinkProps {
 }
 
 /**
- * One row of a `NavList`: a link across the row, in the full text colour.
- * The current page takes a semibold weight, and the list's marker moves under
- * it. A hovered row takes the list's lighter hover fill. The fill is the box of the row: it starts on the box edge of
- * the list, and the content starts on the text edge, `navListTokens.rowInset`
- * after it. Under a fine pointer the row is the height of a `sm` control.
- * Under a coarse pointer it is at least 44px tall. Where its list is a page of
- * a `NavigationSplitView`, the row shows as a `ListRow`, with a caret.
+ * One row of a `NavList`: a link across the whole row, in the full text
+ * colour. The current page is semibold, and the list's marker moves under it.
+ * A hovered row gets the list's lighter hover fill. The fill covers the whole
+ * row and starts at the box edge of the list. The content starts on the text
+ * edge, `navListTokens.rowInset` after the box edge. Under a fine pointer the
+ * row is as tall as a `sm` control, and under a coarse pointer it is at least
+ * 44px tall. When the list is a page of a `NavigationSplitView`, the row shows
+ * as a `ListRow` with a caret.
  */
 export function NavLink({
   href,
@@ -88,8 +89,8 @@ export function NavLink({
   useLayoutEffect(() => {
     motion?.refresh();
   }, [isCurrent, motion]);
-  // The link component comes from the context and does not change between
-  // renders. In JSX, the static-components rule cannot see this, so use
+  // The link component comes from the context and is the same on every
+  // render, but the static-components rule cannot see that in JSX, so use
   // createElement.
   return (
     <FlowBlock as="li" css={navListStyles.row}>
@@ -112,8 +113,8 @@ export function NavLink({
         },
         icon === undefined ? null : <NavIcon>{icon}</NavIcon>,
         children,
-        // The space keeps the name and the trailing text apart for a
-        // screen reader. A flex row does not show it.
+        // The space separates the name from the trailing text for a screen
+        // reader. A flex row does not show it.
         hasTrailing ? " " : null,
         hasTrailing ? (
           <span

@@ -3,9 +3,9 @@ import type { SettingRowControl } from "./setting-row-context.ts";
 
 interface UseFieldAriaOptions {
   /**
-   * Caller-supplied id for the control. Falls back to a generated one; the
-   * description/error ids are derived from whichever wins so they stay unique
-   * and stable across renders.
+   * The id of the control. Without it, the hook generates one. The ids of the
+   * description and the error derive from whichever id is used, so they stay
+   * unique and the same across renders.
    */
   id?: string;
   /** A caller-provided `aria-describedby`, merged ahead of the field's own ids. */
@@ -27,13 +27,13 @@ interface UseFieldAriaOptions {
 }
 
 /**
- * Single source of truth for the label/description/error wiring shared by every
- * form field (`TextField`, `Textarea`, `Checkbox`, `Select`). Deriving the ids,
- * `aria-describedby`, and `aria-invalid` in one place keeps the accessibility
- * contract identical across controls instead of drifting per copy-paste.
+ * The label, description and error wiring that every form field shares
+ * (`TextField`, `Textarea`, `Checkbox`, `Select`). It derives the ids,
+ * `aria-describedby` and `aria-invalid` in one place, so the fields do not
+ * drift apart.
  *
- * Empty-string `description`/`error`/`status` are treated as absent so a control never
- * points `aria-describedby` at an empty node.
+ * An empty `description`, `error` or `status` counts as absent, so a control
+ * never points `aria-describedby` at an empty node.
  *
  * @internal
  */

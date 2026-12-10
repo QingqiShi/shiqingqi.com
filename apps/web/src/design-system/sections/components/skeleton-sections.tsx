@@ -30,7 +30,7 @@ export function SkeletonSections() {
       <SpecimenSection label={t({ en: "Fill", zh: "填充" })} leadsWithText>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "With `fill`, the skeleton stretches to its container — hand it the shape of whatever it stands in for.",
+            en: "With `fill`, the skeleton stretches to fill its container, so give the container the shape of the content that the skeleton stands in for.",
             zh: "使用 `fill` 时，骨架会填满其容器——让它呈现所替代内容的形状。",
           })}
         </Text>

@@ -16,12 +16,13 @@ import type { SplitViewMarkElement } from "./types.ts";
 const noStart = () => {};
 
 /**
- * Moves each Shared element in `moved` from its box there, and each box
- * of the content page that `pickBoxes` picks from its box in `boxes`, in
- * one `playLayout`, so that a box inside another that moves takes only its
- * own move. The content column shows `shift` px from its place as the
- * motion starts and springs back on its own, so a box in it moves `shift`
- * px less. What the page shows is also `lift` px under its place then.
+ * Moves each Shared element in `moved` from the box it has there. It also
+ * moves each box of the content page that `pickBoxes` picks, from its box in
+ * `boxes`. All of it is one `playLayout`, so a box inside another box that
+ * moves takes only its own move. When the motion starts, the content column
+ * shows `shift` px from its place and springs back on its own, so a box in it
+ * moves `shift` px less. What the page shows also sits `lift` px below its
+ * place then.
  *
  * @internal
  */
@@ -60,12 +61,13 @@ export function planMoves(
 }
 
 /**
- * The boxes of the content page as the screen showed them, from `x`,
- * where the inline-start edge of `content` showed, from the view's, and
- * `width`, the width it had, and `top`, the padding at the block start of
- * what the page showed. The content column takes that width and that padding
- * for the read and lets go of them in the same task. The page shows the DOM of now,
- * which can differ from what showed, such as a row that is now selected.
+ * The boxes of the content page as the screen last showed them. `x` is where
+ * the inline-start edge of `content` was, measured from the view's, `width`
+ * is the width it had, and `top` is the padding at the block start of what the
+ * page showed. The content column takes that width and that padding for the
+ * read, and gives them up in the same task. The page shows the current DOM,
+ * which can differ from what was shown, for example a row that is now
+ * selected.
  *
  * @internal
  */
@@ -96,8 +98,8 @@ export function boxesAt(
     "min-width": given,
     "max-width": given,
   });
-  // Read with the poses of the motion on, so that a box that still moves
-  // shows where it is.
+  // Read with the poses of the motion applied, so that a box that is still
+  // moving is measured where it is.
   try {
     const origin = view.getBoundingClientRect();
     const column = rectIn(content, origin);
@@ -108,8 +110,8 @@ export function boxesAt(
       width: innerWidth,
       height: innerHeight,
     };
-    // The pages clip what they hold to the column, and the screen clips
-    // the column.
+    // The pages clip their content to the column, and the screen clips the
+    // column.
     const boxes = captureBoxes(page, view, intersect(column, screen), {
       moving: movingElements(engine),
     });

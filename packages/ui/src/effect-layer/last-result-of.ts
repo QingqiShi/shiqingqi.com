@@ -1,5 +1,6 @@
 /**
- * Keeps the last result, and computes again only for different arguments.
+ * Wraps `compute` so that it runs again only when an argument differs from
+ * the last call, and otherwise returns the last result.
  *
  * @internal
  */

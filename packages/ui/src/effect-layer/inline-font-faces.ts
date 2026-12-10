@@ -1,4 +1,4 @@
-/** A font file as a `data:` URL, or `null` when it cannot be fetched. */
+/** The font file at each URL as a `data:` URL, or `null` when it cannot be fetched. */
 const fontFiles = new Map<string, Promise<string | null>>();
 
 function fontFileOf(url: string) {
@@ -118,11 +118,11 @@ export function forgetInlinedFontFaces() {
 
 /**
  * The `@font-face` rules of the page for `families`, with each font file in
- * the rule as a `data:` URL, so that an SVG image can use them. A page's
- * `@font-face` rules do not apply in an SVG image, and the image cannot
- * load a file. Only the faces that the page has loaded are in the rules:
- * when the page could not load a face, it shows the next family, and the
- * image does the same.
+ * the rule as a `data:` URL, so that an SVG image can use them. An SVG image
+ * ignores the page's `@font-face` rules and cannot load files. Only the
+ * faces that the page has loaded are in the rules. A face that the page
+ * could not load is left out, so the image falls back to the next family, as
+ * the page does.
  *
  * @internal
  */

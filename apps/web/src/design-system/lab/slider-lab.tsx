@@ -13,7 +13,7 @@ import type { LabSample } from "./types.ts";
 type SliderLabProps = ComponentProps<typeof Slider>;
 
 // A sample holds a fixed node, but these readouts show the value at each step.
-// Thus each sample holds a marker, and the Specimen puts the value in its place.
+// So each sample holds a marker, and the Specimen puts the value in its place.
 const VALUE_READOUT = <></>;
 const PERCENT_READOUT = <></>;
 

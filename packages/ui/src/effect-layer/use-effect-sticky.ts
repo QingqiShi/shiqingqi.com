@@ -99,7 +99,7 @@ export function useEffectSticky(): EffectSticky {
       }
     },
   );
-  // A contained box is a stacking context, so a plane in it cannot go under
+  // A box inside `<EffectAttachment value="containing-block">` is a stacking context, so a plane in it cannot go under
   // the effects. The box keeps its own plane, as its fixed and sticky
   // neighbours in the box do.
   return {

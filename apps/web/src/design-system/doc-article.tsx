@@ -17,8 +17,8 @@ interface DocArticleProps {
 }
 
 /**
- * A design-system entry: the header both of a route's views share, then the
- * view. A route with a Lab renders the article from its `layout.tsx`. The header
+ * A design-system entry: the header that both views of a route share, then
+ * the view. A route with a Lab renders the article from its `layout.tsx`. The header
  * then stays mounted while the view switches, and the switch's indicator
  * slides between the two. A route with one view renders it from `DocPage`.
  */

@@ -12,7 +12,7 @@ export const EffectScopeContext = createContext(PAGE_SCOPE);
 let lastScope = PAGE_SCOPE;
 
 /**
- * A scope that no Effect container on this page holds yet.
+ * A new scope index that no Effect container on this page uses yet.
  *
  * @internal
  */

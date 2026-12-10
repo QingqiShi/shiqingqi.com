@@ -1,19 +1,19 @@
 interface ObserveChildrenOptions {
   /**
-   * Watch the container's own box too, for a measurement that reads it as well
-   * as its children.
+   * Also watches the container's own box, for a measurement that reads it as
+   * well as its children.
    */
   includeContainer?: boolean;
 }
 
 /**
- * Watches a container's children for anything a measurement of them would
- * notice, and returns the teardown: every resize of a child, and every change
- * to the child list, because one element swapped for another — or dropped —
- * reports no resize. The observed set follows the list.
+ * Calls `onChange` when a measurement of the container's children could
+ * change, and returns the cleanup. That is when a child resizes and when the
+ * child list changes, because an element that is swapped for another or
+ * removed reports no resize. The observed set follows the list.
  *
- * Both observers are absent in some environments (jsdom), hence the guards:
- * there nothing is ever measured.
+ * An observer can be absent in some environments (jsdom has no
+ * `ResizeObserver`), hence the guards: there nothing is ever measured.
  *
  * @internal
  */

@@ -9,14 +9,15 @@ import {
 type Vector = readonly [number, number, number];
 
 /**
- * How far, in OKLab, a ring's colour must be from the page behind it. Below
- * this a light card on a light page draws a ring that nobody can see.
+ * The least OKLab distance between a ring's colour and the page behind it.
+ * With less, a light card on a light page would draw a ring that nobody can
+ * see.
  */
 const MIN_DIFFERENCE = 0.18;
 
 /**
- * An sRGB-encoded colour in OKLab. The matrices come from Björn Ottosson's
- * definition of OKLab.
+ * Converts an sRGB-encoded colour to OKLab. The matrices come from Björn
+ * Ottosson's definition of OKLab.
  *
  * @internal
  */
@@ -33,7 +34,7 @@ export function srgbToOklab([red, green, blue]: Vector): Vector {
 }
 
 /**
- * An OKLab colour sRGB-encoded, clamped into the gamut.
+ * Converts an OKLab colour to sRGB-encoded, clamped into the gamut.
  *
  * @internal
  */

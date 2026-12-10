@@ -19,7 +19,7 @@ export default function HooksPage() {
     <DocPage
       path="/design-system/hooks"
       description={t({
-        en: "Behaviour without a look, for controls you build yourself. These headless hooks carry the hard parts — controlled/uncontrolled state, focus trapping, viewport-aware placement, press physics, and accessible keyboard models — so a bespoke control can borrow the guarantees without inheriting a single opinion about how it should look.",
+        en: "Behaviour without a look, for controls you build yourself. These headless hooks handle the hard parts: controlled and uncontrolled state, focus trapping, placement that respects the viewport, press physics and accessible keyboard models. A custom control gets those guarantees and keeps full control of its look.",
         zh: "不带外观的行为，用于你自己构建的控件。这些无头 Hook 承担了棘手的部分——受控/非受控状态、焦点困陷、视口感知的定位、按压物理与可访问的键盘模型——让自定义控件无需继承任何外观定见即可借用这些保证。",
       })}
     >

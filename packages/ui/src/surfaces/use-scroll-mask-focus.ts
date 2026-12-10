@@ -26,21 +26,21 @@ export function useScrollMaskFocus({
   hasStartChrome,
   hasEndChrome,
 }: ScrollMaskFocusOptions) {
-  // The scroll padding that keeps scrolled-to content clear of the chrome
-  // covers the chrome slots themselves, and a sticky slot never moves, so the
-  // reveal that follows any focus inside one always scrolls the region and is
-  // never satisfied. `preventScroll` cannot reach
-  // native focus (Tab, a click), so this undoes the reveal instead: at
-  // `focusin` the reveal has moved the scroll position, but its `scroll`
-  // event has not fired yet, so the last event-reported position is still the
-  // pre-focus one, and restoring it before paint shows no jump. Sticky chrome
-  // is always in view, so the restore never hides the focused control.
+  // The scroll padding that keeps scrolled-to content clear of the chrome also
+  // covers the chrome slots themselves. A sticky slot never moves, so when a
+  // control inside one gets focus, the browser scrolls the region to reveal it
+  // and never finishes. `preventScroll` cannot stop that for native focus (Tab,
+  // a click), so this undoes the scroll instead. At `focusin` the browser has
+  // already moved the scroll position, but the `scroll` event has not fired, so
+  // the last position that an event reported is still the one before focus.
+  // Restoring that position before paint shows no jump. Sticky chrome is always
+  // in view, so the restore never hides the focused control.
   //
-  // Outside the chrome, Chromium does not scroll to an element that gets
-  // focus while it is partly in view, so a control at the scroll edge stays
-  // half hidden and its focus ring is cut. On keyboard focus, this scrolls
-  // the control fully into view. Mandatory snap then pulls the region back to
-  // the nearest snap point and hides part of the control again, so the region
+  // Outside the chrome, Chromium does not scroll to an element that gets focus
+  // while it is partly in view, so a control at the scroll edge stays half
+  // hidden and its focus ring is cut. On keyboard focus, this scrolls the
+  // control fully into view. Mandatory snap would then pull the region back to
+  // the nearest snap point and hide part of the control again, so the region
   // does not snap until focus leaves it.
   const [keyboardFocusTarget, setKeyboardFocusTarget] =
     useState<Element | null>(null);

@@ -37,9 +37,10 @@ function holdsFixedDescendants(style: CSSStyleDeclaration) {
 }
 
 /**
- * The `position: fixed` box that fixes the element to the viewport: the
- * element or its nearest ancestor with `position: fixed` that no ancestor
- * holds in the document. `null` when there is none.
+ * The `position: fixed` box that pins the element to the viewport: the
+ * element or its nearest `position: fixed` ancestor, unless an ancestor
+ * holds that box in the document (see `holdsFixedDescendants`), in which
+ * case the next fixed box above that ancestor. `null` when there is none.
  *
  * @internal
  */
@@ -108,11 +109,12 @@ function scrollsByHand(overflow: string) {
 
 /**
  * The sticky boxes around the element, itself included, that stick to
- * `scroller`, or to the viewport for `null`: no box between one of them and
- * `scroller` scrolls, and none is fixed. The root element and the body do
- * not count, because the viewport takes their `overflow`. `nested` is the
- * nearest box between the element and `scroller` that a person can scroll
- * on the block axis and whose content overflows it, or `null`.
+ * `scroller`, or to the viewport when `scroller` is `null`. A box counts
+ * only when no scroll container lies between it and `scroller`. When a
+ * fixed box lies on the way, there are none. The root element and the body
+ * are not checked, because the viewport takes their `overflow`. `nested` is
+ * the nearest box between the element and `scroller` that a person can
+ * scroll on the block axis and whose content overflows it, or `null`.
  *
  * @internal
  */
@@ -210,9 +212,10 @@ const describe = (element: Element) => {
 
 /**
  * Why the attachment that an element declares does not agree with where the
- * browser lays the element out, or `null` when it agrees. A modal
- * occluder locks the page, so a box in the document in such an occluder stays
- * where the viewport is. There, a viewport declaration needs no fixed box.
+ * browser lays the element out, or `null` when it agrees. A modal occluder
+ * locks the page, so an element in the document flow inside one stays in
+ * place relative to the viewport. For such an element, a viewport
+ * declaration needs no fixed box.
  *
  * @internal
  */
@@ -232,7 +235,7 @@ function attachmentMismatch(
   const fixedBox = viewportFixedBox(element, styleOf);
   if (fixedBox !== null && !stickyBoxes.includes(fixedBox)) {
     if (edge === null) {
-      return `${name} has a fixed ancestor, but no <EffectAttachment value="viewport"> declares it. Its effects stay where the page was.`;
+      return `${name} has a fixed ancestor, but no <EffectAttachment value="viewport"> declares it. Its effects scroll away with the page.`;
     }
     if (edge === "top" && isAtViewportBottom(fixedBox, styleOf)) {
       return `${name} is fixed to the bottom edge of the viewport. Declare <EffectAttachment value="viewport-bottom">.`;
@@ -285,9 +288,10 @@ function attachmentMismatch(
 const warned = new WeakSet<Element>();
 
 /**
- * Warns one time for each element when the attachment that it declares does
- * not agree with where the browser lays it out. The check only reports. It
- * does not choose a `<canvas>` element. Call it only in development.
+ * Warns once for each element when the attachment that it declares does not
+ * agree with where the browser lays it out. It only warns, and never
+ * changes which `<canvas>` element draws the effects. Call it only in
+ * development.
  *
  * @internal
  */
