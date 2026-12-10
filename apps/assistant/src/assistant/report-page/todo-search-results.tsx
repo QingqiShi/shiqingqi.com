@@ -4,7 +4,7 @@ import { TodoList } from "./todo-list.tsx";
 import { TodoListTools, TodoSelectionArea } from "./todo-selection-area.tsx";
 import { useTodoStore } from "./todo-store-provider.tsx";
 
-/** The rows that a search found. The box above them says how many, or that it found none. */
+/** The rows that a search found. The box above them says how many, or that none matched. */
 export function TodoSearchResults() {
   const { rows } = useTodoStore();
   return (

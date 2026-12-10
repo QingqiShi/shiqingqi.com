@@ -16,7 +16,7 @@ import {
 import type { TodoStore, WordedToast } from "./todo-store-provider.tsx";
 import type { RunTodoOp } from "./use-optimistic-todos.ts";
 
-/** The to-dos whose event a close or a delete took off the calendar. */
+/** The ids of the to-dos whose event the server removed from the calendar when it closed or deleted them. */
 async function freedTimeBlocksIn(response: Response) {
   if (response.status === 204) return [];
   const body = (await response.json()) as { freed?: string[] };
@@ -27,7 +27,7 @@ function timeBlockPath(id: string) {
   return `/api/todos/${id}/calendar`;
 }
 
-/** A request that puts time on the calendar. A retry sends the same name, so that it makes no second event. */
+/** Makes the request that puts time on the calendar. A retry sends the same `name`, so it creates no second event. */
 function timeBlockAdd(id: string, time: CalendarTimeBlock) {
   const name = crypto.randomUUID();
   return () =>
@@ -166,7 +166,7 @@ export function useTodoTimeBlockActions({
     );
   }
 
-  /** Puts time on the calendar when there is no `earlier`, moves `earlier` to it, or takes `earlier` off with no `timeBlock`. */
+  /** Puts `timeBlock` on the calendar when `earlier` is null, moves `earlier` to `timeBlock` when both are set, and takes `earlier` off the calendar when `timeBlock` is null. */
   function writeTimeBlock(
     id: string,
     timeBlock: CalendarTimeBlock | null,
@@ -194,7 +194,7 @@ export function useTodoTimeBlockActions({
     );
   }
 
-  /** `writeTimeBlock` that then says what it did, with an Undo while the earlier state can come back. */
+  /** Runs `writeTimeBlock`, then shows a toast that says what it did. The toast has an Undo unless the earlier time has already started. */
   function changeTimeBlock(
     id: string,
     timeBlock: CalendarTimeBlock | null,
@@ -232,10 +232,10 @@ export function useTodoTimeBlockActions({
   }
 
   /**
-   * The time on the calendar of to-dos that a change ends. The server frees it
-   * with the change, or refuses the change. `tell` says what was freed, in place
-   * of the change's toast, `addBack` puts it back, for the Undo, and
-   * `refusalToast` says why the change did not happen.
+   * Handles the calendar time of to-dos that a close or delete ends. The server
+   * frees that time together with the change, or refuses the change. `tell`
+   * shows what was freed, in place of the change's own toast. `addBack` puts the
+   * time back, for the Undo. `denialToast` says why the change did not happen.
    */
   function timeBlockRelease(held: TodoRows, change: "close" | "delete") {
     const ahead = held.flatMap(({ id, calendarTimeBlock }) =>

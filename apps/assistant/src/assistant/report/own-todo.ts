@@ -21,8 +21,9 @@ export interface ChecklistItem {
 
 /**
  * A column for a select from `todos`: the to-do's checklist, in the user's order.
- * Drizzle removes the table name from a column in a select of one table, and then
- * the name refers to the inner table. Thus the names are plain text here.
+ * Drizzle leaves the table name off a column when a select has one table, and
+ * the name would then refer to the inner table. So the table names are plain
+ * text here.
  */
 export const checklistOfTodo = sql<ChecklistItem[]>`coalesce((
   select jsonb_agg(

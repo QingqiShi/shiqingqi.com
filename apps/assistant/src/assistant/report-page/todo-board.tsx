@@ -12,7 +12,7 @@ import { TodoList } from "./todo-list.tsx";
 import { TodoSelectionArea } from "./todo-selection-area.tsx";
 import { useTodoStore } from "./todo-store-provider.tsx";
 
-/** The input, the open to-dos of a view by when they matter, the last ones done, and the way to the rest. */
+/** The quick-add input, the open to-dos of the Today or Upcoming view, the most recently done to-dos, and a link to the rest of the done to-dos. */
 export function TodoBoard({ sharedText }: { sharedText: string }) {
   const { rows } = useTodoStore();
   const locale = useLocale();

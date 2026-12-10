@@ -15,7 +15,7 @@ import {
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 
-/** A preview that this caller has the sole right to run. */
+/** A preview that only this caller may run. */
 export interface ClaimedReportPreview {
   startedAt: Date;
   localDate: string;
@@ -25,9 +25,10 @@ export interface ClaimedReportPreview {
 }
 
 /**
- * Marks the user's preview row as a new running preview, or returns null
- * when one is running. The last built preview stays in the row. A running row of `REPORT_PREVIEW_STALE_MS` or
- * older does not count: its function is gone.
+ * Marks the user's preview row as a new running preview. Returns null when a
+ * preview is already running. The last built preview stays in the row. A
+ * running row that is `REPORT_PREVIEW_STALE_MS` old or older does not count as
+ * running, because its function is gone.
  */
 export async function claimReportPreview(
   scope: UserScope,

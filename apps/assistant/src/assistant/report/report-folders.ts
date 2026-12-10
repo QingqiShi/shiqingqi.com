@@ -1,7 +1,7 @@
 import type { MailProvider } from "#src/assistant/db/schema.ts";
 import type { MailFolder } from "#src/assistant/mail/imap/types.ts";
 
-/** Folders whose mail the user wrote, threw away, or that only show mail of other folders again. */
+/** Folders that hold mail the user wrote or threw away, or that only show mail of other folders again. */
 const SKIPPED_SPECIAL_USES = new Set([
   "\\Sent",
   "\\Drafts",

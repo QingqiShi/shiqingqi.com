@@ -4,13 +4,13 @@ import type { HomeRun, HomeStatus, HomeView } from "./types.ts";
 export const AWAY_BEFORE_REFRESH_MS = 30 * 60_000;
 
 /**
- * The key of the refresh that a poll calls for, or null. A refresh keeps the
- * view, which the address names. The report view does not refresh in a poll,
- * because a newer report would replace the one that the user reads; a return
- * after a long time (`AWAY_BEFORE_REFRESH_MS`) loads `/` and chooses the view
- * again. On the today view a refresh shows what changed: a run that ended, a
- * report that is new to the user, or a new local day. A key in `done` has
- * refreshed once, so a refresh that fails does not repeat on every poll.
+ * The key of the refresh that a poll asks for, or null. A refresh keeps the
+ * current view, because the address names it. Only the today view refreshes,
+ * when a run ended, a report is new to the user, or the local day changed. The
+ * report view never refreshes in a poll, because a newer report would replace
+ * the one the user is reading. A return after `AWAY_BEFORE_REFRESH_MS` loads
+ * `/` and chooses the view again. Each key in `done` has already refreshed
+ * once, so a refresh that fails does not repeat on every poll.
  */
 export function refreshAfterPoll({
   view,

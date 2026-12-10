@@ -32,9 +32,9 @@ import { fillTemplate } from "../shell/fill-template.tsx";
 type Denied = Extract<UndoOutcome, { undone: false }>;
 
 /**
- * Denials that a later try can get past: after a wait, or after the user
- * connects the mail account again. The others are final, such as a to-do changed
- * since.
+ * Denials that a later try can succeed after: once some time has passed, or
+ * once the user connects the mail account again. The others are final, such as
+ * a to-do that changed since.
  */
 const RETRYABLE: ReadonlySet<UndoDenied> = new Set([
   "login-refused",
@@ -43,8 +43,8 @@ const RETRYABLE: ReadonlySet<UndoDenied> = new Set([
 ]);
 
 /**
- * A short state in the place of an Undo button. Its end lines up with the end
- * of the glyph or label of the button it replaces.
+ * A short state that replaces an Undo button. Its end lines up with the end of
+ * the glyph or label of the button that it replaces.
  */
 export function UndoStateBadge({ children }: { children: ReactNode }) {
   return (
@@ -59,8 +59,9 @@ function UndoGlyph() {
 }
 
 /**
- * Why an undo was denied. A denial that a later try can get past asks for
- * the user's attention; a final one only tells.
+ * Shows why an undo was denied. A denial that a later try can succeed after is
+ * in the destructive tone, to get the user's attention. A final denial is
+ * muted.
  */
 function DenialText({ outcome }: { outcome: Denied }) {
   const retryable = RETRYABLE.has(outcome.denial);
@@ -139,7 +140,7 @@ function denialText(outcome: Denied): ReactNode {
     case "login-refused":
       return fillTemplate(
         t({
-          en: "Could not sign in to {address}, so nothing changed. {cause} Connect it again in {mailAccounts}, then undo.",
+          en: "Could not log in to {address}, so nothing changed. {cause} Connect it again in {mailAccounts}, then undo.",
           zh: "无法登录 {address}，所以没有改动。{cause}请在{mailAccounts}中重新连接后再撤销。",
         }),
         {
@@ -160,13 +161,13 @@ function denialText(outcome: Denied): ReactNode {
       return outcome.address
         ? fillTemplate(
             t({
-              en: "The server of {address} did not do it. Try again later.",
+              en: "The server of {address} did not complete the undo. Try again later.",
               zh: "{address} 的服务器没有完成操作，请稍后再试。",
             }),
             { address },
           )
         : t({
-            en: "The mail or calendar server did not do it. Try again later.",
+            en: "The mail or calendar server did not complete the undo. Try again later.",
             zh: "邮件或日历服务器没有完成操作，请稍后再试。",
           });
   }
@@ -192,10 +193,11 @@ function useUndo() {
 }
 
 /**
- * Holds one undo: some actions, or a whole run. `UndoButton` starts it, and
- * `UndoStatus` says what could not be undone, with why, so the two can sit in
- * different columns of a row. A run asks once more first, and a done undo
- * loads the page again.
+ * Holds the state of one undo, for some actions or a whole run. `UndoButton`
+ * starts it, and `UndoStatus` shows what could not be undone and why, so that
+ * the two can sit in different columns of a row. When `confirm` is set, such
+ * as for a whole run, the user confirms first. When the undo is done, the page
+ * refreshes.
  */
 export function UndoScope({
   target,
@@ -260,8 +262,8 @@ export function UndoScope({
 }
 
 /**
- * The Undo button of the nearest `UndoScope`. When every denial is one that
- * no later try can get past, a "Can’t undo" badge takes its place.
+ * The Undo button of the nearest `UndoScope`. A "Can’t undo" badge replaces it
+ * when every denial is final.
  */
 export function UndoButton({
   label,
@@ -320,8 +322,8 @@ export function UndoButton({
 }
 
 /**
- * What the undo of the nearest `UndoScope` could not do, with why, under the
- * text of its row. It is empty until an undo answers.
+ * Shows what the undo of the nearest `UndoScope` could not do, and why, under
+ * the text of its row. It is empty until the undo answers.
  */
 export function UndoStatus({ css }: { css?: StyleProp }) {
   const { denied, undone, failed } = useUndo();

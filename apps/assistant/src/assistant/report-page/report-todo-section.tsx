@@ -4,7 +4,7 @@ import { ReportSection } from "./report-section.tsx";
 import { TodoList } from "./todo-list.tsx";
 import { useTodoStore } from "./todo-store-provider.tsx";
 
-/** A section of a report that is only to-dos. It goes when the user deletes the last one. */
+/** A section of a report that holds only to-dos. It disappears when the user deletes the last one. */
 export function ReportTodoSection({
   title,
   headingLevel,

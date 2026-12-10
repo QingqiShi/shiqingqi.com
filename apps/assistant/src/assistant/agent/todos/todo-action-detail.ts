@@ -32,7 +32,7 @@ const fields = z
   })
   .partial();
 
-/** `agent_actions.detail` of a change to a to-do. */
+/** The `agent_actions.detail` value of a change to a to-do. */
 export const todoActionDetail = z.object({
   todoId: z.uuid(),
   /** The title after the change. */
@@ -43,7 +43,7 @@ export const todoActionDetail = z.object({
   after: fields,
   /** The ISO time of a completion. */
   doneAt: z.string().optional(),
-  /** What the undo left as it was, because it changed after the action. */
+  /** The fields that an undo left alone, because they changed after the action. */
   undo: z.object({ kept: z.array(z.enum(TODO_PLAIN_FIELDS)) }).optional(),
 });
 export type TodoActionDetail = z.infer<typeof todoActionDetail>;

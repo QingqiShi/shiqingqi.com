@@ -7,7 +7,7 @@ import type { AssistantSession } from "./types.ts";
 
 /**
  * Returns the session, or redirects to sign-in with `next` set. Check
- * `isAssistantConfigured()` first: without a database every visitor has no
+ * `isAssistantConfigured()` first: without a database, no visitor has a
  * session.
  */
 export async function requirePageSession(

@@ -6,10 +6,10 @@ import { schema } from "./schema.ts";
 import type { AssistantDb } from "./types.ts";
 
 /**
- * Pool settings for Vercel Fluid compute: a few connections
- * per instance behind the Neon pooler, a connect that hangs fails after
- * 10 s, and `attachDatabasePool` closes idle clients before the instance
- * suspends.
+ * Pool settings for Vercel Fluid compute: at most 5 connections per instance,
+ * behind the Neon pooler. A connection attempt that hangs fails after 10 s.
+ * Idle clients close after 5 s, and `attachDatabasePool` closes them before
+ * the instance suspends.
  */
 const POOL_OPTIONS = {
   max: 5,

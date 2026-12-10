@@ -80,7 +80,7 @@ describe("a refused OAuth login", () => {
     });
   });
 
-  it("keeps trying, without a new connect, when the server also refuses the new token", async () => {
+  it("keeps trying, without asking the user to reconnect, when the server also refuses the new token", async () => {
     const server = createFakeMailServer({
       user: "me@outlook.com",
       accessToken: "access-3",
@@ -107,7 +107,7 @@ describe("a refused OAuth login", () => {
     );
   });
 
-  it("asks for a new connect once the server has refused fresh tokens for a day", async () => {
+  it("asks the user to reconnect once the server has refused fresh tokens for a day", async () => {
     await db
       .update(mailAccounts)
       .set({ lastSyncedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) });

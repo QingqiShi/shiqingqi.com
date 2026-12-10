@@ -49,7 +49,7 @@ export function nextWeekStart(today: string) {
 
 function dayOfMonth(today: string, day: number) {
   const [year, month] = today.split("-").map(Number);
-  // A month without this day moves on, and the second month after has it.
+  // A month that lacks this day is skipped. One of this month and the next two has it.
   for (let offset = 0; offset < 3; offset += 1) {
     const shifted = new Date(Date.UTC(year, month - 1 + offset, 1));
     const candidate = validDate(

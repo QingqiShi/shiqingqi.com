@@ -37,7 +37,7 @@ function nextOf(iterator: { next: () => ICAL.Time | null }) {
   return iterator.next();
 }
 
-/** A UNTIL as a wall-clock time in the zone the rule counts in, as the iterator compares it. */
+/** The UNTIL of a rule as a wall-clock time in the zone that the rule counts in, which is the form the iterator compares. */
 function untilIn(until: ICAL.Time, zone: string, allDay: boolean) {
   if (until.isDate || until.zone.tzid !== "UTC") return until;
   const local = localTimeAt(instantOf(localOf(until), "UTC"), zone);

@@ -7,7 +7,7 @@ import type {
 import { parseMailSafely } from "#src/assistant/mail/parse/parse-mail.ts";
 
 const SEEN = "\\Seen";
-/** The bytes `list_mail` fetches: the id of a mail without a Message-ID comes from them. */
+/** The number of bytes that `list_mail` fetches. The id of a mail without a Message-ID is made from them. */
 const HEADER_BYTES = 16 * 1024;
 const FETCH_BATCH = 500;
 
@@ -18,9 +18,10 @@ function denyWrite() {
 }
 
 /**
- * A session for a report preview. It shows the mail that a real report marked
- * read (`markedRead`, by Message-ID) as unread, as that report saw it, and
- * refuses every write to the server, so a bug in a preview cannot change mail.
+ * A session for a report preview. It shows as unread the mail that a real
+ * report marked as read (`markedRead`, by Message-ID), as that report saw it.
+ * It refuses every write to the server, so a bug in a preview cannot change
+ * mail.
  */
 export function previewImapSession(
   session: ImapSession,
@@ -33,7 +34,7 @@ export function previewImapSession(
   let openPath = "";
   const markedUidsBySearch = new Map<string, number[]>();
 
-  /** The marked mail of the open folder that the search finds. Paging repeats a search, so this does not fetch twice. */
+  /** The marked mail in the open folder that the search finds. Paging repeats a search, so the result is cached to avoid fetching twice. */
   const markedUids = async (range: Omit<MailSearch, "seen">) => {
     const key = JSON.stringify([openPath, range]);
     const known = markedUidsBySearch.get(key);

@@ -159,7 +159,7 @@ const denied = (denial: TodoDenied | CloseFailure) => {
   );
 };
 
-/** The answer to a close or a delete: the to-dos whose event it deleted, for an undo. */
+/** The answer to a close or a delete. It lists the to-dos whose calendar events were deleted, so that an undo can restore them. */
 const closedAnswer = (
   freed: readonly string[],
   body: Record<string, unknown> = {},
@@ -242,7 +242,7 @@ export function makeTodoHandlers(
           : closedAnswer(changed.freed);
       }),
 
-    /** Makes a to-do wait, changes its wait or ends it, and answers with what it was. Or puts that back. */
+    /** Makes a to-do wait, changes its wait or ends it, and answers with the earlier state. With `restore`, it puts that earlier state back. */
     changeWaiting: (request: Request, todoId: string) =>
       withSession(request, async (scope, now) => {
         const body = await readBody(request, waitingBody);
@@ -286,7 +286,7 @@ export function makeTodoHandlers(
 
     removeRejection: onTodo(userTodos.removeRejection),
 
-    /** Sets the due dates of many to-dos, all or none, and answers with what they were. */
+    /** Sets the due dates of many to-dos, all or none, and answers with the earlier dates. */
     changeDueDates: (request: Request) =>
       withSession(request, async (scope, now) => {
         const body = await readBody(request, dueDatesBody);
@@ -301,7 +301,7 @@ export function makeTodoHandlers(
           : assistantJson({ earlier });
       }),
 
-    /** Closes or deletes many to-dos, undoes that, or says that the report should not have added them, in one transaction. */
+    /** Applies one action to many to-dos in one transaction: closes them, deletes them, undoes either, or rejects them as added by the report in error. */
     bulk: (request: Request) =>
       withSession(request, async (scope, now) => {
         const body = await readBody(request, bulkBody);
@@ -352,7 +352,7 @@ export function makeTodoHandlers(
         return assistantNoContent();
       }),
 
-    /** Puts time for a to-do on the default calendar, and names that calendar. */
+    /** Adds a time block for a to-do to the default calendar. */
     addTimeBlock: (request: Request, todoId: string) =>
       withSession(request, async (scope, now) => {
         const body = await readBody(request, addTimeBlockBody);
@@ -387,7 +387,7 @@ export function makeTodoHandlers(
         );
       }),
 
-    /** Takes the time that a to-do holds off the calendar. */
+    /** Removes the time that a to-do holds from the calendar. */
     removeTimeBlock: (request: Request, todoId: string) =>
       withSession(request, async (scope) => {
         if (!isTodoId(todoId)) return notFound();
@@ -400,7 +400,7 @@ export function makeTodoHandlers(
         );
       }),
 
-    /** Takes the time from the calendar, after a write found that the event changed. */
+    /** Keeps the event as the calendar holds it now, after a write found that the event changed. */
     adoptTimeBlock: (request: Request, todoId: string) =>
       withSession(request, async (scope, now) => {
         if (!isTodoId(todoId)) return notFound();

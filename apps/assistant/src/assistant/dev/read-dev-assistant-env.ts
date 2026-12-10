@@ -26,9 +26,10 @@ function readNextDevEnv(appDir = APP_DIR): Env {
 }
 
 /**
- * The Assistant settings of `next dev` in apps/assistant. `defaults` are the local
- * settings that it adds, or null when the developer set
- * `ASSISTANT_DATABASE_URL`. An empty `databaseUrl` means the app has no database.
+ * The Assistant settings of `next dev` in apps/assistant. `defaults` are the
+ * local settings that the dev script adds, or null when the developer set
+ * `ASSISTANT_DATABASE_URL`. An empty `databaseUrl` means the app has no
+ * database.
  */
 export function readDevAssistantEnv(databasePort: number) {
   const env = readNextDevEnv();

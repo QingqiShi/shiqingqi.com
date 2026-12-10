@@ -4,7 +4,7 @@ import { createContext, type ReactNode } from "react";
 
 /**
  * True where a `TodoItem` shows its state and cannot change it: in a preview,
- * which shows a to-do that it would close as the report would show it.
+ * which shows the to-dos that the report would close, as the report shows them.
  */
 export const TodosReadOnlyContext = createContext(false);
 

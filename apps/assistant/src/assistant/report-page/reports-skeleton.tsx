@@ -11,9 +11,9 @@ import { ReportBodySkeleton } from "./report-body-skeleton.tsx";
 import { ReportsColumns } from "./reports-frame.tsx";
 
 /**
- * The home page and the reports before they can show, in their real columns:
- * the tab that opens goes to the home page, and else the URL says which page
- * loads.
+ * The home page and the reports while they load, in their real columns. When a
+ * tab is opening, it shows the home page. Otherwise the URL says which page is
+ * loading.
  */
 export function ReportsSkeleton() {
   const isOpening = useTabViewOpening() !== null;

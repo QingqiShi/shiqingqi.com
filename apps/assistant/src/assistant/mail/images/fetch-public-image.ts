@@ -6,7 +6,7 @@ import { isPublicAddress } from "./is-public-address.ts";
 
 const MAX_REDIRECTS = 5;
 const TIMEOUT_MS = 10_000;
-/** Below the 4.5 MB limit of a Vercel Function response. */
+/** Under Vercel's 4.5 MB limit for a Function response. */
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
@@ -35,9 +35,9 @@ export interface ResolvedAddress {
 }
 
 export interface FetchImageOptions {
-  /** DNS, `dns.lookup` with every address by default. */
+  /** Resolves a host name to addresses. By default it is `dns.lookup` with every address. */
   resolve?: (hostname: string) => Promise<ResolvedAddress[]>;
-  /** Which addresses the fetch may connect to: public ones by default. */
+  /** Whether the fetch may connect to an address. By default only public addresses pass. */
   isAllowedAddress?: (address: string) => boolean;
 }
 
@@ -55,10 +55,11 @@ function resolveAll(hostname: string) {
 }
 
 /*
- * Node calls this lookup when it opens the socket, so the address it checks
- * is the address it connects to, and a DNS answer that changes between a
- * check and the connect (DNS rebinding) cannot pass. It denies a name when
- * one of its addresses is not allowed, because Node can try each of them.
+ * Node calls this lookup when it opens the socket, so the address that it
+ * checks is the address that it connects to. That stops DNS rebinding, where
+ * the DNS answer changes between the check and the connect. The lookup denies
+ * a host name when any of its addresses is not allowed, because Node can try
+ * each address.
  */
 function guardedLookup(
   resolve: NonNullable<FetchImageOptions["resolve"]>,
@@ -105,8 +106,8 @@ function targetOf(raw: string, isAllowedAddress: (a: string) => boolean) {
 }
 
 /*
- * Node does not call `lookup` for a host that is an IP address, so
- * `targetOf` checks such a host before this request.
+ * Node does not call `lookup` when the host is an IP address, so
+ * `targetOf` checks such a host before the request.
  */
 function get(url: URL, lookup: LookupFunction, signal: AbortSignal) {
   const transport = url.protocol === "https:" ? https : http;
@@ -139,10 +140,10 @@ async function readBody(response: IncomingMessage) {
 }
 
 /**
- * GET an image from the public internet for the mail page. Only http and
- * https; every hop of up to 5 redirects goes through
- * the same address check, at connect time. It sends no cookie, Referer or
- * header of the browser, and takes a raster image of up to 4 MB in 10 s.
+ * Fetches an image from the public internet for the mail page, over http or
+ * https only. It follows up to 5 redirects and checks the address of every
+ * hop at connect time. It sends no cookie, Referer or other header of the
+ * browser. It accepts only a raster image of up to 4 MB, within 10 s.
  */
 export async function fetchPublicImage(
   raw: string,

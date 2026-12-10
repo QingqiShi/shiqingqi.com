@@ -4,7 +4,7 @@ import type { TodoItemData } from "./to-todo-item-data.ts";
 
 export type TodoRows = readonly TodoItemData[];
 
-/** One change of the list. It runs again on newer rows, so it must not depend on where it first ran. */
+/** One change to the rows. The page runs it again on newer rows from the server, so it must not depend on the rows it first ran on. */
 export type TodoOp = (rows: TodoRows) => TodoRows;
 
 export function patchRow(id: string, patch: Partial<TodoItemData>): TodoOp {
@@ -35,7 +35,7 @@ export function withDueDates(
   return (rows) => rows.map((row) => ({ ...row, ...dates.get(row.id) }));
 }
 
-/** A wait after a change, as the server writes it. A new wait has nothing yet from the agent. */
+/** A change of the wait, as the server writes it. The report agent's waiting note stays only when the wait is on the same person or thing as before. */
 export function withWaiting(id: string, change: WaitingChange): TodoOp {
   return (rows) =>
     rows.map((row) =>

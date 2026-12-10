@@ -46,7 +46,7 @@ export function ReportPreviewControls({
     setFailed(false);
     assistantFetch("/api/report-preview", { method: "POST" })
       .catch((error: unknown) => {
-        // A 409 says that a preview runs, which the refresh shows.
+        // A 409 means that a preview already runs. The refresh shows it, so it is not an error.
         if (!(error instanceof AssistantApiError && error.status === 409)) {
           setFailed(true);
         }

@@ -4,7 +4,7 @@ import type { MailAccountHealth } from "../mail-accounts/read-mail-account-healt
 import { ReconnectCause } from "../mail-accounts/reconnect-cause.tsx";
 import { ReconnectLink } from "../mail-accounts/reconnect-link.tsx";
 
-/** Asks for a new connect of each mail account that the assistant can no longer sign in to. */
+/** Asks the user to connect again each mail account that the assistant can no longer sign in to. */
 export function ReconnectCallout({ health }: { health: MailAccountHealth }) {
   if (health.reconnect.length === 0) return null;
   return (

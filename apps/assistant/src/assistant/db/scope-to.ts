@@ -25,9 +25,9 @@ type DriverSession = PgSession<PgQueryResultHKT, FullSchema, Tables>;
 const userScopeMark: unique symbol = Symbol("user scope");
 
 /**
- * One user's way into the database. Every statement through `db` runs as the
- * role `assistant_app` with `assistant.user_id` set to `userId`, so row-level
- * security gives it that user's rows only. Only `scopeTo` makes one.
+ * Database access limited to one user. Every statement through `db` runs as
+ * the role `assistant_app` with `assistant.user_id` set to `userId`, so
+ * row-level security returns only that user's rows. Only `scopeTo` makes one.
  */
 export interface UserScope {
   readonly db: AssistantDb;
@@ -51,10 +51,10 @@ class ScopeEndedError extends Error {
 }
 
 /**
- * The client of one scoped transaction, as drizzle sees it. It sends the
- * queries one after another, because `pg` must not get a query while one
- * runs. When the work of the transaction ends, it takes no more queries, so
- * that only the COMMIT or ROLLBACK on the raw client follows.
+ * The client of one scoped transaction, as drizzle sees it. It sends queries
+ * one at a time, because `pg` must not get a query while another one runs.
+ * Once the transaction's work ends, it takes no more queries, so only the
+ * COMMIT or ROLLBACK on the raw client follows.
  */
 class SerialClient {
   readonly guarded: PoolClient;
@@ -88,7 +88,7 @@ class SerialClient {
     });
   }
 
-  /** Takes no more queries, and waits for those that it took. */
+  /** Takes no more queries, and waits for the queries it already took. */
   async close() {
     this.#isClosed = true;
     await this.#last;
@@ -107,10 +107,10 @@ function transactionModes(config: PgTransactionConfig | undefined) {
 }
 
 /**
- * Runs `run` in a transaction on a client of its own. Every path gives the
- * client back once. The pool gets the client again only after a COMMIT or a
- * ROLLBACK that completed; after any other end, the client is closed, because
- * its connection can be broken or still in the transaction.
+ * Runs `run` in a transaction on its own client. Every path releases the
+ * client exactly once. The client returns to the pool only after a COMMIT or a
+ * ROLLBACK that completed. After any other end, the client is closed, because
+ * its connection may be broken or still inside the transaction.
  */
 async function onOwnClient<T>(
   owner: AssistantDb,
@@ -161,10 +161,10 @@ async function onOwnClient<T>(
 }
 
 /**
- * The open transaction and savepoints of one scoped transaction, the
- * transaction first. Each savepoint has its own name, because Postgres keeps
- * a savepoint after ROLLBACK TO, and a second savepoint of the same name
- * hides the first.
+ * One scoped transaction and its open savepoints, with the transaction
+ * first. Each savepoint has its own name, because Postgres keeps a savepoint
+ * after ROLLBACK TO, and a second savepoint with the same name would hide the
+ * first.
  */
 class TransactionLine {
   readonly owner: AssistantDb;
@@ -214,7 +214,7 @@ class TransactionLine {
     }
   }
 
-  /** Ends `tx` and the savepoints in it. */
+  /** Ends `tx` and the savepoints opened inside it. */
   end(tx: ScopeTransaction) {
     const at = this.open.indexOf(tx);
     if (at === -1) return;
@@ -243,7 +243,7 @@ class ScopeTransaction extends PgTransaction<
   }
 }
 
-/** The innermost scoped transaction or savepoint that the code runs in. */
+/** The innermost scoped transaction or savepoint that the current code runs in. */
 const openTransactions = new AsyncLocalStorage<ScopeTransaction>();
 
 function inTransaction<T>(
@@ -264,10 +264,11 @@ function inTransaction<T>(
 
 /**
  * Runs each statement and transaction as `assistant_app`, with the user id
- * set or empty. Both settings end with the transaction, so they never reach
- * another request on a pooled connection. A statement of the same scope
- * inside a scoped transaction runs in it, and a transaction of the same scope
- * inside it is a savepoint.
+ * set, or empty for no user. The role and the user id last only until the
+ * transaction ends, so they never reach another request on a pooled
+ * connection. Inside a scoped transaction, a statement of the same scope runs
+ * in that transaction, and a transaction of the same scope becomes a
+ * savepoint.
  */
 class ScopeRunner {
   readonly #owner: AssistantDb;
@@ -344,8 +345,9 @@ class ScopedPreparedQuery<
 
   #prepareIn(tx: Transaction) {
     const prepared = this.#prepare(tx);
-    // A select sets this after `prepareQuery`, so it must go to the query
-    // that runs. Without it, a left join gives a row of nulls, not null.
+    // A select sets this on its query after `prepareQuery`, so copy it to the
+    // query that runs. Without it, a left join returns a row of nulls instead
+    // of null.
     Reflect.set(
       prepared,
       "joinsNotNullableMap",
@@ -366,8 +368,8 @@ class ScopedPreparedQuery<
 }
 
 /**
- * A drizzle session that runs each statement in its own transaction as
- * `assistant_app`, and each drizzle transaction as one such transaction.
+ * A drizzle session that runs each statement as `assistant_app` in its own
+ * transaction, and each drizzle transaction as one such transaction.
  */
 class ScopedSession extends PgSession<PgQueryResultHKT, FullSchema, Tables> {
   readonly #runner: ScopeRunner;
@@ -436,8 +438,8 @@ export function scopeTo(owner: AssistantDb, userId: string): UserScope {
 }
 
 /**
- * `assistant_app` with no user: row-level security gives it no row. It can
- * only call the functions that cross users, for a step that must find its
+ * `assistant_app` with no user: row-level security gives it no rows. It can
+ * only call the functions that work across users, for code that must find the
  * user first.
  */
 export function withoutUser(owner: AssistantDb): AssistantDb {

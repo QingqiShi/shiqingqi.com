@@ -79,9 +79,9 @@ function lineOf(item: ActivityItem): string {
 }
 
 /**
- * The changes of the last days that the user undid, as lines for an agent, so
- * that it does not make them again: the organise agent hears of mail and calendar
- * changes, and the report agent of to-do changes.
+ * Returns the changes that the user undid in the last 30 days, as lines for an
+ * agent, so that it does not make them again. `mail-and-calendar` is for the
+ * organise agent and `todos` for the report agent.
  */
 export async function listUndoneForAgent(
   { db, userId }: UserScope,

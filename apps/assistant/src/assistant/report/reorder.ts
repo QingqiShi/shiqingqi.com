@@ -1,7 +1,7 @@
 /**
- * The items with the listed ones in the listed order, in the places that those
- * items already hold. Other items stay where they are, and an id with no item
- * counts for nothing.
+ * The items, with the listed ones put in the order of `ids`. They fill the
+ * places that the listed items held. Other items stay where they are, and an id
+ * that matches no item is ignored.
  */
 export function reorder<Item extends { id: string }>(
   items: readonly Item[],
@@ -16,8 +16,8 @@ export function reorder<Item extends { id: string }>(
 }
 
 /**
- * The ids between two places of a list, in their order after the item at `from`
- * moves to `to`. This is all that a move changes.
+ * The ids from place `from` to place `to` of a list, in their order after the
+ * item at `from` moves to `to`. Only these ids change place.
  */
 export function spanOfMove(ids: readonly string[], from: number, to: number) {
   const moved = ids.toSpliced(from, 1).toSpliced(to, 0, ids[from]);
@@ -25,10 +25,11 @@ export function spanOfMove(ids: readonly string[], from: number, to: number) {
 }
 
 /**
- * Where each listed row goes when the listed ids take, in their order, the
- * positions that those rows hold. Each row keeps its position when its id is not
- * listed. A row that waited for its lock can have a new position, and the order
- * of the query does not show this. Thus this sorts, and it runs after the lock.
+ * The new position of each row. The listed ids take, in their order, the
+ * positions that the listed rows hold now. Rows that are not listed keep their
+ * position. A row that waited for its lock can have a new position that the
+ * order of `rows` does not show, so this sorts by position itself. Call it
+ * after the lock.
  */
 export function placesInOrder(
   rows: readonly { id: string; position: number }[],

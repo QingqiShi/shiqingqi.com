@@ -19,7 +19,7 @@ export const OAUTH_CONFIG: Record<OAuthProvider, OAuthProviderConfig> = {
     authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
     tokenUrl: "https://oauth2.googleapis.com/token",
     scope: "https://mail.google.com/ openid email",
-    // Google sends a refresh token only with offline access, and again only on consent.
+    // Google sends a refresh token only for offline access, and on a repeat connect only when it shows the consent screen.
     authorizeParams: { access_type: "offline", prompt: "consent" },
     clientIdEnv: "ASSISTANT_GOOGLE_CLIENT_ID",
     clientSecretEnv: "ASSISTANT_GOOGLE_CLIENT_SECRET",

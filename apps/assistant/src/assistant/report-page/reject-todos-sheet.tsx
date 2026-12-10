@@ -11,13 +11,13 @@ import { useState } from "react";
 import { todoLimits } from "../report/todo-limits.ts";
 import type { TodoItemData } from "./to-todo-item-data.ts";
 
-/** Asks for a short note on the deleted to-dos that the report should not have added. */
+/** Asks for a short note on why the deleted to-dos, which the report added, should not have been added. */
 export function RejectTodosSheet({
   rows,
   onSave,
   onCancel,
 }: {
-  /** The deleted to-dos of the report's; null while the sheet is closed. */
+  /** The to-dos that the report added and the user deleted; null while the sheet is closed. */
   rows: readonly TodoItemData[] | null;
   onSave: (note: string) => void;
   onCancel: () => void;

@@ -10,8 +10,8 @@ export type DatePart =
   | { field: "year" | "day" | "hour" | "minute"; digits: number };
 
 /**
- * How one locale writes dates. The server makes it from its own Intl and gives
- * it to the client as data, because a browser's Intl can write the same date
+ * How one locale writes dates. The server builds it from its own Intl and
+ * passes it to the client as data. A browser's Intl can write the same date
  * with other spaces or words, and text that differs from the server's fails
  * hydration.
  */

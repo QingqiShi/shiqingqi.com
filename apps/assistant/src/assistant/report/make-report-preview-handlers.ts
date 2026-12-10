@@ -24,7 +24,7 @@ export function makeReportPreviewHandlers(
   },
 ) {
   return {
-    /** Starts a preview of the next morning report; a 409 while one runs. */
+    /** Starts a preview of the next morning report. Answers 409 while a preview is running. */
     start: async (request: Request): Promise<Response> => {
       const session = await guardRequest(deps, request, { write: true });
       if (session instanceof Response) return session;

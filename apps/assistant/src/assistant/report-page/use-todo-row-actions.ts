@@ -26,7 +26,7 @@ import type {
 import type { RunTodoOp } from "./use-optimistic-todos.ts";
 import type { ReleaseTimeBlocks } from "./use-todo-time-block-actions.ts";
 
-/** Taking the due date before the start date also takes the start date away. */
+/** Clears the start date when the edit sets a due date before it. */
 function withStartInOrder(row: TodoItemData | undefined, edit: TodoEdit) {
   return row &&
     edit.dueDate &&
@@ -36,7 +36,7 @@ function withStartInOrder(row: TodoItemData | undefined, edit: TodoEdit) {
     : edit;
 }
 
-/** A change of a wait, and its undo. A change that the server refused needs no undo. */
+/** A change of a wait, and its undo, which restores the earlier wait that the server reports. When the server denied the change, there is nothing to undo. */
 function waitingMove(id: string, change: WaitingChange) {
   const send = (body: object) =>
     assistantFetch(`/api/todos/${id}/waiting`, {
@@ -123,7 +123,7 @@ export function useTodoRowActions({
     sendTodoChange(id, reopenRow(id), { done: false });
   }
 
-  /** Closes a to-do. `quiet` is for an Undo, which needs no toast of its own. */
+  /** Closes a to-do. `quiet` skips the toast, for an Undo, which has its own. */
   function close(
     id: string,
     row: TodoItemData | undefined,

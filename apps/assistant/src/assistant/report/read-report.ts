@@ -47,7 +47,7 @@ export interface TodoView {
   detail: string | null;
   dueDate: string | null;
   startDate: string | null;
-  /** The time that it holds on the calendar. */
+  /** Its time block on the calendar. */
   calendarTimeBlock: { start: Date; end: Date } | null;
   /** Who or what it waits on. */
   waitingOn: string | null;
@@ -163,11 +163,11 @@ function toTodoView(
 }
 
 /**
- * Turns a report into what the page shows. `created` are the to-dos the
- * report made. `overlay` gives a stored to-do the state the report leaves it
- * in, for a report whose changes are not stored. A line whose to-do starts
- * after the report's day or still waits does not need the user yet, so that
- * to-do shows with the report's other to-dos.
+ * Turns a report into what the page shows. `created` are the to-dos that the
+ * report made. `overlay` gives a stored to-do the state that the report leaves
+ * it in, for a report whose changes are not stored. When the to-do of a line
+ * starts after the report's day or still waits, the line does not need the
+ * user yet, so that to-do shows with the report's other to-dos.
  */
 export async function toReportView(
   scope: UserScope,

@@ -4,8 +4,8 @@ import { OAUTH_PROVIDERS } from "./oauth-providers.ts";
 
 /**
  * Carries the state and PKCE verifier of one OAuth connect from the start
- * route to the callback. `Lax`: the callback is a redirect from the
- * provider's site, and a `Strict` cookie would not come with it.
+ * route to the callback. It is `Lax` because the callback is a redirect from
+ * the provider's site, and the browser does not send a `Strict` cookie on it.
  */
 export const connectCookie = makeSignedCookie({
   name: "assistant_connect",

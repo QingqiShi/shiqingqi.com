@@ -39,8 +39,8 @@ export async function storedCredential(
 
 /**
  * Logs in to the mail server of an account. When the server refuses an OAuth
- * access token that has not expired yet, as Outlook sometimes does, it gets
- * a new token and tries once more. A second refusal throws
+ * access token that has not expired yet, as Outlook sometimes does, it refreshes
+ * the token and tries once more. A second refusal throws
  * `ImapSessionRefusedError`: the provider accepted the refresh, so the
  * login itself still works.
  */
@@ -62,7 +62,7 @@ export async function openImapSession(
   const refreshed = await resolveMailAccountAuth(
     db,
     userId,
-    // The first resolve can store a new refresh token. Read it again.
+    // The first call can store a new refresh token, so read the credential again.
     {
       ...account,
       credential: await storedCredential(db, userId, account.id),

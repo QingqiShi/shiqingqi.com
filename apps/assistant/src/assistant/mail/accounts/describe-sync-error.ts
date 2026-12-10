@@ -21,7 +21,7 @@ export const SYNC_ERROR_CODES = [
 ] as const;
 export type SyncErrorCode = (typeof SYNC_ERROR_CODES)[number];
 
-/** The codes of a login that cannot work until the user connects anew. */
+/** The codes of a login that cannot work until the user reconnects the account. */
 export const RECONNECT_CODES: ReadonlySet<string> = new Set([
   "login_refused",
   "token_revoked",
@@ -31,11 +31,13 @@ export const RECONNECT_CODES: ReadonlySet<string> = new Set([
 const MAX_MESSAGE_CHARS = 300;
 
 /**
- * How an account shows a failed login or run. `reconnect` stops the crons from
- * trying again: the stored login cannot work until the user connects anew.
- * A refused password is `error` here: providers also refuse a good password
- * for a while, and `recordAccountError` decides when the refusals have lasted
- * too long. The message never holds a secret: no error here carries one.
+ * Maps a failed login or run to the status, code and message that the account
+ * stores. Status `reconnect` stops the crons from trying again, because the
+ * stored login cannot work until the user reconnects the account. A refused
+ * password gets status `error` here: providers also refuse a good password for
+ * a while, and `recordAccountError` decides when the refusals have lasted too
+ * long. The message never holds a secret, because none of these errors carries
+ * one.
  */
 export function describeSyncError(error: unknown): {
   status: MailAccountStatus;

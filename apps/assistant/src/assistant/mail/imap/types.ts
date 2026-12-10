@@ -46,11 +46,11 @@ export interface FetchedMessage {
   source: Uint8Array;
 }
 
-/** What `searchUids` matches in the open folder. Every criterion that is set must match; none matches all mail. */
+/** What `searchUids` matches in the open folder. Every criterion that is set must match. With no criterion set, it matches all mail. */
 export interface MailSearch {
-  /** Received on or after the date of this time. IMAP compares dates only, in the server's time zone. */
+  /** Received on or after the day of this Date. IMAP compares days only, in the server's time zone. */
   since?: Date;
-  /** Received before the date of this time. */
+  /** Received before the day of this Date. */
   before?: Date;
   /** True for read mail only, false for unread mail only. */
   seen?: boolean;
@@ -90,13 +90,13 @@ export interface ImapSession {
   addFlags(uids: number[], flags: string[]): Promise<void>;
   removeFlags(uids: number[], flags: string[]): Promise<void>;
   /**
-   * Moves mail of the open folder with MOVE, or else with copy, `\Deleted`
-   * and UID EXPUNGE of those UIDs only. It never sends a plain EXPUNGE: with
-   * neither MOVE nor UIDPLUS it throws `MoveUnsupportedError`. After a failure
-   * a copy can stay in the destination, and another move of the same mail can
-   * then leave a duplicate there: the app accepts this, because it never
-   * guesses that a mail in the destination is the copy.
-   * Null when the server does not say the new UIDs.
+   * Moves mail out of the open folder with MOVE or, without it, with a copy,
+   * `\Deleted` and UID EXPUNGE on those UIDs only. It never sends a plain
+   * EXPUNGE: with neither MOVE nor UIDPLUS it throws `MoveUnsupportedError`.
+   * After a failure a copy can stay in the destination, and another move of
+   * the same mail can then leave a duplicate there. The app accepts this,
+   * because it never guesses that a mail in the destination is the copy.
+   * Returns null when the server does not report the new UIDs.
    */
   moveMessages(
     uids: number[],

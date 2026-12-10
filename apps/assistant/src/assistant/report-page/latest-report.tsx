@@ -18,7 +18,7 @@ import { hasCalendarAccount } from "../report/todo-calendar-time-blocks.ts";
 import { getDateLocale } from "../shell/get-date-locale.ts";
 import { ReportView } from "./report-view.tsx";
 
-/** What to expect while there is no report. */
+/** The message shown when there is no report yet: what the user can expect. */
 export async function NoReportYet({
   scope,
   settings,
@@ -77,7 +77,7 @@ export async function NoReportYet({
   );
 }
 
-/** The newest report, or what to expect while there is none. */
+/** The newest report, or `NoReportYet` when there is none. */
 export async function LatestReport({
   scope,
   locale,

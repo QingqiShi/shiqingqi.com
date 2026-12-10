@@ -2,7 +2,7 @@ import { Skeleton } from "@tuja/ui/components/skeleton";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { SkeletonList } from "../shell/skeleton-list.tsx";
 
-/** The open report before it can show: its headline over a list. */
+/** The open report while it loads: its headline over a list. */
 export function ReportBodySkeleton() {
   return (
     <div css={stack.group} aria-busy>

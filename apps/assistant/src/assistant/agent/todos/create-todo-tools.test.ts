@@ -74,7 +74,7 @@ describe("the to-do tools", () => {
     ).toEqual([]);
   });
 
-  it("deny a start date after the due date, also of the dates a to-do has", async () => {
+  it("deny a start date after the due date, including a date that the to-do already has", async () => {
     const userId = await insertUser(db);
     await db.insert(todos).values([
       { userId, title: "Pay", dueDate: "2026-11-10" },
@@ -182,7 +182,7 @@ describe("the to-do tools", () => {
     expect(row.sourceMessageId).toBe("<how-to-return@x>");
   });
 
-  it("leave the dates as they are when the user's new date no longer fits the run's", async () => {
+  it("drop the run's start date when the user moved the due date before it, and apply the rest of the edit", async () => {
     const userId = await insertUser(db);
     const [row] = await db
       .insert(todos)
@@ -316,7 +316,7 @@ describe("the to-do tools", () => {
     ).toEqual([userId]);
   });
 
-  it("leave what the user set, also when the user sets it during the run", async () => {
+  it("leave a field that the user set alone, including one that the user sets during the run", async () => {
     const userId = await insertUser(db);
     const [pay, call] = await db
       .insert(todos)
@@ -379,7 +379,7 @@ describe("the to-do tools", () => {
     });
   });
 
-  it("skip a to-do that the user deleted during the run, and store why they closed one", async () => {
+  it("skip a to-do that the user deleted during the run, and store the reason the run gave for completing another", async () => {
     const userId = await insertUser(db);
     const [gone, closed] = await db
       .insert(todos)

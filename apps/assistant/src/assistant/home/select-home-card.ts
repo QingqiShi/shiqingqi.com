@@ -14,8 +14,9 @@ export type HomeCard =
   | { kind: "none" };
 
 /**
- * A live run comes first; else the countdown in the last minutes before the
- * organise cron is due, and then a short time in which it checks the inbox.
+ * A live run comes first. Otherwise the card says that the assistant is
+ * checking the inbox for 90 seconds after each time the organise cron is due,
+ * and shows a countdown in the last 3 minutes before the next one.
  */
 export function selectHomeCard(status: HomeStatus, nowMs: number): HomeCard {
   const { run, nextOrganiseAt } = status;

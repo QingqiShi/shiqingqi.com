@@ -14,7 +14,7 @@ interface NewChecklistItem {
   position?: number;
 }
 
-/** The items of a to-do that the user has and has not deleted. */
+/** The checklist items of one of the user's to-dos that is not deleted. */
 function itemsOf(scope: UserScope, todoId: string) {
   return and(
     eq(todoChecklistItems.userId, scope.userId),
@@ -84,8 +84,8 @@ async function deleteChecklistItem(
 }
 
 /**
- * Puts the listed items in the listed order, in the positions that they hold. A
- * item that is gone counts for nothing.
+ * Puts the listed items in the order of `ids`, in the positions that they hold
+ * now. An item that is gone is ignored.
  */
 async function reorderChecklistItems(
   scope: UserScope,

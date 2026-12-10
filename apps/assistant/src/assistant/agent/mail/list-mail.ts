@@ -56,9 +56,9 @@ function searchDate(instant: Date, days: number) {
 }
 
 /**
- * One page of the mail of a folder, by its headers; gives each mail an id
- * in `handles`. What `list_mail` returns, and what code that lists mail
- * outside the model calls.
+ * One page of a folder's mail, as headers. It gives each mail an id in
+ * `handles`. The `list_mail` tool returns it, and code outside the model
+ * also calls it.
  */
 export function listMail(
   {
@@ -88,8 +88,8 @@ export function listMail(
     const from = input.since ? instantOf(input.since, timeZone) : null;
     const until = input.before ? instantOf(input.before, timeZone) : null;
     const all = await mailAccount.session.searchUids({
-      // IMAP compares dates only, in the server's zone, which can show a date
-      // one day from the UTC date. BEFORE leaves out its own date.
+      // IMAP compares dates only, in the server's zone, so a date can be one
+      // day off the UTC date. BEFORE leaves out its own date.
       since: from ? searchDate(from, -1) : undefined,
       before: until ? searchDate(until, 2) : undefined,
       seen: input.unreadOnly ? false : undefined,
@@ -135,8 +135,8 @@ export function listMail(
     });
     const last = page.at(-1);
     return {
-      // The search holds more than the bounds at each end, so with bounds
-      // the count is not exact.
+      // The search also returns mail just outside the bounds, so the count is
+      // exact only without bounds.
       total: from === null && until === null ? all.length : undefined,
       mails: listed,
       nextCursor:

@@ -10,10 +10,10 @@ function breaksBetween(before: string, after: string) {
 }
 
 /**
- * Keeps a date or a time, such as "Tue 10 Nov" or "11月10日周二", on one line
- * wherever it goes, also into a toast or a template string where a span
- * cannot go. Its spaces do not break, and a word joiner (U+2060) goes where a
- * line could break between two characters.
+ * Keeps a date or a time, such as "Tue 10 Nov" or "11月10日周二", on one line,
+ * including in a toast or a template string, where a span cannot go. It
+ * replaces spaces with non-breaking spaces and inserts a word joiner (U+2060)
+ * wherever a line could break between two characters.
  */
 export function keepTogether(text: string): string {
   const chars = Array.from(

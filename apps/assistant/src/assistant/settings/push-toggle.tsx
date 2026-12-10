@@ -77,8 +77,8 @@ async function turnOff() {
 /**
  * Turns the morning report notification on or off for this device. Each device
  * subscribes on its own; iOS allows it only in the app added to the Home
- * Screen. Where the browser cannot notify or blocks it, a switch could do
- * nothing, so a notice that says how to change that takes its place.
+ * Screen. When the browser cannot show notifications or blocks them, a switch
+ * would do nothing, so a notice that says how to change that replaces it.
  */
 export function PushToggle({ publicKey }: { publicKey: string | null }) {
   const [state, setState] = useState<PushState>("checking");
@@ -100,8 +100,8 @@ export function PushToggle({ publicKey }: { publicKey: string | null }) {
   }, [publicKey]);
 
   useEffect(() => {
-    // The switch left with the focus in it. Put the focus on the notice
-    // that replaced it, so that a screen reader reads why.
+    // The switch is removed while it has the focus. Move the focus to the
+    // notice that replaces it, so that a screen reader reads why.
     if (state === "denied" && pressedRef.current) noticeRef.current?.focus();
   }, [state]);
 

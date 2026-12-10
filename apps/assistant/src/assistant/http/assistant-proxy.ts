@@ -17,7 +17,7 @@ import { ASSISTANT_PATH_HEADER } from "./constants.ts";
 
 const OVERRIDE_HEADERS = "x-middleware-override-headers";
 
-/** Adds a request header the way `NextResponse.next({ request })` does, on a response another router made. */
+/** Adds a request header the way `NextResponse.next({ request })` does, on a response that another router made. */
 function setRequestHeader(response: NextResponse, name: string, value: string) {
   const overrides = response.headers.get(OVERRIDE_HEADERS);
   if (overrides === null) return;
@@ -64,21 +64,22 @@ interface AssistantProxyDeps {
 }
 
 /**
- * Pages behind the session: a visitor with no session cookie goes to
- * sign-in with the page as `next`, and the request of one with a cookie
- * carries the page as `x-assistant-path`. The layout still checks the
- * session itself; the cookie can be stale.
+ * Guards the pages behind the session. A visitor without a session cookie goes
+ * to sign-in, with the page as `next`. For a visitor with a cookie, the proxy
+ * sets the page as `x-assistant-path` on the request. The layout still checks
+ * the session itself, because the cookie can be stale.
  *
- * `/` is the exception, and it is the one path that reads the session here:
- * without a live session it shows the public home page at the same address,
- * and with one but no `view` it redirects to the view that Home chooses.
+ * `/` is the exception, and the only path whose session the proxy reads.
+ * Without a live session, it shows the public home page at the same address.
+ * With a live session and no `view`, it redirects to the view that Home
+ * chooses.
  */
 export function makeAssistantProxy({
   getDb,
   userScope,
   now,
 }: AssistantProxyDeps) {
-  /** A live session; `session` is null when the database failed. */
+  /** The live session for `token`, or null. When the database failed, `session` is null. */
   async function liveSessionOf(
     db: AssistantDb,
     token: string | undefined,
@@ -91,16 +92,17 @@ export function makeAssistantProxy({
       });
       return resolved ? { session: resolved.session } : null;
     } catch {
-      // Home reads the session again and shows the error screen. An error in
-      // the proxy gives a bare 500.
+      // Home reads the session again and shows the error screen. An error
+      // thrown in the proxy would give a bare 500.
       return { session: null };
     }
   }
 
   /**
-   * The address of the view that bare `/` chooses, or null when `/` names a
-   * view or the choice must wait for the page. The proxy chooses before the
-   * page streams, so the browser follows the redirect before it paints.
+   * The address of the view that Home chooses for bare `/`. Null when `/`
+   * already names a view, or when the choice must wait for the page. The proxy
+   * chooses before the page streams, so the browser follows the redirect
+   * before it paints.
    */
   async function homeViewAddress(
     request: NextRequest,

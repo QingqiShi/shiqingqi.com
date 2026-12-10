@@ -1,4 +1,4 @@
-/** Every Assistant API response is private to the signed-in user and never cached. */
+/** Every Assistant API response is private to the signed-in user, and no cache keeps it. */
 export const NO_STORE = "private, no-store";
 
 /** A JSON response that no cache keeps. */

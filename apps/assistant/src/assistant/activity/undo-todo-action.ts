@@ -14,7 +14,7 @@ import type { AssistantDb } from "#src/assistant/db/types.ts";
 import { datesInOrder } from "#src/assistant/report/dates-in-order.ts";
 import { todoSource } from "#src/assistant/report/own-todo.ts";
 
-/** Why the undo of a change to a to-do did not happen. Nothing changed for it. */
+/** Why a change to a to-do was not undone. Nothing changed for it. */
 export const TODO_UNDO_DENIED = [
   /** The to-do is deleted. */
   "todo-gone",
@@ -70,9 +70,10 @@ function sameWait(row: TodoRow, fields: TodoActionDetail["after"]) {
 }
 
 /**
- * An added to-do goes as a soft delete, which the agent does not hear of as the
- * user's. One that the user has made their own stays, and one that is deleted
- * already stays the user's delete.
+ * Undoes an added to-do with a soft delete that sets `add_undone_at`, so that
+ * the agent is not told the user deleted it. Denies `todo-changed` when the
+ * user has made the to-do their own. Does nothing when the to-do is deleted
+ * already, so that the delete stays the user's.
  */
 async function undoAdd(scope: Scope, todoId: string): Promise<Result> {
   const row = await selectRow(scope, todoId);
@@ -103,9 +104,12 @@ async function undoAdd(scope: Scope, todoId: string): Promise<Result> {
 }
 
 /**
- * Each field returns to what it was, unless it changed after the action: then it
- * stays, and the rest go on. Dates that would then be out of order stay too. The
- * mail that the to-do opens goes back the same way.
+ * Returns each field to what it was before the action, except a field that
+ * changed after the action or that the user edited: that field stays, and the
+ * other fields still go back. When the restored dates would be out of order,
+ * both dates stay. The mail that the to-do opens goes back only when it is
+ * still the one that the action set. Denies `todo-changed` when nothing goes
+ * back.
  */
 async function undoUpdate(
   scope: Scope,
@@ -163,8 +167,9 @@ async function undoWait(
 }
 
 /**
- * The to-do opens again with the wait that the completion ended. A later close
- * is not the agent's, so it stays.
+ * Opens the to-do again, with the wait that the completion ended. When the
+ * to-do was closed again later, that close is not the agent's, so it stays and
+ * the undo is denied.
  */
 async function undoCompletion(
   scope: Scope,
@@ -183,8 +188,9 @@ async function undoCompletion(
 }
 
 /**
- * Takes back one change that the report agent made to a to-do, in the caller's
- * transaction. Gives the fields it left as they are, or why it did nothing.
+ * Undoes one change that the report agent made to a to-do, in the caller's
+ * transaction. Returns `kept`, the fields that stayed as they were, or
+ * `denial`, why nothing changed.
  */
 export function undoTodoAction(
   scope: Scope,

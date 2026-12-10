@@ -8,13 +8,13 @@ import { ASSISTANT_MIGRATIONS_FOLDER } from "./assistant-migrations-folder.ts";
 config({ path: ".env.local", quiet: true });
 
 /**
- * Runs the pending migrations. The builds of several preview deployments
- * migrate the same database at the same time: the session lock makes them
- * run one after the other, and each one reads the applied migrations only
- * after it has the lock.
+ * Runs the pending migrations. The builds of several preview deployments can
+ * migrate the same database at the same time. The session lock makes them run
+ * one after another, and each reads the applied migrations only after it
+ * holds the lock.
  */
 async function main() {
-  // The lock must stay on one server session, which the pooler does not keep.
+  // The lock lives in one server session, which the pooler does not keep.
   const connectionString =
     process.env.ASSISTANT_DATABASE_URL_UNPOOLED ??
     process.env.ASSISTANT_DATABASE_URL;

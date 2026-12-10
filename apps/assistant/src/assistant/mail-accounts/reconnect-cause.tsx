@@ -3,9 +3,9 @@
 import { t } from "@tuja/i18n";
 
 /**
- * Why a mail account must be connected again, from the code that the account
- * keeps, in one sentence. Each place that asks for a new connect says it in
- * these words, so one cause reads the same everywhere.
+ * One sentence that says why a mail account must be reconnected, from the error
+ * code that the account stores. Every place that asks the user to reconnect
+ * uses these words, so one cause reads the same everywhere.
  */
 export function ReconnectCause({ code }: { code: string | null | undefined }) {
   switch (code) {

@@ -38,7 +38,7 @@ describe("the morning report cron", () => {
     beforeEach(async () => {
       second = createFakeMailServer({ user: SECOND, password: "app-password" });
       secondId = await insertAccount(db, userId, { address: SECOND });
-      // The report agent reads account "a1". This keeps "me" first, also when the other one fails.
+      // The report agent reads account "a1". This keeps "me" first, even when the other account fails.
       await db
         .update(mailAccounts)
         .set({ lastSyncedAt: new Date("2026-12-01T00:00:00Z") })

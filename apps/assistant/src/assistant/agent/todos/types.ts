@@ -37,7 +37,7 @@ export interface RejectedTodo {
 }
 
 export interface NewTodo {
-  /** Made up front, so that the report can name the to-do before it is stored. */
+  /** Generated before the to-do is stored, so that the report can name it. */
   id: string;
   title: string;
   detail: string | null;

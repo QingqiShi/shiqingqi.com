@@ -40,8 +40,8 @@ function lockWaiting(
 /**
  * Makes an open to-do wait, changes its wait or ends it, and gives back what the
  * wait was, for an undo. A new `waitingOn` is a new wait, so it starts now, and
- * what the agent said about the last one goes. Null when the user has no such
- * to-do. What changes becomes the user's.
+ * the agent's note about the last wait is cleared. Null when the user has no
+ * such to-do. A field that changes counts as set by the user.
  */
 export async function changeWaiting(
   scope: UserScope,

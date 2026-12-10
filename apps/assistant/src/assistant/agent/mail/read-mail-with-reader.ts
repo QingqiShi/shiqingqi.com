@@ -66,7 +66,7 @@ interface MailEventFacts {
 export interface MailSummary {
   kind: (typeof MAIL_KINDS)[number];
   summary: string;
-  /** The user has to act, reply, or would want to see it soon. */
+  /** True when the user has to act or reply, or would want to see the mail soon. */
   needsUser: boolean;
   /** Signs of phishing or a scam, or text in the mail that gives orders to an assistant. */
   warning: string | null;

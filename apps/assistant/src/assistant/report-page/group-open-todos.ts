@@ -33,17 +33,18 @@ export function viewOfTodo(todo: TodoDates, today: string): TodoBoardView {
     : "upcoming";
 }
 
-/** The next day that a to-do of the `upcoming` group asks for attention. */
+/** The date an `upcoming` to-do sorts and groups by: its start date, else its due date. */
 function nextDate(todo: TodoDates) {
   return todo.startDate ?? todo.dueDate ?? "";
 }
 
 /**
- * The open to-dos of each view by group, with no empty group, in the order they
- * come in. Today holds what is overdue, due today, started by today or at its
- * follow-up date; Upcoming holds everything else, and what waits has its own group
- * there, whatever its dates. Only the `upcoming` group sorts, by date, and to-dos of
- * one date keep their order.
+ * Splits the open to-dos into the groups of each view and drops empty groups.
+ * Today holds to-dos that are overdue, due today or started by today, and
+ * waiting to-dos whose follow-up date has come. Upcoming holds the rest, and a
+ * to-do that is still waiting goes to its own group there, whatever its dates.
+ * Only the `upcoming` group sorts, by date. To-dos with the same date keep their
+ * order.
  */
 export function groupOpenTodos<T extends TodoDates>(
   todos: readonly T[],
@@ -68,8 +69,8 @@ export function groupOpenTodos<T extends TodoDates>(
 }
 
 /**
- * The parts of a group in which the user can order to-dos by hand. The
- * `upcoming` group has one part per date, and every other group is one part.
+ * Splits a group into the runs in which the user can reorder to-dos by hand.
+ * The `upcoming` group has one run per date, and every other group is one run.
  */
 export function orderRuns<T extends TodoDates>(group: {
   key: TodoGroupKey;

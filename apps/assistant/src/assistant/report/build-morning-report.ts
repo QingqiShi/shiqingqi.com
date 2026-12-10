@@ -75,7 +75,7 @@ export interface RecentReport {
   content: MorningReportContent;
 }
 
-/** The accounts a report should read. */
+/** The mail accounts a report should read. */
 export function readReportAccounts({ db, userId }: UserScope) {
   return db
     .select({ id: mailAccounts.id, address: mailAccounts.address })
@@ -146,9 +146,9 @@ export function reportMailStart({
 }) {
   return (accountId: string) => {
     const missedDay = firstMailDay(accountId, recentReports);
-    // An old report covers all of its local day, and the stored
-    // content does not show the type of report. Thus, start at local
-    // midnight. A few hours of mail can show again, but no mail is lost.
+    // An older report covers its whole local day, and its stored content
+    // does not say whether it does. So start at local midnight: a few hours
+    // of mail can show again, but no mail is lost.
     return missedDay
       ? localDayBounds(missedDay, timeZone).start
       : mailWindow.start;
@@ -265,15 +265,17 @@ export function reportContent({
 /**
  * Builds the user's morning report when one is due (see `dueReportDate`).
  * The report agent reads the mail of the report's window and submits the
- * report, and code reads the day's calendar. The report and the agent's
- * to-do changes are stored in one transaction. Only then is the mail of that
- * window marked read. The agent's calendar changes happen during its run and
- * stay, whatever the run stores. A mail account that cannot be read does not delay
- * the report: the report says so, and the next report that can read the
- * mail account also covers the mail it missed. Returns null when none is due, the
- * user has no mail account, or another run stored the day first. Returns "retry"
+ * report. Code reads the day's calendar. The report and the agent's to-do
+ * changes are stored in one transaction, and only after that is the mail of
+ * the window marked read. The agent's calendar changes happen during its run
+ * and stay, whatever the run stores. A mail account that cannot be read does
+ * not delay the report: the report says so, and the next report that can read
+ * the account also covers the mail it missed. The mail itself is never stored.
+ *
+ * Returns null when no report is due, the user has no mail account, or another
+ * run stored the day first. Until the last try of the day, it returns "retry"
  * and stores nothing when no mail account can be read or the agent submits no
- * report, until the last try of the day. The mail is never stored.
+ * report.
  */
 export async function buildMorningReport(
   scope: UserScope & {

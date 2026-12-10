@@ -1,6 +1,6 @@
 import { useRef, type CompositionEvent, type KeyboardEvent } from "react";
 
-/** The text of a field that takes one line, where a pasted line break is a space. */
+/** The text for a field that takes one line: each line break, with the spaces around it, becomes one space. */
 export function oneLine(text: string) {
   return text.replaceAll(/\s*\n\s*/g, " ").trim();
 }
@@ -8,9 +8,10 @@ export function oneLine(text: string) {
 const IME_ENTER_MS = 50;
 
 /**
- * Reads the Enter key in a field where the user can type Chinese. Safari ends a
- * composition before the keydown of the Enter that confirms it, so `isComposing`
- * is false. Thus an Enter directly after the end of a composition does not count.
+ * Calls `onEnter` when the user presses Enter in a field where they can type
+ * Chinese, except when that Enter confirms a composition. Safari ends the
+ * composition before the keydown of the confirming Enter, so `isComposing` is
+ * false then. An Enter right after a composition ends is therefore ignored.
  */
 export function useEnterOutsideIme(onEnter: () => void) {
   const compositionEndRef = useRef(Number.NEGATIVE_INFINITY);

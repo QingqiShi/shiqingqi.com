@@ -3,9 +3,10 @@ function localAssistantDatabaseUrl(port: number): string {
 }
 
 /**
- * The settings that local development adds to `env`, without the ones that
- * the developer set. Null when the developer set `ASSISTANT_DATABASE_URL`,
- * also to an empty value. None of the secrets is a real secret.
+ * Returns the settings that local development adds to `env`, leaving out the
+ * ones that the developer set. Returns null when the developer set
+ * `ASSISTANT_DATABASE_URL`, even to an empty value. The secrets are
+ * placeholders, not real secrets.
  */
 export function getLocalAssistantDefaults(
   env: Partial<Record<string, string>>,

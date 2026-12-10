@@ -22,7 +22,7 @@ import { nextWeekStart } from "./parse-todo-date.ts";
 import type { TodoItemData } from "./to-todo-item-data.ts";
 import { useTodoStore } from "./todo-store-provider.tsx";
 
-/** The dates that a selection can move to. The popover mounts it when it opens. */
+/** The dates that the selected to-dos can move to. The popover mounts it when it opens. */
 function BulkDateActions({
   onPick,
 }: {
@@ -82,9 +82,9 @@ function BulkDateActions({
 }
 
 /**
- * What a selection can do. It parks above the tab bar and never reaches the
- * edge of the screen, so that iOS Safari does not take its colour for the
- * toolbar.
+ * The actions for the selected to-dos. The bar sits above the tab bar and never
+ * reaches the edge of the screen, so that iOS Safari does not take its colour
+ * for the toolbar.
  */
 export function TodoBulkBar({
   chosen,

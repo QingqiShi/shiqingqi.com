@@ -38,7 +38,7 @@ function readJson(text: string): unknown {
 
 export function makeCaptureHandlers(
   deps: RequestGuardDependencies & {
-    /** The owner of the tables. A token finds its user through it, and then runs as that user. */
+    /** The database as the owner of the tables. A token finds its user through it, and the capture then runs as that user. */
     getDb: () => AssistantDb;
     /** The scope of the user of the session. */
     userScope: (session: AssistantSession) => UserScope;
@@ -47,9 +47,9 @@ export function makeCaptureHandlers(
 ) {
   return {
     /**
-     * Adds a to-do for the user of the bearer token. The token is the only
-     * way in here and it can do nothing else: no session, and the answer holds
-     * only the new to-do. It must never reach a log.
+     * Adds a to-do for the user of the bearer token. The token is the only way
+     * in and it can do nothing else: there is no session, and the answer holds
+     * only the new to-do. The token must never reach a log.
      */
     capture: async (request: Request): Promise<Response> => {
       if (!deps.isConfigured()) {

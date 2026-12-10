@@ -89,9 +89,9 @@ function StatusBadge({ run }: { run: ActivityRun }) {
 type Reconnect = MailAccountHealth["reconnect"];
 
 /**
- * Why a run failed and what happens next, per task. A mail account that refused
- * its login before the run ended comes first, because only the user can
- * fix it.
+ * Says what happens after a run failed, for each task. A mail account that
+ * refused its login before the run ended comes first, because only the user
+ * can fix it.
  */
 function FailedRunNote({
   run,
@@ -321,8 +321,8 @@ function DayName({
 }
 
 /**
- * What the agents did, newest first, by day: each run with its note and its
- * changes in words, each with the agent's reason and an undo.
+ * What the agents did, grouped by day, newest first. Each run shows its note
+ * and its changes in words. Each change shows the agent's reason and an undo.
  */
 export function ActivityView({
   entries,

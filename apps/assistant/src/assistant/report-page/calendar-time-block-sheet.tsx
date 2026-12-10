@@ -26,7 +26,7 @@ const DEFAULT_DURATION = 60;
 const TIME_BLOCK_GRID_MINUTES = 30;
 const LATER_START_HOUR = "09:00";
 
-/** The next half hour, or the morning of the day that the to-do starts when that comes later. */
+/** The next half hour, or 09:00 on the start date when the to-do starts on a later day. */
 function firstOfferedStart(
   startDate: string | null,
   today: string,
@@ -152,7 +152,7 @@ function TimeBlockForm({
   );
 }
 
-/** Asks when a to-do takes place on the calendar, and for how long. */
+/** Asks when the to-do's event starts on the calendar and how long it lasts. */
 export function CalendarTimeBlockSheet({
   todo,
   isOpen,

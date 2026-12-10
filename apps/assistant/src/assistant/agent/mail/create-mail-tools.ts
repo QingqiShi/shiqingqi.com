@@ -22,9 +22,9 @@ import type { RunMailAccounts } from "./run-mail-accounts.ts";
 import type { MailToolStats } from "./types.ts";
 
 /**
- * The limits of one run, against a runaway run or a mail that talks the
- * agent into mass changes; a normal clean-up, such as merging a few
- * folders, fits. A call over a limit is denied as a whole.
+ * Limits for one run. They stop a runaway run, or a mail that talks the
+ * agent into mass changes. A normal clean-up, such as merging a few
+ * folders, stays within them. A call over a limit is denied as a whole.
  */
 export const MAIL_TOOL_LIMITS = {
   /** Folders made, renamed or deleted. */
@@ -62,13 +62,14 @@ function folderSummary(folder: MailFolder) {
 }
 
 /**
- * The mail account tools of an agent run. Every guardrail lives in these tools,
- * not in a prompt: the tools only move mail and change its read and flagged state,
- * never into Trash, Sent, Drafts or a virtual folder; nothing can delete
- * mail or send. A folder is deleted only when it is empty, and
- * INBOX and the special-use folders are never renamed or deleted. The tools
- * act only on ids this run listed, within the run's limits, and every change
- * needs a reason and goes to the action log.
+ * The mail tools of an agent run. Every guardrail is in the tools, not in a
+ * prompt. The tools can move mail, change its read and flagged state, and
+ * make, rename and delete folders. They never move mail into Trash, Sent,
+ * Drafts or a virtual folder, and they cannot delete or send mail. A folder
+ * is deleted only when it is empty, and INBOX and the special-use folders
+ * are never renamed or deleted. The tools act only on ids this run listed,
+ * within the run's limits, and every change needs a reason and goes to the
+ * action log.
  */
 export function createMailTools({
   limits = MAIL_TOOL_LIMITS,

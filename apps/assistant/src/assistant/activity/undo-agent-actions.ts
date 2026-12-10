@@ -69,7 +69,7 @@ export type UndoOutcome =
       denial: UndoDenied;
       folder?: string;
       address?: string;
-      /** For `login-refused`: why only a new connect can fix the login. */
+      /** For `login-refused`: why the login can be fixed only by connecting the account again. */
       code?: SyncErrorCode;
     };
 
@@ -127,7 +127,7 @@ const eventDetail = z.object({
   undo: z.object({ etag: z.string().nullable() }).optional(),
 });
 
-/** One logged-in mail account for the undo, with the folder it has open. */
+/** One logged-in mail account for the undo, with the folder that it has open. */
 class UndoMailAccount {
   readonly session: ImapSession;
   #folders: MailFolder[] | null = null;
@@ -171,9 +171,10 @@ class UndoMailAccount {
   }
 
   /**
-   * The UID of the mail in `path`: first at the UID the action noted, then
-   * by its Message-ID. Each candidate is read, so that only the same mail
-   * counts. Null when the folder does not hold it.
+   * Returns the UID of the mail in `path`, or null when the folder does not
+   * hold it. It tries the UID that the action noted first, then looks the
+   * mail up by its Message-ID. It reads each candidate, so that only the same
+   * mail matches.
    */
   async find(
     path: string,
@@ -191,13 +192,14 @@ class UndoMailAccount {
 }
 
 /**
- * Takes back changes that agents made, newest first, for one user: mail
- * moves back, read and flagged state flips back, folders come back or go
- * when they are empty, and calendar events go back to the ICS kept before
- * the change, and to-dos return to what they were (`undoTodoAction`). Each
- * undone action gets `undone_at`. An action that cannot be undone, because its
- * mail, event or to-do is gone or changed, is left as it is and the others go
- * on. It never deletes mail.
+ * Undoes changes that agents made for one user, newest first. A moved mail
+ * goes back to its folder, and read and flag changes flip back. A created
+ * folder is deleted when it is empty, a deleted folder is created again, and
+ * a rename is reversed. A created event is deleted, and an updated or deleted
+ * event goes back to the ICS kept before the change. A to-do returns to what
+ * it was (`undoTodoAction`). Each undone action gets `undone_at`. When an
+ * action cannot be undone because its mail, event or to-do is gone or
+ * changed, it stays as it is and the others go on. It never deletes mail.
  *
  * Returns null when no action of the target belongs to the user.
  */
@@ -241,9 +243,10 @@ export async function undoAgentActions(
   }
 
   /**
-   * Refuses after a failed login: try later, or connect again. A refused
-   * login goes on the account, as a run puts it, and asks for a new connect
-   * when the account then waits for one, so that Mail accounts offers it.
+   * Throws a denial after a failed login. When the server refused the login,
+   * it records the error on the account, as a run does. The denial is
+   * `login-refused` when the account then needs to be connected again, so that
+   * Mail accounts offers that, and `login-failed` otherwise.
    */
   async function refuseLogin(
     error: unknown,
@@ -307,11 +310,11 @@ export async function undoAgentActions(
   }
 
   /**
-   * The etag the event has when nobody but the agents changed it since:
-   * that of the last write or undo of any action on it. Denies while a
-   * later action on the event is in place, or when somebody changed the
-   * event between this action and the next, because the undo would then
-   * overwrite that change.
+   * Returns the etag that the event has when only agents changed it since:
+   * the etag from the last write or undo of any action on the event. Throws
+   * `event-changed` while a later action on the event is not undone, or when
+   * somebody else changed the event between this action and the next, because
+   * the undo would overwrite that change.
    */
   async function knownEtag(row: ActionRow, own: z.infer<typeof eventDetail>) {
     const writes = (
@@ -339,8 +342,8 @@ export async function undoAgentActions(
       .filter(
         (write) =>
           write.id !== row.id &&
-          // The order of two writes at the same time is not known. Keep the
-          // write as later, so that the undo denies and removes no change.
+          // Two writes at the same time have no known order. Count the other
+          // write as later, so that the undo is denied and removes no change.
           write.createdAt.getTime() >= row.createdAt.getTime(),
       )
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
@@ -431,7 +434,7 @@ export async function undoAgentActions(
     mailAccount.folderChanged();
   }
 
-  /** Returns the etag the event has after the undo, when it still exists. */
+  /** Returns the etag that the event has after the undo, when it still exists. */
   async function undoEvent(row: ActionRow): Promise<string | null> {
     const detail = eventDetail.safeParse(row.detail).data;
     if (!detail) throw new Denied("failed");

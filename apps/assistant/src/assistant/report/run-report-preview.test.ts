@@ -318,7 +318,7 @@ describe("a preview of the next morning report", () => {
     expect((await previewRow()).startedAt).toEqual(clock);
   });
 
-  it("ends in a failed row when there is no model, no mail set-up or no submitted report", async () => {
+  it("ends in a failed row when there is no model, no mail account or no submitted report", async () => {
     const outcomes = [
       { deps: buildDeps(null), error: "no-model" },
       { deps: null, error: "no-mail-account" },

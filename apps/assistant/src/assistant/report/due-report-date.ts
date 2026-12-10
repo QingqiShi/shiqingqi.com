@@ -60,9 +60,9 @@ export function localClock(now: Date, timeZone: string): LocalClock {
 
 /**
  * The local date of the report to build now, or null when none is due. A
- * report is due from the report hour on, until there is one for the day: so
- * a cron run that fails or a skipped hour on a daylight saving day only
- * makes the report later, never skips it.
+ * report is due from the report hour on, until one exists for the day. So a
+ * failed cron run, or an hour that daylight saving time skips, only makes the
+ * report later and never skips it.
  */
 export function dueReportDate({
   now,

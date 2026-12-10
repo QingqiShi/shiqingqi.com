@@ -18,7 +18,7 @@ export function eventKey(ref: Pick<EventRef, "url" | "occurrence">) {
     : `${ref.url}#${String(ref.occurrence)}`;
 }
 
-/** The `occurrence` of an event of an object: its start for a repeating object, else none. */
+/** The `occurrence` of an event in a calendar object: the event's start when the object repeats, otherwise undefined. */
 export function occurrenceOf(objectRepeats: boolean, event: { start: number }) {
   return objectRepeats ? event.start : undefined;
 }
@@ -38,7 +38,7 @@ export class EventHandles {
   readonly #gone = new Map<string, string>();
   #next = 1;
 
-  /** The id of the event at this URL, or of one occurrence of it; the same event listed twice keeps its id and gets the newer version. */
+  /** The id of the event at this URL, or of one occurrence of it. An event that is listed again keeps its id, and its ref is replaced by the newer one. */
   register(ref: EventRef): string {
     const key = eventKey(ref);
     const known = this.#idOfKey.get(key);
@@ -78,7 +78,7 @@ export class EventHandles {
     this.#refs.set(id, { ...this.get(id), ...change });
   }
 
-  /** Its id stops working, and says why, until a list finds the event again. */
+  /** Makes the id fail with `why` as the reason, until a list finds the event again. */
   forget(id: string, why: string) {
     this.#refs.delete(id);
     this.#gone.set(id, why);

@@ -33,7 +33,7 @@ export function readOpenTodos(scope: UserScope): Promise<StoredTodo[]> {
     .orderBy(asc(todos.createdAt), asc(todos.title));
 }
 
-/** The to-dos the user deleted in the last days and did not reject, newest first. An undone add is not one of them. */
+/** The to-dos the user deleted in the last 30 days and did not reject, newest first. An undone add is not one of them. */
 export async function readDeletedTodos(
   { db, userId }: UserScope,
   now: Date,
@@ -66,7 +66,7 @@ export async function readDeletedTodos(
   );
 }
 
-/** The to-dos the user said should not have been added, in the last days, newest first. */
+/** The to-dos the user said should not have been added in the last 90 days, newest first. */
 export async function readRejectedTodos(
   { db, userId }: UserScope,
   now: Date,

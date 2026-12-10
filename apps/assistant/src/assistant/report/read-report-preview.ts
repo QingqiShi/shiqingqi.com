@@ -12,7 +12,7 @@ import {
   type TodoRow,
 } from "./read-report.ts";
 
-/** The most a function may run: a `running` row this old has no function left to end it. */
+/** The longest that a function may run. A `running` row older than this has no function left to end it. */
 export const REPORT_PREVIEW_STALE_MS = 800_000;
 
 interface BuiltPreview {

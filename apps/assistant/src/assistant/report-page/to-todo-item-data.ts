@@ -2,13 +2,13 @@ import type { TodoCreator } from "#src/assistant/db/schema.ts";
 import type { ChecklistItem } from "../report/own-todo.ts";
 import type { TodoView } from "../report/read-report.ts";
 
-/** The ISO times that a to-do holds on the calendar. */
+/** The ISO start and end times of the event that a to-do holds on the calendar. */
 export interface CalendarTimeBlock {
   start: string;
   end: string;
 }
 
-/** What the page knows of a to-do. It changes on the page at once, before the server says yes. */
+/** What the page knows of a to-do. A change shows here at once, before the server confirms it. */
 export interface TodoItemData {
   id: string;
   title: string;
@@ -34,7 +34,7 @@ export function isOpen(row: TodoItemData) {
   return row.doneAt === null;
 }
 
-/** True for a time block that begins after this time, in milliseconds. */
+/** Whether the time block starts after `after`, a time in milliseconds. */
 export function timeBlockIsAhead(
   timeBlock: CalendarTimeBlock | null,
   after: number,
@@ -42,7 +42,7 @@ export function timeBlockIsAhead(
   return timeBlock !== null && Date.parse(timeBlock.start) > after;
 }
 
-/** What a row shows of a to-do; `openHref` stands in when the to-do names no mail. */
+/** What a row shows of a to-do. `openHref` is used when the to-do has none of its own. */
 export function toTodoItemData(
   todo: TodoView,
   openHref: string | null = null,

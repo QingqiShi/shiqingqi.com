@@ -10,14 +10,14 @@ import {
 
 const HEADER_BYTES = 16 * 1024;
 
-/** Folders that show mail of other folders again: a mail found there is in a better folder too. */
+/** Folders that list mail that is also in other folders. A mail found there is in a better folder too, so they rank last. */
 const VIRTUAL = new Set(["\\All", "\\Flagged", "\\Important"]);
 
 /**
- * The UID of the mail with `messageId` in the open folder: first at
- * `hintUids`, then by a search of the Message-ID header. A header search
- * matches part of the header too, so each candidate is read, and only the
- * same Message-ID counts. Null when the folder does not hold it.
+ * The UID of the mail with `messageId` in the open folder. It looks at
+ * `hintUids` first, then searches the Message-ID header. A header search also
+ * matches part of a header, so it reads each candidate and counts only the
+ * same Message-ID. Null when the folder does not hold the mail.
  */
 export async function uidWithMessageId(
   session: ImapSession,
@@ -45,8 +45,10 @@ function searchRank(folder: MailFolder, likely: string | null) {
 }
 
 /**
- * Each folder opens read-only and the fetch uses BODY.PEEK, so the mail stays
- * unread. Null when no folder holds it.
+ * Finds the mail with `messageId` in any selectable folder, starting with
+ * `likely`, then INBOX, and trying the `VIRTUAL` folders last. It opens each
+ * folder read-only and fetches with BODY.PEEK, so the mail stays unread. Null
+ * when no folder holds the mail.
  */
 export async function findMailAnywhere(
   session: ImapSession,

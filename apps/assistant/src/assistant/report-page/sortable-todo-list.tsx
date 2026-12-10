@@ -28,7 +28,7 @@ function SortableRow({ id, title }: { id: string; title: string }) {
   );
 }
 
-/** To-dos that can change places among themselves. */
+/** To-dos that the user can reorder among themselves. */
 function SortableRun({ todos }: { todos: readonly TodoItemData[] }) {
   const { reorder } = useTodoStore();
   const labels = useMoveLabels();
@@ -52,8 +52,9 @@ function SortableRun({ todos }: { todos: readonly TodoItemData[] }) {
 }
 
 /**
- * One card of to-dos that the user can put in order, each run on its own: drag
- * a row by its handle, or use Move up and Move down in its menu.
+ * One card of to-dos that the user can reorder. Each run is reordered on its
+ * own: the user drags a row by its handle, or uses Move up and Move down in its
+ * menu.
  */
 export function SortableTodoList({
   runs,

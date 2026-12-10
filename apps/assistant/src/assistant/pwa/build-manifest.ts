@@ -28,7 +28,7 @@ export function buildManifest(locale: SupportedLocale): MetadataRoute.Manifest {
     lang: locale,
     start_url: getLocalePath("/", locale),
     // The Language preference moves between `/` and `/zh`.
-    // A narrower scope opens the other language outside the app.
+    // With a narrower scope, the other language would open outside the app.
     scope: "/",
     display: "standalone",
     share_target: {

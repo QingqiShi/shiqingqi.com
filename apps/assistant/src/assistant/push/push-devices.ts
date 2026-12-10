@@ -9,9 +9,9 @@ export interface DevicePushSubscription {
 }
 
 /**
- * Saves a device. Subscribing a device again replaces its keys. The device
- * leaves any other user who subscribed it before, because one browser gets
- * the headlines of the person who uses it now.
+ * Saves a device. Saving a device again replaces its keys. It also removes
+ * the device from every other user who saved it before, so that a browser
+ * gets the headlines of whoever uses it now.
  */
 async function save(
   { db, userId }: UserScope,

@@ -1,8 +1,8 @@
 import { Fragment } from "react";
 
 /**
- * A mail address that a narrow line breaks after an "@" or a ".", so that a
- * long one keeps whole words, not a word cut at the edge.
+ * A mail address that breaks after an "@" or a "." when the line is narrow, so
+ * that a long address wraps between words and no word is cut at the edge.
  */
 export function AddressText({ address }: { address: string }) {
   return address.split(/(?<=[@.])/).map((part, index) => (

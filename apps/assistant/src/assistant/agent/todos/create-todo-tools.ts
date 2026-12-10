@@ -19,7 +19,7 @@ import type {
   TodoEdit,
 } from "./types.ts";
 
-/** The limits of one run, against a run that a mail talks into mass changes. */
+/** Limits for one run. They stop a mail from talking the run into mass changes. */
 const TODO_TOOL_LIMITS = { adds: 20, changes: 30 };
 
 const MAX_TITLE_CHARS = 120;
@@ -34,7 +34,7 @@ const dueDate = z.iso.date().describe("YYYY-MM-DD.");
 const startDate = z.iso
   .date()
   .describe(
-    "YYYY-MM-DD, not after dueDate. The day the to-do joins the user's list for today, for when a mail says when to act.",
+    "YYYY-MM-DD, not after dueDate. The day the to-do joins the user's Today list. Use it when a mail says when to act.",
   );
 const reason = z.string().trim().min(1).max(MAX_TEXT_CHARS);
 const mailId = z.string().describe('The id of the mail, such as "m12".');
@@ -44,9 +44,9 @@ const changeReason = reason.describe(
 
 /**
  * The to-do tools of a run. They know only the open to-dos the run was
- * given, by short ids such as `t2`, and the to-dos the user deleted, by ids
- * such as `d2`, and keep each change in memory; `applyTodoChanges` writes
- * them with the report.
+ * given (short ids such as `t2`) and the to-dos the user deleted (ids such
+ * as `d2`). They keep each change in memory, and `applyTodoChanges` writes
+ * the changes with the report.
  */
 export function createTodoTools({
   openTodos,
@@ -290,7 +290,7 @@ export function createTodoTools({
 
     mark_waiting: agentTool({
       description:
-        "Marks an open to-do as waiting, when a mail shows that the user waits for someone's reply. It leaves the user's list for today until followUpDate. The report shows the user the to-do with the reason, so it needs no other line on it. The user's choice stands: you cannot change a wait that the user set or ended.",
+        "Marks an open to-do as waiting, when a mail shows that the user waits for someone's reply. It leaves the user's Today list until followUpDate. The report shows the user the to-do with the reason, so it needs no other line on it. The user's choice stands: you cannot change a wait that the user set or ended.",
       inputSchema: z.object({
         todo: todoKey,
         waitingOn: z
@@ -303,7 +303,7 @@ export function createTodoTools({
           .date()
           .optional()
           .describe(
-            "YYYY-MM-DD. The day it comes back to the user's list for today, if no reply came.",
+            "YYYY-MM-DD. The day it comes back to the user's Today list, if no reply came.",
           ),
         mail: mailId.describe('The mail that shows it, such as "m12".'),
         reason: reason.describe("What in the mail shows it, in one line."),
@@ -353,7 +353,7 @@ export function createTodoTools({
 
     reply_came: agentTool({
       description:
-        "Moves a to-do that waits back to open, when a mail shows that the reply came and the user has something to do. It may be a wait that the user set. If the reply settles the matter, use complete_todo instead. When it needs the user today, also give it a start date with update_todo. The report shows the user the to-do with the reason, so it needs no other line on it.",
+        "Moves a to-do that waits back to open, when a mail shows that the reply came and the user has something to do. It may be a wait that the user set. If the reply settles the matter, use complete_todo instead. When the user must act on it today, also give it a start date with update_todo. The report shows the user the to-do with the reason, so it needs no other line on it.",
       inputSchema: z.object({
         todo: todoKey,
         mail: mailId.describe('The mail with the reply, such as "m12".'),

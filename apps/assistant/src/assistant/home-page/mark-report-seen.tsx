@@ -14,11 +14,11 @@ export function MarkReportSeen({ reportId }: { reportId: string }) {
   const router = useRouter();
   const saveRef = useRef<Promise<unknown> | null>(null);
 
-  // The router keeps this page, which shows the report, and `/` must show today
-  // after the user goes away. A refresh here would replace the report that the
-  // user reads, so it waits until the user goes to a different page. On the
-  // same path, only a refresh removes this component, so no second one is
-  // necessary.
+  // The router caches this page with the report in it, but `/` must show today
+  // once the user leaves. Refreshing while the user reads would replace the
+  // report, so the cleanup refreshes only when the path has changed. On the
+  // same path, only a refresh unmounts this component, so it needs no second
+  // refresh.
   useEffect(() => {
     const path = window.location.pathname;
     return () => {

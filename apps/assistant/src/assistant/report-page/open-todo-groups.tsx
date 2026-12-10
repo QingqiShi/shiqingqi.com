@@ -29,7 +29,7 @@ function rowOf(id: string) {
   return document.querySelector<HTMLElement>(`[data-todo-row="${id}"]`);
 }
 
-/** Whether the middle of the row shows, not under a bar, a toast or the edge of the screen. */
+/** Whether the middle of the row is visible, and not covered by a bar or a toast or off the edge of the screen. */
 function inSight(row: HTMLElement | null) {
   if (!row) return false;
   const box = row.getBoundingClientRect();
@@ -41,9 +41,9 @@ function inSight(row: HTMLElement | null) {
 }
 
 /**
- * The input and the open to-dos of the store: a view of them, by when they
- * matter. A new to-do that lands out of sight, in the other view or below the
- * screen, says where it went, with a way to show it.
+ * The quick-add input and the open to-dos of the store, in the Today and
+ * Upcoming views. When a new to-do lands out of sight, in the other view or
+ * below the screen, a toast says where it went and offers Show.
  */
 export function OpenTodoGroups({
   headingLevel,

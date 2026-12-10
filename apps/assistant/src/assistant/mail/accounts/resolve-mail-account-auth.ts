@@ -40,10 +40,10 @@ export class OAuthNotConfiguredError extends Error {
 }
 
 /**
- * The IMAP login of an account. An OAuth access token near its expiry, or
- * any OAuth access token with `forceRefresh`, is refreshed, and the new
- * tokens are stored before they are used: Microsoft makes the old refresh
- * token stop working.
+ * The IMAP login of an account. It refreshes an OAuth access token that is
+ * near its expiry, or any OAuth access token when `forceRefresh` is set. It
+ * stores the new tokens before using them, because Microsoft makes the old
+ * refresh token stop working.
  */
 export async function resolveMailAccountAuth(
   db: AssistantDb,

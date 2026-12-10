@@ -13,7 +13,7 @@ import { Anchor } from "#src/links/anchor.tsx";
 import { formatWeekday } from "./format-day.ts";
 import { useTodoStore } from "./todo-store-provider.tsx";
 
-/** The counts of a report, each above zero: a large figure, then its muted label. */
+/** The counts of a report that are above zero. Each is a large figure followed by a muted label. */
 export function ReportFigures({
   needsYou,
   agendaCount,

@@ -28,10 +28,10 @@ export function denyRejected(
 }
 
 /**
- * Denies a to-do that the user deleted, and gives the id of the deleted
- * to-do that this one brings back. A new mail may bring one back, but only when
- * the agent says that it does: the mail must not be one that the user already
- * saw when they deleted it.
+ * Denies a new to-do that the user deleted before, unless it brings the
+ * deleted to-do back, and returns that to-do's id (null when it brings back
+ * none). A deleted to-do comes back only when the agent names it and gives a
+ * new mail: one that arrived after the user deleted the to-do.
  */
 export function deletedTodoToBringBack(
   deleted: ReadonlyMap<string, DeletedTodo>,

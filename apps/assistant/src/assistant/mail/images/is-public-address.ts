@@ -57,9 +57,9 @@ function mappedV4(address: string) {
  * True for an address on the public internet. Loopback, private, link-local
  * (also the cloud metadata address 169.254.169.254), shared (CGNAT),
  * unique-local, multicast, documentation and reserved addresses are not, and
- * an IPv4-mapped IPv6 address counts as its IPv4 address. Of IPv6, only
- * global unicast (2000::/3) can pass, so that NAT64 and other ranges that
- * hold an IPv4 address do not.
+ * an IPv4-mapped IPv6 address counts as its IPv4 address. Of IPv6
+ * addresses, only global unicast (2000::/3) can pass, which keeps out NAT64
+ * and other ranges that embed an IPv4 address.
  */
 export function isPublicAddress(address: string): boolean {
   if (address.includes("%")) return false;

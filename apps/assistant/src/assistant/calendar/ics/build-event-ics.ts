@@ -15,7 +15,7 @@ const HOURS_14 = 14 * 60 * 60 * 1000;
 
 const ICS_PRODUCT_ID = "-//qingqi.dev//Mail Assistant//EN";
 
-/** The UIDs of the events that the assistant makes end in this. */
+/** The UID of every event that the assistant makes ends in this. */
 export const ASSISTANT_UID_DOMAIN = "@assistant.qingqi.dev";
 
 /** The property that holds the Message-ID of the mail an event came from. */

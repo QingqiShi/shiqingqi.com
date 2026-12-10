@@ -96,7 +96,7 @@ function TokenRow({
   const locale = useDateLocale();
   const [confirming, setConfirming] = useState(false);
   const place = { today, locale, timeZone };
-  const created = t({ en: "Made {time}", zh: "创建于 {time}" });
+  const created = t({ en: "Created {time}", zh: "创建于 {time}" });
   const used = t({ en: "Last used {time}", zh: "最后使用于 {time}" });
   const notUsed = t({ en: "Not used yet", zh: "还没有使用" });
   const revokeLabel = confirming
@@ -153,7 +153,7 @@ function CaptureContent({
 
   const copy = {
     makeFailed: t({
-      en: "The token was not made. Try again.",
+      en: "The token could not be created. Try again.",
       zh: "没有创建令牌，请重试。",
     }),
     revokeFailed: t({
@@ -208,7 +208,7 @@ function CaptureContent({
       level={2}
       title={t({ en: "Add from your phone", zh: "从手机添加" })}
       description={t({
-        en: "Add a to-do while you are away from this page. A date in your words, such as “by Friday”, becomes its due date.",
+        en: "Add a to-do without opening this page. A date in the text, such as “by Friday”, becomes its due date.",
         zh: "不打开这个页面也能添加待办。文字里的日期（比如“周五前”）会成为截止日期。",
       })}
     >
@@ -248,7 +248,7 @@ function CaptureContent({
           level={3}
           title={t({ en: "iPhone and iPad", zh: "iPhone 和 iPad" })}
           description={t({
-            en: "iOS does not let a web app take shares, so a Shortcut adds the to-do. You can run it with Siri. A token lets the Shortcut add to-dos and do nothing else.",
+            en: "iOS does not let a web app receive shares, so a Shortcut adds the to-do. You can run it with Siri. A token lets the Shortcut add to-dos and do nothing else.",
             zh: "iOS 不允许网页应用接收分享，所以用快捷指令来添加待办，也可以用 Siri 运行。令牌只能让快捷指令添加待办，不能做别的事。",
           })}
         >
@@ -299,7 +299,7 @@ function CaptureContent({
                 {shown ? (
                   <Callout
                     title={t({
-                      en: "Copy this token now. It shows only this once.",
+                      en: "Copy this token now. It is shown only once.",
                       zh: "现在就复制这个令牌，它只显示这一次。",
                     })}
                   >

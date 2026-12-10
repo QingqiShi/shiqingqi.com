@@ -31,7 +31,7 @@ describe("rewriteMailImages", () => {
     expect(longTime / shortTime).toBeLessThan(8);
   });
 
-  it("leaves the images past its limit of one mail as they are", () => {
+  it("leaves the images beyond the limit for one mail as they are", () => {
     const count = 1000;
     const result = rewriteMailImages(
       mailOfImages("https://example.com/a.png", count),

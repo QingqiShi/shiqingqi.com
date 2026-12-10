@@ -26,7 +26,7 @@ const readHealthOf = cache(async (db: AssistantDb, userId: string) => {
   };
 });
 
-/** How many mail accounts the user connected, and which must be connected again. */
+/** How many mail accounts the user has connected, and which of them need reconnecting. */
 export function readMailAccountHealth({ db, userId }: UserScope) {
   return readHealthOf(db, userId);
 }

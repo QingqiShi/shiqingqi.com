@@ -6,13 +6,14 @@ import icon192 from "./assistant-icon-192.png";
 import icon32 from "./assistant-icon-32.png";
 import { buildManifest } from "./build-manifest.ts";
 
-/** What makes a page add to the home screen as an app. iOS sends Web Push only to such an app. */
+/** What lets a user add the page to the home screen as an app. iOS sends Web Push only to such an app. */
 export function webAppMetadata(
   locale: SupportedLocale,
 ): Pick<Metadata, "manifest" | "icons" | "appleWebApp"> {
   return {
-    // A path with a dot skips the proxy. The proxy sends a path with no
-    // session to sign-in, and a browser gets a manifest without cookies.
+    // A path with a dot skips the proxy. Without it, the proxy would send the
+    // manifest request to sign-in, because a browser fetches a manifest without
+    // cookies.
     manifest: `/${locale}/manifest.webmanifest`,
     icons: {
       icon: [

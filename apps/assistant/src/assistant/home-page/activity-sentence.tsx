@@ -10,7 +10,7 @@ import { Quoted } from "../shell/quoted.tsx";
 
 const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The model writes these days, and a day it writes wrong must not stop the page. */
+/** The model writes these days. A day that it writes wrongly is shown as written and must not break the page. */
 function Day({ date }: { date: string }) {
   const locale = useDateLocale();
   return LOCAL_DATE.test(date) && !Number.isNaN(Date.parse(date))
@@ -126,8 +126,9 @@ function markFlaggedTemplate(flagged: boolean, one: boolean, ended: boolean) {
 }
 
 /**
- * One tool call of a run in words, in the present while it runs and in the
- * past when it has ended. Of a call on several mails, it names the first.
+ * Describes one tool call of a run in words: in the present tense while it
+ * runs, and in the past tense once it has ended. For a call on several mails,
+ * it names the first mail.
  */
 export function ActivitySentence({
   activity,
@@ -333,11 +334,11 @@ export function ActivitySentence({
       return fillTemplate(
         ended
           ? t({
-              en: "Moved the to-do {title} back, as the reply came",
+              en: "Moved the to-do {title} back to the list, because the reply came",
               zh: "回复已到，把待办 {title} 移回了列表",
             })
           : t({
-              en: "Moving the to-do {title} back, as the reply came",
+              en: "Moving the to-do {title} back to the list, because the reply came",
               zh: "回复已到，正在把待办 {title} 移回列表",
             }),
         { title: <Quoted text={activity.title} /> },

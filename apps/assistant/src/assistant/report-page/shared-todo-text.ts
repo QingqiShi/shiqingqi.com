@@ -8,9 +8,10 @@ function firstValue(value: QueryValue) {
 }
 
 /**
- * The text for quick add from what another app shared through the Web Share
- * Target: each part once, in one line, as long as a title can be. A long text
- * loses its end and keeps the link.
+ * Builds the quick-add text from what another app shared through the Web Share
+ * Target: title, text and link, each once, on one line and no longer than a
+ * title can be. When it is too long, the end of the text is cut and the link
+ * stays.
  */
 export function sharedTodoText(shared: {
   title: QueryValue;

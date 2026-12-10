@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { assistantFetch } from "../http/assistant-fetch.ts";
 
-/** Check now, and remove with a second press to confirm. */
+/** Buttons to check the account now and to remove it. Removing needs a second press to confirm. */
 export function AccountActions({ accountId }: { accountId: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState<"check" | "remove" | null>(null);

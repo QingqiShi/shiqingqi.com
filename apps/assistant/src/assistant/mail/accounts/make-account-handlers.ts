@@ -27,8 +27,9 @@ async function readJson(request: Request): Promise<unknown> {
 
 export function makeAccountHandlers(deps: MailHandlerDeps) {
   /**
-   * Connects a mail account with an app-specific password. The password is tried
-   * on the IMAP server first, and only a login the server accepts is stored.
+   * Connects a mail account with an app-specific password. It logs in to the
+   * IMAP server with the password first, and stores the login only when the
+   * server accepts it.
    */
   function connectWithPassword(provider: "icloud" | "gmail") {
     return async (request: Request): Promise<Response> => {
@@ -73,10 +74,10 @@ export function makeAccountHandlers(deps: MailHandlerDeps) {
 
   return {
     connectIcloud: connectWithPassword("icloud"),
-    /** Gmail without OAuth, for when Google ends the OAuth access of an unverified app. */
+    /** Gmail with an app-specific password instead of OAuth, for when Google ends OAuth access for an unverified app. */
     connectGmail: connectWithPassword("gmail"),
 
-    /** Forgets an account and its login. The mail account itself is not touched. */
+    /** Removes an account and its stored login from the app. The user's mailbox at the provider is not touched. */
     remove: async (request: Request, accountId: string): Promise<Response> => {
       const session = await guardRequest(deps, request, { write: true });
       if (session instanceof Response) return session;
@@ -93,7 +94,7 @@ export function makeAccountHandlers(deps: MailHandlerDeps) {
         : assistantJson({ error: "not-found" }, { status: 404 });
     },
 
-    /** Logs in to one account now and reads its folders, also for one that waits for a new connect. */
+    /** Logs in to one account now and reads its folders. This also works for an account in status `reconnect`. */
     checkNow: async (
       request: Request,
       accountId: string,

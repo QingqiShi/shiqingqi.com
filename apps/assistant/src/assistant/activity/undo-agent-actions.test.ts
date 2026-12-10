@@ -311,7 +311,7 @@ describe("undoing what an agent did", () => {
     expect((await actionsOf(runId))[0].undoneAt).toBeNull();
   });
 
-  it("asks to try later after a refused login, and to connect again once the mail account waits for a new connect", async () => {
+  it("denies with login-failed after a first refused login, and with login-refused once the mail account needs to be connected again", async () => {
     deliver("INBOX", "Council tax");
     const { runId, call } = await startRun();
     const ids = await idsIn(call, "INBOX");
@@ -343,7 +343,7 @@ describe("undoing what an agent did", () => {
       lastErrorCode: "password_refused",
     });
 
-    // The crons set this after two hours of denials.
+    // A cron sets this when the server has refused the password for two hours.
     await db
       .update(mailAccounts)
       .set({ status: "reconnect", lastErrorCode: "login_refused" });

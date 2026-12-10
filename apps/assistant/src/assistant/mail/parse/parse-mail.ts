@@ -32,11 +32,11 @@ export interface ParsedMail {
 }
 
 const MESSAGE_ID = /<[^<>\s]+>/g;
-/** A longer Message-ID is stored as its hash: the unique index on it holds about 2,700 bytes. */
+/** A longer Message-ID is stored as its hash, because the unique index on it takes entries of about 2,700 bytes at most. */
 const MESSAGE_ID_MAX_BYTES = 998;
 const SYNTHETIC_DOMAIN = "@no-message-id.invalid>";
 
-/** The text as Postgres stores it: `text` refuses NUL, and UTF-8 has no lone surrogates. */
+/** The text in a form that Postgres can store: `text` refuses NUL, and UTF-8 has no lone surrogates. */
 function storable(value: string): string {
   return value.replaceAll("\u0000", "").toWellFormed();
 }
@@ -45,7 +45,7 @@ function storableOrNull(value: string | null | undefined): string | null {
   return value === null || value === undefined ? null : storable(value);
 }
 
-/** An id that stands for a Message-ID the app cannot store as it is. No search on the server finds it. */
+/** A replacement id for a Message-ID that the app cannot store as it is. No search on the server finds it. */
 function hashedMessageId(messageId: string): string {
   const digest = createHash("sha256").update(messageId).digest("hex");
   return `<${digest}${SYNTHETIC_DOMAIN}`;
@@ -80,7 +80,7 @@ function syntheticMessageId(message: FetchedMessage, headerBlock: string) {
   return `<${digest.slice(0, 32)}.${String(message.size ?? 0)}${SYNTHETIC_DOMAIN}`;
 }
 
-/** True for an id the app made, for a mail without a usable Message-ID: no search on the server finds it. */
+/** True for an id that the app made, either for a mail without a usable Message-ID or for a Message-ID too long to store. No search on the server finds it. */
 export function isSyntheticMessageId(messageId: string) {
   return messageId.endsWith(SYNTHETIC_DOMAIN);
 }
@@ -92,9 +92,10 @@ function headerBlockOf(source: Uint8Array): string {
 }
 
 /**
- * Reads a fetched mail. The envelope that the server parsed wins over the
- * headers in the source, which can be cut off; the snippet comes from the
- * text part, or else the HTML part, of the first bytes of the source.
+ * Reads a fetched mail. It prefers the envelope that the server parsed over
+ * the headers in the source, because the source can be cut off. The snippet
+ * comes from the text part of the first bytes of the source, or from the HTML
+ * part when the text part is empty.
  */
 export async function parseMail(message: FetchedMessage): Promise<ParsedMail> {
   const parsed = await PostalMime.parse(message.source);
@@ -142,7 +143,7 @@ export async function parseMail(message: FetchedMessage): Promise<ParsedMail> {
   };
 }
 
-/** `parseMail`, but a source that does not parse keeps the envelope, so that it never stops a cursor. */
+/** Like `parseMail`, but when the source does not parse, it still returns the envelope fields, so a bad mail never stops a cursor. */
 export async function parseMailSafely(
   message: FetchedMessage,
 ): Promise<ParsedMail> {

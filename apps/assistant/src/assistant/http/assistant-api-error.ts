@@ -1,9 +1,9 @@
-/** An Assistant route refused the request. `code` is the server's error code, or the client's fallback code; `body` is the refusal's parsed body, if any. */
+/** An Assistant route denied the request. `code` is the server's error code, or the client's fallback code. `body` is the denial's parsed body, if any. */
 export class AssistantApiError extends Error {
   readonly code: string;
   readonly status: number;
   readonly body: unknown;
-  /** From the `Retry-After` header of a 429: how long until the limit allows a request again. */
+  /** From the `Retry-After` header of a 429: how long to wait until the limit allows a request again. */
   readonly retryAfterSeconds: number | null;
 
   constructor(
@@ -21,7 +21,7 @@ export class AssistantApiError extends Error {
   }
 }
 
-/** A failed Assistant request as a `AssistantApiError`; any other failure has the code `request_failed`. */
+/** A failed Assistant request as an `AssistantApiError`. Any other failure gets the code `request_failed`. */
 export function toAssistantApiError(error: unknown): AssistantApiError {
   return error instanceof AssistantApiError
     ? error

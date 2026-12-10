@@ -44,15 +44,16 @@ function waitOf(row: {
 }
 
 /**
- * Writes the changes of a run in the transaction that stores its report, each
- * with an `agent_actions` row that holds what it replaced. Every write names the
- * user, and a change reaches only a to-do that is still open and not deleted, so
- * one the user closed or deleted during the run stays as it is, with no row. The
- * row is read again under a lock, so a field that the user set during the run
- * stays as the user set it, and dates that no longer fit the user's stay as they
- * are. A wait that the user began during the run does not end by a mail from
- * before it. A close also frees the to-do's time block. When that fails, that one
- * to-do stays open and the rest of the changes go on; the result names it.
+ * Writes a run's changes in the transaction that stores its report. Each
+ * change gets an `agent_actions` row with what it replaced. Every write
+ * filters by the user, and a change reaches only a to-do that is still open
+ * and not deleted, so a to-do that the user closed or deleted during the run
+ * stays as it is, with no row. Each row is read again under a lock: a field
+ * that the user set during the run keeps the user's value, and dates that
+ * would be out of order are not written. A mail from before a wait began
+ * cannot end that wait, even when the user began the wait during the run.
+ * Closing a to-do also frees its time block. When that fails, the to-do
+ * stays open, the other changes go on, and `keptOpen` names it.
  */
 export async function applyTodoChanges(
   tx: AssistantDb,
@@ -308,7 +309,7 @@ export async function applyTodoChanges(
         ...action,
         runId,
         userId,
-        // An undo goes newest first, and one transaction has one clock time.
+        // An undo runs newest first, and one transaction has one clock time, so each row gets a millisecond more than the one before.
         createdAt: new Date(now.getTime() + index),
       })),
     );

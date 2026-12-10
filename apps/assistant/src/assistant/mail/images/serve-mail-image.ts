@@ -19,10 +19,10 @@ function denial(status: number) {
 }
 
 /**
- * `GET /api/mail-image`: one web image of a mail, fetched now and stored
- * nowhere. The signed link is the only check. The mail frame has an opaque
- * origin and sends no Referer, and a browser does not send it the session
- * cookie.
+ * `GET /api/mail-image`: fetches one web image of a mail now and stores it
+ * nowhere. The signed link is the only check, because the mail frame has an
+ * opaque origin and sends no Referer, and the browser does not send it the
+ * session cookie.
  */
 export async function serveMailImage(
   request: Request,

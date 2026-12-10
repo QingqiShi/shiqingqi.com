@@ -188,7 +188,7 @@ describe("readTodayAgenda", () => {
     expect(after).toEqual(before);
   });
 
-  it("is an error when an account waits for a new connect, with no login", async () => {
+  it("is an error when an account must be connected again, with no login", async () => {
     const accountId = await insertAccount(db, userId);
     await db
       .update(mailAccounts)

@@ -17,7 +17,7 @@ export function startsAfter(
   return startDate !== null && startDate > day;
 }
 
-/** Whether a to-do waits past `day`: it stays off that day's list until its follow-up date, which it may not have. */
+/** Whether a to-do waits past `day`. It stays off that day's list until its follow-up date, if it has one. */
 export function waitsAfter(
   {
     waitingOn,

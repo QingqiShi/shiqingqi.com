@@ -24,7 +24,7 @@ function openLabel() {
   return t({ en: "Search to-dos", zh: "搜索待办" });
 }
 
-/** The search button before the page shows. */
+/** The search button while the page loads. */
 export function TodoSearchBoxSkeleton() {
   return (
     <div inert css={[styles.box, styles.closed]}>
@@ -39,17 +39,17 @@ export function TodoSearchBoxSkeleton() {
 }
 
 /**
- * The search of the to-dos: a button beside the heading, which opens the
- * field. The text goes in the address, and the server gives the rows of that
- * address. It waits for a pause in the typing, and for the end of IME
- * composition, because pinyin that is not yet a word finds nothing.
+ * Searches the to-dos. A button beside the heading opens the field. The typed
+ * text goes into the address, and the server returns the rows for that address.
+ * The search waits for a pause in the typing and for an IME composition to end,
+ * because pinyin that is not yet a word finds nothing.
  */
 export function TodoSearchBox({
   query,
   found,
   hasMore,
 }: {
-  /** The text that the shown rows are for. */
+  /** The search text that the shown rows match. */
   query: string;
   found: number;
   hasMore: boolean;
@@ -78,7 +78,7 @@ export function TodoSearchBox({
     [],
   );
 
-  // A link can also change the address, such as the tab of this page.
+  // The address can also change without the field, for example through a link or a tab of this page. The field then follows it.
   if (!isPending && query !== sent) {
     setSent(query);
     setText(query);

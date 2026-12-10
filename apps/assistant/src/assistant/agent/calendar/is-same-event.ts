@@ -70,9 +70,10 @@ function occasionOfEvent(event: IcsEvent): Occasion {
 }
 
 /**
- * Timed events that overlap, all-day events that share a day, or a timed
- * event on the day of a one-day event, such as a deadline. A stay of some
- * days and a flight on its first day are not at the same time.
+ * True for timed events that overlap, all-day events that share a day, and
+ * a timed event on the day of a one-day event, such as a deadline. A stay
+ * of several days and a flight on its first day do not count as the same
+ * time.
  */
 function atSameTime(a: Occasion, b: Occasion): boolean {
   if (a.allDay && b.allDay) {
@@ -90,9 +91,9 @@ function atSameTime(a: Occasion, b: Occasion): boolean {
 }
 
 /**
- * The same event said again: the same title at the same start, or another
- * event from the same mail at the same time, such as one deadline under two
- * titles.
+ * Whether `other` is the same event as the new one: it has the same title
+ * at the same start, or it comes from the same mail at the same time, such
+ * as one deadline under two titles.
  */
 export function isSameEvent(
   timing: EventTiming,

@@ -5,15 +5,15 @@ import { t } from "@tuja/i18n";
 import { color } from "@tuja/ui/color.stylex";
 import { keepHyphenated } from "./keep-hyphenated.tsx";
 
-/** Header text of a mail or a title, or a stand-in when it has none. Plain text only: it is untrusted. */
+/** Shows header text of a mail, or a title, in quotation marks, or "(no subject)" when it is empty. It renders plain text only, because the text is untrusted. */
 export function Quoted({
   text,
   lift = true,
 }: {
   text: string;
   /**
-   * Shows the text at full contrast in a muted line. Off, it takes the colour
-   * of its line, as in a sentence that is muted as a whole.
+   * Shows the text at full contrast inside a muted line. When false, the text
+   * takes the colour of its line, as in a sentence that is muted as a whole.
    */
   lift?: boolean;
 }) {

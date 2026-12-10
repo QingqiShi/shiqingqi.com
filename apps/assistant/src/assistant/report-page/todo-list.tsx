@@ -7,9 +7,9 @@ export function TodoList({
   showDoneDate = false,
 }: {
   ids: readonly string[];
-  /** Say on each row that the morning report added it. */
+  /** Says on each row that the morning report added it. */
   showSource?: boolean;
-  /** Say on each done row which day it was done. */
+  /** Says on each done row which day it was done. */
   showDoneDate?: boolean;
 }) {
   return (

@@ -56,7 +56,7 @@ import type { AgendaItem, MailSource, ReportItem } from "./types.ts";
 const MAX_STEPS = 100;
 const MAX_LINE_CHARS = 400;
 const MAX_ITEMS = 30;
-/** The function has about 150 s left after a run that takes all its time, for this read, the store and the mail. */
+/** A run that takes all its time leaves the function about 150 s, for this read, for storing the report and for marking its mail read. */
 const CALENDAR_READ_MS = 30_000;
 const SUBMIT = "submit_report";
 const MARK_READ_BATCH = 100;
@@ -103,9 +103,9 @@ const actionItem = item.extend({
 });
 
 /**
- * Lists the mail the report covers in one folder, which gives each mail its
- * id, so that `markWindowMailRead` reaches it whether or not the agent lists it.
- * Null when the folder cannot be listed.
+ * Counts the mail the report covers in one folder. Listing it also gives each
+ * mail its id, so that `markWindowMailRead` reaches it whether or not the agent
+ * lists it. Null when the folder cannot be listed.
  */
 async function countWindowMail(
   list: (input: ListMailInput) => ReturnType<typeof listMail>,
@@ -133,9 +133,9 @@ function upFront(tool: AgentTool, loadUpFront: boolean): AgentTool {
 }
 
 /**
- * The agenda of a report. A calendar that fails or does not answer in time
- * must not cost the report, so this logs the error and gives a null agenda
- * that the report marks as unread.
+ * Reads the agenda of a report. A calendar that fails or does not answer in
+ * time must not cost the report, so this logs the error and gives a null
+ * agenda, which the report marks as `calendarUnread`.
  */
 async function readReportAgenda(
   calendars: RunCalendars,
@@ -164,16 +164,16 @@ async function readReportAgenda(
 }
 
 /**
- * Runs the report agent over mail accounts and calendars that are open: it
- * lists and reads the window's mail, changes the to-dos in memory and submits
- * the report. It also changes the calendar at once, with an action row for
- * each change, unless the calendars are read-only. Before the run, code lists
- * the mail from each account's `mailStart` up to the window's end in every
- * folder the report covers, so the prompt can say how much each holds and
+ * Runs the report agent over open mail accounts and calendars. The agent lists
+ * and reads the window's mail, changes the to-dos in memory and submits the
+ * report. Unless the calendars are read-only, it also changes the calendar at
+ * once, with an action row for each change. Before the run, code lists the mail
+ * from each account's `mailStart` up to the window's end in every folder the
+ * report covers, so the prompt can say how much each holds and
  * `markWindowMailRead` reaches all of it. After the run, code reads the events
- * of `today`, so the agenda shows them whatever the agent did, with the agent's
- * own changes. No report or to-do is stored here, and no mail changes until
- * `markWindowMailRead`.
+ * of `today`, so the agenda shows them whatever the agent did, including the
+ * agent's own changes. This stores no report or to-do, and changes no mail
+ * until `markWindowMailRead`.
  */
 export async function runReportAgent(
   { db, userId, endsAt, now }: UserScope & { endsAt: number; now: () => Date },
@@ -206,7 +206,7 @@ export async function runReportAgent(
     mailWindow: TimeBounds;
     /** Where the account's mail starts: `mailWindow.start`, or earlier when an earlier report missed it. */
     mailStart: (accountId: string) => Date;
-    /** What `agent_runs` calls this run. */
+    /** The task name that `agent_runs` records for this run. */
     task: Extract<AgentTask, "report" | "report-preview">;
   },
 ): Promise<ReportAgentResult> {

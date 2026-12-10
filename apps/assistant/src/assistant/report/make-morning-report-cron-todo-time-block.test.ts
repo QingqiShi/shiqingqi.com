@@ -17,7 +17,7 @@ import {
 
 setUpMorningReportCron();
 
-/** The passport to-do, which the report agent closes, holds time on the calendar. */
+/** The passport to-do, which the report agent closes, has a time block on the calendar. */
 async function passportWithTimeBlock() {
   const { invoiceTodo, passportTodo } = await insertTodos();
   const calendarUrl = calendar.addCalendar("To-dos");
@@ -62,8 +62,8 @@ async function storedTodo(id: string) {
   return row;
 }
 
-describe("a to-do that the report agent closes while it holds time", () => {
-  it("frees the time with the close", async () => {
+describe("a to-do that the report agent closes while it has a time block", () => {
+  it("frees the time block with the close", async () => {
     const { passportTodo, calendarUrl } = await passportWithTimeBlock();
     deliverDay();
 

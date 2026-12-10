@@ -4,7 +4,7 @@ import {
 } from "#src/assistant/calendar/ics/instant-of.ts";
 import type { AgendaItem } from "./types.ts";
 
-/** A calendar event as an agenda takes it, whichever reader found it. */
+/** A calendar event in the shape that both the report and the home page give to `agendaItems`. */
 export interface AgendaEvent {
   title: string;
   allDay: boolean;

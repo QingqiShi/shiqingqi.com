@@ -5,7 +5,7 @@ import { Text } from "@tuja/ui/components/text";
 import { TodoList } from "./todo-list.tsx";
 import { useTodoStore } from "./todo-store-provider.tsx";
 
-/** The done to-dos of a page of the archive, newest first, each with its day. */
+/** The done to-dos on one page of the archive, newest first, each with its day. */
 export function DoneArchive() {
   const { rows } = useTodoStore();
   const done = rows

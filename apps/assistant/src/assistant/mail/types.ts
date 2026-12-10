@@ -5,7 +5,7 @@ import type { MailAccountDeps } from "./accounts/open-imap-session.ts";
 /** What the mail routes need from the running app. */
 export interface MailHandlerDeps {
   isConfigured: () => boolean;
-  /** The scope of the user of the session. */
+  /** The scope of the session's user. */
   userScope: (session: AssistantSession) => UserScope;
   getSession: (request: Request) => Promise<AssistantSession | null>;
   /** Null when the credential key is missing. */

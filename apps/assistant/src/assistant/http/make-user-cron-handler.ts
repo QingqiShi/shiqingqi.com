@@ -11,7 +11,7 @@ export interface UserCronDependencies {
   /** Defaults to `CRON_SECRET`. */
   getCronSecret?: () => string | undefined;
   now: () => Date;
-  /** Defaults to `Math.random`. It picks the user that a run starts with. */
+  /** Picks the user a run starts with. Defaults to `Math.random`. */
   random?: () => number;
 }
 
@@ -21,8 +21,9 @@ interface UserCronJob<Totals> {
   /**
    * The work for one user. It runs outside a transaction, so that it can
    * wait on the network.
-   * `endsAt` is the epoch milliseconds after which it starts no new work:
-   * an equal share of the time that is left for the users not done yet.
+   * `endsAt` is the time, in epoch milliseconds, after which it starts no new
+   * work. It is an equal share of the time left, divided among the users not
+   * done yet.
    */
   runUser: (input: {
     scope: UserScope;
@@ -32,7 +33,7 @@ interface UserCronJob<Totals> {
   }) => Promise<void>;
   /** When set, the run starts no user after this many milliseconds. */
   budgetMs?: number;
-  /** When set, a user that fails is counted here and the run goes on; else the run stops. */
+  /** When set, it records a user's failure and the run goes on. Without it, the first failure stops the run. */
   onUserError?: (error: unknown, userId: string, totals: Totals) => void;
 }
 
@@ -43,10 +44,10 @@ function rotate(userIds: readonly string[], random: () => number) {
 }
 
 /**
- * A Vercel Cron handler that runs `job` for every user and sends its totals.
- * Each user gets a fair share of the budget, and each run starts with a
- * different user, so one user with much work cannot stop the others. It
- * needs the cron secret and a database.
+ * A Vercel Cron handler that runs `job` for every user and responds with its
+ * totals. Each user gets an equal share of the time left, and each run starts
+ * with a random user, so a user with a lot of work cannot starve the others.
+ * It answers 401 without the cron secret and 503 without a database.
  */
 export function makeUserCronHandler<Totals>(
   dependencies: UserCronDependencies,

@@ -3,7 +3,7 @@ import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 import { MAIL_IMAGE_PATH } from "./mail-image-path.ts";
 
 const HOUR_SECONDS = 60 * 60;
-/** A link works for 6 to 7 hours: the hour it was made in, plus 6. */
+/** A link works for 6 to 7 hours: it expires 6 hours after the end of the hour it was made in. */
 const LIFETIME_HOURS = 6;
 const MAX_URL_LENGTH = 4096;
 
@@ -24,7 +24,7 @@ function signatureOf(key: Buffer, encodedUrl: string, expires: string) {
   return createHmac("sha256", key).update(`${expires}.${encodedUrl}`).digest();
 }
 
-/** The web address of a mail's image, as https when the mail leaves out the scheme; null for anything else. */
+/** The web URL of a mail's image, with `https:` added when the mail leaves out the scheme (`//host/...`). Null for any other URL, and for one longer than 4096 characters. */
 export function remoteImageUrl(raw: string): string | null {
   const trimmed = raw.trim();
   const absolute = trimmed.startsWith("//") ? `https:${trimmed}` : trimmed;
@@ -38,7 +38,7 @@ export function remoteImageUrl(raw: string): string | null {
   return url.href.length > MAX_URL_LENGTH ? null : url.href;
 }
 
-/** Makes the links of the mail page's images to this app's image route. */
+/** Links that load the mail page's images through this app's image route. */
 export interface MailImageLinks {
   /** The app's own origin, which the frame's CSP lets images load from. */
   origin: string;
@@ -46,10 +46,11 @@ export interface MailImageLinks {
 }
 
 /**
- * Signs links to `MAIL_IMAGE_PATH`, so that the route fetches only what this
- * app put in a page. The key comes from `ASSISTANT_AUTH_SECRET` through HKDF
- * with its own label, so it signs nothing else. Links made in the same hour
- * are the same, and the browser can cache the image.
+ * Makes signed links to `MAIL_IMAGE_PATH`, so that the route fetches only
+ * images that this app put in a page. The signing key comes from
+ * `ASSISTANT_AUTH_SECRET` through HKDF with a label of its own, so it signs
+ * nothing else. Links made in the same hour are identical, so the browser can
+ * cache the image.
  */
 export function makeMailImageLinks(
   origin: string,
@@ -75,7 +76,7 @@ export function makeMailImageLinks(
   };
 }
 
-/** The image URL of a link that this app signed and that has not expired, with when it expires. */
+/** The image URL of a link that this app signed and that has not expired, with its expiry time. Null otherwise. */
 export function openMailImageLink(
   params: URLSearchParams,
   secret: string,

@@ -27,10 +27,10 @@ async function readStatus(signal: AbortSignal): Promise<HomeStatus | null> {
 }
 
 /**
- * The status of `/`, kept current by polling. It starts from the status of
- * the server's render, and a later render replaces it, so the first paint
- * agrees with the server and has no flash. Time is the server's: only the
- * difference between the two clocks comes from this device.
+ * The status of `/`, kept current by polling. It starts from the status that
+ * the server rendered, and a later render replaces it. So the first paint
+ * agrees with the server and does not flash. The time is the server's: this
+ * device supplies only the offset between the two clocks.
  */
 export function useHomeStatus(seed: HomeStatus, view: HomeView) {
   const router = useRouter();

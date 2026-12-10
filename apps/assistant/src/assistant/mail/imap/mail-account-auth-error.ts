@@ -14,9 +14,9 @@ export class MailAccountAuthError extends Error {
 
 /**
  * The server refused a login with an OAuth access token that the provider
- * had just issued. The grant still works, so a new connect does not help:
- * Outlook refuses such sessions for a while with "User is authenticated but
- * not connected", and a later run gets in.
+ * had just issued. The grant still works, so reconnecting the account does not
+ * help: Outlook refuses such logins for a while with "User is authenticated
+ * but not connected", and a later run logs in.
  */
 export class ImapSessionRefusedError extends Error {
   constructor(message: string) {

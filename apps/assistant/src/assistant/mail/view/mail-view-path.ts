@@ -3,10 +3,11 @@ import { isSyntheticMessageId } from "#src/assistant/mail/parse/parse-mail.ts";
 const MESSAGE_ID = /^<[^<>\s]+>$/;
 
 /**
- * The page that shows a mail in the app, without a locale. The Message-ID,
- * angle brackets included, is base64url in one path segment, because it can
- * hold `/`, `%` and other characters that a path does not keep as they are.
- * Null for a Message-ID the app made, which no search on the server finds.
+ * The path of the page that shows a mail, without a locale. The path segment
+ * is the Message-ID, angle brackets included, in base64url, because a
+ * Message-ID can hold `/`, `%` and other characters that a path cannot carry
+ * as they are. Null for a Message-ID that the app made, which no search on
+ * the server finds.
  */
 export function mailViewPath(accountId: string, messageId: string) {
   if (isSyntheticMessageId(messageId)) return null;
