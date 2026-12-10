@@ -2,15 +2,25 @@ import { desc } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { teamSessions, startReports } from "../fund-schema.ts";
+import {
+  latestStartRequest,
+  startRequestPhase,
+  type StartRequestRow,
+} from "../team-start/request-start.ts";
 import { loadOrdersStamp } from "./load-live-message-log.ts";
 
 /**
  * A string that changes when the Desk has something new to show: a team
  * session begins, resumes or ends, one of the latest team session's orders
- * changes, or a runner start fails.
+ * changes, a runner start fails, or the user's latest start request moves
+ * on, also when it only expires. A page that reads the latest start request
+ * itself passes that read as `startRequest`.
  */
-export async function loadDeskStamp(db: FundDb): Promise<string> {
-  const [latest, report] = await Promise.all([
+export async function loadDeskStamp(
+  db: FundDb,
+  startRequest: Promise<StartRequestRow | null> = latestStartRequest(db),
+): Promise<string> {
+  const [latest, report, request] = await Promise.all([
     db
       .select({ id: teamSessions.id, status: teamSessions.status })
       .from(teamSessions)
@@ -23,11 +33,15 @@ export async function loadDeskStamp(db: FundDb): Promise<string> {
       .orderBy(desc(startReports.reportedAt), desc(startReports.id))
       .limit(1)
       .then((rows) => rows.at(0)),
+    startRequest,
   ]);
   return [
     latest?.id ?? "",
     latest?.status ?? "",
     latest === undefined ? "" : await loadOrdersStamp(db, latest.id),
     report?.id ?? "",
+    request?.id ?? "",
+    // A session that begins or resumes changes the latest session's id or status, so the phase leaves session starts out.
+    request === null ? "" : startRequestPhase(request, new Date(), null),
   ].join("|");
 }

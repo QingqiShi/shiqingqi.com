@@ -1,10 +1,8 @@
-import { CalendarBlankIcon } from "@phosphor-icons/react/dist/ssr/CalendarBlank";
 import { t } from "@tuja/i18n";
 import type { PageProps, SupportedLocale } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import { Callout } from "@tuja/ui/components/callout";
 import { Columns } from "@tuja/ui/components/columns";
-import { EmptyState } from "@tuja/ui/components/empty-state";
 import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { PageHeader } from "@tuja/ui/components/page-header";
@@ -21,6 +19,8 @@ import {
   devLocalDbDir,
   marketProviderFor,
 } from "#src/fund/market/market-provider-for.ts";
+import { loadTeamStart } from "#src/fund/team-start/load-team-start.ts";
+import { latestStartRequest } from "#src/fund/team-start/request-start.ts";
 import { DeskTodo } from "#src/fund/ui/desk-todo.tsx";
 import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
@@ -31,6 +31,7 @@ import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
 import { sessionLabel } from "#src/fund/ui/session-label.ts";
 import { SignOutButton } from "#src/fund/ui/sign-out-button.tsx";
 import { TeamCard } from "#src/fund/ui/team-card.tsx";
+import { TeamStartEmptyState } from "#src/fund/ui/team-start-actions.tsx";
 import type { AgentNames } from "#src/fund/views/load-agent-names.ts";
 import { loadDeskStamp } from "#src/fund/views/load-desk-stamp.ts";
 import {
@@ -175,10 +176,12 @@ export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
   await requirePageSession(locale, "/");
   const db = getFundDb();
-  const [desk, stamp, investorNotes] = await Promise.all([
+  const startRequest = latestStartRequest(db);
+  const [desk, stamp, investorNotes, teamStart] = await Promise.all([
     loadDesk(db, { provider: marketProviderFor(devLocalDbDir()) }),
-    loadDeskStamp(db),
+    loadDeskStamp(db, startRequest),
     loadInvestorNotes(db),
+    startRequest.then((request) => loadTeamStart(db, request)),
   ]);
   const { state, latestTeamSession, agentNames } = desk;
 
@@ -243,19 +246,15 @@ export default async function Page({ params }: PageProps) {
             </div>
             <div css={stack.group}>
               {latestTeamSession === null ? (
-                <EmptyState
-                  icon={<CalendarBlankIcon weight="bold" />}
-                  title={t({
-                    en: "The team has not started yet",
-                    zh: "团队还没有开过工",
-                  })}
-                  description={t({
-                    en: "The team works on your computer; this site does not start it.",
-                    zh: "团队在你的电脑上工作，网站不会让它开工。",
-                  })}
-                />
+                <TeamStartEmptyState start={teamStart} />
               ) : (
-                <TeamCard session={latestTeamSession} today={state.today} />
+                <TeamCard
+                  session={latestTeamSession}
+                  today={state.today}
+                  start={
+                    latestTeamSession.status === "open" ? undefined : teamStart
+                  }
+                />
               )}
               <InvestorNotesCard notes={investorNotes} />
             </div>

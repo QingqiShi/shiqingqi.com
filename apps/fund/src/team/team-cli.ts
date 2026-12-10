@@ -19,6 +19,7 @@ async function main() {
     models: { type: "string" },
     "scheduled-for": { type: "string" },
     "secret-file": { type: "string" },
+    "on-request": { type: "boolean" },
   });
   const env = appEnv();
   if (

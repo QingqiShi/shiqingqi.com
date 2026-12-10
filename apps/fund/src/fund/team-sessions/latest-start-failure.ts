@@ -1,10 +1,7 @@
-import { desc, inArray, max } from "drizzle-orm";
+import { desc } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import {
-  teamSessions,
-  messageLogEntries,
-  startReports,
-} from "../fund-schema.ts";
+import { startReports } from "../fund-schema.ts";
+import { lastSessionStart } from "./last-session-start.ts";
 
 /**
  * The latest report of a start that made no session, or null when a session
@@ -24,18 +21,6 @@ export async function latestStartFailure(
       .limit(1)
   ).at(0);
   if (latest === undefined) return null;
-  const [opened] = await db
-    .select({ at: max(teamSessions.openedAt) })
-    .from(teamSessions);
-  const [resumed] = await db
-    .select({ at: max(messageLogEntries.createdAt) })
-    .from(messageLogEntries)
-    .where(inArray(messageLogEntries.kind, ["opened", "resumed"]));
-  const lastStart = [opened.at, resumed.at]
-    .filter((at): at is Date => at !== null)
-    .reduce<Date | null>(
-      (newest, at) => (newest === null || at > newest ? at : newest),
-      null,
-    );
+  const lastStart = await lastSessionStart(db);
   return lastStart !== null && lastStart >= latest.reportedAt ? null : latest;
 }
