@@ -17,8 +17,8 @@ import type { Ref } from "react";
 import { useAIChatContext } from "./ai-chat-provider.tsx";
 import type { ChatMood } from "./types.ts";
 
-// Each mood lights a different palette hue so the background tint matches the
-// conversation's emotional register without ever leaving the system palette.
+// Each mood uses a different palette hue, so that the background tint matches
+// the conversation's mood and stays within the system palette.
 const MOOD_WASH_COLORS: Record<ChatMood, string> = {
   warm: orange._60,
   cool: cyan._60,

@@ -33,7 +33,7 @@ import {
 } from "./nav-list-context.tsx";
 import { navListQueries, navListTokens } from "./nav-list.stylex.ts";
 
-/** The dust particles the old icon sheds every 100 px of its edge. */
+/** The number of dust particles that the old icon emits per 100 px of its edge. */
 const SHED_BURST = 12;
 
 export type { NavListLinkProps } from "./nav-list-context.tsx";
@@ -63,27 +63,29 @@ interface NavListProps {
 
 /**
  * The links that move between the pages of one place, such as a rail of
- * destinations or the sections of a settings screen, in one column. It sits
+ * destinations or the sections of a settings screen, in one column. It goes
  * inside the caller's `<nav>`, which names the landmark. The links are the
- * strongest text in it. Labels and icons are muted. The structure sets every
- * space in it, so a caller writes none (see `NavGroup`).
+ * strongest text in the list, and labels and icons are muted. The structure
+ * sets every space, so a caller writes none (see `NavGroup`).
  *
- * A marker, in the look of the hover fill, and a bold label show the current
- * page. When the current page changes, the marker springs from the old row
- * to the new row, and the hover fill of the new row fades out as the marker
- * comes over it. Inside an `EffectLayerProvider` with WebGPU, where both rows
- * have an icon on the screen, a small burst of dust also goes from the old
- * icon to the new icon, and lands as the marker settles. In all other cases
- * there is no dust. When the old row is not on the screen, the marker grows
- * in at the new row, or the hover fill there becomes the marker. While a
- * group in a group is closed, the marker is on the row of the group that
+ * A marker in the look of the hover fill, and a bold label, show the current
+ * page. When the current page changes, the marker springs from the old row to
+ * the new row, and the hover fill of the new row fades out as the marker
+ * comes over it. Inside an `EffectLayerProvider` with WebGPU, when both rows
+ * have an icon on the screen, a small burst of dust also travels from the old
+ * icon to the new icon and lands as the marker settles. In every other case
+ * there is no dust. When the old row is not on the screen, the marker grows in
+ * at the new row, or the hover fill there becomes the marker. While a group
+ * inside another group is closed, the marker is on the row of the group that
  * holds the current page. When a group opens or closes, the marker springs
- * with the rows, with no dust. Under a fine pointer, one hover fill glides
- * from row to row under the pointer and fades out when the pointer leaves the
- * list. It does not show on the marker's row, where a press shows on the
- * marker. Under reduced motion, the marker and the fill move at once, with no
- * dust. Where the list is a page of a `NavigationSplitView`, it has no current
- * row, and it shows as a `List`: one surface of rows, each with a caret.
+ * with the rows, with no dust.
+ *
+ * Under a fine pointer, one hover fill glides from row to row under the
+ * pointer and fades out when the pointer leaves the list. It does not show on
+ * the marker's row, where a press shows on the marker instead. Under reduced
+ * motion, the marker and the fill move at once, with no dust. When the list
+ * is a page of a `NavigationSplitView`, it has no current row and shows as a
+ * `List`: one surface of rows, each with a caret.
  */
 export function NavList({
   children,
@@ -181,10 +183,10 @@ export function NavList({
 }
 
 /**
- * The hidden elements that go on the old icon, which sheds the dust, and on
- * the new icon, which pulls it in. Their effect hooks are in the scope of the
- * list, so the pull takes no dust from the page around it. A hook on each row
- * would also shed dust on each click.
+ * The hidden elements that the motion places on the old icon, which emits the
+ * dust, and on the new icon, which pulls it in. Their effect hooks are scoped
+ * to the list, so the pull takes no dust from the page around it. A hook on
+ * each row would also emit dust on every click.
  */
 function IconDust({
   shedRef,

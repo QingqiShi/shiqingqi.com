@@ -30,25 +30,26 @@ interface DetailOverlayProps {
   onClose: () => void;
   "aria-label": string;
   /**
-   * Override the card's max width. Defaults to a wider reading-friendly size
-   * suitable for detail content.
+   * Sets the card's max width from the md breakpoint up: 600px by default,
+   * 480px for `narrow`. Below md the card fills the width.
    */
   width?: "default" | "narrow";
   /**
-   * Override the card's max height. Defaults to `90vh` (`85vh` on md+).
+   * Sets the card's max height: `90vh` by default (`85vh` from md up), or
+   * `80vh` (`70vh` from md up) for `compact`.
    */
   height?: "default" | "compact";
   /**
-   * Hide the built-in floating close button. Use when the consumer renders its
-   * own header with a close affordance.
+   * Hides the built-in close button. Use it when the caller renders its own
+   * header with a close control.
    */
   hideCloseButton?: boolean;
   /**
-   * Controls how the card handles overflow.
+   * Sets how the card handles overflow.
    * - `"scroll"` (default): the entire card scrolls vertically.
    * - `"flex-column"`: the card becomes a flex column with `overflow: hidden`.
-   *   The consumer is responsible for making a child scrollable (e.g. a body
-   *   with `flex: 1; overflow-y: auto`).
+   *   The caller must make a child scrollable (for example a body with
+   *   `flex: 1; overflow-y: auto`).
    */
   layout?: "scroll" | "flex-column";
   /**
@@ -74,9 +75,9 @@ export function DetailOverlay({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const occluderRef = useEffectOccluder({ modal: true });
-  // RemoveScroll puts its ref on the card container. It calls the ref with
-  // null and does not keep the cleanup that the ref gives. mergeRefs does
-  // that cleanup.
+  // RemoveScroll attaches its own ref to the card container. When it detaches,
+  // it calls the ref with null and ignores the cleanup function that the
+  // occluder ref returns. mergeRefs runs that cleanup when it gets null.
   const cardContainerRef = mergeRefs(occluderRef);
 
   useDialogFocus({
@@ -216,9 +217,9 @@ const styles = stylex.create({
     width: "2rem",
     height: "2rem",
     fontSize: controlSize._5,
-    // Fixed dark circle so the icon stays legible over arbitrary media in both
-    // themes; darkens to the scrim token on hover for feedback (animated via
-    // the composed `transition.colors`).
+    // A dark circle in both themes, so the icon stays legible over any image.
+    // On hover it changes to the overlay colour, animated by
+    // `transition.colors`.
     backgroundColor: {
       default: "rgba(0, 0, 0, 0.5)",
       ":hover": { default: null, [pointer.canHover]: color.overlay },

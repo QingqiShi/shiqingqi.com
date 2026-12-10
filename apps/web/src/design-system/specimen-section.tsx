@@ -17,19 +17,19 @@ interface SpecimenSectionProps {
   label?: string;
   /**
    * How the label is set. `"words"` (default) is the uppercase eyebrow, which
-   * only works on ordinary words: it flattens the camel humps a code identifier
-   * relies on, so `useControlled` arrives as `USECONTROLLED`. `"code"` is for a
-   * label that names a real export — a hook, a primitive, a token — and keeps
-   * its casing, setting it in the mono face so it still reads as an eyebrow
-   * rather than as a heading.
+   * suits only ordinary words: it removes the capitals that mark the words of
+   * a code identifier, so `useControlled` becomes `USECONTROLLED`. `"code"` is
+   * for a label that names a real export (a hook, a primitive, a token). It
+   * keeps its casing and is set in the mono face, so it still reads as an
+   * eyebrow and not as a heading.
    */
   labelLook?: "words" | "code";
   /**
-   * Section framing. `"card"` (default) wraps the section in a raised surface —
-   * the treatment shared across the design-system doc pages. `"plain"` drops the
-   * card chrome so the section reads from its heading and surrounding spacing
-   * alone, letting inner surfaces carry the emphasis instead. The colour page
-   * pilots `"plain"`; other pages keep the card default untouched.
+   * Section framing. `"card"` (default) wraps the section in a raised surface,
+   * as on the other design-system doc pages. `"plain"` drops the card, so the
+   * section reads from its heading and the spacing around it, and the surfaces
+   * inside it carry the emphasis. Only the colour page uses `"plain"` so far;
+   * the other pages keep the card.
    */
   frame?: "card" | "plain";
   /**
@@ -87,10 +87,10 @@ interface StateReadoutProps {
 }
 
 /**
- * The value a live demo reports back, as a labelled monospace chip. Shared
- * because every page that demonstrates a callback firing has to answer the same
- * question — what did it just fire with — and four of them had grown their own
- * identical copy of the answer.
+ * The value a live demo reports back, as a labelled monospace chip. It is
+ * shared because every page that demonstrates a callback has to show what the
+ * callback was just called with, and four pages had each grown an identical
+ * copy.
  */
 export function StateReadout({
   label,
@@ -114,8 +114,8 @@ export function StateReadout({
 }
 
 const styles = stylex.create({
-  // Default doc-page framing: the shared card surface (cardSurface.base) plus
-  // the doc-page padding.
+  // The default doc-page framing: the shared card surface (cardSurface.base)
+  // plus the doc-page padding.
   card: {
     padding: space._7,
   },
@@ -125,10 +125,10 @@ const styles = stylex.create({
     inlineSize: breakoutBox.inlineSize,
     marginInlineStart: breakoutBox.marginInlineStart,
   },
-  // Overlays whichever label style is in play, so a code label keeps that
-  // style's size, colour and weight and changes only what the uppercase eyebrow
-  // gets wrong for an identifier: the transform that eats its camel humps, and
-  // the wide tracking that belongs to small caps rather than to code.
+  // Applies on top of whichever label style is in use, so a code label keeps
+  // that style's size, colour and weight. It changes only what the uppercase
+  // eyebrow gets wrong for an identifier: the case transform that removes its
+  // capitals, and the wide letter spacing that suits small caps and not code.
   labelMuted: {
     color: color.mutedForeground,
   },

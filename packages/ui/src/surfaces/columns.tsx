@@ -45,7 +45,7 @@ interface ColumnsProps extends Omit<
 
 /**
  * Page content in columns side by side, which stack into one column, in
- * reading order, where the box is narrower than 44rem. It measures its own
+ * reading order, when the box is narrower than 44rem. It measures its own
  * width, not the screen's, so it works the same in a sidebar layout. The
  * columns start at the top and keep their own heights.
  */

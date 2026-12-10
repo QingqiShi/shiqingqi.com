@@ -192,7 +192,7 @@ export function useAIChat({ locale }: { locale: SupportedLocale }) {
   async function sendMessage(
     ...args: Parameters<UseChatHelpers<ChatUIMessage>["sendMessage"]>
   ) {
-    // Capture before the await so the events mark the moment the visitor acted.
+    // Capture before the await, so the event records when the user sent the message.
     captureMessageSend({ messageCount: chatResult.messages.length, locale });
     await getPreferencesContextReady().catch(() => null);
     return chatResult.sendMessage(...args);

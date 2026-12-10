@@ -2,7 +2,7 @@ import { useEffect, type KeyboardEvent, type RefObject } from "react";
 import { isFocusable } from "../focus/is-focusable.ts";
 
 /**
- * Returns the popup's roving stops in tree order, skipping items `focus()`
+ * Returns the popup's menu items in tree order, skipping items that `focus()`
  * cannot reach (not rendered, inert, or natively disabled). An `aria-disabled`
  * item stays navigable, per the WAI-ARIA APG for composite widgets.
  *
@@ -15,9 +15,9 @@ function getMenuItems(popup: HTMLElement) {
 }
 
 /**
- * `preventScroll`, because the default reveal can drag a scroller around the
- * popup. Only the popup's own scrollport may move to show the item, and this
- * function scrolls it by hand.
+ * Focuses the item with `preventScroll`, because the browser's own scroll can
+ * also move scrollers outside the popup. Only the popup may scroll, so this
+ * function scrolls it by hand to show the item.
  */
 function focusItem(item: HTMLElement, popup: HTMLElement) {
   item.focus({ preventScroll: true });
@@ -31,9 +31,10 @@ function focusItem(item: HTMLElement, popup: HTMLElement) {
 }
 
 /**
- * The menu keyboard model. On open it moves focus into the popup, preferring
- * the item flagged `data-menu-autofocus="true"` over the first one; it returns
- * the Arrow/Home/End handler for the element that wraps the popup.
+ * Keyboard navigation for a menu. When the menu opens, it focuses the item
+ * marked `data-menu-autofocus="true"`, or else the first item. It returns the
+ * handler for ArrowDown, ArrowUp, Home and End, for the element that wraps the
+ * popup.
  *
  * @internal
  */

@@ -14,7 +14,7 @@ import {
  * The outline look of `Button`, as composable StyleX for an element that a
  * `Button` cannot be, such as a `<select>` or a date `<input>`. `Button` reads
  * `skin` and `active` from here, so the element and an outline `Button` beside
- * it stay the same.
+ * it look the same.
  *
  * Compose a type role first (`typeRole.label` for the `sm` step,
  * `typeRole.caption` for `xs`), then `layout`, `skin`, an `outlineSurfaceSize`
@@ -23,7 +23,7 @@ import {
  *
  * `interactive` inlines its focus ring and its touch target instead of
  * composing `a11y.focusRing` and `a11y.touchTarget`, since a primitive can't
- * compose another at definition time. Keep the copies the same as the
+ * compose another at definition time. Keep the copies in step with the
  * originals.
  */
 export const outlineSurface = stylex.create({

@@ -39,11 +39,11 @@ interface TimeFieldProps extends TemporalFieldProps {
 }
 
 /**
- * A field for a time of day, in hours and minutes, in the frame of a
- * `TextField`. It is the native time input, so a phone opens its own time
- * picker, and the keyboard types each part of the time. The time shows on
- * the 12-hour or the 24-hour clock of the user's device; the value is
- * always on the 24-hour clock.
+ * A field for a time of day, in hours and minutes, built on `TextField`. It is
+ * the native time input, so a phone opens its own time picker, and the user
+ * can type each part of the time with the keyboard. The time shows on the
+ * 12-hour or the 24-hour clock of the user's device; the value is always on
+ * the 24-hour clock.
  */
 export function TimeField(props: TimeFieldProps) {
   return <TemporalField {...props} kind="time" />;

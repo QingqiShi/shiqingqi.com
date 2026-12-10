@@ -1,4 +1,4 @@
-/** A timer can fire early, so a wake waits this long after its time. */
+/** A timer can fire before its time, so the wake timer is set this many milliseconds after the wake time. */
 const WAKE_MARGIN_MS = 16;
 
 /**

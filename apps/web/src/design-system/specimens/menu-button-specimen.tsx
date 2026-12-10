@@ -7,9 +7,9 @@ import { fill } from "@tuja/ui/primitives/layout.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
 
 /**
- * The expanded state, which is what distinguishes this from a plain Button —
- * and which the real `MenuButton` only reaches on click, so it cannot be shown
- * by an inert specimen. The trigger and the items are the real `Button`; only
+ * The expanded state, which is what sets a MenuButton apart from a plain
+ * Button. The real `MenuButton` reaches it only on a click, which an inert
+ * specimen cannot take. The trigger and the items are the real `Button`; only
  * the popup surface is composed here, from the same `popoverSurface` skin the
  * component's own popup wears. No Progressive blur: the real popup blurs the
  * page around it, and on an empty plate there is nothing for it to blur.

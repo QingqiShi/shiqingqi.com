@@ -1,6 +1,6 @@
 # Tokens
 
-Each token group is defined in one file, and the comments there say what each member is for. Read that file for the members and their values. This page says where each group is, and how to choose between close options.
+Each token group is defined in one file, and the comments there say what each member is for. Read that file for the members and their values. This page says where each group is and how to choose between close options.
 
 Import `color` from `@tuja/ui/color.stylex`, `breakpoints` and `pointer` from `@tuja/ui/breakpoints.stylex`, and every other group from `@tuja/ui/tokens.stylex`.
 
@@ -36,7 +36,7 @@ The names are those of shadcn/ui. Choose the token by what the element is, then 
 | The scrim behind a modal                                           | `overlay`                    | `overlayForeground`     |
 
 - Secondary text is `mutedForeground`, on every surface and fill. In a screen, write it as `tone="muted"` on `Text`.
-- Text or an icon in the colour of a meaning is `<name>Text`. A mark at fill strength, such as a dot or the stroke of a chart, takes `<name>`.
+- Text or an icon that carries a meaning in colour takes `<name>Text`. A mark at fill strength, such as a dot or the stroke of a chart, takes `<name>`.
 - A line is `border` (an edge, a divider), `input` (the edge of a field, and a neutral mark such as a track or a grabber), `borderStrong` (an edge that is the only sign of a control: it holds 3:1) or `ring` (the focus ring). A divider drawn as a box takes `border` as its `backgroundColor`.
 - `muted`, `accent` and `secondary` are opaque and have the same value. The three names let a theme give them different values, so choose by what the element is. An item with an `accent` state on a `muted` region does not show the state: put it on a surface.
 - A state has no token. Under the pointer, pressed or selected, an element takes `accent`. `quietSurface.interactive` does this. A solid fill takes `color-mix(in srgb, ${color.primary} 90%, transparent)`.
@@ -45,11 +45,11 @@ The names are those of shadcn/ui. Choose the token by what the element is, then 
 
 ## Space
 
-Measure a gap between what a reader sees. Text on no surface is seen at its content box, so the padding of a link counts as space.
+Measure a gap between the things that a reader sees. A reader sees text with no surface at its content box, so the padding of a link counts as space.
 
 ## Type
 
-- Haffer comes in two weights, 400 and 600, and `packages/ui/src/fonts.css` turns off font synthesis. A weight of 500 or less shows at 400, and a heavier one at 600, so take `font.weight_4` or `font.weight_6`. `font.weight_5` is for the components that will be medium when Haffer gets a Medium face; until then it shows at 400, so do not rely on it for emphasis.
+- Haffer comes in two weights, 400 and 600, and `packages/ui/src/fonts.css` turns off font synthesis. A weight of 500 or less shows at 400, and a heavier one at 600, so take `font.weight_4` or `font.weight_6`. `font.weight_5` is for components that should be medium once Haffer has a Medium face. Until then it shows at 400, so do not rely on it for emphasis.
 - In `apps/web`, a Chinese page takes a taller body leading and another font stack from `chineseType` in `apps/web/src/theme/global-styles.ts`.
 
 ## Controls

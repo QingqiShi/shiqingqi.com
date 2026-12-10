@@ -27,12 +27,12 @@ interface MetaLineProps extends Omit<
 }
 
 /**
- * A line of facts with a "·" between each two, such as a status, a provider
+ * A line of facts with a "·" between each pair, such as a status, a provider
  * and the time of the last check. It wraps between facts, and a fact that
  * starts a new line shows no dot. A fact wider than the whole line wraps, or
- * ends in "…" where the line sits in a box that does not wrap. It takes the type and the
- * colour of where it sits; the dots are muted. A fact may shrink below its
- * text, so a chip that truncates its label can.
+ * ends in "…" when the line sits in a box that does not wrap. It takes the
+ * type and colour of its surroundings; the dots are muted. A fact may shrink
+ * below the width of its text, so a chip that truncates its label can.
  */
 export function MetaLine({ facts, css, ...restProps }: MetaLineProps) {
   return (

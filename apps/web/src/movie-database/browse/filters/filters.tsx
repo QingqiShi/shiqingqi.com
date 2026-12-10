@@ -86,11 +86,11 @@ export function Filters({ mobileButtonLabel }: FiltersProps) {
 const styles = stylex.create({
   mobileMenuContent: {
     padding: space._2,
-    // No width, height cap, or scrolling of its own: the `sheet` popup sizes
-    // itself to the filters bar and caps its own block size against wherever
-    // that bar currently sits, which is the part this could only guess at. The
-    // compositing hint went with the scrolling — the popup animates a surface
-    // of its own, and this content only fades.
+    // No width, height cap, or scrolling of its own. The `sheet` popup sizes
+    // itself to the filters bar and caps its own block size against the bar's
+    // current position, which this content could only guess at. It has no
+    // compositing hint either, because the popup animates its own surface and
+    // this content only fades.
   },
   content: {
     display: "flex",

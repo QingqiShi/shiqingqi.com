@@ -32,7 +32,7 @@ function place(
 }
 
 describe("computePopoverPosition", () => {
-  it("hangs a bottom-start popover off the anchor's start edge", () => {
+  it("places a bottom-start popover at the anchor's start edge", () => {
     const result = place(anchorAt(300, 200), "bottom-start");
 
     expect(result).toMatchObject({ top: 228, left: 300, side: "bottom" });

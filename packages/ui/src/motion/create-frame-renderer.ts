@@ -15,9 +15,9 @@ export interface Renderer {
 }
 
 /**
- * Plays a motion by writing it at once, and then once a frame in the write
- * phase of `loop`, with `write`. For a browser with no Web Animations, such as jsdom, and
- * for a binding that asks for it.
+ * Plays a motion by calling `write` at once and then once a frame, in the
+ * write phase of `loop`. It serves browsers without Web Animations, such as
+ * jsdom, and bindings that ask for it.
  *
  * @internal
  */

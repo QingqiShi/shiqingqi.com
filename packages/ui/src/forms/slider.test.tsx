@@ -3,12 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubObservers } from "../test-support/stub-observers.ts";
 import { Slider } from "./slider.tsx";
 
-// jsdom implements no activation behaviour for `<input type="range">`: no
-// arrow key moves the value, so nothing dispatches the `input`/`change` events
-// a browser would. This helper replays the exact event sequence Chromium was
-// observed to emit, so the component's own contract — what it does *given*
-// those events — is what gets tested. jsdom lays nothing out, so a pointer
-// drag, which reads the groove's width, is left to the browser.
+// jsdom does not move the value of an `<input type="range">` on an arrow key,
+// so it dispatches no `input` or `change` event. This helper replays the
+// sequence of events that Chromium was observed to emit, so the test covers
+// what the component does when it gets those events. jsdom lays nothing out,
+// so a pointer drag, which reads the groove's width, is left to the browser.
 function pressKey(slider: HTMLElement, key: string, ...values: number[]) {
   for (const value of values) {
     fireEvent.keyDown(slider, { key });

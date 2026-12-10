@@ -3,7 +3,7 @@ import { color } from "../color.stylex.ts";
 import { font, space } from "../tokens.stylex.ts";
 
 /**
- * The TabBar's dial, set the way `cornerTokens.height` is. `blockSize` is
+ * The `TabBar` tokens, set the way `cornerTokens.height` is. `blockSize` is
  * the height of the pill, for a page that keeps its content clear of a bar
  * that floats over it.
  *

@@ -49,14 +49,17 @@ function drawnRect({
  * Black hole and Light beam: each Light beam casts a ray of light in its
  * fill colour over the page, from the edge of its element, and each Black
  * hole bends the light that passes behind it. A beam turns towards the
- * pointer on a spring and comes back to rest pointing at the nearest Black
- * hole. A beam draws on the `<canvas>` element of its own element, the fixed
- * one for a fixed Light beam, and only inside its Effect container. Only the
- * Black holes of a beam's scope bend it, so each scope on each `<canvas>`
- * element draws a scene of its own.
- * It draws only on the targets its light can reach, and asks for frames only
- * while a beam turns. Under reduced motion a beam turns only while the
- * pointer is pressed, and with no spring.
+ * pointer on a spring, and comes back to rest pointing at the nearest Black
+ * hole.
+ *
+ * A beam draws on the `<canvas>` element of its own element (the fixed one
+ * for a fixed Light beam), and only inside its Effect container. Only the
+ * Black holes of a beam's scope bend it, so each scope draws its own scene on
+ * each `<canvas>` element.
+ *
+ * The effect draws only on the targets that its light can reach, and asks for
+ * frames only while a beam turns. Under reduced motion a beam turns only
+ * while the pointer is pressed, and without the spring.
  *
  * @internal
  */

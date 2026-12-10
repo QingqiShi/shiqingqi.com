@@ -383,8 +383,8 @@ const filmStyles = stylex.create({
     marginLeft: `calc(-1 * ${space._4})`,
     marginRight: `calc(-1 * ${space._4})`,
   },
-  // The block padding is 0 because the room a card needs to grow on hover
-  // comes from the row's clip margin, which the layout does not pay for.
+  // The block padding is 0. The room that a hovered card needs to grow comes
+  // from the row's clip margin, which takes no layout space.
   scrollContainer: {
     paddingBlock: 0,
     paddingLeft: space._4,

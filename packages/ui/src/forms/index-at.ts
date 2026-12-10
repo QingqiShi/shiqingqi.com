@@ -1,14 +1,14 @@
 /**
- * How far a press moves along the track, in CSS px, before it is a drag and
- * not a click.
+ * How far a press moves along the track, in CSS px, before it counts as a
+ * drag and not a click.
  *
  * @internal
  */
 export const DRAG_THRESHOLD = 2;
 
 /**
- * Where `x` is as a stop index, fractional between two stop centres and held
- * at the first and the last stop.
+ * Converts `x` to a stop index. Between two stop centres the index is
+ * fractional, and it never goes below the first stop or above the last.
  *
  * @internal
  */

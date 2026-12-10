@@ -5,9 +5,9 @@ import { px, type Styles } from "../motion/px.ts";
 import { border } from "../tokens.stylex.ts";
 
 /**
- * The element that moves back while a `Sheet` slides over it below `md`, as
- * the screen under a sheet on a phone, or `null`. The sheet's motion moves
- * it, so that it moves with the card on the compositor.
+ * The element that moves back while a `Sheet` slides over it below `md`, such
+ * as the screen under a sheet on a phone, or `null`. The sheet's motion moves
+ * it, so it moves with the card on the compositor.
  *
  * @internal
  */
@@ -18,7 +18,7 @@ const RECEDE = { scale: 0.065, drop: 10 } as const;
 
 /**
  * The styles that the element keeps while a sheet is over it: it shrinks
- * from the middle of its top edge and rounds its corners.
+ * from the middle of its top edge, and its corners are rounded.
  *
  * @internal
  */
@@ -30,10 +30,10 @@ const RECEDE_SHAPE: Styles = {
 };
 
 /**
- * `RECEDE_SHAPE` for `element` as it shows now. Where the element is taller
- * than the viewport, as a view that the page scrolls, it shrinks from the
- * middle of the top edge of the viewport, and it is clipped to the part of
- * it in the viewport, so that it shows as one screen.
+ * `RECEDE_SHAPE` for `element` as it shows now. When the element is taller
+ * than the viewport, such as a view that the page scrolls, it shrinks from
+ * the middle of the top edge of the viewport and is clipped to the part in
+ * the viewport, so it shows as one screen.
  *
  * @internal
  */
@@ -52,8 +52,8 @@ export function recedeShapeOf(element: HTMLElement): Styles {
 const scaleOf = (page: number) => 1 - RECEDE.scale * page;
 
 /**
- * The transform of the element where the page is `page` of the way in:
- * 0 where no sheet is over it and 1 where a sheet is at rest over it.
+ * The transform of the element when the dimmed page is `page` of the way in:
+ * 0 when no sheet is over it and 1 when a sheet is at rest over it.
  *
  * @internal
  */
@@ -64,17 +64,17 @@ export function recedePose(page: number): Styles {
 }
 
 /**
- * Where `rect`, a box in `element` at its place with no transform, shows
- * where the page is `page` of the way in. `element` is the box of the
- * element at that place. Both are in the coordinates of the viewport.
+ * Where `rect` shows when the dimmed page is `page` of the way in. `rect` is
+ * a box in `element`, and `element` is the box of the element, both at their
+ * places with no transform. Both are in viewport coordinates.
  *
  * @internal
  */
 export function recededRect(rect: Rect, element: Rect, page: number): Rect {
   const scale = scaleOf(page);
   const middle = element.x + element.width / 2;
-  // As `recedeShapeOf`, the element shrinks from the top of the viewport
-  // where its top is above it.
+  // As in `recedeShapeOf`, the element shrinks from the top of the viewport
+  // when its top is above it.
   const top = Math.max(element.y, 0);
   return {
     x: mix(middle, rect.x, scale),

@@ -6,14 +6,14 @@ import type * as tmdbClientFunctions from "#src/_generated/tmdb-client-functions
  */
 export type TmdbFunctions = typeof tmdbClientFunctions;
 
-/** Addresses one Media for every query that reads a single record. */
+/** Identifies one Media (a movie or a TV show) for the queries that read a single record. */
 export interface MediaDetailsParams {
   type: "movie" | "tv";
   id: string;
   language?: string;
 }
 
-/** Addresses one Person for every query that reads a single record. */
+/** Identifies one Person for the queries that read a single record. */
 export interface PersonDetailsParams {
   id: string;
   language?: string;

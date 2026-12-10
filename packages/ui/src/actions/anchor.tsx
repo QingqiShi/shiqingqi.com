@@ -142,7 +142,7 @@ function mergeRel(existing: string | undefined, required: string): string {
 const styles = stylex.create({
   // When many rows each have an icon-led link, such as "Open mail", the
   // underlines at rest make a column of lines. The icon shows that the text is
-  // a link. Thus the underline shows only on hover.
+  // a link. So the underline shows only on hover.
   mutedIconLed: {
     textDecorationLine: {
       default: null,

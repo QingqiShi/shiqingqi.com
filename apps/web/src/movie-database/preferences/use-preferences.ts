@@ -10,13 +10,11 @@ function getPreferencesSnapshot() {
 }
 
 /**
- * Reads the current preferences from the shared store and exposes mutators
- * for deleting individual items or clearing everything. Every write — whether
- * it originates from this hook, from `useAIChat` (when the AI saves a
- * preference), or from any future caller of the store's write
- * functions — propagates to every subscriber through `useSyncExternalStore`,
- * so the `PreferenceTrigger` count, the `PreferencePanel` list, and any other
- * consumer stay in sync without remounting.
+ * Reads the preferences from the shared store and returns functions to remove
+ * one preference or clear them all. Every write notifies all subscribers
+ * through `useSyncExternalStore`, whether it comes from this hook or from
+ * `useAIChat` when the AI saves a preference. So the `PreferenceTrigger` count
+ * and the `PreferencePanel` list stay in sync without remounting.
  */
 export function usePreferences() {
   const preferences = useSyncExternalStore(

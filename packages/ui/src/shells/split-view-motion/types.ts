@@ -16,7 +16,7 @@ export type SplitViewMarkElement = SharedElement;
 export interface SplitViewFlightOptions {
   /**
    * `"cross"` cross-fades its two forms. `"dip"` fades it out most of the
-   * way at the middle of its flight and back in as it lands, for a label
+   * way in the middle of its flight and back in as it lands, for a label
    * that rides along with a part that changes shape, such as the value at
    * the top of a chart.
    */
@@ -24,27 +24,29 @@ export interface SplitViewFlightOptions {
 }
 
 /**
- * What changed in a composition of the view, as the URL tells it.
+ * What changed in the view, as the URL tells it: the content, the sidebar
+ * and the detail.
  *
  * @internal
  */
 export interface SplitViewChange {
-  /** The content went one column deeper, came back one, or showed other content at the same depth. */
+  /** The content went one page deeper, came back one page, or showed another page at the same depth. */
   readonly content: "push" | "pop" | "swap" | null;
   /**
-   * The part of the sidebar in a push or a pop, where the sidebar is a page of
-   * the stack. `"back"`: a page of the content goes in or out over it.
-   * `"front"`: it goes in or out over the content. `null`: it has no part.
+   * The role of the sidebar in a push or a pop, when the sidebar is a page of
+   * the stack. `"back"`: a page of the content goes in or out over the
+   * sidebar. `"front"`: the sidebar goes in or out over the content. `null`:
+   * the sidebar plays no part.
    */
   readonly stackRoot: "front" | "back" | null;
   /**
-   * Whether the page that a swap shows is one column deeper or shallower than
-   * the page that leaves. The router brings such a page after the depth has
-   * changed, so the change is a swap. Beside the sidebar, the page moves as in
-   * a push or a pop.
+   * Whether the page that a swap shows is one level deeper or shallower than
+   * the page that leaves. The router delivers such a page after the depth has
+   * changed, so the change is a swap. Beside the sidebar, the page then moves
+   * as in a push or a pop.
    */
   readonly swapDepth: "push" | "pop" | null;
-  /** The detail came, went, or showed other content. */
+  /** The detail came in, went out, or showed other content. */
   readonly detail: "in" | "out" | "swap" | null;
   /** The user expanded the sidebar of the view, or collapsed it. */
   readonly sidebar: "in" | "out" | null;
@@ -57,7 +59,7 @@ export interface SplitViewChange {
  * @internal
  */
 export interface SplitViewSnapshot {
-  /** The boxes of the Shared elements, from the top-left corner of the view at `origin`. */
+  /** The boxes of the Shared elements, measured from the top-left corner of the view at `origin`. */
   readonly marks: ReadonlyMap<string, ShownMark>;
   /** Where the top-left corner of the view was in the viewport. */
   readonly origin: { readonly x: number; readonly y: number } | null;
@@ -69,15 +71,15 @@ export interface ShownMark extends SharedForm {
 }
 
 /**
- * What the view does when the motion ends, and the paint it lends the
- * motion.
+ * Callbacks from the motion to the view: when the motion settles, and when it
+ * draws a frame.
  *
  * @internal
  */
 export interface SplitViewMotionEvents {
-  /** Every motion up to `motion`, the one that played last, has stopped, so the view can let go of what left. */
+  /** Every motion up to `motion`, the one that played last, has stopped, so the view can drop what left. */
   onSettled: (motion: number) => void;
-  /** The motion has drawn a frame, so the Shared elements show at other places. */
+  /** The motion has drawn a frame, so the Shared elements may show at other places. */
   onFrame: () => void;
 }
 

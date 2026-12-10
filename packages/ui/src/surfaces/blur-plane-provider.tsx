@@ -30,7 +30,7 @@ interface BlurPlaneProviderProps {
  * paints its own blur there.
  *
  * The node reaches consumers as state, not a ref, so a control that mounts
- * before the plane has to render again once it lands.
+ * before the plane has to render again once the plane mounts.
  */
 export function BlurPlaneProvider({ children }: BlurPlaneProviderProps) {
   const [node, setNode] = useState<HTMLElement | null>(null);

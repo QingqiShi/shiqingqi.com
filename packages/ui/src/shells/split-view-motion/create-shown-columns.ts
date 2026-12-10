@@ -1,11 +1,11 @@
 import { SELECTOR } from "./is-view-stacked.ts";
 
 /**
- * The content column as the screen showed it last. A
- * `ResizeObserver` keeps them, and each motion keeps the layout it plays to.
+ * The content column as it last showed on the screen. A `ResizeObserver`
+ * keeps it up to date, and each motion keeps the layout it plays to.
  */
 interface ShownColumns {
-  /** Where the inline-start edge of the content is at its place, from the view's. */
+  /** Where the inline-start edge of the content is at its place, measured from the view's. */
   readonly x: number;
   readonly width: number;
   /**
@@ -23,7 +23,7 @@ function topOf(content: HTMLElement) {
   return padded == null ? null : getComputedStyle(padded).paddingBlockStart;
 }
 
-/** The columns from `box`, the box of the content column `content` `slide` px from its place, in the view at `origin`. */
+/** The `ShownColumns` of `content`, from `box` (its box) when it is `slide` px from its place, in the view at `origin`. */
 function columnsOf(
   content: HTMLElement,
   box: DOMRect,
@@ -52,8 +52,8 @@ export function createShownColumns(
 ): ShownColumnsWatch {
   let shown: ShownColumns | null = null;
   let watched: HTMLElement | null = null;
-  // A `ResizeObserver` runs after the layout of each frame, so a read of
-  // the layout in it costs nothing. In the commit of a change, the box that
+  // A `ResizeObserver` callback runs after the layout of each frame, so
+  // reading the layout in it costs nothing. In the commit of a change, the box
   // it kept is still the box that the screen showed.
   const observer =
     typeof ResizeObserver === "undefined"

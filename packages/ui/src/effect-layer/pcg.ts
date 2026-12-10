@@ -39,8 +39,9 @@ export const random = tgpu.fn(
 });
 
 /**
- * pcg3d, from "Hash Functions for GPU Rendering" (Jarzynski and Olano,
- * 2020), from 0 to 1 on each axis.
+ * The pcg3d hash of an integer cell, from "Hash Functions for GPU
+ * Rendering" (Jarzynski and Olano, 2020), giving a value from 0 to 1 on each
+ * axis.
  *
  * @internal
  */

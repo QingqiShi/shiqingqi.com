@@ -113,12 +113,12 @@ const styles = stylex.create({
     minInlineSize: 0,
     gap: { default: rhythm.tight, [pointer.coarse]: rhythm.item },
   },
-  // A block, not a flex row. A flex row makes every child shrink to its own
+  // A block, not a flex row. A flex row shrinks every child to its own
   // content, which is right for a button and wrong for a card, a divider or a
-  // page shell — those used to fill the showcase column and would otherwise
-  // need `inlineSize: 100%` bolted on at each callsite, putting doc scaffolding
-  // into the source a reader copies. As a block, a block-level specimen fills
-  // and an inline-flex control keeps its own width.
+  // page shell. Those fill the showcase column, and in a flex row each would
+  // need `inlineSize: 100%` added where it is used, which puts doc scaffolding
+  // into the source that a reader copies. In a block, a block-level specimen
+  // fills the column and an inline-flex control keeps its own width.
   stage: {
     display: "block",
   },

@@ -28,9 +28,9 @@ const OPAQUE_BACKDROP = 0.5;
 const WHITE: EffectColor = [1, 1, 1, 1];
 
 /**
- * What the page's effects draw over: the fill of the root element, or else
- * of the body, that is at least half opaque, or else white, the canvas of a
- * page with no fill.
+ * What the page's effects draw over: the fill of the root element if it is
+ * at least half opaque, else the fill of the body if it is, else white, the
+ * canvas of a page with no fill.
  *
  * @internal
  */
@@ -53,8 +53,9 @@ export function readPageBackdrop(
  */
 interface AttachmentRange extends ElementRange {
   /**
-   * An element with a role is in the range, or is on a sticky attachment and
-   * can move into it, so the attachment's `<canvas>` elements are needed.
+   * Whether an element with a role is in the range, or is on a sticky
+   * attachment and can move into it. If so, the attachment's `<canvas>`
+   * elements are needed.
    */
   readonly hasRole: boolean;
 }
@@ -67,9 +68,9 @@ interface AttachmentRange extends ElementRange {
  */
 export interface ScopePlan {
   /**
-   * The measured elements, grouped by attachment in the order of `attachments`,
-   * each group by scope, less each element whose Effect container, or a
-   * container around that one, has no box.
+   * The measured elements, grouped by attachment in the order of
+   * `attachments`, each group sorted by scope. An element is left out when
+   * its Effect container, or a container around that one, has no box.
    */
   readonly elements: readonly EffectElementRecord[];
   /**
@@ -151,7 +152,7 @@ export function planScopes(
     if (known !== undefined) {
       return known;
     }
-    // Stops a loop of containers.
+    // Breaks a loop of containers.
     reachesPage.set(scope, false);
     const holder = holders.get(scope);
     const placed = holder !== undefined && isPlaced(holder.scope);
@@ -257,11 +258,12 @@ export function planScopes(
 }
 
 /**
- * The `<canvas>` elements that a plan needs: those of each attachment with an
- * element with a role or in `held`, as `Attachment.need` gives them. While a modal
- * occluder in `modalOccluders` shows, the page and each Scroll region outside
- * every modal occluder need none: nothing on them can show or move. Their
- * elements stay in the plan, so the effects keep their state.
+ * The `<canvas>` elements that a plan needs, as `Attachment.need` gives them:
+ * those of each attachment that has an element with a role or is in `held`.
+ * While a modal occluder in `modalOccluders` shows, the page and each Scroll
+ * region outside every modal occluder need none, because nothing on them can
+ * show or move. Their elements stay in the plan, so the effects keep their
+ * state.
  *
  * @internal
  */

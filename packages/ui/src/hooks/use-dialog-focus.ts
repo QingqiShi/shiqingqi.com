@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, type RefObject } from "react";
 import { getTabbableElements } from "../focus/get-tabbable-elements.ts";
 
 /**
- * Manages focus lifecycle for modal dialogs:
+ * Manages focus for a modal dialog:
  * - Saves the element that triggered the dialog
  * - Moves focus into the dialog once it renders
  * - Traps Tab/Shift+Tab within the dialog, also where the browser's Tab skips
@@ -34,13 +34,12 @@ export function useDialogFocus({
 }) {
   const triggerRef = useRef<HTMLElement | null>(null);
 
-  // Read the latest `onClose` / `initialFocusRef` without putting them in
-  // the effect dep array. Parent re-renders (e.g. per AI-chat streaming
-  // chunk) hand us fresh inline closures and freshly-derived refs; without
-  // this indirection the effect tears down and restarts on every render,
-  // which silently yanks focus back to the initial target, overwrites
-  // `triggerRef` with a dialog-internal element, and re-binds the keydown
-  // handler. See cycle 5 brief.
+  // Read the latest `onClose` and `initialFocusRef` without listing them as
+  // effect dependencies. A parent that re-renders on every AI-chat streaming
+  // chunk passes a new inline closure and new refs each time. If the effect
+  // depended on them, it would restart on every render: it would move focus
+  // back to the initial target, overwrite `triggerRef` with an element inside
+  // the dialog, and bind the keydown handler again.
   const handleEscape = useEffectEvent(() => {
     onClose();
   });

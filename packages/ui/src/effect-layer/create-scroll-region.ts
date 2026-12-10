@@ -71,7 +71,7 @@ export function createScrollRegion(
   let geometry: RegionGeometry | null = null;
   let ready = false;
   let destroyed = false;
-  // A new tracker signals at once, before the watch below exists. Thus, the
+  // A new tracker signals at once, before the watch below exists, so the
   // watch queues itself when it is ready.
   const tracker: ElementTracker = createElementTracker(
     scroller,

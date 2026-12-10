@@ -12,11 +12,11 @@ function isLowerOrDigit(character: string) {
 }
 
 /**
- * Cuts an identifier at its seams: after a group prefix's `.`, and before a
- * camelCase hump. `_` is not a seam — it only introduces a step suffix
- * (`weight_1`, `_00`), and breaking there strands the number away from the word
- * it indexes. Scanned by hand because lookbehind is unsupported in browsers the
- * default Browserslist target still includes.
+ * Cuts an identifier at its seams: after the `.` of a group prefix, and before
+ * a camelCase capital. `_` is not a seam. It only introduces a step suffix
+ * (`weight_1`, `_00`), and breaking there would strand the number away from the
+ * word it belongs to. Scanned by hand, because lookbehind is unsupported in
+ * browsers that the default Browserslist target still includes.
  */
 function splitAtSeams(name: string) {
   const chunks: { text: string; at: number }[] = [];
@@ -41,11 +41,11 @@ interface IdentifierProps {
 }
 
 /**
- * An identifier — a token name, a prop name, a Phosphor component name — with
- * `<wbr>` wrap opportunities at its own seams, so a name too long for its card
- * breaks at `color.` / `bg` / `Control` / `Selected` rather than mid-word or
- * at an ellipsis. On these pages the name is the content a reader came to copy,
- * so it has to survive the wrap intact.
+ * An identifier (a token name, a prop name or a Phosphor component name) with
+ * `<wbr>` line-break points at its own seams. A name too long for its card
+ * then breaks at `color.` / `bg` / `Control` / `Selected`, not mid-word or at
+ * an ellipsis. On these pages the name is what a reader came to copy, so it
+ * must stay intact when it wraps.
  */
 export function Identifier({ children }: IdentifierProps) {
   return (

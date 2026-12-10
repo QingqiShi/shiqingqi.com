@@ -11,10 +11,9 @@ interface SuggestionChipsProps {
   groupLabel: string;
   onSelect?: (text: string) => void;
   /**
-   * When true, all chips are rendered in a disabled state. Mirrors the
-   * ChatTextarea `disabled` behavior so callers can signal "chat is busy —
-   * don't queue another send" consistently across both inputs instead of
-   * letting clicks silently no-op.
+   * When true, every chip is disabled, as ChatTextarea is when it gets
+   * `disabled`. Callers pass it while the chat is busy, so that a click does
+   * not queue another message.
    */
   disabled?: boolean;
 }

@@ -10,17 +10,17 @@ import { ThemeApplier } from "#src/theme/theme-applier.tsx";
 import { themeHack } from "#src/theme/theme-hack.ts";
 
 /**
- * The Locale this screen commits to.
+ * The Locale this screen uses.
  *
  * App Router places the root `not-found.tsx` above the `[locale]` segment, so it
- * gets no `locale` param — and it has to stay prerenderable. A mistyped URL is
- * rejected by the router before the app renders, and that path serves the
- * prerendered 404, so reaching for `headers()` or `cookies()` to sniff the Locale
- * makes the route dynamic and Next answers those URLs with its own bare error
- * document instead of this screen (verified against a production build). So it
- * picks the default language and commits to it, rather than the previous screen's
- * habit of printing English and Chinese side by side.
- * `[locale]/not-found.tsx` covers the 404s that do have a Locale to read.
+ * gets no `locale` param, and it has to stay prerenderable. The router rejects a
+ * mistyped URL before the app renders, and that path serves the prerendered 404.
+ * Reading `headers()` or `cookies()` to detect the Locale would make the route
+ * dynamic, and Next would answer those URLs with its own bare error document
+ * instead of this screen (verified against a production build). So the screen
+ * picks the default language and uses only that, where the previous screen
+ * printed English and Chinese side by side.
+ * `[locale]/not-found.tsx` covers the 404s that have a Locale to read.
  */
 const fallbackLocale = validateLocale(i18nConfig.defaultLocale);
 
@@ -38,10 +38,10 @@ export const metadata: Metadata = {
   title: "Page not found | Qingqi Shi",
   description:
     "This page doesn't exist. Head back to the home page or pick another Project.",
-  // Belt-and-braces with the 404 status code — compliant crawlers already
-  // drop the URL on status, but non-compliant AI scrapers and social-preview
-  // unfurlers read metadata regardless. `noindex, nofollow` keeps the
-  // title/description out of those pipelines.
+  // Backs up the 404 status code. Compliant crawlers already drop the URL on
+  // that status, but some AI scrapers and social-preview unfurlers read
+  // metadata regardless. `noindex, nofollow` keeps the title and description
+  // away from them.
   robots: { index: false, follow: false },
 };
 
@@ -51,8 +51,9 @@ export const metadata: Metadata = {
  * `app/layout.tsx` exists only to load `global.css` and renders no document, so
  * this screen supplies what `[locale]/layout.tsx` would have: the `<html>`/`<body>`
  * pair and the Theme script that runs before hydration. It needs none of that
- * layout's providers — nothing the 404 renders reads the portal target, the back
- * override, or the Locale context, and the two hooks that do have safe defaults.
+ * layout's providers. Nothing it renders reads the portal target. The back
+ * override and the Locale context have default values, so the hooks that read
+ * them work without a provider.
  *
  * Stays synchronous on purpose — see `fallbackLocale`.
  */

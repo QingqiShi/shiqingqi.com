@@ -28,9 +28,9 @@ interface PortalProps {
 /**
  * Portals its children to `target` from the first client render after
  * hydration. The server renders nothing, so the first client pass agrees
- * with it. The children are fixed to the viewport: a viewport anchor holds
- * them, or they are fixed themselves. Thus, their effect hooks are on the
- * viewport, also when the portal is inside a box that holds its fixed
+ * with it. The children are fixed to the viewport, either held by a viewport
+ * anchor or fixed themselves. Their effect hooks are therefore on the
+ * viewport, even when the portal is inside a box that contains its fixed
  * descendants.
  *
  * @internal

@@ -40,7 +40,7 @@ function Card({ title, dust }: { title: string; dust?: StyleProp }) {
 }
 
 /**
- * Two cards, each an Effect container with dust and an dust attractor of its
+ * Two cards, each an Effect container with dust and a dust attractor of its
  * own, beside dust and an attractor on the page whose reach covers both cards.
  */
 export function EffectContainerSpecimen() {

@@ -101,7 +101,7 @@ function moverPose(look: Look) {
 /**
  * Brings a Sheet's card in and takes it out. Below `md` the card slides up
  * from below the bottom of the screen and slides back down to leave, or,
- * where `liftFrom` gives an element, grows out of it and shrinks back into
+ * when `liftFrom` gives an element, grows out of it and shrinks back into
  * it. From `md` up it rises a little, grows and fades in. Under reduced
  * motion it fades in and out in place. The dimmed page fades in and out
  * with it. Each motion starts from where the card is, at the speed it has,
@@ -126,7 +126,7 @@ export function createSheetMotion(
   let plain: readonly Binding[] = [];
   let lift: SheetLift | null = null;
   let grabbed = { y: 0, loss: 0, reach: 0 };
-  // What showed over the element that the card last lifted out of.
+  // The elements that showed over the element that the card last lifted out of.
   let lastCovers: {
     origin: HTMLElement;
     covers: readonly HTMLElement[];
@@ -171,8 +171,8 @@ export function createSheetMotion(
   }
 
   /**
-   * Moves the element that recedes back with the card, or stops. Where no
-   * lift plays, `progress` is 1, so one pose fits both.
+   * Moves the element that recedes back with the card, or stops moving it.
+   * When no lift plays, `progress` is 1, so the same pose works for both.
    */
   function setReceding(isReceding: boolean) {
     if (recede === null || isReceding === (receding !== null)) return;
@@ -195,9 +195,9 @@ export function createSheetMotion(
   }
 
   /**
-   * A card at rest takes the look of a viewport that crosses `md`, such as
-   * when a foldable phone folds or unfolds. A card that moves takes it when
-   * it comes to rest.
+   * When the viewport crosses `md`, such as when a foldable phone folds or
+   * unfolds, a card at rest changes to the look for the new width. A card
+   * that is moving changes when it comes to rest.
    */
   function relook() {
     const isAtRest =
@@ -210,8 +210,8 @@ export function createSheetMotion(
   const stopRelookAtRest = engine.onRest(relook);
 
   /**
-   * Clips the element that recedes again where the part of it on the screen
-   * changes, such as where a split view stops scrolling the page on a wider
+   * Clips the element that recedes again when the part of it on the screen
+   * changes, such as when a split view stops scrolling the page on a wider
    * screen.
    */
   function reshape() {
@@ -222,7 +222,7 @@ export function createSheetMotion(
     );
   }
 
-  /** A motion can end before the frame that shows its end, so this tells the page that the card is away. */
+  /** Tells the page that the card is away. A motion can end before the frame that shows its end, so this does not wait for that frame. */
   function left() {
     setReceding(false);
     report(0);

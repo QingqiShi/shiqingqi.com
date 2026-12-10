@@ -28,9 +28,9 @@ export type MediaListItem = {
   posterPath?: string | null;
   rating?: number | null;
   mediaType?: "movie" | "tv" | null;
-  // Columnar extras. Only the discover endpoints populate these — the AI chat
-  // tools build `MediaListItem`s from leaner payloads — so every consumer must
-  // treat them as optional. The table view is the only surface that reads them.
+  // Extra fields for the table columns. Only the discover endpoints fill them,
+  // while the AI chat tools build `MediaListItem`s from smaller payloads. So
+  // every reader must treat them as optional. Only the table view reads them.
   originalTitle?: string | null;
   releaseDate?: string | null;
   voteCount?: number | null;

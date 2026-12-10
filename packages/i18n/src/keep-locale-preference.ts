@@ -6,7 +6,7 @@ import {
 import { isValidLocale } from "./validate-locale.ts";
 
 /**
- * True when the browser loads this URL as a document — the request the visitor
+ * True when the browser loads this URL as a document — the request the user
  * asked for. A fetch the app makes for itself is not one: a Link prefetch, a
  * client-router navigation, or the service worker replaying or precaching a
  * page.
@@ -35,9 +35,9 @@ function isDocumentRequest(request: NextRequest): boolean {
  * `i18nRouter`, or of an app proxy that wraps it and sets no cookie itself.
  *
  * Only a document load may change the Preference: it is the one URL the
- * visitor chose. next-i18n-router writes NEXT_LOCALE on every locale-prefixed
+ * user chose. next-i18n-router writes NEXT_LOCALE on every locale-prefixed
  * path, so a prefetch of the old Locale's links, or a service worker that
- * precaches `/zh/…`, changed the Locale of a visitor who never asked. The
+ * precaches `/zh/…`, changed the Locale of a user who never asked. The
  * re-issue below has the same risk: a fetch sent before the picker wrote the
  * new Preference still carries the old cookie, and on production that echo
  * alone reverted `en` to `zh`. So a request that is not a document load writes

@@ -8,7 +8,8 @@ import * as page from "./page-layout.ts";
 import * as ripple from "./ripple-layout.ts";
 
 /**
- * Writes a value whose fields all differ with `data`, and with TypeGPU.
+ * Writes one value, whose fields all differ, with `data` and with TypeGPU,
+ * and returns both byte arrays.
  */
 function bothWrites<Schema extends d.AnyWgslData>(
   schema: Schema,

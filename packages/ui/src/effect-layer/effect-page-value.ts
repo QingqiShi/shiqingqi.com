@@ -14,16 +14,16 @@ import type {
 } from "./types.ts";
 
 /**
- * The bit of `EffectElement.flags` for an element on the viewport or on its
- * bottom edge.
+ * The bit of `EffectElement.flags` for an element attached to the viewport,
+ * at its top or at its bottom edge.
  *
  * @internal
  */
 export const ELEMENT_FIXED = 1;
 
 /**
- * An index into a buffer of `pageLayout` that points at nothing, such as
- * `EffectScope.container` on the page, which has no Effect container.
+ * The index value that means none in a buffer of `pageLayout`, such as
+ * `EffectScope.container` for the page, which has no Effect container.
  *
  * @internal
  */
@@ -42,7 +42,8 @@ const NO_CONTENT = [0, 0, 0, 0] as const;
 
 /**
  * `effectElements[index]` for an element of `EffectFrame.elements`, with
- * the place of the snapshot of its content, or none.
+ * `content`, the rectangle of the element's content snapshot in the content
+ * texture, or zeros when it has none.
  *
  * @internal
  */

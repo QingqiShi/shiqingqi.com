@@ -9,11 +9,11 @@ import { pink } from "@tuja/ui/palette/pink.stylex";
 import { purple } from "@tuja/ui/palette/purple.stylex";
 import { yellow } from "@tuja/ui/palette/yellow.stylex";
 
-// Project and partner identities, each the nearest system-palette swatch to
-// the brand's own colour. External brands (Spotify, TMDB) accept minor drift
-// from their exact identity colour in exchange for palette consistency. They
-// live with the app rather than in `@tuja/ui`, because an identity belongs to
-// its owner and not to the design system.
+// Project and partner identities, each the system-palette swatch nearest to
+// the brand's own colour. The external brands (Spotify, TMDB) drift slightly
+// from their exact colour, to keep the palette consistent. These tokens live
+// in the app and not in `@tuja/ui`, because an identity belongs to its owner,
+// not to the design system.
 export const brand = stylex.defineVars({
   tmdb: `light-dark(${cyan._60}, ${cyan._70})`,
   calculator: orange._50,

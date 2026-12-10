@@ -29,8 +29,9 @@ interface OptionProps {
  *
  * Keyboard model matches WAI-ARIA: ArrowRight/Down moves to the next option
  * and selects it; ArrowLeft/Up to the previous; Home / End jump to the
- * first / last; activation wraps. Focus follows selection so the new option
- * announces immediately, matching native <input type="radio"> behaviour.
+ * first / last. The arrow keys wrap from the last option to the first and back.
+ * Focus follows selection so the new option is announced at once, as with a
+ * native <input type="radio">.
  *
  * @param values Ordered option values; arrow navigation follows this order.
  * @param value The currently selected value (one of `values`).
@@ -54,8 +55,7 @@ export function useRadioGroup<TValue extends string>({
   const move = (delta: 1 | -1) => {
     if (values.length === 0) return;
     const currentIndex = values.indexOf(value);
-    // If the current value isn't in the list (shouldn't happen but be
-    // defensive), fall back to the first option.
+    // When the current value is not in the list, start from the first option.
     const baseIndex = currentIndex === -1 ? 0 : currentIndex;
     const nextIndex = (baseIndex + delta + values.length) % values.length;
     const nextValue = values[nextIndex];
@@ -71,11 +71,11 @@ export function useRadioGroup<TValue extends string>({
     focusValue(nextValue);
   };
 
-  // `value` is documented as one of `values`, but it can drift at runtime — a
-  // view restored from a stale query param, options that arrive after the
+  // `value` should be one of `values`, but at runtime it can fall outside them:
+  // a view restored from a stale query param, or options that arrive after the
   // value. WAI-ARIA requires the first option to stay tabbable when none is
-  // checked; without this every option would be `tabIndex={-1}` and the group
-  // would be unreachable by keyboard, with no way in for the arrow keys either.
+  // checked. Without this, every option would have `tabIndex={-1}`, and the
+  // keyboard could not reach the group, not even with the arrow keys.
   const fallbackValue = values.includes(value) ? undefined : values[0];
 
   /**

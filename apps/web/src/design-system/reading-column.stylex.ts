@@ -17,9 +17,9 @@ export const docPageVars = stylex.defineVars({
 
 /**
  * The box of a block that spans the page instead of the reading column: the
- * page's inline size, centred on the column by the same amount on each side
- * (50% is half the column). Below the width where the two coincide it
- * changes nothing.
+ * page's inline size, centred on the column, so it sticks out by the same
+ * amount on each side (`50%` is half the column). When the page is no wider
+ * than the column, it changes nothing.
  */
 export const breakoutBox = stylex.defineConsts({
   inlineSize: docPageVars.inlineSize,

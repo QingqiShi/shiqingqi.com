@@ -1,7 +1,7 @@
 /**
  * ESLint rule: valid-styles
  *
- * `@stylexjs/valid-styles`, without two kinds of false report:
+ * `@stylexjs/valid-styles`, without three kinds of false report:
  *
  * - A value that is a `stylex.firstThatWorks()` call. The base rule checks
  *   most values only as literals, so it rejects the call. It also skips the

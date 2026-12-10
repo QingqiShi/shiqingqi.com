@@ -14,7 +14,7 @@ import type { Effect } from "./types.ts";
 
 const RIPPLE_BIT = roleBits(["ripple"]);
 const AMBIENT_BIT = roleBits(["rippleAmbient"]);
-/** The still ring under reduced motion: while pressed, and while hovered or focused. */
+/** The strength of the still ring under reduced motion, while pressed and while hovered or focused. */
 const HELD_STRENGTH = { press: 0.8, hover: 0.45 } as const;
 
 function heldStrength(element: Element) {

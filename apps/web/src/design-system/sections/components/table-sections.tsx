@@ -208,7 +208,7 @@ function PlanTable({
   );
 }
 
-/** Two columns and three rows — small enough to sit two to a row. */
+/** Two columns and three rows, small enough to sit two to a row. */
 function ThresholdTable({
   caption,
   captionVisible = false,
@@ -278,7 +278,7 @@ function BalanceTable({
 
 /**
  * Spending to sort, one row still without a category: the row waits for the
- * visitor, and the Select that settles it sits in the row.
+ * user, who settles it with the Select in the row.
  */
 function CategoryTable() {
   const { money } = getFigureFormats();
@@ -341,7 +341,7 @@ function CategoryTable() {
   );
 }
 
-/** Long enough to scroll under a held head. */
+/** Long enough to scroll under a sticky head. */
 function ThresholdHistoryTable() {
   const years = getPlan2ThresholdRows();
   return (
@@ -393,12 +393,12 @@ export function TableSections() {
         </Specimen>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "Every part at once: a head of column headers, a body whose rows open with a row header, three numeric columns, the row the visitor is on, and a foot summarising the spread of each column above it.",
+            en: "Every part at once: a head of column headers, a body whose rows open with a row header, three numeric columns, the row for the user's own plan, and a foot that summarises the spread of each column above it.",
             zh: "所有部分一次呈现：由列标题组成的表头、每行以行标题开头的主体、三个数字列、访客所在的当前行，以及汇总上方各列取值范围的表尾。",
           })}
         </Text>
         {/* Real figures need a real source, and `TableFoot` is for summarising
-            the columns above it — so the provenance sits beside the table. */}
+            the columns above it, so the provenance sits beside the table. */}
         <Text look="bodySmall" tone="muted">
           {t({
             en: "Figures are the 2025/26 UK repayment thresholds and rates published by the Student Loans Company.",
@@ -413,7 +413,7 @@ export function TableSections() {
       >
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "caption is required. It names both the table and the scroll region around it, so a screen reader announces what the figures are instead of the word “table”. It is sr-only by default — set captionVisible when the table needs a heading on the page as well.",
+            en: "caption is required. It names both the table and the scroll region around it, so a screen reader announces what the figures are instead of the word “table”. It is sr-only by default. Set captionVisible when the table also needs a visible heading on the page.",
             zh: "caption 是必填项。它同时为表格及其外层滚动区域命名，读屏软件因此会宣读这些数字代表什么，而不只是“表格”。它默认仅供读屏使用；当表格在页面上也需要一个标题时，请设置 captionVisible。",
           })}
         </Text>
@@ -462,7 +462,7 @@ export function TableSections() {
         <Specimen caption="markCurrent">
           <ThresholdTable
             caption={t({
-              en: "Repayment thresholds, with the visitor's own plan marked",
+              en: "Repayment thresholds, with the user's own plan marked",
               zh: "还款起征点，并标出访客所属的计划",
             })}
             markCurrent
@@ -470,7 +470,7 @@ export function TableSections() {
         </Specimen>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: 'current puts aria-current="true" on the row and joins the tint with heavier type, so the state survives a colour-blind reading and forced-colours mode. Pass aria-current yourself to announce it as something other than "true" — "page", say, when the row is the page being read.',
+            en: 'current sets aria-current="true" on the row and adds heavier type to the tint, so the state survives for colour-blind readers and in forced-colours mode. Pass aria-current yourself to announce a value other than "true", such as "page" when the row is the page being read.',
             zh: 'current 会为该行加上 aria-current="true"，并在着色之外同时加粗字重，因此该状态在色盲阅读和强制颜色模式下依然可辨。若要宣读为 "true" 以外的值，请自行传入 aria-current——例如当该行正是当前阅读的页面时使用 "page"。',
           })}
         </Text>
@@ -478,7 +478,7 @@ export function TableSections() {
 
       <SpecimenSection
         label={t({
-          en: "Rows that wait for the visitor",
+          en: "Rows that wait for the user",
           zh: "等待访客处理的行",
         })}
       >
@@ -487,7 +487,7 @@ export function TableSections() {
         </Specimen>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: 'intent tints a row: "warning" for a row that waits for the visitor, "destructive" for one where something failed. The tint does not say why, so a cell must. Cells sit at the top of their row by default; verticalAlign="middle" centres them, for a row that holds a control taller than a line of text.',
+            en: 'intent tints a row: "warning" for a row that waits for the user, "destructive" for one where something failed. The tint does not say why, so a cell must. Cells sit at the top of their row by default. verticalAlign="middle" centres them, for a row that holds a control taller than a line of text.',
             zh: 'intent 为整行着色："warning" 用于等待访客处理的行，"destructive" 用于出错的行。色调本身不说明原因，因此必须由某个单元格写明。单元格默认位于行的顶部；verticalAlign="middle" 让它们垂直居中，适合含有比一行文字更高的控件的行。',
           })}
         </Text>
@@ -499,7 +499,7 @@ export function TableSections() {
       >
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "The head sticks to the scroll container, not to the page, so the container needs a height before anything can scroll under it. This one is capped through containerCss — scroll the rows and the column headers hold.",
+            en: "The head sticks to the scroll container, not to the page, so the container needs a height before anything can scroll under it. This one is capped through containerCss. Scroll the rows, and the column headers stay in place.",
             zh: "表头固定的对象是滚动容器而非页面，因此必须先给容器设定高度，才会有内容从表头下方滚过。这里的高度通过 containerCss 限制——滚动各行时，列标题会保持不动。",
           })}
         </Text>
@@ -514,7 +514,7 @@ export function TableSections() {
       >
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "The table always sits in its own horizontally scrolling region, so a wide table scrolls inside its box and the page never scrolls sideways. While the table overflows, the region is focusable, which is what makes the overflow reachable from the keyboard (WCAG 2.1.1), and it takes its accessible name from the same caption. Tab to it, then scroll with the arrow keys. A table that fits adds no tab stop. The region below is capped narrow so it overflows on any screen.",
+            en: "The table always sits in its own horizontally scrolling region, so a wide table scrolls inside its box and the page never scrolls sideways. While the table overflows, the region is focusable, so the overflow can be reached from the keyboard (WCAG 2.1.1), and it takes its accessible name from the same caption. Tab to it, then scroll with the arrow keys. A table that fits adds no tab stop. The region below is capped narrow so it overflows on any screen.",
             zh: "表格始终位于自己的横向滚动区域内，因此宽表格只在自身的盒子里滚动，页面永远不会横向滚动。表格溢出时，该区域可获得焦点，这正是溢出内容能通过键盘访问的原因（WCAG 2.1.1），其可访问名称同样来自 caption。用 Tab 聚焦后，即可用方向键滚动。放得下的表格不会多出一个 Tab 停靠点。下方的区域被特意收窄，因此在任何屏幕上都会溢出。",
           })}
         </Text>

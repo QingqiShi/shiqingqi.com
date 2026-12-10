@@ -16,9 +16,9 @@ import { useBackOverride } from "#src/site-shell/back-override-provider.tsx";
 const subscribeToNothing = () => () => {};
 
 /**
- * The search of the URL as it is at this render. `useSearchParams` makes a
- * page that Next prerenders wait for the browser, and only the open chat,
- * which the visitor opens after that, needs the search.
+ * The URL's query string at this render. `useSearchParams` would make a page
+ * that Next prerenders wait for the browser. Only the open chat needs the
+ * query string, and the user opens it after the page has loaded.
  */
 function useSearchNow() {
   return useSyncExternalStore(
@@ -30,14 +30,15 @@ function useSearchNow() {
 
 interface MovieDatabaseStackProps {
   locale: SupportedLocale;
-  /** The theme and language controls of the site. */
+  /** The site's theme and language controls. */
   toolbar: ReactNode;
   children: ReactNode;
 }
 
 /**
- * The screen of the movie database. The list leads back to the home page, a
- * title leads back to the list, and the open chat leads back to the list too.
+ * The navigation stack of the movie database. Back from the list goes to the
+ * home page. Back from a title goes to the list, and so does back from the
+ * open chat.
  */
 export function MovieDatabaseStack({
   locale,
@@ -51,8 +52,9 @@ export function MovieDatabaseStack({
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchNow();
-  // While the chat is open, the way back closes it and stays on the list. The
-  // link then leads to the URL that shows already, which the screen replaces.
+  // While the chat is open, back closes it and stays on the list. The back
+  // link then points to the URL that is already showing, so the stack replaces
+  // that entry.
   const { hasBackOverride, triggerBack } = useBackOverride();
   const here = `${pathname}${search}`;
   return (

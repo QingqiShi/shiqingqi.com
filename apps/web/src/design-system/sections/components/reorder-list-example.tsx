@@ -65,7 +65,7 @@ function DayPlan() {
   );
 }
 
-/** A day of a trip, whose stops move and whose train keeps its place. */
+/** A day of a trip: the stops move, and the train keeps its place. */
 export function ReorderListExample() {
   return (
     <Example fill>

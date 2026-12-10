@@ -3,9 +3,9 @@ import { MAX_NEIGHBOURS, MAX_PULSES } from "./create-ripples.ts";
 import { EFFECT_GROUP } from "./target-layout.ts";
 
 /**
- * One element that draws rings this frame: a quad around it out to its
- * furthest crest, which sums its rings at each pixel, inside its Effect
- * container.
+ * One element that draws rings this frame: a quad around it, out as far as
+ * its furthest crest. The shader sums the element's rings at each pixel of
+ * the quad, inside the element's Effect container.
  *
  * - `extent` is how far the furthest crest is from the edge, in CSS px.
  * - `rings` holds, for each ring, the front, the amount, and the aim in the

@@ -3,7 +3,7 @@ import type { Renderer } from "./create-frame-renderer.ts";
 import type { Styles } from "./px.ts";
 import { sampleKeyframes } from "./sample-keyframes.ts";
 
-/** The name that a keyframe takes for the CSS property `property`. */
+/** The keyframe property name for the CSS property `property`. */
 function keyframeNameOf(property: string) {
   if (property.startsWith("--")) return property;
   if (property === "float") return "cssFloat";
@@ -41,9 +41,9 @@ function constantsOf(samples: readonly { readonly styles: Styles }[]): Styles {
 }
 
 /**
- * The properties that a browser can move on the compositor. An animation
- * that also has another property moves on the main thread, so each other
- * property plays in an animation of its own.
+ * The properties that a browser can animate on the compositor. An animation
+ * that includes any other property runs on the main thread, so each other
+ * property plays in a separate animation.
  */
 const COMPOSITED = new Set([
   "transform",
@@ -70,11 +70,12 @@ function groupsOf(
 
 /**
  * Plays a motion as Web Animations of sampled keyframes, so that a
- * transform or an opacity moves on the compositor with no script each frame.
- * A property that keeps one value over the motion goes inline with `write`,
- * as not every browser animates each property. The clock of `loop` sets
- * when the animations start. Each play in one task makes its animations at
- * the end of the task, from the last play.
+ * transform or an opacity moves on the compositor with no script running each
+ * frame. A property that keeps one value throughout the motion is written
+ * inline with `write`, because not every browser animates every property. The
+ * clock of `loop` sets when the animations start. When a task plays several
+ * times, the animations are created at the end of the task from the last
+ * play.
  *
  * @internal
  */

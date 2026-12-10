@@ -51,8 +51,8 @@ export function StickyFormFooter({
 
 const styles = stylex.create({
   // The pill is only as wide as its buttons, never a bar across the screen.
-  // Thus iOS Safari does not take its fill as the colour of the bottom safe area under
-  // its toolbar. When the buttons do not fit on one line, the pill takes the
+  // So iOS Safari does not take its fill as the colour of the bottom safe area
+  // under its toolbar. When the buttons do not fit on one line, the pill takes the
   // width of the column and the buttons wrap. It still floats clear of the
   // bottom edge, so it does not cover the point that Safari samples. The
   // padding stays when the pill goes, so the buttons do not move when it

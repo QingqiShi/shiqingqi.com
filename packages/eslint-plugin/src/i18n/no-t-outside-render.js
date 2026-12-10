@@ -3,12 +3,12 @@
  *
  * Prevents t() calls (from @tuja/i18n) outside React render scope.
  *
- * The i18n Babel plugin transforms client-side t() into a lookup in the
- * translations from a useI18nTranslations() hook call in the enclosing
- * component or hook; a helper gets them from its caller. So t() must run
- * during render. Even in server components, t() at module scope can read
- * the wrong locale. This rule enforces that t() only appears where React
- * keeps it reactive.
+ * In a client module, the i18n Babel plugin adds a useI18nTranslations()
+ * call to each component or hook that calls t(), and turns every t() into a
+ * lookup in the translations that call returns. A helper gets the
+ * translations from its caller. So t() must run during render. Even in
+ * server components, t() at module scope can read the wrong locale. This
+ * rule allows t() only where React re-renders it when the locale changes.
  *
  * Exception: modules marked `import "server-only"` transform t() into a
  * lookup that reads the locale fresh on every call (via a React `cache()`

@@ -4,9 +4,10 @@ import type { ApiError } from "./api-error.ts";
 import { formatRetryWait } from "./format-retry-wait.ts";
 
 /**
- * Turns an `ApiError` into calm copy. A refusal by a rate limit says how long
- * to wait. A closed passkey sheet is not an error and has none.
- * `appMessages` has the copy for the error codes of the app's own routes.
+ * Turns an `ApiError` into a message for the user. For a rate limit, the
+ * message says how long to wait. A closed passkey sheet is not an error, so it
+ * gets no message. `appMessages` has the messages for the error codes of the
+ * app's own routes.
  */
 export function useAuthErrorMessage(appMessages: Record<string, string> = {}) {
   const locale = useLocale();

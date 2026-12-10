@@ -19,7 +19,7 @@ export default function ColumnsPage() {
     <DocPage
       path="/design-system/components/columns"
       description={t({
-        en: "Page content in columns side by side, shared by a ratio, that stack into one where their box is narrow.",
+        en: "Page content in side-by-side columns that share the width by a ratio. When their box is narrow, they stack into one column.",
         zh: "并排的多列页面内容，按比例分配宽度，在容器变窄时堆叠成一列。",
       })}
     >

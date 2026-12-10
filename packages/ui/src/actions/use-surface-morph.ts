@@ -18,7 +18,7 @@ interface Box {
   readonly radius: number;
 }
 
-/** The close fades the surface at its tail, so it stays visible until it is back over the trigger. */
+/** On close, the surface fades only at the end, so it stays visible until it is back over the trigger. */
 const CLOSE_FADE = cssTween(duration._100);
 const CLOSE_FADE_DELAY = cssSeconds(duration._200);
 const REDUCED_FADE = cssTween(duration._150, easing.easeInOut);
@@ -35,9 +35,9 @@ function boxIn(rect: DOMRect, frame: DOMRect, radius: number): Box {
 
 /**
  * Grows a childless surface from the trigger to the frame on open, and back on
- * close. The content stays at its final size and only fades, so a frame costs
- * the layout and the paint of one box. A toggle during a morph turns it from
- * where the surface is, at the speed it has.
+ * close. The content stays at its final size and only fades, so each frame
+ * lays out and paints one box. A toggle during a morph reverses it from where
+ * the surface is, at the speed it has.
  *
  * @internal
  */
@@ -105,8 +105,8 @@ export function useSurfaceMorph({
     const triggerRect = trigger.getBoundingClientRect();
     boxesRef.current = {
       // A pill or circle carries `corner.radius_round`, the `1e5px` sentinel
-      // for `border.radius_round`. Capping it avoids the spring swinging that
-      // number through zero, squaring the corners mid-morph.
+      // for `border.radius_round`. Capping it stops the spring from swinging
+      // that number through zero, which would square the corners mid-morph.
       trigger: boxIn(
         triggerRect,
         frameRect,

@@ -91,7 +91,7 @@ export function makeAuthRouteKit<Db, Bucket extends string, EmailSender>(
   /**
    * Runs `task` under each limit in `limits`. When a limit refuses, or
    * `task` fails, the limits give back what they counted, so a fault on the
-   * server does not use up the visitor's tries.
+   * server does not use up the user's tries.
    */
   async function withLimits<T>(
     limits: readonly (readonly [Bucket, string])[],

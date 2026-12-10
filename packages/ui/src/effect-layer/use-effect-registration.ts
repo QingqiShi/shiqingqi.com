@@ -6,15 +6,16 @@ import { EffectScopeContext } from "./effect-scope-context.ts";
 import type { EffectSettings } from "./types.ts";
 
 /**
- * The registration under every effect hook: a ref callback that registers
- * each element it is attached to with `roles` and `settings`, in the scope
- * of the nearest `EffectContainer` above the hook, on the Effect attachment of
- * the nearest `EffectAttachment` above the hook. The ref stays the same when
- * the roles, the settings, the scope or the attachment change; the
- * registration takes the new values, so the element keeps its id. With
- * `holds`, each element is an Effect container that holds that scope. With
- * `occludes`, each element is an occluder, and with `modal` a modal one.
- * Outside an `EffectLayerProvider` the ref does nothing.
+ * The registration under every effect hook. It returns a ref callback that
+ * registers each element it is attached to with `roles` and `settings`. The
+ * scope is that of the nearest `EffectContainer` above the hook, and the
+ * Effect attachment is that of the nearest `EffectAttachment` above the
+ * hook. The ref stays the same when the roles, the settings, the scope or
+ * the attachment change. The registration takes the new values instead, so
+ * the element keeps its id. With `holds`, each element is an Effect
+ * container that holds that scope. With `occludes`, each element is an
+ * occluder, and with `modal` a modal one. Outside an `EffectLayerProvider`
+ * the ref does nothing.
  *
  * @internal
  */

@@ -18,7 +18,7 @@ import type { RoleReader } from "./read-roles.ts";
 const px = (value: string) => finiteOr(Number.parseFloat(value), 0);
 
 /**
- * Where the liquid rests: a pill round `target`, with a straight part
+ * Where the liquid rests: a pill around `target`, with a straight part
  * `2 × span` long, in rest radii.
  *
  * @internal
@@ -38,8 +38,8 @@ export interface LiquidControl {
   /** The rest radius in CSS px. */
   readonly radius: number;
   /**
-   * The centre of a rest circle against the start of the track, from the
-   * top-left corner of the control's box.
+   * The centre of the rest circle at the start of the track, measured from
+   * the top-left corner of the control's box.
    */
   readonly originX: number;
   readonly originY: number;
@@ -54,11 +54,11 @@ export interface LiquidControl {
   readonly fill: { readonly off: EffectColor; readonly on: EffectColor } | null;
   /** The ring inside the track's edge, off and on, which changes with the fill, or `null` for none. */
   readonly ring: TrackRing | null;
-  /** The corners of the rest shape, where they are not those of a pill. */
+  /** The corners of the rest shape, when they are not a pill's. */
   readonly corner?: { readonly radius: number; readonly exponent: number };
   /**
-   * The selected surface is a Switch's thumb. Else it is an indicator that
-   * the track shows through.
+   * Whether the selected surface is a Switch's thumb. If not, it is an
+   * indicator that the track shows through.
    */
   readonly thumb: boolean;
   /** The selected surface's own edge, as `LiquidInstanceRecord.edge` takes it. */
@@ -66,8 +66,8 @@ export interface LiquidControl {
   /** How far the liquid's surface swells past its rest shape, in CSS px. */
   readonly spread: number;
   /**
-   * The track runs down the page, as `LiquidInstanceRecord.vertical` describes.
-   * Else it runs along it.
+   * Whether the track runs down the page, as `LiquidInstanceRecord.vertical`
+   * describes, rather than along it.
    */
   readonly vertical?: boolean;
   /**
@@ -96,7 +96,7 @@ const COLOR_FUNCTION = /[a-z-]+\([^)]*\)/i;
 /**
  * The edge from a computed `box-shadow`: the opacity of its first three
  * outer shadows, a ring and two shadows, and of its first inset shadow, a
- * ring. `none` is no edge.
+ * ring. `none` gives all zeros.
  *
  * @internal
  */
@@ -119,9 +119,9 @@ export function readEdge(boxShadow: string): Edge {
 const LENGTH = /-?\d*\.?\d+px/g;
 
 /**
- * The colour and the width of the first ring inside in a computed
- * `box-shadow`: an inset shadow with no offset and no blur. `null` is no
- * ring.
+ * The colour and the width of the first inset ring in a computed
+ * `box-shadow`: an inset shadow with no offset and no blur. `null` when
+ * there is none.
  *
  * @internal
  */
@@ -145,13 +145,13 @@ export function readInsetRing(
 }
 
 /**
- * A Switch: its thumb from its `::before` and its own style, and the fill
- * its track takes when it toggles, from the colour of its `::after`. The
- * ring inside the track's edge is its first inset shadow, and the ring it
- * takes when it toggles is the border colour of its `::after`. Its own
- * fill and ring are those of its checked state, and the ones of its
- * `::after` are those of the other state. A disabled Switch keeps its own
- * dimmed thumb.
+ * Reads a Switch. The thumb comes from its `::before` and its own style.
+ * The fill that the track takes when it toggles is the colour of its
+ * `::after`. The ring inside the track's edge is its first inset shadow, and
+ * the ring that it takes when it toggles is the border colour of its
+ * `::after`. The Switch's own fill and ring are those of its current state,
+ * and the ones of its `::after` are those of the other state. A disabled
+ * Switch keeps its own dimmed thumb, so the result is `null` for it.
  */
 function readThumb(
   element: Element,
@@ -208,11 +208,11 @@ const segmentsOf = (element: Element) =>
   element.querySelectorAll(`[${LIQUID_SEGMENT}]`);
 
 /**
- * A segmented control: one stop over each segment marked with
- * `LIQUID_SEGMENT`, in a pill as long as the segment, and the indicator's
- * look, from the element marked with `LIQUID_INDICATOR`. On a track marked
- * with `LIQUID_VERTICAL` the stops go down the track, and the pill is as
- * long as the segment is tall.
+ * Reads a segmented control: one stop for each segment marked with
+ * `LIQUID_SEGMENT`, each a pill as long as its segment, and the indicator's
+ * look from the element marked with `LIQUID_INDICATOR`. On a track marked
+ * with `LIQUID_VERTICAL` the stops run down the track, and each pill is as
+ * long as its segment is tall.
  */
 function readSegments(
   element: Element,
@@ -221,8 +221,9 @@ function readSegments(
 ): LiquidControl | null {
   const indicator = element.querySelector(`[${LIQUID_INDICATOR}]`);
   const vertical = element.hasAttribute(LIQUID_VERTICAL);
-  // A vertical track is read in the frame that `liquidShader` turns it to,
-  // mirrored over the diagonal, so the code below reads only the horizontal case.
+  // A vertical track is read in the frame that `liquidShader` uses, the page
+  // mirrored across the diagonal, so the code below handles only the
+  // horizontal case.
   const frame = vertical ? turn : (rect: Box) => rect;
   const side = vertical ? TURNED_SIDES : SIDES;
   const segments = [...segmentsOf(element)];
@@ -316,10 +317,9 @@ const SIDES = { left: "Left", right: "Right", top: "Top" } as const;
 const TURNED_SIDES = { left: "Top", right: "Bottom", top: "Left" } as const;
 
 /**
- * What the liquid reads of a control: a segmented control, or else a
- * Switch, or `null` when it can draw in neither. A segment can change size
- * in a track whose own box stays the same, so the tracker observes each
- * segment too.
+ * Reads a segmented control, or else a Switch, or gives `null` when the
+ * liquid can draw in neither. A segment can change size in a track whose own
+ * box stays the same, so the tracker observes each segment too.
  *
  * @internal
  */

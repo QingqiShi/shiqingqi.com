@@ -3,10 +3,11 @@ import { FLAG_LIGHT_BODY } from "./liquid-instance-value.ts";
 import { frameDir, pageUp, type Liquid } from "./to-track-frame.ts";
 
 /**
- * The lit edge: how bright its hairline is where the edge faces the light,
- * and how fast it dims as the edge turns away. Then how bright its glint is
- * where the rim faces the light, and how small the glint is. The light is
- * this far above the body, as a share of the radius.
+ * The lit edge. `HAIRLINE` is how bright its hairline is where the edge
+ * faces the light, and `HAIRLINE_SHINE` how fast it dims as the edge turns
+ * away. `GLINT` is how bright its glint is where the rim faces the light,
+ * and `GLINT_SHINE` makes the glint small. `LIGHT_HEIGHT` is how far above
+ * the body the light is, as a share of the radius.
  */
 const HAIRLINE = 0.12;
 const HAIRLINE_SHINE = 1.5;
@@ -20,9 +21,9 @@ const LIGHT_HEIGHT = 1.5;
 const BLOOM = 0.45;
 const BLOOM_REACH = 0.8;
 /**
- * On a light surface, the sheen starts this far outside the edge, past the
- * ring. It fades over this many CSS px. These are its brightness for the
- * hairline and for the glint.
+ * On a light surface, the sheen starts `RING_CLEAR` CSS px outside the edge,
+ * past the ring, and fades over `SHEEN_REACH` CSS px. `SHEEN_HAIRLINE` and
+ * `SHEEN_GLINT` multiply the hairline and the glint into the sheen.
  */
 const RING_CLEAR = 0.75;
 const SHEEN_REACH = 2;
@@ -36,9 +37,9 @@ export const over = (top: d.v4f, under: d.v4f) => {
 };
 
 /**
- * The light over the body: above its top on the page, and across the page
- * as far as `lean` says, between the sides of the body. It never comes down
- * past the top, so no part of the rim under the body's middle faces it.
+ * The position of the light: above the body's top on the page, and across
+ * the page where `lean` puts it between the sides of the body. It stays above
+ * the top, so no part of the rim under the body's middle faces it.
  */
 const lightOver = (liquid: Liquid) => {
   "use gpu";
@@ -55,7 +56,7 @@ const lightOver = (liquid: Liquid) => {
  * A glass bevel under a light above it: a quiet hairline on the sides that
  * face the light, which spills a little onto the track, a small glint where
  * the rim faces it, and a faint inner shade on the far side. On a light
- * surface a white hairline would hide the ring round it, so there the light
+ * surface a white hairline would hide the ring around it, so there the light
  * is only a soft sheen on the track, outside the ring.
  *
  * @internal

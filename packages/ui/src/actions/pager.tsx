@@ -59,7 +59,7 @@ interface PagerProps {
 
 /**
  * The links to the pages before and after this one, at the end of a page in a
- * sequence. Each link is one target, drawn as a ghost button.
+ * sequence. Each link is one click target and looks like a ghost button.
  */
 export function Pager({
   "aria-label": ariaLabel,

@@ -111,7 +111,7 @@ export function WashSection() {
       token: "washTokens.tone",
       meta: "default: color.muted",
       description: t({
-        en: "The tone the gradient starts from. It is the only dial, so it sets both the colour and how strong the wash is.",
+        en: "The tone the gradient starts from. It is the only setting, so it sets both the colour and how strong the wash is.",
         zh: "渐变起始的颜色。它是唯一的调节项，因此同时决定颜色与淡彩的强弱。",
       }),
     },
@@ -173,9 +173,8 @@ const styles = stylex.create({
 }
 
 const styles = stylex.create({
-  // Texture + wash specimens — the primitive owns the background image and
-  // `cardSurface.base` the border, so these only add the height (and, for
-  // Wash, the sunken ground).
+  // The primitive owns the background image and `cardSurface.base` the border,
+  // so these only add the height (and, for Wash, the sunken ground).
   materialCard: {
     blockSize: "88px",
   },

@@ -27,7 +27,7 @@ export function SurfacesFloatingElements() {
         </DocNote>
         <DocNote>
           {t({
-            en: "Popover adds nothing. To match MenuButton, wrap your surface in ",
+            en: "Popover changes nothing on the page. To match MenuButton, wrap your surface in ",
             zh: "Popover 什么也不加。要与 MenuButton 一致，就用",
           })}
           <DocLink path="/design-system/components/progressive-blur" />

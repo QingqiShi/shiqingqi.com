@@ -7,10 +7,11 @@ import { sliderLiquidReader } from "./slider-liquid-effect.ts";
 import type { EffectReadings } from "./types.ts";
 
 /**
- * What an effect reads of an element with its role, beyond the element's
- * box. The element tracker reads it each time it measures the element, in
- * the read phase of the frame, and puts it in `EffectElementRecord.readings`.
- * Thus an effect's `update` reads nothing from the DOM.
+ * What an effect reads from an element that has its role, beyond the
+ * element's box. The element tracker reads it each time it measures the
+ * element, in the read phase of the frame, and stores it in
+ * `EffectElementRecord.readings`. So an effect's `update` reads nothing from
+ * the DOM.
  *
  * @internal
  */
@@ -34,8 +35,8 @@ export interface RoleReader<Reading> {
 }
 
 /**
- * The readings of an element with `roles`, and the other elements whose
- * size they use.
+ * The readings of an element that has `roles`, and the other elements whose
+ * size those readings use.
  *
  * @internal
  */

@@ -4,7 +4,7 @@ import { endpoints } from "./endpoints.js";
 import { extractPathParams } from "./extract-path-params.js";
 
 /**
- * Write the server function per endpoint into `_generated`.
+ * Write one server function for each endpoint into `_generated`.
  * @param {string} projectRoot - Root of the app the output belongs to
  */
 export function generateServerFunctions(projectRoot) {
@@ -19,10 +19,8 @@ export function generateServerFunctions(projectRoot) {
         requiredParams = false,
       } = endpoint;
 
-      // Auto-detect path parameters
       const pathParams = extractPathParams(endpointPath);
 
-      // Generate parameter type
       const hasPathParams = pathParams.length > 0;
       let paramType;
 
@@ -37,7 +35,6 @@ export function generateServerFunctions(projectRoot) {
         paramType = `params?: QueryParams<"${endpointPath}", "get">`;
       }
 
-      // Generate function body
       let functionBody;
 
       if (hasPathParams) {

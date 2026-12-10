@@ -3,12 +3,11 @@ import { loadPreferencesContext } from "./load-preferences-context";
 import { subscribePreferences } from "./subscribe-preferences";
 
 describe("subscribePreferences", () => {
-  // The subscribe/notify pair is what bridges writers (the AI's
-  // `save_preference` tool call via `mergePreferences`) and readers
-  // (`usePreferences` in `PreferenceManager`). Without this, the panel's
-  // count dot and list stay stale until the component remounts — the bug
-  // fixed here. These tests pin the contract: returned unsubscribe, stable
-  // snapshot, and post-load notification.
+  // Subscribing lets readers (`usePreferences` in `PreferenceManager`) see what
+  // writers store (the AI's `save_preference` tool call, through
+  // `mergePreferences`). Without it, the panel's count dot and list stay stale
+  // until the component remounts. This test checks that a finished load
+  // notifies every subscriber.
 
   it("notifies every active subscriber when a load completes", async () => {
     // Settle the cache first. The first subscriber on an unloaded cache starts
@@ -25,12 +24,10 @@ describe("subscribePreferences", () => {
     });
 
     try {
-      // Simulates the notify path a writer triggers after mergePreferences /
-      // deletePreference / clearPreferences: the shared cache reloads and
-      // every `usePreferences` subscriber re-renders with the new snapshot.
-      // This is the exact mechanism that was missing — before the fix, a
-      // preference saved by the AI never reached the PreferenceTrigger /
-      // PreferencePanel reading via `usePreferences()`.
+      // After mergePreferences, deletePreference or clearPreferences, a writer
+      // reloads the shared cache, and every `usePreferences` subscriber
+      // re-renders. Before the fix, a preference saved by the AI never reached
+      // PreferenceTrigger or PreferencePanel.
       await loadPreferencesContext();
 
       expect(aCount).toBe(1);

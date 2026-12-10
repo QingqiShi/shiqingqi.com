@@ -10,7 +10,7 @@ export interface FlowStretch {
   readonly share: FlowShare;
   readonly openHeight: number;
   readonly closedHeight: number;
-  /** Hide what the surface shows below its lower edge, also when it does not clip. */
+  /** Hides what the surface shows below its lower edge, even when the surface does not clip. */
   readonly clipsBelow?: boolean;
 }
 
@@ -26,7 +26,7 @@ export interface FlowSurface {
 export interface FlowBlock {
   readonly element: HTMLElement | null;
   readonly isSticky: boolean;
-  /** A state change that gives the block another size keeps its centre, not its start corner. */
+  /** A state change that resizes the block keeps its centre in place instead of its start corner. */
   readonly isCentered: boolean;
   readonly place?: (() => void) | undefined;
   readonly mover: FlowMover;
@@ -54,7 +54,7 @@ export function addFlowBlock(block: FlowBlock) {
 }
 
 /**
- * A keyed reorder keeps each ancestor before its blocks, so only a new set needs a sort.
+ * Reordering keyed blocks keeps each ancestor before its blocks, so only a new set of blocks needs a sort.
  *
  * @internal
  */
@@ -106,9 +106,9 @@ export function readScroll(scroller: Element) {
 }
 
 /**
- * Takes `panel` out of the flow, as `hidden` does. Its content stays in the
- * render tree, because `hidden` starts each CSS animation in it again and loses
- * its scroll offsets.
+ * Takes `panel` out of the flow, as `hidden` does, but keeps its content in
+ * the render tree, because `hidden` restarts every CSS animation in it and
+ * loses its scroll offsets.
  *
  * @internal
  */
@@ -165,7 +165,7 @@ export function readFlow(
     return reading;
   };
 
-  // Start from the layout that the press finds, as it costs no layout.
+  // Start from the layout that the press finds, because reading it costs no extra layout.
   const closedFirst = isOpening ? readClosed() : null;
   const open = readOpen();
   const closed = closedFirst ?? readClosed();
@@ -178,7 +178,7 @@ export function readFlow(
 
   const shrinksBy = open.scroll.most - closed.scroll.most;
   // Scroll anchoring keeps what the screen shows in place, so nothing moves.
-  // The browser anchors only to a box under the top of the screen.
+  // The browser anchors only to a box below the top of the screen.
   const isAnchored =
     open.scroll.top - closed.scroll.top > MIN_MOVE &&
     open.rootBottom <
@@ -226,9 +226,10 @@ interface FlowStretchPlan {
 }
 
 /**
- * What each block does to show the box `to` from its box `from` in the layout
- * now: its own offset inside the blocks around it, and the stretch of each
- * surface that changes its height. `rectsOf` gives `null` to leave a block out.
+ * What each block does to move from its box `from` to its box `to` in the
+ * current layout: its own offset inside the blocks around it, and the stretch
+ * of each surface that changes its height. `rectsOf` returns `null` to leave a
+ * block out.
  *
  * @internal
  */

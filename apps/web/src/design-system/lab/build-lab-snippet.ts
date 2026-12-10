@@ -130,8 +130,9 @@ function indentOf(indent: number, line: LabValueLine) {
 }
 
 /**
- * The parts of one value that starts on a line already begun, a part to a
- * line, because a part must not hold a line break.
+ * One part per line of a value that continues the line before it. The first
+ * part adds no line break and each later part starts a new line, because a
+ * part must not hold a line break of its own.
  */
 function lineParts(
   id: string,

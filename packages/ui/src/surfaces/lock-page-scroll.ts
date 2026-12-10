@@ -38,8 +38,8 @@ function writeLock() {
     ["margin-top", "0", ""],
     ["margin-right", `${String(gap)}px`, "important"],
   ];
-  // The variable is inherited, so a write to it styles the whole page
-  // again. Write it only where a scroll bar goes.
+  // The variable is inherited, so writing it makes the browser restyle the
+  // whole page. Write it only when the page has a scroll bar.
   if (gap > 0) styles.push([BAR_SIZE, `${String(gap)}px`, ""]);
   const before = styles.map(
     ([property]) =>
@@ -63,10 +63,10 @@ function writeLock() {
 /**
  * Stops the page under a modal surface from scrolling, as the scroll bar
  * part of `react-remove-scroll` does, but with inline styles on the body in
- * place of a style sheet. A new style sheet makes the browser style the
- * whole page again, and that delays the first frame of the surface's motion.
- * It counts the locks in the same attribute on the body as that package, so
- * the two can be on together. Gives the function that takes the lock off.
+ * place of a style sheet. A new style sheet makes the browser restyle the
+ * whole page, which delays the first frame of the surface's motion. It counts
+ * the locks in the same body attribute as that package, so the two can be
+ * used together. Returns the function that releases the lock.
  *
  * @internal
  */

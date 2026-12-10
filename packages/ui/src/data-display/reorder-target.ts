@@ -9,12 +9,12 @@ export interface RowBox {
 }
 
 /**
- * The place that the row at `from` takes when a drag shows its top at `top`.
- * The row passes each other row whose middle its leading edge has passed: its
- * lower edge on the way down, and its upper edge on the way up. It stays
- * inside the rows from `first` to `last`. The boxes are where the rows are in
- * the layout, before the drag moves any of them, so rows of other heights
- * give the right place.
+ * The place that the row at `from` takes when a drag puts its top at `top`.
+ * The row passes another row once its leading edge has passed that row's
+ * middle: its lower edge when moving down, its upper edge when moving up. It
+ * stays inside the rows from `first` to `last`. The boxes are the rows'
+ * positions in the layout, before the drag moves any of them, so rows of
+ * different heights give the right place.
  *
  * @internal
  */
@@ -36,9 +36,9 @@ export function reorderTarget(
 }
 
 /**
- * How far each row shows from its place in the layout while the row at
+ * How far each row is displaced from its place in the layout while the row at
  * `from` is over the place `to`: the rows between them make room for it. A
- * row that makes room moves by the height of the moved row and the gap next
+ * row that makes room moves by the height of the dragged row plus the gap next
  * to it.
  *
  * @internal

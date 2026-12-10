@@ -3,7 +3,7 @@
 import { useReducedMotion } from "@tuja/ui/motion/use-reduced-motion";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-/** Target reveal rate scales with buffer size (chars per 16.67ms at 60fps baseline) */
+/** Target reveal rate in characters per 16.67 ms frame, as a share of the buffered text */
 const RATE_FACTOR = 0.08;
 /** Smoothing factor for acceleration (slow ramp-up when chunks arrive) */
 const RATE_SMOOTHING_UP = 0.15;
@@ -13,7 +13,7 @@ const RATE_SMOOTHING_DOWN = 0.3;
 const MIN_RATE = 0.033;
 /** Reference frame duration in ms (60fps baseline for normalizing delta time) */
 const FRAME_MS = 16.67;
-/** Maximum delta to prevent jumps after tab switches or long pauses */
+/** Longest frame time that counts, so the reveal does not jump after a tab switch or a long pause */
 const MAX_DELTA_MS = 100;
 
 const MARKER_CHARS = /[*`~]/;
@@ -127,9 +127,9 @@ function scanMarkers(
 }
 
 /**
- * Build output string for `text[0..outputEnd)` by closing or stripping
- * unclosed markers. Markers with content after them are closed; markers
- * at the end with no content are stripped to avoid flashing raw syntax.
+ * Builds the output for `text[0..outputEnd)` by balancing unclosed markers. A
+ * marker with content after it gets a closing marker. A marker with no content
+ * after it is removed, so raw syntax does not flash.
  */
 function buildBalancedOutput(
   text: string,

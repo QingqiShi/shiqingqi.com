@@ -8,7 +8,7 @@ import {
 import type { EffectElementRecord, EffectInput } from "./types.ts";
 
 /**
- * The role bits of an element that sheds dust, and of an dust attractor.
+ * The role bits of an element that sheds dust, and of a dust attractor.
  *
  * @internal
  */
@@ -16,7 +16,7 @@ export const DUST = roleBits(["dust"]);
 /** @internal */
 export const DUST_ATTRACTOR = roleBits(["dustAttractor"]);
 /**
- * The pull of an dust attractor starts to fade at this share of its reach,
+ * The pull of a dust attractor starts to fade at this share of its reach,
  * and stops at its reach.
  *
  * @internal

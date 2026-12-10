@@ -28,7 +28,7 @@ export function DetailSheet({
   }
   const sheet = isOpen ? detail : lastSheet;
   // A sheet can close after the URL changes, for example on Back. Then it
-  // goes back into the link to the URL that it showed.
+  // slides back into the link that opens the URL it showed.
   const sheetHrefRef = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (isOpen) sheetHrefRef.current = window.location.href;

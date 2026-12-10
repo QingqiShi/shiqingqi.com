@@ -5,10 +5,10 @@ import { wireframe } from "./specimen.stylex.ts";
 import { WireframeBar } from "./wireframe-bar.tsx";
 
 /**
- * A miniature page rather than the component — same reason as the sidebar
- * shell: it owns the viewport and the `<main>` landmark. The diagram keeps what
- * separates the two shells, floating header controls and an optional footer
- * bracketing a reading column.
+ * A miniature page rather than the component, for the same reason as the
+ * sidebar shell: the real one owns the viewport and the `<main>` landmark. The
+ * diagram keeps what sets this shell apart from the sidebar shell: floating
+ * header controls and an optional footer around a reading column.
  */
 export function HeaderFooterLayoutSpecimen() {
   return (

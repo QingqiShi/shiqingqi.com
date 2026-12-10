@@ -109,7 +109,7 @@ function buildLabSource(t, callPath, code, facts) {
 /**
  * Sort every name a subtree uses into an import or a StyleX definition. A name
  * bound inside the source, such as an arrow's parameter, needs neither. A
- * translated text needs neither too: it goes to `translated`.
+ * translated text goes to `translated` instead.
  *
  * @param {BabelTypes} t
  * @param {AnyPath} path

@@ -3,7 +3,7 @@ import { menuAnchorTokens } from "./menu-anchor.stylex.ts";
 
 const name = (variable: string) => variable.slice(4, -1);
 
-// A browser without `checkVisibility` shows the menu.
+// A browser without `checkVisibility` counts the target as visible.
 function isHidden(element: Element) {
   return (
     typeof element.checkVisibility === "function" &&
@@ -12,12 +12,12 @@ function isHidden(element: Element) {
 }
 
 /**
- * Puts the menu's anchor on the inline-start top corner of `target` and gives
- * it the target's size through `menuAnchorTokens`, so the menu's logical
- * insets reach the target's other edges in either direction. The anchor stays
- * 0×0: a fixed box as wide as a bar is one that Safari on iOS samples for the
- * colour of its chrome. A target with no box, such as a trigger in a copy of a
- * header that the shell hides, hides the menu too.
+ * Puts the menu's anchor on the inline-start top corner of `target`, and
+ * passes the target's size to it through `menuAnchorTokens`, so the menu's
+ * logical insets reach the target's other edges in either text direction. The
+ * anchor stays 0×0, because Safari on iOS samples a fixed box as wide as a bar
+ * for the colour of its chrome. When the target has no box, such as a trigger
+ * in a copy of a header that the shell hides, the menu hides too.
  *
  * @internal
  */

@@ -85,10 +85,10 @@ type ToastDismissProps =
 type ToastProps = ToastBaseProps & ToastDismissProps;
 
 /**
- * A short message about what an action did, on a capsule of
- * Glass, with up to two actions and a close button. It springs up as it
- * arrives (a fade under reduced motion), and when it has arrived a Ring
- * light runs once round its edge, where the effect layer is on.
+ * A short message about what an action did, on a capsule of Glass, with up
+ * to two actions and a close button. It springs up as it arrives (a fade
+ * under reduced motion), and once it has arrived a Ring light runs once
+ * around its edge, where the effect layer is on.
  *
  * This is the surface alone. `ToastProvider` shows one at a time at the
  * bottom of the screen, announces it, and takes it away after a while.
@@ -192,8 +192,8 @@ const styles = stylex.create({
     borderRadius: `calc(${LINE_HEIGHT} / 2)`,
     cornerShape: "round",
   },
-  // The box the Ring light runs round. It does not move, so the light runs
-  // round the place the toast arrives at, not the place it comes from.
+  // The box the Ring light runs around. It does not move, so the light runs
+  // around the place the toast arrives at, not the place it comes from.
   light: {
     position: "absolute",
     inset: 0,

@@ -1,9 +1,9 @@
 import { useLayoutEffect, useState } from "react";
 
 /**
- * The width of the room that the column keeps in the flow, which the fixed
- * column takes. It keeps the last width while the column leaves and the room
- * is gone.
+ * The width of the empty room that the column keeps in the flow. The fixed
+ * column takes that width. It keeps the last width after the room is gone,
+ * while the column leaves.
  *
  * @internal
  */

@@ -89,17 +89,18 @@
   }
 
   /* A data-prose box holds running text, such as a doc section. Its child
-     paragraphs justify Chinese text when the box is 26em wide or more, which
-     is 30em of small body text. Justification on a short line makes wide
-     gaps. Thus a narrower box, and a box in the flow, such as a card or a
-     caption, does not justify. */
+     paragraphs justify Chinese text when the box is at least 26em wide (30em
+     of small body text), because justifying a short line makes wide gaps. A
+     narrower box does not justify, and neither does a box in the flow, such as
+     a card or a caption. */
   [data-prose] {
     container: prose / inline-size;
   }
 
-  /* A container keeps the end margin of its last child, which otherwise goes
-     out through a block box. Remove it, so that the container does not make
-     the box taller. A block box that needs the space sets its own margin. */
+  /* A container keeps the end margin of its last child inside it, where a
+     plain block box lets that margin pass out. Remove the margin, so that it
+     does not make the container taller. A block box that needs the space sets
+     its own margin. */
   [data-prose] > :last-child {
     margin-block-end: 0;
   }

@@ -58,7 +58,7 @@ interface DisclosureBaseProps extends Omit<
   indicator?: ReactNode;
   /**
    * `"plain"` (the default) is chrome-free, for a disclosure that sits inside a
-   * surface something else already owns. `"card"` wraps both parts in the shared
+   * surface that something else already owns. `"card"` wraps both parts in the shared
    * bordered card surface and rules the panel off from the header. Both make
    * the header the whole row, with the caret at its far end. `"inline"` is
    * plain with a trigger only as wide as its label and the caret right after
@@ -79,9 +79,9 @@ interface DisclosureBaseProps extends Omit<
 }
 
 /**
- * `useControlled` hands back a no-op setter while `open` is supplied, so a
- * controlled disclosure without `onOpenChange` is a dead control. The two
- * travel together at the type level so that cannot ship.
+ * `useControlled` returns a no-op setter while `open` is supplied, so a
+ * controlled disclosure without `onOpenChange` can never open or close. The
+ * types require the two props together, so that cannot ship.
  */
 type DisclosureStateProps =
   | {
@@ -126,11 +126,12 @@ type DisclosureProps = DisclosureBaseProps & DisclosureStateProps;
 /**
  * An expand/collapse section: a header row that toggles a panel beneath it,
  * wired with `aria-expanded` and `aria-controls`. The panel grows from the
- * header on a spring, what lies below trails it by a moment with no layout
- * during the motion, and the indicator turns on the same spring. A press during the motion
- * turns it from where it is. Under reduced motion, the panel fades in place. The
- * panel stays mounted and is `hidden` while it rests closed, so render expensive
- * contents conditionally yourself if you need them deferred.
+ * header on a spring. The content below it follows a moment later, without
+ * layout work during the motion. The indicator turns on the same spring. A
+ * press during the motion reverses it from where it is. Under reduced motion,
+ * the panel fades in place. The panel stays mounted and is `hidden` while it
+ * rests closed, so render expensive contents conditionally yourself if you
+ * need them deferred.
  */
 export function Disclosure({
   summary,

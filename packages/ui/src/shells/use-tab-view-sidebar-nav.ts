@@ -43,7 +43,7 @@ export const TabViewSidebarNavContext = createContext<TabViewSidebarNav | null>(
 );
 
 /**
- * The destinations of the `TabView` around, or null outside one.
+ * The destinations of the enclosing `TabView`, or null outside one.
  *
  * @internal
  */

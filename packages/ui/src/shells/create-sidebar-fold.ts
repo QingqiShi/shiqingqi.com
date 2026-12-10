@@ -38,9 +38,9 @@ const FOLD = {
 /** The sidebar of a screen with a list, which holds the destinations above that list. */
 const LIST_SIDEBAR = "[data-split-view-nav]";
 
-/** How near its end, in px, the sidebar shows at rest. */
+/** The motion counts as ended when the sidebar is within this many px of its end... */
 const REST_PX = 0.5;
-/** How slow, in px in a second, the sidebar shows at rest. */
+/** ...and moves slower than this many px per second. */
 const REST_SPEED = 10;
 
 /** The custom properties that give the rail its form. */
@@ -87,15 +87,15 @@ interface LeavingForm extends ShownForm {
 }
 
 /**
- * The motion of the sidebar of a `TabView` that the user collapses to the
- * rail of icons, or expands. One value moves all of it, so a press in the
- * middle of the motion turns each part from where it is: the value that
- * moves the content of a `NavigationSplitView` in the content, and else a
- * value of its own on the `fold` spring.
- * What shows in both forms flies from its place in one to its place in the
- * other, as a copy. The rest of the form that leaves fades out, as a copy,
- * and the rest of the form that comes fades in. The labelled sidebar shows
- * only as far as the inline start of the content.
+ * The motion of the sidebar of a `TabView` when the user collapses it to the
+ * rail of icons, or expands it. One value moves all of it, so a press in the
+ * middle of the motion turns each part from where it is. That value is the
+ * one that moves the content of a `NavigationSplitView` in the content, or
+ * else a value of its own on the `fold` spring.
+ * What shows in both forms flies, as a copy, from its place in one form to
+ * its place in the other. The rest of the form that leaves fades out as a
+ * copy, and the rest of the form that arrives fades in. The labelled sidebar
+ * shows only as far as the inline start of the content.
  *
  * @internal
  */
@@ -275,8 +275,8 @@ export function createSidebarFold(
         element.scrollTop > 0 ? [[index, element.scrollTop] as const] : [],
     );
     const parts = new Map<string, { real: HTMLElement; form: SharedForm }>();
-    // A line can cover what a list scrolled under it, so it stays in its
-    // form then.
+    // A line can cover what a list has scrolled under it. Then it stays in
+    // its own form.
     for (const [key, real] of partsIn(container, scrolls.length === 0)) {
       if (isInView(real)) {
         parts.set(key, { real, form: copyOf(real, origin) });
@@ -440,7 +440,7 @@ export function createSidebarFold(
     open.stop();
   }
 
-  /** The button that the user pressed can leave with its form. The button of the other form takes the focus. */
+  /** The button that the user pressed can leave with its form. Then the button of the other form takes focus. */
   function keepFocus() {
     if (!hadFocus) return;
     hadFocus = false;
@@ -471,7 +471,7 @@ export function createSidebarFold(
       contentLeft = content.getBoundingClientRect().left;
       followers = [];
       // The view in the content stops the value that this motion follows
-      // before it gives the next one, and that stop is not the end.
+      // before it gives the next one. That stop does not end the motion.
       shown?.driver.unwatch();
       captured = engine.reducedMotion
         ? null
@@ -524,8 +524,9 @@ export function createSidebarFold(
           .map(({ slide }) => slide)
           .find((slide) => slide !== null) ?? null;
       // The view can stop its value. The last part of a spring shows no
-      // motion, and the page shows no focus ring on a part that a copy
-      // stands in for. Thus the run ends when the sidebar shows at rest.
+      // visible motion, and while a copy stands in for a part, the page shows
+      // no focus ring on that part. So the run ends once the sidebar is
+      // within `REST_PX` of its end and slower than `REST_SPEED`.
       const watch = (value: MotionValue, openAt: (at: number) => number) =>
         value.subscribe(() => {
           const away = Math.abs(openAt(value.get()) - target) * span;

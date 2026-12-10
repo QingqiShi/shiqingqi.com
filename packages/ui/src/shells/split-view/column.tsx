@@ -89,7 +89,7 @@ interface ColumnProps {
   /** What a page shows above its node, such as its back link. */
   top?: (page: ColumnPage) => ReactNode;
   /**
-   * Whether the column draws the destinations of the `TabView` around its node:
+   * Whether the column draws the destinations of the enclosing `TabView` around its node:
    * at each width where it shows beside the content, or only where a detail
    * fits beside them too.
    */

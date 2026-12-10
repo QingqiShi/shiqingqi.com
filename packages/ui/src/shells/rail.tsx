@@ -326,9 +326,9 @@ const styles = stylex.create({
     overflowWrap: "normal",
     hyphens: "auto",
   },
-  // A labelled row takes the styles of a `NavLink` row, so that the `NavList`
-  // of a screen under it in the sidebar matches it. The current row is filled, and its icon is
-  // filled in `fg`.
+  // A labelled row takes the styles of a `NavLink` row, so that it matches the
+  // `NavList` of a screen under it in the sidebar. The current row is filled,
+  // and its icon is filled in `fg`.
   rowIconShown: {
     color: color.foreground,
   },

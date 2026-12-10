@@ -10,12 +10,12 @@ import { springOf, type SpringRole } from "../../motion/spring-roles.ts";
 import type { Part, SplitViewMarkElement } from "./types.ts";
 
 /**
- * How long a cross-fade takes, in seconds, under reduced motion and where a column only changes.
+ * How long a cross-fade takes, in seconds, under reduced motion and when a column only changes.
  *
  * @internal
  */
 export const CROSS_FADE = 0.17;
-/** How close to its target, in its own units, a value of the motion is at rest. */
+/** How close to its target a motion value must be, in its own units, to count as at rest. */
 const REST = 2e-4;
 
 /** @internal */
@@ -33,7 +33,7 @@ export function edgeOpacity(progress: number) {
 }
 
 /**
- * A value of the motion that springs as `role`.
+ * A motion value that springs with the spring of `role`.
  *
  * @internal
  */
@@ -68,7 +68,8 @@ export function unbindAll(bindings: readonly Binding[]) {
 }
 
 /**
- * Where a part springs, from what moves its `progress`.
+ * The styles of one element for each value of `progress`, with `hold` styles
+ * that stay on while it moves.
  *
  * @internal
  */
@@ -86,7 +87,7 @@ export function showAll(progress: MotionValue, poses: readonly Pose[]) {
 }
 
 /**
- * Whether `part` still moves. It drops the part that does not.
+ * Whether `part` is still moving. It drops the part when it is not.
  *
  * @internal
  */

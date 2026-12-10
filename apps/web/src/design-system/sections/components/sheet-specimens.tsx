@@ -7,7 +7,7 @@ import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
 
-/** The consumer owns `isOpen`, so a specimen has to own it too. */
+/** The caller of `Sheet` owns `isOpen`, so a specimen must own it too. */
 export function ShortSheetDemo() {
   const [isOpen, setIsOpen] = useState(false);
   const close = () => {

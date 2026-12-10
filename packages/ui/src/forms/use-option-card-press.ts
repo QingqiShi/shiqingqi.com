@@ -17,13 +17,13 @@ const PRESS_SPRING = springOf(springRoles.surface);
 
 /**
  * The time in seconds from a press to the first ring of the card's pond,
- * while the card gives way under the finger on `PRESS_SPRING`.
+ * while the card sinks under the finger on `PRESS_SPRING`.
  *
  * @internal
  */
 export const PRESS_SINK = 0.06;
 
-/** The scale of a card under the finger: it gives way about the touch point. */
+/** The scale of a card under the finger: it shrinks around the touch point. */
 const PRESSED = 0.985;
 /** The speed, in scale per second, at which a released card springs back past rest. */
 const REBOUND = 0.6;
@@ -50,9 +50,9 @@ interface PressOptions<T extends HTMLElement> {
 }
 
 /**
- * How an option card answers a press: it sinks about the touch point while
- * the pointer is down, and springs back past rest when it lets go. Gives
- * the card's pointer handlers, which call the caller's own first.
+ * How an option card answers a press: it sinks around the touch point while
+ * the pointer is down, and springs back past rest when it lets go. Returns
+ * the card's pointer handlers. Each one calls the caller's own handler first.
  *
  * @internal
  */

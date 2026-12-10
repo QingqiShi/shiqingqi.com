@@ -7,23 +7,23 @@ export const motionConstants = stylex.defineConsts({
 });
 
 /**
- * The one property every looping animation in the package shares, exposed so an
- * ancestor can hold the motion beneath it still.
+ * The `animation-play-state` of the looping components, `Spinner` and
+ * `Skeleton`. An ancestor can set it to hold their motion still.
  *
- * `animation-play-state` does not inherit, and the components that loop run
- * their animation on an inner element `css` cannot reach — so without this a
- * consumer has no way to pause them at all, which is the one shape of
- * customization the system otherwise always leaves open. A custom property
- * *does* inherit, so one declaration on a container reaches every looping
- * descendant, conditionally if it likes: a gallery tile can hold its specimens
- * still and start them on hover.
+ * `animation-play-state` does not inherit, and these components run their
+ * animation on an inner element that `css` cannot reach. Without this token a
+ * consumer could not pause them at all, although the system otherwise lets a
+ * consumer customize every other property. A custom property does inherit, so
+ * one declaration on a container reaches every looping descendant, and it can
+ * depend on a condition: a gallery tile can hold its specimens still and start
+ * them on hover.
  *
- * It lives here rather than in a per-component token file because pausing is
- * not a Spinner dimension the way `width` is a Skeleton dimension — it is the
- * same property for every looping component, and a per-component token would
- * make each one's pause mechanism something a consumer has to look up.
+ * It lives here, not in a token file for one component, because pausing is
+ * not specific to one component the way `width` is specific to a Skeleton. It
+ * is the same property for both components, and a token per component would
+ * make a consumer look up how to pause each one.
  *
- * `"running"` is the default, so nothing changes for existing callers.
+ * The default is `"running"`, so existing callers see no change.
  */
 export const motionTokens = stylex.defineVars({
   playState: "running",
@@ -60,10 +60,10 @@ export const easing = stylex.defineConsts({
   // The system spring of the motion engine (`springOf(springRoles.surface)`),
   // sampled into `linear()` over 500ms. A test keeps the two the same. At
   // 500ms, a transition moves as the surface role (mass 1) does. A longer or
-  // shorter duration changes the speed as a different mass does: the bounce
-  // stays the same. The curve is at 95% at approximately a quarter of the
-  // duration. Thus, use a duration that is approximately four times the time
-  // in which the movement must look complete.
+  // shorter duration changes the speed as a different mass does, and the bounce
+  // stays the same. The curve reaches 95% at about a quarter of the duration,
+  // so choose a duration of about four times the time that the movement needs
+  // to look complete.
   spring:
     "linear(0, 0.116, 0.351, 0.594, 0.79, 0.924, 1.001, 1.037, 1.046, 1.041, 1.03, 1.019, 1.01, 1.004, 1, 0.998, 0.998, 0.998, 0.999, 0.999, 1)",
   // The bezier nearest to `spring`, for a browser without `linear()`.

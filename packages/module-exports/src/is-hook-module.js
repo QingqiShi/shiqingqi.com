@@ -1,7 +1,7 @@
 /**
  * A hook can run only inside a client component. So a module whose value
  * exports are all hooks is client code. The module is never a
- * server/client seam, even with no `"use client"` directive.
+ * server/client boundary, even with no `"use client"` directive.
  *
  * A barrel is not a hook module. `export * from` makes a module the
  * function cannot judge. A module with no value exports is not a hook

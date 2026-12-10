@@ -60,7 +60,7 @@ export const sliderLiquidRuns = {
   delete(element: Element) {
     runs.delete(element);
   },
-  /** Calls `listener` each time a panel melts. Gives the function that stops it. */
+  /** Calls `listener` each time a panel is added. Returns a function that stops the calls. */
   onStart(listener: () => void) {
     wake = listener;
     return () => {

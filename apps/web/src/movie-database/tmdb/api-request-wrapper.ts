@@ -1,9 +1,8 @@
 /**
- * Appends `params` as query string entries. Takes a concrete parameter type
- * (rather than the caller's generic `Parameters<T>[0]`) so a missing/empty
- * `params` can default safely — inside a generic function, `Parameters<T>[0]`
- * only ever resolves to the constraint's `never`, which can't hold a runtime
- * default.
+ * Appends `params` to the URL as query string entries. It takes a concrete
+ * type instead of the caller's generic `Parameters<T>[0]`. Inside a generic
+ * function, that type resolves to the constraint's `never`, which cannot take
+ * `{}` as a default when `params` is missing.
  */
 function appendSearchParams(
   url: URL,
@@ -27,12 +26,13 @@ function appendSearchParams(
 }
 
 /**
- * Makes it easier to call a route handler API that was mapped from a server function.
+ * Calls a route handler that was mapped from a server function, with that
+ * function's parameter and return types.
  */
 export async function apiRequestWrapper<
-  // `never` (not `any`) so the constraint accepts server functions whose
-  // params have required fields: function parameters are contravariant, and
-  // every param type is assignable to `never`'s position.
+  // `never` instead of `any`, so that server functions with required
+  // parameters satisfy the constraint. Function parameters are contravariant,
+  // and `never` is assignable to every parameter type.
   T extends (params: never) => Promise<unknown>,
 >(
   apiRoute: `/api/${string}`,
@@ -45,7 +45,7 @@ export async function apiRequestWrapper<
   const url = new URL(`${baseUrl}${apiRoute}`);
   appendSearchParams(url, params);
   const response = await fetch(url.toString(), {
-    // 24 Hours
+    // The browser uses a response it has cached, even a stale one.
     cache: "force-cache",
   });
   if (!response.ok) {

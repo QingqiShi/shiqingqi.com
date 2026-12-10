@@ -1,8 +1,8 @@
 /**
  * Watches the viewport for everything that moves an element against it, and
  * returns the teardown: every scroll, anywhere on the page, and every resize of
- * the window. Calls are coalesced to one per animation frame, so a reader can
- * measure the DOM in it.
+ * the window. The calls are limited to one per animation frame, so the
+ * callback can read the DOM.
  *
  * Internal helper — not part of the package's public API.
  *

@@ -8,34 +8,36 @@ import {
 import { tiltBoost, type LiquidInput } from "./simulate-liquid.ts";
 
 /**
- * The longest frame the liquid keeps up with. At 30 Hz, as in iOS Low Power
- * Mode, a frame can take twice its interval, and the liquid must not slow
- * down then.
+ * The longest frame, in seconds, that the liquid simulates in full. At
+ * 30 Hz, as in iOS Low Power Mode, a frame can take twice its usual interval,
+ * and the liquid must not slow down then.
  */
 const MAX_STEP = 1 / 15;
 /**
- * The liquid's clock runs this many times faster than the page's: every
- * rate here is per second of the liquid's clock, so the whole pour, its
- * beads and its setting speed up together and the physics stays the same.
+ * The liquid's clock runs this many times faster than the page's. Every
+ * rate here is per second of the liquid's clock, so the pour, the beads and
+ * the setting all speed up together and the physics stays the same.
  */
 const PACE = 1.5;
 
 /** Below this mean speed, in rest radii per second, the liquid is still. */
 const STILL_SPEED = 0.3;
 /**
- * The liquid has arrived once the centre of its mass is this near the
- * target, in rest radii, plus this share of the span for a pill, which
- * sloshes further: as it lands on the far end.
+ * The liquid has arrived when its centre of mass is within `ARRIVE_REACH`
+ * of the target, in rest radii, plus `ARRIVE_SPAN` times the span. A pill
+ * gets the extra distance because it sloshes further as it lands on the far
+ * end.
  */
 const ARRIVE_REACH = 0.2;
 const ARRIVE_SPAN = 0.5;
 /**
- * Seconds on the page's clock that the liquid takes to settle once it has
- * arrived: until then it flows on, sloshes, and takes its drops back in.
+ * How long the liquid lingers once it has arrived, in seconds on the page's
+ * clock. Until then it keeps flowing and sloshing, and takes its beads back
+ * in. Then it has settled.
  */
 const LINGER = 0.8;
 /**
- * Seconds on the page's clock, at the end of `LINGER`, in which the
+ * The last part of `LINGER`, in seconds on the page's clock, in which the
  * liquid sets solid.
  */
 const SET_TIME = 1 / 3;
@@ -57,10 +59,11 @@ const CALM_FALL = 16;
 const MELT = 6;
 
 /**
- * The trailing edge sheds at most one bead each time it moves this far, or
- * a `SHED_BUDGET` share of the room between the walls if that is more, so
- * that a long pour leaves beads along its way and not a row of them. The
- * room of a Switch is at most 2.29, so its spacing is always this.
+ * The trailing edge sheds at most one bead each time it moves
+ * `SHED_SPACING`. When the room between the walls divided by `SHED_BUDGET`
+ * is more, that distance is used instead, so that a long pour leaves beads
+ * along its way and not a row of them. The room of a Switch is at most 2.29,
+ * so its spacing is always `SHED_SPACING`.
  */
 const SHED_SPACING = 0.233;
 const SHED_BUDGET = 10.8;
@@ -78,7 +81,7 @@ const SCALE_RATE = 8;
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 
 /**
- * The mean of the values: of a body's `x` or `y`, the centre of the
+ * The mean of `values`. For a body's `x` or `y`, it is the centre of the
  * liquid's mass along or across the track.
  *
  * @internal
@@ -102,8 +105,8 @@ export function liquidStep(delta: number) {
 }
 
 /**
- * Whether every particle has a finite place and speed: a GPU whose maths
- * overflowed sends NaN back, which no step recovers from.
+ * Whether every particle has a finite position and velocity. A GPU whose
+ * maths overflowed sends back NaN, and no step recovers from it.
  *
  * @internal
  */
@@ -119,9 +122,9 @@ export function finiteParticles({ x, y, vx, vy }: LiquidParticles) {
 }
 
 /**
- * The reach of the particles after a step of `step` seconds on the
- * liquid's clock: it moves from `scale` towards the reach that fills the
- * pill of `span` with `count` particles.
+ * The reach of the particles after a step of `step` seconds on the liquid's
+ * clock. It moves from `scale` towards the reach at which `count` particles
+ * fill the pill of `span`.
  *
  * @internal
  */
@@ -131,12 +134,13 @@ function scaleAfter(scale: number, span: number, count: number, step: number) {
 }
 
 /**
- * The body after a step of `delta` seconds whose substeps moved its
- * particles to `moved`: it reads where the liquid is and how fast it goes,
- * settles and freezes it once it has arrived, moves its beads and sheds
- * new ones. `elapsed` is how long on the liquid's clock the particles took
- * to go from the body's to `moved`: the step, unless the GPU moved them
- * over more than one frame, or not at all since the body last read them.
+ * The body after a step of `delta` seconds, whose substeps moved its
+ * particles to `moved`. It reads where the liquid is and how fast it moves,
+ * settles and freezes the liquid once it has arrived, moves the beads and
+ * sheds new ones. `elapsed` is the time on the liquid's clock that the
+ * particles took to go from the body's to `moved`. It is the step, except
+ * when the GPU moved them over more than one frame, or has not moved them
+ * since the body last read them.
  *
  * @internal
  */
@@ -240,10 +244,10 @@ export interface LiquidSnapshot {
 }
 
 /**
- * Settles the body on `snapshot` when it is newer than `particlesAt`, the
- * time on the liquid's clock of the particles the body last read, and on
- * its own particles when it is not. Returns the body and the time of its
- * particles.
+ * Settles the body on the particles of `snapshot` when it is newer than
+ * `particlesAt`, the time on the liquid's clock of the particles the body
+ * last read. Otherwise it settles the body on its own particles. Returns the
+ * body and the time of its particles.
  *
  * @internal
  */

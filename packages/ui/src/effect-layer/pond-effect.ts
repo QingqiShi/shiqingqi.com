@@ -12,7 +12,7 @@ const POND_BIT = roleBits(["pond"]);
 
 /**
  * How much the glint and the shade show. A glint hardly shows on a light
- * fill, and a shade on a dark one, so each leans on the light it can show.
+ * fill, and a shade on a dark one, so each is stronger there.
  */
 const LIGHTING = {
   light: { glint: 0.5, shade: 0.08 },

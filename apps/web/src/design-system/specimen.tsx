@@ -25,8 +25,8 @@ type SpecimenProps = SpecimenIdentity & {
 
 /**
  * One instance of a component, its caption, and the source that makes it. It
- * renders as two siblings — the cell, then the panel — so an open snippet
- * spans the whole grid row. Without a `source` the control does not appear.
+ * renders two siblings, the cell and then the panel, so an open snippet spans
+ * the whole grid row. Without a `source`, the Code control does not appear.
  */
 export function Specimen({
   caption,

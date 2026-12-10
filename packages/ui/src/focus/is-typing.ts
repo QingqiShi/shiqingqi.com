@@ -1,4 +1,4 @@
-/** True where a key press belongs to a field. */
+/** Whether a key press went to a field where the user is typing. */
 export function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;

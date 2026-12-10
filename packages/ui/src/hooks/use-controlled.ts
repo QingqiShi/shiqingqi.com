@@ -1,13 +1,13 @@
 import { useState } from "react";
 
 /**
- * Hook for optionally controlled state. When `controlled` is provided,
- * the component is driven by that value; otherwise it maintains its
- * own internal state starting from `defaultValue`.
+ * State that the parent can control. When the parent passes `controlled`, the
+ * component shows that value. Otherwise it keeps its own state, which starts
+ * at `defaultValue`.
  *
- * Returns a `[value, setValue]` pair. When controlled, `setValue` is a
- * no-op (the parent owns the state). When uncontrolled, `setValue`
- * updates the internal state.
+ * Returns a `[value, setValue]` pair. When controlled, `setValue` does
+ * nothing, because the parent owns the state. When uncontrolled, `setValue`
+ * updates the component's own state.
  */
 export function useControlled<T>({
   controlled,
@@ -16,14 +16,12 @@ export function useControlled<T>({
   controlled: T | undefined;
   defaultValue: T;
 }): [T, (next: T) => void] {
-  // Captured once on mount — the controlled/uncontrolled decision is
-  // fixed for the component's lifetime (same semantics as the old ref).
+  // Read once on mount: the component stays controlled or uncontrolled for its
+  // whole life.
   const [isControlled] = useState(() => controlled !== undefined);
   const [internalValue, setInternalValue] = useState(defaultValue);
 
-  // When controlled, use the provided value (falling back to
-  // defaultValue for the impossible case where controlled becomes
-  // undefined after initialisation).
+  // If a controlled component later passes `undefined`, show `defaultValue`.
   const value = isControlled ? (controlled ?? defaultValue) : internalValue;
 
   const setter = isControlled ? noop : setInternalValue;
@@ -32,5 +30,5 @@ export function useControlled<T>({
 }
 
 function noop() {
-  // intentionally empty — state is owned by the parent
+  // The parent owns the state.
 }

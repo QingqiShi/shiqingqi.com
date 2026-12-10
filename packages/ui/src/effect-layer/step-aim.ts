@@ -2,8 +2,9 @@ import { springPath } from "../motion/spring-path.ts";
 import { springOf, springRoles } from "../motion/spring-roles.ts";
 
 /**
- * Radians clockwise from pointing right, for a CSS angle: 0deg points up and
- * 90deg points right, as in `linear-gradient`.
+ * Converts a CSS angle in degrees to radians clockwise from pointing right.
+ * In a CSS angle, 0deg points up and 90deg points right, as in
+ * `linear-gradient`.
  *
  * @internal
  */
@@ -37,8 +38,8 @@ const AIM_SPRING = springOf(springRoles.aim);
 const SETTLED_ANGLE = 0.0005;
 
 /**
- * Turns an aim towards `target` for `seconds`, and says whether it has come
- * to rest there.
+ * Turns an aim towards `target` for `seconds`. The result says whether the
+ * aim has come to rest there.
  *
  * @internal
  */

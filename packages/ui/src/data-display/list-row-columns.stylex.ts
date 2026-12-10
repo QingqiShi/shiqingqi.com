@@ -6,12 +6,12 @@ import { listRowQueries, listRowTokens } from "./list.stylex.ts";
 const headLines = `(${listRowTokens.titleSize} * ${font.lineHeightBody} + ${listRowTokens.detailSize} * ${listRowTokens.detailLineHeight})`;
 
 // A row with `columns` has seven columns in a wide container: leading, name,
-// detail, extra, values, trailing and caret. Each style gives both values of
-// a property, the stacked one too, because a later style with only the wide
-// value would take the stacked value away.
+// detail, extra, values, trailing and caret. Each style sets both values of a
+// property, including the stacked one, because a later style with only the
+// wide value would remove the stacked value.
 const WIDE = listRowQueries.columns;
-// The values column has a least width, because each row is a grid of its own
-// and an amount of another length would move the columns before it.
+// The values column has a minimum width, because each row is a grid of its own
+// and an amount of a different length would shift the columns before it.
 const COLUMNS =
   "auto minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr) minmax(7rem, auto) auto auto";
 
@@ -27,8 +27,9 @@ export const listRowColumns = stylex.create({
       [WIDE]: COLUMNS,
     },
   },
-  // One line is shorter than the name line and the detail line that a sized
-  // leading item makes room for in a stacked row.
+  // In a wide container the row is one line tall, which is less than the name
+  // line and detail line that a sized leading item makes room for in a stacked
+  // row.
   media: {
     minBlockSize: {
       default: `calc(${space._1} * 2 + ${headLines})`,

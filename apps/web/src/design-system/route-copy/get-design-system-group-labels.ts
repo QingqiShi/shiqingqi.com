@@ -12,11 +12,12 @@ export interface DesignSystemGroupLabels {
 }
 
 /**
- * The headings for both levels of the route map, so the sidebar reads as a table of
- * contents for the overview page rather than a second, differently-worded index.
+ * The headings for both levels of the route map, so the sidebar reads as a
+ * table of contents for the overview page, not as a second index worded
+ * differently.
  *
- * Called from a server component, which is render scope the
- * `no-t-outside-render` rule cannot follow across a module boundary.
+ * Called from a server component. The `no-t-outside-render` rule cannot follow
+ * that call across a module boundary.
  */
 export function getDesignSystemGroupLabels(): DesignSystemGroupLabels {
   return {

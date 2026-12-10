@@ -59,7 +59,7 @@ export function BreadcrumbSections() {
         </Specimen>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "Items run root first and the last one is the page you are on. label names the <nav> landmark and is required — the package ships no copy of its own, so the localised name comes from the consumer.",
+            en: "Items run from the root, and the last one is the page you are on. label names the <nav> landmark and is required. The package has no text of its own, so the app passes the translated name.",
             zh: "各项从根开始排列，最后一项就是当前所在页面。label 为 <nav> 地标命名，且为必填——该包不自带任何文案，本地化名称由使用方提供。",
           })}
         </Text>
@@ -91,7 +91,7 @@ export function BreadcrumbSections() {
         </div>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: 'The trailing crumb is always the current page: it renders as text carrying aria-current="page", and an href on it is ignored — the first trail above has one. An earlier crumb without an href reads as plain muted text, which is what a grouping level with no page of its own should look like.',
+            en: 'The last crumb is always the current page. It renders as text with aria-current="page" and ignores an href; the first trail above sets one. An earlier crumb with no href reads as plain muted text, which suits a grouping level with no page of its own.',
             zh: '最后一项始终是当前页面：它渲染为带 aria-current="page" 的文本，其上的 href 会被忽略——上面第一条路径就带着 href。靠前的层级项若没有 href，则显示为弱化的纯文本，这正适合表示没有独立页面的分组层级。',
           })}
         </Text>
@@ -125,7 +125,7 @@ export function BreadcrumbSections() {
         </div>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "Separators are decorative: each renders aria-hidden, so the trail is announced as its crumbs and never as the punctuation between them. Any node works — a character, a slash, an icon.",
+            en: "Separators are decorative. Each has aria-hidden, so a screen reader reads the crumbs and not the punctuation between them. Any node works, such as a character, a slash or an icon.",
             zh: "分隔符是装饰性的：每个都以 aria-hidden 渲染，因此朗读时只会读出层级项，不会读出其间的标点。可传入任意节点——字符、斜杠或图标。",
           })}
         </Text>
@@ -164,7 +164,7 @@ export function BreadcrumbSections() {
         </Specimen>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "Every navigable crumb goes through linkComponent. The default is a plain <a>, which reloads the page; pass the framework's link — this example uses next/link — to keep navigation client-side. The Slot receives the crumb's className and style and has to forward both onto its anchor, or the crumb loses its colour and its focus ring.",
+            en: "Every navigable crumb goes through linkComponent. The default is a plain <a>, which reloads the page. Pass the framework's link to keep navigation client-side; this example uses next/link. The Slot receives the crumb's className and style, and must forward both onto its anchor. Otherwise the crumb loses its colour and its focus ring.",
             zh: "每个可导航的层级项都经由 linkComponent 渲染。默认是原生 <a>，会触发整页刷新；传入框架自带的链接组件——这里是 next/link——即可保留客户端导航。该插槽会收到层级项的 className 与 style，必须把两者都转发到锚点上，否则层级项会失去配色与聚焦轮廓。",
           })}
         </Text>
@@ -174,7 +174,7 @@ export function BreadcrumbSections() {
       <SpecimenSection>
         <SectionIntro>
           {t({
-            en: "BreadcrumbItem is { label: string; href?: string } — the visible text, plus the destination that a level with no page of its own leaves out.",
+            en: "BreadcrumbItem is { label: string; href?: string }: the visible text, and a destination that a level with no page of its own leaves out.",
             zh: "BreadcrumbItem 的形状是 { label: string; href?: string }——可见文本，加上目标地址；没有独立页面的层级可省略后者。",
           })}
         </SectionIntro>

@@ -43,7 +43,7 @@ export const DUST_BURST_SPAWN = 0x80_00_00_00;
 const MAX_TOTAL_RATE = DUST_PARTICLE_BUDGET / DUST_MAX_LIFE;
 /** How far past the viewport, as a share of its height, an element sheds. */
 const VIEWPORT_MARGIN = 0.25;
-/** How much more dust an dust attractor lifts off an element at its edge. */
+/** How much more dust a dust attractor lifts off an element at its edge. */
 const ATTRACTOR_LIFT = 3;
 /** How near the edge the pointer stirs up more dust, in CSS px. */
 const STIR_DISTANCE = 96;
@@ -135,7 +135,7 @@ function isNearViewport(box: DustBox, viewport: EffectFrame["viewport"]) {
 /**
  * Whether the dust an element sheds can come into view, so it sheds this
  * frame: the element is in the viewport or within a quarter of its height of
- * it, or an dust attractor that is pulls from as far as the element.
+ * it, or a dust attractor near the viewport reaches it.
  *
  * @internal
  */
@@ -157,7 +157,7 @@ export function isShedding(
 
 /**
  * The particles a second the element sheds: its density along its edge, more
- * the closer an dust attractor pulls at it, and more while the pointer is near
+ * the closer a dust attractor pulls at it, and more while the pointer is near
  * it, the most when the pointer moves fast.
  *
  * @internal

@@ -258,8 +258,8 @@ const styles = stylex.create({
 /** `Table` sets this attribute while its first column sticks. */
 const STICKY_COLUMN = ":is([data-sticky-column])";
 
-// The sticky cell takes the fill of the row. Thus in a sticky column, the row
-// is opaque also at rest.
+// The sticky cell takes the fill of the row. So in a sticky column, the row
+// is opaque even at rest.
 const fills = stylex.create({
   closed: {
     backgroundColor: {

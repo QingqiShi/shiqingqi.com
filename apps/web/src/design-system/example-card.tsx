@@ -73,7 +73,7 @@ const styles = stylex.create({
     alignItems: "stretch",
   },
   // The card does not clip its content, because a clip would also cut the
-  // effects of the preview. Thus the code area sets its own lower corners,
+  // effects of the preview. So the code area sets its own lower corners,
   // inside the card's border.
   code: {
     borderBlockStartWidth: border.size_1,

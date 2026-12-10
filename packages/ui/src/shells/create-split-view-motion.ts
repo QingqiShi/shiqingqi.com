@@ -49,7 +49,7 @@ export interface SplitViewMotion {
    * collapses goes out with the inline start of the content column and comes
    * back with it, and its button stays in the view. `viewShift` is how far,
    * in px, the view itself showed from its place of now, where the sidebar
-   * of a `TabView` around it changed its width.
+   * of the `TabView` that encloses it changed its width.
    */
   play(
     snapshot: SplitViewSnapshot | null,

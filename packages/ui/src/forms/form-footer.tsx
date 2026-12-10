@@ -40,8 +40,7 @@ export interface FormFooterProps extends Omit<
    */
   sticky?: boolean;
   /**
-   * StyleX styles merged over the row of actions — the config-layer escape
-   * hatch.
+   * StyleX styles merged over the row of actions, composed last.
    *
    * @zh 合并在操作行自身样式之上的 StyleX 样式——配置层的逃生舱口。
    */

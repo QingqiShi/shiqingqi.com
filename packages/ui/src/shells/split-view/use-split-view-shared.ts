@@ -6,7 +6,7 @@ import type {
 } from "../split-view-motion/types.ts";
 
 /**
- * The elements of each Shared element of the view around, `null` outside a
+ * The elements of each Shared element of the enclosing view, `null` outside a
  * view.
  *
  * @internal

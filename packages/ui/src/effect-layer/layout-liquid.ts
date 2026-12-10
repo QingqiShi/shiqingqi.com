@@ -40,8 +40,8 @@ import { stepRise, type Rise } from "./step-rise.ts";
 import type { EffectElementRecord, EffectFrame, EffectInput } from "./types.ts";
 
 /**
- * A frame with no measured time, the first after the loop was idle, steps
- * this far.
+ * How far the liquid steps in a frame with no measured time: the first frame
+ * after the loop was idle.
  */
 const FIRST_STEP = 1 / 60;
 
@@ -107,7 +107,7 @@ export interface LiquidState {
  * @internal
  */
 const HAND_SECONDS = Number.parseFloat(handBack.duration) / 1000;
-/** The fill that rises through a track is as good as risen this near its goal. */
+/** The on fill counts as fully risen when it is this near its goal. */
 const RISE_SEEN = 0.03;
 
 /**

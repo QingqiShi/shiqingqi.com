@@ -20,7 +20,7 @@ const EASE = `${duration._200} ${easing.ease}`;
  * @internal
  */
 export const optionCardMark = stylex.defineConsts({
-  // The card is the touch target, not the mark. Thus the mark does not scale
+  // The card is the touch target, not the mark. So the mark does not scale
   // on small screens, and its position does not change.
   size: "1rem",
   // This is the default value of `border.radius_3`. Do not use the token:

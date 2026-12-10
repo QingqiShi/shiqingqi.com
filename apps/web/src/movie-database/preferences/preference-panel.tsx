@@ -132,11 +132,11 @@ export function PreferencePanel({
   const [confirmingClear, setConfirmingClear] = useState(false);
   const didMountRef = useRef(false);
 
-  // When the confirmation row appears, move focus to Cancel (safer default for
-  // a destructive confirm). When it's dismissed by the user, return focus to
-  // the Clear trigger — but only if it's still in the DOM, which it isn't when
-  // the clear succeeded and the last preference was removed. Skip the initial
-  // render so we don't steal focus from DetailOverlay's initialFocusRef.
+  // When the confirmation row appears, focus Cancel, the safer button for a
+  // destructive action. When the row closes, focus the Clear button again. If
+  // a successful clear removed the last preference, that button is gone and
+  // the optional chaining does nothing. The first run is skipped, so it does
+  // not take focus from DetailOverlay's initialFocusRef.
   useEffect(() => {
     if (!didMountRef.current) {
       didMountRef.current = true;

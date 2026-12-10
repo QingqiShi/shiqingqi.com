@@ -8,7 +8,8 @@ import type { EffectPass, EffectTarget } from "./types.ts";
 type Instances = readonly { readonly elementIndex: number }[];
 
 /**
- * The primitive of a pipeline that draws quads of 4 vertices.
+ * The primitive state of a pipeline that draws each quad as a triangle strip
+ * of 4 vertices.
  *
  * @internal
  */
@@ -36,8 +37,8 @@ function instanceRange(
 }
 
 /**
- * Draws one quad of 4 vertices for each instance with `shader`, as a
- * `QUAD_STRIP`, and the effect's own group.
+ * Creates a draw that renders one `QUAD_STRIP` quad for each instance with
+ * `shader`, and binds the effect's own group.
  *
  * @internal
  */

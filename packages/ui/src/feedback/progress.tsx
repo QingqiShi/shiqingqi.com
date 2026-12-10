@@ -113,8 +113,8 @@ export function Progress({
 const styles = stylex.create({
   track: {
     inlineSize: "100%",
-    // A firm neutral, not `color.muted`, which hides the unfilled remainder
-    // on a popover in dark.
+    // A firm neutral, not `color.muted`, which would hide the unfilled
+    // remainder on a popover in dark mode.
     backgroundColor: color.input,
     overflow: "hidden",
     "::before": {

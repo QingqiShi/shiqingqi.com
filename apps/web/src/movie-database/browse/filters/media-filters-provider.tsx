@@ -64,11 +64,11 @@ export function MediaFiltersProvider({
   const pathname = usePathname();
 
   const [mediaFilters, setMediaFilters] = useState<MediaFilters>(() => {
-    // The client reads the live URL and not `defaultFilters`. `commit()`
-    // moves the URL without the server, so a remount (for example after an
-    // error boundary reset) must not replay the stale server snapshot.
-    // `defaultFilters` is the server's reading of the request URL and serves
-    // only the server render.
+    // The client reads the live URL, not `defaultFilters`. `commit()` changes
+    // the URL without going through the server, so a remount (for example
+    // after an error boundary reset) must not replay the stale server
+    // snapshot. `defaultFilters` is the server's parse of the request URL and
+    // is used only for the server render.
     const seed =
       typeof window === "undefined"
         ? defaultFilters
@@ -93,10 +93,10 @@ export function MediaFiltersProvider({
 
   const resultsRef = useRef<HTMLDivElement>(null);
 
-  // The list starts over, so a viewer who has scrolled into it comes back to
-  // its top, where the filter bar holds under the header, and not to the top
-  // of the page, which would carry the bar they just used out of view. A
-  // viewer still above the results stays where they are.
+  // The list starts over, so a user who has scrolled into it goes back to the
+  // top of the list, where the filter bar sticks under the header. Scrolling
+  // to the top of the page would move the bar they just used out of view. A
+  // user who is still above the results stays where they are.
   const scrollToResults = () => {
     const results = resultsRef.current;
     if (!results) return;
@@ -192,8 +192,8 @@ export function MediaFiltersProvider({
 }
 
 const styles = stylex.create({
-  // Scrolls to the line the filter bar holds at, so the bar lands under the
-  // header rather than behind it.
+  // Scrolls to the position where the filter bar sticks, so the bar ends up
+  // under the header and not behind it.
   results: {
     scrollMarginBlockStart: headerControlsTokens.clearance,
   },

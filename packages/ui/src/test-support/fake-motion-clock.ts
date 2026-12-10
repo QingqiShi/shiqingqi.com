@@ -18,7 +18,7 @@ export function fakeMotionClock() {
     ],
   });
   return {
-    /** Moves the clock on by `seconds`, and runs the frames, the timers and the promises that fall due. */
+    /** Advances the clock by `seconds`, and runs the frames, timers and promises that come due. */
     advance: (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000),
   };
 }

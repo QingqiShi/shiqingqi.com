@@ -26,9 +26,9 @@ export interface ShaderLens {
 }
 
 /**
- * The Black holes of one scope, on any attachment, the ones that
- * bend light most in `viewport` first, at most `MAX_LENSES`. A
- * lens bends only the light of its own scope.
+ * The Black holes of one scope, on any attachment: at most `MAX_LENSES`,
+ * with the ones that bend light most in `viewport` first. A lens bends only
+ * the light of its own scope.
  *
  * @internal
  */

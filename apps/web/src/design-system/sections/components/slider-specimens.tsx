@@ -12,7 +12,7 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { font, rhythm, space } from "@tuja/ui/tokens.stylex";
 import { useState } from "react";
 
-/** A money readout — the figure a budget slider exists to name. */
+/** A money readout: the figure that a budget slider exists to show. */
 export function BudgetSlider() {
   const locale = useLocale();
   const [budget, setBudget] = useState(2400);
@@ -112,7 +112,7 @@ function Meter({ name, callsLabel, calls, valueLabel, value }: MeterProps) {
   );
 }
 
-/** Counts both callbacks so the stream and the settle are visible side by side. */
+/** Counts both callbacks, so the stream of onChange calls and the single onCommit call show side by side. */
 export function ChangeVersusCommit() {
   const locale = useLocale();
   const [value, setValue] = useState(40);
@@ -220,7 +220,7 @@ export function FieldContractSliders() {
   );
 }
 
-/** Nothing to drag — the keyboard is the only way in and out of this one. */
+/** For trying the keys: focus the slider, then press one. */
 export function KeyboardSlider() {
   const locale = useLocale();
   const [value, setValue] = useState(50);
@@ -238,7 +238,7 @@ export function KeyboardSlider() {
   );
 }
 
-/** A slider locked to its value — the readout still says what that value is. */
+/** A slider locked to its value: the readout still shows that value. */
 export function DisabledSlider() {
   const locale = useLocale();
   const percent = new Intl.NumberFormat(locale, { style: "percent" });

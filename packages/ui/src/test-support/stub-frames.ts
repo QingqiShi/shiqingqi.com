@@ -18,7 +18,7 @@ export function stubFrames() {
     callbacks.delete(id);
   });
   return {
-    /** How many frames are requested. */
+    /** How many frames are waiting to run. */
     pending: () => callbacks.size,
     run(now = performance.now()) {
       const current = callbacks;

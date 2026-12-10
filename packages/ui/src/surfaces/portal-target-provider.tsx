@@ -46,9 +46,9 @@ export function PortalTargetProvider({ children }: { children: ReactNode }) {
 const styles = stylex.create({
   anchor: {
     pointerEvents: "none",
-    // Everything hosted here is an overlay, and the overlay plane already
+    // Everything hosted here is an overlay, and the overlay layer already
     // clears the site header and the sidebar rail — so the target sits on that
-    // plane rather than borrowing the tooltip one above it.
+    // layer rather than borrowing the tooltip one above it.
     zIndex: layer.overlay,
     willChange: "transform",
   },

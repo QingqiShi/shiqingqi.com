@@ -28,14 +28,14 @@ interface TableScrollerProps {
 }
 
 /**
- * The scroll region of a `Table`. Only while the table overflows it is it a
- * named region and a tab stop, so the keyboard can scroll it; a table that
- * fits adds no tab stop. When the rows scroll on the block axis, it is a
- * Scroll region of the effect layer, so the effects in the rows move with
- * that scroll. While the table overflows, the region gives the width of its
- * visible box to the table as `tableTokens.scrollport`. A sticky first
- * column marks its edge while the other columns pass under it, in place of
- * the start edge's blur.
+ * The scroll region of a `Table`. When the table overflows the region, the
+ * region is named and is a tab stop, so the keyboard can scroll it; a table
+ * that fits adds no tab stop. When the rows also scroll on the block axis, the
+ * region is a Scroll region of the effect layer, so the effects in the rows
+ * move with that scroll. While the table overflows on the inline axis, the
+ * region gives the width of its visible box to the table as
+ * `tableTokens.scrollport`. A sticky first column marks its edge while the
+ * other columns pass under it, in place of the start edge's blur.
  *
  * @internal
  */

@@ -35,7 +35,7 @@ const digitGlyphs = tgpu.const(
   ],
 );
 
-/** Whether `cell` of the glyphs of `value`, 4 cells apart, is lit. */
+/** Whether `cell` is lit in the digits of `value`, drawn as glyphs 4 cells apart. */
 const isDigitCell = tgpu.fn(
   [d.vec2u, d.u32],
   d.bool,
@@ -148,7 +148,7 @@ const rectFragment = tgpu.fragmentFn({
 
 // A line on the edge, then a band of the measured fill over a checkerboard,
 // so a translucent fill shows as translucent. An Effect container also gets
-// a dashed line inside its edge and the id of its scope under the top-left
+// a dashed line inside its edge and the id of its scope inside its top-left
 // corner.
 const MARGIN = 12;
 const LINE_WIDTH = 2;

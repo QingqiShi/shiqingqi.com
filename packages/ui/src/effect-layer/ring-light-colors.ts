@@ -43,10 +43,10 @@ function saturate(color: Rgb) {
 
 /**
  * The colours of a ring light over a page. The tint is the fill, moved away
- * from the page until it shows, as a Ripple's ring is; a page cannot be
+ * from the page until it shows, as a Ripple's ring is. A page cannot be
  * brighter than white, so on a light page the tint is saturated instead. A
  * comet's tail takes a hint of the tint. The core is a glint, near white.
- * The bloom round the core is the tint heated towards white, less so on a
+ * The bloom round the core is the tint moved towards white, by less on a
  * light page, where white cannot show.
  *
  * @internal

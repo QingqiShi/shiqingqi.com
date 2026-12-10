@@ -37,9 +37,8 @@ interface HeaderFooterLayoutProps {
   background?: ReactNode;
   /**
    * Footer element, rendered at the bottom of the page in the page column.
-   * Pass a `<footer>` (e.g. the site footer);
-   * the shell doesn't add its own landmark, so the element you pass owns the
-   * `contentinfo` role.
+   * Pass a `<footer>` (e.g. the site footer). The shell adds no landmark of
+   * its own, so the element you pass owns the `contentinfo` role.
    *
    * @zh 页脚元素，渲染在页面底部的页面栏内。传入一个 `<footer>`（例如站点页脚）；骨架不添加自己的地标，因此你传入的元素拥有 `contentinfo` 角色。
    */

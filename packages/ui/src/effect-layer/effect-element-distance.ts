@@ -2,9 +2,9 @@ import { d, std, tgpu } from "typegpu";
 import { EffectElement, pageLayout } from "./page-layout.ts";
 
 /**
- * The elements of the scope at this index of `effectScopes` on the attachment
- * at this index of `EffectFrame.attachments`: the index of the first, and the
- * count.
+ * The elements in the scope at this index of `effectScopes` on the attachment
+ * at this index of `EffectFrame.attachments`: the index of the first element,
+ * and how many there are.
  *
  * @internal
  */

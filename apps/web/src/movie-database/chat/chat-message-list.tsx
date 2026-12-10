@@ -28,7 +28,7 @@ const USAGE_WARNING_THRESHOLD = COMPACTION_TRIGGER_TOKENS * USAGE_WARNING_RATIO;
 
 type ChatMessages = ReadonlyArray<UIMessage<ChatMessageMetadata>>;
 
-/** A row after the messages. */
+/** A row below the messages. */
 type ExtraRow = "typing" | "error" | "usage-warning";
 
 export function extraRowsOf({
@@ -154,7 +154,7 @@ function ExtraRowContent({
 }
 
 interface ChatMessageListProps {
-  /** The messages that show something. */
+  /** The messages that have something to show. */
   messages: ChatMessages;
   extraRows: readonly ExtraRow[];
   status: ChatStatus;
@@ -183,13 +183,13 @@ export function ChatMessageList({
   typingIndicatorLabel,
   errorLabel,
 }: ChatMessageListProps) {
-  // The column of the screen scrolls the chat, and on a phone the page does.
+  // The chat scrolls with the split view's column, or with the page on a phone.
   const scroller = useSplitViewColumn()?.scroller;
   const rowHeight = useDynamicRowHeight({
     defaultRowHeight: DEFAULT_ROW_HEIGHT,
   });
 
-  // A row that mounts as the visitor scrolls up is not news to announce.
+  // A row that mounts while the user scrolls up is not announced.
   const isLive = status !== "streaming" && isPinned;
 
   return (

@@ -41,8 +41,9 @@ export function MediaTableGrid({
   onLoadMore,
 }: MediaTableGridProps) {
   const prefersReducedMotion = useReducedMotion();
-  // The server renders as a touch device does. A wrong guess mounts the rows
-  // again after hydration, and a desktop pays that more easily than a phone.
+  // The server renders as if the device were a touch device. A wrong guess
+  // remounts the rows after hydration, which a desktop tolerates better than a
+  // phone.
   const isTouchPrimary = useMediaQuery("(pointer: coarse)", true);
 
   const events: Grid.Events<MediaTableSpec> = {
@@ -121,14 +122,14 @@ export function MediaTableGrid({
         rowHeight={ROW_HEIGHT}
         headerHeight={HEADER_HEIGHT}
         rowAlternateAttr
-        // LyteNyte does not obey reduced motion for row animations, so
+        // LyteNyte does not follow reduced motion for row animations, so
         // the grid gets the setting as a prop.
         rowAnimate={!prefersReducedMotion}
         cellSelectionMode="range"
         cellSelectionExcludeMarker
         columnDoubleClickToAutosize
-        // This moves the rows on the main thread, one frame behind a touch
-        // scroll, which the compositor moves.
+        // This setting moves the rows on the main thread, so they lag one
+        // frame behind a touch scroll, which the compositor handles.
         suppressScrollFlash={!isTouchPrimary}
         viewportInitialHeight={520}
         viewportInitialWidth={1140}

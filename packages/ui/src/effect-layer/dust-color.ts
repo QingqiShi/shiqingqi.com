@@ -1,9 +1,9 @@
 import { toGamma, toLinear, type EffectColor } from "./parse-css-color.ts";
 
 /**
- * The relative luminance a dust particle keeps clear of the page: at most
- * this on a light page, so it reads as a dark mote, and at least this on a
- * dark one, so it reads as a light one.
+ * The relative luminance that makes a dust particle stand out from the page:
+ * at most this on a light page, so it reads as a dark mote, and at least this
+ * on a dark page, so it reads as a light one.
  */
 const LIGHT_PAGE_MAX_LUMINANCE = 0.16;
 const DARK_PAGE_MIN_LUMINANCE = 0.6;

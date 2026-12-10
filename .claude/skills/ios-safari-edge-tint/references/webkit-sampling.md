@@ -20,8 +20,8 @@ Hit-test options: `ReadOnly`, `IgnoreClipping`, `DisallowUserAgentShadowContent`
 `ForFixedContainerSampling`, plus `IgnoreCSSPointerEventsProperty` on the first
 pass. So `pointer-events: none` does not hide a box from the first pass.
 
-A second pass, honouring pointer-events, runs only when the first pass walked
-past a fixed ancestor that was hidden, too large, or negative-z, and that
+A second pass, honouring pointer-events, runs only when the first pass skipped
+a fixed ancestor that was hidden, too large, or negative-z, and that
 ancestor had `pointer-events: none`.
 
 ## Which layers can be hit

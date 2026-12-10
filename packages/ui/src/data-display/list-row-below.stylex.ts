@@ -4,8 +4,8 @@ import { listRowTokens } from "./list.stylex.ts";
 
 /**
  * The layout of a `ListRow` with content `below`. The item is a grid of the
- * row's five columns and the actions. The row takes the columns as a
- * subgrid, so the content below starts in the column of the name.
+ * row's five columns, then one column for the actions. The row takes the five
+ * columns as a subgrid, so the content below starts in the column of the name.
  *
  * @internal
  */

@@ -55,7 +55,7 @@ export function HeadingSections() {
       >
         <SectionIntro>
           {t({
-            en: "level sets the semantic rank for the document outline; look sets the visual step. Decoupling lets an <h2> read as a display heading without breaking the outline.",
+            en: "level sets the heading's rank in the document outline, and look sets how it looks. Separating them lets an <h2> look like a display heading without breaking the outline.",
             zh: "level 决定文档大纲中的语义层级，look 决定外观。二者解耦，让 <h2> 能以 display 大小呈现而不破坏大纲。",
           })}
         </SectionIntro>
@@ -132,7 +132,7 @@ export function HeadingSections() {
       <SpecimenSection label={t({ en: "Wrapping", zh: "换行" })} leadsWithText>
         <SectionIntro>
           {t({
-            en: 'A heading balances by default: the lines are evened, so a two-line title doesn\'t leave one word stranded. The browser\'s line cap is no constraint at heading length. Pass wrap="pretty" or wrap="nowrap" only where a heading must break differently; in Safari, pretty can add a line in a narrow column.',
+            en: 'A heading balances its lines by default, so a two-line title does not leave one word alone on the second line. The browser\'s line limit for balancing does not matter at heading length. Pass wrap="pretty" or wrap="nowrap" only where a heading must break differently. In Safari, pretty can add a line in a narrow column.',
             zh: '标题默认使用 balance：各行长度均衡，使两行的标题不会在第二行只剩一个词。在标题长度下浏览器的行数上限不构成限制。只有在标题必须以其他方式换行时，才传入 wrap="pretty" 或 wrap="nowrap"；在 Safari 中，pretty 可能让窄栏中的标题多出一行。',
           })}
         </SectionIntro>

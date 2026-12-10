@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 /**
  * A box that is a size container across the whole width of its parent, so
  * that a component in it can lay out by its own width, not the screen's.
- * A size container gets no width from its content. Thus, in a flex parent it
+ * A size container gets no width from its content. So in a flex parent it
  * has a width of zero unless it sets its width itself.
  *
  * @internal

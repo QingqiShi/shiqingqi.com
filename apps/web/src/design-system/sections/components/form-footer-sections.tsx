@@ -52,7 +52,7 @@ export function FormFooterSections() {
           zh: "在长表单中让操作始终可见。",
         })}
         lead={t({
-          en: "With sticky, the actions float on a small pill of Glass at the bottom of the screen while the form scrolls under them, and stay behind at its end. Scroll this form to see it.",
+          en: "With sticky, the actions float on a small pill of Glass at the bottom of the screen while the form scrolls under them, and rest in place at the end of the form. Scroll this form to see it.",
           zh: "设置 sticky 后，表单在操作下方滚动时，操作浮在屏幕底部的一枚小 Glass 胶囊上，到表单末尾时留在原处。滚动这个表单即可看到。",
         })}
       >

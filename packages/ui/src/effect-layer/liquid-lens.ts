@@ -45,10 +45,10 @@ const GLEAM_HALFWAY = std.normalize(
 );
 
 /**
- * The dome of water over a point: its normal, where the light that leaves
- * this point for the eye came through the track, from this point, the
- * water's height here as a share of the dome's, and how much of the room
- * the surface reflects here: 1 at the rim.
+ * The dome of water over a point: its surface normal; `bend`, the offset to
+ * where the light that reaches the eye from this point passed through the
+ * track; `height`, the water's height here as a share of the dome's; and
+ * `rim`, how much of the room the surface reflects here, 1 at the rim.
  */
 const Dome = d.struct({
   normal: d.vec3f,
@@ -71,9 +71,9 @@ const flatness = (calm: number) => {
 
 /**
  * The dome of water over a point `depth` inside the surface of a body of
- * `radius`: a spherical cap, with the way light takes through it. The ray
- * bends towards the normal as it enters the water, so the track shows
- * magnified.
+ * `radius`: a spherical cap, with its normal and the bend of light through
+ * it. The ray bends towards the normal as it enters the water, so the track
+ * shows magnified.
  */
 const domeAt = (
   depth: number,
@@ -99,8 +99,8 @@ const domeAt = (
 };
 
 /**
- * Where the light that leaves a point of the surface for the eye came
- * through the track, from that point: the bend of the dome over it, in
+ * The offset from a point of the surface to where the light that reaches the
+ * eye from it passed through the track: the bend of the dome over it, in
  * CSS px.
  *
  * @internal
@@ -112,9 +112,9 @@ export const bendAt = (liquid: Liquid, surface: Surface, radius: number) => {
 };
 
 /**
- * How solid a point this far into the body is, from 0 at the rim to 1 at
- * the centre, as the body sets: the surface melts from the rim inward and
- * sets from the centre out.
+ * How solid a point is, from 0 to 1, where `inward` is its depth in the body
+ * from 0 at the rim to 1 at the centre, and `firm` is how far the body has
+ * set. The surface melts from the rim inward and sets from the centre out.
  *
  * @internal
  */
@@ -127,7 +127,7 @@ export const solidAt = (inward: number, firm: number) => {
 /**
  * The solid surface as the control draws it at rest: its colour, with its
  * inset ring and its top light in dark. `above` is the distance from the
- * surface 1 px up.
+ * surface of the point 1 px higher.
  *
  * @internal
  */

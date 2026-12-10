@@ -150,7 +150,7 @@ function collectModuleFacts(t, path, code) {
 }
 
 /**
- * A name React renders as a component rather than as an element.
+ * A name that React treats as a component, not as an HTML tag.
  *
  * @param {string} name
  */

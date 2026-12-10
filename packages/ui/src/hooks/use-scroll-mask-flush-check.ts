@@ -148,10 +148,10 @@ function maskName() {
 }
 
 /**
- * In development, warns one time for each Scroll mask that fades at an edge
- * short of its container's visible edge. There the content blurs out into
- * the container's padding instead of running off the edge. The check runs
- * while a mask shows and again each time the masked box resizes.
+ * In development, warns once for each Scroll mask that fades short of its
+ * container's visible edge. The content then blurs out into the container's
+ * padding instead of running off the edge. The check runs while a mask shows
+ * and again each time the masked box resizes.
  *
  * @internal
  */

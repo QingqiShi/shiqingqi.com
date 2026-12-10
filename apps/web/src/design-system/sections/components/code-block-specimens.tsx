@@ -139,7 +139,7 @@ export const BUTTON_SNIPPET_STATES = {
 
 type StateId = keyof typeof BUTTON_SNIPPET_STATES;
 
-/** Holds which of the three states is on show — `CodeBlock` is controlled by contract. */
+/** Holds which of the three states is shown, because `CodeBlock` is a controlled component. */
 export function CodeBlockPartsControl() {
   const [stateId, setStateId] = useState<StateId>("default");
 

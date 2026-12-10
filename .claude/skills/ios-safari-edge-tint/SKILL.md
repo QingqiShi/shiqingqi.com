@@ -12,7 +12,7 @@ be hit. WebKit then walks the hit node and its ancestors, and the first box that
 counts as a candidate wins. A candidate replaces the blur with a flat colour.
 
 The bottom edge is sampled the same way, at the midpoint of the bottom edge
-pulled in by 4px. A candidate there turns the bottom safe area, under the toolbar of Safari,
+pulled in by 4px. A candidate there turns the bottom safe area, under Safari's toolbar,
 into a flat colour, such as a sheet card's fill.
 
 The colour then latches. It survives scrolling and client-side navigation, and
@@ -23,7 +23,7 @@ moves must stay out of the sampling at every position.
 
 Three facts trip people up:
 
-- `pointer-events: none` does not hide a box from the first pass. The sampler
+- `pointer-events: none` does not hide a box from the first pass. On its first pass, the sampler
   passes `IgnoreCSSPointerEventsProperty`.
 - The box's own border box is measured. Children with `visibility: hidden` or
   zero opacity do not shrink it, and a closed overlay shell still counts as
@@ -39,13 +39,13 @@ under nine tenths.
 
 | The box                                                           | WebKit                                 |
 | ----------------------------------------------------------------- | -------------------------------------- |
-| Smaller in both axes                                              | TooSmall, walked past. Safe.           |
+| Smaller in both axes                                              | TooSmall, skipped. Safe.               |
 | Smaller in width only                                             | IsSidebar, candidate                   |
 | Full width, shorter than the viewport                             | Candidate. The classic header bar.     |
 | Viewport-sized, with a background, a backdrop-filter, or a child  | Candidate                              |
 | Viewport-sized, no children, translucent background               | Dimming layer, candidate               |
 | Both axes near viewport, negative used `z-index`                  | Skipped                                |
-| Over 1.05 viewport tall, no background                            | TooLarge, walked past                  |
+| Over 1.05 viewport tall, no background                            | TooLarge, skipped                      |
 | No background, no `backdrop-filter`, no first child, not replaced | Nearly transparent, skipped            |
 | Top-layer `<dialog>` or popover                                   | `::backdrop` taken at once. Candidate. |
 
@@ -55,7 +55,7 @@ viewport; keep it Smaller in both axes, such as narrow control groups in place
 of one bar across the top; give it a negative `z-index` if it must be
 viewport-sized; or make it over 1.05 viewport tall with no background.
 
-A sticky bar parked below the header strip is safe because it never covers the
+A sticky bar placed below the header strip is safe because it never covers the
 sample point, not because of its size. That safety depends on the offset. Check
 it again if the header height or the bar's inset changes.
 

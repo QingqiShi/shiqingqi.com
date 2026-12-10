@@ -87,10 +87,9 @@ function ProfilePhoto({
 
 export function CompactPersonCard({ person, onClick }: CompactPersonCardProps) {
   const label = getPersonLabel(person);
-  // When wrapped in the labelled button below, the name is already announced
-  // via both the button's `aria-label` and the visible `<span>` below the
-  // photo, so the photo's `alt` is decorative. In the non-interactive `<div>`
-  // branch the image alt is the only name, so keep the label.
+  // Inside the labelled button, `aria-label` already announces the name, so
+  // the photo gets an empty `alt`. In the plain `<div>`, the `alt` names the
+  // photo.
   const photoAlt = onClick ? "" : label;
 
   const content = (
@@ -168,8 +167,8 @@ const styles = stylex.create({
     transform: {
       default: null,
       ":hover": { default: null, [pointer.canHover]: "scale(1.03)" },
-      // The gated hover ranks above a bare `:active`, so the press repeats
-      // inside the same media query.
+      // The hover rule inside `pointer.canHover` would win over a bare
+      // `:active`, so the press scale is repeated inside that media query.
       ":active": {
         default: "scale(0.98)",
         [pointer.canHover]: "scale(0.98)",

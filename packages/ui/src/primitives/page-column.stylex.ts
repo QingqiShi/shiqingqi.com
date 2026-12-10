@@ -15,7 +15,7 @@ export const pageGutter = stylex.defineVars({
   inlineEnd: GUTTER_END,
 });
 
-/** The page column's dial, set the way `cornerTokens.height` is. */
+/** The page column's width. A surface sets it for itself, as it does `cornerTokens.height`. */
 export const pageColumnTokens = stylex.defineVars({
   /** The width of the page column, its gutters included. */
   inlineSize: layout.maxInlineSize,

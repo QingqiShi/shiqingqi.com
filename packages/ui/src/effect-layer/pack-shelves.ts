@@ -11,10 +11,11 @@ export interface Place {
 }
 
 /**
- * Places rectangles of `sizes` on shelves across a sheet `width` wide, the
- * tallest first, `gap` apart and `gap` from each edge, and gives the place
- * of each, in the order of `sizes`, or `null` for one that is wider than
- * the sheet. `height` is the height that the shelves fill.
+ * Packs rectangles of `sizes` into rows (shelves) on a sheet `width` wide,
+ * the tallest first, with `gap` between rectangles and between a rectangle
+ * and the edge of the sheet. Returns the place of each rectangle, in the
+ * order of `sizes`, or `null` for one that is wider than the sheet. `height`
+ * is the height that the shelves fill.
  *
  * @internal
  */

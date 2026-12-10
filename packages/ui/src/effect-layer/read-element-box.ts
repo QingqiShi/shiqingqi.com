@@ -62,7 +62,7 @@ function readRadius(text: string, size: number) {
  * Resolves the computed `border-*-radius` of each corner, top-left first and
  * then clockwise, against a box. A percentage takes the box's width
  * horizontally and its height vertically. Radii that overlap are scaled down
- * together, as CSS draws them. An elliptical corner gives its shorter radius.
+ * together, as CSS draws them. An elliptical corner uses its shorter radius.
  *
  * @internal
  */
@@ -213,8 +213,8 @@ export function readInsets(
   box: Element,
   styleOf: (element: Element) => CSSStyleDeclaration = getComputedStyle,
 ): Insets {
-  // getComputedStyle gives the used px value of an `auto` inset on a
-  // positioned box. Thus, read the computed style map, which keeps `auto`.
+  // getComputedStyle gives the used px value for an `auto` inset on a
+  // positioned box, so read the computed style map, which keeps `auto`.
   if ("computedStyleMap" in box) {
     const map = box.computedStyleMap();
     const read = (side: string) => map.get(side)?.toString() ?? "";
@@ -240,8 +240,8 @@ export function readInset(text: string) {
 }
 
 /**
- * The padding of a scroller, in px. A sticky box in the scroller stops at
- * this padding, not at the scroller's padding edge.
+ * The padding of a scroller, in px. A sticky box in the scroller sticks this
+ * far inside the scroller's padding edge.
  *
  * @internal
  */
@@ -261,7 +261,7 @@ export function scrollerPadding(
 
 /**
  * How much a transform scales an element on each axis: the size of its box
- * in the viewport over its layout size. It is 1 for an element with no
+ * in the viewport divided by its layout size. It is 1 for an element with no
  * layout size.
  *
  * @internal
@@ -279,8 +279,8 @@ export function scaleOf(element: Element, rect: DOMRect) {
 
 /**
  * The box that a sticky box in a scroller sticks to, in viewport
- * coordinates: the scroller's padding box less its padding. The layout
- * lengths of the scroller take the scale of its box, so the result is
+ * coordinates: the scroller's padding box minus its padding. The scroller's
+ * layout lengths are multiplied by the scale of its box, so the result stays
  * correct while a transform scales the scroller, such as a sheet that opens.
  *
  * @internal
@@ -309,10 +309,10 @@ const SEEN = {
 
 /**
  * Measures one element where the browser has laid it out now, in viewport
- * coordinates, or returns `null` when it has no box or nobody can see it:
- * it, or an ancestor, has `opacity: 0` or `visibility: hidden`. `styleOf`
- * lets the elements of one frame share the computed styles of their
- * ancestors.
+ * coordinates. It returns `null` when the element has no box or nobody can
+ * see it, because it or an ancestor has `opacity: 0` or `visibility:
+ * hidden`. `styleOf` lets the elements of one frame share the computed
+ * styles of their ancestors.
  *
  * @internal
  */

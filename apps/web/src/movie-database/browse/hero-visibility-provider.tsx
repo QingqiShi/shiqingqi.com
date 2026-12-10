@@ -56,8 +56,8 @@ interface Morph {
 }
 
 /**
- * Plays `morph` to `target`: 1 shows the incoming form, 0 turns back to the
- * outgoing one. A toggle during the morph turns it from where it is.
+ * Plays `morph` to `target`: 1 shows the incoming form, and 0 returns to the
+ * outgoing one. A toggle during the morph reverses it from its current state.
  */
 function playMorph(morph: Morph, target: number) {
   void morph.progress.to(target).finished.then((isDone) => {
@@ -79,8 +79,8 @@ export function HeroVisibilityProvider({ children }: { children: ReactNode }) {
   const refinePrevRectRef = useRef<Rect | null>(null);
 
   useLayoutEffect(() => {
-    // Strict Mode runs this effect two times on mount, so only a change of
-    // the visibility starts a motion.
+    // Strict Mode runs this effect twice on mount, so only a change in
+    // visibility starts a motion.
     const hasChanged = settledVisibilityRef.current !== isHeroInputVisible;
     settledVisibilityRef.current = isHeroInputVisible;
 
@@ -91,8 +91,8 @@ export function HeroVisibilityProvider({ children }: { children: ReactNode }) {
         inDocument(refineFound.el, refineFound.el.getBoundingClientRect()),
       );
       if (prev && hasChanged) {
-        // The refine button can be another element than the one before, so
-        // the move starts from the box on record whatever element it is.
+        // The refine button can be a different element than before, so the
+        // move starts from the box recorded earlier, whichever element it is.
         playLayout(
           engine,
           { origin: document.documentElement, rectOf: () => prev },

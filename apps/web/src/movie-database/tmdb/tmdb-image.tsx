@@ -42,14 +42,14 @@ export function TmdbImage({
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
 
-  // Reset on `path` change so a prior success/error verdict doesn't poison
-  // the next image. This matters when the same component instance is reused
-  // with a new path — e.g. a refetch brings another poster for the title a
-  // card in `MediaGrid` is keyed by, so without this reset a single 404 would
-  // stick the card on the error fallback for as long as it stays mounted.
-  // Canonical React pattern from the
-  // "Resetting state when a prop changes" docs — don't swap for useEffect,
-  // that would add an extra render + paint.
+  // Reset on `path` change, so that the loaded or errored state of the
+  // previous image does not carry over. This matters when one component
+  // instance gets a new path, for example when a refetch brings another poster
+  // for the title that a card in `MediaGrid` is keyed by. Without the reset,
+  // one 404 would keep the card on the error fallback for as long as it stays
+  // mounted. This is the pattern from React's "Resetting state when a prop
+  // changes" docs. Do not replace it with useEffect, which adds a render and a
+  // paint.
   const [prevPath, setPrevPath] = useState(path);
   if (prevPath !== path) {
     setPrevPath(path);

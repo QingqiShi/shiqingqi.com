@@ -63,7 +63,7 @@ interface SwitchProps extends Omit<
    */
   description?: string;
   /**
-   * Controlled state — the parent owns it and must update it via `onChange`.
+   * Controlled state. The parent owns it and must update it in `onChange`.
    * Omit for an uncontrolled switch.
    *
    * @zh 受控状态（"off" | "on" | "indeterminate"）；与 `onChange` 搭配使用。
@@ -113,7 +113,7 @@ interface SwitchProps extends Omit<
   effect?: "liquid" | "none";
   /**
    * StyleX styles merged over the root's own, which is the field with a
-   * `label` and the switch without one — the config-layer escape hatch.
+   * `label` and the switch without one. Composed last.
    *
    * @zh 合并在根元素自身样式之上的 StyleX 样式（有 `label` 时根元素是整个字段，否则是开关本身）——配置层的逃生舱口。
    */
@@ -121,8 +121,8 @@ interface SwitchProps extends Omit<
 }
 
 /**
- * A three-state toggle (`off` / `on` / `indeterminate`) that supports pointer
- * drag, keyboard, and click activation, controlled or uncontrolled.
+ * A three-state toggle (`off`, `on` and `indeterminate`). The user can drag
+ * it, press it or use the keyboard. It is controlled or uncontrolled.
  *
  * Renders as `<input role="switch">`, so it needs an accessible name: pass
  * `label`, which also lays out the setting, or `aria-label` where the words
@@ -309,10 +309,10 @@ export function Switch({
 }
 
 /**
- * Pointer-drag mechanics for `Switch`: tracks the thumb's live position while
- * dragging, and commits `on`/`off` from which half of the track it's released
- * over. Falls back to a plain toggle when the pointer never crosses the
- * 2px move threshold that distinguishes a drag from a click.
+ * Pointer-drag mechanics for `Switch`. While the user drags, it follows the
+ * thumb's position. On release, it sets `on` or `off` by the half of the track
+ * that the thumb is over. When the pointer never moves 2px, the press is a
+ * click and toggles the switch.
  */
 function useSwitchDrag({
   elRef,

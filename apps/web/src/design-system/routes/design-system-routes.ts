@@ -1,32 +1,33 @@
 /**
- * The single source of truth for the design-system route map — which routes
- * exist, the order they appear in, the section and category each belongs to,
- * and the extra words a search should find them by.
+ * The single source of truth for the design-system route map: which routes
+ * exist, in what order, which section and category each belongs to, and the
+ * extra words a search finds them by.
  *
- * Add, remove, or reorder a route HERE and every structural consumer follows:
- * the nav rail (`design-system-nav.tsx`), the overview grid
+ * Add, remove or reorder a route here, and these follow: the nav rail
+ * (`design-system-nav.tsx`), the overview grid
  * (`app/[locale]/design-system/page.tsx` and `overview-browser.tsx`), and the
  * sitemap (`app/sitemap.ts`).
  *
- * To add a page: add its entry here (a component's in
- * `design-system-component-routes.ts`), its name to
- * `get-design-system-route-labels.ts`, its one sentence to
- * `get-design-system-route-descriptions.ts` (the overview tile, the link cards
- * and the page's meta description all read it), its art to
- * `tile-illustrations/` for a Foundations or Components route, and its
- * `page.tsx`, which passes the same path to `designSystemMetadata` and
- * `DocPage`. Those maps are total over `DesignSystemPath`, so a missed step or
- * a misspelled path fails to compile.
+ * To add a page, add:
+ * - its entry here (a component's in `design-system-component-routes.ts`);
+ * - its name in `get-design-system-route-labels.ts`;
+ * - its one sentence in `get-design-system-route-descriptions.ts` (the
+ *   overview tile, the link cards and the page's meta description all read it);
+ * - its art in `tile-illustrations/`, for a Foundations or Components route;
+ * - its `page.tsx`, which passes the same path to `designSystemMetadata` and
+ *   `DocPage`.
+ * Those maps cover every `DesignSystemPath`, so a missed step or a misspelled
+ * path fails to compile.
  *
- * Localized names live in `../route-copy/`, not here. The i18n `t()` transform
- * compiles to a React hook (`useI18nTranslations`) inside client files and to a
- * `server-only` lookup (`__i18n_lookup`) inside server files, so a module that
- * calls `t()` cannot be imported by both the client nav and the server overview
- * page — one side always gets the wrong (or a build-breaking) runtime. The copy
- * is therefore resolved once on the server and passed to the client consumers as
- * props; keeping this module free of `t()` also lets the sitemap import it
- * without pulling in the i18n runtime. `keywords` is the one string
- * field that lives here, and it is never rendered — see its doc below.
+ * Localised names live in `../route-copy/`, not here. The i18n `t()` transform
+ * compiles to a React hook (`useI18nTranslations`) in client files and to a
+ * `server-only` lookup (`__i18n_lookup`) in server files. A module that calls
+ * `t()` therefore cannot be imported by both the client nav and the server
+ * overview page: one side would get the wrong runtime or a broken build. The
+ * copy is resolved once on the server and passed to the client consumers as
+ * props. Keeping `t()` out of this module also lets the sitemap import it
+ * without the i18n runtime. `keywords` is the one string field that lives
+ * here, and it is never rendered (see its doc below).
  */
 
 import { DESIGN_SYSTEM_COMPONENT_ROUTES } from "./design-system-component-routes.ts";
@@ -218,10 +219,10 @@ const ROUTES = [
 /**
  * Every registered route, in the order the nav and overview present them. The
  * `as const satisfies` pair above checks each entry and catches a misspelled
- * key; intersecting each literal entry with `DesignSystemRoute` here is what
- * makes the optional `category` and `keywords` reachable at all, which they are
- * not on a bare union of literal object types. The literal paths and sections
- * survive the intersection, so `DesignSystemPath` still resolves to a union.
+ * key. Intersecting each literal entry with `DesignSystemRoute` here makes the
+ * optional `category` and `keywords` readable, which they are not on a bare
+ * union of literal object types. The literal paths and sections survive the
+ * intersection, so `DesignSystemPath` is still a union of them.
  */
 export const DESIGN_SYSTEM_ROUTES: readonly (DesignSystemRoute &
   (typeof ROUTES)[number])[] = ROUTES;

@@ -27,7 +27,7 @@ interface HandleLine {
 
 /**
  * The top piece of the handle's line at `split`, from 0 joined to 1 open
- * round a line of text, as `[top, bottom]` in CSS px. The bottom piece is
+ * around a line of text, as `[top, bottom]` in CSS px. The bottom piece is
  * its mirror across `center`. Open, each piece reaches out to `margin`
  * from the edge and stops short of the text, and keeps at least a dot.
  *
@@ -182,8 +182,8 @@ function valueShift(geometry: SliderGeometry, fraction: number, climb: number) {
 }
 
 /**
- * How far the value moves to climb onto the panel at `fraction`, to beside
- * the handle.
+ * How far the value moves at `fraction` to climb onto the panel and sit
+ * beside the handle.
  *
  * @internal
  */
@@ -205,8 +205,8 @@ export function labelPush(geometry: SliderGeometry, fraction: number) {
 }
 
 /**
- * The handle lies across the label or the value, with `clearance` px to
- * spare, so its line opens round the text.
+ * Whether the handle lies over the label or the value, within `clearance` px,
+ * so that its line opens around the text.
  *
  * @internal
  */

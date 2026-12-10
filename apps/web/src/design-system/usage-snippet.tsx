@@ -27,7 +27,7 @@ interface UsageSnippetProps {
 /**
  * A read-only code sample framed like a {@link SpecCard}: a raised surface with
  * a hairline ring, a small caption, and the source in a monospace block that
- * owns its own horizontal scroll so long lines never widen the page.
+ * scrolls horizontally on its own, so long lines never widen the page.
  */
 export function UsageSnippet({ code, label, source }: UsageSnippetProps) {
   const resolvedLabel = label ?? t({ en: "Usage", zh: "用法" });

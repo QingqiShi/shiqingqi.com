@@ -5,8 +5,9 @@ import type { EffectData, EffectInput } from "./types.ts";
 const MIN_CAPACITY = 16;
 
 /**
- * A storage buffer that holds an array of `item`, grows as it needs, and
- * uploads only when its values change.
+ * A storage buffer that holds an array of `item`. It grows to the next power
+ * of two when the array outgrows it, and uploads only when the values
+ * change.
  *
  * @internal
  */
@@ -24,13 +25,13 @@ export function createPackedBuffer<Item extends d.AnyWgslData>(
   });
   let state = allocate(MIN_CAPACITY);
   return {
-    /** Replaced when the buffer grows. */
+    /** The current buffer: a new one replaces it when the buffer grows. */
     get buffer() {
       return state.buffer;
     },
     /**
      * Packs the values, and uploads them when they differ from the last
-     * upload. Returns whether they did.
+     * upload. Returns whether it uploaded.
      */
     write(values: readonly EffectInput<Item>[]) {
       const capacity = Math.max(

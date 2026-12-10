@@ -62,7 +62,7 @@ export function DisclosureSections() {
         <FlowBlock data-prose>
           <Text look="bodySmall" tone="muted">
             {t({
-              en: "Plain is chrome-free, for a disclosure inside a surface something else already owns. Card wraps both parts in the shared bordered surface and rules the panel off from the header. In both, the header is the whole row and the caret ends it. Inline keeps the caret right after the label, for a small expander inside a row whose far end holds something else; its panel still takes the full width.",
+              en: "Plain has no chrome, for a disclosure inside a surface that something else already draws. Card wraps both parts in the shared bordered surface and separates the panel from the header with a line. In both, the header is the whole row and the caret ends it. Inline keeps the caret right after the label, for a small expander inside a row whose far end holds something else; its panel still takes the full width.",
               zh: "简洁样式不带外框，适用于外层已有表面的场景。卡片样式将标题与面板一同包进共享的描边表面，并用分隔线将面板与标题分开。这两种样式的标题都占满整行，箭头位于行尾。行内样式让箭头紧跟标签，适用于行内的小型展开控件，而该行末端另有他用；它的面板仍占满整个宽度。",
             })}
           </Text>
@@ -90,7 +90,7 @@ export function DisclosureSections() {
         <FlowBlock data-prose>
           <Text look="bodySmall" tone="muted">
             {t({
-              en: "Both slots render inside the trigger, so neither may be interactive — a count or a status badge, never a button. The icon is hidden from assistive tech but trailing is not: a count is content, and the trigger announces as “Packing list 2/5”. defaultOpen starts this one expanded.",
+              en: "Both slots render inside the trigger, so neither may be interactive: use a count or a status badge, never a button. The icon is hidden from assistive technology but trailing is not, because a count is content. The trigger announces as “Packing list 2/5”. defaultOpen starts this one expanded.",
               zh: "两个插槽都渲染在触发器内部，因此都不能是可交互元素——只能是计数或状态标记，绝不能是按钮。图标对辅助技术隐藏，但 trailing 不隐藏：计数属于内容，触发器会被朗读为「Packing list 2/5」。defaultOpen 让该示例默认展开。",
             })}
           </Text>

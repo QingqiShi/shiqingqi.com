@@ -37,8 +37,8 @@ describe("keepLocalePreference", () => {
   });
 
   // Before this, prefetches of the old Locale's links overwrote the Locale a
-  // visitor had just picked, and the service worker's precache of
-  // `/zh/~offline` made an English visitor's next page Chinese.
+  // user had just picked, and the service worker's precache of
+  // `/zh/~offline` made an English user's next page Chinese.
   it("lets a fetch of /zh leave an en Preference alone", () => {
     const response = proxy("/zh/page", {
       cookie: "en",

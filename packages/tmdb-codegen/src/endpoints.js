@@ -1,6 +1,6 @@
 /**
- * The TMDB endpoints server functions are generated for.
- * Only includes endpoints actually used in the codebase.
+ * The TMDB endpoints that get a generated server function.
+ * It lists only the endpoints that the code uses.
  */
 
 export const endpoints = [

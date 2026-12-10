@@ -20,14 +20,13 @@ function searchParamsSchema(functionName) {
 }
 
 /**
- * Replace the `/api/tmdb` route directory with one route per api route.
+ * Delete the generated routes in `/api/tmdb`, then write one route for each entry of `apiRoutes`.
  * @param {string} projectRoot - Root of the app the output belongs to
  */
 export function generateApiRoutes(projectRoot) {
-  // Clean up existing API route files
   const apiDir = path.join(projectRoot, "src", "app", "api", "tmdb");
   if (fs.existsSync(apiDir)) {
-    // Only remove files that match our generation pattern
+    // A route directory without apiRouteWrapper in its route.ts stays
     const files = fs.readdirSync(apiDir).sort();
     files.forEach((file) => {
       const filePath = path.join(apiDir, file);
@@ -44,7 +43,6 @@ export function generateApiRoutes(projectRoot) {
     });
   }
 
-  // Generate new API routes
   apiRoutes.forEach(({ functionName, routePath }) => {
     const routeDir = path.join(apiDir, routePath);
     fs.mkdirSync(routeDir, { recursive: true });

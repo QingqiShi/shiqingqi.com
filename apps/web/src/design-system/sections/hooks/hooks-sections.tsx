@@ -36,7 +36,7 @@ interface StepperProps {
   onChange?: (next: number) => void;
 }
 
-/** A stepper driven by `useControlled` — works both controlled and uncontrolled. */
+/** A stepper driven by `useControlled`, which works both controlled and uncontrolled. */
 function StepperControl({
   value: controlled,
   defaultValue = 0,
@@ -121,14 +121,14 @@ function UseControlledSection() {
     <SpecimenSection label="useControlled" labelLook="code">
       <SectionIntro>
         {t({
-          en: "Give a component both a controlled and an uncontrolled mode from one call. When a `controlled` value is passed it drives the component; otherwise the component keeps its own state from `defaultValue`. Reach for it whenever you build an input-like control.",
+          en: "Gives a component a controlled and an uncontrolled mode from one call. When you pass a `controlled` value, it drives the component. Otherwise the component keeps its own state, starting from `defaultValue`. Use it whenever you build an input-like control.",
           zh: "一次调用即让组件同时拥有受控与非受控两种模式。传入 `controlled` 值时由它驱动组件；否则组件从 `defaultValue` 维护自身状态。构建任何类输入控件时都可使用。",
         })}
       </SectionIntro>
       <SpecimenGrid css={hooksSpecimen.tracks}>
         <Specimen
           caption={t({
-            en: "Uncontrolled — owns its own state",
+            en: "Uncontrolled: owns its own state",
             zh: "非受控——自行维护状态",
           })}
         >
@@ -136,7 +136,7 @@ function UseControlledSection() {
         </Specimen>
         <Specimen
           caption={t({
-            en: "Controlled — parent owns the value",
+            en: "Controlled: the parent owns the value",
             zh: "受控——由父组件持有值",
           })}
         >
@@ -192,7 +192,7 @@ function UsePressSection() {
     >
       <SectionIntro>
         {t({
-          en: "The tactile press from Button — a spring scale, brightness lift, and directional nudge when the pointer drifts off — packaged for any element. `usePressAnimation` is the low-level state machine; `usePressHandlers` layers on click-cancel and the CSS custom properties. Reach for it to make a bespoke control feel like the rest of the system.",
+          en: "The press feel of Button, for any element: a spring scale, a brightness lift, and a nudge in the direction the pointer drifts when it moves off. `usePressAnimation` is the low-level state machine. `usePressHandlers` adds click cancellation and the CSS custom properties. Use it to make a custom control feel like the rest of the system.",
           zh: "把 Button 的触感按压——弹性缩放、亮度提升，以及指针移开时的方向性偏移——封装给任意元素。`usePressAnimation` 是底层状态机；`usePressHandlers` 在其上叠加点击取消与 CSS 自定义属性。让自定义控件拥有与系统一致的手感时使用。",
         })}
       </SectionIntro>
@@ -224,7 +224,7 @@ const { isPressed, pressedCss, handlers } = usePressHandlers({
 
 type Density = "compact" | "cozy" | "comfortable";
 
-/** A headless radiogroup: roving tabindex + full WAI-ARIA keyboard from the hook. */
+/** A headless radiogroup: roving tabindex and the full WAI-ARIA keyboard model from the hook. */
 function DensityRadioGroup() {
   const [value, setValue] = useState<Density>("cozy");
   const labels: Record<Density, string> = {
@@ -289,7 +289,7 @@ function UseRadioGroupSection() {
     <SpecimenSection label="useRadioGroup" labelLook="code">
       <SectionIntro>
         {t({
-          en: 'Headless single-select semantics: the hook returns a `getOptionProps(value)` factory that supplies `role="radio"`, `aria-checked`, roving `tabIndex`, and the full WAI-ARIA keyboard model — arrows move and select, Home/End jump, focus follows selection. You render the markup and the styling; it owns the accessibility.',
+          en: 'Headless single-select semantics: the hook returns a `getOptionProps(value)` factory that supplies `role="radio"`, `aria-checked`, roving `tabIndex`, and the full WAI-ARIA keyboard model: arrows move and select, Home and End jump, focus follows selection. You render the markup and the styling; it owns the accessibility.',
           zh: '无头单选语义：Hook 返回 `getOptionProps(value)` 工厂，提供 `role="radio"`、`aria-checked`、roving `tabIndex` 以及完整的 WAI-ARIA 键盘模型——方向键移动并选中，Home/End 跳转，焦点跟随选择。你负责标记与样式，它负责无障碍。',
         })}
       </SectionIntro>
@@ -331,7 +331,6 @@ export function HooksSections() {
 }
 
 const styles = stylex.create({
-  // useControlled
   stepper: {
     gap: controlSize._2,
     paddingBlock: space._1,
@@ -369,7 +368,6 @@ const styles = stylex.create({
     paddingBlock: space._00,
     backgroundColor: color.card,
   },
-  // usePressHandlers
   pressTile: {
     paddingBlock: space._3,
     paddingInline: space._5,
@@ -394,7 +392,6 @@ const styles = stylex.create({
       [motionConstants.REDUCED_MOTION]: "brightness(1)",
     },
   },
-  // useRadioGroup
   segmented: {
     gap: controlSize._0,
     padding: space._00,

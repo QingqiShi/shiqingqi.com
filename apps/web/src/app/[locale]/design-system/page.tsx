@@ -53,7 +53,7 @@ export default function DesignSystemOverview() {
         <h1 css={[typeRole.fluidDisplay, styles.heading]}>{heading}</h1>
         <p css={[typeRole.fluidLead, styles.intro]}>
           {t({
-            en: "Tokens, primitives, and components that compose a refined visual language. Browse them by the job they do or by name — or search for the one you already have in mind.",
+            en: "Tokens, primitives, and components that compose a refined visual language. Browse them by the job they do or by name, or search for the one you already have in mind.",
             zh: "构成精致视觉语言的设计令牌、原语与组件。可按用途或名称浏览，也可直接搜索你想找的内容。",
           })}
         </p>

@@ -4,10 +4,10 @@ import { DESIGN_SYSTEM_SECTION_ORDER } from "./design-system-section-order.ts";
 import type { DesignSystemRouteSection } from "./types.ts";
 
 /**
- * The routes bucketed two levels deep and ordered for rendering: one entry per
- * section that has routes, each holding either a single uncategorized group or
- * one group per category that has routes. Pure (no i18n) so the client nav and
- * the server overview iterate identical structure and differ only in how they
+ * The routes grouped two levels deep and ordered for rendering: one entry per
+ * section that has routes, each holding either a single uncategorised group or
+ * one group per category that has routes. Pure (no i18n), so the client nav and
+ * the server overview iterate the same structure and differ only in how they
  * resolve labels.
  */
 export function getDesignSystemRouteSections(): DesignSystemRouteSection[] {

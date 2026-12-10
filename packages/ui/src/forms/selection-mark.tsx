@@ -34,8 +34,8 @@ function reducedMarkPose(shown: number): Styles {
 }
 
 /**
- * The default `OptionCard` indicator: an empty ring or box at rest. Once
- * selected, a radio shows a heavier ring around a dot, and a checkbox a filled
+ * The default `OptionCard` indicator: an empty ring or box when the card is
+ * not selected. Once selected, a radio shows a heavier ring around a dot, and a checkbox a filled
  * box with a tick. The mark appearing is the state change, so
  * selection reads without relying on colour (WCAG 1.4.1). The dot or tick
  * grows from the centre of the mark on the spring, and shrinks back
@@ -133,8 +133,7 @@ const markStyles = stylex.create({
   fill: {
     backgroundColor: color.foreground,
   },
-  // A dot in the colour of the surface reads as a hole in a filled disc, so
-  // the checked radio has the ink in its centre.
+  // The picked radio: a heavier ring around the dot.
   checkedRing: {
     borderWidth: border.size_2,
     borderStyle: "solid",

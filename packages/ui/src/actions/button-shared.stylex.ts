@@ -113,7 +113,7 @@ export const sharedStyles = stylex.create({
     // content width by default.
     minInlineSize: 0,
   },
-  // The `a11y.srOnly` recipe below `md`: the label leaves the picture and
+  // The `a11y.srOnly` recipe below `md`: the label is hidden from view but
   // stays in the accessibility tree, so it names the button at every width.
   hideLabelBelowMd: {
     position: { default: "absolute", [breakpoints.md]: "static" },
@@ -159,8 +159,8 @@ export const sharedStyles = stylex.create({
   },
 });
 
-// Each look re-points the shared `buttonTokens` knobs instead of declaring
-// its own colours, so the skin travels to anything else reading them.
+// Each look sets the shared `buttonTokens` variables instead of declaring
+// its own colours, so anything else that reads them gets the same skin.
 // `"primary"` is absent because it reuses `sharedStyles.active`, the same
 // highlight `isActive` paints. `outline` takes its border and its fill from
 // `outlineSurface`, which an element that is not a `Button` composes too.

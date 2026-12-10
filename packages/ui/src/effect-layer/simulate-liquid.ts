@@ -53,9 +53,9 @@ const SUBSTEP = 1 / 240;
  */
 const SUBSTEP_MOVE = 0.08;
 /**
- * The most substeps one step takes, which bounds a frame's work on the GPU:
- * a frame's step is at most `MAX_STEP`, so this is reached only by a body
- * that moves faster than any pour does. A pour across a wide track moves
+ * The most substeps one step takes. It bounds the work of a frame on the
+ * GPU. A frame's step is at most `MAX_STEP`, so a body reaches this limit
+ * only by moving faster than any pour does. A pour across a wide track moves
  * at most about 75 rest radii per second.
  *
  * @internal
@@ -71,14 +71,14 @@ export const VISCOSITY = 3;
 /** @internal */
 export const VISCOSITY_QUADRATIC = 0.25;
 /**
- * Per second, on every particle: the liquid's loss to the track.
+ * How fast every particle loses speed to the track, per second.
  *
  * @internal
  */
 export const DRAG = 2.5;
 /**
- * Per second, more loss once the body has come to its target, so that the
- * slosh after it lands dies away over the time it lingers.
+ * Extra loss of speed per second once the body has reached its target, so
+ * that the slosh after it lands dies away over the time it lingers.
  *
  * @internal
  */
@@ -92,19 +92,20 @@ export const TILT = 56;
 /** Within this reach of the target the tilt eases off. */
 const TILT_REACH = 0.4;
 /**
- * The most the lean's `tanh` is given, in units of `TILT_REACH`. `tanh` is
- * 1 in f32 from 20 on, so this changes no result. Under relaxed math, which
- * is WebKit's default for Metal, a `tanh` that goes through `exp` overflows
- * to inf / inf = NaN from about 44 on, and a wide track reaches that.
+ * The largest argument that the lean passes to `tanh`, in units of
+ * `TILT_REACH`. `tanh` is 1 in f32 from 20 on, so this changes no result.
+ * Under relaxed math, which is WebKit's default for Metal, a `tanh` computed
+ * through `exp` overflows to inf / inf = NaN from about 44 on, and a wide
+ * track reaches that.
  */
 const LEAN_LIMIT = 20;
 /**
- * Farther from the target than this, the tilt is steeper, by how much
- * farther to the power `TILT_BOOST_POWER` and at most `TILT_BOOST_MAX`
- * times, so that a pour to the next segment lands about when a Switch's
- * does and a pour across several lands not much later: longer than any
- * Switch's travel, which is at most 2.29 rest radii, so a Switch pours as
- * it always has.
+ * Farther from the target than `TILT_BOOST_REACH`, the tilt is steeper by
+ * the distance over `TILT_BOOST_REACH`, to the power `TILT_BOOST_POWER`, and
+ * at most `TILT_BOOST_MAX` times. A pour to the next segment then lands at
+ * about the time a Switch's pour does, and a pour across several segments
+ * lands not much later. A Switch's travel is at most 2.29 rest radii, which
+ * is less than `TILT_BOOST_REACH`, so a Switch pours as it always has.
  */
 const TILT_BOOST_REACH = 2.5;
 const TILT_BOOST_POWER = 1.5;
@@ -124,13 +125,13 @@ export const AIM_TILT = 6;
  */
 export const CENTRE_PULL = 4;
 /**
- * The liquid wets the wall it touches: per second, how fast a particle
- * within `WALL_GRIP_REACH` of the wall loses its speed, so that the front
- * pins where it lands and the mass behind it sloshes. A pill wets the
- * track's long sides all along its length, where a thumb touches them
- * only at its poles, so the sides share this grip over `SIDE_GRIP_SHARE`
- * times the pill's span: else they drag the pill out into a long slab
- * with a tail.
+ * The liquid wets the wall it touches. A particle within `WALL_GRIP_REACH`
+ * of the wall loses speed at this rate per second, so that the front pins
+ * where it lands and the mass behind it sloshes. A pill wets the track's long
+ * sides along its whole length, where a thumb touches them only at its
+ * poles, so the sides share this grip over `SIDE_GRIP_SHARE` times the
+ * pill's span. Otherwise they would drag the pill out into a long slab with
+ * a tail.
  *
  * @internal
  */
@@ -186,7 +187,8 @@ export function wallGap(
 }
 
 /**
- * The nearest point to `(x, y)` that a disk of `radius` fits in the track.
+ * The nearest point to `(x, y)` at which a disk of `radius` fits in the
+ * track.
  *
  * @internal
  */
@@ -208,8 +210,9 @@ export function insideTrack(
 }
 
 /**
- * The walls for this step: the input's, but a wall that moves in stops
- * where it would push a particle, and moves in only as the liquid leaves.
+ * The walls for this step. They are the input's, except that a wall that
+ * moves in stops where it would push a particle, so it moves in only as the
+ * liquid leaves.
  */
 function wallsFor(body: LiquidParticles, input: Walls, scale: number): Walls {
   const reach = 1 - PARTICLE_RADIUS * scale;
@@ -254,9 +257,9 @@ function findPairs(x: Float32Array, y: Float32Array, reach: number) {
 }
 
 /**
- * How far the track leans towards a target `away` off: from -1 to 1, flat
- * within `TILT_REACH` of it. The limit keeps `tanh` in the range where the
- * GPU's relaxed maths is finite.
+ * How far the track leans towards a target that is `away` off, from -1 to 1.
+ * The lean eases off within `TILT_REACH` of the target. The limit keeps
+ * `tanh` in the range where the GPU's relaxed maths is finite.
  *
  * @internal
  */
@@ -269,7 +272,8 @@ export function leanTo(away: number) {
 
 /**
  * How much steeper the tilt is at `away` from the target: 1 near it, and
- * in proportion to the distance far from it.
+ * rising with the distance to the power `TILT_BOOST_POWER` far from it, up to
+ * `TILT_BOOST_MAX`.
  *
  * @internal
  */
@@ -408,12 +412,13 @@ function substep(
 }
 
 /**
- * The substeps of one step of `step` seconds on the liquid's clock, as
- * the compute shader runs them: the walls move in behind the liquid, and
- * the particles tilt, slow, press and slide along the walls. Production
- * runs `liquidSimulation` instead. That shader sums the pairs of each
- * particle from the positions at the start of a pass, but this applies each
- * pair in turn, so the two agree in their physics but not bit for bit.
+ * Runs one step of `step` seconds on the liquid's clock as substeps, the way
+ * the compute shader runs them: the walls move in behind the liquid, and the
+ * particles tilt, slow down, press apart and slide along the walls.
+ * Production runs `liquidSimulation` instead. That shader sums the pair
+ * forces on each particle from the positions at the start of a pass, but
+ * this function applies each pair in turn, so the two agree in their physics
+ * but not bit for bit.
  *
  * @internal
  */

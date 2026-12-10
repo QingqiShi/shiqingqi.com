@@ -80,7 +80,7 @@ function SelectedSection() {
       token: "selectedTokens.rest",
       meta: "default: transparent",
       description: t({
-        en: "The background while the item is not selected. selected.marked and quietSurface.interactive set backgroundColor, so set the rest colour through this token, not on the element.",
+        en: "The background while the item is not selected. selected.marked and quietSurface.interactive set backgroundColor, so set the colour at rest through this token, not on the element.",
         zh: "条目未选中时的背景。selected.marked 和 quietSurface.interactive 都会设置 backgroundColor，因此请通过这个令牌设置静态颜色，而不是在元素上设置。",
       }),
     },

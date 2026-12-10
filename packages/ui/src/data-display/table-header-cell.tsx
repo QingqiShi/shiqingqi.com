@@ -23,7 +23,7 @@ interface TableHeaderCellProps
    */
   scope: "col" | "row" | "colgroup" | "rowgroup";
   /**
-   * Sets the label of a row in from the start, by its depth in a tree of
+   * Indents the label of a row from the start edge by its depth in a tree of
    * rows: `1` for a row below a group, `2` for a row below that.
    *
    * @zh 按行在层级中的深度，把行标签从起始侧缩进：`1` 用于某一组之下的行，`2` 用于再下一层的行。

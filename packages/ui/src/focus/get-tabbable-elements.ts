@@ -76,10 +76,10 @@ function isTabbableRadio(radio: HTMLInputElement, groups: RadioGroups) {
  * Descendants of `container` in the HTML spec's sequential focus navigation
  * order — the elements Tab stops on, in the order Tab reaches them.
  *
- * Elements that Tab cannot reach are left out: a negative tabindex, an
+ * Elements that Tab cannot reach are left out: a negative tabindex, a
  * `:disabled` control (which covers a disabled `<fieldset>` and its legend
  * carve-out), an `[inert]` subtree, anything that does not render, and every
- * radio in a group but the one that holds the group's stop.
+ * radio in a group except the one that holds the group's tab stop.
  *
  * @see https://html.spec.whatwg.org/multipage/interaction.html#focusable-area
  * @see https://html.spec.whatwg.org/multipage/interaction.html#sequential-focus-navigation
@@ -88,8 +88,8 @@ function isTabbableRadio(radio: HTMLInputElement, groups: RadioGroups) {
  */
 export function getTabbableElements(container: HTMLElement): HTMLElement[] {
   const candidates: { element: HTMLElement; tabindex: number }[] = [];
-  // Both scans are shared by the whole pass, and each runs only if the DOM
-  // holds the element that needs it.
+  // Both scans are shared across the whole call, and each runs only when
+  // the DOM holds an element that needs it.
   const usemapImages = new Map<Node, Map<string, Element>>();
   let radioGroups: RadioGroups | null = null;
 

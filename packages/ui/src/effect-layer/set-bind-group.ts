@@ -13,8 +13,8 @@ export function setBindGroup(
 }
 
 /**
- * Encodes one compute pass that runs `pipeline` over `workgroups`
- * workgroups, with `groups` set.
+ * Encodes one compute pass that sets `groups`, then runs `pipeline` on
+ * `workgroups` workgroups.
  *
  * @internal
  */

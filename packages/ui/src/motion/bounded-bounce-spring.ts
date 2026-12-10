@@ -7,14 +7,14 @@ interface Leg {
   readonly target: number;
 }
 
-/** How far, in the units of a leg, it can go past `bounce` and still fit. */
+/** How far past `bounce`, in the units of the leg, the overshoot may go and still count as within it. */
 const TOLERANCE = 0.01;
-/** The most damping the search tries. A start speed that it cannot hold to the bounce gets this. */
+/** The highest damping ratio the search tries. A leg whose start speed cannot be held to the bounce gets this value. */
 const MAX_DAMPING = 3;
-/** The search for the damping stops when it knows the ratio to this step. */
+/** The search for the damping ratio stops once it has narrowed the ratio to within this step. */
 const DAMPING_STEP = 0.005;
 
-/** The times after the start at which a free spring stops and turns back, from the first. */
+/** The times after the start at which a free spring stops and turns back, earliest first. */
 function turnsOf(omega: number, zeta: number, x0: number, v0: number) {
   if (Math.abs(zeta - 1) < CRITICAL_BAND) {
     return [v0 / (omega * (v0 + omega * x0))];
@@ -34,8 +34,8 @@ function turnsOf(omega: number, zeta: number, x0: number, v0: number) {
 }
 
 /**
- * How far the spring goes past its target: the first turn on the far side
- * of the target from where the leg sets out.
+ * How far the spring goes past its target: the distance at its first turn on
+ * the opposite side of the target from where the leg starts.
  */
 function overshootOf(spring: Spring, { from, target }: Leg) {
   const omega = (2 * Math.PI) / spring.response;
@@ -54,15 +54,15 @@ function overshootOf(spring: Spring, { from, target }: Leg) {
 
 /**
  * The spring for a travel of several legs at once: the spring of `role`,
- * with only as much more damping as keeps each leg within `bounce` past its
+ * with just enough extra damping to keep every leg within `bounce` past its
  * target.
  *
- * The system spring overshoots by a share of the distance, so a far jump
- * overshoots far. A bounce reads as a size on the screen, not as a share of
- * the distance: a near jump keeps the role's spring and bounce, and a far one
- * keeps the role's response and the same small bounce at the end. Each leg
- * starts from where it is and how fast it moves, so an interrupted travel
- * keeps to the bounce too.
+ * The system spring overshoots by a fixed share of the distance, so a far jump
+ * overshoots far. A viewer sees the bounce as a size on the screen, not as a
+ * share of the distance. A near jump keeps the role's spring and bounce. A far
+ * jump keeps the role's response and ends with the same small bounce. Each leg
+ * starts from its current position and speed, so an interrupted travel stays
+ * within the bounce too.
  *
  * @internal
  */

@@ -28,8 +28,8 @@ interface StickyControlsProps {
   children: ReactNode;
   /**
    * StyleX styles merged over the sticky row's own — the escape hatch for
-   * where the row sits and where it parks: its measure, padding, margins,
-   * the breakpoint it shows at, and `insetBlockStart` for a row that parks
+   * where the row sits and where it sticks: its measure, padding, margins,
+   * the breakpoint it shows at, and `insetBlockStart` for a row that sticks
    * somewhere other than under the header strip. The row is a flex row with
    * a gap between its groups, so a display override at a breakpoint has to
    * say `flex`, not `block`.
@@ -40,8 +40,9 @@ interface StickyControlsProps {
 }
 
 /**
- * One row of sticky page chrome — a filter bar — parked under the header
- * strip, blurring the page around each group of its controls while it holds.
+ * One row of sticky page chrome, such as a filter bar, stuck under the header
+ * strip. While the row is stuck, it blurs the page around each group of its
+ * controls.
  *
  * A blur per group rather than one across the row, so two groups side by
  * side — filters at the start, a prompt at the end — leave the page between
@@ -71,7 +72,7 @@ export function StickyControls({ children, css }: StickyControlsProps) {
 
 const styles = stylex.create({
   // Stuck at `raised`, above the cards it pins over (including one lifted by
-  // hover), and below the header it parks beneath. The small gap keeps two
+  // hover), and below the header it sticks under. The small gap keeps two
   // groups reading as one cluster rather than spanning the row.
   sticky: {
     position: "sticky",
@@ -80,7 +81,7 @@ const styles = stylex.create({
     display: "flex",
     gap: rhythm.item,
   },
-  // Where no shell or sheet around the row keeps a Blur plane, the row keeps
+  // When no shell or sheet around the row keeps a Blur plane, the row keeps
   // one, under all its groups. Without a plane, each blur is beside its group:
   // the blur of one group covers the controls of the group before it, and
   // each group becomes the containing block of what it holds.

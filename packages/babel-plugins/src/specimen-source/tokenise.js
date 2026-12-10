@@ -284,8 +284,9 @@ function parse(code) {
 }
 
 /**
- * Parse the source. Replace one whitespace character between two sibling
- * elements with a `;`, which keeps the length and every offset.
+ * Parse the source. When two sibling elements are adjacent, replace one
+ * whitespace character between them with a `;`, which keeps the length and
+ * every offset.
  *
  * @param {string} source
  * @returns {Parsed}

@@ -17,13 +17,13 @@ import { border, ratio, rhythm, space } from "@tuja/ui/tokens.stylex";
 import { useState } from "react";
 
 /**
- * The shape the movie database builds its filter bar in: a media type toggle
- * at the start and a reset at the end, over the list they filter, so the page
- * between the two groups shows sharp between their blurs. The row goes
- * straight onto the docs page — no shell of its own, because a shell inside
- * the one this page already runs in is the thing `HeaderFooterLayout` forbids.
- * The list is long enough to scroll, which is what gives the row a page to
- * hold over.
+ * The layout that the movie database uses for its filter bar: a media type
+ * toggle at the start and a reset control at the end, over the list that they
+ * filter. The page between the two groups stays sharp between their blurs.
+ * The row goes straight onto the docs page with no shell of its own, because
+ * `HeaderFooterLayout` forbids a shell inside another shell, and this page
+ * already runs in one. The list is long enough to scroll, so the row has a
+ * page to stick over.
  */
 export function FilterBar() {
   const [mediaType, setMediaType] = useState<"movie" | "tv">("movie");
@@ -86,8 +86,8 @@ export function FilterBar() {
 }
 
 const styles = stylex.create({
-  // The row's measure and the gap under it belong to the consumer; the sticky
-  // row only parks itself. Nothing here or above it clips: the blur's layers
+  // The caller sets the row's width and the gap under it. The sticky row only
+  // sticks itself in place. Nothing here or above it clips: the blur's layers
   // are masked, and a squircle-cornered clip over them makes Chrome drop the
   // masks and render one flat blur.
   bar: {

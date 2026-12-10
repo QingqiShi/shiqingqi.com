@@ -80,14 +80,14 @@ const styles = stylex.create({
   // The AI button sits out of flow at the end of the bar, so the trigger must
   // end before it. On a screen too narrow for that, the trigger shows only
   // its icon and its count. The word stays in the accessibility tree, so the
-  // trigger and the panel keep their name.
+  // trigger and the panel keep their accessible name.
   word: {
     position: refineWord.position,
     clipPath: refineWord.clipPath,
   },
-  // With no count, only the icon is left, so the trigger takes the square
-  // shape of an icon-only Button, with its glyph size. Each default is the
-  // value that Button gives an icon with a label.
+  // With no count, only the icon is left, so the trigger becomes square like
+  // an icon-only Button, with the same glyph size. Each default is the value
+  // that Button uses for an icon with a label.
   square: {
     inlineSize: { default: null, [refineRoom.shorter]: buttonTokens.height },
     gap: { default: controlSize._2, [refineRoom.shorter]: 0 },
@@ -119,8 +119,9 @@ const hidesWord = stylex.create({
   },
 });
 
-// The width under which each label has no room for its word. The Chinese
-// label is shorter: without a count it fits at 320px, the narrowest screen.
+// The screen width below which each label has no room for its word. The
+// Chinese label is shorter: without a count it fits at 320px, the narrowest
+// screen.
 const wordRoom = {
   en: { alone: "shorter", withCount: "longer" },
   zh: { alone: null, withCount: "shorter" },

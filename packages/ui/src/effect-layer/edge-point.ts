@@ -35,7 +35,7 @@ export const EdgePoint = d.struct({
 });
 
 /**
- * The point `portion` of the way round an element's edge, clockwise from
+ * The point `portion` of the way around an element's edge, clockwise from
  * the top-left corner.
  *
  * @internal
@@ -65,8 +65,7 @@ export const edgePoint = tgpu.fn(
 });
 
 /**
- * A random point on an element's edge, each length of edge as likely as any
- * other.
+ * A random point on an element's edge, spread evenly along its length.
  *
  * @internal
  */

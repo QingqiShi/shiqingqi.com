@@ -6,8 +6,8 @@ import { targetLayout } from "./target-layout.ts";
 import { toTrackFrame, type Liquid, type Track } from "./to-track-frame.ts";
 
 /**
- * How far the on fill rises ahead under the liquid along the track and
- * across it, as a share of the radius.
+ * The size of the area under the liquid where the on fill has risen ahead,
+ * along the track and across it, as a share of the radius.
  */
 const RISE_REACH = d.vec2f(1.9, 1.3);
 /** How far ahead of the rest of the track the on fill rises under the liquid. */
@@ -16,8 +16,9 @@ const RISE_LEAD = 0.6;
 const EDGE_SHADE = 0.3;
 
 /**
- * How far the on fill has risen at a page point: further under the liquid
- * than on the rest of the track, with no edge between them.
+ * How far the on fill has risen at a page point. It has risen further under
+ * the liquid than on the rest of the track, with a smooth transition between
+ * them.
  */
 const risenAt = (liquid: Liquid, page: d.v2f) => {
   "use gpu";
@@ -94,8 +95,9 @@ export const trackContentAt = (liquid: Liquid, page: d.v2f) => {
 };
 
 /**
- * The track at a point with its content over it, as the liquid shows it
- * through itself where it covers the content, or else the track alone.
+ * The track at a point as the liquid shows it through itself: with the
+ * track's content over it where the liquid covers the content, and the track
+ * alone elsewhere.
  *
  * @internal
  */

@@ -44,7 +44,7 @@ interface TableRowProps extends Omit<
   css?: StyleProp;
 }
 
-/** One `<tr>`, seamed off the row above it. */
+/** One `<tr>`, with a rule between it and the row above. */
 export function TableRow({
   current = false,
   intent,

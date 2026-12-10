@@ -9,8 +9,8 @@ import type { AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 export const COMPACTION_TRIGGER_TOKENS = 100_000;
 
 /**
- * Ratio of compaction threshold at which the usage indicator appears.
- * 0.6 = indicator shows at 60% of compaction threshold.
+ * The share of the compaction threshold at which the usage indicator
+ * appears: 0.6 shows it at 60% of the threshold.
  */
 export const USAGE_WARNING_RATIO = 0.6;
 

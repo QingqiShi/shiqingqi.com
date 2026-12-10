@@ -154,10 +154,9 @@ const NO_SURFACE =
   "background-color:transparent;border-color:transparent;box-shadow:none;outline:none;";
 
 /**
- * Each copy keeps the width of its element on the page, but the image can
- * lay out text a little wider, such as with a fallback font. Text that the
- * page shows whole then stays whole in the copy, and is not cut to an
- * ellipsis.
+ * Each copy has the width its element has on the page, but the image can lay
+ * out text a little wider, for example with a fallback font. This keeps text
+ * that fits on the page from being cut to an ellipsis in the copy.
  */
 const WHOLE_TEXT = "overflow:visible;text-overflow:clip;";
 
@@ -170,10 +169,10 @@ function fitsWhole(element: Element, style: CSSStyleDeclaration) {
 }
 
 /**
- * A copy of `element` and of its content, each element with its computed
- * styles, and the copy of `element` also with `extraStyle`. It leaves out
- * what `EFFECT_OMIT` marks, and adds each font family that the copy uses to
- * `families`.
+ * Copies `element` and its content, and gives each copied element its
+ * computed styles. The copy of `element` also gets `extraStyle`. It leaves
+ * out what `EFFECT_OMIT` marks, and adds each font family that the copy uses
+ * to `families`.
  */
 function copyWithStyles(
   element: Element,
@@ -182,7 +181,7 @@ function copyWithStyles(
 ) {
   const copy = element.cloneNode(true);
   if (!(copy instanceof Element)) {
-    throw new TypeError("An element copies to an element.");
+    throw new TypeError("Cloning an element did not give an element.");
   }
   const originals = [element, ...element.querySelectorAll("*")];
   const copies = [copy, ...copy.querySelectorAll("*")];
@@ -216,13 +215,14 @@ function copyWithStyles(
 }
 
 /**
- * Puts a `<br>` in `copy` where a line of text in `element` wraps, for text
- * with a `text-wrap-style` that chooses its breaks over the whole paragraph.
+ * Puts a `<br>` in `copy` at each place where a line of text in `element`
+ * wraps, for text whose `text-wrap-style` picks the breaks by looking at the
+ * whole paragraph.
  */
 function keepLineBreaks(element: Element, copy: Element) {
-  // WebKit ignores `text-wrap-style` in a box with `zoom`. Thus the copy
-  // keeps the line breaks of the page, or the text wraps in different
-  // places when an effect draws it.
+  // WebKit ignores `text-wrap-style` in a box with `zoom`, and the image is
+  // laid out with `zoom`. Without these breaks, the text would wrap in
+  // different places when an effect draws it than on the page.
   const originals = textNodesOf(element);
   const copies = textNodesOf(copy);
   const range = document.createRange();
@@ -286,9 +286,9 @@ const placeStyle = (left: number, top: number, width: number, height: number) =>
 export type ContentImage = Awaited<ReturnType<typeof rasterizeContent>>;
 
 /**
- * The border box of `root` without its own `transform`, in viewport
- * coordinates, the box with it, and the scale that the transform gives it
- * along each axis.
+ * The border box of `root` as it would be without its own `transform` (`box`)
+ * and as it is with it (`transformed`), both in viewport coordinates, and the
+ * scale that the transform applies along each axis.
  */
 function untransformedBox(root: Element) {
   const transformed = root.getBoundingClientRect();
@@ -314,21 +314,22 @@ function untransformedBox(root: Element) {
 }
 
 /**
- * An image of the content of `root`, as `EFFECT_CONTENT` describes it: each
- * child of `root`, in its place in the border box of `root`, on a clear
- * ground, without the parts that `EFFECT_OMIT` marks. A child shows without
- * its own transform, and the image is in the px of `root` without its own
- * transform. It is `pixelRatio` device pixels for each CSS px. The border
- * box is `offset` CSS px from the top-left corner of the image, and `width`
- * by `height` CSS px. It rejects when the browser cannot draw it.
+ * Draws the content of `root` into a canvas, as `EFFECT_CONTENT` describes
+ * it: each child of `root` in its place in the border box of `root`, on a
+ * transparent background, without the parts that `EFFECT_OMIT` marks. The
+ * canvas is in the CSS px of `root` without its own transform, and so is each
+ * child, which is drawn without its own transform. The canvas has
+ * `pixelRatio` device pixels for each CSS px. The border box starts `offset`
+ * CSS px from the top-left corner of the canvas and is `width` by `height`
+ * CSS px. It rejects when the browser cannot draw the content.
  *
  * @internal
  */
 export async function rasterizeContent(root: Element, pixelRatio: number) {
   const { box, transformed, scaleX, scaleY } = untransformedBox(root);
-  // The image starts on a whole CSS px, and the content keeps the part of a
-  // px that it is off it on the page. Each engine then puts the text and the
-  // boxes on pixels in the image as it does on the page.
+  // The image starts on a whole CSS px, and the content keeps its fractional
+  // offset from that px. Each engine then snaps text and boxes to pixels in
+  // the image as it does on the page.
   const left = Math.floor(box.left);
   const top = Math.floor(box.top);
   const cssWidth = Math.ceil(box.right) - left;
@@ -340,8 +341,8 @@ export async function rasterizeContent(root: Element, pixelRatio: number) {
   }
   const families = new Set<string>();
   const image = document.createElement("div");
-  // The language selects the fallback font of a script, such as Chinese.
-  // Without it, WebKit uses a font with wider glyphs, and a label is cut.
+  // The language picks the fallback font for a script such as Chinese.
+  // Without it, WebKit picks a font with wider glyphs, and a label is cut.
   const lang = root.closest("[lang]")?.getAttribute("lang");
   if (lang != null) {
     image.setAttribute("lang", lang);
@@ -373,14 +374,14 @@ export async function rasterizeContent(root: Element, pixelRatio: number) {
   image.prepend(fonts);
 
   const markup = new XMLSerializer().serializeToString(image);
-  // The content is laid out at the size of the device pixels, with `zoom`,
-  // so that each engine puts text and boxes on device pixels, as on the
-  // page. An image at CSS size that the canvas scales puts them on CSS
-  // pixels in WebKit.
+  // The content is laid out at device-pixel size with `zoom`, so that each
+  // engine snaps text and boxes to device pixels, as on the page. In WebKit,
+  // an image at CSS size that the canvas scales would snap them to CSS
+  // pixels.
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}"><foreignObject x="0" y="0" width="100%" height="100%">${markup}</foreignObject></svg>`;
   const svgImage = new Image();
-  // A blob: URL taints the canvas in Chromium and WebKit, and then WebGPU
-  // does not copy it. A data: URL does not taint the canvas.
+  // A blob: URL taints the canvas in Chromium and WebKit, and WebGPU cannot
+  // copy a tainted canvas. A data: URL does not taint it.
   svgImage.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await svgImage.decode();
 

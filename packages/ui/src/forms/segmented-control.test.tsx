@@ -71,8 +71,8 @@ describe("SegmentedControl", () => {
 
   it("stays reachable by keyboard when the value matches no option", async () => {
     const user = userEvent.setup();
-    // Widened to `string` so the drifted value is expressible — which is the
-    // shape a value read from a query param arrives in anyway.
+    // Widened to `string` so that a value with no matching option type-checks.
+    // A value read from a query parameter has this type anyway.
     const options = [
       { value: "daily", label: "Daily" },
       { value: "overview", label: "Overview" },

@@ -53,9 +53,9 @@ let isNotifying = false;
 
 /**
  * Sets the scroller of the Scroll region `id`, or clears it for `null`, so
- * that a sticky box in the region sticks to it. It tells the listeners one
- * time after the current task, after React attaches and detaches all refs of
- * a commit.
+ * that a sticky box in the region sticks to it. It notifies the listeners
+ * once, after the current task, when React has attached and detached all
+ * refs of the commit.
  *
  * @internal
  */
@@ -95,7 +95,7 @@ export function scrollerOf(ref: EffectAttachmentRef): Element | null {
 
 /**
  * Calls `listener` after the scroller of a Scroll region changes, and
- * returns a function that stops it.
+ * returns a function that removes the listener.
  *
  * @internal
  */

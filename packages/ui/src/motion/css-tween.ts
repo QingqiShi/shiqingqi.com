@@ -2,7 +2,7 @@ import { cssEasing } from "./css-easing.ts";
 import type { Tween } from "./spring-roles.ts";
 
 /**
- * Seconds from a CSS time in ms, such as a `duration` token.
+ * Converts a CSS time in ms, such as a `duration` token, to seconds.
  */
 export function cssSeconds(time: string) {
   return Number.parseFloat(time) / 1000;
@@ -10,7 +10,7 @@ export function cssSeconds(time: string) {
 
 /**
  * A tween from a `duration` token and an `easing` token. It is linear when
- * `easing` is left out.
+ * `easing` is omitted.
  */
 export function cssTween(time: string, easing?: string): Tween {
   const duration = cssSeconds(time);

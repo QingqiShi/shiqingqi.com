@@ -21,9 +21,9 @@ const BEAD_GROW = 0.04;
 /** A bead leaves with this share of the body's speed. */
 const BEAD_CARRY = 0.12;
 /**
- * The track holds a bead back by this much, in rest radii per second
- * squared, against the tilt's `TILT`: much more than it holds the body, so
- * that a bead falls behind the body but keeps moving on.
+ * How much the track holds a bead back, in rest radii per second squared,
+ * against the tilt (`TILT`). It is much more than the track holds the body
+ * back, so that a bead falls behind the body but keeps moving.
  */
 const BEAD_FRICTION = 40;
 /**
@@ -74,12 +74,12 @@ function nearestParticle(
 }
 
 /**
- * Moves and ages the beads: the tilt towards `target` moves them on, and
- * the track holds them back. A bead pinches off once the body has drawn
+ * Moves and ages the beads: the tilt towards `target` pushes them along,
+ * and the track holds them back. A bead pinches off once the body has drawn
  * away from it, and the body absorbs a bead that has pinched off once it
  * covers its centre: the bead shrinks into it. As the body settles, it
  * absorbs each bead once the bead is all in the rest shape at `target`.
- * Drops the beads that have evaporated or been absorbed.
+ * Drops the beads that evaporated or were absorbed.
  *
  * @internal
  */

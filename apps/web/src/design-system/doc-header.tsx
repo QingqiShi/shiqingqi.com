@@ -24,10 +24,10 @@ interface DocHeaderProps {
 }
 
 /**
- * The header both of a route's views share: where the page sits, what it is
- * called, what it is about, and — where the route has a Lab — the switch
- * between the two views. `DocArticle` places it above the view. It is the same
- * in both views, so nothing in it moves when the view switches.
+ * The header that both views of a route share: where the page sits, what it is
+ * called, what it is about, and, when the route has a Lab, the switch between
+ * the two views. `DocArticle` places it above the view. It is the same in both
+ * views, so nothing in it moves when the view switches.
  */
 export function DocHeader({ path, description }: DocHeaderProps) {
   return (

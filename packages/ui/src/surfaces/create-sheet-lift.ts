@@ -19,9 +19,9 @@ export function boxOf(element: Element): Rect {
 }
 
 /**
- * The elements on the page that show over `origin`, such as a button that
- * floats over a list, as `origin` is at `box`. Each is the outermost
- * element that does not hold `origin`. The elements in `own` do not count.
+ * The elements that show over `origin` while it is at `box`, such as a
+ * button that floats over a list. Each one is the outermost element at that
+ * spot that does not contain `origin`. Elements inside `own` are ignored.
  *
  * @internal
  */
@@ -54,7 +54,7 @@ function coversOf(
   return [...covers];
 }
 
-/** Puts `copy`, a copy that a lift shows, over its layer, out of reach of the pointer and of assistive technology. */
+/** Puts `copy`, a copy that a lift shows, on top of its layer, and hides it from the pointer and from assistive technology. */
 function showOnTop(copy: HTMLElement) {
   copy.style.zIndex = "1";
   copy.style.pointerEvents = "none";
@@ -102,10 +102,10 @@ interface SheetLiftParts {
 }
 
 /**
- * The values that pose a lift: `progress` is 0 where the card is in the
- * element and 1 where it is at rest, `drop` is how far, in px, a drag puts
- * the card down from its rest, `shown` is how far the dimmed page is in,
- * and `loss` is how much of the dimmed page a drag takes away.
+ * The values that pose a lift. `progress` is 0 while the card is in the
+ * element and 1 at rest. `drop` is how far, in px, a drag has put the card
+ * down from its rest. `shown` is how far the dimmed page is in. `loss` is
+ * how much of the dimmed page a drag takes away.
  *
  * @internal
  */
@@ -118,15 +118,15 @@ interface SheetLiftValues {
 
 /** @internal */
 export interface SheetLift {
-  /** The elements that showed over `origin` as the lift started. */
+  /** The elements that showed over `origin` when the lift started. */
   readonly covers: readonly HTMLElement[];
   /** Takes off every style and the copy that the lift made. */
   stop(): void;
 }
 
 /**
- * How far the page under the card is in, at these values of a lift: 0
- * where the card is in its origin or away, and 1 where it is at rest.
+ * How far the dimmed page is in, at these values of a lift: 0 while the
+ * card is in its origin or away, and 1 at rest.
  *
  * @internal
  */
@@ -135,28 +135,35 @@ export function liftedPage(at: number, faded: number, lost: number) {
 }
 
 /**
- * Poses the card of a Sheet so that it lifts out of `origin`, an element
- * on the page such as the row that opened it, and goes back into it. The
- * card shows through a window that grows from the box of `origin` to the
- * card's own box at `rest`, with a copy of `origin` on top that fades out,
- * and the card's content fades in late. As it goes back, the card stops in
- * the box of `origin`, also while `progress` swings past 0, so that the
- * copy never shows beside `origin`. The window is the part that the
- * card and each box in `clips` have in common: each has the corners of the
- * card, and each box moves one of its corners onto a corner of the window.
- * The card and the boxes move only by transforms, so the compositor moves
- * the window and the card together, also while the page is busy. What
- * shows over `origin`, such as a button that floats over a list, shows
- * over the card as a copy that fades out early, in the box that holds the
- * card, which does not move. Thus the card does not jump over it. Where
- * `origin` is in the element that recedes, the window starts where
- * `origin` shows as that element moves back. Each frame that the lift
+ * Poses the card of a Sheet so that it lifts out of `origin`, an element on
+ * the page such as the row that opened it, and goes back into it.
+ *
+ * The card shows through a window that grows from the box of `origin` to the
+ * card's own box at `rest`. A copy of `origin` fades out on top of the card,
+ * and the card's content fades in late. When the card goes back, it stops in
+ * the box of `origin` even if `progress` swings past 0, so the copy never
+ * shows beside `origin`.
+ *
+ * The window is the area that the card and each box in `clips` have in
+ * common. Each of these boxes has the card's corners and moves one of its
+ * corners onto a corner of the window. Only transforms move the card and the
+ * boxes, so the compositor moves the window and the card together, even
+ * while the main thread is busy.
+ *
+ * An element that shows over `origin`, such as a button that floats over a
+ * list, would show over the card too. The lift copies it into the box that
+ * holds the card, which does not move, and fades the copy out early. The
+ * card then does not jump over it.
+ *
+ * When `origin` is inside the element that recedes, the window starts where
+ * `origin` appears as that element moves back. In each frame where the lift
  * moves, it reads the box of `origin` again, before the frame writes, and
- * follows it where the page under the card moved it. Where `knownCovers`
- * gives what showed over `origin` before, such as when the card lifted out of
- * it, the lift takes those of them that still show over it. To find them
- * again, the browser must test each point through the card and its
- * content, which takes long.
+ * follows `origin` if the page under the card moved it.
+ *
+ * `knownCovers` holds the elements that showed over `origin` earlier, such
+ * as when the card lifted out of it. The lift keeps those that still show
+ * over `origin`. Finding them again is slow, because the browser has to test
+ * each point through the card and its content.
  *
  * @internal
  */
@@ -179,11 +186,11 @@ export function createSheetLift(
     writeStyles(clip, { ...clipShape, overflow: "clip" });
   const backing = recede !== null && recede.contains(origin) ? recede : null;
   const layer = mover.parentElement ?? mover;
-  // The lift moves the full card sideways, and the clip boxes show only a
-  // part of it. The card can thus make the document wider than the screen,
-  // so the layer clips sideways. Do not keep this clip after the lift. When
-  // the layer has no height and clips on one axis only, Safari on iOS does
-  // not paint the card after its motion stops.
+  // The lift moves the full card sideways, but the clip boxes show only
+  // part of it, so the card can make the document wider than the screen.
+  // The layer therefore clips sideways. Remove this clip after the lift:
+  // when the layer has no height and clips on one axis only, Safari on iOS
+  // does not paint the card after its motion stops.
   mover.parentElement?.style.setProperty("overflow-x", "clip");
   const [place, box, layerBox, covers] = engine.measure(() => {
     const originBox = boxOf(origin);
@@ -271,7 +278,7 @@ export function createSheetLift(
     transform: `translate(${px(x)}, ${px(y)})`,
   });
   // Each box moves one corner onto the window, and the next box moves back
-  // by the same distance. Thus the card does not move in its boxes.
+  // by the same distance, so the card does not move inside its boxes.
   const [toRight, toBottom, toLeft] = clips;
   const bindFrom = (): Binding[] => [
     showOn(mover, (at, down, page) => {

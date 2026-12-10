@@ -56,36 +56,35 @@ interface ComponentSpecimen {
   element: ReactElement;
   /**
    * Fills the plate edge to edge instead of sitting on it as a scaled
-   * thumbnail. Set by the miniatures whose subject is a whole page: a
-   * page reads as a page when it fills its frame and as a floating card when it
-   * doesn't. They also need no scaling-down to say "not a working control" —
-   * a wireframe already says that by being a wireframe, whereas a real `Button`
-   * at full size does not.
+   * thumbnail. The miniatures whose subject is a whole page set it: a page
+   * reads as a page when it fills its frame, and as a floating card when it
+   * does not. They also need no scaling down to show that they are not working
+   * controls. A wireframe already shows that, and a real `Button` at full size
+   * does not.
    */
   fillsPlate?: boolean;
 }
 
 /**
- * Maps each components route to the specimen
- * shown in its overview tile. The counterpart to `tile-illustrations/`:
- * the other tiles get a generated picture because a token or a hook has no
- * rendered form, whereas a component does — so these are the real components,
- * rendered live, and they cannot drift from the thing they advertise. The ones that cannot
- * render their real form inside a tile (Sheet, Menu button, the four page
- * shells, Progressive blur and Sticky controls)
- * fall back to a miniature drawn from the same tokens; each specimen's own doc
- * comment says why.
+ * Maps each component route to the specimen shown in its overview tile. The
+ * counterpart to `tile-illustrations/`. The other tiles get a generated
+ * picture because a token or a hook has no rendered form. A component does, so
+ * these specimens are the real components, rendered live, and cannot drift from
+ * the thing they advertise. Some cannot render their real form inside a tile
+ * (Sheet, Menu button, the four page shells, Progressive blur and Sticky
+ * controls). Those use a miniature drawn from the same tokens, and each
+ * specimen's own doc comment says why.
  *
  * Values are ready-made elements. The overview renders them inside an `inert`
  * plate, so a specimen must never depend on interaction or hold state of its
  * own.
  *
- * `fillsPlate` rides along on the entry rather than living in a second map
- * keyed by the same routes: two structures over one key space have to be edited
- * together, and a path present in only the second one fails silently. Note it
- * is not derivable from "uses `wireframe.page`" — the Menu button specimen is a
- * hand-composed diagram too, but its subject is a control, so it sits on the
- * plate with the rest.
+ * `fillsPlate` is part of the entry, not a second map keyed by the same
+ * routes. Two structures over one key space must be edited together, and a
+ * path that is only in the second one fails silently. `fillsPlate` cannot be
+ * derived from "uses `wireframe.page`": the Menu button specimen is also a
+ * diagram composed by hand, but its subject is a control, so it sits on the
+ * plate like the rest.
  */
 const COMPONENT_SPECIMENS: Partial<
   Record<DesignSystemPath, ComponentSpecimen>

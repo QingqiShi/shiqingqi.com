@@ -49,8 +49,8 @@ function OpeningReporter({
       setOpening((opening) => (opening === href ? null : opening));
     }
   }, [pending, href, setOpening]);
-  // A link in the page goes in the commit that ends its navigation. Thus it
-  // never reports the end.
+  // A link in the page unmounts in the commit that ends its navigation, so it
+  // never reports that the navigation ended. This cleanup reports it.
   useLayoutEffect(
     () => () => {
       setOpening((opening) => (opening === href ? null : opening));
@@ -103,10 +103,10 @@ export function StatusLink({
 }
 
 /**
- * The destination that opens, and the one whose skeleton shows, which is the
- * one that opens once it has taken `SKELETON_DELAY_MS`. `other` is a
- * destination that opens with no link to report it, such as one the view
- * replaces the history entry with.
+ * The destination that opens, and `skeletonHref`, the destination whose
+ * skeleton shows: the one that opens, once it has taken `SKELETON_DELAY_MS`.
+ * `other` is a destination that opens with no link to report it, such as one
+ * that the view replaces the history entry with.
  *
  * @internal
  */

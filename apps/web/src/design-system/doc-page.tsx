@@ -24,11 +24,11 @@ interface DocPageProps {
 }
 
 /**
- * The documentation view of a single design-system entry — one foundation,
- * component, or composed example per route. Sets the description and the body
- * on the reading column, under the header, and ends it with the pager; a
- * breakout SpecimenSection inside the body spans the Shell's content width instead,
- * and the pager with it when it comes last.
+ * The documentation view of a single design-system entry: one foundation,
+ * component or composed example per route. It sets the description and the
+ * body on the reading column, under the header, and ends with the pager. A
+ * breakout SpecimenSection inside the body spans the Shell's content width
+ * instead, and so does the pager when the section comes last.
  */
 export function DocPage({ path, description, children }: DocPageProps) {
   const view = (
@@ -41,7 +41,7 @@ export function DocPage({ path, description, children }: DocPageProps) {
   );
 
   // A route with a Lab renders the article from its `layout.tsx`, so the
-  // header stays mounted while the view switches — see `DocArticle`.
+  // header stays mounted while the view switches (see `DocArticle`).
   return hasDesignSystemLab(path) ? (
     view
   ) : (

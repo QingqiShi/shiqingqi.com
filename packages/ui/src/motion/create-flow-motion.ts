@@ -30,7 +30,7 @@ import { springOf, springRoles, type Spring } from "./spring-roles.ts";
 export const FLOW_SPRING = springOf(springRoles.move);
 
 /**
- * The link that hangs what lies below a panel on the panel.
+ * The spring that makes whatever lies below a panel trail the panel.
  *
  * @internal
  */
@@ -38,8 +38,8 @@ const TRAIL_SPRING = springOf(springRoles.trail);
 
 /**
  * Only the block axis clips, because a child can have a negative inline margin
- * to extend its fill past the panel. The panel box moves over the trigger, and
- * it must not take the press that interrupts the motion.
+ * that extends its fill past the panel. The panel box moves over the trigger,
+ * so it must not take the press that interrupts the motion.
  *
  * @internal
  */
@@ -66,11 +66,12 @@ const clippedShare = (at: number) => 1 - unit(at);
 const ownShare = (at: number) => at;
 
 /**
- * How a thing that the panel moves comes to rest: `rate` is how fast it comes
- * closer, as a share of the way that is left, in 1/s. A thing below the panel
- * trails the panel, and has a `trail`: how it trails, with a `lead`: where the panel is, as a share of the
- * way that is left to the thing, and how fast the panel comes closer, in the
- * same share.
+ * How an element that the panel moves comes to rest. `rate` is how fast it
+ * closes the remaining distance, as a share of that distance per second (1/s).
+ * An element below the panel trails the panel, so it also has a `trail`: the
+ * spring it trails by, and a `lead` that gives the panel's position as a share
+ * of the remaining distance to the element and how fast the panel closes that
+ * distance, in 1/s.
  *
  * @internal
  */
@@ -119,10 +120,10 @@ function createCatchUp(
 }
 
 /**
- * Moves what the layout moves when `panel` shows or hides, with no layout during
- * the motion. The layout stays open for all of the motion, and each block shows
- * how far the closed layout has it from the open one. `panel` must show when this
- * is called.
+ * Moves everything that the layout moves when `panel` shows or hides, without
+ * running a layout during the motion. The layout stays open throughout, and
+ * each block is offset by how far the closed layout would put it from the open
+ * one. `panel` must be shown when this is called.
  *
  * @internal
  */
@@ -152,7 +153,11 @@ export function createFlowMotion(
     !trail.value.isMoving &&
     !catchUps.some((catchUp) => catchUp.value.isMoving);
 
-  /** The binding of the panel ends with `value`, and a catch-up can move on. */
+  /**
+   * `value` stops styling the panel when it ends, but a catch-up can still be
+   * moving. Until `end` or the next `aim`, this keeps the panel clipped and at
+   * its final opacity, and lets only the content take pointer events.
+   */
   function holdPanel() {
     const panelStyles = {
       ...PANEL_HOLD,
@@ -266,7 +271,7 @@ export function createFlowMotion(
         );
         elements.add(element);
       }
-      // Content that got shorter has nothing past the clip to show.
+      // Content that got shorter has nothing to show beyond the clip.
       const lastDoor = planned.get(door[0]);
       const doorChanges =
         lastDoor === undefined || -lastDoor.dy < flow.contentHeight
@@ -308,7 +313,7 @@ export function createFlowMotion(
           if (isChanged) play(false);
         });
 
-  /** A browser tests what is under a still pointer only after a layout. */
+  /** A browser checks what is under a stationary pointer only after a layout. */
   function testHover() {
     panel.style.setProperty("min-block-size", "0px");
     requestAnimationFrame(() => {
@@ -428,7 +433,7 @@ export function createFlowMotion(
       for (const catchUp of catchUps) catchUp.value.stop();
       trail.value.stop();
       catchUps = [];
-      // A close hides the panel in this task, and that is a layout.
+      // A close hides the panel in this task, which causes a layout.
       if (value.target > 0) testHover();
     },
   };

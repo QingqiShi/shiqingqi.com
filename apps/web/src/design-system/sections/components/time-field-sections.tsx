@@ -28,7 +28,7 @@ export function TimeFieldSections() {
         </Example>
         <DocNote>
           {t({
-            en: "The time shows on the 12-hour or the 24-hour clock of the visitor's device. The value is always HH:MM on the 24-hour clock.",
+            en: "The time shows on the 12-hour or the 24-hour clock of the user's device. The value is always HH:MM on the 24-hour clock.",
             zh: "时刻按访客设备的 12 小时制或 24 小时制显示，值始终为 24 小时制的 HH:MM。",
           })}
         </DocNote>

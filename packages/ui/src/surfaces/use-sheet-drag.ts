@@ -43,19 +43,20 @@ interface SheetDragOptions {
   /** The grabber, which starts a drag for any pointer. */
   readonly grabberRef: RefObject<HTMLElement | null>;
   /**
-   * The box around the close button. The top row reaches from the top of the
-   * card to as far below this box as the box is below the top of the card.
+   * The box around the close button. The top row runs from the top of the
+   * card to a line below this box. That line is as far below the box as the
+   * box is below the top of the card.
    */
   readonly closeCornerRef: RefObject<HTMLElement | null>;
-  /** Whether a drag can start: the sheet is shown and not leaving. */
+  /** Whether a drag can start: the sheet is shown and is not leaving. */
   readonly isEnabled: boolean;
   /** A drag let go far enough or fast enough to close the sheet. */
   readonly onDismiss: () => boolean;
 }
 
 /**
- * How far the target, or the box between it and the scroller that is
- * scrolled furthest, is scrolled down, in px. Below 0 while iOS stretches it
+ * The largest `scrollTop`, in px, among the target, its ancestors up to the
+ * scroller, and the scroller. It is below 0 while iOS stretches the content
  * past its top.
  */
 function scrolledBy(target: Element, scroller: Element | null) {
@@ -208,9 +209,10 @@ export function useSheetDrag({
   };
 
   // The browser scrolls the content on a touch unless the first move is
-  // cancelled. So a move that drags cancels it here, before the browser
-  // takes the gesture and sends `pointercancel`. React listens to
-  // `touchmove` as passive, so this listener is on the card itself.
+  // cancelled. A move that starts a drag therefore cancels it here, before
+  // the browser takes over the gesture and sends `pointercancel`. React
+  // listens to `touchmove` as passive, so this listener is on the card
+  // itself.
   const onTouchMove = useEffectEvent((event: TouchEvent) => {
     const drag = dragRef.current;
     if (!drag || !event.cancelable) return;

@@ -229,8 +229,8 @@ export interface EffectTarget {
   readonly drawnPageRange: readonly [number, number];
   /**
    * The elements that draw on this `<canvas>` element, as a range of
-   * `EffectFrame.elements`: the ones on its attachment, of every scope. Pass it to an instanced draw as
-   * `pass.draw(vertices, elementCount, 0, firstElement)`.
+   * `EffectFrame.elements`: the ones on its attachment, of every scope. Pass it to an
+   * instanced draw as `pass.draw(vertices, elementCount, 0, firstElement)`.
    */
   readonly firstElement: number;
   readonly elementCount: number;
@@ -269,8 +269,7 @@ export interface EffectFrame {
    * Every registered element with a box, as it is at the start of this
    * frame, grouped by attachment in the order of `attachments`, each group by
    * scope in the order of `scopes`, so each scope is one range of each
-   * group. An element whose Effect
-   * container has no box is not here. An element is measured again only
+   * group. An element whose Effect container has no box is not here. An element is measured again only
    * after it can have changed.
    */
   readonly elements: readonly EffectElementRecord[];
@@ -464,7 +463,7 @@ export type RegionLookup = (id: number) => RegisteredRegion | undefined;
 
 /**
  * An Effect attachment: how a box moves on it, and its `<canvas>` elements.
- * `attachmentOf` gives the attachment of a `AttachmentKey`.
+ * `attachmentOf` gives the attachment of an `AttachmentKey`.
  *
  * @internal
  */

@@ -5,9 +5,10 @@ interface HeroVisibilityState {
   isHeroInputVisible: boolean;
   heroInputRef: RefCallback<HTMLDivElement>;
   /**
-   * A box around the hero input that the morph does not move. It tells if the
-   * hero input is on the screen. If the observer looked at the hero input,
-   * the morph would change what it sees, and each would start the other again.
+   * A box around the hero input that the morph does not move. It tells whether
+   * the hero input is on the screen. If the observer watched the hero input
+   * itself, the morph would change what it sees, and each would restart the
+   * other.
    */
   heroSlotRef: RefCallback<HTMLDivElement>;
 }
@@ -24,7 +25,7 @@ export function useHeroVisibility() {
   // The provider sits in the shell, so it can see the hero leave the viewport
   // before a streamed boundary below it hydrates. The server rendered every
   // consumer with the hero visible, and React does not patch an attribute
-  // that the hydration pass disagrees on.
+  // when hydration finds that it differs.
   return isHydrated ? state : { ...state, isHeroInputVisible: true };
 }
 

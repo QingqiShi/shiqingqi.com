@@ -24,10 +24,11 @@ export type EffectAttachmentRef =
     };
 
 /**
- * The attachment that the elements on a declared attachment draw on now, which
- * names its `<canvas>` elements: `"page"` for the two scroll ones of the
- * page, `"fixed"` for the viewport, `"fixedBottom"` for the viewport's bottom
- * edge, or the id of a Scroll region for the two scroll ones of that region.
+ * The attachment that the elements of a declared attachment draw on now. It
+ * names the `<canvas>` elements to draw on: `"page"` for the two scroll
+ * canvases of the page, `"fixed"` for the viewport, `"fixedBottom"` for the
+ * viewport's bottom edge, or the id of a Scroll region for the two scroll
+ * canvases of that region.
  *
  * @internal
  */
@@ -43,8 +44,8 @@ export const isViewportAttachment = (
 ): key is "fixed" | "fixedBottom" => key === "fixed" || key === "fixedBottom";
 
 /**
- * The attachments that every frame has, in this order before its Scroll
- * regions.
+ * The attachments that every frame has. A frame lists them in this order,
+ * before its Scroll regions.
  *
  * @internal
  */
@@ -55,9 +56,10 @@ export const FIXED_ATTACHMENT_KEYS: readonly AttachmentKey[] = [
 ];
 
 /**
- * What an attachment resolves against now: whether the sticky attachment `id` is
- * stuck, and whether the Scroll region `id` has its scroller and its content
- * box. Until it has both, the elements on a region draw on its parent.
+ * What `resolveAttachment` needs to know now: whether the sticky box `id` is
+ * stuck, and whether the Scroll region `id` has both its scroller and its
+ * content box. Until a region has both, its elements draw on its parent
+ * attachment.
  *
  * @internal
  */
@@ -103,10 +105,10 @@ export function scrollRegionOf(
 }
 
 /**
- * The attachment that the elements on an attachment draw on now. A sticky box that
- * is stuck does not move with the scroll that it sticks to, so its elements
- * draw on the attachment around that scroller: the viewport for the page, or
- * the parent of a Scroll region.
+ * The attachment that the elements on an attachment draw on now. A stuck
+ * sticky box does not move with the scroll that it sticks to, so its
+ * elements draw on the attachment around that scroller: the viewport for
+ * the page, or the parent of a Scroll region.
  *
  * @internal
  */
@@ -160,8 +162,8 @@ function resolveAroundScroll(
 }
 
 /**
- * Every attachment that the elements on an attachment can draw on: the one of each
- * sticky box in the chain, stuck and not stuck.
+ * Every attachment that the elements on an attachment can draw on, over
+ * every combination of stuck and not stuck sticky boxes in its chain.
  *
  * @internal
  */
@@ -176,7 +178,7 @@ export function reachableAttachments(
     );
   };
   const stickies = stickiesOf(ref);
-  // A chain has few sticky boxes, so try each set of them that can stick.
+  // A chain has few sticky boxes, so trying every combination is cheap.
   for (let mask = 0; mask < 1 << stickies.length; mask++) {
     visit(new Set(stickies.filter((_, index) => (mask & (1 << index)) !== 0)));
   }

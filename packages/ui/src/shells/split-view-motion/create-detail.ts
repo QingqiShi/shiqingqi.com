@@ -59,11 +59,10 @@ export function createDetail(
 /**
  * The content column, which springs from where it showed to its new place
  * beside the sidebar, over what is next to it. While a detail column comes
- * in or goes out at its inline end, the inline end of the content stays the
- * gap between the columns from the inline start of the detail column: the
- * fill of the content reaches that far, and the content is clipped there.
- * Thus the gap does not change and no overlap shows while each moves on its
- * own spring.
+ * in or goes out at its inline end, the inline end of the content stays one
+ * gap away from the inline start of the detail column. The fill of the content
+ * reaches that far, and the content is clipped there. So the gap does not
+ * change and no overlap shows while each moves on its own spring.
  *
  * @internal
  */

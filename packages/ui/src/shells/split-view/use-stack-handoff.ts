@@ -11,15 +11,15 @@ import { normalizeUrl } from "../normalize-url.ts";
 import type { NavigationSplitViewColumn } from "./types.ts";
 
 /**
- * The key of the page that a screen takes from the screen before it.
+ * The key of the page that a screen takes over from the screen before it.
  *
  * @internal
  */
 export const HANDOFF_PAGE_KEY = "split-view-handoff";
 
-/** How long, in ms, a screen that left waits for the screen that takes it. */
+/** How long, in ms, a screen that left waits for the next screen to take it over. */
 const HANDOFF_MS = 500;
-/** How long, in ms, after a swipe back the screen that comes plays no pop. */
+/** For this long, in ms, after a swipe back, the screen that comes in plays no pop. */
 const SWIPE_MS = 2000;
 
 interface StackHandoff {
@@ -41,9 +41,9 @@ const left: { screen: StackHandoff | null } = { screen: null };
 
 /**
  * How the stack changed between the screen that left and the screen that
- * came: a push where the way back of the new screen leads to the old one, a
- * pop where the way back of the old screen leads to the new one, and else no
- * change of depth.
+ * came: a push when the back link of the new screen leads to the old one, a
+ * pop when the back link of the old screen leads to the new one, and otherwise
+ * no change of depth.
  *
  * @internal
  */
@@ -63,7 +63,7 @@ export function stackChange({
   return null;
 }
 
-/** The children of `content`, moved out of it, with nothing that an id or a name can reach. */
+/** The children of `content`, moved out of it, without the attributes (`id`, `name`, `for`) that find an element. */
 function nodesOf(content: Element) {
   const nodes = document.createDocumentFragment();
   // The effect layer keeps its `<canvas>` elements at the end of the box, and
@@ -87,12 +87,12 @@ function nodesOf(content: Element) {
 
 /**
  * Each screen of a stack is a view of its own, in its own page of the router,
- * so no view sees the screen before it. A view with no list and no detail
- * thus leaves the DOM of its content, which React has let go of, to the view
- * that mounts in the same commit. That view shows it as the page that leaves
- * and plays the push or the pop, where its `back` leads to the screen that
- * left, or the `back` of that screen leads to it. A screen that a swipe back
- * took off has moved out already, so the next screen plays nothing.
+ * so no view sees the screen before it. So a view with no list and no detail
+ * hands the DOM of its content, which React has released, to the view that
+ * mounts in the same commit. That view shows the DOM as the page that leaves,
+ * and plays a push when its `back` leads to the screen that left, or a pop
+ * when the `back` of that screen leads to it. A screen that a swipe back
+ * removed has already moved out, so the next screen plays nothing.
  *
  * @internal
  */
@@ -156,7 +156,7 @@ export function useStackHandoff({
       at: performance.now(),
     };
     left.screen = screen;
-    // No screen takes it after a navigation out of the stack, so let go of
+    // After a navigation out of the stack no screen takes it over, so release
     // its DOM.
     setTimeout(() => {
       if (left.screen === screen) left.screen = null;

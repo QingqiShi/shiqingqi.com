@@ -109,9 +109,9 @@ function Case({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * Elements made for checking the dust effect: dust with no attractor in reach, a
- * attractor close to its dust, two pillars taller than a band so the flow between
- * them always crosses a band edge, and a far attractor past an obstacle.
+ * Elements made for checking the dust effect: dust with no attractor in reach,
+ * an attractor close to its dust, two pillars taller than a band so the flow
+ * between them always crosses a band edge, and a far attractor past an obstacle.
  */
 export function DustTestBench() {
   return (

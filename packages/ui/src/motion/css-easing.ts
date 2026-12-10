@@ -5,7 +5,7 @@ const KEYWORDS: Readonly<Partial<Record<string, readonly number[]>>> = {
   "ease-in-out": [0.42, 0, 0.58, 1],
 };
 
-/** How close, as a share of the time, the solver gets to the time of a point. */
+/** How close to the wanted time, as a share of the duration, the solver must get. */
 const EPSILON = 1e-6;
 
 function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
@@ -43,8 +43,8 @@ function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
 
 /**
  * The easing function of a CSS easing token: a keyword such as `ease-out`,
- * or `cubic-bezier(…)`. A tween of the engine takes it, so that it moves as
- * the CSS transition of the same token.
+ * or `cubic-bezier(…)`. A tween of the engine accepts it, so that it moves
+ * like a CSS transition with the same token.
  *
  * @internal
  */

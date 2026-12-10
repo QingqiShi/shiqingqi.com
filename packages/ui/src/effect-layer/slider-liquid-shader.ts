@@ -14,9 +14,10 @@ import { sliderLiquidLayout } from "./slider-liquid-layout.ts";
 import { targetLayout } from "./target-layout.ts";
 
 /**
- * The body of the liquid. Its rim curves down over a bevel this deep, as a
- * share of the panel's height, and the groove's content lies this deep under
- * its top, also as a share of the height, seen through water.
+ * The body of the liquid. `BEVEL` is how deep the rim curves down, as a
+ * share of the panel's height. `DEPTH` is how deep the groove's content lies
+ * under the top of the liquid, also as a share of the height, seen through
+ * water of refraction index `INDEX`.
  */
 const BEVEL = 0.26;
 const DEPTH = 0.45;
@@ -41,8 +42,8 @@ const SLOPE_STEP = 0.5;
 /**
  * The signed distance to the panel, in its own px: below zero inside. The
  * panel is a rounded box from the left of the groove's inside to `edge`, as
- * tall as the inside. Its far edge swells by `bulge` in the middle and not
- * at the corners, as liquid that is pushed or that sloshes back. `shape` is
+ * tall as the inside. Its far edge swells by `bulge` in the middle and not at
+ * the corners, like liquid that is pushed or that sloshes back. `shape` holds
  * the edge, the bulge, the height and the corner radius. Each corner is a
  * superellipse of `power`: 2 is a circle, 4 a squircle.
  */

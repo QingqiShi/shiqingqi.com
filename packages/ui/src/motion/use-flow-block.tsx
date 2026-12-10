@@ -68,10 +68,10 @@ const CORNERS = [
 
 const SHADOW_ROOM_PX = 100;
 
-/** A surface that moves leaves the device pixels, and its parts can show a hairline. */
+/** A moving surface no longer aligns with device pixels, so a hairline can show between its parts. */
 const SEAM_OVERLAP_PX = 1;
 
-/** An edge past the surface must add nothing that the page can scroll to. */
+/** Clips only the top edge of the lower part, at the line. The other three edges lie 100vmax out, so they cut nothing and add nothing that the page can scroll to. */
 const LOWER_CLIP = { "clip-path": "inset(0 -100vmax -100vmax -100vmax)" };
 
 const isOpaque = (color: string) => !/\/|rgba\(/.test(color);
@@ -86,13 +86,14 @@ interface SkinPlan {
   readonly mover: FlowMover;
   readonly patternMover: FlowMover;
   readonly parts: Set<HTMLElement>;
-  /** The skin gets each later plan in the task of that plan. */
+  /** Passes each later plan to the skin in the same task as that plan. */
   readonly attach: (draw: (plan: SkinPlan) => void) => () => void;
 }
 
 /**
- * A round corner of half the radius holds a squircle of that radius, within
- * 0.5 px, and `inset()` has no corner shape. The clip must not cut the skin.
+ * `inset()` has no corner shape, so the clip approximates a squircle corner
+ * with a round corner of half the radius, which matches it within 0.5 px. The
+ * clip must not cut the skin.
  */
 function clipCornersOf(paint: Styles) {
   const radii = CORNERS.map((corner) => {
@@ -117,10 +118,10 @@ function createSurfaceHold(element: HTMLElement, clipsNothing: boolean) {
   }
   const isBlock = style.display === "block";
   for (const [name, value] of Object.entries(SURFACE_HOLD)) hold(name, value);
-  // The clip of a surface with nothing to clip would take the overshoot away.
+  // A clip on a surface with nothing to clip would cut off the overshoot.
   if (clipsNothing) {
     hold("overflow", "visible");
-    // The clip kept the margins of the children in the box.
+    // Keep the children's margins inside the box, as the clip did.
     if (isBlock) hold("display", "flow-root");
   }
   return {
@@ -138,8 +139,8 @@ function createSurface(
   showSkin: (plan: SkinPlan | null) => void,
 ): FlowSurface {
   let clipAt: (bottom: string) => string = () => "none";
-  // The clip goes with the edge. It replaces the clip that the hold takes off,
-  // or it hides new content below the edge.
+  // The clip moves with the edge. It replaces the clip that the hold removes,
+  // because without it new content would show below the edge.
   const clipMover = createFlowMover(null, null, (_x, y) => ({
     "clip-path": clipAt(px(-y)),
   }));
@@ -168,7 +169,7 @@ function createSurface(
       box = {
         top,
         inlineSize: width,
-        // The hold of a motion in progress hides the clip from this read.
+        // While a motion is in progress, its hold hides the clip from this read.
         clipsNothing:
           users > 0
             ? box.clipsNothing
@@ -195,9 +196,9 @@ function createSurface(
         }
       }
       users++;
-      // The line is in the shorter of the two heights. Thus the lower edge
-      // stays below the line, also when the spring of a surface that gets
-      // shorter goes past its end.
+      // The line sits within the shorter of the two heights, so the lower edge
+      // stays below the line, even when the spring of a surface that gets
+      // shorter overshoots its end.
       const shortHeight = Math.min(openHeight, closedHeight);
       line = Math.min(line, Math.round(box.top + shortHeight / 2) - box.top);
       const plan: SkinPlan = {
@@ -216,14 +217,14 @@ function createSurface(
       drawSkin?.(plan);
       const release = mover.add(share);
       // A clip moves on the main thread and the edge moves on the compositor.
-      // A slow main thread then lets the clip cut the lower border. Thus the
-      // edge of a surface that has a clip moves on the main thread too.
+      // When the main thread is slow, the clip then cuts the lower border. So
+      // the edge of a surface with a clip moves on the main thread too.
       if (clipMover.element !== null) mover.useFrames();
       return () => {
         release();
         users--;
         if (users > 0) return;
-        // React removes the skin after this task, and the surface paints in it.
+        // React removes the skin parts after this task. The surface paints itself from now on, so hide the parts to avoid painting it twice.
         for (const part of parts) part.style.setProperty("display", "none");
         clipMover.setElement(null);
         dropHold();
@@ -340,11 +341,12 @@ function drawSkinOn(
 
 /**
  * Two copies of the surface: the upper one stays and the lower one moves. Each
- * shows only its side of one line, so the corners keep their shape at each height
- * and a surface that one can see through does not paint twice.
+ * shows only its side of one line, so the corners keep their shape at every
+ * height, and a see-through surface does not paint twice.
  *
- * Each part has no inset and takes its place from a margin. A `position` on the
- * surface would change the containing block of what the surface holds.
+ * Each part has no inset and takes its place from a margin, because a
+ * `position` on the surface would change the containing block of what the
+ * surface holds.
  */
 function FlowSkin({ skin }: { skin: SkinPlan }) {
   const upperRef = useRef<HTMLDivElement>(null);
@@ -418,10 +420,10 @@ export interface FlowSurfaceOption {
 
 export interface FlowAnchorOption {
   /**
-   * The point of the element that a change of `useFlowChange` moves to its
+   * The point of the element that a `useFlowChange` change moves to its
    * new place. `"start"` is the start corner, for an element that gets
    * content at its end. `"center"` is the centre, for an element that its
-   * container centres and that a change draws again at another size.
+   * container centres and that a change redraws at another size.
    *
    * @default "start"
    * @zh `useFlowChange` 的变化把元素的这个点移到新位置。`"start"` 是起始角，用于在末端增加内容的元素。`"center"` 是中心，用于由容器居中、且变化后以另一尺寸重新绘制的元素。
@@ -430,11 +432,11 @@ export interface FlowAnchorOption {
 }
 
 interface FlowBlockOptions extends FlowSurfaceOption, FlowAnchorOption {
-  /** The element has `position: sticky`, so a stuck box stays on the screen. */
+  /** The element has `position: sticky`, so while it is stuck it stays on the screen. */
   sticky?: boolean;
   /**
    * Script places the element from its size, as for a `Popover`. A motion calls
-   * this in each layout that it measures. It must place the element at once.
+   * this in every layout it measures. It must place the element at once.
    */
   place?: () => void;
 }
@@ -481,11 +483,11 @@ function createBlockRef(
 }
 
 /**
- * Makes an element take part in the motion of each `Disclosure` on the page. A
- * press measures each block in the two layouts, and each block moves itself. A
- * block moves with the blocks around it, so register one at the coarsest level
- * that moves as one. What a press moves and no block covers jumps at the press,
- * and the check in development reports it.
+ * Makes an element take part in the motion of every `Disclosure` on the page.
+ * A press measures each block in the two layouts, and each block moves itself.
+ * A block moves together with the blocks around it, so register one at the
+ * coarsest level that moves as one. Whatever a press moves that no block
+ * covers jumps at the press, and the development check reports it.
  */
 export function useFlowBlock(options: FlowBlockOptions = {}): FlowBlockRef {
   const [plan, setPlan] = useState<SkinPlan | null>(null);

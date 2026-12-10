@@ -13,19 +13,17 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.join(__dirname, "../../..");
 
-// Per-StyleX docs: `.stylex.ts` files may only export `defineVars` /
-// `defineConsts` calls. The codegen emits one file per hue with two consts
-// groups — `<slug>` for hex strings, `<slug>_rgb` for the comma-separated
-// channel form (used to compose `rgba(${var}, <alpha>)`).
+// A `.stylex.ts` file may export only `defineVars` and `defineConsts` calls.
+// For each hue the codegen writes one such file with two consts groups:
+// `<slug>` holds hex strings, and `<slug>_rgb` holds comma-separated channels
+// for `rgba(${var}, <alpha>)`.
 //
-// After the StyleX Babel plugin runs, the `stylex.defineConsts(...)` call is
-// AST-replaced with the literal object, so consumer code can read
-// `hue._tone` and get the actual hex string — in `stylex.create`,
-// `stylex.defineVars`, inline `style={{}}`, canvas APIs, anywhere. Without
-// the plugin transform (e.g. when imported from a test harness that doesn't
-// configure StyleX) the runtime `stylex.defineConsts` call throws — so this
-// codegen's own unit tests re-derive values from source rather than load
-// the generated files.
+// The StyleX Babel plugin replaces each `stylex.defineConsts(...)` call with
+// its literal object, so `hue._tone` is the hex string everywhere: in
+// `stylex.create`, `stylex.defineVars`, inline `style={{}}` and canvas APIs.
+// Without that plugin, such as in a test harness that does not configure
+// StyleX, the `stylex.defineConsts` call throws at run time. So this codegen's
+// own tests derive the values from source and do not load the generated files.
 const outputDir = path.join(
   projectRoot,
   "packages",
@@ -81,15 +79,14 @@ function renderHueFile(hue: ResolvedHue): string {
   //   <slug>_rgb — comma-separated RGB channels for rgba() composition,
   //                e.g. gray_rgb._92 === "233,232,228"
   //
-  // The StyleX plugin AST-replaces `stylex.defineConsts(...)` with the literal
-  // object, so each group works in stylex contexts (inlined into CSS at
-  // compile time) AND at runtime (`hue._92` is the actual string). One source
-  // of truth, no duplicate exports.
+  // The StyleX plugin replaces `stylex.defineConsts(...)` with the literal
+  // object, so each group is inlined into CSS at compile time and is also the
+  // actual string at run time (`hue._92`). Each value has one source, with no
+  // duplicate exports.
   //
-  // Per StyleX rules, `.stylex.ts` files may only export `defineVars` /
-  // `defineConsts` calls — so hue metadata (name, source) and foreground
-  // contrast colors live in `palette-table.ts` (plain `.ts`) where the showcase
-  // already aggregates them.
+  // A `.stylex.ts` file may export only `defineVars` and `defineConsts` calls,
+  // so the hue metadata (name, source) and the foreground contrast colors live
+  // in `palette-table.ts`, a plain `.ts` file that the palette docs page reads.
   const entriesFor = (key: "bg" | "rgb") =>
     SYSTEM_PALETTE_TONES.map((t) => {
       const swatch = hue.tones.get(t);
@@ -116,16 +113,15 @@ function renderHueFile(hue: ResolvedHue): string {
 
 function renderTableFile(hues: readonly ResolvedHue[]): string {
   const tonesLiteral = SYSTEM_PALETTE_TONES.join(", ");
-  // The showcase is the only consumer. `bg` values come from the `.stylex.ts`
-  // consts groups (which at runtime are literal objects, so member access
-  // yields the actual hex string); `fg`, `name`, and `source` are inlined as
-  // plain string literals — they don't belong in a `.stylex.ts` file (the
-  // StyleX rule forbids non-stylex exports there) and the showcase needs them
-  // at runtime anyway.
-  // The hue primitives live in the sibling `hues/` folder; this derived table
-  // is the lone `.ts` at the palette root.
-  // Sort imports alphabetically to satisfy the project's import-x/order
-  // lint rule; functional order doesn't matter (each import is independent).
+  // Only the palette docs page reads this table. Its `bg` values come from
+  // the `.stylex.ts` consts groups, which at run time are literal objects, so
+  // member access gives the hex string. `fg`, `name` and `source` are plain
+  // string literals: a `.stylex.ts` file may not export them, and the page
+  // needs them at run time.
+  // The hue files are in the sibling `hues/` folder, and this derived table is
+  // the only `.ts` file at the palette root.
+  // The imports are sorted alphabetically for the `import-x/order` lint rule.
+  // Their order does not change what the code does.
   const imports = [...hues]
     .sort((a, b) => a.slug.localeCompare(b.slug))
     .map((h) => `import { ${h.slug} } from "./hues/${h.slug}.stylex.ts";`)
@@ -194,9 +190,9 @@ writeFileSyncIfChanged(
   renderTableFile(hues),
 );
 
-// Clean each level to its own expected set. Sweeping the palette root (keeping
-// only the derived table) also removes the pre-subfolder flat layout — the old
-// `table.ts` plus the hue files that used to sit alongside it.
+// Each folder keeps only its own expected files. Cleaning the palette root,
+// which keeps only the derived table, also removes the old flat layout: the
+// former `table.ts` and the hue files that sat beside it.
 const removed = [
   ...cleanStaleFiles(huesDir, expectedHueFiles),
   ...cleanStaleFiles(outputDir, new Set<string>(["palette-table.ts"])),
@@ -209,7 +205,7 @@ if (removed.length > 0) {
   console.log(`Removed stale files: ${removed.join(", ")}`);
 }
 
-// Remove legacy outputs from prior layouts so they don't linger.
+// Remove the outputs of earlier layouts.
 const legacyTargets = [
   path.join(
     projectRoot,

@@ -19,9 +19,9 @@ interface RuleListProps {
 }
 
 /**
- * Term / answer / reason rows. For the parts of a guideline that are genuinely
- * tabular — a limit per component, a rule per state — where cards would spend a
- * whole surface on two lines of text.
+ * Term / answer / reason rows, for the parts of a guideline that are really
+ * tabular, such as a limit per component or a rule per state. Cards would use
+ * a whole surface for two lines of text.
  */
 export function RuleList({ items }: RuleListProps) {
   return (

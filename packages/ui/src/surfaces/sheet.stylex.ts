@@ -12,9 +12,9 @@ import {
 
 const EDGE_GAP = space._2;
 const BOTTOM_GAP = `max(${EDGE_GAP}, env(safe-area-inset-bottom))`;
-// The page shows above the card in this gap. Where the visible area is
-// short, as above a keyboard on a small screen, the gap is one twentieth of
-// that area, so that the card keeps the height for its content.
+// The page shows above the card in this gap. When the visible area is short,
+// such as above a keyboard on a small screen, the gap is one twentieth of
+// that area, so the card keeps more height for its content.
 const topGap = (visibleHeight: string) =>
   `calc(min(${space._7}, ${visibleHeight} / 20) + ${safeArea.blockStart})`;
 const CLOSE_INSET = space._2;
@@ -70,14 +70,14 @@ export const styles = stylex.create({
   cardContained: {
     minBlockSize: 0,
   },
-  // A box that the layout goes through as if it is not there.
+  // A box that the layout passes through, as if it were not there.
   clip: {
     display: "flex",
     flexDirection: "column",
     minBlockSize: 0,
   },
   // A box with no height in the document. Below `md` it is at the bottom of
-  // the visible area, so it is on the keyboard while one is open. From `md`
+  // the visible area, so it is above the keyboard while one is open. From `md`
   // up it is a point at the centre of the visible area.
   anchor: {
     position: "absolute",
@@ -97,11 +97,11 @@ export const styles = stylex.create({
       [breakpoints.md]: `calc(${visibleBottom} - ${visibleHeight} / 2)`,
     },
   }),
-  // Over the whole body and one screen below it, and one step under the
+  // Covers the whole body and one screen below it. It is one step under the
   // overlay plane, so the card, which is on that plane, stays over it. The
-  // screen below the body gives Safari on iOS page to dim under its toolbar
-  // at the end of the document, and where it scrolls past that end for the
-  // keyboard. The card that moves below the screen stays in that screen, so
+  // extra screen gives Safari on iOS page to dim under its toolbar at the
+  // end of the document, and when it scrolls past that end for the
+  // keyboard. The card moves below the screen inside that extra screen, so
   // it does not make the document taller.
   dim: {
     position: "absolute",

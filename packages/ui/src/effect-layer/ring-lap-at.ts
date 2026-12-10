@@ -2,7 +2,8 @@ import { clamp } from "../clamp.ts";
 import { cornerRadius, outlineLength, outlineParam } from "./outline-param.ts";
 
 /**
- * Seconds a lap runs, from where it starts until it has died out.
+ * How long a lap runs, in seconds, from its start until the comet has died
+ * out.
  *
  * @internal
  */
@@ -11,11 +12,11 @@ const LAP_SECONDS = 1.3;
 /** How much of the outline a lap's tail covers at most. */
 const LAP_TAIL_SHARE = 0.35;
 
-/** Seconds the still glow shows under reduced motion. */
+/** How long the still glow shows under reduced motion, in seconds. */
 const HELD_SECONDS = 0.35;
 const HELD_STRENGTH = 0.6;
 
-/** The first share of the ring's time, over which a comet lights up. */
+/** The first share of a lap's time, over which a comet lights up. */
 const RISE = 0.08;
 
 /** How sharply a comet slows to its stop. */
@@ -58,7 +59,7 @@ export interface RingLightState {
 
 /**
  * How far a comet has run, as a share of its course, at `progress` from 0
- * to 1 of the ring's time: fast at first, then slowing to a stop.
+ * to 1 of the lap's time: fast at first, then slowing to a stop.
  *
  * @internal
  */
@@ -82,10 +83,11 @@ function cometStrength(progress: number) {
 
 /**
  * A lap of the ring light: one comet that runs once all the way round the
- * outline, from the point of the outline nearest to `(x, y)`, in page
- * coordinates, back to that point, fast at first, then slowing to a stop as
- * it fades. Its tail grows from nothing as it sets off. `start` is the time
- * it started, on the effect layer's clock. `direction` is 1 for clockwise.
+ * outline and back to where it started. It starts at the point of the outline
+ * nearest to `(x, y)`, in page coordinates, runs fast at first, then slows to
+ * a stop as it fades. Its tail grows from nothing as it sets off. `start` is
+ * the time the lap started, on the effect layer's clock. `direction` is 1 for
+ * clockwise.
  *
  * @internal
  */

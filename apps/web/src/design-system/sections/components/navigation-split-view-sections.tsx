@@ -23,7 +23,7 @@ export function NavigationSplitViewSections() {
           zh: "让 URL 决定显示哪些栏。",
         })}
         lead={t({
-          en: "Pass the columns that the URL picks, and the view fits them to its own width, not the screen's. Where the detail has no room beside the content, it opens in a sheet.",
+          en: "Pass the columns that the URL picks, and the view fits them to its own width, not the screen's. When the detail has no room beside the content, it opens in a sheet.",
           zh: "传入 URL 选中的各栏，视图按自身的宽度而不是屏幕的宽度排布它们。内容栏旁边放不下详情时，详情在面板中打开。",
         })}
       >
@@ -52,7 +52,7 @@ export function NavigationSplitViewSections() {
           zh: "给列表一个自己的 URL。",
         })}
         lead={t({
-          en: "Where the sidebar has no room beside the content, it is the first page of a stack. A page with a back link to the list shows alone there, so a visitor lands on the content and goes back to pick another page.",
+          en: "When the sidebar has no room beside the content, it becomes the first page of a stack. A page with a back link to the list shows alone, so a user lands on the content and goes back to pick another page.",
           zh: "内容旁放不下侧栏时，侧栏是堆叠的第一页。带有返回列表链接的页面在那里单独显示，于是访客先落在内容上，返回后再选别的页面。",
         })}
       >

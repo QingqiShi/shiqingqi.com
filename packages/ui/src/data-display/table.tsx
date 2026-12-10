@@ -44,8 +44,8 @@ interface TableProps extends Omit<
    */
   stickyColumn?: boolean;
   /**
-   * Where each cell sets its content in the height of its row. `"top"` keeps
-   * the first lines of a row on one line, for cells of wrapped text.
+   * Where each cell places its content within the height of its row. `"top"`
+   * lines up the first lines of the cells in a row, for cells of wrapped text.
    * `"middle"` centres each cell, for a row that holds a control, such as a
    * `Select` or a `Button`, which is taller than a line of text.
    *

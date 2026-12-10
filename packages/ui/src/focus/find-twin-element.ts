@@ -1,8 +1,9 @@
 /**
- * The element itself while it is in the document. Else the element that
- * took its place when a list drew its rows again: the one with the same
- * `id`, or the link in `root` with the same `href`. Gives focus back to the
- * element that opened a sheet or a column.
+ * Returns `element` while it is in the document. Otherwise returns the
+ * element that replaced it when a list rendered its rows again: the one with
+ * the same `id`, or the link in `root` with the same `href`, or `null` when
+ * there is none. Use it to give focus back to the element that opened a sheet
+ * or a column.
  */
 export function findTwinElement(
   element: HTMLElement,

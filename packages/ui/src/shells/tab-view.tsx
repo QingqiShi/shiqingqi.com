@@ -50,8 +50,8 @@ export type TabViewLinkProps = TabBarLinkProps;
 
 interface TabViewItem extends TabBarItem {
   /**
-   * What the content area shows after a moment while this destination's
-   * screen loads, in the shape of that screen.
+   * What the content area shows once this destination's screen has taken more
+   * than a moment to load, in the shape of that screen.
    *
    * @zh 该目标页的画面加载片刻之后，内容区域显示的内容，形状与该画面一致。
    */
@@ -108,8 +108,8 @@ interface TabViewBaseProps {
   /**
    * Whether the server paints the sidebar collapsed to the rail of icons. The
    * view keeps the user's choice in the `SIDEBAR_COLLAPSED_COOKIE` cookie
-   * and follows it once the page hydrates. Where the server can read the
-   * cookie, pass its value here, so that the first paint has the choice too.
+   * and follows it once the page hydrates. When the server can read the
+   * cookie, pass its value here, so that the first paint matches the choice.
    *
    * @default false
    * @zh 服务端是否把侧边栏画成收起的图标侧轨。视图把访客的选择记在 `SIDEBAR_COLLAPSED_COOKIE` cookie 里，并在页面水合后跟随它。服务端能读到这个 cookie 时，把它的值传到这里，首次绘制也就符合访客的选择。
@@ -198,14 +198,14 @@ const TabViewLinksContext = createContext<TabViewLinksValue>({
   linkStatus: null,
   setOpening: () => {},
 });
-/** What opens in the `TabView` around, `undefined` outside one. */
+/** The destination that is opening in the enclosing `TabView`, `undefined` outside one. */
 const TabViewOpeningContext = createContext<string | null | undefined>(
   undefined,
 );
 const TabViewSkeletonContext = createContext<ReactNode>(null);
 
 /**
- * Whether a `TabView` is around the caller.
+ * Whether the caller is inside a `TabView`.
  *
  * @internal
  */
@@ -214,7 +214,7 @@ export function useIsInTabView() {
 }
 
 /**
- * The `href` of the destination that opens now, or null when none does.
+ * The `href` of the destination that is opening now, or null when none is.
  * Call it inside a `TabView`.
  */
 export function useTabViewOpening() {
@@ -222,20 +222,21 @@ export function useTabViewOpening() {
 }
 
 /**
- * The skeleton of the destination that opens or shows now, and else the
- * `fallbackSkeleton`, for a loading fallback inside a `TabView`.
+ * The skeleton of the destination that is opening or showing now, or the
+ * `fallbackSkeleton` when there is none. It is for a loading fallback inside a
+ * `TabView`.
  */
 export function TabViewSkeleton() {
   return use(TabViewSkeletonContext);
 }
 
 /**
- * A link to a destination of the `TabView` around, from anywhere in the view,
- * such as a mark in the rail or a row of a screen that opens another screen. It
- * renders the view's `linkComponent` and tells the view while the navigation to
- * it is pending, so the destination is current at once, and its skeleton shows
- * if its screen takes more than a moment. The `href` can hold a query. Outside a
- * `TabView`, it is a plain `<a>`.
+ * A link to a destination of the enclosing `TabView`, usable anywhere in the
+ * view, such as a mark in the rail or a row of a screen that opens another
+ * screen. It renders the view's `linkComponent` and tells the view while the
+ * navigation to it is pending. The destination then becomes current at once, and
+ * its skeleton shows if its screen takes more than a moment. The `href` can hold
+ * a query. Outside a `TabView`, it is a plain `<a>`.
  */
 export function TabViewLink(props: TabViewLinkProps) {
   const { linkComponent, linkStatus, setOpening } = use(TabViewLinksContext);
@@ -252,7 +253,7 @@ export function TabViewLink(props: TabViewLinkProps) {
 /**
  * Content of the `header` or the `footer` of a `TabView` that shows only
  * where the rail shows labels, such as the app's name beside its mark. Its
- * `css` applies to the box that goes, so that a margin goes with it.
+ * `css` applies to the box that is removed with it, so a margin goes too.
  */
 export function TabViewLabelsOnly({
   children,
@@ -274,46 +275,49 @@ export function TabViewIconsOnly({ children }: { children: ReactNode }) {
 
 /**
  * The frame of an app with a few top-level destinations. Its form follows its
- * own width, so the server paints the right one. Below 34rem, a `TabBar`
- * floats over the bottom of the screen. From 34rem, a narrow rail on the
- * inline-start edge holds the destinations, each an icon over a small label,
- * the current one under an indicator that a press can drag along the rail.
- * From 48rem, the sidebar holds them, each a row of an icon and a label, with
- * the `header` at its top and the `footer` at its bottom.
+ * own width, so the server paints the right one:
  *
- * The view paints the sidebar fill behind the rail, and the content reaches the
+ * - Below 34rem, a `TabBar` floats over the bottom of the screen.
+ * - From 34rem, a narrow rail on the inline-start edge holds the destinations,
+ *   each an icon over a small label. The current one sits under an indicator
+ *   that a press can drag along the rail.
+ * - From 48rem, the sidebar holds the destinations, each a row of an icon and a
+ *   label, with the `header` at its top and the `footer` at its bottom.
+ *
+ * The view paints the sidebar fill behind the rail. The content reaches the
  * other edges of the screen, with round corners beside the rail. The page
- * scrolls the content, and the rail stays on the screen. A screen with a list, the `sidebar` of a
- * `NavigationSplitView`, shows the list in the same sidebar, under the
- * destinations: from 48rem that view draws the destinations above its list,
- * and the view's own sidebar gives way. The destinations scroll with the list,
- * under the `header`. Below 48rem, the list is the first
- * page of that screen, beside the rail or over the tab bar.
+ * scrolls the content, and the rail stays on the screen.
  *
- * The button in the `header` collapses the sidebar to the rail of icons, and
- * a press is one motion. The content slides over the sidebar. Each icon and
- * label, the button, and each line of the `header` and the `footer` go to
- * their places in the other form. A press during the motion turns it around
- * from where it is. Under reduced motion, the form changes at once and the
- * rail fades in. While the sidebar is collapsed, a screen with a list shows
- * a back link at the top of its content. The link goes to the list as a
- * page, as below 48rem, so each list stays in reach.
+ * A screen with a list, the `sidebar` of a `NavigationSplitView`, shows the
+ * list in the same sidebar, under the destinations. From 48rem, that view draws
+ * the destinations above its list, and the view's own sidebar gives way. The
+ * destinations scroll with the list, under the `header`. Below 48rem, the list
+ * is the first page of that screen, beside the rail or over the tab bar.
  *
- * The content goes under the bar: `tabViewTokens.barClearance` is the strip the
+ * The button in the `header` collapses the sidebar to the rail of icons, and a
+ * press is one motion. The content slides over the sidebar. Each icon and
+ * label, the button, and each line of the `header` and the `footer` move to
+ * their places in the other form. A press during the motion reverses it from
+ * where it is. Under reduced motion, the form changes at once and the rail
+ * fades in. While the sidebar is collapsed, a screen with a list shows a back
+ * link at the top of its content. The link goes to the list as a page, as below
+ * 48rem, so each list stays reachable.
+ *
+ * The content goes under the bar. `tabViewTokens.barClearance` is the strip the
  * bar takes, and each layout in the content keeps clear of it. With
  * `linkStatus`, a tap on a destination makes it current at once. With Next,
- * pass it with the matching `Link` as `linkComponent`. When its screen takes
- * more than a moment to load, its skeleton rises into place while the old
- * screen stays mounted, hidden, and the screen fades in over it. A screen that
- * needs no wait rises into place by itself.
+ * pass it together with the matching `Link` as `linkComponent`. When a screen
+ * takes more than a moment to load, its skeleton rises into place while the old
+ * screen stays mounted and hidden, and the screen fades in over it. A screen
+ * that needs no wait rises into place by itself.
  *
- * The `"liquid"` effect draws the indicator as the SegmentedControl's does: plain
- * and solid at rest, with a lit edge only while a pointer is over it, and in motion
- * liquid that pours to the destination, flows on for a moment and sets again. A
- * release after a drag follows the link under it, and the indicator stays there
- * while that page loads. Under reduced motion it crossfades to its place. Outside
- * an `EffectLayerProvider` with WebGPU, and under forced colours, the view looks
- * and works as it does with `"none"`.
+ * The `"liquid"` effect draws the indicator as the SegmentedControl does. At
+ * rest it is plain and solid, with a lit edge only while a pointer is over it.
+ * In motion it is liquid: it pours to the destination, flows on for a moment
+ * and then sets again. A release after a drag follows the link under it, and
+ * the indicator stays there while that page loads. Under reduced motion it
+ * crossfades to its place. Outside an `EffectLayerProvider` with WebGPU, and
+ * under forced colours, the view looks and works as it does with `"none"`.
  */
 export function TabView({
   items,
@@ -455,7 +459,7 @@ export function TabView({
                   onAnimationEnd={onAnimationEnd}
                 >
                   {/* The router scrolls a new page to its top if that top is
-                    out of view. So the hidden screen comes before the skeleton. */}
+                    out of view, so the hidden screen comes before the skeleton. */}
                   <div
                     css={
                       waiting

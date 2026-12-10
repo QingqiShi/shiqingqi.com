@@ -1,5 +1,5 @@
 /**
- * The jobs an element can have in an effect, in bit order: role `i` is bit
+ * The roles an element can have in an effect, in bit order: role `i` is bit
  * `1 << i` of an element's `roles`, on the CPU and in the shaders, which
  * read it through `roleBits`. Each effect adds its roles at the end, so the
  * bits of the others stay the same.
@@ -20,7 +20,7 @@ export const EFFECT_ROLES = [
 ] as const satisfies readonly string[];
 
 /**
- * A job an element can have in an effect.
+ * A role an element can have in an effect.
  *
  * @internal
  */

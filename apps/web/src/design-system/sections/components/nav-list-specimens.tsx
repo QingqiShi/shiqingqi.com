@@ -26,8 +26,8 @@ const CurrentContext = createContext<
 >(["", () => undefined]);
 
 /**
- * The link Slot of the demos: it follows a link by making it current, so the
- * page stays where it is, the way a client-side router keeps it.
+ * The demos' link component. Following a link makes it current and leaves the
+ * page where it is, as a client-side router does.
  */
 function DemoLink({ onClick, ...props }: NavListLinkProps) {
   const [, setCurrent] = use(CurrentContext);
@@ -67,7 +67,7 @@ function DemoLinkItem({
   );
 }
 
-/** A category that is current while one of `hrefs` is the current link. */
+/** A group that is current while one of `hrefs` is the current link. */
 function DemoGroup({
   label,
   icon,
@@ -128,8 +128,8 @@ export function DestinationsNavList() {
 }
 
 /**
- * An unlabelled lead link, then a section of two categories. The category
- * that holds the current link is open.
+ * An unlabelled group with one lead link, then a labelled section of two
+ * groups. The group that holds the current link is open.
  */
 export function GroupedNavList() {
   return (

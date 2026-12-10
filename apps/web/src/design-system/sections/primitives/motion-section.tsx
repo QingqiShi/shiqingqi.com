@@ -74,7 +74,7 @@ export function MotionSection() {
       token: "animate.pulse / bounce",
       meta: "infinite",
       description: t({
-        en: "Loading affordances — pulse for skeletons, bounce for dots.",
+        en: "Loading indicators: pulse for skeletons, bounce for dots.",
         zh: "加载提示——pulse 用于骨架屏，bounce 用于圆点。",
       }),
     },
@@ -99,7 +99,7 @@ export function MotionSection() {
       <SpecimenGrid css={primitivesSpecimen.tracks}>
         <Specimen
           caption={t({
-            en: "transition.colors — hover",
+            en: "transition.colors: hover",
             zh: "transition.colors —— 悬停",
           })}
         >
@@ -116,7 +116,7 @@ export function MotionSection() {
         </Specimen>
         <Specimen
           caption={t({
-            en: "animate.bounce — loading dots",
+            en: "animate.bounce: loading dots",
             zh: "animate.bounce —— 加载圆点",
           })}
         >
@@ -152,7 +152,7 @@ export function MotionSection() {
         </Specimen>
         <Specimen
           caption={t({
-            en: "animate.pulse — skeleton",
+            en: "animate.pulse: skeleton",
             zh: "animate.pulse —— 骨架屏",
           })}
         >
@@ -189,7 +189,6 @@ export function MotionSection() {
 }
 
 const styles = stylex.create({
-  // Motion specimens
   hoverTile: {
     display: "flex",
     alignItems: "center",

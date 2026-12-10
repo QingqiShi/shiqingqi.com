@@ -43,7 +43,7 @@ async function register(path: string, body: object = {}): Promise<void> {
   await postAuth(`${path}/verify`, { ...body, response });
 }
 
-/** Browser calls for the passkey flows of `@tuja/server-auth`. Each throws `ApiError`; its code is `cancelled` when the visitor closed the passkey sheet, and `passkey_exists` when the device has a passkey of this user already. */
+/** Browser calls for the passkey flows of `@tuja/server-auth`. Each throws `ApiError`; its code is `cancelled` when the user closed the passkey sheet, and `passkey_exists` when the device has a passkey of this user already. */
 export const passkeyClient = {
   async signIn(): Promise<void> {
     const { options } = await postAuth<{
@@ -72,7 +72,7 @@ export const passkeyClient = {
     return path;
   },
 
-  /** Creates a user for the visitor and a passkey on this device, and signs in. */
+  /** Creates a user for the person who signs up, and a passkey on this device, and signs in. */
   async signUp(token: string): Promise<void> {
     await register("/sign-up", { token });
   },

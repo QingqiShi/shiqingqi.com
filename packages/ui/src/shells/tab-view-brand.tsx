@@ -95,7 +95,7 @@ const styles = stylex.create({
     display: "flex",
     flexShrink: 0,
   },
-  // The text shows only where the rail shows labels, as `TabViewLabelsOnly`.
+  // The text shows only when the rail shows labels, as `TabViewLabelsOnly`.
   text: {
     display: tabViewForm.labels,
     minInlineSize: 0,

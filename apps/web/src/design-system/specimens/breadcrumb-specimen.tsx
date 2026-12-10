@@ -3,13 +3,13 @@ import { Breadcrumb } from "@tuja/ui/components/breadcrumb";
 import { specimenLayout } from "./specimen.stylex.ts";
 
 /**
- * Three short crumbs, chevrons between them, the last one emphasised — the
- * shape that separates a breadcrumb from any other row of small text.
+ * Three short crumbs with chevrons between them and the last one emphasised.
+ * This shape tells a breadcrumb from any other row of small text.
  *
- * No hrefs: the plate is inert, so an anchor here
- * would only advertise a destination the tile can't take you to. Items without
- * one render as plain text, and the trailing crumb keeps the current-page
- * emphasis either way.
+ * The crumbs have no `href`: the plate is inert, so an anchor would only
+ * advertise a destination that the tile cannot open. Items without one render
+ * as plain text, and the last crumb keeps the current-page emphasis either
+ * way.
  */
 export function BreadcrumbSpecimen() {
   return (

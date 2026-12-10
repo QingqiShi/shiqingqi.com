@@ -5,15 +5,16 @@ import {
 } from "./spring-path.ts";
 import type { Spring } from "./spring-roles.ts";
 
-/** The longest step of the solver, in seconds: four steps in each sample of a renderer. */
+/** The longest solver step in seconds: a quarter of the interval between a renderer's samples. */
 const MAX_STEP = 1 / 480;
 
 /**
- * The path of a value that hangs on `leader` by the spring `link`, from
- * `from`: the link pulls it toward where the leader is at each time, so it
- * trails the leader. While the leader moves, a solver steps the motion. When
- * the leader is at rest, the exact path of `link` takes the value to the
- * leader's target. It is at rest no further than `precision` from it.
+ * The path of a value that hangs on `leader` through the spring `link`,
+ * starting at `from`. At each time the link pulls the value toward the
+ * leader's position, so the value trails the leader. While the leader moves,
+ * a solver steps the motion. Once the leader is at rest, the exact path of
+ * `link` takes the value to the leader's target. The value is at rest when it
+ * is within `precision` of that target.
  *
  * @internal
  */

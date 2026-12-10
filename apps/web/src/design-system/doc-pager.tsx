@@ -13,11 +13,11 @@ interface DocPagerProps {
 }
 
 /**
- * The links to the routes before and after this one in the sidebar, the last
- * block of the documentation, so a reader can go through the system page by
- * page. It takes the column of the block above it: the reading column, or the
- * page when that block is a breakout. The Lab is a tool, not a page to read in
- * sequence, so it has none.
+ * Links to the previous and next route in the sidebar order, so a reader can
+ * go through the system page by page. It is the last block of the
+ * documentation, and it takes the column of the block above it: the reading
+ * column, or the page when that block is a breakout. The Lab has none, because
+ * it is a tool, not a page to read in sequence.
  */
 export function DocPager({ path }: DocPagerProps) {
   const { previous, next } = getDesignSystemRouteNeighbours(path);

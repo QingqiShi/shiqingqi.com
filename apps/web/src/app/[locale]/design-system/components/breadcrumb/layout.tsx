@@ -11,7 +11,7 @@ export default function BreadcrumbLayout({
     <LabArticle
       path="/design-system/components/breadcrumb"
       description={t({
-        en: "The trail of ancestor pages above the current one: a named nav landmark, a link to every level that has a page, and the current page rendered as text rather than as a link to itself.",
+        en: "The trail of ancestor pages above the current one. It is a named nav landmark, links every level that has a page, and shows the current page as text, not as a link to itself.",
         zh: "当前页面之上的上级路径：一个具名的 nav 地标、指向每个有页面的层级的链接，而当前页面渲染为文本，而非指向自身的链接。",
       })}
     >

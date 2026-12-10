@@ -215,8 +215,9 @@ export function RadioGroup<TValue extends string>({
   );
 }
 
-// The mark draws as the radio of an `OptionCard` does: an empty ring at rest,
-// and a heavier ring in `fg` around a dot in `fg` when it is picked. The dot
+// The mark draws as the radio of an `OptionCard` does: an empty ring when it
+// is not picked, and a heavier ring around a dot when it is picked, both in
+// the foreground colour. The dot
 // is the `Checkbox` glyph, with a dot in place of the tick.
 const styles = stylex.create({
   row: {

@@ -11,7 +11,7 @@ export const scrollMaskTokens = stylex.defineVars({
    */
   endChrome: "0px",
   /**
-   * The measured size of the scrollbar that takes room beside the content of
+   * The measured size of the scrollbar that takes up space beside the content of
    * a scroller with chrome, for chrome out of flow that must be as wide as
    * that content. It is `0px` where the scrollbar lies over the content.
    */

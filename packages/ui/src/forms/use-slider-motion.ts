@@ -94,9 +94,8 @@ function ticksOf(
  * small bounce; moves the value onto the panel, or the label off it, when
  * the panel is solid and the move is short; opens the handle's line where
  * it crosses text; and melts the panel while a pointer holds it. The engine
- * writes all five on the
- * control, as `sliderPose` gives them, and the Slider liquid draws the
- * melted panel from the same values.
+ * writes all five on the control, as `sliderPose` gives them, and the Slider
+ * liquid draws the melted panel from the same values.
  *
  * A drag moves the panel's edge as far as the pointer moves, from anywhere
  * on the control, and a tap sends the edge to the point. `change` gets each
@@ -204,7 +203,7 @@ export function useSliderMotion({
     if (fraction.target !== target) fraction.to(target);
   }, [fraction, target]);
 
-  // A text moves out of the panel's way once the panel is solid, if the
+  // Text moves out of the panel's way once the panel is solid, if the
   // move is short: the value onto the panel, beside the handle, and the
   // label off it, into the groove beside the handle. While the liquid shows
   // them through, both go back to their places.

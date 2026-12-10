@@ -6,10 +6,10 @@ import { splitViewQueries } from "../navigation-split-view-layout.stylex.ts";
 
 const CORNER_RADIUS = border.radius_3;
 
-// A column beside the sidebar fill has round corners on that side. The page
+// A column beside the sidebar has round corners on that side. The page
 // scrolls the column, so a corner of the column itself would scroll away.
-// Thus a small box sticks to each of the two corners of the screen that the
-// column covers, and paints the sidebar fill outside the curve.
+// So a small box sticks to each of the two screen corners that the column
+// covers, and paints the sidebar fill outside the curve.
 /** @internal */
 export const cornerStyles = stylex.create({
   // The box that sticks has no height, so it takes no room in the column, and
@@ -30,7 +30,7 @@ export const cornerStyles = stylex.create({
   blockEnd: {
     insetBlockEnd: 0,
   },
-  // The spread shadow of the round box fills the square around the curve.
+  // The spread shadow of the round box fills the rest of the square around the curve.
   curve: {
     position: "absolute",
     insetInlineStart: 0,

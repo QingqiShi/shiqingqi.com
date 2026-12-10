@@ -19,9 +19,9 @@ interface ExternalLinkIndicatorProps {
 export function ExternalLinkIndicator({ label }: ExternalLinkIndicatorProps) {
   return (
     <>
-      {/* A line can break before an icon, also after a no-break character.
-          The word joiner keeps the icon with the last word, and the nowrap
-          span removes the break between the joiner and the icon. */}
+      {/* A line can break before the icon, even right after a no-break
+          character. The word joiner keeps the icon with the last word, and
+          the nowrap span stops a break between the joiner and the icon. */}
       <span aria-hidden="true" css={styles.keepWithText}>
         {WORD_JOINER}
         <ArrowSquareOutIcon weight="regular" {...stylex.props(styles.icon)} />

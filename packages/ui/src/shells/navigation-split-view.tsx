@@ -71,103 +71,106 @@ export {
 } from "./split-view/use-split-view-shared.ts";
 
 /**
- * A list, the content that a row of it opens, and the detail of what is
- * picked there, side by side from edge to edge of the screen. The content has
- * round corners beside the sidebar fill. The consumer decides what is picked, normally from the URL, and passes the
- * columns that show it.
+ * Three columns side by side, from edge to edge of the screen: a list, the
+ * content that a row of the list opens, and a detail of what is picked in the
+ * content. The content has round corners beside the sidebar fill. The consumer
+ * decides what is picked, normally from the URL, and passes the columns that
+ * show it.
  *
- * The view fits the columns to the width it gets, not to the screen. From
- * 48rem, the list is the sidebar beside the content. Below that, the list
- * is the first page of a stack and fills the view: `sidebar.href` is its
- * URL, a row pushes the content in over it, and the `back` of the content
- * goes back to it. A URL whose content has a `back` thus opens on the
- * content, and one whose content has none opens on the list. The `back` of
- * the content shows only where the view is stacked.
+ * The view fits its columns to the width it gets, not to the screen's width.
+ * From 48rem, the list is the sidebar beside the content. Below that, the list
+ * is the first page of a stack and fills the view: `sidebar.href` is its URL, a
+ * row pushes the content in over it, and the `back` of the content goes back to
+ * it. So a URL whose content has a `back` opens on the content, and a URL whose
+ * content has none opens on the list. The `back` of the content shows only
+ * while the view is stacked.
  *
- * The screen has one sidebar. In a `TabView`, the sidebar of the view shows
- * the destinations of the `TabView` above the list, and the `TabView` shows
- * no sidebar of its own. Below 48rem the `TabView` keeps its destinations in
- * its rail of icons or its tab bar. While the user has the sidebar of the
- * `TabView` collapsed to that rail, the view is a stack at each width. The
- * content keeps the composition that it has beside the sidebar, and it shows
- * its `back`, also beside a detail. The content of the URL of the list stays
- * on the screen with a `back` to the list, and the list is then a page, in
- * the page column of a list, as it is at once below 48rem. Outside a `TabView`, the view paints the
- * sidebar fill itself, the sidebar takes a `header` and a `footer`, and with
- * a `toggleLabel` it has a button that collapses it, at the end of its top,
- * after the `header`. The sidebar goes out at the inline start of the view,
- * the content takes its room, and the button goes along the same line to the
- * start of the view. It keeps focus, and it stays there while the content
- * scrolls under it. Where the page column starts under the button, the content
+ * A screen has one sidebar. In a `TabView`, the sidebar of the view shows the
+ * destinations of the `TabView` above the list, and the `TabView` shows no
+ * sidebar of its own. Below 48rem the `TabView` keeps its destinations in its
+ * rail of icons or its tab bar. When the user collapses the sidebar of the
+ * `TabView` to that rail, the view is a stack at every width. The content keeps
+ * the composition that it has beside the sidebar, and it shows its `back`, also
+ * beside a detail. The content of the list's URL stays on the screen with a
+ * `back` to the list. The list is then a page, in the page column of a list, as
+ * it is below 48rem.
+ *
+ * Outside a `TabView`, the view paints the sidebar fill itself, and the sidebar
+ * takes a `header` and a `footer`. With a `toggleLabel`, the sidebar has a
+ * button that collapses it, at the end of its top line, after the `header`.
+ * When the user collapses it, the sidebar goes out toward the inline start of
+ * the view and the content takes its room. The button moves along the same line
+ * to the start of the view, keeps focus, and stays there while the content
+ * scrolls under it. When the page column starts under the button, the content
  * starts below it. The sidebar comes back the same way.
  *
- * Where the detail fits beside the content, it is a column, and else a sheet
- * over the content. In a `TabView` narrower than 72rem, the sidebar gives
- * way while the detail column shows, and the `TabView` shows its rail of
- * icons. Outside a `TabView`, the sidebar always gives way to the detail
- * column. A change of the composition keeps each column and its scroll.
+ * A detail that fits beside the content is a column. Otherwise it is a sheet
+ * over the content. In a `TabView` narrower than 72rem, the sidebar gives way
+ * while the detail column shows, and the `TabView` shows its rail of icons.
+ * Outside a `TabView`, the sidebar always gives way to the detail column. A
+ * change of the composition keeps each column and its scroll.
  *
- * The page scrolls the content, so that the browser can shrink its bars as
+ * The page scrolls the content, so that the browser can shrink its bars while
  * the page scrolls, and each page of the content keeps its own scroll. The
- * sidebar and the detail beside the content stay on the screen, as tall as
+ * sidebar and the detail beside the content stay on the screen at the height of
  * the screen, and each scrolls in its own box. The view fills the screen unless
- * it is in a `SheetBoundary`, and there each column scrolls in its own box.
- * Outside a `TabView` and a `SheetBoundary`,
- * the content column is the `<main>` landmark, and a key that scrolls, while
- * nothing has focus, scrolls the content, as it would the page.
+ * it is in a `SheetBoundary`. In a `SheetBoundary`, each column scrolls in its
+ * own box. Outside a `TabView` and a `SheetBoundary`, the content column is the
+ * `<main>` landmark. A key that scrolls, pressed while nothing has focus,
+ * scrolls the content, as it would scroll the page.
  *
  * For a screen with no list, use `NavigationStack`.
  *
- * The content sits in the page column, centred in the content column, and a
- * named width such as `pageColumn.settings` in `css` sets its width. Without
- * one, it spans its column. The detail and the sidebar always span their
+ * The content sits in the page column, centred in the content column. A named
+ * width in `css`, such as `pageColumn.settings`, sets that width. Without one,
+ * the content spans its column. The detail and the sidebar always span their
  * columns.
  *
- * History: a column link (`SplitViewLink`) that opens a column deeper than
- * those that show pushes an entry. One that changes what a column already
- * shows replaces the entry, so that Back still takes off one column at a
- * time. Taking a column off — its back link, the close button, Esc, ← or a
- * dismissed sheet — goes back one entry where that entry is the column
- * under it, and else replaces the entry with the `back` URL, such as after
- * a reload. Thus no take-off leaves an entry that Back must step through.
+ * History: a column link (`SplitViewLink`) that opens a column deeper than the
+ * columns showing pushes an entry. A column link that changes what a column
+ * already shows replaces the entry, so that Back still removes one column at a
+ * time. Removing a column (its back link, the close button, Esc, ← or a
+ * dismissed sheet) goes back one entry when that entry is the column under it.
+ * Otherwise it replaces the entry with the `back` URL, such as after a reload.
+ * So removing a column never leaves an entry that Back must step through.
  *
- * With a `linkStatus`, a `NavLink` or a `ListRow` marks its link at once, a
- * stacked view opens the destination at once, and if the screen takes more than
- * a moment, the content column shows `skeleton` while the old content stays
- * mounted, hidden, and the new content then fades in. With Next, pass it with the
- * matching `Link` as `linkComponent`. It also says that the router owns the
- * content: `content.node` shows the page of the current URL, whatever its key. So
- * the view keeps no page of it under the new one, and a page that leaves shows a
- * copy of its DOM, with no ids and out of reach of focus. With `null`, the view
- * keeps the real pages. A detail needs `null`, as its column keeps the real page
- * that leaves, and a page that the router owns would show the new URL as it goes.
+ * With a `linkStatus`, a `NavLink` or a `ListRow` marks its link current at
+ * once, and a stacked view opens the destination at once. If the screen takes
+ * more than a moment, the content column shows `skeleton` while the old content
+ * stays mounted and hidden, and the new content then fades in. With Next, pass
+ * it together with the matching `Link` as `linkComponent`. It also says that the
+ * router owns the content: `content.node` shows the page of the current URL,
+ * whatever its key. So the view keeps no page of it under the new one, and a
+ * page that leaves shows a copy of its DOM, with no ids and out of reach of
+ * focus. With `null`, the view keeps the real pages. A detail needs `null`,
+ * because its column keeps the real page that leaves, and a page that the
+ * router owns would show the new URL while it leaves.
  *
- * Keys, unless focus is in a field, a sheet or a dialog: Esc and ← take the
- * detail off. With no detail they do nothing, so that a key does not leave a
- * screen: the back link and the Back of the browser do that. J and K move
- * focus to the next and the previous column link in the column that has
- * focus, and Enter and → follow it. A view in a `SheetBoundary` takes keys
- * only while focus is in it.
+ * Keys work unless focus is in a field, a sheet or a dialog. Esc and ← remove
+ * the detail. With no detail they do nothing, because a key must not leave a
+ * screen: the back link and the browser's Back do that. J and K move focus to
+ * the next and the previous column link in the column that has focus, and Enter
+ * and → follow it. A view in a `SheetBoundary` takes keys only while focus is
+ * in it.
  *
- * Motion follows the URL, after the first paint. A deeper column page
- * springs in over the page it leaves, which drifts back and dims, and a
- * shallower one springs back out, also in the content column beside the
- * sidebar. Another page of the same depth cross-fades. A detail slides in
- * beside the content,
- * and the Shared elements (`useSplitViewShared`)
- * fly between their forms. What the content shows moves to its new place
- * in the narrower or wider column: a box that keeps its size moves as one,
- * the boxes in a box that changes its size move by the same rule, and text
- * that wraps again changes at once. A detail in a sheet grows out of the
- * link in the content that opens it, a column link or a plain one, and
- * shrinks back into it. Where the content is stacked, a drag from the
- * start edge of the content takes it off. A navigation in the middle of a
- * motion starts from where the motion is. Under reduced motion, each change
- * is a short cross-fade. The Shared elements fly only for a navigation that
- * the view starts, such as from a column link or a back link, and for Back
- * and Forward of the browser. Another navigation, such as a `router.push`
- * after a form, moves the columns, the pages and the boxes of the content
- * only.
+ * Motion follows the URL, after the first paint. A deeper column page springs
+ * in over the page it leaves, which drifts back and dims, and a shallower one
+ * springs back out. This also holds in the content column beside the sidebar.
+ * Another page of the same depth cross-fades. A detail slides in beside the
+ * content, and the Shared elements (`useSplitViewShared`) fly between their
+ * forms. What the content shows moves to its new place in the narrower or
+ * wider column. A box that keeps its size moves as one, the boxes inside a box
+ * that changes its size move by the same rule, and text that wraps again
+ * changes at once. A detail in a sheet grows out of the link in the content
+ * that opens it, a column link or a plain one, and shrinks back into it. Where
+ * the content is stacked, a drag from its start edge goes back. A navigation
+ * in the middle of a motion starts from where the motion is. Under reduced
+ * motion, each change is a short cross-fade.
+ *
+ * The Shared elements fly only for a navigation that the view starts, such as
+ * from a column link or a back link, and for the browser's Back and Forward.
+ * Another navigation, such as a `router.push` after a form, moves only the
+ * columns, the pages and the boxes of the content.
  */
 export function NavigationSplitView({
   sidebar,

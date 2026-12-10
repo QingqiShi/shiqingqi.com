@@ -1,22 +1,22 @@
 import { d, std } from "typegpu";
 
 /**
- * The way to the one light of the effect layer, from the page: up, to the
- * top left. Each effect that lights a surface lights it from here, so that
- * the effects of a page agree.
+ * The direction from the page to the effect layer's one light: up and to
+ * the left, towards the viewer. Every effect that lights a surface uses
+ * it, so that the effects on a page are lit from the same side.
  *
  * @internal
  */
 export const TO_LIGHT = std.normalize(d.vec3f(-0.42, -0.66, 0.62));
 
 /**
- * Where the eye, straight above the page, sees content that lies `depth`
- * CSS px under a clear surface with the unit `normal` and the index of
- * refraction `index`: the offset from the point on the page to the point of
- * the content, in CSS px. The ray bends towards the normal as it goes into
- * the surface, so a tilt shows the content from its high side, and a dome
- * magnifies it. An effect reads its content at the point plus this offset,
- * such as with `contentAt`.
+ * The offset in CSS px, from a point on the page to the point of the content
+ * that the eye sees there. The eye looks straight down at a clear surface
+ * with the unit normal `normal` and the index of refraction `index`, and the
+ * content lies `depth` CSS px under the surface. The ray bends towards the
+ * normal as it goes into the surface, so a tilted surface shows the content
+ * from its high side, and a dome magnifies it. An effect reads its content
+ * at the point plus this offset, such as with `contentAt`.
  *
  * @internal
  */

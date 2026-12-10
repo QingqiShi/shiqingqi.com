@@ -27,8 +27,8 @@ export const safeArea = stylex.defineConsts({
 });
 
 /**
- * The Measure: the width cap for a block of prose, in `em` so the cap tracks
- * its text's size. `Text` already takes `prose` when it renders a paragraph.
+ * The width cap for a block of prose, in `em` so the cap follows the text's
+ * size. `Text` already takes `prose` when it renders a paragraph.
  */
 export const measure = stylex.defineConsts({
   /** Running prose. 41 Chinese characters at any size, around 88 Latin. */
@@ -290,8 +290,8 @@ export const border = stylex.defineVars({
 //   or a rail. Reach for it only when the surface really does own the viewport.
 // - `tooltip` covers an open overlay, because a tooltip, a popover or a menu
 //   can belong to a control inside one. A menu or a popover leaves the page
-//   for this plane, so it covers the chrome too; `toaster` covers everything, because a toast may be the only
-//   report that an action succeeded.
+//   for this plane, so it covers the chrome too. `toaster` covers everything,
+//   because a toast may be the only report that an action succeeded.
 // - `fixedEffect` is the effect layer's fixed `<canvas>`, over all other
 //   planes. It draws the effects of the elements that do not scroll with the
 //   page — the header, a stuck sticky bar, a fixed tab bar, an open sheet — so

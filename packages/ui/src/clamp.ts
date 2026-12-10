@@ -1,6 +1,6 @@
 /**
- * `value` held between `min` and `max`. Where the range is empty, `min` wins,
- * so a box too large for the room keeps its start edge in view.
+ * `value` limited to the range from `min` to `max`. When `max` is below `min`,
+ * it returns `min`, so a box larger than the room keeps its start edge in view.
  *
  * @internal
  */

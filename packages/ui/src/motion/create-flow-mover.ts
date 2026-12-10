@@ -17,7 +17,7 @@ export interface FlowMover {
   readonly element: HTMLElement | null;
   setElement(element: HTMLElement | null): void;
   add(share: FlowShare): () => void;
-  /** A scroll in script must move in step, and the compositor cannot do that. */
+  /** A scripted scroll must move in step with the motion, which the compositor cannot do. */
   useFrames(): void;
 }
 
@@ -58,7 +58,7 @@ export function createFlowMover(
   function mark(next: boolean) {
     if (element === null || next === isMarked || poseAt !== translateTo) return;
     isMarked = next;
-    // An anchor in a box that moves makes the browser lay out each frame.
+    // A scroll anchor inside a moving box makes the browser run a layout every frame.
     if (next) element.classList.add(...MARKER_CLASSES);
     else element.classList.remove(...MARKER_CLASSES);
   }

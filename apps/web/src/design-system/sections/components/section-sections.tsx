@@ -40,7 +40,7 @@ export function SectionSections() {
             }
             css={fill.inline}
             description={t({
-              en: "Actions stay in the accessibility tree and may be interactive — unlike the icon, which is decorative.",
+              en: "Actions stay in the accessibility tree and can be interactive. The icon cannot: it is decorative.",
               zh: "操作区保留在无障碍树中且可交互——与装饰性的图标不同。",
             })}
           />
@@ -54,7 +54,7 @@ export function SectionSections() {
             title={t({ en: "Monday 10 November", zh: "11 月 10 日，星期一" })}
             css={fill.inline}
             description={t({
-              en: 'The title is a muted label by default, for wayfinding. look="heading" sets it in the h3 role, for a block that is a part of the page, such as a day of a timeline.',
+              en: 'By default the title is a muted label, used for wayfinding. look="heading" sets it in the h3 role, for a block that is part of the page, such as one day of a timeline.',
               zh: '标题默认是弱化的标签，用于导引。look="heading" 以 h3 字体角色显示它，用于构成页面一部分的区块，例如时间线中的某一天。',
             })}
           />
@@ -69,7 +69,7 @@ export function SectionSections() {
             <Section
               title={t({ en: "Overview", zh: "概览" })}
               description={t({
-                en: "The first section needs no rule — nothing precedes it.",
+                en: "The first section needs no rule, because nothing comes before it.",
                 zh: "第一个区块无需分隔线——它前面没有内容。",
               })}
             />
@@ -77,7 +77,7 @@ export function SectionSections() {
               title={t({ en: "Cast & crew", zh: "演职人员" })}
               divider
               description={t({
-                en: "Add the rule when sections follow one another directly and the label alone isn't enough of a break.",
+                en: "Add the rule when sections follow one another directly and the label alone does not separate them enough.",
                 zh: "当区块紧密相连、仅靠标签不足以形成断点时，加上分隔线。",
               })}
             />

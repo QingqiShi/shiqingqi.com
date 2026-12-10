@@ -26,13 +26,13 @@ export interface LiquidParticles {
  * `(from, 0)` to `(to, 0)`. At rest the liquid fills a pill, every point
  * within 1 of a segment `2 × span` long, which for a thumb is a circle.
  *
- * The fluid is Clavet, Beaudoin and Poulin's double density relaxation: each
- * step moves the particles, then pushes them apart where they are denser
- * than at rest and pulls them together where they are sparser, with a near
- * density that keeps the surface tight, the way surface tension keeps a
- * drop whole. A toggle tilts the track: a body force pulls every particle
- * towards the target, the liquid pours over, piles against the far end,
- * and sloshes until viscosity has taken its motion.
+ * The simulation is the double density relaxation of Clavet, Beaudoin and
+ * Poulin. Each step moves the particles, then pushes apart the particles that
+ * are denser than at rest and pulls together those that are sparser. A near
+ * density term keeps the surface tight, as surface tension keeps a drop
+ * whole. A toggle tilts the track: a body force pulls every particle towards
+ * the target, so the liquid pours over, piles against the far end and
+ * sloshes until viscosity absorbs the motion.
  *
  * @internal
  */
@@ -66,9 +66,9 @@ export interface LiquidBody extends LiquidParticles {
 /**
  * A bead of liquid on the track. It swells out of the trailing edge, where
  * the body draws it on with a neck, until it pinches off. The tilt moves it
- * on towards the target, slower than the body because the track holds it
- * back more, so it falls behind on the way and catches up once the body has
- * landed, and the body absorbs it where it covers it. Until then it
+ * on towards the target, more slowly than the body because the track holds
+ * it back more. It falls behind on the way and catches up once the body has
+ * landed, and the body absorbs it where the two overlap. Until then it
  * evaporates: it shrinks over its life.
  *
  * @internal
@@ -87,8 +87,8 @@ export interface LiquidBead {
 }
 
 /**
- * The particles of a thumb's liquid. A longer pill has more, in proportion
- * to its area, up to `MAX_PARTICLE_COUNT`.
+ * How many particles a thumb's liquid has. A longer pill has more, in
+ * proportion to its area, up to `MAX_PARTICLE_COUNT`.
  *
  * @internal
  */
@@ -113,15 +113,16 @@ export const MAX_PARTICLE_COUNT = 225;
 export const KERNEL_REACH = 0.42;
 
 /**
- * The reach of a particle in the drawn field, as a share of the rest
- * radius: wider than the simulation's, so that the surface is smooth.
+ * The reach of a particle in the drawn field, in units of the rest radius:
+ * wider than the simulation's, so that the surface is smooth.
  *
  * @internal
  */
 export const FIELD_REACH = KERNEL_REACH * 1.5;
 
 /**
- * The disk the particles fill at rest, inside the wall by one particle.
+ * The distance between neighbouring particles at rest, in rest radii: 0.93
+ * of the even spacing of `PARTICLE_COUNT` particles over a disk of radius 1.
  *
  * @internal
  */

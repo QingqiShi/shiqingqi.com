@@ -55,8 +55,8 @@ function createMemoryStore(initial: boolean) {
 }
 
 /**
- * The store of the nearest view around that has a sidebar the user can
- * collapse, or null where there is none.
+ * The store of the nearest enclosing view that has a sidebar the user can
+ * collapse, or null when there is none.
  *
  * @internal
  */
@@ -97,7 +97,7 @@ interface SidebarToggleProps {
 
 /**
  * The button that collapses the sidebar and expands it again. It works on the
- * sidebar of the nearest view around that gives a `SidebarCollapseContext`.
+ * sidebar of the nearest enclosing view that gives a `SidebarCollapseContext`.
  * While it holds over content that scrolls under it, it has a surface of its
  * own.
  *

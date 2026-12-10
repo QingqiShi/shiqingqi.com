@@ -6,7 +6,7 @@ export const SplitViewColumnContext =
   createContext<SplitViewColumnState | null>(null);
 
 /**
- * Which column is around the caller, and the box that scrolls it. `null`
+ * Which column encloses the caller, and the box that scrolls it. `null`
  * outside a `NavigationSplitView`.
  *
  * @internal

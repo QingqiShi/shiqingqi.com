@@ -2,11 +2,11 @@ import type { Pill } from "./liquid-reader.ts";
 import { segmentOf } from "./pill-at.ts";
 
 /**
- * The first and the last stop whose segment the liquid owns the content of,
- * or `null` for none. It takes each stop whose segment comes within
- * `margin` of `extent`, keeps each stop of `owned` until its segment is more
- * than twice `margin` from it, and owns the stops between them too. All
- * lengths are in rest radii along the track.
+ * The first and the last stop whose segment's content the liquid owns, or
+ * `null` for none. A stop qualifies when its segment comes within `margin`
+ * of `extent`. A stop that is already in `owned` qualifies until its segment
+ * is more than twice `margin` away. The liquid owns the stops between the
+ * first and the last too. All lengths are in rest radii along the track.
  *
  * @internal
  */

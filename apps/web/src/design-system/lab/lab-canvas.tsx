@@ -222,10 +222,10 @@ export function LabCanvas<P>({ config }: LabCanvasProps<P>) {
 }
 
 /**
- * How far the element stands from the top of the page. While a motion of the
- * page plays, `getBoundingClientRect` includes the transform that the motion
- * gives the element, so the layout offsets give the distance then. They are
- * whole pixels, so at rest the rect gives it.
+ * The distance from the top of the page to the element. While a page motion
+ * plays, `getBoundingClientRect` includes the transform that the motion applies
+ * to the element, so the distance comes from the layout offsets then. Those are
+ * whole pixels, so at rest the distance comes from the rect.
  */
 function pageBlockStartOf(element: HTMLElement) {
   let inLayout = element.offsetTop;
@@ -239,9 +239,9 @@ function pageBlockStartOf(element: HTMLElement) {
 }
 
 /**
- * A value for a prop that `replaces` others leaves them out, so the Specimen
- * never takes two props that the component takes one of. A sample with no
- * value leaves the prop out, and so keeps the others.
+ * When a prop has a value and `replaces` other props, those props are left
+ * out, so the Specimen never gets two props of which the component takes one.
+ * A sample with no value leaves its own prop out and keeps the others.
  */
 function withReplaced(
   action: LabAction,

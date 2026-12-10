@@ -355,7 +355,7 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
     fontWeight: font.weight_5,
   },
-  // The caret's column takes only its own width, and the head's rule.
+  // The caret's column is only as wide as its caret, and it draws the rule under the head.
   caretColumn: {
     inlineSize: "1px",
     boxShadow: `inset 0 calc(-1 * ${border.size_1}) 0 ${color.border}`,
@@ -374,8 +374,8 @@ const styles = stylex.create({
     fontFamily: font.familyMono,
     letterSpacing: font.trackingNormal,
   },
-  // A name breaks at its own seams, and a run with no seam at any point, so
-  // the whole type shows in the panel.
+  // A name breaks at its own seams, and a run with no seam breaks at any
+  // point, so the whole type shows in the panel.
   wrappingType: {
     overflowWrap: "anywhere",
   },
@@ -409,7 +409,7 @@ const styles = stylex.create({
       ":last-child": 0,
     },
   },
-  // With the section's gap, this sets the note a group apart from the table.
+  // Together with the section's gap, this sets the note apart from the table.
   inherited: {
     margin: 0,
     color: color.mutedForeground,

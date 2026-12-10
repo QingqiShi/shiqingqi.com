@@ -6,9 +6,9 @@ import { Callout } from "@tuja/ui/components/callout";
 import { useState } from "react";
 
 /**
- * A dismissible callout that can be brought back, so the control can be tried
- * more than once. All `t()` strings resolve at the top of render, so the
- * conditional branch never varies the hook call order.
+ * A dismissible callout that can be brought back, so the close button can be
+ * tried more than once. Every `t()` call runs at the top of render, so the
+ * conditional return below never changes the order of hook calls.
  */
 export function CalloutDismissSpecimen() {
   const [dismissed, setDismissed] = useState(false);

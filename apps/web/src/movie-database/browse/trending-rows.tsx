@@ -37,8 +37,8 @@ export function TrendingRows({
   tvShowTitle,
   ...options
 }: TrendingRowsProps) {
-  // The page's own HydrationBoundary is a later sibling, so it can hydrate
-  // the shared client-side cache after these rows render during SSR. This
+  // The page's own HydrationBoundary is a later sibling, so it hydrates
+  // the shared client-side cache only after these rows render during SSR. This
   // subtree must carry its own dehydrated configuration prefetch, or
   // PosterImage's useSuspenseQuery runs its client queryFn on the server.
   return (

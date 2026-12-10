@@ -81,7 +81,7 @@ export function IconOnlyViewControl() {
   );
 }
 
-/** Holds the selected view — `SegmentedControl` is controlled by contract. */
+/** Holds the selected view, because `SegmentedControl` is always controlled. */
 export function ViewControl({
   options,
   size,

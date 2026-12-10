@@ -36,9 +36,9 @@ type IllustratedPath =
 
 /**
  * The card illustration of each overview tile that is not a component; the
- * component tiles show a live specimen instead. Total, so a foundation or
- * building block registered in `design-system-routes.ts` without an
- * illustration fails to compile rather than shipping a blank tile.
+ * component tiles show a live specimen instead. It covers every such route, so
+ * a foundation or building block registered in `design-system-routes.ts`
+ * without an illustration fails to compile rather than shipping a blank tile.
  */
 const ILLUSTRATIONS: Record<IllustratedPath, TileIllustrationArt> = {
   "/design-system/get-started": { src: getStarted },
@@ -65,8 +65,9 @@ const ILLUSTRATIONS: Record<IllustratedPath, TileIllustrationArt> = {
 };
 
 /**
- * The same map widened, so the overview can ask about any route. Sound without an
- * assertion because the narrow keys are a subset of the wide ones.
+ * The same map with a wider key type, so the overview can look up any route. It
+ * needs no type assertion, because the narrow keys are a subset of the wide
+ * ones.
  */
 const BY_PATH: Partial<Record<DesignSystemPath, TileIllustrationArt>> =
   ILLUSTRATIONS;

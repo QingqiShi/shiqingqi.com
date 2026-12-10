@@ -275,7 +275,7 @@ export function createElementTracker(
     }
   };
   // The first notice for each element comes after the measurement that
-  // observed it, with the size that it read. Thus, measure again only for a
+  // observed it, with the size that it read, so measure again only for a
   // size that is new.
   const resizeObserver = new ResizeObserver((entries) => {
     const resized = entries.some(({ target, borderBoxSize }) => {

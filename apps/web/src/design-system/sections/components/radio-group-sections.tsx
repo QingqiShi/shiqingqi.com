@@ -83,7 +83,7 @@ export function RadioGroupSections() {
 
       <RuleSection
         title={t({
-          en: "Show an answer that is not open now.",
+          en: "Show an answer that is not available now.",
           zh: "展示暂不可选的答案。",
         })}
         lead={t({

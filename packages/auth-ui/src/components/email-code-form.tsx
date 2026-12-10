@@ -21,7 +21,7 @@ interface EmailCodeFormProps {
   sentMessage: (email: string) => string;
   send: (email: string, locale: SupportedLocale) => Promise<void>;
   /**
-   * Checks the typed code. It resolves when the flow goes on, to another
+   * Checks the typed code. When it resolves, the flow moves on to another
    * page or to a view that replaces this form, so the form stays busy.
    */
   verify: (code: string) => Promise<void>;
@@ -32,8 +32,8 @@ interface EmailCodeFormProps {
 }
 
 /**
- * Asks for an email, then for the code in the email that it sent. The
- * email's link is the other way in, on any device.
+ * Asks for an email address, then for the code that is sent to it. The email
+ * also holds a link, which works on any device.
  */
 export function EmailCodeForm({
   intro,

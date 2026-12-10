@@ -175,7 +175,7 @@ function FrameDecorator({ children }: { children: ReactNode }) {
 
 const styles = stylex.create({
   // The decorator stands in for a page under a header strip, so a sticky row
-  // parks a step below its top edge.
+  // sticks a step below its top edge.
   scroller: {
     [headerControlsTokens.clearance]: space._3,
     inlineSize: "28rem",

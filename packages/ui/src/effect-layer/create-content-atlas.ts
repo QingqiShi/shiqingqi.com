@@ -2,7 +2,7 @@ import { GPU_TEXTURE_USAGE } from "./constants.ts";
 import { packShelves, type Place } from "./pack-shelves.ts";
 
 /**
- * The clear texels round each image, so that a filtered sample at its edge
+ * The clear texels around each image, so that a filtered sample at its edge
  * takes nothing of the next image.
  */
 const GAP = 2;

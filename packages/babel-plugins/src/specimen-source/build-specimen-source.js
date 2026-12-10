@@ -22,7 +22,7 @@ const {
  * @typedef {import("./collect-module-facts").ModuleFacts} ModuleFacts
  */
 
-/** Documentation chrome that teaches the page, not the component. */
+/** Documentation parts that explain the page, not the component, so the source leaves them out. */
 const CHROME = new Set([
   "ApiGrid",
   "Example",
@@ -163,7 +163,7 @@ function scan(t, path, code, facts, edits, names, holes) {
 }
 
 /**
- * Whether an element is documentation chrome.
+ * Whether an element is one of the documentation parts in `CHROME`.
  *
  * @param {BabelTypes} t
  * @param {JSXElement} element
@@ -174,9 +174,9 @@ function isChrome(t, element) {
 }
 
 /**
- * Rewrite `t({ en: "Primary", zh: "主要" })` as the text it stands for: a hole
- * that a copy of the call fills in the reader's locale. When the i18n
- * transform cannot compile that copy, the text is the English.
+ * Rewrite `t({ en: "Primary", zh: "主要" })` as a hole in the text. A copy of
+ * the call fills the hole with the text in the reader's locale. When the i18n
+ * transform cannot compile that copy, the English text stays.
  *
  * @param {BabelTypes} t
  * @param {import("@babel/traverse").NodePath<import("@babel/types").CallExpression>} path
@@ -285,7 +285,7 @@ function readTranslations(t, argument, facts) {
 }
 
 /**
- * Copy that can stand as JSX text without changing what follows it.
+ * Text that can stand as JSX text without changing how the code after it parses.
  *
  * @param {string} text
  */

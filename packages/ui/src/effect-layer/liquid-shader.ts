@@ -34,8 +34,8 @@ import {
 import { coverAt, trackAt, trackContentAt } from "./track-at.ts";
 
 /**
- * The most of the page that the set part of a body in front of it covers,
- * so the labels under it stay legible.
+ * The most that the set part of a body covers of the page behind it, as an
+ * alpha, so that the labels under it stay legible.
  */
 const SEE_THROUGH_COVER = 0.5;
 const SHADOW_REACH = 3;
@@ -55,7 +55,7 @@ const liquidVertex = tgpu.vertexFn({
   };
 });
 
-/** The control's own ring and shadows round the solid surface, outside it. */
+/** The control's own ring and shadows around the solid surface, outside it. */
 const restShadow = (
   liquid: Liquid,
   page: d.v2f,
@@ -99,8 +99,9 @@ const spreadOf = (liquid: Liquid) => {
 /**
  * How solid the body is at a point, from 0 where it is water to 1 where it
  * has set. The solid part is the rest shape, so that the field's bumps do
- * not show in it: about the rest place while the body is calm, and about
- * the centre of the body's mass once it moves, so the melt moves with it.
+ * not show in it. It is centred on the rest position while the body is calm,
+ * and on the body's centre of mass once it moves, so that the melt moves
+ * with it.
  */
 const solidOf = (liquid: Liquid, page: d.v2f, spread: number) => {
   "use gpu";

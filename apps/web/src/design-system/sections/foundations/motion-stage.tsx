@@ -59,7 +59,7 @@ interface MotionDotProps {
   motion: StyleProp;
 }
 
-/** At rest a solid dot at the start of the rail. Across, a ring at its end. */
+/** A solid dot at the start of the rail. When `isAcross`, it moves to the end and takes the background fill, so it sits in the ring as an empty circle. */
 export function MotionDot({ isAcross, motion }: MotionDotProps) {
   return (
     <span

@@ -8,8 +8,8 @@ export interface GridTracks {
 
 function readTracks(grid: HTMLElement): GridTracks | null {
   const { gridTemplateColumns, columnGap } = getComputedStyle(grid);
-  // Without a layout, such as under a hidden `Activity`, the style has no track
-  // sizes in px.
+  // When the grid has no layout, such as under a hidden `Activity`, the style
+  // has no track sizes in px.
   const columns = gridTemplateColumns
     .split(" ")
     .filter((track) => track.endsWith("px"));
@@ -19,7 +19,7 @@ function readTracks(grid: HTMLElement): GridTracks | null {
     : null;
 }
 
-/** The columns of a CSS grid of equal columns. `null` until it has a layout. */
+/** The columns of a CSS grid with equal columns. `null` until the grid has a layout. */
 export function useGridTracks(grid: HTMLElement | null) {
   const [tracks, setTracks] = useState<GridTracks | null>(null);
 

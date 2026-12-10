@@ -60,21 +60,21 @@ interface NavGroupProps {
 }
 
 /**
- * Rows in a `NavList` that belong together. A group nests one level.
+ * Rows in a `NavList` that belong together. A group can nest one level.
  *
- * A group in the list is a section. Its label is a quiet caption on the text
- * edge, directly on its first row. A group in a group is a row the size of a
- * link, with a chevron at its end. The row opens and closes the group: its
- * rows grow open from the row on a spring, the rows below trail them by a
- * moment, and the chevron turns on the same spring. While the group is closed, the
- * list's marker is on its row when it holds the current page. The rows of an
- * open group are indented under a guide line. The line is below
- * the centre of the icon, or below the start of the text when there is no
- * icon.
+ * A group directly in the list is a section. Its label is a quiet caption on
+ * the text edge, right above its first row. A group inside another group is a
+ * row as tall as a link, with a chevron at its end. A press on the row opens
+ * or closes the group: the group's rows grow open from the row on a spring,
+ * the rows below follow a moment later, and the chevron turns on the same
+ * spring. While the group is closed and holds the current page, the list's
+ * marker sits on its row. The rows of an open group are indented under a
+ * guide line. The line runs below the centre of the icon, or below the start
+ * of the text when there is no icon.
  *
- * The structure sets every space in a `NavList`. Rows touch, because each
- * row pads its own fill. Sections, and a link after a section, are
- * `rhythm.item` apart.
+ * The structure sets every space in a `NavList`. Rows touch, because each row
+ * pads its own fill. Sections, and a link after a section, are `rhythm.item`
+ * apart.
  */
 export function NavGroup({
   label,
@@ -123,10 +123,11 @@ export function NavGroup({
 }
 
 /**
- * A group in a group. Its rows grow open from its row on the spring, and the
- * rows below trail them, with no layout during the motion. The chevron
- * turns on the same spring. A press while the rows move turns them from where
- * they are. Under reduced motion, the rows fade in and out in place.
+ * A group inside another group. Its rows grow open from its row on the
+ * spring, and the rows below follow them, with no layout during the motion.
+ * The chevron turns on the same spring. A press while the rows are moving
+ * turns them around from where they are. Under reduced motion, the rows fade
+ * in and out in place.
  */
 function OpeningGroup({
   label,

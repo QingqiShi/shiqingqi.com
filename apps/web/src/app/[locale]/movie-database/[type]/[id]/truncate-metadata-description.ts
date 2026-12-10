@@ -3,15 +3,13 @@ import type { SupportedLocale } from "@tuja/i18n/types";
 const ELLIPSIS = "…";
 
 /**
- * Truncate a free-form description for use in HTML/social metadata so
- * unfurlers (Twitter, Slack, Discord, Facebook, LinkedIn, Google SERP)
- * don't cut mid-word. Uses `Intl.Segmenter` to find word boundaries in
- * a locale-aware way (works for whitespace-segmented scripts and CJK
- * alike) and falls back to a grapheme cut for pathological inputs that
- * have no word boundary within the budget. Returns the input unchanged
- * if it already fits, so short overviews keep their sentence-final
- * punctuation. Returns `undefined` when the input is null/undefined so
- * callers can pass through null safely.
+ * Shortens a description to `cap` characters for the page and social
+ * metadata, so that no search result or link preview cuts it mid-word. It ends
+ * on a whole word and adds an ellipsis. It finds the words with
+ * `Intl.Segmenter` for the locale, which also works for Chinese. When no word
+ * ends within the cap, it cuts at a grapheme instead. A text that already fits
+ * comes back unchanged, with its final punctuation. A null or undefined text
+ * returns `undefined`.
  */
 export function truncateMetadataDescription(
   text: string | null | undefined,

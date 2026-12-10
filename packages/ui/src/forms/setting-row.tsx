@@ -50,7 +50,7 @@ interface SettingRowProps extends Omit<
    */
   children?: ReactNode;
   /**
-   * StyleX styles merged over the row's own — the config-layer escape hatch.
+   * StyleX styles merged over the row's own, composed last.
    *
    * @zh 合并在行自身样式之上的 StyleX 样式——配置层的逃生舱口。
    */

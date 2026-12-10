@@ -372,9 +372,9 @@ export function CodeBlock({
 
 const styles = stylex.create({
   // The Scroll mask's bands blur what is below them, so a ring on the
-  // scroller shows as a blur at the edges. Thus the ring is on a layer above
-  // the bands, inside the block, so it stays in a container that has the
-  // block on its edges.
+  // scroller shows as a blur at the edges. The ring is therefore on a layer
+  // above the bands, inside the block, so it stays inside a container whose
+  // edges are the block's edges.
   scroller: {
     outlineColor: "transparent",
   },

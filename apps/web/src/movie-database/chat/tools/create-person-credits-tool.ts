@@ -14,9 +14,9 @@ const TOOL_DESCRIPTION =
   "Use this when the user asks about someone's career, filmography, or specific roles. " +
   "After receiving results, use present_media to display them visually.";
 
-// The TMDB OpenAPI spec flattens the combined credits union type, omitting
-// fields that only appear for TV entries. The API returns these at runtime.
-// Use runtime field access (via Record) instead of type assertions.
+// The TMDB OpenAPI spec flattens the combined credits union and leaves out the
+// fields that only TV entries have, but the API does return them. Read them as
+// Record fields at runtime instead of asserting types.
 
 function getString(
   obj: Record<string, unknown>,
@@ -58,16 +58,15 @@ interface CreditResult {
   department: string | undefined;
 }
 
-// Cap aligned with the sibling media-credits tool (20 cast + 20 crew = 40)
-// and the consumer cap in person-detail-content.tsx (MAX_CREDITS = 20).
-// Trimming after sort preserves the highest-rated entries.
+// The media-credits tool returns up to 20 cast and 20 crew entries, and
+// person-detail-content.tsx shows 20 (MAX_CREDITS). This tool returns 30. It
+// cuts the list after sorting, so the highest-rated entries stay.
 const MAX_RESULTS = 30;
 
-// When a single film has multiple crew rows for the same person (Director +
-// Producer + Writer is common), keep the most query-relevant department.
-// Surfacing "Directing" for an actor-director answers the most common
-// "what has X directed?" question; "Acting" is implicit in `character` and
-// has no value here.
+// A film often has several crew rows for the same person (director, producer,
+// writer). Keep one department, chosen in the order below, because the most
+// common question is what someone directed. Acting is already shown by
+// `character`.
 const DEPARTMENT_PRIORITY: ReadonlyArray<string> = [
   "Directing",
   "Writing",
@@ -108,11 +107,10 @@ export function createPersonCreditsTool(locale: SupportedLocale) {
         );
       }
 
-      // Merge cast + crew by `${mediaType}:${id}` so an actor-director's
-      // single film carries both `character` and `department`. The previous
-      // first-wins dedup silently dropped the crew row whenever the cast
-      // row was processed first — losing every "Directed by" signal for
-      // hybrids like Eastwood, Affleck, Gibson, etc.
+      // Merge cast and crew by `${mediaType}:${id}`, so that a film an actor
+      // also directed carries both `character` and `department`. A first-wins
+      // dedup dropped the crew row whenever the cast row came first, and with
+      // it the director credit of people like Eastwood.
       const merged = new Map<string, CreditResult>();
 
       for (const raw of credits.cast ?? []) {

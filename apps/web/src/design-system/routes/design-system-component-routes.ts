@@ -342,7 +342,7 @@ export const DESIGN_SYSTEM_COMPONENT_ROUTES = [
     keywords: ["grid", "layout", "two column", "sidebar", "aside", "split"],
   },
   // Directly under Columns: a column too, but beside the page rather than in
-  // it. It is not a page shell, as it goes in the content of one.
+  // it. It is not a page shell, because it goes in the content of one.
   {
     section: "components",
     category: "surfaces",

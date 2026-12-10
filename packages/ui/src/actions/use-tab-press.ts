@@ -14,14 +14,14 @@ interface TabPressOptions extends Pick<
 }
 
 /**
- * The press, the drag and the indicator of a track of links to the
- * top-level destinations, shared by `TabBar` and the rail of `TabView`. A
- * press on a tab moves the indicator there at once, and a drag from it
- * moves the indicator across the tabs. A release after a drag follows the
- * link under the indicator; a tap follows the tab's own link, as a click
- * does. The indicator stays on the tab a click went to until its page is
- * the current one. It returns what `useSegmentTrack` returns, with the
- * track a `<div>` and each segment a link.
+ * The press, the drag and the indicator of a track of links to the top-level
+ * destinations. `TabBar` and the rail of `TabView` share it. A press on a tab
+ * moves the indicator there at once, and a drag from it moves the indicator
+ * across the tabs. When a drag ends, the release follows the link under the
+ * indicator. A tap follows the tab's own link, as a click does. The indicator
+ * stays on the tab that a click went to until that tab's page is the current
+ * one. It returns what `useSegmentTrack` returns, with a `<div>` as the track
+ * and a link as each segment.
  *
  * @internal
  */
@@ -66,9 +66,9 @@ export function useTabPress({ current, ...options }: TabPressOptions) {
       ...track.props,
       onClickCapture: (event: MouseEvent<HTMLElement>) => {
         setTapped(null);
-        // A drag follows the link under the indicator on release, so the
-        // click that the pointer makes after it goes nowhere. A click
-        // with no pointer has a detail of 0 and goes on to the link.
+        // After a drag, the release already follows the link under the
+        // indicator, so the click that the pointer then makes is stopped. A
+        // click without a pointer has a detail of 0 and goes on to the link.
         if (droppedRef.current && event.detail > 0) {
           droppedRef.current = false;
           event.preventDefault();

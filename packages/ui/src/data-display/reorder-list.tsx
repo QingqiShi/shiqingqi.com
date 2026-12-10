@@ -45,8 +45,8 @@ export interface ReorderListProps {
   ids: readonly string[];
   /**
    * Called when a row moves, with its place before and after the move.
-   * Put the rows in the new order: the rows spring from where they show
-   * to their new places.
+   * Put the rows in the new order, and the rows spring from where they are
+   * shown to their new places.
    *
    * @zh 行移动时调用，参数为移动前后的位置。请把行按新顺序排列，行会从当前显示的位置弹到新位置。
    */
@@ -59,7 +59,7 @@ export interface ReorderListProps {
    */
   fixed?: readonly string[];
   /**
-   * The name of the handle of a row, from the row's name, such as
+   * Builds the accessible name of a row's handle from the row's name, such as
    * `Move Lisbon`.
    *
    * @zh 行的拖动手柄的名称，由行名生成，例如 `移动 里斯本`。

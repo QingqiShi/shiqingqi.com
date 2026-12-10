@@ -2,13 +2,13 @@ import { setBindGroup } from "./set-bind-group.ts";
 import type { EffectPass } from "./types.ts";
 
 /**
- * Runs `draw` on the render pass of one `<canvas>` element, which `begin`
- * starts: it clears the canvas, and the canvas shows it once it is
- * submitted. The pass begins only at the first call that draws something,
- * so that a canvas nothing draws on costs nothing. A canvas that no pass
- * draws on keeps what it shows, so one that `shown` says shows something
- * still gets a pass, with nothing on it, which clears it. Returns whether
- * the canvas shows something now.
+ * Runs `draw` on the render pass of one `<canvas>` element. `begin` starts
+ * the pass, which clears the canvas, and the canvas shows the result once the
+ * pass is submitted. The pass begins only at the first call that draws
+ * something, so a canvas with nothing to draw costs nothing. A canvas with
+ * no pass keeps what it shows, so when `shown` says it shows something, it
+ * still gets a pass with nothing drawn, which clears it. Returns whether the
+ * canvas shows something now.
  *
  * @internal
  */

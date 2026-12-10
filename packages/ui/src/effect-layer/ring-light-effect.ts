@@ -54,7 +54,7 @@ export const ringLightReader: RoleReader<RingLightReading> = {
   },
 };
 
-/** A lap on one element, with the colour it takes. */
+/** A lap on one element, with the colour that it draws in. */
 interface ElementLap extends RingLap {
   /** The element's `color` when the lap started. */
   readonly fill: EffectColor;
@@ -83,18 +83,18 @@ function lapFrom(
 }
 
 /**
- * Ring light: runs one lap of light round the outline of each element with
- * the role, once, from the first frame it is on the effect layer, in the
- * colour of its `color`, as `useRingLight` describes. It asks for frames
- * only while a lap runs.
+ * Ring light: runs one lap of light round the outline of each element that
+ * has the role. The lap runs once, starting on the first frame the element is
+ * on the effect layer, in the element's `color`, as `useRingLight` describes.
+ * It asks for frames only while a lap runs.
  *
  * @internal
  */
 export const ringLightEffect: Effect = {
   async setup(setup) {
     const { device, colorTarget } = setup;
-    // A lap starts on the first frame its element is seen, so it waits for
-    // the pipeline: otherwise the start of the lap would not show.
+    // A lap starts on the first frame its element is seen. Wait for the
+    // pipeline first, or the start of the lap would not show.
     const ringLight = await createInstancedDraw(
       device,
       ringLightWgsl,
@@ -152,7 +152,7 @@ export const ringLightEffect: Effect = {
           return false;
         }
         // Under reduced motion no frame follows on its own, so ask for the
-        // frame that takes a still glow away when it is due.
+        // frame at which the still glow must go.
         return frame.reducedMotion ? nextEnd : true;
       },
       draw(pass, target) {

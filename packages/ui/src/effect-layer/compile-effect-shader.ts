@@ -3,9 +3,9 @@ import { bindGroupLayoutOf } from "./create-binding.ts";
 
 /**
  * A pipeline's shader as `codegen/generate-wgsl.ts` resolves it from TGSL:
- * the WGSL, with one entry point for each stage, and the bind group layout
- * of each group it reads, at the index of the group, or `null` for a group
- * it does not read.
+ * the WGSL code, with one entry point for each stage, and `layouts`, which
+ * holds the bind group layout of each group at that group's index, or
+ * `null` for a group the shader does not read.
  *
  * @internal
  */
@@ -16,9 +16,9 @@ export interface EffectShader {
 }
 
 /**
- * Makes pipelines of `shader` without blocking. The shader compiles to one
- * shader module, on the first call, which every pipeline shares. A failure
- * rejects the promise.
+ * Creates pipelines from `shader` without blocking. The first call compiles
+ * one shader module, which every pipeline then shares. A failure rejects the
+ * promise.
  *
  * @internal
  */

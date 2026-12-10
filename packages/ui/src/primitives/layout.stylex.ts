@@ -90,7 +90,7 @@ export const scrollY = stylex.create({
 // about 1.3:1 in light and 2.1:1 in dark).
 //
 // `:focus-within`, not `:has(:focus-visible)`: `:has()` only shipped in Firefox
-// 121, below this package's Firefox 120 floor (see README). The cost is that
+// 121, below this package's Firefox 120 floor. The cost is that
 // clicking a nav link (which focuses it) keeps the bar shown while that link
 // holds focus — accepted, since it tracks focus and clears on the next
 // interaction, and dropping the focus reveal would strand keyboard users on

@@ -35,17 +35,16 @@ module.exports = async (phase) => {
       turbopackFileSystemCacheForDev: false,
       // The build cache cannot see the StyleX babel plugin's internal
       // resolution of cross-package `.stylex` imports. When a `defineVars`
-      // file moves, its var hashes change, but consumer modules that did not
-      // change themselves are restored stale from the cache with the old
-      // hashes, so the shipped JS references classes the freshly generated
-      // stylesheet does not define (#2761 broke all anchor colors in
-      // production this way). Build cold until the cache can track those
-      // hidden inputs.
+      // file moves, its var hashes change. A consumer module that did not
+      // change is then restored from the cache with the old hashes, so the
+      // shipped JS references classes that the new stylesheet does not define
+      // (#2761 broke all anchor colors in production this way). Build cold
+      // until the cache can track those hidden inputs.
       turbopackFileSystemCacheForBuild: false,
-      // Lightning CSS changes `light-dark()` into `var()` fallbacks that
-      // resolve where each token is declared, on the root. Then a
-      // `color-scheme` on a subtree, such as a ThemeFrame, does not change
-      // the tokens in it. Keep `light-dark()` native, so that each token
+      // Lightning CSS turns `light-dark()` into `var()` fallbacks, which
+      // resolve on the root where each token is declared. A `color-scheme` on
+      // a subtree, such as a ThemeFrame, then does not change the tokens in
+      // it. Keep `light-dark()` native, so that each token
       // resolves on the element that uses it. `serwist build` loads this
       // file without Turbopack and warns that the option needs
       // `useLightningcss`. Turbopack does not need it, so ignore the warning.

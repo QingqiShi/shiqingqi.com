@@ -13,8 +13,8 @@ export const textureTokens = stylex.defineVars({
 
 // A Texture is one drawn dot of 1px or less, repeated across a surface at one
 // size — never two sizes in one group. The dot is drawn, never an image.
-// `textureTokens.pitch` and `.ink` are the per-surface dial, set the way
-// `cornerTokens.height` is: override the var in a local `stylex.create` block.
+// A surface sets `textureTokens.pitch` and `.ink` for itself, as it does
+// `cornerTokens.height`: override the var in a local `stylex.create` block.
 // Never nest one texture inside another — a textured surface inside a textured
 // surface puts two patterns in line, and neither reads as the surface it
 // belongs to.

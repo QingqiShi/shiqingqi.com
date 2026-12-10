@@ -255,9 +255,9 @@ function ButtonElement(props: ButtonFormProps) {
   const setButtonRef = mergeRefs(buttonRef, forwardedRef);
 
   const isLoading = loading === true;
-  // A busy button stays focusable: the DOM attribute is off while it loads,
-  // also when the caller passes `disabled`. The press animation treats both
-  // as inert.
+  // A busy button stays focusable: the DOM `disabled` attribute is off while
+  // it loads, even when the caller passes `disabled`. The press animation
+  // treats both as inert.
   const isInert = disabled === true || isLoading;
 
   // `aria-disabled` alone stops nothing: pointer events are off while busy,

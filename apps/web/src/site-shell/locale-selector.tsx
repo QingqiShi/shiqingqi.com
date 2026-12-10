@@ -29,19 +29,20 @@ interface LocaleSelectorProps {
 }
 
 /**
- * The site's language picker. It owns its own Suspense boundary because it owns
- * the hook that needs one: `useSearchParams` (below, so switching language keeps
- * the query string) makes everything up to the nearest boundary client-rendered
- * on a statically rendered route. Left to the callers, the nearest boundary is
- * `[locale]/layout.tsx`'s wrapper around the whole page, so every prerendered
- * route — the 404, the design-system pages — ships an empty body and paints
- * nothing until hydration. Keeping the boundary here fixes that for all three
- * call sites at once, and for the fourth nobody has written yet.
+ * The site's language picker. It has its own Suspense boundary, because it
+ * uses `useSearchParams` (below, so that switching language keeps the query
+ * string). On a statically rendered route, that hook makes everything up to the
+ * nearest boundary client-rendered. If the callers had to supply the boundary,
+ * the nearest one would be the wrapper around the whole page in
+ * `[locale]/layout.tsx`, so every prerendered route (the 404, the design-system
+ * pages) would ship an empty body and paint nothing until hydration. Keeping
+ * the boundary here fixes that for all three call sites at once, and for any
+ * future one.
  *
- * The fallback is a disabled copy of the trigger rather than `null` so the
- * picker's box is reserved in the prerendered HTML and the chrome beside it
- * doesn't jump when the real one hydrates. It is `aria-hidden` and out of the tab
- * order: it does nothing, so it should not be offered.
+ * The fallback is a disabled copy of the trigger, not `null`, so the
+ * prerendered HTML reserves the picker's box and the chrome beside it does not
+ * jump when the real picker hydrates. The copy is `aria-hidden` and out of the
+ * tab order, because it does nothing and should not be offered.
  */
 export function LocaleSelector(props: LocaleSelectorProps) {
   const { ariaLabel, size } = props;
@@ -51,8 +52,8 @@ export function LocaleSelector(props: LocaleSelectorProps) {
       fallback={
         <Button
           type="button"
-          // `aria-hidden` makes the name inert; the Button type demands one
-          // for an icon-only button all the same.
+          // `aria-hidden` makes the name inert, but the Button type still
+          // requires a name for an icon-only button.
           aria-label={ariaLabel}
           aria-hidden="true"
           tabIndex={-1}

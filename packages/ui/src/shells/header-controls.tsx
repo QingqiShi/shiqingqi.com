@@ -24,8 +24,8 @@ interface HeaderControlsProps {
  * top of the viewport, with the page blurred around it while scrolled.
  *
  * A group sits per end of the measure rather than one bar across the top,
- * because a near-full-width fixed element costs the browser's own
- * treatment — see `.claude/skills/ios-safari-edge-tint/SKILL.md`.
+ * because a near-full-width fixed element flattens the iOS Safari status bar
+ * tint — see `.claude/skills/ios-safari-edge-tint/SKILL.md`.
  *
  * @internal
  */

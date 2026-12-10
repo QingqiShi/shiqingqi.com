@@ -14,13 +14,13 @@ import { border, shadow } from "../tokens.stylex.ts";
  *
  * Its focus ring is inlined inset, not `a11y.focusRingInset`: an outward ring
  * would crop against the card's clipped overflow, and a primitive can't
- * compose another at definition time. Keep the copy the same as the original.
+ * compose another at definition time. Keep this copy identical to `a11y.focusRingInset`.
  *
  * Of `a11y.touchTarget`, it takes only the tap highlight and `touch-action`.
  * A card is larger than 44px, so a hit area would add nothing, and the
  * `position` and `isolation` the hit area needs would change how a card's
- * content stacks on a touch screen. Keep the two declarations the same as the
- * original.
+ * content stacks on a touch screen. Keep those two declarations identical
+ * to the ones in `a11y.touchTarget`.
  */
 export const cardSurface = stylex.create({
   base: {

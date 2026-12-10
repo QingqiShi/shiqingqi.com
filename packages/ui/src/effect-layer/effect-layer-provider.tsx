@@ -102,25 +102,27 @@ interface EffectLayerProviderProps {
 /**
  * Draws effects with WebGPU on `<canvas>` elements over the page's content,
  * around the elements that `useEffectElement` and the effect hooks register.
+ *
  * The `<canvas>` elements sit on `layer.effect`, under the Blur plane, sticky
- * chrome, the header and overlays, and they are inert: pointers, focus, hit
+ * chrome, the header and overlays. They are inert: pointers, focus, hit
  * tests and text selection go through to the content under them. Content on
- * `layer.raised` or higher stays above every effect; content with no plane,
+ * `layer.raised` or higher stays above every effect. Content with no plane,
  * or on `layer.content` or lower, is under them. Chrome must not be inside a
  * stacking context that sits below `layer.effect`, or the effects draw over
- * it. It mounts no `<canvas>`
- * element and requests no GPU device until an element registers with an
- * effect. Without WebGPU, under forced colours, with `?effects=off` or with
- * the `effect-layer` localStorage key set to `off`, it renders only its
- * children. `?effects=debug` shows the bands the scroll `<canvas>` elements
- * cover, every registered element as measured, each Effect container with
- * its scope, and the pointer.
+ * it.
  *
- * Mount it once, high in the page, inside a positioned `<body>` so that the
- * scroll `<canvas>` elements cover the document and no more. Elements join
- * the layer through the effect hooks. A component that pins content to the
- * viewport, scrolls content, or sticks, declares this with `EffectAttachment`.
- * It does not add a `<canvas>` element.
+ * It mounts no `<canvas>` element and requests no GPU device until an
+ * element registers with an effect. Without WebGPU, under forced colours,
+ * with `?effects=off`, or with the `effect-layer` localStorage key set to
+ * `off`, it renders only its children. `?effects=debug` shows the bands
+ * that the scroll `<canvas>` elements cover, every registered element as
+ * measured, each Effect container with its scope, and the pointer.
+ *
+ * Mount it once, high in the page, inside a positioned `<body>`, so that
+ * the scroll `<canvas>` elements cover the document and no more. Elements
+ * join the layer through the effect hooks. A component that pins content to
+ * the viewport, scrolls content, or sticks declares this with
+ * `EffectAttachment`. It does not add a `<canvas>` element.
  */
 export function EffectLayerProvider({ children }: EffectLayerProviderProps) {
   const [registry] = useState(createEffectRegistry);

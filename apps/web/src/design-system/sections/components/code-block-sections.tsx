@@ -74,7 +74,7 @@ export function CodeBlockSections() {
             {
               term: t({ en: "Line breaks in lead", zh: "换行留在 lead 中" }),
               note: t({
-                en: "Keep every line break in a part's lead, never inside its tokens — a box that holds a line break has no one place to measure.",
+                en: "Keep every line break in a part's lead, never inside its tokens, because a box that contains a line break has no single position to measure.",
                 zh: "把每个换行都留在 part 的 lead 里，绝不放进它的 tokens——容纳换行的盒子没有单一可测量的位置。",
               }),
             },

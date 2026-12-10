@@ -19,7 +19,7 @@ export function FlexSection() {
       token: "flex.row",
       meta: "display:flex · align:center",
       description: t({
-        en: "Horizontal row, items vertically centred — the everyday default.",
+        en: "Horizontal row, items vertically centred. The everyday default.",
         zh: "水平行，子项垂直居中——最常用的默认布局。",
       }),
     },
@@ -40,7 +40,7 @@ export function FlexSection() {
       token: "flex.between",
       meta: "align:center · justify:space-between",
       description: t({
-        en: "Toolbar pattern — ends pushed apart, centred.",
+        en: "Toolbar pattern: ends pushed apart, centred.",
         zh: "工具栏模式——两端分开，垂直居中。",
       }),
     },
@@ -82,14 +82,14 @@ export function FlexSection() {
     <SpecimenSection label={t({ en: "Flex", zh: "Flex 布局" })}>
       <SectionIntro>
         {t({
-          en: "Multi-property flex primitives. Drop to them when composing a bespoke layout the component library doesn't cover — they encode the alignment defaults so a callsite reads as intent, not CSS plumbing.",
+          en: "Flex primitives that set several properties. Use them for a custom layout that the components do not cover. They hold the alignment defaults, so the call site states the intent and no CSS detail.",
           zh: "多属性 flex 原语。当组件库未覆盖某个自定义布局时下沉到它们——它们封装了对齐默认值，让调用处读起来是意图而非 CSS 细节。",
         })}
       </SectionIntro>
       <SpecimenGrid css={primitivesSpecimen.tracks}>
         <Specimen
           caption={t({
-            en: "flex.between — toolbar",
+            en: "flex.between: toolbar",
             zh: "flex.between —— 工具栏",
           })}
         >
@@ -122,7 +122,7 @@ export function FlexSection() {
           </div>
         </Specimen>
         <Specimen
-          caption={t({ en: "flex.wrap — genres", zh: "flex.wrap —— 类型" })}
+          caption={t({ en: "flex.wrap: genres", zh: "flex.wrap —— 类型" })}
         >
           <GenreChips css={[flex.wrap, fill.inline, styles.chipRow]} />
         </Specimen>
@@ -163,7 +163,6 @@ export function FlexSection() {
 }
 
 const styles = stylex.create({
-  // Flex specimens
   bar: {
     inlineSize: "100%",
     paddingBlock: space._2,

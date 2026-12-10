@@ -108,7 +108,7 @@ export function SelectSections() {
             <Select
               label={t({ en: "Timezone", zh: "时区" })}
               description={t({
-                en: "Pass <option> children for optgroups — the escape hatch.",
+                en: "Pass <option> children to use optgroups. This is the escape hatch.",
                 zh: "传入 <option> 子元素以使用 optgroup——逃生舱口。",
               })}
               defaultValue="gmt"

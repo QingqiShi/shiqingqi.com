@@ -38,11 +38,11 @@ function DemoLink(props: ComponentProps<"a"> & { href: string }) {
   return <Link {...props} scroll={false} />;
 }
 
-// The specimen source plugin prints each component that the code names. This
-// lower-case name keeps the link of this site out of the shown code.
+// The specimen source plugin prints the name of each component that the code
+// uses. A lowercase name keeps this site's own link out of the shown code.
 const linkComponent = DemoLink;
 
-/** A frame of each width that the three columns have a form for. */
+/** A frame in each width where the three columns take a different form. */
 function ProjectsFrame({ children }: { children: ReactNode }) {
   return (
     <DeviceFrame
@@ -105,9 +105,9 @@ export function NavigationSplitViewLandingDemoPlaceholder() {
 
 /**
  * The same projects as a documentation site, with no app navigation around
- * the view: the visitor lands on a page, which has a back link to the list.
- * In the wide frame the list is the sidebar, with a title, a summary and a
- * button that collapses it.
+ * the view. The user lands on a page that has a back link to the list. In the
+ * wide frame, the list is the sidebar, with a title, a summary and a button
+ * that collapses it.
  */
 export function NavigationSplitViewLandingDemo() {
   const searchParams = useSearchParams();

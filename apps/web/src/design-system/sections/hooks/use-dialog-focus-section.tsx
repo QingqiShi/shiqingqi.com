@@ -95,7 +95,7 @@ export function UseDialogFocusSection() {
       <SpecimenGrid css={hooksSpecimen.tracks}>
         <Specimen
           caption={t({
-            en: "Open, then Tab and Escape — focus stays trapped and restores",
+            en: "Open it, then press Tab and Escape: focus stays trapped, then returns to the trigger",
             zh: "打开后按 Tab 和 Escape——焦点被困住并会恢复",
           })}
         >
@@ -118,7 +118,6 @@ useDialogFocus({ isOpen, dialogRef, onClose: () => setOpen(false) });
 }
 
 const styles = stylex.create({
-  // useDialogFocus
   dialogHost: {
     alignItems: "flex-start",
     inlineSize: "100%",

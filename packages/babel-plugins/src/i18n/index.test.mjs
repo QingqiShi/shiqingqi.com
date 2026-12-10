@@ -232,7 +232,7 @@ export const helper = 1;
       return result.code;
     }
 
-    it("wraps default export return with I18nContext for manifest-matched page", () => {
+    it("wraps the return of the default export in ClientTranslationsProvider for a page that is in the manifest", () => {
       const input = `
 import { t } from "@tuja/i18n";
 export default function Page() {
@@ -349,13 +349,13 @@ export default function Page() {
     });
 
     it("re-reads the manifest per file so a long-lived instance picks up codegen re-runs", () => {
-      // In dev, the plugin is constructed once and reused for every compiled
-      // file. If it captured the manifest only at construction, a route
-      // renamed/added after startup would be compiled against a stale
-      // page→bundle mapping — no ClientTranslationsProvider gets injected and
-      // client t() calls throw "Missing translation key" until `.next` is
-      // wiped. Reading the manifest per file (guarded by an mtime cache) keeps
-      // a single instance current without a restart.
+      // In dev, the plugin is created once and reused for every compiled
+      // file. If it read the manifest only when it was created, a route
+      // renamed or added after startup would be compiled against an old
+      // page-to-bundle mapping: no ClientTranslationsProvider would be
+      // injected, and client t() calls would throw "Missing translation key"
+      // until `.next` is deleted. Reading the manifest for each file (guarded
+      // by an mtime cache) keeps one instance current without a restart.
       const reuseManifestPath = path.join(
         os.tmpdir(),
         `i18n-babel-plugin-reuse-manifest-${String(process.pid)}.json`,

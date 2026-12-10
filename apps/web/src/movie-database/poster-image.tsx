@@ -14,17 +14,16 @@ import { TmdbImage } from "#src/movie-database/tmdb/tmdb-image.tsx";
 interface PosterImageProps {
   posterPath: string;
   alt: string;
-  // Visible text rendered inside the fallback/error UI. Separate from `alt`
-  // so callers can use `alt=""` for decorative images (e.g. inside a labelled
-  // card) while still showing the media title to sighted users when the
-  // poster is unavailable.
+  // Text shown in the fallback. It is separate from `alt`, so a caller can
+  // pass `alt=""` for a decorative image (for example inside a labelled card)
+  // and still show the title when the poster is unavailable.
   fallbackLabel?: string;
 }
 
 /**
- * A component that renders a poster image with localization and responsive sizing.
- * If the required configuration is unavailable or the image fails to load, a fallback UI is displayed.
- * The component supports lazy loading and generates `srcSet` for responsive image handling.
+ * Renders a poster image at responsive sizes and loads it lazily. When the
+ * TMDB configuration has no poster sizes, or the image fails to load, it shows
+ * a fallback with the title and "No Poster".
  */
 export function PosterImage({
   posterPath,

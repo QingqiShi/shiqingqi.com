@@ -41,12 +41,13 @@ const defaultProjectRoot = process.cwd();
  * - Server modules: `t({en:"Hello", zh:"你好"})` → `__i18n_lookup("key")`
  * - Client modules — files with `"use client"`, or files that export only
  *   hooks, since a hook can only run inside a client component —
- *   `t({en:"Hello", zh:"你好"})` → `i18nLookup(_translations, "key")`, where
- *   `const _translations = useI18nTranslations()` opens the enclosing
- *   component or hook
+ *   `t({en:"Hello", zh:"你好"})` → `i18nLookup(_translations, "key")`, and
+ *   `const _translations = useI18nTranslations()` is added at the start of the
+ *   enclosing component or hook
  * - With `{ parse: true }`: uses `__i18n_lookupParse` / `i18nLookupParse`
- * - Page/layout files in manifest: auto-wraps default export return with
- *   `<I18nContext value={{ translations: getClientTranslations() }}>`
+ * - Page and layout files in the manifest: wraps each return of the default
+ *   export in
+ *   `<ClientTranslationsProvider translations={getClientTranslations()}>`
  *
  * @param {Babel} babel
  * @param {{ manifestPath?: string, rootDir?: string }} [opts]
@@ -64,7 +65,7 @@ module.exports = function i18nBabelPlugin({ types: t }, opts) {
     // component in its Program visitor, before the visitors of all other
     // plugins. Babel runs the pre() of all plugins before all visitors, so
     // React Compiler reads the translations as a hook value, and not as a
-    // t() call that it thinks is pure.
+    // t() call that it would treat as pure.
     pre(file) {
       transformProgram(t, file.path, this, { projectRoot, manifestPath });
     },
@@ -88,13 +89,13 @@ function transformProgram(t, path, state, { projectRoot, manifestPath }) {
   state.translationsOf = new Map();
   state.translationsHooks = [];
 
-  // Check if this file is a page/layout with client translations.
-  // Read the manifest per-file (not once at plugin construction) so
-  // the mtime cache in readManifest picks up codegen re-runs during a
-  // running dev server. A long-lived plugin instance that captured the
-  // manifest once would keep injecting a stale page→bundle mapping
-  // after a route is renamed/added, poisoning newly compiled pages
-  // with "Missing translation key" until `.next` is wiped.
+  // Check if this file is a page or layout with client translations.
+  // Read the manifest for each file, not once when the plugin is created, so
+  // that the mtime cache in readManifest picks up codegen re-runs while the
+  // dev server runs. A plugin that read it once would keep using an old
+  // page-to-bundle mapping after a route is renamed or added, and newly
+  // compiled pages would fail with "Missing translation key" until `.next` is
+  // deleted.
   if (state.filename) {
     const manifest = readManifest(manifestPath);
     const relPath = nodePath.relative(projectRoot, state.filename);
@@ -189,8 +190,9 @@ function injectRuntimeImports(t, path, state) {
 }
 
 /**
- * Wrap the default export's return statements with I18nContext for
- * manifest-matched page/layout files.
+ * Wrap the return statements of the default export in
+ * ClientTranslationsProvider, for page and layout files that are in the
+ * manifest.
  * @param {BabelTypes} t
  * @param {import('@babel/traverse').NodePath<import('@babel/types').Program>} path
  * @param {PluginPass & I18nPluginState} state

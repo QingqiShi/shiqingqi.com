@@ -44,9 +44,8 @@ export interface TextFieldProps extends Omit<
    */
   description?: string;
   /**
-   * Error message. When set, the control gets invalid styling + `aria-invalid`,
-   * the message renders with `role="alert"`, and it is appended to the
-   * control's `aria-describedby`.
+   * Error message. It styles the control as invalid, sets `aria-invalid`,
+   * renders with `role="alert"` and joins the control's `aria-describedby`.
    *
    * @zh 错误消息；设置 `aria-invalid`，以 `role="alert"` 渲染，并加入 `aria-describedby`。
    */

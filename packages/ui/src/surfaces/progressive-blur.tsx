@@ -37,7 +37,7 @@ import { blurBoxTokens } from "./progressive-blur.stylex.ts";
 interface ProgressiveBlurProps {
   /**
    * The floating element the blur radiates from; several children are measured
-   * as one, less any with no box at this breakpoint. The slot forces
+   * as one, except any that has no box at this breakpoint. The slot forces
    * `pointer-events: auto` on it, so a consumer keeping a hidden floating
    * element mounted switches pointer events off again inside it.
    *
@@ -53,8 +53,8 @@ interface ProgressiveBlurProps {
    */
   radius?: number;
   /**
-   * Whether the blur is shown. Toggling melts the radius and the Wash away and
-   * back, so keep the element mounted while the exit plays.
+   * Whether the blur is shown. Toggling animates the radius and the Wash to 0
+   * and back, so keep the element mounted while the exit plays.
    *
    * @default true
    * @zh 是否显示虚化；切换时半径会平滑地消失或恢复，因此退场动画播放期间应保持元素挂载。
@@ -62,21 +62,21 @@ interface ProgressiveBlurProps {
   isShown?: boolean;
   /**
    * How far the blur reaches past the floating element, in px, on every side.
-   * Set it and the box is the element plus this margin, placed in a
-   * `position: fixed` box measured from the element, so it adds nothing to
-   * the page's scrollable area — but an ancestor that makes a containing
-   * block for `fixed` (a transform, a filter, `contain`) moves and clips it.
-   * Leave it unset and the box fills the positioned ancestor instead, taking
-   * that ancestor's corners by inheritance — so nothing above the layers may
-   * clip, not the ancestor and not a rounded ancestor of it.
+   * When set, the box is the element plus this margin, placed in a
+   * `position: fixed` box that is measured from the element. It therefore
+   * adds nothing to the page's scrollable area, but an ancestor that makes a
+   * containing block for `fixed` (a transform, a filter, `contain`) moves and
+   * clips it. When unset, the box fills the positioned ancestor and takes
+   * that ancestor's corners by inheritance, so nothing above the layers may
+   * clip, neither the ancestor nor a rounded ancestor of it.
    *
    * @zh 虚化越过悬浮元素向外延伸的距离（像素），四边相同。设置后，虚化框即元素加上这一圈边距：根元素在文档流中包住元素，元素的矩形由虚化框本身推出，图层置于一个按元素测量定位的 fixed 框内——因此不会计入页面的可滚动区域，也不会被带圆角的祖先裁切。带有 transform、filter 或 contain 的祖先会成为该框的包含块，使它错位并被裁切。不设置时，虚化框填满最近的定位祖先，由 css 决定位置——圆角由该祖先承载，虚化框与图层都从它继承取用，因此图层之上不得有任何 overflow 裁切：该祖先不行，它带圆角的祖先也不行。
    */
   reach?: number;
   /**
    * Whether the blur belongs on the page's Blur plane. Only `reach` reads
-   * this; `false` is a popup's choice, since it covers its surrounding chrome
-   * and must blur above it, not on the shared plane.
+   * this. A popup sets `false`, because it covers its surrounding chrome and
+   * must blur above it, not on the shared plane.
    *
    * @default true
    * @zh 虚化是否画在页面的虚化平面上。只有在设置了 reach 时才会读取这个值；弹层应传入 false，因为它会遮盖周围的界面元素，其虚化必须画在这些元素之上，而不是共享的虚化平面上。
@@ -92,10 +92,10 @@ interface ProgressiveBlurProps {
 }
 
 /**
- * The page blurred around whatever floats, in place of dimming it, sized to
- * its positioned ancestor or, with `reach`, to itself plus that margin. The
- * box must never clip, because that strips the layers' masks (see
- * `MaskBand`).
+ * Blurs the page around a floating element instead of dimming it. The box
+ * fits its positioned ancestor or, with `reach`, the element plus that
+ * margin. The box must never clip, because clipping strips the layers' masks
+ * (see `MaskBand`).
  */
 export function ProgressiveBlur({
   children,
@@ -116,7 +116,7 @@ export function ProgressiveBlur({
   const [isElementMissing, setIsElementMissing] = useState(false);
   const hasReach = reach !== undefined;
   // A slot never measured with an element in it keeps the uniform first-paint
-  // blur; one that lost the element it had melts out.
+  // blur; one that lost the element it had fades out.
   const isBlurShown =
     isShown &&
     !(isElementMissing && (hasReach ? boxSize !== null : geometry !== null));
@@ -129,7 +129,7 @@ export function ProgressiveBlur({
     const measure = () => {
       const rect = unionRect(slot.children);
       setIsElementMissing(rect === null);
-      // An empty measurement keeps the last rect, so the ramp melts away where
+      // An empty measurement keeps the last rect, so the ramp fades out where
       // the element was instead of snapping every mask to uniform.
       if (rect === null) return;
       const next = measureGeometry(root, rect);
@@ -156,10 +156,10 @@ export function ProgressiveBlur({
     };
   }, [hasReach]);
 
-  // The box's place is written straight to the node rather than kept in state,
+  // The box's position is written straight to the node and not kept in state,
   // because a scroll gesture would otherwise re-render the floating element
   // every frame. Its size does reach state, because the masks are drawn at the
-  // box's size — but only when it changes, which scrolling never does.
+  // box's size, but only when the size changes, which scrolling never does.
   const place = () => {
     const layers = layersRef.current;
     const slot = slotRef.current;
@@ -167,7 +167,7 @@ export function ProgressiveBlur({
 
     const rect = unionRect(slot.children);
     setIsElementMissing(rect === null);
-    // An empty measurement keeps the last box, so the blur melts away where the
+    // An empty measurement keeps the last box, so the blur fades out where the
     // element was.
     if (rect === null) return;
 
@@ -197,7 +197,8 @@ export function ProgressiveBlur({
     if (reach === undefined || !slot) return;
 
     followElement();
-    // The element is watched shown or not, so one that goes melts the blur out.
+    // The element is watched whether it is shown or not, so when it goes, the
+    // blur fades out.
     return observeChildren(slot, () => {
       followElement();
     });
@@ -206,7 +207,8 @@ export function ProgressiveBlur({
   useLayoutEffect(() => {
     if (reach === undefined || !isShown) return;
 
-    // Placed again on being shown: while hidden, nothing followed the page.
+    // Placed again when it is shown, because nothing followed the page while
+    // it was hidden.
     followElement();
 
     return observeViewport(() => {
@@ -214,9 +216,10 @@ export function ProgressiveBlur({
     });
   }, [reach, isShown]);
 
-  // The box can move with no scroll and no resize: an ancestor that holds it
-  // while a transform plays, such as a sheet that opens, lets it go when the
-  // transform ends. So the box is watched where it stands while it shows.
+  // The box can move without a scroll or a resize: an ancestor that is its
+  // containing block while a transform plays, such as a sheet that opens,
+  // stops being one when the transform ends. The box is therefore watched in
+  // place while it shows.
   useLayoutEffect(() => {
     if (
       reach === undefined ||

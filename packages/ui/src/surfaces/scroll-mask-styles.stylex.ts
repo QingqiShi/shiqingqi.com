@@ -98,8 +98,9 @@ export const styles = stylex.create({
     zIndex: 1,
     flexShrink: 0,
   },
-  // The plane of stuck chrome in a Scroll region, over the region's <canvas>
-  // elements on `layer.effect`. The css of `useEffectSticky` comes after it.
+  // The layer of stuck chrome in a Scroll region: above the region's <canvas>
+  // elements, which are on `layer.effect`. The css of `useEffectSticky` comes
+  // after it.
   chromeOverEffects: {
     zIndex: layer.raised,
   },

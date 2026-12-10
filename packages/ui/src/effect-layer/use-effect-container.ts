@@ -15,17 +15,18 @@ export type EffectContainerRef = RefCallback<Element> & {
 
 /**
  * Makes an element an Effect container, which keeps the effects inside it
- * apart from the rest of the page: attach the returned ref to the element,
+ * apart from the rest of the page. Attach the returned ref to the element,
  * and wrap its content in `<EffectContainer value={ref}>` with the same ref.
- * The effect hooks under that `EffectContainer` in the React tree, also
- * when their element is portalled out, are in the container's scope. Effects
- * act only between elements of one scope, and nothing crosses the
- * container's edge. They draw on the effect layer, clipped to the
- * container's border box and to each Effect container around it, and only
- * once the container is measured. When the container's `background-color`
- * is less than half opaque, colours read the next container out, or the
- * page. From outside, the container is a registered element; effect hooks of
- * its own, merged with `mergeRefs`, act in the scope around it.
+ * Effect hooks below that `EffectContainer` in the React tree are in the
+ * container's scope, even when their element is portalled out. Effects act
+ * only between elements of one scope, and nothing crosses the container's
+ * edge. They draw on the effect layer, clipped to the container's border box
+ * and to each Effect container around it, and only once the container is
+ * measured. When the container's `background-color` is less than half
+ * opaque, colours are read from the next container out, or from the page.
+ * Seen from outside, the container is a registered element. Effect hooks on
+ * the container itself, merged with `mergeRefs`, act in the scope around
+ * it.
  *
  * The container needs a box of its own, so not `display: contents`. A
  * container that scrolls its own content must also be a Scroll region

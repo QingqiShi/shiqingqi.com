@@ -5,12 +5,12 @@ import { Text } from "@tuja/ui/components/text";
 import { specimenLayout } from "./specimen.stylex.ts";
 
 /**
- * A heading doing its job: leading a piece of copy.
+ * A heading leading a piece of copy.
  *
- * Not the scale — `h4` is the only look that fits under the tile's own title
- * (1.1rem at weight 700) without outranking it, and no two looks sit a useful
- * ratio apart below that ceiling. The relationship to the body copy beneath is
- * the more honest thing to show anyway: it is what a heading is for, and why
+ * It does not show the scale: `h4` is the only look that fits under the tile's
+ * own title (1.1rem at weight 700) without outranking it, and no two looks
+ * below that size differ by a useful ratio. The relationship to the body copy
+ * is also the better thing to show: it is what a heading is for, and why
  * `level` and `look` are separate props.
  */
 export function HeadingSpecimen() {

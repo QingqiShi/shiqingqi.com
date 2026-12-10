@@ -40,9 +40,9 @@ interface DateFieldProps extends TemporalFieldProps {
 }
 
 /**
- * A field for a day, in the frame of a `TextField`. It is the native date
- * input, so a phone opens its own date picker, and the keyboard types each
- * part of the day. The day shows in the format of the user's device.
+ * A field for a day, built on `TextField`. It is the native date input, so a
+ * phone opens its own date picker, and the user can type each part of the day
+ * with the keyboard. The day shows in the format of the user's device.
  */
 export function DateField(props: DateFieldProps) {
   return <TemporalField {...props} kind="date" />;

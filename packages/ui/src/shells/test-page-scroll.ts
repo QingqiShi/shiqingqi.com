@@ -6,7 +6,7 @@ export const SCREEN_HEIGHT = 800;
 /** @internal */
 export const TALL = 10_000;
 
-/** What a browser does to a box that scrolls: it clamps at once, and tells later. */
+/** A scrolling box as a browser handles it: it clamps the position at once, and fires the scroll event later. */
 class ScrollBox {
   top = 0;
   height = TALL;
@@ -35,7 +35,7 @@ class ScrollBox {
     this.scrollTo(this.top);
   }
 
-  /** Puts the box somewhere without a scroll event, as a new document starts. */
+  /** Moves the box without a scroll event, as when a new document starts. */
   place(top: number) {
     this.top = top;
     this.#hasScrollEvent = false;
@@ -103,7 +103,7 @@ export const scrollTo = vi.fn(({ top }: ScrollToOptions) => {
 export let documentBox: ScrollBox;
 let columnBoxes: ScrollBox[] = [];
 
-/** One frame of the browser: scroll events come first, and the observers come after layout. */
+/** One browser frame: scroll events fire first, and resize observers run after layout. */
 function frame() {
   const scrolled = [documentBox, ...columnBoxes].map((box) =>
     box.runScrollSteps(),
@@ -119,7 +119,7 @@ export function frames() {
   for (let count = 0; count < 20 && frame(); count += 1);
 }
 
-/** The history of the tab, which the browser keeps for each entry. */
+/** The history entries of the tab, each with the state that the browser keeps for it. */
 let entries: { state: unknown; url: string }[] = [];
 let entryIndex = 0;
 
@@ -147,7 +147,7 @@ export function traverse(delta: number) {
 }
 
 /**
- * A view with one content page, whose scroller leaves the scroll to the page, as on a phone.
+ * A view with one content page, whose scroller does not scroll because the page scrolls, as on a phone.
  *
  * @internal
  */
@@ -212,7 +212,8 @@ export function hidePage() {
 }
 
 /**
- * Mounts a view at the entry, as a reload does, and gives where it goes.
+ * Mounts a view with history state `entry`, as after a reload, and returns the
+ * scroll position that it scrolls to.
  *
  * @internal
  */
@@ -227,7 +228,7 @@ export function scrollAfterReload(entry: unknown) {
 }
 
 /**
- * A scroll that the user makes with no input the view hears, as with a scroll bar.
+ * A scroll by the user that sends the view no input event, as when dragging a scroll bar.
  *
  * @internal
  */

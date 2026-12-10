@@ -11,7 +11,7 @@ import type { z } from "zod";
 export function apiRouteWrapper<Params>(
   serverFunction: (params: Params) => Promise<unknown>,
   // The query values stay strings. A server function only adds them to the
-  // TMDB URL. Thus it can use a string where its type has a number.
+  // TMDB URL, so it can accept a string where its type says number.
   searchParamsSchema: z.ZodType<NoInfer<Params>>,
 ) {
   return async function routeHandler(request: NextRequest) {

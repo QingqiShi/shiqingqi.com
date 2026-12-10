@@ -1,17 +1,20 @@
 # @tuja/babel-plugins
 
 `@tuja/babel-plugins` collects the Babel plugins that build qingqi.dev:
-`@tuja/babel-plugins/specimen-source` reads the original source of every
-`<Specimen>`, `<Example>` and `<UsageSnippet>` and injects it back as a
-syntax-highlighted token array, `@tuja/babel-plugins/stylex-breakpoints`
-inlines StyleX breakpoint constants into media-query keys, and
-`@tuja/babel-plugins/i18n` compiles the site's `t()` calls. `@tuja/babel-plugins/stylex-options` is not a
-plugin: it is the one option set every StyleX build in the repo hands
-`@stylexjs/babel-plugin`. `@tuja/babel-plugins/stylex-plugins` puts the two
-together: the breakpoints plugin, then `@stylexjs/babel-plugin` with those
-options. `@tuja/babel-plugins/react-compiler` is the one option set every React
-Compiler build in the repo uses, and the Vite plugins that run the compiler
-outside Next.
+
+- `@tuja/babel-plugins/specimen-source` reads the original source of every
+  `<Specimen>`, `<Example>` and `<UsageSnippet>` and injects it back as a
+  syntax-highlighted token array.
+- `@tuja/babel-plugins/stylex-breakpoints` inlines StyleX breakpoint constants
+  into media-query keys.
+- `@tuja/babel-plugins/i18n` compiles the site's `t()` calls.
+- `@tuja/babel-plugins/stylex-options` is not a plugin. It is the one option
+  set that every StyleX build in the repo hands to `@stylexjs/babel-plugin`.
+- `@tuja/babel-plugins/stylex-plugins` puts the two together: the breakpoints
+  plugin, then `@stylexjs/babel-plugin` with those options.
+- `@tuja/babel-plugins/react-compiler` is the one option set that every React
+  Compiler build in the repo uses, and the Vite plugins that run the compiler
+  outside Next.
 
 ## @tuja/babel-plugins/specimen-source
 
@@ -391,9 +394,10 @@ export default defineConfig({
 
 ## @tuja/babel-plugins/i18n
 
-The site's private `t()` transform. It compiles the inline `t()` calls that
-`apps/web` imports from `@tuja/i18n` into locale bundles at build time. It is documented in
-`.claude/skills/i18n-patterns/SKILL.md`. It is not meant for use outside `apps/web`.
+The site's private `t()` transform. At build time it compiles the inline `t()`
+calls that `apps/web` imports from `@tuja/i18n` into lookups in locale bundles.
+`.claude/skills/i18n-patterns/SKILL.md` documents it. It is not meant for use
+outside `apps/web`.
 
 `@tuja/babel-plugins/i18n/generate-key` and
 `@tuja/babel-plugins/i18n/is-i18n-module-source` export the transform's

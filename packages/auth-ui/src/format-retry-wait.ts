@@ -1,5 +1,5 @@
 /**
- * How long a rate limit asks the visitor to wait, for "Try again in about …":
+ * How long a rate limit asks the user to wait, for "Try again in about …":
  * whole minutes up to an hour ("40 minutes"), then hours ("2 hours").
  */
 export function formatRetryWait(seconds: number, locale: string): string {

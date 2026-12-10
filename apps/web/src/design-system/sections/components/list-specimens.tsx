@@ -20,8 +20,8 @@ import { createContext, use, useState } from "react";
 const FollowContext = createContext<(href: string) => void>(() => undefined);
 
 /**
- * The link Slot of the demo lists: it follows a row by making it current, so
- * the page stays where it is, the way a client-side router keeps it.
+ * The link Slot of the demo lists. A press makes the row current and does not
+ * navigate, so the page stays where it is, as it does with a client-side router.
  */
 function DemoLink({ onClick, ...props }: ListRowLinkProps) {
   const follow = use(FollowContext);
@@ -87,9 +87,9 @@ export function ReportList() {
 }
 
 /**
- * Spending of a week, some rows with a detail line and one with a note: the
+ * A week of spending: some rows have a detail line and one has a note. The
  * names start on one line, the icons stay level with the first two lines,
- * and the amounts line up at their end.
+ * and the amounts line up at the end.
  */
 export function SpendingList() {
   const money = useMoney();

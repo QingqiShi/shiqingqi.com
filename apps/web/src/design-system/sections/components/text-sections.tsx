@@ -60,7 +60,7 @@ export function TextSections() {
       <SpecimenSection label={t({ en: "Tones", zh: "色调" })} leadsWithText>
         <SectionIntro>
           {t({
-            en: "Tones resolve per theme, never a hand-picked colour. Success, warning, destructive and info take the text colour of their Intent, so the words must say what the colour means too: destructive is for a line that says something went wrong, as a field says its error.",
+            en: "Each tone resolves per theme, so you never pick a colour by hand. Success, warning, destructive and info take the text colour of their Intent, so the words must say what the colour means too. Use destructive for a line that says something went wrong, as a field does with its error.",
             zh: "各色调随主题自动解析，无需手动挑选颜色。success、warning、destructive 与 info 使用各自意图的文字颜色，因此文字本身也要说明颜色的含义：destructive 用于说明出了问题的一行文字，与字段显示错误的方式一致。",
           })}
         </SectionIntro>
@@ -123,7 +123,7 @@ export function TextSections() {
           <Specimen caption="regular">
             <Text weight="regular">
               {t({
-                en: "Regular — comfortable default",
+                en: "Regular: comfortable default",
                 zh: "常规——舒适的默认值",
               })}
             </Text>
@@ -131,19 +131,19 @@ export function TextSections() {
           <Specimen caption="medium">
             <Text weight="medium">
               {t({
-                en: "Medium — shows as regular until the typeface has a Medium face",
+                en: "Medium: shows as regular until the typeface has a Medium face",
                 zh: "中等——在字体有中等字重之前，显示为常规",
               })}
             </Text>
           </Specimen>
           <Specimen caption="semibold">
             <Text weight="semibold">
-              {t({ en: "Semibold — confident emphasis", zh: "半粗——明确强调" })}
+              {t({ en: "Semibold: confident emphasis", zh: "半粗——明确强调" })}
             </Text>
           </Specimen>
           <Specimen caption="bold">
             <Text weight="bold">
-              {t({ en: "Bold — strong emphasis", zh: "粗体——强烈强调" })}
+              {t({ en: "Bold: strong emphasis", zh: "粗体——强烈强调" })}
             </Text>
           </Specimen>
         </div>
@@ -152,7 +152,7 @@ export function TextSections() {
       <SpecimenSection label={t({ en: "Element", zh: "元素" })} leadsWithText>
         <SectionIntro>
           {t({
-            en: 'as picks the semantic element; look picks the size. They stay decoupled, so a span can still read at body size inline. A p at body or bodySmall is a paragraph, so its lines stop at the Measure, unless it takes measure="none".',
+            en: 'as picks the semantic element, and look picks the size. The two are independent, so a span can still read at body size inline. A p at body or bodySmall is a paragraph, so its lines stop at the width cap measure.prose, unless it takes measure="none".',
             zh: 'as 决定语义元素，look 决定字号，二者相互独立——因此 span 仍可在行内保持正文字号。body 或 bodySmall 字号的 p 是段落，所以每行到行长上限为止，除非设置 measure="none"。',
           })}
         </SectionIntro>
@@ -170,7 +170,7 @@ export function TextSections() {
         <Specimen caption='measure="none"'>
           <Text look="bodySmall" tone="muted" measure="none">
             {t({
-              en: "A note in a card whose other lines already run the full width can run that wide too, so it does not stop short of the rows above and below it. Without the cap, its lines go on to the edge of the card, however wide the card is.",
+              en: 'In a card whose other lines already run the full width, a note can run that wide too, so it does not stop short of the rows above and below it. With measure="none" there is no cap, so its lines run to the edge of the card, however wide the card is.',
               zh: "卡片中的说明，若周围的行已占满宽度，它也可以占满宽度，不会比上下的行提前停下。去掉上限后，无论卡片多宽，它的每一行都会一直延伸到卡片的边缘。",
             })}
           </Text>
@@ -183,7 +183,7 @@ export function TextSections() {
       >
         <SectionIntro>
           {t({
-            en: "transform sets the letter case independently of look — e.g. an uppercase eyebrow at caption size.",
+            en: "transform sets the letter case independently of look, for example an uppercase eyebrow at caption size.",
             zh: "transform 独立于 look 设定字母大小写——例如以 caption 字号呈现的大写眉标。",
           })}
         </SectionIntro>

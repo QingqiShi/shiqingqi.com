@@ -134,9 +134,9 @@ interface SegmentedControlBaseProps<TValue extends string> extends Omit<
 }
 
 /**
- * A radiogroup needs an accessible name (WCAG 1.3.1) — the segment labels name
- * the options, never the group. Exactly one of `aria-label` / `aria-labelledby`
- * is required at the type level so an unnamed group cannot ship.
+ * A radiogroup needs an accessible name (WCAG 1.3.1): the segment labels name
+ * the options, never the group. The types require exactly one of `aria-label`
+ * and `aria-labelledby`, so a group cannot ship without a name.
  */
 type SegmentedControlProps<TValue extends string> =
   SegmentedControlBaseProps<TValue> &
@@ -164,15 +164,14 @@ type SegmentedControlProps<TValue extends string> =
     );
 
 /**
- * Single-select control whose options share one track, a Glass indicator
- * sliding to the selected one. A press on any option moves the indicator
- * there, and the same press can drag it along the track to another. For
- * two to four mutually exclusive views. A filter among more options that
- * must all show takes `FilterChips`; a long list that need not show takes
- * `Select`.
- * Controlled only, and built on
- * `useRadioGroup`, so a bespoke option row can reach for the hook directly and
- * keep the same keyboard model.
+ * Single-select control whose options share one track, with a Glass indicator
+ * that slides to the selected one. A press on an option moves the indicator
+ * there, and the same press can drag it along the track to another option.
+ * Use it for two to four views of which only one shows. For a filter with
+ * more options that must all show, use `FilterChips`; for a long list that
+ * need not show, use `Select`.
+ * It is controlled only, and built on `useRadioGroup`, so a custom row of
+ * options can call the hook for the same keyboard behaviour.
  */
 export function SegmentedControl<TValue extends string>({
   options,

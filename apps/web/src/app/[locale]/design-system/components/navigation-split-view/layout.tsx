@@ -11,7 +11,7 @@ export default function NavigationSplitViewLayout({
     <LabArticle
       path="/design-system/components/navigation-split-view"
       description={t({
-        en: "Up to three columns: a sidebar, the content that the page scrolls, and the detail of what is picked.",
+        en: "Up to three columns: a sidebar, the content that the page scrolls, and the detail of the picked item.",
         zh: "最多三栏：侧栏、随页面滚动的内容，以及所选项的详情。",
       })}
     >

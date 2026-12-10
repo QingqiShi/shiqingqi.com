@@ -28,7 +28,7 @@ export function ShowSection() {
     <SpecimenSection label={t({ en: "Show", zh: "显示" })}>
       <SectionIntro>
         {t({
-          en: "Two forms of one content, such as a Table in a wide view and a List in a narrow one, each in its own wrapper. They measure the Navigation split view or Navigation stack around them, not the screen, so the content changes form by the room that it has. Outside a Navigation split view or a Navigation stack, wide always shows and narrow never does.",
+          en: "Two forms of one content, such as a Table in a wide view and a List in a narrow one, each in its own wrapper. They measure the Navigation split view or Navigation stack around them, not the screen, so the content changes form with the room it has. Outside a Navigation split view or a Navigation stack, wide always shows and narrow never does.",
           zh: "同一内容的两种形式，例如宽视图里的表格与窄视图里的列表，各放在自己的包裹元素中。它们测量外层的导航分栏视图或导航栈而非屏幕，因此内容按自己实际拥有的宽度改变形式。在导航分栏视图或导航栈之外，wide 始终显示，narrow 始终不显示。",
         })}
       </SectionIntro>

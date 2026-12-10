@@ -46,7 +46,7 @@ export function PopoverSections() {
       >
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "A surface hung off a trigger. Click to open it; Escape, a pointer outside, or focus leaving all close it. It holds no focus trap and no scroll lock, so the page behind stays readable and usable the whole time.",
+            en: "A surface attached to a trigger. Click to open it. Escape, a pointer outside it, or focus leaving all close it. It has no focus trap and no scroll lock, so the page behind stays readable and usable the whole time.",
             zh: "挂在触发元素上的浮层。点击即可打开；按 Escape、在外部点击或让焦点离开都会关闭它。它不捕获焦点、不锁定滚动，因此后面的页面始终可读可用。",
           })}
         </Text>
@@ -58,7 +58,7 @@ export function PopoverSections() {
       <SpecimenSection label={t({ en: "Placement", zh: "位置" })} leadsWithText>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "Four sides, each on its own or aligned to one of the anchor's edges — twelve values, defaulting to bottom-start. Alignment mirrors under RTL, so start follows the reading direction rather than the left edge.",
+            en: "Four sides, each on its own or aligned to one of the anchor's edges, which makes twelve values. The default is bottom-start. In right-to-left text, alignment mirrors, so start follows the reading direction, not the left edge.",
             zh: "四条边，每条可单独使用或对齐到锚点的某一侧边缘——共十二个取值，默认 bottom-start。在 RTL 下对齐会镜像，因此 start 跟随阅读方向，而不是固定在左边。",
           })}
         </Text>
@@ -77,7 +77,7 @@ export function PopoverSections() {
       >
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "Placement is computed against the window, not the trigger's corner. Scroll this rail until a trigger sits near a window edge, then open it — the panel shifts back inside the 8px gutter it keeps from every edge. Leave it open and keep scrolling: it re-reads the anchor on every scroll and resize.",
+            en: "Placement is computed against the window, not the trigger's corner. Scroll this rail until a trigger sits near a window edge, then open it. The panel shifts back inside the 8px gutter it keeps from every edge. Leave it open and keep scrolling: it re-reads the anchor on every scroll and resize.",
             zh: "位置是相对窗口计算的，而不是相对触发元素的角落。把这条轨道滚动到某个触发元素靠近窗口边缘，然后打开它——面板会平移回它与每条边缘保持的 8px 间距之内。保持打开继续滚动：每次滚动和尺寸变化它都会重新读取锚点。",
           })}
         </Text>
@@ -92,7 +92,7 @@ export function PopoverSections() {
         </Specimen>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: 'Flipping is the other half. This trigger asks for placement="top". Scroll the page until it sits near the top of the window and open it — with no room above, the side flips to the bottom instead.',
+            en: 'Flipping is the other half. This trigger asks for placement="top". Scroll the page until it sits near the top of the window, then open it. With no room above, the panel flips to the bottom.',
             zh: '翻转是另一半。这个触发元素请求 placement="top"。把页面滚动到它靠近窗口顶部时再打开——上方没有空间，那条边就会翻转到下方。',
           })}
         </Text>
@@ -119,7 +119,7 @@ export function PopoverSections() {
           </Text>
           <Text as="li" look="bodySmall" tone="muted">
             {t({
-              en: "A pointer landing anywhere outside the panel and its trigger closes it, as does focus moving out — by Tab, by a skip link, or by a script.",
+              en: "A pointer landing anywhere outside the panel and its trigger closes it. So does focus moving out, whether by Tab, a skip link or a script.",
               zh: "指针落在面板与触发元素之外的任何位置都会关闭它；焦点移出时同样如此——无论是 Tab、跳转链接还是脚本。",
             })}
           </Text>
@@ -135,7 +135,7 @@ export function PopoverSections() {
         </Specimen>
         <SectionIntro>
           {t({
-            en: "The panel unmounts on close, so its contents remount on every open — lift any state that has to survive the round trip.",
+            en: "The panel unmounts on close, so its contents mount again on every open. Lift any state that must survive a close and reopen.",
             zh: "面板关闭时会卸载，因此每次打开内容都会重新挂载——需要跨越这一来回的状态请提升到外部。",
           })}
         </SectionIntro>
@@ -147,7 +147,7 @@ export function PopoverSections() {
       >
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "The panel is portalled so a clipping or transformed ancestor cannot cut it off, and document.body is the default because it is almost always the right answer. Pass an element to render it somewhere else — inside a native dialog, say — or null to hold rendering until a target exists.",
+            en: "The panel renders in a portal, so an ancestor that clips or has a transform cannot cut it off. The default target is document.body, which is almost always right. Pass an element to render the panel somewhere else, such as inside a native dialog, or pass null to wait until a target exists.",
             zh: "面板通过 portal 渲染，这样带裁剪或变换的祖先元素就无法把它切掉；默认是 document.body，因为绝大多数情况下这就是正确答案。传入一个元素可以渲染到别处——例如原生 dialog 内部——或传入 null 以等待目标出现再渲染。",
           })}
         </Text>
@@ -159,7 +159,7 @@ export function PopoverSections() {
       <PropsTable component="popover" />
       <SectionIntro>
         {t({
-          en: "Every prop above is a thin pass-through to usePopover, the headless hook underneath — the Hooks page documents it. Reach for the hook when the popup has to be something other than this surface: a listbox, a tooltip, a panel of your own.",
+          en: "Every prop above passes straight through to usePopover, the headless hook underneath. The Hooks page documents it. Use the hook when the popup has to be something other than this surface, such as a listbox, a tooltip or a panel of your own.",
           zh: "这里的每个 prop 都只是薄薄地转交给底层的无界面 Hook usePopover——Hook 页面有它的文档。当弹出内容需要是别的东西时（列表框、提示气泡、你自己的面板），直接用这个 Hook。",
         })}
       </SectionIntro>

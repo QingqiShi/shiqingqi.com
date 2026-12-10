@@ -4,13 +4,13 @@ type PopoverSide = "top" | "right" | "bottom" | "left";
 type PopoverAlign = "start" | "end";
 
 /**
- * Side the popover hangs off, optionally aligned to one of the anchor's edges.
+ * The side of the anchor that the popover sits on, optionally aligned to one of the anchor's edges.
  *
  * @internal
  */
 export type PopoverPlacement = PopoverSide | `${PopoverSide}-${PopoverAlign}`;
 
-/** The subset of `DOMRect` the placement maths reads. */
+/** The subset of `DOMRect` the placement calculation reads. */
 interface AnchorRect {
   readonly top: number;
   readonly right: number;
@@ -26,7 +26,7 @@ interface Size {
 }
 
 interface PopoverPositionOptions {
-  /** Viewport-relative box of the element the popover hangs off. */
+  /** Viewport-relative box of the element that the popover is anchored to. */
   readonly anchor: AnchorRect;
   /** Untransformed layout size of the popover box. */
   readonly popover: Size;

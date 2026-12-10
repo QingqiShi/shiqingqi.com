@@ -14,8 +14,8 @@ type Vec4 = readonly [number, number, number, number];
 const NO_RING: Vec4 = [0, 0, 0, 0];
 
 /**
- * `ripples[index]` for one instance. Each ring takes its element's fill, set
- * against the backdrop of its scope.
+ * `ripples[index]` for one instance. Each ring's colour comes from its
+ * element's fill and the backdrop of its scope.
  *
  * @internal
  */

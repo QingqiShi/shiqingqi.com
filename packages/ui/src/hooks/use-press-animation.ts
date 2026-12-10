@@ -10,8 +10,8 @@ import {
 } from "react";
 import { duration } from "../primitives/motion.stylex.ts";
 
-// Parsed off the same token so it cannot drift from the `transform` leg of
-// `pressTransition` in `button-shared.stylex.ts`.
+// Parsed from the same token as the `transform` part of `pressTransition` in
+// `button-shared.stylex.ts`, so the two cannot differ.
 const PRESS_ANIMATION_DURATION = Number.parseInt(duration._150, 10);
 
 const MAX_NUDGE_OFFSET = 4;
@@ -55,7 +55,7 @@ interface UsePressAnimationReturn<T extends HTMLElement> {
     onBlur: () => void;
     onContextMenu: (event: MouseEvent<T>) => void;
   };
-  /** Returns true if click should be allowed, false if it was released outside */
+  /** Returns true when the click is allowed, and false when the pointer was released outside. */
   shouldAllowClick: () => boolean;
 }
 
@@ -69,16 +69,16 @@ export function usePressAnimation<T extends HTMLElement>({
   const isKeyPressRef = useRef(false);
   const isPressedRef = useRef(false);
   const releasedOutsideRef = useRef(false);
-  // Element bounds captured once at press start, so pointer-move doesn't force
-  // a synchronous layout read (`getBoundingClientRect`) on every event.
+  // The element's bounds, read once at press start so that pointer-move does
+  // not force a layout read (`getBoundingClientRect`) on every event.
   const pressRectRef = useRef<DOMRect | null>(null);
 
   const [isPressed, setIsPressed] = useState(false);
   const [releasedOutside, setReleasedOutside] = useState(false);
   const [nudgeOffset, setNudgeOffset] = useState({ x: 0, y: 0 });
-  // Mirrors `nudgeOffset` so `applyNudge` can skip no-op state updates without
-  // reading render-scoped state — pointer-move fires dozens of times a second
-  // and an unchanged offset must not trigger a re-render.
+  // A copy of `nudgeOffset` that `applyNudge` can read without render state, so
+  // that it skips updates that change nothing. Pointer-move fires dozens of
+  // times a second, and an unchanged offset must not re-render.
   const nudgeOffsetRef = useRef({ x: 0, y: 0 });
 
   function applyNudge(x: number, y: number) {
@@ -156,8 +156,8 @@ export function usePressAnimation<T extends HTMLElement>({
     pointerIdRef.current = event.pointerId;
     isKeyPressRef.current = false;
     handlePress();
-    // Snapshot the bounds now so pointer-move can reuse them instead of
-    // measuring layout on every event.
+    // Read the bounds now, so pointer-move can reuse them instead of measuring
+    // layout on every event.
     pressRectRef.current = targetRef.current?.getBoundingClientRect() ?? null;
   }
 
@@ -176,8 +176,8 @@ export function usePressAnimation<T extends HTMLElement>({
   function onPointerMove(event: ReactPointerEvent<T>) {
     if (!isPressed) return;
 
-    // Reuse the bounds captured at press start (see onPointerDown) rather than
-    // reading layout on every move.
+    // Use the bounds from press start (see onPointerDown), not a new layout
+    // read on every move.
     const rect = pressRectRef.current;
     if (!rect) return;
 
@@ -228,14 +228,14 @@ export function usePressAnimation<T extends HTMLElement>({
     }
   }
 
-  // Prevent context menu from interrupting the press state
+  // End the press when a context menu opens.
   function onContextMenu(_event: MouseEvent<T>) {
     if (isPressed) {
       handleRelease(true);
     }
   }
 
-  // Returns true if click should be allowed, resets the flag
+  // Returns true when the click is allowed, and clears the flag.
   function shouldAllowClick() {
     if (releasedOutsideRef.current) {
       releasedOutsideRef.current = false;
@@ -244,7 +244,7 @@ export function usePressAnimation<T extends HTMLElement>({
     return true;
   }
 
-  // Cleanup timeout on unmount to prevent memory leaks
+  // Clear the release timeout when the component unmounts.
   useEffect(() => {
     return () => {
       if (releaseTimeoutRef.current !== null) {

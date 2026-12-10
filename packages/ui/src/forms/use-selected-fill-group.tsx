@@ -58,7 +58,7 @@ interface SelectedFillView {
 
 /**
  * The card's box in its group, unrounded, as `offsetTop` rounds to whole
- * pixels. A press scales the card about a point, so this takes the card's
+ * pixels. A press scales the card around a point, so this takes the card's
  * own transform off the box.
  */
 function measureRect(card: HTMLElement, origin: DOMRect): Rect {
