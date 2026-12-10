@@ -13,6 +13,7 @@ import { exchangeDate } from "./exchange-date.ts";
 import { lastEndedSession } from "./last-ended-session.ts";
 import { splitFactor } from "./split-factor.ts";
 import type { MarketProvider } from "./types.ts";
+import { UnusablePricesError } from "./unusable-prices-error.ts";
 
 export interface PricesAdded {
   bars: number;
@@ -62,7 +63,10 @@ export async function fetchHistory(
 ): Promise<FetchedPrices> {
   const history = await provider.priceHistory(symbol, { from, to: now });
   if (history.quoteCurrency !== "USD") {
-    throw new Error(`${symbol} is quoted in ${history.quoteCurrency}, not USD`);
+    throw new UnusablePricesError(
+      symbol,
+      `${symbol} is quoted in ${history.quoteCurrency}, and the platform reads only prices quoted in USD.`,
+    );
   }
   const { bars, dividends, splits } = endedSessions(history, { now });
   return {

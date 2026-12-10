@@ -203,6 +203,14 @@ describe("the read tools", () => {
     });
   });
 
+  it("refuse a symbol whose prices the source answers and the platform cannot use at once, naming it, instead of as a source that did not answer", async () => {
+    setMarket({ noPrices: ["OLDCO"] });
+    expect(await call("get_bars", { symbols: ["OLDCO"] })).toMatchObject({
+      status: 404,
+      body: { error: { code: "unusable_prices" } },
+    });
+  });
+
   it("store what the book needs on a read of dividends, and do not fetch again on every call for a company whose first close is after the date the book needs it from", async () => {
     // As the new company of a spin-off can start to trade days after it.
     await filledOn("SNDK", "2026-09-28");
