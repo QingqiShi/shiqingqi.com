@@ -1,13 +1,13 @@
 import { DEV } from "esm-env";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
-import { reportLanguageFromEnv } from "#src/fund/journal/say-in.ts";
 import {
   devLocalDbDir,
   marketProviderFor,
 } from "#src/fund/market/market-provider-for.ts";
 import { handleRunnerRequest } from "#src/fund/runner/handle-runner-request.ts";
 import { RUNNER_HEADERS } from "#src/fund/runner/runner-headers.ts";
+import { reportLanguageFromEnv } from "#src/fund/trade-log/say-in.ts";
 
 // A tool can fetch market data first, such as the prices a read tool reads
 // or `refresh_data` fetches.

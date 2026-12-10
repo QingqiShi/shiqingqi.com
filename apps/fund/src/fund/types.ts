@@ -4,7 +4,7 @@ import type {
   fills,
   fileVersions,
   instruments,
-  journalEntries,
+  tradeLogEntries,
   meetings,
   orders,
   recordEntries,
@@ -21,12 +21,12 @@ export type Instrument = typeof instruments.$inferSelect;
 export type CashEntry = typeof cashEntries.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type Fill = typeof fills.$inferSelect;
-export type JournalEntry = typeof journalEntries.$inferSelect;
+export type TradeLogEntry = typeof tradeLogEntries.$inferSelect;
 export type Meeting = typeof meetings.$inferSelect;
 export type ConfirmedSplit = typeof confirmedSplits.$inferSelect;
 export type SpinOff = typeof spinOffs.$inferSelect;
 
-/** One session, with prices as traded on its date, in USD. */
+/** One trading day, with prices as traded on its date, in USD. */
 export interface Bar {
   date: string;
   open: number;
@@ -37,7 +37,7 @@ export interface Bar {
   volume: number;
 }
 
-/** The close of one session, as traded on its date, in USD: all the book reads of a session. */
+/** The close of one trading day, as traded on its date, in USD: all the book reads of a trading day. */
 export type Close = Pick<Bar, "date" | "close">;
 
 /** Closes of each symbol, oldest first. */
@@ -63,8 +63,8 @@ export interface Lot {
   /** Unique in the position. For a lot that a spin-off gave, it names the spin-off and the parent lot. */
   id: string;
   openedOn: string;
-  /** The first date the lot may be sold: `openedOn` plus the minimum hold. */
-  unlockOn: string;
+  /** The first date the lot may be sold: `openedOn` plus the minimum holding period. */
+  sellableOn: string;
   quantity: number;
   /** What one share cost, in USD, with its part of the commission, after any split since the fill. */
   costPerShare: number;
@@ -75,8 +75,8 @@ export interface Lot {
 export interface Position {
   symbol: string;
   quantity: number;
-  /** Shares in lots whose lock has ended at the date of the portfolio. */
-  unlockedQuantity: number;
+  /** Shares in lots whose minimum holding period has ended at the date of the portfolio. */
+  sellableQuantity: number;
   cost: number;
   /** Oldest first. */
   lots: Lot[];
@@ -109,11 +109,11 @@ export interface ValuedPosition extends Position {
   weightPct: number;
   unrealisedPnl: number;
   /**
-   * Splits of the data, up to the date of the portfolio, that wait for the
-   * user's confirmation. The shares and lots are still the ones before
+   * Unconfirmed splits of the data, up to the date of the portfolio.
+   * The shares and lots are still the ones before
    * them; `marketValue` is in the units of the price.
    */
-  waitingSplits: Split[];
+  unconfirmedSplits: Split[];
 }
 
 export interface ValuedPortfolio extends Omit<Portfolio, "positions"> {

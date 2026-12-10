@@ -4,12 +4,12 @@ import type { FundDb } from "#src/db/types.ts";
 import {
   cashEntries,
   confirmedSplits,
-  journalEntries,
+  tradeLogEntries,
 } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { checkBook } from "../ledger/check-book.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { DeskError, type DeskText } from "./desk-error.ts";
 import { deskText } from "./desk-text.ts";
 import { entryKey } from "./entry-key.ts";
@@ -27,8 +27,8 @@ import { rewriteBookLines } from "./rewrite-book-lines.ts";
 /**
  * Changes the user's answer to a split, with the answer's own checks: the
  * split applied at the data's ratio with the cash for a part of a share,
- * no split at the broker, or the user's own ratio (`ratio`). Its journal
- * line is changed in place.
+ * no split at the broker, or the user's own ratio (`ratio`). Its trade log
+ * entry is changed in place.
  */
 export function noSuchSplitAnswer(symbol: string, date: string): DeskText {
   return deskText(({ say, day }) =>
@@ -86,9 +86,9 @@ export async function editSplit(
             })
           ).line;
     await tx
-      .update(journalEntries)
+      .update(tradeLogEntries)
       .set({ summary: line.summary, rationale: line.rationale })
-      .where(eq(journalEntries.entryKey, entryKey.split(symbol, date)));
+      .where(eq(tradeLogEntries.entryKey, entryKey.split(symbol, date)));
     await settleOrdersOf(tx, symbol, { now });
     await checkBook(tx);
     await rewriteBookLines(tx, { language, today });

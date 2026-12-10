@@ -29,8 +29,8 @@ interface PlatformCall {
   input: unknown;
 }
 
-/** The platform's answers to the price reads, with `sessions` bars for each symbol. */
-function fakePlatform(sessions: number): PlatformCaller & {
+/** The platform's answers to the price reads, with `tradingDays` bars for each symbol. */
+function fakePlatform(tradingDays: number): PlatformCaller & {
   calls: PlatformCall[];
 } {
   const calls: PlatformCall[] = [];
@@ -40,8 +40,8 @@ function fakePlatform(sessions: number): PlatformCaller & {
     calls,
     call: (tool, input) => {
       calls.push({ tool, input });
-      const bars = Array.from({ length: sessions }, (_, index) => ({
-        date: `session ${String(index)}`,
+      const bars = Array.from({ length: tradingDays }, (_, index) => ({
+        date: `trading day ${String(index)}`,
         open: 100,
         high: 101,
         low: 99,

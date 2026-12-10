@@ -1,6 +1,6 @@
 import type { SupportedLocale } from "@tuja/i18n/types";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { displayDate } from "./display-date.ts";
 
 const times = new Map<SupportedLocale, Intl.DateTimeFormat>();

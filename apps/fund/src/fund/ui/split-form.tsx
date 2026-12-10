@@ -353,7 +353,7 @@ export function useSplitTitle() {
 }
 
 /** A split of the data on shares the fund held: what the data shows, and the form in which the user answers with what the broker shows. */
-export function WaitingSplit({
+export function UnconfirmedSplit({
   split,
   spinOffLead,
   onClose,

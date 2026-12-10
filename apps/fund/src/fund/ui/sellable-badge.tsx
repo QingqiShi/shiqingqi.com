@@ -7,20 +7,20 @@ import { useLocale } from "@tuja/i18n/use-locale";
 import { Badge } from "@tuja/ui/components/badge";
 import { displayDate } from "./display-date.ts";
 
-/** Whether a position's shares may be sold yet, under the 30-day hold. */
-export function LockBadge({
+/** Whether a position's shares may be sold yet, under the minimum holding period. */
+export function SellableBadge({
   quantity,
-  unlockedQuantity,
-  nextUnlockOn,
-  lastUnlockOn,
+  sellableQuantity,
+  nextSellableOn,
+  lastSellableOn,
 }: {
   quantity: number;
-  unlockedQuantity: number;
-  nextUnlockOn: string | null;
-  lastUnlockOn: string | null;
+  sellableQuantity: number;
+  nextSellableOn: string | null;
+  lastSellableOn: string | null;
 }) {
   const locale = useLocale();
-  if (unlockedQuantity >= quantity || nextUnlockOn === null) {
+  if (sellableQuantity >= quantity || nextSellableOn === null) {
     return (
       <Badge
         size="sm"
@@ -31,12 +31,12 @@ export function LockBadge({
       </Badge>
     );
   }
-  if (unlockedQuantity === 0) {
+  if (sellableQuantity === 0) {
     return (
       <Badge size="sm" intent="neutral" icon={<LockSimpleIcon weight="bold" />}>
-        {t({ en: "Locked until {date}", zh: "锁定至 {date}" }).replace(
+        {t({ en: "Sellable from {date}", zh: "{date} 起可卖" }).replace(
           "{date}",
-          displayDate(lastUnlockOn ?? nextUnlockOn, locale),
+          displayDate(lastSellableOn ?? nextSellableOn, locale),
         )}
       </Badge>
     );
@@ -47,8 +47,8 @@ export function LockBadge({
         en: "{n} can be sold, more from {date}",
         zh: "{n} 股可卖，其余 {date} 起",
       })
-        .replace("{n}", unlockedQuantity.toLocaleString("en-GB"))
-        .replace("{date}", displayDate(nextUnlockOn, locale))}
+        .replace("{n}", sellableQuantity.toLocaleString("en-GB"))
+        .replace("{date}", displayDate(nextSellableOn, locale))}
     </Badge>
   );
 }

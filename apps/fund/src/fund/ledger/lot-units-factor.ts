@@ -8,7 +8,7 @@ export interface UnitsContext {
   /** Splits the user confirmed. */
   confirmed: readonly LedgerSplit[];
   /** Splits of the data on held shares that the user has not confirmed. */
-  waiting: readonly LedgerSplit[];
+  unconfirmed: readonly LedgerSplit[];
 }
 
 /**
@@ -19,7 +19,7 @@ export interface UnitsContext {
 export function lotUnitsFactor(
   symbol: string,
   openedOn: string,
-  { priceDate, asOf, confirmed, waiting }: UnitsContext,
+  { priceDate, asOf, confirmed, unconfirmed }: UnitsContext,
 ): number {
   let factor = 1;
   const apply = (split: LedgerSplit, isConfirmed: boolean) => {
@@ -32,6 +32,6 @@ export function lotUnitsFactor(
     if (!sharesNew && priceNew) factor *= ratio;
   };
   for (const split of confirmed) apply(split, true);
-  for (const split of waiting) apply(split, false);
+  for (const split of unconfirmed) apply(split, false);
   return factor;
 }

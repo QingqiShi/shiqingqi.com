@@ -1,4 +1,4 @@
-import { GUARDRAILS } from "../guardrails.ts";
+import { TRADING_TERMS } from "../trading-terms.ts";
 import type {
   CashEntry,
   Fill,
@@ -75,7 +75,7 @@ function applyFill(state: LedgerState, fill: LedgerFill): void {
     lots.push({
       id: fill.id,
       openedOn: fill.filledOn,
-      unlockOn: addDays(fill.filledOn, GUARDRAILS.minHoldDays),
+      sellableOn: addDays(fill.filledOn, TRADING_TERMS.minHoldDays),
       quantity: fill.quantity,
       costPerShare: (gross + fill.fee) / fill.quantity,
     });
@@ -253,7 +253,7 @@ function applySpinOff(state: LedgerState, spinOff: LedgerSpinOff): void {
       newLots.push({
         id: idOf("none"),
         openedOn: spinOff.date,
-        unlockOn: addDays(spinOff.date, GUARDRAILS.minHoldDays),
+        sellableOn: addDays(spinOff.date, TRADING_TERMS.minHoldDays),
         quantity: spinOff.shares,
         costPerShare: 0,
         spinOff: mark,
@@ -286,7 +286,7 @@ function applySpinOff(state: LedgerState, spinOff: LedgerSpinOff): void {
       newLots.push({
         id: idOf(lot.id),
         openedOn: lot.openedOn,
-        unlockOn: lot.unlockOn,
+        sellableOn: lot.sellableOn,
         quantity,
         costPerShare: cost / quantity,
         spinOff: mark,
@@ -397,8 +397,8 @@ export function positionsOf(state: LedgerState, asOf: string): Position[] {
     .map(([symbol, lots]) => ({
       symbol,
       quantity: lots.reduce((sum, lot) => sum + lot.quantity, 0),
-      unlockedQuantity: lots
-        .filter((lot) => lot.unlockOn <= asOf)
+      sellableQuantity: lots
+        .filter((lot) => lot.sellableOn <= asOf)
         .reduce((sum, lot) => sum + lot.quantity, 0),
       cost: roundCents(
         lots.reduce((sum, lot) => sum + lot.quantity * lot.costPerShare, 0),

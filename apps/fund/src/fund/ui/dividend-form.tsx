@@ -12,9 +12,9 @@ import { Text } from "@tuja/ui/components/text";
 import { TextField } from "@tuja/ui/components/text-field";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
-import { GUARDRAILS } from "../guardrails.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { formatPrice, formatShares } from "../orders/format-price.ts";
+import { TRADING_TERMS } from "../trading-terms.ts";
 import type { DeskView } from "../views/load-desk.ts";
 import { displayDate } from "./display-date.ts";
 import { FormSheet, useFormSheet } from "./form-sheet.tsx";
@@ -246,7 +246,7 @@ export function DividendForm({
               })
         ).replace(
           "{rate}",
-          `${String(Math.round(GUARDRAILS.dividendWithholdingTax * 100))}%`,
+          `${String(Math.round(TRADING_TERMS.dividendWithholdingTax * 100))}%`,
         )}
         inputMode="decimal"
         value={taxText}

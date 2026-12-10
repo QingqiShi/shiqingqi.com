@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { instruments } from "../fund-schema.ts";
-import { BENCHMARK_SYMBOL } from "../guardrails.ts";
+import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import type { Instrument } from "../types.ts";
 
 const NON_STOCKS: Instrument[] = [

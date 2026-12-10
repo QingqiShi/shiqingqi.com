@@ -2,12 +2,12 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getBook } from "../book/get-book.ts";
 import { recordFill } from "../desk/record-fill.ts";
-import { BENCHMARK_SYMBOL } from "../guardrails.ts";
 import {
   MADE_UP_DEPOSIT,
   putStartingDeposit,
 } from "../testing/put-starting-deposit.ts";
 import { seed } from "../testing/seed.ts";
+import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import { loadFundState } from "./load-fund-state.ts";
 
 let db: TestDb;

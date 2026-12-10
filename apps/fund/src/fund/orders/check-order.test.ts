@@ -10,14 +10,14 @@ const book: OrderBook = {
         {
           id: "a",
           openedOn: "2026-10-01",
-          unlockOn: "2026-10-31",
+          sellableOn: "2026-10-31",
           quantity: 10,
           costPerShare: 400,
         },
         {
           id: "b",
           openedOn: "2026-11-10",
-          unlockOn: "2026-12-10",
+          sellableOn: "2026-12-10",
           quantity: 5,
           costPerShare: 420,
         },
@@ -174,7 +174,7 @@ describe("checkOrder", () => {
     expect(breaches[0]?.message).toContain("at most 49 shares");
   });
 
-  it("sells only shares past the 30-day hold and not in other sells", () => {
+  it("sells only shares past the 30-day minimum holding period and not in other sells", () => {
     expect(codes({ ...sell, quantity: 11 })).toEqual(["shares_not_sellable"]);
     expect(
       codes({

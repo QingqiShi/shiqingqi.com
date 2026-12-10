@@ -1,6 +1,6 @@
 import type { createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
-import type { ReportLanguage } from "#src/fund/journal/say-in.ts";
 import type { PromptPart } from "#src/fund/runner/transcript-entry.ts";
+import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
 import type { SourceProvider } from "#src/research/types.ts";
 import type { FolderSync } from "./kept-folders.ts";
 import type { OperationsLog } from "./operations-log.ts";

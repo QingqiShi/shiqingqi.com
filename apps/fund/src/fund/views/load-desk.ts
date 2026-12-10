@@ -15,8 +15,8 @@ import { cancelDates } from "../desk/cancel-dates.ts";
 import { meetings, orders, recordEntries } from "../fund-schema.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
+import type { UnconfirmedSplit } from "../ledger/unconfirmed-splits.ts";
 import type { WaitingDividend } from "../ledger/waiting-dividends.ts";
-import type { WaitingSplit } from "../ledger/waiting-splits.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { latestStartFailure } from "../meetings/latest-start-failure.ts";
 import { pastLastDay, statusNowIn } from "../orders/status-now.ts";
@@ -105,8 +105,8 @@ export interface DeskView {
   cancelled: CancelledOrderView[];
   /** The proposals of any session that still wait for the risk officer's sign-off, oldest first. */
   waiting: MeetingOrder[];
-  /** Splits of the data on shares the fund held, oldest first, that wait for the user's confirmation. */
-  splits: (WaitingSplit & { name: string })[];
+  /** Unconfirmed splits of the data on shares the fund held, oldest first. */
+  splits: (UnconfirmedSplit & { name: string })[];
   /** Dividends the data says the fund is owed, oldest first, that wait for the user's record. */
   dividends: (WaitingDividend & { name: string })[];
   /** The runner's latest report of a start that made no session, while no session has begun or been carried on after it. */
@@ -318,7 +318,7 @@ export async function loadDesk(
         ),
       };
     }),
-    splits: state.waitingSplits.map((split) => ({
+    splits: state.unconfirmedSplits.map((split) => ({
       ...split,
       name: instrumentFor(split.symbol).name,
     })),

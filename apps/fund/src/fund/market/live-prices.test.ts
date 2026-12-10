@@ -2,11 +2,11 @@ import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { dailyBars, fills } from "../fund-schema.ts";
-import { BENCHMARK_SYMBOL } from "../guardrails.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { readyFund } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
 import { inNewYork } from "../testing/set-new-york-clock.ts";
+import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import { loadLiveValuation } from "../views/load-live-valuation.ts";
 import { storedPriceStarts } from "./book-symbols.ts";
 import { getCloses } from "./get-closes.ts";
@@ -80,7 +80,7 @@ const lastClose = async (provisional?: boolean) =>
   (
     await getCloses(db, ["AAPL"], {
       before: "2026-06-04",
-      sessions: 1,
+      tradingDays: 1,
       provisional,
     })
   )
@@ -88,7 +88,7 @@ const lastClose = async (provisional?: boolean) =>
     ?.at(-1);
 
 describe("today's provisional close", () => {
-  it("is skipped by a reader unless it asks for it, and is never written on a day that is not a session", async () => {
+  it("is skipped by a reader unless it asks for it, and is never written on a day that is not a trading day", async () => {
     expect(
       await writeLive(
         [regularQuote("AAPL", WEDNESDAY, 220)],
@@ -110,7 +110,7 @@ describe("today's provisional close", () => {
     expect(await aaplRow(SATURDAY)).toBeUndefined();
   });
 
-  it("is replaced by the close read after the session, final, which only the daily price job replaces, and only today's", async () => {
+  it("is replaced by the close read after the regular session, final, which only the daily price job replaces, and only today's", async () => {
     await writeLive(
       [regularQuote("AAPL", WEDNESDAY, 220)],
       inNewYork(WEDNESDAY, "10:31"),
@@ -165,7 +165,7 @@ describe("today's provisional close", () => {
 });
 
 describe("the live valuation", () => {
-  it("writes today's close final after the session, values the holding at its post-market price without writing it, keeps the S&P 500 at its close, and makes a past provisional close final", async () => {
+  it("writes today's close final after the regular session, values the holding at its post-market price without writing it, keeps the S&P 500 at its close, and makes a past provisional close final", async () => {
     await seed.closes(db, BENCHMARK_SYMBOL, [["2026-06-01", 5000]]);
     await db.insert(dailyBars).values({
       symbol: BENCHMARK_SYMBOL,
@@ -226,7 +226,7 @@ describe("the live valuation", () => {
     });
     const benchmark = await getCloses(db, [BENCHMARK_SYMBOL], {
       before: WEDNESDAY,
-      sessions: 1,
+      tradingDays: 1,
     });
     expect(benchmark.get(BENCHMARK_SYMBOL)?.at(-1)).toMatchObject({
       date: TUESDAY,

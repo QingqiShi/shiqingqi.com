@@ -4,11 +4,11 @@ import type { FundDb } from "#src/db/types.ts";
 import { DeskError } from "../desk/desk-error.ts";
 import { deskText } from "../desk/desk-text.ts";
 import { entryKey } from "../desk/entry-key.ts";
-import { closeCorrections, journalEntries } from "../fund-schema.ts";
+import { closeCorrections, tradeLogEntries } from "../fund-schema.ts";
 
 /**
  * The user deletes a correction of a close, once the source has the right
- * one: readers take the cached close again, and its journal line goes, as
+ * one: readers take the cached close again, and its trade log entry goes, as
  * the line of any entry the user takes back.
  */
 export async function deleteCloseCorrection(
@@ -30,10 +30,10 @@ export async function deleteCloseCorrection(
       );
     }
     await tx
-      .delete(journalEntries)
+      .delete(tradeLogEntries)
       .where(
         eq(
-          journalEntries.entryKey,
+          tradeLogEntries.entryKey,
           entryKey.closeCorrection(row.symbol, row.date),
         ),
       );

@@ -1,5 +1,5 @@
-import { GUARDRAILS } from "../guardrails.ts";
 import { commission } from "../ledger/commission.ts";
+import { TRADING_TERMS } from "../trading-terms.ts";
 import type { Instrument, Order, Position, Split } from "../types.ts";
 import { formatShares, formatUsd } from "./format-price.ts";
 
@@ -19,8 +19,8 @@ export interface OrderBook {
   /** Each position with its lots. */
   positions: readonly Pick<Position, "symbol" | "lots">[];
   instruments: readonly Pick<Instrument, "symbol" | "kind">[];
-  /** Splits of the data on held shares that wait for the user's confirmation; the lots are still in the units before them. */
-  waitingSplits?: readonly Split[];
+  /** Unconfirmed splits of the data on held shares; the lots are still in the units before them. */
+  unconfirmedSplits?: readonly Split[];
   /** Orders of any status; only `open` ones and `proposed` ones, of any day, count, for the shares not yet filled. */
   orders: readonly (Pick<
     Order,
@@ -140,28 +140,30 @@ export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {
     [];
   const held = lots.reduce((sum, lot) => sum + lot.quantity, 0);
   const sellable = lots
-    .filter((lot) => lot.unlockOn <= order.placedFor)
+    .filter((lot) => lot.sellableOn <= order.placedFor)
     .reduce((sum, lot) => sum + lot.quantity, 0);
   const reserved = counted
     .filter((other) => other.side === "sell" && other.symbol === order.symbol)
     .reduce((sum, other) => sum + other.quantity, 0);
   const free = Math.max(0, sellable - reserved);
   if (Number.isFinite(order.quantity) && order.quantity > free) {
-    const nextUnlock = lots
-      .filter((lot) => lot.unlockOn > order.placedFor)
-      .map((lot) => lot.unlockOn)
+    const nextSellableOn = lots
+      .filter((lot) => lot.sellableOn > order.placedFor)
+      .map((lot) => lot.sellableOn)
       .sort()
       .at(0);
     breaches.push({
       code: "shares_not_sellable",
       message: [
         `The fund can sell at most ${shares(free)} of ${order.symbol} on ${order.placedFor}, not ${shares(order.quantity)}.`,
-        `It holds ${shares(held)}; ${shares(sellable)} are past the ${String(GUARDRAILS.minHoldDays)}-day hold`,
+        `It holds ${shares(held)}; ${shares(sellable)} are past the ${String(TRADING_TERMS.minHoldDays)}-day minimum holding period`,
         reserved > 0
           ? `and ${shares(reserved)} are already in other sells that are open or wait for a sign-off.`
           : "and none are in other sells.",
-        nextUnlock === undefined ? "" : `More shares unlock on ${nextUnlock}.`,
-        ...(book.waitingSplits ?? [])
+        nextSellableOn === undefined
+          ? ""
+          : `More shares become sellable on ${nextSellableOn}.`,
+        ...(book.unconfirmedSplits ?? [])
           .filter((split) => split.symbol === order.symbol)
           .map(
             (split) =>

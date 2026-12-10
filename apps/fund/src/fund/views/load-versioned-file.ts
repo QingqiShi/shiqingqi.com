@@ -4,9 +4,9 @@ import type { BlobStore } from "../blobs/types.ts";
 import { fileHistory } from "../files/file-history.ts";
 import { readFile } from "../files/read-file.ts";
 import { requireFileBlobs } from "../files/require-file-blobs.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { PlatformError } from "../platform-error.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 
 export interface FileVersionView {
   version: number;

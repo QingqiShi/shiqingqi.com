@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { readCliOptions } from "@tuja/dev-tools/read-cli-options";
 import { z } from "zod";
 import { addDays } from "#src/fund/ledger/add-days.ts";
-import { addSessions } from "#src/fund/market/add-sessions.ts";
+import { addTradingDays } from "#src/fund/market/add-trading-days.ts";
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
 import { EMPTY_BODY } from "#src/fund/record/empty-body.ts";
 import { liveSourceProvider } from "#src/research/live-source-provider.ts";
@@ -125,7 +125,10 @@ async function main() {
   };
   const lastDate =
     values.date ??
-    addSessions(addDays(exchangeDate(new Date(), "America/New_York"), 1), -2);
+    addTradingDays(
+      addDays(exchangeDate(new Date(), "America/New_York"), 1),
+      -2,
+    );
   const dates = cannedDates(lastDate);
   log(putMadeUpDeposit(dates[0]));
   let roster = new Roster();

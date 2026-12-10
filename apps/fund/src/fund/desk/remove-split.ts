@@ -4,13 +4,13 @@ import type { FundDb } from "#src/db/types.ts";
 import {
   cashEntries,
   confirmedSplits,
-  journalEntries,
+  tradeLogEntries,
 } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
-import type { ReportLanguage } from "../journal/say-in.ts";
 import { checkBook } from "../ledger/check-book.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
+import type { ReportLanguage } from "../trade-log/say-in.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { DeskError } from "./desk-error.ts";
 import { noSuchSplitAnswer } from "./edit-split.ts";
 import { entryKey } from "./entry-key.ts";
@@ -20,7 +20,7 @@ import { rewriteBookLines } from "./rewrite-book-lines.ts";
 
 /**
  * Takes the user's answer about a split out of the book, with its cash
- * and its journal line: the shares are as before it, and a split of the
+ * and its trade log entry: the shares are as before it, and a split of the
  * data on that date waits on the Desk again.
  */
 export async function removeSplit(
@@ -48,8 +48,8 @@ export async function removeSplit(
       .delete(cashEntries)
       .where(eq(cashEntries.dedupeKey, splitCashKey(symbol, date)));
     await tx
-      .delete(journalEntries)
-      .where(eq(journalEntries.entryKey, entryKey.split(symbol, date)));
+      .delete(tradeLogEntries)
+      .where(eq(tradeLogEntries.entryKey, entryKey.split(symbol, date)));
     await settleOrdersOf(tx, symbol, { now });
     await checkBook(tx);
     await rewriteBookLines(tx, { language, today });

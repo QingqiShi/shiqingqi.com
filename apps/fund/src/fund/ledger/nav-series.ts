@@ -1,4 +1,4 @@
-import { BENCHMARK_SYMBOL } from "../guardrails.ts";
+import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import type { ClosesBySymbol } from "../types.ts";
 import { derivePortfolio } from "./derive-portfolio.ts";
 import { lastOnOrBefore } from "./last-on-or-before.ts";
@@ -16,8 +16,8 @@ export interface NavSeriesInput {
   fills: readonly LedgerFill[];
   /** The splits the user confirmed. */
   splits: readonly LedgerSplit[];
-  /** Splits of the data on held shares that wait for the user's confirmation. */
-  waitingSplits?: readonly LedgerSplit[];
+  /** Unconfirmed splits of the data on held shares. */
+  unconfirmedSplits?: readonly LedgerSplit[];
   /** The spin-offs the user recorded. */
   spinOffs: readonly LedgerSpinOff[];
   /** With the benchmark's shares of each deposit (`shadowAccount`). */
@@ -39,15 +39,15 @@ export interface NavPoint {
 }
 
 /**
- * The NAV in USD at the close of each session from `from` through `to`,
+ * The NAV in USD at the close of each trading day from `from` through `to`,
  * with the lots of each date at the prices of that date, and the
- * benchmark's shadow account at the same close. A session is a date with a
+ * benchmark's shadow account at the same close. A trading day is a date with a
  * bar of the benchmark. A position with no close yet counts at its cost.
  */
 export function navSeries({
   fills,
   splits,
-  waitingSplits = [],
+  unconfirmedSplits = [],
   spinOffs,
   cashEntries,
   bars,
@@ -67,7 +67,7 @@ export function navSeries({
     const valued = valueAtPrices(
       derivePortfolio({ fills, splits, spinOffs, cashEntries, asOf: date }),
       (symbol) => closeOn(symbol, date),
-      { confirmed: splits, waiting: waitingSplits },
+      { confirmed: splits, unconfirmed: unconfirmedSplits },
     );
     const { invested, shares } = shadowAccount(cashEntries, date);
     points.push({

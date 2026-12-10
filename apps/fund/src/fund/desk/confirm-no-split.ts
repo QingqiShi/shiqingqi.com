@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { confirmedSplits, journalEntries } from "../fund-schema.ts";
-import type { ReportLanguage } from "../journal/say-in.ts";
-import type { WaitingSplit } from "../ledger/waiting-splits.ts";
+import { confirmedSplits, tradeLogEntries } from "../fund-schema.ts";
+import type { UnconfirmedSplit } from "../ledger/unconfirmed-splits.ts";
+import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { entryKey } from "./entry-key.ts";
 import { storeSplitAnswer } from "./record-split.ts";
 
@@ -19,7 +19,7 @@ export async function confirmNoSplit(
     split,
     language,
     now,
-  }: { split: WaitingSplit; language: ReportLanguage; now: Date },
+  }: { split: UnconfirmedSplit; language: ReportLanguage; now: Date },
 ): Promise<void> {
   const line = await storeSplitAnswer(tx, split, {
     cashUsd: 0,
@@ -27,7 +27,7 @@ export async function confirmNoSplit(
     language,
     now,
   });
-  await tx.insert(journalEntries).values({
+  await tx.insert(tradeLogEntries).values({
     meetingId: null,
     date: split.date,
     symbol: split.symbol,
@@ -40,7 +40,7 @@ export async function confirmNoSplit(
 
 /**
  * Takes out the answer "no split" that a spin-off gave to a split of the
- * data of its parent on its date, with its journal line: the answer stored
+ * data of its parent on its date, with its trade log entry: the answer stored
  * with the spin-off, at the same time. Call it inside the caller's
  * transaction when the spin-off leaves the book.
  */
@@ -65,6 +65,6 @@ export async function removeNoSplitOfSpinOff(
     .returning({ symbol: confirmedSplits.symbol });
   if (removed.length === 0) return;
   await tx
-    .delete(journalEntries)
-    .where(eq(journalEntries.entryKey, entryKey.split(parentSymbol, date)));
+    .delete(tradeLogEntries)
+    .where(eq(tradeLogEntries.entryKey, entryKey.split(parentSymbol, date)));
 }

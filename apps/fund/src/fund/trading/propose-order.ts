@@ -2,7 +2,6 @@ import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { instruments, orders } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { priceWindowStart } from "../ledger/price-window-start.ts";
 import { unknownSymbols } from "../market/ensure-prices.ts";
@@ -16,6 +15,7 @@ import { checkOrder, type OrderTerms } from "../orders/check-order.ts";
 import { loadOrderBook } from "../orders/load-order-book.ts";
 import { PlatformError, requireDay, requireText } from "../platform-error.ts";
 import { requireRole } from "../seats/require-role.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Instrument, Order, Seat } from "../types.ts";
 
 export interface ProposeOrderInput {
@@ -96,7 +96,7 @@ async function requirePrice(
     if (profile === null) throw unknownSymbols([symbol]);
     instrument = { symbol, kind: "stock", ...profile };
   }
-  const range = { before: addDays(today, 1), sessions: 1 };
+  const range = { before: addDays(today, 1), tradingDays: 1 };
   let bars = (await getCloses(db, [symbol], range)).get(symbol) ?? [];
   if (bars.length === 0) {
     const fetched = await livePricesOf(provider)({

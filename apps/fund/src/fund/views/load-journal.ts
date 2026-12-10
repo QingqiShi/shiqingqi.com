@@ -3,11 +3,11 @@ import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { parseEntryKey } from "../desk/entry-key.ts";
 import { meetings, orderNotes, orders } from "../fund-schema.ts";
-import { journalText } from "../journal/journal-text.ts";
-import { reportLanguageFromEnv } from "../journal/say-in.ts";
 import { getInstruments } from "../market/get-instruments.ts";
+import { reportLanguageFromEnv } from "../trade-log/say-in.ts";
+import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import { getTradeLog } from "../trading/get-trade-log.ts";
-import type { JournalEntry, Meeting, Order } from "../types.ts";
+import type { TradeLogEntry, Meeting, Order } from "../types.ts";
 import { loadBookEdits, type EntryEdit } from "./load-book-edits.ts";
 import { loadFillEdits, loadLateFills } from "./load-fill-edits.ts";
 import { marketToday } from "./market-today.ts";
@@ -20,11 +20,11 @@ export interface MeetingListItem extends Pick<
 }
 
 export type TradeLogItem = Pick<
-  JournalEntry,
+  TradeLogEntry,
   "id" | "date" | "symbol" | "summary" | "rationale" | "meetingId"
 > & {
   /** A kind of the trade log, or `note`: a note the user left on an order. */
-  kind: JournalEntry["kind"] | "note";
+  kind: TradeLogEntry["kind"] | "note";
   /** How the user changes what the line says; null when it is not the user's to change. */
   edit: EntryEdit | null;
 };
@@ -33,7 +33,7 @@ export type TradeLogItem = Pick<
 function orderLine(
   order: Pick<Order, "side" | "symbol" | "quantity" | "limitPrice">,
 ): string {
-  return journalText(
+  return tradeLogText(
     reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
   ).placedShort(order);
 }

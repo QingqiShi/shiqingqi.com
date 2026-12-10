@@ -2,9 +2,6 @@ import { runTransaction } from "@tuja/server-db/run-transaction";
 import { asc, eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { meetings, orders } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
-import { journalText } from "../journal/journal-text.ts";
-import type { ReportLanguage } from "../journal/say-in.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { orderNow } from "../orders/status-now.ts";
 import { requireText } from "../platform-error.ts";
@@ -16,11 +13,14 @@ import {
   recordUnsolved,
   type UnsolvedSeat,
 } from "../record/unsolved-at-end.ts";
+import type { ReportLanguage } from "../trade-log/say-in.ts";
+import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import {
   loadOrderExtras,
   ofMeeting,
   orderInUnitsNow,
 } from "../trading/get-orders.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Meeting, Order } from "../types.ts";
 import { lockOpenMeeting } from "./lock-meeting.ts";
 
@@ -79,7 +79,7 @@ export async function closeMeeting(
     now?: Date;
   },
 ): Promise<ClosedMeeting> {
-  const { say } = journalText(language);
+  const { say } = tradeLogText(language);
   const finalMinutes =
     minutes === null ? null : requireText(minutes, "minutes of the meeting");
   const today = exchangeDate(now, MARKET_TIME_ZONE);

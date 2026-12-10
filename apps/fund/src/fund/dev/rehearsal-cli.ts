@@ -6,7 +6,6 @@ import { LOCAL_DB_DIR } from "#src/db/dev/local-db-dir.ts";
 import { localRunnerSecret } from "#src/db/dev/local-runner-secret.ts";
 import { openLocalDb, worktreePort } from "#src/db/dev/open-local-db.ts";
 import { RISK_POLICY_PATH, THESIS_PATH } from "../files/check-file-path.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { benchmarkQuote } from "../market/benchmark-quote.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
@@ -17,6 +16,7 @@ import {
   MADE_UP_DEPOSIT,
   putStartingDeposit,
 } from "../testing/put-starting-deposit.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import {
   openedSchema,
   rehearseSessions,
@@ -337,7 +337,8 @@ async function main() {
       }),
     })
     .parse(
-      (await call("get_bars", { symbols: [symbol], sessions: 1 }, "pm")).body,
+      (await call("get_bars", { symbols: [symbol], tradingDays: 1 }, "pm"))
+        .body,
     );
   const close = bars.bars[symbol].at(-1)?.close;
   if (close === undefined) {

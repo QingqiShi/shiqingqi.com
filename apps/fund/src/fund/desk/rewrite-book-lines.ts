@@ -3,9 +3,8 @@ import type { FundDb } from "#src/db/types.ts";
 import {
   cashEntries,
   confirmedSplits,
-  journalEntries,
+  tradeLogEntries,
 } from "../fund-schema.ts";
-import type { ReportLanguage } from "../journal/say-in.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
 import { loadDividendBasis } from "../ledger/load-waiting-dividends.ts";
@@ -13,6 +12,7 @@ import { replayLedger } from "../ledger/replay-ledger.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { sharesHeldAtOpen } from "../ledger/waiting-dividends.ts";
 import { getSplits } from "../market/get-splits.ts";
+import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { entryKey } from "./entry-key.ts";
 import { dividendData, dividendLine } from "./record-dividend.ts";
 import { spinOffLine } from "./record-spin-off.ts";
@@ -24,7 +24,7 @@ import {
 } from "./record-split.ts";
 
 /**
- * Writes again, from the current book, the journal lines of every recorded
+ * Writes again, from the current book, the trade log entries of every recorded
  * dividend, split answer and spin-off, and the notes of their cash entries:
  * they state share counts that an earlier entry changes. The amounts the
  * user entered stay as they are. Call it at the end of a user's write
@@ -36,8 +36,8 @@ export async function rewriteBookLines(
 ): Promise<void> {
   const lines = await tx
     .select()
-    .from(journalEntries)
-    .where(inArray(journalEntries.kind, ["dividend", "split", "spin_off"]));
+    .from(tradeLogEntries)
+    .where(inArray(tradeLogEntries.kind, ["dividend", "split", "spin_off"]));
   const lineOf = new Map(
     lines.flatMap((line) =>
       line.entryKey === null ? [] : [[line.entryKey, line] as const],
@@ -55,9 +55,9 @@ export async function rewriteBookLines(
       return;
     }
     await tx
-      .update(journalEntries)
+      .update(tradeLogEntries)
       .set({ summary: next.summary, rationale: next.rationale })
-      .where(eq(journalEntries.id, line.id));
+      .where(eq(tradeLogEntries.id, line.id));
   };
   const setNote = async (
     entry: { id: string; note: string | null },

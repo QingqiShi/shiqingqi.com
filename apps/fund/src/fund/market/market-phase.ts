@@ -1,9 +1,9 @@
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { exchangeDate } from "./exchange-date.ts";
-import { isSession } from "./is-session.ts";
+import { isTradingDay } from "./is-trading-day.ts";
 import type { LiveQuote } from "./types.ts";
 
-/** Which prices are the latest at the exchange: of the pre-market, of the regular session, or of the last session and its post-market, at every other time. */
+/** Which prices are the latest at the exchange: of the pre-market, of the regular session, or of the last trading day and its post-market, at every other time. */
 export type MarketPhase = "pre" | "regular" | "post";
 
 const PRE_OPEN = 4 * 60;
@@ -18,7 +18,7 @@ const clockFormat = new Intl.DateTimeFormat("en-US", {
 });
 
 function phaseByClock(now: Date): MarketPhase {
-  if (!isSession(exchangeDate(now, MARKET_TIME_ZONE))) return "post";
+  if (!isTradingDay(exchangeDate(now, MARKET_TIME_ZONE))) return "post";
   const parts = clockFormat.formatToParts(now);
   const part = (type: "hour" | "minute") =>
     Number(parts.find((p) => p.type === type)?.value);
@@ -28,7 +28,7 @@ function phaseByClock(now: Date): MarketPhase {
   return "post";
 }
 
-/** The phase of the market at `now`, as the quotes' market state says (it knows a half-day's early close), else by the clock: pre-market 04:00 to 09:30 in New York on a session day, the regular session to 16:00. */
+/** The phase of the market at `now`, as the quotes' market state says (it knows a half-day's early close), else by the clock: pre-market 04:00 to 09:30 in New York on a trading day, the regular session to 16:00. */
 export function marketPhase(
   quotes: readonly LiveQuote[],
   now: Date,

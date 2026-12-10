@@ -18,7 +18,7 @@ import { FormSheet, useFormSheet } from "./form-sheet.tsx";
 import { Refusal } from "./refusal.tsx";
 import { useUserSave } from "./use-user-save.ts";
 
-/** A split of the data that waits, as the form compares the user's entry with it. */
+/** An unconfirmed split of the data, as the form compares the user's entry with it. */
 export interface DataSplit {
   symbol: string;
   date: string;
@@ -44,19 +44,19 @@ function DataNote({
   symbol,
   date,
   ratio,
-  waiting,
+  unconfirmed,
 }: {
   symbol: string;
   date: string;
   ratio: { numerator: number; denominator: number } | null;
-  waiting: readonly DataSplit[];
+  unconfirmed: readonly DataSplit[];
 }) {
   const locale = useLocale();
   if (symbol === "" || date === "" || ratio === null) return null;
-  const data = waiting.find(
+  const data = unconfirmed.find(
     (split) => split.symbol === symbol && split.date === date,
   );
-  const others = waiting
+  const others = unconfirmed
     .filter((split) => split.symbol === symbol && split.date !== date)
     .map((split) => displayDate(split.date, locale, "weekday"))
     .join(", ");
@@ -110,8 +110,8 @@ export type OwnSplitFormProps = {
   | {
       /** The stocks the fund holds, to pick the one that split. */
       held: readonly { symbol: string; name: string }[];
-      /** The splits of the data that wait. */
-      waiting: readonly DataSplit[];
+      /** The unconfirmed splits of the data. */
+      unconfirmed: readonly DataSplit[];
       /** Today, the last date a split can have. */
       today: string;
     }
@@ -261,12 +261,12 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
           setCashText(event.target.value);
         }}
       />
-      {"waiting" in props ? (
+      {"unconfirmed" in props ? (
         <DataNote
           symbol={symbol}
           date={date}
           ratio={ratioValid ? { numerator, denominator } : null}
-          waiting={props.waiting}
+          unconfirmed={props.unconfirmed}
         />
       ) : null}
       <Refusal error={error} />
@@ -313,11 +313,11 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
  */
 export function RecordSplitButton({
   held,
-  waiting,
+  unconfirmed,
   today,
 }: {
   held: readonly { symbol: string; name: string }[];
-  waiting: readonly DataSplit[];
+  unconfirmed: readonly DataSplit[];
   today: string;
 }) {
   const form = useFormSheet();
@@ -337,7 +337,7 @@ export function RecordSplitButton({
       >
         <OwnSplitForm
           held={held}
-          waiting={waiting}
+          unconfirmed={unconfirmed}
           today={today}
           onClose={form.close}
         />

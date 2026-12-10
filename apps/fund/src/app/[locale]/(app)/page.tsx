@@ -16,7 +16,7 @@ import type { Metadata } from "next";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { navClose } from "#src/fund/ledger/nav-close.ts";
-import { isSession } from "#src/fund/market/is-session.ts";
+import { isTradingDay } from "#src/fund/market/is-trading-day.ts";
 import {
   devLocalDbDir,
   marketProviderFor,
@@ -208,7 +208,7 @@ export default async function Page({ params }: PageProps) {
               />
               {!latestMeeting.workedToday &&
               latestMeeting.status !== "open" &&
-              isSession(state.today) ? (
+              isTradingDay(state.today) ? (
                 <Callout
                   intent="neutral"
                   title={t({

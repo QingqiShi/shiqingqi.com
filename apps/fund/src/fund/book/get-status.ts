@@ -2,7 +2,6 @@ import { count, desc, eq, gte, lt } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { investorNotes } from "../desk/investor-notes-schema.ts";
 import { meetings, orderNotes } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { navClose } from "../ledger/nav-close.ts";
 import { roundCents } from "../ledger/round-cents.ts";
@@ -10,6 +9,7 @@ import { exchangeDate } from "../market/exchange-date.ts";
 import { listReminders } from "../reminders/list-reminders.ts";
 import { getOrders, type SeatOrder } from "../trading/get-orders.ts";
 import { seatStatus } from "../trading/seat-status.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Order, Seat } from "../types.ts";
 import { getBook } from "./get-book.ts";
 
@@ -127,14 +127,14 @@ export async function getStatus(
         shares: lot.quantity,
         cost: roundCents(lot.quantity * lot.costPerShare),
         marketValue: lot.marketValue,
-        sellableFrom: lot.unlockOn,
+        sellableOn: lot.sellableOn,
       })),
       ...(position.note === undefined ? {} : { note: position.note }),
-      ...(position.waitingSplitNote === undefined
+      ...(position.unconfirmedSplitNote === undefined
         ? {}
-        : { waitingSplitNote: position.waitingSplitNote }),
+        : { unconfirmedSplitNote: position.unconfirmedSplitNote }),
     })),
-    waitingSplits: book.waitingSplits.map((split) => ({
+    unconfirmedSplits: book.unconfirmedSplits.map((split) => ({
       symbol: split.symbol,
       date: split.date,
       ratio: `${String(split.numerator)} for ${String(split.denominator)}`,

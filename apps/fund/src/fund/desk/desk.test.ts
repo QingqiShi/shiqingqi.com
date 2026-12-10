@@ -4,7 +4,7 @@ import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getStatus } from "../book/get-status.ts";
 import {
   fills,
-  journalEntries,
+  tradeLogEntries,
   meetings,
   orderNotes,
   orders,
@@ -83,7 +83,7 @@ describe("recordFill", () => {
     expect(await db.select().from(fills)).toEqual([]);
   });
 
-  it("leaves the rest of a partial fill open, takes fills up to the order's quantity, and keeps new shares locked for 30 days", async () => {
+  it("leaves the rest of a partial fill open, takes fills up to the order's quantity, and keeps new shares unsellable for 30 days", async () => {
     const fill = (quantity: number, filledOn: string) =>
       recordFill(db, {
         orderId: buy.id,
@@ -116,19 +116,19 @@ describe("recordFill", () => {
         now: AFTER_SELLS,
       }),
     ).rejects.toMatchObject({ status: 409 });
-    const unlocked = await sellOrder("2026-12-04", 10);
+    const sellable = await sellOrder("2026-12-04", 10);
     await recordFill(db, {
-      orderId: unlocked.id,
+      orderId: sellable.id,
       quantity: 10,
       price: 195,
       fee: 1,
-      filledOn: unlocked.placedFor,
+      filledOn: sellable.placedFor,
       now: AFTER_SELLS,
     });
     const filled = await db
       .select()
-      .from(journalEntries)
-      .where(eq(journalEntries.kind, "filled"));
+      .from(tradeLogEntries)
+      .where(eq(tradeLogEntries.kind, "filled"));
     expect(filled).toHaveLength(3);
   });
 
@@ -228,8 +228,8 @@ describe("removeFill", () => {
     expect(
       await db
         .select()
-        .from(journalEntries)
-        .where(eq(journalEntries.orderId, buy.id)),
+        .from(tradeLogEntries)
+        .where(eq(tradeLogEntries.orderId, buy.id)),
     ).toEqual([]);
   });
 

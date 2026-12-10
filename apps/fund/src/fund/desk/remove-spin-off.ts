@@ -1,12 +1,12 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { and, eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { cashEntries, journalEntries, spinOffs } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
-import type { ReportLanguage } from "../journal/say-in.ts";
+import { cashEntries, tradeLogEntries, spinOffs } from "../fund-schema.ts";
 import { checkBook } from "../ledger/check-book.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
+import type { ReportLanguage } from "../trade-log/say-in.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { removeNoSplitOfSpinOff } from "./confirm-no-split.ts";
 import { DeskError } from "./desk-error.ts";
 import { noSuchSpinOff, type EditSpinOffInput } from "./edit-spin-off.ts";
@@ -16,7 +16,7 @@ import { rewriteBookLines } from "./rewrite-book-lines.ts";
 
 /**
  * Deletes a spin-off that the user recorded and that did not happen: its
- * shares, its cash and its journal line leave the book, the parent has all
+ * shares, its cash and its trade log entry leave the book, the parent has all
  * its cost again, and the answer "no split" it gave to a split of the data
  * goes with it, so that split waits again. It is refused while a recorded sale needs the
  * shares.
@@ -64,10 +64,10 @@ export async function removeSpinOff(
       recordedAt: removed[0].recordedAt,
     });
     await tx
-      .delete(journalEntries)
+      .delete(tradeLogEntries)
       .where(
         eq(
-          journalEntries.entryKey,
+          tradeLogEntries.entryKey,
           entryKey.spinOff(parentSymbol, date, newSymbol),
         ),
       );

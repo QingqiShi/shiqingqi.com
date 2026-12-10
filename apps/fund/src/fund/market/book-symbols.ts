@@ -1,7 +1,7 @@
 import { eq, min } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { cashEntries, fills, spinOffs } from "../fund-schema.ts";
-import { BENCHMARK_SYMBOL } from "../guardrails.ts";
+import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 
 export interface BookSymbol {
   symbol: string;

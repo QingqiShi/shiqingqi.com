@@ -89,7 +89,7 @@ describe("stored prices", () => {
       await db.select().from(dailyBars).orderBy(dailyBars.date)
     ).map((row) => [row.date, Math.round(row.close * 100) / 100]);
     const closes = (
-      await getCloses(db, ["NVDA"], { before: "2024-06-13", sessions: 10 })
+      await getCloses(db, ["NVDA"], { before: "2024-06-13", tradingDays: 10 })
     )
       .get("NVDA")
       ?.map((row) => [row.date, Math.round(row.close * 100) / 100]);

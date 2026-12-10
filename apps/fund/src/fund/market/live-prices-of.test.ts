@@ -12,7 +12,7 @@ const CLOSES = [
 ] as const;
 
 describe("livePricesOf", () => {
-  it("asks the source once until the next session closes", async () => {
+  it("asks the source once until the market next closes", async () => {
     const provider = fakeMarketProvider({ closes: { NVDA: CLOSES } });
     const live = livePricesOf(provider);
     const want = { symbol: "NVDA", from: "2026-06-01" };

@@ -1,7 +1,7 @@
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import type { LedgerSplit } from "../ledger/replay-ledger.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Fill, Order } from "../types.ts";
 
 /** A day after every split: the units of the shares now. */

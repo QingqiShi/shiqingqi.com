@@ -1,8 +1,8 @@
 import { and, eq, inArray, max } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { dailyBars } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
-import { addSessions } from "./add-sessions.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
+import { addTradingDays } from "./add-trading-days.ts";
 import {
   ensurePrices,
   type EnsuredPrices,
@@ -16,12 +16,12 @@ const RETRY_MS = 15 * 60_000;
 const tried = new Map<string, number>();
 
 /**
- * Fetches again, and stores as final, the last session before today of each
+ * Fetches again, and stores as final, the last trading day before today of each
  * wanted symbol whose close of it is provisional or missing: the daily
- * price job did not settle it. A session the source does not give is asked
+ * price job did not settle it. A trading day the source does not give is asked
  * again after 15 minutes, not at each read.
  */
-export async function finalisePastSessions(
+export async function finalisePastTradingDays(
   db: FundDb,
   {
     provider,
@@ -29,7 +29,7 @@ export async function finalisePastSessions(
     wants,
   }: { provider: MarketProvider; now: Date; wants: readonly StoreWant[] },
 ): Promise<EnsuredPrices | null> {
-  const past = addSessions(exchangeDate(now, MARKET_TIME_ZONE), -1);
+  const past = addTradingDays(exchangeDate(now, MARKET_TIME_ZONE), -1);
   for (const key of tried.keys()) {
     if (!key.endsWith(`:${past}`)) tried.delete(key);
   }

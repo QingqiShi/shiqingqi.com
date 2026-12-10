@@ -1,15 +1,12 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { fills, journalEntries, orderNotes, orders } from "../fund-schema.ts";
-import { GUARDRAILS, MARKET_TIME_ZONE } from "../guardrails.ts";
-import { journalText } from "../journal/journal-text.ts";
-import type { ReportLanguage } from "../journal/say-in.ts";
+import { fills, tradeLogEntries, orderNotes, orders } from "../fund-schema.ts";
 import { checkBook } from "../ledger/check-book.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
 import { loadConfirmedSplits } from "../ledger/load-confirmed-splits.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
-import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
+import { loadUnconfirmedSplits } from "../ledger/load-unconfirmed-splits.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
@@ -24,6 +21,9 @@ import {
   type UnitsFill,
 } from "../orders/order-units.ts";
 import { statusNow } from "../orders/status-now.ts";
+import type { ReportLanguage } from "../trade-log/say-in.ts";
+import { tradeLogText } from "../trade-log/trade-log-text.ts";
+import { TRADING_TERMS, MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Order } from "../types.ts";
 import { cancelDates } from "./cancel-dates.ts";
 import { DeskError } from "./desk-error.ts";
@@ -200,16 +200,16 @@ export async function checkFill(
   }
   if (order.side === "buy") return units;
 
-  const waitingSplit = (await loadWaitingSplits(tx, { asOf: today })).find(
-    (split) => split.symbol === order.symbol && split.date <= filledOn,
-  );
-  if (waitingSplit) {
+  const unconfirmedSplit = (
+    await loadUnconfirmedSplits(tx, { asOf: today })
+  ).find((split) => split.symbol === order.symbol && split.date <= filledOn);
+  if (unconfirmedSplit) {
     throw new DeskError(
       409,
       deskText(({ say, day }) =>
         say(
-          `The split of ${order.symbol} on ${day(waitingSplit.date)} waits for your confirmation. Confirm it on the Desk first: until then the book counts these shares in the units before the split.`,
-          `${order.symbol} 在 ${day(waitingSplit.date)} 的拆股还等你确认。请先在交易台确认：在那之前，账本按拆股前的单位计算这些股票。`,
+          `The split of ${order.symbol} on ${day(unconfirmedSplit.date)} waits for your confirmation. Confirm it on the Desk first: until then the book counts these shares in the units before the split.`,
+          `${order.symbol} 在 ${day(unconfirmedSplit.date)} 的拆股还等你确认。请先在交易台确认：在那之前，账本按拆股前的单位计算这些股票。`,
         ),
       ),
     );
@@ -221,14 +221,14 @@ export async function checkFill(
     cashEntries: [],
     asOf: filledOn,
   }).positions.find((p) => p.symbol === order.symbol);
-  const unlocked = position?.unlockedQuantity ?? 0;
-  if (quantity > unlocked) {
+  const sellable = position?.sellableQuantity ?? 0;
+  if (quantity > sellable) {
     throw new DeskError(
       409,
       deskText(({ say, day, count }) =>
         say(
-          `On ${day(filledOn)} the fund could sell only ${count(unlocked)} ${order.symbol}: the other shares were still in their ${String(GUARDRAILS.minHoldDays)}-day hold or not owned.`,
-          `${day(filledOn)} 基金最多只能卖出 ${count(unlocked)} 股 ${order.symbol}：其余股票还在 ${String(GUARDRAILS.minHoldDays)} 天持有期内，或者基金并不持有。`,
+          `On ${day(filledOn)} the fund could sell only ${count(sellable)} ${order.symbol}: the other shares were still in their ${String(TRADING_TERMS.minHoldDays)}-day minimum holding period or not owned.`,
+          `${day(filledOn)} 基金最多只能卖出 ${count(sellable)} 股 ${order.symbol}：其余股票还在 ${String(TRADING_TERMS.minHoldDays)} 天持有期内，或者基金并不持有。`,
         ),
       ),
     );
@@ -251,20 +251,20 @@ function partialNote(
   quantity: number,
 ): string | null {
   if (quantity >= order.quantity) return null;
-  return journalText(language).say(
+  return tradeLogText(language).say(
     `A part of the order: ${formatShares(quantity)} of its ${formatShares(order.quantity)} shares.`,
     `订单的一部分：${formatShares(order.quantity)} 股中的 ${formatShares(quantity)} 股。`,
   );
 }
 
-/** The journal line of a fill, from the order in the units of the fill's date (`checkFill`) and the values the user entered. */
+/** The trade log entry of a fill, from the order in the units of the fill's date (`checkFill`) and the values the user entered. */
 export function fillLine(
   language: ReportLanguage,
   stored: Order,
   units: Pick<OrderUnits, "quantity" | "limitPrice">,
   { quantity, price, fee, filledOn }: FillValues,
 ): { date: string; summary: string; rationale: string } {
-  const text = journalText(language);
+  const text = tradeLogText(language);
   const order = {
     ...stored,
     quantity: units.quantity,
@@ -323,11 +323,11 @@ export async function settleOrder(
     .where(eq(orders.id, order.id));
   if (full) {
     await tx
-      .delete(journalEntries)
+      .delete(tradeLogEntries)
       .where(
         and(
-          eq(journalEntries.orderId, order.id),
-          eq(journalEntries.kind, "expired"),
+          eq(tradeLogEntries.orderId, order.id),
+          eq(tradeLogEntries.kind, "expired"),
         ),
       );
   }
@@ -467,7 +467,7 @@ export async function recordFill(
       .returning({ id: fills.id });
     await settleOrder(tx, order, { now });
     await leaveNote(tx, { orderId, note, now });
-    await tx.insert(journalEntries).values({
+    await tx.insert(tradeLogEntries).values({
       meetingId: null,
       symbol: order.symbol,
       kind: "filled",

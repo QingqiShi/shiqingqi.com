@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
-import { cashEntries, fills, journalEntries } from "../fund-schema.ts";
+import { cashEntries, fills, tradeLogEntries } from "../fund-schema.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
 import { seed } from "../testing/seed.ts";
 import { editDividend } from "./edit-dividend.ts";
@@ -73,7 +73,7 @@ describe("recordDividend", () => {
         taxWithheldUsd: 0.38,
       }),
     ]);
-    expect(await db.select().from(journalEntries)).toContainEqual(
+    expect(await db.select().from(tradeLogEntries)).toContainEqual(
       expect.objectContaining({ kind: "dividend", symbol: "AAPL" }),
     );
     expect(await loadWaitingDividends(db, { asOf: "2026-06-15" })).toEqual([]);
@@ -98,8 +98,10 @@ describe("recordDividend", () => {
       (
         await db
           .select()
-          .from(journalEntries)
-          .where(eq(journalEntries.entryKey, entryKey.dividend("AAPL", exDate)))
+          .from(tradeLogEntries)
+          .where(
+            eq(tradeLogEntries.entryKey, entryKey.dividend("AAPL", exDate)),
+          )
       )[0].rationale;
     expect(await rationaleOf("2026-06-11")).toContain("2026-06-10");
     expect(await rationaleOf("2026-06-10")).toContain("$2.50");
@@ -122,8 +124,8 @@ describe("editDividend", () => {
     const dividendLine = async () =>
       db
         .select()
-        .from(journalEntries)
-        .where(eq(journalEntries.kind, "dividend"));
+        .from(tradeLogEntries)
+        .where(eq(tradeLogEntries.kind, "dividend"));
     const [line] = await dividendLine();
 
     await editDividend(db, {
@@ -186,8 +188,8 @@ describe("removeDividend", () => {
     expect(
       await db
         .select()
-        .from(journalEntries)
-        .where(eq(journalEntries.kind, "dividend")),
+        .from(tradeLogEntries)
+        .where(eq(tradeLogEntries.kind, "dividend")),
     ).toEqual([]);
     expect(await loadWaitingDividends(db, { asOf: "2026-06-15" })).toEqual([
       expect.objectContaining({ symbol: "AAPL", exDate: "2026-06-10" }),

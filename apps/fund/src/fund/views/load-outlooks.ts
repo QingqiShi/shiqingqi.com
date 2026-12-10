@@ -26,7 +26,10 @@ type OutlookOrder = Pick<Order, "symbol" | "placedFor" | "createdAt">;
  */
 export async function loadOutlooks(
   db: FundDb,
-  state: Pick<FundState, "today" | "portfolio" | "splits" | "waitingSplits">,
+  state: Pick<
+    FundState,
+    "today" | "portfolio" | "splits" | "unconfirmedSplits"
+  >,
   orders: readonly OutlookOrder[],
   { provider, now }: { provider: MarketProvider; now: Date },
 ): Promise<
@@ -37,7 +40,7 @@ export async function loadOutlooks(
 > {
   const symbols = [...new Set(orders.map((order) => order.symbol))];
   const before = addDays(state.today, 1);
-  const stored = await getCloses(db, symbols, { before, sessions: 1 });
+  const stored = await getCloses(db, symbols, { before, tradingDays: 1 });
   const firstProposed = new Map<string, string>();
   for (const order of orders) {
     if (stored.get(order.symbol)?.length) continue;
@@ -70,7 +73,7 @@ export async function loadOutlooks(
   const bars =
     unstored.size === 0
       ? stored
-      : await getCloses(db, symbols, { before, sessions: 1 }, unstored);
+      : await getCloses(db, symbols, { before, tradingDays: 1 }, unstored);
   const dataSplits = await getSplits(db, symbols, { before }, unstored);
   // A close of before a split, after a split the user has not confirmed, or while a split waits for the user, is in other share units than the limit.
   const lastClose = (order: OutlookOrder): LastClose | null => {
@@ -80,7 +83,7 @@ export async function loadOutlooks(
     const proposed = proposedOn(order);
     const confirmed = state.splits.filter((split) => split.symbol === symbol);
     const otherUnits =
-      state.waitingSplits.some((split) => split.symbol === symbol) ||
+      state.unconfirmedSplits.some((split) => split.symbol === symbol) ||
       confirmed.some((split) => split.date > bar.date) ||
       dataSplits.some(
         (split) =>

@@ -6,14 +6,14 @@ import { addDays } from "../ledger/add-days.ts";
 import { DEPOSIT_KEY } from "../ledger/deposit-key.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
-import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
+import { loadUnconfirmedSplits } from "../ledger/load-unconfirmed-splits.ts";
 import { navSeries, type NavPoint } from "../ledger/nav-series.ts";
 import { priceWindowStart } from "../ledger/price-window-start.ts";
 import type { LedgerSplit } from "../ledger/replay-ledger.ts";
 import { shadowAccount } from "../ledger/shadow-account.ts";
+import type { UnconfirmedSplit } from "../ledger/unconfirmed-splits.ts";
 import { valueAtPrices } from "../ledger/value-at-prices.ts";
 import { valuedSymbols } from "../ledger/valued-symbols.ts";
-import type { WaitingSplit } from "../ledger/waiting-splits.ts";
 import { getCloses, type MarketClosesBySymbol } from "../market/get-closes.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import type {
@@ -63,8 +63,8 @@ export interface FundState {
   splits: LedgerSplit[];
   /** The spin-offs the user recorded, oldest first. */
   spinOffs: SpinOff[];
-  /** Splits of the data on held shares that wait for the user's confirmation. */
-  waitingSplits: WaitingSplit[];
+  /** Unconfirmed splits of the data on held shares. */
+  unconfirmedSplits: UnconfirmedSplit[];
   /** The starting deposit; null before the fund has started. */
   deposit: CashEntry | null;
   portfolio: ValuedPortfolio;
@@ -99,12 +99,13 @@ export async function loadFundState(
   { today = marketToday() }: { today?: string } = {},
 ): Promise<FundState> {
   const tomorrow = addDays(today, 1);
-  const [instruments, ledger, waitingSplits, corrections] = await Promise.all([
-    getInstruments(db),
-    loadLedger(db),
-    loadWaitingSplits(db, { asOf: today }),
-    db.select().from(closeCorrections),
-  ]);
+  const [instruments, ledger, unconfirmedSplits, corrections] =
+    await Promise.all([
+      getInstruments(db),
+      loadLedger(db),
+      loadUnconfirmedSplits(db, { asOf: today }),
+      db.select().from(closeCorrections),
+    ]);
   const { fills: fillRows, splits, spinOffs, cashEntries: cashRows } = ledger;
   const deposit = cashRows.find((entry) => entry.dedupeKey === DEPOSIT_KEY);
   const startedOn = deposit?.date ?? null;
@@ -112,7 +113,7 @@ export async function loadFundState(
   const bars = await getCloses(db, valuedSymbols(ledger), {
     before: tomorrow,
     ...(startedOn === null
-      ? { sessions: 1 }
+      ? { tradingDays: 1 }
       : { from: priceWindowStart(startedOn) }),
   });
   const portfolio = valueAtPrices(
@@ -121,7 +122,7 @@ export async function loadFundState(
       const last = bars.get(symbol)?.at(-1);
       return last && { price: last.close, date: last.date };
     },
-    { confirmed: splits, waiting: waitingSplits },
+    { confirmed: splits, unconfirmed: unconfirmedSplits },
   );
   const closes =
     deposit === undefined
@@ -129,7 +130,7 @@ export async function loadFundState(
       : navSeries({
           fills: fillRows,
           splits,
-          waitingSplits,
+          unconfirmedSplits,
           spinOffs,
           cashEntries: cashRows,
           bars,
@@ -160,7 +161,7 @@ export async function loadFundState(
     fills: fillRows,
     splits,
     spinOffs,
-    waitingSplits,
+    unconfirmedSplits,
     deposit: deposit ?? null,
     portfolio,
     bars,

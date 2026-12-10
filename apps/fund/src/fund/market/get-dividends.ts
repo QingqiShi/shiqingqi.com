@@ -1,7 +1,7 @@
 import { and, asc, gte, inArray, lt, type SQL } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { dividends } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Dividend, Split } from "../types.ts";
 import { exchangeDate } from "./exchange-date.ts";
 import { getRawSplits } from "./get-splits.ts";

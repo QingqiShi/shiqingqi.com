@@ -35,7 +35,7 @@ describe("what a quote writes into today's row", () => {
     expect(liveClose(quote(yesterday), now)).toBeNull();
   });
 
-  it("is the regular price, provisional in the session and final once it has ended, and never the post-market price", () => {
+  it("is the regular price, provisional in the regular session and final once it has ended, and never the post-market price", () => {
     const pre = at(WEDNESDAY, "09:00", 203);
     expect(
       liveClose(
@@ -61,7 +61,7 @@ describe("what a quote writes into today's row", () => {
   });
 
   it("knows a half-day's early close from the market state, and with no state goes by the 16:00 close", () => {
-    // The day after Thanksgiving, whose session closes at 13:00 EST (18:00Z).
+    // The day after Thanksgiving, whose regular session closes at 13:00 EST (18:00Z).
     expect(
       liveClose(
         quote({
@@ -80,7 +80,7 @@ describe("what a quote writes into today's row", () => {
     });
   });
 
-  it("is nothing on a day that is not a session", () => {
+  it("is nothing on a day that is not a trading day", () => {
     expect(
       liveClose(
         quote({

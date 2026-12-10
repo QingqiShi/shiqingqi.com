@@ -1,12 +1,12 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { cashEntries, journalEntries } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
+import { cashEntries, tradeLogEntries } from "../fund-schema.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { dividendKey } from "../ledger/waiting-dividends.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { DeskError, type DeskText } from "./desk-error.ts";
 import { deskText } from "./desk-text.ts";
 import { entryKey } from "./entry-key.ts";
@@ -28,7 +28,7 @@ export function noSuchDividend(symbol: string, exDate: string): DeskText {
 
 /**
  * Changes the amounts and the day received of a recorded dividend, with
- * the record's own checks. Its cash entry and its journal line are changed
+ * the record's own checks. Its cash entry and its trade log entry are changed
  * in place.
  */
 export async function editDividend(
@@ -75,12 +75,12 @@ export async function editDividend(
       })
       .where(eq(cashEntries.dedupeKey, dedupeKey));
     await tx
-      .update(journalEntries)
+      .update(tradeLogEntries)
       .set({
         date: receivedOn,
         summary: line.summary,
         rationale: line.rationale,
       })
-      .where(eq(journalEntries.entryKey, entryKey.dividend(symbol, exDate)));
+      .where(eq(tradeLogEntries.entryKey, entryKey.dividend(symbol, exDate)));
   });
 }

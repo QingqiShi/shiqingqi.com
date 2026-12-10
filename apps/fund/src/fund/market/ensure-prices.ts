@@ -12,14 +12,14 @@ import {
   type PricesAdded,
   type ReplacesToday,
 } from "./fetch-prices.ts";
-import { lastEndedSession } from "./last-ended-session.ts";
+import { lastEndedTradingDay } from "./last-ended-trading-day.ts";
 import type { MarketProvider } from "./types.ts";
 
 const CONCURRENCY = 4;
 /** Fetched again before the last stored bar, for a dividend or a split the source adds late. */
 const OVERLAP_DAYS = 7;
 
-/** Prices to store: every date from `from`, up to the day before `before` or the last ended session. */
+/** Prices to store: every date from `from`, up to the day before `before` or the last ended trading day. */
 export interface StoreWant {
   symbol: string;
   from: string;
@@ -100,9 +100,9 @@ async function loadStoredState(
   return { coverage: await loadCoverage(db, symbols), lastBars };
 }
 
-/** The last date a want needs: the day before `before`, or the last ended session when that is earlier. */
+/** The last date a want needs: the day before `before`, or the last ended trading day when that is earlier. */
 export function wantThrough(before: string | undefined, now: Date): string {
-  const ended = lastEndedSession(now);
+  const ended = lastEndedTradingDay(now);
   if (before === undefined) return ended;
   const dayBefore = addDays(before, -1);
   return dayBefore < ended ? dayBefore : ended;
@@ -111,12 +111,12 @@ export function wantThrough(before: string | undefined, now: Date): string {
 /**
  * Where to fetch so that the stored prices of the symbol cover `from`
  * through `through`, or undefined when they do or `from` has not had a
- * session that ended yet: an earlier range back to `from`, or the sessions
+ * trading day that ended yet: an earlier range back to `from`, or the trading days
  * since the coverage ends, and never a row before `from`. The coverage, not the
  * last bar, decides, so a holiday or a company listed after `from` does not
  * fetch again. Every fetch runs up to now, so the coverage stays one range;
  * a coverage that ends before `from` is replaced, so that the dates between,
- * which nothing reads, are not fetched. `force` fetches the recent sessions
+ * which nothing reads, are not fetched. `force` fetches the recent trading days
  * even when the coverage is current.
  */
 function fetchStart(

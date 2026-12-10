@@ -1,5 +1,5 @@
 import type { FundDb } from "#src/db/types.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Bar, Split } from "../types.ts";
 import { exchangeDate } from "./exchange-date.ts";
 import { getRawSplits } from "./get-splits.ts";
@@ -10,7 +10,7 @@ export type BarsBySymbol = ReadonlyMap<string, readonly Bar[]>;
 
 export interface BarRange {
   before: string;
-  sessions?: number;
+  tradingDays?: number;
   from?: string;
 }
 
@@ -61,15 +61,15 @@ export async function tradedRows(
     }));
 }
 
-/** The last `sessions` of each symbol's list, once sorted by date. */
-export function lastSessions<T extends { date: string }>(
+/** The last `tradingDays` of each symbol's list, once sorted by date. */
+export function lastTradingDays<T extends { date: string }>(
   bySymbol: Map<string, T[]>,
-  sessions: number | undefined,
+  tradingDays: number | undefined,
 ): Map<string, T[]> {
   for (const [symbol, rows] of bySymbol) {
     rows.sort((a, b) => a.date.localeCompare(b.date));
-    if (sessions !== undefined && rows.length > sessions) {
-      bySymbol.set(symbol, rows.slice(-sessions));
+    if (tradingDays !== undefined && rows.length > tradingDays) {
+      bySymbol.set(symbol, rows.slice(-tradingDays));
     }
   }
   return bySymbol;
@@ -85,7 +85,7 @@ function quoted(price: number): number {
 
 /**
  * For a seat: the whole bars of each symbol before the date `before`,
- * oldest first, the last `sessions` of them or all from `from`, from what
+ * oldest first, the last `tradingDays` of them or all from `from`, from what
  * was just fetched from the source and nothing stored (the database keeps
  * only the closes that value the fund). Prices are as traded on each date,
  * to 4 decimals. A symbol with no bars maps to an empty list.
@@ -111,5 +111,5 @@ export async function sourceBars(
       volume: row.volume,
     });
   }
-  return lastSessions(bySymbol, range.sessions);
+  return lastTradingDays(bySymbol, range.tradingDays);
 }

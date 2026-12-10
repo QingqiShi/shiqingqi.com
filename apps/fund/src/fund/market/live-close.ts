@@ -1,10 +1,10 @@
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { exchangeDate } from "./exchange-date.ts";
-import { isSession } from "./is-session.ts";
-import { sessionEnded } from "./session-ended.ts";
+import { isTradingDay } from "./is-trading-day.ts";
+import { marketClosed } from "./market-closed.ts";
 import type { LiveQuote, QuotePrice } from "./types.ts";
 
-/** 13:00 in New York, when a half-day session closes: no session ends before it. */
+/** 13:00 in New York, when a half-day regular session closes: no regular session ends before it. */
 const EARLIEST_CLOSE_MINUTES = 13 * 60;
 
 const clockFormat = new Intl.DateTimeFormat("en-US", {
@@ -28,7 +28,7 @@ function minutesOfDay(now: Date): number {
  */
 export function regularSessionEnded(quote: LiveQuote, now: Date): boolean {
   if (quote.marketState === null) {
-    return sessionEnded(exchangeDate(now, MARKET_TIME_ZONE), now);
+    return marketClosed(exchangeDate(now, MARKET_TIME_ZONE), now);
   }
   return (
     (quote.marketState === "post" || quote.marketState === "closed") &&
@@ -38,7 +38,7 @@ export function regularSessionEnded(quote: LiveQuote, now: Date): boolean {
 
 /**
  * What `quote` writes into today's row at `now`, or null: only when today
- * is a session. Once the regular session is over, the price of its last
+ * is a trading day. Once the regular session is over, the price of its last
  * regular trade of today is the close, final; before that, that price, else
  * that of today's last pre-market trade, is provisional. A stock that has
  * not traded today gives none, and a post-market price never does.
@@ -48,7 +48,7 @@ export function liveClose(
   now: Date,
 ): { date: string; close: number; provisional: boolean } | null {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
-  if (!isSession(today)) return null;
+  if (!isTradingDay(today)) return null;
   const ofToday = (price: QuotePrice | null) =>
     price !== null &&
     exchangeDate(new Date(price.time), MARKET_TIME_ZONE) === today

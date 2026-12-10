@@ -41,7 +41,7 @@ insert into market_coverage (symbol, fetched_from, fetched_through, fetched_at) 
 /**
  * A fund like the one in production before the migration: the starting
  * deposit, made before the open of its date; a buy of BKNG filled on
- * 2026-12-04, a buy of TMUS that expired unfilled, the journal line of a
+ * 2026-12-04, a buy of TMUS that expired unfilled, the trade log entry of a
  * correction of a symbol the seats only looked up, and the closes of
  * everything the seats read.
  */

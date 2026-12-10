@@ -1,20 +1,20 @@
 import type { FundDb } from "#src/db/types.ts";
-import { GUARDRAILS } from "../guardrails.ts";
 import { DEPOSIT_KEY } from "../ledger/deposit-key.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
+import { loadUnconfirmedSplits } from "../ledger/load-unconfirmed-splits.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
-import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
 import { navSeries, type NavPoint } from "../ledger/nav-series.ts";
 import { priceWindowStart } from "../ledger/price-window-start.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { shadowAccount } from "../ledger/shadow-account.ts";
+import type { UnconfirmedSplit } from "../ledger/unconfirmed-splits.ts";
 import { valueAtPrices } from "../ledger/value-at-prices.ts";
 import { valuedSymbols } from "../ledger/valued-symbols.ts";
 import type { WaitingDividend } from "../ledger/waiting-dividends.ts";
-import type { WaitingSplit } from "../ledger/waiting-splits.ts";
 import { getCloses } from "../market/get-closes.ts";
 import { getInstruments } from "../market/get-instruments.ts";
+import { TRADING_TERMS } from "../trading-terms.ts";
 import type { CashEntry, Lot } from "../types.ts";
 
 export interface BookPosition {
@@ -22,7 +22,7 @@ export interface BookPosition {
   name: string | null;
   sector: string | null;
   quantity: number;
-  /** Shares whose 30-day hold has ended by `date`. */
+  /** Shares whose 30-day minimum holding period has ended by `date`. */
   sellableQuantity: number;
   cost: number;
   /** The last close before `date`, as traded then; null when none is stored, and then `marketValue` is the cost. */
@@ -31,18 +31,18 @@ export interface BookPosition {
   marketValue: number;
   weightPct: number;
   unrealisedPnl: number;
-  /** Oldest first; a lot may be sold from `unlockOn`. */
+  /** Oldest first; a lot may be sold from `sellableOn`. */
   lots: (Omit<Lot, "id"> & { marketValue: number })[];
   /** Set when a spin-off on shares of `parent` on `date` gave shares of this stock; those lots keep the dates of the parent's lots. */
   fromSpinOff?: { parent: string; date: string };
   /** Says what `fromSpinOff` or a missing price mean for this position. */
   note?: string;
   /** Only while a split of the stock waits for the user's confirmation: which units the shares are in. */
-  waitingSplitNote?: string;
+  unconfirmedSplitNote?: string;
 }
 
 export interface SeatBook {
-  /** The session the book is for: positions and cash at its open, prices of the closes before it. */
+  /** The trading day the book is for: positions and cash at its open, prices of the closes before it. */
   date: string;
   startedOn: string | null;
   deposit: Pick<
@@ -66,7 +66,7 @@ export interface SeatBook {
    * confirmed. The book has a split only when the user confirms what the
    * broker shows; until then the shares are the count before it.
    */
-  waitingSplits: WaitingSplit[];
+  unconfirmedSplits: UnconfirmedSplit[];
   nav: number;
   cashWeightPct: number;
   positions: BookPosition[];
@@ -94,7 +94,7 @@ export async function getBook(
 ): Promise<SeatBook> {
   const ledger = await loadLedger(db);
   const { splits, spinOffs, cashEntries: cashRows } = ledger;
-  const waitingSplits = await loadWaitingSplits(db, { asOf });
+  const unconfirmedSplits = await loadUnconfirmedSplits(db, { asOf });
   const deposit = cashRows.find((entry) => entry.dedupeKey === DEPOSIT_KEY);
   const startedOn = deposit?.date ?? null;
   const portfolio = derivePortfolio({ ...ledger, asOf });
@@ -104,7 +104,7 @@ export async function getBook(
   const bars = await getCloses(db, valuedSymbols(ledger), {
     before: date,
     ...(startedOn === null || !history
-      ? { sessions: 1 }
+      ? { tradingDays: 1 }
       : { from: priceWindowStart(startedOn) }),
   });
   const valued = valueAtPrices(
@@ -113,7 +113,7 @@ export async function getBook(
       const last = bars.get(symbol)?.at(-1);
       return last && { price: last.close, date: last.date };
     },
-    { confirmed: splits, waiting: waitingSplits },
+    { confirmed: splits, unconfirmed: unconfirmedSplits },
   );
   const bySymbol = new Map(instruments.map((i) => [i.symbol, i]));
   const expected = await loadWaitingDividends(db, { asOf });
@@ -122,7 +122,7 @@ export async function getBook(
       ? navSeries({
           fills: ledger.fills,
           splits,
-          waitingSplits,
+          unconfirmedSplits,
           spinOffs,
           cashEntries: cashRows,
           bars,
@@ -154,7 +154,7 @@ export async function getBook(
       },
       expected,
     },
-    waitingSplits,
+    unconfirmedSplits,
     nav: valued.nav,
     cashWeightPct: valued.cashWeightPct,
     positions: valued.positions.map((position) => {
@@ -163,7 +163,7 @@ export async function getBook(
       const notes = [
         fromSpinOff === undefined
           ? ""
-          : `A spin-off of ${fromSpinOff.parent} on ${fromSpinOff.date} gave these shares. Each lot from it keeps the dates of the ${fromSpinOff.parent} lot it came from, and so the same ${String(GUARDRAILS.minHoldDays)}-day hold.`,
+          : `A spin-off of ${fromSpinOff.parent} on ${fromSpinOff.date} gave these shares. Each lot from it keeps the dates of the ${fromSpinOff.parent} lot it came from, and so the same ${String(TRADING_TERMS.minHoldDays)}-day minimum holding period.`,
         position.price === null
           ? `No close of ${position.symbol} is stored before ${date}, so the position counts at its cost. Ask for the prices of ${position.symbol}: that fetches the ones that are not stored.`
           : "",
@@ -173,7 +173,7 @@ export async function getBook(
         name: instrument?.name ?? null,
         sector: instrument?.sector ?? null,
         quantity: position.quantity,
-        sellableQuantity: position.unlockedQuantity,
+        sellableQuantity: position.sellableQuantity,
         cost: position.cost,
         price: position.price,
         priceDate: position.priceDate,
@@ -186,10 +186,10 @@ export async function getBook(
         })),
         ...(fromSpinOff === undefined ? {} : { fromSpinOff }),
         ...(notes.length === 0 ? {} : { note: notes.join(" ") }),
-        ...(position.waitingSplits.length === 0
+        ...(position.unconfirmedSplits.length === 0
           ? {}
           : {
-              waitingSplitNote: position.waitingSplits
+              unconfirmedSplitNote: position.unconfirmedSplits
                 .map(
                   (split) =>
                     `A ${String(split.numerator)}-for-${String(split.denominator)} split on ${split.date} has not been applied to the holdings yet. The lots opened before ${split.date} still count the shares before it, and so do the share counts of the position; a lot opened on or after it is in the shares after it. A price dated on or after the split is in the shares after it, so then the market value counts each older lot at its shares times the ratio.`,

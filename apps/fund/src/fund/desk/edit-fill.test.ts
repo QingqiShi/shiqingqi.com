@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
-import { cashEntries, fills, journalEntries, orders } from "../fund-schema.ts";
+import { cashEntries, fills, tradeLogEntries, orders } from "../fund-schema.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
 import { seed } from "../testing/seed.ts";
@@ -65,7 +65,7 @@ const fillBuy = async (filledOn = "2026-06-03", quantity = 10) =>
   ).fillId;
 
 describe("editFill", () => {
-  it("changes the fill and its one journal line in place, the book follows, and a smaller fill leaves the rest of the order open", async () => {
+  it("changes the fill and its one trade log entry in place, the book follows, and a smaller fill leaves the rest of the order open", async () => {
     const fillId = await fillBuy();
     const [line] = await linesOfBuy();
 
@@ -148,7 +148,7 @@ describe("a late fill", () => {
       .update(orders)
       .set({ status: "expired", resolvedAt: NOW })
       .where(eq(orders.id, buy.id));
-    await db.insert(journalEntries).values({
+    await db.insert(tradeLogEntries).values({
       date: "2026-06-05",
       symbol: "AAPL",
       kind: "expired",

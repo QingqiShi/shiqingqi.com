@@ -98,7 +98,7 @@ describe("derivePortfolio", () => {
     });
   });
 
-  it("locks a lot for 29 days and frees it on day 30", () => {
+  it("keeps a lot unsellable for 29 days and makes it sellable on day 30", () => {
     const fills = [
       fill({
         symbol: "MSFT",
@@ -120,10 +120,10 @@ describe("derivePortfolio", () => {
     expect(on("2026-03-01")).toEqual([]);
     expect(on("2026-03-31")[0]).toMatchObject({
       quantity: 10,
-      unlockedQuantity: 0,
-      lots: [{ unlockOn: "2026-04-01" }],
+      sellableQuantity: 0,
+      lots: [{ sellableOn: "2026-04-01" }],
     });
-    expect(on("2026-04-01")[0]?.unlockedQuantity).toBe(10);
+    expect(on("2026-04-01")[0]?.sellableQuantity).toBe(10);
   });
 
   it("splits the position, keeps whole shares and pays the part of a share left over", () => {
@@ -172,7 +172,7 @@ describe("derivePortfolio", () => {
           openedOn: "2026-01-05",
           quantity: 4,
           costPerShare: 600,
-          unlockOn: "2026-02-04",
+          sellableOn: "2026-02-04",
         },
         { openedOn: "2026-01-06", quantity: 3, costPerShare: 800 },
         { openedOn: "2026-02-10", quantity: 1, costPerShare: 70 },
@@ -214,7 +214,7 @@ describe("derivePortfolio", () => {
         lots: [
           expect.objectContaining({
             openedOn: "2026-01-05",
-            unlockOn: "2026-02-04",
+            sellableOn: "2026-02-04",
             quantity: 1,
             costPerShare: 1100,
           }),
@@ -327,7 +327,7 @@ describe("derivePortfolio", () => {
         lots: [
           expect.objectContaining({
             openedOn: "2026-02-17",
-            unlockOn: "2026-03-19",
+            sellableOn: "2026-03-19",
           }),
         ],
       }),
@@ -348,7 +348,7 @@ describe("derivePortfolio", () => {
         lots: [
           expect.objectContaining({
             openedOn: "2026-03-02",
-            unlockOn: "2026-04-01",
+            sellableOn: "2026-04-01",
           }),
         ],
       }),

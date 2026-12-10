@@ -2,9 +2,8 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getBook } from "../book/get-book.ts";
-import { cashEntries, fills, journalEntries } from "../fund-schema.ts";
-import { BENCHMARK_SYMBOL } from "../guardrails.ts";
-import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
+import { cashEntries, fills, tradeLogEntries } from "../fund-schema.ts";
+import { loadUnconfirmedSplits } from "../ledger/load-unconfirmed-splits.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import { checkOrder } from "../orders/check-order.ts";
 import { loadOrderBook } from "../orders/load-order-book.ts";
@@ -13,6 +12,7 @@ import { seed } from "../testing/seed.ts";
 import { cancelOrder } from "../trading/cancel-order.ts";
 import { getOrders } from "../trading/get-orders.ts";
 import { getTradeLog } from "../trading/get-trade-log.ts";
+import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import { loadLateFills } from "../views/load-fill-edits.ts";
 import { recordFill } from "./record-fill.ts";
 import { recordSplit } from "./record-split.ts";
@@ -22,7 +22,7 @@ let db: TestDb;
 let meetingId: string;
 const NOW = new Date("2026-06-15T20:00:00Z");
 const SPLIT_DAY = "2026-06-10";
-const SESSIONS = ["2026-06-08", "2026-06-09", "2026-06-10", "2026-06-11"];
+const TRADING_DAYS = ["2026-06-08", "2026-06-09", "2026-06-10", "2026-06-11"];
 /** Fetched the evening before the split, so these closes are in the old units. */
 
 beforeEach(async () => {
@@ -32,7 +32,7 @@ beforeEach(async () => {
   await seed.closes(
     db,
     BENCHMARK_SYMBOL,
-    SESSIONS.map((date) => [date, 5000]),
+    TRADING_DAYS.map((date) => [date, 5000]),
   );
 });
 
@@ -44,12 +44,18 @@ async function closesAround(symbol: string, before: number, after: number) {
   await seed.closes(
     db,
     symbol,
-    SESSIONS.filter((date) => date < SPLIT_DAY).map((date) => [date, before]),
+    TRADING_DAYS.filter((date) => date < SPLIT_DAY).map((date) => [
+      date,
+      before,
+    ]),
   );
   await seed.closes(
     db,
     symbol,
-    SESSIONS.filter((date) => date >= SPLIT_DAY).map((date) => [date, after]),
+    TRADING_DAYS.filter((date) => date >= SPLIT_DAY).map((date) => [
+      date,
+      after,
+    ]),
   );
 }
 
@@ -92,8 +98,10 @@ describe("a buy proposed before a split, with a part filled before it", () => {
       numerator,
       denominator,
     });
-    const [waiting] = await loadWaitingSplits(db, { asOf: "2026-06-12" });
-    await confirm("MSFT", waiting.cashUsd ?? 0);
+    const [unconfirmed] = await loadUnconfirmedSplits(db, {
+      asOf: "2026-06-12",
+    });
+    await confirm("MSFT", unconfirmed.cashUsd ?? 0);
     return order;
   }
   const asRead = async (id: string) =>
@@ -187,8 +195,8 @@ describe("a buy proposed before a split, with a part filled before it", () => {
       );
       const lines = await db
         .select()
-        .from(journalEntries)
-        .where(eq(journalEntries.orderId, order.id));
+        .from(tradeLogEntries)
+        .where(eq(tradeLogEntries.orderId, order.id));
       for (const line of lines) {
         expect(`${line.summary}\n${line.rationale}`).not.toMatch(/\d\.\d{7,}/);
       }
@@ -240,7 +248,7 @@ it("counts only the whole shares still open of a part-filled sell against what t
     filledOn: "2026-06-01",
     now: NOW,
   });
-  // Moves the deposit and the buy to 1 May, so the shares are out of their 30-day hold by the sale.
+  // Moves the deposit and the buy to 1 May, so the shares are out of their 30-day minimum holding period by the sale.
   await db.update(cashEntries).set({ date: "2026-05-01" });
   await db.update(fills).set({ filledOn: "2026-05-01" });
   const sell = await seed.order(db, {
@@ -266,8 +274,8 @@ it("counts only the whole shares still open of a part-filled sell against what t
     numerator: 1,
     denominator: 3,
   });
-  const [waiting] = await loadWaitingSplits(db, { asOf: "2026-06-12" });
-  await confirm("MSFT", waiting.cashUsd ?? 0);
+  const [unconfirmed] = await loadUnconfirmedSplits(db, { asOf: "2026-06-12" });
+  await confirm("MSFT", unconfirmed.cashUsd ?? 0);
 
   const terms = {
     symbol: "MSFT",

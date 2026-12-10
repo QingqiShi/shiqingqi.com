@@ -1,4 +1,4 @@
-import { BENCHMARK_SYMBOL } from "../guardrails.ts";
+import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import type { StoredLedger } from "./load-ledger.ts";
 
 /** The symbols whose stored closes value the fund: every stock it has held, and the benchmark. */

@@ -3,16 +3,16 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getBook } from "../book/get-book.ts";
 import { getStatus } from "../book/get-status.ts";
-import { cashEntries, fills, journalEntries } from "../fund-schema.ts";
-import { BENCHMARK_SYMBOL } from "../guardrails.ts";
+import { cashEntries, fills, tradeLogEntries } from "../fund-schema.ts";
+import { loadUnconfirmedSplits } from "../ledger/load-unconfirmed-splits.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
-import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
 import { openMeeting } from "../meetings/open-meeting.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { PM, readyFund, ROSTER } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
 import { getOrders } from "../trading/get-orders.ts";
 import { proposeOrder } from "../trading/propose-order.ts";
+import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import { editSplit } from "./edit-split.ts";
 import { recordFill } from "./record-fill.ts";
 import { recordSplit } from "./record-split.ts";
@@ -22,7 +22,7 @@ let db: TestDb;
 let meetingId: string;
 const NOW = new Date("2026-06-15T20:00:00Z");
 const SPLIT_DAY = "2026-06-10";
-const SESSIONS = [
+const TRADING_DAYS = [
   "2026-06-01",
   "2026-06-02",
   "2026-06-03",
@@ -42,7 +42,7 @@ beforeEach(async () => {
   await seed.closes(
     db,
     BENCHMARK_SYMBOL,
-    SESSIONS.map((date) => [date, 5000]),
+    TRADING_DAYS.map((date) => [date, 5000]),
   );
 });
 
@@ -75,17 +75,23 @@ async function buy(
   });
 }
 
-/** Closes as traded: `before` up to the session before `SPLIT_DAY`, `after` from it. */
+/** Closes as traded: `before` up to the trading day before `SPLIT_DAY`, `after` from it. */
 async function closesAround(symbol: string, before: number, after: number) {
   await seed.closes(
     db,
     symbol,
-    SESSIONS.filter((date) => date < SPLIT_DAY).map((date) => [date, before]),
+    TRADING_DAYS.filter((date) => date < SPLIT_DAY).map((date) => [
+      date,
+      before,
+    ]),
   );
   await seed.closes(
     db,
     symbol,
-    SESSIONS.filter((date) => date >= SPLIT_DAY).map((date) => [date, after]),
+    TRADING_DAYS.filter((date) => date >= SPLIT_DAY).map((date) => [
+      date,
+      after,
+    ]),
   );
 }
 
@@ -109,7 +115,7 @@ describe("a forward split", () => {
 
   it("keeps the old shares until the user confirms it, with the value continuous across its date", async () => {
     const before = await getBook(db, { date: "2026-06-12", history: true });
-    expect(before.waitingSplits).toEqual([
+    expect(before.unconfirmedSplits).toEqual([
       expect.objectContaining({
         symbol: "NVDA",
         date: SPLIT_DAY,
@@ -124,9 +130,11 @@ describe("a forward split", () => {
       cost: 2000,
       price: 50,
       marketValue: 2000,
-      lots: [{ quantity: 10, costPerShare: 200, unlockOn: "2026-07-01" }],
+      lots: [{ quantity: 10, costPerShare: 200, sellableOn: "2026-07-01" }],
     });
-    expect(before.positions[0]?.waitingSplitNote).toContain("not been applied");
+    expect(before.positions[0]?.unconfirmedSplitNote).toContain(
+      "not been applied",
+    );
     const navOn = (date: string) =>
       before.history?.find((point) => point.date === date)?.nav;
     expect(navOn("2026-06-10")).toBe(navOn("2026-06-09"));
@@ -136,14 +144,14 @@ describe("a forward split", () => {
     await confirm("NVDA", 0);
 
     const after = await getBook(db, { date: "2026-06-12", history: true });
-    expect(after.waitingSplits).toEqual([]);
+    expect(after.unconfirmedSplits).toEqual([]);
     expect(after.positions[0]).toMatchObject({
       quantity: 40,
       cost: 2000,
       marketValue: 2000,
-      lots: [{ quantity: 40, costPerShare: 50, unlockOn: "2026-07-01" }],
+      lots: [{ quantity: 40, costPerShare: 50, sellableOn: "2026-07-01" }],
     });
-    expect(after.positions[0]?.waitingSplitNote).toBeUndefined();
+    expect(after.positions[0]?.unconfirmedSplitNote).toBeUndefined();
     expect(after.history).toEqual(before.history);
     // On the split's date the book has the new shares and the last close is in the old units.
     expect((await positionOn("NVDA", SPLIT_DAY))?.marketValue).toBe(2000);
@@ -153,7 +161,10 @@ describe("a forward split", () => {
   it("swaps the user's answer in place: no split at the broker keeps the shares, and its one line says so", async () => {
     await confirm("NVDA", 0);
     const splitLines = () =>
-      db.select().from(journalEntries).where(eq(journalEntries.kind, "split"));
+      db
+        .select()
+        .from(tradeLogEntries)
+        .where(eq(tradeLogEntries.kind, "split"));
     const [line] = await splitLines();
 
     await editSplit(db, {
@@ -167,7 +178,7 @@ describe("a forward split", () => {
     expect(await positionOn("NVDA", "2026-06-12")).toMatchObject({
       quantity: 10,
     });
-    expect(await loadWaitingSplits(db, { asOf: "2026-06-12" })).toEqual([]);
+    expect(await loadUnconfirmedSplits(db, { asOf: "2026-06-12" })).toEqual([]);
     const lines = await splitLines();
     expect(lines).toMatchObject([{ id: line.id }]);
     expect(lines[0].summary).not.toBe(line.summary);
@@ -184,14 +195,14 @@ describe("a forward split", () => {
     expect((await splitLines())[0].summary).toBe(line.summary);
   });
 
-  it("lists the waiting split for the seats before the confirmation, and says so when a sell is refused", async () => {
+  it("lists the unconfirmed split for the seats before the confirmation, and says so when a sell is refused", async () => {
     const opened = await openMeeting(db, {
       roster: ROSTER,
       now: NOW,
     });
-    expect((await getStatus(db, { seat: PM, now: NOW })).waitingSplits).toEqual(
-      [expect.objectContaining({ symbol: "NVDA", date: SPLIT_DAY })],
-    );
+    expect(
+      (await getStatus(db, { seat: PM, now: NOW })).unconfirmedSplits,
+    ).toEqual([expect.objectContaining({ symbol: "NVDA", date: SPLIT_DAY })]);
     await expect(
       proposeOrder(db, {
         pm: PM,
@@ -256,7 +267,7 @@ describe("a forward split", () => {
       now: NOW,
     });
     expect((await getBook(db, { date: "2026-06-15" })).cash).toBe(cashBefore);
-    expect(await loadWaitingSplits(db, { asOf: "2026-06-12" })).toEqual([]);
+    expect(await loadUnconfirmedSplits(db, { asOf: "2026-06-12" })).toEqual([]);
     const after = await positionOn("NVDA", "2026-06-12");
     expect(after).toMatchObject({ quantity: 10 });
     expect(after?.marketValue).toBeCloseTo(10 * (after?.price ?? 0), 2);
@@ -357,7 +368,7 @@ describe("a forward split", () => {
     });
 
     it("reads a sell in the new shares once the user confirms the split, and fills the rest in them", async () => {
-      // Moves the deposit and the buy to 1 May, so the shares are out of their 30-day hold by the sale.
+      // Moves the deposit and the buy to 1 May, so the shares are out of their 30-day minimum holding period by the sale.
       await db.update(cashEntries).set({ date: "2026-05-01" });
       await db.update(fills).set({ filledOn: "2026-05-01" });
       const order = await spanning("sell", 6, 210);
@@ -393,7 +404,7 @@ describe("a reverse split", () => {
       numerator: 1,
       denominator: 10,
     });
-    expect(await loadWaitingSplits(db, { asOf: "2026-06-12" })).toEqual([
+    expect(await loadUnconfirmedSplits(db, { asOf: "2026-06-12" })).toEqual([
       expect.objectContaining({
         sharesBefore: 15,
         sharesAfter: 1,
@@ -424,8 +435,8 @@ describe("a reverse split", () => {
     expect(
       await db
         .select()
-        .from(journalEntries)
-        .where(eq(journalEntries.kind, "split")),
+        .from(tradeLogEntries)
+        .where(eq(tradeLogEntries.kind, "split")),
     ).toEqual([expect.objectContaining({ symbol: "MSFT", date: SPLIT_DAY })]);
   });
 
@@ -460,7 +471,7 @@ it("refuses to confirm a split of shares the fund bought after it", async () => 
     denominator: 1,
   });
   await buy("MSFT", 5, 100, "2026-06-08");
-  expect(await loadWaitingSplits(db, { asOf: "2026-06-12" })).toEqual([]);
+  expect(await loadUnconfirmedSplits(db, { asOf: "2026-06-12" })).toEqual([]);
   await expect(
     recordSplit(db, {
       symbol: "MSFT",
@@ -489,8 +500,8 @@ it("enters a split the data does not show at the user's ratio, counts a later di
   expect(
     await db
       .select()
-      .from(journalEntries)
-      .where(eq(journalEntries.kind, "split")),
+      .from(tradeLogEntries)
+      .where(eq(tradeLogEntries.kind, "split")),
   ).toEqual([expect.objectContaining({ symbol: "AAPL", date: SPLIT_DAY })]);
   await seed.dividend(db, {
     symbol: "AAPL",
@@ -506,7 +517,7 @@ it("enters a split the data does not show at the user's ratio, counts a later di
   expect(
     await db
       .select()
-      .from(journalEntries)
-      .where(eq(journalEntries.kind, "split")),
+      .from(tradeLogEntries)
+      .where(eq(tradeLogEntries.kind, "split")),
   ).toEqual([]);
 });

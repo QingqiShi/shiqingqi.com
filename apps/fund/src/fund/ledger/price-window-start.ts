@@ -6,7 +6,7 @@ const LOOKBACK_DAYS = 10;
 /**
  * The first date of the bars to load for a fund that started on `startedOn`.
  * It is before the start, because on the first day the last close is an
- * earlier session's.
+ * earlier trading day's.
  */
 export function priceWindowStart(startedOn: string): string {
   return addDays(startedOn, -LOOKBACK_DAYS);

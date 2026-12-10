@@ -6,13 +6,16 @@ import { addDays } from "./add-days.ts";
 import { loadConfirmedSplits } from "./load-confirmed-splits.ts";
 import { loadSpinOffs } from "./load-spin-offs.ts";
 import { roundCents } from "./round-cents.ts";
-import { waitingSplits, type WaitingSplit } from "./waiting-splits.ts";
+import {
+  unconfirmedSplits,
+  type UnconfirmedSplit,
+} from "./unconfirmed-splits.ts";
 
 /** The splits with a date up to `asOf` on shares the fund held, that the user has not confirmed yet. */
-export async function loadWaitingSplits(
+export async function loadUnconfirmedSplits(
   db: FundDb,
   { asOf }: { asOf: string },
-): Promise<WaitingSplit[]> {
+): Promise<UnconfirmedSplit[]> {
   const fillRows = await db.select().from(fills);
   const spinOffs = await loadSpinOffs(db);
   const symbols = [
@@ -22,7 +25,7 @@ export async function loadWaitingSplits(
     ]),
   ];
   if (symbols.length === 0) return [];
-  const waiting = waitingSplits({
+  const unconfirmed = unconfirmedSplits({
     fills: fillRows,
     confirmedSplits: await loadConfirmedSplits(db),
     spinOffs,
@@ -30,8 +33,8 @@ export async function loadWaitingSplits(
     closeOn: () => undefined,
     asOf,
   });
-  const priced: WaitingSplit[] = [];
-  for (const split of waiting) {
+  const priced: UnconfirmedSplit[] = [];
+  for (const split of unconfirmed) {
     const bar =
       split.cashUsd === null
         ? (

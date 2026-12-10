@@ -4,25 +4,25 @@ import type { FundDb } from "#src/db/types.ts";
 import {
   cashEntries,
   instruments,
-  journalEntries,
+  tradeLogEntries,
   spinOffs,
 } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
-import { journalText } from "../journal/journal-text.ts";
-import type { ReportLanguage } from "../journal/say-in.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { checkBook } from "../ledger/check-book.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
-import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
+import { loadUnconfirmedSplits } from "../ledger/load-unconfirmed-splits.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { roundCents } from "../ledger/round-cents.ts";
+import type { UnconfirmedSplit } from "../ledger/unconfirmed-splits.ts";
 import { sharesHeldAtOpen } from "../ledger/waiting-dividends.ts";
-import type { WaitingSplit } from "../ledger/waiting-splits.ts";
 import { ensurePrices } from "../market/ensure-prices.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { getCloses } from "../market/get-closes.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { formatPrice, formatUsd } from "../orders/format-price.ts";
+import type { ReportLanguage } from "../trade-log/say-in.ts";
+import { tradeLogText } from "../trade-log/trade-log-text.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { SpinOff } from "../types.ts";
 import { confirmNoSplit } from "./confirm-no-split.ts";
 import { DeskError } from "./desk-error.ts";
@@ -81,7 +81,7 @@ function alreadyRecorded({
 interface Checked {
   parentShares: number;
   /** A split of the data of the parent on the date: the source records a spin-off so. */
-  waitingSplit: WaitingSplit | undefined;
+  unconfirmedSplit: UnconfirmedSplit | undefined;
 }
 
 /** Refuses a spin-off that cannot enter the book as it is now. */
@@ -110,10 +110,10 @@ export async function checkSpinOff(
       alreadyRecorded({ parentSymbol, date, newSymbol }),
     );
   }
-  const waiting = (await loadWaitingSplits(db, { asOf: today })).filter(
+  const unconfirmed = (await loadUnconfirmedSplits(db, { asOf: today })).filter(
     (split) => split.symbol === parentSymbol,
   );
-  const earlier = waiting.find((split) => split.date < date);
+  const earlier = unconfirmed.find((split) => split.date < date);
   if (earlier) {
     throw new DeskError(
       409,
@@ -140,7 +140,7 @@ export async function checkSpinOff(
   }
   return {
     parentShares,
-    waitingSplit: waiting.find((split) => split.date === date),
+    unconfirmedSplit: unconfirmed.find((split) => split.date === date),
   };
 }
 
@@ -300,7 +300,7 @@ export type StoredSpinOff = Pick<
 >;
 
 /**
- * What the journal line of a spin-off says: what the user entered, the
+ * What the trade log entry of a spin-off says: what the user entered, the
  * parent's shares that the book held at the open of the date, and the part
  * of the cost that moved, from the first closes on or after the date
  * (`loadSpinOffs`).
@@ -319,7 +319,7 @@ export function spinOffLine(
   }: StoredSpinOff,
   parentShares: number,
 ): { summary: string; rationale: string } {
-  const text = journalText(language);
+  const text = tradeLogText(language);
   const priced = parentClose !== null && (shares === 0 || newClose !== null);
   const received = shares * (newClose ?? 0) + cashUsd;
   const parentValue = parentShares * (parentClose ?? 0);
@@ -348,8 +348,8 @@ export function spinOffLine(
  * Stores a spin-off inside the caller's transaction, after its checks: the
  * part of the parent's cost that moves, from the first closes on or after
  * the date, the answer of no split to a split of the data of the parent on
- * the date, and the cash for a part of a share. Returns what its journal
- * line says.
+ * the date, and the cash for a part of a share. Returns what its trade log
+ * entry says.
  */
 export async function storeSpinOff(
   tx: FundDb,
@@ -364,7 +364,11 @@ export async function storeSpinOff(
   }: { today: string; language: ReportLanguage; now: Date },
 ): Promise<RecordedSpinOff & { line: { summary: string; rationale: string } }> {
   const { parentSymbol, date, newSymbol, shares, cashUsd } = input;
-  const { parentShares, waitingSplit } = await checkSpinOff(tx, input, today);
+  const { parentShares, unconfirmedSplit } = await checkSpinOff(
+    tx,
+    input,
+    today,
+  );
   const name =
     (
       await tx
@@ -397,8 +401,8 @@ export async function storeSpinOff(
     .onConflictDoNothing()
     .returning({ date: spinOffs.date });
   if (stored.length === 0) throw new DeskError(409, alreadyRecorded(input));
-  if (waitingSplit) {
-    await confirmNoSplit(tx, { split: waitingSplit, language, now });
+  if (unconfirmedSplit) {
+    await confirmNoSplit(tx, { split: unconfirmedSplit, language, now });
   }
   if (cashUsd > 0) {
     await tx.insert(cashEntries).values({
@@ -453,7 +457,7 @@ export async function recordSpinOff(
       language,
       now,
     });
-    await tx.insert(journalEntries).values({
+    await tx.insert(tradeLogEntries).values({
       meetingId: null,
       date,
       symbol: newSymbol,

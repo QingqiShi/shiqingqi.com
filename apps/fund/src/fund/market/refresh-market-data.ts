@@ -14,7 +14,7 @@ export interface RefreshSummary {
 }
 
 /**
- * Fetches now the bars, dividends and splits of the sessions since the
+ * Fetches now the bars, dividends and splits of the trading days since the
  * last fetch of what the book reads (`bookSymbols`), or of those of
  * `symbols` that the book reads: each close is final, and replaces a
  * provisional one (`storePrices`). Nothing of

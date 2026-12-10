@@ -9,7 +9,7 @@ import {
   instruments,
   marketCoverage,
 } from "../fund-schema.ts";
-import { addSessions } from "../market/add-sessions.ts";
+import { addTradingDays } from "../market/add-trading-days.ts";
 import { upsertRoster } from "../seats/upsert-roster.ts";
 import {
   fakeMarketProvider,
@@ -26,7 +26,7 @@ const TUESDAY = new Date("2026-11-24T22:00:00Z");
 
 function closesFrom(first: string, last: string): [string, number][] {
   const closes: [string, number][] = [];
-  for (let date = first; date <= last; date = addSessions(date, 1)) {
+  for (let date = first; date <= last; date = addTradingDays(date, 1)) {
     closes.push([date, 100 + closes.length]);
   }
   return closes;
@@ -142,7 +142,7 @@ describe("the read tools", () => {
       closes: { PLTR: closesFrom("2025-06-02", "2026-11-24") },
       dividends: { PLTR: [{ exDate: "2026-11-18", amount: 0.5 }] },
     });
-    const read = await call("get_bars", { symbols: ["PLTR"], sessions: 5 });
+    const read = await call("get_bars", { symbols: ["PLTR"], tradingDays: 5 });
     expect(read.status).toBe(200);
     expect(barDates(read.body, "PLTR")).toEqual([
       "2026-11-18",
@@ -163,14 +163,14 @@ describe("the read tools", () => {
     expect(await db.select().from(dividends)).toEqual([]);
   });
 
-  it("answer a read of a held stock with whole sessions from the source each time, and leave its stored closes alone", async () => {
+  it("answer a read of a held stock with whole trading days from the source each time, and leave its stored closes alone", async () => {
     await filledOn("AAPL", "2026-11-20");
     await seed.closes(db, "AAPL", [["2026-11-20", 999]]);
     const read = () =>
       call("get_bars", { symbols: ["AAPL"], from: "2026-11-20" });
     const first = await read();
     expect(first.status).toBe(200);
-    const sessions = z
+    const bars = z
       .object({
         bars: z.object({
           AAPL: z.array(
@@ -184,13 +184,13 @@ describe("the read tools", () => {
         }),
       })
       .parse(first.body).bars.AAPL;
-    expect(sessions.map((bar) => bar.date)).toEqual([
+    expect(bars.map((bar) => bar.date)).toEqual([
       "2026-11-20",
       "2026-11-23",
       "2026-11-24",
     ]);
-    expect(sessions[0]).toMatchObject({ open: 471, close: 471 });
-    expect(sessions[0]?.volume).toBeGreaterThan(0);
+    expect(bars[0]).toMatchObject({ open: 471, close: 471 });
+    expect(bars[0]?.volume).toBeGreaterThan(0);
     await read();
     expect(pricesCalls()).toBe(2);
     expect((await storedOf("AAPL")).bars).toEqual(["2026-11-20"]);
@@ -259,7 +259,7 @@ describe("the read tools", () => {
     });
     const partly = await call("get_bars", {
       symbols: ["AAPL", "SNDK"],
-      sessions: 2,
+      tradingDays: 2,
     });
     expect(partly).toMatchObject({
       status: 200,
@@ -296,7 +296,7 @@ describe("a first session on an empty database", () => {
         .parse(opened.body).meeting.id;
       const bars = await call(
         "get_bars",
-        { symbols: ["AAPL"], sessions: 1 },
+        { symbols: ["AAPL"], tradingDays: 1 },
         meetingId,
       );
       expect(barDates(bars.body, "AAPL")).toEqual(["2026-05-29"]);

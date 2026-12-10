@@ -84,10 +84,10 @@ const holidaysByYear = new Map<number, Set<string>>();
 /**
  * True when the New York Stock Exchange holds a regular session on the New
  * York calendar date `date`: a weekday that is not a full-day holiday. An
- * early close counts as a full session. An unscheduled closure cannot be
- * known in advance, so it counts as a session.
+ * early close counts as a full trading day. An unscheduled closure cannot be
+ * known in advance, so it counts as a trading day.
  */
-export function isSession(date: string): boolean {
+export function isTradingDay(date: string): boolean {
   const weekday = new Date(parseDay(date)).getUTCDay();
   if (weekday === SUNDAY || weekday === SATURDAY) return false;
   const year = Number(date.slice(0, 4));

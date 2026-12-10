@@ -1,21 +1,21 @@
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
-import { BENCHMARK_SYMBOL, MARKET_TIME_ZONE } from "../guardrails.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { DEPOSIT_KEY } from "../ledger/deposit-key.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
-import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
+import { loadUnconfirmedSplits } from "../ledger/load-unconfirmed-splits.ts";
 import { shadowAccount } from "../ledger/shadow-account.ts";
 import { valueAtPrices, type PriceOn } from "../ledger/value-at-prices.ts";
 import { valuedSymbols } from "../ledger/valued-symbols.ts";
 import { storedPriceStarts } from "../market/book-symbols.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import { finalisePastSessions } from "../market/finalise-past-sessions.ts";
+import { finalisePastTradingDays } from "../market/finalise-past-trading-days.ts";
 import { getCloses } from "../market/get-closes.ts";
 import { marketPhase, type MarketPhase } from "../market/market-phase.ts";
 import type { LiveQuote, MarketProvider } from "../market/types.ts";
 import { writeLiveCloses } from "../market/write-live-closes.ts";
+import { BENCHMARK_SYMBOL, MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { marketToday } from "./market-today.ts";
 
 /** A position at the latest price of its stock. */
@@ -32,7 +32,7 @@ export interface LivePosition {
 /** The fund at the latest prices, which the pages show in place of its value at the closes. */
 export interface LiveValuation {
   phase: MarketPhase;
-  /** The ISO instant of the newest trade in the quotes, which can be of the evening before or of the last session; of the read when they have none. */
+  /** The ISO instant of the newest trade in the quotes, which can be of the evening before or of the last trading day; of the read when they have none. */
   at: string;
   nav: number;
   cash: number;
@@ -101,9 +101,9 @@ function latest(
 /**
  * The fund valued at the latest prices of the stocks it holds and of the
  * S&P 500, for the pages that are open. On the way, it fetches again the
- * past closes that are provisional or missing (`finalisePastSessions`),
+ * past closes that are provisional or missing (`finalisePastTradingDays`),
  * and writes what the quotes give today's row (`writeLiveCloses`): a
- * provisional close before the session ends, the final close after it. A
+ * provisional close before the regular session ends, the final close after it. A
  * post-market price values the fund but is never written; the S&P 500 does
  * not trade outside the regular session, so it stays at its last close.
  * Null before the fund has cash.
@@ -120,7 +120,7 @@ export async function loadLiveValuation(
   const derived = derivePortfolio({ ...ledger, asOf: today });
   const stored = await storedPriceStarts(db);
   const symbols = valuedSymbols(ledger);
-  const finalised = await finalisePastSessions(db, {
+  const finalised = await finalisePastTradingDays(db, {
     provider,
     now,
     wants: symbols.flatMap((symbol) => {
@@ -134,11 +134,11 @@ export async function loadLiveValuation(
     now,
   );
   const written = await writeLiveCloses(db, { quotes, now, stored });
-  const [waiting, closes] = await Promise.all([
-    loadWaitingSplits(db, { asOf: today }),
+  const [unconfirmed, closes] = await Promise.all([
+    loadUnconfirmedSplits(db, { asOf: today }),
     getCloses(db, symbols, {
       before: addDays(today, 1),
-      sessions: 1,
+      tradingDays: 1,
       provisional: true,
     }),
   ]);
@@ -152,7 +152,7 @@ export async function loadLiveValuation(
   };
   const portfolio = valueAtPrices(derived, priceOf, {
     confirmed: ledger.splits,
-    waiting,
+    unconfirmed,
   });
   const account = shadowAccount(ledger.cashEntries, today);
   const benchmark = priceOf(BENCHMARK_SYMBOL);

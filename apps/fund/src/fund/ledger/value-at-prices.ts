@@ -12,8 +12,8 @@ export interface PriceOn {
 export interface ValuationSplits {
   /** The splits the book replayed: the user's confirmed ones. */
   confirmed: readonly LedgerSplit[];
-  /** Splits of the data on held shares that wait for the user's confirmation. */
-  waiting: readonly LedgerSplit[];
+  /** Unconfirmed splits of the data on held shares. */
+  unconfirmed: readonly LedgerSplit[];
 }
 
 /**
@@ -27,10 +27,10 @@ export interface ValuationSplits {
 export function valueAtPrices(
   portfolio: Portfolio,
   priceOf: (symbol: string) => PriceOn | undefined,
-  splits: ValuationSplits = { confirmed: [], waiting: [] },
+  splits: ValuationSplits = { confirmed: [], unconfirmed: [] },
 ): ValuedPortfolio {
   const priced = portfolio.positions.map((position) => {
-    const waitingSplits = splits.waiting.filter(
+    const unconfirmedSplits = splits.unconfirmed.filter(
       (split) =>
         split.symbol === position.symbol &&
         split.date <= portfolio.asOf &&
@@ -46,7 +46,7 @@ export function valueAtPrices(
         lotValues: position.lots.map((lot) =>
           roundCents(lot.quantity * lot.costPerShare),
         ),
-        waitingSplits,
+        unconfirmedSplits,
       };
     }
     const { price, date } = found;
@@ -62,7 +62,7 @@ export function valueAtPrices(
       date,
       marketValue: roundCents(shares * price),
       lotValues: lotShares.map((lot) => roundCents(lot * price)),
-      waitingSplits,
+      unconfirmedSplits,
     };
   });
   const nav = roundCents(
@@ -70,7 +70,7 @@ export function valueAtPrices(
   );
   const weightOf = (value: number) => (nav === 0 ? 0 : (value / nav) * 100);
   const positions: ValuedPosition[] = priced.map(
-    ({ position, price, date, marketValue, lotValues, waitingSplits }) => ({
+    ({ position, price, date, marketValue, lotValues, unconfirmedSplits }) => ({
       ...position,
       price,
       priceDate: date,
@@ -78,7 +78,7 @@ export function valueAtPrices(
       lotValues,
       weightPct: weightOf(marketValue),
       unrealisedPnl: roundCents(marketValue - position.cost),
-      waitingSplits,
+      unconfirmedSplits,
     }),
   );
   return {

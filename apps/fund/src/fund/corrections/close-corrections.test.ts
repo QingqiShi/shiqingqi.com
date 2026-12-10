@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
-import { dailyBars, fills, journalEntries } from "../fund-schema.ts";
+import { dailyBars, fills, tradeLogEntries } from "../fund-schema.ts";
 import { readyFund } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
 import { loadFundState } from "../views/load-fund-state.ts";
@@ -9,7 +9,7 @@ import { correctClose } from "./correct-close.ts";
 import { deleteCloseCorrection } from "./delete-close-correction.ts";
 
 const TODAY = "2026-06-03";
-const SESSION = "2026-06-02";
+const TRADING_DAY = "2026-06-02";
 
 let db: TestDb;
 
@@ -38,7 +38,7 @@ beforeEach(async () => {
   });
   await seed.closes(db, "AAPL", [
     ["2026-06-01", 200],
-    [SESSION, 210],
+    [TRADING_DAY, 210],
   ]);
 });
 
@@ -61,7 +61,7 @@ describe("the user's correction of a close", () => {
 
     await correctClose(db, {
       symbol: "AAPL",
-      date: SESSION,
+      date: TRADING_DAY,
       close: 220,
       note: "The exchange's official close.",
     });
@@ -72,14 +72,16 @@ describe("the user's correction of a close", () => {
     await db
       .update(dailyBars)
       .set({ close: 215 })
-      .where(and(eq(dailyBars.symbol, "AAPL"), eq(dailyBars.date, SESSION)));
+      .where(
+        and(eq(dailyBars.symbol, "AAPL"), eq(dailyBars.date, TRADING_DAY)),
+      );
     expect((await holdingValue()).close).toBe(220);
 
     const [line] = await db
       .select()
-      .from(journalEntries)
-      .where(eq(journalEntries.kind, "correction"));
-    expect(line).toMatchObject({ symbol: "AAPL", date: SESSION });
+      .from(tradeLogEntries)
+      .where(eq(tradeLogEntries.kind, "correction"));
+    expect(line).toMatchObject({ symbol: "AAPL", date: TRADING_DAY });
 
     const state = await loadFundState(db, { today: TODAY });
     const id = state.bars.get("AAPL")?.at(-1)?.correction?.id;
@@ -89,8 +91,8 @@ describe("the user's correction of a close", () => {
     expect(
       await db
         .select()
-        .from(journalEntries)
-        .where(eq(journalEntries.kind, "correction")),
+        .from(tradeLogEntries)
+        .where(eq(tradeLogEntries.kind, "correction")),
     ).toEqual([]);
   });
 
@@ -98,7 +100,7 @@ describe("the user's correction of a close", () => {
     await expect(
       correctClose(db, {
         symbol: "MSFT",
-        date: SESSION,
+        date: TRADING_DAY,
         close: 400,
         note: "A guess.",
       }),

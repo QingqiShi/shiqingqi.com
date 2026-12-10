@@ -19,28 +19,32 @@ import { Text } from "@tuja/ui/components/text";
 import { align } from "@tuja/ui/primitives/flex.stylex";
 import { show } from "@tuja/ui/primitives/show.stylex";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
-import { GUARDRAILS } from "../guardrails.ts";
 import { formatPrice } from "../orders/format-price.ts";
+import { TRADING_TERMS } from "../trading-terms.ts";
 import type { LotView, PositionView } from "../views/load-portfolio.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
 import { formatPercent } from "./format-percent.ts";
 import { useLiveValuation } from "./live-prices.tsx";
-import { LockBadge } from "./lock-badge.tsx";
 import { orderName } from "./order-name.ts";
+import { SellableBadge } from "./sellable-badge.tsx";
 import { SignedMoney } from "./signed-money.tsx";
 
-/** Says that a split waits for the user's confirmation, so the shares shown are the ones before it. */
-function SplitWaitsBadge({ kind }: { kind: PositionView["splitWaits"] }) {
+/** Says that a split is unconfirmed, so the shares shown are the ones before it. */
+function UnconfirmedSplitBadge({
+  kind,
+}: {
+  kind: PositionView["unconfirmedSplit"];
+}) {
   if (kind === null) return null;
   return (
     <Badge size="sm" intent="warning" icon={<ArrowsSplitIcon weight="bold" />}>
       {kind === "reverse"
         ? t({
-            en: "Reverse split waits for confirmation",
+            en: "Unconfirmed reverse split",
             zh: "合股待确认",
           })
-        : t({ en: "Split waits for confirmation", zh: "拆股待确认" })}
+        : t({ en: "Unconfirmed split", zh: "拆股待确认" })}
     </Badge>
   );
 }
@@ -94,8 +98,8 @@ function PositionRow({ position }: { position: PositionView }) {
             {facts}
           </Text>
           <span css={cluster.tight}>
-            <LockBadge {...position} />
-            <SplitWaitsBadge kind={position.splitWaits} />
+            <SellableBadge {...position} />
+            <UnconfirmedSplitBadge kind={position.unconfirmedSplit} />
             <SpinOffBadges position={position} />
           </span>
         </>
@@ -129,8 +133,8 @@ function PositionTableRow({ position }: { position: PositionView }) {
       </TableCell>
       <TableCell>
         <span css={[stack.tight, align.start]}>
-          <LockBadge {...position} />
-          <SplitWaitsBadge kind={position.splitWaits} />
+          <SellableBadge {...position} />
+          <UnconfirmedSplitBadge kind={position.unconfirmedSplit} />
           <SpinOffBadges position={position} />
         </span>
       </TableCell>
@@ -192,10 +196,10 @@ export function PositionsView({
                 {t({ en: "Profit/loss", zh: "盈亏" })}
               </TableHeaderCell>
               <TableHeaderCell scope="col">
-                {t({ en: "{n}-day hold", zh: "{n} 天持有期" }).replace(
-                  "{n}",
-                  String(GUARDRAILS.minHoldDays),
-                )}
+                {t({
+                  en: "{n}-day minimum holding period",
+                  zh: "{n} 天持有期",
+                }).replace("{n}", String(TRADING_TERMS.minHoldDays))}
               </TableHeaderCell>
             </TableRow>
           </TableHead>
@@ -235,7 +239,15 @@ function LotRow({ lot }: { lot: LotView }) {
         .replace("{date}", displayDate(lot.openedOn, locale, "dayYear"))
         .replace("{cost}", lot.costText)}
       trailing={
-        lot.locked ? (
+        lot.sellable ? (
+          <Badge
+            size="sm"
+            intent="success"
+            icon={<LockSimpleOpenIcon weight="bold" />}
+          >
+            {t({ en: "Can be sold", zh: "可卖出" })}
+          </Badge>
+        ) : (
           <Badge
             size="sm"
             intent="neutral"
@@ -243,16 +255,8 @@ function LotRow({ lot }: { lot: LotView }) {
           >
             {t({ en: "Sellable from {date}", zh: "{date} 起可卖" }).replace(
               "{date}",
-              displayDate(lot.unlockOn, locale, "dayYear"),
+              displayDate(lot.sellableOn, locale, "dayYear"),
             )}
-          </Badge>
-        ) : (
-          <Badge
-            size="sm"
-            intent="success"
-            icon={<LockSimpleOpenIcon weight="bold" />}
-          >
-            {t({ en: "Can be sold", zh: "可卖出" })}
           </Badge>
         )
       }

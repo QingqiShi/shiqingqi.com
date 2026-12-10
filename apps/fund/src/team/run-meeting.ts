@@ -3,10 +3,10 @@ import {
   PLAYBOOK_PATH,
   privateOwner,
 } from "#src/fund/files/check-file-path.ts";
-import { type ReportLanguage, sayIn } from "#src/fund/journal/say-in.ts";
-import { addSessions } from "#src/fund/market/add-sessions.ts";
+import { addTradingDays } from "#src/fund/market/add-trading-days.ts";
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
-import { isSession } from "#src/fund/market/is-session.ts";
+import { isTradingDay } from "#src/fund/market/is-trading-day.ts";
+import { type ReportLanguage, sayIn } from "#src/fund/trade-log/say-in.ts";
 import { cutOffMeeting } from "./cut-off-meeting.ts";
 import { finishDay, PmDownError, pmDownNote } from "./finish-day.ts";
 import {
@@ -247,9 +247,9 @@ function newYorkTime(at: Date): string {
 export function dateTimeLine(at: Date): string {
   const date = newYorkDate(at);
   const when = `${longDate(date)}, ${newYorkTime(at)} New York time.`;
-  return isSession(date)
+  return isTradingDay(date)
     ? `${when} Today is a trading day.`
-    : `${when} The market is closed today. The next trading day is ${longDate(addSessions(date, 1))}.`;
+    : `${when} The market is closed today. The next trading day is ${longDate(addTradingDays(date, 1))}.`;
 }
 
 /** What every seat is told of the playbook in its first message of a run; `files` is the team's folder. */
@@ -335,8 +335,8 @@ export function indexLines(index: SessionIndex): string[] {
       `Reminders due: ${String(index.dueReminders)} (get_reminders).`,
     ),
     ...counted(
-      index.waitingSplits,
-      `Splits not yet applied to the holdings: ${String(index.waitingSplits)} (get_status).`,
+      index.unconfirmedSplits,
+      `Splits not yet applied to the holdings: ${String(index.unconfirmedSplits)} (get_status).`,
     ),
     ...counted(
       index.deskNotes,

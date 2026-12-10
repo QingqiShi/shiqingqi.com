@@ -1,5 +1,5 @@
-import type { ReportLanguage } from "#src/fund/journal/say-in.ts";
 import { MAX_ANALYSTS } from "#src/fund/runner/runner-tool-inputs.ts";
+import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
 import type { SeatRole, TeamSeat } from "./roster.ts";
 
 /** The fund's mandate, the same for every seat. */

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type ReportLanguage, sayIn } from "#src/fund/journal/say-in.ts";
+import { type ReportLanguage, sayIn } from "#src/fund/trade-log/say-in.ts";
 import type { MeetingDeps } from "./run-meeting.ts";
 import { readTeamFiles } from "./sandboxed-folder.ts";
 import { unsignedLine, unsignedOrders } from "./sign-off-request.ts";

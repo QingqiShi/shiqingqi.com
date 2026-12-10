@@ -1,7 +1,7 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { cashEntries, journalEntries } from "../fund-schema.ts";
+import { cashEntries, tradeLogEntries } from "../fund-schema.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { dividendKey } from "../ledger/waiting-dividends.ts";
 import { DeskError } from "./desk-error.ts";
@@ -10,7 +10,7 @@ import { entryKey } from "./entry-key.ts";
 
 /**
  * Changes the user's answer about a dividend to "not received": its cash
- * entry and its journal line go, and the dividend waits on the Desk again
+ * entry and its trade log entry go, and the dividend waits on the Desk again
  * while the data says the fund is owed it.
  */
 export async function removeDividend(
@@ -27,7 +27,7 @@ export async function removeDividend(
       throw new DeskError(404, noSuchDividend(symbol, exDate));
     }
     await tx
-      .delete(journalEntries)
-      .where(eq(journalEntries.entryKey, entryKey.dividend(symbol, exDate)));
+      .delete(tradeLogEntries)
+      .where(eq(tradeLogEntries.entryKey, entryKey.dividend(symbol, exDate)));
   });
 }

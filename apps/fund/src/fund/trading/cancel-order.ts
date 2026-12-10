@@ -1,16 +1,16 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { journalEntries, orders } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
-import { journalText } from "../journal/journal-text.ts";
-import type { ReportLanguage } from "../journal/say-in.ts";
+import { tradeLogEntries, orders } from "../fund-schema.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { lockOpenMeeting } from "../meetings/lock-meeting.ts";
 import { statusNow } from "../orders/status-now.ts";
 import { termsNow } from "../orders/terms-now.ts";
 import { PlatformError, requireText } from "../platform-error.ts";
 import { requireRole } from "../seats/require-role.ts";
+import type { ReportLanguage } from "../trade-log/say-in.ts";
+import { tradeLogText } from "../trade-log/trade-log-text.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Order, Seat } from "../types.ts";
 import { lockOrder } from "./lock-order.ts";
 import { seatStatus } from "./seat-status.ts";
@@ -77,13 +77,13 @@ export async function cancelOrder(
       })
       .where(eq(orders.id, orderId))
       .returning();
-    await tx.insert(journalEntries).values({
+    await tx.insert(tradeLogEntries).values({
       meetingId,
       date: today,
       symbol: order.symbol,
       kind: "cancel_order",
       orderId: order.id,
-      summary: journalText(language).cancelled(order),
+      summary: tradeLogText(language).cancelled(order),
       rationale: why,
     });
     return { ...row, ...terms };

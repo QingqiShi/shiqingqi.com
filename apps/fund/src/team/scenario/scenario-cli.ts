@@ -4,7 +4,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { LOCAL_DB_DIR } from "#src/db/dev/local-db-dir.ts";
-import { reportLanguageFromEnv } from "#src/fund/journal/say-in.ts";
+import { reportLanguageFromEnv } from "#src/fund/trade-log/say-in.ts";
 import { liveSourceProvider } from "#src/research/live-source-provider.ts";
 import {
   APP_DIR,

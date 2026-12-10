@@ -6,7 +6,7 @@ const indexSchema = z.object({
     nav: z.number(),
     navAsOfClose: z.string().nullable(),
     positions: z.array(z.unknown()),
-    waitingSplits: z.array(z.unknown()),
+    unconfirmedSplits: z.array(z.unknown()),
     orders: z.array(z.object({ status: z.string() })),
     notesFromTheTradingDeskSincePreviousSession: z.number(),
     // A platform deployed before the investor's notes gives no such count.
@@ -24,7 +24,7 @@ export interface SessionIndex {
   openOrders: number;
   waitingOrders: number;
   dueReminders: number;
-  waitingSplits: number;
+  unconfirmedSplits: number;
   deskNotes: number;
   investorNotes: number;
 }
@@ -49,7 +49,7 @@ export async function loadIndex(
     openOrders: count("open"),
     waitingOrders: count("proposed"),
     dueReminders: reminders.reminders.length,
-    waitingSplits: status.waitingSplits.length,
+    unconfirmedSplits: status.unconfirmedSplits.length,
     deskNotes: status.notesFromTheTradingDeskSincePreviousSession,
     investorNotes: status.notesFromTheInvestorSincePreviousSession,
   };

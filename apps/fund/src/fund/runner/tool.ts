@@ -1,9 +1,9 @@
 import type { z } from "zod";
 import type { FundDb } from "#src/db/types.ts";
 import type { BlobStore } from "../blobs/types.ts";
-import type { ReportLanguage } from "../journal/say-in.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { PlatformError } from "../platform-error.ts";
+import type { ReportLanguage } from "../trade-log/say-in.ts";
 import type { Meeting, Seat } from "../types.ts";
 
 export interface ToolContext {
