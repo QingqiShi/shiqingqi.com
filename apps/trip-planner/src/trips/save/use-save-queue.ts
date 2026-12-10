@@ -19,7 +19,7 @@ export function useSaveQueue(tripId: string, trip: Trip) {
   const [queue] = useState(() =>
     createSaveQueue({
       trip,
-      // The request goes on after the person leaves the screen, and the
+      // The request goes on after the user leaves the screen, and the
       // refresh then makes the other pages show the change.
       async send(ops) {
         const result = await tripApi.change(tripId, ops);

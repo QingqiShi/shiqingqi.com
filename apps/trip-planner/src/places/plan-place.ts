@@ -3,7 +3,7 @@ import type { LatLng } from "./types.ts";
 const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * Google lets coordinates stay for 30 days at most. The daily cron clears
- * them after 29 (`trips_expire_place_locations`), and a reader never uses
+ * them after 29 (`trips_expire_place_locations`), and a viewer never uses
  * them past that either.
  */
 const LOCATION_KEEP_MS = 29 * DAY_MS;

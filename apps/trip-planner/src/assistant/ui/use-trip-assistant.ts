@@ -7,7 +7,7 @@ import {
   MAX_MESSAGE_CHARS,
   type AssistantState,
   type CardAction,
-  type SegmentTranscript,
+  type ConversationTranscript,
   type SendFailure,
   type StreamLine,
   type TranscriptItem,
@@ -31,11 +31,11 @@ const POLL_MS = 1500;
 const STOPPED_STREAM_MS = 5000;
 
 /** Why "New conversation" or "Continue this conversation" did not go through. */
-export type SegmentFailure = "busy" | "request_failed";
+export type ConversationFailure = "busy" | "request_failed";
 
-/** A stored segment as the state of a conversation that started a new trip. */
-function asState(segment: SegmentTranscript): AssistantState {
-  return { ...segment, version: null, days: [] };
+/** A stored conversation as the state of a conversation that started a new trip. */
+function asState(conversation: ConversationTranscript): AssistantState {
+  return { ...conversation, version: null, days: [] };
 }
 
 function codeOf(error: unknown): string {
@@ -71,7 +71,7 @@ async function readTurn(
 }
 
 /**
- * The person's conversation with the trip assistant in one trip, or with a
+ * The user's conversation with the trip assistant in one trip, or with a
  * null trip on New trip, where the conversation makes the trip. It lives
  * above the sheet and the panel, so that a stream goes on, and the text in
  * the field stays, while they are closed.
@@ -103,10 +103,9 @@ export function useTripAssistant(
     null,
   );
   const [deciding, setDeciding] = useState<string | null>(null);
-  const [segmentFailure, setSegmentFailure] = useState<SegmentFailure | null>(
-    null,
-  );
-  /** "new", or the id of the segment that goes on, while that request runs. */
+  const [conversationFailure, setConversationFailure] =
+    useState<ConversationFailure | null>(null);
+  /** "new", or the id of the conversation that goes on, while that request runs. */
   const [switching, setSwitching] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [stopTapped, setStopTapped] = useState(false);
@@ -168,7 +167,7 @@ export function useTripAssistant(
     }
     if (tripId === null) {
       if (newTripConversationRef.current === null) {
-        newTripConversationRef.current = next.segment?.id ?? null;
+        newTripConversationRef.current = next.conversation?.id ?? null;
       }
     } else {
       refreshFor(next.version);
@@ -185,7 +184,7 @@ export function useTripAssistant(
     const next = await fetchState();
     // A message can go out while the read waits.
     if (!next || isStreamingNow()) return;
-    const runningTurnId = live?.segment?.turnId ?? state?.runningTurnId;
+    const runningTurnId = live?.conversation?.turnId ?? state?.runningTurnId;
     if (next.runningTurnId !== runningTurnId) putStopTapped(false);
     setState(next);
     setLive(null);
@@ -219,7 +218,7 @@ export function useTripAssistant(
     if (!unfit) putAttachments(next);
   };
 
-  /** Puts photos and files that the person picked or pasted in the field. */
+  /** Puts photos and files that the user picked or pasted in the field. */
   const addFiles = async (files: readonly File[]) => {
     if (files.length === 0) return;
     setIsPreparing(true);
@@ -228,7 +227,7 @@ export function useTripAssistant(
     addDrafts(drafts);
   };
 
-  /** Puts a long pasted text in the field as a file, as its text would only go to the reader. */
+  /** Puts a long pasted text in the field as a file, as its text would only go to the attachment reader. */
   const addPastedText = (text: string) => {
     const used = new Set(attachmentsRef.current.map((each) => each.name));
     let name = pastedName;
@@ -265,8 +264,8 @@ export function useTripAssistant(
     if (!isRunning || stopTapped) return;
     putStopTapped(true);
     setStopFailed(false);
-    if (live?.segment) {
-      await stopStreamed(live.segment.id, live.segment.turnId);
+    if (live?.conversation) {
+      await stopStreamed(live.conversation.id, live.conversation.turnId);
       return;
     }
     // Before the start of its stream, a turn can run already: it then reads
@@ -274,8 +273,8 @@ export function useTripAssistant(
     const running = live
       ? await settle(readState(unmountedRef.current.signal))
       : state;
-    if (running?.runningTurnId && running.segment) {
-      await requestStop(running.segment.id, running.runningTurnId);
+    if (running?.runningTurnId && running.conversation) {
+      await requestStop(running.conversation.id, running.runningTurnId);
     }
   };
 
@@ -299,7 +298,7 @@ export function useTripAssistant(
     setStopFailed(false);
     streamingRef.current = true;
     setIsStreaming(true);
-    setSegmentFailure(null);
+    setConversationFailure(null);
     setLive({
       member: message,
       attachments: files.map(({ name, kind }) => ({
@@ -308,7 +307,7 @@ export function useTripAssistant(
         state: "reading",
       })),
       items: [],
-      segment: null,
+      conversation: null,
       links: [],
     });
     const signal = unmountedRef.current.signal;
@@ -398,7 +397,7 @@ export function useTripAssistant(
     } else if (outcome.status === "busy") {
       setDecideFailure("busy");
     } else if (outcome.status === "conflict" && decision === "undo") {
-      // A refused proposal says why on its card; an undo stays to try again.
+      // A denied proposal says why on its card; an undo stays to try again.
       setDecideFailure("conflict");
     }
     await load();
@@ -429,18 +428,20 @@ export function useTripAssistant(
     setDeciding(null);
   };
 
-  /** Moves to another segment, and says whether it did. */
+  /** Moves to another conversation, and says whether it did. */
   const switchTo = async (
     target: string,
     request: () => Promise<AssistantState>,
   ) => {
     if (isRunning || switching) return false;
     setSwitching(target);
-    setSegmentFailure(null);
+    setConversationFailure(null);
     setSendFailure(null);
     setDecideFailure(null);
     const next = await request().catch((error: unknown) => {
-      setSegmentFailure(codeOf(error) === "busy" ? "busy" : "request_failed");
+      setConversationFailure(
+        codeOf(error) === "busy" ? "busy" : "request_failed",
+      );
       return null;
     });
     setSwitching(null);
@@ -451,24 +452,27 @@ export function useTripAssistant(
     return true;
   };
 
-  /** Ends the open segment, with its summary, and opens a clean one. */
+  /** Ends the open conversation, with its summary, and opens a clean one. */
   const startNew = () =>
     tripId === null
       ? Promise.resolve(false)
       : switchTo("new", () => assistantApi.startNew(tripId));
 
-  /** Goes on with an earlier segment, which becomes the one in view. */
+  /** Goes on with an earlier conversation, which becomes the one in view. */
   const reopen = (conversationId: string) =>
     switchTo(conversationId, () => assistantApi.reopen(conversationId));
 
-  // A message after 4 quiet hours goes to a new segment: the one in view
+  // A message after 4 quiet hours goes to a new conversation: the one in view
   // then gives way, before the state of the new one comes.
-  const isNewSegment =
-    live?.segment != null && live.segment.id !== state?.segment?.id;
-  const segment = isNewSegment ? live.segment : (state?.segment ?? null);
+  const isNewConversation =
+    live?.conversation != null &&
+    live.conversation.id !== state?.conversation?.id;
+  const conversation = isNewConversation
+    ? live.conversation
+    : (state?.conversation ?? null);
 
   const transcript: TranscriptItem[] = [
-    ...(isNewSegment ? [] : (state?.transcript ?? [])),
+    ...(isNewConversation ? [] : (state?.transcript ?? [])),
     ...(live
       ? [
           {
@@ -488,11 +492,11 @@ export function useTripAssistant(
     isLoaded: state !== null,
     loadFailed,
     transcript,
-    /** When the segment in view started; null before it has one. */
-    startedAt: segment?.startedAt ?? null,
+    /** When the conversation in view started; null before it has one. */
+    startedAt: conversation?.startedAt ?? null,
     isRunning,
     isStreaming,
-    /** The person stopped the turn that runs, and it has not ended yet. */
+    /** The user stopped the turn that runs, and it has not ended yet. */
     isStopping: isRunning && stopTapped,
     /** The last tap on Stop did not go through. */
     stopFailed: isRunning && stopFailed,
@@ -503,7 +507,7 @@ export function useTripAssistant(
     attachFailure,
     /** An image is being scaled down for the field. */
     isPreparing,
-    /** The reader works on the files of the message that streams now. */
+    /** The attachment reader works on the files of the message that streams now. */
     isReading:
       live?.attachments.some((chip) => chip.state === "reading") ?? false,
     addFiles,
@@ -511,13 +515,13 @@ export function useTripAssistant(
     removeAttachment,
     sendFailure,
     decideFailure,
-    segmentFailure,
+    conversationFailure,
     deciding,
-    /** "new", or the id of the segment that goes on, while that runs. */
+    /** "new", or the id of the conversation that goes on, while that runs. */
     switching,
     /** Only these web addresses show as links in the assistant's text. */
     links: new Set([
-      ...(isNewSegment ? [] : (state?.links ?? [])),
+      ...(isNewConversation ? [] : (state?.links ?? [])),
       ...(live?.links ?? []),
     ]),
     days: state?.days ?? [],
@@ -536,8 +540,8 @@ export function useTripAssistant(
     cardAction,
     startNew,
     reopen,
-    dismissSegmentFailure: () => {
-      setSegmentFailure(null);
+    dismissConversationFailure: () => {
+      setConversationFailure(null);
     },
   };
 }

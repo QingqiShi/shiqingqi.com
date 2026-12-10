@@ -152,7 +152,7 @@ function logFailure(error: unknown) {
  * for every reader: one with no row, coordinates that are too old, and a
  * place that Google did not know a day or more ago. A failed lookup stores
  * nothing and is tried again on the next call. Rows of queries that left
- * the trip stay, for its older versions. It never throws.
+ * the trip stay, for its older revisions. It never throws.
  */
 export async function ensureTripPlaces(
   db: TripsDb,

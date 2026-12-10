@@ -25,7 +25,7 @@ export interface StoredMessage {
 /**
  * The text of the JSON, kept as a `jsonb` string. A `jsonb` object would
  * sort its keys, which changes the prefix that the model's cache compares,
- * and it refuses `\u0000` and a lone surrogate.
+ * and it denies `\u0000` and a lone surrogate.
  */
 function encode(value: unknown): string | null {
   return value === undefined || value === null ? null : JSON.stringify(value);
@@ -35,7 +35,7 @@ function decode(value: unknown): unknown {
   return typeof value === "string" ? JSON.parse(value) : value;
 }
 
-/** The messages of a segment of the viewer, in order. Row-level security gives no rows of another user. */
+/** The messages of a conversation of the viewer, in order. Row-level security gives no rows of another user. */
 async function read(
   tx: Transaction,
   conversationId: string,
@@ -60,11 +60,11 @@ async function read(
 }
 
 /**
- * Adds messages to the end of a segment of the viewer and gives the `seq`
+ * Adds messages to the end of a conversation of the viewer and gives the `seq`
  * of the first. A running turn passes its own id, and can add to its
- * segment after the segment ended. Null while another turn holds the
- * segment, and for a `model` message in an ended segment that no running
- * turn holds; an `event` goes into an ended segment too. A message over
+ * conversation after the conversation ended. Null while another turn holds the
+ * conversation, and for a `model` message in an ended conversation that no running
+ * turn holds; an `event` goes into an ended conversation too. A message over
  * 1 MiB throws.
  */
 async function append(
@@ -85,5 +85,5 @@ async function append(
   );
 }
 
-/** The messages of a segment. Rows are only added, never changed. */
+/** The messages of a conversation. Rows are only added, never changed. */
 export const messages = { read, append };

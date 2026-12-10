@@ -2,7 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { tripMembers, tripRevisions } from "#src/db/schema.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { asViewer } from "./as-viewer.ts";
-import { tripSchema } from "./trip-schema.ts";
+import { storedTripSchema } from "./trip-schema.ts";
 import type { Trip } from "./types.ts";
 
 export interface ViewedTrip {
@@ -38,7 +38,7 @@ export async function readTrips(
   return rows
     .map((row) => ({
       id: row.id,
-      trip: tripSchema.parse(row.document),
+      trip: storedTripSchema.parse(row.document),
       role: row.role,
     }))
     .sort((a, b) => a.trip.days[0].date.localeCompare(b.trip.days[0].date));

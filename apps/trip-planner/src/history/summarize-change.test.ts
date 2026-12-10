@@ -23,16 +23,16 @@ it("finds nothing between two equal trips", () => {
   });
 });
 
-it("counts the moments and items that changed, came and went on each day", () => {
+it("counts the events and items that changed, came and went on each day", () => {
   const newer = after([
-    { op: "setMoment", id: "m2out", fields: { time: "09:30" } },
-    { op: "setMoment", id: "m2train", fields: { text: "Second class" } },
+    { op: "setEvent", id: "m2out", fields: { time: "09:30" } },
+    { op: "setEvent", id: "m2train", fields: { text: "Second class" } },
     {
       op: "addItem",
       to: { dayId: "day3sample", list: "places" },
       item: { type: "place", id: "p3lello", name: "Livraria Lello" },
     },
-    { op: "removeMoment", id: "m3foz" },
+    { op: "removeEvent", id: "m3foz" },
   ]);
   expect(summarizeChange(trip, newer)).toEqual({
     trip: false,
@@ -46,7 +46,7 @@ it("counts the moments and items that changed, came and went on each day", () =>
 it("counts one move as one change, not a change of each neighbour", () => {
   const newer = after([
     {
-      op: "moveMoment",
+      op: "moveEvent",
       id: "m0checkin",
       dayId: "day0sample",
       before: "m0flight",

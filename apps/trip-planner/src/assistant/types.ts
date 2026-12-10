@@ -7,7 +7,7 @@ import type { ChangeStatus } from "./store/changes.ts";
 
 export type { CardAction, ChangeStatus, CreatedTrip, ResearchCard, TurnEvent };
 
-/** What a button on a card saved, as a change that the person can undo. */
+/** What a button on a card saved, as a change that the user can undo. */
 export interface CardActionView {
   changeId: string;
   status: ChangeStatus;
@@ -23,12 +23,12 @@ export type CardView = ResearchCard & {
 /** A day of the trip, for the day picker of a card. */
 export interface DayChoice {
   id: string;
-  /** The number that the reader shows. */
+  /** The number that the trip page shows. */
   number: number;
   date: string;
 }
 
-/** A file of a person's message: `reading` while the reader works on it. */
+/** A file of a user's message: `reading` while the attachment reader works on it. */
 export interface AttachmentChip {
   name: string;
   kind: AttachmentKind;
@@ -36,19 +36,19 @@ export interface AttachmentChip {
 }
 
 /**
- * Why a proposal could not be saved when the person accepted it:
+ * Why a proposal could not be saved when the user accepted it:
  * `trip_changed`, a thing that it changes was changed since;
  * `no_longer_fits`, its changes cannot apply to the trip as it is now.
  */
-export type RefusalReason = "trip_changed" | "no_longer_fits";
+export type DenialReason = "trip_changed" | "no_longer_fits";
 
 /**
  * One thing to draw in a conversation, in order. `key` is stable for a
- * stored segment. Texts are plain text from the person or the model: render
+ * stored conversation. Texts are plain text from the user or the model: render
  * them as text, never as HTML.
  */
 export type TranscriptItem =
-  /** What the person wrote, without the app's lines, and the files that they attached. */
+  /** What the user wrote, without the app's lines, and the files that they attached. */
   | {
       type: "member";
       key: string;
@@ -56,7 +56,7 @@ export type TranscriptItem =
       attachments?: AttachmentChip[];
     }
   | { type: "assistant"; key: string; text: string }
-  /** A compact line for one tool call, such as `read_trip` or `memory`, or a change that the server refused. */
+  /** A compact line for one tool call, such as `read_trip` or `memory`, or a change that the server denied. */
   | {
       type: "tool";
       key: string;
@@ -78,12 +78,12 @@ export type TranscriptItem =
       summary: string;
       dayIds: string[];
       canUndo: boolean;
-      /** Why it is `refused`, when it is. */
-      refusal?: RefusalReason;
+      /** Why it is `denied`, when it is. */
+      denial?: DenialReason;
       /** The attached file that the change came from, as the server checked it. */
       fromFile?: string;
     }
-  /** A question with options to tap; a tap sends the option as the person's next message. */
+  /** A question with options to tap; a tap sends the option as the user's next message. */
   | { type: "question"; key: string; question: string; options: string[] }
   /** The assistant wrote to, deleted from or renamed a memory file. `path` is in its scope, such as `preferences.md`. */
   | {
@@ -97,48 +97,48 @@ export type TranscriptItem =
     }
   /** The one quiet line of a turn in which the assistant read a skill. */
   | { type: "worked"; key: string }
-  /** Cards of research items, with what the person did with each. */
+  /** Cards of research items, with what the user did with each. */
   | { type: "cards"; key: string; changeId: string; cards: CardView[] }
   /** The trip that the assistant made in this conversation, as it was then. */
   | ({ type: "trip"; key: string } & CreatedTrip)
-  /** The person decided on a change, after the turn that made it. */
+  /** The user decided on a change, after the turn that made it. */
   | {
       type: "event";
       key: string;
       changeId: string;
-      decision: "accepted" | "skipped" | "undone" | "refused";
+      decision: "accepted" | "skipped" | "undone" | "denied";
       summary: string;
     }
-  /** The person stopped the answer above. */
+  /** The user stopped the answer above. */
   | { type: "stopped"; key: string };
 
-export interface SegmentInfo {
+export interface ConversationInfo {
   id: string;
   startedAt: string;
-  /** Null for a segment with no message yet. */
+  /** Null for a conversation with no message yet. */
   lastMessageAt: string | null;
-  /** Null while it is the open segment. */
+  /** Null while it is the open conversation. */
   endedAt: string | null;
-  /** A few sentences, or null until the segment ends (or when the summary failed). */
+  /** A few sentences, or null until the conversation ends (or when the summary failed). */
   summary: string | null;
 }
 
 export interface AssistantState {
-  /** The open segment, or null when the person has none in this trip yet. */
-  segment: SegmentInfo | null;
+  /** The open conversation, or null when the user has none in this trip yet. */
+  conversation: ConversationInfo | null;
   transcript: TranscriptItem[];
-  /** The turn of the person that runs in this trip now: poll again, and send nothing. */
+  /** The turn of the user that runs in this trip now: poll again, and send nothing. */
   runningTurnId: string | null;
   /** The trip's version now, as `digest(trip)` gives it in the browser; null where there is no trip yet. */
   version: string | null;
-  /** The web addresses of the segment's research lists: only these show as links in the assistant's text. */
+  /** The web addresses of the conversation's research lists: only these show as links in the assistant's text. */
   links: string[];
   /** The days of the trip, to add a card to. */
   days: DayChoice[];
 }
 
-export interface SegmentTranscript {
-  segment: SegmentInfo;
+export interface ConversationTranscript {
+  conversation: ConversationInfo;
   transcript: TranscriptItem[];
   runningTurnId: string | null;
   links: string[];
@@ -168,7 +168,7 @@ export interface MemoryFile {
 export interface MemoryLists {
   /** The trip's memory, which every member reads. */
   trip: MemoryFile[];
-  /** The person's own memory, across all trips. */
+  /** The user's own memory, across all trips. */
   personal: MemoryFile[];
 }
 
@@ -176,7 +176,7 @@ export type DecideOutcome =
   | { status: "done"; version?: string }
   /** Not in a state for this, such as a second accept. */
   | { status: "not_allowed" }
-  /** The trip changed in what the change touches: a proposal is now refused; an undo can be tried again. */
+  /** The trip changed in what the change touches: a proposal is now denied; an undo can be tried again. */
   | { status: "conflict" }
   /** A turn runs: try again when it ends. */
   | { status: "busy" };

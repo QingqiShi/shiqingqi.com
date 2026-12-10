@@ -25,7 +25,7 @@ export function DeleteTripConfirm({
   tripId: string;
   title: string;
   onCancel: () => void;
-  /** Shows a message that stays when the person leaves the trip. */
+  /** Shows a message that stays when the user leaves the trip. */
   announce: (message: string) => void;
 }) {
   const api = useTripApi();

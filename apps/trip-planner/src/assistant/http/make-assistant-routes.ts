@@ -3,17 +3,17 @@ import type { LanguageModel } from "ai";
 import { and, eq, sql } from "drizzle-orm";
 import "server-only";
 import { z } from "zod";
-import { changeService } from "#src/assistant/agent/change-service.ts";
-import { MAX_MEMORY_FILE_CHARS } from "#src/assistant/agent/memory-tool.ts";
 import type {
-  Reader,
-  ReaderFile,
-} from "#src/assistant/agent/reader/reader-agent.ts";
+  AttachmentReader,
+  AttachmentReaderFile,
+} from "#src/assistant/agent/attachment-reader/attachment-reader-agent.ts";
+import { changeService } from "#src/assistant/agent/change-service.ts";
+import { conversationMessages } from "#src/assistant/agent/conversation-messages.ts";
+import { MAX_MEMORY_FILE_CHARS } from "#src/assistant/agent/memory-tool.ts";
 import { cardActions } from "#src/assistant/agent/research/card-actions.ts";
 import type { Researcher } from "#src/assistant/agent/research/research-agent.ts";
 import { CARD_ACTIONS } from "#src/assistant/agent/research/research-cards.ts";
 import { runTurn } from "#src/assistant/agent/run-turn.ts";
-import { segmentMessages } from "#src/assistant/agent/segment-messages.ts";
 import { tripView } from "#src/assistant/agent/trip-view.ts";
 import { describeError } from "#src/assistant/describe-error.ts";
 import type { TripSkill } from "#src/assistant/skills/get-trip-skills.ts";
@@ -32,8 +32,8 @@ import type {
   AssistantState,
   MemoryFile,
   MemoryLists,
-  SegmentInfo,
-  SegmentTranscript,
+  ConversationInfo,
+  ConversationTranscript,
   StreamLine,
 } from "#src/assistant/types.ts";
 import { json, requireUserId } from "#src/auth/signed-in-route.ts";
@@ -44,8 +44,11 @@ import { asViewer, type Transaction } from "#src/trips/as-viewer.ts";
 import { canEditTrip } from "#src/trips/can-edit-trip.ts";
 import { dayNumber } from "#src/trips/day-number.ts";
 import { entityId } from "#src/trips/trip-schema.ts";
+import {
+  conversationLifecycle,
+  type ConversationResult,
+} from "./conversation-lifecycle.ts";
 import { readSendBody } from "./read-send-body.ts";
-import { segments, type SegmentResult } from "./segments.ts";
 import { transcript } from "./transcript.ts";
 
 /** The time of a turn, with the summary before it, under the send route's `maxDuration` of 300 s. */
@@ -53,14 +56,14 @@ const SEND_BUDGET_MS = 280_000;
 
 export interface AssistantRouteDeps {
   getDb: () => TripsDb;
-  /** The model of segment summaries, or null when none is set up. */
+  /** The model of conversation summaries, or null when none is set up. */
   summaryModel: () => LanguageModel | null;
   /** The model of turns; undefined for the assistant's own. */
   turnModel: () => LanguageModel | undefined;
   /** The research sub-agent of turns; undefined for the assistant's own. */
   researcher?: () => Researcher | undefined;
-  /** The reader sub-agent of attachments; undefined for the assistant's own. */
-  reader?: () => Reader | undefined;
+  /** The attachment reader sub-agent of attachments; undefined for the assistant's own. */
+  attachmentReader?: () => AttachmentReader | undefined;
   /** The skills of turns; undefined for the trip skills of the app. */
   skills?: () => Promise<readonly TripSkill[]>;
   /** Keeps the server alive for a task after the answer, such as `after`. */
@@ -96,13 +99,13 @@ async function canEditIn(tx: Transaction, tripId: string) {
   return role !== null && canEditTrip(role);
 }
 
-function segmentInfo(segment: Conversation): SegmentInfo {
+function conversationInfo(conversation: Conversation): ConversationInfo {
   return {
-    id: segment.id,
-    startedAt: segment.startedAt.toISOString(),
-    lastMessageAt: segment.lastMessageAt?.toISOString() ?? null,
-    endedAt: segment.endedAt?.toISOString() ?? null,
-    summary: segment.summary,
+    id: conversation.id,
+    startedAt: conversation.startedAt.toISOString(),
+    lastMessageAt: conversation.lastMessageAt?.toISOString() ?? null,
+    endedAt: conversation.endedAt?.toISOString() ?? null,
+    summary: conversation.summary,
   };
 }
 
@@ -112,7 +115,7 @@ function memoryFile(memory: Memory): MemoryFile {
 
 async function transcriptOf(tx: Transaction, conversationId: string) {
   const [entries, changeRows] = await Promise.all([
-    segmentMessages.read(tx, conversationId),
+    conversationMessages.read(tx, conversationId),
     changes.list(tx, conversationId),
   ]);
   return {
@@ -121,7 +124,7 @@ async function transcriptOf(tx: Transaction, conversationId: string) {
   };
 }
 
-/** The open segment of the person in a trip, without making one. Null for a person who cannot change the trip. */
+/** The open conversation of the user in a trip, without making one. Null for a user who cannot change the trip. */
 function readState(
   db: TripsDb,
   userId: string,
@@ -138,7 +141,7 @@ function readState(
       ? await transcriptOf(tx, open.id)
       : { transcript: [], links: [] };
     return {
-      segment: open ? segmentInfo(open) : null,
+      conversation: open ? conversationInfo(open) : null,
       ...shown,
       runningTurnId: open?.runningTurnId ?? null,
       version: tripView.version(trip),
@@ -151,19 +154,19 @@ function readState(
   });
 }
 
-/** The person's open conversation that starts a new trip, without making one. */
+/** The user's open conversation that starts a new trip, without making one. */
 function readNewTripState(
   db: TripsDb,
   userId: string,
   now: Date,
 ): Promise<AssistantState> {
   return asViewer(db, userId, async (tx) => {
-    const open = await segments.openForNewTrip(tx, now);
+    const open = await conversationLifecycle.openForNewTrip(tx, now);
     const shown = open
       ? await transcriptOf(tx, open.id)
       : { transcript: [], links: [] };
     return {
-      segment: open ? segmentInfo(open) : null,
+      conversation: open ? conversationInfo(open) : null,
       ...shown,
       runningTurnId: open?.runningTurnId ?? null,
       version: null,
@@ -190,8 +193,8 @@ const MEMORY_DIRECTORIES = {
 } as const;
 
 /**
- * Tells the model, in the person's open conversation in the trip, that the
- * person changed or deleted a memory file, so that it does not write the
+ * Tells the model, in the user's open conversation in the trip, that the
+ * user changed or deleted a memory file, so that it does not write the
  * same again from the conversation. A memory path has no `<` or `>`.
  */
 async function tellAssistant(
@@ -208,10 +211,16 @@ async function tellAssistant(
   const file = `${MEMORY_DIRECTORIES[scope]}/${path}`;
   const text =
     action === "deleted"
-      ? `The person deleted the memory file ${file} themselves, in the memory panel. Do not write it or what it said again, unless the person asks for that.`
-      : `The person changed the memory file ${file} themselves, in the memory panel. What it says now is what they want: do not write back what they took out, unless the person asks for that.`;
+      ? `The user deleted the memory file ${file} themselves, in the memory panel. Do not write it or what it said again, unless the user asks for that.`
+      : `The user changed the memory file ${file} themselves, in the memory panel. What it says now is what they want: do not write back what they took out, unless the user asks for that.`;
   const added = await messages.append(tx, open.id, null, [
-    segmentMessages.eventEntry({ type: "memory", scope, path, action, text }),
+    conversationMessages.eventEntry({
+      type: "memory",
+      scope,
+      path,
+      action,
+      text,
+    }),
   ]);
   if (added === null) throw new TurnRunning();
 }
@@ -219,20 +228,20 @@ async function tellAssistant(
 async function stateAnswer(
   db: TripsDb,
   userId: string,
-  result: SegmentResult,
+  result: ConversationResult,
 ): Promise<Response> {
   if (result.status === "busy") return busy();
-  if (result.status === "not_found" || !result.segment.tripId) {
+  if (result.status === "not_found" || !result.conversation.tripId) {
     return notFound();
   }
-  const state = await readState(db, userId, result.segment.tripId);
+  const state = await readState(db, userId, result.conversation.tripId);
   return state ? json(state) : notFound();
 }
 
 function ndjson(lines: AsyncIterable<StreamLine>): Response {
   const iterator = lines[Symbol.asyncIterator]();
   const encoder = new TextEncoder();
-  // A reader that goes away only stops the reading: the turn goes on.
+  // An attachment reader that goes away only stops the reading: the turn goes on.
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
       const next = await iterator.next();
@@ -254,7 +263,7 @@ function ndjson(lines: AsyncIterable<StreamLine>): Response {
 
 /**
  * The HTTP routes of the trip assistant, for a signed-in member who can
- * change the trip. A conversation, change or memory of another person
+ * change the trip. A conversation, change or memory of another user
  * answers 404, as one that does not exist.
  */
 export function makeAssistantRoutes(deps: AssistantRouteDeps) {
@@ -310,15 +319,15 @@ export function makeAssistantRoutes(deps: AssistantRouteDeps) {
     }: {
       tripId: string | null;
       text: string;
-      files: ReaderFile[];
+      files: AttachmentReaderFile[];
       locale?: SupportedLocale;
     },
   ): Promise<Response> {
     const started = performance.now();
     const result =
       tripId === null
-        ? await segments.forNewTrip(db, userId, deps.now())
-        : await segments.forMessage(
+        ? await conversationLifecycle.forNewTrip(db, userId, deps.now())
+        : await conversationLifecycle.forMessage(
             db,
             userId,
             tripId,
@@ -337,12 +346,12 @@ export function makeAssistantRoutes(deps: AssistantRouteDeps) {
       db,
       userId,
       askerName: asker?.email ?? "a member",
-      conversationId: result.segment.id,
+      conversationId: result.conversation.id,
       text,
       attachments: files,
       model: deps.turnModel(),
       researcher: deps.researcher?.(),
-      reader: deps.reader?.(),
+      attachmentReader: deps.attachmentReader?.(),
       skills: deps.skills,
       locale,
       deadlineMs: SEND_BUDGET_MS - (performance.now() - started),
@@ -363,7 +372,7 @@ export function makeAssistantRoutes(deps: AssistantRouteDeps) {
         return serverError();
     }
     deps.afterResponse(() => turn.finished);
-    const conversationId = result.segment.id;
+    const conversationId = result.conversation.id;
     return ndjson(
       (async function* (): AsyncGenerator<StreamLine> {
         yield { type: "started", conversationId, turnId: turn.turnId };
@@ -394,7 +403,12 @@ export function makeAssistantRoutes(deps: AssistantRouteDeps) {
     stateAnswer(
       db,
       userId,
-      await segments.startNew(db, userId, tripId, deps.summaryModel()),
+      await conversationLifecycle.startNew(
+        db,
+        userId,
+        tripId,
+        deps.summaryModel(),
+      ),
     ),
   );
 
@@ -404,9 +418,9 @@ export function makeAssistantRoutes(deps: AssistantRouteDeps) {
     );
     if (!found) return notFound();
     return json({
-      segments: found
+      conversations: found
         .filter((each) => each.lastMessageAt !== null)
-        .map(segmentInfo),
+        .map(conversationInfo),
     });
   });
 
@@ -416,18 +430,19 @@ export function makeAssistantRoutes(deps: AssistantRouteDeps) {
       const found = await asViewer(
         db,
         userId,
-        async (tx): Promise<SegmentTranscript | null> => {
-          const segment = await conversations.get(tx, conversationId);
+        async (tx): Promise<ConversationTranscript | null> => {
+          const conversation = await conversations.get(tx, conversationId);
           if (
-            !segment ||
-            (segment.tripId !== null && !(await canEditIn(tx, segment.tripId)))
+            !conversation ||
+            (conversation.tripId !== null &&
+              !(await canEditIn(tx, conversation.tripId)))
           ) {
             return null;
           }
           return {
-            segment: segmentInfo(segment),
-            ...(await transcriptOf(tx, segment.id)),
-            runningTurnId: segment.runningTurnId,
+            conversation: conversationInfo(conversation),
+            ...(await transcriptOf(tx, conversation.id)),
+            runningTurnId: conversation.runningTurnId,
           };
         },
       );
@@ -453,7 +468,12 @@ export function makeAssistantRoutes(deps: AssistantRouteDeps) {
       stateAnswer(
         db,
         userId,
-        await segments.reopen(db, userId, conversationId, deps.summaryModel()),
+        await conversationLifecycle.reopen(
+          db,
+          userId,
+          conversationId,
+          deps.summaryModel(),
+        ),
       ),
   );
 

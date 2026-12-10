@@ -8,7 +8,7 @@ import { t } from "@tuja/i18n";
 import { Button } from "@tuja/ui/components/button";
 import { row } from "@tuja/ui/primitives/stack.stylex";
 import type {
-  SegmentFailure,
+  ConversationFailure,
   TripAssistantModel,
 } from "./use-trip-assistant.ts";
 
@@ -16,10 +16,13 @@ import type {
 export type AssistantScreen =
   | { name: "conversation" }
   | { name: "history" }
-  | { name: "segment"; id: string }
+  | { name: "earlier-conversation"; id: string }
   | { name: "memory" };
 
-export function useSegmentFailureWords(): Record<SegmentFailure, string> {
+export function useConversationFailureWords(): Record<
+  ConversationFailure,
+  string
+> {
   return {
     busy: t({
       en: "The assistant is still answering. Try again when it is done.",
@@ -36,7 +39,7 @@ export function useScreenTitle(screen: AssistantScreen): string {
   const titles = {
     conversation: t({ en: "Trip assistant", zh: "行程助手" }),
     history: t({ en: "Earlier conversations", zh: "以前的对话" }),
-    segment: t({ en: "Earlier conversation", zh: "以前的对话" }),
+    "earlier-conversation": t({ en: "Earlier conversation", zh: "以前的对话" }),
     memory: t({
       en: "What the assistant remembers",
       zh: "助手记住的内容",
@@ -53,7 +56,7 @@ export function BackButton({
   screen: AssistantScreen;
   onScreen: (screen: AssistantScreen) => void;
 }) {
-  const toList = screen.name === "segment";
+  const toList = screen.name === "earlier-conversation";
   return (
     <Button
       size="sm"
@@ -71,7 +74,7 @@ export function BackButton({
   );
 }
 
-/** What the person can do with the conversation as a whole, as icon buttons beside the title. */
+/** What the user can do with the conversation as a whole, as icon buttons beside the title. */
 export function ConversationEntries({
   model,
   onScreen,

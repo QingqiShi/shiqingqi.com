@@ -8,12 +8,12 @@ import type { Op } from "#src/trips/ops/op-schema.ts";
 import type { Trip } from "#src/trips/types.ts";
 import type { ChangeResult } from "#src/trips/write-trips.ts";
 import {
-  goesWithTheirs,
+  droppedByKeepTheirs,
   touchedIds,
   withUndos,
   type Batch,
-} from "./goes-with-theirs.ts";
-import { hasLanded } from "./has-landed.ts";
+} from "./dropped-by-keep-theirs.ts";
+import { isAlreadyApplied } from "./is-already-applied.ts";
 
 export type { Batch };
 
@@ -34,7 +34,7 @@ export interface QueueState {
   canUndo: boolean;
   /** The id of the change that `undo` takes back, as `submit` gave it, or null. */
   undoes: number | null;
-  /** The trip is gone, or the person is no longer a member of it. */
+  /** The trip is gone, or the user is no longer a member of it. */
   isGone: boolean;
 }
 
@@ -42,7 +42,7 @@ export interface SaveQueueOptions {
   trip: Trip;
   /** Sends a batch to the server. It throws when the request fails. */
   send: (ops: readonly Op[]) => Promise<ChangeResult>;
-  /** The newest trip on the server, or null when the person cannot read it. It throws when the request fails. */
+  /** The newest trip on the server, or null when the user cannot read it. It throws when the request fails. */
   read: () => Promise<Trip | null>;
 }
 
@@ -51,27 +51,27 @@ export interface SaveQueue {
   subscribe: (listener: () => void) => () => void;
   /**
    * Calls the listener each time the queue drops changes, because the
-   * server refused them or they no longer apply to the newer trip.
+   * server denied them or they no longer apply to the newer trip.
    */
   onDropped: (listener: () => void) => () => void;
   /**
    * Shows a change at once and puts it in the queue. When the change does
-   * not apply to the trip that the screen shows, `refused` is why the trip
+   * not apply to the trip that the screen shows, `denied` is why the trip
    * cannot take it, or null when the thing that it changes is gone.
    */
   submit: (
     ops: readonly DraftOp[],
-  ) => { ok: true; batchId: number } | { ok: false; refused: string | null };
+  ) => { ok: true; batchId: number } | { ok: false; denied: string | null };
   /**
    * Takes back the newest change that is not taken back yet: `taken` when
    * the screen shows it taken back, `asks` when the thing changed after
-   * that change, so a conflict will ask the person, and `none` when there
+   * that change, so a conflict will ask the user, and `none` when there
    * is no change to take back or the trip cannot take it.
    */
   undo: () => "taken" | "asks" | "none";
   /** Sends a change that failed again. */
   retry: () => void;
-  /** Ends a conflict: drops the person's change and shows the other version. */
+  /** Ends a conflict: drops the user's change and shows the other version. */
   keepTheirs: () => void;
   /** Drops a change that failed, and each later change that then does not apply. */
   discard: () => void;
@@ -88,7 +88,7 @@ interface UndoEntry {
   /**
    * The inverse as it goes to the server. Each `expect` is from the trip
    * right after the change, so the server takes the undo only while each
-   * thing is still as the change left it. A thing that another person
+   * thing is still as the change left it. A thing that another user
    * changed after that gets a conflict, not the older version.
    */
   sent: readonly Op[];
@@ -97,15 +97,15 @@ interface UndoEntry {
 const UNDO_DEPTH = 20;
 
 /**
- * The changes of one person to one trip, in order. Each change shows at
+ * The changes of one user to one trip, in order. Each change shows at
  * once, and goes to the server only after the change before it has an
  * answer. The trip of the last answer is the base, and the screen shows it
  * with the changes of the queue applied. A batch gets its `expect` one
- * time, when the person makes the change: a newer base never stamps it
- * again, because that would write over a change that the person did not
+ * time, when the user makes the change: a newer base never stamps it
+ * again, because that would write over a change that the user did not
  * see. An undo gets its `expect` from the trip right after the change that
  * it takes back, for the same reason. A request that fails, or a conflict,
- * stops the queue until the person decides.
+ * stops the queue until the user decides.
  */
 export function createSaveQueue(options: SaveQueueOptions): SaveQueue {
   const { send, read } = options;
@@ -213,7 +213,7 @@ export function createSaveQueue(options: SaveQueueOptions): SaveQueue {
       case "not_found":
         gone();
         break;
-      case "refused":
+      case "denied":
         dropHead();
         reportDropped();
         await refresh();
@@ -224,7 +224,7 @@ export function createSaveQueue(options: SaveQueueOptions): SaveQueue {
       case undefined:
         break;
     }
-    // The queue stays busy until here. A change that the person makes
+    // The queue stays busy until here. A change that the user makes
     // while a read is under way must not start a second request.
     sendingId = null;
     publish();
@@ -291,7 +291,7 @@ export function createSaveQueue(options: SaveQueueOptions): SaveQueue {
     const expected = applyOps(base, head.sent);
     if (
       expected.status === "applied" &&
-      hasLanded(head.ops, expected.trip, newest)
+      isAlreadyApplied(head.ops, expected.trip, newest)
     ) {
       pending = pending.slice(1);
     }
@@ -308,7 +308,7 @@ export function createSaveQueue(options: SaveQueueOptions): SaveQueue {
   function keepTheirs() {
     if (problem?.kind !== "conflict") return;
     const things = new Set(problem.batch.touches);
-    const goes = goesWithTheirs(problem.theirs, pending);
+    const goes = droppedByKeepTheirs(problem.theirs, pending);
     base = problem.theirs;
     problem = null;
     drop(goes);
@@ -337,15 +337,15 @@ export function createSaveQueue(options: SaveQueueOptions): SaveQueue {
       };
     },
     submit(ops) {
-      if (isGone) return { ok: false, refused: null };
+      if (isGone) return { ok: false, denied: null };
       const before = state.trip;
       const sent = withExpect(before, ops);
       const result = applyOps(before, sent);
-      if (result.status === "refused") {
-        return { ok: false, refused: result.reason };
+      if (result.status === "denied") {
+        return { ok: false, denied: result.reason };
       }
       if (result.status === "conflict") {
-        return { ok: false, refused: null };
+        return { ok: false, denied: null };
       }
       const batch: Batch = {
         id: nextId++,
@@ -386,11 +386,11 @@ export function createSaveQueue(options: SaveQueueOptions): SaveQueue {
           return "taken";
         }
       }
-      // A thing that changed after the change of the person gives a
+      // A thing that changed after the change of the user gives a
       // conflict here. The undo goes to the server all the same, which
-      // answers with the conflict, and the person chooses a version.
+      // answers with the conflict, and the user chooses a version.
       const { status } = applyOps(state.trip, entry.sent);
-      if (status === "refused") {
+      if (status === "denied") {
         publish();
         return "none";
       }

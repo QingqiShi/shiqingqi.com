@@ -1,6 +1,6 @@
 ---
 name: reading-bookings
-description: How to read a booking confirmation for a flight, stay, car or train without mistakes, and where each of its fields goes in the trip. Use when the person gives a booking, as text, a screenshot or a PDF, and it should go into the trip or be checked against it.
+description: How to read a booking confirmation for a flight, stay, car or train without mistakes, and where each of its fields goes in the trip. Use when the user gives a booking, as text, a screenshot or a PDF, and it should go into the trip or be checked against it.
 ---
 
 # Reading a booking
@@ -21,19 +21,19 @@ One wrong date makes the whole day wrong, so check before you write. Copy names,
 
 ## Flight
 
-On the departure day, a moment at the departure time with `highlight.kind: "flight"` and the flight number as its label, holding a `flight` item. An arrival a day later is `to.dayOffset: 1`; the flight stays on the day it leaves. The booking reference and the luggage go in `note`. The e-ticket number is not needed. Each leg of a connection is its own `flight` item; a connection that looks short gets a `tip` of kind `warn`. Passengers who are people of the trip go by the trip's names.
+On the departure day, an event at the departure time with `highlight.kind: "flight"` and the flight number as its label, holding a `flight` item. An arrival a day later is `to.dayOffset: 1`; the flight stays on the day it leaves. The booking reference and the luggage go in `note`. The e-ticket number is not needed. Each leg of a connection is its own `flight` item; a connection that looks short gets a `tip` of kind `warn`. Passengers who are people of the trip go by the trip's names.
 
 ## Stay
 
-On the day of arrival, a `lodging` item with `status: "booked"`; the confirmation number, breakfast and the cancellation deadline go in its `note`. Each later night takes the stay with `sameAs`, and the day of checkout does not unless they sleep there. A moment with `highlight.kind: "checkin"` on the first day, and one with `"checkout"` when something else is planned on the last.
+On the day of arrival, a `lodging` item with `status: "booked"`; the confirmation number, breakfast and the cancellation deadline go in its `note`. Each later night takes the stay with `sameLodgingAs`, and the day of checkout does not unless they sleep there. An event with `highlight.kind: "checkin"` on the first day, and one with `"checkout"` when something else is planned on the last.
 
 ## Car
 
-A moment at the pick-up with `highlight.kind: "pickup"` and the place as `highlight.query`, and the same with `"dropoff"` at the return. The confirmation number, the car and the fuel and deposit rules go in the moment's text or a `tip` of kind `drive`. A pick-up at an airport needs time after the landing; when there is none, add a `tip` of kind `warn`.
+An event at the pick-up with `highlight.kind: "pickup"` and the place as `highlight.query`, and the same with `"dropoff"` at the return. The confirmation number, the car and the fuel and deposit rules go in the event's text or a `tip` of kind `drive`. A pick-up at an airport needs time after the landing; when there is none, add a `tip` of kind `warn`.
 
 ## Train or coach
 
-There is no item for a train. Make a moment at the departure time with `highlight.kind: "transit"` and the train number as its label, holding a `nav` item with `mode: "transit"`, the full station names in `from` and `to`, and the train, coach, seat, arrival time and order number in `note`. An arrival on the next day is in the `note` and has a moment on that day.
+There is no item for a train. Make an event at the departure time with `highlight.kind: "transit"` and the train number as its label, holding a `nav` item with `mode: "transit"`, the full station names in `from` and `to`, and the train, coach, seat, arrival time and order number in `note`. An arrival on the next day is in the `note` and has an event on that day.
 
 ## Afterwards
 

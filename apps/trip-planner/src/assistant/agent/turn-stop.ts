@@ -5,32 +5,32 @@ import { conversations } from "#src/assistant/store/conversations.ts";
 import type { NewMessage } from "#src/assistant/store/messages.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { asViewer, type Transaction } from "#src/trips/as-viewer.ts";
-import { segmentMessages } from "./segment-messages.ts";
+import { conversationMessages } from "./conversation-messages.ts";
 import type { TurnContext } from "./turn-trust.ts";
 
 const POLL_MS = 1000;
 
 export const STOPPED_EVENT =
-  "The person stopped the assistant's answer before it was finished. Changes that were saved before that stay saved; the rest was not done. Do not go on with it unless the person asks.";
+  "The user stopped the assistant's answer before it was finished. Changes that were saved before that stay saved; the rest was not done. Do not go on with it unless the user asks.";
 
 /** What a tool call gives after the stop. */
 export const TURN_STOPPED = "This answer was stopped, so the call did nothing.";
 
-class StoppedByPerson extends Error {
+class StoppedByUser extends Error {
   constructor() {
-    super("The person stopped the turn.");
-    this.name = "StoppedByPerson";
+    super("The user stopped the turn.");
+    this.name = "StoppedByUser";
   }
 }
 
-/** Whether a signal aborted because the person stopped the turn, and not because its time ended. */
-export function stoppedByPerson(signal: AbortSignal): boolean {
-  return signal.reason instanceof StoppedByPerson;
+/** Whether a signal aborted because the user stopped the turn, and not because its time ended. */
+export function stoppedByUser(signal: AbortSignal): boolean {
+  return signal.reason instanceof StoppedByUser;
 }
 
 /**
  * Whether no tool of the turn may start any more. It reads the row, so that
- * the stop counts from the moment that its request is stored.
+ * the stop counts from the event that its request is stored.
  */
 export async function hasStopped(
   tx: Transaction,
@@ -47,7 +47,7 @@ export async function hasStopped(
 }
 
 /**
- * The person's stop of one running turn. The request can reach another
+ * The user's stop of one running turn. The request can reach another
  * server than the turn, so the turn looks for it in the database.
  *
  * While the model writes, a stop aborts it. While tools run, they get the
@@ -129,7 +129,7 @@ export class TurnStop {
     return this.#endedAfterTools;
   };
 
-  /** A piece of text that the person saw. */
+  /** A piece of text that the user saw. */
   addText(id: string, text: string): void {
     const last = this.#texts.at(-1);
     if (last?.step === this.#step && last.id === id) last.text += text;
@@ -141,7 +141,7 @@ export class TurnStop {
   }
 
   /**
-   * The end of a stopped turn's history: the text that the person saw of a
+   * The end of a stopped turn's history: the text that the user saw of a
    * step that the stop cut, and the stop.
    */
   entries(): NewMessage[] {
@@ -152,9 +152,14 @@ export class TurnStop {
     );
     return [
       ...(this.cutModel && seen.length > 0
-        ? [segmentMessages.modelEntry({ role: "assistant", content: seen })]
+        ? [
+            conversationMessages.modelEntry({
+              role: "assistant",
+              content: seen,
+            }),
+          ]
         : []),
-      segmentMessages.eventEntry({ type: "stopped", text: STOPPED_EVENT }),
+      conversationMessages.eventEntry({ type: "stopped", text: STOPPED_EVENT }),
     ];
   }
 
@@ -164,7 +169,7 @@ export class TurnStop {
   }
 
   #stop(): void {
-    this.#requested.abort(new StoppedByPerson());
+    this.#requested.abort(new StoppedByUser());
     if (this.#modelWrites) this.#model.abort();
   }
 

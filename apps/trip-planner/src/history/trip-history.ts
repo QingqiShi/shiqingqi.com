@@ -3,14 +3,14 @@ import { tripMembers, tripRevisions } from "#src/db/schema.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import { canEditTrip } from "#src/trips/can-edit-trip.ts";
-import { tripSchema } from "#src/trips/trip-schema.ts";
+import { storedTripSchema } from "#src/trips/trip-schema.ts";
 import type { Trip } from "#src/trips/types.ts";
 import { isSerializationFailure } from "#src/trips/write-trips.ts";
 
-/** A saved version of a trip, as a member who can change the trip sees it. */
-export interface TripVersion {
-  revision: number;
-  /** When the version was last saved. */
+/** A saved revision of a trip, as a member who can change the trip sees it. */
+export interface TripRevision {
+  number: number;
+  /** When the revision was last saved. */
   savedAt: Date;
   /** `savedAt` as Postgres text, which keeps the microseconds that a `Date` drops: the guard of a restore. */
   stamp: string;
@@ -22,7 +22,7 @@ export interface TripVersion {
 
 export type RestoreResult =
   | { status: "restored"; revision: number }
-  /** The trip changed after the person read it, or the version is gone. */
+  /** The trip changed after the user read it, or the revision is gone. */
   | { status: "conflict" }
   /** No trip with this id that the user can change. */
   | { status: "not_found" };
@@ -38,7 +38,7 @@ async function canEdit(tx: Transaction, tripId: string) {
   return members.some((member) => canEditTrip(member.role));
 }
 
-function versionOf(
+function revisionOf(
   userId: string,
   row: {
     revision: number;
@@ -47,10 +47,10 @@ function versionOf(
     authorId: string | null;
     document: unknown;
   },
-): TripVersion {
-  const parsed = tripSchema.safeParse(row.document);
+): TripRevision {
+  const parsed = storedTripSchema.safeParse(row.document);
   return {
-    revision: row.revision,
+    number: row.revision,
     savedAt: row.savedAt,
     stamp: row.stamp,
     author:
@@ -71,12 +71,12 @@ const columns = {
   document: tripRevisions.document,
 };
 
-/** The versions of a trip, newest first, or null when the user cannot change the trip. */
+/** The revisions of a trip, newest first, or null when the user cannot change the trip. */
 async function list(
   db: TripsDb,
   userId: string,
   tripId: string,
-): Promise<TripVersion[] | null> {
+): Promise<TripRevision[] | null> {
   return asViewer(db, userId, async (tx) => {
     if (!(await canEdit(tx, tripId))) return null;
     const rows = await tx
@@ -84,21 +84,21 @@ async function list(
       .from(tripRevisions)
       .where(eq(tripRevisions.tripId, tripId))
       .orderBy(desc(tripRevisions.revision));
-    return rows.map((row) => versionOf(userId, row));
+    return rows.map((row) => revisionOf(userId, row));
   });
 }
 
 /**
- * One version of a trip, with the newest version, which a restore must name
- * as the one that the person saw. Null when the user cannot change the trip
- * or the version is not there.
+ * One revision of a trip, with the newest revision, which a restore must name
+ * as the one that the user saw. Null when the user cannot change the trip
+ * or the revision is not there.
  */
 async function read(
   db: TripsDb,
   userId: string,
   tripId: string,
   revision: number,
-): Promise<{ version: TripVersion; newest: TripVersion } | null> {
+): Promise<{ revision: TripRevision; newest: TripRevision } | null> {
   return asViewer(db, userId, async (tx) => {
     if (!(await canEdit(tx, tripId))) return null;
     const newestRows = await tx
@@ -120,15 +120,15 @@ async function read(
     const row = rows.at(0);
     if (!newest || !row) return null;
     return {
-      version: versionOf(userId, row),
-      newest: versionOf(userId, newest),
+      revision: revisionOf(userId, row),
+      newest: revisionOf(userId, newest),
     };
   });
 }
 
 /**
- * Puts an older version of a trip back as its newest version, as the user
- * (`trips_restore`). `seen` is the newest version that the person saw: when
+ * Puts an older revision of a trip back as its newest revision, as the user
+ * (`trips_restore`). `seen` is the newest revision that the user saw: when
  * the trip changed since, nothing changes and the answer is a conflict.
  */
 async function restore(
@@ -155,5 +155,5 @@ async function restore(
   }
 }
 
-/** The versions of a trip, for the members who can change it. Each function runs as the user, and the database checks that the user may do it. */
+/** The revisions of a trip, for the members who can change it. Each function runs as the user, and the database checks that the user may do it. */
 export const tripHistory = { list, read, restore };

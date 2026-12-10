@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { TripSkill } from "#src/assistant/skills/get-trip-skills.ts";
-import { agentTool, ToolRefusal, type AgentTool } from "./agent-tool.ts";
+import { agentTool, ToolDenied, type AgentTool } from "./agent-tool.ts";
 import type { TurnContext } from "./turn-trust.ts";
 
 export const LOAD_SKILL = "load_skill";
@@ -22,7 +22,7 @@ export function loadSkill(
     execute: ({ name }) => {
       const skill = skills.find((each) => each.name === name);
       if (!skill) {
-        throw new ToolRefusal(`No guide named "${name}".`);
+        throw new ToolDenied(`No guide named "${name}".`);
       }
       context.emit({ type: "worked" });
       return Promise.resolve(

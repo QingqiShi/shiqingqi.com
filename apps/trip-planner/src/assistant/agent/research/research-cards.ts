@@ -24,7 +24,7 @@ function addDays(date: string, days: number): string {
  */
 function bookingSearchUrl(
   brief: Pick<ResearchBrief, "area" | "dates" | "people">,
-  trip: Pick<Trip, "days" | "people">,
+  trip: Pick<Trip, "days" | "travelers">,
 ): string {
   const url = new URL("https://www.booking.com/searchresults.html");
   url.searchParams.set("ss", brief.area);
@@ -40,7 +40,8 @@ function bookingSearchUrl(
     url.searchParams.set("checkin", checkin);
     url.searchParams.set("checkout", checkout);
   }
-  const adults = trip.people.length > 0 ? trip.people.length : brief.people;
+  const adults =
+    trip.travelers.length > 0 ? trip.travelers.length : brief.people;
   if (adults) url.searchParams.set("group_adults", String(adults));
   url.searchParams.set("no_rooms", "1");
   return url.toString();
@@ -84,10 +85,10 @@ function cardOps(
       return [
         {
           op: "addItem",
-          to: { dayId, list: "dining" },
+          to: { dayId, list: "restaurants" },
           item: {
             id,
-            type: "dining",
+            type: "restaurant",
             name: card.name,
             query,
             ...(area && { area }),
@@ -142,7 +143,7 @@ function eventText(
 ): string {
   const saved = action === "add" ? "added it to" : "saved it as a backup on";
   return labelledEvent(
-    `The person tapped a button on research card ${card.id}, which ${saved} day ${day}. The trip is now version ${version}.`,
+    `The user tapped a button on research card ${card.id}, which ${saved} day ${day}. The trip is now version ${version}.`,
     card.name,
   );
 }

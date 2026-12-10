@@ -1,4 +1,4 @@
-import { dateInZone, minutesInZone } from "#src/reader/resolve-day.ts";
+import { dateInZone, minutesInZone } from "#src/trip-page/resolve-day.ts";
 import { dayNumber } from "#src/trips/day-number.ts";
 import type { Trip } from "#src/trips/types.ts";
 

@@ -34,7 +34,7 @@ const LANGUAGE_NAMES: Record<ResearchBrief["language"], string> = {
 
 export interface ResearchRequest {
   brief: ResearchBrief;
-  /** The links in the person's own message of this turn. */
+  /** The links in the user's own message of this turn. */
   links: readonly string[];
 }
 
@@ -51,10 +51,10 @@ export type ResearchOutcome = (
       status: "ok";
       items: FoundItem[];
       use: ModelUse;
-      /** Each link of the person, and whether a fetch read its page. */
+      /** Each link of the user, and whether a fetch read its page. */
       links?: { url: string; read: boolean }[];
     }
-  /** The web tools were refused, failed or ran out of time. Nothing came back. */
+  /** The web tools were denied, failed or ran out of time. Nothing came back. */
   | { status: "unavailable"; use: ModelUse; timedOut: boolean }
 ) & { web?: WebUse };
 
@@ -172,7 +172,7 @@ function pagesOf(steps: readonly StepResult<ToolSet>[]): Pages {
 }
 
 /**
- * The text that a person reads, for a comparison: fetched pages come as
+ * The text that a user reads, for a comparison: fetched pages come as
  * Markdown, so the targets of links go, and so do footnote marks such as
  * `[12]`, which a quote of a sentence leaves out.
  */
@@ -242,7 +242,7 @@ function modelUseOf(steps: readonly StepResult<ToolSet>[]): ModelUse {
 
 /**
  * The research sub-agent on Claude Haiku: it sees only the brief and the
- * person's links, and has web search and web fetch and nothing else. It
+ * user's links, and has web search and web fetch and nothing else. It
  * gives a short list of places that the pages it read support.
  */
 export function researchAgent(model?: LanguageModel): Researcher {

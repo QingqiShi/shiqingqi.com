@@ -66,7 +66,7 @@ function isPdf(file: File): boolean {
   );
 }
 
-/** A file that the person picked or pasted, ready for the field, or why it cannot go in. */
+/** A file that the user picked or pasted, ready for the field, or why it cannot go in. */
 async function draftOf(file: File): Promise<DraftAttachment | AttachFailure> {
   const id = crypto.randomUUID();
   if (isPdf(file)) {
@@ -102,16 +102,16 @@ function pastedDraft(
 
 /** Whether the files fit the limits together, as the server checks them again. */
 function draftsFit(drafts: readonly DraftAttachment[]): AttachFailure | null {
-  const refusal = checkAttachments(
+  const denial = checkAttachments(
     drafts.map((draft) => ({
       kind: draft.kind,
       size: draft.blob.size,
       chars: draft.chars,
     })),
   );
-  if (refusal === "too_many_attachments") return "too_many";
-  if (refusal === null) return null;
-  return refusal === "attachment_type" ? "unsupported" : "too_large";
+  if (denial === "too_many_attachments") return "too_many";
+  if (denial === null) return null;
+  return denial === "attachment_type" ? "unsupported" : "too_large";
 }
 
 /** The files in the prompt field before they are sent. */

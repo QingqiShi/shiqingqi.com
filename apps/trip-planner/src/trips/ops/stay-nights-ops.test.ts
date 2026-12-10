@@ -44,41 +44,43 @@ const start = applied(empty, [
 ]);
 const hotel = (nights: number) => ({ dayId: one, nights, name: "Hotel" });
 
-const bedsOf = (trip: Trip) =>
-  trip.days.map((day) => day.stay.sameAs?.dayId ?? null);
+const lodgingsOf = (trip: Trip) =>
+  trip.days.map((day) => day.night.sameLodgingAs?.dayId ?? null);
 
 describe("stayNightsOps", () => {
   it("makes the later nights repeat the day, and ends them when the stay gets shorter", () => {
     expect(mostNightsAt(start, one)).toBe(3);
     const long = applied(start, stayNightsOps(start, hotel(3)));
-    expect(bedsOf(long)).toEqual([null, one, one, null, null]);
+    expect(lodgingsOf(long)).toEqual([null, one, one, null, null]);
     expect(nightsAt(long, one)).toBe(3);
 
     const short = applied(long, stayNightsOps(long, hotel(2)));
-    expect(bedsOf(short)).toEqual([null, one, null, null, null]);
+    expect(lodgingsOf(short)).toEqual([null, one, null, null, null]);
     expect(stayNightsOps(short, hotel(2))).toEqual([]);
   });
 
-  it("keeps a later return to the same bed when the first stay gets shorter", () => {
+  it("keeps a later return to the same lodging when the first stay gets shorter", () => {
     const back = applied(start, [
       ...stayNightsOps(start, hotel(2)),
       {
-        op: "setStay",
+        op: "setNight",
         dayId: five,
-        fields: { sameAs: { dayId: one, label: "Hotel again" } },
+        fields: { sameLodgingAs: { dayId: one, label: "Hotel again" } },
       },
     ]);
     const short = applied(back, stayNightsOps(back, hotel(1)));
-    expect(bedsOf(short)).toEqual([null, null, null, null, one]);
+    expect(lodgingsOf(short)).toEqual([null, null, null, null, one]);
   });
 
-  it("keeps a label that a person wrote, and renames a label that was the name", () => {
+  it("keeps a label that a user wrote, and renames a label that was the name", () => {
     const linked = applied(start, [
       ...stayNightsOps(start, hotel(2)),
       {
-        op: "setStay",
+        op: "setNight",
         dayId: three,
-        fields: { sameAs: { dayId: one, label: "The last night there" } },
+        fields: {
+          sameLodgingAs: { dayId: one, label: "The last night there" },
+        },
       },
     ]);
     const renamed = applied(
@@ -90,7 +92,7 @@ describe("stayNightsOps", () => {
         earlierName: "Hotel",
       }),
     );
-    expect(renamed.days.map((day) => day.stay.sameAs?.label)).toEqual([
+    expect(renamed.days.map((day) => day.night.sameLodgingAs?.label)).toEqual([
       undefined,
       "Grand Hotel",
       "The last night there",
@@ -116,8 +118,8 @@ describe("stayNightsOps", () => {
           leftDayId: one,
         }),
       ]);
-    expect(bedsOf(moved(two, 2))).toEqual([null, null, two, null, null]);
-    expect(bedsOf(moved(three, 1))).toEqual([null, null, null, null, null]);
+    expect(lodgingsOf(moved(two, 2))).toEqual([null, null, two, null, null]);
+    expect(lodgingsOf(moved(three, 1))).toEqual([null, null, null, null, null]);
   });
 });
 
@@ -126,18 +128,18 @@ describe("endRepeatsOps", () => {
     const chained = applied(start, [
       ...stayNightsOps(start, hotel(2)),
       {
-        op: "setStay",
+        op: "setNight",
         dayId: three,
-        fields: { sameAs: { dayId: two, label: "Hotel" } },
+        fields: { sameLodgingAs: { dayId: two, label: "Hotel" } },
       },
       {
-        op: "setStay",
+        op: "setNight",
         dayId: five,
-        fields: { sameAs: { dayId: four, label: "Hostel" } },
+        fields: { sameLodgingAs: { dayId: four, label: "Hostel" } },
       },
     ]);
     const ended = applied(chained, endRepeatsOps(chained, one));
-    expect(bedsOf(ended)).toEqual([null, null, null, null, four]);
+    expect(lodgingsOf(ended)).toEqual([null, null, null, null, four]);
   });
 });
 
@@ -146,7 +148,7 @@ describe("removeItemOps", () => {
 
   it("ends the later nights of the only stay of a day", () => {
     const removed = applied(long, removeItemOps(long, "hotel"));
-    expect(bedsOf(removed)).toEqual([null, null, null, null, null]);
+    expect(lodgingsOf(removed)).toEqual([null, null, null, null, null]);
   });
 
   it("keeps the later nights while the day has another stay", () => {
@@ -158,6 +160,6 @@ describe("removeItemOps", () => {
       },
     ]);
     const removed = applied(twoStays, removeItemOps(twoStays, "hotel"));
-    expect(bedsOf(removed)).toEqual([null, one, one, null, null]);
+    expect(lodgingsOf(removed)).toEqual([null, one, one, null, null]);
   });
 });

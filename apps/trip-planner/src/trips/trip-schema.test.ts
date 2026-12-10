@@ -21,22 +21,25 @@ describe("tripSchema", () => {
 
   it("refuses an id used twice", () => {
     const result = withSample((trip) => {
-      trip.days[1].moments[0].id = trip.days[0].moments[0].id;
+      trip.days[1].events[0].id = trip.days[0].events[0].id;
     });
     expect(result.success).toBe(false);
   });
 
   it("refuses a stay that repeats a later night", () => {
     const result = withSample((trip) => {
-      trip.days[1].stay.sameAs = { dayId: "day2sample", label: "Later" };
+      trip.days[1].night.sameLodgingAs = {
+        dayId: "day2sample",
+        label: "Later",
+      };
     });
     expect(result.success).toBe(false);
   });
 
-  it("refuses a person on a day the trip does not have", () => {
+  it("refuses a traveler on a day the trip does not have", () => {
     const result = withSample((trip) => {
-      trip.people[0].days = {
-        ...trip.people[0].days,
+      trip.travelers[0].days = {
+        ...trip.travelers[0].days,
         ...{ nosuchday: "present" },
       };
     });

@@ -16,7 +16,7 @@ import { deviceTimeZone } from "#src/time-zones/time-zone-label.ts";
 import { addDays, daysBetween } from "#src/trips/ops/add-days.ts";
 import { useTripApi } from "#src/trips/trip-api.ts";
 
-/** What the person has typed in the New trip sheet so far. */
+/** What the user has typed in the New trip sheet so far. */
 export interface NewTripDraft {
   title: string;
   firstDate: string;
@@ -46,7 +46,7 @@ function newDraft(): NewTripDraft {
 /**
  * The fields of a new trip: its title, its first and last day, and its time
  * zone. Create makes the trip and opens it to read; a failure keeps
- * what the person typed. It starts from `draft`, and gives each change to
+ * what the user typed. It starts from `draft`, and gives each change to
  * `onDraftChange`.
  */
 export function NewTripForm({

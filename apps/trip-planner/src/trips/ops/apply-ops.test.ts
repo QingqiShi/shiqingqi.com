@@ -71,7 +71,7 @@ describe("days", () => {
       ["2027-04-18", "day3sample"],
       ["2027-04-19", "day4sample"],
     ]);
-    expect(trip.people.find((p) => p.id === "rita")?.days).toEqual({
+    expect(trip.travelers.find((p) => p.id === "rita")?.days).toEqual({
       day2sample: "home",
     });
   });
@@ -98,23 +98,23 @@ describe("days", () => {
       language: "en",
     });
     const result = apply(one, [{ op: "removeDay", id: one.days[0].id }]);
-    expect(result).toMatchObject({ status: "refused", index: 0 });
+    expect(result).toMatchObject({ status: "denied", index: 0 });
   });
 });
 
 describe("stays", () => {
   it("gives a stay its own copy of a night that is gone or now later", () => {
     const removed = applied(lisbon, [{ op: "removeDay", id: "day0sample" }]);
-    const sintra = day(removed, "day1sample").stay;
-    expect(sintra.sameAs).toBeUndefined();
+    const sintra = day(removed, "day1sample").night;
+    expect(sintra.sameLodgingAs).toBeUndefined();
     expect(sintra.lodging.map((l) => l.name)).toEqual(["Baixa House"]);
     expect(sintra.lodging[0].id).not.toBe("l0baixa");
 
     const moved = applied(lisbon, [
       { op: "moveDay", id: "day3sample", before: "day2sample" },
     ]);
-    expect(day(moved, "day3sample").stay.sameAs).toBeUndefined();
-    expect(day(moved, "day3sample").stay.lodging.map((l) => l.name)).toEqual([
+    expect(day(moved, "day3sample").night.sameLodgingAs).toBeUndefined();
+    expect(day(moved, "day3sample").night.lodging.map((l) => l.name)).toEqual([
       "Casa do Douro",
     ]);
     // Every caller makes the same ids for the copies.
@@ -126,12 +126,12 @@ describe("stays", () => {
   it("sets the summary, note and booking link of a stay", () => {
     const trip = applied(lisbon, [
       {
-        op: "setStay",
+        op: "setNight",
         dayId: "day4sample",
         fields: { summary: "Airport hotel", note: null },
       },
     ]);
-    expect(day(trip, "day4sample").stay).toEqual({
+    expect(day(trip, "day4sample").night).toEqual({
       summary: "Airport hotel",
       lodging: [],
     });
@@ -139,7 +139,7 @@ describe("stays", () => {
 
   // Another member added a hostel to the last night, and a stale view
   // then made the stay before it last one night more, which hid the hostel.
-  it("refuses a repeat of a night that has gained a stay since the sender saw it", () => {
+  it("denies a repeat of a night that has gained a stay since the sender saw it", () => {
     const stale = withExpect(
       lisbon,
       stayNightsOps(lisbon, {
@@ -159,7 +159,7 @@ describe("stays", () => {
     expect(applyOps(withHostel, stale).status).toBe("conflict");
   });
 
-  it("refuses to end the nights of a stay when its day has gained another stay", () => {
+  it("denies to end the nights of a stay when its day has gained another stay", () => {
     const stale = withExpect(lisbon, removeItemOps(lisbon, "l0baixa"));
     const withSecond = applied(lisbon, [
       {
@@ -173,10 +173,10 @@ describe("stays", () => {
   });
 
   it("gives a conflict to a stay change from an editor that was open before the stay guard covered the stays", () => {
-    const { lodging: _lodging, ...own } = day(lisbon, "day4sample").stay;
+    const { lodging: _lodging, ...own } = day(lisbon, "day4sample").night;
     const older = [
       {
-        op: "setStay",
+        op: "setNight",
         dayId: "day4sample",
         fields: { note: null },
         expect: digest(own),
@@ -186,76 +186,76 @@ describe("stays", () => {
   });
 });
 
-describe("moments", () => {
-  it("adds, sets, moves and removes a moment", () => {
+describe("events", () => {
+  it("adds, sets, moves and removes an event", () => {
     const trip = applied(lisbon, [
       {
-        op: "addMoment",
+        op: "addEvent",
         dayId: "day1sample",
-        moment: { id: "m1lunch", time: "13:00", text: "Lunch in Sintra" },
+        event: { id: "m1lunch", time: "13:00", text: "Lunch in Sintra" },
       },
-      { op: "setMoment", id: "m1lunch", fields: { time: "13:30" } },
-      { op: "moveMoment", id: "m1backup", dayId: "day2sample" },
-      { op: "removeMoment", id: "m0metro" },
+      { op: "setEvent", id: "m1lunch", fields: { time: "13:30" } },
+      { op: "moveEvent", id: "m1backup", dayId: "day2sample" },
+      { op: "removeEvent", id: "m0metro" },
     ]);
-    expect(day(trip, "day1sample").moments.map((m) => [m.id, m.time])).toEqual([
+    expect(day(trip, "day1sample").events.map((m) => [m.id, m.time])).toEqual([
       ["m1signs", "morning"],
       ["m1lunch", "13:30"],
     ]);
-    expect(day(trip, "day2sample").moments.at(-1)?.id).toBe("m1backup");
-    expect(day(trip, "day0sample").moments.map((m) => m.id)).not.toContain(
+    expect(day(trip, "day2sample").events.at(-1)?.id).toBe("m1backup");
+    expect(day(trip, "day0sample").events.map((m) => m.id)).not.toContain(
       "m0metro",
     );
   });
 
-  it("moves a meal to a new time in one batch, and drops the moment it leaves empty", () => {
+  it("moves a meal to a new time in one batch, and drops the event it leaves empty", () => {
     const withSnack = applied(lisbon, [
       {
-        op: "addMoment",
+        op: "addEvent",
         dayId: "day2sample",
-        moment: { id: "m2snack", time: "16:00" },
+        event: { id: "m2snack", time: "16:00" },
       },
       {
         op: "addItem",
-        to: { momentId: "m2snack" },
-        item: { id: "i2nata", type: "dining", name: "Manteigaria" },
+        to: { eventId: "m2snack" },
+        item: { id: "i2nata", type: "restaurant", name: "Manteigaria" },
       },
     ]);
     const later = applied(withSnack, [
       {
-        op: "addMoment",
+        op: "addEvent",
         dayId: "day2sample",
-        moment: { id: "m2late", time: "16:30" },
+        event: { id: "m2late", time: "16:30" },
       },
-      { op: "moveItem", id: "i2nata", to: { momentId: "m2late" } },
+      { op: "moveItem", id: "i2nata", to: { eventId: "m2late" } },
     ]);
-    const moments = day(later, "day2sample").moments;
-    expect(moments.map((m) => m.id)).not.toContain("m2snack");
-    expect(moments.find((m) => m.id === "m2late")?.items).toEqual([
+    const events = day(later, "day2sample").events;
+    expect(events.map((m) => m.id)).not.toContain("m2snack");
+    expect(events.find((m) => m.id === "m2late")?.items).toEqual([
       {
         id: "i2nata",
-        type: "dining",
+        type: "restaurant",
         name: "Manteigaria",
         query: "Manteigaria",
       },
     ]);
-    // A moment that keeps its text stays when its items go.
+    // An event that keeps its text stays when its items go.
     const emptied = applied(lisbon, [{ op: "removeItem", id: "i0metro" }]);
-    expect(day(emptied, "day0sample").moments.map((m) => m.id)).toContain(
+    expect(day(emptied, "day0sample").events.map((m) => m.id)).toContain(
       "m0metro",
     );
   });
 
-  it("keeps a moment that a batch adds with nothing in it, for a later save to fill", () => {
+  it("keeps an event that a batch adds with nothing in it, for a later save to fill", () => {
     const added = applied(lisbon, [
       {
-        op: "addMoment",
+        op: "addEvent",
         dayId: "day2sample",
-        moment: { id: "m2snack", time: "16:00" },
+        event: { id: "m2snack", time: "16:00" },
         before: "m2checkin",
       },
     ]);
-    expect(day(added, "day2sample").moments.map((m) => m.id)).toEqual([
+    expect(day(added, "day2sample").events.map((m) => m.id)).toEqual([
       "m2out",
       "m2train",
       "m2snack",
@@ -307,7 +307,7 @@ describe("items", () => {
         fields: JSON.parse('{"type":"tip"}') as ItemPatch,
       },
     ]);
-    expect(retyped).toMatchObject({ status: "refused", index: 0 });
+    expect(retyped).toMatchObject({ status: "denied", index: 0 });
   });
 
   it("moves an item to a list that holds its kind, before an item or at the end when that item is gone", () => {
@@ -315,7 +315,7 @@ describe("items", () => {
       {
         op: "moveItem",
         id: "i0taberna",
-        to: { dayId: "day0sample", list: "dining" },
+        to: { dayId: "day0sample", list: "restaurants" },
         before: "r0pasteis",
       },
       {
@@ -325,11 +325,11 @@ describe("items", () => {
         before: "nosuchitem",
       },
     ]);
-    expect(day(trip, "day0sample").dining.map((r) => r.id)).toEqual([
+    expect(day(trip, "day0sample").restaurants.map((r) => r.id)).toEqual([
       "i0taberna",
       "r0pasteis",
     ]);
-    expect(day(trip, "day0sample").dining[0]).not.toHaveProperty("type");
+    expect(day(trip, "day0sample").restaurants[0]).not.toHaveProperty("type");
     expect(day(trip, "day3sample").places.map((p) => p.id)).toEqual([
       "i0castle",
     ]);
@@ -340,12 +340,12 @@ describe("items", () => {
         to: { dayId: "day0sample", list: "places" },
       },
     ]);
-    expect(wrongList).toMatchObject({ status: "refused", index: 0 });
+    expect(wrongList).toMatchObject({ status: "denied", index: 0 });
   });
 
   it("removes an item", () => {
     const trip = applied(lisbon, [{ op: "removeItem", id: "l2douro" }]);
-    expect(day(trip, "day2sample").stay.lodging).toEqual([]);
+    expect(day(trip, "day2sample").night.lodging).toEqual([]);
   });
 });
 
@@ -356,23 +356,27 @@ describe("a batch", () => {
       { op: "setTrip", fields: { title: "Changed" } },
       { op: "setItem", id: "i0castle", fields: { name: null } },
     ]);
-    expect(result).toMatchObject({ status: "refused", index: 1 });
-    expect(result.status === "refused" && result.reason).toMatch(/name/);
+    expect(result).toMatchObject({ status: "denied", index: 1 });
+    expect(result.status === "denied" && result.reason).toMatch(/name/);
     expect(lisbon).toEqual(before);
   });
 
   it("applies two changes to one thing when the first has text that the schema trims", () => {
     const trip = applied(lisbon, [
       { op: "setDay", id: "day0sample", fields: { title: " Rome " } },
-      { op: "setDay", id: "day0sample", fields: { route: "Rome → Ostia" } },
+      {
+        op: "setDay",
+        id: "day0sample",
+        fields: { routeSummary: "Rome → Ostia" },
+      },
     ]);
     expect(day(trip, "day0sample")).toMatchObject({
       title: "Rome",
-      route: "Rome → Ostia",
+      routeSummary: "Rome → Ostia",
     });
   });
 
-  it("refuses a link that is not an http or https address with no user, from any op that sets one", () => {
+  it("denies a link that is not an http or https address with no user, from any op that sets one", () => {
     for (const drafts of [
       [
         {
@@ -384,10 +388,10 @@ describe("a batch", () => {
       [
         {
           op: "addItem",
-          to: { dayId: "day0sample", list: "dining" },
+          to: { dayId: "day0sample", list: "restaurants" },
           item: {
             id: "newplace",
-            type: "dining",
+            type: "restaurant",
             name: "Tasca",
             menu: "data:text/html,<script>alert(1)</script>",
           },
@@ -395,15 +399,15 @@ describe("a batch", () => {
       ],
       [
         {
-          op: "setStay",
+          op: "setNight",
           dayId: "day0sample",
           fields: { bookingUrl: "https://me:secret@booking.example.com/" },
         },
       ],
     ] satisfies DraftOp[][]) {
       const result = apply(lisbon, drafts);
-      expect(result).toMatchObject({ status: "refused", index: 0 });
-      expect(result.status === "refused" && result.reason).toMatch(/http/);
+      expect(result).toMatchObject({ status: "denied", index: 0 });
+      expect(result.status === "denied" && result.reason).toMatch(/http/);
     }
 
     const trip = applied(lisbon, [
@@ -417,13 +421,13 @@ describe("a batch", () => {
     expect(JSON.stringify(trip)).toContain("https://fr24.com/x");
   });
 
-  it("refuses a batch that makes a trip the schema refuses", () => {
+  it("denies a batch that makes a trip the schema denies", () => {
     const result = apply(lisbon, [{ op: "addDay", id: "day0sample" }]);
-    expect(result).toMatchObject({ status: "refused", index: 0 });
-    expect(result.status === "refused" && result.reason).toMatch(/Duplicate/);
+    expect(result).toMatchObject({ status: "denied", index: 0 });
+    expect(result.status === "denied" && result.reason).toMatch(/Duplicate/);
   });
 
-  it("refuses a change to a thing that someone else changed, and keeps the sender's change when sent again", () => {
+  it("denies a change to a thing that someone else changed, and keeps the sender's change when sent again", () => {
     const mine = withExpect(lisbon, [
       { op: "setItem", id: "i0castle", fields: { note: "Go early" } },
     ]);
@@ -445,7 +449,7 @@ describe("a batch", () => {
     expect(useMine.status).toBe("applied");
     const castle =
       useMine.status === "applied" &&
-      useMine.trip.days[0].moments
+      useMine.trip.days[0].events
         .flatMap((m) => m.items)
         .find((item) => item.id === "i0castle");
     expect(castle).toMatchObject({ note: "Go early" });
@@ -464,7 +468,7 @@ describe("a batch", () => {
     });
   });
 
-  it("refuses a remove or a move of a thing that someone else put in a different place, but not one whose neighbour moved", () => {
+  it("denies a remove or a move of a thing that someone else put in a different place, but not one whose neighbour moved", () => {
     const remove = withExpect(lisbon, [{ op: "removeItem", id: "p0lx" }]);
     const move = withExpect(lisbon, [
       {
@@ -483,30 +487,30 @@ describe("a batch", () => {
     expect(applyOps(itemMoved, remove).status).toBe("conflict");
     expect(applyOps(itemMoved, move).status).toBe("conflict");
 
-    const removeMoment = withExpect(lisbon, [
-      { op: "removeMoment", id: "m1backup" },
+    const removeEvent = withExpect(lisbon, [
+      { op: "removeEvent", id: "m1backup" },
     ]);
-    const momentMoved = applied(lisbon, [
-      { op: "moveMoment", id: "m1backup", dayId: "day2sample" },
+    const eventMoved = applied(lisbon, [
+      { op: "moveEvent", id: "m1backup", dayId: "day2sample" },
     ]);
-    expect(applyOps(momentMoved, removeMoment).status).toBe("conflict");
+    expect(applyOps(eventMoved, removeEvent).status).toBe("conflict");
 
-    // The castle and the view are in one moment. The castle goes last.
+    // The castle and the view are in one event. The castle goes last.
     const removeView = withExpect(lisbon, [{ op: "removeItem", id: "i0view" }]);
     const neighbourMoved = applied(lisbon, [
-      { op: "moveItem", id: "i0castle", to: { momentId: "m0afternoon" } },
+      { op: "moveItem", id: "i0castle", to: { eventId: "m0afternoon" } },
     ]);
     expect(applyOps(neighbourMoved, removeView).status).toBe("applied");
   });
 
-  it("refuses the removal of a day on which someone else marked a person present", () => {
+  it("denies the removal of a day on which someone else marked a traveler present", () => {
     const added = applied(lisbon, [{ op: "addDay", id: "restday" }]);
     const remove = withExpect(added, [{ op: "removeDay", id: "restday" }]);
     const marked = applied(added, [
       {
         op: "setPresence",
         dayId: "restday",
-        personId: "ana",
+        travelerId: "ana",
         presence: "present",
       },
     ]);
@@ -515,8 +519,8 @@ describe("a batch", () => {
   });
 
   it("takes the digest of an editor that was open before a move or a remove covered the place", () => {
-    const castle = lisbon.days[0].moments
-      .flatMap((moment) => moment.items)
+    const castle = lisbon.days[0].events
+      .flatMap((event) => event.items)
       .find((item) => item.id === "i0castle");
     const older = [
       { op: "removeItem", id: "i0castle", expect: digest(castle) },

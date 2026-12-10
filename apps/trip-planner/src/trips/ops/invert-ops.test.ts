@@ -48,7 +48,7 @@ const cases: [string, DraftOp[]][] = [
       {
         op: "setDay",
         id: "day1sample",
-        fields: { title: "Sintra", route: null },
+        fields: { title: "Sintra", routeSummary: null },
       },
     ],
   ],
@@ -56,9 +56,9 @@ const cases: [string, DraftOp[]][] = [
     "a stay's details",
     [
       {
-        op: "setStay",
+        op: "setNight",
         dayId: "day3sample",
-        fields: { note: "Late check-in", sameAs: null },
+        fields: { note: "Late check-in", sameLodgingAs: null },
       },
     ],
   ],
@@ -67,58 +67,58 @@ const cases: [string, DraftOp[]][] = [
     [
       {
         op: "setPresence",
-        personId: "rita",
+        travelerId: "rita",
         dayId: "day1sample",
         presence: null,
       },
       {
         op: "setPresence",
-        personId: "ben",
+        travelerId: "ben",
         dayId: "day1sample",
         presence: "home",
       },
     ],
   ],
   [
-    "an added moment",
+    "an added event",
     [
       {
-        op: "addMoment",
+        op: "addEvent",
         dayId: "day1sample",
-        moment: { id: "m1lunch", time: "13:00", text: "Lunch" },
+        event: { id: "m1lunch", time: "13:00", text: "Lunch" },
         before: "m1backup",
       },
     ],
   ],
   [
-    "a moment's time and text",
+    "an event's time and text",
     [
       {
-        op: "setMoment",
+        op: "setEvent",
         id: "m0afternoon",
         fields: { time: "evening", text: null },
       },
     ],
   ],
   [
-    "a moment that the batch left empty",
-    [{ op: "setMoment", id: "m0checkin", fields: { highlight: null } }],
+    "an event that the batch left empty",
+    [{ op: "setEvent", id: "m0checkin", fields: { highlight: null } }],
   ],
   [
-    "a moment moved to another day",
-    [{ op: "moveMoment", id: "m0dinner", dayId: "day4sample" }],
+    "an event moved to another day",
+    [{ op: "moveEvent", id: "m0dinner", dayId: "day4sample" }],
   ],
   [
-    "a removed moment with its items",
-    [{ op: "removeMoment", id: "m0afternoon" }],
+    "a removed event with its items",
+    [{ op: "removeEvent", id: "m0afternoon" }],
   ],
   [
     "an added item",
     [
       {
         op: "addItem",
-        to: { dayId: "day1sample", list: "dining" },
-        item: { id: "r1tascantiga", type: "dining", name: "Tascantiga" },
+        to: { dayId: "day1sample", list: "restaurants" },
+        item: { id: "r1tascantiga", type: "restaurant", name: "Tascantiga" },
       },
     ],
   ],
@@ -127,7 +127,7 @@ const cases: [string, DraftOp[]][] = [
     [{ op: "setItem", id: "i0view", fields: { name: "Santa Luzia" } }],
   ],
   [
-    "an item moved out of a moment",
+    "an item moved out of an event",
     [
       {
         op: "moveItem",
@@ -144,7 +144,7 @@ describe("a map of places", () => {
   const mapped = applied(lisbon, [
     {
       op: "addItem",
-      to: { momentId: "m0afternoon" },
+      to: { eventId: "m0afternoon" },
       item: {
         id: "i0map",
         type: "placesMap",
@@ -154,18 +154,18 @@ describe("a map of places", () => {
     },
   ]);
 
-  it("comes back with the moment that held it and its places", () => {
-    const drafts: DraftOp[] = [{ op: "removeMoment", id: "m0afternoon" }];
+  it("comes back with the event that held it and its places", () => {
+    const drafts: DraftOp[] = [{ op: "removeEvent", id: "m0afternoon" }];
     expect(roundTrip(mapped, drafts)).toEqual(mapped);
   });
 
   it("marks the copy of a lodging whose first night is gone, and the lodging again after the undo", () => {
     const moved = applied(mapped, [
-      { op: "moveMoment", id: "m0afternoon", dayId: "day1sample" },
+      { op: "moveEvent", id: "m0afternoon", dayId: "day1sample" },
     ]);
     const drafts: DraftOp[] = [{ op: "removeDay", id: "day0sample" }];
     const after = applied(moved, drafts);
-    const copy = after.days.find((day) => day.id === "day1sample")?.stay
+    const copy = after.days.find((day) => day.id === "day1sample")?.night
       .lodging[0].id;
     expect(findItem(after, "i0map")?.item).toMatchObject({
       placeIds: ["i0castle", copy],
@@ -179,18 +179,18 @@ describe("an undo gives back the trip as it was", () => {
     expect(roundTrip(lisbon, drafts)).toEqual(lisbon);
   });
 
-  it("for a meal moved to a new time, out of a moment that then went", () => {
+  it("for a meal moved to a new time, out of an event that then went", () => {
     const drafts: DraftOp[] = [
-      { op: "setMoment", id: "m0metro", fields: { text: null } },
+      { op: "setEvent", id: "m0metro", fields: { text: null } },
       {
-        op: "addMoment",
+        op: "addEvent",
         dayId: "day0sample",
-        moment: { id: "m0ride", time: "12:00" },
+        event: { id: "m0ride", time: "12:00" },
       },
-      { op: "moveItem", id: "i0metro", to: { momentId: "m0ride" } },
+      { op: "moveItem", id: "i0metro", to: { eventId: "m0ride" } },
     ];
     const after = applied(lisbon, drafts);
-    expect(after.days[0].moments.map((m) => m.id)).not.toContain("m0metro");
+    expect(after.days[0].events.map((m) => m.id)).not.toContain("m0metro");
     expect(applied(after, invertOps(lisbon, drafts))).toEqual(lisbon);
   });
 
@@ -199,11 +199,11 @@ describe("an undo gives back the trip as it was", () => {
       roundTrip(lisbon, [
         { op: "setItem", id: "i0castle", fields: { note: "Go early" } },
         { op: "addDay", id: "daynew" },
-        { op: "moveMoment", id: "m1backup", dayId: "daynew" },
+        { op: "moveEvent", id: "m1backup", dayId: "daynew" },
         { op: "removeDay", id: "day2sample" },
         { op: "moveDay", id: "day4sample", before: "day0sample" },
         { op: "setFirstDate", date: "2027-06-01" },
-        { op: "removeMoment", id: "m0dinner" },
+        { op: "removeEvent", id: "m0dinner" },
         { op: "removeItem", id: "t0cash" },
       ]),
     ).toEqual(lisbon);
@@ -216,7 +216,7 @@ describe("an undo gives back the trip as it was", () => {
         {
           op: "moveItem",
           id: "r0pasteis",
-          to: { dayId: "daynew", list: "dining" },
+          to: { dayId: "daynew", list: "restaurants" },
         },
         { op: "removeDay", id: "daynew" },
       ]),
@@ -229,9 +229,11 @@ describe("an undo gives back the trip as it was", () => {
         { op: "moveDay", id: "day0sample" },
         { op: "moveDay", id: "day0sample", before: "day1sample" },
         {
-          op: "setStay",
+          op: "setNight",
           dayId: "day1sample",
-          fields: { sameAs: { dayId: "day0sample", label: "Same again" } },
+          fields: {
+            sameLodgingAs: { dayId: "day0sample", label: "Same again" },
+          },
         },
       ]),
     ).toEqual(lisbon);
@@ -244,20 +246,20 @@ describe("an undo gives back the trip as it was", () => {
     expect(roundTrip(gap, [{ op: "removeDay", id: "daylater" }])).toEqual(gap);
   });
 
-  it("for a moment that was empty before the batch", () => {
+  it("for an event that was empty before the batch", () => {
     const empty = applied(lisbon, [
       {
-        op: "addMoment",
+        op: "addEvent",
         dayId: "day4sample",
-        moment: { id: "m4free", time: "afternoon" },
+        event: { id: "m4free", time: "afternoon" },
       },
     ]);
-    expect(empty.days[4].moments.map((m) => m.id)).toContain("m4free");
+    expect(empty.days[4].events.map((m) => m.id)).toContain("m4free");
     expect(
       roundTrip(empty, [
         {
           op: "addItem",
-          to: { momentId: "m4free" },
+          to: { eventId: "m4free" },
           item: { id: "i4tip", type: "tip", kind: "info", text: "Pack" },
         },
       ]),

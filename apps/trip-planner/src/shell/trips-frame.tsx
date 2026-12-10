@@ -16,7 +16,7 @@ import { useRouter, useSelectedLayoutSegments } from "next/navigation";
 import type { ReactNode } from "react";
 import { NewTripFloatingButton } from "#src/new-trip/new-trip-button.tsx";
 import { NEW_TRIP_SEGMENT } from "#src/new-trip/use-new-trip-href.ts";
-import { useDayNumber } from "#src/reader/use-day-number.ts";
+import { useDayNumber } from "#src/trip-page/use-day-number.ts";
 import { TripSkeleton } from "./trip-skeleton.tsx";
 import type { TripSummary } from "./trip-summary.ts";
 import { useOnReturn } from "./use-on-return.ts";
@@ -91,7 +91,7 @@ export function TripsFrame({
   const locale = useLocale();
   const router = useRouter();
   const segments = useSelectedLayoutSegments();
-  const [segment, page, version] = segments;
+  const [segment, page, revision] = segments;
   useOnReturn(() => {
     router.refresh();
   });
@@ -104,7 +104,7 @@ export function TripsFrame({
       getLocalePath(`/${trip.id}${path}`, locale);
     switch (page) {
       case "history":
-        return version
+        return revision
           ? { href: tripPath("/history"), label: historyLabel }
           : { href: tripPath(""), label: trip.title };
       default:
@@ -151,7 +151,7 @@ export function TripsFrame({
       }}
       content={{
         key: open
-          ? [open.id, page, version].filter(Boolean).join("/")
+          ? [open.id, page, revision].filter(Boolean).join("/")
           : isNewTrip
             ? NEW_TRIP_SEGMENT
             : "home",

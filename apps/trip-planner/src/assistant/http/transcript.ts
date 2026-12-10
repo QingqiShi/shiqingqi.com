@@ -1,5 +1,9 @@
 import "server-only";
 import { z } from "zod";
+import {
+  conversationMessages,
+  type ConversationEntry,
+} from "#src/assistant/agent/conversation-messages.ts";
 import { LOAD_SKILL } from "#src/assistant/agent/load-skill.ts";
 import { writtenText } from "#src/assistant/agent/memory-tool.ts";
 import { CARD_ACTIONS } from "#src/assistant/agent/research/research-cards.ts";
@@ -8,15 +12,11 @@ import {
   listedUrls,
   shownCards,
 } from "#src/assistant/agent/research/research-list.ts";
-import {
-  segmentMessages,
-  type SegmentEntry,
-} from "#src/assistant/agent/segment-messages.ts";
 import type { StoredChange } from "#src/assistant/store/changes.ts";
 import type {
   CardView,
   CreatedTrip,
-  RefusalReason,
+  DenialReason,
   TranscriptItem,
 } from "#src/assistant/types.ts";
 
@@ -56,15 +56,15 @@ function dayIdsOf(change: StoredChange): string[] {
 
 function changeItem(
   change: StoredChange,
-  refusals: ReadonlyMap<string, RefusalReason>,
+  denials: ReadonlyMap<string, DenialReason>,
 ): ChangeItem | null {
   if (change.parentId !== null) return null;
   if (change.kind !== "applied" && change.kind !== "proposal") return null;
   const fromFile = fromFileOf(change);
   return {
     ...(fromFile !== null && { fromFile }),
-    ...(change.status === "refused" && {
-      refusal: refusals.get(change.id) ?? "trip_changed",
+    ...(change.status === "denied" && {
+      denial: denials.get(change.id) ?? "trip_changed",
     }),
     type: "change",
     key: `change:${change.id}`,
@@ -177,14 +177,14 @@ function createdTrip(result: unknown): CreatedTrip | null {
 }
 
 /**
- * What a UI draws of a segment, in order: the person's and the assistant's
+ * What a UI draws of a conversation, in order: the user's and the assistant's
  * texts, a line per tool call, a card per change with its status now, a
- * question, a line per memory write, and the person's later decisions and
+ * question, a line per memory write, and the user's later decisions and
  * stops. No reasoning and no tool payloads. A change whose message was not stored,
  * as in a turn that stopped, comes at the end, so that its Undo still shows.
  */
 function build(
-  entries: readonly SegmentEntry[],
+  entries: readonly ConversationEntry[],
   changeRows: readonly StoredChange[],
 ): TranscriptItem[] {
   const byToolCall = new Map(
@@ -193,15 +193,15 @@ function build(
     ),
   );
   const byId = new Map(changeRows.map((change) => [change.id, change]));
-  const refusals = new Map<string, RefusalReason>();
+  const denials = new Map<string, DenialReason>();
   const results = new Map<string, unknown>();
   for (const entry of entries) {
     if (
       entry.kind === "event" &&
       entry.event.type === "change" &&
-      entry.event.decision === "refused"
+      entry.event.decision === "denied"
     ) {
-      refusals.set(entry.event.changeId, entry.event.reason ?? "trip_changed");
+      denials.set(entry.event.changeId, entry.event.reason ?? "trip_changed");
     }
     if (entry.kind !== "model" || entry.message.role !== "tool") continue;
     for (const part of entry.message.content) {
@@ -246,7 +246,7 @@ function build(
     const { message } = entry;
     if (message.role === "user") {
       hasWorked = false;
-      const text = segmentMessages.spokenTexts(message).join("\n\n");
+      const text = conversationMessages.spokenTexts(message).join("\n\n");
       const stored = entry.attachments;
       if (stored && stored.files.length > 0) {
         items.push({
@@ -272,7 +272,7 @@ function build(
     parts.forEach((part, i) => {
       const key = `${String(entry.seq)}:${String(i)}`;
       if (part.type === "text") {
-        if (!segmentMessages.isCompaction(part)) {
+        if (!conversationMessages.isCompaction(part)) {
           addText("assistant", key, part.text);
         }
         return;
@@ -287,16 +287,13 @@ function build(
       const change = byToolCall.get(part.toolCallId);
       const card =
         change &&
-        (changeItem(change, refusals) ?? cardsItem(change, changeRows));
+        (changeItem(change, denials) ?? cardsItem(change, changeRows));
       if (card) {
         shown.add(card.changeId);
         items.push(card);
         return;
       }
-      if (
-        part.toolName === "ask_person" &&
-        typeof input.question === "string"
-      ) {
+      if (part.toolName === "ask_user" && typeof input.question === "string") {
         items.push({
           type: "question",
           key,
@@ -327,13 +324,13 @@ function build(
 
   for (const change of changeRows) {
     if (shown.has(change.id)) continue;
-    const card = changeItem(change, refusals) ?? cardsItem(change, changeRows);
+    const card = changeItem(change, denials) ?? cardsItem(change, changeRows);
     if (card) items.push(card);
   }
   return items;
 }
 
-/** The web addresses that may show as links in the segment: those of its research lists. */
+/** The web addresses that may show as links in the conversation: those of its research lists. */
 function links(changeRows: readonly StoredChange[]): string[] {
   return [
     ...listedUrls(
@@ -342,5 +339,5 @@ function links(changeRows: readonly StoredChange[]): string[] {
   ];
 }
 
-/** The display transcript of a stored segment. */
+/** The display transcript of a stored conversation. */
 export const transcript = { build, links };

@@ -1,40 +1,43 @@
 import { z } from "zod";
+import { upgradeOp } from "../legacy/upgrade-op.ts";
 import {
   entityId,
   highlight,
   lodging,
-  momentItemSchemas,
-  momentTimeSchema,
+  eventItemSchemas,
+  eventTimeSchema,
   presence,
 } from "../trip-schema.ts";
-import type { Lodging, MomentItem } from "../types.ts";
+import type { Lodging, EventItem } from "../types.ts";
 
-/** An item of a trip: anything a moment holds, or a lodging of a stay. */
-export type Item = MomentItem | (Lodging & { type: "lodging" });
+/** An item of a trip: anything an event holds, or a lodging of a stay. */
+export type Item = EventItem | (Lodging & { type: "lodging" });
 export type ItemKind = Item["type"];
 
 /** An item that stands at one point of a map. */
 export type PlacedItem = Extract<
   Item,
-  { type: "place" | "dining" | "lodging" }
+  { type: "place" | "restaurant" | "lodging" }
 >;
 
 export function isPlacedItem(item: Item): item is PlacedItem {
   return (
-    item.type === "place" || item.type === "dining" || item.type === "lodging"
+    item.type === "place" ||
+    item.type === "restaurant" ||
+    item.type === "lodging"
   );
 }
 
 /** The schema of each kind of item, which refuses a field it does not know. */
 export const itemSchemas = {
-  flight: momentItemSchemas.flight.strict(),
-  checklist: momentItemSchemas.checklist.strict(),
-  signSheet: momentItemSchemas.signSheet.strict(),
-  nav: momentItemSchemas.nav.strict(),
-  dining: momentItemSchemas.dining.strict(),
-  place: momentItemSchemas.place.strict(),
-  placesMap: momentItemSchemas.placesMap.strict(),
-  tip: momentItemSchemas.tip.strict(),
+  flight: eventItemSchemas.flight.strict(),
+  checklist: eventItemSchemas.checklist.strict(),
+  roadSignGuide: eventItemSchemas.roadSignGuide.strict(),
+  nav: eventItemSchemas.nav.strict(),
+  restaurant: eventItemSchemas.restaurant.strict(),
+  place: eventItemSchemas.place.strict(),
+  placesMap: eventItemSchemas.placesMap.strict(),
+  tip: eventItemSchemas.tip.strict(),
   lodging: lodging.extend({ type: z.literal("lodging") }).strict(),
 };
 
@@ -42,9 +45,9 @@ export const itemSchemas = {
 export const itemSchema = z.discriminatedUnion("type", [
   itemSchemas.flight,
   itemSchemas.checklist,
-  itemSchemas.signSheet,
+  itemSchemas.roadSignGuide,
   itemSchemas.nav,
-  itemSchemas.dining,
+  itemSchemas.restaurant,
   itemSchemas.place,
   itemSchemas.placesMap,
   itemSchemas.tip,
@@ -52,13 +55,13 @@ export const itemSchema = z.discriminatedUnion("type", [
 ]);
 
 /** A day's list of items with no time, and the kind of item it holds. */
-export const DAY_LISTS = {
-  dining: "dining",
+export const UNTIMED_LISTS = {
+  restaurants: "restaurant",
   places: "place",
   tips: "tip",
   lodging: "lodging",
 } as const satisfies Record<string, ItemKind>;
-export type DayList = keyof typeof DAY_LISTS;
+export type UntimedList = keyof typeof UNTIMED_LISTS;
 
 type Patch<T> = { [K in keyof T]?: T[K] | null };
 type ItemFields<T> = T extends Item ? Patch<Omit<T, "id" | "type">> : never;
@@ -73,20 +76,20 @@ export type ItemPatch = ItemFields<Item>;
 
 /** A new item. `query`, the text to find it on a map, is its name when it is not given. */
 export type NewItem =
-  | Exclude<Item, { type: "dining" | "place" }>
-  | (Omit<Extract<Item, { type: "dining" }>, "query"> & { query?: string })
+  | Exclude<Item, { type: "restaurant" | "place" }>
+  | (Omit<Extract<Item, { type: "restaurant" }>, "query"> & { query?: string })
   | (Omit<Extract<Item, { type: "place" }>, "query"> & { query?: string });
 
 const nullable = <T extends z.ZodType>(schema: T) =>
   schema.nullable().optional();
 const fields = z.record(z.string(), z.unknown());
 
-/** Where an item is: in a moment, or in one of a day's lists with no time (`lodging` is the day's stay). */
+/** Where an item is: in an event, or in one of a day's lists with no time (`lodging` is the day's stay). */
 const itemPlace = z.union([
-  z.strictObject({ momentId: entityId }),
+  z.strictObject({ eventId: entityId }),
   z.strictObject({
     dayId: entityId,
-    list: z.enum(["dining", "places", "tips", "lodging"]),
+    list: z.enum(["restaurants", "places", "tips", "lodging"]),
   }),
 ]);
 export type ItemPlace = z.infer<typeof itemPlace>;
@@ -132,7 +135,7 @@ function opVariants<Expect extends z.core.$ZodLooseShape>(expect: Expect) {
       id: entityId,
       fields: z.strictObject({
         title: nullable(z.string()),
-        route: nullable(z.string()),
+        routeSummary: nullable(z.string()),
         driving: nullable(z.string()),
         drivingMinutes: nullable(z.number()),
         weather: nullable(
@@ -147,34 +150,34 @@ function opVariants<Expect extends z.core.$ZodLooseShape>(expect: Expect) {
       ...expect,
     }),
     z.strictObject({
-      op: z.literal("addMoment"),
+      op: z.literal("addEvent"),
       dayId: entityId,
       before: entityId.optional(),
-      moment: z.strictObject({
+      event: z.strictObject({
         id: entityId,
-        time: momentTimeSchema,
+        time: eventTimeSchema,
         text: z.string().optional(),
         highlight: highlight.optional(),
       }),
     }),
     z.strictObject({
-      op: z.literal("setMoment"),
+      op: z.literal("setEvent"),
       id: entityId,
       fields: z.strictObject({
-        time: momentTimeSchema.optional(),
+        time: eventTimeSchema.optional(),
         text: nullable(z.string()),
         highlight: nullable(highlight),
       }),
       ...expect,
     }),
     z.strictObject({
-      op: z.literal("moveMoment"),
+      op: z.literal("moveEvent"),
       id: entityId,
       dayId: entityId,
       before: entityId.optional(),
       ...expect,
     }),
-    z.strictObject({ op: z.literal("removeMoment"), id: entityId, ...expect }),
+    z.strictObject({ op: z.literal("removeEvent"), id: entityId, ...expect }),
     z.strictObject({
       op: z.literal("addItem"),
       to: itemPlace,
@@ -203,19 +206,21 @@ function opVariants<Expect extends z.core.$ZodLooseShape>(expect: Expect) {
     }),
     z.strictObject({ op: z.literal("removeItem"), id: entityId, ...expect }),
     z.strictObject({
-      op: z.literal("setStay"),
+      op: z.literal("setNight"),
       dayId: entityId,
       fields: z.strictObject({
         summary: nullable(z.string()),
         note: nullable(z.string()),
         bookingUrl: nullable(z.string()),
-        sameAs: nullable(z.object({ dayId: entityId, label: z.string() })),
+        sameLodgingAs: nullable(
+          z.object({ dayId: entityId, label: z.string() }),
+        ),
       }),
       ...expect,
     }),
     z.strictObject({
       op: z.literal("setPresence"),
-      personId: entityId,
+      travelerId: entityId,
       dayId: entityId,
       presence: presence.nullable(),
       ...expect,
@@ -228,9 +233,9 @@ function opVariants<Expect extends z.core.$ZodLooseShape>(expect: Expect) {
  * the `digest` of that thing as the sender last saw it (see `expectedOf`).
  * The payloads of items are checked by `applyOps`, by the kind of the item.
  */
-export const opSchema = z.discriminatedUnion(
-  "op",
-  opVariants({ expect: z.string().min(1) }),
+export const opSchema = z.preprocess(
+  upgradeOp,
+  z.discriminatedUnion("op", opVariants({ expect: z.string().min(1) })),
 );
 
 /** An op as the sender makes it, before `withExpect` adds what it saw. */

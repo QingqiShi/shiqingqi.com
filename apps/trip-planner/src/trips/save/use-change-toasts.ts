@@ -40,7 +40,7 @@ export function useChangeToasts(queue: SaveQueue, state: QueueState) {
     if (failedId !== null) showToast({ message: notSavedMessage });
   }, [failedId, showToast, notSavedMessage]);
 
-  /** Takes back the newest change, and says so, unless a conflict will ask the person first. */
+  /** Takes back the newest change, and says so, unless a conflict will ask the user first. */
   const undo = () => {
     const result = queue.undo();
     if (result !== "asks") {

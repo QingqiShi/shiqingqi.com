@@ -25,13 +25,13 @@ const empty = newTrip({
 
 const start = applied(empty, [
   {
-    op: "addMoment",
+    op: "addEvent",
     dayId: empty.days[0].id,
-    moment: { id: "morning", time: "09:00" },
+    event: { id: "morning", time: "09:00" },
   },
   {
     op: "addItem",
-    to: { momentId: "morning" },
+    to: { eventId: "morning" },
     item: { id: "leg", type: "nav", label: "To Sintra", to: "Sintra" },
   },
 ]);

@@ -10,7 +10,7 @@ import { invertOps } from "#src/trips/ops/invert-ops.ts";
 import type { Trip } from "#src/trips/types.ts";
 import { retrySaves, writeTrips } from "#src/trips/write-trips.ts";
 import type { ChangeOutcome } from "../change-service.ts";
-import { segmentMessages } from "../segment-messages.ts";
+import { conversationMessages } from "../conversation-messages.ts";
 import { tripView } from "../trip-view.ts";
 import { researchCards, type CardAction } from "./research-cards.ts";
 import { cleanItem, shownCards } from "./research-list.ts";
@@ -30,10 +30,10 @@ class Abort extends Error {
 }
 
 /**
- * The person tapped "Add to day N" or "Save as backup" on a research card.
+ * The user tapped "Add to day N" or "Save as backup" on a research card.
  * The server builds the ops from the card that it stored, never from the
- * request, and saves them as the person: a direct change with Undo, also
- * after a turn that only proposes, because the person decided. Each action
+ * request, and saves them as the user: a direct change with Undo, also
+ * after a turn that only proposes, because the user decided. Each action
  * of a card takes effect once; after an Undo it can be done again.
  */
 async function act(
@@ -103,7 +103,7 @@ async function act(
         if (!changeId) throw new Abort({ status: "not_allowed" });
         const version = tripView.version(result.trip);
         const added = await messages.append(tx, stored.conversationId, null, [
-          segmentMessages.eventEntry({
+          conversationMessages.eventEntry({
             type: "card",
             changeId,
             action: input.action,

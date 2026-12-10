@@ -76,7 +76,7 @@ export const tripMembers = pgTable(
 
 /**
  * Where each place of a trip is on a map, by the text that finds it
- * (`query`), as the server looked it up once for every reader. Google lets
+ * (`query`), as the server looked it up once for every viewer. Google lets
  * the place id stay for good and the coordinates for 30 days, so
  * `trips_expire_place_locations` clears older ones every day. A row with no
  * place id is a place that Google does not know. Members of the trip read
@@ -160,7 +160,7 @@ export const aiRuns = pgTable("ai_runs", {
 });
 
 /**
- * One segment of the assistant's conversation of one user, in one trip or,
+ * One conversation of the assistant's conversation of one user, in one trip or,
  * before the trip is made, in none. Only its user reads it, and while it has
  * a trip, the user must be a member of that trip: removing the member removes
  * the rows (`drizzle/0009_assistant.sql`).
@@ -180,7 +180,7 @@ export const assistantConversations = pgTable(
       .defaultNow(),
     /** Null until the first message. */
     lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
-    /** Null while the segment is open. A user has one open segment per trip. */
+    /** Null while the conversation is open. A user has one open conversation per trip. */
     endedAt: timestamp("ended_at", { withTimezone: true }),
     summary: text("summary"),
     summaryAt: timestamp("summary_at", { withTimezone: true }),
@@ -212,7 +212,7 @@ export const assistantConversations = pgTable(
 );
 
 /**
- * The messages of a segment in order. A row is never changed: what happens
+ * The messages of a conversation in order. A row is never changed: what happens
  * later, such as a decision on a change, is a new row.
  */
 export const assistantMessages = pgTable(
@@ -252,7 +252,7 @@ export const assistantChangeStatuses = [
   "accepted",
   "skipped",
   "undone",
-  "refused",
+  "denied",
 ] as const;
 
 /**

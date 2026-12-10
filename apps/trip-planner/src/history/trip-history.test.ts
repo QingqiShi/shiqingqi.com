@@ -68,9 +68,9 @@ async function ageAll(tripId: string) {
 }
 
 async function newest(userId: string, tripId: string) {
-  const versions = await tripHistory.list(db, userId, tripId);
-  const [first] = versions ?? [];
-  return first;
+  const revisions = await tripHistory.list(db, userId, tripId);
+  const [first] = revisions ?? [];
+  return { revision: first.number, stamp: first.stamp };
 }
 
 function titlesOf(tripId: string) {
@@ -84,7 +84,7 @@ function titlesOf(tripId: string) {
     .orderBy(asc(tripRevisions.revision));
 }
 
-it("puts an old version back as a new revision, and keeps the one it replaces, also within the 10 minutes of the author's last save", async () => {
+it("puts an old revision back as a new revision, and keeps the one it replaces, also within the 10 minutes of the author's last save", async () => {
   const owner = await addUser();
   const tripId = await newTrip(owner);
   await renameFirstDay(owner, tripId, "Arrive");
@@ -105,7 +105,7 @@ it("puts an old version back as a new revision, and keeps the one it replaces, a
   expect(await firstDayTitle(owner, tripId)).toBe("Arrive");
 });
 
-it("refuses a restore when the trip changed after the person saw it, and changes nothing", async () => {
+it("denies a restore when the trip changed after the user saw it, and changes nothing", async () => {
   const owner = await addUser();
   const editor = await addUser();
   const tripId = await newTrip(owner);
@@ -128,7 +128,7 @@ it("refuses a restore when the trip changed after the person saw it, and changes
   expect(await titlesOf(tripId)).toHaveLength(2);
 });
 
-it("shows the versions and lets them be restored only to a member who can change the trip", async () => {
+it("shows the revisions and lets them be restored only to a member who can change the trip", async () => {
   const owner = await addUser();
   const stranger = await addUser();
   const tripId = await newTrip(owner);

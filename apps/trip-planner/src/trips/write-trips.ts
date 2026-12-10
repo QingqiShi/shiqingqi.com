@@ -5,7 +5,7 @@ import { asViewer, type Transaction } from "./as-viewer.ts";
 import { applyOps, type ApplyResult } from "./ops/apply-ops.ts";
 import { newTrip, type NewTrip } from "./ops/new-trip.ts";
 import type { Op } from "./ops/op-schema.ts";
-import { tripSchema } from "./trip-schema.ts";
+import { storedTripSchema, tripSchema } from "./trip-schema.ts";
 import type { Trip } from "./types.ts";
 
 export type ChangeResult =
@@ -44,7 +44,7 @@ async function changeIn(
     .limit(1);
   const newest = rows.at(0);
   if (!newest) return { status: "not_found" };
-  const before = tripSchema.parse(newest.document);
+  const before = storedTripSchema.parse(newest.document);
   const result = applyOps(before, ops);
   if (result.status !== "applied") return result;
   const [{ saved }] = await tx

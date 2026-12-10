@@ -4,7 +4,7 @@ import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
 import { Fragment, type ReactNode } from "react";
-import { useNewTabLabel } from "#src/reader/use-new-tab-label.ts";
+import { useNewTabLabel } from "#src/trip-page/use-new-tab-label.ts";
 import { linkParts } from "./link-parts.ts";
 
 type Block =

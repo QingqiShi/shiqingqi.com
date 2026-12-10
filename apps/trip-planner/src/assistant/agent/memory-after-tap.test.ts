@@ -13,9 +13,9 @@ import { TRIPS_MIGRATIONS_FOLDER } from "#src/db/trips-migrations-folder.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import sampleTrip from "#src/trips/sample-trip.json";
+import { conversationMessages } from "./conversation-messages.ts";
 import type { Researcher } from "./research/research-agent.ts";
 import { runTurn } from "./run-turn.ts";
-import { segmentMessages } from "./segment-messages.ts";
 
 type StreamPart =
   Awaited<
@@ -94,7 +94,7 @@ function scripted(steps: readonly StreamPart[][]) {
   });
 }
 
-const ASK = toolStep("ask_person", {
+const ASK = toolStep("ask_user", {
   question: "要记下来吗？",
   options: [STAY_OPTION, "不用"],
 });
@@ -108,7 +108,7 @@ const REMEMBER: StreamPart[][] = [
   DONE,
 ];
 
-async function newSegment() {
+async function newConversation() {
   const userId = crypto.randomUUID();
   await db
     .insert(users)
@@ -140,10 +140,10 @@ async function newSegment() {
   const memoryFiles = () =>
     asViewer(db, userId, (tx) => memories.list(tx, { tripId }));
   const lastMemoryAnswer = async () => {
-    const segment = await asViewer(db, userId, (tx) =>
-      segmentMessages.read(tx, conversationId),
+    const conversation = await asViewer(db, userId, (tx) =>
+      conversationMessages.read(tx, conversationId),
     );
-    const answers = segment.flatMap((entry) =>
+    const answers = conversation.flatMap((entry) =>
       entry.kind === "model" && entry.message.role === "tool"
         ? entry.message.content.flatMap((part) =>
             part.type === "tool-result" && part.toolName === "memory"
@@ -169,29 +169,29 @@ const RESEARCH_THEN_ASK = [
   ASK,
 ];
 
-it("refuses a memory write in a turn whose message is a tapped option, once the segment holds a research list", async () => {
-  const segment = await newSegment();
-  await segment.turn("帮我找个住的地方", RESEARCH_THEN_ASK);
+it("denies a memory write in a turn whose message is a tapped option, once the conversation holds a research list", async () => {
+  const conversation = await newConversation();
+  await conversation.turn("帮我找个住的地方", RESEARCH_THEN_ASK);
 
-  await segment.turn(STAY_OPTION, REMEMBER);
+  await conversation.turn(STAY_OPTION, REMEMBER);
 
-  expect(await segment.lastMemoryAnswer()).toMatch(
-    /Memory cannot change in this turn: the person tapped an option/,
+  expect(await conversation.lastMemoryAnswer()).toMatch(
+    /Memory cannot change in this turn: the user tapped an option/,
   );
-  expect(await segment.memoryFiles()).toEqual([]);
+  expect(await conversation.memoryFiles()).toEqual([]);
 });
 
-it("lets a typed message write memory in a segment with a research list", async () => {
-  const segment = await newSegment();
-  await segment.turn("帮我找个住的地方", RESEARCH_THEN_ASK);
+it("lets a typed message write memory in a conversation with a research list", async () => {
+  const conversation = await newConversation();
+  await conversation.turn("帮我找个住的地方", RESEARCH_THEN_ASK);
 
-  await segment.turn("以后都住 Gaia Palace，记下来", REMEMBER);
+  await conversation.turn("以后都住 Gaia Palace，记下来", REMEMBER);
 
-  expect(await segment.memoryFiles()).toMatchObject([{ path: "stay.md" }]);
+  expect(await conversation.memoryFiles()).toMatchObject([{ path: "stay.md" }]);
 });
 
 it("ends a turn that the output limit cut as cut_off, and goes on to no next step", async () => {
-  const segment = await newSegment();
+  const conversation = await newConversation();
   const cut: StreamPart[] = [
     { type: "text-start", id: "t" },
     { type: "text-delta", id: "t", delta: "Day 1: " },
@@ -209,16 +209,20 @@ it("ends a turn that the output limit cut as cut_off, and goes on to no next ste
     },
   ];
 
-  await segment.turn("Plan every day in detail", [cut, ...REMEMBER], "cut_off");
+  await conversation.turn(
+    "Plan every day in detail",
+    [cut, ...REMEMBER],
+    "cut_off",
+  );
 
-  expect(await segment.lastMemoryAnswer()).toBeUndefined();
+  expect(await conversation.lastMemoryAnswer()).toBeUndefined();
 });
 
-it("lets a tapped option write memory in a segment with no untrusted content", async () => {
-  const segment = await newSegment();
-  await segment.turn("住哪里好？", [ASK]);
+it("lets a tapped option write memory in a conversation with no untrusted content", async () => {
+  const conversation = await newConversation();
+  await conversation.turn("住哪里好？", [ASK]);
 
-  await segment.turn(STAY_OPTION, REMEMBER);
+  await conversation.turn(STAY_OPTION, REMEMBER);
 
-  expect(await segment.memoryFiles()).toMatchObject([{ path: "stay.md" }]);
+  expect(await conversation.memoryFiles()).toMatchObject([{ path: "stay.md" }]);
 });

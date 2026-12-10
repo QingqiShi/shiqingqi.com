@@ -4,10 +4,10 @@ import type { ModelMessage } from "ai";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import type { ReaderFile } from "#src/assistant/agent/reader/reader-agent.ts";
+import type { AttachmentReaderFile } from "#src/assistant/agent/attachment-reader/attachment-reader-agent.ts";
+import { conversationMessages } from "#src/assistant/agent/conversation-messages.ts";
 import type { Researcher } from "#src/assistant/agent/research/research-agent.ts";
 import { runTurn } from "#src/assistant/agent/run-turn.ts";
-import { segmentMessages } from "#src/assistant/agent/segment-messages.ts";
 import { tripView } from "#src/assistant/agent/trip-view.ts";
 import type { TurnEvent } from "#src/assistant/agent/turn-events.ts";
 import { changes } from "#src/assistant/store/changes.ts";
@@ -72,7 +72,7 @@ async function openDb() {
 }
 
 /**
- * A person's conversation with the assistant on a real small model, on a database of
+ * A user's conversation with the assistant on a real small model, on a database of
  * its own that holds the made-up sample trip, or no trip for a conversation
  * that starts one.
  */
@@ -97,12 +97,17 @@ export async function assistantSession({
 
   const readHistory = () =>
     asViewer(db, userId, async (tx) =>
-      segmentMessages.forModel(await segmentMessages.read(tx, conversationId)),
+      conversationMessages.forModel(
+        await conversationMessages.read(tx, conversationId),
+      ),
     );
 
   return {
     /** Sends a message and waits for the whole turn. */
-    async send(text: string, attachments: readonly ReaderFile[] = []) {
+    async send(
+      text: string,
+      attachments: readonly AttachmentReaderFile[] = [],
+    ) {
       const before = (await readHistory()).length;
       const started = performance.now();
       const turn = await runTurn({

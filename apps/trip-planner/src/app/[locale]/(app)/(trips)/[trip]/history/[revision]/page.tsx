@@ -4,16 +4,16 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getHistory } from "#src/history/get-history.ts";
 import { requireEditableTrip } from "#src/history/require-editable-trip.ts";
-import { VersionView } from "#src/history/version-view.tsx";
+import { RevisionView } from "#src/history/revision-view.tsx";
 import { TripLocationsProvider } from "#src/places/trip-locations-provider.tsx";
-import { resolveDay } from "#src/reader/resolve-day.ts";
+import { resolveDay } from "#src/trip-page/resolve-day.ts";
 import { canEditTrip } from "#src/trips/can-edit-trip.ts";
 import { getTrip, getTripLocations } from "#src/trips/get-trips.ts";
 
-// The version and the newest version are as the database has them at each request.
+// The revision and the newest revision are as the database has them at each request.
 export const dynamic = "force-dynamic";
 
-interface VersionRouteProps {
+interface RevisionRouteProps {
   params: Promise<{ locale: string; trip: string; revision: string }>;
 }
 
@@ -23,18 +23,18 @@ function revisionOf(text: string) {
 
 export async function generateMetadata({
   params,
-}: VersionRouteProps): Promise<Metadata> {
+}: RevisionRouteProps): Promise<Metadata> {
   const viewed = await getTrip((await params).trip);
   if (!viewed || !canEditTrip(viewed.role)) return {};
   return {
-    title: t({ en: "Old version of {title}", zh: "{title} 的旧版本" }).replace(
+    title: t({ en: "Old revision of {title}", zh: "{title} 的旧版本" }).replace(
       "{title}",
       viewed.trip.title,
     ),
   };
 }
 
-export default async function VersionRoute({ params }: VersionRouteProps) {
+export default async function RevisionRoute({ params }: RevisionRouteProps) {
   const { locale, trip: id, revision: path } = await params;
   const viewed = await requireEditableTrip(
     locale,
@@ -43,16 +43,16 @@ export default async function VersionRoute({ params }: VersionRouteProps) {
   );
   const revision = revisionOf(path);
   const read =
-    revision === null ? null : await getHistory.version(viewed.id, revision);
-  const trip = read?.version.trip;
+    revision === null ? null : await getHistory.revision(viewed.id, revision);
+  const trip = read?.revision.trip;
   if (!read || !trip) notFound();
   const locations = await getTripLocations(viewed.id, trip);
   return (
     <TripLocationsProvider locations={locations}>
-      <VersionView
+      <RevisionView
         tripId={viewed.id}
         timeZone={viewed.trip.timeZone}
-        version={read.version}
+        revision={read.revision}
         trip={trip}
         newest={read.newest}
         // force-dynamic page: the time of the request sets "today" on the trip.

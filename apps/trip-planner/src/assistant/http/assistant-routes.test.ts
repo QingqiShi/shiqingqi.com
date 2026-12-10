@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { segmentMessages } from "#src/assistant/agent/segment-messages.ts";
+import { conversationMessages } from "#src/assistant/agent/conversation-messages.ts";
 import { tripView } from "#src/assistant/agent/trip-view.ts";
 import type {
   AssistantState,
@@ -21,8 +21,8 @@ import { asViewer } from "#src/trips/as-viewer.ts";
 import { digest } from "#src/trips/ops/digest.ts";
 import { readTrips } from "#src/trips/read-trips.ts";
 import sampleTrip from "#src/trips/sample-trip.json";
+import { CONVERSATION_IDLE_MS } from "./conversation-lifecycle.ts";
 import { makeAssistantRoutes } from "./make-assistant-routes.ts";
-import { SEGMENT_IDLE_MS } from "./segments.ts";
 
 type StreamPart =
   Awaited<
@@ -68,7 +68,7 @@ function proposingModel() {
                   summary: "Later dinner",
                   ops: [
                     {
-                      op: "setMoment",
+                      op: "setEvent",
                       id: "m0dinner",
                       fields: { time: "21:00" },
                     },
@@ -232,13 +232,16 @@ it("streams a turn, and shows it to its member alone", async () => {
     { type: "assistant", text: "Here is a card." },
   ]);
   const card = state.transcript[1];
-  if (card.type !== "change" || !state.segment) throw new Error("No card.");
+  if (card.type !== "change" || !state.conversation)
+    throw new Error("No card.");
 
-  const conversationId = state.segment.id;
+  const conversationId = state.conversation.id;
   expect((await ben.call("read", { conversationId })).status).toBe(404);
   expect(
-    await (await ben.call<{ segments: unknown[] }>("list", { tripId })).body(),
-  ).toEqual({ segments: [] });
+    await (
+      await ben.call<{ conversations: unknown[] }>("list", { tripId })
+    ).body(),
+  ).toEqual({ conversations: [] });
   expect(
     (await ben.call("decide", { changeId: card.changeId, decision: "accept" }))
       .status,
@@ -251,17 +254,20 @@ it("streams a turn, and shows it to its member alone", async () => {
   expect(after.transcript[1]).toMatchObject({ status: "pending" });
 });
 
-it("lets only its own person stop a turn, and only the turn that they mean", async () => {
+it("lets only its own user stop a turn, and only the turn that they mean", async () => {
   turnModel = hangingModel;
   const sent = send("Dinner at nine?");
   const running = await vi.waitFor(async () => {
     const state = await (
       await ana.call<AssistantState>("state", { tripId })
     ).body();
-    if (!state.runningTurnId || !state.segment) {
+    if (!state.runningTurnId || !state.conversation) {
       throw new Error("No turn runs yet.");
     }
-    return { conversationId: state.segment.id, turnId: state.runningTurnId };
+    return {
+      conversationId: state.conversation.id,
+      turnId: state.runningTurnId,
+    };
   });
   turnModel = proposingModel;
 
@@ -313,18 +319,18 @@ it("keeps personal memory to its owner and trip memory to members", async () => 
   expect((await cy.call("memoryList", { tripId })).status).toBe(404);
 });
 
-it("tells the assistant that the person deleted a memory file, so that it does not write it again", async () => {
+it("tells the assistant that the user deleted a memory file, so that it does not write it again", async () => {
   const file = { tripId, scope: "personal", path: "seats.md" };
   await ana.call("memoryWrite", { ...file, content: "Aisle seats." });
-  const { segment } = await (
+  const { conversation } = await (
     await ana.call<AssistantState>("state", { tripId })
   ).body();
-  if (!segment) throw new Error("No open segment.");
+  if (!conversation) throw new Error("No open conversation.");
 
   expect((await ana.call("memoryDelete", file)).status).toBe(200);
 
   const entries = await asViewer(db, ana.userId, (tx) =>
-    segmentMessages.read(tx, segment.id),
+    conversationMessages.read(tx, conversation.id),
   );
   const last = entries.at(-1);
   expect(last).toMatchObject({
@@ -342,29 +348,31 @@ it("lets no one who is not a member send to or read the assistant of a trip", as
   expect((await cy.call("version", { tripId })).status).toBe(404);
 });
 
-it("starts a new segment after four quiet hours, with the summary of the old one", async () => {
+it("starts a new conversation after four quiet hours, with the summary of the old one", async () => {
   const before = await (
     await ana.call<AssistantState>("state", { tripId })
   ).body();
-  clock = new Date(Date.now() + SEGMENT_IDLE_MS + 60_000);
+  clock = new Date(Date.now() + CONVERSATION_IDLE_MS + 60_000);
 
   const lines = await send("And lunch?");
 
   expect(lines[0]).toMatchObject({ type: "started" });
-  expect(lines[0]).not.toMatchObject({ conversationId: before.segment?.id });
-  const { segments } = await (
-    await ana.call<{ segments: { id: string; summary: string | null }[] }>(
+  expect(lines[0]).not.toMatchObject({
+    conversationId: before.conversation?.id,
+  });
+  const { conversations } = await (
+    await ana.call<{ conversations: { id: string; summary: string | null }[] }>(
       "list",
       { tripId },
     )
   ).body();
-  expect(segments.find((each) => each.id === before.segment?.id)).toMatchObject(
-    { summary: "Ana asked for a later dinner." },
-  );
+  expect(
+    conversations.find((each) => each.id === before.conversation?.id),
+  ).toMatchObject({ summary: "Ana asked for a later dinner." });
   const started = lines[0];
   if (started.type !== "started") throw new Error("No start.");
   const [first] = await asViewer(db, ana.userId, (tx) =>
-    segmentMessages.read(tx, started.conversationId),
+    conversationMessages.read(tx, started.conversationId),
   );
   expect(JSON.stringify(first)).toContain("Ana asked for a later dinner.");
 });
@@ -422,8 +430,8 @@ it("keeps a conversation that starts a trip to its starter, who goes on with it"
   const state = await (
     await cy.call<AssistantState>("state", { tripId: null })
   ).body();
-  expect(state.segment?.id).toBe(conversationId);
-  // The model's change_trip was refused: there is no trip to change.
+  expect(state.conversation?.id).toBe(conversationId);
+  // The model's change_trip was denied: there is no trip to change.
   expect(state.transcript.map((item) => item.type)).not.toContain("change");
   expect(state.transcript[0]).toMatchObject({
     type: "member",
@@ -433,17 +441,17 @@ it("keeps a conversation that starts a trip to its starter, who goes on with it"
   expect((await ben.call("read", { conversationId })).status).toBe(404);
   expect(
     (await (await ben.call<AssistantState>("state", { tripId: null })).body())
-      .segment,
+      .conversation,
   ).toBeNull();
   expect(await sendNew(ben, "Two days in Lisbon")).not.toBe(conversationId);
   expect((await cy.call("read", { conversationId })).status).toBe(200);
 
-  clock = new Date(Date.now() + SEGMENT_IDLE_MS + 60_000);
+  clock = new Date(Date.now() + CONVERSATION_IDLE_MS + 60_000);
   const later = await sendNew(cy, "Three days in Madrid");
   expect(later).not.toBe(conversationId);
   clock = new Date();
   expect(
     (await (await cy.call<AssistantState>("state", { tripId: null })).body())
-      .segment?.id,
+      .conversation?.id,
   ).toBe(later);
 });

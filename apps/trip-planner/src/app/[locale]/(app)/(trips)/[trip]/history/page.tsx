@@ -4,11 +4,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getHistory } from "#src/history/get-history.ts";
 import { requireEditableTrip } from "#src/history/require-editable-trip.ts";
-import { VersionList } from "#src/history/version-list.tsx";
+import { RevisionList } from "#src/history/revision-list.tsx";
 import { canEditTrip } from "#src/trips/can-edit-trip.ts";
 import { getTrip } from "#src/trips/get-trips.ts";
 
-// The versions are as the database has them at each request.
+// The revisions are as the database has them at each request.
 export const dynamic = "force-dynamic";
 
 interface HistoryRouteProps {
@@ -35,13 +35,13 @@ export default async function HistoryRoute({
 }: HistoryRouteProps) {
   const { locale, trip: id } = await params;
   const viewed = await requireEditableTrip(locale, id, `/${id}/history`);
-  const versions = await getHistory.versions(viewed.id);
-  if (!versions || versions.length === 0) notFound();
+  const revisions = await getHistory.revisions(viewed.id);
+  if (!revisions || revisions.length === 0) notFound();
   return (
-    <VersionList
+    <RevisionList
       tripId={viewed.id}
       trip={viewed.trip}
-      versions={versions}
+      revisions={revisions}
       locale={validateLocale(locale)}
       // force-dynamic page: the time of the request is what "3 hours ago" counts from.
       now={new Date()}
