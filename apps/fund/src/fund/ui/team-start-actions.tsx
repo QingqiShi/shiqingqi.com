@@ -14,7 +14,7 @@ import type { TeamStart } from "../team-start/types.ts";
 import { displayTime, sessionLabel } from "./session-label.ts";
 import { useUserSave } from "./use-user-save.ts";
 
-/** A key for the start control, so that it mounts afresh, with no save in progress, each time the request moves on. */
+/** A key for the start control. The key changes each time the request changes state, so React mounts the control again, with no save in progress. */
 function teamStartKey(start: TeamStart): string {
   return start.state === "none"
     ? "none"
@@ -111,7 +111,7 @@ function useTeamStart(
 
 /**
  * The row of the team card's own buttons. While no session runs (`start` is
- * given), the start control leads the row, with its note above it.
+ * given), the start button comes first in the row, and its note is above the row.
  */
 export function TeamStartActions({
   start,

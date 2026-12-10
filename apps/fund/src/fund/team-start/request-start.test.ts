@@ -51,7 +51,7 @@ describe("a start request", () => {
 });
 
 describe("the listener's poll", () => {
-  it("answers wait without the database while the doorbell is silent", async () => {
+  it("answers wait without the database while Redis holds no waiting request", async () => {
     const answer = await handleStartPoll(
       new Request("http://localhost/api/runner/start", {
         method: "POST",
@@ -59,10 +59,10 @@ describe("the listener's poll", () => {
       }),
       {
         secret: "s3cret",
-        doorbell: () => ({
-          ring: () => Promise.resolve(),
-          listen: () => Promise.resolve(null),
-          silence: () => Promise.resolve(),
+        waitingRequestId: () => ({
+          save: () => Promise.resolve(),
+          read: () => Promise.resolve(null),
+          clear: () => Promise.resolve(),
         }),
         db: () => {
           throw new Error("The poll read the database.");
