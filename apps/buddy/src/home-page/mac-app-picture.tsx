@@ -75,9 +75,9 @@ const styles = stylex.create({
     display: "block",
     inlineSize: "100%",
     blockSize: "auto",
-    // A phone and a desktop show only the left half of the Mac app, where the
-    // pet is, so that its words stay large enough to read. A tablet column is
-    // wide enough for the whole Mac app.
+    // At phone and desktop widths, the picture shows only the left half of the
+    // Mac app, where the pet is, so that its words stay large enough to read.
+    // At tablet width, the column is wide enough for the whole Mac app.
     aspectRatio: {
       default: macAppCrop.aspectRatio,
       [breakpoints.md]: "auto",

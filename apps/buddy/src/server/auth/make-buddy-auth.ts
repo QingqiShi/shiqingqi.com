@@ -35,11 +35,11 @@ export interface AuthHandlerDeps {
   clientIp: (request: Request) => string;
   /** Null when Buddy sends no email. */
   emailSender: () => EmailSender | null;
-  /** Runs `task` after the response is sent, so that its time does not show in the response. */
+  /** Runs `task` after the response is sent, so that the time it takes does not show in the response time. */
   afterResponse: (task: () => Promise<void>) => void;
 }
 
-/** What only Buddy has in the shared sign-in: a new account gets a random public id. */
+/** What Buddy supplies to the shared sign-in, such as a random public id for each new account. */
 export const buddyAuthConfig = {
   appName: "Buddy",
   passkeyRpId,

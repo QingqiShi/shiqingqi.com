@@ -1,8 +1,8 @@
 import type { BuddyKv } from "../store/types.ts";
 
 /**
- * A fixed window: true while `key` has had at most `limit` hits in the
- * window that its first hit started.
+ * A fixed-window rate limit. True while `key` has had at most `limit` hits
+ * since its first hit started a window of `windowSeconds`.
  */
 export async function withinRateLimit(
   kv: BuddyKv,

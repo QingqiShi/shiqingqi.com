@@ -106,7 +106,7 @@ function Tile({
 
 const BAR_HEIGHT = 22;
 
-/** The tokens of the last ten days, today last and in clay. */
+/** The tokens of the last ten days, as bars, with today's bar last and in the clay colour. */
 function Bars({ values }: { values: number[] }) {
   const max = Math.max(1, ...values);
   const barsWidth = values.length * 4 - 1;
@@ -203,7 +203,7 @@ function Ring({ rate }: { rate: number }) {
   );
 }
 
-/** The clay of the pet's drawings, so that the tiles mark today as the trend drawing does. */
+/** The clay colour that the pet's drawings use, so that the tiles mark today the way the trend drawing does. */
 const CLAY = "#D97757";
 const CLAY_TEXT = "light-dark(#B4532F, #E8906F)";
 const CLAY_SUBTLE = "rgba(217, 119, 87, 0.16)";

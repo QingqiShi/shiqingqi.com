@@ -45,7 +45,7 @@ export type PetCounters = { watered: number; patted: number };
 /**
  * What the public read API returns and the page renders. `days` is the sum over all Macs.
  * `updatedAt` is the newest upload from any Mac, or null before the first upload. `macCare` counts
- * the presses on the Macs, `pageCare` the presses on the web page, the owner's there too.
+ * the presses on the Macs, `pageCare` the presses on the web page, including the owner's.
  */
 export type PublicPetState = {
   publicId: string;
@@ -63,8 +63,8 @@ export type PublicPetState = {
 };
 
 /**
- * What `GET /api/account/pet` returns to the owner: the public state, and what only the owner
- * needs to see, such as how many Macs are connected while the first upload is still to come.
+ * What `GET /api/account/pet` returns to the owner: the public state plus the number of connected
+ * Macs, which only the owner sees. The page uses it while the first upload is still to come.
  */
 export type OwnerPetState = PublicPetState & { connectedMacs: number };
 

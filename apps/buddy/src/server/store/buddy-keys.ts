@@ -1,11 +1,13 @@
 /**
- * Every Redis key of Buddy's pet data. Each key has one writer: the Mac
- * registry, after a change in Postgres (a Mac's connect and removal, the
- * owner's visibility toggle, and the daily cron), writes `macKey`,
- * `accountMacs` and `publicAccount`; only the Mac's own signed uploads write
- * `macSnapshot`; only the care route writes `careWatered` and `carePatted`, with
- * INCRBY, which adds and needs no compare-and-set (the daily cron also adds,
- * only to restore a lost count). A read merges the snapshots.
+ * Every Redis key of Buddy's pet data. Each key has one writer:
+ * - The Mac registry writes `macKey`, `accountMacs` and `publicAccount` after
+ *   a change in Postgres: a Mac's connect or removal, the owner's visibility
+ *   toggle, or the daily cron.
+ * - Only the Mac's own signed uploads write `macSnapshot`.
+ * - Only the care route writes `careWatered` and `carePatted`, with INCRBY,
+ *   which adds and needs no compare-and-set. The daily cron also adds to them,
+ *   only to restore a lost count.
+ * A read merges the snapshots.
  */
 export const buddyKeys = {
   /** The signed `MacKey` of a connected Mac. */

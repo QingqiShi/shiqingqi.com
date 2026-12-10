@@ -82,7 +82,7 @@ function poolFor(kind: LineKind, streak: number): LineKind[] {
   return kind === "happy" && streak >= 7 ? ["happy", "streak"] : [kind];
 }
 
-/** The hit rate over the days that carry the cache counts, for a range with a day that lacks them. */
+/** The cache hit rate over the days that have cache counts. Days without them are skipped. */
 function knownHitRate(days: readonly UsageDay[]) {
   let cacheRead = 0;
   let promptTokens = 0;
@@ -272,8 +272,9 @@ export function buildView(state: PublicPetState, options: ViewOptions) {
 type View = ReturnType<typeof buildView>;
 
 /**
- * The next line of `kind`, the mood's by default as for "next line": one further along the pool
- * when that kind's line is on show.
+ * The line to show after a "next line" request, from the pool of `kind` (the mood's kind by
+ * default). When a line of that kind was picked in the last 5 minutes, it is the next one in the
+ * pool. Otherwise it is one further than the line that the clock picks now.
  */
 export function nextLine(
   view: View,

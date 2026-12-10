@@ -9,7 +9,7 @@ import { spriteRuns } from "./sprite-runs.ts";
 import { esc, n, svg, svgOpen, textWidth, uid } from "./svg.ts";
 
 const SEED_SINK = 6;
-/** From this width on the scene is a wide window: the bubble sits beside the pet, not over it. */
+/** From this width on, the scene is wide: the bubble sits beside the pet, not over it. */
 const WIDE_WIDTH = 720;
 /** The strip under the top inset that the corner marks take. The sky's objects and the bubble stay under it. */
 const TOP_STRIP = 48;
@@ -64,12 +64,12 @@ const BODY = [
   "....ooooooo.....",
 ];
 
-/** The tallest pet in sprite units: the pet's scale is set so that it fits the room the scene has. */
+/** The height of the tallest pet in sprite units. The pet's scale is set so that this pet fits in the scene. */
 const TALLEST_UNITS = Math.max(
   ...LEVELS.map((level) => level.px * (level.crown.length + BODY.length)),
 );
 
-/** Eye pixels per mood, as [x, y] in body rows; every other `E` cell is drawn as skin. */
+/** Eye pixels for each face, as [x, y] in body rows; every other `E` cell is drawn as skin. */
 const EYES: Record<
   "squint" | "shut" | "smile",
   ReadonlyArray<[number, number]>
@@ -154,7 +154,7 @@ function bubbleFont(width: number) {
   return width >= WIDE_WIDTH ? 15 : 14;
 }
 
-/** The widest the bubble gets. Beside the pet it leaves the pet its half of the window. */
+/** The widest the bubble gets. Beside the pet, it leaves half of the scene to the pet. */
 function bubbleMaxWidth(width: number) {
   return width >= WIDE_WIDTH
     ? Math.min(380, width / 2 - 152)
@@ -243,7 +243,7 @@ function goldSvg(layout: Layout, id: string, isAsleep: boolean) {
 
 type Face = "open" | keyof typeof EYES;
 
-/** The pet shuts its eyes with joy while someone cares for it; a pet that sleeps stays asleep. */
+/** The pet smiles while someone pats or waters it and when it celebrates; a sleeping pet keeps its eyes shut. */
 function faceOf(input: SceneInput): Face {
   if (input.mood === "sleep") return "shut";
   if (input.action !== null || input.isConfetti || input.mood === "celebrating")
@@ -272,9 +272,9 @@ function motionOf(input: SceneInput) {
 }
 
 /**
- * The pet is a stack of groups, and each group has one motion: the answer to a pat or to water,
- * then the mood's own move, then the breath. The crown and the eyes are inside, and they move
- * later than the body does.
+ * The pet is nested groups, and each group has one motion, from the outside in: the answer to a
+ * pat or to water, the mood's own move, the tilt, then the breath. The crown and the eyes are
+ * inside them and move after the body.
  */
 function petSvg(input: SceneInput, layout: Layout, id: string) {
   const { level, crownRows: C } = layout;
@@ -341,8 +341,8 @@ function petSvg(input: SceneInput, layout: Layout, id: string) {
 }
 
 /**
- * The bubble sits over the pet, its tail down to the crown. In a wide window it sits beside the
- * pet at the height of its face, with the tail towards it.
+ * The bubble sits over the pet, with its tail pointing down at the crown. In a wide scene it sits
+ * beside the pet at the height of its face, with the tail pointing at the pet.
  */
 function bubbleSvg(input: SceneInput, layout: Layout, id: string) {
   const rows = input.rows;
@@ -411,7 +411,7 @@ function bubbleSvg(input: SceneInput, layout: Layout, id: string) {
     .join("");
 
   const take = input.beat % 2 === 0 ? "a" : "b";
-  // Over the pet, the bubble is in the way of a hop, so the pet pushes it up.
+  // A bubble over the pet is in the way of a hop, so the pet pushes it up.
   const isBumped =
     input.action === "pat" && input.mood !== "sleep" && !layout.isWide;
 
@@ -437,7 +437,7 @@ function groundSvg(
   let out = svg`<ellipse class="${isGlowing ? svg`glow-${id}` : ""}" cx="${n(petCx)}" cy="${groundY + 2}" rx="${n(10 * s)}" ry="${n(Math.max(12, 2.5 * s))}" fill="url(#glow-${id})"/>`;
   out += svg`<rect y="${groundY}" width="${W}" height="${H - groundY}" fill="${palette.ground}"/>`;
   // A wind goes through the grass from the left: each tuft moves a little later than the last.
-  // The blades of a tuft move as one, so that a wide window does not animate each blade.
+  // The blades of a tuft move as one, so that a wide scene does not animate each blade.
   let tuft = "";
   for (let x = 0, i = 1; x < W; x += 9, i++) {
     const hh = 3 + Math.round(random() * 4);
@@ -465,7 +465,7 @@ function skySvg(input: SceneInput, layout: Layout, id: string) {
   s += svg`<rect width="${W}" height="${H}" fill="url(#sky-${id})"/>`;
   if (input.isDay) {
     s += svg`<g transform="translate(${n(lightX)},${n(lightY)}) scale(${u})" fill="${light}"><g class="sunturn-${id}" style="transform-origin:8px 8px"><g class="sunray-${id}" style="transform-origin:8px 8px"><rect x="7" y="-8" width="2" height="4"/><rect x="7" y="20" width="2" height="4"/><rect x="-8" y="7" width="4" height="2"/><rect x="20" y="7" width="4" height="2"/><rect x="-4" y="-4" width="2" height="2"/><rect x="18" y="-4" width="2" height="2"/><rect x="-4" y="18" width="2" height="2"/><rect x="18" y="18" width="2" height="2"/></g></g><g shape-rendering="crispEdges"><rect width="16" height="16"/><rect x="-2" y="2" width="20" height="12"/><rect x="2" y="-2" width="12" height="20"/><rect x="2" y="2" width="4" height="4" fill="#FFF7D1"/></g></g>`;
-    // Each cloud is drawn left of the window and crosses it. A negative delay starts it at `cx`,
+    // Each cloud is drawn left of the scene and crosses it. A negative delay starts it at `cx`,
     // and the attribute puts it there when nothing moves.
     const cloud = (cx: number, cy: number, k: number, seconds: number) => {
       const delay = ((seconds * (cx + CLOUD_LEAD)) / (W + CLOUD_LEAD)).toFixed(
@@ -548,7 +548,7 @@ function confettiSvg(W: number, id: string) {
   return s;
 }
 
-/** The pet's window: the sky, the ground, the pet in the middle and its bubble, filling `width` × `height`. */
+/** The pet's scene: the sky, the ground, the pet in the middle and its bubble, filling `width` × `height`. */
 export function sceneSvg(input: SceneInput) {
   const { width: W, height: H } = input;
   // The names stay the same while the box does, so a new line or a pat starts no loop again.

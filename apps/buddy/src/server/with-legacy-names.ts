@@ -2,8 +2,8 @@ import type { PetCounters, PetQuota, PublicPetState } from "#src/pet/types.ts";
 
 /**
  * The Mac app is built outside this repository and still reads the names that
- * the glossary replaced. Every reply that it reads carries both names, until
- * a Mac app that reads the new ones is out.
+ * the glossary replaced. Every reply the Mac app reads carries the old and the
+ * new names, until a Mac app that reads the new names is released.
  */
 
 export function legacyCareCounts(counts: PetCounters) {
@@ -28,7 +28,7 @@ type PetStateWithoutPageCare = Omit<PublicPetState, "pageCare"> & {
   pageCare?: PetCounters;
 };
 
-/** The state with the names of before the glossary next to the new ones. */
+/** The state with the old names added next to the new ones. */
 export function withLegacyNames(state: PetStateWithoutPageCare) {
   return {
     ...state,

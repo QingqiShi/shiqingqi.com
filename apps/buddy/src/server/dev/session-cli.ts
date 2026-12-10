@@ -14,8 +14,8 @@ import { seedDevAccount } from "./seed-dev-account.ts";
 
 /**
  * Prints a session cookie for an account in the database of `pnpm dev`, so
- * that an agent can sign in without a passkey: the account `--public-id` names, or
- * the oldest one.
+ * that an agent can sign in without a passkey. The account is the one that
+ * `--public-id` names, or the oldest one.
  */
 async function main() {
   const values = readCliOptions({

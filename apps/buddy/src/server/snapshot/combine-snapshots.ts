@@ -3,8 +3,8 @@ import type { MacSnapshot } from "./parse-snapshot.ts";
 
 /**
  * Each day summed over every Mac that has it. An optional count is summed
- * only when every Mac that has the day reports it: a part sum would look
- * like a drop.
+ * only when every Mac that has the day reports it, because a partial sum
+ * would look like a drop.
  */
 function sumDays(macs: readonly (readonly UsageDay[])[]): UsageDay[] {
   const byDay = new Map<string, UsageDay[]>();
@@ -34,7 +34,7 @@ function sumDays(macs: readonly (readonly UsageDay[])[]): UsageDay[] {
     });
 }
 
-/** The value of the Mac that saw it last. A Mac without a value has no say. */
+/** The value from the Mac that saw it last. A Mac without a value is ignored. */
 function newest<T>(
   snapshots: readonly MacSnapshot[],
   valueOf: (snapshot: MacSnapshot) => T | null,

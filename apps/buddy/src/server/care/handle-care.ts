@@ -36,8 +36,8 @@ const notFound = () =>
   Response.json({ error: "not found" }, { status: 404, headers: noStore });
 
 /**
- * The owner's session, when the request carries the session of the account
- * that `publicId` names, with the renewed cookie that the reply must send.
+ * The session of the request, when it belongs to the account that `publicId`
+ * names, with the renewed cookie that the reply must send.
  */
 async function ownerSession(
   deps: CareDeps,
@@ -55,11 +55,11 @@ async function ownerSession(
 
 /**
  * `POST /api/v1/u/[publicId]/care`: a page's batch of waterings and pats. It
- * counts only where the caller may see the page, which is a public page, or
- * a private one with its owner's session; any other public id answers as the read
- * API answers a public id that no account has. Only a request with a session
- * cookie for a private page reads Postgres, and as it counts by the cookie,
- * it must come from this origin.
+ * counts only on a page the caller may see: a public page, or a private one
+ * when the caller has its owner's session. For any other public id it answers
+ * as the read API answers a public id that no account has. Only a request with
+ * a session cookie on a private page reads Postgres. Such a request counts by
+ * the cookie, so it must come from this origin.
  */
 export async function handleCare(
   request: Request,

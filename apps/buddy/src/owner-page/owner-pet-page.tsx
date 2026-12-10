@@ -33,7 +33,7 @@ import { REFRESH_MS, useLiveState } from "./use-live-state.ts";
 import { usePetScene } from "./use-pet-scene.ts";
 import { VisitorLinks } from "./visitor-links.tsx";
 
-/** Who looks at the page: its owner, or anyone else, maybe signed in to an account of their own. */
+/** Who views the page: its owner, or a visitor, who may be signed in to their own account. */
 type PetPageViewer =
   | { kind: "owner"; isPublic: boolean; connectedMacs: number }
   | { kind: "visitor"; ownPublicId: string | null };
@@ -45,7 +45,7 @@ type OwnerPetPageProps = {
   viewer: PetPageViewer;
 };
 
-/** While the owner waits for the first upload, the page looks more often, so the seed sprouts soon after it lands. */
+/** While the owner waits for the first upload, the page checks for new state more often, so the seed sprouts soon after it lands. */
 const WAITING_REFRESH_MS = 10_000;
 /** How long the celebration lasts when the first upload lands while the owner watches. */
 const SPROUT_CELEBRATION_MS = 8000;
@@ -68,8 +68,8 @@ export function OwnerPetPage({
     viewer.kind === "owner"
       ? { ...initialState, connectedMacs: viewer.connectedMacs }
       : initialState;
-  // The step of the last render. The page looks more often while there is one, and the seed
-  // sprouts when it ends.
+  // The step shown at the last render. While there is a step, the page checks more often, and
+  // when the step ends, the seed sprouts.
   const [shownStep, setShownStep] = useState(() => stepOf(initial));
   const [isSprouting, setIsSprouting] = useState(false);
   const state = useLiveState(
@@ -109,7 +109,7 @@ export function OwnerPetPage({
     useFirstRunScene(step, isSprouting),
   );
   const today = todayOf(state, now);
-  // Each drawing plays its entrance with the data it first showed, and draws still after that.
+  // Each drawing plays its entrance animation for the data it first showed. Later data draws without it.
   const [intro] = useState({ state, today, range });
   const isFirstData = state === intro.state && today === intro.today;
   const isFirstRange = isFirstData && range === intro.range;

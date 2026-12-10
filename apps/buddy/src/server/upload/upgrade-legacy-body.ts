@@ -24,10 +24,10 @@ function renamedOrSame(value: unknown, names: Record<string, string>) {
 const LIMITS = { five: "fiveHour", week: "sevenDay" };
 
 /**
- * Version 1 bodies, which the Mac app sent before the glossary renamed their
- * fields, and the snapshots in Redis that were stored from them, become
- * version 2 bodies. A body that mixes old and new names stays as it was, so
- * that the strict schema refuses it.
+ * Turns version 1 bodies into version 2 bodies. The Mac app sent version 1
+ * before the glossary renamed the fields, and Redis still holds snapshots
+ * stored from them. A body that mixes old and new names stays as it was, so
+ * the strict schema refuses it.
  */
 export function upgradeLegacyBody(json: unknown): unknown {
   if (!isPlainObject(json) || json.v !== 1) return json;

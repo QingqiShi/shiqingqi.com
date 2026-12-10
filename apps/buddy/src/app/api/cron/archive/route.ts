@@ -8,9 +8,9 @@ import { getBuddyBackend } from "#src/server/store/get-buddy-backend.ts";
 export const maxDuration = 300;
 
 /**
- * Vercel Cron, once a day: copies every Mac's days, with their models, and every page's care
- * counts from Redis into Postgres, then writes the accounts and Mac keys of
- * Postgres into Redis again, and restores a lost page care count.
+ * Vercel Cron, once a day. It copies each Mac's usage days (with their models) and each
+ * page's care counts from Redis to Postgres, then writes the accounts and Mac keys of Postgres
+ * back to Redis. A care count that Redis lost is restored from Postgres.
  */
 export async function GET(request: Request) {
   if (!isCronAuthorised(request, process.env.CRON_SECRET)) {

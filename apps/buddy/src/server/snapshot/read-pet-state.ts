@@ -13,14 +13,14 @@ type ReadOptions = {
 };
 
 /**
- * The state of the account `publicId`. A GET of the key that says the page is
- * public comes first; only a public page (or the owner's own read) then reads
- * the Macs and their snapshots. Null when no account has the public id or when its
- * page is private, and both take the same single read, so that a private
- * account answers as a public id that nobody has. `includePrivate` is for the
- * page's owner, whose account the caller knows exists. `excludeMac`
- * leaves one Mac's snapshot out: what the account's other Macs add up to.
- * `withPageCare` also reads the page's care counts, in the MGET of the
+ * The state of the account `publicId`. It first GETs the key that says the
+ * page is public. Only a public page, or a read by the owner, then reads the
+ * Macs and their snapshots. The result is null when no account has the public
+ * id and when its page is private. Both cases take the same single read, so a
+ * private account answers as a public id that nobody has. `includePrivate` is
+ * for the page's owner, whose account the caller knows exists. `excludeMac`
+ * leaves one Mac's snapshot out, which gives what the account's other Macs add
+ * up to. `withPageCare` also reads the page's care counts, in the MGET of the
  * snapshots.
  */
 export async function readPetState(

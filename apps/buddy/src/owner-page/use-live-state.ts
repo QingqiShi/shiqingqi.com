@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 
-/** How often a pet page looks for new state. */
+/** How often a pet page checks for new state. */
 export const REFRESH_MS = 60_000;
 
 /**
- * The state at `url`, fetched again every `intervalMs` while the tab is visible, and when it
- * becomes visible. A null `url` keeps the initial state as it is.
+ * The state at `url`, fetched every `intervalMs` while the tab is visible, and again when the tab
+ * becomes visible. A null `url` keeps the initial state.
  */
 export function useLiveState<State>(
   initial: State,
@@ -32,7 +32,7 @@ export function useLiveState<State>(
             : (JSON.parse(json) as State),
         );
       } catch {
-        // A failed refresh keeps the state on show; the next tick tries again.
+        // A failed refresh keeps the current state; the next tick tries again.
       }
     };
     const timer = setInterval(() => void load(), intervalMs);

@@ -6,10 +6,11 @@ import { legacyCareCounts } from "../with-legacy-names.ts";
 import { careKeys, countersOf } from "./care-keys.ts";
 
 /**
- * `GET /api/v1/u/[publicId]/care` (`/visitors` too, for the Mac app that predates it), signed by a connected Mac as the others
- * read is: how often the page's viewers watered and patted the pet. One MGET
- * reads the Mac's key and both counts, and every auth failure, also for a
- * private or unknown public id, gets the same 401.
+ * `GET /api/v1/u/[publicId]/care` (also `/visitors`, for the Mac app that
+ * predates it). A connected Mac signs it, as it signs the others read. It
+ * returns how often the page's viewers watered and patted the pet. One MGET
+ * reads the Mac's key and both counts. Every auth failure, also for a private
+ * or unknown public id, gets the same 401.
  */
 export async function handleCareRead(
   request: Request,

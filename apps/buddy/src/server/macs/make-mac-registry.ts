@@ -7,8 +7,8 @@ import type { BuddyKv } from "../store/types.ts";
 import { signedMacKey, type MacKey } from "./signed-mac-key.ts";
 
 /**
- * The Redis copy of the accounts and their Macs, which the upload and the
- * public read use so that they never touch Postgres. Postgres stays the
+ * The Redis copy of the accounts and their Macs. The upload and the public
+ * read use it so that they never touch Postgres. Postgres stays the source of
  * truth: write Redis after each change there.
  */
 export function makeMacRegistry({
@@ -40,8 +40,8 @@ export function makeMacRegistry({
 
   /**
    * A removed Mac's days stop counting. The Mac uploads its whole history
-   * each time, so a Mac that connects again with a new Mac id counts its
-   * days once.
+   * each time, so a Mac that connects again with a new Mac id would count its
+   * days twice if the removed one still counted.
    */
   async function remove(mac: { macId: string; publicId: string }) {
     await kv.del(buddyKeys.macKey(mac.macId));
@@ -52,10 +52,10 @@ export function makeMacRegistry({
   }
 
   /**
-   * Writes every account and Mac of Postgres again, so that a lost Redis
-   * heals. It reads the removed Macs and the private accounts after it wrote
-   * the connected Macs and the public accounts: a removal, or a page made
-   * private, that ends while it runs then still removes its keys.
+   * Writes every account and Mac of Postgres to Redis again, so that a lost
+   * Redis heals. It reads the removed Macs and the private accounts after it
+   * wrote the connected Macs and the public accounts, so a removal or a page
+   * made private that finishes while it runs still removes its keys.
    */
   async function syncFrom(db: BuddyDb) {
     const rows = await asArchive(db, (tx) =>

@@ -23,9 +23,9 @@ const LEGACY_MAC_HEADER = "Buddy-Machine";
 export const READ_HEADERS = { ...UPLOAD_HEADERS, at: "Buddy-At" } as const;
 
 /**
- * The bytes that the Mac signs: they bind the publicId, the Mac and the
+ * The bytes that the Mac signs. They bind the publicId, the Mac and the
  * body. The body's `at` makes each upload different, so the server refuses a
- * replay by its `at`.
+ * replay: an upload whose `at` is not later than the Mac's last one.
  */
 function uploadMessage(fields: {
   publicId: string;
@@ -39,8 +39,8 @@ function uploadMessage(fields: {
 }
 
 /**
- * The bytes that the Mac signs for a read of its account: `at` makes the
- * signature good for the server's clock-skew window alone.
+ * The bytes that the Mac signs for a read of its account. `at` limits the
+ * signature to the server's clock-skew window.
  */
 export function readMessage(fields: {
   publicId: string;
@@ -143,7 +143,7 @@ export function verifyReadSignature({
   );
 }
 
-/** The headers of a signed upload. The Mac side does the same. */
+/** The headers of a signed upload. The Mac app signs the same way. */
 export function signUpload({
   publicId,
   mac,

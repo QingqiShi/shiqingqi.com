@@ -2,7 +2,7 @@ import { n, svg } from "./svg.ts";
 
 /** How long the wind takes from one gust to the next, in seconds. */
 export const BREEZE_S = 7.3;
-/** How far left of the window a cloud starts, so that it comes in from outside. */
+/** How far left of the scene a cloud starts, so that it comes in from outside. */
 export const CLOUD_LEAD = 140;
 
 /** A pose of the pet: how far up it is, how wide and how tall, and how far it leans. */
@@ -10,7 +10,7 @@ function pose(up: number, wide: number, tall: number, lean = 0) {
   return svg`transform:translateY(${-up}px) rotate(${lean}deg) scale(${wide},${tall})`;
 }
 
-/** The same keyframes under two names. A move that plays again takes the other name, and that starts it again. */
+/** The same keyframes under two names. To play a move again, the scene switches to the other name, which restarts the animation. */
 function twice(name: string, id: string, frames: string) {
   return svg`@keyframes ${name}a-${id}{${frames}}@keyframes ${name}b-${id}{${frames}}`;
 }
@@ -28,10 +28,10 @@ const FALLS = svg`animation-timing-function:${FALL}`;
 
 /**
  * The motion follows the principles of hand-drawn animation. The body squashes and stretches from
- * its feet and keeps its volume; a jump starts with a crouch and ends with a squash; the crown and
- * the bubble move after the body; things speed up and slow down, and nothing moves at one speed
- * but the clouds. The loops have lengths that do not divide each other, so the pet does not repeat
- * itself for minutes. `lift` is how far the pet pushes the bubble up when it hops under it.
+ * its feet and keeps its volume. A jump starts with a crouch and ends with a squash. The crown and
+ * the bubble move after the body. Everything speeds up and slows down, except the clouds, which
+ * keep one speed. The loop lengths do not divide each other, so the pet takes minutes to repeat
+ * itself. `lift` is how far the pet pushes the bubble up when it hops under it.
  */
 export function sceneCss(id: string, W: number, H: number, lift: number) {
   const hop = svg`0%{${pose(0, 1, 1)}}10%{${pose(0, 1.13, 0.83)};${RISES}}19%{${pose(1.6, 0.9, 1.14)};${RISES}}37%{${pose(5.4, 1.02, 0.98)};${FALLS}}53%{${pose(1.2, 0.93, 1.1)}}58%{${pose(0, 1.16, 0.81)};${RISES}}70%{${pose(1.3, 0.97, 1.04)};${FALLS}}80%{${pose(0, 1.07, 0.93)}}90%{${pose(0, 0.985, 1.02)}}100%{${pose(0, 1, 1)}}`;

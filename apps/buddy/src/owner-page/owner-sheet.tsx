@@ -28,13 +28,13 @@ type OwnerSheetProps = {
   onClose: () => void;
   /** What sits above the list, such as the public page switch. */
   settings?: ReactNode;
-  /** The rows above the way out. */
+  /** The rows above the Account and Sign out rows. */
   rows?: ReactNode;
 };
 
 /**
- * The owner's own things, behind the corner button so that they never compete with the pet: what
- * the page puts in, the account, and the way out.
+ * The owner's settings, behind the corner button so that they never compete with the pet: the
+ * page's own settings and rows, the account, and sign out.
  */
 export function OwnerSheet({
   isOpen,
@@ -91,8 +91,8 @@ export function OwnerSheet({
 }
 
 /**
- * Whether others can see the page, saved as the owner flips it. Call it outside the sheet: the
- * sheet's content remounts on each open, and this state must survive that.
+ * Whether others can see the page. It saves each time the owner flips the switch. Call it outside
+ * the sheet, because the sheet's content remounts on each open and this state must survive that.
  */
 export function usePageVisibility(initialPublic: boolean) {
   const [isPublic, setIsPublic] = useState(initialPublic);
@@ -159,7 +159,7 @@ export function VisibilitySwitch({
   );
 }
 
-/** The link to share and the way to the Macs, for the sheet's `rows`. */
+/** The link to share and the link to the Macs page, for the sheet's `rows`. */
 export function ShareRows({
   publicId,
   connectedMacs,

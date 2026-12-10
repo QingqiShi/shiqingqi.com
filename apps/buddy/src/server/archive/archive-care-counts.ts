@@ -31,10 +31,10 @@ async function raiseStoredCounts(db: BuddyDb, counts: readonly CareCounts[]) {
 }
 
 /**
- * Copies each account's page care counts from Redis into Postgres, each the
- * larger of the two, and adds the difference to a Redis count that is missing
- * or smaller, so that a lost Redis count comes back. INCRBY adds to the
- * presses that the care route counts meanwhile, so none of them is lost.
+ * Copies each account's page care counts from Redis into Postgres, keeping the
+ * larger of the two counts. When the Redis count is missing or smaller, it adds
+ * the difference to it, so a lost Redis count comes back. INCRBY adds to the
+ * presses that the care route counts in the meantime, so none of them is lost.
  */
 export async function archiveCareCounts(kv: BuddyKv, db: BuddyDb) {
   const stored = await asArchive(db, (tx) =>

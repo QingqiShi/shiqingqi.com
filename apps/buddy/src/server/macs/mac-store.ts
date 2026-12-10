@@ -61,7 +61,7 @@ function list(db: BuddyDb, userId: string) {
   );
 }
 
-// True also for a Mac that was removed before, so that a retry
+// Also true for a Mac that was already removed, so that a retry
 // after a failed Redis write succeeds.
 async function revoke(
   db: BuddyDb,

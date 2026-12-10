@@ -52,8 +52,8 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 }
 
 /**
- * The doorway, for someone who has never seen Miao: the pet itself first, in the same window as
- * on its own page, then what it is, where it lives on the Mac, and the one thing to do next.
+ * The home page, for someone who has never seen Miao: first the pet, in the same window as on
+ * its own page, then what it is, where it lives on the Mac, and the one thing to do next.
  */
 export default async function HomePage({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
@@ -284,8 +284,8 @@ const styles = stylex.create({
     cornerShape: "squircle",
   },
   // On a phone the scene is shorter, so that the content comes up. From `lg`
-  // it fills the phone's screen, which is not the page, so the ground does
-  // not fade.
+  // it fills the phone's screen, which is not the page, so its bottom edge does
+  // not fade into the page background.
   banner: {
     blockSize: {
       default: `calc(${safeArea.blockStart} + 17rem)`,

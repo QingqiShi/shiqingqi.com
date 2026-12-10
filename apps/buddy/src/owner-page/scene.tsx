@@ -24,7 +24,7 @@ type SceneProps = {
 };
 
 /**
- * The pet's window, from the top edge of the screen down: the sky runs under the status bar, and
+ * The pet's scene, from the top edge of the screen down: the sky runs under the status bar, and
  * a tap anywhere on it pats the pet.
  */
 export function Scene({

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { SceneBox } from "#src/pet/scene-svg.ts";
 
-/** A phone's scene, which the server draws at. The client measures the real box on mount. */
+/** The box of a phone's scene, which the server draws with. The client measures the real box on mount. */
 const SERVER_BOX: SceneBox = { width: 390, height: 320, topInset: 0 };
 
 /**

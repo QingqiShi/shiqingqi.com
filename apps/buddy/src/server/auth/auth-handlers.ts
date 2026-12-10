@@ -10,7 +10,7 @@ import { getAuthSecret } from "./get-auth-secret.ts";
 import { isAllowedBuddyOrigin } from "./is-allowed-buddy-origin.ts";
 import { makeAuthHandlers } from "./make-auth-handlers.ts";
 
-/** The limits of Finance's sign-in. They are off where the store is in memory: local dev and tests. */
+/** Buddy's sign-in limits, which are the same as Finance's. They are off when the store is in memory: local dev and tests. */
 const limiter = makeRateLimiter<AuthRateLimitBucket>({
   prefix: "buddy:rate:auth",
   limits: {

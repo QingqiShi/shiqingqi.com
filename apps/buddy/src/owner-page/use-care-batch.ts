@@ -31,10 +31,10 @@ function flush(
 }
 
 /**
- * Counts the page's waterings and pats, and sends them to the care route in one request
- * `SEND_AFTER_MS` after the last press, at once when a kind reaches the limit, and when the
- * page goes away. A request that fails is not sent again. `state` is the read with every press
- * since the page opened, until the read counts them too.
+ * Counts the page's waterings and pats, and sends them to the care route in one request. It sends
+ * `SEND_AFTER_MS` after the last press, at once when a kind reaches the limit, and when the page
+ * goes away. A failed request is not retried. The returned `state` is `read` plus every press
+ * since the page opened, until a later read counts those presses itself.
  */
 export function useCareBatch(read: PublicPetState) {
   const unsentRef = useRef(none());
