@@ -15,17 +15,17 @@ const dismissedSchema = z.object({
   agent: z.object({ id: z.string(), name: z.string() }),
 });
 
-/** What the other agents are told, with their next thing, when an analyst joins. */
+/** The news line that every other agent gets with its next message when an analyst joins. */
 export function joinedLine(agent: Pick<TeamAgent, "id" | "name">): string {
   return `The ${agent.name} (${agent.id}) has joined the team.`;
 }
 
-/** What the portfolio manager's hire answers. */
+/** The answer to the PM's `hire_analyst` call. */
 export function hiredAnswer(agent: Pick<TeamAgent, "id" | "name">): string {
   return `The ${agent.name} has joined. They start work when you send them their first assignment. Their id is ${agent.id}: use it to send them a private message or to call on them.`;
 }
 
-/** What the portfolio manager's dismissal answers. */
+/** The answer to the PM's `dismiss_analyst` call. */
 export function dismissedAnswer(agent: Pick<TeamAgent, "name">): string {
   return `${noLongerWithFund(agent)} Their files and everything they wrote stay on file.`;
 }
@@ -34,14 +34,14 @@ interface StaffingDeps {
   options: TeamOptions;
   runnerEvents: () => RunnerEvents;
   messages: TurnMessages;
-  /** Ends everything of an agent that was dismissed: its note, its unavailable state, its hand and the PM's call on it. */
+  /** Clears what the runner holds for a dismissed agent: its note, its unavailable state, its raised hand and the PM's call on it. */
   drop: (agent: Pick<TeamAgent, "id" | "name">) => void;
 }
 
 /**
- * The PM's hires and dismissals during a runner process, as tools of the
- * runner around the server's: the answer is true only once the runner has
- * done its part.
+ * Handles the PM's `hire_analyst` and `dismiss_analyst` calls during a
+ * runner process. The server does its part first, then the runner does its
+ * own, and the PM gets the answer only after both are done.
  */
 export class Staffing {
   readonly #deps: StaffingDeps;
@@ -51,15 +51,16 @@ export class Staffing {
     this.#deps = deps;
   }
 
-  /** What the runner does for an analyst hired during the session, as for an agent at the start. */
+  /** Registers what the runner does for an analyst hired during the session, the same as for an agent at the start. */
   onHire(hired: (agent: TeamAgent) => void): void {
     this.#hired = hired;
   }
 
   /**
-   * The server makes the agent, then the analyst gets its folders and the
-   * sync of its own folder, and every other agent is told with its next
-   * thing. The analyst starts work when something arrives for it.
+   * The server creates the agent. The runner then makes the analyst's
+   * folders, starts syncing its own folder, and gives every other agent a
+   * news line about the hire with its next message. The analyst starts work
+   * when something arrives for it.
    */
   async hire(pm: TeamAgent, input: unknown): Promise<ToolAnswer> {
     const { options, runnerEvents, messages } = this.#deps;
@@ -82,10 +83,10 @@ export class Staffing {
   }
 
   /**
-   * At once: no turn of the analyst starts again, nothing waits for it,
-   * its hand drops, and if the PM called on it, that call ends. A turn of
-   * it that is running ends as it would. Every other agent is told with
-   * its next thing.
+   * Takes effect at once: the analyst starts no more turns, nothing waits
+   * for it, its hand drops, and the PM's call on it ends. A turn of the
+   * analyst that is running ends as it normally would. Every other agent
+   * gets a news line about the dismissal with its next message.
    */
   async dismiss(pm: TeamAgent, input: unknown): Promise<ToolAnswer> {
     const { options, runnerEvents, messages, drop } = this.#deps;

@@ -25,7 +25,7 @@ const bodySchema = z.object({
   newSymbol: ticker,
   /** Whole shares of the new company. */
   shares: z.number().int().nonnegative(),
-  /** USD the broker paid for the part of a share. */
+  /** USD the broker paid for the fractional share. */
   cashUsd: z.number().nonnegative(),
 });
 

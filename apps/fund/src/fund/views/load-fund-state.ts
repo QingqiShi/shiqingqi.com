@@ -25,7 +25,7 @@ import type {
 } from "../types.ts";
 import { marketToday } from "./market-today.ts";
 
-/** The fund at one close, with its return and the benchmark's on the money put in, in percent. */
+/** The fund at one close, with its return and the benchmark's return on the money put in, in percent. */
 export interface HistoryPoint extends NavPoint {
   cashWeightPct: number;
   returnPct: number;
@@ -37,7 +37,7 @@ function percentOf(value: number, whole: number): number {
   return whole === 0 ? 0 : (value / whole) * 100;
 }
 
-/** The closes, and the book as it is now where entries after the last close changed it. */
+/** The closes, plus a point for now when entries recorded after the last close changed the book. */
 function withToday(
   closes: readonly NavPoint[],
   now: { date: string; nav: number; cash: number; invested: number },
@@ -55,7 +55,7 @@ function withToday(
 }
 
 export interface FundState {
-  /** Today's date in New York, where the market is. */
+  /** Today's date in New York, the exchange's time zone. */
   today: string;
   instruments: Instrument[];
   fills: Fill[];
@@ -63,22 +63,22 @@ export interface FundState {
   splits: LedgerSplit[];
   /** The spin-offs the user recorded, oldest first. */
   spinOffs: SpinOff[];
-  /** Unconfirmed splits of the data on held shares. */
+  /** Splits in the price data that the user has not confirmed, on shares the fund held. */
   unconfirmedSplits: UnconfirmedSplit[];
   /** The starting deposit; null before the fund has started. */
   deposit: CashEntry | null;
   portfolio: ValuedPortfolio;
-  /** The closes it loaded, as traded on each date, oldest first. */
+  /** The closes that were loaded, as traded on each date, oldest first. */
   bars: MarketClosesBySymbol;
-  /** The NAV and the S&P 500 at each close since the start, and now when the book changed after the last close. */
+  /** The NAV and the S&P 500 at each close since the start, plus a point for now when the book changed after the last close. */
   history: HistoryPoint[];
   /** The fund's return on the money put in, in percent; null before the start. */
   returnPct: number | null;
-  /** The S&P 500's shadow account's return on the same money, in percent; null with no close yet or when it cannot be compared. */
+  /** The return of the S&P 500 shadow account on the same money, in percent. Null when there is no close yet or the fund cannot be compared. */
   benchmarkReturnPct: number | null;
   /** False when a deposit has no benchmark shares recorded, so the fund cannot be compared with the S&P 500. */
   benchmarkComparable: boolean;
-  /** Changes when a record the figures come from changes: a fill, a cash entry, a split, a spin-off or a correction of a close. */
+  /** Changes when a record that the figures come from changes: a fill, a cash entry, a split, a spin-off or a close correction. */
   bookStamp: string;
 }
 

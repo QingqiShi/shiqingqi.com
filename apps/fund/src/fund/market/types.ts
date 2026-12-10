@@ -1,6 +1,6 @@
 /**
- * Where the market data comes from. Every value is what the provider says.
- * Each value is plain JSON, so a test can replay a recorded answer.
+ * Where the market data comes from. Every value is as the provider gave it,
+ * and is plain JSON, so that a test can replay a recorded answer.
  */
 export interface MarketProvider {
   /** The name stored as the `source` of each row, such as `yahoo`. */
@@ -10,22 +10,22 @@ export interface MarketProvider {
     symbol: string,
     range: { from: string; to: Date },
   ) => Promise<PriceHistory>;
-  /** What the provider calls `symbol`; null when it knows no such symbol. */
+  /** The provider's name, sector and industry for `symbol`; null when it knows no such symbol. */
   profile: (symbol: string) => Promise<InstrumentProfile | null>;
   /** The latest prices of each of `symbols` that the provider knows. */
   quotes: (symbols: readonly string[]) => Promise<LiveQuote[]>;
 }
 
-/** A price and the ISO instant of the trade it is of. */
+/** A price and the ISO time of the trade it comes from. */
 export interface QuotePrice {
   price: number;
   time: string;
 }
 
-/** What the exchange is doing as the provider says: in the pre-market, the regular session or the post-market, or closed (overnight, a weekend or a holiday). */
+/** The state of the exchange as the provider reports it: pre-market, regular session or post-market, or closed (overnight, a weekend or a holiday). */
 export type MarketState = "pre" | "regular" | "post" | "closed";
 
-/** The latest prices of a symbol: of its last pre-market, regular and post-market trade, each null when the provider has none. An index trades only in the regular session. */
+/** The latest prices of a symbol: those of its last pre-market, regular and post-market trade, each null when the provider has none. An index has trades only in the regular session. */
 export interface LiveQuote {
   symbol: string;
   /** Null when the provider does not say. */
@@ -37,18 +37,18 @@ export interface LiveQuote {
 
 export interface InstrumentProfile {
   name: string;
-  /** The provider's sector, named as the GICS sector it matches. */
+  /** The provider's sector, renamed to the GICS sector that matches it. */
   sector: string | null;
   /** The provider's industry, which is not a GICS sub-industry. */
   industry: string | null;
 }
 
 export interface PriceHistory {
-  /** As the exchange quotes it, such as `USD`. */
+  /** The currency that the exchange quotes in, such as `USD`. */
   quoteCurrency: string;
   /** The IANA time zone of the exchange, such as `America/New_York`. */
   timeZone: string;
-  /** The regular session of the exchange that is in progress, next or last. */
+  /** The current regular session of the exchange: the one in progress, or the next or the last one. */
   regularSession: { start: string; end: string };
   /** Oldest first. `time` is an ISO instant. */
   bars: RawBar[];

@@ -23,7 +23,7 @@ afterEach(async () => {
   await db.close();
 });
 
-it("gives each agent what the book shows it did in the session, also a reminder it cancelled and the earlier orders the PM cancelled or withdrew", async () => {
+it("gives each agent what the book shows it did in the session, including a reminder it cancelled and the earlier orders that the PM cancelled or withdrew", async () => {
   const { teamSession } = await openTeamSession(db, {
     roster: ROSTER,
     now: NOW,

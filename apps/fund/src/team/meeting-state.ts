@@ -30,17 +30,17 @@ import type {
 } from "./types.ts";
 
 /**
- * The meeting state: whom the PM called on and whose hands are up. A
- * meeting begins when the PM speaks, spans as many of its turns as it
- * takes, and ends when the PM ends it. Only the PM and the colleague it
- * calls on speak, and no one sends a private message.
+ * The state of the meeting: whom the PM called on and whose hands are up. A
+ * meeting begins when the PM speaks, lasts for as many PM turns as it takes,
+ * and ends when the PM ends it. Only the PM and the colleague it calls on
+ * speak, and no one sends a private message.
  */
 export class MeetingState {
   readonly #host: MeetingStateHost;
   /**
-   * The meeting that is on. It begins and ends as its first speech and its
-   * end are queued for the message log, so that it agrees with the order of
-   * the message log.
+   * The meeting that is on. It begins and ends when its first speech and its
+   * end are queued for the message log, so that its state matches the order
+   * of the message log.
    */
   #meeting: Meeting | undefined;
   #calledOn: CalledOn | undefined;
@@ -71,12 +71,12 @@ export class MeetingState {
   }
 
   /**
-   * The agent session of the PM's turn has ended well, and its note is
-   * queued for the message log next. The meeting ends here when everyone
-   * had heard everything, the PM did not speak and nothing is left that
-   * would deny its end, so that a meeting always ends, and in a runner
-   * process for one agent's turn (`soloTurn`), where no colleague can take
-   * a turn.
+   * Called when the agent session of the PM's turn ended without failure, and
+   * its note is queued for the message log next. The meeting ends here in two
+   * cases. In the first, everyone had heard everything, the PM did not speak,
+   * and nothing would deny the end: this way a meeting always ends. In the
+   * second, the runner process is for one agent's turn (`soloTurn`), where no
+   * colleague can take a turn.
    */
   async pmDone(turn: Turn): Promise<void> {
     if (!this.meetingOn) return;
@@ -88,7 +88,7 @@ export class MeetingState {
     await this.#end();
   }
 
-  /** The PM became unavailable or the runner process stopped: the meeting, if one is on, ends where it was. */
+  /** Called when the PM becomes unavailable or the runner process stops. A meeting that is on ends there, marked as cut. */
   cut(): void {
     if (this.meetingOn) this.#over(true);
   }
@@ -103,7 +103,7 @@ export class MeetingState {
     return calledOn !== undefined && calledOn.deliveredIn === undefined;
   }
 
-  /** For the PM's turn: whom it called on who has not spoken, so that a hand that goes up meanwhile does not read as if no one were called on. */
+  /** For the PM's turn: the line that names the colleague it called on who has not spoken. Without it, a hand that goes up meanwhile would read as if no one were called on. */
   holderLine(turn: Turn): string | undefined {
     if (this.#calledOn === undefined || turn.agent.role !== "pm")
       return undefined;
@@ -117,10 +117,11 @@ export class MeetingState {
   }
 
   /**
-   * For an agent that was not told yet how the meeting works, with what is
-   * delivered to it now of the meeting: the speech at `positions`, the
-   * PM's call on it. `before` is the first of that speech, undefined when
-   * there is only the call. It counts as delivered only with `take`.
+   * For an agent that has not been told yet how the meeting works. `positions`
+   * are the meeting's speech entries that are delivered to it now, and
+   * `calledOn` says whether the PM's call on it is delivered now too.
+   * `before` is the first position of that speech, undefined when there is
+   * only the call. The agent counts as told only once `take` is called.
    */
   rulesFor(
     agentId: string,
@@ -146,7 +147,7 @@ export class MeetingState {
     };
   }
 
-  /** What the turn is told of the hands up; the PM counts as told with `take`. */
+  /** The line that tells the turn which hands are up. The PM counts as told only once `take` is called. */
   handsFor(turn: Turn): { line: string; take: () => void } | undefined {
     const hands = this.#meeting?.hands;
     if (hands === undefined) return undefined;
@@ -161,7 +162,7 @@ export class MeetingState {
     };
   }
 
-  /** The turn failed: its agent is told again of the PM's call on it and of the hands, and how the meeting works, when this turn delivered them. */
+  /** Called when the turn failed. What this turn delivered is delivered again: the PM's call on its agent, the hands, and how the meeting works. */
   giveBack(turn: Turn): void {
     if (this.#calledOn?.deliveredIn === turn)
       this.#calledOn.deliveredIn = undefined;
@@ -175,7 +176,7 @@ export class MeetingState {
     }
   }
 
-  /** A turn ended that was delivered the PM's call: if its agent is still called on, it did not speak. */
+  /** Called when a turn that was delivered the PM's call has ended. If its agent is still called on, it did not speak. */
   calledOnUnused(turn: Turn): void {
     if (this.#calledOn?.deliveredIn !== turn) return;
     this.#calledOnReturns(turn.agent.id, didNotSpeak(turn.agent));
@@ -200,7 +201,7 @@ export class MeetingState {
     this.#host.tellPm(line);
   }
 
-  /** The PM calls on `next`, whoever it called on before; an agent called on again stays called on as it was. */
+  /** The PM calls on `next`, in place of whoever it called on before. When `next` is already called on, nothing changes. */
   #callOn(next: TeamAgent): void {
     const host = this.#host;
     const holder = this.#calledOn?.agent;
@@ -226,7 +227,7 @@ export class MeetingState {
     return this.#meeting?.hands.find((hand) => hand.agent === agentId);
   }
 
-  /** The meeting is over: hands drop, no one is called on, private messages work again, and the others are told with their next thing. */
+  /** The meeting is over: hands drop, no one is called on, private messages work again, and the other agents are told with the next thing delivered to them. */
   #over(cut: boolean): void {
     this.#calledOn = undefined;
     this.#meeting = undefined;
@@ -363,7 +364,7 @@ export class MeetingState {
   pmSpeak(pm: TeamAgent, others: readonly TeamAgent[]): AgentTool {
     return tool(
       "speak",
-      `Addresses the whole team: this is how you hold a meeting. Your first message begins it, only when no colleague is busy and you have received their reports; a denial names who it waits for. Everyone hears what you say at the start of their next turn, and a colleague who wants to speak raises a hand. To call on a colleague, put their id in next: only they can speak, once, and a later next calls on someone else in place of a colleague who has not spoken yet. The result comes at once and says nothing of the others: end your turn to hear them. Your next turn starts when a hand goes up, when the colleague you called on has spoken or has not, or when everyone has heard what was said. The meeting goes on over your turns. Private messages are denied while it is on. You end it with end: true and nothing else; that is denied while a colleague is still listening or busy, or there is something that you have not been told of. The meeting also ends when you are told that everyone has heard what was said and end that turn without speaking. At a meeting, only what you say through this tool is heard; nothing else you write is shown to anyone. Your colleagues: ${others.map(colleagueLine).join("; ")}.`,
+      `Addresses the whole team: this is how you hold a meeting. Your first message begins it. That is denied while a colleague is busy or you have not received their reports, and the denial names who it waits for. Everyone hears what you say at the start of their next turn, and a colleague who wants to speak raises a hand. To call on a colleague, put their id in next. Only they can speak, and only once. A later next replaces the call on a colleague who has not spoken yet. The result comes at once and says nothing about the others: end your turn to hear them. Your next turn starts when a hand goes up, when the colleague you called on has spoken or has ended its turn without speaking, or when everyone has heard what was said. The meeting continues across your turns. Private messages are denied while it is on. You end it with end: true and no other field. Ending is denied while a colleague is still listening or busy, or while there is something that you have not been told about. The meeting also ends when you are told that everyone has heard what was said and end that turn without speaking. At a meeting, only what you say through this tool is heard; nothing else you write is shown to anyone. Your colleagues: ${others.map(colleagueLine).join("; ")}.`,
       {
         message: z.string().min(1).optional(),
         next: z.string().min(1).optional(),
@@ -399,7 +400,7 @@ export class MeetingState {
       {},
       async () => {
         const meeting = this.#meeting;
-        // A turn that runs on after its agent was dismissed is at no meeting.
+        // A turn that keeps running after its agent was dismissed is not at any meeting.
         if (meeting === undefined || !this.#host.roster.has(agent.id)) {
           return answer(NO_MEETING, true);
         }

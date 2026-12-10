@@ -32,7 +32,7 @@ describe("UsageReport", () => {
     );
   });
 
-  it("takes a result whose total went down as a count that started again", () => {
+  it("treats a result whose total went down as a count that started again", () => {
     const usage = new UsageReport();
     usage.result("pm", "session-1", 3, totals(250, 3));
     usage.result("pm", "session-1", 1, totals(100, 1));

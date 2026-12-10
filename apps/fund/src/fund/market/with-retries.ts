@@ -2,8 +2,8 @@ const RETRIES = 2;
 const PAUSE_MS = 1500;
 
 /**
- * Runs `task`, and again up to twice after a pause when it fails with an
- * error that `retryable` accepts (every error by default).
+ * Runs `task`. When it fails with an error that `retryable` accepts (every
+ * error by default), it runs `task` again after a pause, up to twice.
  */
 export async function withRetries<T>(
   task: () => Promise<T>,

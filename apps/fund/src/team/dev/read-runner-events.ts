@@ -53,7 +53,7 @@ const ordersSchema = z.object({
   ),
 });
 
-/** Who an order waits on after an action in the runner events. */
+/** Who an order waits on after each action in the runner events. */
 const WAITS_ON: Record<string, string> = {
   proposed: "risk",
   approved: "no one: it went to the market when it was approved",
@@ -62,14 +62,14 @@ const WAITS_ON: Record<string, string> = {
 };
 
 /**
- * Writes one JSON file for a replay of a team session: the lines of its
- * runner events as they were written, its message log entries, the roster,
- * and each order proposed in it in one line. The team session is named as
- * in the runner's files: its date, or `<date>-2`, `<date>-3`… for a later
- * team session of the date. Usage:
+ * Writes one JSON file for replaying a team session. It holds the lines of
+ * the team session's runner events as they were written, its message log
+ * entries, the roster, and one line for each order proposed in it. The team
+ * session is named as in the runner's files: by its date, or `<date>-2`,
+ * `<date>-3` and so on for a later team session on the same date. Usage:
  * `pnpm exec tsx src/team/dev/read-runner-events.ts <session> <output.json>`.
  * It reads the message log through the server's runner route with the
- * runner secret, which stays in this process, and prints only counts.
+ * runner secret, which stays in this process. It prints only counts.
  */
 async function main() {
   const [key, output] = process.argv.slice(2).filter((arg) => arg !== "--");
@@ -119,8 +119,8 @@ async function main() {
           };
         })
     : [];
-  // The fixed agents by the names the agents see; an analyst by the name the
-  // portfolio manager gave.
+  // The fixed agents under the names that the agents see; each analyst under
+  // the name that the PM gave it.
   const roster = [
     ...FIXED_AGENTS.map(({ id, name, role }) => ({ id, name, role })),
     ...messageLog.agents.filter(

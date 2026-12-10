@@ -21,10 +21,11 @@ type Call = (
 ) => Promise<Answer>;
 
 /**
- * The rehearsal after its first session has ended: the buy whose last day
- * was the session's date reads as expired on `nextDay`, with nothing
- * written; a second session on the same date begins later that day, is
- * interrupted, and is resumed by the next start, on `nextDay`, on its own date.
+ * The rest of the rehearsal, after its first session has ended. It checks
+ * that the buy whose last day was the session's date reads as expired on
+ * `nextDay`, without anything being written. Then it begins a second session
+ * later on the same date and interrupts it. The next start, on `nextDay`,
+ * resumes that session, and the resumed session keeps its own date.
  */
 export async function rehearseSessions({
   call,
@@ -48,9 +49,9 @@ export async function rehearseSessions({
   teamSessionId: string;
   /** The approved buy whose last day is `date`. */
   lapsingId: string | undefined;
-  /** Hours after the first session on `date`, when the server takes the rehearsal's clock. */
+  /** An instant on `date` after the first session. Set only when the server takes the rehearsal's clock. */
   laterThatDay: Date | undefined;
-  /** An instant on the day after `date`, when the server takes the rehearsal's clock. */
+  /** An instant on the day after `date`. Set only when the server takes the rehearsal's clock. */
   nextDay: Date | undefined;
 }): Promise<void> {
   const expect = (label: string, holds: boolean, found: string) => {

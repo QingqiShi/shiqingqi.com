@@ -5,18 +5,19 @@ import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 
 export interface BookSymbol {
   symbol: string;
-  /** The first date the book needs the symbol on: its prices are stored from it. */
+  /** The first date the book needs the symbol: the database stores its prices from this date. */
   since: string;
 }
 
 /**
- * The symbols whose closes the database stores, as a cache that values the
- * fund (the user's rule, 2026-12-05): every stock the fund holds or has
- * held, from its first fill (a stock sold out can still owe a dividend),
- * the new company of each spin-off, from the spin-off, and the benchmark,
- * from the first deposit. A stock that the fund only has orders of is not
- * one: its order sheet reads its last close from the source
- * (`livePricesOf`).
+ * The symbols whose closes the database stores, as a cache for valuing the
+ * fund (the user's rule, 2026-12-05):
+ * - every stock the fund holds or has held, from its first fill (a stock
+ *   that was sold completely can still owe a dividend);
+ * - both stocks of each spin-off, from the spin-off date;
+ * - the benchmark, from the first deposit.
+ * A stock that has only orders is not stored: its order sheet reads its
+ * last close from the source (`livePricesOf`).
  */
 export async function bookSymbols(db: FundDb): Promise<BookSymbol[]> {
   const since = new Map<string, string>();
@@ -46,7 +47,7 @@ export async function bookSymbols(db: FundDb): Promise<BookSymbol[]> {
     .sort((a, b) => a.symbol.localeCompare(b.symbol));
 }
 
-/** The first date stored of each symbol whose closes the database stores (`bookSymbols`). */
+/** For each symbol of `bookSymbols`, the first date from which the database stores its closes. */
 export async function storedPriceStarts(
   db: FundDb,
 ): Promise<Map<string, string>> {

@@ -42,7 +42,7 @@ async function stored(
 /**
  * The holdings of the SPDR fund `fund` as its manager publishes them each
  * day, kept as the raw spreadsheet `ssga/<fund>-holdings.xlsx` and fetched
- * again under the rule of `fetchDue`.
+ * again when `fetchDue` says so.
  */
 export async function readSpdrHoldings(
   { dir, provider, now }: ResearchContext,

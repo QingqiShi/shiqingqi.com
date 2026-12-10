@@ -35,7 +35,7 @@ describe("analystId", () => {
     expect(analystId("---", new Set(["analyst-1"]))).toBe("analyst-2");
   });
 
-  it("gives an agent id that no reserved id and no rule of the folders can clash with, however long or odd the name", () => {
+  it("makes an id that never clashes with a reserved id or a rule of the folders, however long or odd the name", () => {
     for (const name of [
       "pm",
       "Owner",

@@ -5,21 +5,21 @@ import { Sheet } from "@tuja/ui/components/sheet";
 import { Fragment, useState, type ReactNode } from "react";
 import { SavingContext } from "./saving-context.ts";
 
-/** One opening of a sheet that holds a form, as `useFormSheet` gives it. */
+/** The state of a sheet that holds a form, as `useFormSheet` returns it. Each time the sheet opens starts a new opening. */
 export interface FormSheetState {
   isOpen: boolean;
-  /** Grows with each opening. */
+  /** Increases by one each time the sheet opens. */
   opening: number;
-  /** A form of this opening saves. */
+  /** True while a form in this opening is saving. */
   isSaving: boolean;
   open: () => void;
-  /** Closes this opening; does nothing once another one has begun. */
+  /** Closes the sheet, and does nothing once the sheet has opened again. */
   close: () => void;
-  /** Takes whether a form of this opening saves. */
+  /** Sets whether a form in this opening is saving. */
   reportSaving: (isSaving: boolean) => void;
 }
 
-/** Whether a sheet that holds a form is open, and whether the form saves. */
+/** The state of a sheet that holds a form: whether it is open, and whether its form is saving. */
 export function useFormSheet(): FormSheetState {
   const [state, setState] = useState({
     isOpen: false,
@@ -50,7 +50,7 @@ export function useFormSheet(): FormSheetState {
   };
 }
 
-/** A sheet that starts its content fresh at each opening, and that the user cannot close while a form in it saves. */
+/** A sheet that renders its content anew each time it opens, and that the user cannot close while a form in it is saving. */
 export function FormSheet({
   form,
   title,

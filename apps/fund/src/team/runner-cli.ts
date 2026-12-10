@@ -1,11 +1,11 @@
 import { teamCli } from "./team-cli.ts";
 
 /**
- * The runner: `pnpm fund:runner` runs one team session against the server
- * of `pnpm dev`, every agent on Haiku: it resumes the latest team session
- * when that did not end, else begins a new one, dated today in New York;
- * `--models live` runs it on the user's choice of stronger models.
- * `--agent <id> --prompt <text>` gives one agent one turn inside that team
- * session, and then interrupts it.
+ * The runner. `pnpm fund:runner` runs one team session against the server
+ * of `pnpm dev`, with every agent on Haiku. It resumes the latest team
+ * session if that did not end, and otherwise begins a new one, dated today
+ * in New York. `--models live` runs the stronger models that the user
+ * chose. `--agent <id> --prompt <text>` gives one agent one turn in that
+ * team session, then interrupts it.
  */
 teamCli();

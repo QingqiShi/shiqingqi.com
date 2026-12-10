@@ -12,9 +12,9 @@ const filesSchema = z.object({
 });
 
 /**
- * One check of a file of the team's folder that the user set back: the
- * version that the server gives the runner, what the folder holds, and
- * whether the PM was told in the message `told`.
+ * Checks one file in the team's folder that the user set back: the version
+ * that the server gives the runner, what the folder holds, and, when `told`
+ * is given, whether that message tells the PM about the file.
  */
 export async function checkSetBack({
   server,

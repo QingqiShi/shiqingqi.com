@@ -18,11 +18,12 @@ export interface ValuationSplits {
 
 /**
  * Values each position at its price. A price is in the share units of its
- * date, so a lot whose shares the book counts in other units is valued at
- * its shares times the ratio between them: while a split waits for the
- * user, its old shares times the ratio times the new price. A position
- * with no price, such as the new company of a spin-off before its first
- * close is stored, is valued at its cost.
+ * date. When the book counts a lot's shares in other units, the lot is
+ * valued at its shares times the ratio between the two units. For example,
+ * while a split waits for the user, the lot is valued at its old shares
+ * times the ratio times the new price. A position with no price is valued
+ * at its cost. An example is the new company of a spin-off before its first
+ * close is stored.
  */
 export function valueAtPrices(
   portfolio: Portfolio,

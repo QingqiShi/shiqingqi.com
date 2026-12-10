@@ -1,4 +1,4 @@
-/** The line of a retry that resumes the agent session that the fault interrupted. */
+/** The line that a retry sends to resume the agent session that the failure interrupted. */
 export const RETRY_LINE =
   "A technical problem interrupted your last turn. Everything you had already done still stands, so pick up where you left off.";
 
@@ -7,7 +7,7 @@ export const RETRY_PAUSES_MS: readonly number[] = [15_000, 60_000];
 
 const MAX_REASON = 300;
 
-/** A reason short enough for a line. */
+/** `text` cut to at most 300 characters, or "no reason was given" when it is empty. */
 export function failureReason(text: string): string {
   const reason = text.trim().slice(0, MAX_REASON);
   return reason === "" ? "no reason was given" : reason;
@@ -16,8 +16,8 @@ export function failureReason(text: string): string {
 /**
  * One attempt of a turn failed in the agent session: the SDK threw, the
  * result was not a success, or the agent session ended without a result.
- * `sessionId` is set when the attempt had started an agent session, which
- * then holds the turn's message.
+ * `sessionId` is set when the attempt had started an agent session. That
+ * agent session then holds the turn's message.
  */
 export class AgentSessionFailure extends Error {
   override name = "AgentSessionFailure";
@@ -52,19 +52,19 @@ export interface RetryOptions {
   pauses: readonly number[];
   /** Waits `ms`, or less when the runner process stops. */
   wait: (ms: number) => Promise<void>;
-  /** The error that stopped the runner process, if it stopped: no attempt starts after it. */
+  /** The error that stopped the runner process, or undefined while it runs. No attempt starts once it is set. */
   stopped: () => Error | undefined;
   /** Runs after a failed attempt, before the pause; see `AgentSessionCall.afterFailedAttempt`. */
   afterFailedAttempt?: () => Promise<void>;
 }
 
 /**
- * Runs a turn with `attempt`, and runs it again after an
- * `AgentSessionFailure`, once for each pause. Once an attempt has started an
- * agent session, the next one resumes it with `RETRY_LINE`, so that nothing
- * the agent did is done twice; before that, it sends `prompt` again. Throws
- * `AgentUnavailableError` when the last attempt fails too, and any other
- * error at once.
+ * Runs a turn with `attempt`. After an `AgentSessionFailure` it runs the
+ * turn again, once for each pause. When an earlier attempt has started an
+ * agent session, the next attempt resumes it with `RETRY_LINE`, so that
+ * nothing the agent did is done twice. Otherwise it sends `prompt` again.
+ * Throws `AgentUnavailableError` when the last attempt fails too, and throws
+ * any other error at once.
  */
 export async function withRetries(
   agentId: string,

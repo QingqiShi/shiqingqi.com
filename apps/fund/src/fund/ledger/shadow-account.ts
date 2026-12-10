@@ -11,11 +11,12 @@ export interface ShadowAccount {
 }
 
 /**
- * The benchmark's shadow account on `date`, the user's model (2026-12-05):
- * each deposit up to the date buys the index with the same money at its
- * price at that moment, and a withdrawal sells it, so its value on a day is
- * its shares times that day's close. A deposit with no shares recorded
- * leaves nothing to compare with, rather than a base made up for it.
+ * The benchmark's shadow account on `date`, as the user defined it on
+ * 2026-12-05. Each deposit up to the date buys the index with the same money
+ * at its price at that moment, and a withdrawal sells it. So the account's
+ * value on a day is its shares times that day's close. When a deposit has no
+ * shares recorded, the shares are null and there is nothing to compare with,
+ * instead of a base made up for it.
  */
 export function shadowAccount(
   cashEntries: readonly (Pick<CashEntry, "date" | "kind" | "amountUsd"> &

@@ -4,10 +4,10 @@ import { Callout } from "@tuja/ui/components/callout";
 import { useEffect, useRef } from "react";
 import { scrollerOf } from "./scroller-of.ts";
 
-/** Room for the title row of the sheet above it, and for the buttons below it. */
+/** The space to keep clear at the top of the sheet for its title row, and at the bottom for its buttons. */
 const ROOM_PX = 104;
 
-/** Why what the user sent was denied. The sheet scrolls to it, because the user looks at the button that was pressed. */
+/** Shows why the server denied what the user sent. The sheet scrolls to it, because the user is looking at the button that was pressed. */
 export function Denied({ error }: { error: string | null }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

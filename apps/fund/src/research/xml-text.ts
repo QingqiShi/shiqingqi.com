@@ -1,4 +1,4 @@
-/** The text of an element that `parseXml` gave, with or without attributes; null when it has none. */
+/** The text of an element from `parseXml`, whether or not it has attributes; null when it has no text. */
 export function xmlText(node: unknown): string | null {
   if (typeof node === "string") return node;
   if (typeof node === "object" && node !== null && "#text" in node) {

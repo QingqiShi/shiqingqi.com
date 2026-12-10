@@ -8,7 +8,7 @@ import { gridRects, type PixelRect } from "./pixel-rects.ts";
 export type BubbleKind =
   "think" | "code" | "data" | "search" | "msg" | "book" | "speak" | "other";
 
-/** The bubble's own ink and paper, which stay the same in light and dark, as Buddy's do. */
+/** The bubble's own line and fill colours, which stay the same in light and dark, as Buddy's do. */
 export const BUBBLE_INK = "#3B2A1A";
 export const BUBBLE_PAPER = "#FFF8EC";
 const SHADOW = "rgba(0,0,0,.2)";
@@ -54,7 +54,7 @@ const rect = (
   fill: string,
 ): PixelRect => ({ x, y, width, height, fill });
 
-/** Buddy's bubble: 2-unit ink, cut corners and a soft shadow. */
+/** The bubble frame, as in Buddy: a 2-unit outline, cut corners and a soft shadow. */
 function frame(w: number, h: number): PixelRect[] {
   return [
     rect(4, h, w - 6, 2, SHADOW),
@@ -118,7 +118,7 @@ const OTHER = rect(10, 9, 4, 4, BUBBLE_INK);
 const DOTS = [0, 1, 2].map((index) =>
   rect(5 + index * 5, 10, 3, 3, BUBBLE_INK),
 );
-/** What each bubble holds that does not move. */
+/** The parts of each bubble that do not move. */
 const STILL: Record<BubbleKind, PixelRect[]> = {
   think: [...FRAME, ...THOUGHT_TAIL],
   other: [...FRAME, ...TAIL, OTHER],
@@ -199,15 +199,15 @@ const styles = stylex.create({
 });
 
 /**
- * A pixel bubble at the right of an agent, with its tail towards it. It fills
- * a positioned parent of the shape of `BUBBLE_BOX`.
+ * A pixel bubble to the right of an agent, with its tail pointing at the
+ * agent. It fills a positioned parent that has the shape of `BUBBLE_BOX`.
  */
 export function RoomBubble({
   kind,
   phase,
 }: {
   kind: BubbleKind;
-  /** Seconds into its float, so that the bubbles do not bob together. */
+  /** Offset in seconds into its float animation, so that the bubbles do not bob together. */
   phase: number;
 }) {
   return (
@@ -238,7 +238,7 @@ export function RoomBubble({
   );
 }
 
-/** The amber "!" over a raised hand. It fills a positioned parent of the shape of `HAND_MARK_BOX`. */
+/** The amber "!" over a raised hand. It fills a positioned parent that has the shape of `HAND_MARK_BOX`. */
 export function HandMark() {
   return (
     <PixelArt rects={BANG} box={HAND_MARK_BOX} isCrisp css={styles.bang} />

@@ -1,6 +1,6 @@
 /**
- * The colour a profit, a loss or nothing takes. It follows the figure as
- * shown with `digits` decimals, so a figure that shows as zero is neutral.
+ * The tone for a profit, a loss or a zero. The figure is rounded to `digits`
+ * decimals first, so a figure that shows as zero is neutral.
  */
 export function toneOf(
   value: number,

@@ -29,11 +29,11 @@ export interface Schedule13Cusip {
 }
 
 /**
- * The CUSIP of `company`'s stock as a holder's Schedule 13G or 13D names
- * it: the newest such filings in the SEC's recent filings of the company
- * whose primary document is XML, at most 5, are read until one has the
- * company as its issuer. A filing never changes, so each is fetched once.
- * Denies the read with `cusip_not_found` when none names one.
+ * The CUSIP of `company`'s stock, as a holder's Schedule 13G or 13D names
+ * it. Reads the newest Schedule 13G and 13D filings in the company's recent
+ * filings, only those whose primary document is XML and at most 5, until one
+ * names the company as its issuer. A filing never changes, so each is
+ * fetched once. Denies the read with `cusip_not_found` when none does.
  */
 export async function readSchedule13Cusip(
   context: ResearchContext,
@@ -96,6 +96,6 @@ export async function readSchedule13Cusip(
       chosen.length === 0
         ? "the SEC's recent filings about the company hold no Schedule 13G or 13D in XML"
         : `none of the newest ${String(chosen.length)} Schedule 13G or 13D filings about the company names it as the issuer with a CUSIP`
-    }${errors.length === 0 ? "" : ` (${errors.join("; ")})`}. Look for the CUSIP in the company's own filings (filings, filing_document), then search INFOTABLE.tsv for it.`,
+    }${errors.length === 0 ? "" : ` (${errors.join("; ")})`}. Look for the CUSIP in the company's own filings (get_filings, get_filing_document), then search INFOTABLE.tsv for it.`,
   );
 }

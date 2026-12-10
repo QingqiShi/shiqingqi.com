@@ -16,29 +16,29 @@ import {
 } from "./load-live-activity.ts";
 import { messageLogLine, type MessageLogLine } from "./load-team-session.ts";
 
-/** An agent as the room of a live session draws it. */
+/** An agent as the room of a live team session draws it. */
 export type RoomAgent = Pick<Agent, "id" | "role" | "name"> & {
   dismissed: boolean;
 };
 
-/** An agent as a replay draws it, with when it was on the team. */
+/** An agent as a replay draws it, with the times it joined and was dismissed. */
 export type ReplayAgent = RoomAgent & {
   /** ISO instants. */
   createdAt: string;
   dismissedAt: string | null;
 };
 
-/** What a live session page polls for: the session's status, the entries after a position, the team now, and who is busy. */
+/** What a live team session page polls for: the team session's status, the entries after a position, the current team, and who is working. */
 export interface LiveMessageLog {
   status: TeamSession["status"];
   messageLog: MessageLogLine[];
-  /** Null when the team is still as the stamp that the poll sent. */
+  /** Null when the team still matches the stamp that the poll sent. */
   agents: ReplayAgent[] | null;
   /** The stamp of the team, for the next poll to send. */
   agentsStamp: string;
-  /** Changes whenever an order of the session is proposed, signed, cancelled or filled. */
+  /** Changes whenever an order of the team session is proposed, signed, cancelled or filled. */
   orders: string;
-  /** Null when the session's runner reports no runner events. */
+  /** Null when the team session's runner reports no runner events. */
   activity: LiveActivity | null;
 }
 
@@ -62,7 +62,7 @@ export async function loadReplayAgents(db: FundDb): Promise<ReplayAgent[]> {
   }));
 }
 
-/** A hash of the orders proposed or cancelled in the session, each with its status. */
+/** A hash of the orders proposed or cancelled in the team session, each with its status. */
 function ordersStampColumn(teamSessionId: string) {
   return sql<string>`(
     select md5(coalesce(string_agg(${orders.id}::text || ':' || ${orders.status}, ',' order by ${orders.id}), ''))
@@ -77,7 +77,7 @@ const agentsStampColumn = sql<string>`(
   from ${agents}
 )`;
 
-/** The stamp of the session's orders: it changes whenever one of them is proposed, signed, cancelled or filled. */
+/** The stamp of the team session's orders. It changes whenever one of them is proposed, signed, cancelled or filled. */
 export async function loadOrdersStamp(
   db: FundDb,
   teamSessionId: string,
@@ -92,10 +92,11 @@ export async function loadOrdersStamp(
 }
 
 /**
- * The session's status, its entries after the position `after`, the stamp
- * of its orders and who is busy, in one query while no entry came; the
- * agents only when they changed since `agentsStampSeen`, the stamp of the team
- * that the poll before gave. Null when there is no such session.
+ * Returns the team session's status, its entries after the position `after`,
+ * the stamp of its orders, and who is working. They come from one query when
+ * there is no new entry. The agents are returned only when they changed since
+ * `agentsStampSeen`, the stamp that the previous poll received. Null when
+ * there is no such team session.
  */
 export async function loadLiveMessageLog(
   db: FundDb,

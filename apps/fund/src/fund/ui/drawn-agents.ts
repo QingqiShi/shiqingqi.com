@@ -14,10 +14,10 @@ export interface DrawnAgent {
   doing: string | null;
   pose: AgentPose;
   bubble: BubbleKind | null;
-  /** Open and lit in a turn, closed out of one, open when the page does not know. */
+  /** Lit while the agent is in a turn, closed when it is not, and open when the page does not know. */
   laptop: "lit" | "open" | "closed";
   hand: boolean;
-  /** It jumps when it acts now, and a little later when a message reaches it. */
+  /** `now`: it jumps when it acts. `later`: it jumps a little later, when a message reaches it. */
   hop: "now" | "later" | null;
   /** Seconds into its loops. */
   phase: number;
@@ -38,7 +38,7 @@ const PHASES = [0, 1.31, 0.57, 2.03, 0.88, 1.66, 0.29, 2.41];
 
 const FALLBACK_LOOK: AgentLook = { tint: "rose", hat: "beret" };
 
-/** An entry that goes as an envelope from its sender to its addressees. */
+/** Whether the entry is drawn as a letter from its sender to its addressees: a private message or a report. */
 export function isLetter(
   entry: MessageLogLine | null,
 ): entry is MessageLogLine {
@@ -59,7 +59,7 @@ export function drawnAgents({
   looks: ReadonlyMap<string, AgentLook>;
   meetingState: MeetingState;
   now: MessageLogLine | null;
-  /** The agents in a turn, each with the tool it called last in the turn, null before its first call. Null when it is not known. */
+  /** The agents in a turn, each with the tool it called last in that turn, or null before its first call. The whole map is null when it is not known who is in a turn. */
   working: ReadonlyMap<string, string | null> | null;
   agentLabel: (agent: RoomAgent) => string;
   toolLabel: (tool: string | null) => string;

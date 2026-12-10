@@ -56,18 +56,18 @@ export interface Received {
   end?: number;
   /** What the turn wrote at its end. */
   wrote?: string;
-  /** The turn threw, so its message is delivered to the agent again. */
+  /** The turn threw an error, so its message is delivered to the agent again. */
   failed?: boolean;
-  /** The turn only heard speech, as the program counted it. */
+  /** The turn only heard speech, as the runner counted it. */
   hearing?: boolean;
   /** The description of its send_private_message, which lists its colleagues. */
   colleagues?: string;
 }
 
 /**
- * True when `prompt` opens an agent's first message of a runner process on `date`: the
- * date and time in New York, then the playbook line of the team's folder
- * `files`.
+ * True when `prompt` is the start of an agent's first message in a runner
+ * process on `date`: the date and time in New York, then the playbook line
+ * for the team's folder `files`.
  */
 export function opensProcess(
   prompt: string,
@@ -130,13 +130,12 @@ function byAgent(entries: readonly Expected[]): Map<string, string[]> {
 }
 
 /**
- * Checks the message log of a scripted day on the server and in `logs/`:
- * every entry, each agent's in its order (agents work at the same time, so
- * there is no one order of the whole day); in the message log file only the
- * minutes and what was said at the meetings, and no private message, note
- * or raised hand; and that
- * neither what the scripted agents got nor any file in `logs/` names a
- * trader.
+ * Checks the message log of a scripted day, on the server and in `logs/`.
+ * The server must hold every entry, with each agent's entries in the order
+ * it made them (agents work at the same time, so the whole day has no single
+ * order). The message log file must hold only the minutes and what was said
+ * at the meetings, and no private message, note or raised hand. Neither what
+ * the scripted agents got nor any file in `logs/` may name a trader.
  */
 export async function checkMessageLog({
   server,
@@ -211,7 +210,7 @@ export async function checkMessageLog({
   const wholeLines = messageLogFile(messageLog, nameOf).split("\n");
   const differsAt = wholeLines.findIndex((line, i) => fileLines[i] !== line);
   checks.check(
-    "R. the message log file, which the host wrote from the entries it read one write at a time, is what a whole read of the message log gives",
+    "R. the message log file, which the host wrote from the entries it read one write at a time, matches what a single read of the whole message log gives",
     differsAt === -1 && fileLines.length === wholeLines.length,
     differsAt === -1
       ? ""
@@ -258,13 +257,14 @@ export async function checkMessageLog({
 }
 
 /**
- * Checks one runner process's turns: an agent hears an entry of the others
- * only when the rule lets it, and then at most once; what an analyst or the
- * risk officer wrote at the end of a turn of work is its report, which
- * reaches the PM and no one else, and what any other turn wrote at its end
- * (the PM's, one whose only doing was at the meeting, one that ended while
- * a meeting was on) reaches no one; and, with `complete`, every agent that
- * worked in the runner process hears every entry it may hear.
+ * Checks the turns of one runner process. An agent hears an entry written by
+ * another agent only when the rule allows it, and then at most once. What an
+ * analyst or the risk officer wrote at the end of a turn of work is its
+ * report, which reaches the PM and no one else. What any other turn wrote at
+ * its end reaches no one: the PM's turns, turns whose only activity was at
+ * the meeting, and turns that ended while a meeting was on. With `complete`,
+ * it also checks that every agent that worked in the runner process hears
+ * every entry it may hear.
  */
 export function checkHearing({
   received,

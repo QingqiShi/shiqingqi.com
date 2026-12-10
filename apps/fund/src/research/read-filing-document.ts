@@ -36,10 +36,10 @@ export interface FilingDocumentRead {
 }
 
 /**
- * One document of a filing as text, from the SEC's archive under the
+ * Reads one document of a filing as text, from the SEC's archive under the
  * company of `symbol`. A filed document never changes, so it is fetched
  * once and stored as the SEC gave it. The whole text is saved as a file
- * next to it, under `sec/text/`, for the team to read and search.
+ * under `sec/text/`, for the team to read and search.
  */
 export async function readFilingDocument(
   context: ResearchContext,
@@ -57,7 +57,7 @@ export async function readFilingDocument(
   if (!name.includes(".") || !TEXT_EXTENSIONS.has(extension)) {
     throw new ResearchError(
       "not_a_text_document",
-      `${name} is not a text document. Only documents that end in .htm, .html, .xml, .txt or .json can be read; the filing's own list (filings with its accession) names its files.`,
+      `${name} is not a text document. Only documents that end in .htm, .html, .xml, .txt or .json can be read; the filing's own list (get_filing with its accession) names its files.`,
     );
   }
   const company = await readSecCompany(context, symbol);
@@ -70,7 +70,7 @@ export async function readFilingDocument(
     fetch: () => company.sec(url),
     parse: (body) => filingText(body, name),
     what: `${name} of filing ${accession} of ${company.ticker} (check the name in the filing's list of files)`,
-    retry: "ask for the document again",
+    retry: "call get_filing_document again",
   });
   const text = document.data;
   const textFile = researchFile(

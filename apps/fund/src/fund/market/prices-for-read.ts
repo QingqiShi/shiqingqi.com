@@ -23,8 +23,9 @@ import type { UnstoredPrices } from "./unstored-rows.ts";
 const CONCURRENCY = 4;
 
 /**
- * The prices a reader needs: every date from `from`, up to the day before
- * `before` or the last ended trading day. With no `from`, a year.
+ * The prices a reader needs: every date from `from` up to the day before
+ * `before`, or up to the last ended trading day when that is earlier. With
+ * no `from`, it starts a year back.
  */
 export interface PriceWant {
   symbol: string;
@@ -54,7 +55,7 @@ function later(a: string, b: string): string {
   return a > b ? a : b;
 }
 
-/** Fetches for one read only, storing nothing. A symbol that gives nothing is checked against the source's list. */
+/** Fetches for one read only, storing nothing. When a symbol gives no bars, its profile is looked up at the source, to find out whether the source knows it. */
 async function fetchUnstored(
   db: FundDb,
   {
@@ -161,12 +162,12 @@ function readDenial(
 }
 
 /**
- * Fetches every symbol of a read from the source, for that read alone, and
- * stores nothing: what an agent reads of whole trading days comes from the source,
- * as the database keeps only the closes that value the fund (the user's
- * rule, 2026-12-05). A symbol the source fails for is named in
- * `fetchFailures` and has no data; it denies the read only when the source gave
- * nothing at all.
+ * Fetches every symbol of a read from the source, for that read only, and
+ * stores nothing. What an agent reads of whole trading days comes from the
+ * source, because the database keeps only the closes that value the fund
+ * (the user's rule, 2026-12-05). A symbol that the source fails for is
+ * named in `fetchFailures` and has no data. The read is denied only when
+ * the source gave nothing at all.
  */
 export async function pricesFromSource(
   db: FundDb,
@@ -211,13 +212,14 @@ export async function pricesFromSource(
 }
 
 /**
- * Gets what a read of prices needs, before the read. What the site or the
- * book needs (`storedPriceStarts`) is fetched and stored when it is not
- * stored yet, as `ensurePrices` does; any other symbol, and the dates of a
- * stored symbol before what the book needs of it, are fetched from the
- * source for this read alone, and nothing of them is stored (the user's
- * rule, 2026-12-05). When the source fails for a symbol of which nothing is
- * stored, it denies the read: an empty answer would look like a symbol with no data.
+ * Gets what a read of prices needs, before the read. Prices that the site
+ * or the book needs (`storedPriceStarts`) are fetched and stored when they
+ * are not stored yet, as `ensurePrices` does. Any other symbol, and the
+ * dates of a stored symbol before the date from which the book needs it,
+ * are fetched from the source for this read only and are not stored (the
+ * user's rule, 2026-12-05). When the source fails for a symbol that has
+ * nothing stored, the read is denied, because an empty answer would look
+ * like a symbol with no data.
  */
 export async function pricesForRead(
   db: FundDb,

@@ -21,12 +21,13 @@ interface Kept {
 const bySource = new WeakMap<MarketProvider, LivePrices>();
 
 /**
- * The prices of the symbols that the database does not store, as the
- * order sheets and a proposal read them, for every request that asks the
- * same `provider`. Each fetch serves until the market next closes, and a
- * symbol that the source gave nothing for, or did not answer for, is asked
- * again after a minute, so that a source that does not answer slows one
- * page a minute, not each.
+ * Returns the function that reads the prices of the symbols that the
+ * database does not store, as the order sheets and a proposal read them.
+ * Every request that asks for the same `provider` gets the same function.
+ * A fetch is reused until the market next closes. When the source gave
+ * nothing for a symbol or did not answer, it is asked again after a minute,
+ * so that a source that does not answer slows at most one page a minute,
+ * not every page.
  */
 export function livePricesOf(provider: MarketProvider): LivePrices {
   const known = bySource.get(provider);

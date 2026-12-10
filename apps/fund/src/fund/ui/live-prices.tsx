@@ -54,19 +54,19 @@ async function fetchLive(): Promise<LiveValuation | null | undefined> {
 
 const LiveContext = createContext<LiveValuation | null>(null);
 
-/** The fund at the latest prices once `/api/live` has answered; null until then, and while it fails. */
+/** The fund at the latest prices once `/api/live` has answered; null until then and while the request fails. */
 export function useLiveValuation(): LiveValuation | null {
   return use(LiveContext);
 }
 
 /**
- * Gives the page under it the fund at the latest prices: fetched when the
- * page opens, as the page itself can be one the browser kept, and again
- * each minute while it is in view. It loads the page again when the read
- * stored a final close, so that its closes and its line take it in. `book`
- * is the page's `bookStamp`: an answer stands only for the book it was
- * fetched for, so once the user changes the book, the page shows its
- * figures at the closes until the answer for the new book comes.
+ * Gives the page under it the fund at the latest prices. It fetches them
+ * when the page opens, because the browser may have kept the page, and again
+ * each minute while the page is in view. When the read stored a final close,
+ * it reloads the page, so that the closes and the line include it. `book` is
+ * the page's `bookStamp`: an answer is valid only for the book it was
+ * fetched for, so once the user changes the book, the page shows its figures
+ * at the closes until the answer for the new book comes.
  */
 export function LivePrices({
   book,
@@ -111,7 +111,7 @@ export function LivePrices({
   );
 }
 
-/** What the figures are worth at: the close of `close` until the latest prices come, then the phase and the New York time of the newest trade, with its date when that is not today. */
+/** The basis of the figures: the close of `close` until the latest prices come, then the phase and the New York time of the newest trade, with its date when that is not today. */
 export function useBasisLabel(): (close: string | null) => ReactNode {
   const locale = useLocale();
   const live = useLiveValuation();
@@ -173,7 +173,7 @@ export function useBenchmarkStill(): string | null {
   );
 }
 
-/** The cash's weight in the fund: at the closes until the latest prices come, then at them. */
+/** The cash's share of the fund's value, at the closes until the latest prices come, then at those prices. */
 export function LiveCashWeight({ atClose }: { atClose: number }) {
   const live = useLiveValuation();
   return t({ en: "{pct} of the fund", zh: "占基金 {pct}" }).replace(

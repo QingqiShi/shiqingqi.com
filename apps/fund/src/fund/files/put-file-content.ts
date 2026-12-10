@@ -5,7 +5,7 @@ import type { FundDb } from "#src/db/types.ts";
 import type { BlobStore } from "../blobs/types.ts";
 import { fileVersions } from "../fund-schema.ts";
 
-/** A file's content as a version names it: its blob is `files/<sha256>.gz`. */
+/** The hash and length that a version stores for its content. The blob is `files/<sha256>.gz`. */
 export interface StoredContent {
   /** The sha256 of the content as UTF-8, in hex. */
   sha256: string;
@@ -17,7 +17,7 @@ export function contentSha256(content: string): string {
   return createHash("sha256").update(content, "utf8").digest("hex");
 }
 
-/** The length in code points, as Postgres's `char_length` counted it for the versions that migration 0008 moved. */
+/** The length in code points. This is what Postgres's `char_length` returned for the versions that migration 0008 moved. */
 export function contentSize(content: string): number {
   let size = 0;
   for (const _codePoint of content) size += 1;
@@ -29,9 +29,10 @@ export function fileContentPathname(sha256: string): string {
 }
 
 /**
- * Puts the content in the blob store, unless a version already names it. A
- * blob is named by its content, so a put of the same content writes the same
- * bytes, and a blob is never deleted: preview and production share the store.
+ * Stores the content in the blob store, unless a version already refers to
+ * it. A blob's name comes from its content hash, so writing the same content
+ * again writes the same bytes. A blob is never deleted, because preview and
+ * production share the store.
  */
 export async function putFileContent(
   db: Pick<FundDb, "select">,

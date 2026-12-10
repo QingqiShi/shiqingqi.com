@@ -15,28 +15,28 @@ export type AgentTool = NonNullable<
   Parameters<typeof createSdkMcpServer>[0]["tools"]
 >[number];
 
-/** One turn of an agent, as the agent session that runs it gets it. */
+/** One turn of an agent, as passed to the agent session that runs it. */
 export interface AgentSessionCall {
   agent: TeamAgent;
-  /** The message: the agent's note, what was not delivered to it yet, then the lines of the program. */
+  /** The message: the agent's note, then what has not been delivered to the agent yet, then the runner's lines. */
   prompt: string;
-  /** What `prompt` is made of, one paragraph each, for the transcript on the site. */
+  /** The parts that make up `prompt`, one paragraph each, for the transcript on the site. */
   parts?: readonly PromptPart[];
   systemPrompt: string;
   tools: AgentTool[];
-  /** The tools of the agent process itself that the agent session shows. */
+  /** The built-in tools of the Claude Agent SDK that the agent session shows. */
   builtInTools: readonly string[];
   /** The tool names the agent session may call. */
   allowedTools: readonly string[];
-  /** The agent session calls this when the agent calls one of the agent process's own tools. */
+  /** The agent session calls this when the agent calls one of the SDK's built-in tools. */
   onBuiltInTool: (name: string) => void;
   /** True while the turn has only heard speech and called nothing but the hand tools. */
   hearing: () => boolean;
   /**
-   * The agent session calls this after an attempt of the turn failed and
-   * before it tries again: it resolves when no tool call of that attempt
-   * still runs, and what such a call still gives counts as delivered to no
-   * one.
+   * The agent session calls this after an attempt of the turn fails and
+   * before the next attempt. It resolves once no tool call of the failed
+   * attempt is still running. Whatever such a call still gives counts as
+   * delivered to no one.
    */
   afterFailedAttempt: () => Promise<void>;
 }
@@ -44,12 +44,12 @@ export interface AgentSessionCall {
 /** What runs the agents' turns: agent sessions, or scripted agents with no model. */
 export interface AgentSessions {
   /**
-   * Runs one turn and gives what the agent writes at its end. Throws
+   * Runs one turn and returns what the agent writes at its end. Throws
    * `AgentUnavailableError` when every attempt of the turn failed in the
-   * agent session; any other throw is a failure of the program.
+   * agent session. Any other throw is a failure of the runner.
    */
   run: (call: AgentSessionCall) => Promise<string>;
-  /** Stops every running agent session after a failure of the program. */
+  /** Stops every running agent session after a failure of the runner. */
   stop: (error: Error) => void;
 }
 
@@ -69,17 +69,17 @@ export interface TeamOptions {
   metrics: ProcessMetricsLog;
   log: (line: string) => void;
   /**
-   * Tools that every agent gets in place of the agent process's own web
-   * tools (`BUILT_IN_TOOLS`), such as a scenario's stand-ins.
+   * Tools that every agent gets in place of the SDK's built-in web tools
+   * (`BUILT_IN_TOOLS`), such as a scenario's stand-ins.
    */
   web?: readonly AgentTool[];
 }
 
 /**
- * A pending notice: what the program has for an agent besides the message
- * log and a call from the PM. It is the start of the day, the sign-off
- * request (risk), its result (PM), or the end of a meeting, which alone
- * starts no turn.
+ * A pending notice is something the runner holds for an agent, besides the
+ * message log and a call from the PM. It is the start of the day, the
+ * sign-off request (for the risk officer), its result (for the PM), or the
+ * end of a meeting. The end of a meeting alone starts no turn.
  */
 export type PendingNotice =
   "start" | "signOff" | "signOffResult" | "meetingEnded";
@@ -95,18 +95,18 @@ export interface Delivered {
   decisions: Set<string>;
 }
 
-/** One turn of an agent, from the moment the program decides on it. */
+/** One turn of an agent, from the moment the runner decides to start it. */
 export interface Turn {
   id: number;
   agent: TeamAgent;
   started: number;
-  /** What was delivered in this turn, which a failure takes back. */
+  /** What this turn delivered. A failure takes it back. */
   delivered: Delivered;
-  /** What the program had for the agent and gave it in this turn, which a failure gives back. */
+  /** What the runner had for the agent and gave it in this turn. A failure gives it back. */
   taken: { pendingNotices: PendingNotice[]; lines: string[]; news: string[] };
   /** Its message is composed. */
   collected: boolean;
-  /** What its first turn of the runner process carries before what is delivered to it. */
+  /** The note that comes first in the agent's first turn in the runner process, before what is delivered to it. */
   note: string | undefined;
   /** It started with the start of the day. */
   start: boolean;
@@ -150,7 +150,7 @@ export interface Meeting {
   told: Map<string, Turn>;
 }
 
-/** What the meeting state uses of the team. */
+/** What the meeting state needs from the team. */
 export interface MeetingStateHost {
   roster: Roster;
   log: (line: string) => void;

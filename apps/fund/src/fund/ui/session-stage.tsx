@@ -20,7 +20,7 @@ import { useAgentName } from "./use-agent-name.ts";
 const BESIDE = "@container (width >= 46rem)";
 /** A phone held upright, where the room spans the screen and its wall runs up to the top. */
 const UPRIGHT = "@media (max-aspect-ratio: 3/4)";
-/** The top of the floating back link of a flush screen. */
+/** The distance from the top of the screen to the floating back link of a flush screen. */
 const BACK_LINK_TOP = `calc(${space._4} + ${safeArea.blockStart})`;
 // The width of the floating back link with its label, "Journal" or "日志",
 // and a gap. Text beside it that needs more room wraps, and the header grows.
@@ -31,7 +31,7 @@ const FADE_MS = 320;
 const styles = stylex.create({
   frame: { containerType: "inline-size" },
   // Beside the chat, the stage is the room: its wall and floor fill the
-  // screen, and the chat stands in it on the inline end.
+  // screen, and the chat sits in it at the inline end.
   stage: {
     position: "relative",
     display: "grid",
@@ -151,11 +151,11 @@ const styles = stylex.create({
 });
 
 /**
- * A session as it is watched, live or again: the room, what happens now, the
- * chat, and whatever stands over or under the room. It fills the screen from
- * edge to edge, in a flush `NavigationStack`: on a phone held upright the
- * room's wall runs up behind the page's header to the top of the screen, and
- * on a wider screen the room fills it, with the chat standing in it.
+ * A session being watched, live or replayed: the room, what happens now, the
+ * chat, and whatever is shown over or under the room. It fills the screen
+ * edge to edge, in a flush `NavigationStack`. On a phone held upright, the
+ * room's wall runs up behind the page's header to the top of the screen. On a
+ * wider screen, the room fills the screen and the chat sits in it.
  */
 export function SessionStage({
   teamSessionId,
@@ -173,9 +173,9 @@ export function SessionStage({
   onReading,
 }: {
   teamSessionId: string;
-  /** In a replay, the instant of the playhead: an agent's transcript shows up to it. */
+  /** In a replay, the time of the playhead. An agent's transcript shows entries up to that time. */
   until?: number | null;
-  /** The page's heading, each child a line: on a phone at the end of the line of the back link, over the room's wall. */
+  /** The page's heading, one line per child. On a phone it sits at the end of the back link's line, over the room's wall. */
   header: ReactNode;
   /** Every agent of the fund, oldest first, for how each one looks and is named. */
   agents: readonly RoomAgent[];
@@ -187,11 +187,11 @@ export function SessionStage({
   now: MessageLogLine | null;
   /** The agents in a turn, each with the tool it called last; null when it is not known. */
   working: ReadonlyMap<string, string | null> | null;
-  /** The largest team the session reaches, for a room of one height. */
+  /** The largest team the session reaches, so that the room keeps one height. */
   atMost?: number;
-  /** What stands over the top corner of the room, such as whether it is live. */
+  /** Shown over the top corner of the room, such as whether the session is live. */
   over?: ReactNode;
-  /** What stands under the room, such as a player. */
+  /** Shown under the room, such as a player. */
   children?: ReactNode;
   /** Whether the reader has a message open. */
   onReading?: (reading: boolean) => void;

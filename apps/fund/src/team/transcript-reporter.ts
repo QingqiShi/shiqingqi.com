@@ -13,9 +13,9 @@ const TICK_MS = 15_000;
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 60_000;
 const CLOSE_MS = 5_000;
-/** The answers of a server that will take no transcript of this runner process: it does not know the tool, or not this runner. */
+/** The statuses that mean the server takes no transcript from this runner process: it does not know the tool, or does not know this runner. */
 const NO_REPORTS = new Set([401, 403, 404]);
-/** The answers that say to send the same part again later. */
+/** The statuses that mean the same part should be sent again later. */
 const LATER = new Set([408, 429]);
 
 export interface TranscriptChunk {
@@ -27,18 +27,18 @@ export interface TranscriptChunk {
 }
 
 export interface TranscriptReporterOptions {
-  /** Sends one part of the agent's transcript with a time limit of its own. It may reject. */
+  /** Sends one part of the agent's transcript, with its own time limit. It may reject. */
   send: (agentId: string, chunk: TranscriptChunk) => Promise<ServerAnswer>;
-  /** The file of an agent session's transcript, once the agent process has made it. */
+  /** The path of the agent session's transcript file, or undefined until the agent process has created it. */
   fileOf: (agentSessionId: string) => string | undefined;
-  /** Takes the secrets of the host program out of a text. */
+  /** Removes the runner's secrets from a text. */
   clean: (text: string) => string;
   log: (line: string) => void;
-  /** How often it looks for new lines; `TICK_MS` when not given. */
+  /** How often it checks for new lines. Defaults to `TICK_MS`. */
   tickMs?: number;
-  /** How long `close` sends what is left; `CLOSE_MS` when not given. */
+  /** How long `close` may spend sending what is left. Defaults to `CLOSE_MS`. */
   closeMs?: number;
-  /** Changes each entry after `clean`, such as a dev tool that moves its time. */
+  /** Transforms each entry after `clean`, for example a dev tool that shifts its times. */
   mapEntry?: (entry: TranscriptEntry) => TranscriptEntry;
 }
 
@@ -46,11 +46,11 @@ interface Watched {
   agentId: string;
   agentSessionId: string;
   file: string | undefined;
-  /** The bytes of the file that the site has, or that gave nothing to send. */
+  /** The number of bytes of the file already sent, or read and found to give nothing to send. */
   offset: number;
-  /** The lines in those bytes. */
+  /** The number of lines in those bytes. */
   line: number;
-  /** Lines before this one are skipped: the site has them already. */
+  /** Lines before this number are skipped, because the server already has them. */
   skipBefore: number;
   sending: Promise<void> | undefined;
 }
@@ -59,21 +59,24 @@ const answerSchema = z.object({ toLine: z.number().int().min(0) });
 const deniedSchema = z.object({ error: z.object({ code: z.string() }) });
 
 /**
- * Gives the server the transcripts of the agent sessions of a runner
- * process, so that the site can show what each agent read, thought and did.
- * It reads the new complete lines of each file about every 15 s and when a
- * turn's attempt ends, and sends them as parts of at most `CHUNK_BYTES` that
- * name their lines, so that a part sent again changes nothing. The runner
- * process never waits for it and never fails with it: a part that the
- * server cannot take now is read and sent again later from the file, one it
- * denies is dropped, and a server that takes no transcript gets no more. Its
- * timer does not keep the process alive.
+ * Sends the transcripts of a runner process's agent sessions to the server,
+ * so that the site can show what each agent read, thought and did. About
+ * every 15 s, and when a turn's attempt ends, it reads the new complete
+ * lines of each transcript file. It sends them in parts of at most
+ * `CHUNK_BYTES`. Each part names its lines, so sending a part twice changes
+ * nothing.
+ *
+ * The runner process never waits for the reporter and never fails because
+ * of it. When the server cannot take a part now, the reporter reads the part
+ * from the file again and sends it later. When the server denies a part, the
+ * reporter drops it. When the server takes no transcripts, the reporter
+ * sends no more. Its timer does not keep the process alive.
  */
 export class TranscriptReporter {
   readonly #options: TranscriptReporterOptions;
   readonly #timer: NodeJS.Timeout;
   readonly #watched = new Map<string, Watched>();
-  /** The parts of the messages composed for each agent, by their text. */
+  /** For each agent, the parts of each message the runner composed, keyed by the message text. */
   readonly #composed = new Map<string, Map<string, readonly PromptPart[]>>();
   #off = false;
   #denied = false;
@@ -88,7 +91,7 @@ export class TranscriptReporter {
     this.#timer.unref();
   }
 
-  /** The agent's agent session `agentSessionId` writes a transcript to send. */
+  /** Starts watching the transcript that the agent's agent session `agentSessionId` writes. */
   watch(agentId: string, agentSessionId: string): void {
     if (this.#off || this.#watched.has(agentSessionId)) return;
     this.#watched.set(agentSessionId, {
@@ -102,7 +105,7 @@ export class TranscriptReporter {
     });
   }
 
-  /** The program sent the agent `text`, which it composed of `parts`. */
+  /** Records that the runner sent the agent `text`, which it composed from `parts`. */
   composed(agentId: string, text: string, parts: readonly PromptPart[]): void {
     if (this.#off) return;
     const texts =
@@ -111,14 +114,14 @@ export class TranscriptReporter {
     this.#composed.set(agentId, texts);
   }
 
-  /** Sends soon what is new in the agent session's transcript, such as at the end of a turn. */
+  /** Sends the new lines of the agent session's transcript soon, for example at the end of a turn. */
   nudge(agentSessionId: string): void {
     const watched = this.#watched.get(agentSessionId);
     if (watched === undefined || Date.now() < this.#notBefore) return;
     void this.#pump(watched);
   }
 
-  /** Sends what is new, for `CLOSE_MS` at most, and reports no more. */
+  /** Sends what is new for at most `CLOSE_MS`, then stops reporting. */
   async close(): Promise<void> {
     clearInterval(this.#timer);
     if (this.#off) return;
@@ -145,7 +148,7 @@ export class TranscriptReporter {
     for (const watched of this.#watched.values()) void this.#pump(watched);
   }
 
-  /** Reads and sends what is new in one transcript; never rejects, and runs once at a time for it. */
+  /** Reads and sends the new lines of one transcript. Never rejects, and never runs twice at once for the same transcript. */
   #pump(watched: Watched): Promise<void> {
     if (this.#off) return Promise.resolve();
     if (watched.sending !== undefined) return watched.sending;
@@ -249,7 +252,7 @@ export class TranscriptReporter {
     }
   }
 
-  /** True when the part is done with: kept, or denied for good. */
+  /** True when the part needs no more sending: the server kept it, or denied it for good. */
   #answered(answer: ServerAnswer): boolean {
     if (answer.ok) {
       this.#pause = FIRST_PAUSE_MS;

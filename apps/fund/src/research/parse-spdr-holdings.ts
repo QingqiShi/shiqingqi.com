@@ -1,7 +1,7 @@
 import { XMLParser } from "fast-xml-parser";
 import { unzipSync } from "fflate";
 
-/** A stock symbol in Yahoo's form, as the fund writes every symbol: `AAPL`, `BRK-B`. */
+/** A stock symbol in Yahoo's form, which this app uses for every symbol: `AAPL`, `BRK-B`. */
 export const YAHOO_STOCK_SYMBOL = /^[A-Z]{1,5}(-[A-Z])?$/;
 
 const FILE_TICKER = /^[A-Z]{1,5}(\.[A-Z])?$/;
@@ -86,7 +86,7 @@ function columnOf(reference: string): string {
   return /^[A-Z]+/.exec(reference)?.[0] ?? "";
 }
 
-/** Each row's cells by column letter, with the shared strings put in. */
+/** Each row's cells by column letter, with the shared strings resolved. */
 function readRows(
   xml: string,
   strings: readonly string[],
@@ -123,11 +123,12 @@ function asOfDate(line: string): string {
 }
 
 /**
- * Reads State Street's daily holdings XLSX of an SPDR fund: the fund's
- * name, ticker and as-of date from the lines above the table, and each
- * stock of the table. A row is a stock when it has a SEDOL, is in USD and
- * has a plain ticker; that leaves out cash and the other rows. The table
- * ends at its first empty row. Throws when the file is not of this shape.
+ * Reads State Street's daily holdings XLSX of an SPDR fund. The fund's
+ * name, ticker and as-of date come from the lines above the table, and the
+ * stocks from the table itself. A row is a stock when it has a SEDOL, is in
+ * USD and has a plain ticker, which excludes cash and the other rows. The
+ * table ends at its first empty row. Throws when the file has another
+ * shape.
  */
 export function parseSpdrHoldings(bytes: Uint8Array): SpdrHoldings {
   let files: Record<string, Uint8Array>;

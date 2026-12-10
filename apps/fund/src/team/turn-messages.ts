@@ -21,14 +21,14 @@ import {
   type MessageLogLine,
 } from "./undelivered.ts";
 
-/** What is delivered to an agent, in order: the end of a meeting, what it heard (each part with who said it to whom), then the program's lines. */
+/** What is delivered to an agent, in order: the end of a meeting, what the agent heard (each part with who said it to whom), then the runner's lines. */
 export interface TurnMessage {
   lead: string[];
   heard: PromptPart[];
   lines: string[];
 }
 
-/** The parts of a turn's message: the agent's note for its first turn of the runner process, then what is delivered to it. */
+/** The parts of a turn's message: the agent's note when this is its first turn in the runner process, then what is delivered to it. */
 export function turnParts(
   note: string | undefined,
   { lead, heard, lines }: TurnMessage,
@@ -62,9 +62,9 @@ function heardPart(text: string, line: MessageLogLine): PromptPart {
   };
 }
 
-/** A message composed for a turn, which counts as delivered only once `take` runs. */
+/** A message composed for a turn. It counts as delivered only once `take` runs. */
 export interface Composed extends TurnMessage {
-  /** The agent gets the message in `turn`: all of it now counts as delivered and given. */
+  /** Call this when the agent gets the message in `turn`. All of it then counts as delivered and given. */
   take: () => void;
 }
 
@@ -77,7 +77,7 @@ interface TurnMessagesDeps {
   nameOf: (agentId: string) => string;
   /** The PM's colleagues who are busy: while one is, no meeting begins. */
   busy: () => string[];
-  /** The orders that wait for the risk officer, as this runner process knows. */
+  /** The orders that wait for the risk officer, as this runner process knows them. */
   waitingOrders: () => ReadonlySet<string>;
 }
 
@@ -94,7 +94,7 @@ export function busyName({ name, sent, reported }: Busy): string {
   return sent ? `${name} (sent a private message above)` : name;
 }
 
-/** The line the portfolio manager gets with its private messages: who is busy, the senders of those private messages included. */
+/** The line the portfolio manager gets with its private messages, naming who is busy. It includes the senders of those private messages. */
 export function busyLine(busy: readonly Busy[]): string {
   return busy.length > 0
     ? `Busy: ${busy.map(busyName).join(", ")}`
@@ -102,18 +102,18 @@ export function busyLine(busy: readonly Busy[]): string {
 }
 
 /**
- * What waits for each agent and what is delivered to it: the entries of the
- * message log that it may hear and that were not delivered to it, the
- * pending notices that the program has for it (`PendingNotice`), and the
- * lines of the day (the opening, the turn to wrap up).
+ * Holds what waits for each agent and composes what is delivered to it. That
+ * is the message log entries the agent may hear and has not received, the
+ * pending notices the runner has for it (`PendingNotice`), and the lines of
+ * the day (the opening, the turn to wrap up).
  */
 export class TurnMessages {
   readonly #deps: TurnMessagesDeps;
   readonly #pendingNotices = new Map<string, Set<PendingNotice>>();
-  /** How often each pending notice of each agent was added, so that one added while a message is composed is kept. */
+  /** How many times each agent's pending notice was added. This lets `compose` keep a notice that is added while the message is composed. */
   readonly #added = new Map<string, number>();
   readonly #dayLines = new Map<string, string[]>();
-  /** Changes to the team, which come with the agent's next thing and start no turn. */
+  /** Changes to the team. They are delivered in the agent's next turn and start no turn themselves. */
   readonly #news = new Map<string, string[]>();
 
   constructor(deps: TurnMessagesDeps) {
@@ -136,7 +136,7 @@ export class TurnMessages {
     this.#dayLines.set(agentId, lines);
   }
 
-  /** A change to the team that is delivered to the agent with its next thing; alone it starts no turn. */
+  /** A change to the team, delivered in the agent's next turn. It starts no turn by itself. */
   addNews(agentId: string, line: string): void {
     this.#news.set(agentId, [...(this.#news.get(agentId) ?? []), line]);
   }
@@ -148,7 +148,7 @@ export class TurnMessages {
     this.#news.delete(agentId);
   }
 
-  /** True when something waits for the agent that starts a turn. */
+  /** True when something is waiting that would start a turn for the agent. */
   wants(agentId: string): boolean {
     if (
       [...this.pendingNotices(agentId)].some(
@@ -166,10 +166,10 @@ export class TurnMessages {
   }
 
   /**
-   * True when something waits for the agent that starts a turn of work: a
-   * line of the day, a private message, or a sign-off request with an order
-   * that was not delivered to it (a request whose orders were cancelled
-   * starts nothing).
+   * True when something is waiting that would start a turn of work for the
+   * agent: a line of the day, a private message, or a sign-off request with
+   * an order not yet delivered to it. A request whose orders were all
+   * cancelled starts nothing.
    */
   wantsWork(agentId: string): boolean {
     if ((this.#dayLines.get(agentId)?.length ?? 0) > 0) return true;
@@ -196,7 +196,7 @@ export class TurnMessages {
     return [...new Set(reports.map((line) => line.agent))];
   }
 
-  /** A turn that failed gives back what was delivered and given to it, for a later turn. */
+  /** Takes back what a failed turn was delivered and given, for a later turn. */
   giveBack(turn: Turn): void {
     const agentId = turn.agent.id;
     this.#deps.delivered.takeBack(agentId, turn.delivered);
@@ -248,12 +248,13 @@ export class TurnMessages {
   }
 
   /**
-   * What was not delivered to the agent yet, for the start of its turn:
-   * `lead` (the end of a meeting), `heard` (private messages, then speech
-   * with the hands up, after how the meeting works when the agent was not
-   * told yet), and `lines` (the changes to the team, who is called on, the
-   * sign-off request or result, and the lines of the day). Nothing of it
-   * counts as delivered until `take`.
+   * Composes what has not been delivered to the agent yet, for the start of
+   * its turn. `lead` is the end of a meeting. `heard` is the private
+   * messages, then the speech, then the hands up; when the agent has not
+   * been told how the meeting works yet, it gets the meeting rules among the
+   * speech. `lines` are the changes to the team, who is called on, the
+   * sign-off request or result, and the lines of the day. Nothing counts as
+   * delivered until `take` runs.
    */
   async compose(turn: Turn): Promise<Composed> {
     const { delivered, meetingState, server, nameOf } = this.#deps;
@@ -280,9 +281,10 @@ export class TurnMessages {
           delivered.day(agentId).decisions,
         )
       : undefined;
-    // What was delivered to the agent in the session, also in an agent
-    // session before an interruption, is never delivered again as new: the
-    // agent's first note of the runner process gives it as what came before.
+    // Entries already delivered to the agent in this team session, including
+    // those delivered in an agent session before an interruption, are never
+    // delivered again as new. The agent's first note of the runner process
+    // gives them as earlier history.
     const entries = undelivered(
       this.#deps.messageLog.lines,
       delivered.day(agentId).positions,
@@ -291,11 +293,11 @@ export class TurnMessages {
     const consumed = (item: PendingNotice) =>
       pendingNotices.has(item) &&
       added.get(item) === this.#added.get(`${agentId}\0${item}`);
-    // A sign-off request with no order left to deliver has nothing to give.
+    // A sign-off request with no order left to deliver is dropped.
     if (has("signOff") && request === undefined && consumed("signOff")) {
       pendingNotices.delete("signOff");
     }
-    // Likewise a result with no decision left that was not delivered to the agent.
+    // Likewise, a sign-off result with no undelivered decision left is dropped.
     if (
       has("signOffResult") &&
       result === undefined &&

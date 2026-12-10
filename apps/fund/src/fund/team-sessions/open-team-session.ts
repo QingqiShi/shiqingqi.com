@@ -21,7 +21,7 @@ import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { TeamSession } from "../types.ts";
 import { loadSessionKey } from "./session-keys.ts";
 
-/** How long the answers of runner calls are kept for a resend. */
+/** How long the server keeps its answers to runner calls, so that a resent call gets its answer again. */
 const KEEP_ANSWERS_MS = 2 * 24 * 60 * 60 * 1000;
 
 export interface OpenedTeamSession {
@@ -31,7 +31,7 @@ export interface OpenedTeamSession {
   };
   /** True when the latest session had not closed, and this start resumes it. */
   resumed: boolean;
-  /** The session that was interrupted and that this start of the scheduled job ended, by its name in the runner's files. */
+  /** The name in the runner's files of the interrupted session that this start of the scheduled job ended; null when it ended none. */
   endedInterrupted: string | null;
   /** The files that the user set back to an earlier version since the team was last told. */
   restoredFiles: RestoredFile[];
@@ -41,7 +41,7 @@ export interface OpenedTeamSession {
   formerAnalysts: { id: string; name: string }[];
 }
 
-/** A start of the scheduled job after a session already began at or after its time today: it does nothing. */
+/** The result when the scheduled job starts after a session already began at or after the job's time today. The start does nothing else. */
 export interface AlreadyBegan {
   alreadyBegan: { key: string; openedAt: Date };
 }
@@ -49,7 +49,7 @@ export interface AlreadyBegan {
 interface OpenOptions {
   roster: readonly RosterAgent[];
   language?: ReportLanguage;
-  /** Given only by a start of the scheduled job: the instant of its time today. */
+  /** Only the scheduled job gives this: its start time today. */
   dailyStartAt?: Date;
   now?: Date;
 }
@@ -60,21 +60,22 @@ async function lockStarts(tx: FundDb): Promise<void> {
 }
 
 /**
- * Starts the team's work: resumes the latest session when it did not
- * close (it was interrupted, or its runner process stopped without saying so), else
- * begins a new one, dated the New York date of `now`. Any number of
- * sessions can be on a date, and one runs at a time.
- * It upserts the roster and the instruments, and deletes the kept answers
- * of runner calls older than two days. Nothing else is done at a start: it
- * books no cash (the starting deposit is a row the user puts in before the
- * first session), fetches no prices, writes nothing about orders (an order
- * with no fill recorded did not fill, and one past its last day reads as
- * expired), and a reminder is due from its date.
+ * Starts the team's work. When the latest session did not close (it was
+ * interrupted, or its runner process stopped without saying so), this
+ * resumes it. Otherwise it begins a new session, dated the New York date of
+ * `now`. A date can have any number of sessions, and only one runs at a time.
+ * It upserts the roster and the instruments, and deletes the kept answers to
+ * runner calls that are older than two days. It does nothing else: it books
+ * no cash (the user puts in the starting deposit as a row before the first
+ * session), fetches no prices, and writes nothing about orders (an order
+ * with no recorded fill did not fill, and an order past its last day reads
+ * as expired). A reminder is due from its date.
  *
- * A start of the scheduled job gives `dailyStartAt`, the instant of its time
- * today: when a session began at or after it, the start does nothing
- * (`AlreadyBegan`); else it always begins a new session, and a latest
- * session that did not close ends as it stands, with a note in its message log.
+ * The scheduled job passes `dailyStartAt`, its start time today. When a
+ * session began at or after that time, the start does nothing
+ * (`AlreadyBegan`). Otherwise it always begins a new session, and when the
+ * latest session did not close, that session ends as it stands, with a note
+ * in its message log.
  */
 export async function openTeamSession(
   db: FundDb,

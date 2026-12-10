@@ -18,14 +18,14 @@ function parsed(line: string): z.infer<typeof eventSchema> | undefined {
 }
 
 /**
- * The meeting of the team session `teamSessionId` that a runner process did
- * not finish and of which the PM has not been told, from the lines of the
- * team session's runner events: undefined when there is none, else the
- * agent whom the PM called on and who had not spoken, if there was one. The
- * PM is told on its first turn of the next runner process, so the meeting
- * counts until a turn of the PM ends well in a later runner process: a
- * runner process that stops before that leaves it for the runner process
- * after.
+ * Finds a meeting that a runner process left unfinished and that the PM has
+ * not been told about, in the lines of the runner events of team session
+ * `teamSessionId`. Returns undefined when there is none. Otherwise it
+ * returns the agent that the PM called on and who had not spoken, if there
+ * was one. The PM is told on its first turn of the next runner process. So
+ * the meeting counts as untold until a turn of the PM ends without failure
+ * in a later runner process. When a runner process stops before that, the
+ * runner process after it tells the PM.
  */
 export function interruptedMeeting(
   lines: readonly string[],

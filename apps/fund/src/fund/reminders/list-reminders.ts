@@ -3,7 +3,7 @@ import type { FundDb } from "#src/db/types.ts";
 import { reminders } from "../fund-schema.ts";
 import type { Reminder } from "../types.ts";
 
-/** Reminders by due date; only pending ones unless `status` says otherwise. */
+/** Reminders ordered by due date: only pending ones, unless `status` asks for another status or for `all`. */
 export async function listReminders(
   db: FundDb,
   {

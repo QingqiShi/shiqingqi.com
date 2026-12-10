@@ -7,11 +7,12 @@ import { entryKey } from "./entry-key.ts";
 import { storeSplitAnswer } from "./record-split.ts";
 
 /**
- * Stores the user's answer that the broker shows no split for a split of
- * the data: a confirmed ratio of 1 for 1, so that the book keeps its
- * shares and values them with no conversion from this date. The data's
- * ratio is then not a split of the shares, for example the price change
- * of a spin-off. Call it inside the caller's transaction.
+ * Stores the user's answer that the broker shows no split on a date where
+ * the market data shows one. The answer is stored as a confirmed 1-for-1
+ * split, so from that date the book keeps its shares and values them with no
+ * conversion. This happens when the market data reads something else as a
+ * split, such as the price drop of a spin-off. Call it inside the caller's
+ * transaction.
  */
 export async function confirmNoSplit(
   tx: FundDb,
@@ -39,10 +40,11 @@ export async function confirmNoSplit(
 }
 
 /**
- * Takes out the answer "no split" that a spin-off gave to a split of the
- * data of its parent on its date, with its trade log entry: the answer stored
- * with the spin-off, at the same time. Call it inside the caller's
- * transaction when the spin-off leaves the book.
+ * Deletes the "no split" answer that a spin-off gave to the market data's
+ * split of the parent on the spin-off's date, and the answer's trade log
+ * entry. Only the answer that was stored together with the spin-off (the
+ * same `recordedAt`) is deleted. Call it inside the caller's transaction
+ * when the spin-off leaves the book.
  */
 export async function removeNoSplitOfSpinOff(
   tx: FundDb,

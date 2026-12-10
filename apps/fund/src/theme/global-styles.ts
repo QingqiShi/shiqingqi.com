@@ -3,7 +3,7 @@ import { color } from "@tuja/ui/color.stylex";
 import { root } from "@tuja/ui/primitives/root.stylex";
 
 // Every color token is a `light-dark()` pair, so `color-scheme` alone decides
-// the theme: the default follows the OS, and a stored theme pins the scheme.
+// the theme. By default it follows the OS, and a stored theme overrides that.
 export const globalStyles = stylex.create({
   forceLight: {
     colorScheme: "light",

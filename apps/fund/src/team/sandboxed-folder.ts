@@ -118,7 +118,7 @@ const restoredSchema = z.array(z.string());
 interface Place {
   dir: string;
   name: string;
-  /** The agent whose own folder it is; the scripts then run with that agent's reads. */
+  /** The agent whose own folder it is; the scripts then run with that agent's read access. */
   as?: SandboxAgent;
 }
 
@@ -176,16 +176,16 @@ async function read(
   );
 }
 
-/** A file of the server to write into a folder. */
+/** A file from the server to write into a folder. */
 export interface RestoredFile {
   path: string;
   content: string;
   /** The server's number of this version. */
   version?: number;
   /**
-   * Set for a file that the user set back to an earlier version: the
-   * sha256 of each version that the folder can still hold. A file of the
-   * folder with such content is overwritten.
+   * Set when the user set the file back to an earlier version: the sha256
+   * of each version that the folder may still hold. A file in the folder
+   * whose content has one of these hashes is overwritten.
    */
   staleSha256s?: readonly string[];
 }
@@ -212,9 +212,9 @@ export function listTeamFiles(folders: TeamFolders): Promise<ListedFile[]> {
 }
 
 /**
- * Reads files of the team's folder from inside the sandbox, as bytes. A
- * path that is a link, is not a regular file, is gone, or is larger than
- * `MAX_VERSIONED_BYTES` is not in the answer.
+ * Reads files of the team's folder from inside the sandbox, as bytes. The
+ * answer leaves out a path that is a link, is not a regular file, no longer
+ * exists or is larger than `MAX_VERSIONED_BYTES`.
  */
 export function readTeamFiles(
   folders: TeamFolders,
@@ -224,10 +224,10 @@ export function readTeamFiles(
 }
 
 /**
- * Writes into the team's folder, from inside the sandbox, each file that is
- * not there yet, and each with `staleSha256s` whose file there still has
- * such content. It overwrites nothing else and deletes nothing. Gives the
- * paths it wrote.
+ * Writes files into the team's folder from inside the sandbox: each file
+ * that is not there yet, and each file with `staleSha256s` whose copy in
+ * the folder still has one of those hashes. It overwrites nothing else and
+ * deletes nothing. Returns the paths it wrote.
  */
 export function restoreTeamFiles(
   folders: TeamFolders,
@@ -236,7 +236,7 @@ export function restoreTeamFiles(
   return restore(folders, teamPlace(folders), files);
 }
 
-/** As `listTeamFiles`, for the own folder of `agent`, with that agent's reads. */
+/** Like `listTeamFiles`, for the own folder of `agent`, with that agent's read access. */
 export function listOwnFiles(
   folders: TeamFolders,
   agent: SandboxAgent,
@@ -244,7 +244,7 @@ export function listOwnFiles(
   return list(folders, ownPlace(folders, agent));
 }
 
-/** As `readTeamFiles`, for the own folder of `agent`, with that agent's reads. */
+/** Like `readTeamFiles`, for the own folder of `agent`, with that agent's read access. */
 export function readOwnFiles(
   folders: TeamFolders,
   agent: SandboxAgent,
@@ -253,7 +253,7 @@ export function readOwnFiles(
   return read(folders, ownPlace(folders, agent), paths);
 }
 
-/** As `restoreTeamFiles`, for the own folder of `agent`: it writes only there. */
+/** Like `restoreTeamFiles`, for the own folder of `agent`. It writes only there. */
 export function restoreOwnFiles(
   folders: TeamFolders,
   agent: SandboxAgent,

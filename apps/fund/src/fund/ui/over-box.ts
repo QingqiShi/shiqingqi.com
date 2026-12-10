@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 
-/** A rectangle in the units of the room, a sprite or a bubble. */
+/** A rectangle in the coordinates of the room, a sprite or a bubble. */
 export interface Box {
   x: number;
   y: number;
@@ -21,7 +21,7 @@ const styles = stylex.create({
 const percent = (part: number, whole: number) =>
   `${String((part / whole) * 100)}%`;
 
-/** Places an element over `box` of a positioned parent that is `of`, in the same units. */
+/** Places an element over `box` in a positioned parent whose rectangle is `of`, both in the same coordinates. */
 export function overBox(box: Box, of: Box) {
   return styles.at(
     percent(box.x - of.x, of.width),

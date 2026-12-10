@@ -84,7 +84,7 @@ function InterruptedCallout({
         )}
         <Text as="p" look="bodySmall" measure="none">
           {t({
-            en: "Approved orders stay open. A start by hand resumes this session, and the scheduled start begins a new one.",
+            en: "Approved orders stay open. Starting the team by hand resumes this session; the scheduled start begins a new one.",
             zh: "已批准的订单仍然有效。手动开工会接着这次继续，定时开工则开始新的一次。",
           })}
         </Text>
@@ -129,7 +129,7 @@ function StartFailureCallout({
   );
 }
 
-/** An agent's name, shown as written inside Markdown: the PM names the analysts it hires. */
+/** Escapes Markdown punctuation so that an agent's name shows as written. The PM names the analysts it hires, so a name can contain such punctuation. */
 function markdownLiteral(text: string): string {
   return text.replaceAll(/[!-/:-@[-`{-~]/g, "\\$&");
 }

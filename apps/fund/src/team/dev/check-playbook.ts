@@ -6,9 +6,9 @@ import { filesSchema, type Received } from "./check-message-log.ts";
 import { count, type Checks } from "./checks.ts";
 
 /**
- * Checks that in each runner process every agent's first message holds the
- * playbook line once and no later message holds it. A turn that failed
- * gives the agent its first message again.
+ * Checks that in each runner process, every agent's first message contains
+ * the playbook line once, and no later message contains it. When a turn
+ * fails, the agent gets its first message again.
  */
 export async function checkPlaybook({
   server,

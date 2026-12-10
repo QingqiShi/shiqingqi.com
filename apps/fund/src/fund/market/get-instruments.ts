@@ -3,7 +3,7 @@ import type { FundDb } from "#src/db/types.ts";
 import { instruments } from "../fund-schema.ts";
 import type { Instrument } from "../types.ts";
 
-/** Every instrument, or those of one kind or of the symbols given, by symbol. Inactive stocks are included: the fund may still hold one. */
+/** The instruments ordered by symbol: all of them, or only those of one `kind` or with one of the given `symbols`. Inactive stocks are included, because the fund may still hold one. */
 export async function getInstruments(
   db: FundDb,
   {

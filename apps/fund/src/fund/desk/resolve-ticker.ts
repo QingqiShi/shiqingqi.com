@@ -10,7 +10,7 @@ export interface ResolvedTicker {
   name: string;
 }
 
-/** The company a ticker names: the fund's instrument, or else what the market data source says. */
+/** Finds the company that a ticker names: the fund's instrument when it has one, otherwise the market data source's profile. It throws a denial when the ticker is not a stock or is unknown. */
 export async function resolveTicker(
   db: FundDb,
   provider: MarketProvider,

@@ -10,9 +10,9 @@ import {
 import { teamSessions } from "../fund-schema.ts";
 
 /**
- * The runner events, as the runner reports them while a session
- * runs: turns, tool calls and whom the PM called on, never the text of what was said.
- * The live page reads from them who is busy.
+ * The runner events that the runner reports while a team session runs:
+ * turns, tool calls and whom the PM called on, never the text of what was
+ * said. The live page uses them to show who is busy.
  */
 export const runnerEvents = pgTable(
   "runner_events",
@@ -20,11 +20,11 @@ export const runnerEvents = pgTable(
     teamSessionId: uuid("team_session_id")
       .notNull()
       .references(() => teamSessions.id),
-    /** When the runner process that reports it started; a session that was resumed has several. */
+    /** When the runner process that reports the event started. A resumed team session has several runner processes. */
     processStartedAt: timestamp("process_started_at", {
       withTimezone: true,
     }).notNull(),
-    /** The number of the line in its runner process, from 0. */
+    /** The event's number in its runner process, counted from 0. */
     line: integer("line").notNull(),
     at: timestamp("at", { withTimezone: true }).notNull(),
     agent: text("agent"),

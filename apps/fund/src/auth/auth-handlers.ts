@@ -17,7 +17,7 @@ function hasRedis() {
   );
 }
 
-/** The limits of every app's sign-in. Without Redis they are off, which only a local server permits. */
+/** The rate limits of the sign-in routes. Without Redis they are off, which only a local server permits. */
 const limiter = makeRateLimiter<AuthRateLimitBucket>({
   prefix: "fund:rate:auth",
   limits: {

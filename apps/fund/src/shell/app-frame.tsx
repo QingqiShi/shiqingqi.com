@@ -29,7 +29,7 @@ function isUnder(destination: string, path: string) {
   return path === destination || path.startsWith(`${destination}/`);
 }
 
-/** The team's files open from the Market view tab, so that tab is current there. */
+/** The team's files open from the Market tab, so that tab is current on their pages. */
 function isCurrent(destination: string, path: string) {
   if (destination === "/") return path === "/";
   if (destination === "/thesis" && isUnder("/files", path)) return true;
@@ -37,15 +37,15 @@ function isCurrent(destination: string, path: string) {
 }
 
 /**
- * The frame of every signed-in page, with the five destinations of the
- * fund. From 34rem they are in the rail or the sidebar, and below 34rem in
- * the tab bar.
+ * The frame of every signed-in page. It links to the five destinations of
+ * the fund: in the rail or the sidebar from 34rem wide, and in the tab bar
+ * below that.
  */
 export function AppFrame({
   defaultCollapsed,
   children,
 }: {
-  /** The visitor collapsed the sidebar, from the cookie that the `TabView` keeps. */
+  /** True when the visitor collapsed the sidebar, as the cookie that `TabView` keeps says. */
   defaultCollapsed: boolean;
   children: ReactNode;
 }) {

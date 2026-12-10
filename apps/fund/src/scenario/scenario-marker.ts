@@ -3,9 +3,9 @@ import path from "node:path";
 import { z } from "zod";
 
 /**
- * The file in the local database's folder that makes that database a
- * scenario's: it holds the scenario's bars, so the scenario lives and dies
- * with the database (deleting `.fund-db/` ends it).
+ * The file in the local database's folder that marks the database as a
+ * scenario's. It holds the scenario's bars, so the scenario lasts as long as
+ * the database does: deleting `.fund-db/` ends it.
  */
 export const SCENARIO_MARKER = "scenario.json";
 
@@ -38,7 +38,7 @@ const quotePriceSchema = z
   .object({ price: z.number().positive(), time: z.iso.datetime() })
   .nullable();
 
-/** By symbol: the latest prices that replace the source's quote, which a dev check edits to play a session's phases on the live pages. */
+/** By symbol: the latest prices that replace the source's quote. A dev check edits them to play a session's phases on the live pages. */
 export const scenarioQuotesSchema = z.record(
   z.string().min(1),
   z.object({

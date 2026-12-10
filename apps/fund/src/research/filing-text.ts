@@ -56,8 +56,8 @@ function* pieces(source: string): Generator<Piece> {
       yield { kind: "text", text: source.slice(last, match.index) };
     }
     last = match.index + match[0].length;
-    // A group that took no part in the match is undefined, which the type
-    // does not say.
+    // A group that did not take part in the match is undefined, though the
+    // type does not show it.
     const [, cdata, slash, name, attributes] = match;
     if (name) {
       yield { kind: "tag", closing: slash === "/", name, attributes };
@@ -130,12 +130,12 @@ function xmlLines(xml: string): string {
 }
 
 /**
- * The text of a filed document for a reader, by the extension of its
- * `name`: HTML as lines of text without the hidden parts (the inline XBRL
- * header and every element styled `display:none`), XML as one
- * `element: value` line for each value (the element around a `value`
- * element names it), and any other text as given.
- * Throws when no text is left.
+ * A filed document as text for a reader, converted by the extension of its
+ * `name`. HTML becomes lines of text without the hidden parts (the inline
+ * XBRL header and every element styled `display:none`). XML becomes one
+ * `element: value` line for each value, named after the element around the
+ * `value` element. Any other text stays as given. Throws when no text is
+ * left.
  */
 export function filingText(body: string, name: string): string {
   const extension = name.toLowerCase().split(".").at(-1);

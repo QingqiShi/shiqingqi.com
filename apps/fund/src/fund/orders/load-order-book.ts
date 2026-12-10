@@ -13,8 +13,10 @@ import { statusNowIn } from "./status-now.ts";
 
 /**
  * What the hard rules check an order of `side` in `symbol` against on
- * `asOf`: the book of that day, the instrument of `symbol`, and every order that is open or waits for a sign-off then,
- * with the shares of its fills so far, each in the units of now.
+ * `asOf`: the book as of that day, the instrument of `symbol`, and every
+ * order that is open or waits for a sign-off on that day. Each order has its
+ * quantity, limit price and open shares in the current share units, after
+ * its fills so far.
  */
 export async function loadOrderBook(
   tx: FundDb,

@@ -119,7 +119,7 @@ describe("stored prices", () => {
 });
 
 describe("refreshMarketData", () => {
-  it("stores the closes of a held stock from its first fill, also when a later refresh asks the source for a week before its last close, and nothing of a stock the book does not read", async () => {
+  it("stores the closes of a held stock from its first fill, also when a later refresh asks the source for the week before its last close, and stores nothing for a stock the book does not read", async () => {
     const db = await createTestDb();
     try {
       await seed.instruments(db);

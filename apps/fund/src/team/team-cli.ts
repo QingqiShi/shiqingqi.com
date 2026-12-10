@@ -26,7 +26,7 @@ async function main() {
     readScenarioMarker(LOCAL_DB_DIR) !== null
   ) {
     throw new Error(
-      "The local database is a scenario's, with made-up prices. Run its team session with `pnpm fund:scenario runner`, or delete .fund-db and start `pnpm dev` again for a real team session.",
+      "The local database was built from a scenario and holds made-up prices. Run its team session with `pnpm fund:scenario runner`. For a real team session, delete .fund-db and start `pnpm dev` again.",
     );
   }
   await runRunnerProcess({
@@ -40,7 +40,7 @@ async function main() {
   });
 }
 
-/** Runs the team's day against the server of `pnpm dev`, as `fund:runner` does. */
+/** Runs the team's day against the `pnpm dev` server, the way `fund:runner` does. */
 export function teamCli(): void {
   main()
     .catch((error: unknown) => {

@@ -10,15 +10,15 @@ export interface WorkingAgent {
   tool: string | null;
 }
 
-/** What the runner events say of a session now. */
+/** What the runner events say a team session is doing now. */
 export interface LiveActivity {
-  /** The seconds since the site last got one of the session's runner events. */
+  /** The seconds since the server last received a runner event of the team session. */
   quietFor: number;
-  /** The agents in a turn in the runner process that reported last. */
+  /** The agents that are in a turn, in the runner process that reported last. */
   working: WorkingAgent[];
 }
 
-/** The columns of one row that give who is busy in the session, for `liveActivityOf`. */
+/** The columns that say who is working in the team session. `liveActivityOf` reads them. */
 export function liveActivityColumns(teamSessionId: string) {
   return {
     quietFor: sql<string | null>`(
@@ -58,7 +58,7 @@ export function liveActivityColumns(teamSessionId: string) {
   };
 }
 
-/** Who is busy from the columns of `liveActivityColumns`; null when the session's runner reported nothing. */
+/** Who is working, from the columns of `liveActivityColumns`. Null when the team session's runner reported no runner events. */
 export function liveActivityOf({
   quietFor,
   working,
@@ -70,7 +70,7 @@ export function liveActivityOf({
   return { quietFor: Math.max(0, Math.round(Number(quietFor))), working };
 }
 
-/** Who is busy in the session, from the runner events its runner reported; null when it reported none. */
+/** Who is working in the team session, from the runner events that its runner reported. Null when it reported none. */
 export async function loadLiveActivity(
   db: FundDb,
   teamSessionId: string,

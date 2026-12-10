@@ -36,15 +36,15 @@ import { entryKey } from "./entry-key.ts";
 import { rewriteBookLines } from "./rewrite-book-lines.ts";
 
 export interface RecordSpinOffInput {
-  /** The stock the fund held, whose company gave the shares. */
+  /** The stock the fund held. Its company spun off the new company. */
   parentSymbol: string;
-  /** The date the new shares were the fund's, at the open. */
+  /** The date from whose open the fund held the new shares. */
   date: string;
   /** The Yahoo symbol of the new company. */
   newSymbol: string;
   /** The whole shares of the new company that the broker shows. */
   shares: number;
-  /** USD the broker paid for the part of a share; zero when none. */
+  /** USD the broker paid for a fractional share, or zero when it paid none. */
   cashUsd: number;
   provider: MarketProvider;
   language?: ReportLanguage;
@@ -61,7 +61,7 @@ export function spinOffCashKey(
 
 export interface RecordedSpinOff {
   name: string;
-  /** The part of the parent's cost that moved to what the spin-off gave. */
+  /** The fraction of the parent's cost that moved to the spin-off's shares and cash. */
   costShare: number;
 }
 
@@ -80,11 +80,11 @@ function alreadyRecorded({
 
 interface Checked {
   parentShares: number;
-  /** A split of the data of the parent on the date: the source records a spin-off so. */
+  /** The market data's unconfirmed split of the parent on the date, if there is one. The data source records a spin-off as a split of the parent. */
   unconfirmedSplit: UnconfirmedSplit | undefined;
 }
 
-/** Denies a spin-off that cannot enter the book as it is now. */
+/** Denies a spin-off that cannot be recorded in the book as it stands now. */
 export async function checkSpinOff(
   db: FundDb,
   {
@@ -132,7 +132,7 @@ export async function checkSpinOff(
       409,
       deskText(({ say, day }) =>
         say(
-          `The fund held no ${parentSymbol} at the open of ${day(date)}, so a spin-off of it cannot have given the fund shares.`,
+          `The fund held no ${parentSymbol} at the open of ${day(date)}, so a spin-off from it cannot have given the fund shares.`,
           `${day(date)} 开盘时基金没有持有 ${parentSymbol}，所以它的分拆不可能给基金带来股票。`,
         ),
       ),
@@ -224,9 +224,9 @@ export function checkSpinOffValues(
 }
 
 /**
- * Before the transaction of a spin-off: the new company becomes an
- * instrument (an inactive one when the fund does not know it), and the
- * prices of both stocks are fetched from the date.
+ * Call it before the spin-off's transaction. It adds the new company as an
+ * inactive instrument when the fund does not know it yet, and fetches the
+ * prices of both stocks from the date.
  */
 export async function prepareSpinOff(
   db: FundDb,
@@ -273,8 +273,8 @@ export async function prepareSpinOff(
       })
       .onConflictDoNothing();
   }
-  // A failed fetch must not lose the user's entry: the record goes on
-  // with the prices that are stored.
+  // A failed price fetch must not lose what the user entered, so
+  // recording goes on with the stored prices.
   await ensurePrices(db, {
     provider,
     now,
@@ -300,10 +300,10 @@ export type StoredSpinOff = Pick<
 >;
 
 /**
- * What the trade log entry of a spin-off says: what the user entered, the
- * parent's shares that the book held at the open of the date, and the part
- * of the cost that moved, from the first closes on or after the date
- * (`loadSpinOffs`).
+ * Builds the text of a spin-off's trade log entry. It states what the user
+ * entered, the parent's shares that the book held at the open of the date,
+ * and the fraction of the cost that moved. The fraction comes from the first
+ * closes on or after the date (`loadSpinOffs`).
  */
 export function spinOffLine(
   language: ReportLanguage,
@@ -328,16 +328,16 @@ export function spinOffLine(
     summary: text.spinOff(parentSymbol, date, newSymbol, shares, cashUsd),
     rationale: [
       text.say(
-        `${String(parentShares)} ${parentSymbol} held at the open of ${date}. What the spin-off gave is as the fund's brokerage account shows it. The ${parentSymbol} shares do not change. Each lot of ${newSymbol} from the spin-off keeps the dates of the ${parentSymbol} lot it came from. How and when to sell ${newSymbol} is the PM's decision.`,
+        `${String(parentShares)} shares of ${parentSymbol} held at the open of ${date}. The shares and cash from the spin-off are what the fund's brokerage account shows. The ${parentSymbol} shares do not change. Each lot of ${newSymbol} from the spin-off keeps the dates of the ${parentSymbol} lot that it came from. How and when to sell ${newSymbol} is the PM's decision.`,
         `${date} 开盘时持有 ${parentSymbol} ${String(parentShares)} 股；分拆所得与基金的券商账户一致。${parentSymbol} 的股数不变。分拆得到的每批 ${newSymbol} 沿用它所来自的那批 ${parentSymbol} 的日期。${newSymbol} 怎么卖、什么时候卖，由基金经理决定。`,
       ),
       priced
         ? text.say(
-            `${pct} of the cost of ${parentSymbol} moved to what the spin-off gave: ${formatUsd(roundCents(received))} received (${String(shares)} × ${formatPrice(newClose ?? 0)}${cashUsd > 0 ? ` + ${formatUsd(cashUsd)} in cash` : ""}) against ${formatUsd(roundCents(parentValue))} of ${parentSymbol} (${String(parentShares)} × ${formatPrice(parentClose)}), at the first closes on or after ${date}.`,
+            `${pct} of the cost of ${parentSymbol} moved to the shares and cash from the spin-off. They are worth ${formatUsd(roundCents(received))} (${String(shares)} × ${formatPrice(newClose ?? 0)}${cashUsd > 0 ? ` + ${formatUsd(cashUsd)} in cash` : ""}), and the ${parentSymbol} shares are worth ${formatUsd(roundCents(parentValue))} (${String(parentShares)} × ${formatPrice(parentClose)}), both at the first closes on or after ${date}.`,
             `${parentSymbol} 成本的 ${pct} 转给了分拆所得：所得 ${formatUsd(roundCents(received))}（${String(shares)} × ${formatPrice(newClose ?? 0)}${cashUsd > 0 ? ` + 现金 ${formatUsd(cashUsd)}` : ""}），${parentSymbol} 市值 ${formatUsd(roundCents(parentValue))}（${String(parentShares)} × ${formatPrice(parentClose)}），按 ${date} 当天或之后的第一个收盘价。`,
           )
         : text.say(
-            `When this line was written, no close of ${parentClose === null ? parentSymbol : newSymbol} on or after ${date} was stored. Until the first closes on or after ${date} are stored, ${newSymbol} is in the book at zero cost and ${parentSymbol} keeps all its cost; from then on, the part of the cost that moves is worked out from them.`,
+            `When this line was written, no close of ${parentClose === null ? parentSymbol : newSymbol} on or after ${date} was stored. Until the first closes on or after ${date} are stored, ${newSymbol} is in the book at zero cost and ${parentSymbol} keeps all its cost. After they are stored, the fraction of the cost that moves is worked out from them.`,
             `写下这一行时，还没有存下 ${parentClose === null ? parentSymbol : newSymbol} 在 ${date} 当天或之后的收盘价。在 ${date} 当天或之后的第一个收盘价存下之前，${newSymbol} 按零成本入账，${parentSymbol} 保留全部成本；存下之后，按这些收盘价算出转移的成本比例。`,
           ),
     ].join("\n\n"),
@@ -345,11 +345,12 @@ export function spinOffLine(
 }
 
 /**
- * Stores a spin-off inside the caller's transaction, after its checks: the
- * part of the parent's cost that moves, from the first closes on or after
- * the date, the answer of no split to a split of the data of the parent on
- * the date, and the cash for a part of a share. Returns what its trade log
- * entry says.
+ * Runs the spin-off's checks, then stores it inside the caller's transaction.
+ * It stores the fraction of the parent's cost that moves (from the first
+ * closes on or after the date), the "no split" answer to the market data's
+ * split of the parent on that date (if there is one), and the cash for a
+ * fractional share. Returns the new company's name, the cost fraction and the
+ * text of the trade log entry.
  */
 export async function storeSpinOff(
   tx: FundDb,
@@ -418,15 +419,18 @@ export async function storeSpinOff(
 }
 
 /**
- * Records a spin-off as the broker shows it: from the open of `date` the
- * book holds `shares` of the new company, spread over the lots of the
- * parent with their dates, and `cashUsd` for the part of a share enters
- * cash on that date. A part of the parent's cost moves to what the
- * spin-off gave, in proportion to its value at the first closes on or
- * after the date; it is fixed now, and stays so. The new company becomes
- * an instrument of the fund when it is not one. When the data shows the spin-off as a split of the
- * parent on the date, that split is answered as no split. This is the only
- * way a spin-off enters the book, and each one enters once.
+ * Records a spin-off as the broker shows it. From the open of `date` the
+ * book holds `shares` of the new company. They are spread over the lots of
+ * the parent, and each keeps the dates of its parent lot. `cashUsd`, the cash
+ * for a fractional share, enters cash on `date`. A fraction of the parent's
+ * cost moves to the new shares and cash, in proportion to their value at the
+ * first closes on or after `date`. The fraction is stored when the spin-off
+ * is recorded. If those closes are not stored yet, the stored fraction is
+ * zero, and `loadSpinOffs` works out the real one once they are. The new
+ * company becomes an instrument of the fund when it is not one yet. When the
+ * market data shows the spin-off as a split of the parent on `date`, that
+ * split is answered with "no split". Recording is the only way a spin-off
+ * enters the book, and each spin-off can be recorded once.
  */
 export async function recordSpinOff(
   db: FundDb,

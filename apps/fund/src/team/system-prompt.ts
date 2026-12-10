@@ -27,32 +27,32 @@ function introduction(agent: TeamAgent): string {
 }
 
 const OWN_REPORT =
-  "What you write at the end of a turn of work goes to the portfolio manager as your report of it, so don't also send it as a private message.";
+  "What you write at the end of a turn goes to the portfolio manager as your report on it, so don't also send it as a private message.";
 
-/** How the reports work, told to the agent they concern. */
+/** How reports work, as told to the agent of each role. */
 function reports(role: AgentRole): readonly string[] {
   switch (role) {
     case "pm":
       return [
-        "When an analyst or the risk officer ends a turn of work, what they wrote at the end comes to you as their report. A report that asks nothing needs no answer: a private message from you sets them to work again.",
+        "When an analyst or the risk officer ends a turn, what they wrote at the end reaches you as their report. A report that asks nothing needs no answer, because a private message from you starts a new turn for them.",
       ];
     case "risk":
       return [OWN_REPORT];
     case "analyst":
       return [
-        `${OWN_REPORT} Send a private message for something a colleague needs before you finish, and to reach colleagues other than the portfolio manager. When the portfolio manager answers, you carry on from where you stopped.`,
+        `${OWN_REPORT} Send a private message when a colleague needs something before you finish, or when you want to reach a colleague other than the portfolio manager. When the portfolio manager answers, you carry on from where you stopped.`,
       ];
   }
 }
 
-/** How this fund differs from the fund that an agent would assume. */
+/** How this fund differs from what an agent would assume about a fund. */
 const howTheFundRuns = (role: AgentRole): readonly string[] => [
   "The fund is staffed like a hedge fund: a portfolio manager, an independent risk officer and the analysts the portfolio manager hires. There is no one else: the team handles whatever comes up.",
   "Analysts work only on what the portfolio manager assigns them.",
-  "Everyone works at the same time, and a private message reaches a colleague at the start of their next turn: at once when they're idle, when their turn ends otherwise. The same goes for you: while you work, nothing from a colleague reaches you. When you've nothing to do until someone gets back to you, stop there: their message brings you back.",
+  "Everyone works at the same time. A private message reaches a colleague at the start of their next turn: at once if they're idle, otherwise when their current turn ends. The same goes for you: while you work, nothing from a colleague reaches you. When you've nothing to do until someone gets back to you, stop. Their message brings you back.",
   ...reports(role),
-  "Every order needs the risk officer's sign-off. As soon as the risk officer approves an order, it goes to the trading desk, which works it at the broker. The team learns of a fill when it is in the book: an order with no fill recorded has not filled, and when part of an order fills, the rest stays open. A note from the trading desk on an order comes with get_orders.",
-  "Everything else about how the team works is set by the portfolio manager in the playbook, within the mandate.",
+  "Every order needs the risk officer's sign-off. As soon as the risk officer approves an order, it goes to the trading desk, which works it at the broker. The team learns of a fill once it is recorded in the book. An order with no fill recorded has not filled, and when part of an order fills, the rest stays open. get_orders returns the trading desk's note on an order.",
+  "The portfolio manager sets everything else about how the team works in the playbook, within the mandate.",
 ];
 
 const EXPECTATIONS =
@@ -73,7 +73,7 @@ function work(role: AgentRole): readonly string[] {
       return [
         "Write and maintain the fund's investment thesis: your own view of the market, the evidence behind it, the strategy that follows from it, and what would change your mind.",
         "Write and maintain the fund's investment principles, learning from the investors with the best long-term records.",
-        `Build the team. The fund starts with no analysts: hire the ones it needs, write each one's brief yourself, and dismiss any it no longer needs. The team carries ${String(MAX_ANALYSTS)} analysts at most.`,
+        `Build the team. The fund starts with no analysts: hire the ones it needs, write each one's brief yourself, and dismiss any it no longer needs. The team has at most ${String(MAX_ANALYSTS)} analysts.`,
         "Hold investment memos to a high bar. If the evidence is thin or something is missing, send the memo back and revisit it later.",
         `For each decision, state ${EXPECTATIONS}`,
       ];
@@ -101,12 +101,13 @@ function brief(agent: TeamAgent): string {
 }
 
 /**
- * The system prompt of an agent: who it is at what kind of fund, then only
- * what is particular to this fund (how it runs, its mandate, and what it
- * asks of the role), and for an analyst the brief the portfolio manager
- * wrote. What a role does at any such fund is not listed. What belongs to
- * one session comes with that session's messages, and each tool describes
- * itself. The program's text names no person, no repository and no site.
+ * The system prompt of an agent. It says who the agent is and what kind of
+ * fund it works at, then only what is particular to this fund: how it runs,
+ * its mandate and what it asks of the role. An analyst's prompt also holds
+ * the brief that the portfolio manager wrote. It does not list what a role
+ * does at any such fund. What belongs to one session comes with that
+ * session's messages, and each tool describes itself. The runner's text
+ * names no person, no repository and no site.
  */
 export function systemPrompt(
   agent: TeamAgent,

@@ -1,6 +1,6 @@
 /**
- * The Select Sector SPDR funds, one for each GICS sector: together they
- * hold every company of the S&P 500, each in the fund of its sector.
+ * The Select Sector SPDR funds, one for each GICS sector. Together they
+ * hold every S&P 500 company, each in the fund of its sector.
  */
 export const SECTOR_FUNDS: readonly { fund: string; sector: string }[] = [
   { fund: "xlc", sector: "Communication Services" },

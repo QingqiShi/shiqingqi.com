@@ -20,7 +20,7 @@ import { appEnv } from "./server-client.ts";
 import { REPO_DIR } from "./team-folders.ts";
 
 const USAGE = `pnpm fund:schedule install --base-url <the deployed site> [--at HH:MM] [--secret-file <file>] [--dir <folder>]
-pnpm fund:schedule print --base-url <the deployed site> [...]   the job, with nothing written
+pnpm fund:schedule print --base-url <the deployed site> [...]   shows the job without writing anything
 pnpm fund:schedule status
 pnpm fund:schedule remove`;
 
@@ -60,7 +60,7 @@ function folderOf(command: string): string {
   );
 }
 
-/** launchd gives a job almost no `PATH`, so the job gets the folders of this shell's node, pnpm and git. */
+/** launchd gives a job almost no `PATH`, so the job's `PATH` holds the folders of this shell's node, pnpm and git. */
 function jobEnv(): Record<string, string> {
   const folders = [
     path.dirname(process.execPath),
@@ -99,7 +99,7 @@ function git(dir: string, ...args: string[]): string {
   return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" }).trim();
 }
 
-/** The repository's address over HTTPS: the job has no SSH key. */
+/** The repository's HTTPS URL, because the job has no SSH key. */
 function httpsRemote(): string {
   const remote = git(REPO_DIR, "remote", "get-url", "origin");
   const ssh = /^git@([^:]+):(.+)$/.exec(remote);
@@ -107,9 +107,10 @@ function httpsRemote(): string {
 }
 
 /**
- * Makes the runner's own checkout and installs what the fund needs. The
- * job must not run from a checkout that someone works in, because it
- * moves the checkout to the default branch before each start.
+ * Clones the runner's own checkout when it is missing, moves it to the
+ * default branch and installs the fund's dependencies. The job must not run
+ * from a checkout that someone works in, because the job moves the checkout
+ * to the default branch before each start.
  */
 function prepareRunnerDir(runnerDir: string): void {
   if (!existsSync(runnerDir)) {
@@ -146,9 +147,10 @@ function prepareRunnerDir(runnerDir: string): void {
 }
 
 /**
- * The runner's checkout has no env file of its own, so the SEC tools
- * would answer `not_configured` there. This writes only the SEC identity
- * of this checkout's env into it, and never prints it.
+ * The runner's checkout has no env file, so the SEC tools would answer
+ * `not_configured` there. This copies only the SEC identity from this
+ * checkout's env into a new env file in the runner's checkout, and never
+ * prints it.
  */
 function passSecIdentity(runnerDir: string): void {
   const envFile = path.join(runnerDir, "apps/fund/.env.local");
@@ -156,13 +158,13 @@ function passSecIdentity(runnerDir: string): void {
   const identity = appEnv().FUND_SEC_USER_AGENT;
   if (identity === undefined || identity === "") {
     console.log(
-      "FUND_SEC_USER_AGENT is not set here: put it in apps/fund/.env.local of the runner's checkout, or the SEC tools stay off.",
+      "FUND_SEC_USER_AGENT is not set here. Put it in apps/fund/.env.local in the runner's checkout, or the SEC tools stay off.",
     );
     return;
   }
   if (/['\n$\\]/.test(identity)) {
     throw new Error(
-      "FUND_SEC_USER_AGENT holds a character that an env file cannot keep as it is: write apps/fund/.env.local of the runner's checkout by hand.",
+      "FUND_SEC_USER_AGENT contains a character that an env file cannot hold unescaped. Write apps/fund/.env.local in the runner's checkout by hand.",
     );
   }
   writeFileSync(envFile, `FUND_SEC_USER_AGENT='${identity}'\n`, {
@@ -191,7 +193,7 @@ function install(job: DailyStart): void {
     stdio: "inherit",
   });
   console.log(
-    `Installed. Monday to Friday at ${clock(job.at)} of this Mac's clock the team's work starts on the live models against ${job.baseUrl}. A start that the Mac sleeps through runs when it wakes, and does nothing unless that is a weekday within two hours of ${clock(job.at)}. The job starts the team session once a day: a team session that is interrupted resumes only when someone runs it by hand. The Mac must be on, with this user logged in. Log: ${job.logFile}`,
+    `Installed. From Monday to Friday at ${clock(job.at)} by this Mac's clock, the job starts the team's work on the live models against ${job.baseUrl}. When the Mac sleeps through a start, the job runs when the Mac wakes, but only if that is a weekday within two hours of ${clock(job.at)}. The job starts the team session once a day, so an interrupted team session resumes only when someone runs it by hand. The Mac must be on, with this user logged in. Log: ${job.logFile}`,
   );
 }
 
@@ -235,8 +237,8 @@ function status(): void {
 }
 
 /**
- * `pnpm fund:schedule`: installs, shows or removes the job of this Mac
- * that starts the team's day on each weekday with no one at the keyboard.
+ * `pnpm fund:schedule`: installs, shows or removes this Mac's job, which
+ * starts the team's day each weekday with no one at the keyboard.
  */
 function main(): void {
   const { values, positionals } = parseArgs({

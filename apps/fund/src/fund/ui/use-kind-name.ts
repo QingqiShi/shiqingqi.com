@@ -1,6 +1,6 @@
 import { t } from "@tuja/i18n";
 
-/** The kind of an entry of the message log in plain words; a kind the runner made up shows as it is. */
+/** The kind of a message log entry in plain words. A kind with no name here shows as it is. */
 export function useKindName(): (kind: string) => string {
   const names: Record<string, string> = {
     statement: t({ en: "Statement", zh: "发言" }),

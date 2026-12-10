@@ -4,7 +4,7 @@ import { t } from "@tuja/i18n";
 import { Badge } from "@tuja/ui/components/badge";
 import type { TeamSession } from "../types.ts";
 
-/** Where a session stands. */
+/** The status of a session. */
 export function TeamSessionStatusBadge({
   status,
 }: {

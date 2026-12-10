@@ -14,9 +14,9 @@ import { loadOrderExtras, orderInUnitsNow } from "./get-orders.ts";
 export type TradeLogEntryWithFee = TradeLogEntry & { fee: number | null };
 
 /**
- * The line of each live order whose last day has passed by `today`: it
- * expired on that day, unfilled or with the shares filled before. Nothing
- * writes it; it is read so.
+ * A line for each open order whose last day has passed by `today`. The
+ * order expired on that day, either unfilled or after a partial fill.
+ * Nothing stores these lines: they are built when the trade log is read.
  */
 async function expiredLines(
   db: FundDb,
@@ -64,8 +64,8 @@ async function expiredLines(
 }
 
 /**
- * The trade log, newest first: what was written, and the expiry of each
- * live order whose last day has passed by now.
+ * The trade log, newest first: the entries that were stored, and an expiry
+ * line for each open order whose last day has passed by now.
  */
 export async function getTradeLog(
   db: FundDb,

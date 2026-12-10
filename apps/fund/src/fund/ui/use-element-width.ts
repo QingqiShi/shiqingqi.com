@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-/** The content width of the element `ref` points at, kept current; 0 until the first measure. */
+/** The content width of the element `ref` points at, kept up to date; 0 until the first measurement. */
 export function useElementWidth<Element extends HTMLElement>() {
   const ref = useRef<Element>(null);
   const [width, setWidth] = useState(0);

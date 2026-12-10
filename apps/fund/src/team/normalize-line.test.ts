@@ -98,7 +98,7 @@ describe("normalizeLine", () => {
     ]);
   });
 
-  it("gives a message the program composed as its parts, and one it did not as text with the reminders apart", () => {
+  it("gives a message that the runner composed as its parts, and any other message as text with the reminders set apart", () => {
     const parts: PromptPart[] = [
       { kind: "heading", text: "Messages for you:" },
       {
@@ -145,7 +145,7 @@ describe("normalizeLine", () => {
     ]);
   });
 
-  it("gives what the agent process put in by itself as a quiet line: a rendered attachment, a compaction, an interruption and the notice that a subagent ended", () => {
+  it("gives what Claude Code added by itself as a quiet line: a rendered attachment, a compaction, an interruption and the notice that a subagent ended", () => {
     expect(
       normalizeLine(
         line({

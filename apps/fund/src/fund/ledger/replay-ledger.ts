@@ -52,13 +52,13 @@ export interface SplitOutcome {
   date: string;
   sharesBefore: number;
   sharesAfter: number;
-  /** The part of a share the split left over, removed and paid as cash. */
+  /** The fractional share the split left over, removed and paid as cash. */
   fractionalShares: number;
 }
 
 const EPSILON = 1e-9;
 
-/** Oldest first; fills of one day keep the order they were recorded in. */
+/** Oldest first. Fills of one day keep the order in which they were recorded. */
 export function compareFills(a: LedgerFill, b: LedgerFill): number {
   if (a.filledOn !== b.filledOn) return a.filledOn < b.filledOn ? -1 : 1;
   const created = (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0);
@@ -107,7 +107,7 @@ function applyFill(state: LedgerState, fill: LedgerFill): void {
   if (lots.length === 0) state.lots.delete(fill.symbol);
 }
 
-/** The whole shares of `shares × ratio`, and the part of a share left over. */
+/** The whole shares of `shares × ratio`, and the fractional share left over. */
 export function splitShares(
   shares: number,
   ratio: number,
@@ -119,14 +119,15 @@ export function splitShares(
 }
 
 /**
- * Splits the position of the symbol as a broker does: the position gets
+ * Splits the position of the symbol as a broker does. The position gets
  * floor(shares × ratio) whole shares. Each lot keeps its dates and gets the
- * whole part of its own shares × ratio; the shares still left go one at a
- * time to the lots with the largest part of a share left over, the oldest
- * first on a tie. The parts of a share that no lot got are one fraction,
- * which leaves the book and is paid in cash (a `split_cash` entry). Its
- * cost comes from the parts of the lots in proportion; realised profit
- * loses that cost. A position below one share ends.
+ * whole part of its own shares × ratio. The remaining shares go one at a
+ * time to the lots with the largest fractional part left over, and to the
+ * oldest lot first when the parts tie. The fractional parts that no lot
+ * received add up to one fraction of a share. That fraction leaves the book
+ * and is paid in cash (a `split_cash` entry). Its cost comes from the
+ * lots' fractional parts in proportion, and realised profit loses that
+ * cost. A position of less than one share ends.
  */
 function applySplit(
   state: LedgerState,
@@ -207,9 +208,9 @@ function applyCashEntry(state: LedgerState, entry: LedgerCashEntry): void {
 
 /**
  * Spreads `total` whole shares over the lots in proportion to their
- * quantity: each lot gets the whole part of its share, and the shares
- * still left go one at a time to the lots with the largest remainder, the
- * oldest first on a tie.
+ * quantity. Each lot gets the whole part of its share. The remaining
+ * shares go one at a time to the lots with the largest remainder, and to
+ * the oldest lot first when the remainders tie.
  */
 function spreadShares(quantities: readonly number[], total: number): number[] {
   const held = quantities.reduce((sum, quantity) => sum + quantity, 0);
@@ -232,13 +233,14 @@ function spreadShares(quantities: readonly number[], total: number): number[] {
 
 /**
  * Applies a spin-off at the open of its date. The parent keeps its shares
- * and gives `costShare` of the cost of each lot. The new shares are spread
- * over the parent's lots in proportion to their quantity, and each new lot
- * keeps the dates of its parent's lot. The part `cashCostShare` of the
- * moved cost is the cost of the part of a share paid in cash, which leaves
- * the book; realised profit loses it, and gets the cash (a `spin_off_cash`
- * entry). The rest of the moved cost goes to the new lots, in proportion
- * to the cost their parent lots gave.
+ * and gives up `costShare` of the cost of each lot. The new shares are
+ * spread over the parent's lots in proportion to their quantity, and each
+ * new lot keeps the dates of its parent lot. The part `cashCostShare` of
+ * the moved cost belongs to the fraction of a share that is paid in cash.
+ * That cost leaves the book, so realised profit loses it, and realised
+ * profit gains the cash (a `spin_off_cash` entry). The rest of the moved
+ * cost goes to the new lots, in proportion to the cost that their parent
+ * lots gave.
  */
 function applySpinOff(state: LedgerState, spinOff: LedgerSpinOff): void {
   const parentLots = state.lots.get(spinOff.parentSymbol) ?? [];
@@ -247,8 +249,8 @@ function applySpinOff(state: LedgerState, spinOff: LedgerSpinOff): void {
     `spin-off:${spinOff.parentSymbol}:${spinOff.date}:${parentLotId}`;
   const newLots: Lot[] = [];
   if (parentLots.length === 0) {
-    // A late fill can leave no parent shares at this date. The recorded
-    // shares stay in the book, at zero cost, from the spin-off date.
+    // Fills recorded late can leave no parent shares at this date. The
+    // recorded shares still enter the book, at zero cost, from the spin-off date.
     if (spinOff.shares > 0) {
       newLots.push({
         id: idOf("none"),
@@ -312,7 +314,7 @@ function applySpinOff(state: LedgerState, spinOff: LedgerSpinOff): void {
 
 export interface ReplayInput {
   fills: readonly LedgerFill[];
-  /** For the book, only the splits the user confirmed. */
+  /** Only the splits that the user confirmed, because the book replays no others. */
   splits: readonly LedgerSplit[];
   /** The spin-offs the user recorded. */
   spinOffs: readonly LedgerSpinOff[];
@@ -322,9 +324,9 @@ export interface ReplayInput {
 }
 
 /**
- * Plays the book forward to the end of `asOf`. A split and then a spin-off
- * take effect at the open of their date, before the fills of that date,
- * which are in the new share units.
+ * Replays the book up to the end of `asOf`. On each date, a split and then
+ * a spin-off take effect at the open, before the fills of that date. Those
+ * fills are in the new share units.
  */
 export function replayLedger({
   fills,

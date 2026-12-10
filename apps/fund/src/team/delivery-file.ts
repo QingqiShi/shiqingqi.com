@@ -19,7 +19,7 @@ const savedDeliveriesSchema = z.object({
 export interface SavedDeliveries {
   /** For each agent, what was delivered to it in the team session. */
   delivered: Map<string, Delivered>;
-  /** The agents whose first turn of the team session ended well. */
+  /** The agents whose first turn of the team session succeeded. */
   started: Set<string>;
 }
 
@@ -28,11 +28,12 @@ export function emptyDelivered(): Delivered {
 }
 
 /**
- * What was delivered to each agent in the team session, by message log
- * position and order id, in `agents/deliveries-<key>.json`, which no agent
- * can read, so that a resumed team session knows what still waits for each
- * agent. A file of another team session (a database started again) counts
- * as none.
+ * Stores what was delivered to each agent in the team session, so that a
+ * resumed team session knows what is still waiting for each agent. Message
+ * log lines are stored by position, and orders by order id. The file is
+ * `agents/deliveries-<key>.json`, which no agent can read. A file from
+ * another team session (after the database was started again) is treated as
+ * empty.
  */
 export class DeliveryFile {
   readonly #file: string;
@@ -64,7 +65,7 @@ export class DeliveryFile {
     return saved;
   }
 
-  /** Writes the saved; writes in a row keep only the newest. */
+  /** Writes `saved` to the file. When several saves queue up, only the newest is written. */
   save(saved: SavedDeliveries): Promise<void> {
     this.#next = `${JSON.stringify({
       teamSession: this.#teamSessionId,

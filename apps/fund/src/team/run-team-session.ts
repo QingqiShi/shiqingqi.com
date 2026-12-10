@@ -47,31 +47,31 @@ export {
   agentResumeLine,
 } from "./resume-line.ts";
 
-/** What a session needs of the agents (`Team`). */
+/** What a team session needs from the agents (`Team`). */
 export interface AgentRunner {
-  /** Reads the session's message log and what was delivered to each agent, after the start. */
+  /** After the start, reads the team session's message log and the lines already delivered to each agent. */
   open: () => Promise<void>;
-  /** True when the agent's first turn of the session ended well, in this runner process or an earlier one. */
+  /** True when the agent's first turn of the team session succeeded, in this runner process or an earlier one. */
   started: (agentId: string) => boolean;
-  /** The session's message log, as this runner process knows it. */
+  /** The team session's message log, as this runner process knows it. */
   messageLog: () => readonly MessageLogLine[];
-  /** The message log positions delivered to the agent in the session, in this runner process or an earlier one. */
+  /** The message log positions already delivered to the agent in this team session, by this runner process or an earlier one. */
   deliveredBefore: (agentId: string) => ReadonlySet<number>;
-  /** Leaves an agent the note that comes first in its first turn of the runner process. */
+  /** Sets the note that opens the agent's first turn in this runner process. */
   noteFor: (agentId: string, first: string) => void;
   /** Runs `hook` before each turn of the agent starts. */
   beforeTurn: (agentId: string, hook: () => Promise<void>) => void;
-  /** Starts the agent's turn, with `message` as its line. */
+  /** Starts a turn for the agent, with `message` as its first message. */
   begin: (agentId: string, message?: string) => void;
-  /** What the runner does for an analyst hired during the session. */
+  /** Calls `hired` for each analyst hired during the team session. */
   onHire: (hired: (agent: TeamAgent) => void) => void;
-  /** A line of the session that starts the agent's next turn. */
+  /** Gives the agent a message, which starts its next turn. */
   give: (agentId: string, message: string) => void;
-  /** Waits until every agent is idle and nothing waits that starts a turn. */
+  /** Waits until every agent is idle and nothing is pending that would start a turn. */
   settle: () => Promise<void>;
   /** Stops every agent session and waits for the turns to end. */
   stop: (error: Error) => Promise<void>;
-  /** Marks the end of the session in the runner events and saves what was delivered to each agent. */
+  /** Records the end of the team session in the runner events and saves which lines were delivered to each agent. */
   closed: (ended: "closed" | "interrupted") => Promise<void>;
   /** The agents whose turn failed in every attempt and that have not worked since. */
   unsolved: () => readonly { agentId: string; reason: string }[];
@@ -85,7 +85,7 @@ export interface TeamSessionDeps {
   folders: TeamFolders;
   files: SyncedFolders;
   logs: LogsFolder;
-  /** The team: the open loads it, and a hire or a dismissal changes it. */
+  /** The team. `openTeamSession` loads it, and a hire or a dismissal changes it. */
   roster: Roster;
   usage: UsageReport;
   /** What this runner process did, for `logs/metrics/<key>.json`. */
@@ -129,13 +129,14 @@ const alreadyBeganSchema = z.object({
 });
 
 /**
- * Starts the team's work: the server resumes the latest session when it
- * did not close, else begins a new one, dated today in New York. A start
- * of the scheduled job gives `dailyStartAt`, the instant of its time
- * today: the server then begins a new session, ending an interrupted one
- * as it stands, or does nothing when a session began at or after that
- * instant, and then this gives null. Sets the session on the client, and
- * loads the team that the server gives back into the roster.
+ * Opens a team session. The server resumes the latest team session when it
+ * did not close, and otherwise begins a new one, dated today in New York.
+ * The scheduled job passes `dailyStartAt`, the instant of its start time
+ * today. The server then begins a new team session and ends an interrupted
+ * one as it stands. When a team session already began at or after that
+ * instant, the server does nothing and this returns null. Sets the team
+ * session id on the client, and loads the team that the server returns into
+ * the roster.
  */
 export async function openTeamSession(
   deps: Pick<TeamSessionDeps, "server" | "roster" | "log"> &
@@ -177,11 +178,12 @@ export async function openTeamSession(
 }
 
 /**
- * Makes the folders ready for the agents after the open: makes the folders
- * of each agent on the team, writes into `files/` and into each agent's own
- * folder each of the server's files that is not there, and each that the
- * user set back (`SyncedFolders.open`); starts the sync of versions from
- * the server's files, and writes `logs/` again. Gives the server's files.
+ * Prepares the folders for the agents after `openTeamSession`. Creates the
+ * folders of each agent on the team. Writes the server's files into `files/`
+ * and into each agent's own folder, when a file is missing there or the user
+ * set it back to an earlier version (`SyncedFolders.open`). Starts the sync
+ * of versions from the server's files, and rewrites `logs/`. Returns the
+ * server's files.
  */
 export async function prepareFolders(
   deps: Pick<
@@ -196,7 +198,7 @@ export async function prepareFolders(
     files.join(agent);
   }
   const restored = await files.open(async (held) => {
-    // The playbook's text decides the playbook line, so it always comes.
+    // The playbook line depends on the playbook's text, so the server always sends its content.
     const others = Object.fromEntries(
       Object.entries(held).filter(([path]) => path !== PLAYBOOK_PATH),
     );
@@ -246,7 +248,8 @@ function newYorkTime(at: Date): string {
 
 /**
  * The first line of an agent's first message: the date and time in New
- * York, and whether the market trades that day, or when it trades next.
+ * York, and whether today is a trading day. When it is not, the line gives
+ * the next trading day.
  */
 export function dateTimeLine(at: Date): string {
   const date = newYorkDate(at);
@@ -256,20 +259,21 @@ export function dateTimeLine(at: Date): string {
     : `${when} The market is closed today. The next trading day is ${longDate(addTradingDays(date, 1))}.`;
 }
 
-/** What every agent is told of the playbook in its first message of a runner process; `files` is the team's folder. */
+/** The line about the playbook in every agent's first message of a runner process. `files` is the team's `files/` folder. */
 export function playbookLine(files: string): string {
   return `The fund's playbook is at ${files}/playbook.md. Read it before you start.`;
 }
 
-/** The parts that are given, one blank line apart. */
+/** Joins the parts that are not undefined, with a blank line between them. */
 function paragraphs(...parts: (string | undefined)[]): string {
   return parts.filter((part) => part !== undefined).join("\n\n");
 }
 
 /**
- * What an agent is told of a file that was set back to an earlier version
- * on the site: for a file of the team's folder its path there, for a file
- * of the agent's own folder its path in that folder.
+ * The line that tells an agent a file was set back to an earlier version on
+ * the site. For a file in the team's folder, the line gives its path there.
+ * For a file in the agent's own folder, it gives the path inside that
+ * folder.
  */
 export function setBackLine(path: string): string {
   const own = privateOwner(path);
@@ -279,8 +283,9 @@ export function setBackLine(path: string): string {
 }
 
 /**
- * The files set back that an agent is told of: its own, and those of the
- * team's folder whose version it wrote; the PM, all of the team's folder.
+ * The set-back files an agent is told about: the files in its own folder,
+ * and the files in the team's folder whose version it wrote. The PM is told
+ * about every set-back file in the team's folder.
  */
 function setBackLines(opened: Opened, agent: TeamAgent): string[] {
   return opened.restoredFiles
@@ -292,7 +297,7 @@ function setBackLines(opened: Opened, agent: TeamAgent): string[] {
     .map(({ path }) => setBackLine(path));
 }
 
-/** The note of an agent other than the PM for its first turn of a runner process: the date and time, the playbook line when the fund has a playbook, and its files that were set back. */
+/** The note that opens the first turn of an agent other than the PM in a runner process. It has the date and time, the playbook line when the fund has a playbook, and the agent's set-back files. */
 function agentNote(
   opened: Opened,
   playbook: string | undefined,
@@ -313,7 +318,7 @@ function usd(amount: number): string {
   });
 }
 
-/** The index lines, each with the tool that has the detail; a count of zero has no line. */
+/** The index lines, each naming the tool that has the detail. A count of zero gets no line. */
 export function indexLines(index: SessionIndex): string[] {
   const counted = (n: number, line: string) => (n > 0 ? [line] : []);
   return [
@@ -354,9 +359,9 @@ export function indexLines(index: SessionIndex): string[] {
 }
 
 /**
- * The portfolio manager's first message of a runner process: the date and
- * time, the playbook line when the fund has a playbook, the index of where
- * the fund stands, in counts only, and the files set back.
+ * The PM's first message in a runner process. It has the date and time, the
+ * playbook line when the fund has a playbook, the index of where the fund
+ * stands (counts only), and the set-back files.
  */
 export function openingMessage(
   index: SessionIndex,
@@ -376,21 +381,26 @@ export function openingMessage(
 }
 
 /**
- * Runs one session in one runner process. First the start, which resumes
- * the latest session when it did not close and else begins a new one, and
- * gives the team. Only the portfolio manager starts: its first message is
- * the date and time, the playbook line and the index of where the fund
- * stands, also when the session is resumed. Every other agent, an analyst
- * hired during the session too, starts when something arrives for it, and
- * its first message of the runner process gives the date and time and the
- * playbook line before what arrived. After that the program only reacts: a
- * private message or speech starts the turn of an idle colleague, an order
- * goes to the risk officer and the decision to the portfolio manager,
- * until no one has work left (`finishDay`). At the end, and when it
- * interrupts the session on a failure of the program, it adds the metrics
- * of this runner process. A resumed session delivers to each agent what
- * was not delivered to it, tells it what it wrote before, and repeats no
- * work.
+ * Runs one team session in one runner process. First it opens the team
+ * session: the server resumes the latest one when it did not close, and
+ * otherwise begins a new one. The server also returns the team.
+ *
+ * Only the PM starts on its own. Its first message has the date and time,
+ * the playbook line and the index of where the fund stands, also when the
+ * team session is resumed. Every other agent starts when something arrives
+ * for it, an analyst hired during the team session too. Its first message
+ * in the runner process has the date and time and the playbook line,
+ * followed by what arrived.
+ *
+ * After that the runner only reacts. A private message or speech starts a
+ * turn for an idle colleague. An order goes to the risk officer, and the
+ * risk officer's decision goes to the PM. This goes on until no one has
+ * work left (`finishDay`). When the team session ends, or the runner
+ * interrupts it because the runner failed, the runner adds the metrics of
+ * this runner process.
+ *
+ * A resumed team session delivers to each agent the lines not yet delivered
+ * to it, tells it what it wrote earlier, and repeats no work.
  */
 export async function runTeamSession(
   deps: TeamSessionDeps,
@@ -412,7 +422,7 @@ export async function runTeamSession(
     const playbookText = (await prepareFolders(deps)).find(
       (file) => file.path === PLAYBOOK_PATH,
     )?.content;
-    // An agent is told only of a file that its folder now has as set back.
+    // An agent hears only about set-back files that are now in its folder.
     const opened = {
       ...atOpen,
       restoredFiles: atOpen.restoredFiles.filter(({ path }) =>
@@ -509,10 +519,10 @@ export async function runTeamSession(
 }
 
 /**
- * Marks the session as interrupted, with a note that says why and the
- * agents that could not work (`unsolved`, as a close gives them), adds the
- * metrics of the runner process when `metrics` is given, and writes the
- * logs again, as far as the server answers.
+ * Marks the team session as interrupted. Sends a note that says why, and the
+ * agents that could not work (`unsolved`). When `metrics` is given, adds the
+ * metrics of this runner process. Rewrites the logs as far as the server
+ * answers.
  */
 export async function interruptTeamSession(
   deps: Pick<TeamSessionDeps, "server" | "logs" | "log" | "language"> &
@@ -523,7 +533,7 @@ export async function interruptTeamSession(
 ): Promise<void> {
   const { server, logs, metrics, log, language } = deps;
   if (server.teamSessionId === undefined) return;
-  // The runner process ends: a wait for the server would keep it from ending.
+  // Stop waiting for the server: a wait still pending would keep the runner process from exiting.
   server.stopWaiting();
   const name = error instanceof Error ? error.name : "Error";
   try {

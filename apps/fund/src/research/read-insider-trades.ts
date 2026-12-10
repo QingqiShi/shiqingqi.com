@@ -28,7 +28,7 @@ const CODES: Record<string, string> = {
 };
 
 const NOTE =
-  "Form 4 and 4/A filings of the company's insiders, newest first, each read from its own XML. A transaction is one row of the non-derivative table (derivative: false) or the derivative table (derivative: true); holdings with no transaction are left out. shares and pricePerShare are as filed: a price is often a weighted average, explained in the cited footnotes. sharesOwnedAfter is what the owner holds after the row, directly or indirectly as ownership says. codes gives the meaning of the transaction codes; a code not listed there is in the SEC's instructions for Form 4. rule10b5One is the box that says the trades follow a Rule 10b5-1 plan.";
+  "Form 4 and 4/A filings of the company's insiders, newest first, each read from its own XML. A transaction is one row of the non-derivative table (derivative: false) or the derivative table (derivative: true); holdings with no transaction are left out. shares and pricePerShare are as filed: a price is often a weighted average, explained in the cited footnotes. sharesOwnedAfter is what the owner holds after the row, directly or indirectly as `ownership` says. codes gives the meaning of the transaction codes; a code not listed there is in the SEC's instructions for Form 4. rule10b5One is the box that says the trades follow a Rule 10b5-1 plan.";
 
 interface InsiderFiling extends Omit<Form4, "issuer"> {
   form: string;
@@ -62,16 +62,16 @@ function failure(filing: Filing, error: unknown): SourceFailure {
     source: FORM4_SOURCE,
     key: filing.url ?? filing.accession,
     error: error instanceof Error ? error.message : String(error),
-    note: `Filing ${filing.accession} of ${filing.filedOn} is left out of this answer, because its XML could not be read. To try again, ask for insider_trades again.`,
+    note: `Filing ${filing.accession} of ${filing.filedOn} is left out of this answer, because its XML could not be read. To try again, call get_insider_trades again.`,
   };
 }
 
 /**
- * The insider trades of a company from its Form 4 and 4/A filings with
- * `filedOn` in the range, newest first, at most 100. The list comes from the
- * submissions answer, which every read fetches; each
- * filing's XML never changes, so it is fetched once. A filing whose XML
- * cannot be read is named in `fetchFailures`, and the others still answer.
+ * Reads the insider trades of a company from its Form 4 and 4/A filings with
+ * `filedOn` in the range, newest first, at most 100. The list of filings
+ * comes from the submissions answer, which every read fetches. A filing's
+ * XML never changes, so it is fetched once. A filing whose XML cannot be
+ * read is named in `fetchFailures`, and the others are still returned.
  */
 export async function readInsiderTrades(
   context: ResearchContext,
@@ -89,7 +89,7 @@ export async function readInsiderTrades(
   const { document, fetchFailures } = await readSubmissions(context, {
     company,
     policy: "always",
-    retry: `ask for insider_trades with symbols ["${company.ticker}"] again`,
+    retry: `call get_insider_trades with symbol "${company.ticker}" again`,
   });
   const matching = document.data.filings.filter(
     (filing) =>
@@ -130,7 +130,7 @@ export async function readInsiderTrades(
           }
         },
         what: `the Form 4 ${filing.accession}`,
-        retry: "ask for insider_trades again",
+        retry: "call get_insider_trades again",
       });
       return { filing, url, file: form.file, form: form.data };
     } catch (error) {

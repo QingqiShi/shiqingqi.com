@@ -73,7 +73,7 @@ describe("checkOrder", () => {
     expect(codes({ ...buy, symbol: "^GSPC" })).toEqual(["not_a_stock"]);
   });
 
-  it("counts open buys and buys that wait for a sign-off, of any day, against cash, with no tolerance", () => {
+  it("reserves cash for open buys and buys that wait for a sign-off, from any day, with no tolerance", () => {
     const withOthers: OrderBook = {
       ...book,
       orders: [
@@ -126,7 +126,7 @@ describe("checkOrder", () => {
     expect(codes({ ...buy, id: "o2", quantity: 24 }, withOthers)).toEqual([]);
   });
 
-  it("keeps back cash and shares only for the part of an open order that has not filled", () => {
+  it("reserves cash and shares only for the part of an open order that has not filled", () => {
     const partly: OrderBook = {
       ...book,
       cash: 2_000,
@@ -151,19 +151,19 @@ describe("checkOrder", () => {
         },
       ],
     };
-    // The 4 shares still open keep back $801; $1,199 is free.
+    // The 4 shares still open reserve $801; $1,199 is free.
     expect(codes({ ...buy, quantity: 5 }, partly)).toEqual([]);
     expect(codes({ ...buy, quantity: 6 }, partly)).toEqual([
       "insufficient_cash",
     ]);
-    // 3 of the 10 sellable MSFT are still in the open sell.
+    // 3 of the 10 sellable MSFT are in the open sell.
     expect(codes({ ...sell, quantity: 7 }, partly)).toEqual([]);
     expect(codes({ ...sell, quantity: 8 }, partly)).toEqual([
       "shares_not_sellable",
     ]);
   });
 
-  it("denies a buy that the cash pays for only without its commission", () => {
+  it("denies a buy that the cash covers only when the commission is left out", () => {
     // 50 × $200 is all of the $10,000; the $1 commission does not fit.
     const result = checkOrder({ ...buy, quantity: 50 }, book);
     const breaches = result.ok ? [] : result.breaches;

@@ -59,9 +59,9 @@ function present(value: string | null | undefined): string | null {
 }
 
 /**
- * The company and its recent filings from the SEC's submissions answer.
- * Throws when the answer does not have that shape or its columns differ in
- * length.
+ * Reads the company and its recent filings from the SEC's submissions
+ * answer. Throws when the answer has another shape, or when its columns
+ * differ in length.
  */
 export function parseSubmissions(body: string): Submissions {
   const parsed = submissionsSchema.parse(JSON.parse(body));

@@ -17,11 +17,11 @@ import {
 /** The size of a sprite cell in the room's units. */
 const CELL = 3;
 const BODY_HEIGHT = 12 * CELL;
-/** How far an agent's bubble starts right of its middle. */
+/** How far to the right of an agent's centre its bubble starts. */
 const BUBBLE_GAP = 16;
-/** How far above its feet a message reaches an agent. */
+/** How far above an agent's feet a message arrives. */
 export const HEAD_Y = -44;
-/** Where an agent's name stands under its feet, and the line of what it does under that. */
+/** How far below an agent's feet its name sits, and how far below the name the line about what it does sits. */
 export const NAME_DY = 30;
 export const DOING_DY = 15;
 
@@ -78,7 +78,7 @@ export function AgentFigure({
   );
 }
 
-/** The bubble or the raised hand's mark of the agent that stands at (x, y), in front of everything that stands there. */
+/** The bubble and the raised-hand mark of the agent that stands at (x, y), drawn in front of everything else that stands there. */
 export function AgentMarks({ agent, x, y, scale = 1, room }: Stand) {
   const bubbleY = -BODY_HEIGHT - 3 - BUBBLE_HEIGHT;
   const placed = (box: Box) =>

@@ -88,7 +88,7 @@ const lastClose = async (provisional?: boolean) =>
     ?.at(-1);
 
 describe("today's provisional close", () => {
-  it("is skipped by a reader unless it asks for it, and is never written on a day that is not a trading day", async () => {
+  it("is skipped by a reader unless the reader asks for it, and is never written on a day that is not a trading day", async () => {
     expect(
       await writeLive(
         [regularQuote("AAPL", WEDNESDAY, 220)],
@@ -110,7 +110,7 @@ describe("today's provisional close", () => {
     expect(await aaplRow(SATURDAY)).toBeUndefined();
   });
 
-  it("is replaced by the close read after the regular session, final, which only the daily price job replaces, and only today's", async () => {
+  it("is replaced by the final close read after the regular session; only the daily price job replaces that final close, and only today's", async () => {
     await writeLive(
       [regularQuote("AAPL", WEDNESDAY, 220)],
       inNewYork(WEDNESDAY, "10:31"),

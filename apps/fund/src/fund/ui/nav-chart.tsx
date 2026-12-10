@@ -20,7 +20,7 @@ const styles = stylex.create({
   },
 });
 
-/** The fund's value at each close against the benchmark's shadow account, which buys the S&P 500 with the same money. */
+/** The fund's value at each close against the benchmark's shadow account, which buys the S&P 500 with the same deposits. */
 export function NavChart({
   points,
   comparable,
@@ -49,7 +49,7 @@ export function NavChart({
       <Text as="figcaption" look="caption" tone="muted">
         {comparable
           ? t({
-              en: "Benchmark: the S&P 500, bought with the same money on the day it came in, in USD. Percent of the money put in.",
+              en: "Benchmark: the S&P 500, bought with each deposit on the day it came in, in USD. Percent of the money put in.",
               zh: "基准：每笔资金到账时以同样金额买入的标普 500（美元）。纵轴为相对投入资金的百分比。",
             })
           : notComparable}

@@ -22,7 +22,7 @@ export interface RunnerDeps {
   secret: string | undefined;
   db: () => FundDb;
   provider: () => MarketProvider;
-  /** The fund's blob store, for the transcripts; none when it is not given. */
+  /** The fund's blob store, for transcripts. When omitted, the server has none. */
   blobs?: () => BlobStore | null;
   language: ReportLanguage;
   now?: () => Date;
@@ -68,7 +68,7 @@ function errorAnswer(error: unknown): Answer {
   return denied(
     500,
     "internal",
-    "Something went wrong while this was being done. The change may or may not have been made, so check before you try again.",
+    "Something went wrong on the server while it ran this call. The change may or may not have been made, so check before you try again.",
   );
 }
 
@@ -113,7 +113,7 @@ async function loadTeamSession(db: FundDb, header: string | null) {
   return teamSession;
 }
 
-/** Reads the call and runs its fetch, then gives its change. */
+/** Validates the call and runs its fetch, then returns its change. */
 async function prepareCall(
   request: Request,
   name: string,
@@ -173,10 +173,10 @@ async function answerOf(work: () => Promise<unknown>): Promise<Answer> {
   }
 }
 
-/** How long a resend waits for the answer of a send that still runs. */
+/** How long a resend waits for the first send to finish, when that send is still running. */
 const WAIT_FOR_FIRST_SEND_MS = 10_000;
 const POLL_MS = 200;
-/** A claim with no answer after this long belongs to a call that died. */
+/** A claim that still has no answer after this long belongs to a call that died. */
 const DEAD_CLAIM_MS = 2 * 60_000;
 
 function pause(ms: number): Promise<void> {
@@ -191,7 +191,7 @@ function stillRunning(): Answer {
   );
 }
 
-/** The answer of a server error, which rolls the change back and keeps no answer. */
+/** Carries the answer of a server error out of the transaction. The server error rolls the change back, and the server stores no answer for it. */
 class UnkeptAnswer extends Error {
   readonly answer: Answer;
 
@@ -202,11 +202,11 @@ class UnkeptAnswer extends Error {
 }
 
 /**
- * Runs the call that holds the claim. Its change and its answer are
- * committed in one transaction, which holds the claim's row, so that a
- * resend never finds the change without its answer and a send that took the
- * claim over waits for it. A server error rolls the change back and frees
- * the claim.
+ * Runs the call that holds the claim. The change and its answer are
+ * committed in one transaction, which locks the claim's row. So a resend
+ * never finds the change without its answer, and a send that took over the
+ * claim waits for the transaction. A server error rolls the change back and
+ * frees the claim.
  */
 async function runClaimed(
   db: FundDb,
@@ -255,9 +255,10 @@ async function runClaimed(
 
 /**
  * Runs a call that changes something once for each request id. The call
- * claims the id first. A resend gets the kept answer, or waits a short time
- * for the send that still runs, else answers 503 so that the runner sends
- * it again. A claim with no answer after `DEAD_CLAIM_MS` is taken over.
+ * claims the id first. A resend gets the stored answer. When the first send
+ * is still running, the resend waits a short time for it, then answers 503
+ * so that the runner sends the call again. A resend takes over a claim that
+ * still has no answer after `DEAD_CLAIM_MS`.
  */
 async function runOnce(
   db: FundDb,
@@ -315,13 +316,13 @@ async function runOnce(
 }
 
 /**
- * The one HTTP interface of the runner: `POST /api/runner/<tool>` with the
- * tool's input as the JSON body. The bearer secret proves the runner; the
- * `x-fund-agent` and `x-fund-team-session` headers say who calls and in which
- * team session, so that no input can claim another agent. A call of a tool that
- * changes something runs once for each `x-fund-request-id`: a resend with
- * the same id gets the answer of the first send (`runOnce`). A read tool
- * simply runs again.
+ * The runner's one HTTP interface: `POST /api/runner/<tool>`, with the
+ * tool's input as the JSON body. The bearer secret authenticates the runner.
+ * The `x-fund-agent` and `x-fund-team-session` headers say which agent calls
+ * and in which team session, so the tool's input cannot claim to be another
+ * agent. A call to a tool that changes something runs once for each
+ * `x-fund-request-id`: a resend with the same id gets the answer of the
+ * first send (`runOnce`). A read tool simply runs again.
  */
 export async function handleRunnerRequest(
   request: Request,

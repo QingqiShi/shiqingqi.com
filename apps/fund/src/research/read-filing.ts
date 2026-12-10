@@ -41,7 +41,7 @@ export async function readFiling(
     fetch: () => company.sec(url),
     parse: parseFilingIndex,
     what: `the files of filing ${accession} of ${company.ticker} (check that the filings of ${company.ticker} list this accession)`,
-    retry: `ask for filings again with symbols ["${company.ticker}"] and accession "${accession}"`,
+    retry: `call get_filing again with symbol "${company.ticker}" and accession "${accession}"`,
   });
   return {
     company: {

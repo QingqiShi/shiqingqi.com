@@ -8,7 +8,7 @@ import { StandalonePage } from "./standalone-page.tsx";
 
 /**
  * The 404. A `not-found.tsx` gets no client translation bundle, so this
- * stays a Server Component and every client component in it takes its copy
+ * stays a Server Component, and each client component in it receives its text
  * as a prop.
  */
 export function NotFoundScreen() {

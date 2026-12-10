@@ -18,7 +18,7 @@ export interface StoredLedger {
   heldSymbols: string[];
 }
 
-/** Every source of the book, as stored. */
+/** Everything that the book is replayed from, as stored. */
 export async function loadLedger(db: FundDb): Promise<StoredLedger> {
   const fillRows = await db
     .select()

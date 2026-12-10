@@ -53,11 +53,11 @@ export interface ScriptedProcess {
 }
 
 /**
- * The scripted agents of the scripted days: what each does and writes, by
- * the day, the runner process and what it is told. They work at the same
- * time, so where a check needs one thing to happen before another, an agent
- * waits for it (`until`), never for a fixed time. `answers` keeps the messages and tool
- * answers that the checks read.
+ * The scripted agents of the scripted days. What each agent does and writes
+ * depends on the day, the runner process and what it is told. The agents
+ * work at the same time, so when a check needs one thing to happen before
+ * another, an agent waits for that event (`until`) and never for a fixed
+ * time. `answers` keeps the messages and tool answers that the checks read.
  */
 export function scriptedAgents({
   folders,
@@ -82,7 +82,7 @@ export function scriptedAgents({
     now().turns.filter((turn) => turn.agent === agentId);
   const running = (agentId: string) =>
     turnsOf(agentId).some((turn) => turn.end === undefined);
-  /** How many turns of the agent the program has ended in this runner process. */
+  /** How many turns of the agent the runner has ended in this runner process. */
   const ended = (agentId: string) => {
     const lines = runnerEventLines(folders, dates[now().day]);
     return lines
@@ -103,7 +103,7 @@ export function scriptedAgents({
         return turn >= 0 && turn < ended(id);
       }),
     );
-  /** The agents but `busy` were delivered the mark and are idle. */
+  /** Every agent except those in `busy` was delivered the mark and is idle. */
   const heard = (mark: string, ...busy: string[]) =>
     TEAM_AFTER.filter(({ id }) => !busy.includes(id)).every(
       ({ id }) =>
@@ -161,7 +161,7 @@ export function scriptedAgents({
         );
         await send(reminded.id, "[msg-pm-energy-d2] Your reminder is due.");
         await send(leaver.id, "[msg-pm-util-d2] Write a handover.");
-        // The PM dismisses an analyst while a turn of it runs.
+        // The PM dismisses an analyst while that analyst is in a turn.
         await until(
           () => running(leaver.id) && running(reminded.id),
           "the two analysts busy",
@@ -171,8 +171,8 @@ export function scriptedAgents({
         await send(industrials.id, "[msg-pm-ind-d2] Start on freight.");
         answers.set("pm-sent-ind-at", String(Date.now()));
         // The user sets the first day's minutes file back a second time
-        // while the team works, and the PM, which does not know,
-        // changes the file after that.
+        // while the team works. Afterwards the PM, which does not know this,
+        // changes the file.
         answers.set(
           "pm-d2-set-back",
           await tool("bash", {
@@ -255,7 +255,7 @@ export function scriptedAgents({
     );
   }
 
-  /** The scripted agents: what each does and writes, by the day, the runner process and what it is told. */
+  /** Plays the scripted agent of this call. What it does and writes depends on the day, the runner process and what it is told. */
   async function play(call: AgentSessionCall, turn: Received): Promise<string> {
     const { processIndex, day, flags } = now();
     const id = call.agent.id;

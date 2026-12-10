@@ -65,7 +65,7 @@ const fillBuy = async (filledOn = "2026-06-03", quantity = 10) =>
   ).fillId;
 
 describe("editFill", () => {
-  it("changes the fill and its one trade log entry in place, the book follows, and a smaller fill leaves the rest of the order open", async () => {
+  it("changes the fill and its trade log entry in place, the book follows the change, and a smaller fill leaves the rest of the order open", async () => {
     const fillId = await fillBuy();
     const [line] = await linesOfBuy();
 
@@ -107,7 +107,7 @@ describe("editFill", () => {
     });
   });
 
-  it("is denied when a later sale would no longer fit, and changes nothing", async () => {
+  it("is denied when a later sale would no longer be possible, and changes nothing", async () => {
     const fillId = await fillBuy();
     const sell = await seed.order(db, {
       teamSessionId,
@@ -137,13 +137,13 @@ describe("editFill", () => {
       now: NOW,
     });
     await expect(edit).rejects.toMatchObject({ status: 409 });
-    await expect(edit).rejects.toThrow("could then sell only 4 AAPL");
+    await expect(edit).rejects.toThrow("could then sell only 4 shares of AAPL");
     expect(await book()).toEqual(before);
   });
 });
 
 describe("a late fill", () => {
-  it("fills an order that an earlier version stored as expired, and its expiry line goes", async () => {
+  it("fills an order that an earlier version stored as expired, and deletes its `expired` trade log entry", async () => {
     await db
       .update(orders)
       .set({ status: "expired", resolvedAt: NOW })
@@ -171,7 +171,7 @@ describe("a late fill", () => {
     ]);
   });
 
-  it("on an order that the PM cancelled: a fill is taken up to the day that cancelled it, and taken out it ends cancelled", async () => {
+  it("on an order that the PM cancelled: a fill is accepted up to the cancel date, and when it is removed the order is cancelled again", async () => {
     const cancelling = await seed.teamSession(db, "2026-06-03");
     await db
       .update(orders)

@@ -2,7 +2,7 @@ import type { FetchedPrices } from "./fetch-prices.ts";
 
 /**
  * By symbol: what a read fetched from the source and did not store. A
- * reader takes these rows where no row of the same date is stored.
+ * reader uses these rows for the dates that have no stored row.
  */
 export type UnstoredPrices = ReadonlyMap<string, FetchedPrices>;
 
@@ -28,7 +28,7 @@ export function unstoredRows<T>(
   });
 }
 
-/** The stored rows, and each row of `unstored` of a symbol and date with no stored row. */
+/** The stored rows, plus each row of `unstored` whose symbol and date have no stored row. */
 export function withUnstored<T extends { symbol: string }>(
   stored: readonly T[],
   unstored: readonly T[],

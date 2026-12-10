@@ -4,9 +4,9 @@ import { fileVersions } from "../fund-schema.ts";
 import type { FileVersion } from "../types.ts";
 
 /**
- * The team's newest version of a file that the user set back: the one that
- * the folders of the runner still hold. Undefined when the team never wrote
- * the file.
+ * For a file that the user restored, the newest version that the team wrote.
+ * The runner's team folders still hold this version. Undefined when the team
+ * never wrote the file.
  */
 export async function replacedByUser(
   db: Pick<FundDb, "select">,

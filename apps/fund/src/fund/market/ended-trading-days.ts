@@ -9,10 +9,10 @@ export interface EndedTradingDays {
 }
 
 /**
- * The bars of trading days that ended by `now`, the dividends and the splits,
- * keyed by the date at the exchange and with values as the source gave
- * them. The provider's last bar is live while the market is open, so it is
- * left out until the market closes.
+ * The bars of the trading days that ended by `now`, with the dividends and
+ * the splits. Each is dated by its date at the exchange, and the values are
+ * as the source gave them. While the market is open, the provider's last
+ * bar is still changing, so it is left out until the market closes.
  */
 export function endedTradingDays(
   history: PriceHistory,

@@ -23,11 +23,12 @@ async function firstCloseFrom(
 }
 
 /**
- * The spin-offs the user recorded, oldest first: the book replays each one.
- * A spin-off recorded before the first closes on or after its date were
- * stored moves its part of the parent's cost once they are: it is worked
- * out here, on each read, from those closes and the parent's shares at the
- * open of the date, as the record would have.
+ * The spin-offs that the user recorded, oldest first. The book replays
+ * each one. The user can record a spin-off before the first closes on or
+ * after its date are stored. Once those closes are stored, the spin-off
+ * moves its part of the parent's cost. This function works that part out on
+ * each read, from those closes and the parent's shares at the open of the
+ * date, as the record would have.
  */
 export async function loadSpinOffs(db: FundDb): Promise<SpinOff[]> {
   const rows = await db

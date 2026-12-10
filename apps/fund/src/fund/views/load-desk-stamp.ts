@@ -5,9 +5,9 @@ import { teamSessions, startReports } from "../fund-schema.ts";
 import { loadOrdersStamp } from "./load-live-message-log.ts";
 
 /**
- * A string that changes when the team gives the Desk something new to show:
- * a session begins, resumes or ends, one of the latest session's orders
- * changes, or a start fails.
+ * A string that changes when the Desk has something new to show: a team
+ * session begins, resumes or ends, one of the latest team session's orders
+ * changes, or a runner start fails.
  */
 export async function loadDeskStamp(db: FundDb): Promise<string> {
   const [latest, report] = await Promise.all([

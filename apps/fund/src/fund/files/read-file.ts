@@ -49,7 +49,7 @@ export async function findFileVersion(
   return rest;
 }
 
-/** One version of a file with its content, the newest when `version` is left out. A delete's content is empty. */
+/** One version of a file with its content, the newest when `version` is omitted. A version that deletes the file has empty content. */
 export async function readFile(
   db: FundDb,
   blobs: BlobStore,

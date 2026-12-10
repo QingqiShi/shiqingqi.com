@@ -1,6 +1,6 @@
 import { safeNextPath } from "@tuja/server-auth/sign-in-path";
 
-/** The page that the `next` search parameter asks for, without a locale, or the Desk at `/`. */
+/** The path in the `next` search parameter, without a locale. When the parameter is missing or unsafe, the Desk at `/`. */
 export function nextOf(requested: string | string[] | undefined): string {
   return safeNextPath(typeof requested === "string" ? requested : null);
 }

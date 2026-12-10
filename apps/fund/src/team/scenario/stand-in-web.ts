@@ -36,7 +36,7 @@ function published(article: ScenarioArticle): string {
   }).format(new Date(article.publishedAt));
 }
 
-/** The articles a search finds by `now`: those with a keyword phrase whose words are all in the query. */
+/** The articles published by `now` that a search finds. An article matches when the query holds all the words of one of its keyword phrases. */
 export function searchArticles(
   articles: readonly ScenarioArticle[],
   query: string,
@@ -82,7 +82,7 @@ export function searchText(
   ].join("\n\n");
 }
 
-/** The text of the page at `url`, or undefined when the scenario has no page there by `now`. */
+/** The text of the page at `url`, or undefined when the scenario has no article at `url` published by `now`. */
 export function pageText(
   articles: readonly ScenarioArticle[],
   url: string,
@@ -97,9 +97,9 @@ export function pageText(
 }
 
 /**
- * The stand-ins for the agent process's web tools in a scenario's team session,
- * under the same names: the search finds only the scenario's articles,
- * and the fetch reaches only their pages.
+ * Stand-ins for the web tools of the Claude Agent SDK in a scenario's team
+ * session, under the same names. WebSearch finds only the scenario's
+ * articles, and WebFetch reaches only their pages.
  */
 export function standInWeb(
   articles: readonly ScenarioArticle[],

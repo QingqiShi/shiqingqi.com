@@ -1,17 +1,17 @@
 /** The speaker of the entries that the server writes by itself. */
 export const SERVER_SPEAKER = "server";
 
-/** How the message log file names the addressees of what was said to the whole table. */
+/** How the message log file names the addressees of what was said to everyone at the meeting. */
 export const EVERYONE = "everyone";
 
 /**
- * The kinds of what the agents put in the message log: `said` to the whole
- * table at a meeting, a `private_message` to colleagues, an analyst's or the
- * risk officer's `report` to the portfolio manager (what it wrote at the end
- * of a turn of work), an agent's working `note` (what any other turn wrote
- * at its end), a hand raised (`hand`) or lowered (`hand_down`), and the start and
- * the end of a meeting of the portfolio manager (`meeting_start`,
- * `meeting_end`).
+ * The kinds of entry that the agents put in the message log. `said` is
+ * speech to everyone at a meeting. `private_message` goes to colleagues.
+ * `report` is what an analyst or the risk officer wrote at the end of a turn
+ * of work, for the portfolio manager. `note` is what any other turn wrote at
+ * its end. `hand` and `hand_down` are a hand raised or lowered.
+ * `meeting_start` and `meeting_end` mark the start and the end of a meeting
+ * of the portfolio manager.
  */
 export type SpokenKind =
   | "said"
@@ -26,7 +26,7 @@ export type SpokenKind =
 /** What reaches only its addressees: private messages and reports. */
 const ADDRESSED = new Set(["private_message", "report"]);
 
-/** What everyone hears: speech at the meeting, with the kinds that older message logs used. */
+/** The kinds that everyone hears: speech at the meeting, including the kinds that older message logs used. */
 const SPEECH = new Set(["said", "statement", "reply"]);
 
 /** One entry of a team session's message log, as the runner reads it back. */
@@ -52,14 +52,14 @@ export function isAddressed(line: Pick<MessageLogLine, "kind">): boolean {
   return ADDRESSED.has(line.kind);
 }
 
-/**
- * True when `agentId` may hear the entry: a private message or a report
- * only its addressees, speech everyone, and nothing else anyone. An agent
- * never hears its own entries: it said them.
- */
 /** An entry queued for the message log, as far as who hears it goes. */
 export type QueuedLine = Pick<MessageLogLine, "agent" | "kind" | "toAgents">;
 
+/**
+ * True when `agentId` may hear the entry. A private message or a report
+ * reaches only its addressees, speech reaches everyone, and nothing else
+ * reaches anyone. An agent never hears its own entries, because it said them.
+ */
 export function hears(line: QueuedLine, agentId: string): boolean {
   if (line.agent === SERVER_SPEAKER || line.agent === agentId) return false;
   if (isAddressed(line)) return line.toAgents.includes(agentId);
@@ -143,15 +143,16 @@ interface Heard<T> {
   /** For the portfolio manager, after the private messages: who is busy. */
   busy?: T;
   speech: readonly T[];
-  /** How the meeting works, right before the speech from the index `at` on. */
+  /** The meeting rules, placed right before the speech at index `at`. */
   rules?: { text: T; at: number };
   hands?: T;
 }
 
 /**
- * Entries under their headings: `Messages for you:` with the private
- * messages and reports, then `Said at the meeting:` with the speech, which
- * ends with `hands` when it is given. `heading` makes an item of a heading.
+ * Arranges entries under their headings: `Messages for you:` with the
+ * private messages and reports, then `Said at the meeting:` with the speech.
+ * `hands`, when given, comes last. `heading` turns a heading text into an
+ * item.
  */
 export function arrangeHeard<T>(
   { messages, busy, speech, rules, hands }: Heard<T>,
@@ -173,14 +174,14 @@ export function arrangeHeard<T>(
   ];
 }
 
-/** `arrangeHeard` of texts. */
+/** `arrangeHeard` for plain texts. */
 export function heardBlock(heard: Heard<string>): string[] {
   return arrangeHeard(heard, (text) => text);
 }
 
 /**
- * The entries that were not delivered to `hearer` (from `undelivered`),
- * under their headings; undefined when there are none.
+ * `lines`, the entries not yet delivered to `hearer` (from `undelivered`),
+ * under their headings. Undefined when `lines` is empty.
  */
 export function undeliveredBlock(
   lines: readonly MessageLogLine[],

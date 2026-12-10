@@ -9,13 +9,13 @@ interface ThemeColor {
 }
 
 /**
- * The mobile browser-chrome tint, as `<meta name="theme-color">` tags in
- * order: the first that matches wins. It is `color.background`, the colour at
- * the top edge of the page.
+ * The tint of the mobile browser chrome, as `<meta name="theme-color">` tags.
+ * The browser uses the first tag whose media query matches. The tint is
+ * `color.background`, the colour at the top edge of the page.
  */
 export const themeColors: ThemeColor[] = [CANVAS_COLORS];
 
-/** Marks the tags of `themeHack`, so that `ThemeApplier` removes them once it renders its own. */
+/** Marks the tags that `themeHack` adds, so that `ThemeApplier` can remove them once it renders its own. */
 export const prePaintThemeColorAttribute = "data-pre-paint-theme-color";
 
 const classNames = JSON.stringify({

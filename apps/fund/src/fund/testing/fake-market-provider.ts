@@ -8,14 +8,14 @@ import type { Split } from "../types.ts";
 const HOUR_MS = 3_600_000;
 
 export interface FakeMarket {
-  /** As traded on each date, by symbol. Open is the close, the high 2% above it, the low 2% below. */
+  /** Closes as traded on each date, by symbol. A bar's open equals its close, its high is 2% above it and its low is 2% below it. */
   closes?: Record<string, readonly (readonly [string, number])[]>;
   splits?: Record<string, readonly Omit<Split, "symbol">[]>;
   /** Cash per share as paid on the ex-date. */
   dividends?: Record<string, readonly { exDate: string; amount: number }[]>;
   /** Symbols for which every call fails, as when the source does not answer. */
   failing?: readonly string[];
-  /** Symbols that the source lists and has no prices of, as a company that now trades under a new symbol. */
+  /** Symbols that the source lists but has no prices for, such as a company that now trades under a new symbol. */
   noPrices?: readonly string[];
   /** The latest prices, by symbol. */
   quotes?: Record<string, Omit<LiveQuote, "symbol">>;
@@ -28,7 +28,7 @@ export interface ProviderCall {
   to: Date;
 }
 
-/** The UTC instant of `hour` (fractional) in New York on `date`. */
+/** The UTC instant, as an ISO string, that is `hour` (fractional) in New York on `date`. */
 function newYorkTime(date: string, hour: number): string {
   const noon = new Date(parseDay(date) + 12 * HOUR_MS);
   const newYorkNoon = Number(
@@ -43,10 +43,10 @@ function newYorkTime(date: string, hour: number): string {
 }
 
 /**
- * A market data source for tests, with the call log in `calls`. As Yahoo
- * does, it divides every price before a split by the split's ratio once
- * the split has happened by `to`, and gives only the splits and dividends
- * inside the range asked for.
+ * A market data source for tests. `calls` logs each call. Like Yahoo, it
+ * divides each price before a split by the split's ratio once the split has
+ * happened by `to`, and returns only the splits and dividends inside the
+ * range that was asked for.
  */
 export function fakeMarketProvider(
   market: FakeMarket = {},
@@ -65,10 +65,7 @@ export function fakeMarketProvider(
       fail(symbol);
       if (market.noPrices?.includes(symbol)) {
         return Promise.reject(
-          new UnusablePricesError(
-            symbol,
-            `There are no prices of ${symbol} (test).`,
-          ),
+          new UnusablePricesError(symbol, `No prices for ${symbol} (test).`),
         );
       }
       const last = exchangeDate(to, MARKET_TIME_ZONE);

@@ -94,21 +94,23 @@ const minutesListSchema = z.object({
 
 /**
  * Plays three trading days with scripted agents and no model, through the
- * real `Team`, the sandbox, the sync of versions and `logs/`. The agents
- * work at the same time, so the checks look at what overlaps and what
- * caused what, never at one order of the whole day. Each day is one team
- * session, which only the PM starts; every other agent starts when
- * something arrives for it. The first day takes two runner processes: a
- * failure of the program interrupts the first after the PM has hired three
- * analysts, and the second resumes the team session in a new process, hires
- * the rest and ends on the PM's minutes; the second ends with no minutes,
- * after the PM is reminded once; the third takes two runner processes: the
- * first is interrupted by an error while the agents work by private
- * message, the second resumes it, holds two meetings with the sign-off on
- * both routes, and ends on the minutes the PM wrote in its last turn. The
- * server takes each runner process as working on the morning of its date
- * in New York. `--slow` gives every tool call and closing text seconds, as
- * a person's would, for a replay of the runner events.
+ * real `Team`, the sandbox, the file sync and `logs/`. The agents work at
+ * the same time, so the checks look at what overlaps and what caused what,
+ * never at one order of the whole day. Each day is one team session. Only
+ * the PM starts it; every other agent starts when something arrives for it.
+ *
+ * Day 1 takes two runner processes. A scripted stop interrupts the first
+ * after the PM has hired three analysts. The second resumes the team
+ * session in a new process, hires the rest and ends on the PM's minutes.
+ * Day 2 ends with no minutes, after the PM is reminded once.
+ * Day 3 takes two runner processes. An error interrupts the first while the
+ * agents work by private message. The second resumes the team session and
+ * holds two meetings, with the sign-off by both routes. It ends on the
+ * minutes the PM wrote in its last turn.
+ * The server treats each runner process as working on the morning of its
+ * date in New York. `--slow` gives every tool call and closing text a pause
+ * of seconds, as a person would take, so that the runner events can be
+ * replayed.
  */
 async function main() {
   const values = readCliOptions({
@@ -279,12 +281,12 @@ async function main() {
       checks,
     });
 
-  // Day 1, runner process 1: the PM starts alone, and a failure of the
-  // program interrupts the runner process after it has hired three analysts
-  // and sent two of them work. Runner process 2 resumes the team session in
-  // a new process, as after a crash: the PM hires the rest and sends every
-  // analyst work, and the team session ends on the minutes it writes when
-  // the last reply comes.
+  // Day 1, runner process 1: the PM starts alone. A scripted stop interrupts
+  // the runner process after the PM has hired three analysts and sent two of
+  // them work. Runner process 2 resumes the team session in a new process, as
+  // after a crash. The PM hires the rest and sends every analyst work, and
+  // the team session ends on the minutes the PM writes when the last reply
+  // arrives.
   const [d1, d2, d3] = dates;
   await playProcess(PROCESS.day1Cut, 0, true);
   roster = new Roster();
@@ -330,10 +332,9 @@ async function main() {
     checks,
   });
 
-  // Day 2: a reminder that is due; the PM writes no minutes, is reminded
-  // once and writes none then either, so the team session ends with no
-  // minutes.
-  // Before it the user sets the first day's minutes file back to its
+  // Day 2: a reminder is due. The PM writes no minutes, is reminded once and
+  // still writes none, so the team session ends with no minutes. Before the
+  // day starts, the user sets the first day's minutes file back to its
   // version 1.
   const minutes1 = `minutes/${d1}.md`;
   const setBackOf = { server, folders, pmId: pm.id, checks, path: minutes1 };
@@ -341,19 +342,19 @@ async function main() {
   await playProcess(PROCESS.day2, 1, false);
   const day2 = processes[PROCESS.day2];
   checks.check(
-    "F. a file that the user set back between two days is in the folder as the user's version before the first turn, and the PM is told",
+    "F. when the user sets a file back between two days, the folder has the user's version before the first turn, and the PM is told",
     (answers.get("pm-d2-opening") ?? "").includes(setBackLine(minutes1)) &&
       (answers.get("pm-d2-set-back") ?? "").includes("a draft of the minutes"),
     JSON.stringify(answers.get("pm-d2-set-back")),
   );
   await checkSetBack({
     ...setBackOf,
-    name: "F. a change that the team makes after the user set the file back again, and before it is told, goes below the user's version, which the runner gets only from the next open",
+    name: "F. a change that the team makes after the user set the file back again and before the team is told goes below the user's version; the runner gets the user's version only at the next open",
     version: 4,
     content: `${unawareEdit}\n`,
   });
   checks.check(
-    "R. a reminder that is due: the PM's index counts it and names no text of it, and get_reminders lists it to the PM and to the agent it is for",
+    "R. a due reminder is counted in the PM's index without its text, and get_reminders lists it to the PM and to the agent it is for",
     (answers.get("pm-d2-opening") ?? "").includes(
       "- Reminders due: 1 (get_reminders).",
     ) &&
@@ -365,7 +366,7 @@ async function main() {
   );
   const pmDay2 = turnsOf(day2, pm.id);
   checks.check(
-    "12. with no minutes the PM is reminded once, and when it writes none then either the team session ends with no minutes, and what it wrote at the end of that turn is only its note",
+    "12. with no minutes, the PM is reminded once; when it still writes none, the team session ends with no minutes, and what the PM wrote at the end of that turn is only its note",
     pmDay2
       .map((turn) => turn.prompt.endsWith(wrapUpLine(folders.files, d2)))
       .join() === "false,false,false,true" && (await minutesOf(d2)) === null,
@@ -394,11 +395,11 @@ async function main() {
     ],
   );
 
-  // Day 3, runner process 1: the PM starts alone and the others start when
-  // its private messages arrive; the agents work by private message at the
-  // same time, and a failure of the program in one turn stops every agent
-  // session. Before it, the folder gets work on the file that no sync saw,
-  // as after a runner process that was killed.
+  // Day 3, runner process 1: the PM starts alone, and each other agent
+  // starts when a private message reaches it. The agents work by private
+  // message at the same time, and a failure in one turn stops every agent
+  // session. Before this, the team's files folder gets an edit to the minutes
+  // file that no sync saw, as after a killed runner process.
   await runInSandbox(
     folders,
     pm,
@@ -411,7 +412,7 @@ async function main() {
   const cut = processes[PROCESS.day3Cut];
   await checkSetBack({
     ...setBackOf,
-    name: "F. at the next open the unsaved work is saved below the user's version, the folder takes the user's version, and the PM is told",
+    name: "F. at the next open, the unsaved work is saved below the user's version, the folder takes the user's version, and the PM is told",
     version: 6,
     content: `[scripted] minutes of ${d1}\n`,
     told: answers.get("pm-d3-opening") ?? "",
@@ -444,7 +445,7 @@ async function main() {
   await playProcess(PROCESS.day3Resume, 2, false);
   await checkSetBack({
     ...setBackOf,
-    name: "F. the runner process that resumes the day tells the PM of the file again, and the user's version stays the newest",
+    name: "F. the runner process that resumes the day tells the PM about the file again, and the user's version stays the newest",
     version: 6,
     content: `[scripted] minutes of ${d1}\n`,
     told: answers.get("pm-resume") ?? "",
@@ -469,7 +470,7 @@ async function main() {
     ...deliveredTwice(cut, resumed),
   ];
   checks.check(
-    "13. a resumed team session delivers to no agent as new what a turn that ended delivered to it before the interruption: it comes only as what came before",
+    "13. a resumed team session never delivers to an agent as new what one of its ended turns was delivered before the interruption; it comes only as what came before",
     twice.length === 0,
     twice.join(", "),
   );
@@ -559,7 +560,7 @@ async function main() {
   });
 
   checks.check(
-    "T. every turn shows the tools of its agent's role, the read tools of every agent, the agent process's own tools, and none returns the whole message log",
+    "T. every turn has the tools of its agent's role, the read tools of every agent and the built-in tools of the Claude Agent SDK, and no tool returns the whole message log",
     problemsWithTools.length === 0,
     problemsWithTools.slice(0, 5).join("; "),
   );

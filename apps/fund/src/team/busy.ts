@@ -4,22 +4,23 @@ import type { Turn } from "./types.ts";
 import type { UnavailableAgents } from "./unavailable-agents.ts";
 import type { QueuedLine } from "./undelivered.ts";
 
-/** What `Busy` reads of the team. */
+/** What `Busy` reads from the team. */
 interface BusyHost {
   roster: Roster;
   current: (agentId: string) => Turn | undefined;
   unavailable: UnavailableAgents;
-  /** What is queued for the message log and not in it yet. */
+  /** The lines queued for the message log that are not in it yet. */
   queued: () => Iterable<QueuedLine>;
-  /** True when something that starts a turn of work waits for the agent. */
+  /** True when something is waiting that would start a turn of work for the agent. */
   wantsWork: (agentId: string) => boolean;
 }
 
 /**
- * Who is busy: an agent, from the instant something that starts a turn of
- * work is queued to it or waits for it, until what it wrote at the end of
- * that turn is in the message log. An agent that is unavailable is not,
- * unless the PM has sent it a private message since.
+ * Tells which agents are busy. An agent becomes busy when something that
+ * starts a turn of work is queued to it or waiting for it. It stays busy
+ * until what it wrote at the end of that turn is in the message log. An
+ * unavailable agent is not busy, unless the PM has sent it a private message
+ * since it became unavailable.
  */
 export class Busy {
   readonly #host: BusyHost;

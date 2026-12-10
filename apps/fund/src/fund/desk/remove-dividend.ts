@@ -9,9 +9,10 @@ import { noSuchDividend } from "./edit-dividend.ts";
 import { entryKey } from "./entry-key.ts";
 
 /**
- * Changes the user's answer about a dividend to "not received": its cash
- * entry and its trade log entry go, and the dividend waits on the Desk again
- * while the data says the fund is owed it.
+ * Removes a recorded dividend, so that the user's answer becomes "not
+ * received". It deletes the dividend's cash entry and trade log entry. The
+ * dividend then waits on the Desk again, for as long as the market data says
+ * the fund is owed it.
  */
 export async function removeDividend(
   db: FundDb,

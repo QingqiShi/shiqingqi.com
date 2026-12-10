@@ -95,7 +95,7 @@ describe("the file store", () => {
     ).toBe(4);
   });
 
-  it("leaves out the content of each file that the runner's folder holds as the server does, by a hash the runner computes the same way", async () => {
+  it("leaves out the content of each file that the runner's team folder already holds, matched by a hash that the runner computes the same way as the server", async () => {
     const notes = "Résumé: 买入 🚀\r\nline two";
     await write("research/AAPL.md", notes);
     await write("thesis.md", "Buy quality.");
@@ -133,7 +133,7 @@ describe("the file store", () => {
     }
   });
 
-  it("lets the user set a file back: the user's version stays the newest until the team has taken it, and the team is told of it once", async () => {
+  it("lets the user restore a file: the user's version stays the newest until the team has taken it, and the team is told of the restore once", async () => {
     const newest = async () => {
       const { version, author, content } = await readFile(db, blobs, {
         path: "playbook.md",
@@ -167,7 +167,7 @@ describe("the file store", () => {
       await restoreFileVersion(db, { path: "playbook.md", version: 1 }),
     ).toMatchObject({ version: 3, author: "owner", restoredFrom: 1 });
 
-    // The team is not told yet: its folders keep its own version, and a
+    // The team is not told yet. Its team folders keep its own version, and a
     // change it makes now goes below the user's.
     expect(await readAllFiles(db, blobs, null)).toEqual([
       {
@@ -198,12 +198,12 @@ describe("the file store", () => {
     expect(
       await readAllFiles(db, blobs, monday.id, { "playbook.md": told.sha256 }),
     ).toEqual([told]);
-    // Work that a folder held and the server did not have goes below too.
+    // Work that a team folder held and the server did not have goes below too.
     expect(await edit("Work that was not saved.", monday.id)).toMatchObject({
       version: 4,
     });
     expect(await newest()).toEqual([5, "owner", "The user's first version."]);
-    // The folder took the user's version: a change after that is the newest.
+    // Once the folder has taken the user's version, a change from it is the newest.
     expect(await edit("The next rewrite.", monday.id, 5)).toMatchObject({
       version: 6,
     });
@@ -229,7 +229,7 @@ describe("the file store", () => {
 });
 
 describe("the move of the file contents out of the database", () => {
-  it("puts each content stored before it in the blob store, where every version reads it as it was", async () => {
+  it("moves each content that the database held before the move into the blob store, where every version reads it unchanged", async () => {
     const notes = "Résumé: 买入 🚀\r\nline two";
     const moved = await createTestDb({
       before: {

@@ -26,7 +26,7 @@ afterEach(async () => {
   await db.close();
 });
 
-describe("the last close on the sheet of an order of a stock the fund does not hold", () => {
+describe("the last close shown for an order of a stock the fund does not hold", () => {
   const outlookOf = async (provider: ReturnType<typeof fakeMarketProvider>) => {
     const teamSession = await seed.teamSession(db, "2026-06-03");
     const order = await seed.order(db, {
@@ -48,7 +48,7 @@ describe("the last close on the sheet of an order of a stock the fund does not h
     return outlook(order, order.quantity).last;
   };
 
-  it("comes from the source, and nothing of the stock is stored", async () => {
+  it("comes from the source, and nothing about the stock is stored", async () => {
     const provider = fakeMarketProvider({ closes: { NVDA: CLOSES } });
     expect(await outlookOf(provider)).toEqual({ price: 51, date: TODAY });
     const symbols = async (table: typeof dailyBars | typeof marketCoverage) =>
@@ -59,7 +59,7 @@ describe("the last close on the sheet of an order of a stock the fund does not h
     expect(await symbols(marketCoverage)).not.toContain("NVDA");
   });
 
-  it("is not shown after a split since the proposal, as the limit is in the shares of before it", async () => {
+  it("is not shown after a split since the proposal, because the limit is in the share units from before the split", async () => {
     const provider = fakeMarketProvider({
       closes: { NVDA: CLOSES },
       splits: { NVDA: [{ date: TODAY, numerator: 2, denominator: 1 }] },
@@ -67,13 +67,13 @@ describe("the last close on the sheet of an order of a stock the fund does not h
     expect(await outlookOf(provider)).toBeNull();
   });
 
-  it("is not shown when the source does not answer", async () => {
+  it("is not shown when the source does not respond", async () => {
     const provider = fakeMarketProvider({ failing: ["NVDA"] });
     expect(await outlookOf(provider)).toBeNull();
   });
 });
 
-describe("the last close on the sheet of an order of a stock first bought today", () => {
+describe("the last close shown for an order of a stock first bought today", () => {
   it("comes from the source while the database has no close of the stock yet", async () => {
     const teamSession = await seed.teamSession(db, "2026-06-03");
     const order = await seed.order(db, {

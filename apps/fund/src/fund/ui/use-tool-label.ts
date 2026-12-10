@@ -1,6 +1,6 @@
 import { t } from "@tuja/i18n";
 
-/** What an agent in a turn is doing, from the tool it called last in the turn: a few words that fit under its place in the room. */
+/** What an agent in a turn is doing, from the tool it called last in the turn: a few words short enough to fit under its seat in the room. */
 export function useToolLabel(): (tool: string | null) => string {
   const thinking = t({ en: "Thinking", zh: "思考中" });
   const labels: Partial<Record<string, string>> = {
@@ -16,7 +16,7 @@ export function useToolLabel(): (tool: string | null) => string {
     lower_hand: t({ en: "Lowering a hand", zh: "放下手" }),
     get_status: t({ en: "Reading the book", zh: "看账本" }),
     set_reminder: t({ en: "Setting a reminder", zh: "设提醒" }),
-    cancel_reminder: t({ en: "Dropping a reminder", zh: "取消提醒" }),
+    cancel_reminder: t({ en: "Cancelling a reminder", zh: "取消提醒" }),
     list_sessions: t({ en: "Past sessions", zh: "翻看往期" }),
     read_session: t({ en: "Past sessions", zh: "翻看往期" }),
     propose_order: t({ en: "Proposing an order", zh: "提议订单" }),

@@ -11,7 +11,7 @@ import { orderUnits } from "../orders/order-units.ts";
 import type { Fill, Instrument, Order } from "../types.ts";
 import { fillForm, type FillFormOrder } from "./fill-form.ts";
 
-/** A recorded fill as its edit form starts. */
+/** A recorded fill, with the values that its edit form starts with. */
 export interface FillEdit {
   fillId: string;
   /** The commission recorded, in USD. */
@@ -26,7 +26,7 @@ interface OrderWithFills {
   splits: LedgerSplit[];
 }
 
-/** The orders of `ids` with the date of the PM's cancel of each, if there was one, and their fills. */
+/** The orders with these ids, each with its fills and the date the PM cancelled it (null when it was not cancelled). */
 async function ordersWithFills(
   db: FundDb,
   ids: readonly string[],
@@ -57,7 +57,7 @@ async function ordersWithFills(
   );
 }
 
-/** The order in the share units of `day` (`orderUnits`), with the shares that `others` leave open. */
+/** The order with its shares and limit price in the share units of `day` (`orderUnits`), and the shares that remain open after `others`. */
 function inUnitsOf(
   { order, splits }: OrderWithFills,
   others: readonly Fill[],
@@ -74,7 +74,7 @@ function inUnitsOf(
   };
 }
 
-/** The edit form of each recorded fill, by fill id. */
+/** The edit form of each recorded fill, keyed by fill id. */
 export async function loadFillEdits(
   db: FundDb,
   { today, instruments }: { today: string; instruments?: Instrument[] },
@@ -117,10 +117,10 @@ export async function loadFillEdits(
 }
 
 /**
- * The fill form for each order of `orderIds` that was open and has shares
- * not recorded as filled, so that a fill made before its end can be
- * recorded late: an open, expired or cancelled order the risk officer
- * approved.
+ * The fill form for each order in `orderIds` that the risk officer approved
+ * (status `open`, `expired` or `cancelled`) and that has shares not recorded
+ * as filled. This lets the user record late a fill that happened before the
+ * order ended.
  */
 export async function loadLateFills(
   db: FundDb,

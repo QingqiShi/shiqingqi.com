@@ -3,7 +3,7 @@ import { DISMISS_REASON, leaver } from "./scripted-team.ts";
 
 type Tool = (name: string, input: Record<string, unknown>) => Promise<string>;
 
-/** The scripted PM hires the analysts through its tool, and keeps each answer and when it came. */
+/** The scripted PM hires each analyst with its tool, and keeps each answer and the time it came. */
 async function hire(
   tool: Tool,
   answers: Map<string, string>,
@@ -19,7 +19,7 @@ async function hire(
   }
 }
 
-/** The scripted PM dismisses an analyst, then tries to reach it by every route. */
+/** The scripted PM dismisses an analyst, then tries to reach it by private message, `speak` and reminder. */
 async function dismissLeaver(
   tool: Tool,
   answers: Map<string, string>,

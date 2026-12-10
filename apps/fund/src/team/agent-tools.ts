@@ -18,7 +18,7 @@ export const BUILT_IN_TOOLS: readonly string[] = [
   "Agent",
 ];
 
-/** The names an agent session may call: the program's tools and the agent process's own. */
+/** The tool names an agent session may call: the runner's tools and the built-in tools of the Claude Agent SDK. */
 export function allowedNames(
   tools: readonly AgentTool[],
   builtInTools: readonly string[],
@@ -33,7 +33,7 @@ const orderIdSchema = z.object({ id: z.string() });
 const signOffSchema = z.object({ orderId: z.string(), verdict: z.string() });
 const cancelSchema = z.object({ orderId: z.string() });
 
-/** What an order action of the program's tools did to which order, for the runner events. */
+/** Which order a tool call acted on and how (proposed, approved, vetoed or cancelled), for the runner events. Undefined for any other tool. */
 export function orderAction(
   name: string,
   input: unknown,
@@ -66,14 +66,14 @@ function sendPrivateMessage(
   others: readonly TeamAgent[],
   { options, meetingState, send }: AgentToolsDeps,
 ): AgentTool {
-  // The others' text at the end of a turn of work is their report, which their system prompt states.
+  // An agent other than the PM ends a turn with a report, as its system prompt says, so only the PM needs this warning.
   const only =
     agent.role === "pm"
-      ? " Outside a meeting this is the only way to reach a colleague: nothing else you write is shown to anyone."
+      ? " Outside a meeting, this is the only way to reach a colleague. Nothing else you write is shown to anyone."
       : "";
   return tool(
     "send_private_message",
-    `Sends a private message to one or more colleagues; it reaches them at the start of their next turn: at once when they are idle, when their turn ends otherwise. It is denied while a meeting is on.${only} Your colleagues: ${others.map(colleagueLine).join("; ")}.`,
+    `Sends a private message to one or more colleagues. A colleague who is idle gets it at once and starts a turn. A colleague who is in a turn gets it when that turn ends. This tool is denied while a meeting is on.${only} Your colleagues: ${others.map(colleagueLine).join("; ")}.`,
     {
       to: z.array(z.string().min(1)).min(1),
       message: z.string().min(1),
@@ -97,7 +97,7 @@ function sendPrivateMessage(
 interface AgentToolsDeps {
   options: TeamOptions;
   meetingState: MeetingState;
-  /** This session's name in the folders (`sessionKeys`). */
+  /** The key that names this team session in the team folder (`sessionKeys`). */
   sessionKey: string;
   /** Adds a private message to the message log and delivers it. */
   send: (agentId: string, message: string, toAgents: string[]) => Promise<void>;
@@ -108,14 +108,14 @@ interface AgentToolsDeps {
   dismiss: (input: unknown) => Promise<ToolAnswer>;
 }
 
-/** The PM's tools that change the team: the route's own inputs, around the runner's part of a hire and a dismissal. */
+/** The PM's tools that change the team. Each takes the inputs of its server route, and the runner adds its own part of a hire or a dismissal. */
 function teamTools({ hire, dismiss }: AgentToolsDeps): AgentTool[] {
   const hiring = RUNNER_TOOL_INPUTS.hire_analyst;
   const dismissing = RUNNER_TOOL_INPUTS.dismiss_analyst;
   return [
     tool(
       "hire_analyst",
-      `${hiring.description} Those standards, as each analyst is given them:\n${ANALYST_STANDARDS.map((line) => `- ${line}`).join("\n")}`,
+      `${hiring.description} Each analyst is given these standards:\n${ANALYST_STANDARDS.map((line) => `- ${line}`).join("\n")}`,
       hiring.input.shape,
       hire,
     ),
@@ -129,10 +129,11 @@ function teamTools({ hire, dismiss }: AgentToolsDeps): AgentTool[] {
 }
 
 /**
- * Every agent has its working tools, private messages and `speak`; every
- * agent but the PM also raises and lowers a hand. The PM's `speak` calls on
- * a colleague, and the PM also hires and dismisses analysts. What `speak`
- * and the hands may do depends on the meeting, by denial.
+ * Every agent gets its work tools, `send_private_message` and `speak`. Every
+ * agent except the PM also gets tools to raise and lower a hand. The PM's
+ * `speak` calls on a colleague, and the PM can also hire and dismiss
+ * analysts. Whether `speak` and the hand tools work depends on the meeting:
+ * they are denied when the meeting's rules forbid them.
  */
 export function agentTools(
   agent: TeamAgent,

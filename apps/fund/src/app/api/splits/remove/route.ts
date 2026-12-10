@@ -11,7 +11,7 @@ const bodySchema = z.object({
   date: z.iso.date(),
 });
 
-/** The user takes a split answer out of the book. */
+/** The user deletes a recorded split, or a record of no split, from the book. */
 export async function POST(request: Request) {
   return signedInRoute(bodySchema, async (body) => {
     try {

@@ -1,6 +1,6 @@
 /**
- * Round values for the gridlines of an axis from `min` to `max`, about
- * `count` of them, a step of 1, 2, 2.5 or 5 times a power of ten apart.
+ * Round values for the gridlines of an axis from `min` to `max`: about
+ * `count` of them, spaced by a step of 1, 2, 2.5 or 5 times a power of ten.
  */
 export function niceTicks(
   min: number,

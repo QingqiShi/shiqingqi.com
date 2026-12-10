@@ -14,9 +14,9 @@ function declaredCharset(bytes: Uint8Array, contentType: string | null) {
 }
 
 /**
- * The text of an answer, in the charset that the answer declares: a byte
- * order mark, the `charset` of `contentType`, or the encoding of an XML
- * prolog, else UTF-8. A byte order mark stays in the text.
+ * Decodes the body of an answer in the charset that the answer declares: by
+ * a byte order mark, the `charset` of `contentType`, or the encoding of an
+ * XML prolog, and UTF-8 otherwise. A byte order mark stays in the text.
  */
 export function decodeBody(
   bytes: Uint8Array,

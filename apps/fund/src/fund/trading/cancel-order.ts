@@ -24,11 +24,11 @@ function nothingToCancel(status: Order["status"]): ServerError {
 }
 
 /**
- * The PM cancels an order, at once. A proposal with no sign-off, of this
- * session or an earlier one, is withdrawn. An open order, of this session
- * or an earlier one, ends cancelled in this session, with its line in the
- * trade log, dated today. An order past its last day has expired and is
- * not cancelled.
+ * The PM cancels an order, and it takes effect at once. The order can come
+ * from this team session or an earlier one. A proposal without a sign-off
+ * is withdrawn. An open order ends as cancelled in this team session, and
+ * the trade log gets a line for it, dated today. An order past its last day
+ * has expired, so it is not cancelled.
  */
 export async function cancelOrder(
   db: FundDb,

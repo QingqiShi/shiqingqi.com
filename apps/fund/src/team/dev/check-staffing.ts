@@ -60,7 +60,7 @@ function agentsOf(turns: readonly Received[]): string {
   return [...new Set(turns.map((turn) => turn.agent))].toSorted().join();
 }
 
-/** The first day: the fund starts with the portfolio manager alone, which hires the analysts through its tool. */
+/** Checks the first day: the fund starts with the PM alone, and the PM hires the analysts through its tool. */
 function checkHires({
   day1,
   answers,
@@ -90,7 +90,7 @@ function checkHires({
     HIRES.map((agent) => answers.get(`hire-${agent.id}`)).join(" | "),
   );
   checks.check(
-    "H. a hire starts when the PM sends it work, after the hire answers, with the date and time, the playbook line and the private message",
+    "H. a hire starts when the PM sends it work, after the hire call has answered, with the date and time, the playbook line and the private message",
     HIRES.every((agent) => {
       const first = turnsOf(day1, agent.id).at(0);
       return (
@@ -141,7 +141,7 @@ function checkHires({
   );
 }
 
-/** The second day: only the PM starts, and it dismisses an analyst and hires another in its place. */
+/** Checks the second day: only the PM starts, and it dismisses an analyst and hires another in its place. */
 function checkDismissal({
   day2,
   answers,
@@ -153,7 +153,7 @@ function checkDismissal({
 }): void {
   const gone = noLongerWithFund(leaver);
   checks.check(
-    "H. a later team session starts only the PM, and only the analysts it sends work have a turn",
+    "H. a later team session starts only the PM, and only the analysts that the PM sends work have a turn",
     day2.at(0)?.agent === pm.id &&
       agentsOf(day2) ===
         [pm.id, reminded.id, leaver.id, industrials.id].toSorted().join(),
@@ -170,7 +170,7 @@ function checkDismissal({
       .join(" | "),
   );
   checks.check(
-    "H. a turn of the analyst that runs when it is dismissed simply ends: its tools still work for it, and what it wrote at the end reaches the PM as its report",
+    "H. a turn of an analyst that is running when the PM dismisses it simply ends: its tools still work for it, and what it wrote at the end reaches the PM as its report",
     turnsOf(day2, leaver.id).some(
       (turn) =>
         turn.start < at(answers, "dismissed-at") &&
@@ -190,7 +190,7 @@ function checkDismissal({
   );
   const lateFirst = turnsOf(day2, industrials.id).at(0);
   checks.check(
-    "H. dismissing an analyst makes room: the PM hires the analyst that was denied while the team was full, who starts when the PM sends it work",
+    "H. dismissing an analyst makes room: the PM hires the analyst whose hire was denied while the team was full, and that analyst starts when the PM sends it work",
     (answers.get(`hire-${industrials.id}`) ?? "").startsWith(
       hiredAnswer(industrials),
     ) &&
@@ -203,7 +203,7 @@ function checkDismissal({
   );
 }
 
-/** The third day: only the PM starts, the agents still on the team work, and nothing reaches the dismissed analyst. */
+/** Checks the third day: only the PM starts, the agents still on the team work, and nothing reaches the dismissed analyst. */
 function checkAfterDismissal({
   day2,
   day3,
@@ -241,7 +241,7 @@ function checkAfterDismissal({
   );
 }
 
-/** At the end: the dismissed analyst had no turn on the resumed day, and nothing of it is deleted. */
+/** Checks at the end that the dismissed analyst had no turn on the resumed day, and that nothing of it is deleted. */
 async function checkNothingDeleted({
   server,
   folders,
@@ -282,7 +282,7 @@ async function checkNothingDeleted({
   const entries = logs.flatMap((messageLog) => messageLog.entries);
   const status = await server.must("get_status", {}, leaver.id);
   checks.check(
-    "H. nothing of the dismissed analyst is deleted: its id and name in the list of agents, its own folder on disk and on the server, with what it wrote after it was dismissed, its entries and its pending reminder",
+    "H. nothing of the dismissed analyst is deleted: its id and name in the list of agents, its own folder on disk and on the server (including what it wrote after it was dismissed), its entries and its pending reminder",
     onServer?.content === `${leaverText}\n` &&
       own(handoverFile)?.content === `${handoverText}\n` &&
       onDisk.get(leaverFile)?.toString("utf8") === `${leaverText}\n` &&

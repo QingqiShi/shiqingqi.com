@@ -20,7 +20,7 @@ import { withoutSecrets } from "./without-secrets.ts";
 
 const USAGE =
   "Usage: pnpm fund:transcripts backfill [--base-url <url>] [--secret-file <file>] [--projects <folder>] [--after <instant>] [--before <instant>] [--team-session <id> [--fit]] [--agent <from>=<to>]…";
-/** Long enough for any transcript, and under the longest timer Node keeps. */
+/** Long enough for any transcript, and below the longest timer delay Node allows. */
 const NO_LIMIT_MS = 24 * 3_600_000;
 
 const teamSessionsSchema = z.object({
@@ -45,7 +45,7 @@ interface Transcript {
   last: number;
 }
 
-/** Each agent session's transcript in the folder, with its agent (the last part of its working folder) and the times of its first and last line. */
+/** Each agent session's transcript in `projects`, with its agent (the last part of its working folder path) and the times of its first and last line. */
 function transcriptsIn(projects: string): Transcript[] {
   return readdirSync(projects, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -85,15 +85,17 @@ function transcriptsIn(projects: string): Transcript[] {
 }
 
 /**
- * Gives the server the transcripts that are already in a team folder's
- * agent home, through the runner's own tool: each agent session goes to
- * the agent of its working folder and to the team session that had begun
- * last when it began. A dev tool can send them all to one team session
- * instead (`--team-session`), with agents renamed (`--agent from=to`) and
- * their times moved into the span of that team session's message log
- * (`--fit`), to try the site on a local fund; `--after` and `--before` keep
- * the agent sessions that began in a span. A part the site has already
- * changes nothing.
+ * Sends to the server the transcripts already in a team folder's agent
+ * home, through the runner's own tool. Each agent session goes to the agent
+ * of its working folder, and to the team session that had begun most
+ * recently when the agent session began.
+ *
+ * This dev tool can instead send all transcripts to one team session
+ * (`--team-session`), rename agents (`--agent from=to`), and shift their
+ * times into the span of that team session's message log (`--fit`), to try
+ * the site on a local fund. `--after` and `--before` keep only the agent
+ * sessions that began between those instants. Sending a part the server
+ * already has changes nothing.
  */
 async function main() {
   const { values, positionals } = parseArgs({

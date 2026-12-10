@@ -9,7 +9,7 @@ import {
 
 const agentSchema = z.string().regex(/^[0-9A-Za-z_-]{1,200}$/);
 
-/** A page of an agent's transcript in a session, after the cursor `after`, for the sheet that shows it. */
+/** One page of an agent's transcript in a session, after the cursor `after`, for the sheet that shows it. */
 export async function GET(
   request: Request,
   ctx: RouteContext<"/api/team-sessions/[teamSessionId]/transcript">,

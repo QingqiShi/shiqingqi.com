@@ -8,10 +8,10 @@ import type { CashEntry } from "../types.ts";
 export interface StartingDeposit {
   date: string;
   amountUsd: number;
-  /** The GBP put in and the USD for one GBP, recorded with the row when given. */
+  /** The amount in GBP that was put in, and the USD for one GBP. The row records them when they are given. */
   gbpAmount?: number;
   gbpUsd?: number;
-  /** The benchmark's price at the moment of the deposit (`benchmarkQuote`), which buys its shadow account's shares. */
+  /** The benchmark's price at the moment of the deposit (`benchmarkQuote`). The deposit's benchmark shares are its amount divided by this price. */
   benchmark: BenchmarkQuote;
 }
 
@@ -23,11 +23,12 @@ export const MADE_UP_DEPOSIT = {
 } as const;
 
 /**
- * For tests and the dev tools only: puts the fund's starting deposit into
- * `cash_entries` with the benchmark's shares it buys, as the user puts it
- * into a real fund once, by hand, before its first session. The server
- * never books one. A fund that has a deposit keeps it (`put` is false), and
- * gets it back.
+ * For tests and the dev tools only. Inserts the fund's starting deposit into
+ * `cash_entries`, together with the benchmark shares that it buys. This
+ * imitates the user, who puts the starting deposit into a real fund by hand,
+ * once, before its first session. The server never books one. When the fund
+ * already has a deposit, it is kept, `put` is false, and the existing
+ * deposit is returned.
  */
 export async function putStartingDeposit(
   db: FundDb,

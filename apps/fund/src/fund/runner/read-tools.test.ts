@@ -85,7 +85,7 @@ beforeEach(async () => {
   setMarket({
     closes: {
       AAPL: closesFrom("2025-06-02", "2026-11-24"),
-      // Listed later than the dates an agent asks for.
+      // Its first close is later than the dates an agent asks for.
       SNDK: closesFrom("2026-10-01", "2026-11-24"),
     },
   });
@@ -95,7 +95,7 @@ afterEach(async () => {
   await db.close();
 });
 
-/** A buy of `symbol` filled on `filledOn`, so that the book reads its prices from 10 days before it. */
+/** A buy of `symbol` filled on `filledOn`, so that the book reads its prices from 10 days before that date. */
 async function filledOn(symbol: string, date: string) {
   const teamSession = await seed.teamSession(db, date);
   const order = await seed.order(db, {
@@ -204,7 +204,7 @@ describe("the read tools", () => {
     });
   });
 
-  it("deny a symbol whose prices the source answers and the server cannot use at once, naming it, instead of as a source that did not answer", async () => {
+  it("deny at once, naming the symbol, when the source answers with prices the server cannot use, instead of reporting that the source did not answer", async () => {
     setMarket({ noPrices: ["OLDCO"] });
     expect(await call("get_bars", { symbols: ["OLDCO"] })).toMatchObject({
       status: 404,
@@ -212,8 +212,8 @@ describe("the read tools", () => {
     });
   });
 
-  it("store what the book needs on a read of dividends, and do not fetch again on every call for a company whose first close is after the date the book needs it from", async () => {
-    // As the new company of a spin-off can start to trade days after it.
+  it("store what the book needs on a read of dividends, and do not fetch again on every call when the company's first close is after the date from which the book needs it", async () => {
+    // The new company of a spin-off can start trading days after the spin-off.
     await filledOn("SNDK", "2026-09-28");
     const read = () =>
       call("get_dividends", { symbols: ["SNDK"], from: "2026-09-28" });
@@ -251,7 +251,7 @@ describe("the read tools", () => {
     });
   });
 
-  it("answer the symbols the source gave and name the others, and deny only when it gave none, even for a stock whose closes are stored", async () => {
+  it("answer the symbols the source gave and name the others, and deny only when it gave none, even when a stock's closes are stored", async () => {
     await filledOn("AAPL", "2026-11-20");
     await seed.closes(db, "AAPL", [["2026-11-20", 100]]);
     setMarket({

@@ -14,20 +14,20 @@ export interface FileVersionView {
   reason: string;
   /** An agent, or `owner` for the user; null when the runner did not see which agent made the change. */
   author: string | null;
-  /** With no author: the agents of which one made the change. */
+  /** When there is no author: the agents, one of whom made the change. */
   authorAmong: readonly string[];
-  /** The version whose content the user put back with this one. */
+  /** The version whose content the user restored with this version. */
   restoredFrom: number | null;
-  /** The New York date it was written. */
+  /** The New York date when the version was written. */
   writtenOn: string;
 }
 
 export interface VersionedFileView {
   path: string;
-  /** The version on screen, with its content: the newest that is not a delete, unless one was asked for. */
+  /** The version on screen, with its content. It is the newest version that is not a delete, unless the page asked for another. */
   shown: FileVersionView & { content: string };
   latestVersion: number;
-  /** The newest version deletes the file. */
+  /** True when the newest version deletes the file. */
   deletedNow: boolean;
   /** Newest first. */
   versions: FileVersionView[];
@@ -54,9 +54,9 @@ function view(row: {
 }
 
 /**
- * A file of the team with its history, or null when there is no such file,
- * version or path. A version that deletes the file has no content of its
- * own, so the page shows the version before it.
+ * A file of the team with its history. Null when there is no such file,
+ * version or path. A version that deletes the file has no content, so the
+ * page shows the version before it.
  */
 export async function loadVersionedFile(
   db: FundDb,

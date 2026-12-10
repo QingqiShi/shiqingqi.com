@@ -8,13 +8,14 @@ import { lockTeamSession } from "../team-sessions/lock-team-session.ts";
 import { sayIn, type ReportLanguage } from "../trade-log/say-in.ts";
 import type { Reminder } from "../types.ts";
 
-/** The kind of the message log entry that says which agent cancelled a reminder in a session. */
+/** The kind of message log entry that records which agent cancelled a reminder in a team session. */
 export const REMINDER_CANCELLED = "reminder_cancelled";
 
 /**
- * Withdraws a reminder that is still pending. In a session (`by`), the
- * session's message log says which agent cancelled it, with the reminder and the
- * reason, as the reminder itself does not.
+ * Cancels a reminder that is still pending. When `by` is given (a team
+ * session), the team session's message log records which agent cancelled
+ * it, with the reminder and the reason, because the reminder itself does
+ * not.
  */
 export async function cancelReminder(
   db: FundDb,

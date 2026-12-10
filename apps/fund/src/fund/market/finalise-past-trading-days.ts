@@ -16,10 +16,11 @@ const RETRY_MS = 15 * 60_000;
 const tried = new Map<string, number>();
 
 /**
- * Fetches again, and stores as final, the last trading day before today of each
- * wanted symbol whose close of it is provisional or missing: the daily
- * price job did not settle it. A trading day the source does not give is asked
- * again after 15 minutes, not at each read.
+ * For each wanted symbol whose close on the last trading day before today
+ * is provisional or missing, fetches that day again and stores it as final.
+ * Such a close means that the daily price job has not finished it. When the
+ * source does not give that trading day, it is asked again after 15
+ * minutes, not on every read.
  */
 export async function finalisePastTradingDays(
   db: FundDb,

@@ -37,7 +37,7 @@ function resets(resetsAt: number | undefined): string {
     : `, resets ${new Date(resetsAt * 1000).toISOString()}`;
 }
 
-/** One line per limit window; the windows' figures are in a field the SDK's type does not name. */
+/** One line per rate-limit window. The figures are in a field that the SDK's type does not declare. */
 function describeRate(info: SDKRateLimitInfo): string[] {
   const windows = windowsSchema.safeParse(info);
   if (windows.success && Object.keys(windows.data.unifiedWindows).length > 0) {
@@ -88,10 +88,11 @@ interface AgentSessionTotals {
 export type TurnUsage = AgentSessionTotals;
 
 /**
- * What one turn used. The result of a resumed agent session gives the
- * totals of the agent session from its start, so the turn is the difference
- * from the previous result of that agent session. A total that went down shows that the
- * count started again, and then the result is the turn.
+ * What one turn used. The result of a resumed agent session carries the
+ * totals of the agent session since its start. The turn's usage is
+ * therefore the difference from the previous result of that agent session.
+ * When a total went down, the count started again, and the result itself is
+ * the turn's usage.
  */
 function turnUsage(
   previous: AgentSessionTotals | undefined,
@@ -124,7 +125,7 @@ export class UsageReport {
   readonly agentsUsed = new Set<string>();
   costUsd = 0;
   sessions = 0;
-  /** The turns that only heard speech, counted again apart from the rest. */
+  /** The turns that only heard speech, also counted separately. */
   readonly hearing: {
     sessions: number;
     costUsd: number;
@@ -145,7 +146,7 @@ export class UsageReport {
     return [...this.#rates.values()].flatMap(describeRate);
   }
 
-  /** The tool answers cut in an agent session's whole transcript; a resumed agent session replaces its earlier count. */
+  /** Records how many tool answers were cut in an agent session's whole transcript. A resumed agent session replaces its earlier count. */
   transcript(sessionId: string, cutAnswers: number): void {
     this.#cutAnswers.set(sessionId, cutAnswers);
   }
@@ -173,10 +174,10 @@ export class UsageReport {
   }
 
   /**
-   * Adds the result of one turn of an agent session and gives what the turn used;
-   * `hearing` is true for a turn that only heard speech, and `again` for a
-   * later result of the same turn, such as after a subagent in the
-   * background ended.
+   * Adds the result of one turn of an agent session, and returns what the
+   * turn used. `hearing` is true for a turn that only heard speech. `again`
+   * is true for a later result of the same turn, for example after a
+   * subagent that ran in the background ends.
    */
   result(
     agentId: string,

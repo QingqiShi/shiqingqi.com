@@ -32,7 +32,7 @@ function lines(
   }));
 }
 
-it("names the agents in a turn in the runner process that reported last, each with the tool it called last in that turn", async () => {
+it("names the agents that are in a turn in the runner process that reported last, each with the tool it called last in that turn", async () => {
   const { teamSession } = await openTeamSession(db, {
     roster: ROSTER,
     now: new Date(AT),

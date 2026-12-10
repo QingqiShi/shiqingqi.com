@@ -24,7 +24,7 @@ const styles = stylex.create({
   slider: { flexGrow: 1, minInlineSize: 0 },
 });
 
-/** The player of a replay: play, the time, the speed and the parts. */
+/** The controls of a replay: play and pause, the time, the speed and the parts. */
 export function ReplayControls({
   replay,
   player,
@@ -32,7 +32,7 @@ export function ReplayControls({
 }: {
   replay: Replay;
   player: ReturnType<typeof usePlayback>;
-  /** The place in the replay of the entry that shows as the newest. */
+  /** The position in the replay of the newest entry shown. */
   index: number;
 }) {
   const locale = useLocale();

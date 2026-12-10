@@ -7,11 +7,11 @@ import { yahooMarketProvider } from "./yahoo-market-provider.ts";
 let yahoo: MarketProvider | undefined;
 
 /**
- * The market data source. Give `localDbDir` only for the local database of
- * `pnpm dev`: when that database is a scenario's, the scenario's bars and
- * quotes replace the source's for its symbols. Without it, the source is Yahoo,
- * the same one for every request, so that they share what `livePricesOf`
- * fetched.
+ * The market data source. Pass `localDbDir` only for the local database of
+ * `pnpm dev`. When that database is a scenario's, the scenario's bars and
+ * quotes replace the source's for its symbols. Without `localDbDir`, the
+ * source is Yahoo, the same instance for every request, so that requests
+ * share what `livePricesOf` fetched.
  */
 export function marketProviderFor(localDbDir: string | undefined) {
   yahoo ??= yahooMarketProvider();
@@ -24,9 +24,9 @@ export function marketProviderFor(localDbDir: string | undefined) {
 }
 
 /**
- * The local database's folder when this server is `next dev` on the local
- * database, which `pnpm dev` names in `FUND_LOCAL_DB_DIR`; else undefined,
- * so that a deployment never reads a scenario.
+ * The folder of the local database when this server is `next dev` running
+ * on that database, as `pnpm dev` names it in `FUND_LOCAL_DB_DIR`;
+ * undefined otherwise, so that a deployment never reads a scenario.
  */
 export function devLocalDbDir(): string | undefined {
   return DEV ? process.env.FUND_LOCAL_DB_DIR || undefined : undefined;

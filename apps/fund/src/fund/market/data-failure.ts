@@ -4,11 +4,11 @@ import { UnusablePricesError } from "./unusable-prices-error.ts";
 export interface DataFailure {
   symbol: string;
   failed: "prices";
-  /** What the source or the check said. */
+  /** The error message of the source, or of the check on the source's answer. */
   error: string;
-  /** What this means for the stored data and what to do. */
+  /** What the failure means for the stored data, and what to do about it. */
   note: string;
-  /** Only when the source gave an answer that the server cannot use, which asking again does not change. */
+  /** Set when the source answered with data the server cannot use. Asking again gets the same answer. */
   final?: true;
 }
 
@@ -22,7 +22,7 @@ export function dataFailure(
       symbol,
       failed,
       error: error.message,
-      note: `${error.message} Asking again does not change this.`,
+      note: `${error.message} Asking again gets the same answer.`,
       final: true,
     };
   }
@@ -30,6 +30,6 @@ export function dataFailure(
     symbol,
     failed,
     error: error instanceof Error ? error.message : String(error),
-    note: `The market data source did not give the bars, dividends and splits of ${symbol}, so what is stored of them may be stale or missing. To try again, ask for the prices of ${symbol} with refresh: true.`,
+    note: `The market data source did not give the bars, dividends and splits of ${symbol}, so the stored ones may be stale or missing. To try again, call get_data with dataset "prices", symbols ["${symbol}"] and refresh: true.`,
   };
 }

@@ -35,13 +35,14 @@ export interface RecordSplitInput {
   symbol: string;
   /** The split's date. */
   date: string;
-  /** USD the broker paid for the part of a share left over; zero when none. */
+  /** USD the broker paid for the fractional share left over, or zero when it paid none. */
   cashUsd: number;
-  /** True when the broker shows no split: the book keeps its shares, and the split stops being unconfirmed. */
+  /** True when the broker shows no split. The book then keeps its shares, and the split is no longer unconfirmed. */
   notAtBroker?: boolean;
   /**
-   * The ratio of a split that the user enters as the broker shows it,
-   * whether or not the data shows it: new shares for old.
+   * The ratio of a split that the user enters as the broker shows it, even
+   * when the market data does not show it: `numerator` new shares for
+   * `denominator` old shares.
    */
   ratio?: SplitRatio;
   language?: ReportLanguage;
@@ -68,7 +69,7 @@ export function splitCashKey(symbol: string, date: string): string {
   return `split_cash:${symbol}:${date}`;
 }
 
-/** Denies cash for a part of a share that no broker pays. */
+/** Denies an amount of cash that no broker pays for a fractional share. */
 export function checkSplitCash(cashUsd: number): void {
   if (
     !Number.isFinite(cashUsd) ||
@@ -80,8 +81,9 @@ export function checkSplitCash(cashUsd: number): void {
 }
 
 /**
- * The split of the data that the user answers, as the answer reads it: it
- * must wait, and an earlier unconfirmed split of the stock comes first.
+ * Finds the unconfirmed split that the user is answering. It denies when an
+ * earlier unconfirmed split of the stock must be answered first, or when no
+ * split waits on that date.
  */
 export async function splitToAnswer(
   tx: FundDb,
@@ -110,7 +112,7 @@ export async function splitToAnswer(
       404,
       deskText(({ say, day }) =>
         say(
-          `The data shows no split of ${symbol} on ${day(date)} on shares the fund held.`,
+          `The market data shows no split of ${symbol} on ${day(date)} for shares the fund held.`,
           `数据里没有基金所持 ${symbol} 在 ${day(date)} 的拆股。`,
         ),
       ),
@@ -119,19 +121,19 @@ export async function splitToAnswer(
   return unconfirmed;
 }
 
-/** What the book did with a split at the open of its date. */
+/** The shares that the book held before and after a split, at the open of its date. */
 export interface SplitShares {
   before: number;
   after: number;
-  /** The part of a share left over. */
+  /** The fractional share left over. */
   fraction: number;
 }
 
-/** What the data says of a split that the user entered. */
+/** What the market data says about a split that the user entered. */
 export interface SplitData {
-  /** The data's ratio on that date; undefined when the data shows no split then. */
+  /** The market data's ratio on that date, or undefined when it shows no split then. */
   ratio: SplitRatio | undefined;
-  /** The dates of the other splits of the stock that the data shows and the user has not answered. */
+  /** The dates of the stock's other splits that the market data shows and the user has not answered. */
   otherDates: string[];
 }
 
@@ -159,10 +161,10 @@ function splitDataNote(
 }
 
 /**
- * What the trade log entry of a split answer and its cash entry say: the
- * user's answer and cash, the ratio, and the shares the book held; for a
- * split the user entered with a ratio the data does not show, what the
- * data shows (`data`).
+ * Builds the text of a split answer's trade log entry and cash entry. It
+ * states the user's answer and cash, the ratio and the shares that the book
+ * held. When the user entered a ratio that the market data does not show, it
+ * also states what the data shows (`data`).
  */
 export function splitLine(
   language: ReportLanguage,
@@ -221,9 +223,9 @@ export function unconfirmedShares(split: UnconfirmedSplit): SplitShares {
 }
 
 /**
- * Stores the user's answer to an unconfirmed split: the data's ratio, or 1
- * for 1 when the broker shows no split, and the cash for a part of a share.
- * Returns what its trade log entry says.
+ * Stores the user's answer to an unconfirmed split: the market data's ratio,
+ * or 1 for 1 when the broker shows no split, and the cash for a fractional
+ * share. Returns the text of the trade log entry.
  */
 export async function storeSplitAnswer(
   tx: FundDb,
@@ -273,7 +275,7 @@ export async function storeSplitAnswer(
   return line;
 }
 
-/** Answers the unconfirmed split of the data on `date`: applied at the data's ratio, or not at the broker. */
+/** Answers the unconfirmed split on `date`, either at the market data's ratio or as "no split at the broker". */
 async function answerUnconfirmedSplit(
   tx: FundDb,
   {
@@ -325,7 +327,7 @@ function checkSplitRatio({ numerator, denominator }: SplitRatio): void {
       400,
       deskText(({ say }) =>
         say(
-          "A split gives a whole number of new shares for a whole number of old ones, and the two differ.",
+          "A split ratio must be two different positive whole numbers: new shares for old shares.",
           "拆股是用整数股旧股换整数股新股，两个数不能相同。",
         ),
       ),
@@ -333,7 +335,7 @@ function checkSplitRatio({ numerator, denominator }: SplitRatio): void {
   }
 }
 
-/** What the data says of a split of `symbol` on `date`, and the data's other splits of it that no answer covers. */
+/** What the market data says about a split of `symbol` on `date`, and about the stock's other splits that no answer covers. */
 async function splitData(
   tx: FundDb,
   { symbol, date, today }: { symbol: string; date: string; today: string },
@@ -350,7 +352,7 @@ async function splitData(
   return dataOfSplit(data, { symbol, date, answered });
 }
 
-/** What the data's splits say of a split of `symbol` on `date`; `answered` holds the dates of the stock's answered splits. */
+/** What `data` says about a split of `symbol` on `date`. `answered` holds the dates of the stock's answered splits. */
 export function dataOfSplit(
   data: readonly Split[],
   {
@@ -380,9 +382,11 @@ export function dataOfSplit(
 
 /**
  * Stores a split that the user entered with its ratio, as the broker shows
- * it: on a stock the fund held at the open of its date, up to today, after
- * any earlier unconfirmed split of the stock. The data may show none, or
- * another ratio; the line says so. Returns the line and the shares after.
+ * it. The fund must have held the stock at the open of the split's date, the
+ * date cannot be after today, and any earlier unconfirmed split of the stock
+ * must be answered first. The market data may show no split or another ratio;
+ * the trade log entry says so. Returns the text of the trade log entry and
+ * the shares after the split.
  */
 export async function storeOwnSplit(
   tx: FundDb,
@@ -413,7 +417,7 @@ export async function storeOwnSplit(
       400,
       deskText(({ say, day }) =>
         say(
-          `A split's date can be today, ${day(today)}, at the latest.`,
+          `A split's date cannot be after today, ${day(today)}.`,
           `拆股日期最晚是今天 ${day(today)}。`,
         ),
       ),
@@ -481,11 +485,11 @@ export async function storeOwnSplit(
 }
 
 /**
- * Confirms an unconfirmed split, as the broker shows it, or
- * enters one with the user's `ratio`: the book splits the position from
- * the open of the split's date, at the ratio of the data or the user's,
- * and the cash for the part of a share enters on that date. This is the
- * only way a split enters the book, and each one enters once.
+ * Confirms an unconfirmed split as the broker shows it, or enters a split
+ * with the user's `ratio`. From the open of the split's date the book splits
+ * the position, at the market data's ratio or the user's. The cash for a
+ * fractional share enters on that date. Recording is the only way a split
+ * enters the book, and each split can be recorded once.
  */
 export async function recordSplit(
   db: FundDb,

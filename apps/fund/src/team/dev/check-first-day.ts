@@ -47,11 +47,12 @@ const messageLogSchema = z.object({
 const sorted = (ids: readonly string[]) => ids.toSorted().join();
 
 /**
- * The first day, which a failure of the program interrupts after the PM
- * has hired three analysts: the next start resumes the team session, loads
- * them from the server, starts the PM again with the index, and each hire
- * whose work was interrupted gets it again; then the team session ends on
- * the minutes the PM wrote, with no reminder.
+ * Checks the first scripted day. A failure of the runner interrupts it after
+ * the PM has hired three analysts. At the next start, the runner resumes the
+ * team session and loads the analysts from the server. It starts the PM
+ * again with the index, and gives each hire whose work was interrupted that
+ * work again. Then the team session ends on the minutes the PM wrote, with
+ * no reminder.
  */
 export async function checkFirstDay({
   cut,
@@ -101,7 +102,7 @@ export async function checkFirstDay({
   const resumeAt = pmBack?.start ?? Infinity;
   const at = (key: string) => Number(answers.get(key) ?? Infinity);
   checks.check(
-    "13. a runner process interrupted while the PM hires: the analysts hired before it are on the team when the team session resumes, loaded from the server, and the rest are hired after",
+    "13. when a runner process is interrupted while the PM hires, the analysts hired before it are on the team when the team session resumes, loaded from the server, and the rest are hired afterwards",
     BEFORE_CUT.every(
       (agent) =>
         at(`hired-${agent.id}-at`) < resumeAt &&
@@ -134,7 +135,7 @@ export async function checkFirstDay({
   const techCut = turnsOf(cut, ideaAnalyst.id);
   const techBack = turnsOf(resumed, ideaAnalyst.id);
   checks.check(
-    "13. a hire whose first turn was interrupted gets its message again, with the date and time and the playbook line and no resume line; one whose turn ended starts only for its new message, with the resume line and the message it had before as what came before",
+    "13. a hire whose first turn was interrupted gets its message again, with the date and time and the playbook line and no resume line; a hire whose turn ended starts only for its new message, with the resume line, and the message it had before is listed as earlier",
     healthCut.length === 1 &&
       healthCut[0]?.failed === true &&
       opensProcess(healthBack, date, folders.files) &&

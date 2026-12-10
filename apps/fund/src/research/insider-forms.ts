@@ -1,4 +1,4 @@
-/** The forms of insiders' holdings and planned sales, which `get_filings` leaves out unless they are asked for. */
+/** The forms for insiders' holdings and planned sales. `get_filings` leaves them out unless they are asked for. */
 export const INSIDER_FORMS: readonly string[] = [
   "3",
   "3/A",

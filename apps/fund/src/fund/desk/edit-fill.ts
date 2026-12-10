@@ -25,7 +25,7 @@ export const NO_SUCH_FILL = deskText(({ say }) =>
   say("There is no such fill.", "没有这笔成交。"),
 );
 
-/** The fill `fillId` and its order, read for update inside the caller's transaction. */
+/** Returns the fill `fillId` and its order, locking both rows (`FOR UPDATE`). Call it inside the caller's transaction. */
 export async function fillForUpdate(
   tx: FundDb,
   fillId: string,
@@ -46,11 +46,11 @@ export async function fillForUpdate(
 }
 
 /**
- * Changes the shares, the price, the commission and the date of a recorded
- * fill, with the record's own checks. The fill keeps its id, the order's
- * status follows its fills again, and the fill's trade log entry is changed
- * in place. A note comes from a record of the fill that became this edit
- * (`recordFill`).
+ * Changes the shares, price, commission and date of a recorded fill, after
+ * the same checks as `recordFill`. The fill keeps its id, the order's status
+ * is set again from its fills, and the fill's trade log entry is updated in
+ * place. A `note` comes from a form that began as a `recordFill` and then
+ * became an edit of this fill.
  */
 export async function editFill(
   db: FundDb,

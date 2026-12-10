@@ -12,15 +12,15 @@ import path from "node:path";
 import { z } from "zod";
 import type { TeamFolders } from "./team-folders.ts";
 
-/** The folder name Claude Code gives the transcripts of an agent process that works in `dir`. */
+/** The name of the folder where Claude Code stores the transcripts of agent sessions that work in `dir`. */
 function projectName(dir: string): string {
   return dir.replaceAll(/[^a-zA-Z0-9]/g, "-");
 }
 
 /**
- * Moves `from` to `to`, never copying, because the sandbox names only the
- * new path. When both exist, what `to` lacks is moved into it, folder by
- * folder, and `from` goes once it is empty.
+ * Moves `from` to `to` and never copies, because the sandbox names only
+ * the new path. When both exist, it moves what `to` lacks into `to`, folder
+ * by folder, and removes `from` once it is empty.
  */
 function moveInto(from: string, to: string): void {
   if (!existsSync(from)) return;
@@ -35,7 +35,7 @@ function moveInto(from: string, to: string): void {
   try {
     rmdirSync(from);
   } catch {
-    // Something of the same name was in both: the newer one in `to` stays.
+    // An entry of the same name was in both folders. The one in `to`, the newer, stays.
   }
 }
 
@@ -57,7 +57,7 @@ const RENAMED_EVENTS: Record<string, string> = {
   seat_down: "agent_unavailable",
 };
 
-/** A line of an earlier runner's `seats/timeline-<key>.jsonl` as a line of `runner-events-<key>.jsonl`. */
+/** Converts a line of an earlier runner's `seats/timeline-<key>.jsonl` to a line of `runner-events-<key>.jsonl`. */
 export function runnerEventLineOf(line: string): string {
   if (line === "") return line;
   let parsed: unknown;
@@ -105,7 +105,7 @@ const oldMetricsSchema = z.object({
   ),
 });
 
-/** Gives each file of `dir` whose name starts with `from` a name that starts with `to`, and the content `convert` makes of it. */
+/** Renames each file in `dir` whose name starts with `from` so that it starts with `to`, and replaces its content with what `convert` returns. */
 function convertFiles(
   dir: string,
   from: string,
@@ -129,10 +129,11 @@ function convertFiles(
 }
 
 /**
- * Moves what an earlier runner wrote in the team folder to the names this
- * one reads: `seats/` became `agents/`, with the transcripts of each agent
- * process, and `records/` became `logs/`. It runs under the runner's lock,
- * before anything reads the folder, and does nothing the second time.
+ * Renames what an earlier runner wrote in the team folder to the names that
+ * this runner reads: `seats/` became `agents/`, together with the
+ * transcripts of its agent sessions, and `records/` became `logs/`. It runs
+ * under the runner's lock, before anything reads the folder, and does
+ * nothing when it runs again.
  */
 export function migrateTeamFolder(folders: TeamFolders): void {
   const seats = path.join(folders.root, "seats");
@@ -164,7 +165,7 @@ export function migrateTeamFolder(folders: TeamFolders): void {
 
   const records = path.join(folders.root, "records");
   if (!existsSync(records)) return;
-  // The host writes every session's file again from the server at the start.
+  // At the start, the host writes every team session's file again from the server.
   rmSync(path.join(records, "meetings"), { recursive: true, force: true });
   const operations = path.join(records, "operations");
   convertFiles(operations, "", "", (text) => {

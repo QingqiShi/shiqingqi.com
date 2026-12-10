@@ -34,8 +34,9 @@ function unstoredSplits(
 
 /**
  * The splits as the source gave them, oldest first: the stored ones and
- * those of `unstored`. The source restated what it gave with these. The
- * book never reads them: it has only the splits the user confirmed.
+ * those in `unstored`. The source restated its prices with these splits.
+ * The book never reads them: it uses only the splits that the user
+ * confirmed.
  */
 export async function getRawSplits(
   db: FundDb,
@@ -74,7 +75,7 @@ export async function getRawSplits(
   );
 }
 
-/** The splits of `symbols` before `before`, oldest first: the stored ones and those of `unstored`. */
+/** The splits of `symbols` before `before`, oldest first: the stored ones and those in `unstored`. */
 export async function getSplits(
   db: FundDb,
   symbols: readonly string[],

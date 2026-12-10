@@ -10,10 +10,10 @@ import {
 import { teamSessions } from "../fund-schema.ts";
 
 /**
- * Where the parts of the agents' transcripts are: each row names one blob of
- * the fund's blob store that holds the entries of the lines `from_line` up
+ * Locates the parts of the agents' transcripts. Each row names one blob in
+ * the fund's blob store, which holds the entries of the lines `from_line` up
  * to `to_line` of one agent session's transcript. The entries themselves
- * are never in the database.
+ * are never stored in the database.
  */
 export const transcriptChunks = pgTable(
   "transcript_chunks",
@@ -27,7 +27,7 @@ export const transcriptChunks = pgTable(
     fromLine: integer("from_line").notNull(),
     toLine: integer("to_line").notNull(),
     pathname: text("pathname").notNull(),
-    /** The bytes of its entries as JSON, before compression. */
+    /** The size of its entries as JSON in bytes, before compression. */
     bytes: integer("bytes").notNull(),
     firstAt: timestamp("first_at", { withTimezone: true }).notNull(),
     lastAt: timestamp("last_at", { withTimezone: true }).notNull(),

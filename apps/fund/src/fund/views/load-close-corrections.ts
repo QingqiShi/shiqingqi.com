@@ -16,7 +16,7 @@ export interface CloseCorrectionItem {
   symbol: string;
   date: string;
   close: number;
-  /** The cached close it stands in for; null if the cache no longer has one. */
+  /** The cached close that the correction replaces. Null when the cache has no close for that date. */
   raw: number | null;
   note: string;
 }
@@ -26,7 +26,7 @@ export interface CloseCorrections {
   items: CloseCorrectionItem[];
 }
 
-/** What the user may correct, and the corrections in force, newest first. */
+/** The symbols whose closes the user can correct, and the corrections now in effect, newest first. */
 export async function loadCloseCorrections(
   db: FundDb,
 ): Promise<CloseCorrections> {

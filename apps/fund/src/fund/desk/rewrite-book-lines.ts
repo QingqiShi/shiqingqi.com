@@ -24,11 +24,12 @@ import {
 } from "./record-split.ts";
 
 /**
- * Writes again, from the current book, the trade log entries of every recorded
- * dividend, split answer and spin-off, and the notes of their cash entries:
- * they state share counts that an earlier entry changes. The amounts the
- * user entered stay as they are. Call it at the end of a user's write
- * that can change share counts, inside its transaction.
+ * Regenerates, from the current book, the trade log entries of every recorded
+ * dividend, split answer and spin-off, and the notes of their cash entries.
+ * These texts state share counts, and a change to an earlier entry can
+ * change those counts. The amounts that the user entered stay as they are.
+ * Call it inside the transaction, at the end of any write by the user that
+ * can change share counts.
  */
 export async function rewriteBookLines(
   tx: FundDb,

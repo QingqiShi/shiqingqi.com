@@ -15,11 +15,12 @@ import { spinOffCashKey } from "./record-spin-off.ts";
 import { rewriteBookLines } from "./rewrite-book-lines.ts";
 
 /**
- * Deletes a spin-off that the user recorded and that did not happen: its
- * shares, its cash and its trade log entry leave the book, the parent has all
- * its cost again, and the answer "no split" it gave to a split of the data
- * goes with it, so that split waits again. It is denied while a recorded sale needs the
- * shares.
+ * Deletes a spin-off that the user recorded but that did not happen. The
+ * spin-off's shares, cash and trade log entry leave the book, and the parent
+ * has all its cost again. The "no split" answer that the spin-off gave to the
+ * market data's split of the parent is deleted too, so that split waits on
+ * the Desk again. It throws a denial when a recorded sale needs the
+ * spin-off's shares.
  */
 export async function removeSpinOff(
   db: FundDb,

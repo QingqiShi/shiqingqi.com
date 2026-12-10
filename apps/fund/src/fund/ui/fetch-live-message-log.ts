@@ -38,7 +38,7 @@ const liveMessageLogSchema = z.object({
 
 export type FetchedLiveMessageLog = z.infer<typeof liveMessageLogSchema>;
 
-/** A session's status, its message log after the position `after`, the team when it changed since the stamp `agents`, and the stamp of its orders; null when the site gave no such answer. */
+/** Fetches a session's status, its message log after the position `after`, the stamp of its orders, and the team if it changed since the stamp `agents`. Null when the server gave no valid answer. */
 export async function fetchLiveMessageLog(
   teamSessionId: string,
   after: number,

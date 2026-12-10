@@ -59,7 +59,7 @@ export function useNoteTitle() {
     (order.side === "buy" ? buy : sell).replace("{order}", orderName(order));
 }
 
-/** The form in which the user leaves a note on the order for the team. The draft lives outside, so that it stays when the sheet closes. */
+/** The form where the user leaves a note on the order for the team. The parent holds the draft, so that it stays when the sheet closes. */
 export function NoteForm({
   orderId,
   draft,

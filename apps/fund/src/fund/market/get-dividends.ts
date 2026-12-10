@@ -18,7 +18,7 @@ export interface MarketDividend extends Dividend {
   fetchedAt: Date;
 }
 
-/** The stored amount as paid per share on the ex-date: the source restates it after a split. */
+/** The amount per share as paid on the ex-date. The source restates the stored amount after a split, and this undoes that. */
 export function dividendAsTraded(
   row: Dividend & { fetchedAt: Date },
   splits: readonly Pick<Split, "date" | "numerator" | "denominator">[],
@@ -34,9 +34,9 @@ export function dividendAsTraded(
 }
 
 /**
- * The dividends of `symbols` with an ex-date from `from` to the day before
- * `before`, oldest first: the stored ones and those of `unstored`, as paid
- * per share on the ex-date.
+ * The dividends of `symbols` with an ex-date from `from` up to the day
+ * before `before`, oldest first. They are the stored ones and those in
+ * `unstored`, each as paid per share on the ex-date.
  */
 export async function getDividends(
   db: FundDb,

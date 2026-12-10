@@ -61,7 +61,7 @@ export default async function Page({
         size="sm"
         title={t({ en: "Market view", zh: "市场观点" })}
         description={t({
-          en: "The portfolio manager's own view of the market: the evidence behind it, the strategy that follows from it, and what would change it. It is not the case for any one stock: that is in each stock's investment memo, among the team's files. The portfolio manager writes a new version when the evidence changes.",
+          en: "The portfolio manager's own view of the market: the evidence behind it, the strategy that follows from it, and what would change it. It does not argue for any one stock; each stock's case is in its investment memo, among the team's files. The portfolio manager writes a new version when the evidence changes.",
           zh: "基金经理自己对市场的判断：依据是什么、由此定下什么策略、什么情况会让它改变看法。这里不是某只股票的买入理由：每只股票的理由写在它的投资备忘录里，在团队的文件中。证据变了，基金经理会写新版本。",
         })}
       />

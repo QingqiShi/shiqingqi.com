@@ -61,7 +61,7 @@ export async function tradedRows(
     }));
 }
 
-/** The last `tradingDays` of each symbol's list, once sorted by date. */
+/** Sorts each symbol's list by date and, when `tradingDays` is given, keeps only the last `tradingDays` entries. */
 export function lastTradingDays<T extends { date: string }>(
   bySymbol: Map<string, T[]>,
   tradingDays: number | undefined,
@@ -76,19 +76,21 @@ export function lastTradingDays<T extends { date: string }>(
 }
 
 /**
- * A price of the source to 4 decimals: the source gives single-precision
- * floats, such as 92.0199966430664 for 92.02.
+ * A price of the source rounded to 4 decimals, because the source gives
+ * single-precision floats, such as 92.0199966430664 for 92.02.
  */
 function quoted(price: number): number {
   return Math.round(price * 10_000) / 10_000;
 }
 
 /**
- * For an agent: the whole bars of each symbol before the date `before`,
- * oldest first, the last `tradingDays` of them or all from `from`, from what
- * was just fetched from the source and nothing stored (the database keeps
- * only the closes that value the fund). Prices are as traded on each date,
- * to 4 decimals. A symbol with no bars maps to an empty list.
+ * For an agent: the full bars (open, high, low, close, adjusted close and
+ * volume) of each symbol before the date `before`, oldest first. It returns
+ * the last `tradingDays` bars, or all of them from `from`. The bars come
+ * from what was just fetched from the source, and none are read from the
+ * database, which keeps only the closes that value the fund. Prices are as
+ * traded on each date, to 4 decimals. A symbol with no bars maps to an
+ * empty list.
  */
 export async function sourceBars(
   db: FundDb,

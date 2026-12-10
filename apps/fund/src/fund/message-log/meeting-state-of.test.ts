@@ -36,7 +36,7 @@ describe("meetingStateOf", () => {
     });
   });
 
-  it("holds a meeting that the message log says has begun over the PM's notes until it says that it ended", () => {
+  it("keeps the meeting going through the PM's notes when the message log says it began, until the log says it ended", () => {
     const meeting = [
       line("pm", "meeting_start"),
       line("pm", "said"),

@@ -42,22 +42,22 @@ const errorSchema = z.object({
 
 /**
  * Plays a runner against a running server through the real HTTP interface,
- * with scripted text and no model: on the local server of `pnpm dev`, it
- * first puts a made-up starting deposit into a fund that has none; it
- * starts a session, hires an analyst for
- * `--symbol` (any symbol the market data source knows), fills the team with stand-ins to show that a
- * further hire is denied and dismisses them (on a full team it shows only
- * the denial), writes files, proposes buys of `--symbol` (AAPL by
- * default), shows each denial the server must give, cancels one
- * proposal, and ends the session with an approved buy of `--quantity`
- * shares (1 by default), an approved buy whose last day is the session's
- * date, and one unsigned order, after it dismisses the analyst. An unsigned
- * order of an earlier session still waits at the end, with the new one.
- * Then it reads the lapsing buy as expired on the next day, begins a second
- * session later on the same date, interrupts it and resumes it. A session
- * is dated by the day the server takes as now: with `--date`, the server
- * takes every call as made on the morning of that date in New York (a dev
- * server only), with real time running on; without it, today. It exits with 1 when a denial does not happen or a valid step fails.
+ * with scripted text and no model. In order, it:
+ * 1. puts a made-up starting deposit into the local fund when it has none;
+ * 2. starts a session and hires an analyst for `--symbol` (any symbol that the market data source knows);
+ * 3. fills the team with stand-in analysts, shows that one more hire is
+ *    denied, and dismisses them (on a full team, it shows only the denial);
+ * 4. writes files, proposes buys of `--symbol` (AAPL by default), shows each
+ *    denial the server must give, and cancels one proposal;
+ * 5. dismisses the analyst and ends the session with an approved buy of
+ *    `--quantity` shares (1 by default), an approved buy whose last day is
+ *    the session's date, and one unsigned order (an unsigned order of an
+ *    earlier session still waits too);
+ * 6. reads that buy as expired the next day, then begins, interrupts and
+ *    resumes a second session later on the same date.
+ * A session's date is the server's today; with `--date`, a dev server takes
+ * every call as made that morning in New York, with real time running on.
+ * It exits with 1 when an expected denial does not happen or a step fails.
  */
 async function main() {
   const values = readCliOptions({

@@ -30,15 +30,16 @@ function parseCents(text: string): number | null {
   return Math.abs(value * 100 - Math.round(value * 100)) < 1e-6 ? value : null;
 }
 
-/** A dividend of the data that waits, as the form compares the user's entry with it. */
+/** A dividend from the market data that still waits to be recorded. The form compares the user's entry with it. */
 export type DataDividend = Pick<
   DividendView,
   "symbol" | "exDate" | "shares" | "gross"
 >;
 
 /**
- * What the market data says of the dividend the user enters, when it
- * differs from the entry; null when it agrees, or when nothing is known.
+ * What the market data says about the dividend the user enters, when it
+ * differs from the entry. Renders nothing when it agrees, or when there is
+ * nothing to compare yet.
  */
 function DataNote({
   symbol,
@@ -69,7 +70,7 @@ function DataNote({
             zh: "市场数据里没有 {symbol} 在这个除息日的股息。",
           }).replace("{symbol}", symbol)
         : t({
-            en: "The market data shows no dividend of {symbol} with this ex-date. It shows one with the ex-date {dates}, which waits on the Desk.",
+            en: "The market data shows no dividend of {symbol} with this ex-date. It shows one with the ex-date {dates}, waiting to be recorded on the Desk.",
             zh: "市场数据里没有 {symbol} 在这个除息日的股息。它显示的是除息日为 {dates} 的股息，在交易台上等待录入。",
           })
             .replace("{symbol}", symbol)
@@ -102,10 +103,11 @@ function DataNote({
 }
 
 /**
- * The form in which the user records a dividend as the broker shows it,
- * filled in from the data. With `receivedOn` it changes a recorded dividend,
- * and starts with what was recorded. With `choose` the user enters a
- * dividend that the data may not show: the stock and the ex-date too.
+ * The form where the user records a dividend as the broker shows it,
+ * prefilled from the market data. With `receivedOn`, it changes a recorded
+ * dividend and starts with the recorded values. With `choose`, the user
+ * enters a dividend that the market data may not show, so the form also asks
+ * for the stock and the ex-date.
  */
 export function DividendForm({
   dividend,
@@ -115,12 +117,12 @@ export function DividendForm({
   onClose,
 }: {
   dividend: Pick<DividendView, "symbol" | "exDate" | "gross" | "tax"> & {
-    /** The shares of the data's dividend, which the form names when the amount entered differs. */
+    /** The shares of the market data's dividend. The form names them when the amount entered differs from the data's. */
     shares?: number;
   };
   today: string;
   receivedOn?: string;
-  /** The stocks the fund has held, and the dividends of the data that wait. */
+  /** The stocks the fund has held, and the dividends from the market data that wait to be recorded. */
   choose?: {
     stocks: readonly { symbol: string; name: string }[];
     waiting: readonly DataDividend[];
@@ -350,8 +352,8 @@ export function DividendForm({
 }
 
 /**
- * Opens the form for a dividend that the user enters as the broker shows
- * it, which the data may not show, so no row of the Desk asks for it.
+ * Opens the form for a dividend that the market data may not show, so no row
+ * of the Desk asks for it. The user enters it as the broker shows it.
  */
 export function RecordDividendButton({
   stocks,
@@ -393,14 +395,14 @@ export function RecordDividendButton({
   );
 }
 
-/** The title over the form of a dividend. */
+/** The title of a dividend form. */
 export function useDividendTitle() {
   const title = t({ en: "{symbol} dividend", zh: "{symbol} 股息" });
   return (dividend: { symbol: string }) =>
     title.replace("{symbol}", dividend.symbol);
 }
 
-/** A dividend the data says the fund is owed: the prepared numbers, and the form in which the user records what the broker paid. */
+/** A dividend that the market data says the fund is owed: the data's numbers, and the form where the user records what the broker paid. */
 export function WaitingDividend({
   dividend,
   today,
@@ -426,7 +428,7 @@ export function WaitingDividend({
         </Text>
         <Text as="p" look="bodySmall" tone="muted" measure="none">
           {t({
-            en: "Record it when your broker shows the payment, usually some weeks after the ex-date: it enters the book only then.",
+            en: "Record it when your broker shows the payment, usually some weeks after the ex-date. It enters the book only then.",
             zh: "券商显示到账后再录入，通常在除息日之后几周；录入后才记入账本。",
           })}
         </Text>

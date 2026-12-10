@@ -16,7 +16,7 @@ const pageSchema = z.object({
 
 export interface AgentTranscript {
   entries: readonly TranscriptEntry[];
-  /** `loading` until the first page, `ready` after, `unavailable` on a server that keeps no transcripts, `failed` when the last read failed. */
+  /** `loading` until the first page arrives, then `ready`; `unavailable` on a server that keeps no transcripts, `failed` when the last read failed. */
   status: "loading" | "ready" | "unavailable" | "failed";
 }
 
@@ -40,10 +40,10 @@ async function fetchPage(
 }
 
 /**
- * The transcript of `agent` in a session, while it is asked for (`agent` is
- * not null): every page there is, then a new read every few seconds while
- * the session runs. What each agent's read gave is kept, so that an agent
- * opened again goes on from where its read stopped.
+ * The transcript of `agent` in a session, fetched while `agent` is not null:
+ * first every page, then a new fetch every few seconds while the session
+ * runs. The entries already fetched for each agent are kept, so reopening an
+ * agent continues from where its last fetch stopped.
  */
 export function useTranscript(
   teamSessionId: string,

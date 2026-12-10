@@ -1,11 +1,11 @@
-/** The record that the trade log entry of a user's entry states, as its `entryKey` names it. */
+/** The record that a trade log entry describes, as its `entryKey` names it. Each is a record that the user made. */
 export type EntryRef =
   | { kind: "fill"; fillId: string }
   | { kind: "dividend"; symbol: string; exDate: string }
   | { kind: "split"; symbol: string; date: string }
   | { kind: "spin_off"; parentSymbol: string; date: string; newSymbol: string };
 
-/** The `entryKey` of the trade log entry of each kind of user's entry. */
+/** The `entryKey` of the trade log entry for each kind of record that the user makes. */
 export const entryKey = {
   fill: (fillId: string) => `fill:${fillId}`,
   dividend: (symbol: string, exDate: string) => `dividend:${symbol}:${exDate}`,

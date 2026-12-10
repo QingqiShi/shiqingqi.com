@@ -6,9 +6,9 @@ import type {
 
 /**
  * The lines of an agent session's transcript that the site shows, as the
- * pinned Claude Code version writes them. The file is internal to it, so
- * every shape here is loose: a field it does not name is dropped, and a
- * line that does not fit is skipped.
+ * pinned Claude Code version writes them. The file is internal to Claude
+ * Code, so every schema here is loose: a field that a schema does not name
+ * is dropped, and a line that does not fit is skipped.
  */
 const timestamp = z.iso.datetime({ offset: true });
 
@@ -69,7 +69,7 @@ const systemLine = z.object({
 const REMINDER = /<system-reminder>\n?([\s\S]*?)\n?<\/system-reminder>/g;
 const INTERRUPTED = /^\[Request interrupted/;
 
-/** What the agent process put around a text, as a quiet line: its `<system-reminder>` tags taken off. */
+/** Takes off the `<system-reminder>` tags that Claude Code put around a text, for a quiet line. */
 function unwrap(text: string): string {
   return text.replace(REMINDER, "$1").trim();
 }
@@ -93,11 +93,11 @@ function resultText(
 }
 
 export interface NormalizeContext {
-  /** The parts of a message that the program composed for this agent session's agent, by its exact text. */
+  /** The parts of a message that the runner composed for this agent session's agent, looked up by the message's exact text. */
   partsOf: (text: string) => readonly PromptPart[] | undefined;
 }
 
-/** A text that the program sent: the parts it composed it of, else the text as it is with the agent process's reminders apart. */
+/** A text that the runner sent: as the parts it was composed from, or else as the text itself with Claude Code's reminders set apart. */
 function userText(
   text: string,
   base: { line: number; at: string },
@@ -200,14 +200,14 @@ function assistantEntries(
 }
 
 /**
- * The entries of one line of an agent session's transcript (`line`, from
- * 0): the program's messages, with their parts where the program composed
- * them; the agent's text, thinking and tool calls; the tool results; and,
- * as quiet lines, what the agent process put in by itself that the model
- * read (the rendered text of an attachment, a reminder, the summary of a
- * compaction, an interruption). Everything else (the requests, the costs,
- * the titles, the account's ids, the system prompt) gives nothing, as does
- * a line that does not parse.
+ * The entries that one line of an agent session's transcript gives (`line`,
+ * counted from 0): the runner's messages, with their parts where the runner
+ * composed them; the agent's text, thinking and tool calls; the tool
+ * results; and, as quiet lines, what Claude Code added by itself and the
+ * model read (the rendered text of an attachment, a reminder, the summary
+ * of a compaction, an interruption). Everything else gives no entry: the
+ * requests, the costs, the titles, the account's ids, the system prompt,
+ * and a line that does not parse.
  */
 export function normalizeLine(
   raw: string,

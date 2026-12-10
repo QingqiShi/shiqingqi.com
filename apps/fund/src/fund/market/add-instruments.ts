@@ -7,11 +7,11 @@ import type { MarketProvider } from "./types.ts";
 const CONCURRENCY = 4;
 
 /**
- * Gives each of `symbols`, which have no row in `instruments`, a row as a
- * stock, with the name, sector and industry that the data source gives.
- * The source decides what the fund can price: `unknown` are the symbols it
- * knows nothing of, and `failures` those whose lookup failed, which get no
- * row. Never call it inside a transaction.
+ * Adds a stock row to `instruments` for each of `symbols` that has none,
+ * with the name, sector and industry that the data source gives. The
+ * source decides what the fund can price: `unknown` lists the symbols that
+ * the source does not know, and `failures` those whose lookup failed.
+ * Neither kind gets a row. Never call it inside a transaction.
  */
 export async function addInstruments(
   db: FundDb,

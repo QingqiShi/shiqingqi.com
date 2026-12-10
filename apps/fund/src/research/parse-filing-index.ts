@@ -21,7 +21,7 @@ export interface FilingFile {
   url: string;
 }
 
-/** The files of a filing from its `index.json` at `indexUrl`. Throws when the answer is not such an index. */
+/** Reads the files of a filing from its `index.json` at `indexUrl`. Throws when the answer is not an index. */
 export function parseFilingIndex(body: string, indexUrl: string): FilingFile[] {
   return indexSchema
     .parse(JSON.parse(body))

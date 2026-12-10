@@ -140,7 +140,7 @@ function SplitRow({
         isUnusualSplit(split) ? (
           <Text as="span" look="caption" tone="warning">
             {t({
-              en: "Likely a spin-off, and then the value of this position is not right until you answer",
+              en: "Likely a spin-off. If it is, the value of this position is wrong until you answer",
               zh: "可能是分拆上市：那样的话，在你回答之前这笔持仓的市值不准",
             })}
           </Text>
@@ -195,7 +195,7 @@ function DividendRow({
   );
 }
 
-/** One row of the Desk's list, which says without a tap what must not be missed of the item. */
+/** One row of the Desk's list, which shows what the user must not miss about the item without a tap. */
 export function TodoRow({
   item,
   today,

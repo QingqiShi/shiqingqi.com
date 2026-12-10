@@ -16,7 +16,7 @@ const bodySchema = z.object({
   receivedOn: z.iso.date(),
 });
 
-/** The user records a dividend the fund received. */
+/** The user records a dividend that the fund received. */
 export async function POST(request: Request) {
   return signedInRoute(bodySchema, async (body) => {
     try {

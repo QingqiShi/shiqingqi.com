@@ -19,10 +19,10 @@ import {
 } from "./scripted-team.ts";
 
 /**
- * The checks of the third scripted day's first runner process, in which the
+ * Checks the first runner process of the third scripted day, in which the
  * agents work by private message: who starts on what, a private message to
- * a busy colleague, a reply while the sender works, and the stop on a
- * failure of the program.
+ * a busy colleague, a reply while the sender is still working, and the stop
+ * when the runner fails.
  */
 export function checkMessages({
   cut,
@@ -88,7 +88,7 @@ export function checkMessages({
     );
   }
   checks.check(
-    "4. while the sender is still in its turn, no tool answer delivers it the private message that came back or the reports",
+    "4. while the sender is still in its turn, no tool answer delivers it the private message sent in reply or the reports",
     (pmOpening?.answers ?? []).length > 0 &&
       (pmOpening?.answers ?? []).every(
         (text) => !/\[(?:msg-tech-pm|report-[a-z0-9-]+)\]/.test(text),
@@ -100,7 +100,7 @@ export function checkMessages({
     answers.get("hands-outside"),
   );
   checks.check(
-    "13. a runner process interrupted by a failure of the program stops every agent session: no turn starts after it, every turn ends, the PM's included",
+    "13. when the runner fails, the runner process stops every agent session: no turn starts after that, and every turn ends, the PM's included",
     stoppedAt !== undefined &&
       cut.every((turn) => turn.end !== undefined && turn.start <= stoppedAt) &&
       pmOpening?.failed === true &&
@@ -120,7 +120,7 @@ const OF_COLLEAGUES = new RegExp(
   ].join("|"),
 );
 
-/** What others say and do reaches an agent only at the start of its turns. */
+/** Checks that what others say and do reaches an agent only at the start of its turns. */
 export function checkAnswers(turns: readonly Received[], checks: Checks): void {
   const carried = turns
     .flatMap((turn) => turn.answers)
@@ -134,7 +134,7 @@ export function checkAnswers(turns: readonly Received[], checks: Checks): void {
 
 const MARK = /\[(?:msg|say|report)-[a-z0-9-]+\]/g;
 
-/** What a message gives as new: everything from its first heading of what colleagues sent or said. */
+/** The part of a message that is new to the agent: everything from the first heading for what colleagues sent or said. */
 function shownAsNew(prompt: string): string {
   const at = Math.min(
     ...[ADDRESSED_HEADING, UNDELIVERED_HEADING].map((heading) => {
@@ -146,9 +146,9 @@ function shownAsNew(prompt: string): string {
 }
 
 /**
- * What a runner process that resumes a team session delivers to an agent as
- * new that a turn of the runner process before delivered to it and that
- * ended well, as `<agent>: <mark>`.
+ * Lists what a runner process that resumes a team session delivers to an
+ * agent as new, although an earlier runner process already delivered it in a
+ * turn that succeeded. Each item is `<agent>: <mark>`.
  */
 export function deliveredTwice(
   before: readonly Received[],

@@ -9,8 +9,8 @@ import { Button } from "@tuja/ui/components/button";
 import { useState } from "react";
 
 /**
- * Signs out, then loads the sign-in page in full, so that no page the router
- * keeps still shows the fund. `iconOnly` fits the rail of the sidebar.
+ * Signs out, then loads the sign-in page with a full page load, so that no
+ * page that the router cached still shows the fund. `iconOnly` fits the rail of the sidebar.
  */
 export function SignOutButton({ iconOnly = false }: { iconOnly?: boolean }) {
   const locale = useLocale();

@@ -2,7 +2,7 @@ import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { agents } from "../fund-schema.ts";
 
-/** The name of each agent of the roster, by agent id. */
+/** Each agent's name, by agent id. */
 export type AgentNames = Record<string, string>;
 
 export async function loadAgentNames(db: FundDb): Promise<AgentNames> {

@@ -13,7 +13,7 @@ export type NewCashEntry = Pick<
   "date" | "kind" | "amountUsd" | "symbol" | "dedupeKey" | "note"
 >;
 
-/** A dividend the data says the fund is owed and the user has not recorded yet. USD. */
+/** A dividend that the market data says the fund is owed and the user has not recorded yet. USD. */
 export interface WaitingDividend {
   symbol: string;
   exDate: string;
@@ -27,7 +27,7 @@ export interface WaitingDividend {
   net: number;
 }
 
-/** What the shares held at an open come from. */
+/** The fills, splits and spin-offs that the shares held at an open are counted from. */
 export interface HoldingsInput {
   fills: readonly LedgerFill[];
   splits: readonly LedgerSplit[];
@@ -36,7 +36,7 @@ export interface HoldingsInput {
 }
 
 export interface WaitingDividendsInput extends HoldingsInput {
-  /** The splits of the data, confirmed or not: the shares are only a preparation. */
+  /** The splits in the market data, confirmed or not. The shares counted from them are only an estimate. */
   splits: readonly LedgerSplit[];
   /** Amounts as paid per share on the ex-date, with corrections applied. */
   dividends: readonly Dividend[];
@@ -51,9 +51,10 @@ export function dividendKey(symbol: string, exDate: string): string {
 }
 
 /**
- * The shares of `symbol` held at the open of `date`: bought before it,
- * split up to it, or given by a spin-off up to it. It replays only the
- * symbol and the parents its shares came from.
+ * The shares of `symbol` held at the open of `date`: the shares bought
+ * before it, adjusted for splits up to it, plus the shares that spin-offs
+ * up to it gave. Only the symbol and the parents that its shares came from
+ * are replayed.
  */
 export function sharesHeldAtOpen(
   { fills, splits, spinOffs }: HoldingsInput,
@@ -90,17 +91,18 @@ export function sharesHeldAtOpen(
   );
 }
 
-/** The withholding tax on a gross dividend, and what is left of it. */
+/** The withholding tax on a gross dividend, and the net after it. */
 export function dividendAfterTax(gross: number): { tax: number; net: number } {
   const tax = roundCents(gross * TRADING_TERMS.dividendWithholdingTax);
   return { tax, net: roundCents(gross - tax) };
 }
 
 /**
- * The dividends that wait for the user's record: each one of the data
- * whose ex-date has come, on the shares the fills and the spin-offs say the
- * fund held at the open of that date, and that the user has not recorded. Its gross, the
- * US withholding tax and the net are what the user is likely to see.
+ * The dividends that wait for the user to record them. A dividend waits
+ * when it is in the market data, its ex-date has come, and the user has not
+ * recorded it. It is paid on the shares that the fills and spin-offs say the
+ * fund held at the open of the ex-date. Its gross, the US withholding tax
+ * and the net are what the user is likely to see.
  */
 export function waitingDividends({
   fills,

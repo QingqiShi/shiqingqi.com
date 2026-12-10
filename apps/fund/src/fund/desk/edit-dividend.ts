@@ -27,9 +27,9 @@ export function noSuchDividend(symbol: string, exDate: string): DeskText {
 }
 
 /**
- * Changes the amounts and the day received of a recorded dividend, with
- * the record's own checks. Its cash entry and its trade log entry are changed
- * in place.
+ * Changes the amounts and the received date of a recorded dividend, after
+ * the same checks as `recordDividend`. The dividend's cash entry and trade
+ * log entry are updated in place.
  */
 export async function editDividend(
   db: FundDb,

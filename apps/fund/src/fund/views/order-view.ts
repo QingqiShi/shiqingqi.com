@@ -10,7 +10,7 @@ export interface OrderView {
   name: string;
   limitPrice: number;
   limitText: string;
-  /** Its first and last day. */
+  /** The order's first and last day. */
   placedFor: string;
   validUntil: string;
 }
@@ -21,7 +21,7 @@ export interface LastClose {
   date: string;
 }
 
-/** What an order that can still fill means for the fund. */
+/** What an order that can still fill would mean for the fund: the last close of its stock, and how the fund would be divided after the fill. */
 export interface OrderOutlook {
   last: LastClose | null;
   after: AfterFill | null;

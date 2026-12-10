@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import type { AgentModel } from "./model-presets.ts";
 
-/** The long-lived subscription token of `claude setup-token`, when the user saved one. */
+/** The file with the long-lived subscription token from `claude setup-token`, when the user has saved one. */
 export const CLAUDE_TOKEN_FILE = path.join(
   homedir(),
   ".config/paper-fund/claude-oauth-token",
@@ -17,7 +17,7 @@ export function readClaudeToken(
   return token === "" ? undefined : token;
 }
 
-/** The host variables the agent process gets; every other one stays out. */
+/** The host variables that the agent process gets. It gets no others. */
 const PASSED_ON = [
   "PATH",
   "HOME",
@@ -29,16 +29,19 @@ const PASSED_ON = [
 ] as const;
 
 /**
- * The environment of the agent process that runs an agent. Only the
- * variables it needs to find the subscription login, plus the settings that
- * give a subagent `subagentModel` unless the agent's call or the subagent's
- * type names another, keep the account's connectors out, and bound what a
- * long agent session costs. No API key, no other `CLAUDE_*` or
- * `ANTHROPIC_*` setting and nothing from the app's env files reaches it,
- * because an API key would outrank the subscription. Its home folder is
- * `home`, not the user's. With `claudeToken` it signs in with that
- * subscription token instead of the keychain's login, which reaches a time
- * limit that no unattended runner process can renew.
+ * Builds the environment of the agent process that runs an agent. It passes
+ * only the host variables that the process needs to find the subscription
+ * login. It also sets variables that give each subagent `subagentModel`
+ * (unless the agent's call or the subagent's type names another model), keep
+ * the account's connectors out, and bound what a long agent session costs.
+ *
+ * The process gets no API key, no other `CLAUDE_*` or `ANTHROPIC_*` setting,
+ * and nothing from the app's env files, because an API key would outrank the
+ * subscription. Its home folder is `home`, not the user's.
+ *
+ * With `claudeToken`, the process signs in with that subscription token
+ * instead of the keychain's login. The keychain login reaches a time limit,
+ * and no unattended runner process can renew it.
  */
 export function agentEnv(
   hostEnv: Partial<Record<string, string>>,

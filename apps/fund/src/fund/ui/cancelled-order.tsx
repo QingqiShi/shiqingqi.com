@@ -9,7 +9,7 @@ import { OrderBadges } from "./order-badges.tsx";
 import { OrderFigures } from "./order-summary.tsx";
 import type { StepLead } from "./use-step-leads.ts";
 
-/** An order that the PM cancelled after it opened: what to take off at the broker, and a fill if it filled first. */
+/** An order that the PM cancelled after it opened. It tells the user to cancel it at the broker too, and to record a fill if the order filled first. */
 export function CancelledOrder({
   order,
   fillLead,

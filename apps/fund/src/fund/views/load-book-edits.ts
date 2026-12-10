@@ -15,46 +15,46 @@ import type { Instrument } from "../types.ts";
 import type { FillFormOrder } from "./fill-form.ts";
 import type { FillEdit } from "./load-fill-edits.ts";
 
-/** A recorded dividend as its edit form starts. USD. */
+/** A recorded dividend, with the values that its edit form starts with. In USD. */
 export interface DividendEdit {
   symbol: string;
   exDate: string;
   gross: number;
   tax: number;
   receivedOn: string;
-  /** The last day the form takes. */
+  /** The latest date that the form accepts. */
   today: string;
 }
 
-/** A split answer as its edit form starts: the data's split and the shares the book held, with the user's answer. */
+/** A confirmed split, with the values that its edit form starts with: the split in the price data, the shares that the book held, and the user's answer (`notAtBroker` when the broker did not apply the split). */
 export interface SplitEdit {
   symbol: string;
   date: string;
-  /** The data's ratio. */
+  /** The ratio in the price data. */
   numerator: number;
   denominator: number;
   sharesBefore: number;
-  /** The whole shares the data's ratio makes of them. */
+  /** The whole shares that result from applying the data's ratio to `sharesBefore`. */
   sharesAfter: number;
   fractionalShares: number;
   answer: "applied" | "notAtBroker";
-  /** The cash recorded for a part of a share. */
+  /** The cash recorded for the fractional share. */
   cashUsd: number;
 }
 
-/** A split the user entered with its own ratio, as its edit form starts. */
+/** A split that the user entered with their own ratio, with the values that its edit form starts with. */
 export interface OwnSplitEdit {
   symbol: string;
   date: string;
   numerator: number;
   denominator: number;
-  /** The cash recorded for a part of a share. */
+  /** The cash recorded for the fractional share. */
   cashUsd: number;
-  /** The last day the form takes. */
+  /** The latest date that the form accepts. */
   today: string;
 }
 
-/** A recorded spin-off as its edit form starts. */
+/** A recorded spin-off, with the values that its edit form starts with. */
 export interface SpinOffEdit {
   parentSymbol: string;
   date: string;
@@ -63,13 +63,13 @@ export interface SpinOffEdit {
   name: string;
   shares: number;
   cashUsd: number;
-  /** The stocks the parent can be: the recorded one, and the ones the fund holds. */
+  /** The stocks that can be chosen as the parent: the recorded parent and the stocks the fund holds. */
   parents: { symbol: string; name: string }[];
-  /** The last day the form takes. */
+  /** The latest date that the form accepts. */
   today: string;
 }
 
-/** How the user changes what a trade log entry says, with the form of its kind. */
+/** The edit form that lets the user change a trade log entry, by the kind of the entry. */
 export type EntryEdit =
   | { kind: "fill"; fill: FillEdit }
   | { kind: "lateFill"; order: FillFormOrder }
@@ -78,7 +78,7 @@ export type EntryEdit =
   | { kind: "ownSplit"; split: OwnSplitEdit }
   | { kind: "spinOff"; spinOff: SpinOffEdit };
 
-/** The edit form of each recorded dividend, split answer and spin-off, by the `entryKey` of its trade log entry. */
+/** The edit form of each recorded dividend, confirmed split and spin-off, keyed by the `entryKey` of its trade log entry. */
 export async function loadBookEdits(
   db: FundDb,
   { today, instruments }: { today: string; instruments: Instrument[] },

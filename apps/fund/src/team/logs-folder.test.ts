@@ -150,7 +150,7 @@ describe("the message log file of the running team session", () => {
 });
 
 describe("the message log files at a start", () => {
-  it("reads a closed team session again only when its file is not as the host wrote it", async () => {
+  it("reads a closed team session again only when its file is not as the runner wrote it", async () => {
     session("earlier", "2026-12-03", "closed");
     server.add("earlier", said("pm", "Yesterday."));
     session("today", "2026-12-04", "open");

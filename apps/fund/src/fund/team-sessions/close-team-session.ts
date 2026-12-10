@@ -31,13 +31,13 @@ type OrderLine = Pick<
 
 export interface ClosedTeamSession {
   teamSession: Pick<TeamSession, "id" | "date" | "status">;
-  /** Approved by the risk officer in this session, and so open since the sign-off, and not cancelled. */
+  /** Orders that the risk officer approved in this session and that are still open. */
   live: OrderLine[];
-  /** Proposed, in this session or an earlier one, with no sign-off yet: each waits for the risk officer. */
+  /** Orders proposed in this session or an earlier one that the risk officer has not signed off yet. */
   waiting: OrderLine[];
-  /** Vetoed in this session. */
+  /** Orders that the risk officer vetoed in this session. */
   vetoed: OrderLine[];
-  /** Orders that were open, of this session or an earlier one, that the PM cancelled in this one. */
+  /** Orders from this session or an earlier one that the PM cancelled in this session. They were open when cancelled. */
   cancelled: OrderLine[];
 }
 
@@ -53,12 +53,12 @@ function orderLine(order: Order): OrderLine {
 }
 
 /**
- * Ends the team session in one transaction. The decisions took effect when they
+ * Ends the team session in one transaction. Decisions took effect when they
  * were made: an approval opened its order, and a veto or a cancellation
- * ended its order, each with its line in the trade log. A proposal with no
- * sign-off stays as it is, and waits for the risk officer in a later
- * session until it is signed, withdrawn or its last day passes. Each agent
- * in `unsolved` goes in the message log as an entry of the kind `unsolved`,
+ * ended its order, each with its line in the trade log. A proposal without a
+ * sign-off stays as it is and waits for the risk officer in a later session,
+ * until it is signed off, withdrawn or past its last day. Each agent in
+ * `unsolved` is added to the message log as an entry of kind `unsolved`,
  * addressed to that agent, with the runner's reason.
  */
 export async function closeTeamSession(

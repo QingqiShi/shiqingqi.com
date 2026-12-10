@@ -7,35 +7,35 @@ import type { ReportLanguage } from "../trade-log/say-in.ts";
 import type { TeamSession, Agent } from "../types.ts";
 
 export interface ToolContext {
-  /** In a change, the transaction that commits the change with its kept answer; in a fetch, the database. */
+  /** During the change, the transaction that commits the change together with its stored answer. During the fetch, the database. */
   db: FundDb;
   /** The `x-fund-agent` header. */
   agentId: string;
-  /** The agent of `agentId`; null only for a tool with `knownAgent: false`. */
+  /** The agent that `agentId` names. Null only for a tool with `knownAgent: false`. */
   agent: Agent | null;
-  /** The team session of the `x-fund-team-session` header, when it is given. */
+  /** The team session that the `x-fund-team-session` header names. Null when the header is missing. */
   teamSession: TeamSession | null;
   provider: () => MarketProvider;
   /** The fund's blob store; null on a server that has none. */
   blobs: () => BlobStore | null;
   language: ReportLanguage;
   now: Date;
-  /** Today's date at the exchange. */
+  /** Today's date in the exchange's time zone. */
   today: string;
 }
 
 export interface RunnerTool {
   /** `required`: the call must name a team session in `x-fund-team-session`. */
   teamSession: "required" | "optional";
-  /** False only for the tool that brings the roster itself. */
+  /** False when the agent in `x-fund-agent` need not be in the roster, as for `open_team_session`, which sends the roster. */
   knownAgent: boolean;
-  /** True for a tool that changes nothing of the fund, so that a resend may simply run it again. */
+  /** True for a tool that is safe to run again when the runner resends a call, so the server runs every call and stores no answer to replay. */
   reads: boolean;
-  /** Reads the input, or denies it; then gives the call to run. */
+  /** Validates the input and throws a `ServerError` when it is invalid. Otherwise returns the call to run. */
   prepare: (body: unknown) => ToolCall;
 }
 
-/** Runs the call's fetch, then gives its change, which runs on the database or transaction that it is given. */
+/** Runs the call's fetch and returns its change. The change runs on the database or transaction that it is given. */
 export type ToolCall = (ctx: ToolContext) => Promise<ToolChange>;
 export type ToolChange = (db: FundDb) => Promise<unknown>;
 
@@ -49,8 +49,9 @@ function describeIssues(error: z.ZodError): string {
 }
 
 /**
- * Where the first string of `value` with a NUL character (U+0000) is, as a
- * dotted path, or undefined when no string has one.
+ * Returns the dotted path of the first string in `value` that has a NUL
+ * character (U+0000), or undefined when no string has one. For an object key
+ * with a NUL character, it returns the path of the object that holds the key.
  */
 function nulAt(value: unknown, path: string): string | undefined {
   if (typeof value === "string") {
@@ -69,7 +70,7 @@ interface ToolOptions {
   teamSession?: RunnerTool["teamSession"];
   knownAgent?: boolean;
   reads?: boolean;
-  /** True for a tool whose text goes only to the blob store, which keeps a NUL character that the database refuses. */
+  /** True for a tool whose text goes only to the blob store. The blob store keeps NUL characters, which the database refuses. */
   allowsNul?: boolean;
 }
 
@@ -87,10 +88,11 @@ export function tool<S extends z.ZodType>(
 }
 
 /**
- * A tool that fetches market data before its change. The fetch runs outside
- * the change's transaction, because `ensurePrices` must not run inside one
- * and a fetch from Yahoo must not hold one open. It stores each row once, so
- * a resend that runs it again repeats nothing.
+ * A tool that fetches market data before it makes its change. The fetch runs
+ * outside the change's transaction, because `ensurePrices` must not run
+ * inside a transaction and a fetch from Yahoo must not hold one open. The
+ * fetch stores each row once, so a resend that runs it again duplicates
+ * nothing.
  */
 export function fetchingTool<S extends z.ZodType, F>(
   input: S,
@@ -132,7 +134,7 @@ export function fetchingTool<S extends z.ZodType, F>(
   };
 }
 
-/** The agent that calls. The handler has checked that it is in the roster. */
+/** Returns the agent that makes the call. The handler has already checked that it is in the roster. */
 export function agentOf(ctx: ToolContext): Agent {
   if (!ctx.agent) {
     throw new ServerError(

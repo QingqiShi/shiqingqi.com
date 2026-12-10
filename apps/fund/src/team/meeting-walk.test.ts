@@ -20,14 +20,14 @@ import { AgentSessionFailure } from "./with-retries.ts";
 freshTeamEachTest();
 
 /**
- * Ten times the turns of the longest day. After it no agent answers, so turns that
- * cause turns without end are stuck too.
+ * Ten times the turns of the longest day. After this many turns no agent
+ * answers, so an endless chain of turns that cause more turns gets stuck too.
  */
 const MOST_TURNS = 1_500;
 const LINES_OF_THE_DAY = 4;
 const SEEDS = Array.from({ length: 200 }, (_, seed) => seed);
 
-/** What no tool answer may hold: what a colleague said or did. */
+/** Text that no tool answer may contain, because it tells what a colleague said or did. */
 const OF_OTHERS = [
   "[words-",
   "Hands up",
@@ -43,9 +43,10 @@ const nextLoop = () =>
   });
 
 /**
- * Comes back when `over` is true or when nothing is left that could go on: no
- * agent waits for the event loop, and no file is being written. It looks at what
- * is left, not at the time, so a slow machine does not change what it finds.
+ * Returns when `over` is true or when nothing can continue: no agent waits
+ * for the event loop and no file is being written. It checks what work
+ * remains and not the elapsed time, so a slow machine does not change the
+ * result.
  */
 async function overOrStuck(over: () => boolean) {
   const canGoOn = () =>
@@ -56,7 +57,7 @@ async function overOrStuck(over: () => boolean) {
   while (!over() && canGoOn());
 }
 
-/** Numbers of [0, 1), the same for a seed on every run. */
+/** A generator of numbers in [0, 1) that gives the same sequence for the same seed on every run. */
 function numbersOf(seed: number): () => number {
   let state = seed + 1;
   return () => {
@@ -69,7 +70,7 @@ function numbersOf(seed: number): () => number {
 
 type Call = [name: string, input?: Record<string, unknown>];
 
-/** A day on which every agent does what `seed` makes of chance, until its moves are used up. */
+/** A day on which every agent makes random moves chosen by `seed`, until it has no moves left. */
 async function walk(seed: number) {
   const random = numbersOf(seed);
   const below = (n: number) => Math.floor(random() * n);
@@ -216,9 +217,9 @@ async function walk(seed: number) {
   return { team, answers, pmPrompts, endedByPm, floors };
 }
 
-describe("a day of chance", () => {
+describe("a day of random moves", () => {
   it.each(SEEDS)(
-    "settles with every meeting over, tells an agent of the others only at the start of its turns, and gives the portfolio manager no turn that nothing caused (seed %i)",
+    "settles with every meeting over, tells an agent about the others only at the start of its turns, and gives the portfolio manager no turn without a cause (seed %i)",
     async (seed) => {
       const { team, answers, pmPrompts, endedByPm, floors } = await walk(seed);
       for (const answered of answers) {

@@ -36,10 +36,11 @@ export interface HeroFund {
 }
 
 /**
- * The fund at a glance: what it is worth, its return, and its line against
- * the S&P 500. The figures are at the closes until the latest prices come
- * (`LivePrices`); the line stays on the closes. While a day of the line is
- * read, the figures are that day's. `fund` is null before the fund has cash.
+ * The fund at a glance: its value, its return, and its line against the
+ * S&P 500. The figures use the closes until `LivePrices` has the latest
+ * prices, and the line always uses the closes. While the user reads one day
+ * of the line, the figures are that day's. `fund` is null while the fund has
+ * no cash.
  */
 export function FundHero({ fund }: { fund: HeroFund | null }) {
   const locale = useLocale();

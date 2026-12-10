@@ -10,7 +10,7 @@ import { RunnerEventsReporter } from "./runner-events-reporter.ts";
 import type { TeamFolders } from "./team-folders.ts";
 import type { TeamOptions } from "./types.ts";
 
-/** The runner events of a team session. */
+/** The names of the runner events of a team session. */
 export type RunnerEvent =
   | "day_open"
   | "day_close"
@@ -68,17 +68,18 @@ export function runnerEventsFile(folders: TeamFolders, key: string): string {
   return path.join(folders.agents, `runner-events-${key}.jsonl`);
 }
 
-/** The lines of the team session's runner events, none when there is no file. */
+/** The lines of the team session's runner events file, or an empty list when there is no file. */
 export function runnerEventLines(folders: TeamFolders, key: string): string[] {
   const file = runnerEventsFile(folders, key);
   return existsSync(file) ? readFileSync(file, "utf8").split("\n") : [];
 }
 
 /**
- * The runner events of one team session, for a replay: one JSON object per
- * line in `agents/runner-events-<key>.jsonl`, which no agent can read. A
- * file of another team session (a database started again) is started
- * again; a resumed team session adds to it.
+ * The runner events of one team session, for a replay. Each event is one
+ * JSON object on a line of `agents/runner-events-<key>.jsonl`, which no
+ * agent can read. When the file holds another team session (after the
+ * database started over), it is emptied. A resumed team session appends to
+ * it.
  */
 export class RunnerEvents {
   readonly #file: string | undefined;
@@ -90,9 +91,9 @@ export class RunnerEvents {
   }
 
   /**
-   * The team session's runner events; starts the file again when it holds
-   * another team session. Each line also goes to the server, which the
-   * runner process never waits for.
+   * Opens the team session's runner events, and empties the file when it
+   * holds another team session. Each line is also sent to the server, and
+   * the runner process never waits for that.
    */
   static open(
     { folders, server, roster, log }: RunnerEventsOptions,
@@ -129,7 +130,7 @@ export class RunnerEvents {
     this.#reporter?.add(t, agent, event, fields);
   }
 
-  /** Gives the site the lines it does not have yet, for a few seconds at most, and reports no more. */
+  /** Sends the site the lines it does not have yet, for 3 seconds at most, then stops reporting. */
   async close(): Promise<void> {
     await this.#reporter?.close();
   }

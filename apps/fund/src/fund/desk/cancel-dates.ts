@@ -4,11 +4,11 @@ import { tradeLogEntries, teamSessions } from "../fund-schema.ts";
 import type { Order } from "../types.ts";
 
 /**
- * The date of each order's cancel by the PM, by order id: the date of its
- * line in the trade log, else, for a line that is gone, the date of the
- * session that cancelled it. An order that no one cancelled is left out.
- * The order may still have been working at the broker that day, so its
- * last possible fill is on that date.
+ * Maps each order's id to the date the PM cancelled it. The date comes from
+ * the order's `cancel_order` trade log entry, or from the team session that
+ * cancelled it when that entry is gone. Orders that the PM did not cancel are
+ * left out. The order may still have been working at the broker on that
+ * date, so a fill dated that day can still be recorded.
  */
 export async function cancelDates(
   db: Pick<FundDb, "select">,

@@ -20,9 +20,9 @@ async function fetchStamp(): Promise<string | null> {
 }
 
 /**
- * Loads the page again when the Desk's stamp changes: a session begins,
+ * Reloads the page when the Desk's stamp changes: when a session begins,
  * resumes or ends, or an order of the latest session changes. `stamp` is
- * the one that the page was rendered with.
+ * the stamp that the page was rendered with.
  */
 export function DeskWatcher({ stamp }: { stamp: string }) {
   const router = useRouter();

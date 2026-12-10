@@ -26,7 +26,7 @@ function parseNumber(text: string): number | null {
   return text.trim() === "" || !Number.isFinite(value) ? null : value;
 }
 
-/** A recorded fill that the form changes: its id and the commission recorded. */
+/** A recorded fill that the form changes: its id and its recorded commission. */
 export interface FillFormEdit {
   fillId: string;
   fee: number;
@@ -35,8 +35,8 @@ export interface FillFormEdit {
 const recordAnswer = z.object({ fillId: z.uuid() });
 
 /**
- * The fills that this page recorded, which the page loaded before it
- * refreshed does not show yet: the next record sends them as seen.
+ * The fills recorded from this page. A page loaded before its last refresh
+ * may not list them yet, so the next record sends their ids as `seen`.
  */
 const recordedHere = new Set<string>();
 
@@ -44,7 +44,7 @@ const recordedMeanwhile = z.object({
   recorded: z.object({ fillId: z.uuid(), fee: z.number() }),
 });
 
-/** The fill that a denial of the record says was recorded since the form opened (`recordFill`). */
+/** The fill that the server's denial of a record names as recorded since the form opened (`recordFill`). */
 function recordedIn(cause: unknown): FillFormEdit | null {
   if (!(cause instanceof ApiError)) return null;
   const parsed = recordedMeanwhile.safeParse(cause.body);
@@ -52,12 +52,12 @@ function recordedIn(cause: unknown): FillFormEdit | null {
 }
 
 /**
- * The form in which the user records a fill of an order, prefilled with
- * the shares still open and the limit, with an optional note for the team.
- * With `edit` it changes a recorded fill: it starts with what was
- * recorded, and can also take the fill out. When a fill of the order was
- * recorded since it opened, from another device, the record is denied
- * and the form changes that fill instead, with what the user entered.
+ * The form where the user records a fill of an order. It is prefilled with
+ * the shares still open and the limit price, and has an optional note for the
+ * team. With `edit`, it changes a recorded fill: it starts with the recorded
+ * values, and can also delete the fill. When another device recorded a fill
+ * of the order after this form opened, the server denies the record, and the
+ * form then changes that fill with the values the user entered.
  */
 export function FillForm({
   order: loaded,
@@ -70,15 +70,16 @@ export function FillForm({
 }) {
   const locale = useLocale();
   // The page refreshes under an open form when another device saves. The
-  // form keeps the order as it was when it opened: its record is then
-  // denied for the fill it did not show, and the shares it allows still
-  // leave that fill out when the form changes it.
+  // form keeps the order as it was when it opened. Its record is then denied,
+  // because the order has a fill that the form did not show. The form then
+  // changes that fill, and the shares it allows are right for that, because
+  // they leave that fill out.
   const [order] = useState(loaded);
   const { prefill } = order;
   const [quantity, setQuantity] = useState(String(prefill.quantity));
   const [price, setPrice] = useState(String(prefill.price));
   const [filledOn, setFilledOn] = useState(prefill.filledOn);
-  /** Null until the user types a commission: it then follows the shares and the price. */
+  /** Null until the user types a commission. Until then, the commission follows the shares and the price. */
   const [feeText, setFeeText] = useState<string | null>(
     edit === undefined ? null : edit.fee.toFixed(2),
   );
@@ -258,7 +259,7 @@ export function FillForm({
           readOnly={saving !== null}
           label={t({ en: "Note for the team", zh: "给团队的留言" })}
           description={t({
-            en: "Optional. Such as an obstacle at the broker, or a wrong price in the order.",
+            en: "Optional. For example, a problem at the broker, or a wrong price in the order.",
             zh: "可以不填。例如在券商处遇到的阻碍，或者订单里算错的价格。",
           })}
           value={note}
@@ -288,7 +289,7 @@ export function FillForm({
               save("remove", `/api/fills/${edit.fillId}/remove`);
             }}
           >
-            {t({ en: "Take out this fill", zh: "删除这笔成交" })}
+            {t({ en: "Delete this fill", zh: "删除这笔成交" })}
           </Button>
         )}
         <Button

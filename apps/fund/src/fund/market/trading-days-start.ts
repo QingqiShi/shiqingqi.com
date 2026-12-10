@@ -1,12 +1,12 @@
 import { addDays } from "../ledger/add-days.ts";
 import { addTradingDays } from "./add-trading-days.ts";
 
-/** A US exchange closes on about 10 of its 261 weekdays a year; this is more. */
+/** A US exchange is closed on about 10 of its 261 weekdays a year; this share is higher. */
 const HOLIDAY_SHARE = 0.05;
-/** A run of holidays near the start, such as Christmas and New Year, fits in this many days. */
+/** A run of holidays at the start, such as Christmas and New Year, fits within this many days. */
 const HOLIDAY_RUN_DAYS = 7;
 
-/** A first date from which `tradingDays` tradingDays before `before` are sure to be found, holidays included. */
+/** A date early enough that all of the `tradingDays` trading days before `before` fall on or after it, even with holidays in between. */
 export function tradingDaysStart(before: string, tradingDays: number): string {
   const padded = tradingDays + Math.ceil(tradingDays * HOLIDAY_SHARE);
   return addDays(addTradingDays(before, -padded), -HOLIDAY_RUN_DAYS);

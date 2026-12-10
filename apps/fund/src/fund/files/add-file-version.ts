@@ -12,22 +12,23 @@ export interface FileChange {
   reason: string;
   /** An agent, or `owner` for the user; null when the runner did not see which agent made the change. */
   author: string | null;
-  /** With no author: the agents of which one made the change. */
+  /** When there is no author: the agents, one of whom made the change. */
   authorAmong?: readonly string[];
-  /** The version whose content the user puts back. */
+  /** The version whose content the user restored. */
   restoredFrom?: number;
   teamSessionId?: string | null;
   /**
-   * A change that the runner found in a folder: the version of the file that
-   * the folder took from the server, when it took one.
+   * Set when the runner found the change in a team folder. `holds` is the
+   * version of the file that the folder took from the server, if it took one.
    */
   folder?: { holds?: number };
 }
 
 /**
- * The user set the file back, and the folder that the change comes from
- * has not taken that version: the team made the change and did not know.
- * It holds until the first day after the one that told the team.
+ * True when the team made this change without knowing of the user's
+ * restore. That means the user restored the file, the team folder that the
+ * change comes from has not taken the restored version, and the team has not
+ * been told of the restore yet or was told of it in this team session.
  */
 function userVersionStands(
   latest: FileVersion | undefined,
@@ -45,10 +46,12 @@ function userVersionStands(
 }
 
 /**
- * Adds the next version of a file, one writer at a time. `next` gives its
- * content, or denies. A change of the team to a file that the user set
- * back, made before the team took the user's version, goes below that
- * version: the user's stays the newest, and its number moves up by one.
+ * Adds the next version of a file. Only one writer at a time can add to a
+ * file. `next` receives the version that the new one follows and returns the
+ * new version's content, or throws to refuse it. When the team changes a file
+ * that the user restored, and the team made the change without knowing of the
+ * restore (`userVersionStands`), the team's version goes below the user's.
+ * The user's version stays the newest, and its number goes up by one.
  */
 export async function addFileVersion(
   db: FundDb,

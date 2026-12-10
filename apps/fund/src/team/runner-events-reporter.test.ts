@@ -33,7 +33,7 @@ describe("RunnerEventsReporter", () => {
     vi.useRealTimers();
   });
 
-  it("sends the lines again, with the ones that came meanwhile, after a send that failed, and a beat when nothing happens", async () => {
+  it("after a failed send, sends the same lines again together with the lines that arrived meanwhile, and sends a beat when nothing happens", async () => {
     const { made, sent } = reporter([
       () => Promise.reject(new TypeError("fetch failed")),
       () => Promise.resolve({ ok: false, status: 503, body: "" }),

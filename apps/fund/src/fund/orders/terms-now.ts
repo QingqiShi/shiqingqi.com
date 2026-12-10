@@ -5,7 +5,7 @@ import { loadConfirmedSplits } from "../ledger/load-confirmed-splits.ts";
 import type { Order } from "../types.ts";
 import { orderUnits } from "./order-units.ts";
 
-/** The shares and the limit of one order in the units of now (`orderUnits`). */
+/** The order's quantity and limit price in the current share units (`orderUnits`). */
 export async function termsNow(
   tx: FundDb,
   order: Order,

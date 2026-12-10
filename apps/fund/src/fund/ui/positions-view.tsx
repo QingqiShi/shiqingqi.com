@@ -30,7 +30,7 @@ import { orderName } from "./order-name.ts";
 import { SellableBadge } from "./sellable-badge.tsx";
 import { SignedMoney } from "./signed-money.tsx";
 
-/** Says that a split is unconfirmed, so the shares shown are the ones before it. */
+/** Marks a position whose split is unconfirmed, so the shares shown are the shares before the split. */
 function UnconfirmedSplitBadge({
   kind,
 }: {
@@ -49,7 +49,7 @@ function UnconfirmedSplitBadge({
   );
 }
 
-/** Says that a spin-off gave the shares. */
+/** Marks shares that came from a spin-off. */
 function SpinOffBadges({ position }: { position: PositionView }) {
   const locale = useLocale();
   return (
@@ -142,7 +142,7 @@ function PositionTableRow({ position }: { position: PositionView }) {
   );
 }
 
-/** The positions, at the closes until the latest prices come (`LivePrices`), then at those: a table where the view is wide, a list of rows where it is narrow. */
+/** The positions, valued at the closes until `LivePrices` has the latest prices, then at those: a table when the view is wide, a list of rows when it is narrow. */
 export function PositionsView({
   positions: atCloses,
 }: {

@@ -22,10 +22,11 @@ function remove(from: Delivered, items: Delivered): void {
 }
 
 /**
- * What was delivered to each agent: in this runner process, for the agent's
- * own agent session, which decides what goes into its turns; and today on
- * any runner process, kept on disk, which decides whether something still
- * waits for it.
+ * Tracks what was delivered to each agent, in two scopes. `session` covers
+ * this runner process and the agent's own agent session, and decides what
+ * goes into the agent's turns. `day` covers today across every runner
+ * process, is kept on disk, and decides whether something is still waiting
+ * for the agent.
  */
 export class Deliveries {
   readonly #session = new Map<string, Delivered>();
@@ -72,7 +73,7 @@ export class Deliveries {
     remove(this.day(agentId), delivered);
   }
 
-  /** Saves what was delivered to each agent today, less what `running` gives for it. */
+  /** Saves what was delivered to each agent today, except what `running` returns for that agent. */
   save(running: (agentId: string) => Delivered | undefined): Promise<void> {
     if (this.#file === undefined) return Promise.resolve();
     const delivered = new Map<string, Delivered>();

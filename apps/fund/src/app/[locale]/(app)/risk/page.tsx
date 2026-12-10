@@ -68,7 +68,7 @@ function TradingTerms() {
       <ListRow
         wrap
         detail={t({
-          en: "The fund never sells more shares than it holds and may sell.",
+          en: "The fund never sells more shares than it holds and is allowed to sell.",
           zh: "卖出的股数不能超过持有且已满持有期的股数。",
         })}
       >
@@ -77,7 +77,7 @@ function TradingTerms() {
       <ListRow
         wrap
         detail={t({
-          en: "A buy that the cash cannot pay for, commission included, with what has not filled of every other buy proposed or working, is denied, when it is proposed and again when the risk officer approves it.",
+          en: "The system denies a buy when the cash cannot pay for it, its commission and the unfilled part of every other proposed or open buy. It checks when the buy is proposed and again when the risk officer approves it.",
           zh: "现金不够支付这笔买单及其手续费（连同其他已提议或挂着的买单中尚未成交的部分）时，买单会被拒绝；提议时检查一次，风控批准时再检查一次。",
         })}
       >
@@ -86,7 +86,7 @@ function TradingTerms() {
       <ListRow
         wrap
         detail={t({
-          en: "{perShare} a share, at least {minimum} an order, at most {maximum} of the trade's value. They are there to hold back frequent trading.",
+          en: "The commission is {perShare} a share, at least {minimum} an order and at most {maximum} of the trade's value. It is there to discourage frequent trading.",
           zh: "每股 {perShare}，每单最低 {minimum}，最高为成交额的 {maximum}。用来抑制频繁交易。",
         })
           .replace(
@@ -107,7 +107,7 @@ function TradingTerms() {
       <ListRow
         wrap
         detail={t({
-          en: "A dividend enters the book after {rate} US withholding tax, when you record it.",
+          en: "When you record a dividend, it enters the book after {rate} US withholding tax.",
           zh: "股息在你录入时入账，入账金额已扣除 {rate} 的美国预扣税。",
         }).replace(
           "{rate}",
@@ -122,7 +122,7 @@ function TradingTerms() {
       <ListRow
         wrap
         detail={t({
-          en: "The system never records a result you did not enter. An order stays open until it fills, its last day passes or the portfolio manager cancels it; a part fill leaves the rest open.",
+          en: "The system never records a result you did not enter. An order stays open until it fills, its last day passes or the portfolio manager cancels it; a partial fill leaves the rest open.",
           zh: "系统不会替你记录你没有录入的结果。订单一直挂着，直到成交、过了最后一天或被基金经理撤单；部分成交后，其余部分继续挂着。",
         })}
       >

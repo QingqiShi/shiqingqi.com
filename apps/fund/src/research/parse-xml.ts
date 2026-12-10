@@ -12,10 +12,10 @@ const parser = new XMLParser({
 });
 
 /**
- * The XML text as plain objects. Every value is a string; an element with
- * attributes is an object with its text in `#text` and each attribute in
- * `@_<name>`. `item` and `entry` are always arrays, also when a feed holds
- * only one.
+ * Parses XML text into plain objects. Every value is a string. An element
+ * with attributes becomes an object, with its text in `#text` and each
+ * attribute in `@_<name>`. `item` and `entry` are always arrays, even when a
+ * feed holds only one.
  */
 export function parseXml(text: string): Record<string, unknown> {
   const parsed = asRecord(parser.parse(text.replace(BYTE_ORDER_MARK, "")));

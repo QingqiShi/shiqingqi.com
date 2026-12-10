@@ -64,10 +64,10 @@ function usd(amount: number): string {
 }
 
 /**
- * The dry run of a built scenario, with no model: the book as the agents'
- * `get_status` gives it at the last team session, the scenario's bars through a
- * refresh of `get_data prices`, and the stand-in search and fetch. Gives
- * the number of checks that failed.
+ * Dry-runs a built scenario with no model. It checks the book as the
+ * agents' `get_status` returns it at the last team session, the scenario's
+ * bars through a refresh of `get_data prices`, and the stand-in search and
+ * fetch. Returns the number of checks that failed.
  */
 export async function checkScenario({
   scenario,
@@ -129,7 +129,7 @@ export async function checkScenario({
     }
   }
   check(
-    "get_status lists a lot of each scenario symbol",
+    "get_status lists a position for each scenario symbol",
     symbols.every((symbol) =>
       status.positions.some((position) => position.symbol === symbol),
     ),

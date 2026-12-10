@@ -8,15 +8,15 @@ import {
 import { roundCents } from "./round-cents.ts";
 import { sharesHeldAtOpen } from "./waiting-dividends.ts";
 
-/** A split of the data on shares the fund held, which the book does not have until the user confirms it. */
+/** A split in the market data on shares the fund held. The book does not have it until the user confirms it. */
 export interface UnconfirmedSplit extends LedgerSplit {
   /** Shares held at the open of the split's date, in the book. */
   sharesBefore: number;
   /** The whole shares the split makes of them. */
   sharesAfter: number;
-  /** The part of a share left over, which the broker pays in cash. */
+  /** The fractional share left over, which the broker pays in cash. */
   fractionalShares: number;
-  /** USD: the fraction at the close of the split's date as traded; null when that close is not stored yet. */
+  /** USD: the value of the fraction at the close on the split's date, as traded then; null when that close is not stored yet. */
   cashUsd: number | null;
 }
 
@@ -26,19 +26,19 @@ export interface UnconfirmedSplitsInput {
   confirmedSplits: readonly LedgerSplit[];
   /** The spin-offs the user recorded. */
   spinOffs: readonly LedgerSpinOff[];
-  /** The splits of the data. */
+  /** The splits in the market data. */
   dataSplits: readonly Split[];
   /** The close on the split's date as traded then; undefined when no bar of that date is stored. */
   closeOn: (symbol: string, date: string) => number | undefined;
-  /** Splits with a later date have not come yet. */
+  /** Splits dated after this day have not happened yet. */
   asOf: string;
 }
 
 /**
- * The unconfirmed splits: each split of the data
- * whose date has come, of a symbol the book held at the open of that date,
- * that the user has not confirmed. Its share counts and cash are what the
- * user is likely to see at the broker.
+ * The splits that the user has not confirmed yet. These are the splits in
+ * the market data that are dated up to `asOf`, of a symbol that the book
+ * held at the open of the split's date. The share counts and cash are what
+ * the user is likely to see at the broker.
  */
 export function unconfirmedSplits({
   fills,

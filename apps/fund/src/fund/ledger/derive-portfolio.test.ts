@@ -126,7 +126,7 @@ describe("derivePortfolio", () => {
     expect(on("2026-04-01")[0]?.sellableQuantity).toBe(10);
   });
 
-  it("splits the position, keeps whole shares and pays the part of a share left over", () => {
+  it("splits the position, keeps whole shares and pays the fractional share left over", () => {
     const fills = [
       fill({
         symbol: "NVDA",
@@ -226,7 +226,7 @@ describe("derivePortfolio", () => {
     expect(portfolio.cash).toBe(25_000 - 1650 + 560);
   });
 
-  it("gives a share left over to the lot with the largest part of a share, and moves its cost with it", () => {
+  it("gives a share left over to the lot with the largest fractional share, and moves its cost with it", () => {
     const portfolio = derivePortfolio({
       fills: [
         fill({

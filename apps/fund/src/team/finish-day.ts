@@ -15,9 +15,9 @@ const closedSchema = z
   .loose();
 
 /**
- * The portfolio manager is unavailable when no one has work left: the
- * runner process interrupts the team session instead of ending it, so that
- * a start by hand can resume it.
+ * Thrown when the portfolio manager cannot work and no one has work left.
+ * The runner process then interrupts the team session instead of ending it,
+ * so that a start by hand can resume it.
  */
 export class PmUnavailableError extends Error {
   override name = "PmUnavailableError";
@@ -41,17 +41,17 @@ export function pmUnavailableNote(
 }
 
 /**
- * The portfolio manager's reminder, once a team session, when no one has work
- * left and there are no minutes; `files` is the team's folder.
+ * The reminder to the portfolio manager, sent once per team session when no
+ * one has work left and there are no minutes. `files` is the team's folder.
  */
 export function wrapUpLine(files: string, key: string): string {
   return `No one has work left. If this session's work is done, file its minutes at ${files}/minutes/${key}.md.`;
 }
 
 /**
- * The minutes that the PM wrote in `files/minutes/<key>.md`, read through
- * the sandbox; undefined when the file has a NUL character, which the
- * server denies.
+ * The minutes the PM wrote in `files/minutes/<key>.md`, read through the
+ * sandbox. Undefined when the file is missing or blank, or has a NUL
+ * character, which the server denies.
  */
 export async function writtenMinutes(
   folders: TeamFolders,
@@ -66,24 +66,24 @@ export async function writtenMinutes(
 }
 
 /**
- * From the portfolio manager's start to the end of the team session. The
- * program only reacts until no one has work left. Then the portfolio
- * manager is told once of each order that the risk officer has neither
- * approved nor vetoed. Else the team session ends with the minutes in
- * `files/minutes/<key>.md`; when there are none, the portfolio manager is
- * reminded once, and the next time no one has work left the team session
- * ends with the minutes file, or with no minutes: the program puts nothing
- * in their place. When the portfolio manager is unavailable, it throws
+ * Runs from the portfolio manager's start to the end of the team session.
+ * Until no one has work left, the runner only reacts. Then it tells the
+ * portfolio manager, once for each order that the risk officer has neither
+ * approved nor vetoed. Otherwise the team session ends with the minutes in
+ * `files/minutes/<key>.md`. When there are no minutes, the runner reminds the
+ * portfolio manager once. The next time no one has work left, the team
+ * session ends with the minutes file, or with no minutes: the runner writes
+ * no minutes itself. When the portfolio manager is unavailable, it throws
  * `PmUnavailableError` as soon as no agent is busy, and the team session is
- * interrupted, not ended. `unsolved` names each agent that is unavailable
- * at the end. Gives what the server answered.
+ * interrupted, not ended. `unsolved` names each agent that is unavailable at
+ * the end. Returns what the server answered.
  */
 export async function finishDay(
   deps: Pick<
     TeamSessionDeps,
     "agents" | "server" | "folders" | "roster" | "usage" | "log"
   > & {
-    /** The team session's minutes file, undefined when it is absent, blank or not text; read through the sandbox when not given. */
+    /** The team session's minutes, undefined when the file is missing, blank or not text. When not given, the minutes are read through the sandbox. */
     readMinutes?: () => Promise<string | undefined>;
   },
   key: string,

@@ -34,9 +34,9 @@ type Session = Pick<
 >;
 
 /**
- * The team in its office: live while a session runs, at rest once it is
- * over, with a line of what came of it and the way to its minutes and its
- * replay.
+ * The team in its office: live while a session runs, and still once it is
+ * over. Under the room are a line on what came of the session and links to
+ * its minutes and its replay.
  */
 export function TeamCard({
   session,
@@ -46,7 +46,7 @@ export function TeamCard({
   today: string;
 }) {
   const locale = useLocale();
-  // The text itself, so that it stays while the user reads it when a new session begins.
+  // The text itself, so that the sheet keeps showing it when a new session begins while the user reads.
   const [reading, setReading] = useState<string | null>(null);
   const { minutes } = session;
   const isLive = session.status === "open";
@@ -114,8 +114,9 @@ export function TeamCard({
 }
 
 /**
- * The room and the line under it. Its key is the session and its status,
- * because the live view starts from what the page was rendered with.
+ * The room and the line under it. Its key is the session and its status, so
+ * that it starts again when either changes: the live view starts from what the
+ * page was rendered with.
  */
 function LiveRoom({ session, today }: { session: Session; today: string }) {
   const locale = useLocale();

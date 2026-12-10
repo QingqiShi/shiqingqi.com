@@ -10,20 +10,20 @@ import { replacedByUser } from "./replaced-by-user.ts";
 const CONTENT_READS_AT_ONCE = 16;
 
 export type StoredFile = Pick<FileVersion, "path" | "version"> & {
-  /** The sha256 of the content, as UTF-8. */
+  /** The sha256 of the content encoded as UTF-8. */
   sha256: string;
-  /** Left out when the runner's folder holds this content already (`held`). */
+  /** Left out when the runner's team folders already hold this content (`held`). */
   content?: string;
   /**
-   * For a file that the user set back and that the team is told of in this
-   * team session: the sha256 of each version that a folder of the runner can
-   * still hold. A folder with such content is out of date and takes the
-   * user's version.
+   * Set only for a file that the user restored and that the team is told of
+   * in this team session. It lists the sha256 of each version that a team
+   * folder can still hold. A folder whose file has one of these hashes is out
+   * of date and takes the user's version.
    */
   staleSha256s?: string[];
 };
 
-/** The versions from the team's newest up to the user's: what a folder that has not taken the user's version holds. */
+/** The sha256 of each version from the team's newest up to the user's. A team folder that has not taken the user's version holds one of them. */
 async function staleHashes(
   db: FundDb,
   path: string,
@@ -48,12 +48,14 @@ async function staleHashes(
 }
 
 /**
- * Every file that is not deleted, as the runner's folders must hold it in
- * the team session `teamSessionId`. A version that the user set back counts only
- * from the open that tells the team of it; until then the runner gets the
- * version below. `held` gives, by path, the sha256 of what the runner's
- * folders hold: a file whose content is that comes without its content,
- * which is not read from the blob store.
+ * Every file that is not deleted, in the version that the runner's team
+ * folders must hold in the team session `teamSessionId`. A version that the
+ * user restored counts only from the team session that tells the team of it
+ * (`openTeamSession`). Until then the runner gets the version below it.
+ * `held` maps a path to the sha256 of the content that the runner's folders
+ * hold. A file with that sha256 comes without its content, and the content is
+ * not read from the blob store. A restored file that this team session tells
+ * the team of always comes with its content.
  */
 export async function readAllFiles(
   db: FundDb,

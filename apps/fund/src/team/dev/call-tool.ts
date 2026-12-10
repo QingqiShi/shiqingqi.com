@@ -25,7 +25,7 @@ export async function callTool(
 export const bashIn = (dir: string, command: string) =>
   `cd ${quote(dir)} && ${command}`;
 
-/** A command that runs in the agent's own folder, not in its workspace where commands start. */
+/** Makes a command run in the agent's own folder. Commands otherwise start in the agent's workspace. */
 export const inOwnFolder = (
   folders: TeamFolders,
   agentId: string,

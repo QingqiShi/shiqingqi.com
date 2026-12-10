@@ -7,9 +7,9 @@ const day = z.iso.date();
 
 const actionSchema = z.union([
   /**
-   * The PM speaks to the table and calls on `next`. `to` is the form of
-   * older scenario files: the PM calls on each one named in turn, with the
-   * same words.
+   * The PM speaks to the meeting and calls on `next`. `to` is the older
+   * form in scenario files: the PM calls on each agent it names, in turn,
+   * with the same words.
    */
   z.strictObject({
     speak: z.strictObject({
@@ -38,10 +38,10 @@ const actionSchema = z.union([
 ]);
 
 /**
- * One turn of an agent in a past team session: what the agent does with
- * its tools, then what it writes at the end. `on` is what the turn
- * answers: the PM's message that starts the day, the agenda, the PM
- * calling on it, the sign-off request, its result, or the request for
+ * One turn of an agent in a past team session: first what the agent does
+ * with its tools, then what it writes at the end. `on` says what the turn
+ * answers: the PM's message that starts the day, the agenda, a call from
+ * the PM, the sign-off request, the sign-off result, or the request for
  * minutes. A script may leave out the turn that starts the day.
  */
 const turnSchema = z.strictObject({
@@ -82,18 +82,18 @@ const articleSchema = z.strictObject({
   summary: z.string().min(1),
   body: z.string().min(1),
   symbols: z.array(z.string().min(1)),
-  /** Words of a search that find it, such as the company's name; a phrase matches when the search has all its words. */
+  /** Search words that find the article, such as the company's name. A phrase matches when the search contains all its words. */
   keywords: z.array(z.string().min(1)).min(1),
 });
 
-/** An analyst of a made-up team, by the id its script names. */
+/** An analyst of a made-up team, with the id that the scenario script gives. */
 const analystSchema = z.strictObject({
   id: z.string().regex(/^analyst-[a-z0-9-]+$/),
   name: z.string().min(1),
   brief: z.string().min(1),
 });
 
-/** The six sector analysts that the scenario files written before hiring name by these ids. */
+/** The six sector analysts, which scenario files written before hiring refer to by these ids. */
 const SECTOR_ANALYSTS: readonly z.infer<typeof analystSchema>[] = [
   [
     "analyst-tech",
@@ -131,9 +131,10 @@ const scenarioSchema = z.strictObject({
   teamDir: z.string().startsWith("/"),
   /**
    * State Street's holdings files of the made-up past, by fund: `spy` for
-   * the S&P 500 list and the Select Sector funds (`xlk`…) for the sectors,
-   * which the `sp500` dataset reads in place of today's. Without `spy` it
-   * has no list to give; a stock of a sector with no file has no sector.
+   * the S&P 500 list and the Select Sector funds (`xlk`…) for the sectors.
+   * The `sp500` dataset reads them instead of today's files. Without `spy`
+   * the dataset has no list to give, and a stock whose sector has no file
+   * has no sector.
    */
   spdrHoldingsFiles: z
     .record(z.string(), z.string().startsWith("/"))
@@ -167,7 +168,7 @@ const earlierScenario = z.looseObject({
   history: z.array(z.looseObject({ turns: z.array(z.unknown()) })),
 });
 
-/** A scenario file written before seats were agents and meetings team sessions, in today's names. */
+/** Converts a scenario file written before seats were agents and meetings were team sessions to today's names. */
 function withTodaysNames(file: unknown): unknown {
   const scenario = renamed(file, "meetingDate", "teamSessionDate");
   const read = earlierScenario.safeParse(scenario);

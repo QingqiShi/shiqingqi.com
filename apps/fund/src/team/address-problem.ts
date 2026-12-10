@@ -6,9 +6,10 @@ export function noLongerWithFund(agent: Pick<TeamAgent, "name">): string {
 }
 
 /**
- * Why an agent cannot address `ids`, checked against the team now; undefined
- * when every id is a colleague on the team. A tool lists the colleagues of
- * the start of its turn, and a hire or a dismissal can change them since.
+ * Says why an agent cannot address `ids`, judged by the team as it is now.
+ * Returns undefined when every id is a colleague on the team. A tool lists
+ * the colleagues as they were when the turn started, and a hire or a
+ * dismissal since then can change that.
  */
 export function addressProblem(
   roster: Roster,

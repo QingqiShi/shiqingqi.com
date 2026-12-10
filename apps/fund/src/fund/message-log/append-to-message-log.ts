@@ -15,8 +15,9 @@ export interface MessageLogLine {
 }
 
 /**
- * Adds an entry at the end of a team session's message log. The caller holds the lock
- * on the team session's row, so that two entries never get one position.
+ * Adds an entry at the end of a team session's message log. The caller holds
+ * the lock on the team session's row, so two entries never get the same
+ * position.
  */
 export async function appendToMessageLog(
   tx: FundDb,

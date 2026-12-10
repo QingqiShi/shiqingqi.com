@@ -36,14 +36,14 @@ describe("takeRunnerLock", () => {
     expect(takeRunnerLock(root, { pid: 102, startOf })).not.toBeNull();
   });
 
-  it("gives way to a live runner process of an earlier runner, which locks run.lock, and not to a dead one", () => {
+  it("gives way to a live runner of an earlier version, which locks run.lock, but not to a dead one", () => {
     writeFileSync(path.join(root, "run.lock"), `101 ${String(alive.get(101))}`);
     expect(takeRunnerLock(root, { pid: 102, startOf })).toBeNull();
     alive.delete(101);
     expect(takeRunnerLock(root, { pid: 102, startOf })).not.toBeNull();
   });
 
-  it("takes over the lock of a runner process that died, also when a new process has its id", () => {
+  it("takes over the lock of a runner process that died, also when a new process has reused its id", () => {
     takeRunnerLock(root, { pid: 101, startOf });
     alive.delete(101);
     const second = takeRunnerLock(root, { pid: 102, startOf });
@@ -54,7 +54,7 @@ describe("takeRunnerLock", () => {
     expect(takeRunnerLock(root, { pid: 103, startOf })).not.toBeNull();
   });
 
-  it("leaves the lock of the runner process that took it over when the runner process that died is released", () => {
+  it("keeps the new lock when the dead runner process's lock is released later", () => {
     const dead = takeRunnerLock(root, { pid: 101, startOf });
     alive.delete(101);
     const live = takeRunnerLock(root, { pid: 102, startOf });
@@ -63,7 +63,7 @@ describe("takeRunnerLock", () => {
     expect(takeRunnerLock(root, { pid: 103, startOf })).toBeNull();
   });
 
-  it("reads a lock that its runner process made but never wrote as left by a dead runner process once it is a few seconds old", () => {
+  it("treats a lock file that stays empty as left by a dead runner process once it is more than 5 seconds old", () => {
     const file = path.join(root, "runner.lock");
     writeFileSync(file, "");
     expect(takeRunnerLock(root, { pid: 102, startOf })).toBeNull();

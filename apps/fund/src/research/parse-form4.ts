@@ -58,7 +58,7 @@ function at(node: unknown, ...path: string[]): unknown {
   return current;
 }
 
-/** The text of an element, or of its `value` child as the form wraps most fields. */
+/** The text of an element, or of its `value` child, because the form wraps most fields in one. */
 function text(node: unknown): string | null {
   const own = xmlText(node);
   const value = own ?? xmlText(asRecord(node)?.value);
@@ -141,9 +141,9 @@ function transaction(
 }
 
 /**
- * The owners and the transactions of a Form 4 or 4/A ownership document,
- * the non-derivative table first, each table in the form's order. Throws
- * when the text is not such a document.
+ * Reads the owners and transactions of a Form 4 or 4/A ownership document.
+ * The transactions of the non-derivative table come first, and each table
+ * keeps the form's order. Throws when the text is not such a document.
  */
 export function parseForm4(body: string): Form4 {
   const document = asRecord(parseXml(body).ownershipDocument);

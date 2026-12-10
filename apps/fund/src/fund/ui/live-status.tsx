@@ -23,10 +23,10 @@ export function LiveBadge({ ended }: { ended: boolean }) {
   );
 }
 
-/** For how many minutes nothing was heard from the team's program. */
+/** How many minutes the runner process has reported nothing. */
 export function QuietNotice({ minutes }: { minutes: number }) {
   const quietText = t({
-    en: "The team's program has reported nothing for {minutes} min. It may have stopped.",
+    en: "The runner process has reported nothing for {minutes} min. It may have stopped.",
     zh: "团队程序已有 {minutes} 分钟没有消息，可能已经停下。",
   });
   return (
@@ -36,7 +36,7 @@ export function QuietNotice({ minutes }: { minutes: number }) {
   );
 }
 
-/** Under the room of a session that runs: live, ended, or for how many minutes nothing was heard. */
+/** Under the room of a session that runs: live, ended, or how many minutes the runner process has reported nothing. */
 export function LiveStatus({
   ended,
   quietMinutes,

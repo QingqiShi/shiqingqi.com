@@ -22,13 +22,13 @@ interface Output {
 }
 
 /**
- * Writes each file of the zip file at `zip`, except those that `skip`
- * names, into the folder `folder` with the bytes as they are in the zip.
- * It reads the zip from disk in one pass and writes each part before it
- * reads the next, so that the memory it uses does not grow with the size of
- * a file. Refuses a file name that is not a plain name of safe characters,
- * and a file that is in the folder already. Gives the files in the zip's
- * order.
+ * Unzips the file at `zip` into `folder`, skipping the files that `skip`
+ * names. Each file's bytes are written exactly as they are in the zip. It
+ * reads the zip from disk in one pass and writes the output of each chunk
+ * before it reads the next, so that memory use does not grow with the size
+ * of a file. Refuses a file name that is not a plain name of safe
+ * characters, and a file that already exists in the folder. Returns the
+ * files in the zip's order.
  */
 export async function unzipFiles(
   zip: string,

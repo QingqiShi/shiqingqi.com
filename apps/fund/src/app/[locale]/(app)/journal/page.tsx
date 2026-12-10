@@ -33,7 +33,7 @@ export default async function Page({ params }: PageProps) {
         size="sm"
         title={t({ en: "Journal", zh: "日志" })}
         description={t({
-          en: "Every session of the team with what was said in it, and the log of every order and what happened to it.",
+          en: "Each team session and what was said in it, and the trade log: every order and what happened to it.",
           zh: "团队的每次工作和其中说的话，以及每笔订单和它的结果。",
         })}
       />
@@ -73,7 +73,7 @@ export default async function Page({ params }: PageProps) {
             icon={<ListChecksIcon weight="bold" />}
             title={t({ en: "Nothing logged yet", zh: "还没有记录" })}
             description={t({
-              en: "Each order the team places, each fill or lapse, and each split or data correction goes into this log.",
+              en: "The trade log lists each order the team places, each fill or expiry, and each split or data correction.",
               zh: "团队下的每笔订单、每次成交或到期、每次拆股和数据更正都会记在这里。",
             })}
           />

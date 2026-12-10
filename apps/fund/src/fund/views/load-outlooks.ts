@@ -16,13 +16,14 @@ import type { LastClose, OrderOutlook } from "./order-view.ts";
 type OutlookOrder = Pick<Order, "symbol" | "placedFor" | "createdAt">;
 
 /**
- * What the rest of each of `orders` means for the fund, as a function of
- * the order and the shares still open. The last close of a stock that the
- * database has none of (one the fund only has orders of, or one first
- * bought today) comes from the source (`livePricesOf`), with its splits
- * since the order was proposed: a
- * split between the proposal and the close hides the close, as the limit
- * is in the units of the proposal until the user confirms the split.
+ * Returns a function that gives an order's outlook (`OrderOutlook`) from the
+ * order and its open shares: what the order's remaining shares would mean
+ * for the fund. When the database has no close for a stock (the fund only
+ * has orders for it, or first bought it today), its last close comes from
+ * the source (`livePricesOf`), together with the stock's splits since the
+ * order was proposed. A split between the proposal and the close hides the
+ * close, because the limit is in the share units of the proposal until the
+ * user confirms the split.
  */
 export async function loadOutlooks(
   db: FundDb,
@@ -75,7 +76,7 @@ export async function loadOutlooks(
       ? stored
       : await getCloses(db, symbols, { before, tradingDays: 1 }, unstored);
   const dataSplits = await getSplits(db, symbols, { before }, unstored);
-  // A close of before a split, after a split the user has not confirmed, or while a split waits for the user, is in other share units than the limit.
+  // The close is in different share units from the limit when the stock has an unconfirmed split, when a confirmed split is dated after the close, or when a split in the data, dated after the proposal and on or before the close, is not confirmed.
   const lastClose = (order: OutlookOrder): LastClose | null => {
     const { symbol } = order;
     const bar = bars.get(symbol)?.at(-1);

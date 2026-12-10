@@ -77,7 +77,7 @@ describe("navSeries", () => {
     ]);
   });
 
-  it("has no benchmark from a deposit that has no benchmark shares on", () => {
+  it("has no benchmark value from the date of a deposit that has no benchmark shares recorded", () => {
     const points = navSeries({
       fills: [],
       spinOffs: [],

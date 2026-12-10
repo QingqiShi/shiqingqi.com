@@ -6,7 +6,7 @@ import type { Order } from "../types.ts";
 import { OrderStatusBadge } from "./order-status-badge.tsx";
 import { SideBadge } from "./side-badge.tsx";
 
-/** The top of an order's sheet: buy or sell, where the order stands when it is not open, and the company. */
+/** The top of an order's sheet: buy or sell, the status when the order is not open, and the company. */
 export function OrderBadges({
   side,
   name,

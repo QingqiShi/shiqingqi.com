@@ -8,9 +8,10 @@ import { findFileVersion } from "./read-file.ts";
 export const USER_AUTHOR = "owner";
 
 /**
- * The user puts an earlier version of a file back: a new version with that
- * version's content. Nothing is removed, so the team's later versions stay
- * in the history. The folders of the runner take it at the next open.
+ * The user restores an earlier version of a file. This adds a new version
+ * with the content of the earlier one. No version is removed, so the team's
+ * later versions stay in the history. The runner's team folders take the
+ * restore at the start of the next team session (`openTeamSession`).
  */
 export async function restoreFileVersion(
   db: FundDb,

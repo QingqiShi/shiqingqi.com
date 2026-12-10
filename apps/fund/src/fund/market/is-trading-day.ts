@@ -52,7 +52,7 @@ function easter(year: number): string {
   return day(year, month, date);
 }
 
-/** A fixed-date holiday moves to the Friday before a Saturday and the Monday after a Sunday. */
+/** The date on which a fixed-date holiday is observed: the Friday before when it falls on a Saturday, the Monday after when it falls on a Sunday. */
 function observed(year: number, month: number, date: number): string | null {
   const weekday = weekdayOf(year, month, date);
   if (weekday === SATURDAY) {

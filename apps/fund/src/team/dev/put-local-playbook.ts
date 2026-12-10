@@ -6,13 +6,13 @@ import { APP_DIR } from "#src/research/research-dir.ts";
 import { appEnv } from "../server-client.ts";
 
 /**
- * Puts the file into the local fund of `pnpm dev` as its playbook, before
- * the fund's first day. Gives false when the fund has a playbook already.
+ * Adds the file as the playbook of the local fund of `pnpm dev`, before the
+ * fund's first day. Returns false when the fund already has a playbook.
  */
 export function putLocalPlaybook(file: string): boolean {
   if (appEnv().FUND_DATABASE_URL !== undefined) {
     throw new Error(
-      "FUND_DATABASE_URL is set: this tool puts a playbook into the local fund of `pnpm dev` only.",
+      "FUND_DATABASE_URL is set. This tool only puts a playbook into the local fund of `pnpm dev`.",
     );
   }
   try {

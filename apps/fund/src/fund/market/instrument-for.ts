@@ -15,7 +15,7 @@ export async function instrumentFor(
     throw new ServerError(
       404,
       "unknown_symbol",
-      `The fund has no ${symbol}: it has never held it or had an order of it. Use the Yahoo form of a symbol, such as BRK-B.`,
+      `The fund has no ${symbol}: it has never held it and has never had an order for it. Use the Yahoo form of a symbol, such as BRK-B.`,
     );
   }
   return instrument;

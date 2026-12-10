@@ -10,7 +10,7 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 
 const ROWS = 5;
 
-/** A screen before it can show: a title over a list. Without a `title`, the title is a block too. */
+/** The placeholder for a screen that is still loading: a title over a list. Without a `title`, the title is a placeholder block too. */
 export function ScreenSkeleton({ title }: { title?: string }) {
   return (
     <NavigationStack label={title ?? t({ en: "Loading", zh: "加载中" })}>

@@ -5,13 +5,13 @@ export type MeetingStateEntry = Pick<
   "agent" | "kind" | "toAgents"
 >;
 
-/** The part of the meeting state that lasts beyond one entry. */
+/** The part of the meeting state that carries over from one entry to the next. */
 export interface MeetingState {
-  /** True from the portfolio manager's first speech to the table until the meeting ends. */
+  /** True from the portfolio manager's first `said` entry until the meeting ends. */
   meeting: boolean;
   /** The agents with a hand up, in the order the hands went up. */
   hands: readonly string[];
-  /** The message log says where the meeting begins, and so where it ends. In the message logs before that, the portfolio manager's next work note ends it. */
+  /** True when a `meeting_start` entry opened the meeting, so that only a `meeting_end` entry ends it. In message logs from before `meeting_start` existed, the portfolio manager's next `note` entry ends the meeting. */
   opened?: boolean;
   /** How the session stopped, until it is resumed. */
   over?: "closed" | "interrupted";
@@ -22,7 +22,7 @@ const EMPTY_MEETING_STATE: MeetingState = {
   hands: [],
 };
 
-/** The kinds of the entries from which the meeting state starts anew, whatever was before. */
+/** The entry kinds that reset the meeting state, whatever came before them. */
 export const PROCESS_BOUNDARIES = [
   "opened",
   "resumed",
@@ -30,7 +30,7 @@ export const PROCESS_BOUNDARIES = [
   "closed",
 ];
 
-/** The meeting state after one more entry; `pm` is the portfolio manager's agent id. */
+/** The meeting state after `entry`; `pm` is the portfolio manager's agent id. */
 function stepMeetingState(
   meetingState: MeetingState,
   entry: MeetingStateEntry,

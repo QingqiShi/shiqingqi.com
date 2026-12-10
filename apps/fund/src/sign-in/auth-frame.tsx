@@ -31,7 +31,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
 }
 
 const styles = stylex.create({
-  // Under the top of the screen, as a page with no way back has nothing there.
+  // Leaves room above the wordmark, because this page has no back button there.
   column: {
     inlineSize: "100%",
     maxInlineSize: space._15,

@@ -4,11 +4,11 @@ import { signOffRequest, signOffResult } from "../run-team-session.ts";
 export const SIGN_OFF = signOffRequest([]).split("\n\n")[0];
 export const SIGN_OFF_RESULT = signOffResult([]).split("\n\n")[0];
 
-/** The agents that the scripted days give a part. */
+/** The agents that have a part in the scripted days. */
 export const pm = fixedAgent("pm");
 export const risk = fixedAgent("risk");
 
-/** An analyst that the PM hires on the first day, with the id the server makes of the name. */
+/** An analyst that the PM hires on the first day. The id is the one the server makes from the name. */
 function hire(id: string, name: string, mark: string): TeamAgent {
   return analystAgent({
     id,
@@ -51,7 +51,7 @@ export const leaver = hire(
   "brief-util",
 );
 
-/** The analysts the PM hires on the first day, in that order: as many as the team carries. */
+/** The analysts the PM hires on the first day, in that order: as many as the team can have. */
 export const HIRES: readonly TeamAgent[] = [
   ideaAnalyst,
   otherAnalyst,
@@ -60,7 +60,7 @@ export const HIRES: readonly TeamAgent[] = [
   consumer,
   leaver,
 ];
-/** The hires that the PM makes on the first day before a failure of the program interrupts the runner process. */
+/** The hires that the PM makes on the first day before the scripted stop interrupts the runner process. */
 export const BEFORE_CUT: readonly TeamAgent[] = HIRES.slice(0, 3);
 /** The team after the second day: everyone but the dismissed analyst. */
 export const TEAM_AFTER: readonly TeamAgent[] = [
@@ -80,7 +80,7 @@ export const nameOf = (id: string): string =>
   SCRIPTED_TEAM.find((agent) => agent.id === id)?.name ?? id;
 export const DISMISS_REASON = "[reason-util] Utilities are folded into energy.";
 
-/** The runner processes of the scripted days: the first day and the third each take two, the first interrupted. */
+/** The runner processes of the scripted days. The first and third days each take two, and the first of the two is interrupted. */
 export const PROCESS = {
   day1Cut: 0,
   day1Resume: 1,
@@ -97,7 +97,7 @@ export const firstDayText = (agent: Pick<TeamAgent, "name">): string =>
 /** What the analyst who is dismissed keeps in its own folder on the first day. */
 export const leaverFile = "notes/utilities.md";
 export const leaverText = "[scripted] utilities notes";
-/** What the analyst who is dismissed writes in its own folder in the turn that runs across its dismissal. */
+/** What the analyst who is dismissed writes in its own folder in the turn that is running when it is dismissed. */
 export const handoverFile = "notes/handover.md";
 export const handoverText = "[scripted] handover notes";
 export const syncedText = "[scripted] a memo kept in my own folder";

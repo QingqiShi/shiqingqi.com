@@ -25,7 +25,7 @@ let db: TestDb;
 let teamSessionId: string;
 /** An AAPL buy of 10 shares at a limit of $199, from 2026-11-02 to 2026-11-04. */
 let buy: Order;
-/** After the sells of the test, so that no fill date is still to come. */
+/** A time after the sells of the tests, so that no fill date is in the future. */
 const AFTER_SELLS = new Date("2026-12-04T22:00:00Z");
 
 beforeEach(async () => {
@@ -62,7 +62,7 @@ const sellOrder = (placedFor: string, quantity: number) =>
   });
 
 describe("recordFill", () => {
-  it("denies a fill the order could not have had", async () => {
+  it("denies a fill that the order could not have had", async () => {
     const fill = (patch: Partial<Parameters<typeof recordFill>[1]>) =>
       recordFill(db, {
         orderId: buy.id,
@@ -132,7 +132,7 @@ describe("recordFill", () => {
     expect(filled).toHaveLength(3);
   });
 
-  it("takes a commission that the broker shows in fractions of a cent, and keeps it to the cent", async () => {
+  it("accepts a commission that the broker shows in fractions of a cent, and rounds it to the cent", async () => {
     const { fillId } = await recordFill(db, {
       orderId: buy.id,
       quantity: 10,
@@ -154,7 +154,7 @@ describe("recordFill", () => {
     expect((await db.select().from(fills))[0].fee).toBe(1.01);
   });
 
-  it("takes a fill after the order's last day, and reads the order as expired until it is full", async () => {
+  it("accepts a fill dated after the order's last day, and reads the order as expired until it is full", async () => {
     const after = new Date("2026-11-06T22:00:00Z");
     const expiredIds = async () =>
       (await getOrders(db, { status: ["expired"] }, { now: after })).map(
@@ -181,7 +181,7 @@ describe("recordFill", () => {
     expect(await expiredIds()).toEqual([]);
   });
 
-  it("records a part fill that two devices send at once only once, and denies other values with the fill to change", async () => {
+  it("records a partial fill once when two devices send it at once, and denies different values, returning the fill to edit", async () => {
     const send = (quantity: number, seen: readonly string[], note?: string) =>
       recordFill(db, {
         orderId: buy.id,
@@ -209,7 +209,7 @@ describe("recordFill", () => {
 });
 
 describe("removeFill", () => {
-  it("only deletes the fill: the order is open again for its shares and nothing else is written", async () => {
+  it("deletes only the fill: the order is open again for its shares, and nothing else is written", async () => {
     await recordFill(db, {
       orderId: buy.id,
       quantity: 10,
@@ -233,7 +233,7 @@ describe("removeFill", () => {
     ).toEqual([]);
   });
 
-  it("gives back the cash and takes the shares off the holding, and a fill edited past the order's quantity is denied", async () => {
+  it("returns the cash and removes the shares from the holding, and editing a fill above the order's quantity is denied", async () => {
     const book = async () =>
       derivePortfolio({ ...(await loadLedger(db)), asOf: "2026-11-30" });
     const record = (quantity: number) =>
@@ -273,7 +273,7 @@ describe("removeFill", () => {
 });
 
 describe("order notes", () => {
-  it("keeps a note on an order with or without a fill, gives it to the team, and counts the notes since the previous session began, as it counts the investor's notes", async () => {
+  it("stores a note on an order whether or not it has a fill, gives it to the team, and counts the notes made since the previous team session began, as it counts the investor's notes", async () => {
     const at = (iso: string) => new Date(iso);
     const [previous] = await db
       .insert(teamSessions)
@@ -341,7 +341,7 @@ describe("order notes", () => {
     expect(await counted(previous.id)).toEqual([3, 2]);
   });
 
-  it("shows through get_orders with no filter every note the index counts, on a filled order and on one past its last day", async () => {
+  it("shows, through get_orders with no filter, every note that the index counts, on a filled order and on an order past its last day", async () => {
     await recordFill(db, {
       orderId: buy.id,
       quantity: 10,

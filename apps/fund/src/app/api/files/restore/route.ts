@@ -9,7 +9,7 @@ const bodySchema = z.object({
   version: z.number().int().positive(),
 });
 
-/** The user puts an earlier version of a team file back. */
+/** The user restores an earlier version of a team file. */
 export const POST = signedInRoute(bodySchema, async ({ path, version }) => {
   try {
     await restoreFileVersion(getFundDb(), { path, version });

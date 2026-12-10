@@ -27,14 +27,14 @@ const LEFT_OUT = "SIGNATURE.tsv";
 const HEADER_TABLES = ["INFOTABLE.tsv", "COVERPAGE.tsv", "SUBMISSION.tsv"];
 const ZIP_NAME = "data-set.zip";
 const HEADER_BYTES = 1 << 16;
-// A download that stopped, such as when its process ended, leaves its
-// temporary folder. A download takes minutes, so a folder this old is not in
-// use.
+// A download that stopped, for example because its process ended, leaves its
+// temporary folder behind. A download takes minutes, so a folder older than
+// this is no longer in use.
 const STALE_PART_MS = 24 * 60 * 60 * 1000;
-const RETRY = "ask for institutional_holdings again later";
+const RETRY = "call get_institutional_holdings again later";
 
-// One download and unzip of each data set for each process, also for calls
-// at the same time.
+// Each process downloads and unzips each data set once, even when calls
+// arrive at the same time.
 const unpacking = new Map<string, Promise<void>>();
 
 export interface CusipFound {
@@ -138,8 +138,8 @@ async function removeStaleParts(parent: string): Promise<void> {
 
 /**
  * Downloads the data set to a temporary folder next to `target`, writes
- * its files there, deletes the zip, and only then gives the folder the name
- * `target`. So a folder named `target` is always complete.
+ * its files there, deletes the zip, and only then renames the folder to
+ * `target`. A folder named `target` is therefore always complete.
  */
 async function unpack(
   { dir }: { dir: string },
@@ -245,11 +245,12 @@ async function findCusips(
 }
 
 /**
- * The files of the SEC's Form 13F data set with the reports for the quarter
- * that ended on `period` (the newest published one by default), in the
- * research folder: downloaded once, every table but `SIGNATURE.tsv`
- * unzipped, and the zip deleted. With `symbols`, the CUSIP of each from a
- * holder's Schedule 13G or 13D about the company, to find its rows.
+ * Puts the files of the SEC's Form 13F data set in the research folder: the
+ * data set with the reports for the quarter that ended on `period` (the
+ * newest published quarter by default). It downloads the data set once,
+ * unzips every table except `SIGNATURE.tsv`, and deletes the zip. With
+ * `symbols`, it also finds each company's CUSIP, from a holder's Schedule
+ * 13G or 13D about that company, so that the company's rows can be found.
  */
 export async function readInstitutionalHoldings(
   context: ResearchContext,

@@ -1,4 +1,4 @@
-/** `work`, or an error with `message()` once it has taken more than `ms`. */
+/** The result of `work`, or an error with `message()` when `work` takes longer than `ms`. */
 export async function timeLimit<T>(
   work: Promise<T>,
   ms: number,

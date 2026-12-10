@@ -2,8 +2,8 @@ import { researchFile } from "./research-file.ts";
 
 /**
  * The address of a filing's folder in the SEC's archive under the company
- * of `cik`, or of the file `name` in it. A filing about the company that
- * another party filed, such as a Schedule 13G, is in that folder too.
+ * with `cik`, or of the file `name` in that folder. A Schedule 13G that
+ * another party filed about the company is in that folder too.
  */
 export function archiveUrl(
   cik: number,

@@ -5,11 +5,12 @@ import type { BlobStore } from "./types.ts";
 import { vercelBlobStore } from "./vercel-blob-store.ts";
 
 /**
- * The fund's blob store: on the local database of `pnpm dev`, its folder
- * `FUND_LOCAL_BLOB_DIR`, where that database's migrations moved its file
- * contents; else the private Vercel Blob store of
- * `FUND_BLOB_READ_WRITE_TOKEN`; else, on `next dev`, the folder
- * `.fund-blobs/`; else none.
+ * The fund's blob store, chosen in this order:
+ * 1. the folder `FUND_LOCAL_BLOB_DIR`, on the local database of `pnpm dev`
+ *    (that database's migrations moved its file contents there);
+ * 2. the private Vercel Blob store of `FUND_BLOB_READ_WRITE_TOKEN`;
+ * 3. on `next dev`, the folder `.fund-blobs/`;
+ * 4. otherwise none (null).
  */
 export function fundBlobStore(): BlobStore | null {
   const localDir = process.env.FUND_LOCAL_BLOB_DIR;

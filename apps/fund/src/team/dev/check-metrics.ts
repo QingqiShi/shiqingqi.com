@@ -34,9 +34,10 @@ export function metricsProcesses(
 
 /**
  * Checks the entries that the scripted runner processes added to the
- * metrics: one for each runner process, all interrupted but the last, each
- * with every agent that had a turn in it, its turns and the turns that only heard speech,
- * and no text of the day.
+ * metrics. There must be one entry for each runner process, all interrupted
+ * except the last. Each entry lists every agent that had a turn in that
+ * runner process, with its turns and the turns that only heard speech. No
+ * entry holds text of the day.
  */
 export function checkMetrics({
   folders,
@@ -82,7 +83,7 @@ export function checkMetrics({
     return found;
   });
   checks.check(
-    "O. each runner process adds its entry to the metrics: interrupted, then closed by the last, each with every agent that had a turn, its turns and those that only heard speech",
+    "O. each runner process adds its entry to the metrics: interrupted, except the last, which is closed; each entry has every agent that had a turn, with its turns and those that only heard speech",
     added.length === processes.length && problems.length === 0,
     `${String(added.length)} runner process(es) added; ${problems.join("; ")}`,
   );

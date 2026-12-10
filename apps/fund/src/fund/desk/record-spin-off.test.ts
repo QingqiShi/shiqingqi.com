@@ -170,7 +170,7 @@ describe("a spin-off of a stock held in two lots", () => {
     });
   });
 
-  it("gives the new shares the parent lots' dates, keeps the parent's shares and moves a part of the cost", async () => {
+  it("gives the new shares the dates of the parent's lots, keeps the parent's shares, and moves a fraction of the cost", async () => {
     const before = await getBook(db, { date: "2026-06-23" });
     const parentCost = before.positions.find((p) => p.symbol === "HON")?.cost;
     expect(parentCost).toBe(1650);
@@ -212,7 +212,7 @@ describe("a spin-off of a stock held in two lots", () => {
       1,
     );
 
-    // The data's odd ratio was the spin-off: it is answered as no split.
+    // The market data's odd ratio was the spin-off, so it is answered with "no split".
     expect(await loadUnconfirmedSplits(db, { asOf: "2026-06-26" })).toEqual([]);
     expect(
       await db
@@ -231,7 +231,7 @@ describe("a spin-off of a stock held in two lots", () => {
     ).toEqual([{ kind: "spin_off" }]);
   });
 
-  it("is edited in place: the book holds the new shares and cash, and its one trade log entry says them", async () => {
+  it("is edited in place: the book holds the new shares and cash, and its one trade log entry states them", async () => {
     const before = await getBook(db, { date: "2026-06-23" });
     await spinOff({}, fakeProvider({ closes: { SOLS: [["2026-06-22", 50]] } }));
     const [line] = await db
@@ -299,7 +299,7 @@ describe("a spin-off of a stock held in two lots", () => {
     await expect(spinOff()).rejects.toMatchObject({ status: 409 });
   });
 
-  it("records with no close of the new company stored, at zero cost, and the pages still load", async () => {
+  it("records at zero cost when no close of the new company is stored, and the pages still load", async () => {
     const recorded = await spinOff();
     expect(recorded.costShare).toBe(0);
     const child = await positionOn("SOLS", "2026-06-26");
@@ -325,7 +325,7 @@ describe("a spin-off of a stock held in two lots", () => {
     expect((await positionOn("HON", "2026-06-26"))?.cost).toBeLessThan(1650);
   });
 
-  it("prepares a later dividend and a later split of the new company as cards", async () => {
+  it("lists a later dividend and a later split of the new company as waiting on the Desk", async () => {
     await spinOff();
     await seed.dividend(
       db,
@@ -346,7 +346,7 @@ describe("a spin-off of a stock held in two lots", () => {
     ).toMatchObject([{ symbol: "SOLS", sharesBefore: 2, sharesAfter: 4 }]);
   });
 
-  it("takes a buy of the new company as of any other stock", async () => {
+  it("accepts a buy of the new company like a buy of any other stock", async () => {
     await spinOff();
     const ledger = await loadLedger(db);
     expect(
@@ -370,7 +370,7 @@ describe("a spin-off of a stock held in two lots", () => {
     ).toMatchObject({ ok: true });
   });
 
-  it("sells the new shares of a parent lot past its minimum holding period, and denies the shares of a younger one", async () => {
+  it("sells the new shares of a parent lot that is past its minimum holding period, and denies the shares of a younger lot", async () => {
     await spinOff(
       {},
       fakeProvider({
@@ -441,7 +441,7 @@ describe("a spin-off of a stock held in two lots", () => {
         filledOn: "2026-07-08",
         now: new Date("2026-07-08T22:00:00Z"),
       }),
-    ).rejects.toThrow(/could sell only 0 SOLS/);
+    ).rejects.toThrow(/could sell only 0 shares of SOLS/);
 
     await expect(
       removeSpinOff(db, {

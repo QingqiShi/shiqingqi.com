@@ -69,7 +69,7 @@ function OrderCard({
   );
 }
 
-/** Orders of a team session with their outcome, who signed them and why they were placed. */
+/** The orders of a team session, each with its outcome, who signed it and why it was placed. */
 export function TeamSessionOrderList({
   orders,
   agentNames,

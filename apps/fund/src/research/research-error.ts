@@ -1,7 +1,7 @@
 /**
- * A request that a research tool denies, or a source that cannot answer.
- * `message` says what was wrong and what to do instead, because an agent reads
- * it and acts on it. It never holds an absolute path.
+ * The error of a research tool: it denies a request, or its source cannot
+ * answer. An agent reads `message` and acts on it, so `message` says what
+ * went wrong and what to do instead. It never holds an absolute path.
  */
 export class ResearchError extends Error {
   readonly code: string;

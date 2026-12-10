@@ -19,9 +19,9 @@ export interface OrderBook {
   /** Each position with its lots. */
   positions: readonly Pick<Position, "symbol" | "lots">[];
   instruments: readonly Pick<Instrument, "symbol" | "kind">[];
-  /** Unconfirmed splits of the data on held shares; the lots are still in the units before them. */
+  /** Splits in the market data on held shares that the user has not confirmed. The lots are still in the share units from before these splits. */
   unconfirmedSplits?: readonly Split[];
-  /** Orders of any status; only `open` ones and `proposed` ones, of any day, count, for the shares not yet filled. */
+  /** Orders of any status. Only `open` and `proposed` orders count, from any day, and only for their shares not yet filled. */
   orders: readonly (Pick<
     Order,
     "id" | "symbol" | "side" | "quantity" | "limitPrice" | "status"
@@ -39,7 +39,7 @@ export type BreachCode =
   | "insufficient_cash"
   | "shares_not_sellable";
 
-/** A hard rule the order breaks, with what to change. */
+/** A hard rule that the order breaks, with what to change. */
 export interface Breach {
   code: BreachCode;
   message: string;
@@ -51,12 +51,12 @@ function shares(count: number): string {
   return `${formatShares(count)} share${count === 1 ? "" : "s"}`;
 }
 
-/** What a buy takes from cash at its limit: its value and its commission there. */
+/** The cash a buy uses when it fills at its limit price: the value of the shares plus the commission. */
 export function buyCostAtLimit(quantity: number, limitPrice: number): number {
   return quantity * limitPrice + commission(quantity, limitPrice);
 }
 
-/** The most whole shares whose cost at `limitPrice`, commission included, fits in `free`. */
+/** The largest number of whole shares that `free` USD buys at `limitPrice`, commission included. */
 function mostShares(free: number, limitPrice: number): number {
   let most = Math.max(0, Math.floor((free + 1e-9) / limitPrice));
   while (most > 0 && buyCostAtLimit(most, limitPrice) > free + 1e-9) {
@@ -66,8 +66,9 @@ function mostShares(free: number, limitPrice: number): number {
 }
 
 /**
- * The user's hard rules for one order. The server never changes an
- * order to fit: it names each breach, and the PM sends a new order.
+ * Checks one order against the user's hard rules. The server never
+ * changes an order to make it fit. It names each breach, and the PM sends a
+ * new order.
  */
 export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {
   const breaches: Breach[] = [];
@@ -128,7 +129,7 @@ export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {
       if (cost > free + 1e-9) {
         breaches.push({
           code: "insufficient_cash",
-          message: `The buy costs ${formatUsd(cost)} at its limit, ${formatUsd(fee)} of commission included, but only ${formatUsd(free)} of cash is free: ${formatUsd(book.cash)} in the book less ${formatUsd(reserved)} for the shares not yet filled of other buys that are open or wait for a sign-off, their commissions included. At this limit the fund can buy at most ${shares(mostShares(free, order.limitPrice))}.`,
+          message: `The buy costs ${formatUsd(cost)} at its limit price, including ${formatUsd(fee)} of commission, but only ${formatUsd(free)} of cash is free. The book has ${formatUsd(book.cash)}, and ${formatUsd(reserved)} of it is reserved for the shares not yet filled of other buys that are open or wait for a sign-off, commission included. At this limit the fund can buy at most ${shares(mostShares(free, order.limitPrice))}.`,
         });
       }
     }
@@ -156,10 +157,10 @@ export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {
       code: "shares_not_sellable",
       message: [
         `The fund can sell at most ${shares(free)} of ${order.symbol} on ${order.placedFor}, not ${shares(order.quantity)}.`,
-        `It holds ${shares(held)}; ${shares(sellable)} are past the ${String(TRADING_TERMS.minHoldDays)}-day minimum holding period`,
+        `It holds ${shares(held)}, and ${shares(sellable)} of them are past the ${String(TRADING_TERMS.minHoldDays)}-day minimum holding period.`,
         reserved > 0
-          ? `and ${shares(reserved)} are already in other sells that are open or wait for a sign-off.`
-          : "and none are in other sells.",
+          ? `${shares(reserved)} of those are already in other sells that are open or wait for a sign-off.`
+          : "None of those are in other sells.",
         nextSellableOn === undefined
           ? ""
           : `More shares become sellable on ${nextSellableOn}.`,
@@ -167,7 +168,7 @@ export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {
           .filter((split) => split.symbol === order.symbol)
           .map(
             (split) =>
-              `A ${String(split.numerator)}-for-${String(split.denominator)} split of ${order.symbol} on ${split.date} has not been applied to the holdings yet, so the shares of lots opened before ${split.date} are counted in the units before the split.`,
+              `The user has not confirmed the ${String(split.numerator)}-for-${String(split.denominator)} split of ${order.symbol} on ${split.date}, so the book has not applied it yet, and the shares of lots opened before ${split.date} are still counted in the share units from before the split.`,
           ),
       ]
         .filter(Boolean)

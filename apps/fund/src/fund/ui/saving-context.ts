@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-/** Takes whether a form in the sheet saves. */
+/** Called by a form in the sheet with whether it is saving. */
 export const SavingContext = createContext<(isSaving: boolean) => void>(
   () => undefined,
 );

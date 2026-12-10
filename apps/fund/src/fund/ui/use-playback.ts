@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 const TICK_MS = 100;
 
-/** The clock of a replay of `duration` milliseconds that stands at `start` (Infinity is the end): it runs while it plays, its page shows and nothing holds it. */
+/** The clock of a replay that lasts `duration` milliseconds and starts at `start` (Infinity is the end). It advances only while the replay plays, the page is visible and nothing holds it. */
 export function usePlayback(duration: number, start: number) {
   const [at, setAt] = useState(start);
   const [origin, setOrigin] = useState(-1);
@@ -46,7 +46,7 @@ export function usePlayback(duration: number, start: number) {
 
   return {
     position,
-    /** The position that the reader last moved to; what stands before it has not just happened. */
+    /** The position that the reader last moved to. Only what comes after it counts as just happened. */
     origin,
     playing: playing && !ended,
     ended,

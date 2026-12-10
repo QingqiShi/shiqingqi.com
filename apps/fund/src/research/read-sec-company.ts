@@ -20,9 +20,9 @@ export interface SecCompanyRead extends SecCompany {
 }
 
 /**
- * The SEC's company of `symbol`, from the SEC's own ticker file, fetched
- * when `fetchDue` allows. Any company in that file can be asked for.
- * Denies the read first when there is no identity for the SEC.
+ * The company with ticker `symbol` in the SEC's own ticker file, fetched
+ * when `fetchDue` says so. Any company in that file can be asked for.
+ * Denies the read first when there is no identity to send to the SEC.
  */
 export async function readSecCompany(
   { dir, provider, now }: ResearchContext,
@@ -39,7 +39,7 @@ export async function readSecCompany(
       fetch: () => sec(TICKERS_URL),
       parse: parseSecTickers,
       what: "the SEC's list of tickers",
-      retry: "ask again later",
+      retry: "call the tool again later",
     },
   );
   const ticker = symbol.trim().toUpperCase();

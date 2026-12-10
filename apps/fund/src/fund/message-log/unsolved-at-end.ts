@@ -1,13 +1,13 @@
 import type { FundDb } from "#src/db/types.ts";
 import { appendToMessageLog, SERVER_SPEAKER } from "./append-to-message-log.ts";
 
-/** An agent whose agent session kept failing and that was still unavailable when its runner process ended, as the runner says. */
+/** An agent that was still unavailable when the runner process ended, after its agent session kept failing, as the runner reports. */
 export interface UnsolvedAgent {
   agentId: string;
   reason: string;
 }
 
-/** Puts each agent that could not work in the message log, addressed to that agent, with the runner's reason. */
+/** Adds an `unsolved` entry to the message log for each agent that could not work, addressed to that agent, with the runner's reason. */
 export async function recordUnsolved(
   tx: FundDb,
   teamSessionId: string,
@@ -24,10 +24,10 @@ export async function recordUnsolved(
 }
 
 /**
- * The agents that could not work in the last runner process of a session: the
- * `unsolved` entries after the last time it was resumed, because an agent
- * that was unavailable in an earlier runner process may have worked after it.
- * `entries` are in message log order.
+ * The agents that could not work in the session's last runner process: the
+ * `unsolved` entries after the last `resumed` entry. Earlier entries are left
+ * out because an agent that was unavailable in an earlier runner process may
+ * have worked afterwards. `entries` are in message log order.
  */
 export function unsolvedAtEnd(
   entries: readonly {
@@ -47,9 +47,9 @@ export function unsolvedAtEnd(
 
 /**
  * `unsolved` without the portfolio manager when the note that interrupted the
- * session already gives its reason, so that the user reads its
- * failure once. An agent that failed for the same reason stays, because the
- * note speaks only of the portfolio manager.
+ * session already gives the portfolio manager's reason, so that the user
+ * reads that failure once. Another agent that failed for the same reason
+ * stays in the list, because the note speaks only of the portfolio manager.
  */
 export function unsolvedBesidesInterruptedNote(
   unsolved: readonly UnsolvedAgent[],

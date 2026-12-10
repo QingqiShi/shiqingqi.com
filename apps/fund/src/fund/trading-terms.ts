@@ -1,15 +1,15 @@
 /**
- * The user's fixed numbers. The server enforces the hard rules with them;
- * no agent can change them.
+ * The user's fixed numbers. The server uses them to enforce the hard rules,
+ * and no agent can change them.
  */
 export const TRADING_TERMS = {
-  /** Calendar days from the fill date, for each lot, with no exception. */
+  /** Calendar days, counted from the fill date, that each lot must be held before it can be sold. There is no exception. */
   minHoldDays: 30,
-  /** The broker's fixed rate for US stocks, there to hold back frequent trading: USD for one share. */
+  /** The broker's fixed commission for US stocks, in USD per share. It discourages frequent trading. */
   commissionPerShareUsd: 0.005,
-  /** The least an order pays, in USD. */
+  /** The minimum commission for an order, in USD. */
   commissionMinimumUsd: 1,
-  /** The most an order pays, as a share of its value. It wins over the minimum. */
+  /** The maximum commission for an order, as a share of its value. It overrides the minimum. */
   commissionMaximumShare: 0.01,
   /** The US withholding tax taken from each dividend, as a share of the gross. */
   dividendWithholdingTax: 0.15,
@@ -18,5 +18,5 @@ export const TRADING_TERMS = {
 /** The S&P 500, in USD. */
 export const BENCHMARK_SYMBOL = "^GSPC";
 
-/** The exchange whose dates the fund's prices are keyed by. */
+/** The exchange's time zone. The fund's prices are keyed by dates in it. */
 export const MARKET_TIME_ZONE = "America/New_York";

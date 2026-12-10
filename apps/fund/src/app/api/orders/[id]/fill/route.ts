@@ -21,16 +21,16 @@ const bodySchema = z.object({
   filledOn: z.iso.date(),
   /** A note for the team, left with the fill. */
   note: z.string().optional(),
-  /** The ids of the order's fills that the form showed when it opened; a caller that shows none, such as a dev script, sends none. */
+  /** The ids of the order's fills that the form showed when it opened; a caller with no form, such as a dev script, sends none. */
   seen: z.array(z.uuid()).optional(),
 });
 
 /**
- * The user says an order traded. The fund now holds the stock, so the
- * prices that the book reads of it are fetched and stored before the
- * answer: the page that reloads on it values the stock at its close. The
- * fill is recorded first, and a failed fetch leaves the prices to the next
- * refresh, so the source never stops a fill.
+ * The user records that an order traded. The fund now holds the stock, so
+ * the prices that the book reads for it are fetched and stored before the
+ * response: the page that reloads then values the stock at its close. The
+ * fill is recorded first. When the fetch fails, the next refresh stores the
+ * prices, so a failure of the data source never blocks a fill.
  */
 export async function POST(
   request: Request,

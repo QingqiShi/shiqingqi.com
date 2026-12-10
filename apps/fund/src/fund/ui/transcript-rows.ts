@@ -17,19 +17,20 @@ export type TranscriptRow = { id: string; at: string } & (
   | {
       kind: "tool";
       use: Entry<"tool_use"> | null;
-      /** Null while the call has given nothing yet. */
+      /** Null while the call has no result yet. */
       result: Entry<"tool_result"> | null;
     }
   | { kind: "system"; label: string; text: string }
 );
 
 /**
- * The rows of an agent's transcript, oldest first: a turn's start before each
- * message of the program, each part of that message on its own (the
- * headings left out, as the rows show who sent what), and each tool call
- * with what it gave, also when the result came in a later part. A result
- * with no call before it stands alone. `ids` are positions in `entries`,
- * which only grows, so a row keeps its id.
+ * The rows of an agent's transcript, oldest first. Each message from the
+ * runner process gives a turn row, then one row for each part of the message,
+ * without the headings, because the rows already show who sent what. Each
+ * tool call gets one row with its result, also when the result is in a later
+ * entry. A result with no call before it gets a row of its own. A row's `id`
+ * comes from its position in `entries`, which only grows, so a row keeps its
+ * id.
  */
 export function transcriptRows(
   entries: readonly TranscriptEntry[],
@@ -79,7 +80,7 @@ export function transcriptRows(
   });
 }
 
-/** How many of `entries`, which run in time, happened by the instant `until`; all of them when it is null. */
+/** How many of `entries`, which are in time order, happened up to the instant `until`; all of them when it is null. */
 export function countUntil(
   entries: readonly TranscriptEntry[],
   until: number | null,
@@ -89,7 +90,7 @@ export function countUntil(
   return end === -1 ? entries.length : end;
 }
 
-/** A few words of a tool call's input, for its row: what it ran, looked for, read or said. */
+/** A short summary of a tool call's input for its row: the first line of the command, query, URL, dataset, message or skill, or else of the first text field. */
 export function inputSummary(input: unknown): string {
   if (typeof input !== "object" || input === null) return "";
   const fields = new Map<string, unknown>(Object.entries(input));

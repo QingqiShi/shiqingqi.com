@@ -8,10 +8,11 @@ import {
 } from "./check-file-path.ts";
 
 /**
- * Denies a write or a delete of the investment thesis or the playbook by
- * an agent that is not the portfolio manager, of the risk policy by an agent that is not the
- * risk officer, and of a file under `private/<x>/` by an agent whose id is
- * not `<x>`. Every agent reads the thesis and the risk policy.
+ * Throws a `ServerError` when the agent may not write or delete the file:
+ * the thesis and the playbook are for the portfolio manager only, the risk
+ * policy is for the risk officer only, and a file under `private/<x>/` is for
+ * the agent whose id is `<x>`. Every agent can read the thesis and the risk
+ * policy.
  */
 export function requireFileWriter(
   agent: Pick<Agent, "id" | "role">,

@@ -4,7 +4,7 @@ import { exchangeDate } from "../market/exchange-date.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Fill, Order } from "../types.ts";
 
-/** A day after every split: the units of the shares now. */
+/** A date after every split, so that it gives the current share units. */
 export const UNITS_NOW = "9999-12-31";
 
 export type UnitsOrder = Pick<
@@ -21,17 +21,17 @@ export type UnitsOrder = Pick<
 
 export type UnitsFill = Pick<Fill, "quantity" | "filledOn">;
 
-/** An order's shares and limit in the units of one day, and what of it has filled and is open in them. */
+/** An order's quantity and limit price in the share units of one day, with the shares filled and the shares still open in those units. */
 export interface OrderUnits {
   quantity: number;
   limitPrice: number;
   /** Shares filled, to 6 decimals. */
   filled: number;
-  /** Whole shares still open: read it as it is, never as `quantity` less `filled`. */
+  /** Whole shares still open. Use it as it is; never compute it as `quantity` less `filled`. */
   open: number;
 }
 
-/** The last day an order can work at the broker: its last day, or the day the PM cancelled it. */
+/** The last day the order is live at the broker: its last day, or the day the PM cancelled it if that is earlier. */
 export function lastLiveDay(
   order: Pick<Order, "validUntil" | "cancelInTeamSessionId" | "resolvedAt">,
 ): string {
@@ -45,9 +45,10 @@ export function lastLiveDay(
 const toMillionths = (shares: number) => Math.round(shares * 1e6) / 1e6;
 
 /**
- * The New York date whose share units an order's terms are in: that of its
- * proposal. Its first day (`placedFor`) moves to a later approval, and
- * `createdAt` is the database's time, so the earlier of the two.
+ * The New York date of the order's proposal. The order's terms are in the
+ * share units of that date. It is the earlier of `placedFor` and the date of
+ * `createdAt` (the database's time), because `placedFor` moves to the
+ * approval date when the approval comes on a later day.
  */
 export function proposedOn(order: Pick<Order, "placedFor" | "createdAt">) {
   const created = exchangeDate(order.createdAt, MARKET_TIME_ZONE);
@@ -55,9 +56,10 @@ export function proposedOn(order: Pick<Order, "placedFor" | "createdAt">) {
 }
 
 /**
- * What a share of `symbol` in the units of `from` is in the units of `to`:
- * the ratios of the splits the user confirmed, each from the open of its
- * date, as the book applies them.
+ * How many shares in the units of `to` one share of `symbol` in the units
+ * of `from` becomes: the product of the ratios of the confirmed splits that
+ * fall after the earlier date and up to the later one. A split takes effect
+ * at the open of its date, as in the book.
  */
 export function splitRatio(
   splits: readonly LedgerSplit[],
@@ -77,14 +79,15 @@ export function splitRatio(
 }
 
 /**
- * The order in the share units of `day` (now, by default), as a broker
- * adjusts an open order for a split: its terms are in the units of its
- * proposal, and at each split the user confirmed up to its last live day
- * (`lastLiveDay`), what is still open is multiplied by the ratio and
- * rounded down to whole shares, and the limit divided by it, to the cent;
- * a split after that day leaves the ended order as it was. Each fill
- * counts exactly in the units of `day`, as the holdings do, so `quantity`
- * (filled and open) can hold a part of a share.
+ * The order in the share units of `day` (the current units, by default).
+ * It follows how a broker adjusts an open order for a split. The order's
+ * terms start in the share units of its proposal. At each split that the
+ * user confirmed up to the order's last live day (`lastLiveDay`), the
+ * shares still open are multiplied by the ratio and rounded down to whole
+ * shares, and the limit is divided by the ratio and rounded to the cent. A
+ * split after that day leaves the ended order as it was. Each fill is
+ * converted exactly, as the holdings are, so `quantity` (filled plus open)
+ * can include a fractional share.
  */
 export function orderUnits(
   order: UnitsOrder,
@@ -137,7 +140,7 @@ export function orderUnits(
   return { quantity: toMillionths(filled + open), limitPrice, filled, open };
 }
 
-/** The order with its shares and limit in the units of now. */
+/** The order with its quantity and limit price in the current share units. */
 export function inUnitsNow<T extends UnitsOrder>(
   order: T,
   fills: readonly UnitsFill[],

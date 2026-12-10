@@ -84,7 +84,7 @@ export function InvestorNotesCard({
   );
 }
 
-/** The form in which the user writes to the portfolio manager. The draft lives outside, so that it stays when the sheet closes. */
+/** The form where the user writes to the portfolio manager. The parent holds the draft, so that it stays when the sheet closes. */
 function InvestorNoteForm({
   draft,
   onDraft,

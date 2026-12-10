@@ -26,7 +26,7 @@ const RUNNER_EVENT_FIELDS = new Set([
   "order",
 ]);
 
-/** The runner events of a day: no text, never two turns of one agent at once, and the close after every turn. */
+/** Checks the runner events of a day: they hold no text, no agent has two turns at once, and the day closes after every turn. */
 export function checkRunnerEvents({
   folders,
   date,
@@ -77,7 +77,7 @@ export function checkRunnerEvents({
   const all = dayProcesses.flat();
   const turnStarts = lines.filter((line) => line.event === "turn_start");
   checks.check(
-    `6. ${date} the runner events never have two turns of one agent at once, and hold every turn`,
+    `6. ${date} the runner events never show two turns of one agent at once, and hold every turn`,
     twice.length === 0 && turnStarts.length === all.length,
     `${twice.join("; ")} | ${String(turnStarts.length)} turn starts, ${String(all.length)} turns`,
   );

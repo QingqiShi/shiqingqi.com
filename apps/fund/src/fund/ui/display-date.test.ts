@@ -16,7 +16,7 @@ describe("displayDate", () => {
     vi.unstubAllGlobals();
   });
 
-  it("writes the same text in an engine whose Intl writes a date another way, as Safari's does", () => {
+  it("writes the same text when the engine's Intl formats a date differently, as Safari's does", () => {
     vi.stubGlobal("Intl", { DateTimeFormat: OtherEngineFormat });
 
     expect(displayDate("2026-12-04", "zh", "weekday")).toBe("12月4日周五");

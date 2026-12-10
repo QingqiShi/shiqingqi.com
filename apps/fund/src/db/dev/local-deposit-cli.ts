@@ -18,12 +18,13 @@ function positive(name: string, value: string | undefined): number | undefined {
 }
 
 /**
- * For the dev tools that play made-up days: puts a starting deposit into
- * the local fund of `pnpm dev`, before its first session, as the user
- * puts one into a real fund by hand, with the benchmark's shares that it
- * buys at the source's close before its date (`benchmarkQuote`; a
- * scenario's own when the local fund plays one). It works on the local
- * database only, and it leaves a fund alone that has a deposit.
+ * For the dev tools that play made-up days. Puts a starting deposit into the
+ * local fund of `pnpm dev`, before its first session, the way the user
+ * puts one into a real fund by hand. The deposit also buys the benchmark's
+ * shares at the source's close before the deposit's date (`benchmarkQuote`;
+ * the scenario's own close when the local fund plays a scenario). It works
+ * on the local database only, and leaves a fund alone when it already has a
+ * deposit.
  */
 async function main() {
   const values = readCliOptions({

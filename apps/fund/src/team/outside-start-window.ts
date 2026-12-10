@@ -1,6 +1,6 @@
 import { clock, parseStartTime, START_WEEKDAYS } from "./launchd-plist.ts";
 
-/** How long after its time a start by the scheduled job still works. */
+/** How many minutes after its time a start by the scheduled job is still valid. */
 const START_WINDOW_MINUTES = 120;
 
 const WEEKDAY_NAMES = [
@@ -14,10 +14,11 @@ const WEEKDAY_NAMES = [
 ];
 
 /**
- * Why a start by the scheduled job at `now`, on this computer's clock, is not
- * one of its starts, or null when it is: on one of the job's weekdays, from
- * `time` (`HH:MM`) to two hours after it. launchd starts a job that the
- * computer slept through when it wakes, at any hour of any day.
+ * Null when `now`, on this computer's clock, is inside the scheduled job's
+ * start window: on one of the job's weekdays, from `time` (`HH:MM`) to two
+ * hours after it. Otherwise the reason it is outside. launchd also starts a
+ * job that the computer slept through, when the computer wakes, at any hour
+ * of any day.
  */
 export function outsideStartWindow(time: string, now: Date): string | null {
   const at = parseStartTime(time);
@@ -35,7 +36,7 @@ export function outsideStartWindow(time: string, now: Date): string | null {
   return null;
 }
 
-/** The instant of the scheduled job's time (`HH:MM`) on the day of `now`, on this computer's clock. */
+/** `time` (`HH:MM`) on the day of `now`, as an instant on this computer's clock. */
 export function dailyStartInstant(time: string, now: Date): Date {
   const at = parseStartTime(time);
   const instant = new Date(now);

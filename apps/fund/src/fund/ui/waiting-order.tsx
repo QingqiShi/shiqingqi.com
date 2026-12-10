@@ -12,7 +12,7 @@ import { OrderReasons } from "./order-reasons.tsx";
 import { OrderFigures } from "./order-summary.tsx";
 import type { StepLead } from "./use-step-leads.ts";
 
-/** An order that waits for the risk officer's sign-off, so it is not to be placed: its terms, and what is behind it. */
+/** An order that waits for the risk officer's sign-off, so the user must not place it yet. Shows its terms and its reasons. */
 export function WaitingOrder({
   order,
   noteLead,
