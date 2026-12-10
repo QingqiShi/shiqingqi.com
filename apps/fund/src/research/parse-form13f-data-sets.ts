@@ -18,7 +18,7 @@ export interface Form13fDataSet {
   filedFrom: string;
   /** The last day of the filings that the data set holds. */
   filedTo: string;
-  /** The quarter end whose reports are all due inside the data set's days; null when no quarter's are. */
+  /** The quarter end whose reports are all due within the days of the data set; null when there is none. */
   period: string | null;
 }
 
@@ -57,11 +57,11 @@ function periodOf(from: string, to: string): string | null {
 }
 
 /**
- * The Form 13F data sets that the SEC's page links to, newest period first.
- * The days a data set holds come from its file name, in one of the two
- * shapes the SEC uses: `01jun2026-31aug2026_form13f.zip` or
- * `2023q4_form13f.zip`. Throws when the page links to no data set or to a
- * file name of another shape.
+ * Lists the Form 13F data sets that the SEC's page links to, newest period
+ * first. The days a data set holds come from its file name, which has one of
+ * two shapes: `01jun2026-31aug2026_form13f.zip` or `2023q4_form13f.zip`.
+ * Throws when the page links to no data set, or to a file name of any other
+ * shape.
  */
 export function parseForm13fDataSets(
   html: string,

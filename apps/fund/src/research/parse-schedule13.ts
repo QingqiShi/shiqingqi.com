@@ -16,7 +16,7 @@ function localName(name: string): string {
   return name.replace(/^.*:/, "").toLowerCase();
 }
 
-/** The texts of the elements named `names` (without a namespace prefix, in any case) anywhere under `node`, in the document's order. */
+/** The texts of the elements named `names` anywhere under `node`, in document order. A name matches without its namespace prefix and in any case. */
 function texts(node: unknown, names: ReadonlySet<string>): string[] {
   const found: string[] = [];
   const visit = (value: unknown) => {
@@ -40,8 +40,8 @@ function texts(node: unknown, names: ReadonlySet<string>): string[] {
 }
 
 /**
- * The issuer and its CUSIPs from the XML of a Schedule 13G or 13D or an
- * amendment of one, with or without a namespace prefix on the elements.
+ * Reads the issuer and its CUSIPs from the XML of a Schedule 13G or 13D, or
+ * of an amendment to one. The elements may have a namespace prefix or not.
  * Throws when the text is not such a submission.
  */
 export function parseSchedule13(body: string): Schedule13 {

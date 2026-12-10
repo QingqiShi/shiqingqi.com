@@ -14,7 +14,7 @@ const bodySchema = z.object({
     .transform((value) => value.toUpperCase()),
 });
 
-/** The company a ticker names, so that the user can check it before recording a spin-off. */
+/** The company that a ticker names, so that the user can check it before recording a spin-off. */
 export async function POST(request: Request) {
   return signedInRoute(bodySchema, async (body) => {
     try {

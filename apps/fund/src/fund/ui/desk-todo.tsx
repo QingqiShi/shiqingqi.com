@@ -20,13 +20,14 @@ import type { TodoStep } from "./use-step-leads.ts";
 interface Picked {
   key: string;
   step: TodoStep;
-  /** The item as it was when a form of this step sent it, so that the form stays for a denial when the item leaves the list meanwhile. */
+  /** The item as it was when a form of this step sent it. The form keeps it, so that it can show a denial even when the item leaves the list meanwhile. */
   sent: TodoItem | null;
 }
 
 /**
- * What the user has to act on, one row each, and under it what is not for
- * the user yet. A row opens a sheet with all of it and the form to answer.
+ * What the user has to act on, one row each, with what is not for the user
+ * yet under it. A row opens a sheet with the full detail and the form to
+ * answer.
  */
 export function DeskTodo({
   today,

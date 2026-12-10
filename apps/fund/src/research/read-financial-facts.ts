@@ -116,10 +116,10 @@ function findConcept(
 }
 
 /**
- * The structured financial numbers of a company from the SEC's company
- * facts answer, fetched when `fetchDue` or `refresh` allows: without
- * `concepts` the list of concepts, filtered by `search`; with `concepts`
- * their points since `since`.
+ * The structured financial numbers of a company, from the SEC's company
+ * facts answer. It is fetched when `fetchDue` says so or `refresh` is set.
+ * Without `concepts` it returns the list of concepts, filtered by `search`;
+ * with `concepts` it returns their points since `since`.
  */
 export async function readFinancialFacts(
   context: ResearchContext,
@@ -147,7 +147,7 @@ export async function readFinancialFacts(
     fetch: () => company.sec(url),
     parse: parseCompanyFacts,
     what: `the financial facts of ${company.ticker}`,
-    retry: `ask for financial_facts with symbols ["${company.ticker}"] and refresh: true`,
+    retry: `call get_financial_facts with symbol "${company.ticker}" and refresh: true`,
   });
   const { concepts } = document.data;
   const failures = [...company.fetchFailures, ...fetchFailures];
@@ -196,7 +196,7 @@ export async function readFinancialFacts(
   if (unknown.length > 0) {
     throw new ResearchError(
       "unknown_concept",
-      `${company.ticker} reports no concept ${unknown.join(", ")}. Concept names differ from company to company: ask for financial_facts with symbols ["${company.ticker}"] and no concepts (with search, such as "revenue") to list the concepts it reports, then ask for them as taxonomy:Concept, such as us-gaap:NetIncomeLoss.`,
+      `${company.ticker} reports no concept ${unknown.join(", ")}. Concept names differ from company to company: call get_financial_facts with symbol "${company.ticker}" and no concepts (with search, such as "revenue") to list the concepts it reports, then ask for them as taxonomy:Concept, such as us-gaap:NetIncomeLoss.`,
     );
   }
   return {

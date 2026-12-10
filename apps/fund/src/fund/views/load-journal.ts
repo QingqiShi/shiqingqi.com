@@ -25,11 +25,11 @@ export type TradeLogItem = Pick<
 > & {
   /** A kind of the trade log, or `note`: a note the user left on an order. */
   kind: TradeLogEntry["kind"] | "note";
-  /** How the user changes what the line says; null when it is not the user's to change. */
+  /** The edit form for changing the line. Null when the user cannot change it. */
   edit: EntryEdit | null;
 };
 
-/** The order a note is on, in one line of the report language. */
+/** One line, in the report language, that describes the order that a note is on. */
 function orderLine(
   order: Pick<Order, "side" | "symbol" | "quantity" | "limitPrice">,
 ): string {
@@ -45,7 +45,7 @@ export interface JournalView {
   tradeLog: TradeLogItem[];
 }
 
-/** The sessions and the trade log with the user's notes on orders, for the Journal tab. */
+/** The team sessions, and the trade log with the user's notes on orders, for the Journal tab. */
 export async function loadJournal(db: FundDb): Promise<JournalView> {
   const now = new Date();
   const today = marketToday(now);
@@ -87,7 +87,7 @@ export async function loadJournal(db: FundDb): Promise<JournalView> {
         .from(orderNotes)
         .innerJoin(orders, eq(orders.id, orderNotes.orderId)),
     ]);
-  // A late fill is recorded from the line that says the order expired.
+  // The user records a late fill from an order's latest line that says it expired.
   const lastAnswer = new Map<string, string>();
   for (const entry of log) {
     if (

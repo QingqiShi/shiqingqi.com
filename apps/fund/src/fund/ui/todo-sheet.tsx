@@ -23,14 +23,14 @@ import {
 } from "./use-step-leads.ts";
 import { WaitingOrder } from "./waiting-order.tsx";
 
-/** The form that records a fill of the item; null when it takes none. */
+/** The form that records a fill of the item, or null when the item takes no fill. */
 export function fillOf(item: TodoItem) {
   return item.kind === "ticket" || item.kind === "cancelled"
     ? item.order.fill
     : null;
 }
 
-/** The step that the item can show. */
+/** `step` when the item has that step, otherwise the detail step. */
 function shownStep(item: TodoItem, step: TodoStep): TodoStep {
   switch (step) {
     case "detail":
@@ -93,9 +93,9 @@ function Detail({ item, today, agentNames, leads, onClose }: DetailProps) {
 }
 
 /**
- * The item and the forms of its steps. Each one that the user came to stays
- * mounted and hidden while another shows, so that it keeps what is open and
- * typed in it.
+ * The item and the forms of its steps. A step that the user has visited stays
+ * mounted and hidden while another step shows, so that it keeps what the user
+ * opened and typed in it.
  */
 function Steps({
   step,
@@ -146,7 +146,7 @@ function Steps({
   );
 }
 
-/** The title of the sheet of an item at a step. */
+/** The title of the sheet for an item at a step. */
 function useTodoTitle() {
   const noteTitle = useNoteTitle();
   const fillTitle = useFillTitle();
@@ -165,8 +165,8 @@ function useTodoTitle() {
 }
 
 /**
- * The one sheet of the Desk's list: an item, whose steps replace each other,
- * because no sheet opens inside a sheet.
+ * The one sheet of the Desk's list. It shows an item, and the steps of the
+ * item replace each other, because a sheet cannot open inside a sheet.
  */
 export function TodoSheet({
   form,
@@ -185,7 +185,7 @@ export function TodoSheet({
   onStep: (step: TodoStep) => void;
   today: string;
   agentNames: AgentNames;
-  /** The notes not yet left, by the id of the order. */
+  /** The notes not yet left, keyed by order id. */
   drafts: Readonly<Record<string, string>>;
   onDraft: (orderId: string, draft: string) => void;
   liftFrom: () => HTMLElement | null;

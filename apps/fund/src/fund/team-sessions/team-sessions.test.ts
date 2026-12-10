@@ -301,7 +301,7 @@ describe("openTeamSession", () => {
     expect(await kindsOf(intoTheWeek.id)).toEqual([]);
   });
 
-  it("keeps an order the PM cancelled after it opened on the Desk in later sessions, until its last day has passed", async () => {
+  it("keeps an order that the PM cancelled after it opened on the Desk in later sessions, until its last day has passed", async () => {
     const first = (await start(FIRST_DAY)).teamSession;
     const order = await proposeOrder(db, buyAapl(first.id));
     await approve(first.id, order.id);
@@ -321,7 +321,7 @@ describe("openTeamSession", () => {
     expect((await desk()).cancelled).toEqual([]);
   });
 
-  it("keeps an unsigned proposal waiting in later sessions, where the risk officer signs it or the PM withdraws it, until its last day passes", async () => {
+  it("keeps an unsigned proposal waiting in later sessions, so that the risk officer can sign it off or the PM can withdraw it, until its last day passes", async () => {
     const first = (await start(FIRST_DAY)).teamSession;
     const signedLater = await proposal(first.id);
     const withdrawnLater = await proposal(first.id);

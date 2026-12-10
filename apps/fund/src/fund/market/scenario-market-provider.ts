@@ -6,11 +6,12 @@ import { exchangeDate } from "./exchange-date.ts";
 import type { MarketProvider, RawBar } from "./types.ts";
 
 /**
- * The source with a scenario's bars in place of its own for the symbols
- * the scenario names, from the scenario's first date on: the source's bars
- * after that date are left out too, and with its quotes in place of the
- * source's for the symbols they name. Dividends, splits, profiles and every
- * other symbol come from the source as they are.
+ * The source with a scenario's data in place of its own. For each symbol
+ * that the scenario names, the scenario's bars replace the source's bars
+ * from the scenario's first date on, and the source's bars from that date
+ * are dropped. The scenario's quotes replace the source's quotes for the
+ * symbols they name. Dividends, splits, profiles and every other symbol
+ * come unchanged from the source.
  */
 export function scenarioMarketProvider(
   real: MarketProvider,

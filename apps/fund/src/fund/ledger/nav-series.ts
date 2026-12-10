@@ -20,9 +20,9 @@ export interface NavSeriesInput {
   unconfirmedSplits?: readonly LedgerSplit[];
   /** The spin-offs the user recorded. */
   spinOffs: readonly LedgerSpinOff[];
-  /** With the benchmark's shares of each deposit (`shadowAccount`). */
+  /** Each deposit carries the benchmark shares it bought (`shadowAccount`). */
   cashEntries: readonly (LedgerCashEntry & DepositShares)[];
-  /** The held stocks and the benchmark, as traded on each date, oldest first. */
+  /** The closes of the held stocks and the benchmark, as traded on each date, oldest first. */
   bars: ClosesBySymbol;
   from: string;
   to: string;
@@ -40,9 +40,10 @@ export interface NavPoint {
 
 /**
  * The NAV in USD at the close of each trading day from `from` through `to`,
- * with the lots of each date at the prices of that date, and the
- * benchmark's shadow account at the same close. A trading day is a date with a
- * bar of the benchmark. A position with no close yet counts at its cost.
+ * with the benchmark's shadow account at the same close. The lots of each
+ * date are valued at the prices of that date. A trading day is a date that
+ * has a bar of the benchmark. A position with no close yet counts at its
+ * cost.
  */
 export function navSeries({
   fills,

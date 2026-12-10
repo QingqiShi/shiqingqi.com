@@ -1,6 +1,6 @@
 import { t } from "@tuja/i18n";
 
-/** For a client component (`FundHeadline`, a server one, says it itself): why the S&P 500 has no line: a deposit was recorded without the index's price at that moment (`shadowAccount`). */
+/** Why the S&P 500 has no line, for client components; `FundHeadline`, a server component, says it itself. The reason is that a deposit was recorded without the index's price at that moment (`shadowAccount`). */
 export function useNotComparableText(): string {
   return t({
     en: "The S&P 500 cannot be compared: a deposit was recorded without the index's price at that moment.",

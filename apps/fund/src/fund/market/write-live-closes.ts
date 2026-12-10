@@ -5,11 +5,11 @@ import { liveClose } from "./live-close.ts";
 import type { LiveQuote } from "./types.ts";
 
 /**
- * Writes what each quote gives today's row (`liveClose`), of a symbol whose
- * prices the database stores (`stored`, from `storedPriceStarts`): a
- * provisional close before the regular session ends, the final one after. It
- * replaces a provisional row, never a final one. Returns how many rows it
- * changed, and how many of them it made final.
+ * Writes today's row for each quote (`liveClose`) of a symbol whose prices
+ * the database stores (`stored`, from `storedPriceStarts`): a provisional
+ * close before the regular session ends, the final close after. It
+ * replaces a provisional row and never a final one. It returns how many
+ * rows it changed, and how many of those it made final.
  */
 export async function writeLiveCloses(
   db: FundDb,

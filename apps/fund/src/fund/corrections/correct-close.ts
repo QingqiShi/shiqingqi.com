@@ -23,10 +23,10 @@ export interface CorrectCloseInput {
 }
 
 /**
- * The user corrects a stored close of a stock the fund holds or held, or
- * of the benchmark: every reader of closes takes the correction instead
- * (`getCloses`). A new correction of the same close replaces the earlier
- * one. Its trade log entry tells the team.
+ * Records the user's correction of a stored close of a stock that the fund
+ * holds or has held, or of the benchmark. Every reader of closes then gets
+ * the correction instead (`getCloses`). A new correction of the same close
+ * replaces the earlier one. A trade log entry tells the team.
  */
 export async function correctClose(
   db: FundDb,
@@ -57,7 +57,7 @@ export async function correctClose(
       400,
       deskText(({ say }) =>
         say(
-          `Only a close of a stock the fund holds or held, or of the S&P 500, can be corrected, and ${symbol} is neither.`,
+          `Only the close of a stock that the fund holds or has held, or of the S&P 500, can be corrected, and ${symbol} is neither.`,
           `只能修正基金持有或持有过的股票、以及标普 500 的收盘价，${symbol} 都不是。`,
         ),
       ),

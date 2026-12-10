@@ -8,14 +8,14 @@ import {
 import { RUNNER_HEADERS } from "#src/fund/runner/runner-headers.ts";
 import { loadLiveValuation } from "#src/fund/views/load-live-valuation.ts";
 
-/** Now, or on a development server the instant of the `x-fund-clock` header, so that a dev check can play a session's phases. */
+/** The current time. On a development server, the time in the `x-fund-clock` header when it is set, so that a dev check can play through a session's phases. */
 function nowOf(request: Request): Date {
   const given = DEV ? request.headers.get(RUNNER_HEADERS.clock) : null;
   const at = given === null ? new Date() : new Date(given);
   return Number.isNaN(at.getTime()) ? new Date() : at;
 }
 
-/** The fund at the latest prices, which an open Desk or Portfolio shows in place of its value at the closes. */
+/** The fund valued at the latest prices. An open Desk or Portfolio page shows this in place of the value at the closes. */
 export async function GET(request: Request) {
   const userId = await requireReader(request);
   if (typeof userId !== "string") return userId;

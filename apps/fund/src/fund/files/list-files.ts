@@ -6,7 +6,7 @@ import {
   type FileVersionInfo,
 } from "./file-version-info.ts";
 
-/** The newest version of each file whose path starts with `prefix`, deleted files left out. */
+/** The newest version of each file whose path starts with `prefix`, without deleted files. */
 export async function listFiles(
   db: FundDb,
   { prefix }: { prefix?: string } = {},

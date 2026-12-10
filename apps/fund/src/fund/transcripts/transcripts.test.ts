@@ -135,7 +135,7 @@ function linesOf(page: { entries: TranscriptEntry[] } | null) {
 }
 
 describe("the transcripts", () => {
-  it("keeps a part once: a resend, or a part from a line the site has, changes nothing and says how far the site has it", async () => {
+  it("keeps a part once: a resend, or a part that starts at a line the site already has, changes nothing, and the answer says how far the site has the transcript", async () => {
     const teamSession = await openSession();
 
     const first = await call("report_transcript", chunk(FIRST, 0, 3, [0, 2]), {
@@ -290,7 +290,7 @@ describe("the transcripts", () => {
     expect(blobFiles()).toHaveLength(1);
   });
 
-  it("reads the rows again when a join takes away the parts a read was reading", async () => {
+  it("reads the rows again when a join removes the parts that a read was reading", async () => {
     const teamSession = await openSession();
     const store = localBlobStore(dir);
     await call("report_transcript", chunk(FIRST, 0, 2, [0, 1]), {

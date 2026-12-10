@@ -18,7 +18,7 @@ afterEach(async () => {
   await db.close();
 });
 
-it("shows the meeting state as the runner process left it, with every meeting of the session counted", async () => {
+it("shows the meeting state as the runner process left it, and counts every meeting of the team session", async () => {
   const start = () => openTeamSession(db, { roster: ROSTER });
   const { teamSession } = await start();
   const add = (agent: string, kind: string) =>

@@ -8,8 +8,8 @@ import { useState } from "react";
 import { SpinOffForm } from "./spin-off-form.tsx";
 
 /**
- * Opens the form for a spin-off that the market data does not show as a
- * split, so no card on the Desk asks for it.
+ * Opens the form for a spin-off that the market data does not report as a
+ * split, so that no card on the Desk asks the user about it.
  */
 export function SpinOffButton({
   held,

@@ -46,7 +46,7 @@ import { ScriptedSessions } from "./scripted-sessions.ts";
 import { standInWeb } from "./stand-in-web.ts";
 
 const USAGE = `Usage:
-  pnpm fund:scenario build --file <scenario.json> --playbook <playbook.md>   plays the past team sessions on an empty local fund, which gets the playbook and a made-up deposit first
+  pnpm fund:scenario build --file <scenario.json> --playbook <playbook.md>   plays the scenario's past team sessions on an empty local fund, after putting the playbook and a made-up deposit into it
   pnpm fund:scenario check                          the dry run, with no model
   pnpm fund:scenario runner [--date YYYY-MM-DD] [--dry-run] [--agent <id> --prompt <text>]`;
 
@@ -71,8 +71,8 @@ function log(line: string): void {
 }
 
 /**
- * Throws unless `pnpm dev` runs on this worktree's local database, the
- * only database a scenario may change.
+ * Throws unless `pnpm dev` uses this worktree's local database. A scenario
+ * may change only that database.
  */
 function requireLocalFund(env: Partial<Record<string, string>>): void {
   if (env.FUND_DATABASE_URL !== undefined) {
@@ -87,7 +87,7 @@ function requireLocalFund(env: Partial<Record<string, string>>): void {
   }
 }
 
-/** The scenario's team folders, which hide the folders of the other teams from the sandbox. */
+/** The scenario's team folders, with the other teams' folders hidden from the sandbox. */
 function scenarioFolders(
   scenario: Scenario,
   env: Partial<Record<string, string>>,
@@ -112,18 +112,18 @@ function scenarioResearch(
   );
 }
 
-/** The scenario of the local database, as `build` marked it. */
+/** The scenario that `build` marked the local database with. */
 function markedScenario(): { file: string; scenario: Scenario } {
   const marker = readScenarioMarker(LOCAL_DB_DIR);
   if (marker === null) {
     throw new Error(
-      "The local database is not a scenario's: run `pnpm fund:scenario build --file <scenario.json>` on an empty local fund first.",
+      "The local database was not built from a scenario. Run `pnpm fund:scenario build --file <scenario.json>` on an empty local fund first.",
     );
   }
   return { file: marker.file, scenario: loadScenario(marker.file) };
 }
 
-/** A sign-in session cookie of the user for the user's routes, from `fund:session`. */
+/** The user's sign-in session cookie from `fund:session`, for the routes that need a signed-in user. */
 function userCookie(): string {
   const printed = execFileSync("pnpm", ["--silent", "fund:session"], {
     cwd: APP_DIR,
@@ -164,18 +164,19 @@ async function build(file: string, playbookFile: string): Promise<void> {
   const scenario = loadScenario(scenarioFile);
   const folders = scenarioFolders(scenario, env);
   const baseUrl = localBaseUrl();
-  // The server takes each past team session as worked on the morning of its
-  // date in New York, so that its orders' first days are its date.
+  // The server's clock is set to the morning of each past team session's
+  // date in New York, so that the orders it places start on that date.
   const clock = { base: 0, from: Date.now() };
   const server = new ServerClient(baseUrl, runnerSecret(env), {
     clock: () => new Date(clock.base + Date.now() - clock.from),
   });
   const pm = fixedAgent("pm");
-  // The made-up past's analysts go with each open; the server adds them
-  // once, and the team it gives back is the roster from then on.
+  // The scenario's analysts are sent each time a team session opens. The
+  // server adds them only once, and the team it returns is the roster from
+  // then on.
   const roster = new Roster({ seeded: scenario.analysts.map(analystAgent) });
 
-  // A fund that never opened a team session has no roster, so the server denies the agent.
+  // A fund that has never opened a team session has no roster, so the server answers unknown_agent.
   const listed = await server.call("list_team_sessions", {}, pm.id);
   if (!listed.ok && !unknownAgentSchema.safeParse(listed.body).success) {
     throw new Error(
@@ -278,8 +279,7 @@ async function build(file: string, playbookFile: string): Promise<void> {
   );
 }
 
-/** Throws unless the server gives the scenario's closes for each of its symbols. */
-/** Checks that the server reads the scenario's bars through `through`, the date it takes as today. */
+/** Throws unless the server's bars for each symbol match the scenario's closes up to `through`, the date the server treats as today. */
 async function checkBars(
   server: ServerClient,
   scenario: Scenario,
@@ -302,11 +302,11 @@ async function checkBars(
     );
     if (wrong.length > 0) {
       throw new Error(
-        `The server gives other closes than the scenario for ${symbol} (${wrong.map((bar) => bar.date).join(", ")}): it did not read the scenario, or the database held real bars before. Restart \`pnpm dev\` with an empty .fund-db and build again.`,
+        `The server's closes for ${symbol} differ from the scenario's (${wrong.map((bar) => bar.date).join(", ")}). Either it did not read the scenario, or the database already held real bars. Restart \`pnpm dev\` with an empty .fund-db and build again.`,
       );
     }
   }
-  log("The server gives the scenario's bars.");
+  log("The server's bars match the scenario's.");
 }
 
 async function main() {

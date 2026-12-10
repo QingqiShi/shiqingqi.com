@@ -68,9 +68,10 @@ export interface FileChange {
 }
 
 /**
- * The agents that can have made the change of a file, or undefined to leave
- * it for a later sync. One agent is its author. With none or several, the
- * version gets no author: the program does not guess one.
+ * The agents that can have made a file's change, or undefined to leave the
+ * change for a later sync. When exactly one agent can have made it, that
+ * agent is the author. With none or several, the version has no author: the
+ * runner does not guess one.
  */
 export type AuthorOf = (
   path: string,
@@ -78,7 +79,7 @@ export type AuthorOf = (
 ) => readonly string[] | undefined;
 
 export interface FileSyncOptions {
-  /** What goes before a path of the folder to make the server's path, such as `private/pm/`. */
+  /** Prepended to a path in the folder to make the server's path, such as `private/pm/`. */
   prefix?: string;
   /** Paths of the folder that the server does not keep. */
   ignore?: (path: string) => boolean;
@@ -87,16 +88,16 @@ export interface FileSyncOptions {
 }
 
 /**
- * Documents and code get versions. The data that an agent saves beside them
- * stays in the folder only, which keeps the database small.
+ * Documents and code get versions. Data files that an agent saves beside
+ * them stay in the folder only, which keeps the database small.
  */
 const DATA_FILE =
   /(^|\/)__pycache__\/|\.(json|jsonl|ndjson|csv|tsv|xml|parquet|feather|pkl|pickle|npy|npz|sqlite|db|gz|zip|pyc)$/i;
 
 /**
- * Keeps the server's versions of the files of one folder in step with
- * the folder that the agents write. After each change it finds, it writes a
- * version as the agent whose call or turn it follows.
+ * Keeps the server's versions of one folder's files in step with the folder
+ * that the agents write to. For each change it finds, it writes a version as
+ * the agent whose call or turn the change followed.
  */
 export class FileSync {
   readonly #folder: FolderReader;
@@ -106,16 +107,16 @@ export class FileSync {
   readonly #ignore: (path: string) => boolean;
   /** The hash of each file as the server holds it; undefined until `start`. */
   #known: Map<string, string> | undefined;
-  /** The server's version that the folder holds of each file, when the folder took it or the sync wrote it. */
+  /** The server's version that the folder holds of each file, when the folder had that version at `start` or the sync wrote it. */
   readonly #holds = new Map<string, number>();
   readonly #heldAtStart = new Set<string>();
   /** The server's files that the folder did not have after the restore; they are not deleted. */
   readonly #unrestored = new Set<string>();
-  /** What was logged and left alone already, so that it is logged once. */
+  /** Keys of what the sync already logged and left alone, so that each is logged once. */
   readonly #passed = new Set<string>();
   /** The files that differed from the server's before this runner process, with their hash then (null: not in the folder). */
   readonly #differedAtStart = new Map<string, string | null>();
-  /** When the last listing started that found a changed file still as the server held it. */
+  /** For each changed file, when the last listing started that came before the sync first saw the change. */
   readonly #changedSince = new Map<string, number>();
   /** When the last listing started. */
   #listedAt = 0;
@@ -163,12 +164,13 @@ export class FileSync {
   }
 
   /**
-   * Starts from what the server holds at the open of the team session, after
-   * the restore; it takes only the files under its prefix. A file of the server that is still not in the folder (a
-   * link or a folder holds its name, or another file has the same name but
-   * for its case) is logged and is not deleted on the server. A file that
-   * differs from the server's now was changed before this runner process,
-   * so no command of this runner process is its author.
+   * Starts from the files that the server holds when the team session opens,
+   * after the restore. It takes only the files under its prefix. A server
+   * file that is still not in the folder is logged, and is not deleted on
+   * the server. That happens when a link or a folder holds its name, or when
+   * another file has the same name apart from its case. A file that differs
+   * from the server's now was changed before this runner process, so no
+   * command of this runner process is its author.
    */
   async start(files: readonly ServerFile[]): Promise<void> {
     const own = this.#own(files);
@@ -200,7 +202,7 @@ export class FileSync {
     }
   }
 
-  /** At `start` the folder had the file as the server held it; `path` is the server's. */
+  /** True when the folder had the file as the server held it at `start`. `path` is the server's path. */
   heldAtStart(path: string): boolean {
     return (
       path.startsWith(this.#prefix) &&
@@ -209,10 +211,11 @@ export class FileSync {
   }
 
   /**
-   * Compares the folder with what the server holds, and writes or deletes
-   * versions as `agentId`, or as the one agent that `authorOf` gives for a
-   * change, or with no author when it gives none or several. It never
-   * throws: a failure is logged, and the next sync tries again.
+   * Compares the folder with what the server holds, then writes or deletes
+   * versions. The author is the one agent that `authorOf` gives for a change
+   * (by default `agentId`). When it gives none or several, the version has
+   * no author. It never throws: a failure is logged, and the next sync tries
+   * again.
    */
   sync(agentId: string, authorOf: AuthorOf = () => [agentId]): Promise<void> {
     const next = this.#queue.then(() => this.#sync(agentId, authorOf));
@@ -331,9 +334,9 @@ export class FileSync {
   }
 
   /**
-   * Writes the change as the one agent of `agents`. With none or several, the
-   * call is the syncing agent's and names the agents it can be, and the
-   * server gives the version no author.
+   * Writes the change as the one agent in `agents`. With none or several, the
+   * call is made as the syncing agent and names the candidates in
+   * `authorAmong`, and the server gives the version no author.
    */
   async #apply(
     syncing: string,

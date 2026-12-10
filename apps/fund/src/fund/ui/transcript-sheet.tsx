@@ -22,7 +22,7 @@ import {
 import { useKindName } from "./use-kind-name.ts";
 import { useTranscript } from "./use-transcript.ts";
 
-/** About the mean height of a row, for the rows that have not been drawn. */
+/** The average row height, as an estimate for rows that are not rendered yet. */
 const DEFAULT_ROW_HEIGHT = 56;
 
 const styles = stylex.create({
@@ -50,13 +50,14 @@ interface Opened {
 }
 
 /**
- * The sheet of one agent's transcript in a session: what the program sent
- * it (the colleagues' private messages, reports and speech with who sent
- * them, and the program's own lines), what it wrote, thought and called,
- * with what each call gave, and what the agent process put in by itself. It
- * follows the newest row unless the reader scrolled up. While the session
- * runs it reads more every few seconds; in a replay it shows the rows up to
- * the playhead (`until`).
+ * The sheet of one agent's transcript in a session. It shows what the runner
+ * process sent the agent (private messages, reports and speech from
+ * colleagues, each with its sender, and the runner process's own lines),
+ * what the agent wrote, thought and called, with the result of each call,
+ * and what the agent process added by itself. The sheet follows the newest
+ * row unless the reader scrolled up. While the session runs it fetches new
+ * entries every few seconds. In a replay it shows the rows up to the
+ * playhead (`until`).
  */
 export function TranscriptSheet({
   teamSessionId,

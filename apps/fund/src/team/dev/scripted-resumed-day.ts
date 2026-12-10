@@ -14,10 +14,11 @@ import {
 } from "./scripted-team.ts";
 
 /**
- * The PM's turns of the third day's second runner process, in order, each
- * with what it starts on: a meeting that has to wait for an analyst and its
- * report, with a sign-off in it, which the PM ends; then a sign-off outside
- * a meeting; then a second meeting, which ends when the PM has nothing more
+ * The PM's turns in the second runner process of the third day, in order.
+ * Each has the text of the prompt that starts it (`on`) and the turn to play.
+ * First comes a meeting that has to wait for an analyst and its report. It
+ * includes a sign-off, and the PM ends it. Then comes a sign-off outside a
+ * meeting. Last is a second meeting, which ends when the PM has nothing more
  * to say.
  */
 export function scriptedResumedDay({
@@ -34,9 +35,9 @@ export function scriptedResumedDay({
 }: {
   answers: Map<string, string>;
   flags: ScriptedProcess["flags"];
-  /** A turn wrote a text with each mark, and its agent's turn has ended. */
+  /** True when a turn has written text with each mark and its agent's turn has ended. */
   wrote: (...marks: string[]) => boolean;
-  /** The agents but `busy` were delivered the mark and are idle. */
+  /** True when every agent except those in `busy` was delivered the mark and is idle. */
   heard: (mark: string, ...busy: string[]) => boolean;
   until: (holds: () => boolean, what: string) => Promise<void>;
   prompt: string;

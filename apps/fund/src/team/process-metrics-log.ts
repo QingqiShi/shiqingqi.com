@@ -1,7 +1,7 @@
 import type { TurnUsage } from "./usage-report.ts";
 
 export interface AgentMetrics {
-  /** Every turn, and of these the turns that only heard speech. */
+  /** All turns, and how many of them only heard speech. */
   turns: { all: number; hearing: number };
   secondsWorked: number;
   toolCalls: Record<string, number>;
@@ -16,7 +16,7 @@ export interface AgentMetrics {
   costUsd: number;
 }
 
-/** One runner process of a team session in `logs/metrics/<key>.json`: numbers and names only. */
+/** The metrics of one runner process of a team session, as stored in `logs/metrics/<key>.json`. They hold numbers and names only. */
 export interface ProcessMetrics {
   ended: "closed" | "interrupted";
   durationSeconds: number;
@@ -32,13 +32,13 @@ function count(into: Record<string, number>, name: string): void {
 }
 
 /**
- * What each agent of the team did in one runner process: its turns and how
- * long they took, its tool calls, the private messages it sent and its
- * usage. `AgentSessions` and `Team` feed it; it holds no text of a message,
- * a tool or a prompt.
+ * Counts what each agent of the team did in one runner process: its turns
+ * and how long they took, its tool calls, the private messages it sent and
+ * its usage. `AgentSessions` and `Team` record into it. It holds no text of
+ * a message, a tool or a prompt.
  */
 export class ProcessMetricsLog {
-  /** The team session's name in the logs (`sessionKeys`), known from the start of the team session. */
+  /** The key that names the team session in the logs (`sessionKeys`). It is known once the team session starts. */
   key: string | undefined;
   readonly #startedAt = Date.now();
   readonly #agents = new Map<string, AgentTally>();
@@ -65,7 +65,7 @@ export class ProcessMetricsLog {
     return agent;
   }
 
-  /** A turn that took `ms` of the agent's own work; `hearing` when it only heard speech. */
+  /** Records a turn of the agent that took `ms` milliseconds; `hearing` is true when the turn only heard speech. */
   turn(agentId: string, hearing: boolean, ms: number): void {
     const agent = this.#agent(agentId);
     agent.turns.all += 1;
@@ -85,7 +85,7 @@ export class ProcessMetricsLog {
     this.#agent(agentId).privateMessagesSent += 1;
   }
 
-  /** What one turn of the agent used, each turn counted once (`turnUsage`). */
+  /** Adds the usage of one turn of the agent; each turn is counted once (`turnUsage`). */
   usage(agentId: string, turn: TurnUsage): void {
     const agent = this.#agent(agentId);
     agent.costUsd += turn.costUsd;
@@ -97,7 +97,7 @@ export class ProcessMetricsLog {
     }
   }
 
-  /** The runner process's entry, given once: undefined when it was given already. */
+  /** The metrics of this runner process. It returns them once, and undefined on later calls. */
   finish(ended: ProcessMetrics["ended"]): ProcessMetrics | undefined {
     if (this.#finished) return undefined;
     this.#finished = true;

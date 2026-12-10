@@ -41,23 +41,24 @@ type Outcome = "done" | "denied";
 
 type SignOff = Extract<ScenarioAction, { signOff: unknown }>["signOff"];
 
-/** Something a scripted agent answers, and the text that brought it. */
+/** A kind of turn that a scripted agent answers (`on`), with the text of the message that brought it. */
 interface Trigger {
   on: On;
   text: string;
 }
 
-/** One thing that a scripted agent does with its tools, and the text of the turn that asked for it. */
+/** One action that a scripted agent takes with its tools, with the trigger of the turn that asked for it. */
 interface Step {
   action: ScenarioAction | { end: true };
   trigger: Trigger;
 }
 
 /**
- * What a turn's message asks an agent to answer. The reminder that no one
- * has work left and there are no minutes (`wrapUp`) plays the script's
- * `agenda` turn. The opening is the turn that tells the agent to read the
- * playbook (`playbook`).
+ * The triggers in the text of a turn's message: the things it asks the agent
+ * to answer. `wrapUp` is the reminder that no one has work left and there
+ * are no minutes. It plays the script's `agenda` turn. `playbook` is the
+ * line that tells the agent to read the playbook, which marks the opening
+ * turn.
  */
 function triggersIn(
   text: string,
@@ -78,7 +79,7 @@ function triggersIn(
   return found;
 }
 
-/** The orders of a sign-off request in `text`: the orders whose id it names. */
+/** The orders that the sign-off request in `text` names by id. */
 async function waitingIn(
   server: ServerClient,
   agentId: string,
@@ -91,18 +92,20 @@ async function waitingIn(
 }
 
 /**
- * The agents of a past team session, played from a script with no model:
- * each thing an agent's turn asks it to answer takes the next scripted
- * turn of that agent for it, does its actions with the agent's own tools,
- * and says its text. A scripted turn of the PM spans as many turns as its meeting
- * needs: after each of its speeches it ends its turn, and goes on when it
- * is told that everyone has heard; it ends the meeting after the last.
- * The day of a script ends as it did when the team session closed after its
- * minutes turn: an agenda that proposes no order is played together with
- * the minutes turn; after one that proposes orders, the minutes turn plays
- * with the last decision of the risk officer that the script has; and the
- * minutes turn writes what it says to the minutes file when none of its
- * actions writes that file.
+ * Plays the agents of a past team session from a script, with no model.
+ * When an agent's turn message asks it to answer something, the agent takes
+ * its next scripted turn for that, runs the turn's actions with its own
+ * tools, and says the turn's text.
+ *
+ * A scripted turn of the PM can span several turns. After each speech the
+ * PM ends its turn, and it goes on when it is told that everyone has heard.
+ * After the last speech it ends the meeting.
+ *
+ * When the agenda proposes no order, the agenda turn and the minutes turn
+ * play together. When it proposes orders, the minutes turn plays together
+ * with the last scripted decision of the risk officer. When none of the
+ * minutes turn's actions writes the minutes file, the turn writes its text
+ * there.
  */
 export class ScriptedSessions implements AgentSessions {
   readonly #folders: TeamFolders;
@@ -111,18 +114,18 @@ export class ScriptedSessions implements AgentSessions {
   #teamSession: ScenarioTeamSession | undefined;
   #turns: ScenarioTurn[] = [];
   /**
-   * Sign-offs of the script for orders not proposed yet: the risk officer
-   * is asked about each order as soon as it is proposed, and a script's
-   * turn may decide on several.
+   * Scripted sign-offs for orders that are not proposed yet. The risk
+   * officer is asked about each order as soon as it is proposed, and one
+   * scripted turn may decide on several orders.
    */
   #laterSignOffs: SignOff[] = [];
-  /** The orders signed in this team session, which a later turn of the script may name again. */
+  /** The orders signed off in this team session. A later scripted turn may name them again, and they are skipped. */
   readonly #signed = new Set<string>();
-  /** The agenda proposed orders: the minutes turn waits for the decisions on them. */
+  /** Set when the agenda proposed orders, so that the minutes turn waits for the decisions on them. */
   #minutesAfterSignOff = false;
-  /** What the PM has not done yet of the scripted turns that it began, and what it says at their end. */
+  /** The steps of the scripted turns that the PM began and has not done yet, and the text it says when they end. */
   #pm: { steps: Step[]; say: string } = { steps: [], say: "" };
-  /** The PM spoke, and goes on when everyone has heard. */
+  /** The PM has spoken. It goes on when it is told that everyone has heard. */
   #spoke = false;
 
   constructor(folders: TeamFolders, roster: Roster, server: ServerClient) {
@@ -172,8 +175,9 @@ export class ScriptedSessions implements AgentSessions {
   }
 
   /**
-   * The turns of the script that answer `on`. A trigger the script has no
-   * turn left for is passed over, but for the reminder to write minutes.
+   * The scripted turns that answer the trigger `on`. When the script has no
+   * turn left for a trigger, the trigger is skipped. The `wrapUp` reminder
+   * is the exception: it throws.
    */
   #turnsFor(agentId: string, on: On, date: string): ScenarioTurn[] {
     const turns: ScenarioTurn[] = [];
@@ -277,14 +281,14 @@ export class ScriptedSessions implements AgentSessions {
     ) {
       actions.push({ write: { path: minutesFile, text: turn.say } });
     }
-    // Only speak is heard at a meeting, so a reply is said with it.
+    // A reply is said with `speak`, because only `speak` is heard at a meeting.
     const replies = trigger.on === "reply" && lastSpeech < 0;
     if (replies) actions.push({ speak: { message: turn.say } });
     preset.say = replies ? "" : turn.say;
     preset.steps.push(...actions.map((action) => ({ action, trigger })));
   }
 
-  /** A speech for each colleague that it calls on. */
+  /** One speech for each colleague that the `speak` action calls on. */
   #speeches(agentId: string, { speak }: SpeakAction): SpeakAction[] {
     const { message, next, to = [] } = speak;
     const targets =
@@ -300,8 +304,8 @@ export class ScriptedSessions implements AgentSessions {
   }
 
   /**
-   * Signs the orders of a sign-off request that a turn played before
-   * decided on. True when that covers every order of the request.
+   * Signs the orders in a sign-off request that an earlier scripted turn
+   * already decided on. True when that covers every order in the request.
    */
   async #signLater(
     call: AgentSessionCall,
@@ -388,7 +392,7 @@ function writeFile(
   };
 }
 
-/** Calls a tool. `denied` when a meeting cannot begin yet, or takes no private messages. */
+/** Calls a tool. Returns `denied` when the meeting cannot begin yet, or when a meeting is on and private messages are denied. */
 async function callTool(
   { agent, tools }: AgentSessionCall,
   name: string,

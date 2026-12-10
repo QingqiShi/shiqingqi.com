@@ -28,10 +28,10 @@ function subagentTranscripts(file: string): string[] {
 }
 
 /**
- * How many tool answers the agent process did not give the model whole,
- * because they were too long, in the transcripts it wrote for an agent
- * session and the subagents it started. Undefined when the agent session's
- * transcript is not there.
+ * The number of tool answers that the Claude Agent SDK did not give the model
+ * whole, because they were too long. It counts the agent session's transcript
+ * and the transcripts of the subagents that the session started. Undefined
+ * when the agent session has no transcript.
  */
 export function readCutAnswers(
   home: string,

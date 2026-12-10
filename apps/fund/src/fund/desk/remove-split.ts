@@ -19,9 +19,9 @@ import { splitCashKey } from "./record-split.ts";
 import { rewriteBookLines } from "./rewrite-book-lines.ts";
 
 /**
- * Takes the user's answer about a split out of the book, with its cash
- * and its trade log entry: the shares are as before it, and a split of the
- * data on that date waits on the Desk again.
+ * Removes the user's answer to a split, with its cash entry and trade log
+ * entry. The book's shares are then as they were before the answer, and the
+ * market data's split on that date, if there is one, waits on the Desk again.
  */
 export async function removeSplit(
   db: FundDb,

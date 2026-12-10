@@ -8,7 +8,7 @@ import { displayDate } from "./display-date.ts";
 import { orderName } from "./order-name.ts";
 import { SideBadge } from "./side-badge.tsx";
 
-/** An order that works at the broker. */
+/** An order that is open at the broker. */
 export function OrderRow({ order }: { order: OrderView }) {
   const locale = useLocale();
   return (

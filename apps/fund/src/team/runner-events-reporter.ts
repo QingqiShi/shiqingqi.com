@@ -8,16 +8,16 @@ const KEPT = 2_000;
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 15_000;
 const CLOSE_MS = 3_000;
-/** The answers of a server that will take no report of this runner process: it does not know the tool, or not this runner. */
+/** Answers that mean the server will never accept a report from this runner process: it does not know the tool, or does not know this runner. */
 const NO_REPORTS = new Set([401, 403, 404]);
-/** The answers that say to send the same lines again later. */
+/** Answers that mean the same lines should be sent again later. */
 const LATER = new Set([408, 429]);
 
 export interface ReportedLine {
   line: number;
   at: string;
   agent?: string;
-  /** A runner event, or `beat`: the runner process lives and nothing happened. */
+  /** A runner event, or `beat`: the runner process is alive and nothing happened. */
   event: RunnerEvent | "beat";
   fields: RunnerEventFields;
 }
@@ -35,13 +35,13 @@ export interface RunnerEventsReporterOptions {
 }
 
 /**
- * Gives the server the lines of a runner process's events about once a
+ * Sends the server the runner events of a runner process about once a
  * second, so that the page of a running team session shows who is busy.
- * The runner process never waits for it and never fails with it: a report
- * that the server cannot take now is sent again later, the lines kept
- * meanwhile are limited, lines that the server denies are dropped, and a
- * server that takes no report gets no more. Its timers do not keep the
- * process alive.
+ * The runner process never waits for it and never fails because of it.
+ * When the server cannot take a report now, the reporter sends it again
+ * later, and keeps at most 2,000 lines waiting meanwhile. It drops the
+ * lines that the server denies, and it stops sending to a server that
+ * takes no reports. Its timers do not keep the process alive.
  */
 export class RunnerEventsReporter {
   readonly #options: RunnerEventsReporterOptions;
@@ -83,7 +83,7 @@ export class RunnerEventsReporter {
     }
   }
 
-  /** Sends what waits, for `CLOSE_MS` at most, and reports no more. */
+  /** Sends the waiting lines, for `CLOSE_MS` at most, then stops reporting. */
   async close(): Promise<void> {
     clearInterval(this.#timer);
     const flush = async () => {
@@ -115,7 +115,7 @@ export class RunnerEventsReporter {
     void this.#send();
   }
 
-  /** Sends the oldest lines that wait; true when they wait no more. It never rejects. */
+  /** Sends the oldest waiting lines. Resolves to true when they no longer wait, and never rejects. */
   #send(): Promise<boolean> {
     const lines = this.#waiting.slice(0, BATCH);
     const sending = Promise.resolve()
@@ -140,7 +140,7 @@ export class RunnerEventsReporter {
       this.#waiting = [];
       clearInterval(this.#timer);
       this.#options.log(
-        `   (the site does not take the runner events, answer ${String(answer.status)}: the page of this team session will not show who is busy)`,
+        `   (the site does not accept runner events, answer ${String(answer.status)}: the page of this team session will not show who is busy)`,
       );
       return false;
     }
@@ -151,7 +151,7 @@ export class RunnerEventsReporter {
     if (!answer.ok && !this.#denied) {
       this.#denied = true;
       this.#options.log(
-        `   (the site denied lines of the runner events, answer ${String(answer.status)}: the page of this team session may show who is busy wrongly)`,
+        `   (the site denied some runner event lines, answer ${String(answer.status)}: the page of this team session may show the wrong agents as busy)`,
       );
     }
     return true;

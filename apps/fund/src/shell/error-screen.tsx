@@ -10,9 +10,9 @@ import { cluster } from "@tuja/ui/primitives/stack.stylex";
 import { useEffect } from "react";
 import { StandalonePage } from "./standalone-page.tsx";
 
-// An error boundary is not an entry that the i18n codegen traces, so it gets
-// no client translation bundle and `t()` throws here. This screen keeps its
-// own copy.
+// The i18n codegen does not trace an error boundary as an entry, so the
+// boundary gets no client translation bundle, and `t()` throws here. This
+// screen holds its own copy of the text.
 const copy = {
   en: {
     heading: "Something went wrong",

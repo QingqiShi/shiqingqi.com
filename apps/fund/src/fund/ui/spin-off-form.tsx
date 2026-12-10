@@ -37,7 +37,7 @@ export type SpinOffFormProps = {
   onClose: () => void;
 } & (
   | {
-      /** A split of the data that the user says was a spin-off: the parent and the date are known. */
+      /** A split in the market data that the user says was a spin-off. Its parent and date are known. */
       parent: { symbol: string; date: string };
     }
   | {
@@ -53,10 +53,10 @@ export type SpinOffFormProps = {
 );
 
 /**
- * The form in which the user records a spin-off as the broker shows it:
- * the new company's ticker, the whole shares received and the cash for a
- * part of a share. The ticker must resolve to a company name before the
- * form can save, so that the shares go to the right company.
+ * The form where the user records a spin-off as the broker shows it: the new
+ * company's ticker, the whole shares received and the cash for a part of a
+ * share. The form can save only after the ticker resolves to a company name,
+ * so that the shares go to the right company.
  */
 export function SpinOffForm(props: SpinOffFormProps) {
   const deniedText = useDeniedText();
@@ -267,11 +267,11 @@ export function SpinOffForm(props: SpinOffFormProps) {
       <TextField
         readOnly={saving !== null}
         label={t({
-          en: "Cash for the part of a share",
+          en: "Cash for a fractional share",
           zh: "零股折现金额",
         })}
         description={t({
-          en: "What the broker paid for a part of a share of the new company, in USD, or zero.",
+          en: "What the broker paid for a fractional share of the new company, in USD, or zero.",
           zh: "券商为不足一股的部分支付的美元金额，没有就填 0。",
         })}
         inputMode="decimal"

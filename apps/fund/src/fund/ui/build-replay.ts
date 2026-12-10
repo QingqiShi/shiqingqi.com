@@ -7,21 +7,21 @@ import type { MessageLogLine } from "../views/load-team-session.ts";
 
 type Working = ReadonlyMap<string, string | null>;
 
-/** A moment of the replay at which an entry of the message log is played. */
+/** An entry of the message log, with the time in the replay at which it plays. */
 export interface ReplayLine {
   line: MessageLogLine;
   /** Milliseconds into the replay. */
   at: number;
-  /** The instant at which it happened. */
+  /** When it happened, as a timestamp in milliseconds. */
   happenedAt: number;
-  /** The meeting state once it has happened. */
+  /** The meeting state after this entry. */
   meetingState: MeetingState;
 }
 
 /** A part of the session: a meeting, or the work between two of them. */
 export interface ReplayChapter {
   meeting: boolean;
-  /** The first of its lines and the one after its last. */
+  /** The index of its first line, and the index after its last line. */
   from: number;
   to: number;
 }
@@ -29,12 +29,12 @@ export interface ReplayChapter {
 export interface Replay {
   lines: readonly ReplayLine[];
   chapters: readonly ReplayChapter[];
-  /** Who is in a turn from each moment on, by time; null from when it is not known. */
+  /** Who is in a turn, sorted by time: each item holds from its `at` on. `working` is null from when it is not known. */
   activity: readonly { at: number; working: Working | null }[];
   duration: number;
 }
 
-/** A runner process that begins again starts with no one in a turn, so only the end of one is read here. */
+/** These entries end a runner process. Its start needs no entry, because a new runner process starts with no one in a turn. */
 const PROCESS_ENDS = new Set(["interrupted", "closed"]);
 const DWELL_MS: Partial<Record<string, number>> = {
   said: 3_500,
@@ -47,11 +47,11 @@ const DWELL_MS: Partial<Record<string, number>> = {
 };
 const OTHER_DWELL_MS = 900;
 const LAST_DWELL_MS = 2_500;
-/** A silence plays at this many times its speed, for at most `SILENCE_MS`. */
+/** A silence between entries plays at this many times normal speed, and for at most `SILENCE_MS`. */
 const SILENCE_RATE = 60;
 const SILENCE_MS = 4_000;
 
-/** The agents in a turn after one more event, each with the tool it called last in that turn. */
+/** The agents in a turn once `event` has happened, each with the tool it called last in that turn. */
 function stepWorking(working: Working | null, event: ReplayEvent): Working {
   const next = new Map(working);
   if (event.agent === null) return next;
@@ -62,10 +62,11 @@ function stepWorking(working: Working | null, event: ReplayEvent): Working {
 }
 
 /**
- * A session as a film: its message log one entry at a time, each for as long as
- * its kind takes to see, the silences between them cut short, and who was
- * busy meanwhile as the runner reported it. An entry is placed by the
- * runner's clock where the runner reported it, and else by the site's.
+ * The replay of a session: its message log played one entry at a time, each
+ * for as long as its kind takes to read, with long silences between entries
+ * cut short, and with who was in a turn meanwhile, as the runner reported it.
+ * An entry's time is the runner's clock where the runner reported it, and
+ * otherwise the server's clock.
  */
 export function buildReplay(
   messageLog: readonly MessageLogLine[],
@@ -164,7 +165,7 @@ function playedAt(lines: readonly ReplayLine[], when: number): number {
   );
 }
 
-/** The instant that the replay shows at `at`, between the instants of the entries on either side; null from the end on, when everything has happened. */
+/** The instant that the replay shows at replay time `at`, worked out between the entries on either side. Null once the replay has ended, when everything has happened. */
 export function instantAt(replay: Replay, at: number): number | null {
   const { lines } = replay;
   if (at >= replay.duration) return null;

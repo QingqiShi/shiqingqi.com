@@ -12,7 +12,7 @@ export function closeKey(symbol: string, date: string): string {
   return `${symbol}|${date}`;
 }
 
-/** The user's corrections of the closes of `symbols` in the range, by `closeKey`. */
+/** The user's corrections of the closes of `symbols` in the range, keyed by `closeKey`. */
 export async function closeCorrectionsOf(
   db: FundDb,
   symbols: readonly string[],

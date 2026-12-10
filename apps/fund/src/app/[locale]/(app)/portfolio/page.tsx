@@ -260,7 +260,7 @@ export default async function Page({ params }: PageProps) {
               <ListRow
                 value={formatMoney(portfolio.dividendTaxWithheld)}
                 detail={t({
-                  en: "{rate} of each dividend, kept by the US",
+                  en: "{rate} of each dividend, withheld by the US",
                   zh: "每笔股息的 {rate}，由美国预扣",
                 }).replace(
                   "{rate}",
@@ -292,7 +292,7 @@ export default async function Page({ params }: PageProps) {
                 icon={<HourglassIcon weight="bold" />}
                 title={t({ en: "No open orders", zh: "没有开着的订单" })}
                 description={t({
-                  en: "An approved order stays open until all of it fills, its last day passes or the portfolio manager cancels it. A part fill leaves the rest open.",
+                  en: "An approved order stays open until all of it fills, its last day passes or the portfolio manager cancels it. A partial fill leaves the rest open.",
                   zh: "已批准的订单会一直开着，直到全部成交、过了最后一天，或被基金经理撤单。部分成交后，其余部分继续开着。",
                 })}
               />
@@ -323,7 +323,7 @@ export default async function Page({ params }: PageProps) {
             look="heading"
             title={t({ en: "Correct a close", zh: "修正收盘价" })}
             description={t({
-              en: "The fund is valued at the source's closes. When one is wrong, enter the right one: every page and the team's figures use it until you delete it, which you do once the source has it right.",
+              en: "The fund is valued at the data source's closes. When one is wrong, enter the right one. Every page and the team's figures then use your value until you delete it. Delete it once the source has the right close.",
               zh: "基金按数据源的收盘价估值。某个收盘价有误时，填上正确的：在你删除之前，所有页面和团队看到的数字都按它算；等数据源改正了，再删除。",
             })}
           >

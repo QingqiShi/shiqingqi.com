@@ -14,9 +14,9 @@ export interface TeamReminder {
 }
 
 /**
- * The reminders of everyone on the team that no one has cancelled, by due
- * date; with `due`, only those due by `today`. A reminder for an analyst
- * who was dismissed is left out.
+ * The pending reminders of everyone on the team, ordered by due date; with
+ * `due`, only those due by `today`. A reminder for a dismissed agent is
+ * left out.
  */
 export async function teamReminders(
   db: FundDb,

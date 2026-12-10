@@ -21,7 +21,7 @@ import { marketToday } from "./market-today.ts";
 /** A position at the latest price of its stock. */
 export interface LivePosition {
   symbol: string;
-  /** Null when no price is known; the position is then at its cost. */
+  /** Null when no price is known. The position is then valued at its cost. */
   price: number | null;
   value: number;
   weightPct: number;
@@ -29,22 +29,22 @@ export interface LivePosition {
   pnlPct: number;
 }
 
-/** The fund at the latest prices, which the pages show in place of its value at the closes. */
+/** The fund at the latest prices. The pages show it instead of the fund's value at the closes. */
 export interface LiveValuation {
   phase: MarketPhase;
-  /** The ISO instant of the newest trade in the quotes, which can be of the evening before or of the last trading day; of the read when they have none. */
+  /** The ISO instant of the newest trade in the quotes. It can be from the previous evening or from the last trading day. When the quotes have no trade, it is the time of this read. */
   at: string;
   nav: number;
   cash: number;
   cashWeightPct: number;
   /** In percent of the money put in. */
   returnPct: number | null;
-  /** The S&P 500's shadow account at its latest price, in percent; null when it cannot be compared. */
+  /** The return of the S&P 500 shadow account at the latest price, in percent. Null when the fund cannot be compared. */
   benchmarkPct: number | null;
-  /** The date of the close that the S&P 500 stays at outside its regular session; null while it trades. */
+  /** The date of the close that the S&P 500 is valued at outside its regular session. Null while it trades. */
   benchmarkClose: string | null;
   positions: LivePosition[];
-  /** How many closes this read made final: the closes the page shows changed. */
+  /** How many closes this read made final. The closes that the page shows have then changed. */
   finalised: number;
 }
 
@@ -55,7 +55,7 @@ const keptQuotes = new WeakMap<
   { key: string; at: number; quotes: Promise<LiveQuote[]> }
 >();
 
-/** The quotes of `symbols`, one fetch for every page that asks within 30 seconds. */
+/** The quotes of `symbols`. Pages that ask within 30 seconds share one fetch. */
 function quotesOf(
   provider: MarketProvider,
   symbols: readonly string[],
@@ -86,7 +86,7 @@ function newestTrade(quotes: readonly LiveQuote[], now: Date): Date {
   return times.length === 0 ? now : new Date(Math.max(...times));
 }
 
-/** The later of a close and a post-market price: a post-market trade comes after the regular session of its date. */
+/** The later of a close and a post-market price. A post-market trade happens after the regular session of its date. */
 function latest(
   close: PriceOn | undefined,
   post: LiveQuote["post"] | undefined,
@@ -99,14 +99,14 @@ function latest(
 }
 
 /**
- * The fund valued at the latest prices of the stocks it holds and of the
- * S&P 500, for the pages that are open. On the way, it fetches again the
- * past closes that are provisional or missing (`finalisePastTradingDays`),
- * and writes what the quotes give today's row (`writeLiveCloses`): a
- * provisional close before the regular session ends, the final close after it. A
- * post-market price values the fund but is never written; the S&P 500 does
+ * Values the fund at the latest prices of the stocks it holds and of the
+ * S&P 500, for the pages that are open. It also fetches again the past
+ * closes that are provisional or missing (`finalisePastTradingDays`). It
+ * writes today's close from the quotes (`writeLiveCloses`): a provisional
+ * close until the regular session ends, and the final close after it. A
+ * post-market price values the fund but is never written. The S&P 500 does
  * not trade outside the regular session, so it stays at its last close.
- * Null before the fund has cash.
+ * Null before the fund has its starting deposit.
  */
 export async function loadLiveValuation(
   db: FundDb,

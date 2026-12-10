@@ -1,6 +1,6 @@
 /**
- * A queue that starts each task at least `gapMs` after the task before it
- * started, in the order of the calls, also when they come at the same time.
+ * A queue that starts tasks in the order of the calls, at least `gapMs`
+ * apart, even when the calls arrive at the same time.
  */
 export function requestQueue(
   gapMs: number,

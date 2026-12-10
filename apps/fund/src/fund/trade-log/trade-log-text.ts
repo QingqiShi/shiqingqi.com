@@ -6,7 +6,7 @@ import {
 import type { Order } from "../types.ts";
 import { sayIn, type ReportLanguage } from "./say-in.ts";
 
-/** The one-line summaries of the trade log entries the server writes. */
+/** The one-line summaries of the trade log entries that the server writes. */
 export function tradeLogText(language: ReportLanguage) {
   const say = sayIn(language);
   const side = (s: Order["side"]) =>
@@ -63,7 +63,7 @@ export function tradeLogText(language: ReportLanguage) {
       o: Pick<Order, "side" | "symbol" | "quantity" | "limitPrice">,
     ) =>
       say(
-        `On the order to ${side(o.side)} ${formatShares(o.quantity)} ${o.symbol} at a limit of ${formatPrice(o.limitPrice)}.`,
+        `Left on the order to ${side(o.side)} ${formatShares(o.quantity)} ${o.symbol} at a limit of ${formatPrice(o.limitPrice)}.`,
         `留在这笔订单上：${side(o.side)} ${o.symbol} ${formatShares(o.quantity)} 股，限价 ${formatPrice(o.limitPrice)}。`,
       ),
     vetoed: (o: Pick<Order, "side" | "symbol" | "quantity" | "limitPrice">) =>
@@ -100,7 +100,7 @@ export function tradeLogText(language: ReportLanguage) {
       const reverse = split.numerator < split.denominator;
       const ratio = `${String(split.numerator)}:${String(split.denominator)}`;
       return say(
-        `${reverse ? "Reverse split" : "Split"} of ${symbol} on ${date} (${ratio}) applied to the holdings: ${String(shares.before)} shares became ${String(shares.after)}${cashUsd > 0 ? `, ${formatUsd(cashUsd)} for the part of a share` : ""}`,
+        `${reverse ? "Reverse split" : "Split"} of ${symbol} on ${date} (${ratio}) applied to the holdings: ${String(shares.before)} shares became ${String(shares.after)}${cashUsd > 0 ? `, ${formatUsd(cashUsd)} in cash for the fractional share` : ""}`,
         `${symbol} 于 ${date} ${reverse ? "合股" : "拆股"}（${ratio}），已计入持仓：${String(shares.before)} 股变为 ${String(shares.after)} 股${cashUsd > 0 ? `，零股折现 ${formatUsd(cashUsd)}` : ""}`,
       );
     },
@@ -110,7 +110,7 @@ export function tradeLogText(language: ReportLanguage) {
       split: { numerator: number; denominator: number },
     ) =>
       say(
-        `The fund's brokerage account shows no split of ${symbol} on ${date}. The data has ${String(split.numerator)}:${String(split.denominator)}; the book keeps its shares as they are`,
+        `The fund's brokerage account shows no split of ${symbol} on ${date}. The market data has ${String(split.numerator)}:${String(split.denominator)}. The book keeps its shares unchanged`,
         `基金的券商账户没有显示 ${symbol} 于 ${date} 拆股。数据源记的是 ${String(split.numerator)}:${String(split.denominator)}；账本里的股数不变`,
       ),
     spinOff: (
@@ -121,7 +121,7 @@ export function tradeLogText(language: ReportLanguage) {
       cashUsd: number,
     ) =>
       say(
-        `Spin-off of ${parent} on ${date}: the fund got ${String(shares)} ${newSymbol}${cashUsd > 0 ? ` and ${formatUsd(cashUsd)} for the part of a share` : ""}`,
+        `Spin-off of ${parent} on ${date}: the fund got ${String(shares)} shares of ${newSymbol}${cashUsd > 0 ? ` and ${formatUsd(cashUsd)} in cash for the fractional share` : ""}`,
         `${parent} 于 ${date} 分拆上市：基金得到 ${newSymbol} ${String(shares)} 股${cashUsd > 0 ? `，零股折现 ${formatUsd(cashUsd)}` : ""}`,
       ),
     closeCorrection: (
@@ -131,7 +131,7 @@ export function tradeLogText(language: ReportLanguage) {
       corrected: string,
     ) =>
       say(
-        `Close of ${symbol} on ${date} corrected: ${raw} at the source, ${corrected} in the book`,
+        `Close of ${symbol} on ${date} corrected: ${raw} at the data source, ${corrected} in the book`,
         `${symbol} ${date} 的收盘价已修正：数据源 ${raw}，估值按 ${corrected}`,
       ),
   };

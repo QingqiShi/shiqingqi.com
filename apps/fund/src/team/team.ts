@@ -37,14 +37,14 @@ export type {
 export { BUILT_IN_TOOLS, SERVER } from "./agent-tools.ts";
 
 /**
- * The agents of one runner process, each with one agent session and never
- * two turns at once; different agents work at the same time. An agent that
- * is idle starts a turn as soon as something it may hear arrives (a private
- * message or a report to it, speech at a meeting), or the program has
- * something for it (the start of the day, the PM's call on it, a sign-off
- * request or result, a line of the day); an agent that is busy gets it when
- * its turn ends, in a new one. The meeting itself is the `MeetingState`.
- * When the PM is unavailable, no turn starts.
+ * The agents of one runner process. Each agent has one agent session and
+ * never runs two turns at once, but different agents work at the same time.
+ * An idle agent starts a turn as soon as something arrives that it may hear
+ * (a private message, a report to it, or speech at a meeting), or the runner
+ * has something for it (the start of the team session, the PM's call on it,
+ * a sign-off request or result, or a line from `give`). A busy agent gets
+ * the same things when its turn ends, in a new turn. `MeetingState` holds
+ * the meeting itself. When the PM is unavailable, no turn starts.
  */
 export class Team {
   readonly #options: TeamOptions;
@@ -62,7 +62,7 @@ export class Team {
   readonly #beforeTurn = new Map<string, () => Promise<void>>();
   readonly #closing = new Map<string, string>();
   readonly #unavailable = new UnavailableAgents();
-  /** What is queued for the message log and not in it yet. */
+  /** Entries queued for the message log that are not in it yet. */
   readonly #queued = new Set<QueuedLine>();
   readonly #busy: Busy;
   readonly #toolCalls = new RunningToolCalls();
@@ -70,7 +70,7 @@ export class Team {
   #hearingTurns = 0;
   #nextTurn = 1;
   #persisting: Promise<void> = Promise.resolve();
-  /** In a runner process for one agent's turn (`soloTurn`), the only agent that may start a turn; false once it had it. */
+  /** In a runner process that runs one agent's turn (`soloTurn`), the only agent that may start a turn. False once that agent has had its turn. */
   #solo: string | false | undefined;
   readonly #staffing: Staffing;
   readonly #orderPendingNotices: OrderPendingNotices;
@@ -157,14 +157,10 @@ export class Team {
     return this.#messageLog.lines;
   }
 
-  /** The agents that are unavailable now, with why their last attempt failed. */
+  /** The agents that are unavailable now, each with the reason its last attempt failed. */
   readonly unsolved = () => this.#unavailable.unsolved();
 
-  /**
-   * Reads the session's message log and what was delivered to each agent
-   * before, and starts the session's runner events. Call it once, after the
-   * start.
-   */
+  /** Reads the team session's message log and what was already delivered to each agent, and starts its runner events. Call it once, after the team session has started. */
   async open(): Promise<void> {
     if (this.#opened) return;
     this.#opened = true;
@@ -182,17 +178,17 @@ export class Team {
     await this.#orderPendingNotices.open(server, this.#delivered);
   }
 
-  /** Marks the end of the day in the runner events, and waits until what was delivered to each agent is saved and the site has the runner events, or cannot be given them. */
+  /** Records the end of the team session in the runner events, then waits until the record of what was delivered to each agent is saved and the runner events have reached the site or cannot be sent. */
   async closed(ended: "closed" | "interrupted"): Promise<void> {
     this.#runnerEvents.event("day_close", undefined, { ended });
     await Promise.all([this.#persist(), this.#runnerEvents.close()]);
   }
 
   /**
-   * True when the agent has started its day: its first turn of the day
-   * ended well, or a turn that was interrupted already did work (an entry of
-   * its own), which a new agent session would not know of and might do
-   * again.
+   * True when the agent has started its work for the team session: its first
+   * turn ended successfully, or an interrupted turn already did work (it
+   * added an entry of its own to the message log). A new agent session would
+   * not know about that work and might do it again.
    */
   started(agentId: string): boolean {
     return (
@@ -205,7 +201,7 @@ export class Team {
     this.#notes.set(agentId, first);
   }
 
-  /** The message log positions delivered to the agent in the session, in this runner process or an earlier one. */
+  /** The positions in the message log that were delivered to the agent in this team session, by this runner process or an earlier one. */
   deliveredBefore(agentId: string): ReadonlySet<number> {
     return this.#delivered.day(agentId).positions;
   }
@@ -215,35 +211,37 @@ export class Team {
     this.#beforeTurn.set(agentId, hook);
   }
 
-  /** The start of the agent's day, with `message` as the line of its first turn. */
+  /** Starts the agent's work for the team session, with `message` as the line of its first turn. */
   begin(agentId: string, message?: string): void {
     if (message !== undefined) this.#messages.addLine(agentId, message);
     this.#messages.addPendingNotice(agentId, "start");
     this.#wakeAll();
   }
 
-  /** What the runner does for an analyst hired during the session. */
+  /** Registers what the runner does for an analyst hired during the team session. */
   onHire(hired: (agent: TeamAgent) => void): void {
     this.#staffing.onHire(hired);
   }
 
-  /** A line of the day for the agent, which starts its next turn. */
+  /** Gives the agent a line, which starts its next turn. */
   give(agentId: string, message: string): void {
     this.#messages.addLine(agentId, message);
     this.#wakeAll();
   }
 
   /**
-   * Wakes the agents, then waits until the day is quiet (every agent idle,
-   * nothing that starts a turn, no meeting on; when the PM is unavailable:
-   * every agent idle) and the deliveries are saved. Throws on a failure.
+   * Wakes the agents, then waits until the team session is quiet and the
+   * record of what was delivered is saved. Quiet means that every agent is
+   * idle, nothing waits that would start a turn, and no meeting is on. When
+   * the PM is unavailable, quiet means only that every agent is idle. Throws
+   * on a failure.
    */
   async settle(): Promise<void> {
     this.#wakeAll();
     await this.#waitOrDrain(() => this.#quiet());
   }
 
-  /** One turn of one agent with `prompt`, and no other turn; gives what it wrote. */
+  /** Runs one turn of one agent with `prompt`, and no other turn. Returns what the agent wrote. */
   async soloTurn(agentId: string, prompt: string): Promise<string> {
     this.#solo = agentId;
     this.give(agentId, prompt);
@@ -278,7 +276,7 @@ export class Team {
     );
   }
 
-  /** True when something waits that starts the agent's turn; for an agent that is unavailable, only a private message of the PM. */
+  /** True when something waits that would start the agent's turn. For an unavailable agent, only a private message from the PM counts. */
   #wants(agentId: string): boolean {
     const called = this.#unavailable.called(agentId);
     if (called !== undefined) return called;
@@ -297,7 +295,7 @@ export class Team {
     );
   }
 
-  /** The PM's colleagues who are in a turn or have something waiting that starts one. */
+  /** The PM's colleagues that are in a turn or have something waiting that would start one. */
   #unfinished(): string[] {
     return this.#options.roster.agents
       .filter(
@@ -313,7 +311,7 @@ export class Team {
     return this.#messages.wants(id) || this.#awaits(id);
   }
 
-  /** A meeting is on, and nothing is left that would go on with it but the PM, for whom nothing else waits. */
+  /** True when a meeting is on and only the PM can take it further: no one is called on, no raised hand is untold to the PM, no colleague is in a turn or has something waiting, and nothing else waits for the PM. */
   #everyoneHeard(): boolean {
     return (
       this.#meetingState.meetingOn &&
@@ -351,7 +349,7 @@ export class Team {
     return this.#key ?? exchangeDate(new Date(), "America/New_York");
   }
 
-  /** Starts a turn of every idle agent for which something waits. It runs after each change, because what waits for the PM at a meeting depends on all the others. */
+  /** Starts a turn for every idle agent that has something waiting. It runs after each change, because what waits for the PM at a meeting depends on what every other agent is doing. */
   #wakeAll(): void {
     for (const agent of this.#options.roster.agents) this.#wake(agent.id);
     this.#waiters.notify();
@@ -372,7 +370,7 @@ export class Team {
     void run.finally(() => this.#running.delete(run));
   }
 
-  /** Records what an agent said or wrote and delivers it; `onAdded` runs before it is delivered. */
+  /** Adds what an agent said or wrote to the message log and delivers it. `onAdded` runs before the delivery. */
   async #say(
     agentId: string,
     kind: SpokenKind,
@@ -401,7 +399,7 @@ export class Team {
     await this.#options.logs.teamSessionChanged();
   }
 
-  /** A turn: from the moment the program decided on it to the end of the agent's work. */
+  /** Runs a turn, from the moment the runner decides to start it until the agent's work ends. */
   async #runTurn(turn: Turn): Promise<void> {
     const { agent } = turn;
     const { sessions, metrics, files, log } = this.#options;
@@ -484,23 +482,24 @@ export class Team {
     this.#wakeAll();
   }
 
-  /** Writes what was delivered to each agent, less what was delivered to the turns still running. */
+  /** Saves the record of what was delivered to each agent, leaving out what was delivered to turns that are still running. */
   #persist(): Promise<void> {
     this.#persisting = this.#delivered
       .save((agentId) => this.#current.get(agentId)?.delivered)
       .catch((error: unknown) => {
         this.#options.log(
-          `   (what each agent was delivered could not be saved: ${error instanceof Error ? error.message : String(error)})`,
+          `   (the record of what was delivered to each agent could not be saved: ${error instanceof Error ? error.message : String(error)})`,
         );
       });
     return this.#persisting;
   }
 
   /**
-   * What the agent wrote at the end of a turn: nothing when the turn only
-   * heard speech, its report to the PM (`reports`), else its note. Whether a
-   * meeting is on is read as the entry is queued, so it agrees with the
-   * order of the message log. It is never speech: an agent that the PM
+   * Handles what the agent wrote at the end of a turn. When the turn only
+   * heard speech, nothing is recorded. Otherwise the text is recorded as the
+   * agent's report to the PM (`reports`) or else as its note. Whether a
+   * meeting is on is read when the entry is queued, so it matches the order
+   * of the message log. The text is never speech: an agent that the PM
    * called on in this turn and that said nothing with `speak` did not speak.
    */
   async #close(turn: Turn, wrote: string): Promise<void> {
@@ -521,11 +520,11 @@ export class Team {
   }
 
   /**
-   * Every attempt of the turn failed: what was delivered and given to it
-   * waits again, and the agent is unavailable. The PM is told of a
-   * colleague; when the PM is unavailable, no turn starts any more and the
-   * runner process interrupts the day once the running turns have ended
-   * (`finishDay`).
+   * Every attempt of the turn failed. What was delivered and given to the
+   * agent waits again, and the agent becomes unavailable. When the agent is
+   * a colleague, the PM is told. When the agent is the PM, no turn starts
+   * any more, and the runner process interrupts the team session once the
+   * running turns have ended (`finishDay`).
    */
   #agentUnavailable(turn: Turn, error: AgentUnavailableError): void {
     const { agent } = turn;
@@ -559,7 +558,7 @@ export class Team {
     return systemPrompt(roster.get(agentId), language);
   }
 
-  /** The agent process's own tools that an agent session shows. */
+  /** The built-in tools of the Claude Agent SDK that an agent session offers. None when the options give stand-in web tools. */
   builtInTools(): readonly string[] {
     return this.#options.web !== undefined ? [] : BUILT_IN_TOOLS;
   }

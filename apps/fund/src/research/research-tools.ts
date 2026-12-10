@@ -18,8 +18,8 @@ export interface ResearchTool {
   description: string;
   input: z.ZodType;
   /**
-   * Checks `input` against `input` and runs the tool. Throws only a
-   * `ResearchError`, whose message holds no absolute path.
+   * Validates the input against the `input` schema and runs the tool. Throws
+   * only a `ResearchError`, whose message holds no absolute path.
    */
   run: (input: unknown, context: ResearchContext) => Promise<unknown>;
 }
@@ -57,7 +57,7 @@ function researchTool<S extends z.ZodType>(
         if (error instanceof ResearchError) throw error;
         throw new ResearchError(
           "internal",
-          `The tool failed for a reason it cannot report well: ${relativeMessage(error, context.dir)}`,
+          `The tool failed with an unexpected error: ${relativeMessage(error, context.dir)}`,
         );
       }
     },
@@ -96,7 +96,7 @@ const quarterEnd = day.refine(
   "give the last day of a calendar quarter, such as 2026-06-30",
 );
 
-/** The same day `years` years before `date`; 28 February for 29 February. */
+/** The day `years` years before `date`; 28 February when `date` is 29 February. */
 function yearsBefore(date: string, years: number): string {
   const [year, month, dayOfMonth] = date.split("-").map(Number);
   const target = new Date(Date.UTC(year - years, month - 1, dayOfMonth));
@@ -105,20 +105,20 @@ function yearsBefore(date: string, years: number): string {
 }
 
 /**
- * The research tools that the runner gives to the agents. Each one reads
- * its sources through the files of the research folder and fetches a file
- * as its `FetchPolicy` says.
+ * The research tools that the runner gives to the agents. Each tool reads
+ * its sources from files in the research folder, and fetches a file when its
+ * `FetchPolicy` says so.
  */
 export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   researchTool(
     "get_index_members",
-    "Returns the S&P 500 companies, each with its name and GICS sector: the daily holdings of the SPDR S&P 500 ETF (SPY), and each stock's sector that of the Select Sector SPDR fund that holds it. Filter by sector.",
+    "Returns the S&P 500 companies, each with its name and GICS sector. The companies come from the daily holdings of the SPDR S&P 500 ETF (SPY), and each company's sector comes from the Select Sector SPDR fund that holds it. Filter by sector.",
     z.strictObject({ sector: z.string().min(1).optional() }),
     readIndexMembers,
   ),
   researchTool(
     "get_filings",
-    "Lists a company's recent SEC filings, newest first, for any company in the SEC's ticker list. Unless you name the form types, insider forms are left out.",
+    "Lists the recent SEC filings of any company in the SEC's ticker list, newest first. Insider forms are left out unless you name the form types.",
     z.strictObject({
       symbol,
       forms: z.array(z.string().trim().min(1)).min(1).optional(),
@@ -172,7 +172,7 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   ),
   researchTool(
     "get_institutional_holdings",
-    "Provides the SEC's Form 13F data set for a quarter end (the latest published one by default) as tab-separated files in the research folder, with a description of the columns and how to read them. Give up to 20 symbols to get each one's CUSIP, which identifies its rows.",
+    "Provides the SEC's Form 13F data set for a quarter end (the latest published one by default) as tab-separated files in the research folder, with a description of the columns and how to read them. Give up to 20 symbols to get each company's CUSIP, the key to its rows.",
     z.strictObject({
       period: quarterEnd.optional(),
       symbols: symbols.max(20).optional(),
@@ -181,7 +181,7 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   ),
 ];
 
-/** The research tool `name`; denies a name that is not one. */
+/** The research tool called `name`. Denies a name that is no tool. */
 export function researchToolNamed(name: string): ResearchTool {
   const found = RESEARCH_TOOLS.find((item) => item.name === name);
   if (!found) {

@@ -47,8 +47,9 @@ function statusOrder(order: AgentOrder): StatusOrder {
 }
 
 /**
- * When the session before `teamSessionId` began, or the latest session when
- * there is no `teamSessionId`; undefined when there is no such session.
+ * When the team session before `teamSessionId` began, or when the latest
+ * team session began if `teamSessionId` is null; undefined when there is no
+ * such team session.
  */
 async function previousSessionBegan(
   db: FundDb,
@@ -92,13 +93,13 @@ async function notesSince(
 }
 
 /**
- * Where the fund stands now, for one agent, in short: the book as of now
- * (the closes up to today), its NAV and the close it is as of, every order
- * that is open or waits for the risk officer's sign-off, how many notes
- * the trading desk left on orders and the investor wrote to the portfolio
- * manager since the previous session began (the one before `teamSessionId`,
- * else the latest), and the agent's own reminders, each marked when it is
- * due.
+ * A short summary of where the fund stands now, for one agent: the book as
+ * of now (the closes up to today), with its NAV and the close that NAV is
+ * as of; every order that is open or waits for the risk officer's
+ * sign-off; how many notes the trading desk left on orders, and the
+ * investor wrote to the portfolio manager, since the previous team session
+ * began (the one before `teamSessionId`, or the latest when it is null);
+ * and the agent's own reminders, each marked when it is due.
  */
 export async function getStatus(
   db: FundDb,

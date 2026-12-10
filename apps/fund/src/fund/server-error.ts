@@ -2,7 +2,7 @@
 export type DeniedStatus = 400 | 403 | 404 | 409 | 502 | 503;
 
 /**
- * A request the server denies. `message` says what was wrong and what to
+ * Thrown when the server denies a request. `message` says what was wrong and what to
  * do instead, because an agent reads it and acts on it.
  */
 export class ServerError extends Error {
@@ -24,7 +24,7 @@ export class ServerError extends Error {
   }
 }
 
-/** The text with its ends trimmed; denies a text that is then empty. */
+/** The text without leading and trailing whitespace. Throws when nothing is left. */
 export function requireText(value: string, name: string): string {
   const text = value.trim();
   if (text === "") {

@@ -14,7 +14,7 @@ import { schema } from "../schema.ts";
 import type { FundDb } from "../types.ts";
 
 export type TestDb = FundDb & {
-  /** The pool of the connections, for a test that counts them. */
+  /** The connection pool, for a test that counts connections. */
   pool: Pool;
   close: () => Promise<void>;
 };
@@ -54,7 +54,8 @@ async function migrateThrough(client: PGlite, through: string): Promise<void> {
  * production uses, so that `runTransaction` runs as it does in a request.
  * With `before`, it applies the migrations through `before.through`, runs
  * `before.seed` on that schema, and then applies the rest. It moves into
- * `blobs` what the migrations parked for the blob store, as a build does.
+ * `blobs` the file contents that the migrations left in
+ * `file_contents_to_move`, as a build does.
  */
 export async function createTestDb({
   maxConnections = 5,

@@ -3,15 +3,15 @@ import path from "node:path";
 export const APP_DIR = path.resolve(import.meta.dirname, "../..");
 
 /**
- * The real fund's folder. Outside every home folder, so that the paths the
- * team's sandbox shows name no user.
+ * The real fund's folder. It is outside every home folder, so that the
+ * paths in the team's sandbox name no user.
  */
 export const DEFAULT_TEAM_DIR = "/Users/Shared/fund-team";
 
 /**
  * The folder for a local server: `pnpm dev`, the scripted days and the
- * tools run by hand. The runner saves what the folder holds to its
- * server, so test files must never be in the real fund's folder.
+ * tools run by hand. The runner saves the folder's contents to its server,
+ * so test files must never go in the real fund's folder.
  */
 export const DEV_TEAM_DIR = "/Users/Shared/fund-team-dev";
 
@@ -22,8 +22,9 @@ function isDeployed(baseUrl: string | undefined): boolean {
 }
 
 /**
- * The team's folder: `FUND_TEAM_DIR`, or `DEFAULT_TEAM_DIR` when `baseUrl`
- * is a deployed server, or `DEV_TEAM_DIR`.
+ * The team's folder: `FUND_TEAM_DIR` when it is set; otherwise
+ * `DEFAULT_TEAM_DIR` when `baseUrl` is a deployed server, and `DEV_TEAM_DIR`
+ * when it is not.
  */
 export function teamDir(
   env: Partial<Record<string, string>>,

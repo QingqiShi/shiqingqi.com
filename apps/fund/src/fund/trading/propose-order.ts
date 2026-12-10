@@ -34,7 +34,7 @@ export interface ProposeOrderInput {
   now?: Date;
 }
 
-/** Denies an order that breaks the user's hard rules on its first day, saying what keeps it from being `done`. */
+/** Denies an order that breaks the user's hard rules on its first day. The message says the order was not `done`, such as proposed or approved. */
 export async function requireHardRules(
   tx: FundDb,
   terms: OrderTerms,
@@ -62,16 +62,16 @@ function sourceUnavailable(symbol: string, error: unknown): ServerError {
   return new ServerError(
     502,
     "source_unavailable",
-    `The market data source did not answer for ${symbol} (${error instanceof Error ? error.message : String(error)}), and nothing of ${symbol} is stored. Try again in a moment.`,
+    `The market data source did not answer for ${symbol} (${error instanceof Error ? error.message : String(error)}), and no data for ${symbol} is stored. Try again in a moment.`,
   );
 }
 
 /**
- * Denies a buy of a symbol that the market data source gives no price
- * for, and gives the instrument to store with the order when the fund has
- * none of the symbol. When the database has no close of the stock (the
- * fund does not hold it, or first bought it today), the price comes from
- * the source (`livePricesOf`) and is not stored.
+ * Denies a buy of a symbol that the market data source has no price for.
+ * When the fund has no instrument for the symbol yet, it returns the
+ * instrument to store with the order. When the database has no close of the
+ * stock (the fund does not hold it, or first bought it today), it takes the
+ * price from the source (`livePricesOf`) and does not store it.
  */
 async function requirePrice(
   db: FundDb,
@@ -136,10 +136,11 @@ function readProposal(input: Omit<ProposeOrderInput, "provider">) {
 }
 
 /**
- * The part of `proposeOrder` that fetches, outside a transaction: a buy's
- * price check (`requirePrice`), which gives the instrument to store with
- * the order when the fund has none of the symbol. It denies a proposal
- * that fails a check that needs no data before it fetches.
+ * The part of `proposeOrder` that fetches data, and runs outside a
+ * transaction. For a buy it checks the price (`requirePrice`) and returns
+ * the instrument to store with the order when the fund has none for the
+ * symbol. Before it fetches, it denies a proposal that fails a check that
+ * needs no data.
  */
 export async function fetchOrderPrice(
   db: FundDb,
@@ -155,11 +156,12 @@ export async function fetchOrderPrice(
 }
 
 /**
- * The PM proposes a limit order in an open session. Its first day is the
- * New York date on which it is proposed. A buy needs a price of its symbol
- * from the market data source, and every order must pass the user's hard
- * rules. The order is then fixed: a change is a cancellation and a new
- * proposal. It opens when the risk officer approves it.
+ * The PM proposes a limit order in an open team session. The order's first
+ * day is the New York date on which it is proposed. A buy needs a price for
+ * its symbol from the market data source, and every order must pass the
+ * user's hard rules. After that the order cannot change: to change it, the
+ * PM cancels it and proposes a new one. It opens when the risk officer
+ * approves it.
  */
 export async function proposeOrder(
   db: FundDb,
@@ -170,7 +172,7 @@ export async function proposeOrder(
   return proposeFetchedOrder(db, proposal, instrument);
 }
 
-/** `proposeOrder` after `fetchOrderPrice`, with no fetch, so that it can run inside a transaction. */
+/** The part of `proposeOrder` that runs after `fetchOrderPrice`. It fetches nothing, so it can run inside a transaction. */
 export async function proposeFetchedOrder(
   db: FundDb,
   input: Omit<ProposeOrderInput, "provider">,

@@ -18,12 +18,13 @@ const parkedSchema = z.array(
 );
 
 /**
- * Moves the contents that migration `0008_file_contents_to_blobs` took out of
- * `file_versions` and parked in `file_contents_to_move` into the blob store,
- * then drops that table. A content leaves the database only once its blob
- * reads back as it, and a run that stops is taken up again by the next one.
- * It runs after each migration, under the same lock; once the table is gone
- * it does nothing.
+ * Migration `0008_file_contents_to_blobs` removed the file contents from
+ * `file_versions` and stored them in the table `file_contents_to_move`. This
+ * moves them from that table into the blob store, then drops the table. A
+ * content is deleted from the database only after its blob reads back with
+ * the same hash. When a run stops partway, the next run continues. It runs
+ * after each migration, under the same lock, and does nothing once the table
+ * is gone.
  */
 export async function moveFileContents(
   client: Queryable,
@@ -52,7 +53,9 @@ export async function moveFileContents(
     }
     await mapLimited(parked, PUTS_AT_ONCE, async ({ sha256, content }) => {
       if (contentSha256(content) !== sha256) {
-        throw new Error(`The parked file content ${sha256} has another hash.`);
+        throw new Error(
+          `The file content ${sha256} in file_contents_to_move has a different hash.`,
+        );
       }
       await blobs.put(
         fileContentPathname(sha256),

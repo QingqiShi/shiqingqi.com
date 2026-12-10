@@ -5,7 +5,7 @@ import { ServerError } from "../server-error.ts";
 import { loadSessionKey } from "../team-sessions/session-keys.ts";
 import type { TeamSession, MessageLogEntry, Agent } from "../types.ts";
 
-/** The message log of one session in order, or its entries after the position `after`, with the agents they name. */
+/** A session's message log in order, or only its entries after the position `after`, with the agents that the entries name. */
 export async function readMessageLog(
   db: FundDb,
   { teamSessionId, after }: { teamSessionId: string; after?: number },
@@ -54,7 +54,7 @@ export async function readMessageLog(
   return { teamSession, entries, agents: agentsNamed };
 }
 
-/** The entries of a session's message log in order, those after the position `after` when it is given. */
+/** A session's message log entries in order. When `after` is given, only the entries after that position. */
 export function messageLogEntriesOf(
   db: FundDb,
   teamSessionId: string,

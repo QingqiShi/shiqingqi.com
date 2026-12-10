@@ -60,10 +60,10 @@ function EditSheet({
 }
 
 /**
- * A quiet way for the user to change an entry recorded on the site: a
- * button that opens the form of its kind with what was recorded. On an
- * expiry it opens the fill form of that order, for a fill made before the
- * end.
+ * A button for the user to change an entry recorded on the site. It opens the
+ * form for that kind of entry, with the recorded values. For an expired order
+ * it opens the order's fill form, so that the user can record a fill made
+ * before the order ended.
  */
 export function EditButton({ edit }: { edit: EntryEdit }) {
   const form = useFormSheet();

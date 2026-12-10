@@ -5,8 +5,9 @@ import { ServerError, requireDay, requireText } from "../server-error.ts";
 import type { Reminder } from "../types.ts";
 
 /**
- * A reminder for `agent` of `body`, due from `dueOn` until an agent cancels
- * it. An agent may remind itself or another agent.
+ * Creates a reminder with the text `body` for `agent`. It is due from
+ * `dueOn` until an agent cancels it. An agent may remind itself or another
+ * agent.
  */
 export async function setReminder(
   db: FundDb,

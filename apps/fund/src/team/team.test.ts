@@ -105,7 +105,7 @@ describe("Team", () => {
     expect(savedDeliveries().started.has(pm.id)).toBe(true);
   });
 
-  it("stops the day when the turn of the agent whom the PM called on fails, and the runner events keep the meeting it interrupted", async () => {
+  it("stops the team session when the turn of the agent that the PM called on fails, and the runner events keep the meeting that it interrupted", async () => {
     const team = await openTeam({
       [pm.id]: async (_, use) => {
         await use("speak", { message: "[p1]", next: tech.id });
@@ -125,7 +125,7 @@ describe("Team", () => {
     });
   });
 
-  it("answers a denial of the server, and stops the day when it does not answer", async () => {
+  it("returns the server's denial to the agent, and stops the team session when the server does not answer", async () => {
     let denied = "";
     const team = await openTeam({
       [tech.id]: async (_, use) => {
@@ -141,7 +141,7 @@ describe("Team", () => {
     expect(denied).toContain("busy");
   });
 
-  it("on a resume, gives each agent only the private messages, orders and decisions of the team session that were not delivered to it, and nothing for a proposal of an earlier team session", async () => {
+  it("when resumed, gives each agent only the private messages, orders and decisions of this team session that were not delivered to it yet, and nothing for a proposal from an earlier team session", async () => {
     server.entries = [1, 2].map((position) => ({
       position,
       agent: pm.id,
@@ -226,7 +226,7 @@ describe("Team", () => {
     expect(team.unsolved()).toEqual([]);
   });
 
-  it("leaves a colleague that fails every attempt to the portfolio manager, whose private message alone starts its next turn", async () => {
+  it("leaves a colleague that fails every attempt to the portfolio manager, and only a private message from the portfolio manager starts the colleague's next turn", async () => {
     const reason = "error_during_execution: no answer";
     const team = await openTeam({
       [tech.id]: (call) =>
@@ -275,7 +275,7 @@ describe("Team", () => {
     expect(team.unsolved()).toEqual([]);
   });
 
-  it("interrupts the day, and does not close it, when the portfolio manager fails every attempt", async () => {
+  it("interrupts the team session, and does not close it, when the portfolio manager fails every attempt", async () => {
     let techDone = false;
     const team = await openTeam({
       [pm.id]: () =>
@@ -311,7 +311,7 @@ describe("Team", () => {
     );
   });
 
-  it("tells the portfolio manager once, when the day is quiet, of an order that the risk officer has not answered", async () => {
+  it("tells the portfolio manager once, when the team session is quiet, about an order that the risk officer has not decided on", async () => {
     const order = {
       id: "o1",
       symbol: "AAPL",
@@ -372,7 +372,7 @@ describe("Team", () => {
     expect(server.closed?.minutes).toBeNull();
   });
 
-  it("runs and closes a day with no analysts on the team", async () => {
+  it("runs and closes a team session with no analysts on the team", async () => {
     replaceRoster(new Roster());
     const team = await openTeam({
       [pm.id]: async (call, use) => {

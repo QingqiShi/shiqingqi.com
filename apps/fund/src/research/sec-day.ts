@@ -13,7 +13,7 @@ const MONTHS = [
   "dec",
 ];
 
-/** A day as the SEC's data sets write it, `30-JUN-2026` or `01jun2026`, as YYYY-MM-DD; null for another text. */
+/** Converts a day written as in the SEC's data sets, `30-JUN-2026` or `01jun2026`, to YYYY-MM-DD. Null for any other text. */
 export function secDay(text: string): string | null {
   const match = /^(\d{2})-?([a-z]{3})-?(\d{4})$/i.exec(text.trim());
   if (!match) return null;

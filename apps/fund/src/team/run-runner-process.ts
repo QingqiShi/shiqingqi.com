@@ -37,7 +37,7 @@ import { TranscriptReporter } from "./transcript-reporter.ts";
 import { UsageReport } from "./usage-report.ts";
 import { withoutSecrets } from "./without-secrets.ts";
 
-/** How long one part of a transcript may take to reach the site: a part is up to a megabyte. */
+/** The time limit for sending one chunk of a transcript to the site. A chunk is up to 1 MB. */
 const TRANSCRIPT_LIMIT_MS = 30_000;
 
 export interface RunnerProcessOptions {
@@ -45,35 +45,36 @@ export interface RunnerProcessOptions {
     agent?: string;
     prompt?: string;
     "base-url"?: string;
-    /** `live` for the user's choice of stronger models; Haiku for every agent without it. */
+    /** `live` for the stronger models that the user chose. Without it every agent runs on Haiku. */
     models?: string;
-    /** The scheduled job started this runner process, for this time (`HH:MM`) of this computer's clock: it works only on a weekday from that time to two hours after it. */
+    /** Set when the scheduled job started this runner process for this time (`HH:MM`) on this computer's clock. The runner process then works only on a weekday, from that time to two hours after it. */
     "scheduled-for"?: string;
-    /** A file that holds the runner secret, in place of the environment's. */
+    /** A file with the runner secret, used instead of the secret in the environment. */
     "secret-file"?: string;
   };
   env: Partial<Record<string, string>>;
   folders: TeamFolders;
   research: SourceProvider;
-  /** Tools in place of the agent process's own web tools. */
+  /** Tools that replace the web tools built into the Claude Agent SDK. */
   web?: readonly AgentTool[];
   /** Sets everything up and stops before the first model call. */
   dryRun?: boolean;
-  /** A dev tool's clock, which only a development server takes as now: a scenario's made-up day. */
+  /** A clock from a dev tool, such as a scenario's made-up day. Only a development server accepts it as the current time. */
   clock?: () => Date;
   log: (line: string) => void;
 }
 
 /**
- * What `pnpm fund:runner` does: one team session (`runTeamSession`), or
- * one turn of the agent `values.agent` and no other.
- * A runner process started by hand works at any time. A runner process that
- * the scheduled job started ends before it touches a folder or the server
- * when it is not one of the job's starts. One runner process at a time
- * works in a team folder: a start while another runner process is alive
- * there ends at once. A scenario runs it with its own folders, research
- * source and web tools. A runner process that fails before a team session
- * begins or resumes tells the server why, so that the Desk shows it.
+ * What `pnpm fund:runner` does: runs one team session (`runTeamSession`),
+ * or one turn of the agent `values.agent` and no other agent.
+ * A runner process started by hand works at any time. When the scheduled
+ * job starts a runner process outside the job's start window, the runner
+ * process ends before it touches a folder or the server. Only one runner
+ * process works in a team folder at a time: a runner process that starts
+ * while another is alive there ends at once. A scenario runs it with its
+ * own folders, research source and web tools. When a runner process fails
+ * before a team session begins or resumes, it tells the server why, so that
+ * the Desk shows it.
  */
 export async function runRunnerProcess({
   values,
@@ -101,7 +102,7 @@ export async function runRunnerProcess({
   let solo: { agentId: string; prompt: string } | undefined;
   if (values.agent !== undefined) {
     if (values.prompt === undefined) {
-      throw new Error("--agent needs --prompt with what to ask the agent.");
+      throw new Error("--agent needs --prompt, the text to give the agent.");
     }
     solo = { agentId: values.agent, prompt: values.prompt };
   }
@@ -127,7 +128,7 @@ export async function runRunnerProcess({
   const lock = takeRunnerLock(folders.root);
   if (lock === null || !lock.isMine()) {
     log(
-      `Another runner process of the team is busy in ${folders.root}: this one did not start.`,
+      `Another runner process is working in ${folders.root}, so this one did not start.`,
     );
     return;
   }
@@ -210,9 +211,9 @@ export async function runRunnerProcess({
 
     if (dryRun) {
       log(`Dry run of a team session, in ${folders.root}.`);
-      log(`Agent process tools: ${team.builtInTools().join(", ") || "none"}.`);
+      log(`Built-in tools: ${team.builtInTools().join(", ") || "none"}.`);
       log(
-        "The analysts the team has are known only at the start; a dry run starts nothing.",
+        "The analysts on the team are known only when a team session opens, and a dry run opens none.",
       );
       for (const agent of roster.agents) {
         log(`${agent.id}: allowed ${team.allowedTools(agent).join(", ")}`);
@@ -242,7 +243,7 @@ export async function runRunnerProcess({
         pm.id,
         new Error("stopped"),
       ).finally(() => {
-        log("Turns that the stop interrupted are not in the usage.");
+        log("The usage leaves out turns that the stop interrupted.");
         logUsage();
         process.exit(130);
       });
@@ -288,7 +289,7 @@ export async function runRunnerProcess({
 
 const REASON_LENGTH = 1000;
 
-/** Why no team session came of a runner process, in the report language, with no secret of the host program. */
+/** Why a runner process did not begin a team session, in the report language, with every secret removed. */
 export function startFailureReason(
   error: unknown,
   secrets: readonly string[],
@@ -323,11 +324,11 @@ async function reportStartFailure({
   language: ReportLanguage;
 }): Promise<void> {
   const reason = startFailureReason(error, secrets, language);
-  // The runner process ends here: a wait for the server would keep it from ending.
+  // The runner process is about to end, and a pending wait for the server would keep it alive.
   server.stopWaiting();
   try {
     await server.call("report_start_failure", { reason }, agentId);
   } catch {
-    // The server may be what failed; nothing can tell it then.
+    // If the server is what failed, there is no one to tell.
   }
 }

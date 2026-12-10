@@ -7,8 +7,8 @@ import {
 } from "../fund-schema.ts";
 
 /**
- * The latest report of a start that made no session, while no session has
- * begun or been resumed after it; null otherwise.
+ * The latest report of a start that made no session, or null when a session
+ * has begun or been resumed since that report.
  */
 export async function latestStartFailure(
   db: FundDb,

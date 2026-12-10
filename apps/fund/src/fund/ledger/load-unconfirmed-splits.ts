@@ -11,7 +11,7 @@ import {
   type UnconfirmedSplit,
 } from "./unconfirmed-splits.ts";
 
-/** The splits with a date up to `asOf` on shares the fund held, that the user has not confirmed yet. */
+/** The splits that the user has not confirmed yet, dated up to `asOf`, on shares the fund held. */
 export async function loadUnconfirmedSplits(
   db: FundDb,
   { asOf }: { asOf: string },

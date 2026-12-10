@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 /**
  * A line of SVG text centred on x, squeezed to `maxWidth` when it is wider,
- * so that a long name never runs into its neighbour's.
+ * so that a long name never runs into the name next to it.
  */
 export function FitText({
   x,

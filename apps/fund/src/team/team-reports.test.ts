@@ -20,7 +20,7 @@ import { reportLine } from "./undelivered.ts";
 freshTeamEachTest();
 
 describe("what the portfolio manager learns of its analysts' work", () => {
-  it("tells the portfolio manager that an analyst who sent it a private message and works on is still busy", async () => {
+  it("tells the portfolio manager that an analyst is still busy when the analyst sent it a private message and keeps working", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
@@ -53,7 +53,7 @@ describe("what the portfolio manager learns of its analysts' work", () => {
     );
   });
 
-  it("delivers what an analyst wrote at the end of a turn of work to the portfolio manager alone, whose turn it starts is a working one", async () => {
+  it("delivers what an analyst wrote at the end of a turn to the portfolio manager only, and the PM's turn that it starts is not one that only heard speech", async () => {
     const synced: string[] = [];
     const team = await openTeam(
       {
@@ -98,7 +98,7 @@ describe("what the portfolio manager learns of its analysts' work", () => {
     ).not.toContain("[t-report]");
   });
 
-  it("keeps an analyst's closing private when its only doing in the turn was at the meeting", async () => {
+  it("keeps an analyst's closing text as a note, not a report, when the analyst did nothing in the turn except speak at the meeting", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
@@ -122,7 +122,7 @@ describe("what the portfolio manager learns of its analysts' work", () => {
     expect(promptsOf(pm.id).join("\n")).not.toContain("[t-closing]");
   });
 
-  it("gives the portfolio manager no report of a turn that started from speech and ends while the meeting is on, even when the analyst worked in it", async () => {
+  it("gives the portfolio manager no report for a turn that started from speech and ends while the meeting is on, even when the analyst worked in that turn", async () => {
     let afterClosing = "";
     const team = await openTeam({
       [pm.id]: async (call, use) => {
@@ -148,7 +148,7 @@ describe("what the portfolio manager learns of its analysts' work", () => {
     expect(promptsOf(pm.id).join("\n")).not.toContain("[t-closing]");
   });
 
-  it("delivers what the risk officer wrote at the end of a turn of work as its report, and says of a turn of work that it wrote nothing", async () => {
+  it("delivers what the risk officer wrote at the end of a turn as its report, and delivers an empty report for an agent that wrote nothing", async () => {
     let sent = "";
     const team = await openTeam({
       [pm.id]: async (call, use) => {

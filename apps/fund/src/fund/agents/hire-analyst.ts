@@ -12,11 +12,11 @@ import { noLongerWithFund } from "./load-team.ts";
 import { requireRole } from "./require-role.ts";
 
 /**
- * The portfolio manager hires an analyst: a new agent with an id that the
- * server makes from the name, and the brief the portfolio manager wrote.
- * The hire is an entry of the team session's message log (`hired`, from the
- * portfolio manager to the analyst, with the brief as its body). The team
- * has `MAX_ANALYSTS` analysts at most; dismissing one makes room.
+ * The portfolio manager hires an analyst: a new agent whose id the server
+ * makes from the name, and whose brief the portfolio manager wrote. The hire
+ * is logged as an entry in the team session's message log: kind `hired`,
+ * from the portfolio manager to the analyst, with the brief as its body. The
+ * team can have `MAX_ANALYSTS` analysts at most; dismissing one makes room.
  */
 export async function hireAnalyst(
   db: FundDb,
@@ -60,7 +60,7 @@ export async function hireAnalyst(
       throw new ServerError(
         409,
         "team_full",
-        `The team already has ${String(MAX_ANALYSTS)} analysts, the most the fund carries. Dismiss one before you hire another.`,
+        `The team already has ${String(MAX_ANALYSTS)} analysts, the most the team can have. Dismiss one before you hire another.`,
       );
     }
     const taken = new Set(all.map((row) => row.id));
@@ -84,10 +84,10 @@ export async function hireAnalyst(
 }
 
 /**
- * The portfolio manager dismisses an analyst, at once. Nothing of theirs is
- * deleted: the agent keeps its row, with `dismissedAt`, and its files,
- * entries and orders stay. The dismissal is an entry of the team session's
- * message log (`dismissed`, with the reason as its body).
+ * The portfolio manager dismisses an analyst at once. Nothing the analyst
+ * made is deleted: the agent keeps its row, with `dismissedAt` set, and its
+ * files, entries and orders stay. The dismissal is logged as an entry in the
+ * team session's message log: kind `dismissed`, with the reason as its body.
  */
 export async function dismissAnalyst(
   db: FundDb,

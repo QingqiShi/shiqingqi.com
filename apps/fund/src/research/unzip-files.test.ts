@@ -22,7 +22,7 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-it("write each file but the skipped ones with its bytes as they are, and refuse a name that leaves the folder", async () => {
+it("writes each file except the skipped ones, with its bytes unchanged, and refuses a name that leaves the folder", async () => {
   const zip = join(folder, "data.zip");
   const infotable = `ACCESSION\tCUSIP\r\n${Array.from({ length: 5000 }, (_, index) => `A-${String(index)}\t00000000${String(index % 10)}`).join("\r\n")}\r\n`;
   writeFileSync(

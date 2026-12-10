@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { UnusablePricesError } from "./unusable-prices-error.ts";
 import { noPricesOr } from "./yahoo-market-provider.ts";
 
-/** The error yahoo-finance2 throws for a chart that does not match its schema, with Yahoo's answer as `result`. */
+/** The error yahoo-finance2 throws when a chart fails its schema check. `result` holds Yahoo's response. */
 function failedValidation(result: unknown): Error {
   return Object.assign(new Error("Failed Yahoo Schema validation"), {
     name: "FailedYahooValidationError",
@@ -11,7 +11,7 @@ function failedValidation(result: unknown): Error {
 }
 
 describe("noPricesOr", () => {
-  it("takes a chart with no currency and no trading days, as Yahoo gives for a symbol that trades under a new one, as no prices", () => {
+  it("treats a chart with no currency and no trading days as no prices, as Yahoo returns for a symbol that now trades under a new one", () => {
     const empty = failedValidation({
       meta: { currency: null, symbol: "OLDCO", regularMarketTime: null },
       indicators: { quote: [{}] },
@@ -19,7 +19,7 @@ describe("noPricesOr", () => {
     expect(noPricesOr("OLDCO", empty)).toBeInstanceOf(UnusablePricesError);
   });
 
-  it("keeps any other failed chart as the failure it is", () => {
+  it("returns any other chart error unchanged", () => {
     const withTradingDays = failedValidation({
       meta: { currency: "USD" },
       timestamp: [1796898600],

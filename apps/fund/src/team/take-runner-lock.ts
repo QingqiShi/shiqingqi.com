@@ -13,10 +13,10 @@ import {
 import path from "node:path";
 
 const LOCK_FILE = "runner.lock";
-/** The lock file of a runner from before `runner.lock`, which may still be running. */
+/** The lock file of an earlier version of the runner, from before `runner.lock`. That runner may still be running. */
 const OLD_LOCK_FILE = "run.lock";
 
-/** How long a lock file may stay empty or unreadable while the runner process that made it writes it. */
+/** How long a new lock file may stay empty or unreadable while the runner process that created it writes into it. */
 const WRITE_GRACE_MS = 5000;
 
 function errorCode(error: unknown): unknown {
@@ -24,9 +24,10 @@ function errorCode(error: unknown): unknown {
 }
 
 /**
- * When the process `pid` started, as `ps` says it; undefined when no such
- * process lives. The scheduled job and a shell ask with other locales and time
- * zones, and `ps` writes the time in those, so it is asked in one of each.
+ * The start time of the process `pid`, as `ps` prints it. Undefined when no
+ * such process is running. The scheduled job and a shell have different
+ * locales and time zones, and `ps` prints the time in them, so this asks
+ * with the locale C and the time zone UTC.
  */
 export function processStart(pid: number): string | undefined {
   try {
@@ -41,7 +42,7 @@ export function processStart(pid: number): string | undefined {
   }
 }
 
-/** What the lock file says; undefined when there is no file, null when it cannot be read. */
+/** The text of the lock file. Undefined when there is no file, and null when it cannot be read. */
 function readHolder(file: string): string | null | undefined {
   try {
     return readFileSync(file, "utf8");
@@ -63,9 +64,9 @@ function olderThanGrace(file: string, now: number): boolean {
 }
 
 /**
- * Moves a stale lock out of the way, and only that one: a lock that a
- * runner process made since it was read goes back, and the caller gives
- * way.
+ * Removes a stale lock, and only that lock. When another runner process
+ * created a new lock after the caller read the old one, this puts the new
+ * lock back and returns false, and the caller gives way.
  */
 function removeStale(file: string, stale: string | null): boolean {
   const aside = `${file}.${String(process.pid)}.stale`;
@@ -83,7 +84,7 @@ function removeStale(file: string, stale: string | null): boolean {
   try {
     linkSync(aside, file);
   } catch {
-    // A third runner process has made the file again: its lock stands.
+    // A third runner process has created the file again, so its lock stands.
   }
   rmSync(aside, { force: true });
   return false;
@@ -105,18 +106,18 @@ function heldByLiveProcess(
 export interface RunnerLock {
   /** True while the lock file still names this runner process. */
   isMine: () => boolean;
-  /** Gives the lock up; it removes the file only while this runner process holds it. */
+  /** Releases the lock. It removes the file only while this runner process holds it. */
   release: () => void;
 }
 
 /**
- * Takes the team folder's lock for the length of a runner process, or
- * gives null when a live runner process holds it, or a live runner of an
+ * Takes the team folder's lock for the whole runner process. Returns null
+ * when a live runner process holds the lock, or when a live runner of an
  * earlier version holds `run.lock`. The lock file names its runner process
- * by its id and its start time, because an id is used again once its
- * process has died; a lock whose process no longer lives is taken over,
- * and so is a file left empty or unreadable for longer than a runner
- * process takes to write it.
+ * by process id and start time, because the operating system reuses a
+ * process id after its process has died. A lock whose process has died is
+ * taken over. So is a lock file that stays empty or unreadable for longer
+ * than a runner process needs to write it.
  */
 export function takeRunnerLock(
   root: string,

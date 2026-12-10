@@ -39,21 +39,23 @@ export interface ScriptedKit {
   now: () => ScriptedProcess;
   /** The agent's turns in this runner process. */
   turnsOf: (agentId: string) => Received[];
-  /** True once a turn of this runner process has written a text with each mark, and its agent's turn has ended. */
+  /** True when, for each mark, a turn in this runner process has written text with that mark and its agent's turn has ended. */
   wrote: (...marks: string[]) => boolean;
   until: (holds: () => boolean, what: string) => Promise<void>;
   writeMinutes: (date: string, text?: string) => string;
 }
 
 /**
- * The first day of the scripted days in two runner processes. In the first
- * the PM hires three analysts and sends two of them work, and a failure of
- * the program interrupts the runner process while one of them works and
- * after the other has ended its first turn. The second resumes the team
- * session: the PM hires the rest, which fills the team, is denied a seventh
- * hire and sends every analyst work and drafts the minutes; every hire keeps
- * a file in its own folder, and the team session ends on the minutes the PM
- * writes in its last turn.
+ * The first scripted day, played in two runner processes.
+ *
+ * In the first, the PM hires three analysts and sends two of them work. A
+ * scripted stop then interrupts the runner process, while one of the two is
+ * working and after the other has ended its first turn.
+ *
+ * The second resumes the team session. The PM hires the rest, which fills
+ * the team, and is denied a seventh hire. It sends every analyst work and
+ * drafts the minutes. Every hire keeps a file in its own folder. The team
+ * session ends on the minutes the PM writes in its last turn.
  */
 export function scriptedFirstDay({
   folders,
@@ -71,7 +73,7 @@ export function scriptedFirstDay({
   const send = (tool: ScriptedTool, to: string, message: string) =>
     tool("send_private_message", { to: [to], message });
 
-  /** The PM's turn of the first day, or undefined when it has none for the prompt. */
+  /** The PM's scripted turn on the first day for this prompt, or undefined when none is scripted. */
   async function pmReply(
     prompt: string,
     tool: ScriptedTool,
@@ -162,7 +164,7 @@ export function scriptedFirstDay({
     return undefined;
   }
 
-  /** The turn of an agent other than the PM on the first day. */
+  /** The scripted turn of an agent other than the PM on the first day. */
   async function agent(
     call: AgentSessionCall,
     turn: Received,

@@ -8,7 +8,7 @@ export const LOCAL_RUNNER_SECRET_FILE = path.resolve(
   "../../../.fund-runner-secret",
 );
 
-/** The runner secret that `pnpm dev` of this worktree makes; it makes one the first time. */
+/** The runner secret of this worktree's `pnpm dev`. The first call creates it. */
 export function localRunnerSecret(): { secret: string; created: boolean } {
   if (existsSync(LOCAL_RUNNER_SECRET_FILE)) {
     const secret = readFileSync(LOCAL_RUNNER_SECRET_FILE, "utf8").trim();

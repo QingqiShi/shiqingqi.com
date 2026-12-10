@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Keeps the focus in the list when the row that has it goes, or when the
- * sheet closes and its row is gone or is another element: it goes to the row
- * of that key, else to the next one of the list as it was, else to the one
- * before, else to the heading.
+ * Keeps the focus in the list when the focused row is removed, or when the
+ * sheet closes and its row is gone or has been replaced by another element.
+ * The focus goes to the row with the same key. If there is none, it goes to
+ * the next row of the list as it was, then to the nearest row before it, and
+ * last to the heading.
  */
 export function useRowFocus({
   isOpen,
@@ -51,7 +52,7 @@ export function useRowFocus({
       headingRef.current?.focus({ preventScroll: true });
     }
   });
-  // The order before a row went stays until the focus has used it.
+  // Keeps the list order from before a row was removed, until the focus has used it.
   useEffect(() => {
     if (!isOpen || pickedKey === null || keys.includes(pickedKey)) {
       orderRef.current = keys;

@@ -4,7 +4,7 @@ import type { Order } from "../types.ts";
 
 const LIVE: readonly Order["status"][] = ["open", "proposed"];
 
-/** True when an order stored as open or waiting for a sign-off has passed its last day by `today` (New York). */
+/** True when an order stored as open or waiting for a sign-off is past its last day on `today` (a New York date). */
 export function pastLastDay(
   order: Pick<Order, "status" | "validUntil">,
   today: string,
@@ -13,9 +13,9 @@ export function pastLastDay(
 }
 
 /**
- * An order's status as it stands on `today`: an order stored as `open` or
- * `proposed` whose last day has passed is `expired`. Nothing writes that;
- * whoever reads the order reads it so.
+ * An order's status on `today`. An order stored as `open` or `proposed`
+ * is `expired` once its last day has passed. Nothing stores that change:
+ * each reader works it out with this function.
  */
 export function statusNow(
   order: Pick<Order, "status" | "validUntil">,
@@ -24,7 +24,7 @@ export function statusNow(
   return pastLastDay(order, today) ? "expired" : order.status;
 }
 
-/** The order with its status as it stands on `today`. */
+/** The order with its status on `today`. */
 export function orderNow<T extends Pick<Order, "status" | "validUntil">>(
   order: T,
   today: string,
@@ -34,7 +34,7 @@ export function orderNow<T extends Pick<Order, "status" | "validUntil">>(
     : order;
 }
 
-/** The rows whose status as it stands on `today` is one of `statuses`. */
+/** A condition that selects the orders whose status on `today` is one of `statuses`. */
 export function statusNowIn(
   statuses: readonly Order["status"][],
   today: string,

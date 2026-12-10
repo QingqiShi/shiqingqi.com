@@ -15,7 +15,7 @@ const bytes = (name: string) =>
 const text = (name: string) => decodeBody(bytes(name), null);
 
 describe("the SEC's EDGAR answers", () => {
-  it("find a company's CIK by its ticker, a share class with a dash", () => {
+  it("finds a company's CIK by its ticker, including a share class with a dash", () => {
     const companies = parseSecTickers(text("sec-company-tickers.json"));
     expect(companies.get("NVDA")).toEqual({
       ticker: "NVDA",
@@ -25,7 +25,7 @@ describe("the SEC's EDGAR answers", () => {
     expect(companies.get("BRK-B")?.cik).toBe(1067983);
   });
 
-  it("give the recent filings newest first, with the items of an 8-K and the primary document outside the rendered view's folder", () => {
+  it("returns the recent filings newest first, with the items of an 8-K, and the primary document without the rendered view's folder", () => {
     const { company, filings, hasOlderFiles } = parseSubmissions(
       text("sec-submissions-nvda.json"),
     );
@@ -57,7 +57,7 @@ describe("the SEC's EDGAR answers", () => {
     ).toMatchObject({ reportDate: null, description: null });
   });
 
-  it("list the files of a filing, with a size the index leaves empty as null", () => {
+  it("lists the files of a filing, with null for a size that the index leaves empty", () => {
     const files = parseFilingIndex(
       text("sec-filing-index-8k.json"),
       "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000090/index.json",
@@ -73,7 +73,7 @@ describe("the SEC's EDGAR answers", () => {
     expect(files[0].size).toBeNull();
   });
 
-  it("read an inline XBRL document as lines of text without its hidden parts", () => {
+  it("reads an inline XBRL document as lines of text, without its hidden parts", () => {
     const document = filingText(text("sec-8k.htm"), "nvda-20261122.htm");
     expect(
       document.startsWith("UNITED STATES\nSECURITIES AND EXCHANGE COMMISSION"),
@@ -85,7 +85,7 @@ describe("the SEC's EDGAR answers", () => {
     );
   });
 
-  it("leave a comment out with the tags in it, and read a CDATA section as text", () => {
+  it("leaves out a comment together with the tags in it, and reads a CDATA section as text", () => {
     expect(
       filingText("<p>one<!-- <p>never</p> -->two</p><p>three</p>", "a.htm"),
     ).toBe("onetwo\nthree");
@@ -97,7 +97,7 @@ describe("the SEC's EDGAR answers", () => {
     ).toBe("b: 1 < 2 <c>");
   });
 
-  it("give every unit of a concept, also an old one beside the current one", () => {
+  it("returns every unit of a concept, including an old unit beside the current one", () => {
     const { entityName, concepts } = parseCompanyFacts(
       text("sec-company-facts-clx.json"),
     );
@@ -119,7 +119,7 @@ describe("the SEC's EDGAR answers", () => {
     });
   });
 
-  it("read the owners and the transactions of a Form 4, without the holding that has no transaction", () => {
+  it("reads the owners and transactions of a Form 4, without a holding that has no transaction", () => {
     const form = parseForm4(text("sec-form4.xml"));
     expect(form.issuer).toEqual({
       cik: "0001045810",
@@ -155,7 +155,7 @@ describe("the SEC's EDGAR answers", () => {
     );
   });
 
-  it("list the Form 13F data sets of both folders and both name shapes, each with the quarter whose reports it holds", () => {
+  it("lists the Form 13F data sets from both folders and both name shapes, each with the quarter whose reports it holds", () => {
     const sets = parseForm13fDataSets(
       text("sec-13f-data-sets.html"),
       "https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets",
@@ -196,7 +196,7 @@ describe("the SEC's EDGAR answers", () => {
     ]);
   });
 
-  it("read the issuer and the CUSIP of a Schedule 13G, also with a namespace prefix on its elements", () => {
+  it("reads the issuer and the CUSIP of a Schedule 13G, with or without a namespace prefix on its elements", () => {
     expect(parseSchedule13(text("sec-schedule13g-holder.xml"))).toEqual({
       issuerCik: "0001045810",
       issuerName: "NVIDIA Corp",

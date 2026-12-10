@@ -10,11 +10,11 @@ import {
   type MessageLogLine,
 } from "./undelivered.ts";
 
-/** On the portfolio manager's first turn of a runner process that resumes a session. */
+/** Sent on the portfolio manager's first turn in a runner process that resumes a session. */
 export const RESUME_LINE =
   "This session's work was interrupted earlier and is now resuming. The orders and the files show how far it got.";
 
-/** On the first turn, in a runner process that resumes a session, of an agent other than the portfolio manager that had worked in the session. */
+/** Sent on the first turn of an agent that had worked in the session earlier, other than the portfolio manager, in a runner process that resumes a session. */
 export function agentResumeLine(
   interrupted: ReturnType<typeof interruptedMeeting>,
 ): string {
@@ -24,17 +24,17 @@ export function agentResumeLine(
 }
 
 export const EARLIER_HEADING =
-  "You do not remember the part of this session before the interruption. What colleagues said to you in it and what you wrote, in order:";
+  "You do not remember the part of this session before the interruption. Here, in order, is what colleagues said to you in it and what you wrote:";
 
 /**
- * The part of the session before the interruption, as the agent knew it:
- * what was delivered to it (`delivered`) of what colleagues sent it and
- * said at a meeting, and what it wrote: its private messages, what it said
- * at a meeting, the text at the end of each of its turns, and for the
- * portfolio manager the ends of its meetings and who it hired and
- * dismissed. The agent's new agent session has none of it, no file that the
- * agent can read holds it, and none of it comes again as new. Undefined
- * when there is nothing.
+ * What the agent knew of the session before the interruption. That is what
+ * colleagues sent it or said at a meeting and that was delivered to it
+ * (`delivered`), and what it wrote: its private messages, what it said at
+ * a meeting, and the text at the end of each of its turns. For the
+ * portfolio manager it also covers the ends of its meetings and the
+ * analysts it hired and dismissed. The agent's new agent session has none
+ * of this, no file that the agent can read holds it, and it is never
+ * delivered again as new. Undefined when there is nothing to tell.
  */
 export function earlierToday(
   lines: readonly MessageLogLine[],
@@ -76,7 +76,7 @@ export function earlierToday(
     : [EARLIER_HEADING, ...parts].join("\n\n");
 }
 
-/** `RESUME_LINE`, and the meeting that the interruption ended, if it ended one. */
+/** `RESUME_LINE`, followed by what the interruption did to the PM's meeting, if it cut one short. */
 export function resumeLine(
   interrupted: ReturnType<typeof interruptedMeeting>,
   roster: Roster,
@@ -104,7 +104,7 @@ const workOrderSchema = z.object({
   status: z.string(),
 });
 
-/** What `session_work` gives: what the book shows that an agent did in the session. */
+/** The answer of `session_work`: what the book shows an agent did in the session. */
 export const sessionWorkSchema = z.object({
   proposed: z.array(workOrderSchema),
   cancelled: z.array(workOrderSchema),
@@ -127,10 +127,10 @@ export const WORK_HEADING =
   "What the fund's book shows you did earlier in this session:";
 
 /**
- * What the book shows that the agent did before the interruption: the
- * orders it proposed, cancelled from earlier sessions and signed off,
- * with their status now, and the reminders it set and cancelled.
- * Undefined when it did none of these.
+ * What the book shows the agent did before the interruption: the orders it
+ * proposed, the orders from earlier sessions that it cancelled, and the
+ * orders it signed off, each with its status now, and the reminders it set
+ * and cancelled. Undefined when it did none of these.
  */
 export function sessionWorkNote(
   work: z.infer<typeof sessionWorkSchema>,
@@ -162,7 +162,7 @@ export function sessionWorkNote(
   return lines.length === 0 ? undefined : [WORK_HEADING, ...lines].join("\n");
 }
 
-/** `sessionWorkNote` of the agent, read from the server. */
+/** `sessionWorkNote` for the agent, with the work read from the server. */
 export async function earlierWork(
   server: Pick<ServerClient, "must">,
   teamSessionId: string,

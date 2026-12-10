@@ -22,7 +22,7 @@ const MAX_INLINE_BYTES = 20_000;
 const HEAD_CHARS = 1_500;
 const ANSWERS_FOLDER = "answers";
 
-/** The input of the tool: the dataset and every field of any dataset. */
+/** The input of the tool: the dataset name, and the fields of all datasets, of which each dataset takes some. */
 export const GET_DATA_INPUT = z.strictObject({
   dataset: z.enum(DATA_SET_NAMES),
   ...DATA_FIELDS,
@@ -34,7 +34,7 @@ export const GET_DATA_DESCRIPTION = [
     const { about, takes, source } = DATA_SETS[name];
     return `- ${name}: ${[about, takes, source].filter((part) => part !== undefined).join(" ")}`;
   }),
-  "A dataset that takes refresh answers from stored data, most of it fetched once a day; pass refresh: true to fetch it again.",
+  "A dataset with a refresh parameter answers from stored data, most of it fetched once a day. Pass refresh: true to fetch the data again.",
   "In a result, now is the current time and fetchedAt is when that data was fetched, both in New York time.",
   "A large result is saved as a file in the research folder and the result gives its path; read it with bash.",
 ].join("\n");
@@ -67,8 +67,8 @@ function answerJson(answer: unknown): string {
 const answerSchema = z.record(z.string(), z.unknown());
 
 /**
- * Saves a large answer under `answers/` in the research folder, and gives
- * where it is with a short view of it in its place.
+ * Saves a large answer under `answers/` in the research folder. Returns the
+ * file's path with a short view of the answer, to use in place of the answer.
  */
 async function saveAnswer(
   name: DataSetName,
@@ -99,9 +99,10 @@ async function saveAnswer(
 }
 
 /**
- * Runs `get_data`: checks that the fields given are the dataset's, has the
- * dataset check them, and runs it. A `ResearchError` has a message that a
- * agent can act on; any other error is the program's own.
+ * Runs `get_data`. It checks that the given fields belong to the dataset,
+ * has the dataset check them, and runs the dataset. The message of a
+ * `ResearchError` is one that an agent can act on. Any other error comes
+ * from the runner itself.
  */
 export async function getData(
   raw: unknown,

@@ -3,7 +3,7 @@ import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { getLocale } from "@tuja/i18n/server-locale";
 
-/** What a sign-up or recovery link shows when it has expired or was used. */
+/** What a sign-up or recovery link shows when it has expired or was already used. */
 export function LinkEnded() {
   return (
     <AuthNotice

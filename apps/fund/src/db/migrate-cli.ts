@@ -12,7 +12,7 @@ import { schema } from "./schema.ts";
 
 config({ path: ".env.local", quiet: true });
 
-/** Refuses a blob store that does not give back what was put: a migration may park data that only the store can take. */
+/** Refuses a blob store that does not return what was written to it, because a migration can leave file contents in the table `file_contents_to_move` for the blob store to take over. */
 async function checkBlobStore(blobs: BlobStore): Promise<void> {
   const pathname = `checks/migrate-${randomUUID()}`;
   const bytes = randomBytes(16);
@@ -28,14 +28,14 @@ async function checkBlobStore(blobs: BlobStore): Promise<void> {
 }
 
 /**
- * Runs the pending migrations, then moves into the blob store what they
- * parked for it. The builds of several preview deployments do
- * this to the same database at the same time: the session lock makes them run
- * one after the other, and each one reads the applied migrations only after
- * it has the lock.
+ * Runs the pending migrations, then moves the file contents that they left
+ * in `file_contents_to_move` into the blob store. The builds of several
+ * preview deployments run this against the same database at the same time.
+ * The session lock makes them run one after the other, and each one reads
+ * the applied migrations only after it takes the lock.
  */
 async function main() {
-  // The lock must stay on one server session, which the pooler does not keep.
+  // The session lock needs a connection that stays on one server session, and the pooler does not provide one.
   const connectionString =
     process.env.FUND_DATABASE_URL_UNPOOLED ?? process.env.FUND_DATABASE_URL;
   if (!connectionString) throw new Error("Set FUND_DATABASE_URL.");

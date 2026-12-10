@@ -9,7 +9,7 @@ export interface ReportedLine {
   fields: Record<string, unknown>;
 }
 
-/** Keeps the runner events of a runner process that the site does not have yet. */
+/** Stores the reported runner events that the site does not have yet. */
 export async function reportRunnerEvents(
   db: FundDb,
   teamSessionId: string,

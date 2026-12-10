@@ -48,10 +48,10 @@ function zhTexts(at: Date): DateTexts {
 }
 
 /**
- * A calendar date, `YYYY-MM-DD`, written for people in `locale`. Intl does not
- * write it, because browser engines put other spaces and other short months in
- * the same date than Node, and text that differs from the server's fails
- * hydration.
+ * A calendar date, `YYYY-MM-DD`, written for readers of `locale`. It does not
+ * use Intl, because a browser engine can write the same date with other spaces
+ * and other short month names than Node does, and hydration fails when the
+ * browser's text differs from the server's.
  */
 export function displayDate(
   date: string,

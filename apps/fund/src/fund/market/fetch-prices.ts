@@ -24,21 +24,21 @@ export interface PricesAdded {
   splits: number;
 }
 
-/** What the source gave for one symbol, from `from` up to `fetchedAt`, as rows that are not stored yet. `from` is where the coverage of the rows starts. */
+/** What the source gave for one symbol from `from` up to `fetchedAt`, as rows that are not stored yet. `from` is the date where the coverage of the rows starts. */
 export interface FetchedPrices extends EndedTradingDays {
   symbol: string;
   from: string;
   source: string;
   fetchedAt: Date;
-  /** The stored coverage ends before `from`: storing this replaces it rather than claim the dates between. */
+  /** The stored coverage ends before `from`. Storing these rows then replaces the coverage, instead of claiming the dates between. */
   replacesCoverage: boolean;
 }
 
 /**
- * Where a fetch starts, whether its coverage replaces the stored one
- * (`fetchStart`), and the first date of what it keeps: a fetch of the
- * recent trading days starts a week before the last bar, but no row before
- * `keepFrom` is kept.
+ * Where a fetch starts, and whether its coverage replaces the stored
+ * coverage (`fetchStart`). `keepFrom` is the first date that the fetch
+ * keeps: a fetch of the recent trading days starts a week before the last
+ * bar, but keeps no row before `keepFrom`.
  */
 export interface FetchStart {
   from: string;
@@ -49,9 +49,9 @@ export interface FetchStart {
 /**
  * Asks the source for the bars, dividends and splits of `symbol` from
  * `from` up to `now`, and stores nothing. The fetch always runs up to
- * `now`: the source restates every earlier price for each split up to
- * `now`, but gives only the splits inside the range asked for, and a reader
- * needs those splits to undo the restatement.
+ * `now`, because the source restates every earlier price for each split up
+ * to `now` but gives only the splits inside the range it was asked for,
+ * and a reader needs those splits to undo the restatement.
  */
 export async function fetchHistory(
   provider: MarketProvider,
@@ -68,7 +68,7 @@ export async function fetchHistory(
   if (history.quoteCurrency !== "USD") {
     throw new UnusablePricesError(
       symbol,
-      `${symbol} is quoted in ${history.quoteCurrency}, and the server reads only prices quoted in USD.`,
+      `${symbol} is quoted in ${history.quoteCurrency}, but the server only uses prices in USD.`,
     );
   }
   const { bars, dividends, splits } = endedTradingDays(history, { now });
@@ -84,19 +84,20 @@ export async function fetchHistory(
   };
 }
 
-/** Of a fetch: whether its close of today replaces today's final one, as only the daily price job's does, hours after the close, for the official close that may replace the last trade in the minutes after it. */
+/** Whether a fetch's close for today replaces today's close when that is already final. Only the daily price job sets it, and it runs hours after the market closes: in the minutes after the close, the final close is the last trade, and the official close may differ from it. */
 export interface ReplacesToday {
   replacesToday?: boolean;
 }
 
 /**
- * Stores what is new of a fetch, and widens the symbol's coverage to the
- * range it asked for. Of each bar it stores the close as traded on its date:
- * the fetch has every split after it, as each fetch runs up to its time.
- * Every close it stores is final, as a fetch gives only trading days that
- * have ended (`endedTradingDays`): it replaces a provisional one, and a final
- * one only of today and when `replacesToday`. A write that changes nothing
- * is not counted.
+ * Stores what is new in a fetch, and widens the symbol's coverage to the
+ * range that the fetch asked for. It stores the close of each bar as
+ * traded on its date: the fetch has every split after that date, because
+ * each fetch runs up to its own time. Every close it stores is final,
+ * because a fetch has only trading days that have ended
+ * (`endedTradingDays`). A stored close is replaced when it is provisional,
+ * or when it is final, dated today and `replacesToday` is set. A write that
+ * changes nothing is not counted.
  */
 export async function storePrices(
   tx: FundDb,

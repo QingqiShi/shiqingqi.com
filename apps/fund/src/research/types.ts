@@ -1,15 +1,15 @@
 /**
- * Where the research sources come from. Each method gives an answer, or
- * writes a download, exactly as the source sent it, so that the research
- * folder keeps it unchanged and a test can replay a recorded answer.
+ * The research sources. Each method returns an answer, or writes a
+ * download, exactly as the source sent it, so that the research folder keeps
+ * it unchanged and a test can replay a recorded answer.
  */
 export interface SourceProvider {
   /** The bytes a server answers to a GET of `url`, such as a spreadsheet. It throws on an HTTP error. */
   getBytes: (url: string) => Promise<Uint8Array>;
   /**
-   * The text the SEC's EDGAR answers to a GET of `url` on `www.sec.gov` or
-   * `data.sec.gov`. It throws on an HTTP error. Null when there is no
-   * identity to send to the SEC, which then must not be called.
+   * The text that the SEC's EDGAR answers to a GET of `url` on `www.sec.gov`
+   * or `data.sec.gov`. Throws on an HTTP error. Null when there is no
+   * identity to send to the SEC, in which case the SEC must not be called.
    */
   sec: ((url: string) => Promise<string>) | null;
   /**

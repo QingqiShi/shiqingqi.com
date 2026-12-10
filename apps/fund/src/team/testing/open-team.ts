@@ -36,13 +36,13 @@ export const sleep = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-/** Waits for what another agent does. */
+/** Waits until `holds` returns true, which happens when another agent has acted. */
 export async function until(holds: () => boolean): Promise<void> {
   for (let i = 0; i < 400; i++) {
     if (holds()) return;
     await sleep(5);
   }
-  throw new Error("What the test waits for did not come.");
+  throw new Error("The condition the test waits for never became true.");
 }
 
 /** True when an entry with `body` is in the message log. */
@@ -55,7 +55,7 @@ export let server: FakeServer;
 export let roster: Roster;
 let prompts: { agent: string; prompt: string }[];
 
-/** Gives every test of the file a fresh folder, server, roster and list of the prompts. */
+/** Gives every test in the file a fresh team folder, server and roster, and an empty list of prompts. */
 export function freshTeamEachTest(): void {
   beforeEach(() => {
     const root = mkdtempSync(path.join(tmpdir(), "team-test-"));
@@ -83,12 +83,12 @@ export function freshTeamEachTest(): void {
   });
 }
 
-/** Forgets the prompts given so far. */
+/** Clears the recorded prompts. */
 export function clearPrompts(): void {
   prompts = [];
 }
 
-/** Puts `next` in place of the test's roster, for the teams opened after. */
+/** Replaces the test's roster with `next`, for the teams opened afterwards. */
 export function replaceRoster(next: Roster): void {
   roster = next;
 }
@@ -104,7 +104,7 @@ const meetingOn = () =>
     .findLast((line) => /"event":"meeting_(start|end)"/.test(line))
     ?.includes("meeting_start") ?? false;
 
-/** A team whose agents play `scripts` (an agent with none writes nothing), opened on the team session. No meeting is on when it has settled. */
+/** Opens a team on the team session, with each agent playing its script in `scripts` (an agent without a script writes nothing). When the team has settled, no meeting is on. */
 export async function openTeam(
   scripts: Partial<Record<string, Script>>,
   afterTurn: (agentId: string) => Promise<void> = () => Promise.resolve(),

@@ -6,7 +6,7 @@ import { getFundDb } from "#src/db/get-fund-db.ts";
 import { fundSessionCookie } from "./fund-session-cookie.ts";
 import { resolveSession } from "./resolve-session.ts";
 
-/** A JSON answer that no cache keeps. */
+/** A JSON response that no cache stores. */
 export function json(body: unknown, status = 200) {
   return Response.json(body, {
     status,
@@ -36,8 +36,8 @@ export async function requireUserId(
 
 /**
  * The user id of a signed-in read that a page of this app sent, or the
- * denial. A browser sends no `Origin` on a same-origin GET, so a read is
- * known by `Sec-Fetch-Site`, which every browser of the user sends.
+ * denial. A browser sends no `Origin` header on a same-origin GET, so this
+ * checks `Sec-Fetch-Site`, which every browser of the user sends.
  */
 export async function requireReader(
   request: Request,
@@ -48,7 +48,7 @@ export async function requireReader(
   return (await sessionUserId(request)) ?? json({ error: "unauthorized" }, 401);
 }
 
-/** A route for a signed-in user: `run` gets the body that `schema` read, and the request. */
+/** A route for a signed-in user. `run` receives the request body as `schema` parsed it, and the request. */
 export function signedInRoute<T>(
   schema: z.ZodType<T>,
   run: (body: T, request: Request) => Promise<Response>,

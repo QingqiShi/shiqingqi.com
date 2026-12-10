@@ -11,7 +11,7 @@ export const users = pgTable("users", {
     .defaultNow(),
 });
 
-/** The tables of sign-in that every app has. */
+/** The sign-in tables that every app has. */
 export const { emailCodes, signUps, recoveries, passkeys, sessions } =
   makeAuthTables(() => users.id);
 

@@ -88,10 +88,11 @@ function block(value: unknown): string[] {
 }
 
 /**
- * `value` as text for a model and a person to read, in place of JSON:
- * `key: value` lines, a nested part indented under its key, a list with
- * `- `, a text of several lines indented under `key: |`, and a list of
- * records as a table when each of its rows fits in a line on a phone.
+ * Writes `value` as text for a model or a person to read, not as JSON. A
+ * record becomes `key: value` lines, with a nested value indented under its
+ * key. A list becomes lines that start with `- `. A text of several lines
+ * goes indented under `key: |`. A list of records becomes a table when
+ * every row fits in 80 characters, a line on a phone.
  */
 export function plainText(value: unknown): string {
   if (typeof value === "string") return value;
@@ -101,9 +102,9 @@ export function plainText(value: unknown): string {
 }
 
 /**
- * `plainText(value)` in a fenced block, for a part of a message that the
- * site shows as Markdown, which would join its lines; the fence is longer
- * than any run of backticks in the text.
+ * `plainText(value)` in a fenced code block, for a part of a message that
+ * the site shows as Markdown, which would otherwise join its lines. The
+ * fence is longer than any run of backticks in the text.
  */
 export function fencedText(value: unknown): string {
   const text = plainText(value);

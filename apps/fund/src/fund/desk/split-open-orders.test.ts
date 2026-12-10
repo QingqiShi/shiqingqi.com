@@ -65,7 +65,7 @@ const confirm = (symbol: string, cashUsd: number) =>
 const positionOn = async (symbol: string, date: string) =>
   (await getBook(db, { date })).positions.find((p) => p.symbol === symbol);
 
-describe("a buy proposed before a split, with a part filled before it", () => {
+describe("a buy proposed before a split and partly filled before it", () => {
   async function partFilled(
     { numerator, denominator }: { numerator: number; denominator: number },
     {
@@ -203,7 +203,7 @@ describe("a buy proposed before a split, with a part filled before it", () => {
     },
   );
 
-  it("reads an order as filled when the split leaves nothing of it open, and open again when the split is taken out", async () => {
+  it("reads an order as filled when the split leaves nothing of it open, and as open again when the split is removed", async () => {
     const order = await partFilled(
       { numerator: 1, denominator: 10 },
       { quantity: 12, limit: 100, before: 5 },
@@ -229,7 +229,7 @@ describe("a buy proposed before a split, with a part filled before it", () => {
   });
 });
 
-it("counts only the whole shares still open of a part-filled sell against what the fund can sell after a split", async () => {
+it("counts only the whole shares still open on a partly filled sell against what the fund can sell after a split", async () => {
   await closesAround("MSFT", 30, 90);
   const bought = await seed.order(db, {
     teamSessionId,
@@ -248,7 +248,7 @@ it("counts only the whole shares still open of a part-filled sell against what t
     filledOn: "2026-06-01",
     now: NOW,
   });
-  // Moves the deposit and the buy to 1 May, so the shares are out of their 30-day minimum holding period by the sale.
+  // Moves the deposit and the buy to 1 May, so that by the sale the shares are past their 30-day minimum holding period.
   await db.update(cashEntries).set({ date: "2026-05-01" });
   await db.update(fills).set({ filledOn: "2026-05-01" });
   const sell = await seed.order(db, {
@@ -293,7 +293,7 @@ it("counts only the whole shares still open of a part-filled sell against what t
   expect(checkOrder({ ...terms, quantity: 2 }, book).ok).toBe(false);
 });
 
-it("leaves an order cancelled before a split as it was, when the split is confirmed and when it is taken out", async () => {
+it("leaves an order that was cancelled before a split as it was, both when the split is confirmed and when it is removed", async () => {
   await closesAround("MSFT", 100, 1000);
   const session = await seed.teamSession(db, "2026-06-09", "open");
   const order = await seed.order(db, {

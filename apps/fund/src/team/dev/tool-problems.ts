@@ -1,7 +1,7 @@
 import { BUILT_IN_TOOLS, SERVER, type AgentSessionCall } from "../team.ts";
 
 const ORDER_TOOLS = ["propose_order", "cancel_order", "sign_off"];
-/** What every agent reads for itself. */
+/** The read tools that every agent has. */
 const READ_TOOLS = [
   "get_status",
   "get_orders",
@@ -12,10 +12,10 @@ const READ_TOOLS = [
 ];
 
 /**
- * What is wrong with the tools of a turn: the tools of the agent's role,
- * the read tools every agent has, the names that the agent session may
- * call, the agent process's own tools, and no tool that returns the whole
- * message log.
+ * What is wrong with the tools of a turn. A turn must have the tools of the
+ * agent's role, the read tools that every agent has, an allowed-tools list
+ * that matches its tools, and the built-in tools of the Claude Agent SDK. No
+ * tool may return the whole message log.
  */
 export function toolProblems(call: AgentSessionCall): string[] {
   const problems: string[] = [];
@@ -34,7 +34,7 @@ export function toolProblems(call: AgentSessionCall): string[] {
     problem(`the agent session may call ${call.allowedTools.join(", ")}`);
   }
   if (JSON.stringify(call.builtInTools) !== JSON.stringify(BUILT_IN_TOOLS)) {
-    problem(`the agent process shows ${call.builtInTools.join(", ")}`);
+    problem(`the built-in tools are ${call.builtInTools.join(", ")}`);
   }
   if (
     names.some((name) =>

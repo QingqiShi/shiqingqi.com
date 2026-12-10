@@ -14,8 +14,9 @@ const blobSchema = z.object({
 
 /**
  * A new pathname for the entries of one agent session's lines `fromLine` up
- * to `toLine`, unique to each write: a blob is never written over, so a
- * reader that holds a row always finds the bytes the row was written with.
+ * to `toLine`. Each write gets its own pathname, because a blob is never
+ * overwritten: a reader that holds a row always finds the bytes that the row
+ * was written with.
  */
 export function transcriptPathname(
   teamSessionId: string,
@@ -27,7 +28,7 @@ export function transcriptPathname(
   return `transcripts/${teamSessionId}/${agent}/${agentSessionId}/${String(fromLine)}-${String(toLine)}-${randomUUID()}.json.gz`;
 }
 
-/** The entries as the blob keeps them: gzipped JSON, with the bytes of the JSON. */
+/** The entries as the blob stores them (gzipped JSON), and the size of the JSON in bytes before gzip. */
 export function encodeTranscript(entries: readonly TranscriptEntry[]): {
   gzipped: Uint8Array;
   bytes: number;
@@ -39,7 +40,7 @@ export function encodeTranscript(entries: readonly TranscriptEntry[]): {
   return { gzipped: gzipSync(json), bytes: json.byteLength };
 }
 
-/** A blob of the first version, whose addressed parts named the sender `seat` and a private message `message`. */
+/** A blob of the first version. In it, an addressed part named the sender `seat`, and a private message had the kind `message`. */
 const firstBlobSchema = z.object({
   v: z.literal(1),
   entries: z.array(z.record(z.string(), z.unknown())),
@@ -72,7 +73,7 @@ export function decodeTranscript(gzipped: Uint8Array): TranscriptEntry[] {
     );
 }
 
-/** The entries of one agent session's parts, sorted by line, each line once: a part from a line that an earlier part reached counts only from there. */
+/** The entries of one agent session's parts, sorted by line, with each line once. Entries below the line where the earlier parts end are skipped. */
 export function joinParts(
   parts: readonly {
     fromLine: number;

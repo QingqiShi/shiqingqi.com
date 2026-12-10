@@ -35,10 +35,11 @@ export function noSuchSpinOff(was: EditSpinOffInput["was"]): DeskText {
 }
 
 /**
- * Replaces a recorded spin-off with new values, the parent too: the old
- * one and its cash leave the book, and the new ones enter it through the
- * record's own checks and its part of the cost, in one transaction. The
- * same trade log entry then says the new values.
+ * Replaces a recorded spin-off with new values, which may include a new
+ * parent. In one transaction it deletes the old spin-off with its cash and
+ * its "no split" answer, then stores the new spin-off with the same checks
+ * and cost calculation as `recordSpinOff`. The spin-off's trade log entry is
+ * updated in place to state the new values.
  */
 export async function editSpinOff(
   db: FundDb,

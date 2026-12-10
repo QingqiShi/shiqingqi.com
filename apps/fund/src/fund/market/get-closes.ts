@@ -14,7 +14,7 @@ import {
 } from "./unstored-rows.ts";
 
 export interface MarketClose extends Close {
-  /** The user's correction that `close` is, with the cached close it replaces. */
+  /** Set when `close` is a correction by the user: its id, the cached close that it replaces (`raw`) and its note. */
   correction: { id: string; raw: number; note: string } | null;
 }
 
@@ -22,7 +22,7 @@ export type MarketClosesBySymbol = ReadonlyMap<string, readonly MarketClose[]>;
 
 type Row = Close & { symbol: string };
 
-/** Of `getCloses`: `provisional` reads today's latest price before the regular session ends where it is stored (`writeLiveCloses`), as the live valuation does. */
+/** The range of `getCloses`. With `provisional`, it also reads today's provisional close, the latest price before the regular session ends, as `writeLiveCloses` stores it. The live valuation does the same. */
 export type CloseRange = BarRange & { provisional?: boolean };
 
 async function storedCloses(
@@ -71,12 +71,12 @@ async function storedCloses(
 
 /**
  * For the book and the pages: the closes of each symbol before the date
- * `before`, oldest first, the last `tradingDays` of them or all from `from`;
- * the stored ones (already as traded), and those of `unstored` of a date
- * with no stored close. Each is as traded on its date; the user's
- * correction of a close stands in for it, whatever the cache holds. Only
- * final closes, unless `range.provisional`. A symbol with no closes maps to
- * an empty list.
+ * `before`, oldest first. It returns the last `tradingDays` closes, or all
+ * of them from `from`. They are the stored closes (already as traded) and
+ * the closes in `unstored` for dates with no stored close. Each close is as
+ * traded on its date. When the user has corrected a close, the correction
+ * replaces it, whatever the cache holds. Only final closes are read, unless
+ * `range.provisional` is set. A symbol with no closes maps to an empty list.
  */
 export async function getCloses(
   db: FundDb,
@@ -88,7 +88,7 @@ export async function getCloses(
     symbols.map((symbol) => [symbol, []]),
   );
   if (symbols.length === 0) return bySymbol;
-  // A transaction runs one query at a time, and `db` can be one.
+  // `db` can be a transaction, and a transaction runs one query at a time.
   const stored = await storedCloses(db, symbols, range);
   const fetched: Row[] = (await tradedRows(db, symbols, range, unstored)).map(
     ({ symbol, date, close }) => ({ symbol, date, close }),

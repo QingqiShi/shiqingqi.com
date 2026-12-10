@@ -20,7 +20,7 @@ import {
   type TeamFolders,
 } from "./team-folders.ts";
 
-/** The only variables a sandboxed command starts with, besides HOME and TMPDIR. */
+/** The PATH that a sandboxed command starts with. */
 export const SANDBOX_PATH =
   "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 
@@ -56,14 +56,15 @@ function isLocalAddress(host: string): boolean {
 }
 
 /**
- * The network is open to the internet. The local machine and the local
- * network are closed, because the server and its database listen there.
+ * Allows a host only when it is on the internet. The local machine and the
+ * local network are closed, because the server and its database listen
+ * there.
  */
 export function allowHost({ host }: NetworkHostPattern): Promise<boolean> {
   return Promise.resolve(!LOCAL_HOSTS.test(host) && !isLocalAddress(host));
 }
 
-/** What no command in the sandbox reads, the host's own commands included. */
+/** What no command in the sandbox may read, including the host's own commands. */
 function deniedReads(folders: TeamFolders): string[] {
   return [
     "~/",
@@ -80,10 +81,10 @@ function deniedReads(folders: TeamFolders): string[] {
 
 const DENIED_WRITES = ["/tmp/claude", "/private/tmp/claude"];
 
-/** The TMPDIR of an agent's commands, inside its workspace, which is also their HOME. */
+/** The TMPDIR of an agent's commands: a folder inside their HOME, which is the agent's workspace. */
 const AGENT_TMP = ".tmp";
 
-/** The agent whose commands run, as the sandbox needs it. */
+/** The agent whose commands run, with the fields that the sandbox needs. */
 export interface SandboxAgent {
   id: string;
   role: TeamAgent["role"];
@@ -96,7 +97,7 @@ const FIXED_FILES: readonly [string, TeamAgent["role"]][] = [
   [RISK_POLICY_PATH, "risk"],
 ];
 
-/** False for a fixed file of the team's folder that the role's commands may not write. */
+/** False when `file` is a fixed file of the team's folder that only another role may write. */
 export function roleWrites(role: TeamAgent["role"], file: string): boolean {
   return FIXED_FILES.every(
     ([fixed, writer]) => fixed !== file || writer === role,
@@ -104,11 +105,11 @@ export function roleWrites(role: TeamAgent["role"], file: string): boolean {
 }
 
 /**
- * The filesystem rules of one agent's commands: read anything but the home
- * folder, the program, the temporary folders of this machine (they hold
- * copies of the program's files) and the other agents' folders; write the
- * agent's own folder, its workspace and the team's files, but not a fixed
- * file of another role.
+ * The filesystem rules for one agent's commands. They read anything except
+ * the home folder, the repository, this machine's temporary folders (which
+ * hold copies of the repository's files) and the other agents' folders.
+ * They write the agent's own folder, its workspace and the team's files,
+ * but never a fixed file of another role.
  */
 export function agentFilesystem(
   folders: TeamFolders,
@@ -130,9 +131,9 @@ export function agentFilesystem(
 }
 
 /**
- * The filesystem rules of the host's own commands on the team's files: they
- * read what an agent reads and nothing more, so a link that an agent puts in
- * the folder reaches only what an agent reaches anyway.
+ * The filesystem rules for the host's own commands on the team's files. They
+ * read what an agent reads and nothing more, so a link that an agent puts
+ * in the folder reaches only what an agent can reach anyway.
  */
 export function hostFilesystem(
   folders: TeamFolders,
@@ -147,9 +148,10 @@ export function hostFilesystem(
 }
 
 /**
- * The filesystem rules of the host's own commands on one agent's own folder:
- * they read what that agent reads, and write only its own folder, so a link
- * that the agent puts there reaches only what the agent reaches anyway.
+ * The filesystem rules for the host's own commands on one agent's own
+ * folder. They read what that agent reads and write only its own folder, so
+ * a link that the agent puts there reaches only what the agent can reach
+ * anyway.
  */
 export function ownFolderFilesystem(
   folders: TeamFolders,
@@ -269,9 +271,9 @@ function wrap(
   script: string,
   filesystem: SandboxRuntimeConfig["filesystem"],
 ): Promise<string> {
-  // The sandbox library sets JAVA_TOOL_OPTIONS to a file of the program,
-  // which the sandbox cannot read anyway. Remove it so that no path of the
-  // program shows in the environment.
+  // The sandbox library sets JAVA_TOOL_OPTIONS to a file of the host,
+  // which the sandbox cannot read anyway. Remove it so that no host path
+  // shows in the environment.
   return SandboxManager.wrapWithSandbox(
     `unset JAVA_TOOL_OPTIONS\n${script}`,
     "bash",
@@ -301,9 +303,10 @@ export async function runInSandbox(
   const wrapped = await wrap(
     [
       `export HOME=${quote(home)} TMPDIR=${quote(tmp)}`,
-      // pip checks certificates with the system's trust service by default,
-      // which the sandbox closes because a command could leak data through
-      // it. Its own bundle of certificates works, so pip can install.
+      // By default pip checks certificates with the system's trust service,
+      // which the sandbox blocks because a command could leak data through
+      // it. This setting makes pip use its own bundle of certificates, so
+      // pip can install.
       "export PIP_USE_DEPRECATED=legacy-certs",
       `mkdir -p "$HOME" "$TMPDIR"`,
       `cd ${quote(home)} || exit 1`,
@@ -350,9 +353,10 @@ export interface HostRun {
 }
 
 /**
- * Runs a Python script of the host in the sandbox of `hostFilesystem`, or
- * of `ownFolderFilesystem` with `as`, from the team's root, with `args`
- * after it. The output is kept whole, as bytes.
+ * Runs a Python script of the host in the sandbox, with the rules of
+ * `hostFilesystem`, or of `ownFolderFilesystem` when `as` is given. It runs
+ * in the team's root and gets `args` as its arguments. Stdout is kept
+ * whole, as bytes, and stderr is cut to 2,000 characters.
  */
 export async function runHostScript(
   folders: TeamFolders,

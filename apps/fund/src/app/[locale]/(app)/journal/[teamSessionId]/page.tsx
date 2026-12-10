@@ -66,8 +66,8 @@ export default async function Page({
   const id = z.uuid().safeParse(teamSessionId);
   if (!id.success) notFound();
   const db = getFundDb();
-  // Read before the session, so that a resume between the two reads still
-  // changes the stamp that the page of the interrupted session watches.
+  // Read before the session. When the team resumes between the two reads,
+  // the stamp that the interrupted session's page watches still changes.
   const deskStamp = await loadDeskStamp(db);
   const [view, agentNames] = await Promise.all([
     loadTeamSession(db, id.data, {
@@ -92,7 +92,7 @@ export default async function Page({
       <Section
         level={3}
         title={t({
-          en: "Earlier orders it cancelled",
+          en: "Earlier orders cancelled in this session",
           zh: "这次工作撤掉的旧订单",
         })}
       >
@@ -169,7 +169,7 @@ export default async function Page({
               )}
               <Text as="p" look="bodySmall" measure="none">
                 {t({
-                  en: "The orders the risk officer approved are open; the proposals with no sign-off wait for the risk officer. A start by hand resumes this session, and the scheduled start begins a new one.",
+                  en: "The orders that the risk officer approved are open; the proposals with no sign-off wait for the risk officer. Starting the team by hand resumes this session; the scheduled start begins a new one.",
                   zh: "风控已批准的订单已经生效；没有签字的提议继续等风控签字。手动开工会接着这次继续，定时开工则开始新的一次。",
                 })}
               </Text>

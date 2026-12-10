@@ -15,13 +15,13 @@ export async function lockOrder(tx: FundDb, orderId: string): Promise<Order> {
     throw new ServerError(
       404,
       "no_such_order",
-      "There is no order with this id. get_status lists the orders that are open or wait for the risk officer's sign-off, and get_orders every order.",
+      "There is no order with this id. get_status lists the orders that are open or wait for the risk officer's sign-off. get_orders lists every order.",
     );
   }
   return order;
 }
 
-/** Denies an order that no longer waits for the risk officer's sign-off on `today`. */
+/** Denies the sign-off when the order no longer waits for the risk officer on `today`. */
 export function requireWaiting(order: Order, today: string): void {
   if (pastLastDay(order, today)) {
     throw new ServerError(

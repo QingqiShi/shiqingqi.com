@@ -46,10 +46,10 @@ import {
 } from "./scripted-team.ts";
 
 /**
- * The checks of the resumed third scripted day: what a resume repeats and
- * delivers, the two meetings (speech, whom the PM calls on, the hands, a
- * colleague who is called on and does not speak, a listener that goes off
- * to work), and the sign-off on both routes.
+ * Checks the resumed third scripted day: what a resumed team session
+ * repeats and delivers; the two meetings (speech, whom the PM calls on, the
+ * hands, a colleague who is called on and does not speak, a listener who
+ * goes off to work); and the sign-off on both routes.
  */
 export async function checkMeetings({
   resumed,
@@ -75,7 +75,7 @@ export async function checkMeetings({
       .map((turn) => turn.start),
   );
   checks.check(
-    "13. a resume repeats no work: before the first speech only the PM and the agent that was delivered nothing of its message work",
+    "13. a resume repeats no work: before the first speech, only the PM and the agent that had not yet been delivered its message have turns",
     resumed
       .filter((turn) => turn.start < firstSpeech)
       .every((turn) => [pm.id, otherAnalyst.id].includes(turn.agent)),
@@ -92,13 +92,13 @@ export async function checkMeetings({
     pmResume.slice(-300),
   );
   checks.check(
-    "4. the PM is told that an analyst who sent it a private message and works on is busy",
+    "4. the PM is told that an analyst who sent it a private message and keeps working is busy",
     pmTurn(2).includes(busyName({ name: otherAnalyst.name, sent: true })),
     pmTurn(2).slice(-300),
   );
   const techResume = turnsOf(resumed, ideaAnalyst.id).at(0)?.prompt ?? "";
   checks.check(
-    "13. an agent that worked before the interruption gets, in its first turn after it, what came before: what was delivered to it and what it wrote, its private messages and the texts at the end of its turns",
+    "13. in its first turn after the interruption, an agent that worked before it gets its earlier messages: what was delivered to it and what it wrote, meaning its private messages and the text at the end of its turns",
     pmResume.includes(`You to the ${ideaAnalyst.name}: [msg-pm-tech]`) &&
       techResume.includes(
         `${agentResumeLine(undefined)}\n\n${EARLIER_HEADING}\n\n${pm.name} (to you): [msg-pm-tech]`,
@@ -113,7 +113,7 @@ export async function checkMeetings({
       turn.agent !== otherAnalyst.id,
   );
   checks.check(
-    "7. every speech reaches every agent: the idle ones in turns at the same time, the busy one at the start of its next",
+    "7. every speech reaches every agent: the idle ones in turns that run at the same time, the busy one at the start of its next turn",
     heardFirst.length === TEAM_AFTER.length - 3 &&
       heardFirst.every((turn) =>
         heardFirst.every((other) => overlap(turn, other)),
@@ -124,7 +124,7 @@ export async function checkMeetings({
     heardFirst.map((turn) => turn.agent).join(" "),
   );
   checks.check(
-    "7. the PM cannot begin a meeting while an analyst works, or before it was delivered a report that came while it worked: it is denied with the name, nothing is said, and the report starts its next turn",
+    "7. the PM cannot begin a meeting while an analyst works, or before it has been delivered a report that arrived while it worked. The speak call is denied with the analyst's name, nothing is said, and the report starts the PM's next turn",
     answers.get("speak-early") === cannotBegin([otherAnalyst.name]) &&
       answers.get("speak-unread") === cannotBegin([], [otherAnalyst.name]) &&
       pmTurn(3).includes("[report-health-1]") &&
@@ -155,7 +155,7 @@ export async function checkMeetings({
     (key) => answers.get(key),
   );
   checks.check(
-    "8. the PM's speak answers at once and tells nothing of the others; what the colleague whom the PM called on said starts its next turn, with the hands that are up",
+    "8. the PM's speak answers at once and tells the PM nothing about the others; what the colleague called on said starts the PM's next turn, along with the hands that are up",
     spoken.every((text) => text === "Said.") &&
       pmTurn(5).includes(`${ideaAnalyst.name} (to everyone): [say-tech-1]`) &&
       pmTurn(5).includes(finHands) &&
@@ -166,7 +166,7 @@ export async function checkMeetings({
     spoken.join(" | "),
   );
   checks.check(
-    "8. another agent's speak is denied and records nothing; the named agent's second speak is denied",
+    "8. the speak of an agent that was not called on is denied and records nothing; the second speak of the agent that was called on is denied",
     (answers.get("consumer-speak") ?? "").startsWith(NOT_CALLED_ON) &&
       (answers.get("tech-second-speak") ?? "").startsWith(NOT_CALLED_ON),
   );
@@ -189,7 +189,7 @@ export async function checkMeetings({
     seenHands.map((agent) => agent.id).join(" "),
   );
   checks.check(
-    "9. a raised hand starts the PM's turn, which names the colleague whom the PM called on and who has not spoken, and may end with the hand up; an agent can lower its hand, and the hand drops when the agent has spoken",
+    "9. a raised hand starts the PM's turn. The turn names the colleague whom the PM called on and who has not spoken, and may end with the hand up. An agent can lower its hand, and the hand drops when the agent has spoken",
     pmTurn(4) === [finHands, notSpokenYet(ideaAnalyst.name)].join("\n\n") &&
       (answers.get("energy-hands") ?? "") === "Raised.\nLowered." &&
       pmTurn(6).includes(finHands) &&
@@ -197,7 +197,7 @@ export async function checkMeetings({
     `${answers.get("energy-hands") ?? ""} | ${pmTurn(7)}`,
   );
   checks.check(
-    "9. the PM's end of the meeting is denied while colleagues look something up, and while a hand is up that it was not told of",
+    "9. the PM cannot end the meeting while colleagues are working, or while a hand is up that the PM has not been told about",
     answers.get("speak-end-busy") ===
       cannotEnd([risk.name, otherAnalyst.name], false) &&
       answers.get("speak-end-hand") === cannotEnd([], true) &&
@@ -205,7 +205,7 @@ export async function checkMeetings({
     `${answers.get("speak-end-busy") ?? ""} | ${answers.get("speak-end-hand") ?? ""}`,
   );
   checks.check(
-    "9. when everyone has heard the PM's last words, its turn starts with that and the hand it did not call on; it ends the meeting, the hand drops, and the next thing starts with the end of the meeting",
+    "9. when everyone has heard the PM's last words, the PM's turn starts with that line and the hand it did not call on; it ends the meeting, the hand drops, and the next thing starts with the end of the meeting",
     pmTurn(10) === everyoneHeardLine([consumer.name]) &&
       answers.get("speak-end") === MEETING_ENDED &&
       (answers.get("consumer-meeting-2") ?? "").startsWith(MEETING_ENDED) &&
@@ -213,7 +213,7 @@ export async function checkMeetings({
     `${pmTurn(10)} | ${answers.get("consumer-meeting-2")?.slice(0, 200) ?? ""}`,
   );
   checks.check(
-    "9. the second meeting ends with the PM's turn that starts when everyone has heard and in which it says nothing; the turn before, which what was said started, leaves it on",
+    "9. the second meeting ends in the PM's turn that starts once everyone has heard and in which the PM says nothing; the turn before it, which the last speech started, leaves the meeting on",
     answers.get("speak-5") === "Said." &&
       pmTurn(14).includes("[say-tech-2]") &&
       pmTurn(15) === everyoneHeardLine([]) &&
@@ -221,7 +221,7 @@ export async function checkMeetings({
     `${pmTurn(15)} | ${String(turnsOf(resumed, pm.id).length)} turns`,
   );
   checks.check(
-    "9. while a meeting is on, a private message of an analyst and of the PM is denied and reaches no one, and the PM's private message goes out in the same turn once it has ended the meeting",
+    "9. while a meeting is on, a private message from an analyst or from the PM is denied and reaches no one, and the PM's private message goes out in the same turn once it has ended the meeting",
     answers.get("pm-private") === PM_NO_PRIVATE_MESSAGES &&
       answers.get("energy-private") === NO_PRIVATE_MESSAGES &&
       resumed.every(
@@ -230,7 +230,7 @@ export async function checkMeetings({
     `${answers.get("pm-private") ?? ""} | ${answers.get("energy-private") ?? ""}`,
   );
   checks.check(
-    "8. a colleague that ends its turn after the PM called on it and has not used speak did not speak: the PM is told so, and what the colleague wrote is only its note",
+    "8. when a colleague ends its turn after the PM called on it, without having used speak, the PM is told that it did not speak, and what the colleague wrote counts only as its note",
     pmTurn(8).includes(didNotSpeak(industrials)) &&
       !pmTurn(8).includes("[note-ind-1]"),
     pmTurn(8),

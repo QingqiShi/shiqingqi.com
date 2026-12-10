@@ -16,10 +16,10 @@ import { lastEndedTradingDay } from "./last-ended-trading-day.ts";
 import type { MarketProvider } from "./types.ts";
 
 const CONCURRENCY = 4;
-/** Fetched again before the last stored bar, for a dividend or a split the source adds late. */
+/** How many days before the last stored bar a fetch starts, so that it picks up a dividend or a split that the source adds late. */
 const OVERLAP_DAYS = 7;
 
-/** Prices to store: every date from `from`, up to the day before `before` or the last ended trading day. */
+/** Prices to store: every date from `from` up to the day before `before`, or up to the last ended trading day when that is earlier. */
 export interface StoreWant {
   symbol: string;
   from: string;
@@ -34,7 +34,7 @@ export interface Coverage {
 
 export interface EnsuredPrices {
   added: PricesAdded;
-  /** What the source was asked for, of each symbol that was ever fetched. */
+  /** For each symbol ever fetched: the dates that the source was asked for. */
   coverage: Map<string, Coverage>;
   failures: DataFailure[];
 }
@@ -110,14 +110,20 @@ export function wantThrough(before: string | undefined, now: Date): string {
 
 /**
  * Where to fetch so that the stored prices of the symbol cover `from`
- * through `through`, or undefined when they do or `from` has not had a
- * trading day that ended yet: an earlier range back to `from`, or the trading days
- * since the coverage ends, and never a row before `from`. The coverage, not the
- * last bar, decides, so a holiday or a company listed after `from` does not
- * fetch again. Every fetch runs up to now, so the coverage stays one range;
- * a coverage that ends before `from` is replaced, so that the dates between,
- * which nothing reads, are not fetched. `force` fetches the recent trading days
- * even when the coverage is current.
+ * through `through`. Returns undefined when they already do, or when
+ * `from` is after `through` (no trading day since `from` has ended yet).
+ * - When the coverage is missing or starts after `from`, it fetches from
+ *   `from`.
+ * - When the coverage ends before `from`, it fetches from `from` and
+ *   replaces the coverage, so that the dates between, which nothing reads,
+ *   are not fetched.
+ * - When the coverage ends before `through`, or `force` is set, it fetches
+ *   the recent trading days: it starts 7 days before the last stored bar
+ *   (or before the end of the coverage when there is no bar), and keeps no
+ *   row before `from`.
+ * The coverage decides, not the last bar, so a holiday or a company that
+ * was listed after `from` does not cause a new fetch each time. Every
+ * fetch runs up to now, so the coverage stays one range.
  */
 function fetchStart(
   { from, through }: { from: string; through: string },
@@ -147,12 +153,13 @@ function fetchStart(
 }
 
 /**
- * Makes sure that the stored prices of each symbol cover what is wanted,
- * and fetches and stores what they do not (`fetchStart`). Only for prices
- * that the site or the book needs: a read of anything else goes through
- * `pricesForRead`, which stores nothing of it. A symbol with no instrument
- * gets one first (`addInstruments`). A symbol that fails does not stop the
- * others: it is in `failures`. Never call it inside a transaction.
+ * Fetches and stores the wanted prices that the stored prices of each
+ * symbol do not cover yet (`fetchStart`). Use it only for prices that the
+ * site or the book needs: a read of any other prices goes through
+ * `pricesForRead`, which stores nothing of them. A symbol with no
+ * instrument first gets one (`addInstruments`). When a symbol fails, the
+ * others still run, and the failure is listed in `failures`. Never call it
+ * inside a transaction.
  */
 export async function ensurePrices(
   db: FundDb,
@@ -224,6 +231,6 @@ export function unknownSymbols(unknown: readonly string[]): ServerError {
   return new ServerError(
     404,
     "unknown_symbol",
-    `The market data source knows no ${unknown.length === 1 ? "symbol" : "symbols"} ${unknown.join(", ")}, so no data of ${unknown.length === 1 ? "it" : "them"} is fetched. Use the Yahoo form of a symbol, such as BRK-B.`,
+    `The market data source does not know the ${unknown.length === 1 ? "symbol" : "symbols"} ${unknown.join(", ")}, so no data is fetched for ${unknown.length === 1 ? "it" : "them"}. Use the Yahoo form of a symbol, such as BRK-B.`,
   );
 }

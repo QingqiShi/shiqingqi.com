@@ -9,11 +9,12 @@ import { openLocalDb } from "./open-local-db.ts";
 const EXISTS = "The local fund has this file already.";
 
 /**
- * For the dev tools that play made-up days: writes `<file>` into the local
- * fund of `pnpm dev` as the first version of `<path>`, as the user wrote
- * it. A fund's first day reads its playbook before any agent has a turn, so
- * a test fund needs it before its first open. It works on the local
- * database only, and it leaves a path alone that has a version.
+ * For the dev tools that play made-up days. Writes `<file>` into the local
+ * fund of `pnpm dev` as the first version of `<path>`, as if the user had
+ * written it. A fund's first day reads its playbook before any agent has a
+ * turn, so a test fund needs the playbook before its first open. It works
+ * on the local database only, and leaves a path alone when the path already
+ * has a version.
  */
 async function main() {
   const args = process.argv.slice(2).filter((arg) => arg !== "--");

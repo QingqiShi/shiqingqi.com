@@ -18,7 +18,7 @@ import { displayDate } from "./display-date.ts";
 import { FormSheet, useFormSheet } from "./form-sheet.tsx";
 import { useUserSave } from "./use-user-save.ts";
 
-/** An unconfirmed split of the data, as the form compares the user's entry with it. */
+/** A split in the market data that the user has not confirmed. The form compares the user's entry with it. */
 export interface DataSplit {
   symbol: string;
   date: string;
@@ -39,7 +39,7 @@ function parseWhole(text: string): number | null {
     : null;
 }
 
-/** What the market data says of the split the user enters, when it differs from the entry. */
+/** What the market data says about the split the user enters, shown when it differs from the entry. */
 function DataNote({
   symbol,
   date,
@@ -69,7 +69,7 @@ function DataNote({
             zh: "市场数据里没有 {symbol} 在这一天的拆股。",
           }).replace("{symbol}", symbol)
         : t({
-            en: "The market data shows no split of {symbol} on this date. It shows one on {dates}, which waits on the Desk.",
+            en: "The market data shows no split of {symbol} on this date. It shows one on {dates}, which waits for confirmation on the Desk.",
             zh: "市场数据里没有 {symbol} 在这一天的拆股。它显示的是 {dates} 的拆股，在交易台上等待确认。",
           })
             .replace("{symbol}", symbol)
@@ -116,15 +116,15 @@ export type OwnSplitFormProps = {
       today: string;
     }
   | {
-      /** A split the user entered, which the user changes. */
+      /** The split the user entered earlier, when the user changes it. */
       edit: OwnSplitEdit;
     }
 );
 
 /**
- * The form in which the user enters a split as the broker shows it, with
- * its ratio, whether or not the market data shows it, and the cash for a
- * part of a share. With `edit` it changes such a split or takes it out.
+ * The form where the user enters a split as the broker shows it: the ratio,
+ * and the cash for a fractional share, whether or not the market data shows
+ * the split. With `edit`, it changes such a split or takes it out.
  */
 export function OwnSplitForm(props: OwnSplitFormProps) {
   const edit = "edit" in props ? props.edit : null;
@@ -241,9 +241,9 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
       />
       <TextField
         readOnly={saving !== null}
-        label={t({ en: "Cash for the part of a share", zh: "零股折现金额" })}
+        label={t({ en: "Cash for a fractional share", zh: "零股折现金额" })}
         description={t({
-          en: "What the broker paid for a part of a share left over, in USD, or zero.",
+          en: "What the broker paid for the fractional share left over, in USD, or zero.",
           zh: "券商为剩下的零股支付的美元金额，没有就填 0。",
         })}
         inputMode="decimal"
@@ -308,8 +308,9 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
 }
 
 /**
- * Opens the form for a split that the user enters as the broker shows it,
- * which the market data may not show, so no row of the Desk asks for it.
+ * Opens the form for a split that the market data may not show. No row of
+ * the Desk asks for such a split, so the user enters it here as the broker
+ * shows it.
  */
 export function RecordSplitButton({
   held,

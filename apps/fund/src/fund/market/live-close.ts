@@ -22,9 +22,10 @@ function minutesOfDay(now: Date): number {
 }
 
 /**
- * True when today's regular session is over at `now`. The quote's market
- * state says it, as it knows a half-day's early close, but never before
- * 13:00; with no state, the clock does (16:00).
+ * True when today's regular session is over at `now`. When the quote has a
+ * market state, the state decides, because it knows about a half-day's
+ * early close; but the session never counts as over before 13:00. When the
+ * quote has no state, the clock decides (16:00).
  */
 export function regularSessionEnded(quote: LiveQuote, now: Date): boolean {
   if (quote.marketState === null) {
@@ -37,11 +38,12 @@ export function regularSessionEnded(quote: LiveQuote, now: Date): boolean {
 }
 
 /**
- * What `quote` writes into today's row at `now`, or null: only when today
- * is a trading day. Once the regular session is over, the price of its last
- * regular trade of today is the close, final; before that, that price, else
- * that of today's last pre-market trade, is provisional. A stock that has
- * not traded today gives none, and a post-market price never does.
+ * What `quote` writes into today's row at `now`, or null. It is null
+ * unless today is a trading day. Once the regular session is over, the
+ * price of today's last regular trade is the final close. Before that, that
+ * price is a provisional close, or when there is none, the price of today's
+ * last pre-market trade. A stock that has not traded today gives null, and
+ * a post-market price is never used.
  */
 export function liveClose(
   quote: LiveQuote,

@@ -52,7 +52,7 @@ export async function readFilings(
   const { document, fetchFailures } = await readSubmissions(context, {
     company,
     policy: "always",
-    retry: `ask for filings with symbols ["${company.ticker}"] again`,
+    retry: `call get_filings with symbol "${company.ticker}" again`,
   });
   const { filings, hasOlderFiles } = document.data;
   const wanted = forms

@@ -28,8 +28,9 @@ export interface IndexMembers {
 }
 
 /**
- * The companies of the S&P 500, as the holdings of the SPDR S&P 500 ETF
- * (SPY), each with its sector; only those of `sector` when it is given.
+ * The S&P 500 companies, taken from the holdings of the SPDR S&P 500 ETF
+ * (SPY), each with its sector. Only the companies of `sector` when it is
+ * given.
  */
 export async function readIndexMembers(
   context: ResearchContext,
@@ -64,7 +65,7 @@ export async function readIndexMembers(
             read.failed,
             {
               what: "the list of the S&P 500 companies",
-              retry: "ask for sp500 again",
+              retry: "call get_index_members again",
             },
           ),
         ]),

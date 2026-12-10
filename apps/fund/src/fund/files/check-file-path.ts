@@ -2,25 +2,25 @@ import { ServerError } from "../server-error.ts";
 
 export const MAX_PATH_LENGTH = 255;
 
-/** The fund's investment thesis. With `PLAYBOOK_PATH` and `RISK_POLICY_PATH`, the only fixed paths of the file store. */
+/** The fund's investment thesis. It, `PLAYBOOK_PATH` and `RISK_POLICY_PATH` are the only fixed paths in the file store. */
 export const THESIS_PATH = "thesis.md";
-/** How the team works, which the portfolio manager decides. */
+/** How the team works. The portfolio manager decides it. */
 export const PLAYBOOK_PATH = "playbook.md";
 export const RISK_POLICY_PATH = "risk-policy.md";
 
-/** `private/<agent id>/…` holds the files of one agent's own folder. */
+/** Each agent's own folder is `private/<agent id>/`. */
 export const PRIVATE_FOLDER = "private";
 
-/** The agent whose own folder holds `path`, or undefined for a file of the team's folder. */
+/** The id of the agent whose own folder holds `path`, or undefined when `path` is outside every agent's own folder. */
 export function privateOwner(path: string): string | undefined {
   const [top, owner] = path.split("/");
   return top === PRIVATE_FOLDER ? owner : undefined;
 }
 
 /**
- * Denies a path that is not relative and `/` separated, such as
- * `research/AAPL.md`: no leading `/`, no empty, `.` or `..` part, no
- * backslash or control character.
+ * Throws a `ServerError` unless `path` is relative and `/` separated, like
+ * `research/AAPL.md`. A path has no leading `/`, no empty, `.` or `..` part,
+ * and no backslash or control character.
  */
 export function checkFilePath(path: string): string {
   const refuse = (why: string): never => {

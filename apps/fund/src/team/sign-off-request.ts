@@ -8,21 +8,21 @@ const waitingSchema = z.object({
   ),
 });
 
-/** The risk officer's sign-off request, with the orders that wait for it and that were not delivered to it, of this team session or an earlier one. */
+/** The sign-off request for the risk officer, listing `waiting`: the orders from this team session or an earlier one that wait for a decision and were not delivered to the risk officer yet. */
 export function signOffRequest(waiting: unknown): string {
-  return `Risk sign-off. The orders below, proposed by the portfolio manager, wait for your decision; please approve or veto each one. An order opens the moment you approve it.
+  return `Risk sign-off. The portfolio manager proposed the orders below. They wait for your decision; please approve or veto each one. An order opens the moment you approve it.
 
 ${fencedText(waiting)}`;
 }
 
-/** The orders that the risk officer has decided on and that were not delivered to the portfolio manager. */
+/** The message that tells the PM about `decided`: orders that the risk officer decided on and that were not delivered to the PM yet. */
 export function signOffResult(decided: unknown): string {
   return `The risk officer has decided on the orders below:
 
 ${fencedText(decided)}`;
 }
 
-/** The orders that the risk officer has decided on. */
+/** The ids of the orders that the risk officer has decided on. */
 export function decidedOrders(body: unknown): string[] {
   return waitingSchema
     .parse(body)
@@ -31,9 +31,9 @@ export function decidedOrders(body: unknown): string[] {
 }
 
 /**
- * The sign-off request for the proposed orders that wait, of this team
- * session or an earlier one, and are not in `delivered`, with their ids;
- * undefined when there are none.
+ * The sign-off request for the proposed orders that wait for a decision and
+ * are not in `delivered`, from this team session or an earlier one, with
+ * their ids. Undefined when there are none.
  */
 export async function signOffRequestFor(
   server: ServerClient,
@@ -54,8 +54,9 @@ export async function signOffRequestFor(
 }
 
 /**
- * The sign-off result for the decisions on orders that are not in `delivered`,
- * with their ids; undefined when there are none.
+ * The sign-off result for the orders of this team session that the risk
+ * officer decided on and that are not in `delivered`, with their ids.
+ * Undefined when there are none.
  */
 export async function signOffResultFor(
   server: ServerClient,
@@ -92,14 +93,14 @@ const proposedSchema = z.object({
 });
 
 /**
- * What a runner process begins with from the orders: every order that waits
- * for the risk officer (`waiting`), of this team session or an earlier one,
- * and the pending notices that a resumed team session still owes from its
- * own: the sign-off request when an order proposed in this team session
- * waits and was not delivered to the risk officer (`asked`), and the result
- * when a decision of this team session was not delivered to the PM
- * (`told`). A proposal of an earlier team session brings no request: the
- * PM's index counts it.
+ * What a runner process reads from the orders when it resumes a team
+ * session. `waiting` holds the ids of every order that waits for the risk
+ * officer, from this team session or an earlier one. The other two fields
+ * say which notices the resumed team session still owes. `signOff` is true
+ * when an order proposed in this team session waits and was not delivered to
+ * the risk officer (`asked`). `signOffResult` is true when a decision in this
+ * team session was not delivered to the PM (`told`). A proposal from an
+ * earlier team session owes no request, because the PM's index counts it.
  */
 export async function pendingNoticesOnResume(
   server: ServerClient,
@@ -148,7 +149,7 @@ export interface UnsignedOrder {
   limitPrice: number;
 }
 
-/** The proposed orders, of this team session or an earlier one, that have neither an approval nor a veto. */
+/** The proposed orders from this team session or an earlier one that the risk officer has neither approved nor vetoed. */
 export async function unsignedOrders(
   server: ServerClient,
   agentId: string,
@@ -167,7 +168,7 @@ export async function unsignedOrders(
     }));
 }
 
-/** What the portfolio manager is told, when no one has work left, of orders that the risk officer has not answered. */
+/** The message to the PM, when no one has work left, about orders that the risk officer has not decided on. */
 export function unsignedLine(orders: readonly UnsignedOrder[]): string {
   const lines = orders.map(
     (order) =>

@@ -62,7 +62,7 @@ const kept = (chunk: TranscriptChunk): ServerAnswer => ({
 });
 
 describe("TranscriptReporter", () => {
-  it("sends no secret of the host program in any text of a transcript", async () => {
+  it("sends no secret of the runner in any text of a transcript", async () => {
     const prompt = `Messages for you:\n\nRisk Officer (to you): see ${RUNNER_SECRET}`;
     const parts: PromptPart[] = [
       { kind: "heading", text: "Messages for you:" },
@@ -148,7 +148,7 @@ describe("TranscriptReporter", () => {
     expect(body).not.toContain("desk@sec.example");
   });
 
-  it("goes on from the line the site has, sends a part again after a server error, and sends each line once", async () => {
+  it("resumes from the line the server already has, sends a part again after a server error, and sends each line once", async () => {
     write(
       {
         type: "assistant",

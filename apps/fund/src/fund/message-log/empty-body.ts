@@ -1,7 +1,7 @@
 /**
  * The body that the runner stores for an entry of each kind when the agent
- * gave no text. These are the program's words, not the agent's: the site
- * shows them as such (`session-chat.tsx`).
+ * gave no text. The words are the runner's, not the agent's, and the site
+ * shows them that way (`session-chat.tsx`).
  */
 export const EMPTY_BODY = {
   said: "(no statement)",

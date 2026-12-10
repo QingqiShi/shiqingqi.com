@@ -51,7 +51,7 @@ export interface OfficeLayout {
   height: number;
 }
 
-/** Splits `count` into `rows` rows, the earlier rows taking one more when it does not divide. */
+/** Splits `count` into `rows` rows, when it does not divide evenly, the earlier rows get one more. */
 function rowSizes(count: number, rows: number): number[] {
   return Array.from(
     { length: rows },
@@ -60,10 +60,10 @@ function rowSizes(count: number, rows: number): number[] {
 }
 
 /**
- * One desk for each agent, in rows of three for up to six agents and rows
- * of four for seven or eight, each row centred, the desks of four to a row a
- * fifth smaller. `top` moves the rows down when the room is taller than they
- * need.
+ * One desk for each agent. Up to six agents sit in rows of three, and seven
+ * or eight in rows of four. Each row is centred, and the desks in a row of
+ * four are a fifth smaller. `top` moves the rows down when the room is taller
+ * than they need.
  */
 export function officeLayout(
   agents: readonly DrawnAgent[],
@@ -226,9 +226,9 @@ function DeskFront({ laptop }: { laptop: DrawnAgent["laptop"] }) {
 }
 
 /**
- * The office while the team works apart: a desk for each agent with a
- * laptop that is lit while it is in a turn, its bubble over it, and its name
- * and what it does under the desk.
+ * The office, while the team works apart: a desk for each agent, with a
+ * laptop that is lit while the agent is in a turn, the agent's bubble over
+ * it, and its name and what it does under the desk.
  */
 export function OfficeScene({
   layout,

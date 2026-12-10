@@ -98,8 +98,8 @@ function Plant({ x, y }: { x: number; y: number }) {
 /**
  * The back wall and the floor of a room: a window that shows the sky of the
  * page's theme, a whiteboard that says what the team is doing, a clock and a
- * plant. The office has a plank floor; the meeting room has other walls, a
- * carpet, and its window on the other side.
+ * plant. The office has a plank floor. The meeting room has different walls,
+ * a carpet, and its window on the other side.
  */
 export function RoomWall({
   kind,
@@ -207,14 +207,14 @@ export function RoomWall({
   );
 }
 
-/** How far past its drawing a backdrop runs, in room units: past any screen at the room's smallest scale. */
+/** How far the backdrop extends past the drawing, in room units: far enough to cover any screen at the room's smallest scale. */
 const REACH = 4000;
 
 /**
- * The wall and the floor of `RoomWall` without what stands on them, run on
- * past the room's drawing on every side in the same tiling, so that a stage
- * larger than the drawing shows one room. It is drawn in the units of the
- * room, in an SVG over the same box, and overflows it.
+ * The wall and the floor of `RoomWall` without the things that stand on
+ * them. They repeat in the same pattern past the room's drawing on every side,
+ * so that a stage larger than the drawing shows one room. It is drawn in room
+ * units, in an SVG over the same box, and overflows that box.
  */
 export function RoomBackdrop({
   kind,

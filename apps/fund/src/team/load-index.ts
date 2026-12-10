@@ -15,7 +15,7 @@ const indexSchema = z.object({
   reminders: z.object({ reminders: z.array(z.unknown()) }),
 });
 
-/** The counts that the portfolio manager's first message gives, from what its own tools answer. */
+/** The counts in the portfolio manager's first message, taken from the answers of its own tools. */
 export interface SessionIndex {
   at: Date;
   nav: number;
@@ -29,7 +29,7 @@ export interface SessionIndex {
   investorNotes: number;
 }
 
-/** Reads the index as the portfolio manager's `get_status` and `get_reminders` answer now. */
+/** Reads the index from the current answers of the portfolio manager's `get_status` and `get_reminders`. */
 export async function loadIndex(
   server: ServerClient,
   pmId: string,

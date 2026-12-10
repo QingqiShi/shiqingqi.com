@@ -27,7 +27,7 @@ const propose = {
 };
 
 describe("the start of a meeting", () => {
-  it("is denied with the name of a colleague that was just sent a private message or works on it, says nothing then, and is allowed after its report, also a blank one", async () => {
+  it("is denied with the name of a colleague who was just sent a private message or is working on it, writes nothing to the message log, and is allowed once the colleague's report has come, also a blank one", async () => {
     const denied: string[] = [];
     let begun = "";
     const team = await openTeam({
@@ -61,7 +61,7 @@ describe("the start of a meeting", () => {
     expect(begun).toBe("Said.");
   });
 
-  it("is denied in every step of the turn in which a colleague's report came, which starts the portfolio manager's next turn", async () => {
+  it("is denied in every step of the turn during which a colleague's report came, and the report starts the portfolio manager's next turn", async () => {
     let sent = false;
     const answers: string[] = [];
     const team = await openTeam({
@@ -93,7 +93,7 @@ describe("the start of a meeting", () => {
     expect(inMessageLog("[p1]")).toBe(false);
   });
 
-  it("is denied while an order waits for the risk officer, whose report starts the portfolio manager's turn", async () => {
+  it("is denied while an order waits for the risk officer, and the risk officer's report starts the portfolio manager's turn", async () => {
     let denied = "";
     let begun = "";
     const team = await openTeam({
@@ -131,7 +131,7 @@ describe("the start of a meeting", () => {
         return "[pm-closing]";
       },
     });
-    // The risk officer's turn is decided on and has not been composed yet.
+    // The risk officer's turn is scheduled, but its prompt is not built yet.
     team.beforeTurn(risk.id, () =>
       until(() => begun !== "" || inMessageLog("[p1]")),
     );

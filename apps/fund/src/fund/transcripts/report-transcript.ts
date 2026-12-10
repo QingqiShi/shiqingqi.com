@@ -15,11 +15,11 @@ export interface TranscriptChunk {
 }
 
 /**
- * Keeps a part of an agent's transcript in the blob store and its place in
- * `transcript_chunks`. A part from a line that the site already has is not
- * kept again: the answer gives the line up to which the site has it, so
- * that a resend, or a part cut otherwise, changes nothing. A part with no
- * entry keeps nothing.
+ * Stores a part of an agent's transcript in the blob store, and its row in
+ * `transcript_chunks`. When the site already has the part's first line, the
+ * part is not stored again, and the answer gives the line up to which the
+ * site has it. So a resend, or a part cut at other lines, changes nothing. A
+ * part with no entries stores nothing.
  */
 export async function reportTranscript(
   db: FundDb,
@@ -49,7 +49,7 @@ export async function reportTranscript(
     throw new ServerError(
       400,
       "invalid_input",
-      "The input is not valid: every entry's line must be from fromLine up to toLine.",
+      "The input is not valid: every entry's line must be at least fromLine and less than toLine.",
     );
   }
   const covering = (

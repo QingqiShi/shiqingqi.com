@@ -30,7 +30,7 @@ function teamAt(agents: readonly ReplayAgent[], at: string): ReplayAgent[] {
 }
 
 interface SessionProps {
-  /** The page's header, which the stage sets over the top of the room. */
+  /** The page's header, which the stage shows over the top of the room. */
   header: ReactNode;
   teamSessionId: string;
   messageLog: MessageLogLine[];
@@ -40,9 +40,9 @@ interface SessionProps {
 }
 
 /**
- * A session to watch: live while it runs, and played again once it is over.
- * Both stand on one stage, so that a reader who is in the middle of the chat
- * when the session ends keeps their place.
+ * A session to watch: live while it runs, and replayed once it is over. Both
+ * use one stage, so that a reader in the middle of the chat when the session
+ * ends keeps their place.
  */
 export function SessionView({
   events,

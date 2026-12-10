@@ -1,7 +1,7 @@
-/** The form of every agent id: it becomes a folder name and enters the sandbox's rules. */
+/** The pattern of every agent id. The id becomes a folder name and appears in the sandbox's rules. */
 export const AGENT_ID = /^[a-z][a-z0-9-]*$/;
 
-/** Ids that no hire can take: the fixed agents, and the names the server writes as a speaker or an author. */
+/** Ids that no hire can take: the ids of the fixed agents, and the names the server writes as a speaker or an author. */
 export const RESERVED_AGENT_IDS: ReadonlySet<string> = new Set([
   "pm",
   "risk",
@@ -12,7 +12,7 @@ export const RESERVED_AGENT_IDS: ReadonlySet<string> = new Set([
 const PREFIX = "analyst-";
 const MAX_SLUG = 32;
 
-/** A long slug ends at a whole word where it has one in reach. */
+/** Shortens a slug longer than `MAX_SLUG` to at most that many characters, cutting at a dash when there is one, and drops the filler words that the cut leaves at the end. */
 function shorten(text: string): string {
   if (text.length <= MAX_SLUG) return text;
   const wordEnd = text.slice(0, MAX_SLUG + 1).lastIndexOf("-");
@@ -36,11 +36,12 @@ function slug(name: string): string {
 }
 
 /**
- * The id of a new analyst, made from the name the portfolio manager gave:
- * `analyst-` and the name in lowercase ASCII letters, digits and dashes,
- * with `-2`, `-3`… when that id was ever taken, or `analyst-<n>` when the
- * name gives nothing usable. `taken` holds every agent id the fund has had,
- * dismissed analysts included, so an id is never used twice.
+ * Makes the id of a new analyst from the name the portfolio manager gave:
+ * `analyst-` followed by the name in lowercase ASCII letters, digits and
+ * dashes. When that id was ever taken, it adds `-2`, `-3` and so on. When
+ * the name has no usable characters, the id is `analyst-<n>`. `taken` holds
+ * every agent id the fund has ever had, dismissed analysts included, so an
+ * id is never used twice.
  */
 export function analystId(name: string, taken: ReadonlySet<string>): string {
   const free = (id: string) =>

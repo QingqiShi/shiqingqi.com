@@ -15,12 +15,13 @@ import { lockOrder, requireWaiting } from "./lock-order.ts";
 import { requireHardRules } from "./propose-order.ts";
 
 /**
- * The risk officer's sign-off of a proposed order, once, in any session
- * while it waits. It binds to the order as proposed, which cannot change
- * after. An approval opens the order (`open`) at once, from today's
- * New York date, so it checks the user's hard rules again on that date,
- * as a proposal does: cash and shares may have changed since. A veto ends
- * it. Each decision goes into the trade log when it is made, dated today.
+ * The risk officer signs off a proposed order, once, in any team session
+ * while the order waits. The sign-off applies to the order as proposed, and
+ * the order cannot change after that. An approval opens the order (`open`)
+ * at once, with today's New York date as its first day. It therefore checks
+ * the user's hard rules again on that date, as a proposal does, because
+ * cash and shares may have changed since. A veto ends the order. Each
+ * decision goes into the trade log when it is made, dated today.
  */
 export async function signOff(
   db: FundDb,

@@ -30,10 +30,11 @@ const ANALYST_HATS: readonly Hat[] = [
 ];
 
 /**
- * The look of each agent: the portfolio manager's crown, the risk officer's
- * guard cap, and for an analyst a hat and a tint dealt by its place among all
- * the analysts ever hired, so that a dismissal does not change the others.
- * Past the last hat the deal starts again with the tints moved on by one.
+ * The look of each agent. The portfolio manager gets a crown and the risk
+ * officer a guard cap. An analyst gets a hat and a tint by its position among
+ * all the analysts ever hired, so that dismissing one does not change the
+ * others' looks. After the last hat, the hats start over and the tints shift
+ * by one.
  */
 export function agentLooks(
   agentsOldestFirst: readonly RoomAgent[],

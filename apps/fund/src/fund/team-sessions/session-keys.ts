@@ -15,8 +15,9 @@ function earlier(a: Keyed, b: Keyed): boolean {
 }
 
 /**
- * The name of each session in the runner's files: its date for the first
- * session of a date, then `<date>-2`, `<date>-3`… in the order they began.
+ * Each session's name in the runner's files: the date for the first session
+ * on a date, then `<date>-2`, `<date>-3` and so on, in the order the
+ * sessions began.
  */
 export function sessionKeys(rows: readonly Keyed[]): Map<string, string> {
   const keys = new Map<string, string>();
@@ -29,7 +30,7 @@ export function sessionKeys(rows: readonly Keyed[]): Map<string, string> {
   return keys;
 }
 
-/** The name of one session in the runner's files (`sessionKeys`). */
+/** One session's name in the runner's files (`sessionKeys`). */
 export async function loadSessionKey(
   db: Pick<FundDb, "select">,
   teamSession: Keyed,

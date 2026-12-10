@@ -11,9 +11,9 @@ export function agentUnavailableLine(
 }
 
 /**
- * The agents whose turn failed in every attempt. Only a private message of
- * the PM that arrives after an agent became unavailable starts that agent's
- * next turn.
+ * The agents whose turn failed in every attempt. An unavailable agent starts
+ * its next turn only when a private message from the PM arrives after the
+ * agent became unavailable.
  */
 export class UnavailableAgents {
   readonly #unavailable = new Map<
@@ -25,7 +25,7 @@ export class UnavailableAgents {
     return this.#unavailable.has(agentId);
   }
 
-  /** Undefined when the agent is not unavailable; else true when the PM has sent it a private message since. */
+  /** Undefined when the agent is not unavailable. Otherwise true when the PM has sent it a private message since. */
   called(agentId: string): boolean | undefined {
     return this.#unavailable.get(agentId)?.called;
   }
@@ -34,12 +34,12 @@ export class UnavailableAgents {
     this.#unavailable.set(agentId, { reason, called: false });
   }
 
-  /** A turn of the agent worked. */
+  /** A turn of the agent succeeded. */
   back(agentId: string): void {
     this.#unavailable.delete(agentId);
   }
 
-  /** An entry was delivered: a private message of the PM calls the agents it is for. */
+  /** An entry was delivered. A private message from the PM marks each agent it is addressed to as called. */
   delivered(line: MessageLogLine, pmId: string): void {
     if (line.kind !== "private_message" || line.agent !== pmId) return;
     for (const agentId of line.toAgents) {
@@ -48,7 +48,7 @@ export class UnavailableAgents {
     }
   }
 
-  /** A turn of the agent starts: the private message that called it is used. */
+  /** A turn of the agent starts. It uses up the private message that called the agent. */
   starting(agentId: string): void {
     const unavailable = this.#unavailable.get(agentId);
     if (unavailable !== undefined) unavailable.called = false;

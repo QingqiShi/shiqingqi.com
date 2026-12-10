@@ -7,9 +7,10 @@ import { entryKey } from "../desk/entry-key.ts";
 import { closeCorrections, tradeLogEntries } from "../fund-schema.ts";
 
 /**
- * The user deletes a correction of a close, once the source has the right
- * one: readers take the cached close again, and its trade log entry goes, as
- * the line of any entry the user takes back.
+ * Deletes the user's correction of a close, which the user does once the
+ * source has the right close. Readers then get the cached close again, and
+ * the correction's trade log entry is deleted, as with any entry that the
+ * user takes back.
  */
 export async function deleteCloseCorrection(
   db: FundDb,

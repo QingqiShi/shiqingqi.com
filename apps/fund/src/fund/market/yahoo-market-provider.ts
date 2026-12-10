@@ -13,13 +13,13 @@ import { UnusablePricesError } from "./unusable-prices-error.ts";
 import { withRetries } from "./with-retries.ts";
 
 const PROFILE_MODULES = ["assetProfile"] as const;
-/** Yahoo's answer for a symbol it does not know, which asking again does not change. */
+/** Yahoo's error for a symbol it does not know. Retrying does not change it. */
 const NO_DATA = /No data found/;
 
 /**
- * Yahoo's chart of a symbol it lists and has no prices of, as when a
- * company now trades under a new symbol: no currency and no trading days. The
- * library refuses it as a result that does not match its schema.
+ * The chart Yahoo returns for a symbol it lists but has no prices for, such
+ * as a company that now trades under a new symbol. The chart has no currency
+ * and no trading days, so the library throws a schema validation error.
  */
 const emptyChartRefusal = z.object({
   name: z.literal("FailedYahooValidationError"),
@@ -29,13 +29,13 @@ const emptyChartRefusal = z.object({
   }),
 });
 
-/** The error of a chart fetch, or `UnusablePricesError` when it is an answer that the source has no prices of `symbol`. */
+/** Turns a chart error that means the source has no prices for `symbol` into `UnusablePricesError`, and returns any other error unchanged. */
 export function noPricesOr(symbol: string, error: unknown): unknown {
   return NO_DATA.test(String(error)) ||
     emptyChartRefusal.safeParse(error).success
     ? new UnusablePricesError(
         symbol,
-        `The market data source lists ${symbol} but has no prices of it: it may have stopped trading, or trade under a new symbol now.`,
+        `The market data source lists ${symbol} but has no prices for it. It may have stopped trading, or now trade under a new symbol.`,
       )
     : error;
 }

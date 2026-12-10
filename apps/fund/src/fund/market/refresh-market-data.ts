@@ -14,13 +14,12 @@ export interface RefreshSummary {
 }
 
 /**
- * Fetches now the bars, dividends and splits of the trading days since the
- * last fetch of what the book reads (`bookSymbols`), or of those of
- * `symbols` that the book reads: each close is final, and replaces a
- * provisional one (`storePrices`). Nothing of
- * another symbol is stored, so there is nothing of it to refresh: a read
- * fetches it from the source each time. One symbol that fails does not
- * stop the others.
+ * Fetches the bars, dividends and splits of the trading days since the
+ * last fetch, for each symbol that the book reads (`bookSymbols`), or only
+ * for those of `symbols` that the book reads. Each close it stores is final
+ * and replaces a provisional one (`storePrices`). Nothing is stored for
+ * other symbols, so there is nothing to refresh: a read fetches them from
+ * the source each time. When one symbol fails, the others still run.
  */
 export async function refreshMarketData(
   db: FundDb,

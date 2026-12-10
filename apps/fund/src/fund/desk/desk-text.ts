@@ -4,12 +4,12 @@ import type { Order } from "../types.ts";
 import { displayDate } from "../ui/display-date.ts";
 import type { DeskText } from "./desk-error.ts";
 
-/** The words of one language for a sentence the user reads on the site. */
+/** The helpers for writing, in one language, a sentence that the user reads on the site. */
 export interface DeskWords {
   say: Say;
-  /** A calendar date, `YYYY-MM-DD`, as the site writes it. */
+  /** Formats a `YYYY-MM-DD` date the way the site shows dates. */
   day: (date: string) => string;
-  /** A whole number of shares. */
+  /** Formats a whole number of shares. */
   count: (n: number) => string;
   status: (status: Order["status"]) => string;
   side: (side: Order["side"]) => string;
@@ -45,7 +45,7 @@ function wordsIn(locale: SupportedLocale): DeskWords {
   };
 }
 
-/** A sentence for the user in each language of the site, from one writer of both. */
+/** A sentence for the user in each language of the site. `write` is called once per language, with that language's helpers. */
 export function deskText(write: (words: DeskWords) => string): DeskText {
   return { en: write(wordsIn("en")), zh: write(wordsIn("zh")) };
 }
@@ -54,7 +54,7 @@ export const NO_SUCH_ORDER: DeskText = deskText(({ say }) =>
   say("There is no such order.", "没有这笔订单。"),
 );
 
-/** The denial of an answer about an order that is no longer open. */
+/** The denial for an answer about an order that is no longer open. */
 export function orderNotOpen(order: Pick<Order, "status">): DeskText {
   return deskText(({ say, status }) =>
     say(
@@ -70,7 +70,7 @@ export const SPLIT_ALREADY_CONFIRMED: DeskText = deskText(({ say }) =>
 
 export const FRACTION_CASH: DeskText = deskText(({ say }) =>
   say(
-    "The cash for the part of a share must be zero or more, in whole cents.",
+    "The cash for a fractional share must be zero or more, and a whole number of cents.",
     "零股折现金额必须不小于 0，精确到美分。",
   ),
 );

@@ -34,7 +34,7 @@ function TradeLogRow({ entry }: { entry: TradeLogItem }) {
   );
 }
 
-/** Each decision about an order and each thing that happened to an order or a holding. */
+/** One row for each decision about an order, and for each event that happened to an order or a holding. */
 export function TradeLogList({
   entries,
 }: {

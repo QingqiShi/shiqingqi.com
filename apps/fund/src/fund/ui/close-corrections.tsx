@@ -187,8 +187,9 @@ function CorrectionRow({ item }: { item: CloseCorrectionItem }) {
 }
 
 /**
- * The user's corrections of stored closes: a form to correct one, and
- * the corrections in force, each to delete once the source is right.
+ * The user's corrections of stored closes: a form to add one, and the
+ * corrections in force. The user deletes a correction once the source has the
+ * right close.
  */
 export function CloseCorrections({
   symbols,

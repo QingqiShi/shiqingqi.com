@@ -40,7 +40,7 @@ export class LocalMessageLog {
     );
   }
 
-  /** Reads the message log of the open team session; gives its key (`sessionKeys`). */
+  /** Reads the message log of the open team session, and returns the team session's key (`sessionKeys`). */
   async read(asAgent: string): Promise<string> {
     const read = messageLogSchema.parse(
       await this.#server.must("read_message_log", {}, asAgent),

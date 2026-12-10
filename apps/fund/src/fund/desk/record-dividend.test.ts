@@ -48,7 +48,7 @@ afterEach(async () => {
 });
 
 describe("recordDividend", () => {
-  it("books the user's dividend once, net of the tax withheld, and stops asking for it", async () => {
+  it("records the user's dividend once, net of the tax withheld, and the Desk stops asking for it", async () => {
     expect(await loadWaitingDividends(db, { asOf: "2026-06-15" })).toEqual([
       expect.objectContaining({ gross: 2.5, tax: 0.38, net: 2.12 }),
     ]);
@@ -78,7 +78,7 @@ describe("recordDividend", () => {
     );
     expect(await loadWaitingDividends(db, { asOf: "2026-06-15" })).toEqual([]);
   });
-  it("books a dividend the data lacks or gives another amount for, saying so in its line, and denies one of a day the fund held no shares", async () => {
+  it("records a dividend that the market data lacks or shows with another amount, says so in its trade log entry, and denies a dividend for a day when the fund held no shares", async () => {
     const record = (exDate: string, gross: number) =>
       recordDividend(db, {
         symbol: "AAPL",
@@ -112,7 +112,7 @@ describe("recordDividend", () => {
 });
 
 describe("editDividend", () => {
-  it("changes the amounts and the day in place, and its line counts the shares of a fill changed later", async () => {
+  it("changes the amounts and the received date in place, and its trade log entry counts the shares again after a fill is changed later", async () => {
     await recordDividend(db, {
       symbol: "AAPL",
       exDate: "2026-06-10",
@@ -172,7 +172,7 @@ describe("editDividend", () => {
 });
 
 describe("removeDividend", () => {
-  it("takes the dividend out of the book, and the Desk asks for it again", async () => {
+  it("removes the dividend from the book, and the Desk asks for it again", async () => {
     await recordDividend(db, {
       symbol: "AAPL",
       exDate: "2026-06-10",
@@ -199,7 +199,7 @@ describe("removeDividend", () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  it("comes first when the fill of the buy that it rests on is taken out", async () => {
+  it("denies removing the buy fill that a recorded dividend rests on, until the dividend is removed", async () => {
     await recordDividend(db, {
       symbol: "AAPL",
       exDate: "2026-06-10",

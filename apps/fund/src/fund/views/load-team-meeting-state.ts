@@ -15,30 +15,31 @@ import {
   type ReplayAgent,
 } from "./load-live-message-log.ts";
 
-/** The team and its meeting state, as the Desk shows the latest session. */
+/** The team and its meeting state, as the Desk shows them for the latest team session. */
 export interface TeamMeetingState {
   /** Every agent, oldest first. */
   agents: ReplayAgent[];
   /** The meeting state after the last entry. */
   meetingState: MeetingState;
-  /** How many meetings the portfolio manager has held in it. */
+  /** How many meetings the portfolio manager has held in the team session. */
   meetings: number;
-  /** How many orders were proposed in it. */
+  /** How many orders were proposed in the team session. */
   orders: number;
-  /** Null when the session is over. */
+  /** Null when the team session is over. */
   live: {
     /** The position of the last entry that `meetingState` and `meetings` count. */
     after: number;
-    /** The stamp of the session's orders. */
+    /** The stamp of the team session's orders. */
     orders: string;
     activity: LiveActivity | null;
   } | null;
 }
 
 /**
- * The entries that the Desk's meeting state needs: the starts of the meetings,
- * and all since the last start or end of a runner process. One statement, so that the
- * meeting state, the count and the position agree while the session runs.
+ * The entries that the Desk's meeting state needs: the meeting starts, and
+ * every entry since the last start or end of a runner process. It is one
+ * statement, so the meeting state, the count and the position agree while the
+ * team session runs.
  */
 function meetingStateEntries(db: FundDb, teamSessionId: string) {
   const lastBoundary = db

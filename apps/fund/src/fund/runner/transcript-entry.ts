@@ -1,18 +1,20 @@
 import { z } from "zod";
 
-/** The version of the entries below, which every chunk names. */
+/** The version of the entry format below. Every chunk names it. */
 export const TRANSCRIPT_VERSION = 2;
 
-/** An agent session's id, as Claude Code names its transcript; it goes into a Blob pathname. */
+/** An agent session's id, which is the name Claude Code gives its transcript. It becomes part of a Blob pathname. */
 export const agentSessionId = z.string().regex(/^[0-9A-Za-z-]{1,64}$/);
 
 const agentId = z.string().min(1).max(200);
 
 /**
- * A part of a turn's message, as the program composed it: its opening note
- * of the runner process, a heading, what a colleague sent or said (with the sender and
- * the addressees), the hands that are up, a line of the program, or text
- * that the program did not describe.
+ * A part of the message that starts a turn, as the runner composed it.
+ * `note` is the agent's note for its first turn in the runner process,
+ * `heading` is a heading, and `private_message`, `report` and `said` are
+ * what a colleague sent or said, with the sender and the addressees. `hands`
+ * is the hands that are up, `program` is a line that the runner wrote, and
+ * `text` is text that the runner did not label.
  */
 export const promptPart = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -25,7 +27,7 @@ export const promptPart = z.discriminatedUnion("kind", [
     agent: agentId,
     to: z.array(agentId).max(100),
     toEveryone: z.boolean(),
-    /** What the colleague wrote, without the line in front of it. */
+    /** What the colleague wrote, without the line that introduces it. */
     body: z.string(),
   }),
 ]);
@@ -33,17 +35,18 @@ export const promptPart = z.discriminatedUnion("kind", [
 export type PromptPart = z.infer<typeof promptPart>;
 
 const base = {
-  /** The line of the agent session's transcript that the entry comes from, from 0. */
+  /** The line of the agent session's transcript that the entry comes from, counted from 0. */
   line: z.number().int().min(0).max(2_147_483_647),
   at: z.iso.datetime({ offset: true }),
 };
 
 /**
- * One entry of an agent's transcript: what the program sent it (`prompt`),
- * what it wrote (`text`), thought (`thinking`, empty when the model did not
- * show it) and called (`tool_use`), what a call gave (`tool_result`), and
- * what the agent process put in by itself (`system`: reminders, the
- * summary of a compaction, an interruption).
+ * One entry of an agent's transcript. `prompt` is what the runner sent the
+ * agent, `text` is what the agent wrote, `thinking` is what it thought
+ * (empty when the model did not show it), and `tool_use` is a tool call.
+ * `tool_result` is what a call returned, and `system` is what the agent
+ * process added by itself: reminders, the summary of a compaction, or an
+ * interruption.
  */
 export const transcriptEntry = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -70,7 +73,7 @@ export const transcriptEntry = z.discriminatedUnion("kind", [
   z.strictObject({
     ...base,
     kind: z.literal("system"),
-    /** What put it in, such as `total_tokens_reminder` or `compaction`. */
+    /** What added it, such as `total_tokens_reminder` or `compaction`. */
     label: z.string().min(1).max(100),
     text: z.string(),
   }),
@@ -78,5 +81,5 @@ export const transcriptEntry = z.discriminatedUnion("kind", [
 
 export type TranscriptEntry = z.infer<typeof transcriptEntry>;
 
-/** The most bytes of JSON that one chunk carries, well under the body limit of a function. */
+/** The most bytes of JSON in one chunk. It is well under the request body limit of a serverless function. */
 export const CHUNK_BYTES = 1_000_000;

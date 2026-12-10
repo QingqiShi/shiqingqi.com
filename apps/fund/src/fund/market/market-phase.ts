@@ -3,7 +3,7 @@ import { exchangeDate } from "./exchange-date.ts";
 import { isTradingDay } from "./is-trading-day.ts";
 import type { LiveQuote } from "./types.ts";
 
-/** Which prices are the latest at the exchange: of the pre-market, of the regular session, or of the last trading day and its post-market, at every other time. */
+/** Which prices are the latest at the exchange: the pre-market's, the regular session's, or, at every other time, those of the last trading day and its post-market. */
 export type MarketPhase = "pre" | "regular" | "post";
 
 const PRE_OPEN = 4 * 60;
@@ -28,7 +28,7 @@ function phaseByClock(now: Date): MarketPhase {
   return "post";
 }
 
-/** The phase of the market at `now`, as the quotes' market state says (it knows a half-day's early close), else by the clock: pre-market 04:00 to 09:30 in New York on a trading day, the regular session to 16:00. */
+/** The phase of the market at `now`. It follows the market state of the quotes, which knows a half-day's early close. With no state, it follows the clock: pre-market from 04:00 to 09:30 New York time on a trading day, then the regular session until 16:00. */
 export function marketPhase(
   quotes: readonly LiveQuote[],
   now: Date,

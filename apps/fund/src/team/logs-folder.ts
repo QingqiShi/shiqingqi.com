@@ -47,16 +47,18 @@ export type TeamSessionMessageLog = z.infer<typeof messageLogSchema>;
 const metricsSchema = z.object({ processes: z.array(z.unknown()) });
 
 /**
- * The way `messageLogFile` writes a file. A closed session's file is
- * written again only when this changes, so raise it with any change to what
- * that function, `entryHeading` or `onMessageLogFile` puts in the file.
+ * The format version of the file that `messageLogFile` writes. A closed
+ * session's file is written again only when this number changes, so raise
+ * it whenever a change alters what `messageLogFile`, `entryHeading` or
+ * `onMessageLogFile` puts in the file.
  */
 const MESSAGE_LOG_FILE_FORMAT = 2;
 
 /**
- * The message log file of each closed session that the host wrote into this
- * team folder, by the session's id: its name, the sha256 of the file as
- * written, and the name its headings gave each agent.
+ * A record of the message log file of each closed session that the runner
+ * wrote into this team folder, by the session's id: the session's key, the
+ * sha256 of the file as written, and the name that its headings gave each
+ * agent.
  */
 const writtenSchema = z.object({
   format: z.literal(MESSAGE_LOG_FILE_FORMAT),
@@ -87,7 +89,7 @@ const SERVER_ENTRY: Record<string, string> = {
  * The heading of an entry: `## 3. Portfolio Manager → everyone` for what
  * was said at the meeting; older message logs also have `## 4. Health Care
  * Analyst (reply to Portfolio Manager)` and `## 5. Portfolio Manager`. The
- * number counts the entries of the file, so that it does not show how many
+ * number counts only the entries in the file, so it does not reveal how many
  * entries the file leaves out.
  */
 function entryHeading(
@@ -139,9 +141,9 @@ export function messageLogFile(
 }
 
 /**
- * The `logs/` folder, for the agents to read: what the server holds of
- * the sessions (`sessions/<key>.md`), the orders and the trade log, and the
- * metrics of each session (`metrics/<key>.json`). Only the host writes it.
+ * The `logs/` folder that the agents read. It holds the server's sessions
+ * (`sessions/<key>.md`), the orders, the trade log and the metrics of each
+ * session (`metrics/<key>.json`). Only the runner writes it.
  */
 export class LogsFolder {
   readonly #server: LogsFolderServer;
@@ -149,7 +151,7 @@ export class LogsFolder {
   readonly #agentId: string;
   readonly #nameOf: (agentId: string) => string;
   readonly #log: (line: string) => void;
-  /** The writes of `logs/`, one at a time, so that no older state is written last. */
+  /** Chains the writes to `logs/` so that they run one at a time and an older state never overwrites a newer one. */
   #chain: Promise<void> = Promise.resolve();
   /** For each kind of write, the one queued and not started yet. */
   readonly #queued = new Map<string, Promise<void>>();
@@ -184,7 +186,7 @@ export class LogsFolder {
     await this.#write(file, `${JSON.stringify(body, null, 2)}\n`);
   }
 
-  /** Where the host notes the message log files of closed sessions that it wrote; no agent reads it. */
+  /** The file where the runner records the message log files of closed sessions that it wrote. No agent reads it. */
   get #writtenFile(): string {
     return path.join(this.#folders.agents, "logs-written.json");
   }
@@ -199,7 +201,7 @@ export class LogsFolder {
     }
   }
 
-  /** True when the closed session's file is on disk as the host wrote it, with the names that its headings would give now. */
+  /** True when the closed session's file on disk is the one the runner wrote, and its headings would still give the same names. */
   async #stillWritten(
     teamSession: { id: string; key: string },
     written: Written,
@@ -223,9 +225,9 @@ export class LogsFolder {
   }
 
   /**
-   * Writes a session's file. This session's message log is read in full
-   * once, and from then on only the entries after the last one read.
-   * `written` gets the file when the session is closed.
+   * Writes a session's file. The running team session's message log is read
+   * in full once, and from then on only the entries after the last one read.
+   * When the session is closed, the file is recorded in `written`.
    */
   async #writeMessageLogFile(
     teamSessionId: string,
@@ -278,9 +280,9 @@ export class LogsFolder {
 
   /**
    * Writes every message log file, the orders and the trade log again from the
-   * server. A closed session's message log no longer changes, so it is not
-   * read again while its file is on disk as the host wrote it. Gives the
-   * number of sessions.
+   * server. A closed session's message log no longer changes, so it is read
+   * again only when its file on disk is not as the runner wrote it. Returns
+   * the number of sessions.
    */
   async rebuild(): Promise<number> {
     const { teamSessions } = teamSessionsSchema.parse(
@@ -310,9 +312,9 @@ export class LogsFolder {
   }
 
   /**
-   * Runs `work` after the writes before it. A write of `key` that is queued
-   * and has not started yet is shared: it reads the server when it
-   * starts, so it writes the newest state.
+   * Runs `work` after the writes queued before it. While a write for `key`
+   * is queued and has not started, later callers share it: it reads the
+   * server when it starts, so it writes the newest state.
    */
   #latest(key: string, work: () => Promise<void>): Promise<void> {
     const queued = this.#queued.get(key);
@@ -358,7 +360,7 @@ export class LogsFolder {
 
   /**
    * Adds the metrics of one runner process to `metrics/<key>.json`, after
-   * those of the runner processes of that session before it. It never
+   * the metrics of the earlier runner processes of that session. It never
    * throws.
    */
   addProcessMetrics(key: string, run: ProcessMetrics): Promise<void> {

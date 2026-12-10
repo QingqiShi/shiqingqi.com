@@ -3,18 +3,19 @@ import type { LedgerSplit } from "./replay-ledger.ts";
 export interface UnitsContext {
   /** The date of the price the lot is valued at; a price is in the share units of its date. */
   priceDate: string;
-  /** The date of the book. It has the confirmed splits up to this date. */
+  /** The date of the book. The book has applied the confirmed splits up to this date. */
   asOf: string;
   /** Splits the user confirmed. */
   confirmed: readonly LedgerSplit[];
-  /** Splits of the data on held shares that the user has not confirmed. */
+  /** Splits in the market data on held shares that the user has not confirmed. */
   unconfirmed: readonly LedgerSplit[];
 }
 
 /**
- * What to multiply the shares of a lot of `symbol` by, so that they are in
- * the units of the price. The book has a lot's shares in new units after a
- * split once the user confirmed it, or when the lot opened on or after it.
+ * The factor to multiply the shares of a lot of `symbol` by, so that they
+ * are in the share units of the price. The book counts a lot's shares in the
+ * units after a split when the user has confirmed the split, or when the lot
+ * opened on or after the split's date.
  */
 export function lotUnitsFactor(
   symbol: string,

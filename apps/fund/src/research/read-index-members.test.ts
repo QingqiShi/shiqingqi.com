@@ -29,7 +29,7 @@ const holdings = (fund: string, tickers: readonly string[]) =>
   ]);
 
 describe("readIndexMembers", () => {
-  it("gives each company the sector of the sector fund that holds it, null when none does, filters by sector, and says which sector's file is missing", async () => {
+  it("gives each company the sector of the sector fund that holds it (null when none does), filters by sector, and says which sector's file is missing", async () => {
     const members: Record<string, string[]> = { xlk: ["AAPL"], xle: ["XOM"] };
     const provider = fakeSourceProvider({
       bytes: Object.fromEntries([

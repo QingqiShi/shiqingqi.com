@@ -1,33 +1,48 @@
 # Paper Fund
 
-Paper Fund (模拟基金) is a paper-trading fund that a team of AI agents runs for the user. The **server** (`src/fund`) is the Next app: pages, the book, prices, and the team's files and message logs. The **runner** (`src/team`) is the team: Claude Agent SDK agents on the user's Mac that reach the server only through `POST /api/runner/<tool>`. One start of the runner program is a runner process, and the work it does for a day is a team session. A merge to the default branch reaches the live team at its next scheduled start.
+Paper Fund (模拟基金) is a paper-trading fund. A team of AI agents runs it for the user.
 
-The team's own files (playbook, risk policy, minutes) live outside this repository and are the team's to change. Don't add a rule, limit or role to the agents' prompts, tools or server that the user did not ask for.
+The server is the Next app in `src/fund`. It holds the pages, the book (the fund's ledger), the prices, and the team's files and message logs.
+
+The runner is the team, in `src/team`. Its agents are Claude Agent SDK agents that run on the user's Mac. They reach the server only through `POST /api/runner/<tool>`.
+
+One start of the runner program is a runner process. The work the runner does for one day is a team session. After a merge to the default branch, the live team picks up the change at its next scheduled start.
+
+The team's own files are the playbook, the risk policy and the minutes. They live outside this repository, and the team changes them. Do not add a rule, limit or role to the agents' prompts, to their tools or to the server when the user did not ask for it.
 
 ## Gotchas
 
-- A runner process on the live model preset (`fund:runner --models live`) needs the user's word for that process. Installing the scheduled job (`fund:schedule install`) starts a live runner process every weekday, so it too needs the user's word. `fund:meeting` is the old name of `fund:runner`, which a scheduled job installed before the rename still calls.
-- The repository is public: nothing of the user's fund goes in it, in code, tests, fixtures, commits or PR text. That covers the playbook, the deposit, scenario files and anything from the team folders.
-- The program never writes words an agent did not write into the message log or the minutes.
-- Only the user's routes write the book (`recordFill`, `recordDividend`, `recordSplit`, `recordSpinOff`), each after `lockBook`.
-- Stored closes are prices as traded, not split-adjusted: read prices only through `getCloses`, `sourceBars`, `getDividends` and `getSplits`.
-- The database's network transfer is capped (5 GB a month), so anything that polls reads only what changed. Transcripts and file contents are gzipped Vercel Blob objects, never text in Postgres. Production and preview share one Blob store: never write over a blob, and delete one only when no row in either database names it.
-- A runner tool commits its claim, change and answer in one transaction: use only the `db` it is given, and fetch market data before it.
-- Keep an agent's tool list the same in every turn; a change rewrites its whole context to the prompt cache.
-- The host never opens a path in the team's `files/`, `private/` or a workspace itself, because an agent can plant a link there.
-- The analysts are the PM's to hire and dismiss: no agent id, analyst count or sector list in code; the server knows only the roles `pm`, `risk` and `analyst`.
-- Raise `MESSAGE_LOG_FILE_FORMAT` in `logs-folder.ts` when the session files in the team folder's `logs/` change, and `TRANSCRIPT_VERSION` in `transcript-entry.ts` when a transcript entry does. When the team folder's layout changes, move what an earlier runner wrote in `migrate-team-folder.ts`.
-- Never animate inside an SVG in the room: Safari repaints the whole SVG every frame.
+- A runner process on the live model preset (`fund:runner --models live`) must have the user's go-ahead for that process each time.
+- `fund:schedule install` installs the scheduled job. The job starts a live runner process every weekday, so installing it also needs the user's go-ahead.
+- `fund:meeting` is the old name of `fund:runner`. A scheduled job that was installed before the rename still calls it.
+- The repository is public. Never put anything about the user's fund in it: not in code, tests, fixtures, commits or PR text. This covers the playbook, the deposit, the scenario files and anything from the team folders.
+- Code must never write words into the message log or the minutes that an agent did not write.
+- Only the routes that the user operates write to the book: `recordFill`, `recordDividend`, `recordSplit` and `recordSpinOff`. Each of them calls `lockBook` first.
+- Stored closes are prices as traded. They are not adjusted for splits. Read prices only through `getCloses`, `sourceBars`, `getDividends` and `getSplits`.
+- The database's network transfer is capped at 5 GB a month. Code that polls must read only what changed.
+- Transcripts and file contents are gzipped Vercel Blob objects. Never store them as text in Postgres.
+- Production and preview share one Blob store. Never write over a blob. Delete a blob only when no row in either database names it.
+- A runner tool stores its request-id claim, its change and its answer in one transaction. So the tool must use only the `db` it is given, and must fetch market data before the transaction starts.
+- An agent's tool list must stay the same in every turn. A change misses the prompt cache, so the agent's whole context is written to the cache again.
+- The runner program must never open a path in the team's `files/`, in `private/` or in an agent's workspace. An agent can plant a link there.
+- Only the PM hires and dismisses analysts. So code must not contain an agent id, an analyst count or a sector list. The server knows only the roles `pm`, `risk` and `analyst`.
+- When the session files in the team folder's `logs/` change, raise `MESSAGE_LOG_FILE_FORMAT` in `logs-folder.ts`.
+- When a transcript entry changes, raise `TRANSCRIPT_VERSION` in `transcript-entry.ts`.
+- When the layout of the team folder changes, move what an earlier runner wrote, in `migrate-team-folder.ts`.
+- Never animate inside an SVG in the room (the page that draws the team as a scene). Safari repaints the whole SVG on every frame.
 
 ## Working locally
 
-- Ports: the app is `node ../../scripts/get-worktree-port.mjs 500`, its PGlite database `… 2833`. `pnpm dev` keeps the database in `.fund-db/`: delete it to start over and after a migration is generated again. Delete `.fund-blobs/` only together with it.
-- The local PGlite database is one session that every client shares: never `SET` a session parameter on it.
-- Sign in as an agent with `pnpm --filter fund fund:session` while `pnpm dev` runs, and set the cookie on `http://localhost`.
-- `/Users/Shared/fund-team` is the real fund's team folder, used only with `--base-url` naming a deployed server; `/Users/Shared/fund-team-dev` is the local one.
-- Scripted days and scenarios need `pnpm dev` on an empty `.fund-db/` and a fresh team folder (`FUND_TEAM_DIR`).
-- `pnpm fund:transcripts backfill` runs against a local server only.
-- After a bump of `@anthropic-ai/claude-agent-sdk`, make a single-agent runner process first (`fund:runner --agent <id> --prompt '<text>'`).
+- Print the app's port with `node ../../scripts/get-worktree-port.mjs 500`, and the port of its PGlite database with `node ../../scripts/get-worktree-port.mjs 2833`.
+- `pnpm dev` keeps the database in `.fund-db/`. Delete that folder to start over. Delete it also after you generate a migration again.
+- Delete `.fund-blobs/` only together with `.fund-db/`.
+- The local PGlite database is a single session that every client shares. Never `SET` a session parameter on it.
+- To sign in from a coding agent such as Claude Code, run `pnpm --filter fund fund:session` while `pnpm dev` runs, and set the cookie on `http://localhost`.
+- `/Users/Shared/fund-team` is the real fund's team folder. Use it only with `--base-url` that names a deployed server.
+- `/Users/Shared/fund-team-dev` is the local team folder.
+- To run scripted days and scenarios, start `pnpm dev` on an empty `.fund-db/` and use a fresh team folder (set `FUND_TEAM_DIR`).
+- `pnpm fund:transcripts backfill` runs only against a local server.
+- After you bump `@anthropic-ai/claude-agent-sdk`, first make a runner process with a single agent: `fund:runner --agent <id> --prompt '<text>'`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 
 /**
- * The paint of the room's walls, floor and furniture, by day in a light page
- * and by night in a dark one. A part that only one of them has, such as the
+ * The colours of the room's walls, floor and furniture: day colours on a
+ * light page and night colours on a dark one. A part that only one of them has, such as the
  * sun or the stars, is transparent in the other. The agents, the bubbles and
  * the whiteboard's writing keep their own inks, as Buddy's do.
  */

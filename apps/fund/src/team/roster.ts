@@ -22,7 +22,7 @@ const fixedSchema = z.strictObject({
   displayName: z.string().min(1),
 });
 
-/** The agents every day has, from `roster.json`: the portfolio manager and the risk officer. */
+/** The fixed agents of every team session, from `roster.json`: the portfolio manager and the risk officer. */
 export const FIXED_AGENTS: readonly TeamAgent[] = z
   .array(fixedSchema)
   .parse(rosterData)
@@ -40,7 +40,7 @@ export function colleagueLine(agent: TeamAgent): string {
   return `${agent.id}: ${agent.name}`;
 }
 
-/** An agent of the team as the server gives it back at the open. */
+/** An agent of the team, as the server returns it when the team session opens. */
 export interface TeamAgentInfo {
   id: string;
   role: string;
@@ -48,7 +48,7 @@ export interface TeamAgentInfo {
   brief: string;
 }
 
-/** An analyst hired by the portfolio manager, by what the server gave back. */
+/** An analyst that the portfolio manager hired, built from what the server returned. */
 export function analystAgent(agent: Omit<TeamAgentInfo, "role">): TeamAgent {
   return {
     id: agent.id,
@@ -60,16 +60,17 @@ export function analystAgent(agent: Omit<TeamAgentInfo, "role">): TeamAgent {
 }
 
 /**
- * The team of a runner process, which every part of the runner reads live:
- * the fixed agents, and the analysts the server holds, which the open loads
- * and a hire or a dismissal changes during the day. An agent that was
- * dismissed is no longer on the team, but its name is still known, because
- * the message log and a turn that was already running still name it.
+ * The team of a runner process. Every part of the runner reads it live. It
+ * holds the fixed agents and the analysts that the server holds: they are
+ * loaded when the team session opens, and a hire or a dismissal changes
+ * them during the team session. A dismissed agent is no longer on the
+ * team, but its name stays known, because the message log and a turn that
+ * was already running still name it.
  */
 export class Roster {
   readonly #known = new Map<string, TeamAgent>();
   readonly #gone = new Set<string>();
-  /** Analysts sent with the open: a made-up past's own team, never a hire. */
+  /** Analysts that `forOpen` sends when the team session opens. They are the team of a scenario's made-up past, never a hire. */
   readonly #seeded: readonly TeamAgent[];
 
   constructor({ seeded = [] }: { seeded?: readonly TeamAgent[] } = {}) {
@@ -99,7 +100,7 @@ export class Roster {
     return this.#known.get(id);
   }
 
-  /** Like `find`, for an agent that must be known. */
+  /** Like `find`, but throws when the agent is unknown. */
   get(id: string): TeamAgent {
     const agent = this.#known.get(id);
     if (!agent) throw new Error(`There is no agent ${id}.`);
@@ -126,7 +127,7 @@ export class Roster {
     }));
   }
 
-  /** At the open: the team the server holds, and the names of the analysts who were dismissed. */
+  /** When the team session opens: loads the team that the server holds and the names of the analysts who were dismissed. */
   load(
     team: readonly TeamAgentInfo[],
     former: readonly { id: string; name: string }[],

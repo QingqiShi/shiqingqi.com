@@ -25,7 +25,7 @@ const NEAR_FEET = 106;
 /** The PM stands at the left end of the table, its feet halfway down. */
 const HEAD_X = 42;
 const HEAD_FEET = 44;
-/** From the feet of one standing on the carpet to the baseline of its name. */
+/** From the feet of an agent standing on the carpet to the baseline of its name. */
 const NAME_GAP = 16;
 const PLATE_TOP = 4;
 const PLATE_HEIGHT = 32;
@@ -57,10 +57,10 @@ function spread(agents: readonly DrawnAgent[], y: number): Place[] {
 }
 
 /**
- * The portfolio manager at the head of a long table, the others in turn on
- * its far side, behind name plates, and on its near side, each side spread
- * evenly along the table. `top` moves it all down when the room is taller
- * than it needs.
+ * The portfolio manager at the head of a long table. The other agents
+ * alternate between the far side, behind name plates, and the near side, and
+ * each side is spread evenly along the table. `top` moves everything down
+ * when the room is taller than the scene needs.
  */
 export function meetingLayout(
   agents: readonly DrawnAgent[],
@@ -94,7 +94,7 @@ export function meetingLayout(
 /** How far above its feet an agent at the table can be tapped. */
 const HIT_ABOVE = 46;
 
-/** Where each agent can be tapped: around its figure and its name, its share of its side of the table wide. */
+/** Where each agent can be tapped: around its figure and its name, as wide as its share of its side of the table. */
 export function meetingHits(
   layout: MeetingLayout,
 ): { agent: DrawnAgent; box: Box }[] {
@@ -220,10 +220,10 @@ function Table({ top }: { top: number }) {
 }
 
 /**
- * The meeting room while the portfolio manager holds a meeting: the team
- * around a long table with the PM at its head, a speech bubble over the
- * one who speaks, the hands that are up, and the bubble of each agent still
- * busy.
+ * The meeting room, while the portfolio manager holds a meeting: the team
+ * around a long table with the PM at its head. It shows a speech bubble over
+ * the agent who speaks, the agents with a raised hand, and the bubble of each
+ * agent that is still busy.
  */
 export function MeetingScene({
   layout,

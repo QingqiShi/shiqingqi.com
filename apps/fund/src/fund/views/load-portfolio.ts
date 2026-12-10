@@ -18,9 +18,9 @@ export interface PositionView {
   symbol: string;
   name: string;
   quantity: number;
-  /** Shares that may be sold today. */
+  /** Shares that are sellable today. */
   sellableQuantity: number;
-  /** The first date a share that is not yet sellable becomes sellable, and the date the last one does. */
+  /** The date the first not-yet-sellable lot becomes sellable, and the date the last one does. */
   nextSellableOn: string | null;
   lastSellableOn: string | null;
   averageCostText: string;
@@ -29,9 +29,9 @@ export interface PositionView {
   weightPct: number;
   pnl: number;
   pnlPct: number;
-  /** A split of the data waits for the user's confirmation; the shares and the cost per share are still the ones before it. */
+  /** The price data has a split that the user has not confirmed. The shares and the cost per share are still the ones from before the split. */
   unconfirmedSplit: "split" | "reverse" | null;
-  /** Set when a spin-off on shares of `parent` gave shares of this stock. */
+  /** Set when this stock's shares came from a spin-off on shares of `parent`. */
   fromSpinOff: { parent: string; date: string } | null;
 }
 
@@ -45,7 +45,7 @@ export interface FillView {
   priceText: string;
   /** The commission paid, in USD. */
   fee: number;
-  /** The fill form with what was recorded, for the user to change it. */
+  /** The fill form, filled in with the recorded values, for the user to change the fill. */
   edit: FillEdit | null;
 }
 
@@ -54,26 +54,26 @@ export interface LotView {
   symbol: string;
   quantity: number;
   openedOn: string;
-  /** The first date the lot may be sold. */
+  /** The first date the lot can be sold. */
   sellableOn: string;
   sellable: boolean;
   costText: string;
-  /** Set when a spin-off on shares of this parent gave the lot; `openedOn` is then the date of the parent's lot. */
+  /** Set to the parent's symbol when the lot came from a spin-off on shares of that parent. `openedOn` is then the date of the parent's lot. */
   spinOffParent: string | null;
 }
 
 export interface PortfolioView {
   positions: PositionView[];
-  /** Every lot the fund holds, the next to become sellable first. */
+  /** Every lot the fund holds, the earliest sellable date first. */
   lots: LotView[];
   openOrders: OrderView[];
   /** Newest first. */
   fills: FillView[];
-  /** Every stock the fund has held, for the user to enter a dividend of. */
+  /** Every stock the fund has held, for the user to choose when entering a dividend. */
   everHeld: { symbol: string; name: string }[];
-  /** The dividends of the data that wait, which the dividend form compares an entry with. */
+  /** The dividends in the data that the user has not recorded yet. The dividend form compares an entry with them. */
   waitingDividends: DataDividend[];
-  /** The unconfirmed splits of the data, which the split form compares an entry with. */
+  /** The splits in the data that the user has not confirmed. The split form compares an entry with them. */
   unconfirmedSplits: DataSplit[];
 }
 

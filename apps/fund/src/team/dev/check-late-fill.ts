@@ -24,12 +24,12 @@ const PARTIAL_NOTE = "[scripted] The broker filled only a part of it.";
 const LATER_NOTE = "[scripted] The rest filled the next morning.";
 
 /**
- * Fills that the user records on the site after the scripted days, as the
- * broker reports them: a part of an open order with a note, then a note on
- * the order alone, then the rest. The order stays open after the part and
- * is filled after the rest; the PM's `get_orders` gives both fills and both
- * notes, and the index of its next first message counts the notes.
- * Gives that first message.
+ * Records fills as the user would on the site after the scripted days, as
+ * the broker reports them: first part of an open order, with a note; then a
+ * note on the order alone; then the rest. The order stays open after the
+ * partial fill and is filled after the rest. The PM's `get_orders` returns
+ * both fills and both notes, and the index in the PM's next first message
+ * counts the notes. Returns that first message.
  */
 export async function checkLateFill(
   server: ServerClient,
@@ -72,7 +72,7 @@ export async function checkLateFill(
   await fill(order.quantity - part);
   const afterAll = (await ordersNow()).find(({ id }) => id === order.id);
   checks.check(
-    "L. a part fill leaves the order open with the rest, the rest fills it, and get_orders gives the PM every fill and the notes from the trading desk",
+    "L. a partial fill leaves the order open, the rest of the quantity fills it, and get_orders gives the PM every fill and the notes from the trading desk",
     afterPart?.status === "open" &&
       afterPart.filledQuantity === part &&
       afterAll?.status === "filled" &&

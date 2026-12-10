@@ -5,20 +5,21 @@ import { fileURLToPath } from "node:url";
 const PLUGIN = "fund";
 const SOURCE = fileURLToPath(new URL("./skills", import.meta.url));
 
-/** The skills every agent can load, by the name the agent process gives them. */
+/** The skills every agent can load, under the names that the Claude Agent SDK gives them. */
 export const TEAM_SKILLS: readonly string[] = readdirSync(SOURCE).map(
   (name) => `${PLUGIN}:${name}`,
 );
 
-/** The folder of the plugin that carries the team's skills, in the agent processes' home folder. */
+/** The folder of the plugin that holds the team's skills, in the agent sessions' home folder. */
 export function skillPluginDir(agentHome: string): string {
   return path.join(agentHome, "skill-plugin");
 }
 
 /**
- * Writes the team's skills as a plugin into the agent processes' home folder
- * before a runner process starts, so that a skill's folder, which the agent process gives the
- * model, is under the team root and not in the repository.
+ * Writes the team's skills as a plugin into the agent sessions' home folder
+ * before a runner process starts. The SDK gives the model the path of a
+ * skill's folder, so the copy puts that path under the team root and keeps
+ * it out of the repository.
  */
 export function writeSkillPlugin(agentHome: string): void {
   const dir = skillPluginDir(agentHome);

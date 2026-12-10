@@ -47,7 +47,7 @@ const day = [
 ];
 
 describe("who hears what", () => {
-  it("lets a private message or a report reach only its addressees, speech everyone else, and nothing else anyone (a note of an older message log included)", () => {
+  it("delivers a private message or a report only to its addressees and speech to everyone else, and delivers nothing else to anyone (a note of an older message log included)", () => {
     const hearers = (entry: MessageLogLine) =>
       ROSTER.filter((agent) => hears(entry, agent.id)).map((s) => s.id);
     expect(hearers(line(1, "pm", "private_message", ["tech"]))).toEqual([

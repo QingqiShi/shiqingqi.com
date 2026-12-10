@@ -11,7 +11,7 @@ import { agentStatus } from "../trading/agent-status.ts";
 import { getOrders } from "../trading/get-orders.ts";
 import type { Order } from "../types.ts";
 
-/** An order in the terms the agents read it in. */
+/** An order as the agents read it, with its status as `agentStatus` names it. */
 export interface WorkOrder {
   id: string;
   symbol: string;
@@ -21,15 +21,15 @@ export interface WorkOrder {
   status: string;
 }
 
-/** What the book shows that one agent did in one session. */
+/** What the book shows one agent did in one session. */
 export interface SessionWork {
-  /** The orders the agent proposed in the session, with their status now. */
+  /** The orders the agent proposed in the session, with their current status. */
   proposed: WorkOrder[];
-  /** The orders of earlier sessions that the agent cancelled or withdrew in the session, with their status now. */
+  /** Orders from earlier sessions that the agent cancelled or withdrew in the session, with their current status. */
   cancelled: WorkOrder[];
   /** The orders the agent signed off in the session, with the decision. */
   signedOff: (WorkOrder & { verdict: "approve" | "veto" })[];
-  /** The reminders the agent set in the session, with their status now. */
+  /** The reminders the agent set in the session, with their current status. */
   remindersSet: {
     id: string;
     agent: string;
@@ -37,7 +37,7 @@ export interface SessionWork {
     body: string;
     status: "pending" | "cancelled";
   }[];
-  /** The reminders the agent cancelled in the session, each with the reason, as the message log says. */
+  /** The bodies of the message log entries for the reminders the agent cancelled in the session. Each gives the reminder and the reason. */
   remindersCancelled: string[];
 }
 
@@ -58,9 +58,11 @@ const workOrder = ({
 });
 
 /**
- * The orders of earlier sessions that the PM cancelled in the session
- * `teamSessionId`, and the proposals it withdrew in it: one session runs at a
- * time, so those withdrawn between its start and the next session's.
+ * Orders from earlier sessions that the PM cancelled in the session
+ * `teamSessionId`, and proposals from earlier sessions that it withdrew in
+ * it. Only one session runs at a time, so a proposal counts as withdrawn in
+ * this session when it was withdrawn between this session's start and the
+ * next session's start.
  */
 async function cancelledFromEarlier(
   db: FundDb,
@@ -98,10 +100,10 @@ async function cancelledFromEarlier(
 }
 
 /**
- * What the book shows that `agentId` did in the session `teamSessionId`, for an
- * agent whose session is resumed and that does not remember it: only the
- * portfolio manager proposes, and an order's terms are in the share units
- * of now (`getOrders`).
+ * What the book shows `agentId` did in the session `teamSessionId`, for an
+ * agent whose agent session is resumed and who does not remember it. Only the
+ * portfolio manager proposes orders. Each order's quantity and price are in
+ * the share units of `now` (`getOrders`).
  */
 export async function sessionWork(
   db: FundDb,

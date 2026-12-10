@@ -9,7 +9,7 @@ import { reportLanguageFromEnv } from "#src/fund/trade-log/say-in.ts";
 const bodySchema = z.object({
   symbol: z.string().min(1),
   date: z.iso.date(),
-  /** USD the broker paid for the part of a share. */
+  /** USD the broker paid for the fractional share. */
   cashUsd: z.number().nonnegative(),
   /** True when the broker shows no split. */
   notAtBroker: z.boolean().optional(),
@@ -22,7 +22,7 @@ const bodySchema = z.object({
     .optional(),
 });
 
-/** The user changes the answer about a split. */
+/** The user changes a recorded split, or a record of no split. */
 export async function POST(request: Request) {
   return signedInRoute(bodySchema, async (body) => {
     try {

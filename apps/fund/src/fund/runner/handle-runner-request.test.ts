@@ -298,8 +298,8 @@ describe("the runner interface", () => {
   });
 
   // A regression test: the order was committed before its answer, so a
-  // resend after an answer that could not be kept proposed it again.
-  it("proposes a resent order once when the first send's answer could not be kept", async () => {
+  // resend after an answer that could not be stored proposed it again.
+  it("proposes a resent order once when the first send's answer could not be stored", async () => {
     const { send, countOrders } = await openForOrders();
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     await db.execute(

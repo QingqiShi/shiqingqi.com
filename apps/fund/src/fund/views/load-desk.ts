@@ -44,54 +44,54 @@ import {
 import { marketToday } from "./market-today.ts";
 import { orderView, type OrderOutlook, type OrderView } from "./order-view.ts";
 
-/** A fill of an order as a card lists it. */
+/** A fill as an order's card lists it. */
 export interface FillView {
   quantity: number;
   price: number;
   filledOn: string;
 }
 
-/** What the user can do about an order: record a fill and leave a note. */
+/** What the user can do on an order: record a fill and leave a note. */
 export interface OrderActions {
   /** The fills recorded so far, oldest first. */
   fills: FillView[];
-  /** The shares of `fills`. */
+  /** The total shares of `fills`. */
   filled: number;
   /** The user's notes on the order, oldest first. */
   notes: OrderNoteView[];
-  /** The fill form, for the shares still open; null when none are. */
+  /** The fill form for the shares still open. Null when no shares are open. */
   fill: FillFormOrder | null;
 }
 
 export interface TicketView extends OrderView, OrderActions {
-  /** When the risk officer approved it, an ISO instant; null when that was not stored. */
+  /** When the risk officer approved it, as an ISO instant. Null when no approval time was stored. */
   approvedAt: string | null;
   unfilledPlan: string;
   rationale: string;
   signedBy: string | null;
   signoffNote: string | null;
   outlook: OrderOutlook;
-  /** Its last day has passed: it no longer works at the broker. */
+  /** True when its last day has passed. It is then no longer open at the broker. */
   expired: boolean;
 }
 
-/** An order that was open and that the PM cancelled, whose last day has not passed: the user may still have to take it off at the broker. */
+/** An order that was open, that the PM cancelled, and whose last day has not passed. The user may still have to cancel it at the broker. */
 export interface CancelledOrderView extends OrderView, OrderActions {
   reason: string | null;
 }
 
-/** The session that began last, of any status. */
+/** The team session that began last, whatever its status. */
 export interface LatestTeamSession extends Pick<
   TeamSession,
   "id" | "status" | "minutes" | "openedAt" | "closedAt"
 > {
-  /** It began, was resumed or ended today in New York. */
+  /** It began, resumed or ended today, by the New York date. */
   workedToday: boolean;
-  /** Why the team session stopped, while it is interrupted. */
+  /** Why the team session stopped. Set only while it is interrupted. */
   interruptNote: string | null;
-  /** The agents that could not work in its last runner process and were still unavailable when that runner process ended, as the runner said, but the portfolio manager when `interruptNote` already gives its reason. */
+  /** The agents that could not work in the team session's last runner process (`unsolved`), except the portfolio manager when `interruptNote` already gives the reason. */
   unsolvedBesidesNote: UnsolvedAgent[];
-  /** The portfolio manager is one of `unsolved`. */
+  /** The portfolio manager is among the agents that could not work. */
   pmCouldNotWork: boolean;
   team: TeamMeetingState;
 }
@@ -102,17 +102,17 @@ export interface DeskView {
   latestTeamSession: LatestTeamSession | null;
   /** Every open order, newest approval first. */
   open: TicketView[];
-  /** Approved orders whose last day passed with shares not recorded as filled, newest last day first: a fill made before the end can still be recorded. */
+  /** Approved orders whose last day has passed and that have shares not recorded as filled, the latest last day first. The user can still record a fill that happened before the order ended. */
   pastLastDay: TicketView[];
-  /** Every order that was open when the PM cancelled it, in any session, and whose last day has not passed, in the order cancelled. */
+  /** Every order that was open when the PM cancelled it, in any team session, and whose last day has not passed, in the order they were cancelled. */
   cancelled: CancelledOrderView[];
-  /** The proposals of any session that still wait for the risk officer's sign-off, oldest first. */
+  /** The proposals from any team session that still wait for the risk officer's sign-off, oldest first. */
   waiting: TeamSessionOrder[];
-  /** Unconfirmed splits of the data on shares the fund held, oldest first. */
+  /** Splits in the price data that the user has not confirmed, on shares the fund held, oldest first. */
   splits: (UnconfirmedSplit & { name: string })[];
-  /** Dividends the data says the fund is owed, oldest first, that wait for the user's record. */
+  /** Dividends that the data says the fund is owed and that the user has not recorded yet, oldest first. */
   dividends: (WaitingDividend & { name: string })[];
-  /** The runner's latest report of a start that made no session, while no session has begun or been resumed after it. */
+  /** The runner's latest report of a start that ran no team session. Set only while no team session has begun or resumed after it. */
   startFailure: { reportedAt: Date; reason: string } | null;
 }
 
@@ -178,7 +178,7 @@ async function loadLatestTeamSession(
   };
 }
 
-/** What the Desk shows: the latest session, the orders to place and to record fills on, and what waits for the user. */
+/** What the Desk shows: the latest team session, the orders to place and to record fills on, and what waits for the user. */
 export async function loadDesk(
   db: FundDb,
   { provider }: { provider: MarketProvider },
@@ -252,7 +252,7 @@ export async function loadDesk(
     [...openOrders, ...waitingOrders],
     { provider, now },
   );
-  // Each order reads in the share units of now (`orderInUnitsNow`).
+  // Each order is in today's share units (`orderInUnitsNow`).
   const inUnits = (stored: Order): Order => {
     const { filledQuantity, openQuantity, ...order } = orderInUnitsNow(
       stored,

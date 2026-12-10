@@ -57,7 +57,7 @@ afterEach(() => {
 });
 
 describe("the research folder", () => {
-  it("fetch a document that can change at any moment on every read, and give the stored copy with the failure when the source fails", async () => {
+  it("fetches a document that can change at any moment on every read, and returns the stored copy with the failure when the source fails", async () => {
     const submissions = fixture("sec-submissions-nvda.json");
     setSources({
       urls: {
@@ -99,7 +99,7 @@ describe("the research folder", () => {
     });
   });
 
-  it("fetch a daily document when its file is from before today in New York, or with refresh", async () => {
+  it("fetches a daily document when its file is from before today in New York, or when refresh is set", async () => {
     setSources({
       urls: {
         [TICKERS]: fixture("sec-company-tickers.json"),
@@ -120,7 +120,7 @@ describe("the research folder", () => {
     expect(facts()).toBe(3);
   });
 
-  it("give the stored file and the failure when a fetch fails, deny the read when no file is stored, and write no body its parser refuses", async () => {
+  it("returns the stored file and the failure when a fetch fails, denies the read when no file is stored, and writes no body that its parser refuses", async () => {
     const tickers = fixture("sec-company-tickers.json");
     const read = () => call("get_financial_facts", { symbol: "CLX" });
     setSources({ urls: { [TICKERS]: tickers } });
@@ -162,7 +162,7 @@ describe("the research folder", () => {
     });
   });
 
-  it("deny a file that would leave the folder before it fetches", async () => {
+  it("denies a file that would leave the folder, before any fetch", async () => {
     setSources({});
     await expect(
       readDocuments(
@@ -185,7 +185,7 @@ describe("the research folder", () => {
 });
 
 describe("the SEC's EDGAR", () => {
-  it("is not called at all when there is no identity for it", async () => {
+  it("is not called when there is no identity to send to it", async () => {
     setSources({
       noSecIdentity: true,
       urls: { [TICKERS]: fixture("sec-company-tickers.json") },
@@ -200,7 +200,7 @@ describe("the SEC's EDGAR", () => {
     expect(sources.calls).toEqual([]);
   });
 
-  it("leave out the insider forms when no forms are asked for", async () => {
+  it("leaves out the insider forms when no forms are asked for", async () => {
     setSources({
       urls: {
         [TICKERS]: fixture("sec-company-tickers.json"),
@@ -224,7 +224,7 @@ describe("the SEC's EDGAR", () => {
     expect(forms).not.toContain("144");
   });
 
-  it("fetch a filed document only when its file is missing, also with a new day", async () => {
+  it("fetches a filed document only when its file is missing, even on a new day", async () => {
     setSources({
       urls: {
         [TICKERS]: fixture("sec-company-tickers.json"),

@@ -10,10 +10,10 @@ const styles = stylex.create({
 });
 
 /**
- * A sprite's rectangles as an element of its own, which lies over `box` of a
- * parent that is `of`. What moves is such an element and never a part inside
- * an SVG: Safari repaints the SVG in every frame for a part that moves, and
- * moves an element without painting it again.
+ * A sprite's rectangles as an element of its own, placed over `box` in a
+ * parent whose rectangle is `of`. Only such an element moves, never a part
+ * inside an SVG: when a part inside an SVG moves, Safari repaints the SVG on
+ * every frame, but it moves an element without repainting it.
  */
 export function PixelArt({
   rects,
@@ -23,9 +23,9 @@ export function PixelArt({
   css,
 }: {
   rects: readonly PixelRect[];
-  /** The part of the rectangles' own coordinates that the element covers; they may draw past it. */
+  /** The area, in the rectangles' own coordinates, that the element covers. The rectangles may draw past it. */
   box: Box;
-  /** The parent in the same coordinates; the element fills it when left out. */
+  /** The parent's rectangle in the same coordinates. When omitted, the element fills the parent. */
   of?: Box;
   isCrisp?: boolean;
   css?: StyleProp;

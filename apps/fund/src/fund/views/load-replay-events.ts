@@ -16,7 +16,7 @@ export interface ReplayEvent {
   position: number | null;
 }
 
-/** The turns, the tool calls and the entries of the session as its runner reported them, in order; none when it reported nothing. */
+/** The turns, tool calls and message log entries of the team session, as its runner reported them, in order. Empty when it reported nothing. */
 export async function loadReplayEvents(
   db: FundDb,
   teamSessionId: string,

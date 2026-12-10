@@ -10,10 +10,10 @@ export interface StepLead {
 }
 
 /**
- * The buttons that lead from an item to its other steps. A new step starts
- * at its top, with the focus on the title of the sheet. The way back ends on
- * the button that led there, if it is still there, at the scroll position of
- * the time.
+ * The buttons that lead from an item to its other steps. A new step opens
+ * scrolled to its top, with the focus on the title of the sheet. Going back
+ * to the detail step restores its earlier scroll position and focuses the
+ * button that led away from it, if that button still exists.
  */
 export function useStepLeads({
   isOpen,
@@ -22,7 +22,7 @@ export function useStepLeads({
   onStep,
 }: {
   isOpen: boolean;
-  /** Grows with each opening of the sheet. */
+  /** Increases each time the sheet opens. */
   opening: number;
   step: TodoStep;
   onStep: (step: TodoStep) => void;

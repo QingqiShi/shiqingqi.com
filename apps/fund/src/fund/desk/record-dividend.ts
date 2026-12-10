@@ -45,7 +45,7 @@ function wholeCents(amount: number): boolean {
   );
 }
 
-/** Denies amounts or a day received that no dividend can have. */
+/** Denies amounts or a received date that no dividend can have. */
 export function checkDividendAmounts(
   {
     exDate,
@@ -60,7 +60,7 @@ export function checkDividendAmounts(
       400,
       deskText(({ say }) =>
         say(
-          "The gross must be above zero, in whole cents.",
+          "The gross amount must be more than zero, and a whole number of cents.",
           "税前金额必须大于 0，精确到美分。",
         ),
       ),
@@ -71,7 +71,7 @@ export function checkDividendAmounts(
       400,
       deskText(({ say }) =>
         say(
-          "The tax withheld must be zero or more, no more than the gross, in whole cents.",
+          "The tax withheld must be zero or more, no more than the gross amount, and a whole number of cents.",
           "预扣税必须不小于 0、不超过税前金额，精确到美分。",
         ),
       ),
@@ -82,7 +82,7 @@ export function checkDividendAmounts(
       400,
       deskText(({ say, day }) =>
         say(
-          `The day it was received must be from the ex-date, ${day(exDate)}, to today, ${day(today)}.`,
+          `The received date must be on or after the ex-date, ${day(exDate)}, and no later than today, ${day(today)}.`,
           `到账日期必须在除息日 ${day(exDate)} 到今天 ${day(today)} 之间。`,
         ),
       ),
@@ -90,15 +90,15 @@ export function checkDividendAmounts(
   }
 }
 
-/** What the data says of a dividend that the user records. */
+/** What the market data says about the dividend that the user is recording. */
 export interface DividendData {
-  /** The data's amount a share with this ex-date; undefined when the data has none. */
+  /** The market data's amount per share for this ex-date, or undefined when the data has no dividend for it. */
   perShare: number | undefined;
-  /** The ex-dates of the other dividends of the stock that the data shows and the user has not recorded. */
+  /** The ex-dates of the stock's other dividends that the market data shows and the user has not recorded. */
   otherExDates: string[];
 }
 
-/** The shares of a dividend as the book reads them, and what the data says of it. */
+/** The shares that the book held for a dividend, and what the market data says about it. */
 export interface DividendBasisOf {
   /** Shares held at the open of the ex-date. */
   shares: number;
@@ -106,10 +106,11 @@ export interface DividendBasisOf {
 }
 
 /**
- * The shares the fund held at the open of a dividend's ex-date, and what
- * the data says of the dividend. Denies only when the fund held none of
- * the stock then. `leaveOut` is the key of a recorded dividend that counts
- * as not recorded: an edit reads its own dividend so.
+ * Returns the shares the fund held at the open of a dividend's ex-date, and
+ * what the market data says about the dividend. It denies only when the fund
+ * held none of the stock then. `leaveOut` is the key of a recorded dividend
+ * to treat as not recorded; an edit passes the key of the dividend that it
+ * edits.
  */
 export async function dividendBasisOf(
   tx: FundDb,
@@ -128,7 +129,7 @@ export async function dividendBasisOf(
       409,
       deskText(({ say, day }) =>
         say(
-          `The fund held no ${symbol} at the open of ${day(exDate)}, the ex-date, so it is owed no dividend of that day.`,
+          `The fund held no ${symbol} at the open of ${day(exDate)}, the ex-date, so no dividend is owed for that day.`,
           `除息日 ${day(exDate)} 开盘时基金没有持有 ${symbol}，所以没有那天的股息。`,
         ),
       ),
@@ -137,7 +138,7 @@ export async function dividendBasisOf(
   return { shares, data: dividendData(basis, { symbol, exDate, today }) };
 }
 
-/** What the data says of the dividend of `symbol` with `exDate`, from the book's dividend basis up to `today`. */
+/** What the market data says about the dividend of `symbol` with the ex-date `exDate`, read from the dividend basis as of `today`. */
 export function dividendData(
   { holdings, dividends, recordedKeys }: DividendBasis,
   { symbol, exDate, today }: { symbol: string; exDate: string; today: string },
@@ -158,9 +159,10 @@ export function dividendData(
 }
 
 /**
- * What a recorded dividend's trade log entry and cash entry say, from the
- * amounts the user entered and the shares the book held. When the data
- * shows no such dividend, or another amount, the line says so.
+ * Builds the text of a recorded dividend's trade log entry and cash entry,
+ * from the amounts the user entered and the shares the book held. The text
+ * says so when the market data shows no such dividend or shows another
+ * amount.
  */
 export function dividendLine(
   language: ReportLanguage,
@@ -200,7 +202,7 @@ export function dividendLine(
       : dataGross === gross
         ? ""
         : text.say(
-            ` The market data gives ${formatPrice(data.perShare ?? 0)} a share, ${formatUsd(dataGross)} before tax on these shares.`,
+            ` The market data gives ${formatPrice(data.perShare ?? 0)} per share, ${formatUsd(dataGross)} before tax on these shares.`,
             `市场数据给出的是每股 ${formatPrice(data.perShare ?? 0)}，这些股份税前合计 ${formatUsd(dataGross)}。`,
           );
   return {
@@ -211,7 +213,7 @@ export function dividendLine(
     }),
     rationale:
       text.say(
-        `${String(shares)} shares held at the open of ${exDate}, ${formatPrice(perShare)} a share. Received on ${receivedOn}.`,
+        `${String(shares)} shares held at the open of ${exDate}, ${formatPrice(perShare)} per share. Received on ${receivedOn}.`,
         `除息日 ${exDate} 开盘时持有 ${String(shares)} 股，每股 ${formatPrice(perShare)}。到账日期 ${receivedOn}。`,
       ) + dataNote,
     note: `${String(shares)} × ${formatPrice(perShare)}`,
@@ -219,10 +221,11 @@ export function dividendLine(
 }
 
 /**
- * Records a dividend as the user saw it at the broker, on a stock the fund
- * held at the open of its ex-date, whether or not the data shows it: the
- * net, gross less tax, enters cash on `receivedOn`. This is the only way a
- * dividend enters the book, and each one enters once.
+ * Records a dividend as the user saw it at the broker. The fund must have
+ * held the stock at the open of the ex-date. The market data does not need to
+ * show the dividend. The net amount (gross minus tax) enters cash on
+ * `receivedOn`. Recording is the only way a dividend enters the book, and
+ * each dividend can be recorded once.
  */
 export async function recordDividend(
   db: FundDb,

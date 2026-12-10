@@ -4,17 +4,18 @@ import { fileVersions } from "../fund-schema.ts";
 import { privateOwner } from "./check-file-path.ts";
 import { replacedByUser } from "./replaced-by-user.ts";
 
-/** A file that the user set back to an earlier version, and the agent whose version it replaced. */
+/** A file that the user restored to an earlier version, and the agent whose version the restore replaced. */
 export interface RestoredFile {
   path: string;
-  /** The agent of the own folder, else the author of the replaced version; null when the runner did not see who that was. */
+  /** The agent whose own folder holds the file; otherwise the author of the replaced version. null when the runner did not see who that was. */
   agent: string | null;
 }
 
 /**
- * The files that the user set back and that the team is told of at the
- * open of `teamSessionId`: each once, and again only when that team session resumes,
- * as a reminder. A file that the team changed again afterwards is left out.
+ * Marks each restore that the team has not been told of as told in
+ * `teamSessionId`, and returns the restored files. A restore is told once.
+ * When the same team session resumes, it is told again as a reminder. A file
+ * that the team changed after the restore is left out.
  */
 export async function tellUserRestores(
   tx: Pick<FundDb, "select" | "selectDistinctOn" | "update">,

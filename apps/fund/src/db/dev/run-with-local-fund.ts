@@ -36,7 +36,7 @@ runWithLocalDb({
     // Not a secret: it seals cookies only on this machine.
     FUND_AUTH_SECRET: "local-fund-auth-secret-for-dev-only",
     FUND_RUNNER_SECRET: localRunnerSecret().secret,
-    // Only a server on the local database reads a scenario of it.
+    // Only a server that uses the local database reads its scenario.
     FUND_LOCAL_DB_DIR: LOCAL_DB_DIR,
     // The blobs that the local database's versions name, whatever store the env files give.
     FUND_LOCAL_BLOB_DIR: LOCAL_BLOB_DIR,

@@ -14,7 +14,7 @@ import {
   type WaitingDividend,
 } from "./waiting-dividends.ts";
 
-/** What the shares behind a dividend are counted from, and the dividends of the data. */
+/** What the dividends are counted from: the holdings that the shares come from, and the dividends in the market data. */
 export interface DividendBasis {
   holdings: HoldingsInput;
   /** Amounts as paid per share on the ex-date, with corrections applied. */
@@ -23,7 +23,7 @@ export interface DividendBasis {
   recordedKeys: Set<string>;
 }
 
-/** The sources from which the dividends with an ex-date up to `asOf` and their shares are counted. */
+/** What the dividends with an ex-date up to `asOf` and their shares are counted from. */
 export async function loadDividendBasis(
   db: FundDb,
   { asOf }: { asOf: string },
@@ -52,8 +52,8 @@ export async function loadDividendBasis(
       recordedKeys,
     };
   }
-  // The user's answer about a split wins over the data's ratio, also the
-  // answer "no split", which is stored as 1 for 1.
+  // The user's answer about a split wins over the ratio in the market data.
+  // That includes the answer "no split", which is stored as 1 for 1.
   const confirmed = new Map(
     (await loadConfirmedSplits(db)).map((split) => [
       `${split.symbol}:${split.date}`,
@@ -85,9 +85,10 @@ export async function loadDividendBasis(
 }
 
 /**
- * The dividends with an ex-date up to `asOf` that the fund is owed by the
- * data and the user has not recorded. A key in `leaveOut` counts as not
- * recorded, so that an edit can check its own dividend as the record did.
+ * The dividends with an ex-date up to `asOf` that the market data says the
+ * fund is owed and the user has not recorded. A key in `leaveOut` counts as
+ * not recorded, so that an edit can check its own dividend as when it was
+ * first recorded.
  */
 export async function loadWaitingDividends(
   db: FundDb,

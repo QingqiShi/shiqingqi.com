@@ -1,24 +1,25 @@
 import type { Instrument, Order } from "../types.ts";
 import { orderView, type OrderView } from "./order-view.ts";
 
-/** An order as the fill form takes it: the days it can have filled on, and what the form starts with. */
+/** An order as the fill form takes it: the dates a fill can have, and the values that the form starts with. */
 export interface FillFormOrder extends OrderView {
-  /** The first day a fill can be on. */
+  /** The earliest date a fill can have. */
   from: string;
-  /** The last day a fill can be on. */
+  /** The latest date a fill can have. */
   through: string;
-  /** The most shares the fill can be: those of the order not recorded as filled. */
+  /** The most shares that a fill can have: the order's shares that are not recorded as filled. */
   open: number;
   prefill: { quantity: number; price: number; filledOn: string };
-  /** The ids of the order's fills when the page was loaded; the record of a fill sends them back (`recordFill`). */
+  /** The ids of the order's fills when the page was loaded. `recordFill` receives them back. */
   recorded: readonly string[];
 }
 
 /**
- * An order for the fill form, from its first day to the last day it can
- * have filled on up to `today`: its last day, or the day that cancelled
- * it. It starts with the `open` shares, those its other fills leave,
- * and the limit, or with `prefill`.
+ * An order for the fill form. A fill can be dated from the order's first
+ * day through `through`: the order's last day or the date it was cancelled,
+ * whichever is earlier, and no later than `today`. The form starts with the
+ * `open` shares (the shares that the order's other fills leave) at the limit
+ * price, or with the values in `prefill`.
  */
 export function fillForm(
   order: Order,
@@ -33,7 +34,7 @@ export function fillForm(
     today: string;
     open: number;
     recorded: readonly string[];
-    /** The date of the PM's cancel of the order. */
+    /** The date the PM cancelled the order. */
     cancelledOn?: string | null;
     prefill?: Partial<FillFormOrder["prefill"]>;
   },

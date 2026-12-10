@@ -33,38 +33,39 @@ export interface BookPosition {
   unrealisedPnl: number;
   /** Oldest first; a lot may be sold from `sellableOn`. */
   lots: (Omit<Lot, "id"> & { marketValue: number })[];
-  /** Set when a spin-off on shares of `parent` on `date` gave shares of this stock; those lots keep the dates of the parent's lots. */
+  /** Set when a spin-off on `date` gave this stock for shares of `parent`. Those lots keep the dates of the parent's lots. */
   fromSpinOff?: { parent: string; date: string };
-  /** Says what `fromSpinOff` or a missing price mean for this position. */
+  /** Explains what `fromSpinOff` or a missing price means for this position. */
   note?: string;
-  /** Only while a split of the stock waits for the user's confirmation: which units the shares are in. */
+  /** Set only while a split of the stock waits for the user's confirmation. It says which share units each count is in. */
   unconfirmedSplitNote?: string;
 }
 
 export interface AgentBook {
-  /** The trading day the book is for: positions and cash at its open, prices of the closes before it. */
+  /** The trading day the book is for: positions and cash as at its open, valued at the closes before it. */
   date: string;
   startedOn: string | null;
   deposit: Pick<
     CashEntry,
     "date" | "amountUsd" | "gbpAmount" | "gbpUsd"
   > | null;
-  /** From fills, the deposit, split and spin-off cash and the dividends the user recorded; never from an expected dividend. */
+  /** Cash from fills, the deposit, splits and spin-offs, and the dividends that the user recorded. An expected dividend never counts. */
   cash: number;
   /** After commissions. */
   realisedPnl: number;
   /** Commissions paid on every fill. */
   fees: number;
   dividends: {
-    /** Recorded by the user and in cash: `net` is `gross` less the US withholding tax. */
+    /** Dividends that the user recorded as received in cash. `net` is `gross` less the US withholding tax. */
     received: { gross: number; taxWithheld: number; net: number };
-    /** Owed by the data on shares the fund held, but not in cash until the user records them. */
+    /** Dividends that the data says are owed on shares the fund held. They are not in cash until the user records them. */
     expected: WaitingDividend[];
   };
   /**
-   * Splits of the data on shares the fund held that the user has not
-   * confirmed. The book has a split only when the user confirms what the
-   * broker shows; until then the shares are the count before it.
+   * Splits in the market data, on shares the fund held, that the user has
+   * not confirmed. The book applies a split only when the user confirms
+   * what the broker shows; until then the share counts are those before
+   * the split.
    */
   unconfirmedSplits: UnconfirmedSplit[];
   nav: number;
@@ -72,17 +73,17 @@ export interface AgentBook {
   positions: BookPosition[];
   /** The fund's return on the money put in, in percent. */
   returnPct: number | null;
-  /** The S&P 500's shadow account's return on the same money (`shadowAccount`), in percent; only with `history`, and null when a deposit has no benchmark shares. */
+  /** The return, in percent, of a shadow account that put the same money into the S&P 500 (`shadowAccount`). Set only with `history`, and null when a deposit has no benchmark shares. */
   benchmarkReturnPct: number | null;
-  /** The NAV and the S&P 500 at each close since the start, when asked for. */
+  /** The NAV and the S&P 500 at each close since the start; present only when `history` is set. */
   history?: NavPoint[];
 }
 
 /**
  * The book as the agents see it, in USD: what the fund holds at the open of
- * `date`, valued at the closes before it; with `asOf`, what it holds at the
- * end of that day instead (the book as of now is `asOf` today with `date`
- * tomorrow, as the site shows it).
+ * `date`, valued at the closes before `date`. With `asOf`, it shows what
+ * the fund holds at the end of the `asOf` day instead. The book as of now
+ * is `asOf` today with `date` tomorrow, as the site shows it.
  */
 export async function getBook(
   db: FundDb,
@@ -163,9 +164,9 @@ export async function getBook(
       const notes = [
         fromSpinOff === undefined
           ? ""
-          : `A spin-off of ${fromSpinOff.parent} on ${fromSpinOff.date} gave these shares. Each lot from it keeps the dates of the ${fromSpinOff.parent} lot it came from, and so the same ${String(TRADING_TERMS.minHoldDays)}-day minimum holding period.`,
+          : `A spin-off of ${fromSpinOff.parent} on ${fromSpinOff.date} gave these shares. Each lot from it keeps the dates of the ${fromSpinOff.parent} lot it came from, so it has the same ${String(TRADING_TERMS.minHoldDays)}-day minimum holding period.`,
         position.price === null
-          ? `No close of ${position.symbol} is stored before ${date}, so the position counts at its cost. Ask for the prices of ${position.symbol}: that fetches the ones that are not stored.`
+          ? `No close of ${position.symbol} is stored before ${date}, so the position is valued at its cost. Ask for the prices of ${position.symbol}: that fetches any that are not stored.`
           : "",
       ].filter(Boolean);
       return {
@@ -192,7 +193,7 @@ export async function getBook(
               unconfirmedSplitNote: position.unconfirmedSplits
                 .map(
                   (split) =>
-                    `A ${String(split.numerator)}-for-${String(split.denominator)} split on ${split.date} has not been applied to the holdings yet. The lots opened before ${split.date} still count the shares before it, and so do the share counts of the position; a lot opened on or after it is in the shares after it. A price dated on or after the split is in the shares after it, so then the market value counts each older lot at its shares times the ratio.`,
+                    `A ${String(split.numerator)}-for-${String(split.denominator)} split on ${split.date} has not been applied to the holdings yet. Lots opened before ${split.date} are still counted in shares from before the split, and so are the share counts of the position. A lot opened on or after ${split.date} is counted in shares from after the split. A price dated on or after ${split.date} is in shares from after the split, so the market value values each older lot at its share count times the ratio.`,
                 )
                 .join(" "),
             }),

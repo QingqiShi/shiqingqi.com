@@ -1,9 +1,9 @@
 import { addDays } from "../ledger/add-days.ts";
 
-/** How far back a read with no range goes when nothing of the symbol is stored yet. */
+/** How many days back a read starts when it gives no `from`. */
 const DEFAULT_HISTORY_DAYS = 365;
 
-/** The first date that a read with no `from` and no `tradingDays` fetches, for a symbol never fetched. */
+/** The first date that a read fetches when it gives no `from` and no `tradingDays`. */
 export function defaultReadStart(before: string): string {
   return addDays(before, -DEFAULT_HISTORY_DAYS);
 }

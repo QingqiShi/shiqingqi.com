@@ -33,9 +33,9 @@ import { useAgentLabel } from "./use-agent-label.ts";
 import { useAgentName } from "./use-agent-name.ts";
 import { useKindName } from "./use-kind-name.ts";
 
-/** The most characters of a message that its bubble shows whole. */
+/** The longest message, in characters, that a bubble shows in full. */
 const WHOLE = 220;
-/** About the mean height of a row, for the rows that have not been drawn. */
+/** The estimated row height, for rows that are not rendered yet. */
 const DEFAULT_ROW_HEIGHT = 108;
 const BUBBLES = new Set([
   "said",
@@ -112,10 +112,11 @@ export interface ChatItem {
 }
 
 /**
- * What was said in a session as a chat, oldest first: a bubble for what an
- * agent said to others, a quiet line for the rest. The newest is at the end,
- * and the chat follows it unless the reader has scrolled up, when a button
- * counts what came since. A long message shows its start and opens whole.
+ * A session's message log as a chat, oldest first: a bubble for what an agent
+ * said to others, and a quiet line for every other entry. The newest entry is
+ * at the end. The chat follows it, unless the reader has scrolled up: then a
+ * button shows how many entries came since. A long message shows its start,
+ * and opens in full when the reader taps it.
  */
 export function SessionChat({
   entries,
@@ -126,11 +127,11 @@ export function SessionChat({
 }: {
   entries: readonly ChatItem[];
   looks: ReadonlyMap<string, AgentLook>;
-  /** Every agent of the fund, for how each one is named. */
+  /** Every agent of the fund, to look up each agent's name. */
   agents: readonly RoomAgent[];
-  /** The id of the entry that happens now, which comes in with a motion. */
+  /** The id of the entry that is happening now. It comes in with an animation. */
   fresh: string | null;
-  /** Whether a message is open whole. */
+  /** Called with true when a message opens in full, and with false when it closes. */
   onOpenChange?: (open: boolean) => void;
 }) {
   const [list, setList] = useListCallbackRef(null);

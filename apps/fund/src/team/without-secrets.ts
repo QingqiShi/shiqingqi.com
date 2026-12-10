@@ -1,9 +1,9 @@
 const ADDRESS = /[^\s<>()]+@[^\s<>()]+/;
 
 /**
- * `text` with every secret of the host program taken out: the runner
- * secret, the Claude token, and the identity the program gives the SEC,
- * whole and its address alone.
+ * `text` with each secret of the runner replaced by "…": the runner secret,
+ * the Claude token, and the identity the runner gives the SEC, both whole and
+ * as its address alone.
  */
 export function withoutSecrets(
   text: string,

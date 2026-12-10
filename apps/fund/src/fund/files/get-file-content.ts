@@ -2,7 +2,7 @@ import { gunzipSync } from "node:zlib";
 import type { BlobStore } from "../blobs/types.ts";
 import { contentSha256, fileContentPathname } from "./put-file-content.ts";
 
-/** The content whose sha256 is `sha256`. It throws when its blob is missing or holds other content. */
+/** The content whose sha256 is `sha256`. Throws when its blob is missing or holds different content. */
 export async function getFileContent(
   blobs: BlobStore,
   sha256: string,
@@ -14,7 +14,7 @@ export async function getFileContent(
   const content = gunzipSync(gzipped).toString("utf8");
   if (contentSha256(content) !== sha256) {
     throw new Error(
-      `The blob of the file content ${sha256} holds other content.`,
+      `The blob of the file content ${sha256} holds different content.`,
     );
   }
   return content;

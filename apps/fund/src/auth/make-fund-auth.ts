@@ -42,7 +42,7 @@ export interface AuthHandlerDeps {
   clientIp: (request: Request) => string;
   /** Null when the fund sends no email. */
   emailSender: () => EmailSender | null;
-  /** Runs `task` after the response is sent, so that its time does not show in the response. */
+  /** Runs `task` after the response is sent, so that the task does not add to the response time. */
   afterResponse: (task: () => Promise<void>) => void;
 }
 
@@ -54,7 +54,7 @@ async function findUserId(tx: FundDb, email: string) {
   return user.at(0)?.id ?? null;
 }
 
-/** What only the fund has in the shared sign-in: a user is an email address, and only one address may sign up. */
+/** The fund's own settings for the shared sign-in: a user is an email address, and only one address may sign up. */
 export const fundAuthConfig = {
   appName: "Paper Fund",
   passkeyRpId,
@@ -94,7 +94,7 @@ export const fundAuthConfig = {
 
 export type AuthHandlers = ReturnType<typeof makeFundAuth>;
 
-/** The user of the session cookie. Denies a request with no live sign-in session. */
+/** The user of the session cookie. Throws a 401 when the request has no live sign-in session. */
 async function requireUser(request: Request, { db, now }: AuthContext<FundDb>) {
   const token = readRequestCookie(request, fundSessionCookie.name);
   const resolved = token
@@ -104,7 +104,7 @@ async function requireUser(request: Request, { db, now }: AuthContext<FundDb>) {
   return { userId: resolved.session.userId };
 }
 
-/** Gives the user `email`. False when another user has it. */
+/** Sets the user's email to `email`. Returns false when another user has that email. */
 async function changeEmail(
   tx: FundDb,
   { userId, email }: { userId: string; email: string },
@@ -119,15 +119,15 @@ async function changeEmail(
 }
 
 /**
- * The passkey routes: sign-in with a saved passkey; sign-up with an emailed
- * code, then a passkey, for the one address that may sign up; recovery of
- * a user who lost every passkey, through a code sent to the user's email;
- * and, for the signed-in user, one more passkey and a new email by an
- * emailed code.
+ * The sign-in routes. A user signs in with a saved passkey. The one address
+ * that may sign up gets an emailed code, then registers a passkey. A user who
+ * lost every passkey recovers the account with a code sent to the user's
+ * email. A signed-in user can add one more passkey, and can change the email
+ * with an emailed code.
  */
 export function makeFundAuth(deps: AuthHandlerDeps) {
   const auth = makeAuth({ ...deps, ...fundAuthConfig });
-  // `createUser` also denies it. This denial comes first, so that no code goes to an address that cannot sign up.
+  // `createUser` also refuses a sign-up from such an address. This check runs first, so that no code is sent to it.
   const denySignUp = auth.handle(() =>
     Promise.reject(new HttpError(403, "sign_up_closed")),
   );

@@ -26,9 +26,9 @@ const TEST_STOCKS = [
 
 let seededTeamSessions = 0;
 
-/** Test data, written straight to the tables as a refresh or a team session would. */
+/** Test data, written straight to the tables, as a refresh or a team session would write it. */
 export const seed = {
-  /** The benchmark and the stocks the tests trade, as their first orders add them. */
+  /** The benchmark and the stocks the tests trade, with the rows that a stock gets when its prices are first fetched. */
   instruments: async (db: FundDb) => {
     await upsertInstruments(db);
     await db
@@ -84,10 +84,11 @@ export const seed = {
     date: string,
     status: TeamSession["status"] = "closed",
   ): Promise<TeamSession> => {
-    // A session begins on its date: an opening at the wall clock would put a
-    // past date's session after every fixed `now` the tests use once the real
-    // time passes it. Each seeded session opens a millisecond after the last,
-    // so that their order stays the order they were seeded in.
+    // The session opens on its own date. Opening at the wall clock instead
+    // would put a session of a past date after every fixed `now` that the
+    // tests use, once real time passes that `now`. Each seeded session opens
+    // a millisecond after the previous seeded one, so that the sessions of
+    // one date keep the order in which they were seeded.
     seededTeamSessions += 1;
     const openedAt = new Date(
       Date.parse(`${date}T13:00:00Z`) + seededTeamSessions,

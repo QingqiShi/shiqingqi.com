@@ -106,9 +106,9 @@ const team = new Team({
 });
 
 /**
- * Every tool name the program has ever given an agent or keeps for itself.
- * Only names with an underscore count: recommend and challenge are also
- * plain words of the prompts.
+ * Every tool name that the runner has ever given an agent or keeps for
+ * itself. Only names with an underscore count, because recommend and
+ * challenge are also plain words in the prompts.
  */
 const TOOL_NAMES = [
   ...Object.keys(RUNNER_TOOL_INPUTS),
@@ -155,12 +155,12 @@ const index: SessionIndex = {
   investorNotes: 1,
 };
 
-/** What the program says to the PM alone. */
+/** What the runner says to the PM alone. */
 const PM_MESSAGES = openingMessage(index, playbookLine(folders.files), [
   "playbook.md has been set back to an earlier version.",
 ]);
 
-/** What the program says to the agents; the playbook's text is the team's, not the program's. */
+/** What the runner says to the agents. The playbook's text is the team's, not the runner's. */
 const MESSAGES = [
   dateTimeLine(new Date("2026-11-28T14:00:00Z")),
   resumeLine({ calledOn: AGENTS.at(-1)?.id }, roster),
@@ -240,7 +240,7 @@ describe.each(AGENTS.map((agent) => agent.id))("what %s sees", (agentId) => {
     }
   });
 
-  it("lets the agent session call exactly its tools and the agent process's own", () => {
+  it("lets the agent session call exactly its tools and the built-in tools of the Claude Agent SDK", () => {
     const agent = AGENTS.find((candidate) => candidate.id === agentId);
     if (agent === undefined) throw new Error(agentId);
     expect(team.allowedTools(agent).toSorted()).toEqual(
@@ -276,8 +276,8 @@ describe.each(AGENTS.map((agent) => agent.id))("what %s sees", (agentId) => {
   });
 });
 
-describe("the messages of the program", () => {
-  it("name only tools that every agent has, but the denials of the hands", () => {
+describe("the messages of the runner", () => {
+  it("name only tools that every agent has", () => {
     const everyAgent = new Set(
       AGENTS.map((agent) => namesOf(agent.id)).reduce((common, names) =>
         common.filter((name) => names.includes(name)),

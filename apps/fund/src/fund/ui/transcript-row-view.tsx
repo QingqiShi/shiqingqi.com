@@ -285,7 +285,7 @@ function PartRow({
 }) {
   const everyone = t({ en: "everyone", zh: "全体 agent" });
   const separator = t({ en: ", ", zh: "、" });
-  const fromProgram = t({ en: "From the program", zh: "程序发来" });
+  const fromProgram = t({ en: "From the system", zh: "系统发来" });
   if (
     part.kind === "private_message" ||
     part.kind === "report" ||

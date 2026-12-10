@@ -7,7 +7,7 @@ import { useLocale } from "@tuja/i18n/use-locale";
 import { Badge } from "@tuja/ui/components/badge";
 import { displayDate } from "./display-date.ts";
 
-/** Whether a position's shares may be sold yet, under the minimum holding period. */
+/** Whether a position's shares can be sold yet, given the minimum holding period. */
 export function SellableBadge({
   quantity,
   sellableQuantity,

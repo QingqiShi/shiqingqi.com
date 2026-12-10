@@ -19,7 +19,7 @@ const ordersInputSchema = z.object({
 
 interface Order {
   id: string;
-  /** The team session that proposed it; this one when not given. */
+  /** The team session that proposed the order. Defaults to this one. */
   teamSessionId?: string;
   status: string;
   signedBy: string | null;
@@ -40,7 +40,7 @@ const closeSchema = z.object({
   unsolved: z.array(z.object({ agentId: z.string(), reason: z.string() })),
 });
 
-/** The server's answers that the team's tests need, kept in memory. */
+/** A server that keeps in memory the answers the team's tests need. */
 export class FakeServer extends ServerClient {
   entries: MessageLogLine[] = [];
   orders: Order[] = [];

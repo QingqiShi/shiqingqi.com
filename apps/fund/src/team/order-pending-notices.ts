@@ -6,12 +6,6 @@ import type { ServerClient } from "./server-client.ts";
 import { pendingNoticesOnResume } from "./sign-off-request.ts";
 import type { TurnMessages } from "./turn-messages.ts";
 
-/**
- * The pending notice that an order action of the program's tools adds: for
- * a proposal, the risk officer's sign-off request; for an approval or a
- * veto, the PM's sign-off result. Each starts the agent's turn when it is
- * idle.
- */
 interface OrderPendingNoticesDeps {
   roster: Roster;
   messages: TurnMessages;
@@ -19,6 +13,12 @@ interface OrderPendingNoticesDeps {
   poke: () => void;
 }
 
+/**
+ * Adds a pending notice after an order tool call. After a proposal the risk
+ * officer gets a sign-off request, and after an approval or a veto the PM
+ * gets the sign-off result. A notice starts its agent's turn when the agent
+ * is idle.
+ */
 export class OrderPendingNotices {
   readonly #deps: OrderPendingNoticesDeps;
   readonly #waiting = new Set<string>();
@@ -27,16 +27,17 @@ export class OrderPendingNotices {
     this.#deps = deps;
   }
 
-  /** The orders that wait for the risk officer, as this runner process knows. */
+  /** The orders waiting for the risk officer, as far as this runner process knows. */
   get waiting(): ReadonlySet<string> {
     return this.#waiting;
   }
 
   /**
-   * The start of a runner process. When the team session resumes, an order
-   * proposed in it that waits for the risk officer and that was not
-   * delivered to the risk officer is a pending notice for it, and a decision
-   * that was not delivered to the PM is a pending notice for the PM.
+   * Called at the start of a runner process. When the team session resumes,
+   * this adds a sign-off request for the risk officer if an order proposed
+   * in the session is waiting for the risk officer and was not delivered to
+   * it. It adds the sign-off result for the PM if a decision was not
+   * delivered to the PM.
    */
   async open(server: ServerClient, delivered: Deliveries): Promise<void> {
     const { roster, messages } = this.#deps;

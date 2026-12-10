@@ -4,7 +4,7 @@ import { teamSessions } from "../fund-schema.ts";
 import type { TeamSession } from "../types.ts";
 import { sessionKeys } from "./session-keys.ts";
 
-/** Every session of the fund, in the order they began, with its name in the runner's files. */
+/** Every session of the fund in the order they began, each with its name in the runner's files. */
 export async function listTeamSessions(db: FundDb): Promise<
   (Pick<TeamSession, "id" | "date" | "status" | "minutes" | "openedAt"> & {
     key: string;

@@ -5,7 +5,7 @@ description: Where to read the market's news of the day, and how. Use it to see 
 
 # The market's news
 
-Yahoo Finance's news pages are the market's front page: the stories its editors and the wires put up, newest first, each with the ticker symbols of the companies it is about.
+Yahoo Finance's news pages list the day's stories from its editors and the news wires, newest first, each with the ticker symbols of the companies it is about.
 
 - Stock market news: https://finance.yahoo.com/topic/stock-market-news/
 - Earnings: https://finance.yahoo.com/topic/earnings/
@@ -18,7 +18,7 @@ A page is Yahoo's selection, not all the news. The yfinance skill shows how to g
 
 ## Official releases
 
-These RSS feeds carry releases as they come out, newest first. curl gives a feed whole, with every item's title, link and time.
+These RSS feeds carry releases as they come out, newest first. curl fetches a feed whole, with every item's title, link and time.
 
 - The Federal Reserve, all press releases: https://www.federalreserve.gov/feeds/press_all.xml
 - The Federal Reserve, monetary policy: https://www.federalreserve.gov/feeds/press_monetary.xml

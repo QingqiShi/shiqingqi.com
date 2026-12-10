@@ -17,10 +17,10 @@ import { useAgentName } from "./use-agent-name.ts";
 import type { StepLead } from "./use-step-leads.ts";
 
 /**
- * One order for the user to place with the broker or to record fills on:
- * its figures, the fund after it fills, who signed it and when, and why, one
- * tap away; the fills and notes so far, and the buttons to record a fill
- * and leave a note.
+ * One order, for the user to place with the broker and to record fills on.
+ * It shows its figures, the fund after it fills, who signed it and when, the
+ * reasons one tap away, the fills and notes so far, and the buttons to
+ * record a fill and leave a note.
  */
 export function OrderTicket({
   ticket,
@@ -45,7 +45,7 @@ export function OrderTicket({
       {ticket.expired ? (
         <Callout intent="neutral">
           {t({
-            en: "This order no longer works at your broker. If some of it filled before its end and you have not recorded it, record the fill.",
+            en: "This order is no longer open at your broker. If some of it filled before it ended and you have not recorded the fill, record it.",
             zh: "这笔订单在券商处已经失效。如果到期前有成交还没录入，可以补录。",
           })}
         </Callout>

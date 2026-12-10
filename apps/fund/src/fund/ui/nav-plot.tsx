@@ -70,7 +70,7 @@ const styles = stylex.create({
   },
 });
 
-/** A line through the points that have a value, broken where one has none. */
+/** A line through the points that have a value, with a gap where a point has none. */
 function pathOf(xs: readonly number[], ys: readonly (number | null)[]): string {
   let path = "";
   let drawing = false;
@@ -99,14 +99,14 @@ function nearestIndex(xs: readonly number[], x: number): number {
   return best;
 }
 
-/** The least the axis reaches on each side of the start, in percent, so that a flat line reads as flat. */
+/** The minimum range of the axis on each side of the start, in percent, so that a flat line looks flat. */
 const LEAST_PCT = 1;
 
 /**
  * The fund and the benchmark at each close, in percent since the start.
- * Point, drag a finger or use the arrow keys to read a day: `onActive` gets
- * its index, and null when the reading ends. A hidden table holds the values
- * for assistive technology.
+ * The user reads a day by pointing, dragging a finger or using the arrow
+ * keys. `onActive` receives the day's index, and null when the reading ends.
+ * A visually hidden table gives assistive technology the values.
  */
 export function NavPlot({
   points,

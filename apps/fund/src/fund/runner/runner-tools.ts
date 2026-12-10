@@ -56,12 +56,12 @@ import {
   type ToolContext,
 } from "./tool.ts";
 
-/** The date that reads stop before by default: tomorrow, so that they run up to the latest close. */
+/** The default `before` date of a read: tomorrow, so that the read runs up to the latest close. */
 function readsBefore(ctx: ToolContext): string {
   return addDays(ctx.today, 1);
 }
 
-/** Fetches what a read of prices needs and is not stored. */
+/** Fetches the prices that a read needs and that are not stored. */
 function fetchForRead(
   ctx: ToolContext,
   symbolList: readonly string[],
@@ -168,7 +168,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         agent: agentOf(ctx).id,
         chunk: { agentSessionId, fromLine, toLine, entries },
       }),
-    // A resend keeps nothing twice by itself, and a blob must not be put inside the claim's transaction, which would leave it unnamed on a rollback.
+    // A resend stores nothing twice by itself. The tool also cannot use the claim, because a blob must not be written inside the claim's transaction: a rollback would leave a blob that no row refers to.
     { teamSession: "required", reads: true, allowsNul: true },
   ),
 

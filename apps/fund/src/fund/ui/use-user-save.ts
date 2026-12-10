@@ -6,11 +6,12 @@ import { useDeniedText } from "./use-denied-text.ts";
 
 /**
  * Sends what the user enters in a form, and refreshes the page once it is
- * saved; `onSaved` gets the route's answer. `saving` names the button that saves; it stays after a save, so a
- * form that leaves cannot be sent twice. `error` is why the
- * last one was denied, and `deniedWhich` names its button; `onDenied`
- * gets the denial itself. The `FormSheet` around the form knows while it
- * saves.
+ * saved. `onSaved` receives the route's response. `saving` names the button
+ * that is saving. It stays set after a successful save, so that a form that
+ * is closing cannot be sent twice. `error` is why the last save was denied,
+ * and `deniedWhich` names the button that sent it. `onDenied` receives the
+ * denial itself. The `FormSheet` around the form knows when a save is in
+ * progress.
  */
 export function useUserSave<Which extends string>(
   onSaved: (answer: unknown) => void,

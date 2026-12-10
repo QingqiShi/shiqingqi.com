@@ -6,7 +6,7 @@ import { loadLiveMessageLog } from "#src/fund/views/load-live-message-log.ts";
 const afterSchema = z.coerce.number().int().min(0).max(2_147_483_647);
 const agentsSchema = z.string().max(64).optional();
 
-/** The session's status, its message log after the position `after`, and the team when it changed since the stamp `agents`, for a page that follows the session live. */
+/** For a page that follows a session live: the session's status, its message log after the position `after`, and the team, when it changed since the stamp `agents`. */
 export async function GET(
   request: Request,
   ctx: RouteContext<"/api/team-sessions/[teamSessionId]/message-log">,

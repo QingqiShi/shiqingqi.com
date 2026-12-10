@@ -14,8 +14,8 @@ import { useState } from "react";
 import { privateOwner } from "../files/check-file-path.ts";
 
 /**
- * The user's way to set a file of the team back to the version on screen:
- * a button, and a sheet that says what follows before it does it.
+ * A button that sets a team file back to the version on screen, and a sheet
+ * that says what will follow before it does so.
  */
 export function RestoreVersion({
   path,
@@ -24,7 +24,7 @@ export function RestoreVersion({
 }: {
   path: string;
   version: number;
-  /** The page of the file, which shows the new version afterwards. */
+  /** The page of the file; it shows the new version afterwards. */
   href: string;
 }) {
   const router = useRouter();
@@ -85,11 +85,11 @@ export function RestoreVersion({
                   zh: "那次开工时，基金经理会被告知这个文件被改回了旧版本，写了被替换那一版的 agent 也会。",
                 })
               : t({
-                  en: " At that start the agent whose folder it is is told that the file was set back.",
+                  en: " At that start the agent that owns the folder with this file is told that the file was set back.",
                   zh: "那次开工时，这个 agent 会被告知这个文件被改回了旧版本。",
                 })}
             {t({
-              en: " If the team is busy right now, what it changes in this file also stays in the history, below your version.",
+              en: " If the team is working right now, its changes to this file also stay in the history, below your version.",
               zh: "如果团队此刻正在开工，它对这个文件的改动也会留在修改记录里，排在你这一版下面。",
             })}
           </Text>

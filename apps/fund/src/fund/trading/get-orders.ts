@@ -21,22 +21,23 @@ import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Fill, Order } from "../types.ts";
 
 export interface OrderFilter {
-  /** The statuses as they stand now: an order past its last day is `expired`. */
+  /** The statuses as of now: an order past its last day counts as `expired`. */
   status?: readonly Order["status"][];
   teamSessionId?: string;
   /** The orders of that team session as its agents see them (`ofTeamSession`). */
   ofTeamSession?: string;
   /** The open orders that the PM cancelled in that team session. */
   cancelledIn?: string;
-  /** The proposals withdrawn from `from` until `before`: a withdrawal keeps no team session, only its time. */
+  /** The proposals withdrawn from `from` until `before`. A withdrawal records only its time, not the team session. */
   withdrawnBetween?: { from: Date; before?: Date };
   symbol?: string;
 }
 
 /**
- * The orders of a session as its agents see them: those proposed in it,
- * those of earlier sessions that the risk officer decided in it, and every
- * proposal that still waits for a sign-off on `today`, of any session.
+ * The orders of a team session as its agents see them: the orders proposed
+ * in it, the orders from earlier team sessions that the risk officer decided
+ * in it, and every proposal from any team session that still waits for a
+ * sign-off on `today`.
  */
 export function ofTeamSession(
   db: FundDb,
@@ -68,13 +69,13 @@ export interface DeskNote {
   at: Date;
 }
 
-/** An order as an agent reads it, with what trading it costs. USD. */
+/** An order as an agent reads it, with its trading costs. USD. */
 export type AgentOrder = Order & {
   /** For a proposed or open order: the commission if all of it fills at the limit. */
   estimatedCommission: number | null;
   /** Every fill recorded, oldest first, each with the commission paid. An order with no fill recorded did not fill. */
   fills: Pick<Fill, "quantity" | "price" | "fee" | "filledOn">[];
-  /** The shares of `fills`. */
+  /** The shares filled, in the current share units. Each fill in `fills` is in the share units of its own date. */
   filledQuantity: number;
   /** Each note from the trading desk on the order, oldest first. */
   notesFromTheTradingDesk: DeskNote[];
@@ -147,20 +148,21 @@ export async function getOrders(
   });
 }
 
-/** What `loadOrderExtras` gives. */
+/** What `loadOrderExtras` returns. */
 export interface OrderExtras {
   fillsOf: Map<string, AgentOrder["fills"]>;
   /** The ids of each order's fills, which a fill form sends back (`FillFormOrder.recorded`). */
   fillIdsOf: Map<string, string[]>;
   notesOf: Map<string, DeskNote[]>;
-  /** The splits the user confirmed, which an order reads in the units of (`orderInUnitsNow`). */
+  /** The splits the user confirmed, which `orderInUnitsNow` uses to convert an order into the current share units. */
   splits: LedgerSplit[];
 }
 
 /**
- * The order with its shares and limit in the units of now, as a broker
- * adjusts it for the splits the user confirmed since its proposal, and
- * the shares filled and open in them (`orderUnits`).
+ * The order with its quantity and limit price in the current share units,
+ * adjusted as a broker adjusts it for the splits that the user confirmed
+ * since its proposal. It also gives the shares filled and open in those
+ * units (`orderUnits`).
  */
 export function orderInUnitsNow<T extends UnitsOrder & { id: string }>(
   order: T,
@@ -169,7 +171,7 @@ export function orderInUnitsNow<T extends UnitsOrder & { id: string }>(
   return inUnitsNow(order, extras.fillsOf.get(order.id) ?? [], extras.splits);
 }
 
-/** The fills and the trading desk's notes of each order of `ids`, oldest first, by order id, and the confirmed splits. */
+/** The fills and the trading desk's notes for each order in `ids`, oldest first and keyed by order id, plus the confirmed splits. */
 export async function loadOrderExtras(
   db: FundDb,
   ids: readonly string[],

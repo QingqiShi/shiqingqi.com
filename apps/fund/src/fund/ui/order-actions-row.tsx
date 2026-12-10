@@ -14,9 +14,9 @@ import { LeaveNoteButton, OrderNotes } from "./order-notes.tsx";
 import type { StepLead } from "./use-step-leads.ts";
 
 /**
- * What the user has recorded on an order and can still do there: the
- * fills so far and the notes, a fill of the shares still open, and a note
- * for the team.
+ * What the user has recorded on an order, and what the user can still do
+ * there: the fills and notes so far, a button to record a fill of the shares
+ * still open, and a button to leave a note for the team.
  */
 export function OrderActionsRow({
   order,

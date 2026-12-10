@@ -12,7 +12,7 @@ import { REPO_DIR } from "./team-folders.ts";
 
 const APP_PORT_OFFSET = 500;
 
-/** The answers that mean the server cannot be reached now, as a network error does. */
+/** The statuses that mean the server cannot be reached for now, like a network error. */
 const UNREACHABLE = new Set([502, 503, 504]);
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 60_000;
@@ -31,12 +31,12 @@ export function worktreePort(offset: number): number {
   );
 }
 
-/** The server's base URL of this worktree's `pnpm dev`, as `fund:runner-secret` prints it. */
+/** The base URL of this worktree's `pnpm dev` server, as `fund:runner-secret` prints it. */
 export function localBaseUrl(): string {
   return `http://localhost:${String(worktreePort(APP_PORT_OFFSET))}`;
 }
 
-/** The runner secret, found as `fund:runner-secret` finds it. It stays in this process. */
+/** The runner secret, found the way `fund:runner-secret` finds it. It stays in this process. */
 export function runnerSecret(env: Partial<Record<string, string>>): string {
   if (env.FUND_RUNNER_SECRET) return env.FUND_RUNNER_SECRET;
   if (existsSync(LOCAL_RUNNER_SECRET_FILE)) {
@@ -48,7 +48,7 @@ export function runnerSecret(env: Partial<Record<string, string>>): string {
   );
 }
 
-/** The host's environment as `next dev` of the app sees it. */
+/** The environment variables that the app's `next dev` sees. */
 export function appEnv(): Partial<Record<string, string>> {
   return readNextDevEnv(APP_DIR);
 }
@@ -56,17 +56,17 @@ export function appEnv(): Partial<Record<string, string>> {
 export interface ServerClientOptions {
   fetch?: typeof fetch;
   now?: () => Date;
-  /** A dev tool's clock: every call asks the server to take it as now, which only a development server does. */
+  /** A dev tool's clock. Every call asks the server to treat this time as now, and only a development server does. */
   clock?: () => Date;
-  /** Waits `ms`; it may end early. */
+  /** Waits `ms` milliseconds, and may return early. */
   pause?: (ms: number) => Promise<void>;
-  /** Where the client says that it waits for the server. */
+  /** Receives the lines that the client logs when it waits for the server. */
   log?: (line: string) => void;
 }
 
 /**
- * Calls the server's runner interface. The program sets the agent and the
- * team session of every call itself, never from a model's input.
+ * Calls the server's runner API. The runner sets the agent and the team
+ * session of every call itself, never from a model's input.
  */
 export class ServerClient {
   readonly #baseUrl: string;
@@ -103,23 +103,24 @@ export class ServerClient {
     });
   }
 
-  /** Now, as the server takes it for this client's calls. */
+  /** The time that the server treats as now for this client's calls. */
   now(): Date {
     return this.#now();
   }
 
-  /** From now on a call that cannot reach the server fails at once, as one that waits does now. */
+  /** Ends the waits that are in progress. From now on, a call that cannot reach the server fails at once instead of waiting. */
   stopWaiting(): void {
     this.#waitsStopped = true;
     this.#onStopWaits();
   }
 
   /**
-   * Sends the call, and sends it again while the server cannot be
-   * reached (a network error, or 502, 503 or 504), with a pause that grows
-   * up to a minute, until an answer comes. Every send of the call has the
-   * same request id, so that the server gives it its effect once. Only
-   * `stopWaiting()` ends the wait, and the call then fails as it is.
+   * Sends the call. While the server cannot be reached (a network error, or
+   * status 502, 503 or 504), sends it again after a pause that starts at 5
+   * seconds and doubles up to 60 seconds, until an answer comes. Every send
+   * of the call has the same request id, so that the server applies the call
+   * only once. Only `stopWaiting()` ends the wait, and the call then fails
+   * with the error or status of its last send.
    */
   async call(
     tool: RunnerToolName,
@@ -152,9 +153,9 @@ export class ServerClient {
   }
 
   /**
-   * Sends the call one time, with no request id, and waits at most
-   * `limitMs` for the answer: it rejects on a network error and when the
-   * time is over. For a call that the runner process does not depend on.
+   * Sends the call once, with no request id, and waits at most `limitMs` for
+   * the answer. It rejects on a network error and when the time runs out.
+   * Use it for a call that the runner process does not depend on.
    */
   once(
     tool: RunnerToolName,

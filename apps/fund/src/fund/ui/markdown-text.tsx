@@ -121,8 +121,8 @@ function MemoLink({
   );
 }
 
-// An agent writes a memo for people, and its headings sit inside a page that
-// has its own h1 and h2, so each memo heading takes one rank lower.
+// An agent writes a memo for people, and the page around it has its own h1
+// and h2, so each heading in the memo gets one rank lower.
 const components: Components = {
   h1: ({ node: _node, ...props }) => (
     <h3 css={[typeRole.h3, styles.heading]} {...props} />
@@ -186,7 +186,7 @@ export function MarkdownText({
   keepLines = false,
   children,
 }: {
-  /** Starts a new line where the text does, as an agent writes a short note. Markdown alone runs such lines into one paragraph. */
+  /** Keeps each line break of the text, as an agent writes a short note. Markdown alone joins such lines into one paragraph. */
   keepLines?: boolean;
   children: string;
 }) {

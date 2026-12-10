@@ -31,7 +31,7 @@ const fadeIn = stylex.keyframes({
 
 const styles = stylex.create({
   frame: { position: "relative" },
-  // In a container of size, the room also fits its height.
+  // In a size container, the room also fits its height.
   fit: (inlineSize: string) => ({ inlineSize, marginInline: "auto" }),
   backdrop: {
     position: "absolute",
@@ -76,7 +76,7 @@ function roleRank(agent: RoomAgent): number {
   return rank === -1 ? ROLE_ORDER.length : rank;
 }
 
-/** The agents at each size up to `atMost`. A room of seven or eight has smaller desks than one of six. */
+/** A team of each size from 1 to `atMost`, made of the drawn agents. A room of seven or eight has smaller desks than one of six. */
 function sizesTo(
   drawn: readonly DrawnAgent[],
   atMost = drawn.length,
@@ -87,13 +87,14 @@ function sizesTo(
 }
 
 /**
- * The team of a session, in pixel scenes drawn as Buddy is: the
- * office while they work apart, each at a desk with a laptop that is lit
- * while it is in a turn and a bubble that shows the tool it uses, and the
- * meeting room around a long table while the portfolio manager holds a
- * meeting. It shows who speaks, who sent a private message to whom, and
- * whose hand is up; the scenes cross-fade when a meeting starts or ends. The
- * board of the office says when the session is over.
+ * The team of a session as pixel scenes, drawn the way Buddy is drawn. While
+ * the agents work apart, the scene is the office: each agent sits at a desk
+ * with a laptop that is lit while the agent is in a turn, and a bubble shows
+ * the tool the agent uses. While the portfolio manager holds a meeting, the
+ * scene is the meeting room, with the agents around a long table. The room
+ * shows who speaks, who sent a private message to whom, and whose hand is up.
+ * The scenes cross-fade when a meeting starts or ends. The office board says
+ * when the session is over.
  */
 export function SessionRoom({
   agents: team,
@@ -109,18 +110,18 @@ export function SessionRoom({
 }: {
   /** The team now, oldest first. */
   agents: readonly RoomAgent[];
-  /** How each agent looks, kept for good from the order of hire. */
+  /** How each agent looks, fixed by the order in which the agents were hired. */
   looks: ReadonlyMap<string, AgentLook>;
   meetingState: MeetingState;
   /** The entry being shown as happening now. */
   now: MessageLogLine | null;
-  /** The agents in a turn, each with the tool it called last in the turn, null before its first call. Null when it is not known: everyone is then drawn neither busy nor idle. */
+  /** The agents that are in a turn, each with the tool it called last in that turn, or null before its first call. The map is null when this is not known, and every agent is then drawn as neither busy nor idle. */
   working: ReadonlyMap<string, string | null> | null;
-  /** The largest team the session reaches, whose height the room keeps from the start. */
+  /** The largest team the session reaches. The room keeps the height for that team from the start. */
   atMost?: number;
-  /** What stands over the top-start corner of the room, such as whether it is live. */
+  /** Shown over the top-start corner of the room, such as whether the session is live. */
   over?: ReactNode;
-  /** Whether the wall and the floor run on past the drawing, for a stage that shows more of the room. */
+  /** Whether the wall and the floor extend past the drawing, for a stage that is larger than the room. */
   bleed?: boolean;
   /** Whether the room also fits the height of its container, which must then be a container of size. */
   fit?: boolean;

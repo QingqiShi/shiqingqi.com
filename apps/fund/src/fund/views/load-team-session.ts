@@ -48,7 +48,7 @@ export type TeamSessionOrder = Pick<
   name: string;
   /** The shares recorded as filled. */
   filled: number;
-  /** What the recorded fills were worth, and the commission paid on them. USD. */
+  /** The total value of the recorded fills, and the commission paid on them, in USD. */
   fillsValue: number;
   fillsFee: number;
   /** The user's notes on the order, oldest first. */
@@ -69,12 +69,12 @@ export function noteViews(notes: readonly DeskNote[] = []): OrderNoteView[] {
   return notes.map((note) => ({ body: note.note, at: note.at.toISOString() }));
 }
 
-/** An entry of a session's message log, as a page shows it. */
+/** An entry of a team session's message log, as a page shows it. */
 export type MessageLogLine = Pick<
   MessageLogEntry,
   "id" | "position" | "agent" | "kind" | "toAgents" | "toEveryone" | "body"
 > & {
-  /** The ISO instant at which the site stored it. */
+  /** The ISO instant at which the server stored it. */
   at: string;
 };
 
@@ -96,18 +96,18 @@ export interface TeamSessionView {
     TeamSession,
     "id" | "date" | "status" | "minutes" | "openedAt"
   >;
-  /** Why the session stopped, while it is interrupted. */
+  /** Why the team session stopped. Set only while it is interrupted. */
   interruptNote: string | null;
-  /** True when the portfolio manager's turns kept failing to the end of the session's last runner process. */
+  /** True when the portfolio manager's turns kept failing until the end of the team session's last runner process. */
   pmCouldNotWork: boolean;
   messageLog: MessageLogLine[];
-  /** The orders proposed in the session, in the order they were proposed, each with its status as it stands now. */
+  /** The orders proposed in the team session, oldest first, each with its current status. */
   orders: TeamSessionOrder[];
-  /** Earlier orders the portfolio manager cancelled in this session. */
+  /** Orders from earlier team sessions that the portfolio manager cancelled in this team session. */
   cancelled: TeamSessionOrder[];
 }
 
-/** An order as the pages show it, in the share units of now (`orderInUnitsNow`). */
+/** An order as the pages show it, in today's share units (`orderInUnitsNow`). */
 export function teamSessionOrder(
   stored: Order,
   extras: OrderExtras,
@@ -146,7 +146,7 @@ function canFill(order: Pick<TeamSessionOrder, "status">): boolean {
   return order.status === "proposed" || order.status === "open";
 }
 
-/** One session: its minutes, its message log in order and its orders with their outcome; null when there is no such session. */
+/** One team session: its minutes, its message log in order, and its orders with their outcomes. Null when there is no such team session. */
 export async function loadTeamSession(
   db: FundDb,
   teamSessionId: string,

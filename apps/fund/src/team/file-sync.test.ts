@@ -161,8 +161,8 @@ describe("FileSync", () => {
     expect(calls).toHaveLength(1);
   });
 
-  // Agents once wrote each other's changes, the risk officer the minutes and the thesis.
-  it("gives a change to an agent only when the program saw that it alone can have made it", async () => {
+  // Versions were once attributed to the wrong agent: the risk officer was named as the author of the minutes and the thesis.
+  it("gives a change to an agent only when the sync saw that it alone can have made it", async () => {
     const files = new Map([
       ["old.md", Buffer.from("left by an earlier runner process")],
     ]);

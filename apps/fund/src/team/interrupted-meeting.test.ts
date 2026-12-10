@@ -16,7 +16,7 @@ describe("interruptedMeeting", () => {
     });
   });
 
-  it("names no one when the colleague had spoken or had passed when called on, or when the stop itself ended the meeting", () => {
+  it("names no one when the colleague had spoken or ended its turn without speaking, or when the stop itself ended the meeting", () => {
     expect(
       interruptedMeeting([open, start, callOnTech, techSpeaks], "m1"),
     ).toEqual({ calledOn: undefined });
@@ -34,7 +34,7 @@ describe("interruptedMeeting", () => {
     ).toEqual({ calledOn: undefined });
   });
 
-  it("gives nothing for a meeting that ended, for a later runner process in which a turn of the PM ended well, and for another day's runner events", () => {
+  it("gives nothing for a meeting that ended, for a later runner process in which a turn of the PM ended without failure, and for another team session's runner events", () => {
     const ended = [open, start, line("meeting_end", "pm", { cut: false })];
     expect(interruptedMeeting(ended, "m1")).toBeUndefined();
     const resumed = line("day_open", undefined, {

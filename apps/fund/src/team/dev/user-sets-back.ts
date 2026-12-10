@@ -3,10 +3,10 @@ import { APP_DIR } from "#src/research/research-dir.ts";
 import { appEnv, localBaseUrl } from "../server-client.ts";
 
 /**
- * What the user does on the site, for the scripted days: signs in to the
- * local site of `pnpm dev` (`pnpm fund:session`) and posts to the site's
- * own routes, with the page `from` as the Referer. It never prints the
- * cookie.
+ * Acts as the user on the site, for the scripted days. It signs in to the
+ * local site that `pnpm dev` runs (with `pnpm fund:session`) and posts to the
+ * site's own routes, with the page `from` as the Referer. It never prints
+ * the cookie.
  */
 export function userPosts(): (
   route: string,

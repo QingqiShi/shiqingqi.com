@@ -62,13 +62,13 @@ interface OrderSummaryProps {
   outlook?: OrderOutlook;
   /** A badge beside the side. */
   status?: ReactNode;
-  /** The order can still fill, so it says when it lapses; otherwise it says the days it was for. */
+  /** When the order can still fill, shows when it lapses; otherwise shows the days it was valid for. */
   ends: boolean;
 }
 
 /**
- * An order as figures: its limit beside the last close, its shares and what
- * they cost or bring with the commission, and, when `outlook` has it, the
+ * An order as figures: its limit beside the last close; its shares and what
+ * they cost or bring, with the commission; and, when `outlook` is given, the
  * fund after the fill.
  */
 export function OrderFigures({

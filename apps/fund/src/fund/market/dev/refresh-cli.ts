@@ -5,12 +5,12 @@ import { marketProviderFor } from "../market-provider-for.ts";
 import { refreshMarketData } from "../refresh-market-data.ts";
 
 /**
- * The daily price job of the local database of `pnpm dev`: fetches now,
- * from Yahoo Finance (or the scenario of the local database), the bars,
- * dividends and splits that the book reads: the stocks it holds or has
- * held, the stocks of its proposed and open orders, and the benchmark.
- * `--symbols A,B` fetches those instead. As the deployed job, its close
- * of today replaces today's. `--now <ISO instant>` runs it as at that time.
+ * The daily price job for the local database of `pnpm dev`. It fetches the
+ * bars, dividends and splits that the book reads, from Yahoo Finance or
+ * from the scenario of the local database: the stocks the fund holds or has
+ * held, the spin-off stocks, and the benchmark. `--symbols A,B` fetches
+ * only those symbols. Like the deployed job, it lets today's close replace
+ * the stored close of today. `--now <ISO instant>` runs it as at that time.
  */
 async function main() {
   const values = readCliOptions({

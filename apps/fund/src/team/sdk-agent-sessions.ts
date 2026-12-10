@@ -35,19 +35,20 @@ export interface SdkAgentSessionsOptions {
   usage: UsageReport;
   metrics: ProcessMetricsLog;
   log: (line: string) => void;
-  /** The pauses between the attempts of a turn; `RETRY_PAUSES_MS` when not given. */
+  /** The pauses between the attempts of a turn. Defaults to `RETRY_PAUSES_MS`. */
   retryPauses?: readonly number[];
-  /** Gives the site each agent session's transcript. */
+  /** Sends each agent session's transcript to the site. */
   transcripts?: TranscriptReporter;
-  /** The subscription token the agent processes sign in with; the keychain's login when not given. */
+  /** The subscription token that agent sessions sign in with. When not given, they use the keychain's login. */
   claudeToken?: string;
 }
 
 /**
- * The agents' turns as Claude Agent SDK sessions. Each agent has one agent
- * session, kept for the runner process, which never runs two turns at once.
- * A turn whose agent session fails runs again (`withRetries`), and `Team`
- * does not see a failure that a retry solved.
+ * Runs the agents' turns as Claude Agent SDK sessions. Each agent has one
+ * agent session, kept for the whole runner process, and an agent session
+ * never runs two turns at once. When the agent session fails during a turn,
+ * the turn runs again (`withRetries`). `Team` does not see a failure that a
+ * retry fixes.
  */
 export class SdkAgentSessions implements AgentSessions {
   readonly #options: SdkAgentSessionsOptions;
@@ -66,9 +67,9 @@ export class SdkAgentSessions implements AgentSessions {
   }
 
   /**
-   * Stops every agent session. A failure of the program stops the runner
-   * process, so the program keeps the error and stops all agent sessions
-   * itself.
+   * Stops every agent session, and keeps `error`, which every running turn
+   * then throws. The runner calls this when a failure of its own stops the
+   * runner process.
    */
   stop(error: Error): void {
     this.#fatal ??= error;
@@ -105,7 +106,7 @@ export class SdkAgentSessions implements AgentSessions {
     }
   }
 
-  /** One attempt of a turn; a failure of the agent session is an `AgentSessionFailure`. */
+  /** One attempt of a turn. When the agent session fails, it throws an `AgentSessionFailure`. */
   async #attempt(call: AgentSessionCall, prompt: string): Promise<string> {
     const { agent, systemPrompt, tools, builtInTools, allowedTools } = call;
     const { folders, preset, transcripts, claudeToken } = this.#options;
@@ -247,15 +248,17 @@ export interface ReadDeps {
 }
 
 /**
- * Counts one message of an agent session: tool calls, failed tool results,
- * the rate limits and the usage. A message of a subagent that the agent
- * started (it names the agent's call that started it) counts its tool calls
- * as `subagent:<tool>`, and is never the agent's: its text is not what the
- * agent says, and its calls are not the agent's in the runner events. A
- * result, which only the agent's own session gives, is what the agent says
- * at the end of the turn, or why the agent session failed; when the agent
- * session gives more than one, such as after a subagent in the background
- * ended, the last one counts.
+ * Counts one message of an agent session: its tool calls, failed tool
+ * results, rate limits and usage.
+ *
+ * A message from a subagent names the agent's call that started it. Its tool
+ * calls count as `subagent:<tool>`. Its text is never taken as what the agent
+ * says, and its calls are not shown as the agent's in the runner events.
+ *
+ * Only the agent's own session gives a result: what the agent says at the
+ * end of the turn, or why the session failed. A session can give more than
+ * one result, for example after a subagent that ran in the background ends.
+ * Then the last result counts.
  */
 export function readMessage(
   message: SDKMessage,

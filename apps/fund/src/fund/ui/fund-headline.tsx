@@ -13,7 +13,7 @@ import {
 } from "./live-prices.tsx";
 import { toneOf } from "./tone-of.ts";
 
-/** The fund at its closes, for `FundHeadline`; null before it has cash. */
+/** The fund valued at its closes, for `FundHeadline`. The value passed is null before the fund has cash. */
 export interface HeadlineFund {
   nav: number;
   cash: number;
@@ -22,15 +22,15 @@ export interface HeadlineFund {
   benchmarkReturnPct: number | null;
   /** False when a deposit has no benchmark shares recorded (`shadowAccount`). */
   benchmarkComparable: boolean;
-  /** The date of the closes that value it; null when it holds no stock. */
+  /** The date of the closes that its value is based on; null when it holds no stock. */
   close: string | null;
   startedOn: string;
 }
 
 /**
  * The fund at a glance: its value, its return against the S&P 500 and its
- * cash, in USD: at the closes until the latest prices come (`LivePrices`),
- * then at those.
+ * cash, in USD. It uses the closes until the latest prices arrive
+ * (`LivePrices`), and then those.
  */
 export function FundHeadline({ fund }: { fund: HeadlineFund | null }) {
   const locale = useLocale();

@@ -59,7 +59,7 @@ const unavailable = () =>
   Promise.reject(new AgentSessionFailure("no answer", undefined));
 
 describe("the answer of a tool", () => {
-  it("holds nothing of what colleagues sent or said while the agent worked: that starts its next turn", async () => {
+  it("leaves out what colleagues sent or said while the agent worked, which is delivered at the start of its next turn", async () => {
     const answers: string[] = [];
     const team = await openTeam({
       [pm.id]: async (call, use) => {
@@ -114,7 +114,7 @@ describe("the answer of a tool", () => {
 });
 
 describe("private messages while a meeting is on", () => {
-  it("are denied to an analyst and to the portfolio manager, also in the step that begins the meeting, and reach no one", async () => {
+  it("are denied to an analyst and to the portfolio manager, including in the step that begins the meeting, and reach no one", async () => {
     const denials: string[] = [];
     const team = await openTeam({
       [pm.id]: async (call, use) => {
@@ -152,7 +152,7 @@ describe("private messages while a meeting is on", () => {
 });
 
 describe("a call from the portfolio manager", () => {
-  it("goes to the colleague called on last, and the hand of the one called on before stays up", async () => {
+  it("reaches only the colleague called on last: a colleague called on earlier cannot speak, and its raised hand stays up", async () => {
     let denied = "";
     let takenOver = false;
     const team = await openTeam({
@@ -190,7 +190,7 @@ describe("a call from the portfolio manager", () => {
     expect(promptsOf(pm.id).join("\n")).not.toContain(didNotSpeak(tech));
   });
 
-  it("returns with a line that starts the portfolio manager's turn when the colleague called on does not speak or becomes unavailable", async () => {
+  it("comes back to the portfolio manager with a line that starts its turn when the colleague called on does not speak or is unavailable", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
@@ -216,7 +216,7 @@ describe("a call from the portfolio manager", () => {
     );
   });
 
-  it("is used only once it has been delivered, and one called on twice keeps it", async () => {
+  it("lets the colleague speak only once the call has been delivered, and a colleague called on twice can still speak", async () => {
     const answers: string[] = [];
     let calledOn = false;
     let delivered = false;
@@ -251,7 +251,7 @@ describe("a call from the portfolio manager", () => {
     expect(promptsOf(tech.id).join("").split(CALLED_ON_LINE)).toHaveLength(2);
   });
 
-  it("is named to the portfolio manager when a hand starts its turn before the colleague called on has spoken", async () => {
+  it("tells the portfolio manager, when a hand starts its turn, which colleague called on has not spoken yet", async () => {
     let told: string | undefined;
     const team = await openTeam({
       [pm.id]: async (call, use) => {
@@ -281,7 +281,7 @@ describe("a call from the portfolio manager", () => {
 });
 
 describe("the portfolio manager at its meeting", () => {
-  it("is told once everyone has heard, also of a hand that it was told of and did not call on", async () => {
+  it("is told once everyone has heard, including of a hand that it was told of earlier and did not call on", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
@@ -322,7 +322,7 @@ describe("the portfolio manager at its meeting", () => {
     ).toBe(undefined);
   });
 
-  it("cannot end it while a colleague listens or looks something up or a hand is up that it was not told of, and then can, sends out work and holds a second one in the same turn", async () => {
+  it("cannot end the meeting while a colleague is listening or looking something up, or while a hand is up that it was not told of; after that it can end the meeting, send out work and hold a second meeting in the same turn", async () => {
     const answers: string[] = [];
     let looking = false;
     const team = await openTeam({
@@ -383,7 +383,7 @@ describe("the portfolio manager at its meeting", () => {
     expect(meetingEvents()).toEqual(["meeting_start", "meeting_end"]);
   });
 
-  it("cannot end it before it has heard what the colleague it called on said", async () => {
+  it("cannot end the meeting before it has heard what the colleague it called on said", async () => {
     const answers: string[] = [];
     const team = await openTeam({
       [pm.id]: async (call, use) => {
@@ -415,7 +415,7 @@ describe("the portfolio manager at its meeting", () => {
     expect(promptsOf(pm.id)[1]).toContain("[t1]");
   });
 
-  it("goes on after a turn that started because everyone had heard and that set a colleague to work without a word", async () => {
+  it("keeps the meeting going after a turn that started because everyone had heard and that sent a colleague to work without a word", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
@@ -447,7 +447,7 @@ describe("the portfolio manager at its meeting", () => {
     expect(meetingEvents()).toEqual(["meeting_start", "meeting_end"]);
   });
 
-  it("ends it by ending without a word the turn that started because everyone had heard, and is told so with its next thing", async () => {
+  it("ends the meeting by ending, without a word, the turn that started because everyone had heard, and is told so along with its next prompt", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
@@ -473,7 +473,7 @@ describe("the portfolio manager at its meeting", () => {
     expect(promptsOf(pm.id)[2]).toBe(`${MEETING_ENDED}\n\n[more]`);
   });
 
-  it("speaks and ends it at once in a runner process for one agent", async () => {
+  it("speaks and ends the meeting at once in a runner process for one agent", async () => {
     const answers: string[] = [];
     const team = await openTeam({
       [pm.id]: async (_, use) => {
@@ -493,7 +493,7 @@ describe("the portfolio manager at its meeting", () => {
 });
 
 describe("a meeting that the portfolio manager's failure interrupts", () => {
-  it("is over at once, and the work that it started and that ends after it is reported", async () => {
+  it("is over at once, and work that started during it and ends after it is still reported", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (!call.prompt.includes("[opening]")) return unavailable();
@@ -527,7 +527,7 @@ describe("a meeting that the portfolio manager's failure interrupts", () => {
 });
 
 describe("how a meeting works", () => {
-  it("is told to every agent but the portfolio manager once at each meeting, right before the first speech it hears of it", async () => {
+  it("gives every agent except the portfolio manager the meeting rules once per meeting, right before the first speech that the agent hears at that meeting", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {

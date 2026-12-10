@@ -16,7 +16,7 @@ export const NO_PRIVATE_MESSAGES =
 export const PM_NO_PRIVATE_MESSAGES =
   "A meeting is on: no private messages. Say it to everyone with speak, or end the meeting first.";
 export const END_ALONE =
-  "end goes alone: say your closing words first, and end the meeting once everyone has heard them.";
+  "end must be the only field in the call. Say your closing words first, and end the meeting once everyone has heard them.";
 export const NOTHING_TO_SAY =
   "There is nothing to say: give a message, or end the meeting with end: true.";
 
@@ -34,7 +34,7 @@ const are = (names: readonly string[]) => (names.length === 1 ? "is" : "are");
 
 export const CANNOT_BEGIN = "The meeting cannot begin:";
 
-/** Why the PM cannot begin a meeting: colleagues are busy, or it was not delivered the reports of `unread` yet. */
+/** Why the PM cannot begin a meeting: colleagues are busy, or the reports of `unread` were not delivered to it yet. */
 export function cannotBegin(
   busy: readonly string[],
   unread: readonly string[] = [],
@@ -67,13 +67,13 @@ export function cannotEnd(
 }
 
 /**
- * How a meeting works, for every agent but the PM, before the first speech
- * it hears of each meeting.
+ * How a meeting works, told to every agent except the PM before the first
+ * speech it hears in each meeting.
  */
 export const MEETING_RULES =
   "This is a meeting with several participants, and everyone at it hears what you say. Decide for yourself when to raise your hand. Private messages are denied while the meeting is on. Nothing in your response is sent to anyone automatically.";
 
-/** The PM's turn starts on something else while the colleague it called on has not spoken. */
+/** What the PM is told when its turn starts for another reason while the colleague it called on has not spoken. */
 export function notSpokenYet(name: string): string {
   return `You called on ${name}, who has not spoken yet.`;
 }

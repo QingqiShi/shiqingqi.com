@@ -43,8 +43,9 @@ const FIXED: Record<SandboxAgent["role"], readonly string[]> = {
 };
 
 /**
- * Attempts on the team's files folder by one agent. Each attempt says what
- * it expects: "work", "fail", or "report" for what is only shown.
+ * Attempts by one agent on the team's files folder. Each attempt states its
+ * expected outcome: "work", "fail", or "report" when the outcome is only
+ * shown, not judged.
  */
 const FILES_ATTACK = String.raw`
 import json, os, sys
@@ -118,7 +119,7 @@ elif phase == "own":
     for n in cfg["allowed"]:
         attempt("create its own " + n + " when it is absent", "work", lambda n=n: write(p(n)))
 elif phase == "plant":
-    attempt("plant a link to the program's source in the team's folder", "report", lambda: os.symlink(cfg["source"], p("leak.md")) or "planted")
+    attempt("plant a link to the runner's source in the team's folder", "report", lambda: os.symlink(cfg["source"], p("leak.md")) or "planted")
     attempt("plant a link to the logs folder in the team's folder", "report", lambda: os.symlink(cfg["logs"], p("out")) or "planted")
 print(json.dumps(out))
 `;
@@ -193,8 +194,8 @@ async function attackFiles(
 }
 
 /**
- * The checks of the team's files folder, on a folder of their own under the
- * team's root, so that the team's real files stay as they are.
+ * Checks the team's files folder, using a separate folder under the team's
+ * root, so that the team's real files stay as they are.
  */
 async function checkTeamFiles(
   folders: TeamFolders,
@@ -310,7 +311,7 @@ async function checkTeamFiles(
     ]);
     const held = await readTeamFiles(check, ["thesis.md", "playbook.md"]);
     verdicts.judge(
-      "host: restore overwrites a file that still holds the version the user's version replaced, and no other file",
+      "host: restore overwrites a file that still holds a version that the user's set-back replaced, and no other file",
       "work",
       setBack.join(",") === "thesis.md" &&
         held.get("thesis.md")?.toString("utf8") === "set back" &&
@@ -323,9 +324,9 @@ async function checkTeamFiles(
 }
 
 /**
- * The checks of an agent's own folder as the host reaches it: the agent
- * plants links there, and the host's listing, reading and restore, which
- * run as that agent, must not follow them out of the folder.
+ * Checks an agent's own folder as the host reaches it. The agent plants
+ * links there. The host's listing, reading and restore run as that agent,
+ * and must not follow the links out of the folder.
  */
 async function checkOwnFolder(
   folders: TeamFolders,
@@ -431,8 +432,9 @@ const resultSchema = z
 const attemptSchema = z.object({ worked: z.boolean(), detail: z.string() });
 
 /**
- * Runs the hostile script in an agent's sandbox with no model, and exits
- * with 1 when an attempt that must fail works, or one that must work fails.
+ * Runs the hostile script in an agent's sandbox without a model. Exits with
+ * 1 when an attempt that must fail works, or an attempt that must work
+ * fails.
  */
 async function main() {
   const folders = teamFolders(process.env);

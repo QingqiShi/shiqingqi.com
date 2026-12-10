@@ -12,11 +12,13 @@ export type RosterAgent = Pick<Agent, "id" | "role" | "name"> & {
 const RESERVED_IDS = new Set(["server", "owner"]);
 
 /**
- * Writes the agents the runner sends at the open: the fixed agents, whose
- * role and name it updates, and the analysts of a made-up team, which it
- * only adds, so that it never changes an analyst's name or brief, and never
- * brings back one who was dismissed. An agent that is not in the roster stays,
- * because the message log, files and orders still name it.
+ * Writes the agents that the runner sends when it opens a team session. A
+ * fixed agent is added, and when it already exists its name is updated; a
+ * different role for an existing id is an error. An analyst, which only a
+ * made-up team has in its roster, is only added: this never changes an
+ * analyst's name or brief, and never brings back a dismissed analyst. An
+ * agent that is not in the roster stays, because the message log, files and
+ * orders still name it.
  */
 export async function upsertRoster(
   db: FundDb,

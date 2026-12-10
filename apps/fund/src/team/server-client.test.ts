@@ -56,7 +56,7 @@ describe("ServerClient", () => {
     expect(sends).toBeGreaterThan(3);
   });
 
-  it("gives a denial and a failure of the server at once", async () => {
+  it("returns a 409 and a 500 at once, without waiting", async () => {
     let sends = 0;
     const client = new ServerClient("http://server.invalid", "secret", {
       fetch: () => {

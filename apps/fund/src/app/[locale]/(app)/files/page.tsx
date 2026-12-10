@@ -61,7 +61,7 @@ export default async function Page({ params }: PageProps) {
         size="sm"
         title={t({ en: "The team's files", zh: "团队的文件" })}
         description={t({
-          en: "The team's memory between sessions: research, notes, anything it chose to keep. Every version is kept, with who wrote it and when. The market view and the risk policy have pages of their own.",
+          en: "The files the team keeps between sessions: research, notes, and anything else it chose to save. Every version is kept, with who wrote it and when. The market view and the risk policy have pages of their own.",
           zh: "团队在每次工作之间的记忆：研究档案、笔记，以及它选择保存的任何东西。每一版都会保留，并注明是谁、在什么时候写的。市场观点和风险政策各有自己的页面。",
         })}
       />

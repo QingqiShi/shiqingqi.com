@@ -22,7 +22,7 @@ import {
 import type { AgentTool } from "./team.ts";
 import { onMessageLogFile } from "./undelivered.ts";
 
-/** How long a command of bash may run when the agent gives no time. */
+/** How long a bash command may run when the agent gives no timeout. */
 const DEFAULT_COMMAND_SECONDS = 900;
 
 const EVERY_AGENT: readonly RunnerToolName[] = [
@@ -34,14 +34,14 @@ const EVERY_AGENT: readonly RunnerToolName[] = [
   "cancel_reminder",
 ];
 
-/** The server tools that only one role may use; the server enforces it too. */
+/** The server tools that only one role may use. The server enforces this too. */
 const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
   pm: ["get_investor_notes", "propose_order", "cancel_order"],
   risk: ["sign_off"],
   analyst: [],
 };
 
-/** After these, the host writes the orders and today's message log file again. */
+/** After one of these, the runner rewrites the orders and today's message log file. */
 const ORDER_ACTIONS = new Set<RunnerToolName>([
   "propose_order",
   "cancel_order",
@@ -50,7 +50,7 @@ const ORDER_ACTIONS = new Set<RunnerToolName>([
 
 const STATUS_NOTE = " get_orders gives the full text of each order.";
 
-/** The server's tools of an agent with `role`, the same in every working turn. */
+/** The server tools for an agent with `role`. They are the same in every working turn. */
 export function serverToolsFor(role: TeamAgent["role"]): RunnerToolName[] {
   return [...EVERY_AGENT, ...BY_ROLE[role]];
 }
@@ -62,7 +62,7 @@ function shapeOf(schema: z.ZodType): z.ZodRawShape {
   return schema.shape;
 }
 
-/** The folders an agent sees, with the layout of the team's folder; `key` names this session's files. */
+/** The description of the bash tool: the folders the agent sees and the layout of the team folder. `key` names this session's files. */
 function bashDescription(
   agent: TeamAgent,
   folders: TeamFolders,
@@ -71,8 +71,8 @@ function bashDescription(
   return `Runs a shell command (bash; python3 is installed) and returns the exit code and output. Commands have internet access. The folders:
 - ${agentWorkspaceDir(folders, agent.id)}: your workspace, the working directory where every command starts, and your home folder (~). Put here what you can make again: Python virtual environments and installed packages, caches, downloads and intermediate output. Only you can read or write it. It stays on this machine from one session to the next, but the fund keeps no copy of it, so anything in it can be lost.
 - ${agentPrivateDir(folders, agent.id)}: your private folder, for your memory and anything you want to keep. Only you can read or write it. You remember nothing from earlier sessions except what is on file, so keep your notes, scripts and working files here, by this full path. The fund saves every version of each document and script in it; a data file (.json, .csv, .parquet and the like) or a file over ${String(MAX_VERSIONED_BYTES / 1024)} kB stays in this folder only, with no saved copy.
-- ${folders.files}: the shared team folder, which everyone can read and write. Some paths in it are fixed: thesis.md is the investment thesis and playbook.md the playbook (only the portfolio manager can write them); risk-policy.md is the risk policy (only the risk officer can write it); minutes/ holds the minutes of each session, one file per session (this session's is ${folders.files}/minutes/${key}.md). Everyone reads the playbook when they start work. The rest of the folder is the team's to organise. A suggested layout: company-research/ for the analysts' research files, one per company (${folders.files}/company-research/MSFT.md), and investment-memos/ for the investment memos, one per buy recommendation (${folders.files}/investment-memos/${key.slice(0, 10)}-MSFT.md).
-- ${folders.logs} (read-only): sessions/ holds a transcript of what was said at the meetings of each session, one file per session, named by its date (a second session on a date adds -2, a third -3), with this session's updated live, so there is no need to take notes at a meeting; metrics/ the metrics of each session, one file per session: how long each agent worked, which tool calls failed, and token usage; orders.json every order with its full rationale and the risk officer's decision; trade-log.json the trade log, with the corrections of closes.
+- ${folders.files}: the shared team folder, which everyone can read and write. These paths are fixed: thesis.md is the investment thesis and playbook.md is the playbook (only the portfolio manager can write them), risk-policy.md is the risk policy (only the risk officer can write it), and minutes/ holds the minutes of each session, one file per session (this session's is ${folders.files}/minutes/${key}.md). Everyone reads the playbook when they start work. The team organises the rest of the folder. A suggested layout: company-research/ for the analysts' research files, one per company (${folders.files}/company-research/MSFT.md), and investment-memos/ for the investment memos, one per buy recommendation (${folders.files}/investment-memos/${key.slice(0, 10)}-MSFT.md).
+- ${folders.logs} (read-only): sessions/ holds one file per session, with a transcript of what was said at that session's meetings, named by the session's date (a second session on a date adds -2, a third -3). This session's file is updated live, so you need not take notes at a meeting. metrics/ holds one file per session, with the metrics of that session: how long each agent worked, which tool calls failed, and token usage. orders.json holds every order with its full rationale and the risk officer's decision. trade-log.json is the trade log, with the corrections of closes.
 - ${folders.research} (read-only): where get_data saves large results.`;
 }
 
@@ -164,7 +164,7 @@ function getDataTool(
   );
 }
 
-/** Called after a server tool of an agent answered yes. */
+/** Called after a server tool call of an agent succeeded. */
 export type AfterCall = (
   name: RunnerToolName,
   input: unknown,
@@ -172,15 +172,16 @@ export type AfterCall = (
 ) => void;
 
 /**
- * A server answer for an agent: a denial (4xx) is an answer for the agent;
- * an answer that is not JSON, or a 5xx, is a failure of the program.
+ * Turns a server answer into an answer for the agent. A denial (4xx) goes to
+ * the agent. A body that is not JSON, or a 5xx, is a failure of the runner
+ * and throws.
  */
 function forAgent(
   name: RunnerToolName,
   result: ServerAnswer,
 ): { ok: boolean; body: unknown } {
-  // An answer that is not JSON is an error page of the server, which can
-  // hold paths of the program: the agent never sees it.
+  // A body that is not JSON is an error page from the server, which can
+  // contain paths on the server. The agent never sees it.
   if (typeof result.body === "string") {
     throw new Error(
       `The server answered ${name} with ${result.ok ? "200" : String(result.status)} and a body that is not JSON.`,
@@ -194,7 +195,7 @@ function forAgent(
   return { ok: result.ok, body: result.body };
 }
 
-/** Calls a server tool for an agent (`forAgent`). */
+/** Calls a server tool for an agent and converts the answer with `forAgent`. */
 export async function callForAgent(
   server: ServerClient,
   name: RunnerToolName,
@@ -264,8 +265,9 @@ const messageLogSchema = z.object({
 });
 
 /**
- * The sessions as an agent reads them: what the message log files of the logs
- * folder hold, never a colleague's private messages or working notes.
+ * The tools that let an agent read team sessions. They show only what the
+ * message log files in the logs folder hold, never a colleague's private
+ * messages or working notes.
  */
 function sessionTools(
   agent: TeamAgent,
@@ -274,7 +276,7 @@ function sessionTools(
   return [
     tool(
       "list_sessions",
-      "Lists the team's sessions of work, oldest first: each with its id, its date, its name in the logs folder, when it began and whether it is open, was interrupted or has ended.",
+      "Lists the team's sessions, oldest first. Each has its id, its date, its name in the logs folder, when it began, and whether it is open, was interrupted or has ended.",
       {},
       async () => {
         const result = forAgent(
@@ -297,7 +299,7 @@ function sessionTools(
     ),
     tool(
       "read_session",
-      "Returns one session, by default this one: its minutes, then in order what was said at its meetings and the session's own entries (when work began, was interrupted, resumed and ended). Private messages and working notes are not in it. Give sessionId for another session; list_sessions lists them.",
+      "Returns one session, this one by default. It has the session's minutes, then in order what was said at its meetings and the session's own entries (when work began, was interrupted, resumed and ended). Private messages and working notes are not in it. Give sessionId to read another session; list_sessions lists them.",
       { sessionId: z.uuid().optional() },
       async ({ sessionId }) => {
         const result = forAgent(
@@ -331,9 +333,9 @@ function sessionTools(
 }
 
 /**
- * The tools of an agent for its own work: the shell, the data, the sessions,
- * and the server's tools of its role. `sessionKey` names this session's
- * files in the folders' layout.
+ * The tools an agent uses for its own work: bash, get_data, the session
+ * tools, and the server tools for its role. `sessionKey` names this
+ * session's files in the folder layout.
  */
 export function workTools(
   agent: TeamAgent,

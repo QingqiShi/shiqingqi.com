@@ -11,7 +11,7 @@ const styles = stylex.create({
   },
 });
 
-/** What stands still in the room, drawn as one SVG over all of it. Nothing in it moves: see `PixelArt`. */
+/** The still parts of the room, drawn as one SVG over the whole room. Nothing in it moves: see `PixelArt`. */
 export function RoomDrawing({
   room,
   children,

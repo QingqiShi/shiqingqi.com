@@ -13,10 +13,9 @@ import { settleOrder } from "./record-fill.ts";
 import { rewriteBookLines } from "./rewrite-book-lines.ts";
 
 /**
- * Takes a recorded fill out of the book: the fill and its trade log entry go,
- * and nothing is written in their place. The order's status follows its
- * other fills: open again, or expired by its date, or cancelled when the
- * PM cancelled it.
+ * Removes a recorded fill from the book. It deletes the fill and its trade
+ * log entry and writes nothing in their place. The order's status is then set
+ * again from its remaining fills (`settleOrder`).
  */
 export async function removeFill(
   db: FundDb,

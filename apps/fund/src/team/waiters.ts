@@ -5,8 +5,9 @@ interface Waiter {
 }
 
 /**
- * Waits on conditions of the team's state. Whoever changes the state calls
- * `notify`; after `fail`, every wait, now and later, rejects with that error.
+ * Waits until conditions on the team's state hold. Code that changes the
+ * state calls `notify`. After `fail`, every wait, current and future,
+ * rejects with that error.
  */
 export class Waiters {
   #waiters: Waiter[] = [];
@@ -32,7 +33,7 @@ export class Waiters {
     }
   }
 
-  /** Rejects every wait; gives the error the first time and undefined after. */
+  /** Rejects every wait. Returns the error the first time and undefined after that. */
   fail(error: unknown): Error | undefined {
     if (this.#error !== undefined) return undefined;
     this.#error = error instanceof Error ? error : new Error(String(error));

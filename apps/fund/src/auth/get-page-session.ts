@@ -6,8 +6,9 @@ import { resolveSession } from "./resolve-session.ts";
 import type { FundSession } from "./types.ts";
 
 /**
- * For server components. A server component cannot set a cookie, so this
- * never renews the sign-in session; the next API request does.
+ * Reads the session in a server component. A server component cannot set a
+ * cookie, so this never renews the sign-in session. The next API request
+ * renews it.
  */
 export async function getPageSession(): Promise<FundSession | null> {
   const token = (await cookies()).get(fundSessionCookie.name)?.value;

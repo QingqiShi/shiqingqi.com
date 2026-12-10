@@ -104,7 +104,7 @@ describe("the risk gate", () => {
     );
     expect(status.orders[0]).not.toHaveProperty("rationale");
 
-    // A day on which the portfolio manager wrote no minutes closes all the same.
+    // A team session closes even when the portfolio manager wrote no minutes.
     const closed = await closeTeamSession(db, teamSessionId, { minutes: null });
     expect(closed.live.map((live) => live.id)).toEqual([order.id]);
     expect(closed.waiting.map((waiting) => waiting.id)).toEqual([unsigned.id]);
@@ -161,7 +161,7 @@ describe("the risk gate", () => {
     ).rejects.toMatchObject({ status: 404, code: "unknown_symbol" });
   });
 
-  it("stores with a buy the stock and none of its prices, and nothing when the buy is denied", async () => {
+  it("stores the instrument with a buy but none of its prices, and stores nothing when the buy is denied", async () => {
     const provider = fakeMarketProvider({
       closes: {
         PLTR: [

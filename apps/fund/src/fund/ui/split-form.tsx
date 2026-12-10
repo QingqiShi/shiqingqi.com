@@ -26,15 +26,16 @@ function parseCents(text: string): number | null {
   return Math.abs(value * 100 - Math.round(value * 100)) < 1e-6 ? value : null;
 }
 
-/** A usual split has a small number on one side, as in 4 for 1 or 1 for 10. */
+/** A usual split has a small number on one side of its ratio, such as 4 for 1 or 1 for 10. */
 const UNUSUAL_RATIO_SIDE = 10;
 
 /**
- * The sheet in which the user confirms a split as the broker shows it,
- * with the cash for a part of a share, says that the broker shows no
- * split, or says that it was a spin-off. With `answer` it changes the
- * recorded answer: the two answers and the cash, and starts with the
- * recorded ones.
+ * The sheet where the user answers about a split in the market data. The
+ * user can confirm the split as the broker shows it, with the cash for a part
+ * of a share; say that the broker shows no split; or say that it was a
+ * spin-off. With `answer`, the sheet changes a recorded answer: it offers the
+ * confirmation and the no-split answer with the cash, starting from the
+ * recorded values.
  */
 export function SplitForm({
   split,
@@ -54,7 +55,7 @@ export function SplitForm({
     | "fractionalShares"
     | "cashUsd"
   >;
-  /** The ratio is not that of a usual split: a spin-off is the likely cause, so those answers come first. */
+  /** The ratio is not that of a usual split. A spin-off is the likely cause, so the spin-off answers come first. */
   unusual: boolean;
   answer?: SplitAnswer;
   onClose: () => void;
@@ -114,7 +115,7 @@ export function SplitForm({
     <TextField
       readOnly={saving !== null}
       label={t({
-        en: "Cash for the part of a share",
+        en: "Cash for a fractional share",
         zh: "零股折现金额",
       })}
       description={(recordedAnswer !== undefined
@@ -352,7 +353,7 @@ export function useSplitTitle() {
     ).replace("{symbol}", split.symbol);
 }
 
-/** A split of the data on shares the fund held: what the data shows, and the form in which the user answers with what the broker shows. */
+/** A split in the market data on shares the fund held: what the data shows, and the form where the user answers with what the broker shows. */
 export function UnconfirmedSplit({
   split,
   spinOffLead,
@@ -393,7 +394,7 @@ export function UnconfirmedSplit({
           {unusual
             ? null
             : t({
-                en: " Until then the count is the old one and the value is converted at this ratio, so the fund's value is right.",
+                en: " Until then the book keeps the old share count and converts the value at this ratio, so the fund's value stays right.",
                 zh: "在此之前股数仍是旧的，市值已按这个比例折算，所以净值不受影响。",
               })}
         </Text>

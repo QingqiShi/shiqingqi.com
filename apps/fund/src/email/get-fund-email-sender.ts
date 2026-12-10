@@ -5,9 +5,10 @@ import type { EmailSender } from "@tuja/server-email/types";
 import { DEV } from "esm-env";
 
 /**
- * `FUND_EMAIL_OUTBOX` writes each email to that folder and sends nothing;
- * else `RESEND_API_KEY` with `FUND_EMAIL_FROM` sends through Resend; else
- * `next dev` writes to `.fund-outbox`; else the fund sends no email.
+ * When `FUND_EMAIL_OUTBOX` is set, writes each email to that folder and sends
+ * nothing. Otherwise, when `RESEND_API_KEY` and `FUND_EMAIL_FROM` are set,
+ * sends through Resend. Otherwise, under `next dev`, writes to
+ * `.fund-outbox`. Otherwise the fund sends no email.
  */
 export function getFundEmailSender(): EmailSender | null {
   return getEmailSender({

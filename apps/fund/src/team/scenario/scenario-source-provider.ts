@@ -7,9 +7,9 @@ import type { Scenario } from "./load-scenario.ts";
 const holdingsFunds = ["spy", ...SECTOR_FUNDS.map(({ fund }) => fund)];
 
 /**
- * The research source with a scenario in it: the S&P 500 list and the
- * sectors are the scenario's own holdings files, never today's. Everything
- * else is the source's answer as it is.
+ * The research source for a scenario. The S&P 500 list and the sector
+ * holdings come from the scenario's own holdings files, never from today's.
+ * Every other request goes to the real source.
  */
 export function scenarioSourceProvider(
   real: SourceProvider,
@@ -21,7 +21,7 @@ export function scenarioSourceProvider(
       const fund = holdingsFunds.find((name) => spdrHoldingsUrl(name) === url);
       if (fund === undefined) return real.getBytes(url);
       if (!Object.hasOwn(scenario.spdrHoldingsFiles, fund)) {
-        throw new Error(`This made-up past has no holdings of ${fund}`);
+        throw new Error(`The scenario has no holdings file for ${fund}`);
       }
       return new Uint8Array(await readFile(scenario.spdrHoldingsFiles[fund]));
     },

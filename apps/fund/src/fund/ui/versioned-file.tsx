@@ -26,9 +26,9 @@ import { useAuthorName } from "./use-author-name.ts";
 const MARKDOWN_PATH = /(\.md|\.markdown|\.txt|\/[^./]+|^[^./]+)$/i;
 
 /**
- * The content as markdown. A file whose name says it is something else, such
- * as `.py` or `.json`, shows as a block of code, so that markdown does not
- * change it.
+ * The content as markdown. A file whose name shows it is not markdown, such
+ * as `.py` or `.json`, becomes a block of code, so that markdown rendering
+ * does not alter it.
  */
 function asMarkdown(path: string, content: string): string {
   if (MARKDOWN_PATH.test(path)) return content;
@@ -92,10 +92,10 @@ function VersionRow({
 }
 
 /**
- * A file of the team: the version on screen rendered, who wrote it and
- * when, and every version, with its reason when it has one. Each version
- * opens at `{href}?version={n}`. On an older version, or the last content
- * of a deleted file, the user can set the file back to it.
+ * A file of the team: the rendered version on screen, who wrote it and when,
+ * and the list of every version, each with its reason when it has one. Each
+ * version opens at `{href}?version={n}`. On an older version, or on the last
+ * content of a deleted file, the user can set the file back to it.
  */
 export function VersionedFile({
   file,
@@ -132,7 +132,7 @@ export function VersionedFile({
           }
         >
           {t({
-            en: "You are reading version {n} of {latest}, an older one.",
+            en: "You are reading version {n} of {latest}. It is an older version.",
             zh: "你在看第 {n} 版（共 {latest} 版），这是旧版本。",
           })
             .replace("{n}", String(shown.version))

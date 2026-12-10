@@ -6,7 +6,7 @@ import { researchToolNamed } from "#src/research/research-tools.ts";
 import type { ResearchContext } from "#src/research/types.ts";
 import type { ServerAnswer } from "./server-client.ts";
 
-/** What `get_data` reaches the server with: `ServerClient` or a test's stand-in. */
+/** How `get_data` calls the server: `ServerClient`, or a stand-in in a test. */
 export interface ServerCaller {
   call: (
     tool: "get_bars" | "refresh_data",
@@ -23,7 +23,7 @@ export interface DataContext extends ResearchContext {
 const text = z.string();
 const texts = z.array(z.string());
 
-/** Every field that any dataset takes, all optional; each dataset checks its own. */
+/** Every field that any dataset takes. All are optional here, and each dataset checks the fields it takes. */
 export const DATA_FIELDS = {
   symbols: texts.optional(),
   from: text.optional(),
@@ -44,7 +44,7 @@ export type DataInput = {
   [K in DataField]?: z.output<(typeof DATA_FIELDS)[K]>;
 };
 
-/** A dataset's input that its own schema denies; `issues` uses the caller's field names. */
+/** Thrown when a dataset's own schema rejects an input. `issues` uses the field names that the caller gave. */
 export class DataInputError extends Error {
   readonly issues: string;
 
@@ -56,17 +56,17 @@ export class DataInputError extends Error {
 }
 
 export interface DataSet {
-  /** What the dataset holds, for the description of the tool. */
+  /** What the dataset holds, for the tool's description. */
   about: string;
-  /** Which fields it takes, in words, for the description and the errors. */
+  /** The fields it takes, in words, for the tool's description and the error messages. */
   takes: string;
-  /** Where the data comes from and how far to trust it, when the description names no source. */
+  /** Where the data comes from and how far to trust it. Set only when the description names no source. */
   source?: string;
   fields: readonly DataField[];
   run: (input: DataInput, context: DataContext) => Promise<unknown>;
 }
 
-/** The names of the inputs below that the caller gives under another name. */
+/** Maps the input names of the research tools to the `get_data` field names that the caller used, for the error messages. */
 const CALLER_NAME: Record<string, string> = {
   symbol: "symbols",
   before: "to",
@@ -98,7 +98,7 @@ function check(schema: z.ZodType, input: Record<string, unknown>): unknown {
   return parsed.data;
 }
 
-/** The single symbol of a dataset about one company. */
+/** The one symbol for a dataset that covers a single company. */
 function oneSymbol(symbols: readonly string[] | undefined): string | undefined {
   if (symbols !== undefined && symbols.length > 1) {
     throw new DataInputError(
@@ -108,14 +108,14 @@ function oneSymbol(symbols: readonly string[] | undefined): string | undefined {
   return symbols?.[0];
 }
 
-/** `to` is the last day wanted; the sources take the day after it. */
+/** `to` is the last day that the caller wants. The sources take an end date that is not included, so this returns the day after `to`. */
 function dayAfter(to: string | undefined): string | undefined {
   if (to === undefined || !z.iso.date().safeParse(to).success) return to;
   return addDays(to, 1);
 }
 
 const YAHOO_PRICES =
-  "Sourced from Yahoo Finance. The portfolio is marked at their closes, and a close that is wrong is corrected; the trade log shows each correction.";
+  "Sourced from Yahoo Finance. The portfolio is marked at these closes. When a close is wrong, it is corrected, and the trade log shows each correction.";
 
 function research(
   tool: string,
@@ -135,8 +135,8 @@ function research(
 }
 
 function serverBody(answer: ServerAnswer): unknown {
-  // A body that is not JSON is an error page of the server, which can hold
-  // paths of the program: the agent never sees it.
+  // A body that is not JSON is an error page from the server. It can contain
+  // paths in the server's code, so the agent never sees it.
   if (typeof answer.body === "string") {
     throw new Error(
       "The server answered a data read with a body that is not JSON.",
@@ -199,7 +199,7 @@ const prices: DataSet = {
   },
 };
 
-/** The datasets of `get_data`, in the order the description lists them. */
+/** The datasets of `get_data`, in the order that the description lists them. */
 export const DATA_SET_NAMES = [
   "prices",
   "sp500",
@@ -224,7 +224,7 @@ export const DATA_SETS: Record<DataSetName, DataSet> = {
     about:
       "a company's recent SEC filings, newest first; insider forms are left out unless you name them in forms.",
     takes:
-      "symbols (one company); forms, from, to and limit (default 40, maximum 200) are optional. Given only symbols and accession, it lists the files in that filing. The list of filings is fetched anew on every call.",
+      "symbols (one company); forms, from, to and limit (default 40, maximum 200) are optional. When you give only symbols and accession, it lists the files in that filing. The list of filings is fetched again on every call.",
     fields: ["symbols", "forms", "from", "to", "limit", "accession"],
     run: (input, context) => {
       const symbol = oneSymbol(input.symbols);
@@ -283,7 +283,7 @@ export const DATA_SETS: Record<DataSetName, DataSet> = {
   insider_trades: research(
     "get_insider_trades",
     "insider trades in a company's shares, from Form 4 filings made between two dates.",
-    "symbols (one company); from (default 90 days back) and to are optional. It is fetched anew on every call.",
+    "symbols (one company); from (default 90 days back) and to are optional. The data is fetched again on every call.",
     ["symbols", "from", "to"],
     (input) => ({
       symbol: oneSymbol(input.symbols),

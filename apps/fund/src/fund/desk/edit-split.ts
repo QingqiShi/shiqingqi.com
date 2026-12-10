@@ -24,12 +24,6 @@ import {
 } from "./record-split.ts";
 import { rewriteBookLines } from "./rewrite-book-lines.ts";
 
-/**
- * Changes the user's answer to a split, with the answer's own checks: the
- * split applied at the data's ratio with the cash for a part of a share,
- * no split at the broker, or the user's own ratio (`ratio`). Its trade log
- * entry is changed in place.
- */
 export function noSuchSplitAnswer(symbol: string, date: string): DeskText {
   return deskText(({ say, day }) =>
     say(
@@ -39,6 +33,14 @@ export function noSuchSplitAnswer(symbol: string, date: string): DeskText {
   );
 }
 
+/**
+ * Changes the user's answer to a split, after the same checks as
+ * `recordSplit`. The old answer and its cash entry are deleted. The new
+ * answer is one of three: the split at the market data's ratio with cash for
+ * a fractional share, "no split at the broker" (`notAtBroker`), or the
+ * user's own ratio (`ratio`). The split's trade log entry is updated in
+ * place.
+ */
 export async function editSplit(
   db: FundDb,
   {

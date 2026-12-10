@@ -20,7 +20,7 @@ export function createdAt() {
   return timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 }
 
-/** A calendar date as `YYYY-MM-DD`, in the local time of the exchange. */
+/** A calendar date as `YYYY-MM-DD`, in the exchange's time zone. */
 function day(name: string) {
   return date(name, { mode: "string" });
 }
@@ -30,34 +30,36 @@ function fetchedAt() {
 }
 
 /**
- * The S&P 500 benchmark and each stock that a row of the fund names: an
- * order, a fill, a spin-off, a confirmed split, a cash entry, a correction
- * or a trade log entry (`fx` was the GBPUSD rate, which an earlier version
- * fetched to convert the starting deposit). `symbol` is the Yahoo symbol.
- * A stock gets its row, with the name the source gives, with the first row
- * that names it; a read of its prices adds none.
+ * The S&P 500 benchmark, and each stock that a row of the fund refers to: an
+ * order, a fill, a spin-off, a confirmed split, a cash entry, a close
+ * correction or a trade log entry. `symbol` is the Yahoo symbol. A stock's
+ * row, with the name that the source gives, is added together with the first
+ * row that refers to the stock. Reading its prices adds no row. An earlier
+ * version fetched the GBPUSD rate as kind `fx`, to convert the starting
+ * deposit.
  */
 export const instruments = pgTable("instruments", {
   symbol: text("symbol").primaryKey(),
   kind: text("kind", { enum: ["stock", "benchmark", "fx"] }).notNull(),
   name: text("name").notNull(),
-  /** A GICS sector name, or the source's sector named as in GICS. */
+  /** A GICS sector name, converted from the source's sector name. */
   sector: text("sector"),
   /** A GICS sub-industry, or the source's industry. */
   industry: text("industry"),
 });
 
 /**
- * The close of one trading day, in USD, as traded on its date, of a
- * symbol the book reads (`storedPriceStarts`): a cache that values the
- * fund, and nothing reads more of a trading day. The source restates past
- * prices after a split, so a fetch is turned back to the price as traded
- * before it is stored (`storePrices`). A final close is the close of a
- * trading day that had ended when it was read, written once and never changed,
- * but today's, which the daily price job may replace (`replacesToday`). A
- * `provisional` one is today's latest price before the regular session ends
- * (`writeLiveCloses`); each later write replaces it, until a final close
- * does, and `getCloses` skips it unless the reader asks for it.
+ * A cache of closes that values the fund. A row is the close of one trading
+ * day, in USD, as traded on its date, for a symbol that the book reads
+ * (`storedPriceStarts`). The book reads nothing else of a trading day. After
+ * a split, the source restates past prices, so each fetch is converted back
+ * to the prices as traded before it is stored (`storePrices`). A final close
+ * is the close of a trading day that had already ended when it was read. It
+ * is written once and never changed, except today's, which the daily price
+ * job may replace (`replacesToday`). A `provisional` close is today's latest
+ * price while the regular session is still open (`writeLiveCloses`). Each
+ * later write replaces it, until a final close does. `getCloses` skips
+ * provisional closes unless the reader asks for them.
  */
 export const dailyBars = pgTable(
   "daily_bars",
@@ -104,10 +106,10 @@ export const splits = pgTable(
 );
 
 /**
- * What the source was asked for, for the prices of one symbol: the bars,
- * dividends and splits of every date from `fetchedFrom` through
- * `fetchedThrough`. A date in that range with no bar was not a trading day.
- * It only grows.
+ * The date range that the source has been asked for, for the prices of one
+ * symbol: the bars, dividends and splits of every date from `fetchedFrom`
+ * through `fetchedThrough`. A date in that range with no bar was not a
+ * trading day. The range only grows.
  */
 export const marketCoverage = pgTable("market_coverage", {
   symbol: text("symbol")
@@ -120,10 +122,11 @@ export const marketCoverage = pgTable("market_coverage", {
 });
 
 /**
- * The user's correction of a stored close of a stock the fund holds or
- * held, or of the benchmark: the user's judgment, which no fetch can give
- * again. `getCloses` gives it in place of the cached close, whatever the
- * cache holds; the user deletes it once the source has the right close.
+ * A correction that the user makes to a stored close, of a stock that the
+ * fund holds or held, or of the benchmark. It is the user's judgment, so no
+ * later fetch can reproduce it. `getCloses` returns it instead of the cached
+ * close, whatever the cache holds. The user deletes it once the source has
+ * the right close.
  */
 export const closeCorrections = pgTable(
   "close_corrections",
@@ -141,11 +144,11 @@ export const closeCorrections = pgTable(
 );
 
 /**
- * Cash that does not come from a trade: the starting deposit, dividends and
- * the cash paid for a fractional share after a split or a spin-off. Trade
- * cash comes from `fills`. Amounts are signed USD. A dividend, split cash or
- * spin-off cash is in only when the user records it; a dividend after the
- * US withholding tax: `amountUsd` is the net.
+ * Cash that does not come from a trade: the starting deposit, dividends, and
+ * the cash paid for a fractional share after a split or a spin-off. Cash
+ * from trades comes from `fills`. Amounts are signed USD. A dividend, split
+ * cash or spin-off cash is entered only when the user records it. A dividend
+ * is entered after the US withholding tax, so `amountUsd` is the net amount.
  */
 export const cashEntries = pgTable("cash_entries", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -155,33 +158,35 @@ export const cashEntries = pgTable("cash_entries", {
   }).notNull(),
   amountUsd: doublePrecision("amount_usd").notNull(),
   symbol: text("symbol").references(() => instruments.symbol),
-  /** Such as `dividend:<symbol>:<exDate>`, so that each is booked only once. */
+  /** A key such as `dividend:<symbol>:<exDate>`, so that the same entry is booked only once. */
   dedupeKey: text("dedupe_key").unique(),
   note: text("note"),
-  /** For the deposit: the GBP put in and the USD for one GBP used. */
+  /** For the deposit: the GBP that was put in, and the USD per GBP that was used. */
   gbpAmount: doublePrecision("gbp_amount"),
   gbpUsd: doublePrecision("gbp_usd"),
   /** For a dividend: its ex-date and the US tax withheld from the gross, in USD. */
   exDate: day("ex_date"),
   taxWithheldUsd: doublePrecision("tax_withheld_usd"),
   /**
-   * For a deposit, or a withdrawal (one below zero): the benchmark's shadow
-   * account (`shadowAccount`, the user's model of 2026-12-05) buys or sells
-   * `amountUsd / benchmarkPrice` shares of the index at that moment, a price
-   * that cannot be fetched again. Null: the fund cannot be compared.
+   * For a deposit or a withdrawal (a negative amount): the number of index
+   * shares, `amountUsd / benchmarkPrice`, that the benchmark's shadow account
+   * (`shadowAccount`, the user's model of 2026-12-05) buys, or sells when
+   * negative. The price is the index's price at that moment, which cannot be
+   * fetched again. When null, the fund cannot be compared with the benchmark.
    */
   benchmarkShares: numeric("benchmark_shares", { mode: "number" }),
-  /** The index's price that the shares were bought at, and the moment it is of. */
+  /** The index price at which the shares were bought, and the moment of that price. */
   benchmarkPrice: doublePrecision("benchmark_price"),
   benchmarkPricedAt: timestamp("benchmark_priced_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 
 /**
- * A split as the user confirmed it from the broker. The book replays only
- * these splits; the ones in `splits` wait for this confirmation. The ratio
- * is the data's when confirmed. `cashUsd` is what the broker paid for the
- * part of a share left over; above zero, it is also a `split_cash` entry.
+ * A split that the user confirmed from the broker. The book replays only
+ * these splits. The splits in `splits` are not replayed until the user
+ * confirms them. The ratio is the data's ratio at the time of confirmation.
+ * `cashUsd` is what the broker paid for the leftover fractional share. When
+ * it is above zero, there is also a `split_cash` entry.
  */
 export const confirmedSplits = pgTable(
   "confirmed_splits",
@@ -201,13 +206,14 @@ export const confirmedSplits = pgTable(
 );
 
 /**
- * A spin-off as the user recorded it from the broker: the fund held
- * `parentSymbol` at the open of `date` and got `shares` whole shares of
- * `newSymbol`, and `cashUsd` for the part of a share. The book replays it
+ * A spin-off that the user recorded from the broker. The fund held
+ * `parentSymbol` at the open of `date` and received `shares` whole shares of
+ * `newSymbol`, plus `cashUsd` for the fractional share. The book replays it
  * at the open of `date`. `costShare` is the part of the parent's cost that
- * moves to what the spin-off gave, and `cashCostShare` the part of that cost
- * that belongs to the cash. Both are fixed when the user records it, from
- * the closes in `newClose` and `parentClose` (null when none was stored).
+ * moves to the new shares. `cashCostShare` is the part of that moved cost
+ * that belongs to the cash. Both are fixed when the user records the
+ * spin-off, from the closes in `newClose` and `parentClose` (null when no
+ * close was stored).
  */
 export const spinOffs = pgTable(
   "spin_offs",
@@ -247,10 +253,11 @@ export const spinOffs = pgTable(
 );
 
 /**
- * Every agent the team has had. The fixed agents (`pm`, `risk`) are what the
- * runner sends at each open; an analyst is an agent that the portfolio
- * manager hired, with an id the server made. An agent is never deleted:
- * an analyst who was dismissed keeps the row, with `dismissedAt`.
+ * Every agent that the team has had. The runner sends the fixed agents
+ * (`pm`, `risk`) each time it opens a team session. An analyst is an agent
+ * that the portfolio manager hired, with an id that the server made. An
+ * agent is never deleted: a dismissed analyst keeps its row, with
+ * `dismissedAt` set.
  */
 export const agents = pgTable("agents", {
   id: text("id").primaryKey(),
@@ -268,9 +275,9 @@ export const agents = pgTable("agents", {
 });
 
 /**
- * One team session: one unit of the team's work. A date
- * has any number of them; `date` is the New York date it began on, or the
- * date its start named.
+ * One team session: one unit of the team's work. A date can have any number
+ * of team sessions. `date` is the New York date that the team session began
+ * on, or the date that its start gave.
  */
 export const teamSessions = pgTable(
   "team_sessions",
@@ -282,7 +289,7 @@ export const teamSessions = pgTable(
     }).notNull(),
     /** The portfolio manager's minutes file as it stood when the team session closed; null when it wrote none. */
     minutes: text("minutes"),
-    /** What the runner reports; its shape is the runner's. */
+    /** The usage that the runner reports. The runner defines its shape. */
     usage: jsonb("usage"),
     openedAt: timestamp("opened_at", { withTimezone: true })
       .notNull()
@@ -306,7 +313,7 @@ export const messageLogEntries = pgTable(
     position: integer("position").notNull(),
     /** The speaker: an agent, or `server`. */
     agent: text("agent").notNull(),
-    /** What the agents put in the message log: `said` at the meeting, a `private_message`, a working `note`, a raised `hand` (`statement` and `reply` in older message logs); or what the server writes. */
+    /** Either what an agent put in the message log (`said` in the meeting, a `private_message`, a working `note`, or a raised `hand`; older message logs have `statement` and `reply`), or what the server wrote. */
     kind: text("kind").notNull(),
     /** The agents addressed, in the order named; empty for a note. */
     toAgents: text("to_agents")
@@ -332,8 +339,8 @@ export const files = pgTable("files", {
 });
 
 /**
- * One version of a file. A delete is a version with `deleted`. The content
- * is not in the database: it is the blob `files/<sha256>.gz` (`put-file-content.ts`).
+ * One version of a file. A delete is a version with `deleted` set. The
+ * content is not in the database. It is the blob `files/<sha256>.gz` (`put-file-content.ts`).
  */
 export const fileVersions = pgTable(
   "file_versions",
@@ -347,17 +354,17 @@ export const fileVersions = pgTable(
     reason: text("reason").notNull(),
     /** An agent, or `owner` for the user; null when the runner did not see which agent made the change. */
     author: text("author"),
-    /** With no author: the agents of which one made the change, none when the runner cannot narrow it. */
+    /** When there is no author: the agents, one of whom made the change. None are listed when the runner cannot narrow it down. */
     authorAmong: text("author_among").array(),
-    /** The version whose content the user put back with this one; null for any other version. */
+    /** The version whose content the user restored with this version. Null for any other version. */
     restoredFrom: integer("restored_from"),
-    /** The team session at whose open the team was told of this version of the user. */
+    /** The team session whose start told the team of this version, which the user made by restoring an earlier one. */
     toldInTeamSessionId: uuid("told_in_team_session_id").references(
       () => teamSessions.id,
     ),
     teamSessionId: uuid("team_session_id").references(() => teamSessions.id),
     createdAt: createdAt(),
-    /** The sha256 of the content as UTF-8, in hex, which names its blob; null for a delete. */
+    /** The hex sha256 of the content encoded as UTF-8. It names the blob. Null for a delete. */
     sha256: text("sha256"),
     /** The length of the content in characters; 0 for a delete. */
     size: integer("size").notNull(),
@@ -375,7 +382,7 @@ export const reminders = pgTable(
   "reminders",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** The agent that is reminded. */
+    /** The agent to remind. */
     agent: text("agent").notNull(),
     dueOn: day("due_on").notNull(),
     body: text("body").notNull(),
@@ -394,14 +401,15 @@ export const reminders = pgTable(
 );
 
 /**
- * A limit order. Its terms are fixed once proposed. It waits for the risk
- * officer's sign-off, in any session, until it is signed, the PM withdraws
- * it or its last day passes; it opens (`open`) when the risk officer
- * approves it, and stays open, also after a part of it filled, until the
- * user's fills add up to its quantity (`filled`), its last day passes or
- * the PM cancels it. An order stored as `open` or `proposed` whose last
- * day has passed reads as `expired` (`status-now.ts`): nothing writes that.
- * An order with no fill recorded did not fill.
+ * A limit order. Its terms cannot change after it is proposed. It waits for
+ * the risk officer's sign-off, in any team session, until the risk officer
+ * signs it, the PM withdraws it, or its last day passes. When the risk
+ * officer approves it, it becomes `open`. It stays open, also after a part
+ * of it has filled, until the user's fills add up to its quantity
+ * (`filled`), its last day passes, or the PM cancels it. An order stored as
+ * `open` or `proposed` whose last day has passed reads as `expired`
+ * (`status-now.ts`); nothing writes that status. An order with no recorded
+ * fill did not fill.
  */
 export const orders = pgTable(
   "orders",
@@ -417,9 +425,9 @@ export const orders = pgTable(
     quantity: integer("quantity").notNull(),
     /** USD per share. */
     limitPrice: doublePrecision("limit_price").notNull(),
-    /** The order's first day: the New York date on which the risk officer approved it; until then, the one on which it was proposed. */
+    /** The order's first day. Once the risk officer approves the order, it is the New York date of the approval; until then, the date it was proposed. */
     placedFor: day("placed_for").notNull(),
-    /** The last trading day the order is open in. */
+    /** The last trading day on which the order is open. */
     validUntil: day("valid_until").notNull(),
     unfilledPlan: text("unfilled_plan").notNull(),
     rationale: text("rationale").notNull(),
@@ -439,7 +447,7 @@ export const orders = pgTable(
     signedAt: timestamp("signed_at", { withTimezone: true }),
     signoffVerdict: text("signoff_verdict", { enum: ["approve", "veto"] }),
     signoffNote: text("signoff_note"),
-    /** The session in which the PM cancelled this open order. A fill can be on a trading day up to the date of the cancel, since the order may still have been working at the broker that day. */
+    /** The team session in which the PM cancelled this open order. A fill can be dated on any trading day up to and including the date of the cancel, because the order may still have been open at the broker that day. */
     cancelInTeamSessionId: uuid("cancel_in_team_session_id").references(
       () => teamSessions.id,
     ),
@@ -455,9 +463,9 @@ export const orders = pgTable(
 );
 
 /**
- * What the user says traded. Fills, confirmed splits, recorded spin-offs
- * and cash entries are the only source of positions: lots, the 30-day
- * minimum holding period, cash and profit are derived.
+ * What the user reports as traded. Fills, confirmed splits, recorded
+ * spin-offs and cash entries are the only source of positions. Lots, the
+ * 30-day minimum holding period, cash and profit are derived from them.
  */
 export const fills = pgTable("fills", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -477,7 +485,7 @@ export const fills = pgTable("fills", {
   createdAt: createdAt(),
 });
 
-/** The trade log: each order decision and each thing that happened to an order or a holding. */
+/** The trade log: each order decision, and each event that happened to an order or a holding. */
 export const tradeLogEntries = pgTable(
   "trade_log_entries",
   {
@@ -501,13 +509,14 @@ export const tradeLogEntries = pgTable(
         "correction",
       ],
     }).notNull(),
-    /** One line. */
+    /** A one-line summary. */
     summary: text("summary").notNull(),
-    /** The full logic, as markdown. */
+    /** The full reasoning, as markdown. */
     rationale: text("rationale").notNull(),
     orderId: uuid("order_id").references(() => orders.id),
     /**
-     * On the line of a user's entry, the record it states: `fill:<fill id>`,
+     * For a line that a user's entry wrote: the key of the record that the
+     * entry states. It is one of `fill:<fill id>`,
      * `dividend:<symbol>:<ex-date>`, `split:<symbol>:<date>`,
      * `spin_off:<parent>:<date>:<new symbol>` or `close:<symbol>:<date>`.
      */
@@ -522,9 +531,10 @@ export const tradeLogEntries = pgTable(
 );
 
 /**
- * A note that the user leaves on an order, with or without a fill, for the
- * team: an obstacle at the broker, a wrong price in the proposal. The agents
- * read it with the order as a note from the trading desk.
+ * A note that the user leaves for the team on an order, with or without a
+ * fill. Examples are a problem at the broker and a wrong price in the
+ * proposal. The agents read it with the order, as a note from the trading
+ * desk.
  */
 export const orderNotes = pgTable(
   "order_notes",
@@ -543,9 +553,9 @@ export const orderNotes = pgTable(
 );
 
 /**
- * The runner's report that it started and no session came of it, with the
- * reason. The Desk shows the latest one until a session begins or is
- * resumed after it.
+ * The runner's report that it started but did not run a team session, with
+ * the reason. The Desk shows the latest report until a team session begins
+ * or resumes after it.
  */
 export const startReports = pgTable(
   "start_reports",

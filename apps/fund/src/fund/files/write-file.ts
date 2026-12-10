@@ -7,9 +7,9 @@ import { putFileContent, type StoredContent } from "./put-file-content.ts";
 
 /**
  * Adds a new version whose content `putFileContent` has stored. Every
- * version stays. The put comes first and outside the transaction, so that a
- * write that is rolled back or denied leaves at most a blob that no version
- * names, which a later write of the same content uses.
+ * version stays. The put runs first, outside the transaction. So a write
+ * that is rolled back or denied leaves at most a blob that no version refers
+ * to, and a later write of the same content reuses it.
  */
 export async function writeStoredFile(
   db: FundDb,

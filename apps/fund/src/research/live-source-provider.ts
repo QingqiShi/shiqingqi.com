@@ -13,7 +13,7 @@ const SEC_HOSTS = new Set(["www.sec.gov", "data.sec.gov"]);
 // The SEC allows at most 10 requests a second from one client. This queue
 // is module state, so that all providers of this server instance share it.
 const secTurn = requestQueue(125);
-// A data set of the SEC is about 100 MB, much more than an answer that `send` reads.
+// A data set of the SEC is about 100 MB, much larger than an answer that `send` reads, so a download gets a longer timeout.
 const DOWNLOAD_TIMEOUT_MS = 180_000;
 
 class HttpStatusError extends Error {
@@ -54,8 +54,8 @@ function isSecUrl(url: string): boolean {
   return SEC_HOSTS.has(new URL(url).host);
 }
 
-// The SEC blocks a client that sends requests again after it refused them,
-// so do not retry an answer of the 4xx range.
+// The SEC blocks a client that repeats a request after the SEC refused it,
+// so a 4xx answer is not retried.
 function retryableAtSec(error: unknown): boolean {
   return !(
     error instanceof HttpStatusError &&
@@ -89,8 +89,8 @@ async function downloadOnce(
 
 /**
  * The research sources over the network, by plain HTTP. A request to the
- * SEC sends `secUserAgent` (`FUND_SEC_USER_AGENT`) and waits its turn in
- * one queue; without `secUserAgent` the SEC is never called.
+ * SEC sends `secUserAgent` (`FUND_SEC_USER_AGENT`) and waits in one queue.
+ * Without `secUserAgent`, the SEC is never called.
  */
 export function liveSourceProvider({
   secUserAgent,

@@ -11,11 +11,11 @@ const SHOWN = 5;
 export interface InvestorNoteView {
   id: string;
   body: string;
-  /** When the first session after it began, an ISO instant; null while none has. */
+  /** When the first team session after the note began, as an ISO instant. Null while none has. */
   deliveredAt: string | null;
 }
 
-/** The user's latest notes to the portfolio manager, newest first, each with the session that told the portfolio manager of it. */
+/** The user's latest notes to the portfolio manager, newest first. Each note has the time when the next team session began and told the portfolio manager of it. */
 export async function loadInvestorNotes(
   db: FundDb,
 ): Promise<InvestorNoteView[]> {

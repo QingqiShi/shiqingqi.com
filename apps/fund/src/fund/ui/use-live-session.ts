@@ -54,9 +54,10 @@ function sameTeam(a: readonly RoomAgent[], b: readonly RoomAgent[]): boolean {
 }
 
 /**
- * What a session that runs shows now: it asks the site for new entries every
- * two seconds and plays them one at a time. When the session ends, the page
- * loads again. With `live` null it does nothing, and no one is busy.
+ * What a running session shows now. It asks the site for new entries every
+ * two seconds and plays them one at a time. When the session ends, it
+ * reloads the page. When `live` is null it does nothing, and no agent is
+ * busy.
  */
 export function useLiveSession({
   teamSessionId,
@@ -68,10 +69,10 @@ export function useLiveSession({
   teamSessionId: string;
   /** The entries shown from the start. */
   messageLog: MessageLogLine[];
-  /** The position of the last entry that the page was rendered with, 0 before the first. */
+  /** The position of the last entry that the page was rendered with; 0 when there is none. */
   after: number;
   agents: RoomAgent[];
-  /** What the page was rendered with: the stamp of the session's orders, and who is busy (null when the runner reports nothing). Null when the session is over. */
+  /** What the page was rendered with: the stamp of the session's orders, and who is busy (`activity` is null when the runner reports nothing). Null when the session is over. */
   live: { orders: string; activity: LiveActivity | null } | null;
 }) {
   const router = useRouter();

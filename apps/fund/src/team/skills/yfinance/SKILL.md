@@ -5,7 +5,7 @@ description: How to get Yahoo Finance's data in your own Python code with the yf
 
 # Yahoo Finance's data in your code
 
-yfinance is a Python library that reads Yahoo Finance. A script that fetches its own data gives the same analysis again on today's data whenever you run it.
+yfinance is a Python library that reads Yahoo Finance. A script that fetches its own data repeats the same analysis on current data each time you run it.
 
 Install it once, into a virtual environment in your home folder:
 
@@ -13,7 +13,7 @@ Install it once, into a virtual environment in your home folder:
 python3 -m venv ~/venv && ~/venv/bin/pip install yfinance
 ```
 
-Run your scripts with `~/venv/bin/python`. Your home folder is your workspace: the environment stays there from one session to the next, and when it is lost, the same command makes it again. yfinance is not Yahoo's own: when Yahoo changes its site, the library can break until it is updated, and `~/venv/bin/pip install -U yfinance` usually brings the fix.
+Run your scripts with `~/venv/bin/python`. Your home folder is your workspace: the environment stays there from one session to the next, and when it is lost, the same command makes it again. yfinance is not made by Yahoo, so when Yahoo changes its site the library can break until it is updated. `~/venv/bin/pip install -U yfinance` usually fixes it.
 
 ## What it gives
 
@@ -40,4 +40,4 @@ For many stocks at once:
 - Symbols are in Yahoo's form, such as BRK-B.
 - Times in `t.info`, such as `regularMarketTime` and `earningsTimestamp`, are Unix seconds.
 - The S&P 500's companies and their sectors are in get_data sp500.
-- The fund values its book and checks its orders at the daily bars of get_data prices. Yahoo's live price is a snapshot and can differ from them.
+- The fund values its holdings and checks its orders against the daily bars from get_data prices. Yahoo's live price is a snapshot and can differ from those bars.

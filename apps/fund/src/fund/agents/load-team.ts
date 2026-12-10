@@ -6,8 +6,8 @@ import type { Agent } from "../types.ts";
 export type TeamAgentInfo = Pick<Agent, "id" | "role" | "name" | "brief">;
 
 /**
- * The team now: every agent that is not dismissed, oldest first; and the
- * analysts who were dismissed, whose names the message log still needs.
+ * The team now: every agent that is not dismissed, oldest first, plus the
+ * dismissed analysts, because the message log still needs their names.
  */
 export async function loadTeam(db: FundDb): Promise<{
   team: TeamAgentInfo[];
@@ -27,7 +27,7 @@ export async function loadTeam(db: FundDb): Promise<{
   };
 }
 
-/** What an agent is told of a colleague who was dismissed, when it addresses them. */
+/** What an agent is told when it addresses a dismissed colleague. */
 export function noLongerWithFund(name: string): string {
   return `The ${name} is no longer with the fund.`;
 }

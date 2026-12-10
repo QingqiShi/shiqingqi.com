@@ -16,7 +16,7 @@ export function SignedMoney({
   look?: "body" | "bodySmall" | "caption";
 }) {
   const tone = toneOf(amount, 2);
-  // A coloured amount keeps its percentage from showing as a bare 0.0%.
+  // When the amount is coloured but its percentage would round to 0.0%, show two digits.
   const pctDigits =
     pct !== undefined && tone !== "default" && toneOf(pct, 1) === "default"
       ? 2

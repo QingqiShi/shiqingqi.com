@@ -1,13 +1,14 @@
-/** The launchd job that starts the team's day on the user's Mac. */
+/** The label of the launchd job that starts the team's day on the user's Mac. */
 export const DAILY_START_LABEL = "paper-fund.daily-start";
 
 /** The days of the week the job starts on, as launchd and `Date.getDay` count them: Monday to Friday. */
 export const START_WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5];
 
 /**
- * What the job runs. It brings the runner's checkout to the default
- * branch first, so that the runner and the deployed server are the same
- * version. `caffeinate -i` keeps the Mac from idle sleep until the day ends.
+ * The script that the job runs. It first updates the runner's checkout to
+ * the default branch, so that the runner and the deployed server run the
+ * same version. `caffeinate -i` keeps the Mac from idle sleep until the day
+ * ends.
  */
 const START_SCRIPT = [
   "set -e",
@@ -32,12 +33,12 @@ export interface DailyStart {
   env: Record<string, string>;
 }
 
-/** `HH:MM` as an hour and a minute, at most 21:59: the two hours after a start are the same day. */
+/** Parses `HH:MM` into an hour and a minute. The latest start is 21:59, so that the two hours after a start fall on the same day. */
 export function parseStartTime(value: string): DailyStart["at"] {
   const match = /^([01]\d|2[01]):([0-5]\d)$/.exec(value);
   if (!match) {
     throw new Error(
-      `The start time is HH:MM, from 00:00 to 21:59, not ${value}`,
+      `The start time must be HH:MM, from 00:00 to 21:59, not ${value}`,
     );
   }
   return { hour: Number(match[1]), minute: Number(match[2]) };

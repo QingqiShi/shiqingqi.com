@@ -72,7 +72,7 @@ const HAT_INK: Partial<Record<string, string>> = {
   t: "#7A5230",
 };
 
-/** A hat sits in Buddy's crown place; `overlap` of its rows lie over the top of the body. */
+/** A hat sits on top of Buddy's head; `overlap` of its rows lie over the top rows of the body. */
 const HATS: Record<
   Hat,
   { rows: string[]; overlap: number; sway: boolean; x?: number }
@@ -209,7 +209,7 @@ const HAT_RECTS: Record<Hat, PixelRect[]> = {
   bow: hatRects("bow"),
 };
 
-/** How far above its feet an agent's head reaches with its hat, in cells. */
+/** The height of an agent from its feet to the top of its hat, in cells. */
 export function agentHeight(look: AgentLook): number {
   const { rows, overlap } = HATS[look.hat];
   return BODY.length + rows.length - overlap;
@@ -503,10 +503,11 @@ export function AgentPortrait({ look: { tint, hat } }: { look: AgentLook }) {
 }
 
 /**
- * One agent of the team as Buddy's body in its own tint and hat, which fills
- * a positioned parent of the shape of `BODY_BOX`. It breathes, blinks and
- * moves as its pose says; `hop` makes it jump once, when it acts (`now`) or a
- * message reaches it (`later`), and a new `hopKey` makes it jump again.
+ * One agent of the team, drawn as Buddy's body in the agent's own tint and
+ * hat. It fills a positioned parent that has the shape of `BODY_BOX`. It
+ * breathes, blinks and moves as its pose says. `hop` makes it jump once:
+ * `now` when the agent acts, `later` when a message reaches it. A new `hopKey`
+ * makes it jump again.
  */
 export function AgentSprite({
   look: { tint, hat },

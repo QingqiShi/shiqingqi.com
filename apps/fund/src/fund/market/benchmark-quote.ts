@@ -6,17 +6,18 @@ import { marketClosed } from "./market-closed.ts";
 import { marketOpen } from "./market-open.ts";
 import type { MarketProvider } from "./types.ts";
 
-/** The benchmark's price that a deposit buys its shares at, and the moment it is of. */
+/** The benchmark price at which a deposit buys its shares, and the time that price is as of. */
 export interface BenchmarkQuote {
   price: number;
   pricedAt: Date;
 }
 
 /**
- * The benchmark's price for a deposit dated `date` and recorded at `now`:
- * at the earlier of `now` and the open of `date`, so a deposit made before
- * the open, or a made-up one of a past date, buys at the close of the last
- * trading day that ended by then, as the user's starting deposit did.
+ * The benchmark's price for a deposit dated `date` and recorded at `now`.
+ * It is priced at the earlier of `now` and the open of `date`, at the close
+ * of the last trading day that had ended by then. So a deposit made before
+ * the open, and a deposit recorded later for a past date, both buy at the
+ * close before the open, as the user's starting deposit did.
  */
 export async function benchmarkQuote(
   provider: MarketProvider,

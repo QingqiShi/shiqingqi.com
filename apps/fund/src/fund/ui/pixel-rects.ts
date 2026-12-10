@@ -13,11 +13,12 @@ const SEAM = 0.3;
 const round = (value: number) => Math.round(value * 100) / 100;
 
 /**
- * A sprite as rectangles, one for each run of a colour, as Buddy draws its
- * pet. The agents scale and move, so their edges are smoothed, and two
- * smoothed edges that meet let the room show between them. Thus a run goes a
- * little under the run on its right, and under the row below it.
- * `isOnMore` says that more is drawn under the last row, as the body under a hat.
+ * A sprite as rectangles, one for each run of one colour, as Buddy draws its
+ * pet. The agents scale and move, so the browser smooths their edges, and
+ * where two smoothed edges meet, the room shows through. So each run extends
+ * a little under the run on its right and under the row below it.
+ * `isOnMore` says that more is drawn under the last row, such as the body
+ * under a hat.
  */
 export function pixelRects(
   rows: readonly string[],

@@ -7,7 +7,7 @@ description: Where to get economic data in your own code: inflation, jobs, inter
 
 ## FRED
 
-FRED, the St. Louis Fed's database, carries most US economic series, those of the Bureau of Labor Statistics and the Treasury among them, as CSV with no key:
+FRED, the St. Louis Fed's database, has most US economic series as CSV, with no key. They include the series of the Bureau of Labor Statistics and the Treasury:
 
 ```
 https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL
@@ -23,7 +23,7 @@ Some series:
 - Rates: DFF and EFFR (the federal funds rate), SOFR, DGS3MO, DGS2, DGS10, DGS30 (Treasury yields), T10Y2Y (10-year less 2-year)
 - Credit and markets: BAMLH0A0HYM2 (the high-yield spread), BAMLC0A0CM (the investment-grade spread), VIXCLS, DCOILWTICO (WTI oil)
 
-Find others at https://fred.stlouisfed.org by searching for a name. FRED refuses a request that claims to be a web browser: fetch with curl's or Python's own user agent. FRED gives each series as revised; a series' latest observation can be a day or more behind its source.
+Find others at https://fred.stlouisfed.org by searching for a name. FRED refuses a request that claims to be a web browser: fetch with curl's or Python's own user agent. FRED returns each series as revised, and its latest observation can be a day or more behind the source.
 
 ## The sources
 

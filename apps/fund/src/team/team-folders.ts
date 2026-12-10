@@ -15,25 +15,25 @@ import {
 } from "#src/research/research-dir.ts";
 import { migrateTeamFolder } from "./migrate-team-folder.ts";
 
-/** The repository: the program's own code, which no agent may read. */
+/** The repository, which holds the runner's own code. No agent may read it. */
 export const REPO_DIR = path.resolve(import.meta.dirname, "../../../..");
 
 /**
  * The folders of the team, all under one root outside the home folder:
- * - `research`: the research tools' raw files, written by the host only.
+ * - `research`: the research tools' raw files. Only the host writes it.
  * - `files`: the team's shared files, which every agent's sandbox reads and
  *   writes. The host reaches it only through a sandbox, because an agent
- *   can put a link there.
- * - `logs`: what the server holds of the team sessions, the orders and the
- *   trade log, written by the host only.
- * - `private/<agent>`: each agent's own folder, read and written only by its
- *   sandbox. The server keeps a version of each of its text files.
- * - `workspace/<agent>`: each agent's workspace, where its commands start
- *   and its HOME, read and written only by its sandbox. The server keeps
- *   nothing of it.
- * - `agents/<agent>`: the working folder of each agent's agent process,
- *   which the sandbox can neither read nor write.
- * - `agent-home`: the home folder of the agent processes, with their
+ *   can put a symbolic link there.
+ * - `logs`: copies of what the server holds: the team sessions, the orders
+ *   and the trade log. Only the host writes it.
+ * - `private/<agent>`: each agent's own folder. Only its sandbox reads and
+ *   writes it. The server keeps a version of each of its text files.
+ * - `workspace/<agent>`: each agent's workspace. Its commands start there,
+ *   and it is the agent's HOME. Only its sandbox reads and writes it. The
+ *   server keeps nothing from it.
+ * - `agents/<agent>`: the working folder of each agent session. The sandbox
+ *   can neither read nor write it.
+ * - `agent-home`: the home folder of the agent sessions, with their
  *   transcripts. The sandbox can neither read nor write it.
  */
 export interface TeamFolders {
@@ -45,7 +45,7 @@ export interface TeamFolders {
   workspace: string;
   agents: string;
   agentHome: string;
-  /** The folders of other teams, which no command in the sandbox reads: the real fund's folder for a local team, and the local one for the real fund's. */
+  /** The folders of other teams. No command in the sandbox can read them. A local team hides the real fund's folder, and the real fund's team hides the local one. */
   hidden: readonly string[];
 }
 
@@ -57,7 +57,7 @@ function inside(child: string, parent: string): boolean {
   );
 }
 
-/** The team's folders for the server at `baseUrl`; a local server when none is given. */
+/** The team's folders for the server at `baseUrl`, or for a local server when `baseUrl` is not given. */
 export function teamFolders(
   env: Partial<Record<string, string>>,
   baseUrl?: string,
@@ -97,8 +97,8 @@ export function agentProcessDir(folders: TeamFolders, agentId: string): string {
 }
 
 /**
- * Makes the folders. The host makes an agent's own folder empty the first
- * time; after that only the agent's sandbox writes in it.
+ * Creates the folders. The host creates an agent's own folder, empty, the
+ * first time. After that only the agent's sandbox writes in it.
  */
 export function makeTeamFolders(
   folders: TeamFolders,
@@ -130,7 +130,7 @@ export function makeTeamFolders(
   makeAgentHome(folders.agentHome);
 }
 
-/** Makes an agent's own folder, its workspace and its agent process's folder, when they are not there. */
+/** Creates an agent's own folder, its workspace and its agent session's working folder, when they do not exist. */
 export function makeAgentFolders(folders: TeamFolders, agentId: string): void {
   mkdirSync(agentPrivateDir(folders, agentId), { recursive: true });
   mkdirSync(agentWorkspaceDir(folders, agentId), { recursive: true });
@@ -138,20 +138,20 @@ export function makeAgentFolders(folders: TeamFolders, agentId: string): void {
 }
 
 /**
- * Makes the home folder of the agent processes, which keeps their settings
+ * Creates the home folder of the agent sessions. It keeps their settings
  * and transcripts apart from the user's own Claude Code.
  */
 function makeAgentHome(agentHome: string): void {
   mkdirSync(agentHome, { recursive: true });
   chmodSync(agentHome, 0o700);
   const settings = path.join(agentHome, ".claude.json");
-  // An earlier runner left these settings read-only; the agent process writes them.
+  // An earlier runner left these settings read-only, and an agent session writes them.
   if (existsSync(settings)) chmodSync(settings, 0o600);
   mkdirSync(path.join(agentHome, "Library"), { recursive: true });
   mkdirSync(path.join(agentHome, ".claude"), { recursive: true });
   const keychains = path.join(agentHome, "Library", "Keychains");
-  // The login of the subscription is in the keychain, which macOS finds
-  // through the home folder. This link lets the agent process find it.
+  // The subscription login is in the keychain, which macOS looks up through
+  // the home folder. This link lets an agent session find it.
   if (!existsSync(keychains)) {
     symlinkSync(path.join(homedir(), "Library", "Keychains"), keychains);
   }

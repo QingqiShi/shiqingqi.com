@@ -18,7 +18,7 @@ import {
 } from "./sandboxed-folder.ts";
 import type { TeamFolders } from "./team-folders.ts";
 
-/** A command of an agent and when it ran, by the host's clock; `end` is unset while it runs. */
+/** A command of an agent and the time span in which it ran, by the host's clock. `end` is unset while the command runs. */
 export interface CommandWindow {
   start: number;
   end?: number;
@@ -26,35 +26,36 @@ export interface CommandWindow {
   command: string;
 }
 
-/** What the agents' turns need of the folders' sync. */
+/** What the agents' turns need from the folder sync. */
 export interface FolderSync {
-  /** A command of the agent starts: until it ends, it may write the team's folder. */
+  /** Called when a command of the agent starts. Until the command ends, it may write the team's folder. */
   beforeCommand: (agentId: string, command: string) => CommandWindow;
-  /** After a command: the team's folder. */
+  /** Syncs the team's folder after a command. */
   afterCommand: (agentId: string, window: CommandWindow) => Promise<void>;
-  /** At the end of an agent's turn: the team's folder and the agent's own folder. */
+  /** Syncs the team's folder and the agent's own folder at the end of the agent's turn. */
   afterTurn: (agentId: string) => Promise<void>;
-  /** An agent hired during the day: its own folder is synced from now on. */
+  /** Called when an agent is hired during the day. Its own folder is synced from then on. */
   hire: (agent: SandboxAgent) => Promise<void>;
 }
 
 /**
- * Reads the server's files for the runner's folders; `held` gives, by the
- * server's path, the sha256 of each file that the folders hold, whose
- * content the server need not send.
+ * Reads the server's files for the runner's folders. `held` maps the
+ * server's path of each file that the folders hold to its sha256, so that
+ * the server sends no content for those files.
  */
 export type ReadServerFiles = (
   held: Record<string, string>,
 ) => Promise<ServerFile[]>;
 
-/** The server's paths of the files of an agent's own folder start with this. */
+/** The prefix of the server's paths for the files in an agent's own folder. */
 export function ownPrefix(agentId: string): string {
   return `${PRIVATE_FOLDER}/${agentId}/`;
 }
 
 /**
- * An earlier version put the HOME and TMPDIR of an agent's commands in its
- * own folder; what they still hold there is caches, not the agent's work.
+ * An earlier version of the runner put the HOME and TMPDIR of an agent's
+ * commands in the agent's own folder. What is still in `.home/` and `.tmp/`
+ * is caches, not the agent's work.
  */
 function isScratch(path: string): boolean {
   return path.startsWith(".home/") || path.startsWith(".tmp/");
@@ -62,26 +63,28 @@ function isScratch(path: string): boolean {
 
 export type ServerFile = SyncedFile & Pick<RestoredFile, "staleSha256s">;
 
-/** An agent and when its commands ran. */
+/** An agent and the time spans of its commands. */
 export interface AgentCommands {
   agent: SandboxAgent;
   windows: readonly CommandWindow[];
 }
 
 /**
- * The agents that can have changed a file of the team's folder. The agents
- * write the folder at the same time and as the same user of this machine,
- * so the program knows the author only from what it saw:
- * - a file that one agent alone may write is that agent's;
- * - else the agent whose command ran when the file changed, and a change
- *   while such a command still runs waits for that command's sync;
- * - when the commands of several agents ran then, the one of them whose
- *   command names the file;
- * - when the time of the change is in no command (a deleted file has none),
- *   the same with the commands that ran since the file was last seen as the
- *   server holds it.
- * With several agents left, or none, the answer is all of them: the version
- * gets no author. A file that differed before this runner process has none
+ * Finds who wrote a file of the team's folder. The agents write the folder
+ * at the same time and as the same user of this machine, so the runner can
+ * only infer the author from what it saw. It checks in this order:
+ * - When only one agent may write the file, that agent is the author.
+ * - Otherwise the author is the agent whose command ran when the file
+ *   changed. When such a command is still running, the answer waits for
+ *   that command's sync.
+ * - When commands of several agents ran then, the author is the one whose
+ *   command names the file.
+ * - When the time of the change falls in no command (a deleted file has no
+ *   time), the same rules apply to the commands that ran since the file was
+ *   last seen as the server holds it.
+ * When several agents are still possible, the result lists all of them, and
+ * when none is, it is empty. Either way the version gets no author. A file
+ * that already differed before this runner process started has no author
  * either.
  */
 export function authorOf(commands: readonly AgentCommands[]): AuthorOf {
@@ -118,11 +121,11 @@ export function authorOf(commands: readonly AgentCommands[]): AuthorOf {
 }
 
 /**
- * The folders that the server keeps a version of: the team's folder, and
- * each agent's own folder under `private/<agent id>/`. The host reaches each
- * only through the sandbox, an agent's own folder as that agent; a change of
- * the team's folder is written as the one agent that `authorOf` gives, and
- * with no author when it gives none or several.
+ * The folders that the server keeps versions of: the team's folder, and each
+ * agent's own folder under `private/<agent id>/`. The host reaches each
+ * folder only through the sandbox, and an agent's own folder as that agent.
+ * A change in the team's folder is saved with the author that `authorOf`
+ * finds, or with no author when `authorOf` finds none or several.
  */
 export class SyncedFolders implements FolderSync {
   readonly #folders: TeamFolders;
@@ -141,17 +144,17 @@ export class SyncedFolders implements FolderSync {
     this.#folders = folders;
     this.#server = server;
     this.#log = log;
-    // A folder named private/ in the team's folder would write the same
-    // paths as the agents' own folders, so the server does not keep it.
+    // A folder named private/ in the team's folder would have the same
+    // server paths as the agents' own folders, so the sync leaves it out.
     this.#team = new FileSync(sandboxedFolder(folders), server, log, {
       ignore: (path) => privateOwner(path) !== undefined,
     });
   }
 
   /**
-   * Syncs the agent's own folder, from the next `open`. Each agent on the
-   * team joins before `open`; an agent that was dismissed during the team
-   * session stays, because a turn of it may still be running.
+   * Starts syncing the agent's own folder at the next `open`. Every agent on
+   * the team joins before `open`. An agent dismissed during the team session
+   * stays joined, because a turn of it may still be running.
    */
   join(agent: SandboxAgent): void {
     if (this.#own.has(agent.id)) return;
@@ -166,22 +169,27 @@ export class SyncedFolders implements FolderSync {
     });
   }
 
-  /** An agent hired during the day: its own folder is new, and the server has no file of it. */
+  /** Called when an agent is hired during the day. Its own folder is new, so the server has no files for it. */
   async hire(agent: SandboxAgent): Promise<void> {
     this.join(agent);
     await this.#own.get(agent.id)?.sync.start([]);
   }
 
   /**
-   * At the open of a team session: writes back into each folder the server's
-   * files that are missing there, and those that the user set back while
-   * the folder holds a version of the server; it overwrites nothing else
-   * and deletes nothing. Then it starts the sync from the server's files.
-   * When a folder holds, of a file that the user set back, content that
-   * the server does not have, it first saves that content, which the
-   * server puts below the user's version, and then does all of it once
-   * more. The server sends no content of a file that the folders hold as
-   * it does. Gives the server's files and how many files it wrote.
+   * Runs when a team session opens. Reads the server's files and writes
+   * two kinds of file into the folders: files that are missing there, and
+   * files that the user reverted to an earlier version, when the folder's
+   * copy still has the content of an older version. It overwrites nothing
+   * else and deletes nothing. Then it starts the sync from the server's
+   * files.
+   *
+   * The folder's copy of a reverted file may hold content that the server
+   * has no version of. `open` then first saves that content, which the
+   * server stores below the user's version, and repeats the read and the
+   * write once.
+   *
+   * The server sends no content for a file that a folder already holds as
+   * the server does. Returns the server's files and how many files it wrote.
    */
   async open(
     read: ReadServerFiles,
@@ -203,7 +211,7 @@ export class SyncedFolders implements FolderSync {
     return { files, ...wrote };
   }
 
-  /** After `open`: the folder has the file as the server holds it. */
+  /** After `open`, true when the folder has the file as the server holds it. */
   holds(path: string): boolean {
     const own = privateOwner(path);
     return own === undefined
@@ -211,14 +219,14 @@ export class SyncedFolders implements FolderSync {
       : this.#own.get(own)?.sync.heldAtStart(path) === true;
   }
 
-  // A sync is one agent's call. At the open no agent has the turn, so the
-  // call is the PM's; the version still gets its author from `authorOf`.
+  // Each sync is made as one agent. At `open` no agent has a turn, so the
+  // sync is made as the PM. The version still gets its author from `authorOf`.
   #syncer(): string {
     const agents = [...this.#own.values()].map(({ agent }) => agent);
     return (agents.find(({ role }) => role === "pm") ?? agents[0]).id;
   }
 
-  /** What every folder holds now, by the server's path. */
+  /** The sha256 of every file that the folders hold now, by the server's path. */
   async #held(): Promise<Record<string, string>> {
     const held = await this.#team.held();
     for (const { sync } of this.#own.values()) {
@@ -230,7 +238,7 @@ export class SyncedFolders implements FolderSync {
   async #restore(
     serverFiles: readonly ServerFile[],
   ): Promise<{ team: number; own: number }> {
-    // A file without content is one that its folder held as the server does.
+    // The server sends no content for a file that its folder already holds as the server does.
     const toWrite = serverFiles.flatMap(({ content, ...file }) =>
       content === undefined ? [] : [{ ...file, content }],
     );
@@ -271,7 +279,7 @@ export class SyncedFolders implements FolderSync {
     await this.#own.get(agentId)?.sync.sync(agentId);
   }
 
-  // A sync waits in a queue, so it reads the commands when it runs.
+  // A sync waits in a queue, so it reads the commands when it runs, not when it is queued.
   readonly #authorOf: AuthorOf = (file, change) =>
     authorOf(
       [...this.#own.values()].map(({ agent }) => ({

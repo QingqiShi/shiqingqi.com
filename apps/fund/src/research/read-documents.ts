@@ -20,14 +20,15 @@ export interface ReadDocument<T> extends DocumentRef {
 export interface DocumentsRead<T> {
   /** By key: the stored document, parsed. Every key asked for is here. */
   documents: Map<string, ReadDocument<T>>;
-  /** Only the fetches that failed; their keys show the older stored copy. */
+  /** One entry for each failed fetch. The document of such a key is the older stored copy. */
   fetchFailures: SourceFailure[];
 }
 
 /**
- * When a read fetches a document: `always`, for one that can change at any
- * moment; `daily`, when `fetchDue` says so; `once`, for one that never
- * changes, such as a filed document, only when it has no file.
+ * When a read fetches a document. `always` is for a document that can change
+ * at any moment. `daily` fetches when `fetchDue` says so. `once` is for a
+ * document that never changes, such as a filed document, and fetches it only
+ * when it has no file.
  */
 export type FetchPolicy = "always" | "daily" | "once";
 
@@ -39,7 +40,7 @@ export interface DocumentsQuery<T> {
   file: (key: string) => string;
   policy: FetchPolicy;
   fetch: (key: string) => Promise<string>;
-  /** Throws when the text is not a good answer of the source. */
+  /** Throws when the text is not a valid answer from the source. */
   parse: (body: string, key: string) => T;
   /** What the document of `key` holds, such as `the financial facts of CLX`. */
   what: (key: string) => string;
@@ -92,7 +93,7 @@ async function readStored(
   }
 }
 
-/** Runs `task` on files of the research folder; an error of it names no absolute path. */
+/** Runs `task` on files in the research folder. Any error except a `ResearchError` becomes `storage_failed`, with no absolute path in its message. */
 export async function inFolder<T>(
   dir: string,
   task: () => Promise<T>,
@@ -124,13 +125,13 @@ function wantsFetch(
 }
 
 /**
- * The stored document of each key of `source`, one raw file for each key in
- * the research folder `dir`. The keys that `policy` says are fetched first.
- * The new body replaces the file. A fetched answer that
- * `parse` refuses is a failed fetch and is not written. A failed fetch
- * gives the stored file and a `fetchFailures` entry; when no file is
- * stored, the read is denied with `source_unavailable`. A file that cannot
- * be written denies the read with `storage_failed`.
+ * Reads the stored document of each key of `source`: one raw file for each
+ * key in the research folder `dir`. It first fetches the keys that `policy`
+ * selects, and the new body replaces the file. When `parse` refuses a
+ * fetched answer, the fetch counts as failed and nothing is written. A
+ * failed fetch returns the stored file and adds a `fetchFailures` entry;
+ * when no file is stored, the read is denied with `source_unavailable`. A
+ * file that cannot be written denies the read with `storage_failed`.
  */
 export async function readDocuments<T>(
   { dir, now }: { dir: string; now: Date },
