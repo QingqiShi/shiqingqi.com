@@ -1,11 +1,11 @@
 import { t } from "@tuja/i18n";
 import { Callout } from "@tuja/ui/components/callout";
-import type { MailboxHealth } from "../mailboxes/read-mailbox-health.ts";
-import { ReconnectCause } from "../mailboxes/reconnect-cause.tsx";
-import { ReconnectLink } from "../mailboxes/reconnect-link.tsx";
+import type { MailAccountHealth } from "../mail-accounts/read-mail-account-health.ts";
+import { ReconnectCause } from "../mail-accounts/reconnect-cause.tsx";
+import { ReconnectLink } from "../mail-accounts/reconnect-link.tsx";
 
-/** Asks for a new connect of each mailbox that the assistant can no longer sign in to. */
-export function ReconnectCallout({ health }: { health: MailboxHealth }) {
+/** Asks for a new connect of each mail account that the assistant can no longer sign in to. */
+export function ReconnectCallout({ health }: { health: MailAccountHealth }) {
   if (health.reconnect.length === 0) return null;
   return (
     <Callout intent="warning">

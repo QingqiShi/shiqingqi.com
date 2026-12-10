@@ -1,15 +1,12 @@
 import { sql } from "drizzle-orm";
 import { mailAccounts } from "#src/assistant/db/schema.ts";
 import type { AssistantDb, UserScope } from "#src/assistant/db/types.ts";
-import type { MailboxSession } from "#src/assistant/mail/imap/types.ts";
+import type { ImapSession } from "#src/assistant/mail/imap/types.ts";
 import {
   describeSyncError,
   type SyncErrorCode,
 } from "./describe-sync-error.ts";
-import {
-  openMailboxSession,
-  type MailboxDeps,
-} from "./open-mailbox-session.ts";
+import { openImapSession, type MailAccountDeps } from "./open-imap-session.ts";
 import { ownAccount } from "./own-account.ts";
 
 /** How long a server may refuse fresh tokens before the account asks for a new connect. */
@@ -114,14 +111,14 @@ export async function recordAccountOk(
 }
 
 /**
- * Logs in to one account and reads its folder list, so that the mailboxes
+ * Logs in to one account and reads its folder list, so that the mail accounts
  * page shows whether the login works. It reads no mail. Null when the user
  * has no such account.
  */
 export async function checkAccount(
   { db, userId }: UserScope,
   accountId: string,
-  deps: MailboxDeps,
+  deps: MailAccountDeps,
 ): Promise<{ ok: true } | { ok: false; code: SyncErrorCode } | null> {
   const account = (
     await db
@@ -136,9 +133,9 @@ export async function checkAccount(
   ).at(0);
   if (!account) return null;
   const now = deps.auth.now;
-  let session: MailboxSession | null = null;
+  let session: ImapSession | null = null;
   try {
-    session = await openMailboxSession(db, userId, account, deps);
+    session = await openImapSession(db, userId, account, deps);
     await session.listFolders();
     await recordAccountOk(db, userId, account.id, now());
     return { ok: true };

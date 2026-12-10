@@ -1,7 +1,7 @@
 import { AssistantApiError } from "./assistant-api-error.ts";
 
 /**
- * Sends a same-origin JSON request to an Assistant route. On a refusal it throws
+ * Sends a same-origin JSON request to an Assistant route. On a denial it throws
  * `AssistantApiError` with the body's `error` code, or `request_failed` when the
  * body has none, the body itself, and the wait that a 429 asks for.
  */

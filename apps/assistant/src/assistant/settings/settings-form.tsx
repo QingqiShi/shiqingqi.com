@@ -12,7 +12,7 @@ import { assistantFetch } from "../http/assistant-fetch.ts";
 
 interface SettingsValues {
   timeZone: string;
-  digestHour: number;
+  reportHour: number;
   locale: UserLocale;
 }
 
@@ -83,10 +83,10 @@ export function SettingsForm({
           en: "The report is ready within the hour.",
           zh: "晨报会在这个整点后的一小时内写好。",
         })}
-        value={String(values.digestHour)}
+        value={String(values.reportHour)}
         options={HOURS}
         onChange={(event) => {
-          update({ digestHour: Number(event.target.value) });
+          update({ reportHour: Number(event.target.value) });
         }}
       />
       <Select

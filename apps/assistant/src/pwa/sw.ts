@@ -54,7 +54,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(message.title, {
       body: message.body,
-      tag: "digest",
+      tag: "morning-report",
       data: { url: message.url },
     }),
   );

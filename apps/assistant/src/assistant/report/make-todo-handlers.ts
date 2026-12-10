@@ -12,10 +12,13 @@ import {
 } from "#src/assistant/http/guard-request.ts";
 import type { CloseFailure } from "./close-todos.ts";
 import { datesInOrder } from "./dates-in-order.ts";
-import { todoCalendarSlots, type SlotRefusal } from "./todo-calendar-slots.ts";
+import {
+  todoCalendarTimeBlocks,
+  type TimeBlockDenied,
+} from "./todo-calendar-time-blocks.ts";
 import { todoLimits } from "./todo-limits.ts";
 import { userChecklist } from "./user-checklist.ts";
-import { userTodos, type TodoRefusal } from "./user-todos.ts";
+import { userTodos, type TodoDenied } from "./user-todos.ts";
 
 const title = z.string().trim().min(1).max(todoLimits.titleChars);
 const detail = z
@@ -117,25 +120,28 @@ const orderBody = z.strictObject({
     .max(todoLimits.orderedTodos)
     .refine((ids) => new Set(ids).size === ids.length),
 });
-const stepText = z.string().trim().min(1).max(todoLimits.checklistItemChars);
-const addStepBody = z.strictObject({
+const itemText = z.string().trim().min(1).max(todoLimits.checklistItemChars);
+const addChecklistItemBody = z.strictObject({
   id: z.uuid(),
-  text: stepText,
+  text: itemText,
   done: z.boolean().default(false),
   position: z.int32().positive().optional(),
 });
-const changeStepBody = z
-  .strictObject({ text: stepText.optional(), done: z.boolean().optional() })
+const changeChecklistItemBody = z
+  .strictObject({ text: itemText.optional(), done: z.boolean().optional() })
   .refine((body) => Object.keys(body).length > 0);
 
-const slotTime = z
+const timeBlockTime = z
   .strictObject({ start: instant, end: instant })
   .refine(
     ({ start, end }) =>
       Date.parse(end) > Date.parse(start) &&
-      Date.parse(end) - Date.parse(start) <= todoLimits.slotMs,
+      Date.parse(end) - Date.parse(start) <= todoLimits.timeBlockMs,
   );
-const addSlotBody = z.strictObject({ name: z.uuid(), time: slotTime });
+const addTimeBlockBody = z.strictObject({
+  name: z.uuid(),
+  time: timeBlockTime,
+});
 
 function timesOf({ start, end }: { start: string; end: string }) {
   return { start: new Date(start), end: new Date(end) };
@@ -145,11 +151,11 @@ const invalidBody = () =>
   assistantJson({ error: "invalid-body" }, { status: 400 });
 const notFound = () => assistantJson({ error: "not-found" }, { status: 404 });
 const saved = (found: boolean) => (found ? assistantNoContent() : notFound());
-const refused = (refusal: TodoRefusal | CloseFailure) => {
-  if (refusal === "not-found") return notFound();
+const denied = (denial: TodoDenied | CloseFailure) => {
+  if (denial === "not-found") return notFound();
   return assistantJson(
-    { error: refusal },
-    { status: refusal === "calendar-unreachable" ? 502 : 409 },
+    { error: denial },
+    { status: denial === "calendar-unreachable" ? 502 : 409 },
   );
 };
 
@@ -162,15 +168,15 @@ const closedAnswer = (
     ? assistantNoContent()
     : assistantJson(freed.length === 0 ? body : { ...body, freed });
 
-const refusedSlot = (refusal: SlotRefusal) => {
-  if (refusal === "not-found") return notFound();
+const deniedTimeBlock = (denial: TimeBlockDenied) => {
+  if (denial === "not-found") return notFound();
   return assistantJson(
-    { error: refusal },
-    { status: refusal === "calendar-unreachable" ? 502 : 409 },
+    { error: denial },
+    { status: denial === "calendar-unreachable" ? 502 : 409 },
   );
 };
-const slotSaved = (refusal: SlotRefusal | null) =>
-  refusal ? refusedSlot(refusal) : assistantNoContent();
+const timeBlockSaved = (denial: TimeBlockDenied | null) =>
+  denial ? deniedTimeBlock(denial) : assistantNoContent();
 
 const isTodoId = (todoId: string) => z.uuid().safeParse(todoId).success;
 
@@ -232,7 +238,7 @@ export function makeTodoHandlers(
           now,
         );
         return typeof changed === "string"
-          ? refused(changed)
+          ? denied(changed)
           : closedAnswer(changed.freed);
       }),
 
@@ -272,7 +278,7 @@ export function makeTodoHandlers(
         );
         if (deleted === false) return notFound();
         return typeof deleted === "string"
-          ? refused(deleted)
+          ? denied(deleted)
           : closedAnswer(deleted.freed);
       }),
 
@@ -291,7 +297,7 @@ export function makeTodoHandlers(
           now,
         );
         return typeof earlier === "string"
-          ? refused(earlier)
+          ? denied(earlier)
           : assistantJson({ earlier });
       }),
 
@@ -311,7 +317,7 @@ export function makeTodoHandlers(
             );
             if (closed === false) return notFound();
             return typeof closed === "string"
-              ? refused(closed)
+              ? denied(closed)
               : closedAnswer(closed.freed, { closed: closed.closed });
           }
           case "reopen":
@@ -325,7 +331,7 @@ export function makeTodoHandlers(
             );
             if (deleted === false) return notFound();
             return typeof deleted === "string"
-              ? refused(deleted)
+              ? denied(deleted)
               : closedAnswer(deleted.freed);
           }
           case "restore":
@@ -347,12 +353,12 @@ export function makeTodoHandlers(
       }),
 
     /** Puts time for a to-do on the default calendar, and names that calendar. */
-    addSlot: (request: Request, todoId: string) =>
+    addTimeBlock: (request: Request, todoId: string) =>
       withSession(request, async (scope, now) => {
-        const body = await readBody(request, addSlotBody);
+        const body = await readBody(request, addTimeBlockBody);
         if (!body.success) return invalidBody();
         if (!isTodoId(todoId)) return notFound();
-        const added = await todoCalendarSlots.add(
+        const added = await todoCalendarTimeBlocks.add(
           scope,
           deps.getCalendarDeps(),
           todoId,
@@ -360,18 +366,18 @@ export function makeTodoHandlers(
           now,
         );
         return typeof added === "string"
-          ? refusedSlot(added)
+          ? deniedTimeBlock(added)
           : assistantJson(added, { status: 201 });
       }),
 
     /** Moves the time that a to-do holds on the calendar. */
-    moveSlot: (request: Request, todoId: string) =>
+    moveTimeBlock: (request: Request, todoId: string) =>
       withSession(request, async (scope, now) => {
-        const body = await readBody(request, slotTime);
+        const body = await readBody(request, timeBlockTime);
         if (!body.success) return invalidBody();
         if (!isTodoId(todoId)) return notFound();
-        return slotSaved(
-          await todoCalendarSlots.move(
+        return timeBlockSaved(
+          await todoCalendarTimeBlocks.move(
             scope,
             deps.getCalendarDeps(),
             todoId,
@@ -382,20 +388,24 @@ export function makeTodoHandlers(
       }),
 
     /** Takes the time that a to-do holds off the calendar. */
-    removeSlot: (request: Request, todoId: string) =>
+    removeTimeBlock: (request: Request, todoId: string) =>
       withSession(request, async (scope) => {
         if (!isTodoId(todoId)) return notFound();
-        return slotSaved(
-          await todoCalendarSlots.remove(scope, deps.getCalendarDeps(), todoId),
+        return timeBlockSaved(
+          await todoCalendarTimeBlocks.remove(
+            scope,
+            deps.getCalendarDeps(),
+            todoId,
+          ),
         );
       }),
 
     /** Takes the time from the calendar, after a write found that the event changed. */
-    adoptSlot: (request: Request, todoId: string) =>
+    adoptTimeBlock: (request: Request, todoId: string) =>
       withSession(request, async (scope, now) => {
         if (!isTodoId(todoId)) return notFound();
-        return slotSaved(
-          await todoCalendarSlots.adopt(
+        return timeBlockSaved(
+          await todoCalendarTimeBlocks.adopt(
             scope,
             deps.getCalendarDeps(),
             todoId,
@@ -404,39 +414,39 @@ export function makeTodoHandlers(
         );
       }),
 
-    /** Adds a step to a to-do's checklist, or brings back one that was deleted. */
-    addStep: (request: Request, todoId: string) =>
+    /** Adds an item to a to-do's checklist, or brings back one that was deleted. */
+    addChecklistItem: (request: Request, todoId: string) =>
       withSession(request, async (scope) => {
-        const body = await readBody(request, addStepBody);
+        const body = await readBody(request, addChecklistItemBody);
         if (!body.success) return invalidBody();
         if (!isTodoId(todoId)) return notFound();
-        const refusal = await userChecklist.add(scope, todoId, body.data);
-        return refusal
-          ? refused(refusal)
+        const denial = await userChecklist.add(scope, todoId, body.data);
+        return denial
+          ? denied(denial)
           : assistantJson({ id: body.data.id }, { status: 201 });
       }),
 
-    /** Ticks a step of a checklist, or changes its text. */
-    changeStep: (request: Request, todoId: string, stepId: string) =>
+    /** Ticks an item of a checklist, or changes its text. */
+    changeChecklistItem: (request: Request, todoId: string, itemId: string) =>
       withSession(request, async (scope) => {
-        const body = await readBody(request, changeStepBody);
+        const body = await readBody(request, changeChecklistItemBody);
         if (!body.success) return invalidBody();
-        if (!isTodoId(todoId) || !isTodoId(stepId)) return notFound();
+        if (!isTodoId(todoId) || !isTodoId(itemId)) return notFound();
         return saved(
-          await userChecklist.change(scope, todoId, stepId, body.data),
+          await userChecklist.change(scope, todoId, itemId, body.data),
         );
       }),
 
-    /** Deletes a step of a checklist, and answers with its place, for an undo. */
-    deleteStep: (request: Request, todoId: string, stepId: string) =>
+    /** Deletes an item of a checklist, and answers with its place, for an undo. */
+    deleteChecklistItem: (request: Request, todoId: string, itemId: string) =>
       withSession(request, async (scope) => {
-        if (!isTodoId(todoId) || !isTodoId(stepId)) return notFound();
-        const position = await userChecklist.delete(scope, todoId, stepId);
+        if (!isTodoId(todoId) || !isTodoId(itemId)) return notFound();
+        const position = await userChecklist.delete(scope, todoId, itemId);
         return position === null ? notFound() : assistantJson({ position });
       }),
 
-    /** Puts the steps of a checklist in the order of the request. */
-    reorderSteps: (request: Request, todoId: string) =>
+    /** Puts the items of a checklist in the order of the request. */
+    reorderChecklistItems: (request: Request, todoId: string) =>
       withSession(request, async (scope) => {
         const body = await readBody(request, orderBody);
         if (!body.success) return invalidBody();

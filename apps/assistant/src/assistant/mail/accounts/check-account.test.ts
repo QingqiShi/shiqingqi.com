@@ -5,7 +5,7 @@ import {
   createTestDb,
   type TestDb,
 } from "#src/assistant/db/testing/create-test-db.ts";
-import { MailboxAuthError } from "#src/assistant/mail/imap/mailbox-auth-error.ts";
+import { MailAccountAuthError } from "#src/assistant/mail/imap/mail-account-auth-error.ts";
 import {
   createFakeMailServer,
   type FakeMailServer,
@@ -30,7 +30,7 @@ beforeEach(async () => {
   db = await createTestDb();
   userId = await insertUser(db);
   accountId = await insertAccount(db, userId);
-  // A day since the last run that opened it, as when only the morning report reads the mailbox.
+  // A day since the last run that opened it, as when only the morning report reads the mail account.
   await db.update(mailAccounts).set({
     lastSyncedAt: new Date(FIRST_REFUSAL.getTime() - 24 * 60 * MINUTE),
   });
@@ -47,7 +47,7 @@ afterEach(async () => {
 function checkAt(minutesAfterFirstRefusal: number, refused: boolean) {
   server.failNextConnects(
     refused
-      ? new MailboxAuthError("AUTHENTICATIONFAILED Authentication Failed")
+      ? new MailAccountAuthError("AUTHENTICATIONFAILED Authentication Failed")
       : null,
   );
   const at = new Date(

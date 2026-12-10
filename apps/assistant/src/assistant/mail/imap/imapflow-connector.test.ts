@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { createImapflowConnector } from "#src/assistant/mail/imap/imapflow-connector.ts";
-import { MailboxAuthError } from "#src/assistant/mail/imap/mailbox-auth-error.ts";
+import { MailAccountAuthError } from "#src/assistant/mail/imap/mail-account-auth-error.ts";
 import { MoveUnsupportedError } from "#src/assistant/mail/imap/move-unsupported-error.ts";
 
 interface ScriptedMail {
@@ -234,7 +234,7 @@ describe("imapflowConnector", () => {
   ])("takes %s for a refused password", async (_name, loginAnswer) => {
     await expect(
       openSessionOn(new Map(), { loginAnswer }),
-    ).rejects.toBeInstanceOf(MailboxAuthError);
+    ).rejects.toBeInstanceOf(MailAccountAuthError);
   });
 
   it.each(["UNAVAILABLE", "LIMIT", "INUSE"])(
@@ -244,7 +244,7 @@ describe("imapflowConnector", () => {
         loginAnswer: `NO [${code}] Try again later`,
       }).catch((error: unknown) => error);
       expect(failure).toBeInstanceOf(Error);
-      expect(failure).not.toBeInstanceOf(MailboxAuthError);
+      expect(failure).not.toBeInstanceOf(MailAccountAuthError);
     },
   );
 

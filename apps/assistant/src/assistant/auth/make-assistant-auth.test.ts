@@ -219,7 +219,7 @@ describe("the user's sign-in after the move to the shared sign-in", () => {
     expect((await browser.post(handlers.passkeyOptions)).status).toBe(200);
   });
 
-  it("refuses a passkey that is not stored", async () => {
+  it("denies a passkey that is not stored", async () => {
     const handlers = makeAssistantAuth(deps());
     await insertPasskeyUser(createSoftwareAuthenticator());
     const stranger = createSoftwareAuthenticator();
@@ -316,7 +316,7 @@ describe("no way in without the user's passkey", () => {
     expect(await db.$count(sessions)).toBe(0);
   });
 
-  it("refuses every account route without a live session", async () => {
+  it("denies every account route without a live session", async () => {
     const handlers = makeAssistantAuth(deps());
     await insertPasskeyUser(createSoftwareAuthenticator());
     const routes = [
@@ -372,7 +372,7 @@ describe("the signed-in account", () => {
     expect(row.email).toBe("qi@example.com");
   });
 
-  it("refuses the code in another browser, a sign-up code, and an address another user has", async () => {
+  it("denies the code in another browser, a sign-up code, and an address another user has", async () => {
     const { handlers, browser } = await signInPasskeyUser();
     await browser.post(handlers.emailRequest, { email: "new@example.com" });
     const code = codeOf(sent.at(-1));

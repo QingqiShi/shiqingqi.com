@@ -6,7 +6,7 @@ const idTokenClaimsSchema = z.object({
 });
 
 /**
- * The mailbox address in an ID token. The token came straight from the
+ * The mail account address in an ID token. The token came straight from the
  * provider's token endpoint over TLS, so its signature is not checked
  * (OpenID Connect Core 3.1.3.7).
  */

@@ -44,7 +44,7 @@ export function HomeReportMark({ date }: { date: string }) {
  * The home page and the morning reports: the list of days in the sidebar, beside
  * the page, where both fit. Where they do not, `/reports` is the list, and the
  * report of `/` and each other report open over it, with the way back to it.
- * The plan is about the day, not the reports, so it shows no list.
+ * The Today view is about the day, not the reports, so it shows no list.
  */
 export function ReportsFrame({ reports, children }: ReportsFrameProps) {
   const segments = useSelectedLayoutSegments();

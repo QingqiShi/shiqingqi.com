@@ -43,8 +43,8 @@ export default async function Page() {
         >
           <Text>
             {t({
-              en: "It connects to an iCloud, Gmail or Outlook mailbox over IMAP. With an iCloud mailbox it can also keep the iCloud Calendar in step with the mail. Sign-in uses a passkey.",
-              zh: "它通过 IMAP 连接 iCloud、Gmail 或 Outlook 邮箱。连接 iCloud 邮箱时，它还可以让 iCloud 日历与邮件保持一致。登录使用通行密钥。",
+              en: "It connects to an iCloud, Gmail or Outlook mail account over IMAP. With an iCloud mail account it can also keep the iCloud Calendar in step with the mail. Sign-in uses a passkey.",
+              zh: "它通过 IMAP 连接 iCloud、Gmail 或 Outlook 邮箱账户。连接 iCloud 邮箱账户时，它还可以让 iCloud 日历与邮件保持一致。登录使用通行密钥。",
             })}
           </Text>
         </LegalSection>
@@ -57,8 +57,8 @@ export default async function Page() {
         >
           <Text>
             {t({
-              en: "It never sends mail, and it never deletes mail. It does not store the text of mail: that stays in the mailbox. Data is not sold, not used for ads, and not shared with anyone else.",
-              zh: "它从不发送邮件，也从不删除邮件。它不保存邮件正文：正文留在邮箱里。数据不会被出售、不会用于广告，也不会与其他任何人共享。",
+              en: "It never sends mail, and it never deletes mail. It does not store the text of mail: that stays in the mail account. Data is not sold, not used for ads, and not shared with anyone else.",
+              zh: "它从不发送邮件，也从不删除邮件。它不保存邮件正文：正文留在邮箱账户里。数据不会被出售、不会用于广告，也不会与其他任何人共享。",
             })}
           </Text>
         </LegalSection>

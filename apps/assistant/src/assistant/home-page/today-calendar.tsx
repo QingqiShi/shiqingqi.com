@@ -66,7 +66,7 @@ export async function TodayCalendar({
           }),
           {
             link: (
-              <Anchor href={getLocalePath("/settings/mailboxes", locale)}>
+              <Anchor href={getLocalePath("/settings/mail-accounts", locale)}>
                 {t({
                   en: "Connect your iCloud account",
                   zh: "连接你的 iCloud 账户",

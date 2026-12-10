@@ -30,7 +30,7 @@ describe("mail image links", () => {
     ).toBeNull();
   });
 
-  it("refuses a link whose URL or expiry was changed, or that another secret signed", () => {
+  it("denies a link whose URL or expiry was changed, or that another secret signed", () => {
     const otherUrl = paramsOf(link);
     otherUrl.set(
       "u",

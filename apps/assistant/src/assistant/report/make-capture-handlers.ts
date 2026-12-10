@@ -62,8 +62,8 @@ export function makeCaptureHandlers(
       )?.[1];
       const use = token
         ? await captureTokenStore.spend(db, token, now)
-        : { kind: "refused" as const };
-      if (use.kind === "refused") {
+        : { kind: "denied" as const };
+      if (use.kind === "denied") {
         return assistantJson(
           { error: "unauthorised" },
           { status: 401, headers: { "WWW-Authenticate": "Bearer" } },

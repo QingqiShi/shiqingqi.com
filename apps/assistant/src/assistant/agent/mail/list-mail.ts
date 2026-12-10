@@ -6,10 +6,10 @@ import {
   addDays,
   localDayBounds,
 } from "#src/assistant/report/local-day-bounds.ts";
-import { ToolRefusal } from "../agent-tool.ts";
+import { ToolDenied } from "../agent-tool.ts";
 import { FLAGGED, SEEN } from "./constants.ts";
 import type { MailHandles } from "./mail-handles.ts";
-import type { RunMailboxes } from "./run-mailboxes.ts";
+import type { RunMailAccounts } from "./run-mail-accounts.ts";
 
 /** The headers and the start of the text: enough for the envelope and the list headers. */
 const HEADER_BYTES = 16 * 1024;
@@ -62,23 +62,23 @@ function searchDate(instant: Date, days: number) {
  */
 export function listMail(
   {
-    mailboxes,
+    mailAccounts,
     handles,
     timeZone,
-  }: { mailboxes: RunMailboxes; handles: MailHandles; timeZone: string },
+  }: { mailAccounts: RunMailAccounts; handles: MailHandles; timeZone: string },
   input: ListMailInput,
 ) {
-  return mailboxes.use(input.account, async (mailbox) => {
-    const folder = mailbox.folder(input.folder);
+  return mailAccounts.use(input.account, async (mailAccount) => {
+    const folder = mailAccount.folder(input.folder);
     if (!folder.selectable) {
-      throw new ToolRefusal(`"${folder.path}" only holds other folders.`);
+      throw new ToolDenied(`"${folder.path}" only holds other folders.`);
     }
-    const uidValidity = await mailbox.select(folder.path, false);
+    const uidValidity = await mailAccount.select(folder.path, false);
     let after: number | null = null;
     if (input.cursor) {
       const [validity, uid] = input.cursor.split(":").map(Number);
       if (validity !== uidValidity || !Number.isInteger(uid)) {
-        throw new ToolRefusal(
+        throw new ToolDenied(
           "The cursor is out of date. List the folder again from the start.",
         );
       }
@@ -87,7 +87,7 @@ export function listMail(
     const newest = input.order === "newest";
     const from = input.since ? instantOf(input.since, timeZone) : null;
     const until = input.before ? instantOf(input.before, timeZone) : null;
-    const all = await mailbox.session.searchUids({
+    const all = await mailAccount.session.searchUids({
       // IMAP compares dates only, in the server's zone, which can show a date
       // one day from the UTC date. BEFORE leaves out its own date.
       since: from ? searchDate(from, -1) : undefined,
@@ -104,14 +104,14 @@ export function listMail(
         : ordered.filter((uid) => (newest ? uid < after : uid > after));
     const limit = input.limit ?? 25;
     const page = rest.slice(0, limit);
-    const fetched = await mailbox.session.fetchMessages(page, HEADER_BYTES);
+    const fetched = await mailAccount.session.fetchMessages(page, HEADER_BYTES);
     const mails = await Promise.all(fetched.map(parseMailSafely));
     const byUid = new Map(mails.map((mail) => [mail.uid, mail]));
     const listed = page.flatMap((uid) => {
       const mail = byUid.get(uid);
       if (!mail || !inRange(mail)) return [];
       const id = handles.register({
-        accountKey: mailbox.account.key,
+        accountKey: mailAccount.account.key,
         folder: folder.path,
         uidValidity,
         uid,

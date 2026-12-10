@@ -7,7 +7,7 @@ import { changeWaiting, restoreWaiting } from "./change-waiting.ts";
 import {
   closeTodos,
   deleteTodos,
-  freeSlotsOf,
+  freeTimeBlocksOf,
   notDeleted,
   orCloseFailure,
   type CloseFailure,
@@ -17,7 +17,7 @@ import {
 } from "./close-todos.ts";
 import { datesInOrder } from "./dates-in-order.ts";
 import { liveTodo, ownTodo } from "./own-todo.ts";
-import { placesInOrder } from "./rearrange.ts";
+import { placesInOrder } from "./reorder.ts";
 import { withUserFields } from "./with-user-field.ts";
 
 interface NewUserTodo {
@@ -38,7 +38,7 @@ export interface UserTodoChange {
 }
 
 /** Why a change of an existing to-do did not happen. */
-export type TodoRefusal = "not-found" | "start-after-due" | "id-taken";
+export type TodoDenied = "not-found" | "start-after-due" | "id-taken";
 
 /** The fields of `todos` that a change of `UserTodoChange` can set. A wait is written on its own. */
 const PLAIN_FIELDS = ["title", "detail", "dueDate", "startDate"] as const;
@@ -54,7 +54,7 @@ async function addTodo(
     .values({
       ...todo,
       userId,
-      createdBy: "owner",
+      createdBy: "user",
       userEditedFields: PLAIN_FIELDS.filter((field) => todo[field] !== null),
       createdAt: now,
       updatedAt: now,
@@ -71,7 +71,7 @@ function fieldsUserSets(change: UserTodoChange) {
 
 /**
  * Changes a to-do of the user's, or says why it did not. A close also frees its
- * slot, and gives the ids whose event it deleted.
+ * time block, and gives the ids whose event it deleted.
  */
 function changeTodo(
   scope: UserScope,
@@ -79,7 +79,7 @@ function changeTodo(
   todoId: string,
   change: UserTodoChange,
   now: Date,
-): Promise<TodoRefusal | CloseFailure | { freed: string[] }> {
+): Promise<TodoDenied | CloseFailure | { freed: string[] }> {
   const { done, ...edit } = change;
   const fields = fieldsUserSets(change);
   return orCloseFailure(
@@ -96,7 +96,7 @@ function changeTodo(
       if (!datesInOrder({ startDate, dueDate })) return "start-after-due";
       const freed =
         done === true
-          ? await freeSlotsOf(tx, scope.userId, calendar, [todoId], now)
+          ? await freeTimeBlocksOf(tx, scope.userId, calendar, [todoId], now)
           : [];
       await tx
         .update(todos)
@@ -119,7 +119,7 @@ function changeTodo(
   );
 }
 
-/** Hides a to-do of the user's and frees its slot. False when the user has no such to-do. */
+/** Hides a to-do of the user's and frees its time block. False when the user has no such to-do. */
 function deleteTodo(
   scope: UserScope,
   calendar: CalendarDeps | null,

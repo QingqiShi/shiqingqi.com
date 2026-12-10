@@ -34,12 +34,12 @@ describe("the user's to-do requests", () => {
       title: "Call mum",
       detail: null,
       dueDate: "2026-11-05",
-      createdBy: "owner",
+      createdBy: "user",
     });
     expect(row.userEditedFields.toSorted()).toEqual(["dueDate", "title"]);
   });
 
-  it("refuse an id that another user's to-do has, and leave that to-do", async () => {
+  it("deny an id that another user's to-do has, and leave that to-do", async () => {
     const theirs = await insertTodo(stranger);
 
     const response = await handlers.add(
@@ -53,7 +53,7 @@ describe("the user's to-do requests", () => {
     });
   });
 
-  it("refuse a body with no change or an empty title", async () => {
+  it("deny a body with no change or an empty title", async () => {
     const { id } = await insertTodo(userId);
 
     expect((await handlers.update(request("PATCH", {}), id)).status).toBe(400);
@@ -89,7 +89,7 @@ describe("the user's to-do requests", () => {
     ]);
   });
 
-  it("note a start date as the user's, and refuse one after the due date", async () => {
+  it("note a start date as the user's, and deny one after the due date", async () => {
     const { id } = await insertTodo(userId);
     await db
       .update(todos)
@@ -131,7 +131,7 @@ describe("the user's to-do requests", () => {
     });
   });
 
-  it("refuse a new to-do that starts after it is due", async () => {
+  it("deny a new to-do that starts after it is due", async () => {
     const response = await handlers.add(
       request("POST", {
         id: randomUUID(),
@@ -231,7 +231,7 @@ describe("the user's to-do requests", () => {
     const theirs = await insertTodo(stranger);
     const today = "2026-11-02";
 
-    const refused = await handlers.changeDueDates(
+    const denied = await handlers.changeDueDates(
       request("PATCH", {
         changes: [
           { id: first.id, dueDate: today, userSet: true },
@@ -240,7 +240,7 @@ describe("the user's to-do requests", () => {
       }),
     );
 
-    expect(refused.status).toBe(404);
+    expect(denied.status).toBe(404);
     expect(await stored(first.id)).toMatchObject({ dueDate: null });
 
     const moved = await handlers.changeDueDates(
@@ -344,7 +344,7 @@ describe("the user's to-do requests", () => {
       expect((await stored(b.id)).position).toBe(b.position);
     });
 
-    it("refuses a list with an id twice", async () => {
+    it("denies a list with an id twice", async () => {
       const [a, b] = await insertOpen(userId, "A", "B");
 
       const response = await handlers.reorder(

@@ -1,11 +1,11 @@
 import PostalMime from "postal-mime";
-import { MailboxAuthError } from "#src/assistant/mail/imap/mailbox-auth-error.ts";
+import { MailAccountAuthError } from "#src/assistant/mail/imap/mail-account-auth-error.ts";
 import { MoveUnsupportedError } from "#src/assistant/mail/imap/move-unsupported-error.ts";
 import type {
   FetchedMessage,
-  MailboxAuth,
-  MailboxConnector,
-  MailboxSession,
+  MailAccountAuth,
+  ImapConnector,
+  ImapSession,
 } from "#src/assistant/mail/imap/types.ts";
 import { mailAddressesOf } from "#src/assistant/mail/parse/mail-addresses-of.ts";
 
@@ -25,13 +25,13 @@ interface FakeFolder {
   messages: FakeMessage[];
 }
 
-/** A command that changed the mailbox. */
+/** A command that changed the mail account. */
 export type FakeMailWrite =
   | { command: "add"; path: string; uids: number[]; flags: string[] }
   | { command: "remove"; path: string; uids: number[]; flags: string[] }
   | { command: "move"; path: string; uids: number[]; destination: string };
 
-/** What a fake mail server saw, for tests that check what the app did to the mailbox. */
+/** What a fake mail server saw, for tests that check what the app did to the mail account. */
 export interface FakeMailServerLog {
   logins: number;
   /** Each folder a session opened, and whether it opened it for writes. */
@@ -46,7 +46,7 @@ export interface FakeMailServerLog {
 const MESSAGE_ID_HEADER = /^message-id:[ \t]*(.*)$/im;
 
 /**
- * An in-memory IMAP server for one mailbox. `connector` logs in with
+ * An in-memory IMAP server for one mail account. `connector` logs in with
  * `password` or `accessToken`, and fails with `failNextConnects` when it is
  * set. `uidPlus: false` makes MOVE say no new UIDs; `move: false` makes a
  * server without MOVE, which moves by UID EXPUNGE unless `uidPlus` is false
@@ -80,8 +80,8 @@ export function createFakeMailServer({
   let failingCommand: FakeMailWrite["command"] | "create" | null = null;
   let failure: Error | null = null;
   let validToken = accessToken;
-  const sessions = new Set<MailboxSession>();
-  const dropped = new Set<MailboxSession>();
+  const sessions = new Set<ImapSession>();
+  const dropped = new Set<ImapSession>();
 
   function addFolder(
     path: string,
@@ -155,14 +155,14 @@ export function createFakeMailServer({
     };
   }
 
-  const connector: MailboxConnector = (_server, auth: MailboxAuth) => {
+  const connector: ImapConnector = (_server, auth: MailAccountAuth) => {
     if (failure) return Promise.reject(failure);
     const accepted =
       auth.user === user &&
       ("pass" in auth
         ? password !== undefined && auth.pass === password
         : validToken !== undefined && auth.accessToken === validToken);
-    if (!accepted) return Promise.reject(new MailboxAuthError(refusal));
+    if (!accepted) return Promise.reject(new MailAccountAuthError(refusal));
     log.logins += 1;
     let open: FakeFolder | null = null;
     let writable = false;
@@ -181,7 +181,7 @@ export function createFakeMailServer({
       log.writes.push(write);
       return folder;
     };
-    const session: MailboxSession = {
+    const session: ImapSession = {
       listFolders: () => {
         return Promise.resolve(
           [...folders.values()].map((folder) => ({

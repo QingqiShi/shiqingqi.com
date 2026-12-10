@@ -32,13 +32,13 @@ import {
 import { startsAfter } from "../report/dates-in-order.ts";
 import { localClock } from "../report/due-report-date.ts";
 import type { DateLocale } from "../shell/write-date.ts";
-import { CalendarSlotLabel } from "./calendar-slot-label.tsx";
+import { CalendarTimeBlockLabel } from "./calendar-time-block-label.tsx";
 import { ChecklistProgress } from "./checklist-progress.tsx";
 import { daysBetween, formatShortDate } from "./format-day.ts";
 import { NoteText } from "./note-text.tsx";
 import { OpenMailLink } from "./open-mail-button.tsx";
 import { TickBox } from "./tick-box.tsx";
-import { slotIsAhead } from "./to-todo-item-data.ts";
+import { timeBlockIsAhead } from "./to-todo-item-data.ts";
 import { TodoEditor, type TodoEditFocus } from "./todo-editor.tsx";
 import { TodoRowMenu, type TodoMoves } from "./todo-row-menu.tsx";
 import { useTodoSelection } from "./todo-selection-area.tsx";
@@ -250,13 +250,13 @@ export function TodoItem({
     );
   }
   if (
-    todo.calendarSlot &&
-    (!done || slotIsAhead(todo.calendarSlot, renderedAt))
+    todo.calendarTimeBlock &&
+    (!done || timeBlockIsAhead(todo.calendarTimeBlock, renderedAt))
   ) {
     facts.push(
-      <CalendarSlotLabel
-        key="slot"
-        slot={todo.calendarSlot}
+      <CalendarTimeBlockLabel
+        key="time-block"
+        timeBlock={todo.calendarTimeBlock}
         stillHeld={done}
       />,
     );
@@ -265,7 +265,7 @@ export function TodoItem({
     facts.push(
       <ChecklistProgress
         key="checklist"
-        steps={todo.checklist}
+        items={todo.checklist}
         onOpen={
           readOnly
             ? undefined

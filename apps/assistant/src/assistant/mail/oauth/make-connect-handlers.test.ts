@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { provenSession } from "#src/assistant/auth/proven-session.ts";
+import { verifiedSession } from "#src/assistant/auth/verified-session.ts";
 import { mailAccounts } from "#src/assistant/db/schema.ts";
 import { scopeTo } from "#src/assistant/db/scope-to.ts";
 import {
@@ -38,7 +38,7 @@ function makeHandlers({ signedInAs }: { signedInAs?: string } = {}) {
     userScope: (session) => scopeTo(db, session.userId),
     getSession: () =>
       Promise.resolve(
-        provenSession({
+        verifiedSession({
           sessionId: randomUUID(),
           userId: signedInAs ?? userId,
         }),
@@ -125,7 +125,7 @@ describe("the OAuth connect flow", () => {
     });
 
     expect(done.headers.get("Location")).toBe(
-      `${ORIGIN}/zh/settings/mailboxes?connected=gmail`,
+      `${ORIGIN}/zh/settings/mail-accounts?connected=gmail`,
     );
     const verifier = tokenRequests[0]?.get("code_verifier") ?? "";
     expect(createHash("sha256").update(verifier).digest("base64url")).toBe(
@@ -147,7 +147,7 @@ describe("the OAuth connect flow", () => {
     ["a state that does not match", {}, "wrong-state"],
     ["another signed-in user", { signedInAs: randomUUID() }, null],
   ])(
-    "refuses %s, without asking Google for tokens",
+    "denies %s, without asking Google for tokens",
     async (_name, options, wrongState) => {
       const { location, cookie } = await start(makeHandlers());
       const state = wrongState ?? location.searchParams.get("state") ?? "";
@@ -155,7 +155,7 @@ describe("the OAuth connect flow", () => {
       const done = await callback(makeHandlers(options), { cookie, state });
 
       expect(done.headers.get("Location")).toBe(
-        `${ORIGIN}/zh/settings/mailboxes?error=state`,
+        `${ORIGIN}/zh/settings/mail-accounts?error=state`,
       );
       expect(tokenRequests).toEqual([]);
       expect(await db.$count(mailAccounts)).toBe(0);

@@ -31,11 +31,13 @@ export default function Page() {
         })}
       </Text>
 
-      <LegalSection heading={t({ en: "Your mailboxes", zh: "你的邮箱" })}>
+      <LegalSection
+        heading={t({ en: "Your mail accounts", zh: "你的邮箱账户" })}
+      >
         <Text>
           {t({
-            en: "Connect only mailboxes that you are allowed to use. You can disconnect them at any time.",
-            zh: "只连接你有权使用的邮箱。你可以随时断开连接。",
+            en: "Connect only mail accounts that you are allowed to use. You can disconnect them at any time.",
+            zh: "只连接你有权使用的邮箱账户。你可以随时断开连接。",
           })}
         </Text>
       </LegalSection>

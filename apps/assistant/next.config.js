@@ -48,6 +48,13 @@ module.exports = async (phase) => {
       "@tuja/ui",
     ],
     outputFileTracingRoot: path.resolve(__dirname, "../.."),
+    async redirects() {
+      return ["", "/zh"].map((prefix) => ({
+        source: `${prefix}/settings/mailboxes`,
+        destination: `${prefix}/settings/mail-accounts`,
+        permanent: true,
+      }));
+    },
     async headers() {
       const securityHeaders = [
         {

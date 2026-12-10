@@ -18,7 +18,7 @@ export interface ReportItem {
  * - `written`: the model wrote the report.
  * - `no-mail`: no mail came that day, so there was nothing to write (version 1 only).
  * - `no-model`: no API key is set.
- * - `failed`: no mailbox could be read, or the model wrote no report.
+ * - `failed`: no mail account could be read, or the model wrote no report.
  */
 export type ReportStatus = "written" | "no-mail" | "no-model" | "failed";
 
@@ -41,10 +41,10 @@ export interface MorningReportContentV1 {
   leftOut: number;
   /** Mails that were not read because the time ran out. At most this many; some may be of another day. */
   notRead: number;
-  /** True when the time ran out before every mailbox and folder was read. */
+  /** True when the time ran out before every mail account and folder was read. */
   ranOutOfTime: boolean;
-  /** The user's mailboxes that could not be read. */
-  unreadMailboxes: { accountId: string; address: string }[];
+  /** The user's mail accounts that could not be read. */
+  unreadMailAccounts: { accountId: string; address: string }[];
 }
 
 /** One event of the user's calendar on the report's day. */
@@ -86,10 +86,10 @@ export interface MorningReportContentV2 {
   mailCount: number;
   /** True when the time or the step limit made the agent submit early. */
   ranOutOfTime: boolean;
-  unreadMailboxes: { accountId: string; address: string }[];
+  unreadMailAccounts: { accountId: string; address: string }[];
   /** Open to-dos the agent closed because the mail shows they are done. */
   doneTodos: { id: string; title: string; reason: string }[];
-  /** To-dos the agent closed that stay open, because their slot on the calendar could not be freed. Older reports do not have this. */
+  /** To-dos the agent closed that stay open, because their time block on the calendar could not be freed. Older reports do not have this. */
   keptOpenTodos?: { id: string; title: string; failure: CloseFailure }[];
   /** Open to-dos the agent made wait. Older reports do not have this. */
   waitingTodoIds?: string[];

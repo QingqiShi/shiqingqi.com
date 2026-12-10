@@ -20,9 +20,13 @@ import {
 setUpTodoHandlers();
 
 describe("the checklist of a to-do", () => {
-  async function addStep(todoId: string, text: string, ticked = false) {
+  async function addChecklistItem(
+    todoId: string,
+    text: string,
+    ticked = false,
+  ) {
     const id = randomUUID();
-    const response = await handlers.addStep(
+    const response = await handlers.addChecklistItem(
       request("POST", { id, text, done: ticked }),
       todoId,
     );
@@ -36,72 +40,76 @@ describe("the checklist of a to-do", () => {
     return todo?.checklist.map(({ text, done: ticked }) => [text, ticked]);
   }
 
-  it("does not close the to-do when every step is ticked", async () => {
+  it("does not close the to-do when every item is ticked", async () => {
     const todo = await insertTodo(userId);
-    const step = await addStep(todo.id, "Find the invoice");
+    const item = await addChecklistItem(todo.id, "Find the invoice");
 
-    await handlers.changeStep(request("PATCH", { done: true }), todo.id, step);
+    await handlers.changeChecklistItem(
+      request("PATCH", { done: true }),
+      todo.id,
+      item,
+    );
 
     expect(await checklist(todo.id)).toEqual([["Find the invoice", true]]);
     expect((await stored(todo.id)).doneAt).toBeNull();
   });
 
-  it("lets nobody reach the steps of another user or of a deleted to-do", async () => {
+  it("lets nobody reach the items of another user or of a deleted to-do", async () => {
     const theirs = await insertTodo(stranger);
-    const [theirStep, otherStep] = [randomUUID(), randomUUID()];
+    const [theirItem, otherItem] = [randomUUID(), randomUUID()];
     await db.insert(todoChecklistItems).values([
-      { id: theirStep, userId: stranger, todoId: theirs.id, text: "A" },
-      { id: otherStep, userId: stranger, todoId: theirs.id, text: "B" },
+      { id: theirItem, userId: stranger, todoId: theirs.id, text: "A" },
+      { id: otherItem, userId: stranger, todoId: theirs.id, text: "B" },
     ]);
-    const steps = () =>
+    const items = () =>
       db
         .select()
         .from(todoChecklistItems)
         .where(eq(todoChecklistItems.todoId, theirs.id))
         .orderBy(todoChecklistItems.position);
-    const before = await steps();
+    const before = await items();
 
     const answers = await Promise.all([
-      handlers.addStep(
+      handlers.addChecklistItem(
         request("POST", { id: randomUUID(), text: "Mine" }),
         theirs.id,
       ),
-      handlers.changeStep(
+      handlers.changeChecklistItem(
         request("PATCH", { text: "Mine" }),
         theirs.id,
-        theirStep,
+        theirItem,
       ),
-      handlers.deleteStep(request("DELETE"), theirs.id, theirStep),
+      handlers.deleteChecklistItem(request("DELETE"), theirs.id, theirItem),
     ]);
-    await handlers.reorderSteps(
-      request("PUT", { ids: [otherStep, theirStep] }),
+    await handlers.reorderChecklistItems(
+      request("PUT", { ids: [otherItem, theirItem] }),
       theirs.id,
     );
 
     expect(answers.map(({ status }) => status)).toEqual([404, 404, 404]);
-    expect(await steps()).toEqual(before);
+    expect(await items()).toEqual(before);
 
     const mine = await insertTodo(userId);
-    const step = await addStep(mine.id, "Gone with it");
+    const item = await addChecklistItem(mine.id, "Gone with it");
     await handlers.delete(request("DELETE"), mine.id);
     expect(
       (
-        await handlers.changeStep(
+        await handlers.changeChecklistItem(
           request("PATCH", { done: true }),
           mine.id,
-          step,
+          item,
         )
       ).status,
     ).toBe(404);
   });
 
-  it("keeps the place of a deleted step when the undo sends it back", async () => {
+  it("keeps the place of a deleted item when the undo sends it back", async () => {
     const todo = await insertTodo(userId);
-    await addStep(todo.id, "First");
-    const middle = await addStep(todo.id, "Middle", true);
-    await addStep(todo.id, "Last");
+    await addChecklistItem(todo.id, "First");
+    const middle = await addChecklistItem(todo.id, "Middle", true);
+    await addChecklistItem(todo.id, "Last");
 
-    const answer = await handlers.deleteStep(
+    const answer = await handlers.deleteChecklistItem(
       request("DELETE"),
       todo.id,
       middle,
@@ -114,7 +122,7 @@ describe("the checklist of a to-do", () => {
       ["Last", false],
     ]);
 
-    await handlers.addStep(
+    await handlers.addChecklistItem(
       request("POST", { id: middle, text: "Middle", done: true, position }),
       todo.id,
     );
@@ -126,16 +134,22 @@ describe("the checklist of a to-do", () => {
     ]);
   });
 
-  it("orders the steps of one to-do and leaves the others as they are", async () => {
+  it("orders the items of one to-do and leaves the others as they are", async () => {
     const todo = await insertTodo(userId);
     const [a, b, c] = [
-      await addStep(todo.id, "A"),
-      await addStep(todo.id, "B"),
-      await addStep(todo.id, "C"),
+      await addChecklistItem(todo.id, "A"),
+      await addChecklistItem(todo.id, "B"),
+      await addChecklistItem(todo.id, "C"),
     ];
 
-    await handlers.reorderSteps(request("PUT", { ids: [c, a, b] }), todo.id);
-    await handlers.reorderSteps(request("PUT", { ids: [a, c] }), todo.id);
+    await handlers.reorderChecklistItems(
+      request("PUT", { ids: [c, a, b] }),
+      todo.id,
+    );
+    await handlers.reorderChecklistItems(
+      request("PUT", { ids: [a, c] }),
+      todo.id,
+    );
 
     expect((await checklist(todo.id))?.map(([text]) => text)).toEqual([
       "A",

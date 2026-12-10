@@ -11,7 +11,7 @@ const SAFE_HEADERS = {
   "Referrer-Policy": "no-referrer",
 };
 
-function refusal(status: number) {
+function denial(status: number) {
   return new Response(null, {
     status,
     headers: { ...SAFE_HEADERS, "Cache-Control": "no-store" },
@@ -39,9 +39,9 @@ export async function serveMailImage(
   const link = secret
     ? openMailImageLink(new URL(request.url).searchParams, secret, now)
     : null;
-  if (!link) return refusal(403);
+  if (!link) return denial(403);
   const image = await fetchPublicImage(link.url, fetchOptions);
-  if (!image.ok) return refusal(502);
+  if (!image.ok) return denial(502);
   const maxAge = Math.floor((link.expiresAt.getTime() - now.getTime()) / 1000);
   const { body } = image;
   return new Response(

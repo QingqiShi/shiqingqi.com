@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AssistantModel } from "#src/assistant/ai/types.ts";
-import type { MailboxFolder } from "#src/assistant/mail/imap/types.ts";
+import type { MailFolder } from "#src/assistant/mail/imap/types.ts";
 import {
   parseMailSafely,
   type ParsedMail,
@@ -10,7 +10,7 @@ import type { AgentRunContext } from "../run-agent.ts";
 import { accountKey, mailIds } from "./constants.ts";
 import { createMailChangeTools } from "./create-mail-change-tools.ts";
 import { createMailFolderTools } from "./create-mail-folder-tools.ts";
-import { delimiterOf, destinationRefusal } from "./destination-refusal.ts";
+import { delimiterOf, destinationDenial } from "./destination-denial.ts";
 import { listMail } from "./list-mail.ts";
 import { eachFolder, locate, mailsOf, type Skipped } from "./locate.ts";
 import type { MailHandles } from "./mail-handles.ts";
@@ -18,13 +18,13 @@ import {
   readMailWithReader,
   type MailSummary,
 } from "./read-mail-with-reader.ts";
-import type { RunMailboxes } from "./run-mailboxes.ts";
+import type { RunMailAccounts } from "./run-mail-accounts.ts";
 import type { MailToolStats } from "./types.ts";
 
 /**
  * The limits of one run, against a runaway run or a mail that talks the
  * agent into mass changes; a normal clean-up, such as merging a few
- * folders, fits. A call over a limit is refused as a whole.
+ * folders, fits. A call over a limit is denied as a whole.
  */
 export const MAIL_TOOL_LIMITS = {
   /** Folders made, renamed or deleted. */
@@ -43,7 +43,7 @@ type MailToolLimits = typeof MAIL_TOOL_LIMITS;
 
 interface MailToolsInput {
   limits?: MailToolLimits;
-  mailboxes: RunMailboxes;
+  mailAccounts: RunMailAccounts;
   handles: MailHandles;
   reader: AssistantModel;
   run: AgentRunContext;
@@ -53,16 +53,16 @@ interface MailToolsInput {
 
 const listBound = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
 
-function folderSummary(folder: MailboxFolder) {
+function folderSummary(folder: MailFolder) {
   return {
     path: folder.path,
     specialUse: folder.specialUse,
-    canMoveHere: destinationRefusal(folder) === null,
+    canMoveHere: destinationDenial(folder) === null,
   };
 }
 
 /**
- * The mailbox tools of an agent run. Every guardrail lives in these tools,
+ * The mail account tools of an agent run. Every guardrail lives in these tools,
  * not in a prompt: the tools only move mail and change its read and flagged state,
  * never into Trash, Sent, Drafts or a virtual folder; nothing can delete
  * mail or send. A folder is deleted only when it is empty, and
@@ -72,7 +72,7 @@ function folderSummary(folder: MailboxFolder) {
  */
 export function createMailTools({
   limits = MAIL_TOOL_LIMITS,
-  mailboxes,
+  mailAccounts,
   handles,
   reader,
   run,
@@ -92,12 +92,12 @@ export function createMailTools({
   const tools = {
     list_accounts: agentTool({
       description:
-        "The user's mailboxes in this run, each with the key the other tools take.",
+        "The user's mail accounts in this run, each with the key the other tools take.",
       inputSchema: z.object({}),
       describe: () => ({ kind: "list_accounts" }),
       execute: () =>
         Promise.resolve({
-          accounts: mailboxes.accounts.map((account) => ({
+          accounts: mailAccounts.accounts.map((account) => ({
             account: account.key,
             address: account.address,
             provider: account.provider,
@@ -107,15 +107,15 @@ export function createMailTools({
 
     list_folders: agentTool({
       description:
-        "The folders of one mailbox. canMoveHere is false for folders that mail never goes into.",
+        "The folders of one mail account. canMoveHere is false for folders that mail never goes into.",
       loadUpFront: true,
       inputSchema: z.object({ account: accountKey }),
       describe: () => ({ kind: "list_folders" }),
       execute: ({ account }) =>
-        mailboxes.use(account, (mailbox) =>
+        mailAccounts.use(account, (mailAccount) =>
           Promise.resolve({
-            delimiter: delimiterOf(mailbox.folders),
-            folders: mailbox.folders.map(folderSummary),
+            delimiter: delimiterOf(mailAccount.folders),
+            folders: mailAccount.folders.map(folderSummary),
           }),
         ),
     }),
@@ -149,7 +149,7 @@ export function createMailTools({
           .describe("The nextCursor of the page before, for the next page."),
       }),
       describe: ({ folder }) => ({ kind: "list_mail", folder }),
-      execute: (input) => listMail({ mailboxes, handles, timeZone }, input),
+      execute: (input) => listMail({ mailAccounts, handles, timeZone }, input),
     }),
 
     read_mail: agentTool({
@@ -161,13 +161,13 @@ export function createMailTools({
         const skipped: Skipped[] = [];
         const toRead: { id: string; mail: ParsedMail }[] = [];
         await eachFolder(
-          { mailboxes, handles },
+          { mailAccounts, handles },
           ids,
           skipped,
-          async (mailbox, group) => {
-            const uidValidity = await mailbox.select(group.folder, false);
+          async (mailAccount, group) => {
+            const uidValidity = await mailAccount.select(group.folder, false);
             const found = await locate(
-              mailbox,
+              mailAccount,
               handles,
               uidValidity,
               group.items,
@@ -202,9 +202,9 @@ export function createMailTools({
       },
     }),
 
-    ...createMailFolderTools({ limits, mailboxes, handles, run, stats }),
+    ...createMailFolderTools({ limits, mailAccounts, handles, run, stats }),
 
-    ...createMailChangeTools({ limits, mailboxes, handles, run, stats }),
+    ...createMailChangeTools({ limits, mailAccounts, handles, run, stats }),
   } satisfies AgentTools;
 
   return { tools, stats };

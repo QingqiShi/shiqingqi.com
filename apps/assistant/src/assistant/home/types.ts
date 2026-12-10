@@ -16,7 +16,7 @@ export interface HomeStatus {
   serverNow: string;
   /** The newest live run; null when none runs. */
   run: HomeRun | null;
-  /** The next organise cron; null when organising is off or the user has no mailbox. */
+  /** The next organise cron; null when organising is off or the user has no mail account. */
   nextOrganiseAt: string | null;
   /** The local date of the user's newest report while it is unseen; else null. */
   unseenReportDate: string | null;

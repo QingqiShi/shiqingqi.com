@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach } from "vitest";
-import { provenSession } from "#src/assistant/auth/proven-session.ts";
+import { verifiedSession } from "#src/assistant/auth/verified-session.ts";
 import { todos } from "#src/assistant/db/schema.ts";
 import { scopeTo } from "#src/assistant/db/scope-to.ts";
 import {
@@ -29,7 +29,7 @@ export function setUpTodoHandlers() {
       userScope: (session) => scopeTo(db, session.userId),
       getCalendarDeps: () => null,
       getSession: () =>
-        Promise.resolve(provenSession({ sessionId: randomUUID(), userId })),
+        Promise.resolve(verifiedSession({ sessionId: randomUUID(), userId })),
       now: () => NOW,
     });
   });

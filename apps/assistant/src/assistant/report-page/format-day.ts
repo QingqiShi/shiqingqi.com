@@ -63,7 +63,7 @@ export function formatTimeInZone(
 }
 
 /** The time that a to-do holds on the calendar: "15:00–16:00" today, else "4 Nov, 15:00–16:00". */
-export function formatSlotTime(
+export function formatTimeBlockTime(
   { start, end }: { start: string; end: string },
   place: { today: string; locale: DateLocale; timeZone: string },
 ): string {

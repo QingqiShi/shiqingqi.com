@@ -41,12 +41,12 @@ function TabLink(props: TabViewLinkProps) {
  * destinations.
  */
 export function AppFrame({
-  mailboxNeedsYou,
+  mailAccountNeedsYou,
   defaultCollapsed,
   children,
 }: {
-  /** A mailbox must be connected again: the Settings destination says so. */
-  mailboxNeedsYou: boolean;
+  /** A mail account must be connected again: the Settings destination says so. */
+  mailAccountNeedsYou: boolean;
   /** The visitor collapsed the sidebar, from the cookie that the `TabView` keeps. */
   defaultCollapsed: boolean;
   children: ReactNode;
@@ -57,8 +57,8 @@ export function AppFrame({
   const todosLabel = t({ en: "To-dos", zh: "待办" });
   const activityLabel = t({ en: "Activity", zh: "动态" });
   const reconnectStatus = t({
-    en: "A mailbox needs connecting again",
-    zh: "有邮箱需要重新连接",
+    en: "A mail account needs connecting again",
+    zh: "有邮箱账户需要重新连接",
   });
   const destinations = [
     {
@@ -126,8 +126,10 @@ export function AppFrame({
           skeleton: destination.skeleton,
           ...(destination.path === "/settings"
             ? {
-                badge: mailboxNeedsYou ? <StatusDot intent="warning" /> : null,
-                status: mailboxNeedsYou ? reconnectStatus : null,
+                badge: mailAccountNeedsYou ? (
+                  <StatusDot intent="warning" />
+                ) : null,
+                status: mailAccountNeedsYou ? reconnectStatus : null,
               }
             : {}),
         }))}

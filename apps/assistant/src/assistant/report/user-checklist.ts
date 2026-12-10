@@ -2,20 +2,20 @@ import { and, eq, exists, inArray, sql } from "drizzle-orm";
 import { todoChecklistItems, todos } from "#src/assistant/db/schema.ts";
 import type { UserScope } from "#src/assistant/db/types.ts";
 import { ownTodo } from "./own-todo.ts";
-import { placesInOrder } from "./rearrange.ts";
-import type { TodoRefusal } from "./user-todos.ts";
+import { placesInOrder } from "./reorder.ts";
+import type { TodoDenied } from "./user-todos.ts";
 
-interface NewStep {
-  /** Made by the page, so that it can show the step and change it before the step is stored. */
+interface NewChecklistItem {
+  /** Made by the page, so that it can show the item and change it before the item is stored. */
   id: string;
   text: string;
   done: boolean;
-  /** Its place when an undo brings it back. A new step goes last. */
+  /** Its place when an undo brings it back. A new item goes last. */
   position?: number;
 }
 
-/** The steps of a to-do that the user has and has not deleted. */
-function stepsOf(scope: UserScope, todoId: string) {
+/** The items of a to-do that the user has and has not deleted. */
+function itemsOf(scope: UserScope, todoId: string) {
   return and(
     eq(todoChecklistItems.userId, scope.userId),
     eq(todoChecklistItems.todoId, todoId),
@@ -28,15 +28,15 @@ function stepsOf(scope: UserScope, todoId: string) {
   );
 }
 
-function ownStep(scope: UserScope, todoId: string, stepId: string) {
-  return and(stepsOf(scope, todoId), eq(todoChecklistItems.id, stepId));
+function ownItem(scope: UserScope, todoId: string, itemId: string) {
+  return and(itemsOf(scope, todoId), eq(todoChecklistItems.id, itemId));
 }
 
-async function addStep(
+async function addChecklistItem(
   scope: UserScope,
   todoId: string,
-  step: NewStep,
-): Promise<TodoRefusal | null> {
+  item: NewChecklistItem,
+): Promise<TodoDenied | null> {
   return scope.db.transaction(async (tx) => {
     const todo = await tx
       .select({ id: todos.id })
@@ -46,7 +46,7 @@ async function addStep(
     if (todo.length === 0) return "not-found";
     const added = await tx
       .insert(todoChecklistItems)
-      .values({ ...step, userId: scope.userId, todoId })
+      .values({ ...item, userId: scope.userId, todoId })
       .onConflictDoNothing({
         target: [todoChecklistItems.todoId, todoChecklistItems.id],
       })
@@ -55,45 +55,45 @@ async function addStep(
   });
 }
 
-/** Ticks a step or changes its text. False when the user has no such step. */
-async function changeStep(
+/** Ticks an item or changes its text. False when the user has no such item. */
+async function changeChecklistItem(
   scope: UserScope,
   todoId: string,
-  stepId: string,
+  itemId: string,
   change: { text?: string; done?: boolean },
 ): Promise<boolean> {
   const changed = await scope.db
     .update(todoChecklistItems)
     .set(change)
-    .where(ownStep(scope, todoId, stepId))
+    .where(ownItem(scope, todoId, itemId))
     .returning({ id: todoChecklistItems.id });
   return changed.length > 0;
 }
 
-/** Removes a step and gives back its place, for an undo. Null when the user has no such step. */
-async function deleteStep(
+/** Removes an item and gives back its place, for an undo. Null when the user has no such item. */
+async function deleteChecklistItem(
   scope: UserScope,
   todoId: string,
-  stepId: string,
+  itemId: string,
 ): Promise<number | null> {
   const deleted = await scope.db
     .delete(todoChecklistItems)
-    .where(ownStep(scope, todoId, stepId))
+    .where(ownItem(scope, todoId, itemId))
     .returning({ position: todoChecklistItems.position });
   return deleted.at(0)?.position ?? null;
 }
 
 /**
- * Puts the listed steps in the listed order, in the positions that they hold. A
- * step that is gone counts for nothing.
+ * Puts the listed items in the listed order, in the positions that they hold. A
+ * item that is gone counts for nothing.
  */
-async function reorderSteps(
+async function reorderChecklistItems(
   scope: UserScope,
   todoId: string,
   ids: readonly string[],
 ): Promise<void> {
   const listed = and(
-    stepsOf(scope, todoId),
+    itemsOf(scope, todoId),
     inArray(todoChecklistItems.id, [...ids]),
   );
   await scope.db.transaction(async (tx) => {
@@ -114,15 +114,15 @@ async function reorderSteps(
       .set({ position: sql`placed.position` })
       .from(sql`(values ${sql.join(places, sql`, `)}) as placed(id, position)`)
       .where(
-        and(stepsOf(scope, todoId), sql`${todoChecklistItems.id} = placed.id`),
+        and(itemsOf(scope, todoId), sql`${todoChecklistItems.id} = placed.id`),
       );
   });
 }
 
 /** What the user can write in the checklist of a to-do. Each takes the user from the session. */
 export const userChecklist = {
-  add: addStep,
-  change: changeStep,
-  delete: deleteStep,
-  reorder: reorderSteps,
+  add: addChecklistItem,
+  change: changeChecklistItem,
+  delete: deleteChecklistItem,
+  reorder: reorderChecklistItems,
 };

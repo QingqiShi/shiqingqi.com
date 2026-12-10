@@ -14,11 +14,11 @@ import {
   readReportAgenda,
   readTodayAgenda,
 } from "../home/read-today-agenda.ts";
-import { readMailboxHealth } from "../mailboxes/read-mailbox-health.ts";
+import { readMailAccountHealth } from "../mail-accounts/read-mail-account-health.ts";
 import { localClock } from "../report/due-report-date.ts";
 import type { ReportSettings } from "../report/read-report-settings.ts";
 import { listOpenTodos, readNewestReportItem } from "../report/read-report.ts";
-import { hasCalendarAccount } from "../report/todo-calendar-slots.ts";
+import { hasCalendarAccount } from "../report/todo-calendar-time-blocks.ts";
 import { DayHead } from "../report-page/day-head.tsx";
 import { formatDay } from "../report-page/format-day.ts";
 import { NoReportYet } from "../report-page/latest-report.tsx";
@@ -35,7 +35,7 @@ import { LateReportNote } from "./late-report-note.tsx";
 import { ReconnectCallout } from "./reconnect-callout.tsx";
 import { TodayCalendar, TodayCalendarFallback } from "./today-calendar.tsx";
 
-/** The home page's Plan view, at `?view=plan`: today's to-dos and calendar, under the day. */
+/** The home page's Today view, at `?view=today`: today's to-dos and calendar, under the day. */
 export async function TodayView({
   scope,
   locale,
@@ -61,19 +61,19 @@ export async function TodayView({
   const reportAgenda = agenda.then((live) =>
     live.status === "error" ? readReportAgenda(scope, today) : null,
   );
-  const [open, newest, hasCalendar, mailboxes] = await Promise.all([
+  const [open, newest, hasCalendar, mailAccounts] = await Promise.all([
     listOpenTodos(scope),
     readNewestReportItem(scope),
     hasCalendarAccount(scope),
-    readMailboxHealth(scope),
+    readMailAccountHealth(scope),
   ]);
   const late = lateReport({
     now,
     timeZone: settings.timeZone,
-    reportHour: settings.digestHour,
+    reportHour: settings.reportHour,
     newestReportDate: newest?.localDate ?? null,
     reportRunning,
-    hasMailbox: mailboxes.connected > 0,
+    hasMailAccount: mailAccounts.connected > 0,
   });
   return (
     <TodoStoreProvider
@@ -104,7 +104,7 @@ export async function TodayView({
             controls={newest ? <HomeViewSwitch view="today" /> : null}
           />
         </header>
-        <ReconnectCallout health={mailboxes} />
+        <ReconnectCallout health={mailAccounts} />
         {newest ? null : (
           <NoReportYet
             scope={scope}

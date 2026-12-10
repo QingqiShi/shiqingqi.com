@@ -2,8 +2,8 @@ import { runTransaction } from "@tuja/server-db/run-transaction";
 import type { AssistantDb } from "#src/assistant/db/types.ts";
 import { assistantAuthStore } from "./assistant-auth-store.ts";
 import { assistantSessionCookie } from "./assistant-session-cookie.ts";
-import { provenSession } from "./proven-session.ts";
 import type { AssistantSession } from "./types.ts";
+import { verifiedSession } from "./verified-session.ts";
 
 interface ResolvedSession {
   session: AssistantSession;
@@ -27,7 +27,7 @@ export function resolveSession(
     assistantAuthStore.resolveSession<AssistantSession>(tx, token, {
       now,
       maxAgeSeconds: assistantSessionCookie.maxAgeSeconds,
-      sessionOf: (session) => Promise.resolve(provenSession(session)),
+      sessionOf: (session) => Promise.resolve(verifiedSession(session)),
       mayRefresh: () => allowRefresh,
     }),
   );

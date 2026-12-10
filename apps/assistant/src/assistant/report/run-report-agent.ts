@@ -2,7 +2,7 @@ import { z } from "zod";
 import {
   agentTool,
   callAgentTool,
-  ToolRefusal,
+  ToolDenied,
   type AgentTool,
   type AgentTools,
 } from "#src/assistant/agent/agent-tool.ts";
@@ -23,7 +23,7 @@ import {
   type ListMailInput,
 } from "#src/assistant/agent/mail/list-mail.ts";
 import { MailHandles } from "#src/assistant/agent/mail/mail-handles.ts";
-import type { RunMailboxes } from "#src/assistant/agent/mail/run-mailboxes.ts";
+import type { RunMailAccounts } from "#src/assistant/agent/mail/run-mail-accounts.ts";
 import {
   runAgent,
   type AgentRunResult,
@@ -48,7 +48,7 @@ import { reportFolders } from "./report-folders.ts";
 import {
   reportTask,
   type ReportFolder,
-  type ReportMailbox,
+  type ReportMailAccount,
 } from "./report-task.ts";
 import type { AgendaItem, MailSource, ReportItem } from "./types.ts";
 
@@ -164,7 +164,7 @@ async function readReportAgenda(
 }
 
 /**
- * Runs the report agent over mailboxes and calendars that are open: it
+ * Runs the report agent over mail accounts and calendars that are open: it
  * lists and reads the window's mail, changes the to-dos in memory and submits
  * the report. It also changes the calendar at once, with an action row for
  * each change, unless the calendars are read-only. Before the run, code lists
@@ -179,7 +179,7 @@ export async function runReportAgent(
   { db, userId, endsAt, now }: UserScope & { endsAt: number; now: () => Date },
   {
     models,
-    mailboxes,
+    mailAccounts,
     calendars,
     openTodos,
     deletedTodos,
@@ -193,7 +193,7 @@ export async function runReportAgent(
     task,
   }: {
     models: AgentModels;
-    mailboxes: RunMailboxes;
+    mailAccounts: RunMailAccounts;
     calendars: RunCalendars;
     openTodos: readonly StoredTodo[];
     deletedTodos: readonly DeletedTodo[];
@@ -221,10 +221,10 @@ export async function runReportAgent(
 
   const sourceOf = (id: string): MailSource => {
     const ref = handles.get(id);
-    const account = mailboxes.accounts.find(
+    const account = mailAccounts.accounts.find(
       (entry) => entry.key === ref.accountKey,
     );
-    if (!account) throw new ToolRefusal(`Unknown mail id "${id}".`);
+    if (!account) throw new ToolDenied(`Unknown mail id "${id}".`);
     return { accountId: account.id, messageId: ref.messageId };
   };
   const sourceOrNull = (id: string | undefined) => {
@@ -232,7 +232,7 @@ export async function runReportAgent(
     try {
       return sourceOf(id);
     } catch (error) {
-      if (error instanceof ToolRefusal) return null;
+      if (error instanceof ToolDenied) return null;
       throw error;
     }
   };
@@ -245,14 +245,14 @@ export async function runReportAgent(
   });
 
   const list = (input: ListMailInput) =>
-    listMail({ mailboxes, handles, timeZone }, input);
-  const mailboxList: ReportMailbox[] = [];
+    listMail({ mailAccounts, handles, timeZone }, input);
+  const mailAccountList: ReportMailAccount[] = [];
   const covered = new Map<string, TimeBounds>();
-  for (const account of mailboxes.accounts) {
+  for (const account of mailAccounts.accounts) {
     const start = mailStart(account.id);
     covered.set(account.key, { start, end: mailWindow.end });
-    const paths = await mailboxes.use(account.key, (mailbox) =>
-      Promise.resolve(reportFolders(account.provider, mailbox.folders)),
+    const paths = await mailAccounts.use(account.key, (mailAccount) =>
+      Promise.resolve(reportFolders(account.provider, mailAccount.folders)),
     );
     const folders: ReportFolder[] = [];
     for (const path of paths) {
@@ -266,7 +266,7 @@ export async function runReportAgent(
         }),
       });
     }
-    mailboxList.push({
+    mailAccountList.push({
       account: account.key,
       address: account.address,
       since: start < mailWindow.start ? start.toISOString() : null,
@@ -363,7 +363,7 @@ export async function runReportAgent(
         today,
         windowLabels: wallClockLabels(mailWindow, timeZone),
         mailWindow,
-        mailboxes: mailboxList,
+        mailAccounts: mailAccountList,
         openTodos,
         deletedTodos,
         rejectedTodos,
@@ -373,7 +373,7 @@ export async function runReportAgent(
       finish: { tool: SUBMIT, done: () => submitted !== null },
       tools: (context) => {
         const mail = createMailTools({
-          mailboxes,
+          mailAccounts,
           handles,
           reader: models.reader,
           run: context,
@@ -398,7 +398,7 @@ export async function runReportAgent(
           calendars,
           handles: eventHandles,
           timeZone,
-          sourceMail: (id) => sourceMailOf(mailboxes, handles, id),
+          sourceMail: (id) => sourceMailOf(mailAccounts, handles, id),
           run: context,
           now,
         });

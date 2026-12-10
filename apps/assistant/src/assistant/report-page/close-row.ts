@@ -1,5 +1,5 @@
 import type { TodoOp } from "./patch-row.ts";
-import { slotIsAhead } from "./to-todo-item-data.ts";
+import { timeBlockIsAhead } from "./to-todo-item-data.ts";
 
 export function closeRow(id: string, doneAt: string): TodoOp {
   return (rows) =>
@@ -8,9 +8,12 @@ export function closeRow(id: string, doneAt: string): TodoOp {
         ? {
             ...row,
             doneAt,
-            calendarSlot: slotIsAhead(row.calendarSlot, Date.parse(doneAt))
+            calendarTimeBlock: timeBlockIsAhead(
+              row.calendarTimeBlock,
+              Date.parse(doneAt),
+            )
               ? null
-              : row.calendarSlot,
+              : row.calendarTimeBlock,
           }
         : row,
     );

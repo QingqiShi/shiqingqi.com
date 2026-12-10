@@ -3,7 +3,7 @@ import type { ChecklistItem } from "../report/own-todo.ts";
 import type { TodoView } from "../report/read-report.ts";
 
 /** The ISO times that a to-do holds on the calendar. */
-export interface CalendarSlot {
+export interface CalendarTimeBlock {
   start: string;
   end: string;
 }
@@ -15,7 +15,7 @@ export interface TodoItemData {
   detail: string | null;
   dueDate: string | null;
   startDate: string | null;
-  calendarSlot: CalendarSlot | null;
+  calendarTimeBlock: CalendarTimeBlock | null;
   /** Who or what it waits on. */
   waitingOn: string | null;
   followUpDate: string | null;
@@ -34,9 +34,12 @@ export function isOpen(row: TodoItemData) {
   return row.doneAt === null;
 }
 
-/** True for a slot that begins after this time, in milliseconds. */
-export function slotIsAhead(slot: CalendarSlot | null, after: number) {
-  return slot !== null && Date.parse(slot.start) > after;
+/** True for a time block that begins after this time, in milliseconds. */
+export function timeBlockIsAhead(
+  timeBlock: CalendarTimeBlock | null,
+  after: number,
+) {
+  return timeBlock !== null && Date.parse(timeBlock.start) > after;
 }
 
 /** What a row shows of a to-do; `openHref` stands in when the to-do names no mail. */
@@ -50,9 +53,9 @@ export function toTodoItemData(
     detail: todo.detail,
     dueDate: todo.dueDate,
     startDate: todo.startDate,
-    calendarSlot: todo.calendarSlot && {
-      start: todo.calendarSlot.start.toISOString(),
-      end: todo.calendarSlot.end.toISOString(),
+    calendarTimeBlock: todo.calendarTimeBlock && {
+      start: todo.calendarTimeBlock.start.toISOString(),
+      end: todo.calendarTimeBlock.end.toISOString(),
     },
     waitingOn: todo.waitingOn,
     followUpDate: todo.followUpDate,

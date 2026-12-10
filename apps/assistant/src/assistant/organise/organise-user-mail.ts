@@ -6,9 +6,9 @@ import { RunCalendars } from "#src/assistant/agent/calendar/run-calendars.ts";
 import { sourceMailOf } from "#src/assistant/agent/calendar/source-mail-of.ts";
 import type { CalendarToolStats } from "#src/assistant/agent/calendar/types.ts";
 import { createMailTools } from "#src/assistant/agent/mail/create-mail-tools.ts";
-import { isInbox } from "#src/assistant/agent/mail/destination-refusal.ts";
+import { isInbox } from "#src/assistant/agent/mail/destination-denial.ts";
 import { MailHandles } from "#src/assistant/agent/mail/mail-handles.ts";
-import { RunMailboxes } from "#src/assistant/agent/mail/run-mailboxes.ts";
+import { RunMailAccounts } from "#src/assistant/agent/mail/run-mail-accounts.ts";
 import type { MailToolStats } from "#src/assistant/agent/mail/types.ts";
 import {
   runAgent,
@@ -18,7 +18,7 @@ import type { AssistantModel } from "#src/assistant/ai/types.ts";
 import type { CalendarConnector } from "#src/assistant/calendar/caldav/types.ts";
 import { DEFAULT_TIME_ZONE, userSettings } from "#src/assistant/db/schema.ts";
 import type { UserScope } from "#src/assistant/db/types.ts";
-import type { MailboxDeps } from "#src/assistant/mail/accounts/open-mailbox-session.ts";
+import type { MailAccountDeps } from "#src/assistant/mail/accounts/open-imap-session.ts";
 import { organiseTask, type InboxState } from "./organise-task.ts";
 
 /**
@@ -37,14 +37,14 @@ function organiseTools({
 /** Enough steps for a full inbox of a few hundred mails; the time budget usually ends a run first. */
 const MAX_STEPS = 60;
 
-export interface OrganiseDeps extends MailboxDeps {
+export interface OrganiseDeps extends MailAccountDeps {
   calendarConnector: CalendarConnector;
   agent: AssistantModel;
   reader: AssistantModel;
 }
 
 interface OrganiseUserResult extends MailToolStats, CalendarToolStats {
-  /** False when the user has not turned organising on: no mailbox was opened. */
+  /** False when the user has not turned organising on: no mail account was opened. */
   enabled: boolean;
   accounts: number;
   failedAccounts: number;
@@ -55,7 +55,7 @@ interface OrganiseUserResult extends MailToolStats, CalendarToolStats {
 }
 
 /**
- * Runs the organise agent over a user's mailboxes, while the user has
+ * Runs the organise agent over a user's mail accounts, while the user has
  * organising on. It opens each account first and calls no model when no
  * inbox holds mail. With an iCloud account, the agent also gets the
  * calendar tools, which log in only when the agent first uses them.
@@ -87,7 +87,7 @@ export async function organiseUserMail(
     await db
       .select({
         enabled: userSettings.organiseEnabled,
-        notes: userSettings.organiseNotes,
+        organiseInstructions: userSettings.organiseInstructions,
         locale: userSettings.locale,
         timeZone: userSettings.timeZone,
       })
@@ -97,20 +97,20 @@ export async function organiseUserMail(
   if (!settings?.enabled) return result;
   result.enabled = true;
 
-  const mailboxes = await RunMailboxes.open(db, userId, deps, {
+  const mailAccounts = await RunMailAccounts.open(db, userId, deps, {
     mustMove: true,
   });
-  result.failedAccounts = mailboxes.failedAccounts;
+  result.failedAccounts = mailAccounts.failedAccounts;
   try {
     const inboxes: InboxState[] = [];
-    for (const account of mailboxes.accounts) {
-      const state = await mailboxes
-        .use(account.key, async (mailbox) => {
-          const inbox = mailbox.folders.find(isInbox);
+    for (const account of mailAccounts.accounts) {
+      const state = await mailAccounts
+        .use(account.key, async (mailAccount) => {
+          const inbox = mailAccount.folders.find(isInbox);
           if (!inbox) return null;
-          await mailbox.select(inbox.path, false);
-          const all = await mailbox.session.searchUids({});
-          const unread = await mailbox.session.searchUids({ seen: false });
+          await mailAccount.select(inbox.path, false);
+          const all = await mailAccount.session.searchUids({});
+          const unread = await mailAccount.session.searchUids({ seen: false });
           return {
             account: account.key,
             address: account.address,
@@ -151,7 +151,7 @@ export async function organiseUserMail(
         maxSteps: MAX_STEPS,
         tools: (context) => {
           const mail = createMailTools({
-            mailboxes,
+            mailAccounts,
             handles,
             reader: deps.reader,
             run: context,
@@ -164,7 +164,7 @@ export async function organiseUserMail(
             calendars,
             handles: new EventHandles(),
             timeZone,
-            sourceMail: (id) => sourceMailOf(mailboxes, handles, id),
+            sourceMail: (id) => sourceMailOf(mailAccounts, handles, id),
             run: context,
             now: deps.auth.now,
           });
@@ -177,8 +177,9 @@ export async function organiseUserMail(
     for (const stats of made.stats) Object.assign(result, stats);
     return result;
   } finally {
-    result.accounts = mailboxes.accounts.length + mailboxes.failedAccounts;
-    await mailboxes.finish();
+    result.accounts =
+      mailAccounts.accounts.length + mailAccounts.failedAccounts;
+    await mailAccounts.finish();
     console.info("Inbox organised", {
       accounts: result.accounts,
       failedAccounts: result.failedAccounts,

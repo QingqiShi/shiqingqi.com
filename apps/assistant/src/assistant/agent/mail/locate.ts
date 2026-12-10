@@ -1,8 +1,8 @@
 import type { FetchedMessage } from "#src/assistant/mail/imap/types.ts";
 import { isSyntheticMessageId } from "#src/assistant/mail/parse/parse-mail.ts";
-import { ToolRefusal } from "../agent-tool.ts";
+import { ToolDenied } from "../agent-tool.ts";
 import type { MailHandles, MailRef } from "./mail-handles.ts";
-import type { HeldMailbox, RunMailboxes } from "./run-mailboxes.ts";
+import type { HeldMailAccount, RunMailAccounts } from "./run-mail-accounts.ts";
 
 export interface Located {
   id: string;
@@ -21,7 +21,7 @@ export interface FolderGroup {
   items: { id: string; ref: MailRef }[];
 }
 
-/** Ids by account. An unknown id refuses the whole call, before anything changes. */
+/** Ids by account. An unknown id denies the whole call, before anything changes. */
 export function byAccount(handles: MailHandles, ids: readonly string[]) {
   const accounts = new Map<string, string[]>();
   for (const id of new Set(ids)) {
@@ -47,7 +47,7 @@ function byFolder(
     try {
       ref = handles.get(id);
     } catch (error) {
-      if (!(error instanceof ToolRefusal)) throw error;
+      if (!(error instanceof ToolDenied)) throw error;
       skipped.push({ id, why: error.message });
       continue;
     }
@@ -63,7 +63,7 @@ function byFolder(
  * Message-ID; mail that is gone gets its id forgotten.
  */
 export async function locate(
-  mailbox: HeldMailbox,
+  mailAccount: HeldMailAccount,
   handles: MailHandles,
   uidValidity: number,
   items: readonly { id: string; ref: MailRef }[],
@@ -78,7 +78,7 @@ export async function locate(
     }
     const found = isSyntheticMessageId(ref.messageId)
       ? []
-      : await mailbox.session.searchUids({ messageId: ref.messageId });
+      : await mailAccount.session.searchUids({ messageId: ref.messageId });
     if (found.length !== 1) {
       const why = `it is no longer where the run saw it in "${ref.folder}". List the folder again.`;
       handles.forget(id, why);
@@ -88,7 +88,7 @@ export async function locate(
     handles.update(id, { uid: found[0], uidValidity });
     candidates.push({ id, ref: handles.get(id), uid: found[0] });
   }
-  const fetched = await mailbox.session.fetchMessages(
+  const fetched = await mailAccount.session.fetchMessages(
     candidates.map(({ uid }) => uid),
     maxBytes,
   );
@@ -110,25 +110,28 @@ export async function locate(
 /**
  * Runs `task` for the mail of each folder that the ids name, while the tool
  * holds the account. `check` sees every folder of the account first, so a
- * refusal comes before any change.
+ * denial comes before any change.
  */
 export async function eachFolder(
-  { mailboxes, handles }: { mailboxes: RunMailboxes; handles: MailHandles },
+  {
+    mailAccounts,
+    handles,
+  }: { mailAccounts: RunMailAccounts; handles: MailHandles },
   ids: readonly string[],
   skipped: Skipped[],
-  task: (mailbox: HeldMailbox, group: FolderGroup) => Promise<void>,
-  check?: (mailbox: HeldMailbox, group: FolderGroup) => void,
+  task: (mailAccount: HeldMailAccount, group: FolderGroup) => Promise<void>,
+  check?: (mailAccount: HeldMailAccount, group: FolderGroup) => void,
 ) {
   for (const [key, accountIds] of byAccount(handles, ids)) {
-    await mailboxes.use(key, async (mailbox) => {
+    await mailAccounts.use(key, async (mailAccount) => {
       const groups = byFolder(handles, accountIds, skipped);
-      if (check) for (const group of groups) check(mailbox, group);
-      for (const group of groups) await task(mailbox, group);
+      if (check) for (const group of groups) check(mailAccount, group);
+      for (const group of groups) await task(mailAccount, group);
     });
   }
 }
 
-/** The count and the first mail of a call on several mails; a refusal for an unknown first id. */
+/** The count and the first mail of a call on several mails; a denial for an unknown first id. */
 export function mailsOf(handles: MailHandles, ids: readonly string[]) {
   const { subject, sender } = handles.get(ids[0]);
   return { count: new Set(ids).size, subject, sender };

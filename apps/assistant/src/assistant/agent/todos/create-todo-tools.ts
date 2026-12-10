@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { datesInOrder } from "#src/assistant/report/dates-in-order.ts";
 import type { MailSource } from "#src/assistant/report/types.ts";
-import { agentTool, ToolRefusal, type AgentTools } from "../agent-tool.ts";
+import { agentTool, ToolDenied, type AgentTools } from "../agent-tool.ts";
 import { createTodoEntries } from "./create-todo-entries.ts";
 import {
   deletedTodoToBringBack,
   normal,
-  refuseRejected,
+  denyRejected,
   sameMail,
 } from "./deleted-todo-to-bring-back.ts";
 import type {
@@ -62,7 +62,7 @@ export function createTodoTools({
   deletedTodos: readonly DeletedTodo[];
   /** The to-dos the user said should not have been added. */
   rejectedTodos: readonly RejectedTodo[];
-  /** The mail of a run id such as `m12`; a refusal for an id the run does not know. */
+  /** The mail of a run id such as `m12`; a denial for an id the run does not know. */
   sourceOf: (mailId: string) => MailSource;
   /** When the mail of a run id came. */
   receivedAtOf: (mailId: string) => Date;
@@ -136,7 +136,7 @@ export function createTodoTools({
       describe: ({ title }) => ({ kind: "add_todo", title }),
       execute: (input) => {
         if (changes.added.length >= limits.adds) {
-          throw new ToolRefusal(
+          throw new ToolDenied(
             `This run has added ${String(limits.adds)} to-dos, the most it may.`,
           );
         }
@@ -146,14 +146,14 @@ export function createTodoTools({
             dueDate: input.dueDate ?? null,
           })
         ) {
-          throw new ToolRefusal("startDate cannot be after dueDate.");
+          throw new ToolDenied("startDate cannot be after dueDate.");
         }
         const same = [...entries].find(
           ([, entry]) =>
             !entry.done && normal(entry.todo.title) === normal(input.title),
         );
         if (same) {
-          throw new ToolRefusal(
+          throw new ToolDenied(
             `To-do ${same[0]} has that title already. Update it instead.`,
           );
         }
@@ -164,7 +164,7 @@ export function createTodoTools({
                 source: sourceOf(input.mail),
                 receivedAt: receivedAtOf(input.mail),
               };
-        refuseRejected(rejectedTodos, input.title, mail?.source ?? null);
+        denyRejected(rejectedTodos, input.title, mail?.source ?? null);
         const reAddsTodoId = deletedTodoToBringBack(deleted, input, mail);
         const todo: NewTodo = {
           id: randomUUID(),
@@ -207,7 +207,7 @@ export function createTodoTools({
         const entry = open(key);
         const source = mail === undefined ? null : sourceOf(mail);
         if (waitingSinceOf(entry) && mail === undefined) {
-          throw new ToolRefusal(
+          throw new ToolDenied(
             `To-do ${key} waits, so give the mail that shows the reply came.`,
           );
         }
@@ -259,16 +259,16 @@ export function createTodoTools({
         if (input.dueDate !== undefined) edit.dueDate = input.dueDate;
         if (input.startDate !== undefined) edit.startDate = input.startDate;
         if (Object.keys(edit).length === 0 && !source) {
-          throw new ToolRefusal("Give at least one field to change.");
+          throw new ToolDenied("Give at least one field to change.");
         }
-        const refused = userSet(entry).filter((field) => field in edit);
-        if (refused.length > 0) {
-          throw new ToolRefusal(
-            `The user set ${refused.join(" and ")} of to-do ${key}, so leave it as it is. If the mail conflicts with it, say so in the report instead.`,
+        const denied = userSet(entry).filter((field) => field in edit);
+        if (denied.length > 0) {
+          throw new ToolDenied(
+            `The user set ${denied.join(" and ")} of to-do ${key}, so leave it as it is. If the mail conflicts with it, say so in the report instead.`,
           );
         }
         if (!datesInOrder({ ...entry.todo, ...edit })) {
-          throw new ToolRefusal(
+          throw new ToolDenied(
             `That would start to-do ${key} after its due date. Change both dates, or if the user set one and the mail conflicts with it, say so in the report instead.`,
           );
         }
@@ -314,14 +314,14 @@ export function createTodoTools({
       }),
       execute: ({ todo: key, waitingOn, followUpDate, mail, reason }) => {
         const entry = open(key);
-        const refused = userSet(entry).filter(
+        const denied = userSet(entry).filter(
           (field) =>
             field === "waitingOn" ||
             (field === "followUpDate" && followUpDate !== undefined),
         );
-        if (refused.length > 0) {
-          throw new ToolRefusal(
-            `The user set ${refused.join(" and ")} of to-do ${key}, so leave it as it is. If the mail conflicts with it, say so in the report instead.`,
+        if (denied.length > 0) {
+          throw new ToolDenied(
+            `The user set ${denied.join(" and ")} of to-do ${key}, so leave it as it is. If the mail conflicts with it, say so in the report instead.`,
           );
         }
         const since = receivedAtOf(mail).toISOString();
@@ -368,7 +368,7 @@ export function createTodoTools({
       execute: ({ todo: key, mail, reason }) => {
         const entry = open(key);
         if (!waitingSinceOf(entry)) {
-          throw new ToolRefusal(`To-do ${key} does not wait.`);
+          throw new ToolDenied(`To-do ${key} does not wait.`);
         }
         const mailAt = replyTime(key, entry, mail).toISOString();
         takeChange();

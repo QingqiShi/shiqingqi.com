@@ -17,7 +17,7 @@ import type {
   WordedToast,
 } from "./todo-store-provider.tsx";
 import type { RunTodoOp } from "./use-optimistic-todos.ts";
-import type { ReleaseSlots } from "./use-todo-slot-actions.ts";
+import type { ReleaseTimeBlocks } from "./use-todo-time-block-actions.ts";
 
 function isOverdue(row: TodoItemData, today: string) {
   return isOpen(row) && groupOf(row, today) === "overdue";
@@ -49,14 +49,14 @@ export function useTodoBulkActions({
   run,
   today,
   locale,
-  slotRelease,
+  timeBlockRelease,
   showDeleted,
 }: {
   rows: TodoRows;
   run: RunTodoOp;
   today: string;
   locale: DateLocale;
-  slotRelease: ReleaseSlots;
+  timeBlockRelease: ReleaseTimeBlocks;
   showDeleted: ShowDeleted;
 }): Pick<
   TodoStore,
@@ -108,7 +108,7 @@ export function useTodoBulkActions({
       if (closing.length === 0) return;
       const doneAt = new Date().toISOString();
       let closed: readonly string[] = [];
-      const release = slotRelease(
+      const release = timeBlockRelease(
         rows.filter((row) => ids.includes(row.id) && isOpen(row)),
         "close",
       );
@@ -137,7 +137,7 @@ export function useTodoBulkActions({
           closed = body.closed;
           await release.tell(response, closedToast);
         },
-        release.refusalToast,
+        release.denialToast,
       );
       showToast(closedToast);
     },
@@ -147,7 +147,7 @@ export function useTodoBulkActions({
       );
       if (removing.length === 0) return;
       const removedIds = removing.map(({ row }) => row.id);
-      const release = slotRelease(
+      const release = timeBlockRelease(
         removing.map(({ row }) => row),
         "delete",
       );
@@ -178,7 +178,7 @@ export function useTodoBulkActions({
           });
           await release.tell(response, deletedToast);
         },
-        release.refusalToast,
+        release.denialToast,
       );
     },
     moveMany: (ids, dueDate) => {

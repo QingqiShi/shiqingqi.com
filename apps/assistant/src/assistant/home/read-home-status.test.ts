@@ -63,7 +63,7 @@ function insertReport(userId: string, localDate: string, seenAt: Date | null) {
       agenda: null,
       mailCount: 0,
       ranOutOfTime: false,
-      unreadMailboxes: [],
+      unreadMailAccounts: [],
       doneTodos: [],
     },
   });

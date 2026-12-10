@@ -98,14 +98,14 @@ export function TodoEditor({
   sortable?: TodoItemSortable;
   onClose: () => void;
 }) {
-  const { edit, remove, setWaiting, addStep } = useTodoStore();
+  const { edit, remove, setWaiting, addChecklistItem } = useTodoStore();
   const [title, setTitle] = useState(todo.title);
   const [detail, setDetail] = useState(todo.detail ?? "");
   const [dueDate, setDueDate] = useState(todo.dueDate ?? "");
   const [startDate, setStartDate] = useState(todo.startDate ?? "");
   const [waitingOn, setWaitingOn] = useState(todo.waitingOn ?? "");
   const [followUpDate, setFollowUpDate] = useState(todo.followUpDate ?? "");
-  const [newStep, setNewStep] = useState("");
+  const [newChecklistItem, setNewChecklistItem] = useState("");
   const [titleError, setTitleError] = useState("");
   const [startError, setStartError] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
@@ -160,7 +160,8 @@ export function TodoEditor({
         followUpDate: nextFollowUp,
       });
     }
-    if (newStep.trim()) addStep(todo.id, newStep.trim());
+    if (newChecklistItem.trim())
+      addChecklistItem(todo.id, newChecklistItem.trim());
     onClose();
   }
 
@@ -225,10 +226,10 @@ export function TodoEditor({
         </div>
         <TodoChecklist
           todoId={todo.id}
-          steps={todo.checklist}
+          items={todo.checklist}
           takeFocus={focus === "checklist"}
-          newStep={newStep}
-          onNewStepChange={setNewStep}
+          newChecklistItem={newChecklistItem}
+          onNewChecklistItemChange={setNewChecklistItem}
         />
         <OptionalDateField
           label={t({ en: "Due date", zh: "到期日" })}
@@ -277,7 +278,7 @@ export function TodoEditor({
         ) : null}
         <div css={cluster.tight}>
           <Text look="caption" tone="muted">
-            {todo.createdBy === "owner"
+            {todo.createdBy === "user"
               ? t({ en: "You added this", zh: "你添加的" })
               : t({ en: "From the morning report", zh: "来自晨报" })}
           </Text>

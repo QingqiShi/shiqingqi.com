@@ -1,13 +1,13 @@
 import type { MailAccountStatus } from "#src/assistant/db/schema.ts";
 import {
-  MailboxAuthError,
-  MailboxSessionRefusedError,
-} from "#src/assistant/mail/imap/mailbox-auth-error.ts";
+  MailAccountAuthError,
+  ImapSessionRefusedError,
+} from "#src/assistant/mail/imap/mail-account-auth-error.ts";
 import { OAuthTokenError } from "#src/assistant/mail/oauth/oauth-token-error.ts";
 import {
   CredentialUnreadableError,
   OAuthNotConfiguredError,
-} from "./resolve-mailbox-auth.ts";
+} from "./resolve-mail-account-auth.ts";
 
 export const SYNC_ERROR_CODES = [
   "login_refused",
@@ -45,10 +45,10 @@ export function describeSyncError(error: unknown): {
   const message = (error instanceof Error ? error.message : String(error))
     .replace(/\s+/g, " ")
     .slice(0, MAX_MESSAGE_CHARS);
-  if (error instanceof MailboxAuthError) {
+  if (error instanceof MailAccountAuthError) {
     return { status: "error", code: "password_refused", message };
   }
-  if (error instanceof MailboxSessionRefusedError) {
+  if (error instanceof ImapSessionRefusedError) {
     return { status: "error", code: "session_refused", message };
   }
   if (error instanceof CredentialUnreadableError) {

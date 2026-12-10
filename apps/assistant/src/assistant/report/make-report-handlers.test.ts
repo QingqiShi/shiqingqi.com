@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { provenSession } from "#src/assistant/auth/proven-session.ts";
+import { verifiedSession } from "#src/assistant/auth/verified-session.ts";
 import { morningReports } from "#src/assistant/db/schema.ts";
 import { scopeTo } from "#src/assistant/db/scope-to.ts";
 import {
@@ -41,7 +41,7 @@ beforeEach(async () => {
         agenda: null,
         mailCount: 0,
         ranOutOfTime: false,
-        unreadMailboxes: [],
+        unreadMailAccounts: [],
         doneTodos: [],
       },
     })
@@ -58,7 +58,7 @@ function markSeen(id: string, userId: string, now: Date) {
     isConfigured: () => true,
     userScope: (session) => scopeTo(db, session.userId),
     getSession: () =>
-      Promise.resolve(provenSession({ sessionId: randomUUID(), userId })),
+      Promise.resolve(verifiedSession({ sessionId: randomUUID(), userId })),
     now: () => now,
   }).markSeen(
     new Request(`${ORIGIN}/api/reports/${id}/seen`, {

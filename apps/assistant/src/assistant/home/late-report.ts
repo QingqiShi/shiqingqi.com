@@ -7,7 +7,7 @@ import {
 /**
  * Whether today's report is late, and the local hour of its next try: null
  * while it is not due yet, is there, or is being written now, and for a user
- * with no mailbox, who gets no report. The cron tries each hour on the hour.
+ * with no mail account, who gets no report. The cron tries each hour on the hour.
  */
 export function lateReport({
   now,
@@ -15,16 +15,17 @@ export function lateReport({
   reportHour,
   newestReportDate,
   reportRunning,
-  hasMailbox,
+  hasMailAccount,
 }: {
   now: Date;
   timeZone: string;
   reportHour: number;
   newestReportDate: string | null;
   reportRunning: boolean;
-  hasMailbox: boolean;
+  hasMailAccount: boolean;
 }): { nextTryHour: number | null } | null {
-  if (reportRunning || !hasMailbox || newestReportDate === null) return null;
+  if (reportRunning || !hasMailAccount || newestReportDate === null)
+    return null;
   const due = dueReportDate({
     now,
     timeZone,

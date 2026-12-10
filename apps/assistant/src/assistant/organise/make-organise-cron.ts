@@ -15,7 +15,7 @@ interface OrganiseTotals {
   failedAccounts: number;
   inboxMail: number;
   runs: number;
-  stoppedRuns: number;
+  limitReachedRuns: number;
   failedRuns: number;
   moved: number;
   createdFolders: number;
@@ -47,7 +47,7 @@ export function makeOrganiseCron(
         failedAccounts: 0,
         inboxMail: 0,
         runs: 0,
-        stoppedRuns: 0,
+        limitReachedRuns: 0,
         failedRuns: 0,
         moved: 0,
         createdFolders: 0,
@@ -66,7 +66,8 @@ export function makeOrganiseCron(
         totals.inboxMail += result.inboxMail;
         if (result.run) {
           totals.runs += 1;
-          if (result.run.status === "stopped") totals.stoppedRuns += 1;
+          if (result.run.status === "limit-reached")
+            totals.limitReachedRuns += 1;
           if (result.run.status === "failed") totals.failedRuns += 1;
         }
         totals.moved += result.moved;

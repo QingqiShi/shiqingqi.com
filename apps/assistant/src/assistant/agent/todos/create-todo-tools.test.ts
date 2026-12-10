@@ -74,7 +74,7 @@ describe("the to-do tools", () => {
     ).toEqual([]);
   });
 
-  it("refuse a start date after the due date, also of the dates a to-do has", async () => {
+  it("deny a start date after the due date, also of the dates a to-do has", async () => {
     const userId = await insertUser(db);
     await db.insert(todos).values([
       { userId, title: "Pay", dueDate: "2026-11-10" },
@@ -96,11 +96,11 @@ describe("the to-do tools", () => {
       sourceOf: () => ({ accountId: "a", messageId: "<m@x>" }),
       receivedAtOf: () => NOW,
     });
-    const refusal = async (name: string, input: Record<string, unknown>) =>
+    const denial = async (name: string, input: Record<string, unknown>) =>
       JSON.stringify(await callAgentTool(tools[name], input));
 
     expect(
-      await refusal("add_todo", {
+      await denial("add_todo", {
         reason: "In the mail.",
         title: "Sign",
         dueDate: "2026-11-05",
@@ -108,21 +108,21 @@ describe("the to-do tools", () => {
       }),
     ).toContain("cannot be after");
     expect(
-      await refusal("update_todo", {
+      await denial("update_todo", {
         reason: "In the mail.",
         todo: pay,
         startDate: "2026-11-11",
       }),
     ).toContain("after its due date");
     expect(
-      await refusal("update_todo", {
+      await denial("update_todo", {
         reason: "In the mail.",
         todo: renew,
         dueDate: "2026-11-14",
       }),
     ).toContain("after its due date");
     expect(
-      await refusal("update_todo", {
+      await denial("update_todo", {
         reason: "In the mail.",
         todo: renew,
         startDate: null,

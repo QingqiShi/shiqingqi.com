@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { MailboxFolder } from "#src/assistant/mail/imap/types.ts";
+import type { MailFolder } from "#src/assistant/mail/imap/types.ts";
 import { reportFolders } from "./report-folders.ts";
 
 function folder(
   path: string,
   specialUse: string | null = null,
   selectable = true,
-): MailboxFolder {
+): MailFolder {
   return {
     path,
     name: path,

@@ -45,10 +45,10 @@ type FetchImageResult =
   | { ok: true; contentType: string; body: Buffer<ArrayBuffer> }
   | {
       ok: false;
-      reason: "refused" | "not-image" | "too-large" | "failed";
+      reason: "denied" | "not-image" | "too-large" | "failed";
     };
 
-class RefusedTarget extends Error {}
+class DeniedTarget extends Error {}
 
 function resolveAll(hostname: string) {
   return dnsLookup(hostname, { all: true, order: "verbatim" });
@@ -57,7 +57,7 @@ function resolveAll(hostname: string) {
 /*
  * Node calls this lookup when it opens the socket, so the address it checks
  * is the address it connects to, and a DNS answer that changes between a
- * check and the connect (DNS rebinding) cannot pass. It refuses a name when
+ * check and the connect (DNS rebinding) cannot pass. It denies a name when
  * one of its addresses is not allowed, because Node can try each of them.
  */
 function guardedLookup(
@@ -72,7 +72,7 @@ function guardedLookup(
           !first ||
           addresses.some(({ address }) => !isAllowedAddress(address))
         ) {
-          callback(new RefusedTarget(), "", 0);
+          callback(new DeniedTarget(), "", 0);
         } else if (options.all) {
           callback(null, addresses);
         } else {
@@ -157,7 +157,7 @@ export async function fetchPublicImage(
   try {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const url = targetOf(next, isAllowedAddress);
-      if (!url) return { ok: false, reason: "refused" };
+      if (!url) return { ok: false, reason: "denied" };
       const response = await get(url, lookup, signal);
       const location = response.headers.location;
       if (REDIRECT_STATUSES.has(response.statusCode ?? 0) && location) {
@@ -194,7 +194,7 @@ export async function fetchPublicImage(
   } catch (error) {
     return {
       ok: false,
-      reason: error instanceof RefusedTarget ? "refused" : "failed",
+      reason: error instanceof DeniedTarget ? "denied" : "failed",
     };
   }
 }

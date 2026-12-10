@@ -10,7 +10,7 @@ import {
   readIcsEvents,
   type IcsEvent,
 } from "#src/assistant/calendar/ics/read-ics-events.ts";
-import { agentTool, ToolRefusal, type AgentTools } from "../agent-tool.ts";
+import { agentTool, ToolDenied, type AgentTools } from "../agent-tool.ts";
 import type { AgentRunContext } from "../run-agent.ts";
 import { calendarKey, DAY } from "./constants.ts";
 import { createEventWriteTools } from "./create-event-write-tools.ts";
@@ -19,7 +19,7 @@ import { register, type eventView } from "./event-view.ts";
 import type { RunCalendars } from "./run-calendars.ts";
 import type { CalendarToolStats, SourceMail } from "./types.ts";
 
-/** The limits of one run. A call over a limit is refused. */
+/** The limits of one run. A call over a limit is denied. */
 const CALENDAR_TOOL_LIMITS = {
   creates: 20,
   updates: 20,
@@ -38,7 +38,7 @@ interface CalendarToolsInput {
   handles: EventHandles;
   /** The user's zone: for dates without a zone, and to show UTC times. */
   timeZone: string;
-  /** The mail of a run id such as `m12`; a refusal for an id the run does not know. */
+  /** The mail of a run id such as `m12`; a denial for an id the run does not know. */
   sourceMail?: (id: string) => SourceMail;
   run: AgentRunContext;
   now: () => Date;
@@ -119,9 +119,9 @@ export function createCalendarTools({
       execute: async (input) => {
         const start = instantOf(parseLocalTime(input.from), timeZone);
         const end = instantOf(addDays(parseLocalTime(input.to), 1), timeZone);
-        if (end <= start) throw new ToolRefusal("to is before from.");
+        if (end <= start) throw new ToolDenied("to is before from.");
         if (end - start > limits.listDays * DAY + DAY) {
-          throw new ToolRefusal(
+          throw new ToolDenied(
             `List at most ${String(limits.listDays)} days at a time.`,
           );
         }
@@ -145,7 +145,7 @@ export function createCalendarTools({
               end: new Date(end),
             });
           } catch (error) {
-            if (error instanceof ToolRefusal) throw error;
+            if (error instanceof ToolDenied) throw error;
             failed.push({
               calendar: calendar.key,
               error: error instanceof Error ? error.message : String(error),

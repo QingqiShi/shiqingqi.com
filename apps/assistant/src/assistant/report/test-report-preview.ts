@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach } from "vitest";
-import { provenSession } from "#src/assistant/auth/proven-session.ts";
+import { verifiedSession } from "#src/assistant/auth/verified-session.ts";
 import { createFakeCalendarServer } from "#src/assistant/calendar/testing/create-fake-calendar-server.ts";
 import {
   agentActions,
@@ -51,7 +51,7 @@ function handlers(deps: ReportBuildDeps | null) {
     isConfigured: () => true,
     userScope: (session) => scopeTo(db, session.userId),
     getSession: () =>
-      Promise.resolve(provenSession({ sessionId: "s", userId })),
+      Promise.resolve(verifiedSession({ sessionId: "s", userId })),
     now,
     getBuildDeps: () => deps,
     runInBackground: (work) => {

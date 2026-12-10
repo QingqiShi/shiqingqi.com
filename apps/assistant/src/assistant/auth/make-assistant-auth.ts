@@ -86,7 +86,7 @@ export const assistantAuthConfig = {
   signIn: () => Promise.resolve({ ok: true }),
 } as const;
 
-/** The user of the request's session. Refuses a request with no live session. */
+/** The user of the request's session. Denies a request with no live session. */
 async function requireUser(
   request: Request,
   { db, now }: AuthContext<AssistantDb>,

@@ -20,14 +20,14 @@ import { RejectTodosSheet } from "./reject-todos-sheet.tsx";
 import { sendBulk } from "./send-bulk.ts";
 import {
   isOpen,
-  type CalendarSlot,
+  type CalendarTimeBlock,
   type TodoItemData,
 } from "./to-todo-item-data.ts";
 import { useOptimisticTodos } from "./use-optimistic-todos.ts";
 import { useTodoBulkActions } from "./use-todo-bulk-actions.ts";
+import { useTodoChecklistItemActions } from "./use-todo-checklist-item-actions.ts";
 import { useTodoRowActions } from "./use-todo-row-actions.ts";
-import { useTodoSlotActions } from "./use-todo-slot-actions.ts";
-import { useTodoStepActions } from "./use-todo-step-actions.ts";
+import { useTodoTimeBlockActions } from "./use-todo-time-block-actions.ts";
 
 export type TodoEdit = Omit<UserTodoChange, "done">;
 
@@ -65,18 +65,18 @@ export interface TodoStore {
   moveMany: (ids: readonly string[], dueDate: string | null) => void;
   /** Puts these to-dos in this order, in the places that they hold. */
   reorder: (ids: readonly string[]) => void;
-  addStep: (todoId: string, text: string) => void;
-  changeStep: (
+  addChecklistItem: (todoId: string, text: string) => void;
+  changeChecklistItem: (
     todoId: string,
-    stepId: string,
+    itemId: string,
     change: Partial<Pick<ChecklistItem, "text" | "done">>,
   ) => void;
-  removeStep: (todoId: string, stepId: string) => void;
-  /** Puts these steps of a checklist in this order, in the places that they hold. */
-  reorderSteps: (todoId: string, ids: readonly string[]) => void;
+  removeChecklistItem: (todoId: string, itemId: string) => void;
+  /** Puts these items of a checklist in this order, in the places that they hold. */
+  reorderChecklistItems: (todoId: string, ids: readonly string[]) => void;
   /** Puts time for a to-do on the calendar, or moves the time it holds. */
-  setSlot: (id: string, slot: CalendarSlot) => void;
-  removeSlot: (id: string) => void;
+  setTimeBlock: (id: string, timeBlock: CalendarTimeBlock) => void;
+  removeTimeBlock: (id: string) => void;
 }
 
 export type WordedToast = ToastOptions & { message: string };
@@ -157,18 +157,19 @@ function Store({
     return deletedToast;
   }
 
-  const { slotRelease, setSlot, removeSlot } = useTodoSlotActions({
-    rows,
-    run,
-    today,
-    locale,
-    timeZone,
-  });
+  const { timeBlockRelease, setTimeBlock, removeTimeBlock } =
+    useTodoTimeBlockActions({
+      rows,
+      run,
+      today,
+      locale,
+      timeZone,
+    });
   const rowActions = useTodoRowActions({
     rows,
     run,
     today,
-    slotRelease,
+    timeBlockRelease,
     showDeleted,
   });
   const bulkActions = useTodoBulkActions({
@@ -176,10 +177,10 @@ function Store({
     run,
     today,
     locale,
-    slotRelease,
+    timeBlockRelease,
     showDeleted,
   });
-  const stepActions = useTodoStepActions({ rows, run });
+  const checklistItemActions = useTodoChecklistItemActions({ rows, run });
 
   const store: TodoStore = {
     rows,
@@ -192,9 +193,9 @@ function Store({
     renderedAt,
     ...rowActions,
     ...bulkActions,
-    ...stepActions,
-    setSlot,
-    removeSlot,
+    ...checklistItemActions,
+    setTimeBlock,
+    removeTimeBlock,
   };
 
   return (

@@ -17,7 +17,7 @@ describe("a push endpoint", () => {
     "https://evilpush.apple.com/abc",
     "http://fcm.googleapis.com/fcm/send/abc",
     "https://fcm.googleapis.com:8443/fcm/send/abc",
-  ])("is refused anywhere else: %s", (endpoint) => {
+  ])("is denied anywhere else: %s", (endpoint) => {
     expect(isPushServiceEndpoint(endpoint)).toBe(false);
   });
 });

@@ -19,7 +19,7 @@ export const captureLimits = {
 
 /** What a token can be used for at this moment. `scope` is the token's user. */
 type CaptureTokenUse =
-  | { kind: "refused" }
+  | { kind: "denied" }
   | { kind: "limited"; retryAfterSeconds: number }
   | { kind: "allowed"; scope: UserScope };
 
@@ -88,7 +88,7 @@ async function spend(
   now: Date,
 ): Promise<CaptureTokenUse> {
   const parts = partsOf(token);
-  if (!parts) return { kind: "refused" };
+  if (!parts) return { kind: "denied" };
   const found = await withoutUser(owner).execute(
     sql`select user_id, token_hash, extract(epoch from window_started_at)::float8 * 1000 as window_started_ms from assistant_capture_token(${parts.id})`,
   );
@@ -100,7 +100,7 @@ async function spend(
     row?.token_hash ?? NO_HASH,
     hashToken(parts.secret),
   );
-  if (!row || !secretMatches) return { kind: "refused" };
+  if (!row || !secretMatches) return { kind: "denied" };
   const scope = scopeTo(owner, row.user_id);
 
   const windowOver = lte(

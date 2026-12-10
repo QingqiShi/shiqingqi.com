@@ -2,7 +2,7 @@
 export const SETTINGS_SECTIONS = [
   "report",
   "organise",
-  "mailboxes",
+  "mail-accounts",
   "capture",
   "preferences",
   "account",

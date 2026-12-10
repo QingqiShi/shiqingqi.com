@@ -4,5 +4,5 @@ export async function PUT(
   request: Request,
   { params }: RouteContext<"/api/todos/[todoId]/checklist/order">,
 ) {
-  return todoHandlers.reorderSteps(request, (await params).todoId);
+  return todoHandlers.reorderChecklistItems(request, (await params).todoId);
 }

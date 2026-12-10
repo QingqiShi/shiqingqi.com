@@ -21,22 +21,22 @@ import {
 } from "react";
 import type {
   UndoOutcome,
-  UndoRefusal,
+  UndoDenied,
 } from "../activity/undo-agent-actions.ts";
 import { assistantFetch } from "../http/assistant-fetch.ts";
-import { AddressText } from "../mailboxes/address-text.tsx";
-import { MailboxesLink } from "../mailboxes/mailboxes-link.tsx";
-import { ReconnectCause } from "../mailboxes/reconnect-cause.tsx";
+import { AddressText } from "../mail-accounts/address-text.tsx";
+import { MailAccountsLink } from "../mail-accounts/mail-accounts-link.tsx";
+import { ReconnectCause } from "../mail-accounts/reconnect-cause.tsx";
 import { fillTemplate } from "../shell/fill-template.tsx";
 
-type Refused = Extract<UndoOutcome, { undone: false }>;
+type Denied = Extract<UndoOutcome, { undone: false }>;
 
 /**
- * Refusals that a later try can get past: after a wait, or after the user
- * connects the mailbox again. The others are final, such as a to-do changed
+ * Denials that a later try can get past: after a wait, or after the user
+ * connects the mail account again. The others are final, such as a to-do changed
  * since.
  */
-const RETRYABLE: ReadonlySet<UndoRefusal> = new Set([
+const RETRYABLE: ReadonlySet<UndoDenied> = new Set([
   "login-refused",
   "login-failed",
   "failed",
@@ -59,11 +59,11 @@ function UndoGlyph() {
 }
 
 /**
- * Why an undo was refused. A refusal that a later try can get past asks for
+ * Why an undo was denied. A denial that a later try can get past asks for
  * the user's attention; a final one only tells.
  */
-function RefusalText({ outcome }: { outcome: Refused }) {
-  const retryable = RETRYABLE.has(outcome.refusal);
+function DenialText({ outcome }: { outcome: Denied }) {
+  const retryable = RETRYABLE.has(outcome.denial);
   return (
     <Text
       as="p"
@@ -71,16 +71,16 @@ function RefusalText({ outcome }: { outcome: Refused }) {
       tone={retryable ? "destructive" : "muted"}
       measure="none"
     >
-      {refusalText(outcome)}
+      {denialText(outcome)}
     </Text>
   );
 }
 
-function refusalText(outcome: Refused): ReactNode {
+function denialText(outcome: Denied): ReactNode {
   const folder = outcome.folder ?? "";
   const address = <AddressText address={outcome.address ?? ""} />;
-  const mailboxes = <MailboxesLink />;
-  switch (outcome.refusal) {
+  const mailAccounts = <MailAccountsLink />;
+  switch (outcome.denial) {
     case "mail-gone":
       return t({
         en: "The mail is no longer in {folder}, so it stays where it is now.",
@@ -133,16 +133,20 @@ function refusalText(outcome: Refused): ReactNode {
       });
     case "account-gone":
       return t({
-        en: "That mailbox is no longer connected.",
-        zh: "这个邮箱已经断开连接了。",
+        en: "That mail account is no longer connected.",
+        zh: "这个邮箱账户已经断开连接了。",
       });
     case "login-refused":
       return fillTemplate(
         t({
-          en: "Could not sign in to {address}, so nothing changed. {cause} Connect it again in {mailboxes}, then undo.",
-          zh: "无法登录 {address}，所以没有改动。{cause}请在{mailboxes}中重新连接后再撤销。",
+          en: "Could not sign in to {address}, so nothing changed. {cause} Connect it again in {mailAccounts}, then undo.",
+          zh: "无法登录 {address}，所以没有改动。{cause}请在{mailAccounts}中重新连接后再撤销。",
         }),
-        { address, mailboxes, cause: <ReconnectCause code={outcome.code} /> },
+        {
+          address,
+          mailAccounts,
+          cause: <ReconnectCause code={outcome.code} />,
+        },
       );
     case "login-failed":
       return fillTemplate(
@@ -172,7 +176,7 @@ interface UndoState {
   confirm: string | undefined;
   asking: boolean;
   busy: boolean;
-  refused: Refused[];
+  denied: Denied[];
   undone: number;
   failed: boolean;
   run: () => void;
@@ -207,7 +211,7 @@ export function UndoScope({
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [, startTransition] = useTransition();
-  const [refused, setRefused] = useState<Refused[]>([]);
+  const [denied, setDenied] = useState<Denied[]>([]);
   const [undone, setUndone] = useState(0);
   const [failed, setFailed] = useState(false);
 
@@ -223,7 +227,7 @@ export function UndoScope({
         const { outcomes } = (await response.json()) as {
           outcomes: UndoOutcome[];
         };
-        setRefused(outcomes.filter((outcome) => !outcome.undone));
+        setDenied(outcomes.filter((outcome) => !outcome.undone));
         setUndone(outcomes.filter((outcome) => outcome.undone).length);
         startTransition(() => {
           router.refresh();
@@ -243,7 +247,7 @@ export function UndoScope({
         confirm,
         asking,
         busy,
-        refused,
+        denied,
         undone,
         failed,
         run,
@@ -256,7 +260,7 @@ export function UndoScope({
 }
 
 /**
- * The Undo button of the nearest `UndoScope`. When every refusal is one that
+ * The Undo button of the nearest `UndoScope`. When every denial is one that
  * no later try can get past, a "Can’t undo" badge takes its place.
  */
 export function UndoButton({
@@ -270,10 +274,10 @@ export function UndoButton({
   /** The id of the text that says what the undo takes back. */
   describedBy?: string;
 }) {
-  const { confirm, asking, busy, refused, run, setAsking } = useUndo();
+  const { confirm, asking, busy, denied, run, setAsking } = useUndo();
   const stuck =
-    refused.length > 0 &&
-    refused.every((outcome) => !RETRYABLE.has(outcome.refusal));
+    denied.length > 0 &&
+    denied.every((outcome) => !RETRYABLE.has(outcome.denial));
   return (
     <div css={[typeRole.body, styles.buttons]}>
       {stuck ? (
@@ -320,29 +324,29 @@ export function UndoButton({
  * text of its row. It is empty until an undo answers.
  */
 export function UndoStatus({ css }: { css?: StyleProp }) {
-  const { refused, undone, failed } = useUndo();
+  const { denied, undone, failed } = useUndo();
   const distinct = [
     ...new Map(
-      refused.map((outcome) => [
-        `${outcome.refusal}:${outcome.folder ?? ""}:${outcome.address ?? ""}`,
+      denied.map((outcome) => [
+        `${outcome.denial}:${outcome.folder ?? ""}:${outcome.address ?? ""}`,
         outcome,
       ]),
     ),
   ];
   return (
     <div role="status" css={[stack.text, styles.status, css]}>
-      {refused.length > 0 && undone > 0 ? (
+      {denied.length > 0 && undone > 0 ? (
         <Text as="p" look="bodySmall" tone="muted" measure="none">
           {t({
             en: "Undid {done} of {all}.",
             zh: "撤销了 {all} 项中的 {done} 项。",
           })
             .replace("{done}", String(undone))
-            .replace("{all}", String(undone + refused.length))}
+            .replace("{all}", String(undone + denied.length))}
         </Text>
       ) : null}
       {distinct.map(([key, outcome]) => (
-        <RefusalText key={key} outcome={outcome} />
+        <DenialText key={key} outcome={outcome} />
       ))}
       {failed ? (
         <Text as="p" look="bodySmall" tone="destructive" measure="none">

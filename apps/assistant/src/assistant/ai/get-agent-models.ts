@@ -6,7 +6,7 @@ const AGENT_MODEL_ID = "claude-sonnet-5-5";
 const READER_MODEL_ID = "claude-haiku-5-5";
 
 export interface AgentModels {
-  /** The main agent: it has the tools that change the mailbox. */
+  /** The main agent: it has the tools that change the mail account. */
   agent: AssistantModel;
   /** The reader sub-agent: it reads mail text and has no tools. */
   reader: AssistantModel;

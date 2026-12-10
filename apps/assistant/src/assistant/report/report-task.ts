@@ -1,4 +1,4 @@
-import { MAIL_WORKFLOW } from "#src/assistant/agent/mail-workflow.ts";
+import { MAIL_AGENTS_OVERVIEW } from "#src/assistant/agent/mail-agents-overview.ts";
 import type { UserLocale } from "#src/assistant/db/schema.ts";
 import type {
   DeletedTodo,
@@ -18,16 +18,16 @@ export interface ReportFolder {
   count: { total: number; unread: number } | null;
 }
 
-export interface ReportMailbox {
+export interface ReportMailAccount {
   account: string;
   address: string;
-  /** The ISO time this mailbox's mail starts at when an earlier report missed it; null when it is only the report's window. */
+  /** The ISO time this mail account's mail starts at when an earlier report missed it; null when it is only the report's window. */
   since: string | null;
   /** The folders that can hold the mail the report covers. */
   folders: ReportFolder[];
 }
 
-function folderLine(box: ReportMailbox) {
+function folderLine(box: ReportMailAccount) {
   const parts = box.folders.flatMap(({ path, count }) => {
     if (!count) return [`"${path}" could not be counted`];
     if (count.total === 0) return [];
@@ -50,7 +50,7 @@ function instructions({
   /** The agent has the calendar tools. */
   calendar: boolean;
 }) {
-  return `${MAIL_WORKFLOW}
+  return `${MAIL_AGENTS_OVERVIEW}
 
 You are the report agent, the user's personal assistant. Each morning you read the mail of the last 24 hours in their place, look at their ${calendar ? "calendar and " : ""}to-do list for today, and brief them the way a capable assistant briefs the person they work for: what their day holds, what needs them, what is good to know and what they can leave, so that they can act without opening the mail themselves. Keep their to-do list in step with the mail as well. A start date is the day a to-do joins the user's list for today: give one when a mail says when to act, and do not say that a to-do that has not started needs them. A to-do can wait on someone: mark it when a mail shows that the user waits for a reply, and when a later mail shows that the reply came, move it back or close it. Say each thing once, in the place it fits best.
 
@@ -83,7 +83,7 @@ function prompt({
   today,
   windowLabels,
   mailWindow,
-  mailboxes,
+  mailAccounts,
   openTodos,
   deletedTodos,
   rejectedTodos,
@@ -93,7 +93,7 @@ function prompt({
   mailWindow: TimeBounds;
   /** `mailWindow` as the user's clock reads it. */
   windowLabels: WindowLabels;
-  mailboxes: readonly ReportMailbox[];
+  mailAccounts: readonly ReportMailAccount[];
   openTodos: readonly StoredTodo[];
   deletedTodos: readonly DeletedTodo[];
   rejectedTodos: readonly RejectedTodo[];
@@ -103,7 +103,7 @@ function prompt({
     weekday: "long",
     timeZone: "UTC",
   }).format(new Date(`${today}T12:00:00Z`));
-  const boxes = mailboxes.map(folderLine);
+  const boxes = mailAccounts.map(folderLine);
   const todos = openTodos.map((todo, index) =>
     todoLine(`t${String(index + 1)}`, todo),
   );
@@ -128,8 +128,8 @@ ${rejectedTodos.map(({ title, note }) => `- ${title}${note ? ` (the user's words
 The user undid these changes of yours. Leave what they touched as it is now, unless a new mail changes the matter:
 ${undoneTodoChanges.map((line) => `- ${line}`).join("\n")}`
       : "";
-  const catchUp = mailboxes.some((box) => box.since)
-    ? `An earlier report could not read a mailbox with a since time, so this report also covers its mail from that time up to ${mailWindow.end.toISOString()}. Its counts above include that mail, and that mail is marked read too.
+  const catchUp = mailAccounts.some((box) => box.since)
+    ? `An earlier report could not read a mail account with a since time, so this report also covers its mail from that time up to ${mailWindow.end.toISOString()}. Its counts above include that mail, and that mail is marked read too.
 
 `
     : "";

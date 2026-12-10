@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { agentActions, morningReports } from "#src/assistant/db/schema.ts";
 import { scopeTo } from "#src/assistant/db/scope-to.ts";
 import {
-  openReportMailboxes,
-  runReportOverMailboxes,
+  openReportMailAccounts,
+  runReportOverMailAccounts,
 } from "./build-morning-report.ts";
 import { readReportSettings } from "./read-report-settings.ts";
 import {
@@ -71,18 +71,21 @@ describe("a preview of the next morning report", () => {
       await deliverMail();
       const agent = listingAgent();
       const deps = buildDeps(agent.model);
-      const mailboxes = await openReportMailboxes(scopeTo(db, userId), deps);
+      const mailAccounts = await openReportMailAccounts(
+        scopeTo(db, userId),
+        deps,
+      );
       const mailWindow = {
         start: new Date("2026-10-31T15:42:00Z"),
         end: NOW,
       };
       const settings = await readReportSettings(scopeTo(db, userId));
       try {
-        await runReportOverMailboxes(
+        await runReportOverMailAccounts(
           { ...scopeTo(db, userId), endsAt: NOW.getTime() + 600_000 },
           { ...deps, models: { agent: agent.model, reader: readerModel() } },
           {
-            mailboxes,
+            mailAccounts,
             settings,
             today: "2026-11-02",
             mailWindow,
@@ -91,7 +94,7 @@ describe("a preview of the next morning report", () => {
           },
         );
       } finally {
-        await mailboxes.finish();
+        await mailAccounts.finish();
       }
 
       expect(agent.seen.listed.get("Marked")).toBe(false);
@@ -99,7 +102,7 @@ describe("a preview of the next morning report", () => {
       expect(agent.seen.prompt).toContain("holds 4, 1 unread");
     });
 
-    it("reaches back to the catch-up start of a missed mailbox", async () => {
+    it("reaches back to the catch-up start of a missed mail account", async () => {
       await db.insert(morningReports).values({
         userId,
         localDate: "2026-10-29",
@@ -114,7 +117,7 @@ describe("a preview of the next morning report", () => {
           agenda: null,
           mailCount: 0,
           ranOutOfTime: false,
-          unreadMailboxes: [{ accountId, address: "me@icloud.com" }],
+          unreadMailAccounts: [{ accountId, address: "me@icloud.com" }],
           doneTodos: [],
         },
         builtAt: new Date("2026-10-29T08:00:00Z"),

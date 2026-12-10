@@ -22,7 +22,7 @@ import {
 const ICONS: Record<SettingsSection, Icon> = {
   report: NewspaperIcon,
   organise: SparkleIcon,
-  mailboxes: EnvelopeSimpleIcon,
+  "mail-accounts": EnvelopeSimpleIcon,
   capture: DeviceMobileIcon,
   preferences: SlidersHorizontalIcon,
   account: UserCircleIcon,
@@ -32,7 +32,7 @@ export function useSettingsSectionLabels(): Record<SettingsSection, string> {
   return {
     report: t({ en: "Report and notifications", zh: "晨报与通知" }),
     organise: t({ en: "Organise", zh: "整理" }),
-    mailboxes: t({ en: "Mailboxes", zh: "邮箱" }),
+    "mail-accounts": t({ en: "Mail accounts", zh: "邮箱账户" }),
     capture: t({ en: "Add from your phone", zh: "从手机添加" }),
     preferences: t({ en: "Preferences", zh: "偏好设置" }),
     account: t({ en: "Account", zh: "账号" }),
@@ -41,10 +41,10 @@ export function useSettingsSectionLabels(): Record<SettingsSection, string> {
 
 /** The Settings sections, each a row that opens its section over the menu. */
 export function SettingsMenu({
-  mailboxNeedsYou,
+  mailAccountNeedsYou,
 }: {
-  /** A mailbox must be connected again: the Mailboxes row says so. */
-  mailboxNeedsYou: boolean;
+  /** A mail account must be connected again: the Mail accounts row says so. */
+  mailAccountNeedsYou: boolean;
 }) {
   const locale = useLocale();
   const labels = useSettingsSectionLabels();
@@ -65,7 +65,7 @@ export function SettingsMenu({
               linkComponent={SplitViewLink}
               leading={<SectionIcon weight="bold" aria-hidden />}
               trailing={
-                section === "mailboxes" && mailboxNeedsYou ? (
+                section === "mail-accounts" && mailAccountNeedsYou ? (
                   <StatusDot intent="warning" label={reconnectNote} />
                 ) : null
               }

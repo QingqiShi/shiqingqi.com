@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import {
-  DEFAULT_DIGEST_HOUR,
+  DEFAULT_REPORT_HOUR,
   DEFAULT_TIME_ZONE,
   userSettings,
   type UserLocale,
@@ -11,7 +11,7 @@ import { isTimeZone } from "./due-report-date.ts";
 export interface ReportSettings {
   timeZone: string;
   /** The local hour from which the morning report is built. */
-  digestHour: number;
+  reportHour: number;
   locale: UserLocale;
   organiseEnabled: boolean;
 }
@@ -24,7 +24,7 @@ export async function readReportSettings({
     await db
       .select({
         timeZone: userSettings.timeZone,
-        digestHour: userSettings.digestHour,
+        reportHour: userSettings.reportHour,
         locale: userSettings.locale,
         organiseEnabled: userSettings.organiseEnabled,
       })
@@ -34,7 +34,7 @@ export async function readReportSettings({
   return {
     timeZone:
       row && isTimeZone(row.timeZone) ? row.timeZone : DEFAULT_TIME_ZONE,
-    digestHour: row?.digestHour ?? DEFAULT_DIGEST_HOUR,
+    reportHour: row?.reportHour ?? DEFAULT_REPORT_HOUR,
     locale: row?.locale ?? "en",
     organiseEnabled: row?.organiseEnabled ?? false,
   };

@@ -1,9 +1,9 @@
 import { z } from "zod";
 import type { AgentActionKind } from "#src/assistant/db/schema.ts";
-import { agentTool, ToolRefusal, type AgentTools } from "../agent-tool.ts";
+import { agentTool, ToolDenied, type AgentTools } from "../agent-tool.ts";
 import type { AgentRunContext } from "../run-agent.ts";
 import { FLAGGED, mailIds, reason, SEEN } from "./constants.ts";
-import { destinationRefusal, sourceRefusal } from "./destination-refusal.ts";
+import { destinationDenial, sourceDenial } from "./destination-denial.ts";
 import {
   byAccount,
   eachFolder,
@@ -14,7 +14,7 @@ import {
   type Skipped,
 } from "./locate.ts";
 import type { MailHandles } from "./mail-handles.ts";
-import type { HeldMailbox, RunMailboxes } from "./run-mailboxes.ts";
+import type { HeldMailAccount, RunMailAccounts } from "./run-mail-accounts.ts";
 import type { MailToolStats } from "./types.ts";
 
 const FLAG_ACTIONS = {
@@ -30,13 +30,13 @@ const FLAG_ACTIONS = {
 
 export function createMailChangeTools({
   limits,
-  mailboxes,
+  mailAccounts,
   handles,
   run,
   stats,
 }: {
   limits: { moves: number; flagChanges: number; idsPerCall: number };
-  mailboxes: RunMailboxes;
+  mailAccounts: RunMailAccounts;
   handles: MailHandles;
   run: AgentRunContext;
   stats: MailToolStats;
@@ -51,10 +51,10 @@ export function createMailChangeTools({
   function reserve(
     limit: keyof typeof reserved,
     count: number,
-    refusal: (left: number) => string,
+    denial: (left: number) => string,
   ) {
     const left = limits[limit] - reserved[limit];
-    if (count > left) throw new ToolRefusal(refusal(left));
+    if (count > left) throw new ToolDenied(denial(left));
     reserved[limit] += count;
     return (used: number) => {
       reserved[limit] -= count - used;
@@ -63,13 +63,13 @@ export function createMailChangeTools({
 
   async function logMail(
     kind: AgentActionKind,
-    mailbox: HeldMailbox,
+    mailAccount: HeldMailAccount,
     item: Located,
     why: string,
     extra: { toFolder?: string; detail?: Record<string, unknown> } = {},
   ) {
     await run.logAction({
-      accountId: mailbox.account.id,
+      accountId: mailAccount.account.id,
       kind,
       messageId: item.ref.messageId,
       subject: item.ref.subject,
@@ -102,13 +102,13 @@ export function createMailChangeTools({
     const skipped: Skipped[] = [];
     try {
       await eachFolder(
-        { mailboxes, handles },
+        { mailAccounts, handles },
         ids,
         skipped,
-        async (mailbox, group) => {
-          const uidValidity = await mailbox.select(group.folder, true);
+        async (mailAccount, group) => {
+          const uidValidity = await mailAccount.select(group.folder, true);
           const found = await locate(
-            mailbox,
+            mailAccount,
             handles,
             uidValidity,
             group.items,
@@ -121,10 +121,10 @@ export function createMailChangeTools({
           }
           if (changing.length === 0) return;
           const uids = changing.map((item) => item.uid);
-          if (on) await mailbox.session.addFlags(uids, [flag]);
-          else await mailbox.session.removeFlags(uids, [flag]);
+          if (on) await mailAccount.session.addFlags(uids, [flag]);
+          else await mailAccount.session.removeFlags(uids, [flag]);
           for (const item of changing) {
-            await logMail(kind, mailbox, item, why);
+            await logMail(kind, mailAccount, item, why);
             done.push(item.id);
           }
           stats[counter] += changing.length;
@@ -154,7 +154,7 @@ export function createMailChangeTools({
       }),
       execute: async (input) => {
         if (byAccount(handles, input.ids).size > 1) {
-          throw new ToolRefusal(
+          throw new ToolDenied(
             "move_mail takes mail of one account at a time.",
           );
         }
@@ -166,44 +166,47 @@ export function createMailChangeTools({
         );
         const moved: string[] = [];
         const skipped: Skipped[] = [];
-        const check = (mailbox: HeldMailbox, group: FolderGroup) => {
-          if (!mailbox.session.supportsMove()) {
-            throw new ToolRefusal(
-              `The mail server of ${mailbox.account.key} cannot move mail safely. Leave its mail where it is.`,
+        const check = (mailAccount: HeldMailAccount, group: FolderGroup) => {
+          if (!mailAccount.session.supportsMove()) {
+            throw new ToolDenied(
+              `The mail server of ${mailAccount.account.key} cannot move mail safely. Leave its mail where it is.`,
             );
           }
-          const destination = mailbox.folder(input.folder);
-          const refusal =
-            destinationRefusal(destination) ??
+          const destination = mailAccount.folder(input.folder);
+          const denial =
+            destinationDenial(destination) ??
             (destination.path === group.folder
               ? null
-              : sourceRefusal(mailbox.folder(group.folder)));
-          if (refusal) throw new ToolRefusal(refusal);
+              : sourceDenial(mailAccount.folder(group.folder)));
+          if (denial) throw new ToolDenied(denial);
         };
-        const move = async (mailbox: HeldMailbox, group: FolderGroup) => {
-          const destination = mailbox.folder(input.folder);
+        const move = async (
+          mailAccount: HeldMailAccount,
+          group: FolderGroup,
+        ) => {
+          const destination = mailAccount.folder(input.folder);
           if (destination.path === group.folder) {
             for (const { id } of group.items) {
               skipped.push({ id, why: "it is in that folder already." });
             }
             return;
           }
-          const uidValidity = await mailbox.select(group.folder, true);
+          const uidValidity = await mailAccount.select(group.folder, true);
           const found = await locate(
-            mailbox,
+            mailAccount,
             handles,
             uidValidity,
             group.items,
           );
           skipped.push(...found.skipped);
           if (found.located.length === 0) return;
-          const result = await mailbox.session.moveMessages(
+          const result = await mailAccount.session.moveMessages(
             found.located.map(({ uid }) => uid),
             destination.path,
           );
           for (const item of found.located) {
             const newUid = result?.uidMap.get(item.uid) ?? null;
-            await logMail("move", mailbox, item, input.reason, {
+            await logMail("move", mailAccount, item, input.reason, {
               toFolder: destination.path,
               detail: {
                 toUidValidity: result?.uidValidity ?? null,
@@ -221,7 +224,7 @@ export function createMailChangeTools({
         };
         try {
           await eachFolder(
-            { mailboxes, handles },
+            { mailAccounts, handles },
             input.ids,
             skipped,
             move,

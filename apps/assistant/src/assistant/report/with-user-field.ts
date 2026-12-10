@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { todos, type TodoEditableField } from "#src/assistant/db/schema.ts";
 
-/** `owner_edited_fields` with these fields added. */
+/** `user_edited_fields` with these fields added. */
 export function withUserFields(fields: readonly TodoEditableField[]) {
   const names = sql.join(
     fields.map((field) => sql`${field}`),

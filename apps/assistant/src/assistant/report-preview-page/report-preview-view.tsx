@@ -13,7 +13,7 @@ import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { measure, space } from "@tuja/ui/tokens.stylex";
 import { Anchor } from "#src/links/anchor.tsx";
-import { ConnectMailboxFirst } from "../mailboxes/connect-mailbox-first.tsx";
+import { ConnectMailAccountFirst } from "../mail-accounts/connect-mail-account-first.tsx";
 import type { ReportPreview } from "../report/read-report-preview.ts";
 import { formatTimeInZone } from "../report-page/format-day.ts";
 import { ReportView } from "../report-page/report-view.tsx";
@@ -40,16 +40,16 @@ function FailureText({
         en: "No model is set up to write the report.",
         zh: "没有配置撰写晨报的模型。",
       });
-    case "no-mailbox":
+    case "no-mail-account":
       return fillTemplate(
         t({
-          en: "No mailbox could be read. Check your {mailboxes} and try again.",
-          zh: "没有可读取的邮箱。请检查{mailboxes}后重试。",
+          en: "No mail account could be read. Check your {mailAccounts} and try again.",
+          zh: "没有可读取的邮箱账户。请检查{mailAccounts}后重试。",
         }),
         {
-          mailboxes: (
-            <Anchor href={getLocalePath("/settings/mailboxes", locale)}>
-              {t({ en: "mailboxes", zh: "邮箱" })}
+          mailAccounts: (
+            <Anchor href={getLocalePath("/settings/mail-accounts", locale)}>
+              {t({ en: "mail accounts", zh: "邮箱账户" })}
             </Anchor>
           ),
         },
@@ -90,7 +90,7 @@ export function ReportPreviewView({
   timeZone,
   locale,
   dateLocale,
-  hasMailbox,
+  hasMailAccount,
 }: {
   preview: ReportPreview | null;
   /** The user's local date, for the due dates. */
@@ -99,8 +99,8 @@ export function ReportPreviewView({
   locale: SupportedLocale;
   /** The locale the page writes dates in. */
   dateLocale: DateLocale;
-  /** The user has connected a mailbox, which a preview reads. */
-  hasMailbox: boolean;
+  /** The user has connected a mail account, which a preview reads. */
+  hasMailAccount: boolean;
 }) {
   const built =
     preview?.status === "done"
@@ -133,17 +133,17 @@ export function ReportPreviewView({
         })}
       />
       <div css={stack.item}>
-        {hasMailbox ? null : (
+        {hasMailAccount ? null : (
           <div css={[typeRole.body, styles.measure]}>
-            <ConnectMailboxFirst
+            <ConnectMailAccountFirst
               why={t({
-                en: "The preview reads your mailboxes, and none is connected yet.",
-                zh: "预览要读取你的邮箱，而现在还没有连接任何邮箱。",
+                en: "The preview reads your mail accounts, and none is connected yet.",
+                zh: "预览要读取你的邮箱账户，而现在还没有连接任何邮箱账户。",
               })}
             />
           </div>
         )}
-        {hasMailbox ? (
+        {hasMailAccount ? (
           <ReportPreviewControls
             running={preview?.status === "running"}
             hasPreview={preview !== null}

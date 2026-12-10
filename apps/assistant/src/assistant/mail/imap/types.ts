@@ -4,10 +4,10 @@ export interface MailServer {
 }
 
 /** A password login, or an OAuth access token for XOAUTH2. */
-export type MailboxAuth =
+export type MailAccountAuth =
   { user: string; pass: string } | { user: string; accessToken: string };
 
-export interface MailboxFolder {
+export interface MailFolder {
   path: string;
   name: string;
   delimiter: string | null;
@@ -69,9 +69,9 @@ export interface MovedMessages {
  * One logged-in IMAP connection. A fetch always uses BODY.PEEK, so reading
  * never marks mail read. A folder opens read-only unless `write` is set.
  */
-export interface MailboxSession {
+export interface ImapSession {
   /** Every folder. */
-  listFolders(): Promise<MailboxFolder[]>;
+  listFolders(): Promise<MailFolder[]>;
   /** Makes a folder and subscribes to it; a folder that is already there is kept as it is. */
   createFolder(path: string): Promise<void>;
   /** Renames a folder, with the folders inside it, and subscribes to the new path. */
@@ -107,7 +107,7 @@ export interface MailboxSession {
   close(): Promise<void>;
 }
 
-export type MailboxConnector = (
+export type ImapConnector = (
   server: MailServer,
-  auth: MailboxAuth,
-) => Promise<MailboxSession>;
+  auth: MailAccountAuth,
+) => Promise<ImapSession>;

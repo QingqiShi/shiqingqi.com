@@ -2,7 +2,7 @@
 export const todoLimits = {
   /** The most to-dos that one request can close, delete or move to a date. */
   bulkTodos: 500,
-  /** The most to-dos, or steps of a checklist, that one request can put in order. */
+  /** The most to-dos, or items of a checklist, that one request can put in order. */
   orderedTodos: 500,
   titleChars: 300,
   detailChars: 2000,
@@ -11,5 +11,5 @@ export const todoLimits = {
   rejectionNoteChars: 200,
   searchChars: 200,
   /** The longest time that a to-do can hold on the calendar. */
-  slotMs: 24 * 60 * 60 * 1000,
+  timeBlockMs: 24 * 60 * 60 * 1000,
 };

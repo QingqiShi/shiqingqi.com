@@ -16,7 +16,7 @@ export default async function Page({
     if (typeof value === "string") kept.set(name, value);
   }
   const path = getLocalePath(
-    "/settings/mailboxes",
+    "/settings/mail-accounts",
     validateLocale((await params).locale),
   );
   permanentRedirect(kept.size > 0 ? `${path}?${kept.toString()}` : path);

@@ -15,12 +15,16 @@ import { mergeRefs } from "@tuja/ui/utils/merge-refs";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { datesInOrder } from "../report/dates-in-order.ts";
 import { addDays } from "../report/local-day-bounds.ts";
-import { CalendarSlotSheet } from "./calendar-slot-sheet.tsx";
+import { CalendarTimeBlockSheet } from "./calendar-time-block-sheet.tsx";
 import { checklistProgress } from "./checklist-progress.tsx";
-import { formatListDay, formatSlotTime } from "./format-day.ts";
+import { formatListDay, formatTimeBlockTime } from "./format-day.ts";
 import { viewOfTodo } from "./group-open-todos.ts";
 import { nextWeekStart } from "./parse-todo-date.ts";
-import { isOpen, slotIsAhead, type TodoItemData } from "./to-todo-item-data.ts";
+import {
+  isOpen,
+  timeBlockIsAhead,
+  type TodoItemData,
+} from "./to-todo-item-data.ts";
 import type { TodoEditFocus } from "./todo-editor.tsx";
 import { useTodoStore } from "./todo-store-provider.tsx";
 
@@ -87,21 +91,21 @@ function TodoRowActions({
   down,
   close,
   onEdit,
-  onPickSlot,
+  onPickTimeBlock,
 }: {
   todo: TodoItemData;
   up: (() => void) | null;
   down: (() => void) | null;
   close: () => void;
   onEdit: (field: TodoEditFocus) => void;
-  onPickSlot: () => void;
+  onPickTimeBlock: () => void;
 }) {
   const {
     edit,
     moveMany,
     setDone,
     remove,
-    removeSlot,
+    removeTimeBlock,
     setWaiting,
     today,
     locale,
@@ -139,9 +143,9 @@ function TodoRowActions({
   });
 
   const open = isOpen(todo);
-  const removesSlot = open
-    ? todo.calendarSlot !== null
-    : slotIsAhead(todo.calendarSlot, renderedAt);
+  const removesTimeBlock = open
+    ? todo.calendarTimeBlock !== null
+    : timeBlockIsAhead(todo.calendarTimeBlock, renderedAt);
 
   return (
     <MenuGroups
@@ -256,20 +260,20 @@ function TodoRowActions({
                 {t({ en: "Stop waiting", zh: "不再等待" })}
               </MenuItem>
             ) : null}
-            {todo.calendarSlot ? (
+            {todo.calendarTimeBlock ? (
               <MenuItem
                 size="sm"
-                trailing={formatSlotTime(todo.calendarSlot, {
+                trailing={formatTimeBlockTime(todo.calendarTimeBlock, {
                   today,
                   locale,
                   timeZone,
                 })}
-                onClick={closeThen(onPickSlot)}
+                onClick={closeThen(onPickTimeBlock)}
               >
                 {t({ en: "Move on calendar…", zh: "在日历上改时间…" })}
               </MenuItem>
             ) : hasCalendar ? (
-              <MenuItem size="sm" onClick={closeThen(onPickSlot)}>
+              <MenuItem size="sm" onClick={closeThen(onPickTimeBlock)}>
                 {t({ en: "Add to calendar…", zh: "加入日历…" })}
               </MenuItem>
             ) : null}
@@ -307,11 +311,11 @@ function TodoRowActions({
           </Fragment>
         ) : null,
         <Fragment key="remove">
-          {removesSlot ? (
+          {removesTimeBlock ? (
             <MenuItem
               size="sm"
               onClick={closeThen(() => {
-                removeSlot(todo.id);
+                removeTimeBlock(todo.id);
               })}
             >
               {t({ en: "Remove from calendar", zh: "从日历上移除" })}
@@ -344,7 +348,7 @@ export function TodoRowMenu({
   onEdit: (field: TodoEditFocus) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [pickingSlot, setPickingSlot] = useState(false);
+  const [pickingTimeBlock, setPickingTimeBlock] = useState(false);
   const { triggerRef, noteMove } = useFocusAfterMove(open);
   const moreActions = t({ en: "More actions", zh: "更多操作" });
 
@@ -375,16 +379,16 @@ export function TodoRowMenu({
             setOpen(false);
           }}
           onEdit={onEdit}
-          onPickSlot={() => {
-            setPickingSlot(true);
+          onPickTimeBlock={() => {
+            setPickingTimeBlock(true);
           }}
         />
       </Popover>
-      <CalendarSlotSheet
+      <CalendarTimeBlockSheet
         todo={todo}
-        isOpen={pickingSlot}
+        isOpen={pickingTimeBlock}
         onClose={() => {
-          setPickingSlot(false);
+          setPickingTimeBlock(false);
         }}
       />
     </>

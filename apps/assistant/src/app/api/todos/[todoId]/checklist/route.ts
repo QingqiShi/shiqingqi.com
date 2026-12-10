@@ -4,5 +4,5 @@ export async function POST(
   request: Request,
   { params }: RouteContext<"/api/todos/[todoId]/checklist">,
 ) {
-  return todoHandlers.addStep(request, (await params).todoId);
+  return todoHandlers.addChecklistItem(request, (await params).todoId);
 }

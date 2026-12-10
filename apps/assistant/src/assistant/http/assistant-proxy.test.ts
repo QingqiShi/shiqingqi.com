@@ -79,9 +79,9 @@ describe("assistantProxy at the root", () => {
   );
 
   it("sends a live session to the view that Home chooses, before the page streams", async () => {
-    const plan = await run("/", LIVE_TOKEN);
-    expect(plan.status).toBe(307);
-    expect(plan.headers.get("location")).toBe(`${ORIGIN}/?view=plan`);
+    const today = await run("/", LIVE_TOKEN);
+    expect(today.status).toBe(307);
+    expect(today.headers.get("location")).toBe(`${ORIGIN}/?view=today`);
 
     await db.insert(morningReports).values({
       userId,
@@ -98,7 +98,7 @@ describe("assistantProxy at the root", () => {
         agenda: null,
         mailCount: 0,
         ranOutOfTime: false,
-        unreadMailboxes: [],
+        unreadMailAccounts: [],
         doneTodos: [],
       },
     });
@@ -108,7 +108,7 @@ describe("assistantProxy at the root", () => {
 
   it("gives a live session the view that the address names", async () => {
     expect(rewrittenPath(await run("/?view=report", LIVE_TOKEN))).toBe("/en");
-    expect(rewrittenPath(await run("/zh?view=plan", LIVE_TOKEN))).toBeNull();
+    expect(rewrittenPath(await run("/zh?view=today", LIVE_TOKEN))).toBeNull();
   });
 
   it("gives Home when the session cannot be read, because the page checks it again", async () => {

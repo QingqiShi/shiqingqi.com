@@ -1,4 +1,4 @@
-import { ToolRefusal } from "../agent-tool.ts";
+import { ToolDenied } from "../agent-tool.ts";
 
 /** Where one mail is, and what the action log keeps of it. */
 export interface MailRef {
@@ -53,9 +53,9 @@ export class MailHandles {
   get(id: string): MailRef {
     const ref = HANDLE.test(id) ? this.#refs.get(id) : undefined;
     const gone = this.#gone.get(id);
-    if (gone) throw new ToolRefusal(`Mail ${id}: ${gone}`);
+    if (gone) throw new ToolDenied(`Mail ${id}: ${gone}`);
     if (!ref) {
-      throw new ToolRefusal(
+      throw new ToolDenied(
         `Unknown mail id "${id}". Use the ids that list_mail gave in this run.`,
       );
     }

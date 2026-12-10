@@ -13,7 +13,7 @@ import {
   insertUser,
   mailDeps,
 } from "#src/assistant/mail/testing/insert-account.ts";
-import { callAgentTool, ToolRefusal } from "../agent-tool.ts";
+import { callAgentTool, ToolDenied } from "../agent-tool.ts";
 import type { NewAgentAction } from "../run-agent.ts";
 import { createCalendarTools } from "./create-calendar-tools.ts";
 import { EventHandles } from "./event-handles.ts";
@@ -81,7 +81,7 @@ async function startRun(policy?: CalendarPolicy) {
           href: null,
         };
       }
-      if (id !== "m1") throw new ToolRefusal(`Unknown mail id "${id}".`);
+      if (id !== "m1") throw new ToolDenied(`Unknown mail id "${id}".`);
       return {
         messageId: "<booking@ba.com>",
         subject: "Your booking",
@@ -180,7 +180,7 @@ describe("the calendar tools", () => {
     expect(server.state.loginUsers).toEqual(["me@icloud.com"]);
   });
 
-  it("make an event once, with the mail it came from in the log, and refuse one that is over", async () => {
+  it("make an event once, with the mail it came from in the log, and deny one that is over", async () => {
     const call = await startRun();
 
     expect(await call("create_event", flight)).toEqual({
@@ -246,7 +246,7 @@ describe("the calendar tools", () => {
     expect(server.events(home)).toHaveLength(1);
   });
 
-  it("refuse a second event from the same mail at the same time, also in a later run, but not one at another time or from another mail", async () => {
+  it("deny a second event from the same mail at the same time, also in a later run, but not one at another time or from another mail", async () => {
     const deadline = {
       calendar: "c1",
       title: "Council tax due",
@@ -352,7 +352,7 @@ describe("the calendar tools", () => {
     ).toContain("deleted");
   });
 
-  it("refuse stale, unknown and foreign event ids, repeating events and events with attendees", async () => {
+  it("deny stale, unknown and foreign event ids, repeating events and events with attendees", async () => {
     server.putEvent(home, "lunch.ics", userEvent("Lunch"));
     server.putEvent(
       home,
@@ -435,7 +435,7 @@ describe("the calendar tools", () => {
     expect(server.writes).toEqual([]);
   });
 
-  it("refuse writes to a calendar that the policy keeps read-only", async () => {
+  it("deny writes to a calendar that the policy keeps read-only", async () => {
     const call = await startRun((calendar) => ({
       canWrite: calendar.name !== "Work",
     }));

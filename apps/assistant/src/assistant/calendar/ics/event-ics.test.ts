@@ -217,7 +217,7 @@ describe("editEventIcs", () => {
     expect(text).toContain("TZID:Europe/Paris");
   });
 
-  it("refuses an object with more than one event", () => {
+  it("denies an object with more than one event", () => {
     const two = USER_EVENT.replace(
       "END:VEVENT",
       "END:VEVENT\r\nBEGIN:VEVENT\r\nUID:user-1\r\nRECURRENCE-ID:20261217T100000\r\nDTSTART:20261217T100000Z\r\nEND:VEVENT",
