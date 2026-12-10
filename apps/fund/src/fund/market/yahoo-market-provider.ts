@@ -9,11 +9,36 @@ import type {
   PriceHistory,
   QuotePrice,
 } from "./types.ts";
+import { UnusablePricesError } from "./unusable-prices-error.ts";
 import { withRetries } from "./with-retries.ts";
 
 const PROFILE_MODULES = ["assetProfile"] as const;
 /** Yahoo's answer for a symbol it does not know, which asking again does not change. */
 const NO_DATA = /No data found/;
+
+/**
+ * Yahoo's chart of a symbol it lists and has no prices of, as when a
+ * company now trades under a new symbol: no currency and no sessions. The
+ * library refuses it as a result that does not match its schema.
+ */
+const emptyChartRefusal = z.object({
+  name: z.literal("FailedYahooValidationError"),
+  result: z.object({
+    meta: z.object({ currency: z.null() }),
+    timestamp: z.array(z.unknown()).max(0).optional(),
+  }),
+});
+
+/** The error of a chart fetch, or `UnusablePricesError` when it is an answer that the source has no prices of `symbol`. */
+export function noPricesOr(symbol: string, error: unknown): unknown {
+  return NO_DATA.test(String(error)) ||
+    emptyChartRefusal.safeParse(error).success
+    ? new UnusablePricesError(
+        symbol,
+        `The market data source lists ${symbol} but has no prices of it: it may have stopped trading, or trade under a new symbol now.`,
+      )
+    : error;
+}
 
 const quoteNameSchema = z.object({
   longName: z.string().nullish(),
@@ -65,13 +90,17 @@ export function yahooMarketProvider(
     async priceHistory(symbol, { from, to }): Promise<PriceHistory> {
       const chart = await withRetries(
         () =>
-          yf.chart(symbol, {
-            period1: from,
-            period2: to,
-            interval: "1d",
-            events: "div|split",
-          }),
-        (error) => !NO_DATA.test(String(error)),
+          yf
+            .chart(symbol, {
+              period1: from,
+              period2: to,
+              interval: "1d",
+              events: "div|split",
+            })
+            .catch((error: unknown) => {
+              throw noPricesOr(symbol, error);
+            }),
+        (error) => !(error instanceof UnusablePricesError),
       );
       const { meta } = chart;
       return {

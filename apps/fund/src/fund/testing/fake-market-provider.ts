@@ -2,6 +2,7 @@ import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { parseDay } from "../ledger/add-days.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import type { LiveQuote, MarketProvider, RawBar } from "../market/types.ts";
+import { UnusablePricesError } from "../market/unusable-prices-error.ts";
 import type { Split } from "../types.ts";
 
 const HOUR_MS = 3_600_000;
@@ -14,6 +15,8 @@ export interface FakeMarket {
   dividends?: Record<string, readonly { exDate: string; amount: number }[]>;
   /** Symbols for which every call fails, as when the source does not answer. */
   failing?: readonly string[];
+  /** Symbols that the source lists and has no prices of, as a company that now trades under a new symbol. */
+  noPrices?: readonly string[];
   /** The latest prices, by symbol. */
   quotes?: Record<string, Omit<LiveQuote, "symbol">>;
 }
@@ -60,6 +63,14 @@ export function fakeMarketProvider(
     priceHistory: (symbol, { from, to }) => {
       calls.push({ kind: "prices", symbol, from, to });
       fail(symbol);
+      if (market.noPrices?.includes(symbol)) {
+        return Promise.reject(
+          new UnusablePricesError(
+            symbol,
+            `There are no prices of ${symbol} (test).`,
+          ),
+        );
+      }
       const last = exchangeDate(to, MARKET_TIME_ZONE);
       const inRange = (date: string) => date >= from && date <= last;
       const splits = market.splits?.[symbol] ?? [];
@@ -107,7 +118,8 @@ export function fakeMarketProvider(
     },
     profile: (symbol) =>
       Promise.resolve(
-        market.closes?.[symbol] === undefined
+        market.closes?.[symbol] === undefined &&
+          !market.noPrices?.includes(symbol)
           ? null
           : { name: `${symbol} Inc.`, sector: null, industry: null },
       ),

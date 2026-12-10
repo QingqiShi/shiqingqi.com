@@ -141,11 +141,18 @@ function readRanges(
   return ranges;
 }
 
-function sourceUnavailable(
+function readRefusal(
   failures: readonly DataFailure[],
   then: (names: string) => string,
 ) {
   const names = failures.map((failure) => failure.symbol).join(", ");
+  if (failures.every((failure) => failure.final === true)) {
+    return new PlatformError(
+      404,
+      "unusable_prices",
+      failures.map((failure) => failure.note).join(" "),
+    );
+  }
   return new PlatformError(
     502,
     "source_unavailable",
@@ -180,7 +187,7 @@ export async function pricesFromSource(
     a.symbol.localeCompare(b.symbol),
   );
   if (fetched.unstored.size === 0 && failures.length > 0) {
-    throw sourceUnavailable(
+    throw readRefusal(
       failures,
       () => "so nothing can be read now. Try again in a moment.",
     );
@@ -269,7 +276,7 @@ export async function pricesForRead(
   }
   const missing = failures.filter((failure) => !coverage.has(failure.symbol));
   if (missing.length > 0) {
-    throw sourceUnavailable(
+    throw readRefusal(
       missing,
       (names) =>
         `and nothing of ${names} is stored. Try again in a moment, or leave ${names} out to read the others.`,
