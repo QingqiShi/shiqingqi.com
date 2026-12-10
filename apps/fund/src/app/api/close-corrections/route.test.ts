@@ -32,7 +32,7 @@ describe("the user's routes for corrections of closes", () => {
     },
   ];
 
-  it("refuse a request that no page of the app sent", async () => {
+  it("deny a request that no page of the app sent", async () => {
     for (const { route, path, body } of routes) {
       expect(
         (await post(route, path, body, "https://elsewhere.test")).status,
@@ -40,7 +40,7 @@ describe("the user's routes for corrections of closes", () => {
     }
   });
 
-  it("refuse a request with no session", async () => {
+  it("deny a request with no sign-in session", async () => {
     for (const { route, path, body } of routes) {
       expect((await post(route, path, body, ORIGIN)).status).toBe(401);
     }

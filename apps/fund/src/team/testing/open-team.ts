@@ -3,23 +3,23 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect } from "vitest";
 import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
-import { OperationsLog } from "../operations-log.ts";
-import { Records } from "../records.ts";
-import { analystSeat, fixedSeat, Roster } from "../roster.ts";
+import { LogsFolder } from "../logs-folder.ts";
+import { ProcessMetricsLog } from "../process-metrics-log.ts";
+import { analystAgent, fixedAgent, Roster } from "../roster.ts";
+import { runnerEventLines } from "../runner-events.ts";
 import type { TeamFolders } from "../team-folders.ts";
-import { Team, type SessionCall } from "../team.ts";
-import { timelineLines } from "../timeline.ts";
+import { Team, type AgentSessionCall } from "../team.ts";
 import { withRetries } from "../with-retries.ts";
-import { DATE, FakePlatform } from "./fake-platform.ts";
+import { DATE, FakeServer } from "./fake-server.ts";
 
-export const pm = fixedSeat("pm");
-export const risk = fixedSeat("risk");
-export const tech = analystSeat({
+export const pm = fixedAgent("pm");
+export const risk = fixedAgent("risk");
+export const tech = analystAgent({
   id: "analyst-tech",
   name: "Tech Analyst",
   brief: "Cover the tech names.",
 });
-export const health = analystSeat({
+export const health = analystAgent({
   id: "analyst-health",
   name: "Health Care Analyst",
   brief: "Cover the health care names.",
@@ -29,14 +29,14 @@ export type Use = (
   name: string,
   input?: Record<string, unknown>,
 ) => Promise<string>;
-export type Script = (call: SessionCall, use: Use) => Promise<string>;
+export type Script = (call: AgentSessionCall, use: Use) => Promise<string>;
 
 export const sleep = (ms: number) =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, ms);
   });
 
-/** Waits for what another seat does. */
+/** Waits for what another agent does. */
 export async function until(holds: () => boolean): Promise<void> {
   for (let i = 0; i < 400; i++) {
     if (holds()) return;
@@ -45,17 +45,17 @@ export async function until(holds: () => boolean): Promise<void> {
   throw new Error("What the test waits for did not come.");
 }
 
-/** True when an entry with `body` is on the record. */
-export const onRecord = (body: string) =>
-  platform.entries.some((entry) => entry.body === body);
+/** True when an entry with `body` is in the message log. */
+export const inMessageLog = (body: string) =>
+  server.entries.some((entry) => entry.body === body);
 
-/** What each test starts with: a fresh team folder, a fake platform and a roster with two analysts. */
+/** What each test starts with: a fresh team folder, a fake server and a roster with two analysts. */
 export let folders: TeamFolders;
-export let platform: FakePlatform;
+export let server: FakeServer;
 export let roster: Roster;
-let prompts: { seat: string; prompt: string }[];
+let prompts: { agent: string; prompt: string }[];
 
-/** Gives every test of the file a fresh folder, platform, roster and record of the prompts. */
+/** Gives every test of the file a fresh folder, server, roster and list of the prompts. */
 export function freshTeamEachTest(): void {
   beforeEach(() => {
     const root = mkdtempSync(path.join(tmpdir(), "team-test-"));
@@ -63,15 +63,15 @@ export function freshTeamEachTest(): void {
       root,
       research: path.join(root, "research"),
       files: path.join(root, "files"),
-      records: path.join(root, "records"),
+      logs: path.join(root, "logs"),
       private: path.join(root, "private"),
       workspace: path.join(root, "workspace"),
-      seats: path.join(root, "seats"),
+      agents: path.join(root, "agents"),
       agentHome: path.join(root, "agent-home"),
       hidden: [],
     };
-    mkdirSync(folders.seats, { recursive: true });
-    platform = new FakePlatform();
+    mkdirSync(folders.agents, { recursive: true });
+    server = new FakeServer();
     prompts = [];
     roster = new Roster();
     roster.join(tech);
@@ -93,32 +93,34 @@ export function replaceRoster(next: Roster): void {
   roster = next;
 }
 
-/** The prompts that the seat's sessions were given, in order. */
-export const promptsOf = (seatId: string) =>
-  prompts.filter((given) => given.seat === seatId).map((given) => given.prompt);
+/** The prompts that the agent sessions of `agentId` were given, in order. */
+export const promptsOf = (agentId: string) =>
+  prompts
+    .filter((given) => given.agent === agentId)
+    .map((given) => given.prompt);
 
 const meetingOn = () =>
-  timelineLines(folders, DATE)
+  runnerEventLines(folders, DATE)
     .findLast((line) => /"event":"meeting_(start|end)"/.test(line))
     ?.includes("meeting_start") ?? false;
 
-/** A team whose seats play `scripts` (a seat with none writes nothing), opened on the session. No meeting is on when it has settled. */
+/** A team whose agents play `scripts` (an agent with none writes nothing), opened on the team session. No meeting is on when it has settled. */
 export async function openTeam(
   scripts: Partial<Record<string, Script>>,
-  afterTurn: (seatId: string) => Promise<void> = () => Promise.resolve(),
+  afterTurn: (agentId: string) => Promise<void> = () => Promise.resolve(),
 ): Promise<Team> {
   const team = new Team({
     folders,
     roster,
-    platform,
+    server,
     research: fakeSourceProvider({}),
     sessions: {
       run: (call) =>
         withRetries(
-          call.seat.id,
+          call.agent.id,
           call.prompt,
           (prompt) => {
-            prompts.push({ seat: call.seat.id, prompt });
+            prompts.push({ agent: call.agent.id, prompt });
             const use: Use = async (
               name,
               input: Record<string, unknown> = {},
@@ -130,7 +132,7 @@ export async function openTeam(
                 .map((part) => (part.type === "text" ? part.text : ""))
                 .join("");
             };
-            return (scripts[call.seat.id] ?? (() => Promise.resolve("")))(
+            return (scripts[call.agent.id] ?? (() => Promise.resolve("")))(
               { ...call, prompt },
               use,
             );
@@ -145,20 +147,20 @@ export async function openTeam(
       stop: () => {},
     },
     files: {
-      beforeCommand: (_seatId, command) => ({ start: Date.now(), command }),
+      beforeCommand: (_agentId, command) => ({ start: Date.now(), command }),
       afterCommand: () => Promise.resolve(),
       afterTurn,
       hire: () => Promise.resolve(),
     },
-    records: new Records(
-      { meetingId: undefined, must: () => Promise.resolve({}) },
+    logs: new LogsFolder(
+      { teamSessionId: undefined, must: () => Promise.resolve({}) },
       folders,
       pm.id,
       roster.nameOf,
       () => {},
     ),
     language: "en",
-    operations: new OperationsLog(DATE),
+    metrics: new ProcessMetricsLog(DATE),
     log: () => {},
   });
   await team.open();

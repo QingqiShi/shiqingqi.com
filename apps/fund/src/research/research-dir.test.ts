@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_TEAM_DIR, DEV_TEAM_DIR, teamDir } from "./research-dir.ts";
 
 describe("teamDir", () => {
-  it("gives the real fund's folder only to a deployed platform", () => {
+  it("gives the real fund's folder only to a deployed server", () => {
     expect(teamDir({}, "https://fund.example.com")).toBe(DEFAULT_TEAM_DIR);
     expect(teamDir({})).toBe(DEV_TEAM_DIR);
     expect(teamDir({}, "http://localhost:3885")).toBe(DEV_TEAM_DIR);

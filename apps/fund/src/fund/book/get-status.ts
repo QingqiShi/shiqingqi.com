@@ -1,16 +1,16 @@
 import { count, desc, eq, gte, lt } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { investorNotes } from "../desk/investor-notes-schema.ts";
-import { meetings, orderNotes } from "../fund-schema.ts";
+import { teamSessions, orderNotes } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { navClose } from "../ledger/nav-close.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { listReminders } from "../reminders/list-reminders.ts";
-import { getOrders, type SeatOrder } from "../trading/get-orders.ts";
-import { seatStatus } from "../trading/seat-status.ts";
+import { agentStatus } from "../trading/agent-status.ts";
+import { getOrders, type AgentOrder } from "../trading/get-orders.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
-import type { Order, Seat } from "../types.ts";
+import type { Order, Agent } from "../types.ts";
 import { getBook } from "./get-book.ts";
 
 /** An order in one line: no rationale and no other long text. */
@@ -27,7 +27,7 @@ export interface StatusOrder {
   riskOfficer: "approved" | "vetoed" | "none";
 }
 
-function statusOrder(order: SeatOrder): StatusOrder {
+function statusOrder(order: AgentOrder): StatusOrder {
   return {
     id: order.id,
     symbol: order.symbol,
@@ -36,7 +36,7 @@ function statusOrder(order: SeatOrder): StatusOrder {
     filledQuantity: order.filledQuantity,
     limitPrice: order.limitPrice,
     validUntil: order.validUntil,
-    status: seatStatus(order.status),
+    status: agentStatus(order.status),
     riskOfficer:
       order.signoffVerdict === "approve"
         ? "approved"
@@ -47,32 +47,32 @@ function statusOrder(order: SeatOrder): StatusOrder {
 }
 
 /**
- * When the session before `meetingId` began, or the latest session when
- * there is no `meetingId`; undefined when there is no such session.
+ * When the session before `teamSessionId` began, or the latest session when
+ * there is no `teamSessionId`; undefined when there is no such session.
  */
 async function previousSessionBegan(
   db: FundDb,
-  meetingId: string | null,
+  teamSessionId: string | null,
 ): Promise<Date | undefined> {
   const current =
-    meetingId === null
+    teamSessionId === null
       ? undefined
       : (
           await db
-            .select({ openedAt: meetings.openedAt })
-            .from(meetings)
-            .where(eq(meetings.id, meetingId))
+            .select({ openedAt: teamSessions.openedAt })
+            .from(teamSessions)
+            .where(eq(teamSessions.id, teamSessionId))
         ).at(0);
   const previous = (
     await db
-      .select({ openedAt: meetings.openedAt })
-      .from(meetings)
+      .select({ openedAt: teamSessions.openedAt })
+      .from(teamSessions)
       .where(
         current === undefined
           ? undefined
-          : lt(meetings.openedAt, current.openedAt),
+          : lt(teamSessions.openedAt, current.openedAt),
       )
-      .orderBy(desc(meetings.openedAt))
+      .orderBy(desc(teamSessions.openedAt))
       .limit(1)
   ).at(0);
   return previous?.openedAt;
@@ -92,27 +92,27 @@ async function notesSince(
 }
 
 /**
- * Where the fund stands now, for one seat, in short: the book as of now
+ * Where the fund stands now, for one agent, in short: the book as of now
  * (the closes up to today), its NAV and the close it is as of, every order
  * that is open or waits for the risk officer's sign-off, how many notes
  * the trading desk left on orders and the investor wrote to the portfolio
- * manager since the previous session began (the one before `meetingId`,
- * else the latest), and the seat's own reminders, each marked when it is
+ * manager since the previous session began (the one before `teamSessionId`,
+ * else the latest), and the agent's own reminders, each marked when it is
  * due.
  */
 export async function getStatus(
   db: FundDb,
   {
-    seat,
-    meetingId = null,
+    agent,
+    teamSessionId = null,
     now = new Date(),
-  }: { seat: Pick<Seat, "id">; meetingId?: string | null; now?: Date },
+  }: { agent: Pick<Agent, "id">; teamSessionId?: string | null; now?: Date },
 ) {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   const book = await getBook(db, { date: addDays(today, 1), asOf: today });
   const orders = await getOrders(db, { status: ["open", "proposed"] }, { now });
-  const reminders = await listReminders(db, { seat: seat.id });
-  const since = await previousSessionBegan(db, meetingId);
+  const reminders = await listReminders(db, { agent: agent.id });
+  const since = await previousSessionBegan(db, teamSessionId);
   return {
     date: today,
     nav: book.nav,

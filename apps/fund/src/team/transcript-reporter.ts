@@ -7,13 +7,13 @@ import {
   type TranscriptEntry,
 } from "#src/fund/runner/transcript-entry.ts";
 import { cleanEntry, normalizeLine } from "./normalize-line.ts";
-import type { PlatformAnswer } from "./platform-client.ts";
+import type { ServerAnswer } from "./server-client.ts";
 
 const TICK_MS = 15_000;
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 60_000;
 const CLOSE_MS = 5_000;
-/** The answers of a platform that will take no transcript of this run: it does not know the tool, or not this runner. */
+/** The answers of a server that will take no transcript of this runner process: it does not know the tool, or not this runner. */
 const NO_REPORTS = new Set([401, 403, 404]);
 /** The answers that say to send the same part again later. */
 const LATER = new Set([408, 429]);
@@ -27,8 +27,8 @@ export interface TranscriptChunk {
 }
 
 export interface TranscriptReporterOptions {
-  /** Sends one part of the seat's transcript with a time limit of its own. It may reject. */
-  send: (seatId: string, chunk: TranscriptChunk) => Promise<PlatformAnswer>;
+  /** Sends one part of the agent's transcript with a time limit of its own. It may reject. */
+  send: (agentId: string, chunk: TranscriptChunk) => Promise<ServerAnswer>;
   /** The file of an agent session's transcript, once the agent process has made it. */
   fileOf: (agentSessionId: string) => string | undefined;
   /** Takes the secrets of the host program out of a text. */
@@ -43,7 +43,7 @@ export interface TranscriptReporterOptions {
 }
 
 interface Watched {
-  seatId: string;
+  agentId: string;
   agentSessionId: string;
   file: string | undefined;
   /** The bytes of the file that the site has, or that gave nothing to send. */
@@ -56,27 +56,27 @@ interface Watched {
 }
 
 const answerSchema = z.object({ toLine: z.number().int().min(0) });
-const refusalSchema = z.object({ error: z.object({ code: z.string() }) });
+const deniedSchema = z.object({ error: z.object({ code: z.string() }) });
 
 /**
- * Gives the platform the transcripts of the agent sessions of a run, so
- * that the site can show what each seat read, thought and did. It reads
- * the new complete lines of each file about every 15 s and when a turn's
- * attempt ends, and sends them as parts of at most `CHUNK_BYTES` that name
- * their lines, so that a part sent again changes nothing. The run never
- * waits for it and never fails with it: a part that the platform cannot
- * take now is read and sent again later from the file, one it refuses is
- * dropped, and a platform that takes no transcript gets no more. Its timer
- * does not keep the process alive.
+ * Gives the server the transcripts of the agent sessions of a runner
+ * process, so that the site can show what each agent read, thought and did.
+ * It reads the new complete lines of each file about every 15 s and when a
+ * turn's attempt ends, and sends them as parts of at most `CHUNK_BYTES` that
+ * name their lines, so that a part sent again changes nothing. The runner
+ * process never waits for it and never fails with it: a part that the
+ * server cannot take now is read and sent again later from the file, one it
+ * denies is dropped, and a server that takes no transcript gets no more. Its
+ * timer does not keep the process alive.
  */
 export class TranscriptReporter {
   readonly #options: TranscriptReporterOptions;
   readonly #timer: NodeJS.Timeout;
   readonly #watched = new Map<string, Watched>();
-  /** The parts of the messages composed for each seat, by their text. */
+  /** The parts of the messages composed for each agent, by their text. */
   readonly #composed = new Map<string, Map<string, readonly PromptPart[]>>();
   #off = false;
-  #refused = false;
+  #denied = false;
   #notBefore = 0;
   #pause = FIRST_PAUSE_MS;
 
@@ -88,11 +88,11 @@ export class TranscriptReporter {
     this.#timer.unref();
   }
 
-  /** The seat's agent session `agentSessionId` writes a transcript to send. */
-  watch(seatId: string, agentSessionId: string): void {
+  /** The agent's agent session `agentSessionId` writes a transcript to send. */
+  watch(agentId: string, agentSessionId: string): void {
     if (this.#off || this.#watched.has(agentSessionId)) return;
     this.#watched.set(agentSessionId, {
-      seatId,
+      agentId,
       agentSessionId,
       file: undefined,
       offset: 0,
@@ -102,13 +102,13 @@ export class TranscriptReporter {
     });
   }
 
-  /** The program sent the seat `text`, which it composed of `parts`. */
-  composed(seatId: string, text: string, parts: readonly PromptPart[]): void {
+  /** The program sent the agent `text`, which it composed of `parts`. */
+  composed(agentId: string, text: string, parts: readonly PromptPart[]): void {
     if (this.#off) return;
     const texts =
-      this.#composed.get(seatId) ?? new Map<string, readonly PromptPart[]>();
+      this.#composed.get(agentId) ?? new Map<string, readonly PromptPart[]>();
     texts.set(text, parts);
-    this.#composed.set(seatId, texts);
+    this.#composed.set(agentId, texts);
   }
 
   /** Sends soon what is new in the agent session's transcript, such as at the end of a turn. */
@@ -195,7 +195,7 @@ export class TranscriptReporter {
     const { lines, ends } = await this.#newLines(watched);
     const { clean, mapEntry = (entry: TranscriptEntry) => entry } =
       this.#options;
-    const composed = this.#composed.get(watched.seatId);
+    const composed = this.#composed.get(watched.agentId);
     const context = { partsOf: (text: string) => composed?.get(text) };
     let index = 0;
     while (index < lines.length && !this.#off) {
@@ -232,7 +232,7 @@ export class TranscriptReporter {
         advance(toLine);
         continue;
       }
-      const answer = await this.#options.send(watched.seatId, {
+      const answer = await this.#options.send(watched.agentId, {
         v: TRANSCRIPT_VERSION,
         agentSessionId: watched.agentSessionId,
         fromLine,
@@ -249,13 +249,13 @@ export class TranscriptReporter {
     }
   }
 
-  /** True when the part is done with: kept, or refused for good. */
-  #answered(answer: PlatformAnswer): boolean {
+  /** True when the part is done with: kept, or denied for good. */
+  #answered(answer: ServerAnswer): boolean {
     if (answer.ok) {
       this.#pause = FIRST_PAUSE_MS;
       return true;
     }
-    const code = refusalSchema.safeParse(answer.body).data?.error.code;
+    const code = deniedSchema.safeParse(answer.body).data?.error.code;
     if (
       NO_REPORTS.has(answer.status) ||
       (answer.status === 503 && code === "not_configured")
@@ -263,7 +263,7 @@ export class TranscriptReporter {
       this.#off = true;
       clearInterval(this.#timer);
       this.#options.log(
-        `   (the site does not take the transcripts, answer ${String(answer.status)}: it will not show what the seats read and did in this run)`,
+        `   (the site does not take the transcripts, answer ${String(answer.status)}: it will not show what the agents read and did in this runner process)`,
       );
       return false;
     }
@@ -271,10 +271,10 @@ export class TranscriptReporter {
       this.#later();
       return false;
     }
-    if (!this.#refused) {
-      this.#refused = true;
+    if (!this.#denied) {
+      this.#denied = true;
       this.#options.log(
-        `   (the site refused a part of a transcript, answer ${String(answer.status)}: it will show that seat's transcript with a gap)`,
+        `   (the site denied a part of a transcript, answer ${String(answer.status)}: it will show that agent's transcript with a gap)`,
       );
     }
     return true;

@@ -10,7 +10,7 @@ export interface RecordedFill {
 }
 
 /**
- * A report of the user that the desk refuses. `status` is the HTTP status
+ * A report of the user that the desk denies. `status` is the HTTP status
  * for it; `text` says why in each language of the site, and the message is
  * its English. `recorded` is a fill recorded since the form opened, which
  * the form then changes instead.

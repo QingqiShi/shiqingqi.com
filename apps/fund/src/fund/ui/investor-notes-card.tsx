@@ -12,8 +12,8 @@ import { Textarea } from "@tuja/ui/components/textarea";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
 import type { InvestorNoteView } from "../views/load-investor-notes.ts";
+import { Denied } from "./denied.tsx";
 import { FormSheet, useFormSheet } from "./form-sheet.tsx";
-import { Refusal } from "./refusal.tsx";
 import { sessionLabel } from "./session-label.ts";
 import { useUserSave } from "./use-user-save.ts";
 
@@ -28,11 +28,11 @@ export function InvestorNotesCard({
   const [draft, setDraft] = useState("");
   const delivered = t({
     en: "Delivered at the session of {date}",
-    zh: "已在 {date} 的会上送达",
+    zh: "已在 {date} 那次工作中送达",
   });
   const waiting = t({
     en: "Waiting for the next session",
-    zh: "等下一次开会",
+    zh: "等下一次开工",
   });
   const title = t({
     en: "Notes to the portfolio manager",
@@ -112,7 +112,7 @@ function InvestorNoteForm({
         label={t({ en: "Note from the investor", zh: "投资者留言" })}
         description={t({
           en: "The portfolio manager reads it when the next session starts.",
-          zh: "基金经理会在下一次开会时读到。",
+          zh: "基金经理会在下一次开工时读到。",
         })}
         value={draft}
         autoGrow
@@ -121,7 +121,7 @@ function InvestorNoteForm({
           onDraft(event.target.value);
         }}
       />
-      <Refusal error={error} />
+      <Denied error={error} />
       <FormFooter>
         <Button
           look="ghost"

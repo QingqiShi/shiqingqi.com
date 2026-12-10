@@ -18,7 +18,7 @@ export async function readSubmissions(
   }: {
     company: SecCompanyRead;
     policy: FetchPolicy;
-    /** What a seat calls to try again. */
+    /** What an agent calls to try again. */
     retry: string;
   },
 ): Promise<{

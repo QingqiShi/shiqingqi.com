@@ -2,9 +2,9 @@ import { readCliOptions } from "@tuja/dev-tools/read-cli-options";
 import { LOCAL_DB_DIR } from "#src/db/dev/local-db-dir.ts";
 import { liveSourceProvider } from "#src/research/live-source-provider.ts";
 import { readScenarioMarker } from "#src/scenario/scenario-marker.ts";
-import { appEnv } from "./platform-client.ts";
 import { resetSandbox } from "./run-in-sandbox.ts";
-import { runMeetingCli } from "./run-meeting-cli.ts";
+import { runRunnerProcess } from "./run-runner-process.ts";
+import { appEnv } from "./server-client.ts";
 import { teamFolders } from "./team-folders.ts";
 
 function log(line: string): void {
@@ -13,7 +13,7 @@ function log(line: string): void {
 
 async function main() {
   const values = readCliOptions({
-    seat: { type: "string" },
+    agent: { type: "string" },
     prompt: { type: "string" },
     "base-url": { type: "string" },
     models: { type: "string" },
@@ -26,10 +26,10 @@ async function main() {
     readScenarioMarker(LOCAL_DB_DIR) !== null
   ) {
     throw new Error(
-      "The local database is a scenario's, with made-up prices. Run its meeting with `pnpm fund:scenario meeting`, or delete .fund-db and start `pnpm dev` again for a real meeting.",
+      "The local database is a scenario's, with made-up prices. Run its team session with `pnpm fund:scenario runner`, or delete .fund-db and start `pnpm dev` again for a real team session.",
     );
   }
-  await runMeetingCli({
+  await runRunnerProcess({
     values,
     env,
     folders: teamFolders(env, values["base-url"]),
@@ -40,7 +40,7 @@ async function main() {
   });
 }
 
-/** Runs the team's day against the platform of `pnpm dev`, as `fund:meeting` does. */
+/** Runs the team's day against the server of `pnpm dev`, as `fund:runner` does. */
 export function teamCli(): void {
   main()
     .catch((error: unknown) => {

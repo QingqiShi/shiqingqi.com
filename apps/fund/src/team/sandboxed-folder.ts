@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { FolderReader } from "./file-sync.ts";
-import { runHostScript, type SandboxSeat } from "./run-in-sandbox.ts";
-import { seatPrivateDir, type TeamFolders } from "./team-folders.ts";
+import { runHostScript, type SandboxAgent } from "./run-in-sandbox.ts";
+import { agentPrivateDir, type TeamFolders } from "./team-folders.ts";
 
 /** A file larger than this, in bytes, stays in the folder and gets no version. */
 export const MAX_VERSIONED_BYTES = 256 * 1024;
@@ -114,23 +114,23 @@ const listSchema = z.array(
 const readSchema = z.record(z.string(), z.string());
 const restoredSchema = z.array(z.string());
 
-/** A folder that the host reaches only through the sandbox: the team's, or one seat's own. */
+/** A folder that the host reaches only through the sandbox: the team's, or one agent's own. */
 interface Place {
   dir: string;
   name: string;
-  /** The seat whose own folder it is; the scripts then run with that seat's reads. */
-  as?: SandboxSeat;
+  /** The agent whose own folder it is; the scripts then run with that agent's reads. */
+  as?: SandboxAgent;
 }
 
 function teamPlace(folders: TeamFolders): Place {
   return { dir: folders.files, name: "the team's files" };
 }
 
-function ownPlace(folders: TeamFolders, seat: SandboxSeat): Place {
+function ownPlace(folders: TeamFolders, agent: SandboxAgent): Place {
   return {
-    dir: seatPrivateDir(folders, seat.id),
-    name: `${seat.id}'s own folder`,
-    as: seat,
+    dir: agentPrivateDir(folders, agent.id),
+    name: `${agent.id}'s own folder`,
+    as: agent,
   };
 }
 
@@ -176,11 +176,11 @@ async function read(
   );
 }
 
-/** A file of the platform to write into a folder. */
+/** A file of the server to write into a folder. */
 export interface RestoredFile {
   path: string;
   content: string;
-  /** The platform's number of this version. */
+  /** The server's number of this version. */
   version?: number;
   /**
    * Set for a file that the user set back to an earlier version: the
@@ -236,30 +236,30 @@ export function restoreTeamFiles(
   return restore(folders, teamPlace(folders), files);
 }
 
-/** As `listTeamFiles`, for the own folder of `seat`, with that seat's reads. */
+/** As `listTeamFiles`, for the own folder of `agent`, with that agent's reads. */
 export function listOwnFiles(
   folders: TeamFolders,
-  seat: SandboxSeat,
+  agent: SandboxAgent,
 ): Promise<ListedFile[]> {
-  return list(folders, ownPlace(folders, seat));
+  return list(folders, ownPlace(folders, agent));
 }
 
-/** As `readTeamFiles`, for the own folder of `seat`, with that seat's reads. */
+/** As `readTeamFiles`, for the own folder of `agent`, with that agent's reads. */
 export function readOwnFiles(
   folders: TeamFolders,
-  seat: SandboxSeat,
+  agent: SandboxAgent,
   paths: readonly string[],
 ): Promise<Map<string, Buffer>> {
-  return read(folders, ownPlace(folders, seat), paths);
+  return read(folders, ownPlace(folders, agent), paths);
 }
 
-/** As `restoreTeamFiles`, for the own folder of `seat`: it writes only there. */
+/** As `restoreTeamFiles`, for the own folder of `agent`: it writes only there. */
 export function restoreOwnFiles(
   folders: TeamFolders,
-  seat: SandboxSeat,
+  agent: SandboxAgent,
   files: readonly RestoredFile[],
 ): Promise<string[]> {
-  return restore(folders, ownPlace(folders, seat), files);
+  return restore(folders, ownPlace(folders, agent), files);
 }
 
 /** The team's folder as the sync of versions reads it: through the sandbox. */
@@ -270,13 +270,13 @@ export function sandboxedFolder(folders: TeamFolders): FolderReader {
   };
 }
 
-/** The own folder of `seat` as the sync of versions reads it: through the sandbox, as that seat. */
+/** The own folder of `agent` as the sync of versions reads it: through the sandbox, as that agent. */
 export function sandboxedOwnFolder(
   folders: TeamFolders,
-  seat: SandboxSeat,
+  agent: SandboxAgent,
 ): FolderReader {
   return {
-    list: () => listOwnFiles(folders, seat),
-    read: (paths) => readOwnFiles(folders, seat, paths),
+    list: () => listOwnFiles(folders, agent),
+    read: (paths) => readOwnFiles(folders, agent, paths),
   };
 }

@@ -38,7 +38,7 @@ function FillRow({ fill }: { fill: FillView }) {
   );
 }
 
-/** Orders that are live with the broker, or the fills of the past, as rows. */
+/** Orders that are open with the broker, or the fills of the past, as rows. */
 export function OrderRows(
   props:
     | { kind: "open"; orders: readonly OrderView[] }

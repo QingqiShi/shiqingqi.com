@@ -39,7 +39,7 @@ export const GET_DATA_DESCRIPTION = [
   "A large result is saved as a file in the research folder and the result gives its path; read it with bash.",
 ].join("\n");
 
-function refuse(name: DataSetName, problem: string): ResearchError {
+function deny(name: DataSetName, problem: string): ResearchError {
   const dataset = DATA_SETS[name];
   return new ResearchError(
     "invalid_input",
@@ -101,7 +101,7 @@ async function saveAnswer(
 /**
  * Runs `get_data`: checks that the fields given are the dataset's, has the
  * dataset check them, and runs it. A `ResearchError` has a message that a
- * seat can act on; any other error is the program's own.
+ * agent can act on; any other error is the program's own.
  */
 export async function getData(
   raw: unknown,
@@ -127,14 +127,14 @@ export async function getData(
     (field) => field !== "dataset" && !takes.has(field),
   );
   if (foreign.length > 0) {
-    throw refuse(
+    throw deny(
       name,
       `The ${name} dataset does not take ${foreign.join(", ")}.`,
     );
   }
   const typed = z.object(DATA_FIELDS).safeParse(given);
   if (!typed.success) {
-    throw refuse(
+    throw deny(
       name,
       `The input is not valid: ${typed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ")}.`,
     );
@@ -151,7 +151,7 @@ export async function getData(
     };
   } catch (error) {
     if (error instanceof DataInputError) {
-      throw refuse(name, `The input is not valid: ${error.issues}.`);
+      throw deny(name, `The input is not valid: ${error.issues}.`);
     }
     throw error;
   }

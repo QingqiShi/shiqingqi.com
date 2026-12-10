@@ -3,12 +3,12 @@ import {
   dailyBars,
   dividends,
   instruments,
-  meetings,
+  teamSessions,
   orders,
   splits,
 } from "../fund-schema.ts";
 import { upsertInstruments } from "../market/upsert-instruments.ts";
-import type { Meeting, Order } from "../types.ts";
+import type { TeamSession, Order } from "../types.ts";
 
 const TEST_STOCKS = [
   "AAPL",
@@ -24,9 +24,9 @@ const TEST_STOCKS = [
   "BF-B",
 ];
 
-let seededMeetings = 0;
+let seededTeamSessions = 0;
 
-/** Test data, written straight to the tables as a refresh or a meeting would. */
+/** Test data, written straight to the tables as a refresh or a team session would. */
 export const seed = {
   /** The benchmark and the stocks the tests trade, as their first orders add them. */
   instruments: async (db: FundDb) => {
@@ -79,19 +79,21 @@ export const seed = {
       .values({ ...dividend, source: "test", fetchedAt });
   },
 
-  meeting: async (
+  teamSession: async (
     db: FundDb,
     date: string,
-    status: Meeting["status"] = "closed",
-  ): Promise<Meeting> => {
+    status: TeamSession["status"] = "closed",
+  ): Promise<TeamSession> => {
     // A session begins on its date: an opening at the wall clock would put a
     // past date's session after every fixed `now` the tests use once the real
     // time passes it. Each seeded session opens a millisecond after the last,
     // so that their order stays the order they were seeded in.
-    seededMeetings += 1;
-    const openedAt = new Date(Date.parse(`${date}T13:00:00Z`) + seededMeetings);
+    seededTeamSessions += 1;
+    const openedAt = new Date(
+      Date.parse(`${date}T13:00:00Z`) + seededTeamSessions,
+    );
     const [row] = await db
-      .insert(meetings)
+      .insert(teamSessions)
       .values({ date, status, openedAt })
       .returning();
     return row;
@@ -101,7 +103,7 @@ export const seed = {
     db: FundDb,
     order: Pick<
       Order,
-      | "meetingId"
+      | "teamSessionId"
       | "symbol"
       | "side"
       | "quantity"

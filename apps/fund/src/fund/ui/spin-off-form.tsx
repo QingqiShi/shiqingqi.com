@@ -15,9 +15,9 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
 import type { ResolvedTicker } from "../desk/resolve-ticker.ts";
 import type { SpinOffEdit } from "../views/load-book-edits.ts";
+import { Denied } from "./denied.tsx";
 import { displayDate } from "./display-date.ts";
-import { Refusal } from "./refusal.tsx";
-import { useRefusalText } from "./use-refusal-text.ts";
+import { useDeniedText } from "./use-denied-text.ts";
 import { useUserSave } from "./use-user-save.ts";
 
 function parseCents(text: string): number | null {
@@ -59,7 +59,7 @@ export type SpinOffFormProps = {
  * form can save, so that the shares go to the right company.
  */
 export function SpinOffForm(props: SpinOffFormProps) {
-  const refusalText = useRefusalText();
+  const deniedText = useDeniedText();
   const locale = useLocale();
   const fixed = "parent" in props ? props.parent : null;
   const edit = "edit" in props ? props.edit : null;
@@ -117,7 +117,7 @@ export function SpinOffForm(props: SpinOffFormProps) {
         setLookingUp(false);
       })
       .catch((cause: unknown) => {
-        setLookupError(refusalText(cause));
+        setLookupError(deniedText(cause));
         setLookingUp(false);
       });
   };
@@ -295,7 +295,7 @@ export function SpinOffForm(props: SpinOffFormProps) {
           zh: "请先对照券商核对代码、公司名称和数字。录错的分拆可以在日志里修改或删除。录入之后，新公司的股票怎么卖、什么时候卖，由基金经理决定。",
         })}
       </Callout>
-      <Refusal error={error} />
+      <Denied error={error} />
       <FormFooter>
         <Button
           look="ghost"

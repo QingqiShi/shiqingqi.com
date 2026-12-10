@@ -2,7 +2,7 @@ import { asc, desc, gt } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { investorNotes } from "../desk/investor-notes-schema.ts";
-import { meetings } from "../fund-schema.ts";
+import { teamSessions } from "../fund-schema.ts";
 
 /** How many of the latest notes the Desk shows. */
 const SHOWN = 5;
@@ -28,10 +28,10 @@ export async function loadInvestorNotes(
     notes.map(async (note) => {
       const next = (
         await db
-          .select({ openedAt: meetings.openedAt })
-          .from(meetings)
-          .where(gt(meetings.openedAt, note.createdAt))
-          .orderBy(asc(meetings.openedAt))
+          .select({ openedAt: teamSessions.openedAt })
+          .from(teamSessions)
+          .where(gt(teamSessions.openedAt, note.createdAt))
+          .orderBy(asc(teamSessions.openedAt))
           .limit(1)
       ).at(0);
       return {

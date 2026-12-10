@@ -1,0 +1,47 @@
+/** 502: the market data source did not answer. 503: the server lacks a setting that the tool needs. */
+export type DeniedStatus = 400 | 403 | 404 | 409 | 502 | 503;
+
+/**
+ * A request the server denies. `message` says what was wrong and what to
+ * do instead, because an agent reads it and acts on it.
+ */
+export class ServerError extends Error {
+  readonly status: DeniedStatus;
+  readonly code: string;
+  readonly details: Record<string, unknown> | undefined;
+
+  constructor(
+    status: DeniedStatus,
+    code: string,
+    message: string,
+    details?: Record<string, unknown>,
+  ) {
+    super(message);
+    this.name = "ServerError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+/** The text with its ends trimmed; denies a text that is then empty. */
+export function requireText(value: string, name: string): string {
+  const text = value.trim();
+  if (text === "") {
+    throw new ServerError(400, "empty_text", `Give a ${name}: it is empty.`);
+  }
+  return text;
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+export function requireDay(value: string, name: string): string {
+  if (!DAY.test(value) || Number.isNaN(Date.parse(value))) {
+    throw new ServerError(
+      400,
+      "invalid_date",
+      `The ${name} must be a YYYY-MM-DD date, not ${value}.`,
+    );
+  }
+  return value;
+}

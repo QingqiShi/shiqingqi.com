@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import type { BlobStore } from "../blobs/types.ts";
 import { fileVersions } from "../fund-schema.ts";
-import { PlatformError } from "../platform-error.ts";
+import { ServerError } from "../server-error.ts";
 import type { FileVersion } from "../types.ts";
 import { checkFilePath } from "./check-file-path.ts";
 import { noSuchFile } from "./file-version-info.ts";
@@ -32,14 +32,14 @@ export async function findFileVersion(
           and(eq(fileVersions.path, path), eq(fileVersions.version, version)),
         );
   if (!found) {
-    throw new PlatformError(
+    throw new ServerError(
       404,
       "no_such_version",
       `${path} has versions 1 to ${String(latest.version)}, not ${String(version)}.`,
     );
   }
   if (version === undefined && found.deleted) {
-    throw new PlatformError(
+    throw new ServerError(
       404,
       "file_deleted",
       `${path} was deleted in version ${String(found.version)}${found.author === null ? "" : ` by ${found.author}`}. Read version ${String(found.version - 1)} for its last content.`,

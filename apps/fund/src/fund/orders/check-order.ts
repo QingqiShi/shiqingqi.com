@@ -66,7 +66,7 @@ function mostShares(free: number, limitPrice: number): number {
 }
 
 /**
- * The user's hard rules for one order. The platform never changes an
+ * The user's hard rules for one order. The server never changes an
  * order to fit: it names each breach, and the PM sends a new order.
  */
 export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {

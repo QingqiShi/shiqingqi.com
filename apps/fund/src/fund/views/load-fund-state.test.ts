@@ -30,9 +30,9 @@ it("values a position bought on the fund's first day, before that day has a clos
     ...MADE_UP_DEPOSIT,
     benchmark: { price: 6000, pricedAt: new Date(`${start}T12:00:00Z`) },
   });
-  const meeting = await seed.meeting(db, start);
+  const teamSession = await seed.teamSession(db, start);
   const order = await seed.order(db, {
-    meetingId: meeting.id,
+    teamSessionId: teamSession.id,
     symbol: "AAPL",
     side: "buy",
     quantity: 10,

@@ -117,7 +117,7 @@ export async function loadFillEdits(
 }
 
 /**
- * The fill form for each order of `orderIds` that was live and has shares
+ * The fill form for each order of `orderIds` that was open and has shares
  * not recorded as filled, so that a fill made before its end can be
  * recorded late: an open, expired or cancelled order the risk officer
  * approved.

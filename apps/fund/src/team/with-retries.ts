@@ -1,6 +1,6 @@
-/** The line of a retry that resumes the session the fault cut off. */
+/** The line of a retry that resumes the agent session that the fault interrupted. */
 export const RETRY_LINE =
-  "A technical problem cut your last turn short. Everything you had already done still stands, so pick up where you left off.";
+  "A technical problem interrupted your last turn. Everything you had already done still stands, so pick up where you left off.";
 
 /** The pauses before the second and the third attempt of a turn. */
 export const RETRY_PAUSES_MS: readonly number[] = [15_000, 60_000];
@@ -14,13 +14,13 @@ export function failureReason(text: string): string {
 }
 
 /**
- * One attempt of a turn failed in the model session: the SDK threw, the
- * result was not a success, or the session ended without a result.
- * `sessionId` is set when the attempt had started a session, which then
- * holds the turn's message.
+ * One attempt of a turn failed in the agent session: the SDK threw, the
+ * result was not a success, or the agent session ended without a result.
+ * `sessionId` is set when the attempt had started an agent session, which
+ * then holds the turn's message.
  */
-export class SessionFailure extends Error {
-  override name = "SessionFailure";
+export class AgentSessionFailure extends Error {
+  override name = "AgentSessionFailure";
   readonly reason: string;
   readonly sessionId: string | undefined;
 
@@ -31,18 +31,18 @@ export class SessionFailure extends Error {
   }
 }
 
-/** Every attempt of a seat's turn failed: the seat cannot work now. */
-export class SeatDownError extends Error {
-  override name = "SeatDownError";
-  readonly seatId: string;
+/** Every attempt of an agent's turn failed: the agent cannot work now. */
+export class AgentUnavailableError extends Error {
+  override name = "AgentUnavailableError";
+  readonly agentId: string;
   readonly reason: string;
   readonly attempts: number;
 
-  constructor(seatId: string, reason: string, attempts: number) {
+  constructor(agentId: string, reason: string, attempts: number) {
     super(
-      `${seatId}'s model session failed ${String(attempts)} times in a row: ${reason}`,
+      `${agentId}'s agent session failed ${String(attempts)} times in a row: ${reason}`,
     );
-    this.seatId = seatId;
+    this.agentId = agentId;
     this.reason = reason;
     this.attempts = attempts;
   }
@@ -50,29 +50,30 @@ export class SeatDownError extends Error {
 
 export interface RetryOptions {
   pauses: readonly number[];
-  /** Waits `ms`, or less when the run stops. */
+  /** Waits `ms`, or less when the runner process stops. */
   wait: (ms: number) => Promise<void>;
-  /** The error that stopped the run, if it stopped: no attempt starts after it. */
+  /** The error that stopped the runner process, if it stopped: no attempt starts after it. */
   stopped: () => Error | undefined;
-  /** Runs after a failed attempt, before the pause; see `SessionCall.afterFailedAttempt`. */
+  /** Runs after a failed attempt, before the pause; see `AgentSessionCall.afterFailedAttempt`. */
   afterFailedAttempt?: () => Promise<void>;
 }
 
 /**
- * Runs a turn with `attempt`, and runs it again after a `SessionFailure`,
- * once for each pause. Once an attempt has started a session, the next
- * one resumes it with `RETRY_LINE`, so that nothing the seat did is done
- * twice; before that, it sends `prompt` again. Throws `SeatDownError`
- * when the last attempt fails too, and any other error at once.
+ * Runs a turn with `attempt`, and runs it again after an
+ * `AgentSessionFailure`, once for each pause. Once an attempt has started an
+ * agent session, the next one resumes it with `RETRY_LINE`, so that nothing
+ * the agent did is done twice; before that, it sends `prompt` again. Throws
+ * `AgentUnavailableError` when the last attempt fails too, and any other
+ * error at once.
  */
 export async function withRetries(
-  seatId: string,
+  agentId: string,
   prompt: string,
   attempt: (prompt: string) => Promise<string>,
   { pauses, wait, stopped, afterFailedAttempt }: RetryOptions,
 ): Promise<string> {
   let reached = false;
-  let last: SessionFailure | undefined;
+  let last: AgentSessionFailure | undefined;
   for (let index = 0; index <= pauses.length; index++) {
     if (index > 0) {
       const stop = stopped();
@@ -85,13 +86,13 @@ export async function withRetries(
     try {
       return await attempt(reached ? RETRY_LINE : prompt);
     } catch (error) {
-      if (!(error instanceof SessionFailure)) throw error;
+      if (!(error instanceof AgentSessionFailure)) throw error;
       last = error;
       reached ||= error.sessionId !== undefined;
     }
   }
-  throw new SeatDownError(
-    seatId,
+  throw new AgentUnavailableError(
+    agentId,
     last?.reason ?? "no reason was given",
     pauses.length + 1,
   );

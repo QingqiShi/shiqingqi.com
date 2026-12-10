@@ -16,7 +16,7 @@ export type StoredFile = Pick<FileVersion, "path" | "version"> & {
   content?: string;
   /**
    * For a file that the user set back and that the team is told of in this
-   * meeting: the sha256 of each version that a folder of the runner can
+   * team session: the sha256 of each version that a folder of the runner can
    * still hold. A folder with such content is out of date and takes the
    * user's version.
    */
@@ -49,7 +49,7 @@ async function staleHashes(
 
 /**
  * Every file that is not deleted, as the runner's folders must hold it in
- * the meeting `meetingId`. A version that the user set back counts only
+ * the team session `teamSessionId`. A version that the user set back counts only
  * from the open that tells the team of it; until then the runner gets the
  * version below. `held` gives, by path, the sha256 of what the runner's
  * folders hold: a file whose content is that comes without its content,
@@ -58,7 +58,7 @@ async function staleHashes(
 export async function readAllFiles(
   db: FundDb,
   blobs: BlobStore,
-  meetingId: string | null,
+  teamSessionId: string | null,
   held: Readonly<Record<string, string>> = {},
 ): Promise<StoredFile[]> {
   const latest = db
@@ -67,13 +67,13 @@ export async function readAllFiles(
       version: fileVersions.version,
       deleted: fileVersions.deleted,
       restoredFrom: fileVersions.restoredFrom,
-      toldInMeetingId: fileVersions.toldInMeetingId,
+      toldInTeamSessionId: fileVersions.toldInTeamSessionId,
     })
     .from(fileVersions)
     .where(
       or(
         isNull(fileVersions.restoredFrom),
-        isNotNull(fileVersions.toldInMeetingId),
+        isNotNull(fileVersions.toldInTeamSessionId),
       ),
     )
     .orderBy(fileVersions.path, desc(fileVersions.version))
@@ -83,7 +83,7 @@ export async function readAllFiles(
       path: latest.path,
       version: latest.version,
       restoredFrom: latest.restoredFrom,
-      toldInMeetingId: latest.toldInMeetingId,
+      toldInTeamSessionId: latest.toldInTeamSessionId,
       sha256: fileVersions.sha256,
     })
     .from(latest)
@@ -104,8 +104,8 @@ export async function readAllFiles(
       throw new Error(`${path} is not deleted and has no content.`);
     const toldNow =
       row.restoredFrom !== null &&
-      meetingId !== null &&
-      row.toldInMeetingId === meetingId;
+      teamSessionId !== null &&
+      row.toldInTeamSessionId === teamSessionId;
     const file: StoredFile = {
       path,
       version,

@@ -1,0 +1,102 @@
+import type { MeetingState } from "../message-log/meeting-state-of.ts";
+import type { RoomAgent } from "../views/load-live-message-log.ts";
+import type { MessageLogLine } from "../views/load-team-session.ts";
+import type { AgentLook } from "./agent-looks.ts";
+import type { AgentPose } from "./agent-sprite.tsx";
+import type { BubbleKind } from "./room-bubble.tsx";
+
+/** An agent in the room as the scenes draw it. */
+export interface DrawnAgent {
+  id: string;
+  look: AgentLook;
+  label: string;
+  /** What it does now, under its name, while it is in a turn. */
+  doing: string | null;
+  pose: AgentPose;
+  bubble: BubbleKind | null;
+  /** Open and lit in a turn, closed out of one, open when the page does not know. */
+  laptop: "lit" | "open" | "closed";
+  hand: boolean;
+  /** It jumps when it acts now, and a little later when a message reaches it. */
+  hop: "now" | "later" | null;
+  /** Seconds into its loops. */
+  phase: number;
+}
+
+const TOOL_POSES: Partial<Record<string, BubbleKind>> = {
+  bash: "code",
+  get_data: "data",
+  WebSearch: "search",
+  WebFetch: "search",
+  send_private_message: "msg",
+  get_status: "book",
+  speak: "speak",
+};
+
+/** Each agent breathes and blinks on its own clock. */
+const PHASES = [0, 1.31, 0.57, 2.03, 0.88, 1.66, 0.29, 2.41];
+
+const FALLBACK_LOOK: AgentLook = { tint: "rose", hat: "beret" };
+
+/** An entry that goes as an envelope from its sender to its addressees. */
+export function isLetter(
+  entry: MessageLogLine | null,
+): entry is MessageLogLine {
+  return entry?.kind === "private_message" || entry?.kind === "report";
+}
+
+/** What each agent of the team shows at this moment. */
+export function drawnAgents({
+  team,
+  looks,
+  meetingState,
+  now,
+  working,
+  agentLabel,
+  toolLabel,
+}: {
+  team: readonly RoomAgent[];
+  looks: ReadonlyMap<string, AgentLook>;
+  meetingState: MeetingState;
+  now: MessageLogLine | null;
+  /** The agents in a turn, each with the tool it called last in the turn, null before its first call. Null when it is not known. */
+  working: ReadonlyMap<string, string | null> | null;
+  agentLabel: (agent: RoomAgent) => string;
+  toolLabel: (tool: string | null) => string;
+}): DrawnAgent[] {
+  const hands = new Set(meetingState.hands);
+  const addressees = new Set(isLetter(now) ? now.toAgents : []);
+  const speaker = now?.kind === "said" ? now.agent : undefined;
+  return team.map((agent, index) => {
+    const tool = working?.get(agent.id);
+    const inTurn = tool !== undefined;
+    const busy: BubbleKind | null = inTurn
+      ? tool === null
+        ? "think"
+        : (TOOL_POSES[tool] ?? "other")
+      : null;
+    const hand = hands.has(agent.id);
+    const speaking = agent.id === speaker;
+    const bubble = hand ? null : speaking ? "speak" : busy;
+    const pose: AgentPose = hand
+      ? "hand"
+      : (bubble ?? (working === null ? "neutral" : "idle"));
+    return {
+      id: agent.id,
+      look: looks.get(agent.id) ?? FALLBACK_LOOK,
+      label: agentLabel(agent),
+      doing: inTurn ? toolLabel(tool) : null,
+      pose,
+      bubble,
+      laptop: inTurn ? "lit" : working === null ? "open" : "closed",
+      hand,
+      hop:
+        now?.agent === agent.id
+          ? "now"
+          : addressees.has(agent.id)
+            ? "later"
+            : null,
+      phase: PHASES[index % PHASES.length],
+    };
+  });
+}

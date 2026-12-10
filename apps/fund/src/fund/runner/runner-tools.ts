@@ -1,3 +1,5 @@
+import { dismissAnalyst, hireAnalyst } from "../agents/hire-analyst.ts";
+import { requireRole } from "../agents/require-role.ts";
 import { getStatus } from "../book/get-status.ts";
 import { getInvestorNotes } from "../desk/get-investor-notes.ts";
 import { checkFilePath } from "../files/check-file-path.ts";
@@ -19,21 +21,19 @@ import {
 import { refreshMarketData } from "../market/refresh-market-data.ts";
 import { sourceBars } from "../market/source-bars.ts";
 import { tradingDaysStart } from "../market/trading-days-start.ts";
-import { closeMeeting } from "../meetings/close-meeting.ts";
-import { interruptMeeting } from "../meetings/interrupt-meeting.ts";
-import { listMeetings } from "../meetings/list-meetings.ts";
-import { openMeeting } from "../meetings/open-meeting.ts";
-import { reportStartFailure } from "../meetings/report-start-failure.ts";
-import { PlatformError } from "../platform-error.ts";
-import { addToRecord } from "../record/add-to-record.ts";
-import { readRecord } from "../record/read-record.ts";
-import { sessionWork } from "../record/session-work.ts";
+import { addToMessageLog } from "../message-log/add-to-message-log.ts";
+import { readMessageLog } from "../message-log/read-message-log.ts";
+import { sessionWork } from "../message-log/session-work.ts";
 import { cancelReminder } from "../reminders/cancel-reminder.ts";
 import { setReminder } from "../reminders/set-reminder.ts";
 import { teamReminders } from "../reminders/team-reminders.ts";
-import { dismissAnalyst, hireAnalyst } from "../seats/hire-analyst.ts";
-import { requireRole } from "../seats/require-role.ts";
-import { reportTimeline } from "../timeline/report-timeline.ts";
+import { reportRunnerEvents } from "../runner-events/report-runner-events.ts";
+import { ServerError } from "../server-error.ts";
+import { closeTeamSession } from "../team-sessions/close-team-session.ts";
+import { interruptTeamSession } from "../team-sessions/interrupt-team-session.ts";
+import { listTeamSessions } from "../team-sessions/list-team-sessions.ts";
+import { openTeamSession } from "../team-sessions/open-team-session.ts";
+import { reportStartFailure } from "../team-sessions/report-start-failure.ts";
 import { cancelOrder } from "../trading/cancel-order.ts";
 import { getOrders, withEstimatedCommission } from "../trading/get-orders.ts";
 import { getTradeLog } from "../trading/get-trade-log.ts";
@@ -49,8 +49,8 @@ import {
 } from "./runner-tool-inputs.ts";
 import {
   fetchingTool,
-  meetingOf,
-  seatOf,
+  teamSessionOf,
+  agentOf,
   tool,
   type RunnerTool,
   type ToolContext,
@@ -79,22 +79,22 @@ function byKey<T>(map: ReadonlyMap<string, T>): Record<string, T> {
 }
 
 export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
-  open_meeting: tool(
-    RUNNER_TOOL_INPUTS.open_meeting.input,
+  open_team_session: tool(
+    RUNNER_TOOL_INPUTS.open_team_session.input,
     async (ctx, input) => {
-      if (!input.roster.some((seat) => seat.id === ctx.seatId)) {
-        throw new PlatformError(
+      if (!input.roster.some((agent) => agent.id === ctx.agentId)) {
+        throw new ServerError(
           403,
-          "unknown_seat",
-          `The seat that opens the meeting, ${ctx.seatId}, is not in the roster it sends.`,
+          "unknown_agent",
+          `The agent that opens the team session, ${ctx.agentId}, is not in the roster it sends.`,
         );
       }
-      return openMeeting(ctx.db, {
-        roster: input.roster.map((seat) => ({
-          id: seat.id,
-          role: seat.role,
-          name: seat.name ?? seat.id,
-          brief: seat.brief,
+      return openTeamSession(ctx.db, {
+        roster: input.roster.map((agent) => ({
+          id: agent.id,
+          role: agent.role,
+          name: agent.name ?? agent.id,
+          brief: agent.brief,
         })),
         language: ctx.language,
         dailyStartAt:
@@ -104,35 +104,35 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         now: ctx.now,
       });
     },
-    { knownSeat: false },
+    { knownAgent: false },
   ),
 
-  interrupt_meeting: tool(
-    RUNNER_TOOL_INPUTS.interrupt_meeting.input,
+  interrupt_team_session: tool(
+    RUNNER_TOOL_INPUTS.interrupt_team_session.input,
     (ctx, input) =>
-      interruptMeeting(ctx.db, meetingOf(ctx).id, input.note, {
+      interruptTeamSession(ctx.db, teamSessionOf(ctx).id, input.note, {
         unsolved: input.unsolved,
         now: ctx.now,
       }),
-    { meeting: "required" },
+    { teamSession: "required" },
   ),
 
-  close_meeting: tool(
-    RUNNER_TOOL_INPUTS.close_meeting.input,
+  close_team_session: tool(
+    RUNNER_TOOL_INPUTS.close_team_session.input,
     (ctx, input) =>
-      closeMeeting(ctx.db, meetingOf(ctx).id, {
+      closeTeamSession(ctx.db, teamSessionOf(ctx).id, {
         minutes: input.minutes,
         usage: input.usage ?? null,
         unsolved: input.unsolved,
         language: ctx.language,
         now: ctx.now,
       }),
-    { meeting: "required" },
+    { teamSession: "required" },
   ),
 
-  list_meetings: tool(
-    RUNNER_TOOL_INPUTS.list_meetings.input,
-    async (ctx) => ({ meetings: await listMeetings(ctx.db) }),
+  list_team_sessions: tool(
+    RUNNER_TOOL_INPUTS.list_team_sessions.input,
+    async (ctx) => ({ teamSessions: await listTeamSessions(ctx.db) }),
     { reads: true },
   ),
 
@@ -140,8 +140,8 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     RUNNER_TOOL_INPUTS.session_work.input,
     (ctx, input) =>
       sessionWork(ctx.db, {
-        meetingId: input.meetingId,
-        seatId: seatOf(ctx).id,
+        teamSessionId: input.teamSessionId,
+        agentId: agentOf(ctx).id,
         now: ctx.now,
       }),
     { reads: true },
@@ -151,25 +151,25 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     RUNNER_TOOL_INPUTS.report_start_failure.input,
     (ctx, input) =>
       reportStartFailure(ctx.db, { reason: input.reason, now: ctx.now }),
-    { knownSeat: false },
+    { knownAgent: false },
   ),
 
-  report_timeline: tool(
-    RUNNER_TOOL_INPUTS.report_timeline.input,
-    (ctx, input) => reportTimeline(ctx.db, meetingOf(ctx).id, input),
-    { meeting: "required", knownSeat: false },
+  report_events: tool(
+    RUNNER_TOOL_INPUTS.report_events.input,
+    (ctx, input) => reportRunnerEvents(ctx.db, teamSessionOf(ctx).id, input),
+    { teamSession: "required", knownAgent: false },
   ),
 
   report_transcript: tool(
     RUNNER_TOOL_INPUTS.report_transcript.input,
     (ctx, { agentSessionId, fromLine, toLine, entries }) =>
       reportTranscript(ctx.db, ctx.blobs(), {
-        meetingId: meetingOf(ctx).id,
-        seat: seatOf(ctx).id,
+        teamSessionId: teamSessionOf(ctx).id,
+        agent: agentOf(ctx).id,
         chunk: { agentSessionId, fromLine, toLine, entries },
       }),
     // A resend keeps nothing twice by itself, and a blob must not be put inside the claim's transaction, which would leave it unnamed on a rollback.
-    { meeting: "required", reads: true, allowsNul: true },
+    { teamSession: "required", reads: true, allowsNul: true },
   ),
 
   refresh_data: fetchingTool(
@@ -183,25 +183,25 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     (_ctx, _input, summary) => Promise.resolve(summary),
   ),
 
-  add_to_record: tool(
-    RUNNER_TOOL_INPUTS.add_to_record.input,
+  add_to_message_log: tool(
+    RUNNER_TOOL_INPUTS.add_to_message_log.input,
     (ctx, input) =>
-      addToRecord(ctx.db, {
-        meetingId: meetingOf(ctx).id,
-        seat: seatOf(ctx),
+      addToMessageLog(ctx.db, {
+        teamSessionId: teamSessionOf(ctx).id,
+        agent: agentOf(ctx),
         kind: input.kind,
-        toSeats: input.toSeats,
+        toAgents: input.toAgents,
         toEveryone: input.toEveryone,
         body: input.body,
       }),
-    { meeting: "required" },
+    { teamSession: "required" },
   ),
 
-  read_record: tool(
-    RUNNER_TOOL_INPUTS.read_record.input,
+  read_message_log: tool(
+    RUNNER_TOOL_INPUTS.read_message_log.input,
     (ctx, input) =>
-      readRecord(ctx.db, {
-        meetingId: input.meetingId ?? meetingOf(ctx).id,
+      readMessageLog(ctx.db, {
+        teamSessionId: input.teamSessionId ?? teamSessionOf(ctx).id,
         after: input.after,
       }),
     { reads: true },
@@ -213,7 +213,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
       files: await readAllFiles(
         ctx.db,
         requireFileBlobs(ctx.blobs()),
-        ctx.meeting?.id ?? null,
+        ctx.teamSession?.id ?? null,
         input.held,
       ),
     }),
@@ -223,7 +223,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
   write_file: fetchingTool(
     RUNNER_TOOL_INPUTS.write_file.input,
     (ctx, input) => {
-      requireFileWriter(seatOf(ctx), checkFilePath(input.path));
+      requireFileWriter(agentOf(ctx), checkFilePath(input.path));
       return putFileContent(
         ctx.db,
         requireFileBlobs(ctx.blobs()),
@@ -235,29 +235,29 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         ...input,
         ...stored,
         folder: { holds: input.folderHolds },
-        author: input.authorAmong === undefined ? seatOf(ctx).id : null,
-        meetingId: ctx.meeting?.id ?? null,
+        author: input.authorAmong === undefined ? agentOf(ctx).id : null,
+        teamSessionId: ctx.teamSession?.id ?? null,
       }),
   ),
 
   delete_file: tool(RUNNER_TOOL_INPUTS.delete_file.input, (ctx, input) => {
-    const seat = seatOf(ctx);
-    requireFileWriter(seat, input.path);
+    const agent = agentOf(ctx);
+    requireFileWriter(agent, input.path);
     return deleteFile(ctx.db, {
       ...input,
       folder: { holds: input.folderHolds },
-      author: input.authorAmong === undefined ? seat.id : null,
-      meetingId: ctx.meeting?.id ?? null,
+      author: input.authorAmong === undefined ? agent.id : null,
+      teamSessionId: ctx.teamSession?.id ?? null,
     });
   }),
 
   set_reminder: tool(RUNNER_TOOL_INPUTS.set_reminder.input, (ctx, input) =>
     setReminder(ctx.db, {
-      seat: input.seat ?? seatOf(ctx).id,
+      agent: input.agent ?? agentOf(ctx).id,
       dueOn: input.dueOn,
       body: input.body,
-      createdBy: seatOf(ctx).id,
-      meetingId: ctx.meeting?.id ?? null,
+      createdBy: agentOf(ctx).id,
+      teamSessionId: ctx.teamSession?.id ?? null,
     }),
   ),
 
@@ -267,11 +267,11 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
       cancelReminder(ctx.db, {
         ...input,
         by:
-          ctx.meeting === null
+          ctx.teamSession === null
             ? undefined
             : {
-                seatId: seatOf(ctx).id,
-                meetingId: ctx.meeting.id,
+                agentId: agentOf(ctx).id,
+                teamSessionId: ctx.teamSession.id,
                 language: ctx.language,
               },
       }),
@@ -281,8 +281,8 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     RUNNER_TOOL_INPUTS.get_status.input,
     (ctx) =>
       getStatus(ctx.db, {
-        seat: seatOf(ctx),
-        meetingId: ctx.meeting?.id ?? null,
+        agent: agentOf(ctx),
+        teamSessionId: ctx.teamSession?.id ?? null,
         now: ctx.now,
       }),
     { reads: true },
@@ -310,7 +310,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
   get_investor_notes: tool(
     RUNNER_TOOL_INPUTS.get_investor_notes.input,
     async (ctx) => {
-      requireRole(seatOf(ctx), "pm", "read the investor's notes");
+      requireRole(agentOf(ctx), "pm", "read the investor's notes");
       return { notes: await getInvestorNotes(ctx.db) };
     },
     { reads: true },
@@ -402,8 +402,8 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     RUNNER_TOOL_INPUTS.propose_order.input,
     (ctx, input) =>
       fetchOrderPrice(ctx.db, {
-        pm: seatOf(ctx),
-        meetingId: meetingOf(ctx).id,
+        pm: agentOf(ctx),
+        teamSessionId: teamSessionOf(ctx).id,
         provider: ctx.provider(),
         now: ctx.now,
         ...input,
@@ -413,64 +413,64 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         await proposeFetchedOrder(
           ctx.db,
           {
-            pm: seatOf(ctx),
-            meetingId: meetingOf(ctx).id,
+            pm: agentOf(ctx),
+            teamSessionId: teamSessionOf(ctx).id,
             now: ctx.now,
             ...input,
           },
           instrument,
         ),
       ),
-    { meeting: "required" },
+    { teamSession: "required" },
   ),
 
   sign_off: tool(
     RUNNER_TOOL_INPUTS.sign_off.input,
     (ctx, input) =>
       signOff(ctx.db, {
-        risk: seatOf(ctx),
-        meetingId: meetingOf(ctx).id,
+        risk: agentOf(ctx),
+        teamSessionId: teamSessionOf(ctx).id,
         language: ctx.language,
         now: ctx.now,
         ...input,
       }),
-    { meeting: "required" },
+    { teamSession: "required" },
   ),
 
   hire_analyst: tool(
     RUNNER_TOOL_INPUTS.hire_analyst.input,
     (ctx, input) =>
       hireAnalyst(ctx.db, {
-        pm: seatOf(ctx),
-        meetingId: meetingOf(ctx).id,
+        pm: agentOf(ctx),
+        teamSessionId: teamSessionOf(ctx).id,
         now: ctx.now,
         ...input,
       }),
-    { meeting: "required" },
+    { teamSession: "required" },
   ),
 
   dismiss_analyst: tool(
     RUNNER_TOOL_INPUTS.dismiss_analyst.input,
     (ctx, input) =>
       dismissAnalyst(ctx.db, {
-        pm: seatOf(ctx),
-        meetingId: meetingOf(ctx).id,
+        pm: agentOf(ctx),
+        teamSessionId: teamSessionOf(ctx).id,
         now: ctx.now,
         ...input,
       }),
-    { meeting: "required" },
+    { teamSession: "required" },
   ),
 
   cancel_order: tool(
     RUNNER_TOOL_INPUTS.cancel_order.input,
     (ctx, input) =>
       cancelOrder(ctx.db, {
-        pm: seatOf(ctx),
-        meetingId: meetingOf(ctx).id,
+        pm: agentOf(ctx),
+        teamSessionId: teamSessionOf(ctx).id,
         language: ctx.language,
         now: ctx.now,
         ...input,
       }),
-    { meeting: "required" },
+    { teamSession: "required" },
   ),
 };

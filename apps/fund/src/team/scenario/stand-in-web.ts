@@ -1,7 +1,7 @@
 import { tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { answer } from "../answer.ts";
-import type { SeatTool } from "../team.ts";
+import type { AgentTool } from "../team.ts";
 import type { ScenarioArticle } from "./load-scenario.ts";
 
 const MAX_RESULTS = 10;
@@ -97,14 +97,14 @@ export function pageText(
 }
 
 /**
- * The stand-ins for the agent process's web tools in a scenario's meeting,
+ * The stand-ins for the agent process's web tools in a scenario's team session,
  * under the same names: the search finds only the scenario's articles,
  * and the fetch reaches only their pages.
  */
 export function standInWeb(
   articles: readonly ScenarioArticle[],
   clock: () => Date = () => new Date(),
-): SeatTool[] {
+): AgentTool[] {
   return [
     tool(
       "WebSearch",

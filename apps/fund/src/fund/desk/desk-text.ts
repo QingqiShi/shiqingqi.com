@@ -54,7 +54,7 @@ export const NO_SUCH_ORDER: DeskText = deskText(({ say }) =>
   say("There is no such order.", "没有这笔订单。"),
 );
 
-/** The refusal of an answer about an order that is no longer open. */
+/** The denial of an answer about an order that is no longer open. */
 export function orderNotOpen(order: Pick<Order, "status">): DeskText {
   return deskText(({ say, status }) =>
     say(

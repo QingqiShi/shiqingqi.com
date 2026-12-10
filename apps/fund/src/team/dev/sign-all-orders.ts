@@ -1,16 +1,16 @@
-import type { PlatformClient } from "../platform-client.ts";
-import { risk } from "./canned-team.ts";
-import { ordersSchema } from "./check-record.ts";
+import type { ServerClient } from "../server-client.ts";
+import { ordersSchema } from "./check-message-log.ts";
+import { risk } from "./scripted-team.ts";
 
 /** Signs every order that waits for the risk officer. */
 export async function signAllOrders(
-  platform: PlatformClient,
+  server: ServerClient,
   tool: (name: string, input: Record<string, unknown>) => Promise<string>,
 ): Promise<void> {
   const { orders } = ordersSchema.parse(
-    await platform.must(
+    await server.must(
       "get_orders",
-      { status: ["proposed"], meetingId: platform.meetingId },
+      { status: ["proposed"], teamSessionId: server.teamSessionId },
       risk.id,
     ),
   );
@@ -18,7 +18,7 @@ export async function signAllOrders(
     await tool("sign_off", {
       orderId: order.id,
       verdict: "approve",
-      note: "[canned] within the policy",
+      note: "[scripted] within the policy",
     });
   }
 }

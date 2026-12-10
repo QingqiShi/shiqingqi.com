@@ -1,23 +1,23 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
+import { requireRole } from "../agents/require-role.ts";
 import { tradeLogEntries, orders } from "../fund-schema.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import { lockOpenMeeting } from "../meetings/lock-meeting.ts";
 import { termsNow } from "../orders/terms-now.ts";
-import { PlatformError, requireText } from "../platform-error.ts";
-import { requireRole } from "../seats/require-role.ts";
+import { ServerError, requireText } from "../server-error.ts";
+import { lockOpenTeamSession } from "../team-sessions/lock-team-session.ts";
 import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
-import type { Order, Seat } from "../types.ts";
+import type { Order, Agent } from "../types.ts";
 import { lockOrder, requireWaiting } from "./lock-order.ts";
 import { requireHardRules } from "./propose-order.ts";
 
 /**
  * The risk officer's sign-off of a proposed order, once, in any session
  * while it waits. It binds to the order as proposed, which cannot change
- * after. An approval makes the order live (`open`) at once, from today's
+ * after. An approval opens the order (`open`) at once, from today's
  * New York date, so it checks the user's hard rules again on that date,
  * as a proposal does: cash and shares may have changed since. A veto ends
  * it. Each decision goes into the trade log when it is made, dated today.
@@ -26,15 +26,15 @@ export async function signOff(
   db: FundDb,
   {
     risk,
-    meetingId,
+    teamSessionId,
     orderId,
     verdict,
     note,
     language = "zh",
     now = new Date(),
   }: {
-    risk: Pick<Seat, "id" | "role">;
-    meetingId: string;
+    risk: Pick<Agent, "id" | "role">;
+    teamSessionId: string;
     orderId: string;
     verdict: "approve" | "veto";
     note: string;
@@ -50,12 +50,12 @@ export async function signOff(
   const words = tradeLogText(language);
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   return runTransaction(db, async (tx) => {
-    await lockOpenMeeting(tx, meetingId);
+    await lockOpenTeamSession(tx, teamSessionId);
     const stored = await lockOrder(tx, orderId);
     const terms = await termsNow(tx, stored);
     const order = { ...stored, ...terms };
     if (order.signedBy !== null) {
-      throw new PlatformError(
+      throw new ServerError(
         409,
         "already_signed",
         `${order.signedBy} already signed this order (${order.signoffVerdict ?? ""}). A sign-off is given once; to change the order, the portfolio manager cancels it and proposes a new one.`,
@@ -94,7 +94,7 @@ export async function signOff(
     await tx.insert(tradeLogEntries).values(
       verdict === "veto"
         ? {
-            meetingId,
+            teamSessionId,
             date: today,
             symbol: order.symbol,
             kind: "vetoed",
@@ -106,7 +106,7 @@ export async function signOff(
             ].join("\n\n"),
           }
         : {
-            meetingId,
+            teamSessionId,
             date: today,
             symbol: order.symbol,
             kind: order.side,

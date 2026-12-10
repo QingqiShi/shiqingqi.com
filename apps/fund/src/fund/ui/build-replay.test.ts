@@ -1,44 +1,44 @@
 import { expect, it } from "vitest";
-import type { RecordLine } from "../views/load-meeting.ts";
 import type { ReplayEvent } from "../views/load-replay-events.ts";
+import type { MessageLogLine } from "../views/load-team-session.ts";
 import { buildReplay, workingAt } from "./build-replay.ts";
 
 const second = (s: number) => Date.UTC(2026, 5, 1, 12, 0, s);
 
-const entry = (position: number, kind: string, at: number): RecordLine => ({
+const entry = (position: number, kind: string, at: number): MessageLogLine => ({
   id: String(position),
   position,
-  seat: "pm",
+  agent: "pm",
   kind,
-  toSeats: [],
+  toAgents: [],
   toEveryone: false,
   body: "",
   at: new Date(second(at)).toISOString(),
 });
 
 const event = (
-  run: string,
+  processStartedAt: string,
   at: number,
   name: string,
   tool: string | null = null,
 ): ReplayEvent => ({
   at: second(at),
-  run,
-  seat: "pm",
+  processStartedAt,
+  agent: "pm",
   event: name,
   tool,
   position: null,
 });
 
-it("knows who is in a turn and with which tool, and forgets it when the run is cut off", () => {
+it("knows who is in a turn and with which tool, and forgets it when the runner process is interrupted", () => {
   const replay = buildReplay(
     [
       entry(1, "opened", 0),
-      entry(2, "message", 10),
-      entry(3, "message", 20),
+      entry(2, "private_message", 10),
+      entry(3, "private_message", 20),
       entry(4, "interrupted", 30),
       entry(5, "resumed", 40),
-      entry(6, "message", 60),
+      entry(6, "private_message", 60),
     ],
     [
       event("a", 5, "turn_start"),

@@ -34,7 +34,7 @@ describe("normalizeLine", () => {
     }
   });
 
-  it("keeps the seat's text, thinking and tool calls, an empty thinking as one not shown, and drops unknown blocks", () => {
+  it("keeps the agent's text, thinking and tool calls, an empty thinking as one not shown, and drops unknown blocks", () => {
     const raw = line({
       type: "assistant",
       message: {
@@ -102,9 +102,9 @@ describe("normalizeLine", () => {
     const parts: PromptPart[] = [
       { kind: "heading", text: "Messages for you:" },
       {
-        kind: "message",
+        kind: "private_message",
         text: "Risk Officer (to you): Done.",
-        seat: "risk",
+        agent: "risk",
         to: ["pm"],
         toEveryone: false,
         body: "Done.",

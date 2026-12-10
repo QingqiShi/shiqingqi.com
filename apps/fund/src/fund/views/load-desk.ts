@@ -12,32 +12,35 @@ import {
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { cancelDates } from "../desk/cancel-dates.ts";
-import { meetings, orders, recordEntries } from "../fund-schema.ts";
+import { teamSessions, orders, messageLogEntries } from "../fund-schema.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
 import type { UnconfirmedSplit } from "../ledger/unconfirmed-splits.ts";
 import type { WaitingDividend } from "../ledger/waiting-dividends.ts";
 import type { MarketProvider } from "../market/types.ts";
-import { latestStartFailure } from "../meetings/latest-start-failure.ts";
-import { pastLastDay, statusNowIn } from "../orders/status-now.ts";
 import {
   unsolvedAtEnd,
-  unsolvedBesidesCutOffNote,
-  type UnsolvedSeat,
-} from "../record/unsolved-at-end.ts";
+  unsolvedBesidesInterruptedNote,
+  type UnsolvedAgent,
+} from "../message-log/unsolved-at-end.ts";
+import { pastLastDay, statusNowIn } from "../orders/status-now.ts";
+import { latestStartFailure } from "../team-sessions/latest-start-failure.ts";
 import { loadOrderExtras, orderInUnitsNow } from "../trading/get-orders.ts";
-import type { Meeting, Order } from "../types.ts";
+import type { TeamSession, Order } from "../types.ts";
 import { fillForm, type FillFormOrder } from "./fill-form.ts";
+import { loadAgentNames, type AgentNames } from "./load-agent-names.ts";
 import { loadFundState, type FundState } from "./load-fund-state.ts";
-import {
-  meetingOrder,
-  noteViews,
-  type MeetingOrder,
-  type OrderNoteView,
-} from "./load-meeting.ts";
 import { loadOutlooks } from "./load-outlooks.ts";
-import { loadSeatNames, type SeatNames } from "./load-seat-names.ts";
-import { loadTeamRoom, type TeamRoom } from "./load-team-room.ts";
+import {
+  loadTeamMeetingState,
+  type TeamMeetingState,
+} from "./load-team-meeting-state.ts";
+import {
+  teamSessionOrder,
+  noteViews,
+  type TeamSessionOrder,
+  type OrderNoteView,
+} from "./load-team-session.ts";
 import { marketToday } from "./market-today.ts";
 import { orderView, type OrderOutlook, type OrderView } from "./order-view.ts";
 
@@ -72,63 +75,63 @@ export interface TicketView extends OrderView, OrderActions {
   expired: boolean;
 }
 
-/** An order that was live and that the PM cancelled, whose last day has not passed: the user may still have to take it off at the broker. */
+/** An order that was open and that the PM cancelled, whose last day has not passed: the user may still have to take it off at the broker. */
 export interface CancelledOrderView extends OrderView, OrderActions {
   reason: string | null;
 }
 
 /** The session that began last, of any status. */
-export interface LatestMeeting extends Pick<
-  Meeting,
+export interface LatestTeamSession extends Pick<
+  TeamSession,
   "id" | "status" | "minutes" | "openedAt" | "closedAt"
 > {
-  /** It began, was carried on or ended today in New York. */
+  /** It began, was resumed or ended today in New York. */
   workedToday: boolean;
-  /** Why the meeting stopped, while it is interrupted. */
+  /** Why the team session stopped, while it is interrupted. */
   interruptNote: string | null;
-  /** The seats that could not work in its last run and were still down when that run ended, as the runner said, but the portfolio manager when `interruptNote` already gives its reason. */
-  unsolvedBesidesNote: UnsolvedSeat[];
+  /** The agents that could not work in its last runner process and were still unavailable when that runner process ended, as the runner said, but the portfolio manager when `interruptNote` already gives its reason. */
+  unsolvedBesidesNote: UnsolvedAgent[];
   /** The portfolio manager is one of `unsolved`. */
   pmCouldNotWork: boolean;
-  team: TeamRoom;
+  team: TeamMeetingState;
 }
 
 export interface DeskView {
   state: FundState;
-  seatNames: SeatNames;
-  latestMeeting: LatestMeeting | null;
+  agentNames: AgentNames;
+  latestTeamSession: LatestTeamSession | null;
   /** Every open order, newest approval first. */
   open: TicketView[];
   /** Approved orders whose last day passed with shares not recorded as filled, newest last day first: a fill made before the end can still be recorded. */
   pastLastDay: TicketView[];
-  /** Every order that was live when the PM cancelled it, in any session, and whose last day has not passed, in the order cancelled. */
+  /** Every order that was open when the PM cancelled it, in any session, and whose last day has not passed, in the order cancelled. */
   cancelled: CancelledOrderView[];
   /** The proposals of any session that still wait for the risk officer's sign-off, oldest first. */
-  waiting: MeetingOrder[];
+  waiting: TeamSessionOrder[];
   /** Unconfirmed splits of the data on shares the fund held, oldest first. */
   splits: (UnconfirmedSplit & { name: string })[];
   /** Dividends the data says the fund is owed, oldest first, that wait for the user's record. */
   dividends: (WaitingDividend & { name: string })[];
-  /** The runner's latest report of a start that made no session, while no session has begun or been carried on after it. */
+  /** The runner's latest report of a start that made no session, while no session has begun or been resumed after it. */
   startFailure: { reportedAt: Date; reason: string } | null;
 }
 
-async function loadLatestMeeting(
+async function loadLatestTeamSession(
   db: FundDb,
   today: string,
-): Promise<LatestMeeting | null> {
+): Promise<LatestTeamSession | null> {
   const latest = (
     await db
       .select({
-        id: meetings.id,
-        status: meetings.status,
-        minutes: meetings.minutes,
-        openedAt: meetings.openedAt,
-        closedAt: meetings.closedAt,
-        updatedAt: meetings.updatedAt,
+        id: teamSessions.id,
+        status: teamSessions.status,
+        minutes: teamSessions.minutes,
+        openedAt: teamSessions.openedAt,
+        closedAt: teamSessions.closedAt,
+        updatedAt: teamSessions.updatedAt,
       })
-      .from(meetings)
-      .orderBy(desc(meetings.openedAt), desc(meetings.id))
+      .from(teamSessions)
+      .orderBy(desc(teamSessions.openedAt), desc(teamSessions.id))
       .limit(1)
   ).at(0);
   if (latest === undefined) return null;
@@ -136,22 +139,26 @@ async function loadLatestMeeting(
   const [entries, team] = await Promise.all([
     db
       .select({
-        kind: recordEntries.kind,
-        toSeats: recordEntries.toSeats,
-        body: recordEntries.body,
+        kind: messageLogEntries.kind,
+        toAgents: messageLogEntries.toAgents,
+        body: messageLogEntries.body,
       })
-      .from(recordEntries)
+      .from(messageLogEntries)
       .where(
         and(
-          eq(recordEntries.meetingId, session.id),
-          inArray(recordEntries.kind, ["unsolved", "resumed", "interrupted"]),
+          eq(messageLogEntries.teamSessionId, session.id),
+          inArray(messageLogEntries.kind, [
+            "unsolved",
+            "resumed",
+            "interrupted",
+          ]),
         ),
       )
-      .orderBy(asc(recordEntries.position)),
-    loadTeamRoom(db, session),
+      .orderBy(asc(messageLogEntries.position)),
+    loadTeamMeetingState(db, session),
   ]);
   const unsolved = unsolvedAtEnd(entries);
-  const pm = team.seats.find((seat) => seat.role === "pm")?.id;
+  const pm = team.agents.find((agent) => agent.role === "pm")?.id;
   const interruptNote =
     session.status === "interrupted"
       ? (entries.findLast((entry) => entry.kind === "interrupted")?.body ??
@@ -161,8 +168,12 @@ async function loadLatestMeeting(
     ...session,
     workedToday: marketToday(updatedAt) >= today,
     interruptNote,
-    unsolvedBesidesNote: unsolvedBesidesCutOffNote(unsolved, pm, interruptNote),
-    pmCouldNotWork: unsolved.some((seat) => seat.seatId === pm),
+    unsolvedBesidesNote: unsolvedBesidesInterruptedNote(
+      unsolved,
+      pm,
+      interruptNote,
+    ),
+    pmCouldNotWork: unsolved.some((agent) => agent.agentId === pm),
     team,
   };
 }
@@ -176,16 +187,16 @@ export async function loadDesk(
   const today = marketToday(now);
   const [
     state,
-    seatNames,
+    agentNames,
     openOrders,
     expiredRows,
-    latestMeeting,
+    latestTeamSession,
     dividends,
     startFailure,
     waitingOrders,
   ] = await Promise.all([
     loadFundState(db, { today }),
-    loadSeatNames(db),
+    loadAgentNames(db),
     db
       .select()
       .from(orders)
@@ -206,7 +217,7 @@ export async function loadDesk(
         ),
       )
       .orderBy(desc(orders.validUntil), asc(orders.symbol)),
-    loadLatestMeeting(db, today),
+    loadLatestTeamSession(db, today),
     loadWaitingDividends(db, { asOf: today }),
     latestStartFailure(db),
     db
@@ -223,7 +234,7 @@ export async function loadDesk(
     .where(
       and(
         eq(orders.status, "cancelled"),
-        isNotNull(orders.cancelInMeetingId),
+        isNotNull(orders.cancelInTeamSessionId),
         gte(orders.validUntil, today),
       ),
     )
@@ -303,13 +314,13 @@ export async function loadDesk(
 
   return {
     state,
-    seatNames,
-    latestMeeting,
+    agentNames,
+    latestTeamSession,
     open: openOrders.map(ticket),
     pastLastDay: expiredRows.map(ticket).filter((order) => order.fill !== null),
     cancelled,
     waiting: waitingOrders.map((stored) => {
-      const order = meetingOrder(stored, extras, state.instruments);
+      const order = teamSessionOrder(stored, extras, state.instruments);
       return {
         ...order,
         outlook: outlookOf(

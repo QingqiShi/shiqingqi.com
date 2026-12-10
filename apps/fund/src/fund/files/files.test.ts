@@ -39,7 +39,7 @@ const hash = (content: string) =>
   createHash("sha256").update(content).digest("hex");
 
 describe("the file store", () => {
-  it("keeps every version, refuses a write with no change, and deletes with a new version", async () => {
+  it("keeps every version, denies a write with no change, and deletes with a new version", async () => {
     await write("research/AAPL.md", "v1", "");
     await expect(
       write("research/AAPL.md", "v1", "Again."),
@@ -95,7 +95,7 @@ describe("the file store", () => {
     ).toBe(4);
   });
 
-  it("leaves out the content of each file that the runner's folder holds as the platform does, by a hash the runner computes the same way", async () => {
+  it("leaves out the content of each file that the runner's folder holds as the server does, by a hash the runner computes the same way", async () => {
     const notes = "Résumé: 买入 🚀\r\nline two";
     await write("research/AAPL.md", notes);
     await write("thesis.md", "Buy quality.");
@@ -115,7 +115,7 @@ describe("the file store", () => {
     ]);
   });
 
-  it("refuses paths that are not relative and / separated", async () => {
+  it("denies paths that are not relative and / separated", async () => {
     for (const path of [
       "/etc/passwd",
       "../secrets.md",
@@ -146,13 +146,17 @@ describe("the file store", () => {
       reason: "",
       author: "owner",
     });
-    const edit = (content: string, meetingId: string | null, holds?: number) =>
+    const edit = (
+      content: string,
+      teamSessionId: string | null,
+      holds?: number,
+    ) =>
       writeFile(db, blobs, {
         path: "playbook.md",
         content,
         reason: "",
         author: "pm",
-        meetingId,
+        teamSessionId,
         folder: { holds },
       });
     await edit("The manager's rewrite.", null, 1);
@@ -178,9 +182,9 @@ describe("the file store", () => {
     });
     expect(await newest()).toEqual([4, "owner", "The user's first version."]);
 
-    const monday = await seed.meeting(db, "2026-06-01");
+    const monday = await seed.teamSession(db, "2026-06-01");
     expect(await tellUserRestores(db, monday.id)).toEqual([
-      { path: "playbook.md", seat: "pm" },
+      { path: "playbook.md", agent: "pm" },
     ]);
     expect(await tellUserRestores(db, monday.id)).toHaveLength(1);
     const told = {
@@ -194,7 +198,7 @@ describe("the file store", () => {
     expect(
       await readAllFiles(db, blobs, monday.id, { "playbook.md": told.sha256 }),
     ).toEqual([told]);
-    // Work that a folder held and the platform did not have goes below too.
+    // Work that a folder held and the server did not have goes below too.
     expect(await edit("Work that was not saved.", monday.id)).toMatchObject({
       version: 4,
     });
@@ -205,11 +209,11 @@ describe("the file store", () => {
     });
     expect(await newest()).toEqual([6, "pm", "The next rewrite."]);
 
-    const tuesday = await seed.meeting(db, "2026-06-02");
+    const tuesday = await seed.teamSession(db, "2026-06-02");
     expect(await tellUserRestores(db, tuesday.id)).toEqual([]);
   });
 
-  it("keeps a version with no author when the runner did not see which seat made the change", async () => {
+  it("keeps a version with no author when the runner did not see which agent made the change", async () => {
     const version = await writeFile(db, blobs, {
       path: "research/AAPL.md",
       content: "Either of two.",

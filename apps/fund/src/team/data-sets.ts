@@ -4,20 +4,20 @@ import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
 import { ResearchError } from "#src/research/research-error.ts";
 import { researchToolNamed } from "#src/research/research-tools.ts";
 import type { ResearchContext } from "#src/research/types.ts";
-import type { PlatformAnswer } from "./platform-client.ts";
+import type { ServerAnswer } from "./server-client.ts";
 
-/** What `get_data` reaches the platform with: `PlatformClient` or a test's stand-in. */
-export interface PlatformCaller {
+/** What `get_data` reaches the server with: `ServerClient` or a test's stand-in. */
+export interface ServerCaller {
   call: (
     tool: "get_bars" | "refresh_data",
     input: unknown,
-    seatId: string,
-  ) => Promise<PlatformAnswer>;
+    agentId: string,
+  ) => Promise<ServerAnswer>;
 }
 
 export interface DataContext extends ResearchContext {
-  platform: PlatformCaller;
-  seatId: string;
+  server: ServerCaller;
+  agentId: string;
 }
 
 const text = z.string();
@@ -44,7 +44,7 @@ export type DataInput = {
   [K in DataField]?: z.output<(typeof DATA_FIELDS)[K]>;
 };
 
-/** A dataset's input that its own schema refuses; `issues` uses the caller's field names. */
+/** A dataset's input that its own schema denies; `issues` uses the caller's field names. */
 export class DataInputError extends Error {
   readonly issues: string;
 
@@ -134,25 +134,25 @@ function research(
   };
 }
 
-function platformBody(answer: PlatformAnswer): unknown {
+function serverBody(answer: ServerAnswer): unknown {
   // A body that is not JSON is an error page of the server, which can hold
-  // paths of the program: the seat never sees it.
+  // paths of the program: the agent never sees it.
   if (typeof answer.body === "string") {
     throw new Error(
-      "The platform answered a data read with a body that is not JSON.",
+      "The server answered a data read with a body that is not JSON.",
     );
   }
   if (!answer.ok && answer.status >= 500) {
     throw new Error(
-      `The platform failed on a data read with ${String(answer.status)}.`,
+      `The server failed on a data read with ${String(answer.status)}.`,
     );
   }
   if (!answer.ok) {
-    const refusal = z
+    const denial = z
       .object({ error: z.object({ code: z.string(), message: z.string() }) })
       .safeParse(answer.body);
-    throw refusal.success
-      ? new ResearchError(refusal.data.error.code, refusal.data.error.message)
+    throw denial.success
+      ? new ResearchError(denial.data.error.code, denial.data.error.message)
       : new ResearchError(
           "unavailable",
           "The data couldn't be loaded just now. Try again, or carry on without it.",
@@ -169,7 +169,7 @@ const prices: DataSet = {
   takes: "symbols; from and to are optional.",
   source: YAHOO_PRICES,
   fields: ["symbols", "from", "to", "refresh"],
-  run: async (input, { platform, seatId }) => {
+  run: async (input, { server, agentId }) => {
     const range = withoutUndefined({
       symbols: input.symbols,
       from: input.from,
@@ -180,17 +180,17 @@ const prices: DataSet = {
       ? (z
           .object({ failures: z.array(z.unknown()) })
           .safeParse(
-            platformBody(
-              await platform.call(
+            serverBody(
+              await server.call(
                 "refresh_data",
                 { symbols: input.symbols },
-                seatId,
+                agentId,
               ),
             ),
           ).data?.failures ?? [])
       : [];
     const prices = objectBody.parse(
-      platformBody(await platform.call("get_bars", range, seatId)),
+      serverBody(await server.call("get_bars", range, agentId)),
     );
     return {
       ...prices,

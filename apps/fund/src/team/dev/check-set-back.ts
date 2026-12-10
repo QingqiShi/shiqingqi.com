@@ -1,7 +1,7 @@
 import { z } from "zod";
-import type { PlatformClient } from "../platform-client.ts";
-import { setBackLine } from "../run-meeting.ts";
+import { setBackLine } from "../run-team-session.ts";
 import { readTeamFiles } from "../sandboxed-folder.ts";
+import type { ServerClient } from "../server-client.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import type { Checks } from "./checks.ts";
 
@@ -13,11 +13,11 @@ const filesSchema = z.object({
 
 /**
  * One check of a file of the team's folder that the user set back: the
- * version that the platform gives the runner, what the folder holds, and
- * whether the chair was told in the message `told`.
+ * version that the server gives the runner, what the folder holds, and
+ * whether the PM was told in the message `told`.
  */
 export async function checkSetBack({
-  platform,
+  server,
   folders,
   pmId,
   checks,
@@ -28,7 +28,7 @@ export async function checkSetBack({
   folder = content,
   told,
 }: {
-  platform: PlatformClient;
+  server: ServerClient;
   folders: TeamFolders;
   pmId: string;
   checks: Checks;
@@ -36,22 +36,22 @@ export async function checkSetBack({
   path: string;
   version: number;
   content: string;
-  /** What the folder holds, when it is not what the platform gives. */
+  /** What the folder holds, when it is not what the server gives. */
   folder?: string;
   told?: string;
 }): Promise<void> {
-  const onPlatform = filesSchema
-    .parse(await platform.must("read_all_files", {}, pmId))
+  const onServer = filesSchema
+    .parse(await server.must("read_all_files", {}, pmId))
     .files.find((file) => file.path === path);
   const inFolder = (await readTeamFiles(folders, [path]))
     .get(path)
     ?.toString("utf8");
   checks.check(
     name,
-    onPlatform?.version === version &&
-      onPlatform.content === content &&
+    onServer?.version === version &&
+      onServer.content === content &&
       inFolder === folder &&
       (told === undefined || told.includes(setBackLine(path))),
-    `the platform gives version ${String(onPlatform?.version)} ${JSON.stringify(onPlatform?.content)}; the folder holds ${JSON.stringify(inFolder)}`,
+    `the server gives version ${String(onServer?.version)} ${JSON.stringify(onServer?.content)}; the folder holds ${JSON.stringify(inFolder)}`,
   );
 }

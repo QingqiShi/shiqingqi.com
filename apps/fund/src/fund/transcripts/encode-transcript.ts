@@ -18,13 +18,13 @@ const blobSchema = z.object({
  * reader that holds a row always finds the bytes the row was written with.
  */
 export function transcriptPathname(
-  meetingId: string,
-  seat: string,
+  teamSessionId: string,
+  agent: string,
   agentSessionId: string,
   fromLine: number,
   toLine: number,
 ): string {
-  return `transcripts/${meetingId}/${seat}/${agentSessionId}/${String(fromLine)}-${String(toLine)}-${randomUUID()}.json.gz`;
+  return `transcripts/${teamSessionId}/${agent}/${agentSessionId}/${String(fromLine)}-${String(toLine)}-${randomUUID()}.json.gz`;
 }
 
 /** The entries as the blob keeps them: gzipped JSON, with the bytes of the JSON. */
@@ -39,9 +39,37 @@ export function encodeTranscript(entries: readonly TranscriptEntry[]): {
   return { gzipped: gzipSync(json), bytes: json.byteLength };
 }
 
+/** A blob of the first version, whose addressed parts named the sender `seat` and a private message `message`. */
+const firstBlobSchema = z.object({
+  v: z.literal(1),
+  entries: z.array(z.record(z.string(), z.unknown())),
+});
+
+function partOfFirstVersion(part: unknown): unknown {
+  if (typeof part !== "object" || part === null || !("seat" in part)) {
+    return part;
+  }
+  const { seat, ...rest }: Record<string, unknown> = part;
+  return {
+    ...rest,
+    kind: rest.kind === "message" ? "private_message" : rest.kind,
+    agent: seat,
+  };
+}
+
 export function decodeTranscript(gzipped: Uint8Array): TranscriptEntry[] {
-  return blobSchema.parse(JSON.parse(gunzipSync(gzipped).toString("utf8")))
-    .entries;
+  const json: unknown = JSON.parse(gunzipSync(gzipped).toString("utf8"));
+  const first = firstBlobSchema.safeParse(json);
+  if (!first.success) return blobSchema.parse(json).entries;
+  return z
+    .array(transcriptEntry)
+    .parse(
+      first.data.entries.map((entry) =>
+        Array.isArray(entry.parts)
+          ? { ...entry, parts: entry.parts.map(partOfFirstVersion) }
+          : entry,
+      ),
+    );
 }
 
 /** The entries of one agent session's parts, sorted by line, each line once: a part from a line that an earlier part reached counts only from there. */

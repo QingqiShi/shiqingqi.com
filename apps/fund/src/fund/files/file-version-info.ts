@@ -1,11 +1,11 @@
 import { fileVersions } from "../fund-schema.ts";
-import { PlatformError } from "../platform-error.ts";
+import { ServerError } from "../server-error.ts";
 import type { FileVersion } from "../types.ts";
 
 /** A version without its content. */
 export type FileVersionInfo = Omit<
   FileVersion,
-  "id" | "sha256" | "toldInMeetingId"
+  "id" | "sha256" | "toldInTeamSessionId"
 >;
 
 export const FILE_VERSION_INFO = {
@@ -16,11 +16,11 @@ export const FILE_VERSION_INFO = {
   author: fileVersions.author,
   authorAmong: fileVersions.authorAmong,
   restoredFrom: fileVersions.restoredFrom,
-  meetingId: fileVersions.meetingId,
+  teamSessionId: fileVersions.teamSessionId,
   createdAt: fileVersions.createdAt,
   size: fileVersions.size,
 };
 
-export function noSuchFile(path: string): PlatformError {
-  return new PlatformError(404, "no_such_file", `There is no file ${path}.`);
+export function noSuchFile(path: string): ServerError {
+  return new ServerError(404, "no_such_file", `There is no file ${path}.`);
 }

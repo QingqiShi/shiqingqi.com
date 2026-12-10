@@ -14,23 +14,23 @@ const pageSchema = z.object({
   open: z.boolean(),
 });
 
-export interface SeatTranscript {
+export interface AgentTranscript {
   entries: readonly TranscriptEntry[];
   /** `loading` until the first page, `ready` after, `unavailable` on a server that keeps no transcripts, `failed` when the last read failed. */
   status: "loading" | "ready" | "unavailable" | "failed";
 }
 
-const LOADING: SeatTranscript = { entries: [], status: "loading" };
+const LOADING: AgentTranscript = { entries: [], status: "loading" };
 
 async function fetchPage(
-  meetingId: string,
-  seat: string,
+  teamSessionId: string,
+  agent: string,
   cursor: string | null,
 ): Promise<z.infer<typeof pageSchema> | "unavailable" | null> {
-  const query = new URLSearchParams({ seat });
+  const query = new URLSearchParams({ agent });
   if (cursor !== null) query.set("after", cursor);
   const response = await fetch(
-    `/api/meetings/${meetingId}/transcript?${query.toString()}`,
+    `/api/team-sessions/${teamSessionId}/transcript?${query.toString()}`,
     { cache: "no-store" },
   ).catch(() => null);
   if (response?.status === 503) return "unavailable";
@@ -40,16 +40,16 @@ async function fetchPage(
 }
 
 /**
- * The transcript of `seat` in a session, while it is asked for (`seat` is
+ * The transcript of `agent` in a session, while it is asked for (`agent` is
  * not null): every page there is, then a new read every few seconds while
- * the session runs. What each seat's read gave is kept, so that a seat
+ * the session runs. What each agent's read gave is kept, so that an agent
  * opened again goes on from where its read stopped.
  */
 export function useTranscript(
-  meetingId: string,
-  seat: string | null,
-): SeatTranscript {
-  const [kept, setKept] = useState<ReadonlyMap<string, SeatTranscript>>(
+  teamSessionId: string,
+  agent: string | null,
+): AgentTranscript {
+  const [kept, setKept] = useState<ReadonlyMap<string, AgentTranscript>>(
     () => new Map(),
   );
   const progressRef = useRef(
@@ -57,24 +57,24 @@ export function useTranscript(
   );
 
   useEffect(() => {
-    if (seat === null) return;
+    if (agent === null) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const update = (change: (before: SeatTranscript) => SeatTranscript) => {
+    const update = (change: (before: AgentTranscript) => AgentTranscript) => {
       setKept((current) =>
-        new Map(current).set(seat, change(current.get(seat) ?? LOADING)),
+        new Map(current).set(agent, change(current.get(agent) ?? LOADING)),
       );
     };
     const read = async () => {
-      const known = progressRef.current.get(seat) ?? {
+      const known = progressRef.current.get(agent) ?? {
         cursor: null,
         done: false,
       };
       if (known.done) return;
-      const page = await fetchPage(meetingId, seat, known.cursor);
+      const page = await fetchPage(teamSessionId, agent, known.cursor);
       if (stopped) return;
       if (page === "unavailable") {
-        progressRef.current.set(seat, { ...known, done: true });
+        progressRef.current.set(agent, { ...known, done: true });
         update((before) => ({ ...before, status: "unavailable" }));
         return;
       }
@@ -83,7 +83,7 @@ export function useTranscript(
         timer = setTimeout(() => void read(), POLL_MS);
         return;
       }
-      progressRef.current.set(seat, {
+      progressRef.current.set(agent, {
         cursor: page.cursor,
         done: !page.more && !page.open,
       });
@@ -102,7 +102,7 @@ export function useTranscript(
       stopped = true;
       clearTimeout(timer);
     };
-  }, [meetingId, seat]);
+  }, [teamSessionId, agent]);
 
-  return seat === null ? LOADING : (kept.get(seat) ?? LOADING);
+  return agent === null ? LOADING : (kept.get(agent) ?? LOADING);
 }

@@ -1,6 +1,7 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
+import { requireRole } from "../agents/require-role.ts";
 import { instruments, orders } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { priceWindowStart } from "../ledger/price-window-start.ts";
@@ -10,17 +11,16 @@ import { getCloses } from "../market/get-closes.ts";
 import { instrumentFor } from "../market/instrument-for.ts";
 import { livePricesOf } from "../market/live-prices-of.ts";
 import type { MarketProvider } from "../market/types.ts";
-import { lockOpenMeeting } from "../meetings/lock-meeting.ts";
 import { checkOrder, type OrderTerms } from "../orders/check-order.ts";
 import { loadOrderBook } from "../orders/load-order-book.ts";
-import { PlatformError, requireDay, requireText } from "../platform-error.ts";
-import { requireRole } from "../seats/require-role.ts";
+import { ServerError, requireDay, requireText } from "../server-error.ts";
+import { lockOpenTeamSession } from "../team-sessions/lock-team-session.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
-import type { Instrument, Order, Seat } from "../types.ts";
+import type { Instrument, Order, Agent } from "../types.ts";
 
 export interface ProposeOrderInput {
-  pm: Pick<Seat, "id" | "role">;
-  meetingId: string;
+  pm: Pick<Agent, "id" | "role">;
+  teamSessionId: string;
   symbol: string;
   side: Order["side"];
   quantity: number;
@@ -34,7 +34,7 @@ export interface ProposeOrderInput {
   now?: Date;
 }
 
-/** Refuses an order that breaks the user's hard rules on its first day, saying what keeps it from being `done`. */
+/** Denies an order that breaks the user's hard rules on its first day, saying what keeps it from being `done`. */
 export async function requireHardRules(
   tx: FundDb,
   terms: OrderTerms,
@@ -49,7 +49,7 @@ export async function requireHardRules(
     }),
   );
   if (!check.ok) {
-    throw new PlatformError(
+    throw new ServerError(
       409,
       "hard_rule",
       `The order breaks the fund's rules, so it was not ${done}. ${check.breaches.map((b) => b.message).join(" ")}`,
@@ -58,8 +58,8 @@ export async function requireHardRules(
   }
 }
 
-function sourceUnavailable(symbol: string, error: unknown): PlatformError {
-  return new PlatformError(
+function sourceUnavailable(symbol: string, error: unknown): ServerError {
+  return new ServerError(
     502,
     "source_unavailable",
     `The market data source did not answer for ${symbol} (${error instanceof Error ? error.message : String(error)}), and nothing of ${symbol} is stored. Try again in a moment.`,
@@ -67,7 +67,7 @@ function sourceUnavailable(symbol: string, error: unknown): PlatformError {
 }
 
 /**
- * Refuses a buy of a symbol that the market data source gives no price
+ * Denies a buy of a symbol that the market data source gives no price
  * for, and gives the instrument to store with the order when the fund has
  * none of the symbol. When the database has no close of the stock (the
  * fund does not hold it, or first bought it today), the price comes from
@@ -114,7 +114,7 @@ async function requirePrice(
     }
   }
   if (bars.length === 0) {
-    throw new PlatformError(
+    throw new ServerError(
       409,
       "no_price",
       `The market data source gives no price for ${symbol}, so the fund cannot buy it. Check the symbol: use the Yahoo form, such as BRK-B.`,
@@ -138,7 +138,7 @@ function readProposal(input: Omit<ProposeOrderInput, "provider">) {
 /**
  * The part of `proposeOrder` that fetches, outside a transaction: a buy's
  * price check (`requirePrice`), which gives the instrument to store with
- * the order when the fund has none of the symbol. It refuses a proposal
+ * the order when the fund has none of the symbol. It denies a proposal
  * that fails a check that needs no data before it fetches.
  */
 export async function fetchOrderPrice(
@@ -159,7 +159,7 @@ export async function fetchOrderPrice(
  * New York date on which it is proposed. A buy needs a price of its symbol
  * from the market data source, and every order must pass the user's hard
  * rules. The order is then fixed: a change is a cancellation and a new
- * proposal. It goes live when the risk officer approves it.
+ * proposal. It opens when the risk officer approves it.
  */
 export async function proposeOrder(
   db: FundDb,
@@ -178,7 +178,7 @@ export async function proposeFetchedOrder(
 ): Promise<Order> {
   const { unfilledPlan, rationale, now } = readProposal(input);
   return runTransaction(db, async (tx) => {
-    const meeting = await lockOpenMeeting(tx, input.meetingId);
+    const teamSession = await lockOpenTeamSession(tx, input.teamSessionId);
     if (instrument !== null) {
       await tx.insert(instruments).values(instrument).onConflictDoNothing();
     }
@@ -195,7 +195,7 @@ export async function proposeFetchedOrder(
     const [row] = await tx
       .insert(orders)
       .values({
-        meetingId: meeting.id,
+        teamSessionId: teamSession.id,
         ...terms,
         unfilledPlan,
         rationale,

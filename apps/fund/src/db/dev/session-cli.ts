@@ -34,7 +34,7 @@ async function main() {
       return { user, token };
     });
     const name = fundSessionCookie.name;
-    console.log(`Session for ${user.email} (${user.id}).`);
+    console.log(`Sign-in session for ${user.email} (${user.id}).`);
     console.log(`Cookie: ${name}=${token}`);
     console.log(
       `playwright-cli cookie-set ${name} ${token} --domain=localhost --path=/ --httpOnly --sameSite=Lax`,

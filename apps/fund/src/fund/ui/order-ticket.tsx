@@ -6,14 +6,14 @@ import { Callout } from "@tuja/ui/components/callout";
 import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
+import type { AgentNames } from "../views/load-agent-names.ts";
 import type { TicketView } from "../views/load-desk.ts";
-import type { SeatNames } from "../views/load-seat-names.ts";
 import { OrderActionsRow } from "./order-actions-row.tsx";
 import { OrderBadges } from "./order-badges.tsx";
 import { OrderReasons } from "./order-reasons.tsx";
 import { OrderFigures } from "./order-summary.tsx";
 import { sessionLabel } from "./session-label.ts";
-import { useSeatName } from "./use-seat-name.ts";
+import { useAgentName } from "./use-agent-name.ts";
 import type { StepLead } from "./use-step-leads.ts";
 
 /**
@@ -24,17 +24,17 @@ import type { StepLead } from "./use-step-leads.ts";
  */
 export function OrderTicket({
   ticket,
-  seatNames,
+  agentNames,
   fillLead,
   noteLead,
 }: {
   ticket: TicketView;
-  seatNames: SeatNames;
+  agentNames: AgentNames;
   fillLead: StepLead;
   noteLead: StepLead;
 }) {
   const locale = useLocale();
-  const seatName = useSeatName(seatNames);
+  const agentName = useAgentName(agentNames);
   return (
     <div css={stack.item}>
       <OrderBadges
@@ -62,7 +62,7 @@ export function OrderTicket({
               ? null
               : t({ en: "Signed by {name}", zh: "{name} 签字" }).replace(
                   "{name}",
-                  () => seatName(ticket.signedBy ?? ""),
+                  () => agentName(ticket.signedBy ?? ""),
                 ),
             ticket.approvedAt === null
               ? null

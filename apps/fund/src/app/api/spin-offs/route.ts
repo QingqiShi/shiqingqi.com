@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { json, signedInRoute } from "#src/auth/signed-in-route.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
+import { deskDenied } from "#src/fund/desk/desk-denied.ts";
 import { DeskError } from "#src/fund/desk/desk-error.ts";
-import { deskRefusal } from "#src/fund/desk/desk-refusal.ts";
 import { recordSpinOff } from "#src/fund/desk/record-spin-off.ts";
 import { yahooMarketProvider } from "#src/fund/market/yahoo-market-provider.ts";
 import { reportLanguageFromEnv } from "#src/fund/trade-log/say-in.ts";
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       });
       return json({ ok: true, ...recorded });
     } catch (error) {
-      if (error instanceof DeskError) return deskRefusal(error);
+      if (error instanceof DeskError) return deskDenied(error);
       throw error;
     }
   })(request);

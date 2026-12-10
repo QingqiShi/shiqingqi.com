@@ -1,18 +1,21 @@
-import { roomOf, type RoomState } from "../record/room-of.ts";
-import type { RecordLine } from "../views/load-meeting.ts";
+import {
+  meetingStateOf,
+  type MeetingState,
+} from "../message-log/meeting-state-of.ts";
 import type { ReplayEvent } from "../views/load-replay-events.ts";
+import type { MessageLogLine } from "../views/load-team-session.ts";
 
 type Working = ReadonlyMap<string, string | null>;
 
-/** A moment of the replay at which an entry of the record is played. */
+/** A moment of the replay at which an entry of the message log is played. */
 export interface ReplayLine {
-  line: RecordLine;
+  line: MessageLogLine;
   /** Milliseconds into the replay. */
   at: number;
   /** The instant at which it happened. */
   happenedAt: number;
-  /** The room once it has happened. */
-  room: RoomState;
+  /** The meeting state once it has happened. */
+  meetingState: MeetingState;
 }
 
 /** A part of the session: a meeting, or the work between two of them. */
@@ -31,11 +34,11 @@ export interface Replay {
   duration: number;
 }
 
-/** A run that begins again starts with no one in a turn, so only the end of one is read here. */
-const RUN_ENDS = new Set(["interrupted", "closed"]);
+/** A runner process that begins again starts with no one in a turn, so only the end of one is read here. */
+const PROCESS_ENDS = new Set(["interrupted", "closed"]);
 const DWELL_MS: Partial<Record<string, number>> = {
   said: 3_500,
-  message: 1_800,
+  private_message: 1_800,
   report: 2_200,
   hired: 1_800,
   dismissed: 1_800,
@@ -48,26 +51,26 @@ const LAST_DWELL_MS = 2_500;
 const SILENCE_RATE = 60;
 const SILENCE_MS = 4_000;
 
-/** The seats in a turn after one more event, each with the tool it called last in that turn. */
+/** The agents in a turn after one more event, each with the tool it called last in that turn. */
 function stepWorking(working: Working | null, event: ReplayEvent): Working {
   const next = new Map(working);
-  if (event.seat === null) return next;
-  if (event.event === "turn_start") next.set(event.seat, null);
-  else if (event.event === "turn_end") next.delete(event.seat);
-  else if (event.event === "tool") next.set(event.seat, event.tool);
+  if (event.agent === null) return next;
+  if (event.event === "turn_start") next.set(event.agent, null);
+  else if (event.event === "turn_end") next.delete(event.agent);
+  else if (event.event === "tool") next.set(event.agent, event.tool);
   return next;
 }
 
 /**
- * A session as a film: its record one entry at a time, each for as long as
- * its kind takes to see, the silences between them cut short, and who was at
- * work meanwhile as the runner reported it. An entry is placed by the
+ * A session as a film: its message log one entry at a time, each for as long as
+ * its kind takes to see, the silences between them cut short, and who was
+ * busy meanwhile as the runner reported it. An entry is placed by the
  * runner's clock where the runner reported it, and else by the site's.
  */
 export function buildReplay(
-  record: readonly RecordLine[],
+  messageLog: readonly MessageLogLine[],
   events: readonly ReplayEvent[],
-  chair: string | undefined,
+  pm: string | undefined,
 ): Replay {
   const reportedAt = new Map(
     events.flatMap((event) =>
@@ -75,9 +78,9 @@ export function buildReplay(
     ),
   );
   const lines: ReplayLine[] = [];
-  let room: RoomState | undefined;
+  let meetingState: MeetingState | undefined;
   let at = 0;
-  for (const line of record) {
+  for (const line of messageLog) {
     const before = lines.at(-1);
     const happenedAt = Math.max(
       reportedAt.get(line.position) ?? Date.parse(line.at),
@@ -88,8 +91,8 @@ export function buildReplay(
         (DWELL_MS[before.line.kind] ?? OTHER_DWELL_MS) +
         Math.min(SILENCE_MS, (happenedAt - before.happenedAt) / SILENCE_RATE);
     }
-    room = roomOf([line], chair, room);
-    lines.push({ line, at, happenedAt, room });
+    meetingState = meetingStateOf([line], pm, meetingState);
+    lines.push({ line, at, happenedAt, meetingState });
   }
   const last = lines.at(-1);
   return {
@@ -102,10 +105,14 @@ export function buildReplay(
 
 function chaptersOf(lines: readonly ReplayLine[]): ReplayChapter[] {
   const chapters: ReplayChapter[] = [];
-  lines.forEach(({ room }, index) => {
+  lines.forEach(({ meetingState }, index) => {
     const current = chapters.at(-1);
-    if (current === undefined || current.meeting !== room.meeting) {
-      chapters.push({ meeting: room.meeting, from: index, to: index + 1 });
+    if (current === undefined || current.meeting !== meetingState.meeting) {
+      chapters.push({
+        meeting: meetingState.meeting,
+        from: index,
+        to: index + 1,
+      });
     } else current.to = index + 1;
   });
   return chapters;
@@ -125,14 +132,17 @@ function activityOf(
     })),
   ].sort((a, b) => a.when - b.when);
   let working: Working | null = null;
-  let run: string | null = null;
+  let processStartedAt: string | null = null;
   for (const { when, event, kind } of moments) {
     if (event === null) {
-      if (!RUN_ENDS.has(kind) || working === null) continue;
+      if (!PROCESS_ENDS.has(kind) || working === null) continue;
       working = null;
     } else {
-      working = stepWorking(event.run === run ? working : null, event);
-      run = event.run;
+      working = stepWorking(
+        event.processStartedAt === processStartedAt ? working : null,
+        event,
+      );
+      processStartedAt = event.processStartedAt;
     }
     activity.push({ at: playedAt(lines, when), working });
   }

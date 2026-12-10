@@ -4,14 +4,14 @@ import type { ReactNode } from "react";
 import {
   DOING_DY,
   HEAD_Y,
-  MemberCaption,
-  MemberFigure,
-  MemberMarks,
-} from "./member-figure.tsx";
+  AgentCaption,
+  AgentFigure,
+  AgentMarks,
+} from "./agent-figure.tsx";
+import type { DrawnAgent } from "./drawn-agents.ts";
 import type { Point } from "./message-flight.tsx";
 import type { Box } from "./over-box.ts";
 import { RoomDrawing } from "./room-drawing.tsx";
-import type { RoomMember } from "./room-members.ts";
 import { roomPaint } from "./room-paint.stylex.ts";
 import { RoomWall } from "./room-wall.tsx";
 
@@ -22,7 +22,7 @@ const TABLE_DEPTH = 74;
 const FAR_FEET = 2;
 /** The near side stands in front of the table. */
 const NEAR_FEET = 106;
-/** The chair stands at the left end of the table, its feet halfway down. */
+/** The PM stands at the left end of the table, its feet halfway down. */
 const HEAD_X = 42;
 const HEAD_FEET = 44;
 /** From the feet of one standing on the carpet to the baseline of its name. */
@@ -32,7 +32,7 @@ const PLATE_HEIGHT = 32;
 const GAP = 8;
 
 interface Place {
-  member: RoomMember;
+  agent: DrawnAgent;
   x: number;
   y: number;
 }
@@ -47,10 +47,10 @@ export interface MeetingLayout {
   height: number;
 }
 
-function spread(members: readonly RoomMember[], y: number): Place[] {
-  const step = (TABLE_RIGHT - TABLE_LEFT) / Math.max(1, members.length);
-  return members.map((member, index) => ({
-    member,
+function spread(agents: readonly DrawnAgent[], y: number): Place[] {
+  const step = (TABLE_RIGHT - TABLE_LEFT) / Math.max(1, agents.length);
+  return agents.map((agent, index) => ({
+    agent,
     x: TABLE_LEFT + (index + 0.5) * step,
     y,
   }));
@@ -63,20 +63,20 @@ function spread(members: readonly RoomMember[], y: number): Place[] {
  * than it needs.
  */
 export function meetingLayout(
-  members: readonly RoomMember[],
+  agents: readonly DrawnAgent[],
   top = 0,
 ): MeetingLayout {
   const tableTop = 116 + top;
-  const rest = members.slice(1);
+  const rest = agents.slice(1);
   const far = spread(
     rest.filter((_, index) => index % 2 === 0),
     tableTop + FAR_FEET,
   );
   return {
     head:
-      members.length === 0
+      agents.length === 0
         ? null
-        : { member: members[0], x: HEAD_X, y: tableTop + HEAD_FEET },
+        : { agent: agents[0], x: HEAD_X, y: tableTop + HEAD_FEET },
     far,
     near: spread(
       rest.filter((_, index) => index % 2 === 1),
@@ -91,18 +91,18 @@ export function meetingLayout(
   };
 }
 
-/** How far above its feet a member at the table can be tapped. */
+/** How far above its feet an agent at the table can be tapped. */
 const HIT_ABOVE = 46;
 
-/** Where each member can be tapped: around its figure and its name, its share of its side of the table wide. */
+/** Where each agent can be tapped: around its figure and its name, its share of its side of the table wide. */
 export function meetingHits(
   layout: MeetingLayout,
-): { member: RoomMember; box: Box }[] {
+): { agent: DrawnAgent; box: Box }[] {
   const { head, far, near, tableTop } = layout;
   const width = (side: readonly Place[]) =>
     (TABLE_RIGHT - TABLE_LEFT) / Math.max(1, side.length);
   const standing = (place: Place, wide: number) => ({
-    member: place.member,
+    agent: place.agent,
     box: {
       x: place.x - wide / 2,
       y: place.y - HIT_ABOVE,
@@ -113,7 +113,7 @@ export function meetingHits(
   return [
     ...(head === null ? [] : [standing(head, 2 * HEAD_X - 4)]),
     ...far.map((place) => ({
-      member: place.member,
+      agent: place.agent,
       box: {
         x: place.x - width(far) / 2,
         y: place.y - HIT_ABOVE,
@@ -221,9 +221,9 @@ function Table({ top }: { top: number }) {
 
 /**
  * The meeting room while the portfolio manager holds a meeting: the team
- * around a long table with the chair at its head, a speech bubble over the
- * one who speaks, the hands that are up, and the bubble of each member still
- * at work.
+ * around a long table with the PM at its head, a speech bubble over the
+ * one who speaks, the hands that are up, and the bubble of each agent still
+ * busy.
  */
 export function MeetingScene({
   layout,
@@ -241,18 +241,13 @@ export function MeetingScene({
   const { head, far, near, tableTop, plate } = layout;
   const front = [...(head === null ? [] : [head]), ...near];
   const anchors = new Map(
-    [...front, ...far].map(({ member, x, y }): [string, Point] => [
-      member.id,
+    [...front, ...far].map(({ agent, x, y }): [string, Point] => [
+      agent.id,
       { x, y: y + HEAD_Y },
     ]),
   );
   const figure = (place: Place) => (
-    <MemberFigure
-      key={place.member.id}
-      {...place}
-      room={room}
-      nowKey={nowKey}
-    />
+    <AgentFigure key={place.agent.id} {...place} room={room} nowKey={nowKey} />
   );
   return (
     <>
@@ -262,8 +257,8 @@ export function MeetingScene({
       {far.map(figure)}
       <RoomDrawing room={room}>
         <Table top={tableTop} />
-        {far.map(({ member, x }) => (
-          <g key={member.id}>
+        {far.map(({ agent, x }) => (
+          <g key={agent.id}>
             <rect
               x={x - plate / 2}
               y={tableTop + PLATE_TOP}
@@ -271,22 +266,22 @@ export function MeetingScene({
               height={PLATE_HEIGHT}
               css={[styles.crisp, styles.plate]}
             />
-            <MemberCaption
-              member={member}
+            <AgentCaption
+              agent={agent}
               x={x}
               y={tableTop + PLATE_TOP + 13}
               maxWidth={plate - 6}
             />
           </g>
         ))}
-        {front.map(({ member, x, y }) => (
-          <MemberCaption
-            key={member.id}
-            member={member}
+        {front.map(({ agent, x, y }) => (
+          <AgentCaption
+            key={agent.id}
+            agent={agent}
             x={x}
             y={y + NAME_GAP}
             maxWidth={
-              member === head?.member
+              agent === head?.agent
                 ? 2 * HEAD_X - 10
                 : (TABLE_RIGHT - TABLE_LEFT) / Math.max(1, near.length) - 6
             }
@@ -295,7 +290,7 @@ export function MeetingScene({
       </RoomDrawing>
       {front.map(figure)}
       {[...far, ...front].map((place) => (
-        <MemberMarks key={place.member.id} {...place} room={room} />
+        <AgentMarks key={place.agent.id} {...place} room={room} />
       ))}
       {flights(anchors)}
     </>

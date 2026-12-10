@@ -34,7 +34,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-it("unzip the data set once into its folder without the signatures and the zip, and refuse a period not published yet", async () => {
+it("unzip the data set once into its folder without the signatures and the zip, and deny a period not published yet", async () => {
   const sources = fakeSourceProvider({
     urls: {
       [TICKERS]: fixture("sec-company-tickers.json"),

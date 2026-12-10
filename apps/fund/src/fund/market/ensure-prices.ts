@@ -3,7 +3,7 @@ import { and, eq, inArray, max } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { dailyBars, instruments, marketCoverage } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
-import { PlatformError } from "../platform-error.ts";
+import { ServerError } from "../server-error.ts";
 import { addInstruments } from "./add-instruments.ts";
 import { dataFailure, type DataFailure } from "./data-failure.ts";
 import {
@@ -220,8 +220,8 @@ export async function ensurePrices(
   return { added, coverage: await loadCoverage(db, symbols), failures };
 }
 
-export function unknownSymbols(unknown: readonly string[]): PlatformError {
-  return new PlatformError(
+export function unknownSymbols(unknown: readonly string[]): ServerError {
+  return new ServerError(
     404,
     "unknown_symbol",
     `The market data source knows no ${unknown.length === 1 ? "symbol" : "symbols"} ${unknown.join(", ")}, so no data of ${unknown.length === 1 ? "it" : "them"} is fetched. Use the Yahoo form of a symbol, such as BRK-B.`,

@@ -1,7 +1,7 @@
-import { BUILT_IN_TOOLS, SERVER, type SessionCall } from "../team.ts";
+import { BUILT_IN_TOOLS, SERVER, type AgentSessionCall } from "../team.ts";
 
 const ORDER_TOOLS = ["propose_order", "cancel_order", "sign_off"];
-/** What every seat reads for itself. */
+/** What every agent reads for itself. */
 const READ_TOOLS = [
   "get_status",
   "get_orders",
@@ -12,11 +12,12 @@ const READ_TOOLS = [
 ];
 
 /**
- * What is wrong with the tools of a turn: the tools of the seat's role,
- * the read tools every seat has, the names that the session may call, the
- * agent process's own tools, and no tool that returns the whole record.
+ * What is wrong with the tools of a turn: the tools of the agent's role,
+ * the read tools every agent has, the names that the agent session may
+ * call, the agent process's own tools, and no tool that returns the whole
+ * message log.
  */
-export function toolProblems(call: SessionCall): string[] {
+export function toolProblems(call: AgentSessionCall): string[] {
   const problems: string[] = [];
   const names = call.tools.map((given) => given.name);
   const expected = [
@@ -24,40 +25,44 @@ export function toolProblems(call: SessionCall): string[] {
     ...call.builtInTools,
   ].toSorted();
   const problem = (what: string) => {
-    problems.push(`${call.seat.id}: ${what}`);
+    problems.push(`${call.agent.id}: ${what}`);
   };
   if (
     JSON.stringify([...call.allowedTools].toSorted()) !==
     JSON.stringify(expected)
   ) {
-    problem(`the session may call ${call.allowedTools.join(", ")}`);
+    problem(`the agent session may call ${call.allowedTools.join(", ")}`);
   }
   if (JSON.stringify(call.builtInTools) !== JSON.stringify(BUILT_IN_TOOLS)) {
     problem(`the agent process shows ${call.builtInTools.join(", ")}`);
   }
-  if (names.some((name) => ["read_record", "list_meetings"].includes(name))) {
-    problem("a tool returns the whole record");
+  if (
+    names.some((name) =>
+      ["read_message_log", "list_team_sessions"].includes(name),
+    )
+  ) {
+    problem("a tool returns the whole message log");
   }
   const missing = READ_TOOLS.filter((name) => !names.includes(name));
   if (missing.length > 0) problem(`no ${missing.join(", ")}`);
-  const isChair = call.seat.role === "pm";
+  const isPm = call.agent.role === "pm";
   const orderTools = names.filter((name) => ORDER_TOOLS.includes(name));
-  const wantedOrderTools = isChair
+  const wantedOrderTools = isPm
     ? ["propose_order", "cancel_order"]
-    : call.seat.role === "risk"
+    : call.agent.role === "risk"
       ? ["sign_off"]
       : [];
   if (JSON.stringify(orderTools) !== JSON.stringify(wantedOrderTools)) {
     problem(`order tools ${orderTools.join(", ")}`);
   }
   const wanted = {
-    send_message: true,
+    send_private_message: true,
     speak: true,
-    raise_hand: !isChair,
-    lower_hand: !isChair,
-    hire_analyst: isChair,
-    dismiss_analyst: isChair,
-    get_investor_notes: isChair,
+    raise_hand: !isPm,
+    lower_hand: !isPm,
+    hire_analyst: isPm,
+    dismiss_analyst: isPm,
+    get_investor_notes: isPm,
   };
   for (const [name, given] of Object.entries(wanted)) {
     if (names.includes(name) !== given) {

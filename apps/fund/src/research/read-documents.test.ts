@@ -120,7 +120,7 @@ describe("the research folder", () => {
     expect(facts()).toBe(3);
   });
 
-  it("give the stored file and the failure when a fetch fails, refuse when no file is stored, and write no body its parser refuses", async () => {
+  it("give the stored file and the failure when a fetch fails, deny the read when no file is stored, and write no body its parser refuses", async () => {
     const tickers = fixture("sec-company-tickers.json");
     const read = () => call("get_financial_facts", { symbol: "CLX" });
     setSources({ urls: { [TICKERS]: tickers } });
@@ -162,7 +162,7 @@ describe("the research folder", () => {
     });
   });
 
-  it("refuse a file that would leave the folder before it fetches", async () => {
+  it("deny a file that would leave the folder before it fetches", async () => {
     setSources({});
     await expect(
       readDocuments(

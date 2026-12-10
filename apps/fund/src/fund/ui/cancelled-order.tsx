@@ -9,7 +9,7 @@ import { OrderBadges } from "./order-badges.tsx";
 import { OrderFigures } from "./order-summary.tsx";
 import type { StepLead } from "./use-step-leads.ts";
 
-/** An order that the PM cancelled after it went live: what to take off at the broker, and a fill if it filled first. */
+/** An order that the PM cancelled after it opened: what to take off at the broker, and a fill if it filled first. */
 export function CancelledOrder({
   order,
   fillLead,
@@ -24,7 +24,7 @@ export function CancelledOrder({
       <OrderBadges side={order.side} name={order.name} status="cancelled" />
       <Text as="p" look="bodySmall" measure="none">
         {t({
-          en: "The portfolio manager cancelled this order after it went live. If you placed it at your broker, cancel it there. If some of it filled before the cancel, record the fill as usual.",
+          en: "The portfolio manager cancelled this order after it opened. If you placed it at your broker, cancel it there. If some of it filled before the cancel, record the fill as usual.",
           zh: "这笔订单生效后被基金经理撤单。如果你已经在券商处下了单，请在那里撤单；如果撤单前已经有成交，照常录入成交。",
         })}
       </Text>

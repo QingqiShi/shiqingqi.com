@@ -4,8 +4,8 @@ import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getStatus } from "../book/get-status.ts";
 import { recordFill } from "../desk/record-fill.ts";
 import { dailyBars, instruments } from "../fund-schema.ts";
-import { closeMeeting } from "../meetings/close-meeting.ts";
-import { openMeeting } from "../meetings/open-meeting.ts";
+import { closeTeamSession } from "../team-sessions/close-team-session.ts";
+import { openTeamSession } from "../team-sessions/open-team-session.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import {
   FIRST_DAY,
@@ -23,17 +23,17 @@ import { proposeOrder } from "./propose-order.ts";
 import { signOff } from "./sign-off.ts";
 
 let db: TestDb;
-let meetingId: string;
+let teamSessionId: string;
 
 beforeEach(async () => {
   setNewYorkClock(FIRST_DAY);
   db = await createTestDb();
   await readyFund(db);
-  meetingId = (
-    await openMeeting(db, {
+  teamSessionId = (
+    await openTeamSession(db, {
       roster: ROSTER,
     })
-  ).meeting.id;
+  ).teamSession.id;
 });
 
 afterEach(async () => {
@@ -43,7 +43,7 @@ afterEach(async () => {
 
 const buyAapl = (quantity = 10) => ({
   pm: PM,
-  meetingId,
+  teamSessionId,
   symbol: "AAPL",
   side: "buy" as const,
   quantity,
@@ -55,7 +55,7 @@ const buyAapl = (quantity = 10) => ({
 });
 
 describe("the risk gate", () => {
-  it("accepts a buy with no recommendation, and makes it live at the risk officer's approval", async () => {
+  it("accepts a buy with no recommendation, and opens it at the risk officer's approval", async () => {
     await expect(
       proposeOrder(db, { ...buyAapl(), pm: TECH }),
     ).rejects.toMatchObject({ status: 403, code: "wrong_role" });
@@ -67,7 +67,7 @@ describe("the risk gate", () => {
     await expect(
       signOff(db, {
         risk: PM,
-        meetingId,
+        teamSessionId,
         orderId: order.id,
         verdict: "approve",
         note: "",
@@ -75,7 +75,7 @@ describe("the risk gate", () => {
     ).rejects.toMatchObject({ status: 403, code: "wrong_role" });
     const signed = await signOff(db, {
       risk: RISK,
-      meetingId,
+      teamSessionId,
       orderId: order.id,
       verdict: "approve",
       note: "Within the policy.",
@@ -88,14 +88,14 @@ describe("the risk gate", () => {
     await expect(
       signOff(db, {
         risk: RISK,
-        meetingId,
+        teamSessionId,
         orderId: order.id,
         verdict: "veto",
         note: "No.",
       }),
     ).rejects.toMatchObject({ code: "already_signed" });
 
-    const status = await getStatus(db, { seat: RISK });
+    const status = await getStatus(db, { agent: RISK });
     expect(status.orders).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: order.id, riskOfficer: "approved" }),
@@ -105,17 +105,17 @@ describe("the risk gate", () => {
     expect(status.orders[0]).not.toHaveProperty("rationale");
 
     // A day on which the portfolio manager wrote no minutes closes all the same.
-    const closed = await closeMeeting(db, meetingId, { minutes: null });
+    const closed = await closeTeamSession(db, teamSessionId, { minutes: null });
     expect(closed.live.map((live) => live.id)).toEqual([order.id]);
     expect(closed.waiting.map((waiting) => waiting.id)).toEqual([unsigned.id]);
   });
 
-  it("cancels an order proposed today at once, and refuses to cancel it again", async () => {
+  it("cancels an order proposed today at once, and denies a second cancel", async () => {
     const order = await proposeOrder(db, buyAapl());
     const cancel = () =>
       cancelOrder(db, {
         pm: PM,
-        meetingId,
+        teamSessionId,
         orderId: order.id,
         reason: "The price ran away.",
       });
@@ -129,7 +129,7 @@ describe("the risk gate", () => {
     });
   });
 
-  it("refuses an order that breaks a hard rule and names the breach", async () => {
+  it("denies an order that breaks a hard rule and names the breach", async () => {
     // The deposit that readyFund puts in is $25,000.
     await expect(proposeOrder(db, buyAapl(200))).rejects.toMatchObject({
       status: 409,
@@ -148,7 +148,7 @@ describe("the risk gate", () => {
     });
   });
 
-  it("takes a buy of any symbol that the market data source prices, and refuses one it does not know", async () => {
+  it("takes a buy of any symbol that the market data source prices, and denies one it does not know", async () => {
     const order = await proposeOrder(db, {
       ...buyAapl(),
       symbol: "PLTR",
@@ -161,7 +161,7 @@ describe("the risk gate", () => {
     ).rejects.toMatchObject({ status: 404, code: "unknown_symbol" });
   });
 
-  it("stores with a buy the stock and none of its prices, and nothing when the buy is refused", async () => {
+  it("stores with a buy the stock and none of its prices, and nothing when the buy is denied", async () => {
     const provider = fakeMarketProvider({
       closes: {
         PLTR: [
@@ -197,10 +197,10 @@ describe("the risk gate", () => {
     });
   });
 
-  it("checks the rules again at the approval: a late fill of a cancelled order can leave too little cash, and the refused order keeps waiting", async () => {
+  it("checks the rules again at the approval: a late fill of a cancelled order can leave too little cash, and the denied order keeps waiting", async () => {
     // The deposit is $25,000; each buy is 100 AAPL at $195.
     const cancelled = await seed.order(db, {
-      meetingId,
+      teamSessionId,
       symbol: "AAPL",
       side: "buy",
       quantity: 100,
@@ -208,7 +208,7 @@ describe("the risk gate", () => {
       placedFor: FIRST_DAY,
       validUntil: FIRST_DAY,
       status: "cancelled",
-      cancelInMeetingId: meetingId,
+      cancelInTeamSessionId: teamSessionId,
     });
     const waiting = await proposeOrder(db, buyAapl(100));
     await recordFill(db, {
@@ -221,7 +221,7 @@ describe("the risk gate", () => {
     await expect(
       signOff(db, {
         risk: RISK,
-        meetingId,
+        teamSessionId,
         orderId: waiting.id,
         verdict: "approve",
         note: "Within the policy.",

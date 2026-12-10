@@ -40,14 +40,14 @@ function call(
   tool: string,
   body: unknown,
   {
-    seat = "pm",
-    meeting,
+    agent = "pm",
+    teamSession,
     secret = SECRET,
     requestId,
     provider = fakeMarketProvider(),
   }: {
-    seat?: string;
-    meeting?: string;
+    agent?: string;
+    teamSession?: string;
     secret?: string;
     requestId?: string;
     provider?: MarketProvider;
@@ -56,9 +56,9 @@ function call(
   const headers = new Headers({
     Authorization: `Bearer ${secret}`,
     "Content-Type": "application/json",
-    [RUNNER_HEADERS.seat]: seat,
+    [RUNNER_HEADERS.agent]: agent,
   });
-  if (meeting) headers.set(RUNNER_HEADERS.meeting, meeting);
+  if (teamSession) headers.set(RUNNER_HEADERS.teamSession, teamSession);
   if (requestId) headers.set(RUNNER_HEADERS.request, requestId);
   return handleRunnerRequest(
     new Request(`http://localhost/api/runner/${tool}`, {
@@ -87,43 +87,50 @@ describe("the runner interface", () => {
   it("does nothing when no secret is configured", async () => {
     vi.stubEnv("FUND_RUNNER_SECRET", "");
     const response = await POST(
-      new Request("http://localhost/api/runner/list_meetings", {
+      new Request("http://localhost/api/runner/list_team_sessions", {
         method: "POST",
         headers: {
           Authorization: "Bearer anything",
-          [RUNNER_HEADERS.seat]: "pm",
+          [RUNNER_HEADERS.agent]: "pm",
         },
         body: "{}",
       }),
-      { params: Promise.resolve({ tool: "list_meetings" }) },
+      { params: Promise.resolve({ tool: "list_team_sessions" }) },
     );
     expect(response.status).toBe(503);
   });
 
-  it("refuses a wrong secret, an unknown seat and input that names a seat", async () => {
+  it("denies a wrong secret, an unknown agent and input that names an agent", async () => {
     await readyFund(db);
-    expect((await call("list_meetings", {}, { secret: "wrong" })).status).toBe(
-      401,
-    );
-    expect(await errorOf(await call("list_meetings", {}))).toMatchObject({
+    expect(
+      (await call("list_team_sessions", {}, { secret: "wrong" })).status,
+    ).toBe(401);
+    expect(await errorOf(await call("list_team_sessions", {}))).toMatchObject({
       status: 403,
-      body: { error: { code: "unknown_seat" } },
+      body: { error: { code: "unknown_agent" } },
     });
     expect(
-      (await call("open_meeting", { roster: ROSTER }, { seat: "stranger" }))
-        .status,
+      (
+        await call(
+          "open_team_session",
+          { roster: ROSTER },
+          { agent: "stranger" },
+        )
+      ).status,
     ).toBe(403);
 
-    const opened = await call("open_meeting", { roster: ROSTER });
+    const opened = await call("open_team_session", { roster: ROSTER });
     expect(opened.status).toBe(200);
-    const { meeting } = (await opened.json()) as { meeting: { id: string } };
+    const { teamSession } = (await opened.json()) as {
+      teamSession: { id: string };
+    };
 
     expect(
       await errorOf(
         await call(
-          "add_to_record",
-          { kind: "statement", body: "Hi.", seat: "risk" },
-          { meeting: meeting.id },
+          "add_to_message_log",
+          { kind: "statement", body: "Hi.", agent: "risk" },
+          { teamSession: teamSession.id },
         ),
       ),
     ).toMatchObject({
@@ -131,12 +138,12 @@ describe("the runner interface", () => {
       body: { error: { code: "invalid_input" } },
     });
     const said = await call(
-      "add_to_record",
+      "add_to_message_log",
       { kind: "statement", body: "Good morning." },
-      { seat: "analyst-tech", meeting: meeting.id },
+      { agent: "analyst-tech", teamSession: teamSession.id },
     );
     expect(await said.json()).toMatchObject({
-      seat: "analyst-tech",
+      agent: "analyst-tech",
       position: 2,
     });
     expect(
@@ -152,32 +159,34 @@ describe("the runner interface", () => {
             unfilledPlan: "Wait.",
             rationale: "Trim.",
           },
-          { seat: "analyst-tech", meeting: meeting.id },
+          { agent: "analyst-tech", teamSession: teamSession.id },
         ),
       ),
     ).toMatchObject({ status: 403, body: { error: { code: "wrong_role" } } });
     expect((await call("no_such_tool", {})).status).toBe(404);
   });
 
-  it("lets only the portfolio manager write the thesis and the playbook, only the risk officer the risk policy, and only a seat its own folder", async () => {
+  it("lets only the portfolio manager write the thesis and the playbook, only the risk officer the risk policy, and only an agent its own folder", async () => {
     await readyFund(db);
-    const opened = await call("open_meeting", { roster: ROSTER });
-    const { meeting } = (await opened.json()) as { meeting: { id: string } };
-    const write = (path: string, seat: string) =>
+    const opened = await call("open_team_session", { roster: ROSTER });
+    const { teamSession } = (await opened.json()) as {
+      teamSession: { id: string };
+    };
+    const write = (path: string, agent: string) =>
       call(
         "write_file",
-        { path, content: `By ${seat}.`, reason: "A first version." },
-        { seat, meeting: meeting.id },
+        { path, content: `By ${agent}.`, reason: "A first version." },
+        { agent, teamSession: teamSession.id },
       );
-    const remove = (path: string, seat: string) =>
+    const remove = (path: string, agent: string) =>
       call(
         "delete_file",
         { path, reason: "Not needed." },
-        { seat, meeting: meeting.id },
+        { agent, teamSession: teamSession.id },
       );
 
-    for (const seat of ["analyst-tech", "risk"]) {
-      expect(await errorOf(await write("thesis.md", seat))).toMatchObject({
+    for (const agent of ["analyst-tech", "risk"]) {
+      expect(await errorOf(await write("thesis.md", agent))).toMatchObject({
         status: 403,
         body: { error: { code: "wrong_role" } },
       });
@@ -189,12 +198,12 @@ describe("the runner interface", () => {
     expect((await remove("thesis.md", "analyst-tech")).status).toBe(403);
     expect((await remove("risk-policy.md", "pm")).status).toBe(403);
 
-    for (const seat of ["analyst-tech", "risk"]) {
-      expect(await errorOf(await write("playbook.md", seat))).toMatchObject({
+    for (const agent of ["analyst-tech", "risk"]) {
+      expect(await errorOf(await write("playbook.md", agent))).toMatchObject({
         status: 403,
         body: { error: { code: "wrong_role" } },
       });
-      expect((await remove("playbook.md", seat)).status).toBe(403);
+      expect((await remove("playbook.md", agent)).status).toBe(403);
     }
     expect((await write("playbook.md", "pm")).status).toBe(200);
     expect((await remove("playbook.md", "pm")).status).toBe(200);
@@ -212,7 +221,7 @@ describe("the runner interface", () => {
     }
     expect((await remove("private/risk/wts.py", "risk")).status).toBe(200);
 
-    const read = await call("read_all_files", {}, { seat: "risk" });
+    const read = await call("read_all_files", {}, { agent: "risk" });
     const { files } = z
       .object({
         files: z.array(z.object({ path: z.string(), content: z.string() })),
@@ -223,14 +232,16 @@ describe("the runner interface", () => {
     );
   });
 
-  it("refuses a file with a NUL character, as in a binary file, and stores nothing", async () => {
+  it("denies a file with a NUL character, as in a binary file, and stores nothing", async () => {
     await readyFund(db);
-    const opened = await call("open_meeting", { roster: ROSTER });
-    const { meeting } = (await opened.json()) as { meeting: { id: string } };
+    const opened = await call("open_team_session", { roster: ROSTER });
+    const { teamSession } = (await opened.json()) as {
+      teamSession: { id: string };
+    };
     const written = await call(
       "write_file",
       { path: "private/pm/lib.so", content: "\u007fELF\u0000" },
-      { meeting: meeting.id },
+      { teamSession: teamSession.id },
     );
     expect(await errorOf(written)).toMatchObject({
       status: 400,
@@ -242,8 +253,10 @@ describe("the runner interface", () => {
 
   async function openForOrders() {
     await readyFund(db);
-    const opened = await call("open_meeting", { roster: ROSTER });
-    const { meeting } = (await opened.json()) as { meeting: { id: string } };
+    const opened = await call("open_team_session", { roster: ROSTER });
+    const { teamSession } = (await opened.json()) as {
+      teamSession: { id: string };
+    };
     const requestId = crypto.randomUUID();
     const send = ({
       quantity = 1,
@@ -260,10 +273,14 @@ describe("the runner interface", () => {
           unfilledPlan: "Wait.",
           rationale: "A start.",
         },
-        { meeting: meeting.id, requestId, provider },
+        { teamSession: teamSession.id, requestId, provider },
       );
     const countOrders = async () => {
-      const orders = await call("get_orders", {}, { meeting: meeting.id });
+      const orders = await call(
+        "get_orders",
+        {},
+        { teamSession: teamSession.id },
+      );
       return ((await orders.json()) as { orders: unknown[] }).orders.length;
     };
     return { send, countOrders };
@@ -337,13 +354,13 @@ describe("the runner interface", () => {
     expect(await countOrders()).toBe(1);
   });
 
-  it("keeps a refusal and gives it to a resend", async () => {
+  it("keeps a denial and gives it to a resend", async () => {
     const { send, countOrders } = await openForOrders();
-    const refused = await send({ quantity: 1000 });
+    const denied = await send({ quantity: 1000 });
     const resent = await send({ quantity: 1000 });
 
-    expect(refused.status).toBe(409);
-    expect(await resent.text()).toBe(await refused.text());
+    expect(denied.status).toBe(409);
+    expect(await resent.text()).toBe(await denied.text());
     expect(await countOrders()).toBe(0);
   });
 });

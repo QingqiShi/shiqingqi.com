@@ -19,9 +19,9 @@ import { font, rhythm, space } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
 import type { RowComponentProps } from "react-window";
 import type { PromptPart } from "../runner/transcript-entry.ts";
+import type { AgentLook } from "./agent-looks.ts";
+import { AgentPortrait } from "./agent-sprite.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
-import type { MemberLook } from "./member-looks.ts";
-import { MemberPortrait } from "./member-sprite.tsx";
 import { displayTime } from "./session-label.ts";
 import { inputSummary, type TranscriptRow } from "./transcript-rows.ts";
 
@@ -103,9 +103,9 @@ const styles = stylex.create({
 
 export interface RowProps {
   rows: readonly TranscriptRow[];
-  seat: string;
-  looks: ReadonlyMap<string, MemberLook>;
-  nameOf: (seatId: string) => string;
+  agent: string;
+  looks: ReadonlyMap<string, AgentLook>;
+  nameOf: (agentId: string) => string;
   kindName: (kind: string) => string;
   locale: ReturnType<typeof useLocale>;
   open: ReadonlySet<string>;
@@ -162,7 +162,7 @@ function RowBody({
       return (
         <PartRow
           part={row.part}
-          look={"seat" in row.part ? looks.get(row.part.seat) : undefined}
+          look={"agent" in row.part ? looks.get(row.part.agent) : undefined}
           nameOf={nameOf}
           kindName={kindName}
           isOpen={isOpen}
@@ -277,17 +277,17 @@ function PartRow({
   flip,
 }: {
   part: PromptPart;
-  look: MemberLook | undefined;
-  nameOf: (seatId: string) => string;
+  look: AgentLook | undefined;
+  nameOf: (agentId: string) => string;
   kindName: (kind: string) => string;
   isOpen: boolean;
   flip: () => void;
 }) {
-  const everyone = t({ en: "everyone", zh: "全体成员" });
+  const everyone = t({ en: "everyone", zh: "全体 agent" });
   const separator = t({ en: ", ", zh: "、" });
   const fromProgram = t({ en: "From the program", zh: "程序发来" });
   if (
-    part.kind === "message" ||
+    part.kind === "private_message" ||
     part.kind === "report" ||
     part.kind === "said"
   ) {
@@ -297,13 +297,13 @@ function PartRow({
         <div css={styles.avatar} aria-hidden>
           {look === undefined ? null : (
             <svg viewBox="-1 -18 18 19" width="100%" height="100%">
-              <MemberPortrait look={look} />
+              <AgentPortrait look={look} />
             </svg>
           )}
         </div>
         <div css={[stack.tight, styles.body]}>
           <Text as="span" look="caption" tone="muted">
-            {`${nameOf(part.seat)} → ${to} · ${kindName(part.kind)}`}
+            {`${nameOf(part.agent)} → ${to} · ${kindName(part.kind)}`}
           </Text>
           <div css={[cardSurface.base, styles.bubble]}>
             <FoldedText text={part.body} isOpen={isOpen} flip={flip} />

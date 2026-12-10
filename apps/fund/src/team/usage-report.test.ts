@@ -17,7 +17,7 @@ function totals(outputTokens: number, costUSD: number) {
 }
 
 describe("UsageReport", () => {
-  it("counts each turn of a resumed session once, although every result gives the session's running total", () => {
+  it("counts each turn of a resumed agent session once, although every result gives the agent session's running total", () => {
     const usage = new UsageReport();
     usage.result("pm", "session-1", 1, totals(100, 1));
     usage.result("pm", "session-1", 3, totals(250, 3), true);

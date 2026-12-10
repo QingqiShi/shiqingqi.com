@@ -1,4 +1,4 @@
-/** A fetch from a research source that failed. A seat reads it. */
+/** A fetch from a research source that failed. An agent reads it. */
 export interface SourceFailure {
   source: string;
   key: string;

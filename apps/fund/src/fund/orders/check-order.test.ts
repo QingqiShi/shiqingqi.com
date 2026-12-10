@@ -163,7 +163,7 @@ describe("checkOrder", () => {
     ]);
   });
 
-  it("refuses a buy that the cash pays for only without its commission", () => {
+  it("denies a buy that the cash pays for only without its commission", () => {
     // 50 × $200 is all of the $10,000; the $1 commission does not fit.
     const result = checkOrder({ ...buy, quantity: 50 }, book);
     const breaches = result.ok ? [] : result.breaches;

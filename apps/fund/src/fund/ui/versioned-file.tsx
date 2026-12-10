@@ -13,7 +13,7 @@ import { Section } from "@tuja/ui/components/section";
 import { TabViewLink } from "@tuja/ui/components/tab-view";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
-import type { SeatNames } from "../views/load-seat-names.ts";
+import type { AgentNames } from "../views/load-agent-names.ts";
 import type {
   FileVersionView,
   VersionedFileView,
@@ -44,15 +44,15 @@ function VersionRow({
   version,
   href,
   current,
-  seatNames,
+  agentNames,
 }: {
   version: FileVersionView;
   href: string;
   current: boolean;
-  seatNames: SeatNames;
+  agentNames: AgentNames;
 }) {
   const locale = useLocale();
-  const authorName = useAuthorName(seatNames);
+  const authorName = useAuthorName(agentNames);
   return (
     <ListRow
       wrap
@@ -100,15 +100,15 @@ function VersionRow({
 export function VersionedFile({
   file,
   href,
-  seatNames,
+  agentNames,
 }: {
   file: VersionedFileView;
   /** The page of the file, without a query. */
   href: string;
-  seatNames: SeatNames;
+  agentNames: AgentNames;
 }) {
   const locale = useLocale();
-  const authorName = useAuthorName(seatNames);
+  const authorName = useAuthorName(agentNames);
   const { shown } = file;
   const isLatest =
     shown.version >= file.latestVersion - (file.deletedNow ? 1 : 0);
@@ -180,7 +180,7 @@ export function VersionedFile({
               version={version}
               href={`${href}?version=${String(version.version)}`}
               current={version.version === shown.version}
-              seatNames={seatNames}
+              agentNames={agentNames}
             />
           ))}
         </List>

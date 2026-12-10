@@ -7,9 +7,9 @@ const day = z.iso.date();
 
 const actionSchema = z.union([
   /**
-   * The chair speaks to the table and gives the floor to `next`. `to` is
-   * the form of older scenario files: the chair gives the floor to each
-   * one named in turn, with the same words.
+   * The PM speaks to the table and calls on `next`. `to` is the form of
+   * older scenario files: the PM calls on each one named in turn, with the
+   * same words.
    */
   z.strictObject({
     speak: z.strictObject({
@@ -22,7 +22,7 @@ const actionSchema = z.union([
   z.strictObject({
     write: z.strictObject({ path: z.string().min(1), text: z.string() }),
   }),
-  /** A file of the seat's own folder, by its path in that folder. */
+  /** A file of the agent's own folder, by its path in that folder. */
   z.strictObject({
     writeOwn: z.strictObject({ path: z.string().min(1), text: z.string() }),
   }),
@@ -38,14 +38,14 @@ const actionSchema = z.union([
 ]);
 
 /**
- * One turn of a seat in a past meeting: what the seat does with its tools,
- * then what it writes at the end. `on` is what the turn answers: the
- * chair's message that starts the day, the agenda, the floor given by the
- * chair, the sign-off request, its result, or the request for minutes. A
- * script may leave out the turn that starts the day.
+ * One turn of an agent in a past team session: what the agent does with
+ * its tools, then what it writes at the end. `on` is what the turn
+ * answers: the PM's message that starts the day, the agenda, the PM
+ * calling on it, the sign-off request, its result, or the request for
+ * minutes. A script may leave out the turn that starts the day.
  */
 const turnSchema = z.strictObject({
-  seat: z.string().min(1),
+  agent: z.string().min(1),
   on: z.enum([
     "opening",
     "agenda",
@@ -58,7 +58,7 @@ const turnSchema = z.strictObject({
   say: z.string().min(1),
 });
 
-/** A fill the user records after the meeting, for the open order of `symbol`. */
+/** A fill the user records after the team session, for the open order of `symbol`. */
 const fillSchema = z.strictObject({
   symbol: z.string().min(1),
   quantity: z.number().int().positive(),
@@ -67,7 +67,7 @@ const fillSchema = z.strictObject({
   filledOn: day,
 });
 
-const meetingSchema = z.strictObject({
+const teamSessionSchema = z.strictObject({
   date: day,
   turns: z.array(turnSchema).min(1),
   fills: z.array(fillSchema).default([]),
@@ -138,20 +138,64 @@ const scenarioSchema = z.strictObject({
   spdrHoldingsFiles: z
     .record(z.string(), z.string().startsWith("/"))
     .default(() => ({})),
-  /** The meeting the scenario is for. */
-  meetingDate: day,
+  /** The team session the scenario is for. */
+  teamSessionDate: day,
   prices: scenarioPricesSchema,
   articles: z.array(articleSchema),
-  /** The past meetings, oldest first, each played with scripted seats. */
-  history: z.array(meetingSchema).min(1),
+  /** The past team sessions, oldest first, each played with scripted agents. */
+  history: z.array(teamSessionSchema).min(1),
 });
 
 export type Scenario = z.infer<typeof scenarioSchema>;
 export type ScenarioArticle = Scenario["articles"][number];
-export type ScenarioMeeting = Scenario["history"][number];
-export type ScenarioTurn = ScenarioMeeting["turns"][number];
+export type ScenarioTeamSession = Scenario["history"][number];
+export type ScenarioTurn = ScenarioTeamSession["turns"][number];
 export type ScenarioAction = ScenarioTurn["actions"][number];
 
+const jsonObject = z.record(z.string(), z.unknown());
+
+function renamed(value: unknown, from: string, to: string): unknown {
+  const read = jsonObject.safeParse(value);
+  if (!read.success || !(from in read.data)) return value;
+  const { [from]: kept, ...rest } = read.data;
+  return { ...rest, [to]: kept };
+}
+
+const earlierTurn = z.looseObject({ actions: z.array(z.unknown()) });
+const earlierRemind = z.looseObject({ remind: z.unknown() });
+const earlierScenario = z.looseObject({
+  history: z.array(z.looseObject({ turns: z.array(z.unknown()) })),
+});
+
+/** A scenario file written before seats were agents and meetings team sessions, in today's names. */
+function withTodaysNames(file: unknown): unknown {
+  const scenario = renamed(file, "meetingDate", "teamSessionDate");
+  const read = earlierScenario.safeParse(scenario);
+  if (!read.success) return scenario;
+  const action = (value: unknown) => {
+    const remind = earlierRemind.safeParse(value);
+    return remind.success
+      ? { ...remind.data, remind: renamed(remind.data.remind, "seat", "agent") }
+      : value;
+  };
+  const turn = (value: unknown) => {
+    const moved = renamed(value, "seat", "agent");
+    const actions = earlierTurn.safeParse(moved);
+    return actions.success
+      ? { ...actions.data, actions: actions.data.actions.map(action) }
+      : moved;
+  };
+  return {
+    ...read.data,
+    history: read.data.history.map((session) => ({
+      ...session,
+      turns: session.turns.map(turn),
+    })),
+  };
+}
+
 export function loadScenario(file: string): Scenario {
-  return scenarioSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+  return scenarioSchema.parse(
+    withTodaysNames(JSON.parse(readFileSync(file, "utf8"))),
+  );
 }

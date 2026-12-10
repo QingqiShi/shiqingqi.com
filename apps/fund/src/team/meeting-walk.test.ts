@@ -1,26 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { FLOOR_LINE, MEETING_ENDED } from "./meeting-rules.ts";
+import { CALLED_ON_LINE, MEETING_ENDED } from "./meeting-rules.ts";
+import { runnerEventLines } from "./runner-events.ts";
 import { signOffRequest, signOffResult } from "./sign-off-request.ts";
-import { DATE } from "./testing/fake-platform.ts";
+import { DATE } from "./testing/fake-server.ts";
 import {
   folders,
   freshTeamEachTest,
   health,
   openTeam,
-  platform,
+  server,
   pm,
   risk,
   roster,
   tech,
   type Script,
 } from "./testing/open-team.ts";
-import { timelineLines } from "./timeline.ts";
-import { SessionFailure } from "./with-retries.ts";
+import { AgentSessionFailure } from "./with-retries.ts";
 
 freshTeamEachTest();
 
 /**
- * Ten times the turns of the longest day. After it no seat answers, so turns that
+ * Ten times the turns of the longest day. After it no agent answers, so turns that
  * cause turns without end are stuck too.
  */
 const MOST_TURNS = 1_500;
@@ -32,7 +32,7 @@ const OF_OTHERS = [
   "[words-",
   "Hands up",
   "No hands",
-  FLOOR_LINE,
+  CALLED_ON_LINE,
   signOffRequest([]).split("\n\n")[0],
   signOffResult([]).split("\n\n")[0],
 ];
@@ -44,7 +44,7 @@ const nextLoop = () =>
 
 /**
  * Comes back when `over` is true or when nothing is left that could go on: no
- * seat waits for the event loop, and no file is being written. It looks at what
+ * agent waits for the event loop, and no file is being written. It looks at what
  * is left, not at the time, so a slow machine does not change what it finds.
  */
 async function overOrStuck(over: () => boolean) {
@@ -69,7 +69,7 @@ function numbersOf(seed: number): () => number {
 
 type Call = [name: string, input?: Record<string, unknown>];
 
-/** A day on which every seat does what `seed` makes of chance, until its moves are used up. */
+/** A day on which every agent does what `seed` makes of chance, until its moves are used up. */
 async function walk(seed: number) {
   const random = numbersOf(seed);
   const below = (n: number) => Math.floor(random() * n);
@@ -79,33 +79,33 @@ async function walk(seed: number) {
   const failing = new Map<string, number>();
   const trace: string[] = [];
   const answers: string[] = [];
-  const chairPrompts: { prompt: string; at: number }[] = [];
-  const endedByChair = new Set<number>();
+  const pmPrompts: { prompt: string; at: number }[] = [];
+  const endedByPm = new Set<number>();
   let floors = 0;
   let turns = 0;
   let words = 0;
   const hangs = () =>
     new Error(`The day hangs.\n${trace.slice(-40).join("\n")}`);
-  const say = (seat: string) => `[words-${seat}-${String((words += 1))}]`;
+  const say = (agent: string) => `[words-${agent}-${String((words += 1))}]`;
   const pass = async () => {
     for (let n = below(random() < 0.2 ? 60 : 4); n > 0; n -= 1) {
       await nextLoop();
     }
   };
   const colleague = (but: string) => {
-    const others = roster.seats.filter(({ id }) => id !== but);
+    const others = roster.agents.filter(({ id }) => id !== but);
     return others[below(others.length)]?.id ?? risk.id;
   };
 
-  const move = (seat: string): Call => {
-    const message = say(seat);
-    if (seat === pm.id) {
+  const move = (agent: string): Call => {
+    const message = say(agent);
+    if (agent === pm.id) {
       const picked = below(20);
       if (picked < 7) return ["speak", { message }];
-      if (picked < 11) return ["speak", { message, next: colleague(seat) }];
+      if (picked < 11) return ["speak", { message, next: colleague(agent) }];
       if (picked < 14) return ["speak", { end: true }];
       if (picked < 16) {
-        return ["send_message", { to: [colleague(seat)], message }];
+        return ["send_private_message", { to: [colleague(agent)], message }];
       }
       if (picked === 16) {
         return [
@@ -126,8 +126,8 @@ async function walk(seed: number) {
       }
       return ["get_orders"];
     }
-    const waiting = platform.orders.find(({ signedBy }) => signedBy === null);
-    if (seat === risk.id && waiting !== undefined && random() < 0.5) {
+    const waiting = server.orders.find(({ signedBy }) => signedBy === null);
+    if (agent === risk.id && waiting !== undefined && random() < 0.5) {
       return [
         "sign_off",
         { orderId: waiting.id, verdict: "approve", note: "x" },
@@ -138,15 +138,15 @@ async function walk(seed: number) {
     if (picked === 4) return ["lower_hand"];
     if (picked < 8) return ["speak", { message }];
     if (picked === 8) {
-      return ["send_message", { to: [colleague(seat)], message }];
+      return ["send_private_message", { to: [colleague(agent)], message }];
     }
     return ["get_orders"];
   };
 
   const script: Script = async (call, callTool) => {
-    const { id } = call.seat;
+    const { id } = call.agent;
     if (id === pm.id) {
-      chairPrompts.push({ prompt: call.prompt, at: platform.entries.length });
+      pmPrompts.push({ prompt: call.prompt, at: server.entries.length });
     }
     trace.push(`== ${id}: ${call.prompt.replaceAll("\n\n", " | ")}`);
     turns += 1;
@@ -154,7 +154,7 @@ async function walk(seed: number) {
     const fails = failing.get(id) ?? 0;
     if (fails > 0) {
       failing.set(id, fails - 1);
-      throw new SessionFailure("no answer", undefined);
+      throw new AgentSessionFailure("no answer", undefined);
     }
     const act = async ([name, input]: Call) => {
       if (input?.next !== undefined) floors += 1;
@@ -162,11 +162,11 @@ async function walk(seed: number) {
       trace.push(`${id} ${name} ${JSON.stringify(input ?? {})}: ${answered}`);
       answers.push(answered);
       if (name === "speak" && id !== pm.id && answered === "Said.") {
-        expect(call.prompt).toContain(FLOOR_LINE);
+        expect(call.prompt).toContain(CALLED_ON_LINE);
       }
       if (name === "speak" && answered === MEETING_ENDED) {
-        endedByChair.add(
-          platform.entries.findLast(({ kind }) => kind === "meeting_end")
+        endedByPm.add(
+          server.entries.findLast(({ kind }) => kind === "meeting_end")
             ?.position ?? 0,
         );
       }
@@ -181,7 +181,7 @@ async function walk(seed: number) {
       } else await act(move(id));
       if (random() < 0.02) {
         failing.set(id, random() < 0.2 ? 2 : 0);
-        throw new SessionFailure("no answer", undefined);
+        throw new AgentSessionFailure("no answer", undefined);
       }
     }
     await pass();
@@ -213,33 +213,34 @@ async function walk(seed: number) {
     void team.stop(new Error("the walk failed"));
     throw error;
   });
-  return { team, answers, chairPrompts, endedByChair, floors };
+  return { team, answers, pmPrompts, endedByPm, floors };
 }
 
 describe("a day of chance", () => {
   it.each(SEEDS)(
-    "settles with every meeting over, tells a seat of the others only at the start of its turns, and gives the portfolio manager no turn that nothing caused (seed %i)",
+    "settles with every meeting over, tells an agent of the others only at the start of its turns, and gives the portfolio manager no turn that nothing caused (seed %i)",
     async (seed) => {
-      const { team, answers, chairPrompts, endedByChair, floors } =
-        await walk(seed);
+      const { team, answers, pmPrompts, endedByPm, floors } = await walk(seed);
       for (const answered of answers) {
         for (const mark of OF_OTHERS) expect(answered).not.toContain(mark);
       }
 
-      const entries = platform.entries;
-      const chairDown = team.unsolved().some(({ seatId }) => seatId === pm.id);
+      const entries = server.entries;
+      const pmUnavailable = team
+        .unsolved()
+        .some(({ agentId }) => agentId === pm.id);
       let meeting: { hands: Map<string, number> } | undefined;
-      for (const { position, seat, kind } of entries) {
+      for (const { position, agent, kind } of entries) {
         if (kind === "meeting_start") {
           expect(meeting).toBeUndefined();
           expect(entries[position]).toMatchObject({
-            seat: pm.id,
+            agent: pm.id,
             kind: "said",
           });
           meeting = { hands: new Map() };
         } else if (kind === "meeting_end") {
           for (const [raiser, at] of meeting?.hands ?? []) {
-            const told = chairPrompts.some(
+            const told = pmPrompts.some(
               (given) =>
                 given.at >= at - 1 &&
                 given.at < position &&
@@ -247,7 +248,7 @@ describe("a day of chance", () => {
                   given.prompt,
                 ),
             );
-            if (endedByChair.has(position) && roster.has(raiser)) {
+            if (endedByPm.has(position) && roster.has(raiser)) {
               expect(told).toBe(true);
             }
           }
@@ -255,38 +256,41 @@ describe("a day of chance", () => {
           meeting = undefined;
         } else if (kind === "said") {
           expect(meeting).toBeDefined();
-          meeting?.hands.delete(seat);
-        } else if (kind === "hand") meeting?.hands.set(seat, position);
-        else if (kind === "hand_down") meeting?.hands.delete(seat);
-        else if ((kind === "message" || kind === "report") && !chairDown) {
+          meeting?.hands.delete(agent);
+        } else if (kind === "hand") meeting?.hands.set(agent, position);
+        else if (kind === "hand_down") meeting?.hands.delete(agent);
+        else if (
+          (kind === "private_message" || kind === "report") &&
+          !pmUnavailable
+        ) {
           expect(meeting).toBeUndefined();
         }
       }
-      if (!chairDown) expect(meeting).toBeUndefined();
+      if (!pmUnavailable) expect(meeting).toBeUndefined();
 
-      const events = timelineLines(folders, DATE);
+      const events = runnerEventLines(folders, DATE);
       const count = (holds: (line: string) => boolean) =>
         events.filter(holds).length;
       const of = (event: string, more = "") =>
         count(
           (line) => line.includes(`"event":"${event}"`) && line.includes(more),
         );
-      const chairTurns = of("turn_start", `"seat":"${pm.id}"`);
+      const pmTurns = of("turn_start", `"agent":"${pm.id}"`);
       const causes =
         LINES_OF_THE_DAY +
         entries.filter(
-          ({ seat, kind, toSeats }) =>
+          ({ agent, kind, toAgents }) =>
             kind === "hand" ||
             kind === "said" ||
-            (seat !== pm.id &&
-              (kind === "message" || kind === "report") &&
-              toSeats.includes(pm.id)),
+            (agent !== pm.id &&
+              (kind === "private_message" || kind === "report") &&
+              toAgents.includes(pm.id)),
         ).length +
         floors +
         of("order", '"proposed"') +
         of("order", '"approved"') +
-        of("seat_down");
-      expect(chairTurns).toBeLessThanOrEqual(causes);
+        of("agent_unavailable");
+      expect(pmTurns).toBeLessThanOrEqual(causes);
     },
   );
 });

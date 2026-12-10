@@ -2,18 +2,18 @@ import { count, desc, eq } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { parseEntryKey } from "../desk/entry-key.ts";
-import { meetings, orderNotes, orders } from "../fund-schema.ts";
+import { teamSessions, orderNotes, orders } from "../fund-schema.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import { reportLanguageFromEnv } from "../trade-log/say-in.ts";
 import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import { getTradeLog } from "../trading/get-trade-log.ts";
-import type { TradeLogEntry, Meeting, Order } from "../types.ts";
+import type { TradeLogEntry, TeamSession, Order } from "../types.ts";
 import { loadBookEdits, type EntryEdit } from "./load-book-edits.ts";
 import { loadFillEdits, loadLateFills } from "./load-fill-edits.ts";
 import { marketToday } from "./market-today.ts";
 
-export interface MeetingListItem extends Pick<
-  Meeting,
+export interface TeamSessionListItem extends Pick<
+  TeamSession,
   "id" | "date" | "status" | "minutes" | "openedAt"
 > {
   orders: number;
@@ -21,7 +21,7 @@ export interface MeetingListItem extends Pick<
 
 export type TradeLogItem = Pick<
   TradeLogEntry,
-  "id" | "date" | "symbol" | "summary" | "rationale" | "meetingId"
+  "id" | "date" | "symbol" | "summary" | "rationale" | "teamSessionId"
 > & {
   /** A kind of the trade log, or `note`: a note the user left on an order. */
   kind: TradeLogEntry["kind"] | "note";
@@ -40,7 +40,7 @@ function orderLine(
 
 export interface JournalView {
   /** Newest first. */
-  meetings: MeetingListItem[];
+  teamSessions: TeamSessionListItem[];
   /** Newest first. */
   tradeLog: TradeLogItem[];
 }
@@ -49,22 +49,22 @@ export interface JournalView {
 export async function loadJournal(db: FundDb): Promise<JournalView> {
   const now = new Date();
   const today = marketToday(now);
-  const [meetingRows, orderCounts, log, instruments, notes] = await Promise.all(
-    [
+  const [teamSessionRows, orderCounts, log, instruments, notes] =
+    await Promise.all([
       db
         .select({
-          id: meetings.id,
-          date: meetings.date,
-          status: meetings.status,
-          minutes: meetings.minutes,
-          openedAt: meetings.openedAt,
+          id: teamSessions.id,
+          date: teamSessions.date,
+          status: teamSessions.status,
+          minutes: teamSessions.minutes,
+          openedAt: teamSessions.openedAt,
         })
-        .from(meetings)
-        .orderBy(desc(meetings.openedAt), desc(meetings.id)),
+        .from(teamSessions)
+        .orderBy(desc(teamSessions.openedAt), desc(teamSessions.id)),
       db
-        .select({ meetingId: orders.meetingId, n: count() })
+        .select({ teamSessionId: orders.teamSessionId, n: count() })
         .from(orders)
-        .groupBy(orders.meetingId),
+        .groupBy(orders.teamSessionId),
       getTradeLog(
         db,
         {},
@@ -86,8 +86,7 @@ export async function loadJournal(db: FundDb): Promise<JournalView> {
         })
         .from(orderNotes)
         .innerJoin(orders, eq(orders.id, orderNotes.orderId)),
-    ],
-  );
+    ]);
   // A late fill is recorded from the line that says the order expired.
   const lastAnswer = new Map<string, string>();
   for (const entry of log) {
@@ -117,7 +116,9 @@ export async function loadJournal(db: FundDb): Promise<JournalView> {
     }
     return bookEdits.get(entry.entryKey) ?? null;
   };
-  const ordersOf = new Map(orderCounts.map((row) => [row.meetingId, row.n]));
+  const ordersOf = new Map(
+    orderCounts.map((row) => [row.teamSessionId, row.n]),
+  );
   const lines = [
     ...log.map((entry) => ({
       at: entry.createdAt,
@@ -128,7 +129,7 @@ export async function loadJournal(db: FundDb): Promise<JournalView> {
         symbol: entry.symbol,
         summary: entry.summary,
         rationale: entry.rationale,
-        meetingId: entry.meetingId,
+        teamSessionId: entry.teamSessionId,
         edit: editOf(entry),
       } satisfies TradeLogItem,
     })),
@@ -141,7 +142,7 @@ export async function loadJournal(db: FundDb): Promise<JournalView> {
         symbol: note.symbol,
         summary: note.body,
         rationale: orderLine(note),
-        meetingId: null,
+        teamSessionId: null,
         edit: null,
       } satisfies TradeLogItem,
     })),
@@ -150,9 +151,9 @@ export async function loadJournal(db: FundDb): Promise<JournalView> {
       b.item.date.localeCompare(a.item.date) || b.at.getTime() - a.at.getTime(),
   );
   return {
-    meetings: meetingRows.map((meeting) => ({
-      ...meeting,
-      orders: ordersOf.get(meeting.id) ?? 0,
+    teamSessions: teamSessionRows.map((teamSession) => ({
+      ...teamSession,
+      orders: ordersOf.get(teamSession.id) ?? 0,
     })),
     tradeLog: lines.map((line) => line.item),
   };

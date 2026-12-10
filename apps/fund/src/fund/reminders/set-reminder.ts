@@ -1,58 +1,58 @@
 import type { FundDb } from "#src/db/types.ts";
-import { reminders, seats } from "../fund-schema.ts";
-import { PlatformError, requireDay, requireText } from "../platform-error.ts";
-import { noLongerWithFund } from "../seats/load-team.ts";
+import { noLongerWithFund } from "../agents/load-team.ts";
+import { reminders, agents } from "../fund-schema.ts";
+import { ServerError, requireDay, requireText } from "../server-error.ts";
 import type { Reminder } from "../types.ts";
 
 /**
- * A reminder for `seat` of `body`, due from `dueOn` until a seat cancels
- * it. A seat may remind itself or another seat.
+ * A reminder for `agent` of `body`, due from `dueOn` until an agent cancels
+ * it. An agent may remind itself or another agent.
  */
 export async function setReminder(
   db: FundDb,
   {
-    seat,
+    agent,
     dueOn,
     body,
     createdBy,
-    meetingId = null,
+    teamSessionId = null,
   }: {
-    seat: string;
+    agent: string;
     dueOn: string;
     body: string;
     createdBy: string;
-    meetingId?: string | null;
+    teamSessionId?: string | null;
   },
 ): Promise<Reminder> {
   requireDay(dueOn, "due date");
   const text = requireText(body, "body");
-  const known = await db.select().from(seats);
-  const target = known.find((row) => row.id === seat);
+  const known = await db.select().from(agents);
+  const target = known.find((row) => row.id === agent);
   if (target === undefined) {
-    throw new PlatformError(
+    throw new ServerError(
       404,
-      "unknown_seat",
-      `There is no team member with the id ${seat}. The ids are: ${known
+      "unknown_agent",
+      `There is no agent with the id ${agent}. The ids are: ${known
         .filter((row) => row.dismissedAt === null)
         .map((row) => row.id)
         .join(", ")}.`,
     );
   }
   if (target.dismissedAt !== null) {
-    throw new PlatformError(
+    throw new ServerError(
       409,
-      "seat_dismissed",
+      "agent_dismissed",
       noLongerWithFund(target.name),
     );
   }
   const [row] = await db
     .insert(reminders)
     .values({
-      seat,
+      agent,
       dueOn,
       body: text,
       createdBy,
-      createdInMeetingId: meetingId,
+      createdInTeamSessionId: teamSessionId,
       status: "pending",
     })
     .returning();

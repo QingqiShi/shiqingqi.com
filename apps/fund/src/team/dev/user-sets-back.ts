@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { APP_DIR } from "#src/research/research-dir.ts";
-import { appEnv, localBaseUrl } from "../platform-client.ts";
+import { appEnv, localBaseUrl } from "../server-client.ts";
 
 /**
- * What the user does on the site, for the canned days: signs in to the
+ * What the user does on the site, for the scripted days: signs in to the
  * local site of `pnpm dev` (`pnpm fund:session`) and posts to the site's
  * own routes, with the page `from` as the Referer. It never prints the
  * cookie.
@@ -15,7 +15,7 @@ export function userPosts(): (
 ) => Promise<void> {
   if (appEnv().FUND_DATABASE_URL !== undefined) {
     throw new Error(
-      "FUND_DATABASE_URL is set: the canned user signs in to the local fund of `pnpm dev` only.",
+      "FUND_DATABASE_URL is set: the scripted user signs in to the local fund of `pnpm dev` only.",
     );
   }
   let cookie: string | undefined;
@@ -41,7 +41,7 @@ export function userPosts(): (
     });
     if (!answer.ok) {
       throw new Error(
-        `The site refused ${route}: ${String(answer.status)} ${(await answer.text()).slice(0, 200)}`,
+        `The site denied ${route}: ${String(answer.status)} ${(await answer.text()).slice(0, 200)}`,
       );
     }
   };

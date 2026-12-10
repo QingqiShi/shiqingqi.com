@@ -20,7 +20,7 @@ import type { TodoStep } from "./use-step-leads.ts";
 interface Picked {
   key: string;
   step: TodoStep;
-  /** The item as it was when a form of this step sent it, so that the form stays for a refusal when the item leaves the list meanwhile. */
+  /** The item as it was when a form of this step sent it, so that the form stays for a denial when the item leaves the list meanwhile. */
   sent: TodoItem | null;
 }
 
@@ -30,7 +30,7 @@ interface Picked {
  */
 export function DeskTodo({
   today,
-  seatNames,
+  agentNames,
   ...desk
 }: Pick<
   DeskView,
@@ -40,7 +40,7 @@ export function DeskTodo({
   | "pastLastDay"
   | "dividends"
   | "splits"
-  | "seatNames"
+  | "agentNames"
 > & { today: string }) {
   const form = useFormSheet();
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -148,7 +148,7 @@ export function DeskTodo({
           );
         }}
         today={today}
-        seatNames={seatNames}
+        agentNames={agentNames}
         drafts={drafts}
         onDraft={(orderId, draft) => {
           setDrafts((current) => ({ ...current, [orderId]: draft }));

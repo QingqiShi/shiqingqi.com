@@ -2,23 +2,23 @@ import path from "node:path";
 import { z } from "zod";
 import {
   CANNOT_BEGIN,
-  FLOOR_LINE,
-  lullLine,
+  CALLED_ON_LINE,
+  everyoneHeardLine,
   NO_PRIVATE_MESSAGES,
 } from "../meeting-rules.ts";
-import type { PlatformClient } from "../platform-client.ts";
 import type { Roster } from "../roster.ts";
 import {
   playbookLine,
   signOffRequest,
   signOffResult,
   wrapUpLine,
-} from "../run-meeting.ts";
-import { seatPrivateDir, type TeamFolders } from "../team-folders.ts";
-import type { SeatSessions, SessionCall } from "../team.ts";
+} from "../run-team-session.ts";
+import type { ServerClient } from "../server-client.ts";
+import { agentPrivateDir, type TeamFolders } from "../team-folders.ts";
+import type { AgentSessions, AgentSessionCall } from "../team.ts";
 import type {
   ScenarioAction,
-  ScenarioMeeting,
+  ScenarioTeamSession,
   ScenarioTurn,
 } from "./load-scenario.ts";
 
@@ -29,7 +29,7 @@ const ordersSchema = z.object({
   orders: z.array(z.object({ id: z.string(), symbol: z.string() }).loose()),
 });
 
-const EVERYONE_HEARD = lullLine([]);
+const EVERYONE_HEARD = everyoneHeardLine([]);
 
 const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
@@ -37,26 +37,26 @@ type On = ScenarioTurn["on"] | "wrapUp";
 
 type SpeakAction = Extract<ScenarioAction, { speak: unknown }>;
 
-type Outcome = "done" | "refused";
+type Outcome = "done" | "denied";
 
 type SignOff = Extract<ScenarioAction, { signOff: unknown }>["signOff"];
 
-/** Something a scripted seat answers, and the text that brought it. */
+/** Something a scripted agent answers, and the text that brought it. */
 interface Trigger {
   on: On;
   text: string;
 }
 
-/** One thing that a scripted seat does with its tools, and the text of the turn that asked for it. */
+/** One thing that a scripted agent does with its tools, and the text of the turn that asked for it. */
 interface Step {
   action: ScenarioAction | { end: true };
   trigger: Trigger;
 }
 
 /**
- * What a turn's message asks a seat to answer. The reminder that no one
+ * What a turn's message asks an agent to answer. The reminder that no one
  * has work left and there are no minutes (`wrapUp`) plays the script's
- * `agenda` turn. The opening is the turn that tells the seat to read the
+ * `agenda` turn. The opening is the turn that tells the agent to read the
  * playbook (`playbook`).
  */
 function triggersIn(
@@ -69,7 +69,7 @@ function triggersIn(
     found.push({ on: "signOff", text });
   }
   if (role !== "pm") {
-    if (text.includes(FLOOR_LINE)) found.push({ on: "reply", text });
+    if (text.includes(CALLED_ON_LINE)) found.push({ on: "reply", text });
     return found;
   }
   if (text.includes(SIGN_OFF_RESULT)) found.push({ on: "afterSignOff", text });
@@ -80,35 +80,35 @@ function triggersIn(
 
 /** The orders of a sign-off request in `text`: the orders whose id it names. */
 async function waitingIn(
-  platform: PlatformClient,
-  seatId: string,
+  server: ServerClient,
+  agentId: string,
   text: string,
 ): Promise<{ id: string; symbol: string }[]> {
   const { orders } = ordersSchema.parse(
-    await platform.must("get_orders", {}, seatId),
+    await server.must("get_orders", {}, agentId),
   );
   return orders.filter((order) => text.includes(order.id));
 }
 
 /**
- * The seats of a past meeting, played from a script with no model: each
- * thing a seat's turn asks it to answer takes the next scripted turn of
- * that seat for it, does its actions with the seat's own tools, and says
- * its text. A scripted turn of the PM spans as many turns as its meeting
+ * The agents of a past team session, played from a script with no model:
+ * each thing an agent's turn asks it to answer takes the next scripted
+ * turn of that agent for it, does its actions with the agent's own tools,
+ * and says its text. A scripted turn of the PM spans as many turns as its meeting
  * needs: after each of its speeches it ends its turn, and goes on when it
  * is told that everyone has heard; it ends the meeting after the last.
- * The day of a script ends as it did when the meeting closed after its
+ * The day of a script ends as it did when the team session closed after its
  * minutes turn: an agenda that proposes no order is played together with
  * the minutes turn; after one that proposes orders, the minutes turn plays
  * with the last decision of the risk officer that the script has; and the
  * minutes turn writes what it says to the minutes file when none of its
  * actions writes that file.
  */
-export class ScriptedSessions implements SeatSessions {
+export class ScriptedSessions implements AgentSessions {
   readonly #folders: TeamFolders;
-  readonly #platform: PlatformClient;
+  readonly #server: ServerClient;
   readonly #roster: Roster;
-  #meeting: ScenarioMeeting | undefined;
+  #teamSession: ScenarioTeamSession | undefined;
   #turns: ScenarioTurn[] = [];
   /**
    * Sign-offs of the script for orders not proposed yet: the risk officer
@@ -116,44 +116,44 @@ export class ScriptedSessions implements SeatSessions {
    * turn may decide on several.
    */
   #laterSignOffs: SignOff[] = [];
-  /** The orders signed in this meeting, which a later turn of the script may name again. */
+  /** The orders signed in this team session, which a later turn of the script may name again. */
   readonly #signed = new Set<string>();
   /** The agenda proposed orders: the minutes turn waits for the decisions on them. */
   #minutesAfterSignOff = false;
   /** What the PM has not done yet of the scripted turns that it began, and what it says at their end. */
-  #chair: { steps: Step[]; say: string } = { steps: [], say: "" };
+  #pm: { steps: Step[]; say: string } = { steps: [], say: "" };
   /** The PM spoke, and goes on when everyone has heard. */
   #spoke = false;
 
-  constructor(folders: TeamFolders, roster: Roster, platform: PlatformClient) {
+  constructor(folders: TeamFolders, roster: Roster, server: ServerClient) {
     this.#folders = folders;
-    this.#platform = platform;
+    this.#server = server;
     this.#roster = roster;
   }
 
-  /** Sets the script of the next meeting. */
-  play(meeting: ScenarioMeeting): void {
-    this.#meeting = meeting;
-    this.#turns = [...meeting.turns];
+  /** Sets the script of the next team session. */
+  play(teamSession: ScenarioTeamSession): void {
+    this.#teamSession = teamSession;
+    this.#turns = [...teamSession.turns];
     this.#laterSignOffs = [];
     this.#signed.clear();
     this.#minutesAfterSignOff = false;
-    this.#chair = { steps: [], say: "" };
+    this.#pm = { steps: [], say: "" };
     this.#spoke = false;
   }
 
-  /** Throws when a scripted turn of the meeting was not played. */
+  /** Throws when a scripted turn of the team session was not played. */
   checkDone(): void {
     const left = [
-      ...this.#turns.map((turn) => `${turn.seat} (${turn.on})`),
+      ...this.#turns.map((turn) => `${turn.agent} (${turn.on})`),
       ...this.#laterSignOffs.map((later) => `the sign-off of ${later.symbol}`),
-      ...this.#chair.steps.map(
+      ...this.#pm.steps.map(
         ({ action }) => `the portfolio manager's ${Object.keys(action).join()}`,
       ),
     ];
     if (left.length > 0) {
       throw new Error(
-        `The meeting of ${this.#meeting?.date ?? "?"} ended with turns not played: ${left.join(", ")}.`,
+        `The team session of ${this.#teamSession?.date ?? "?"} ended with turns not played: ${left.join(", ")}.`,
       );
     }
   }
@@ -161,12 +161,12 @@ export class ScriptedSessions implements SeatSessions {
   stop(): void {
     this.#turns = [];
     this.#laterSignOffs = [];
-    this.#chair = { steps: [], say: "" };
+    this.#pm = { steps: [], say: "" };
   }
 
-  #take(seatId: string, on: ScenarioTurn["on"]): ScenarioTurn | undefined {
+  #take(agentId: string, on: ScenarioTurn["on"]): ScenarioTurn | undefined {
     const index = this.#turns.findIndex(
-      (turn) => turn.seat === seatId && turn.on === on,
+      (turn) => turn.agent === agentId && turn.on === on,
     );
     return index < 0 ? undefined : this.#turns.splice(index, 1)[0];
   }
@@ -175,97 +175,97 @@ export class ScriptedSessions implements SeatSessions {
    * The turns of the script that answer `on`. A trigger the script has no
    * turn left for is passed over, but for the reminder to write minutes.
    */
-  #turnsFor(seatId: string, on: On, date: string): ScenarioTurn[] {
+  #turnsFor(agentId: string, on: On, date: string): ScenarioTurn[] {
     const turns: ScenarioTurn[] = [];
     if (on === "wrapUp") {
-      const agenda = this.#take(seatId, "agenda");
+      const agenda = this.#take(agentId, "agenda");
       if (agenda !== undefined) turns.push(agenda);
       if (agenda?.actions.some((a) => "propose" in a) === true) {
         this.#minutesAfterSignOff = true;
       } else {
-        const minutes = this.#take(seatId, "minutes");
+        const minutes = this.#take(agentId, "minutes");
         if (minutes !== undefined) turns.push(minutes);
       }
       if (turns.length === 0) {
         throw new Error(
-          `The script of ${date} has no agenda or minutes turn left for ${seatId}.`,
+          `The script of ${date} has no agenda or minutes turn left for ${agentId}.`,
         );
       }
       return turns;
     }
-    const turn = this.#take(seatId, on);
+    const turn = this.#take(agentId, on);
     if (turn !== undefined) turns.push(turn);
     const decided =
       this.#laterSignOffs.length === 0 &&
       !this.#turns.some(
         (left) =>
           left.on === "signOff" ||
-          (left.seat === seatId && left.on === "afterSignOff"),
+          (left.agent === agentId && left.on === "afterSignOff"),
       );
     if (on === "afterSignOff" && this.#minutesAfterSignOff && decided) {
       this.#minutesAfterSignOff = false;
-      const minutes = this.#take(seatId, "minutes");
+      const minutes = this.#take(agentId, "minutes");
       if (minutes !== undefined) turns.push(minutes);
     }
     return turns;
   }
 
-  async run(call: SessionCall): Promise<string> {
-    const meeting = this.#meeting;
-    if (meeting === undefined) {
+  async run(call: AgentSessionCall): Promise<string> {
+    const teamSession = this.#teamSession;
+    if (teamSession === undefined) {
       throw new Error("No script is set: call play first.");
     }
     const marks = {
-      wrapUp: wrapUpLine(this.#folders.files, meeting.date),
+      wrapUp: wrapUpLine(this.#folders.files, teamSession.date),
       playbook: playbookLine(this.#folders.files),
     };
-    const chair = call.seat.role === "pm";
-    const plan = chair ? this.#chair : { steps: [], say: "" };
-    for (const trigger of triggersIn(call.prompt, call.seat.role, marks)) {
+    const pm = call.agent.role === "pm";
+    const preset = pm ? this.#pm : { steps: [], say: "" };
+    for (const trigger of triggersIn(call.prompt, call.agent.role, marks)) {
       if (trigger.on === "signOff" && (await this.#signLater(call, trigger))) {
         continue;
       }
       for (const turn of this.#turnsFor(
-        call.seat.id,
+        call.agent.id,
         trigger.on,
-        meeting.date,
+        teamSession.date,
       )) {
-        this.#plan(plan, turn, trigger, chair, meeting.date);
+        this.#preset(preset, turn, trigger, pm, teamSession.date);
       }
     }
-    if (!chair) {
-      for (const step of plan.steps) await this.#act(call, step);
-      return plan.say;
+    if (!pm) {
+      for (const step of preset.steps) await this.#act(call, step);
+      return preset.say;
     }
     if (this.#spoke && !call.prompt.includes(EVERYONE_HEARD)) return "";
     this.#spoke = false;
-    while (plan.steps.length > 0) {
-      const [step] = plan.steps;
-      if ((await this.#act(call, step)) === "refused") return "";
-      plan.steps.shift();
+    while (preset.steps.length > 0) {
+      const [step] = preset.steps;
+      if ((await this.#act(call, step)) === "denied") return "";
+      preset.steps.shift();
       if ("speak" in step.action) {
         this.#spoke = true;
         return "";
       }
     }
-    const { say } = plan;
-    plan.say = "";
+    const { say } = preset;
+    preset.say = "";
     return say;
   }
 
-  /** Adds the actions of a scripted turn, and its text, to what its seat is to do. */
-  #plan(
-    plan: { steps: Step[]; say: string },
+  /** Adds the actions of a scripted turn, and its text, to what its agent is to do. */
+  #preset(
+    preset: { steps: Step[]; say: string },
     turn: ScenarioTurn,
     trigger: Trigger,
-    chair: boolean,
+    pm: boolean,
     date: string,
   ): void {
     const actions = turn.actions.flatMap((action): Step["action"][] =>
-      "speak" in action ? this.#speeches(turn.seat, action) : [action],
+      "speak" in action ? this.#speeches(turn.agent, action) : [action],
     );
     const lastSpeech = actions.findLastIndex((action) => "speak" in action);
-    if (chair && lastSpeech >= 0) {
+    if (pm && lastSpeech >= 0) {
       actions.splice(lastSpeech + 1, 0, { end: true });
     }
     const minutesFile = `minutes/${date}.md`;
@@ -280,20 +280,20 @@ export class ScriptedSessions implements SeatSessions {
     // Only speak is heard at a meeting, so a reply is said with it.
     const replies = trigger.on === "reply" && lastSpeech < 0;
     if (replies) actions.push({ speak: { message: turn.say } });
-    plan.say = replies ? "" : turn.say;
-    plan.steps.push(...actions.map((action) => ({ action, trigger })));
+    preset.say = replies ? "" : turn.say;
+    preset.steps.push(...actions.map((action) => ({ action, trigger })));
   }
 
-  /** A speech with each colleague that it gives the floor to. */
-  #speeches(seatId: string, { speak }: SpeakAction): SpeakAction[] {
+  /** A speech for each colleague that it calls on. */
+  #speeches(agentId: string, { speak }: SpeakAction): SpeakAction[] {
     const { message, next, to = [] } = speak;
     const targets =
       next !== undefined
         ? [next]
         : to.includes("everyone")
-          ? this.#roster.seats
-              .filter((seat) => seat.id !== seatId)
-              .map((seat) => seat.id)
+          ? this.#roster.agents
+              .filter((agent) => agent.id !== agentId)
+              .map((agent) => agent.id)
           : to;
     if (targets.length === 0) return [{ speak: { message } }];
     return targets.map((target) => ({ speak: { message, next: target } }));
@@ -303,8 +303,11 @@ export class ScriptedSessions implements SeatSessions {
    * Signs the orders of a sign-off request that a turn played before
    * decided on. True when that covers every order of the request.
    */
-  async #signLater(call: SessionCall, { text }: Trigger): Promise<boolean> {
-    const waiting = await waitingIn(this.#platform, call.seat.id, text);
+  async #signLater(
+    call: AgentSessionCall,
+    { text }: Trigger,
+  ): Promise<boolean> {
+    const waiting = await waitingIn(this.#server, call.agent.id, text);
     let covered = 0;
     for (const order of waiting) {
       const later = this.#laterSignOffs.find(
@@ -320,22 +323,26 @@ export class ScriptedSessions implements SeatSessions {
     return waiting.length > 0 && covered === waiting.length;
   }
 
-  async #act(call: SessionCall, { action, trigger }: Step): Promise<Outcome> {
+  async #act(
+    call: AgentSessionCall,
+    { action, trigger }: Step,
+  ): Promise<Outcome> {
     const callNamed = (name: string, input: Record<string, unknown>) =>
       callTool(call, name, input);
     if ("end" in action) {
       await callNamed("speak", { end: true });
     } else if ("speak" in action) {
       const { message, next } = action.speak;
-      if (call.seat.role === "pm") {
+      if (call.agent.role === "pm") {
         return callNamed("speak", { message, next });
       }
       if (trigger.on === "reply") await callNamed("speak", { message });
       else {
         // An older script has the risk officer speak in its sign-off turn,
-        // where it has no floor. The message then goes to the chair.
-        await callNamed("send_message", {
-          to: [this.#roster.chair().id],
+        // where the PM has not called on it. The words then go to the PM as a
+        // private message.
+        await callNamed("send_private_message", {
+          to: [this.#roster.pm().id],
           message,
         });
       }
@@ -344,14 +351,17 @@ export class ScriptedSessions implements SeatSessions {
     } else if ("writeOwn" in action) {
       await callNamed(
         "bash",
-        writeFile(seatPrivateDir(this.#folders, call.seat.id), action.writeOwn),
+        writeFile(
+          agentPrivateDir(this.#folders, call.agent.id),
+          action.writeOwn,
+        ),
       );
     } else if ("propose" in action) {
       await callNamed("propose_order", action.propose);
     } else if ("signOff" in action) {
       const { symbol, verdict, note } = action.signOff;
       const order = (
-        await waitingIn(this.#platform, call.seat.id, trigger.text)
+        await waitingIn(this.#server, call.agent.id, trigger.text)
       ).find((candidate) => candidate.symbol === symbol);
       if (order === undefined) {
         this.#laterSignOffs.push(action.signOff);
@@ -378,21 +388,21 @@ function writeFile(
   };
 }
 
-/** Calls a tool. `refused` when a meeting cannot begin yet, or takes no messages. */
+/** Calls a tool. `denied` when a meeting cannot begin yet, or takes no private messages. */
 async function callTool(
-  { seat, tools }: SessionCall,
+  { agent, tools }: AgentSessionCall,
   name: string,
   input: Record<string, unknown>,
 ): Promise<Outcome> {
   const found = tools.find((candidate) => candidate.name === name);
-  if (!found) throw new Error(`${seat.id} has no tool ${name}.`);
+  if (!found) throw new Error(`${agent.id} has no tool ${name}.`);
   const result = await found.handler(input, {});
   if (result.isError !== true) return "done";
   const text = result.content
     .map((part) => (part.type === "text" ? part.text : ""))
     .join("");
   if (text.startsWith(CANNOT_BEGIN) || text === NO_PRIVATE_MESSAGES) {
-    return "refused";
+    return "denied";
   }
-  throw new Error(`${seat.id}'s ${name} failed: ${text.slice(0, 500)}`);
+  throw new Error(`${agent.id}'s ${name} failed: ${text.slice(0, 500)}`);
 }

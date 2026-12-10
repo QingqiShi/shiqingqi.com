@@ -1,5 +1,5 @@
 import type { FundDb } from "#src/db/types.ts";
-import { PlatformError } from "../platform-error.ts";
+import { ServerError } from "../server-error.ts";
 import { addFileVersion, type FileChange } from "./add-file-version.ts";
 import { noSuchFile, type FileVersionInfo } from "./file-version-info.ts";
 
@@ -11,7 +11,7 @@ export async function deleteFile(
   return addFileVersion(db, change, (latest) => {
     if (!latest) throw noSuchFile(change.path);
     if (latest.deleted) {
-      throw new PlatformError(
+      throw new ServerError(
         409,
         "file_deleted",
         `${change.path} is already deleted (version ${String(latest.version)}).`,

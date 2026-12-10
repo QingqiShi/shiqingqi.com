@@ -1,24 +1,24 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { RunnerToolName } from "#src/fund/runner/runner-tool-inputs.ts";
-import type { PlatformAnswer } from "./platform-client.ts";
 import { MAX_VERSIONED_BYTES, type ListedFile } from "./sandboxed-folder.ts";
+import type { ServerAnswer } from "./server-client.ts";
 
-/** What the sync reaches the platform with: `PlatformClient` or a test's stand-in. */
-export interface FilePlatform {
+/** What the sync reaches the server with: `ServerClient` or a test's stand-in. */
+export interface FileServer {
   call: (
     tool: Extract<RunnerToolName, "write_file" | "delete_file">,
     input: unknown,
-    seatId: string,
-  ) => Promise<PlatformAnswer>;
+    agentId: string,
+  ) => Promise<ServerAnswer>;
 }
 
-/** A file as the platform holds it, with the number of its version when the platform gave it. */
-export interface PlatformFile {
+/** A file as the server holds it, with the number of its version when the server gave it. */
+export interface ServerFile {
   path: string;
   /** The sha256 of the content, as UTF-8. */
   sha256: string;
-  /** Left out when the folder held this content as the platform read it. */
+  /** Left out when the folder held this content as the server read it. */
   content?: string;
   version?: number;
 }
@@ -30,11 +30,11 @@ export interface FolderReader {
 }
 
 const writtenSchema = z.object({ version: z.number() });
-const refusalSchema = z.object({
+const deniedSchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
 });
 
-/** Refusals that mean the platform already holds what the folder holds. */
+/** Denials that mean the server already holds what the folder holds. */
 const ALREADY_SO = new Set(["same_content", "file_deleted", "no_such_file"]);
 
 function sha256(bytes: Buffer): string {
@@ -43,7 +43,7 @@ function sha256(bytes: Buffer): string {
 
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
-/** The content as text, or undefined when it is not UTF-8 or has a NUL character, which the platform refuses. */
+/** The content as text, or undefined when it is not UTF-8 or has a NUL character, which the server denies. */
 function asText(bytes: Buffer): string | undefined {
   try {
     const text = utf8.decode(bytes);
@@ -58,8 +58,9 @@ export interface FileChange {
   /** When the file last changed; undefined for a deleted file. */
   mtimeMs: number | undefined;
   /**
-   * The folder agreed with the platform on this file at this time, and the
-   * change came later; undefined when the file differed before this run.
+   * The folder agreed with the server on this file at this time, and the
+   * change came later; undefined when the file differed before this runner
+   * process.
    */
   since: number | undefined;
   /** The sync saw the change at this time. */
@@ -67,8 +68,8 @@ export interface FileChange {
 }
 
 /**
- * The seats that can have made the change of a file, or undefined to leave
- * it for a later sync. One seat is its author. With none or several, the
+ * The agents that can have made the change of a file, or undefined to leave
+ * it for a later sync. One agent is its author. With none or several, the
  * version gets no author: the program does not guess one.
  */
 export type AuthorOf = (
@@ -77,44 +78,44 @@ export type AuthorOf = (
 ) => readonly string[] | undefined;
 
 export interface FileSyncOptions {
-  /** What goes before a path of the folder to make the platform's path, such as `private/pm/`. */
+  /** What goes before a path of the folder to make the server's path, such as `private/pm/`. */
   prefix?: string;
-  /** Paths of the folder that the platform does not keep. */
+  /** Paths of the folder that the server does not keep. */
   ignore?: (path: string) => boolean;
   /** The host's clock, which a test replaces. */
   now?: () => number;
 }
 
 /**
- * Documents and code get versions. The data that a seat saves beside them
+ * Documents and code get versions. The data that an agent saves beside them
  * stays in the folder only, which keeps the database small.
  */
 const DATA_FILE =
   /(^|\/)__pycache__\/|\.(json|jsonl|ndjson|csv|tsv|xml|parquet|feather|pkl|pickle|npy|npz|sqlite|db|gz|zip|pyc)$/i;
 
 /**
- * Keeps the platform's versions of the files of one folder in step with
- * the folder that the seats write. After each change it finds, it writes a
- * version as the seat whose call or turn it follows.
+ * Keeps the server's versions of the files of one folder in step with
+ * the folder that the agents write. After each change it finds, it writes a
+ * version as the agent whose call or turn it follows.
  */
 export class FileSync {
   readonly #folder: FolderReader;
-  readonly #platform: FilePlatform;
+  readonly #server: FileServer;
   readonly #log: (line: string) => void;
   readonly #prefix: string;
   readonly #ignore: (path: string) => boolean;
-  /** The hash of each file as the platform holds it; undefined until `start`. */
+  /** The hash of each file as the server holds it; undefined until `start`. */
   #known: Map<string, string> | undefined;
-  /** The platform's version that the folder holds of each file, when the folder took it or the sync wrote it. */
+  /** The server's version that the folder holds of each file, when the folder took it or the sync wrote it. */
   readonly #holds = new Map<string, number>();
   readonly #heldAtStart = new Set<string>();
-  /** The platform's files that the folder did not have after the restore; they are not deleted. */
+  /** The server's files that the folder did not have after the restore; they are not deleted. */
   readonly #unrestored = new Set<string>();
   /** What was logged and left alone already, so that it is logged once. */
   readonly #passed = new Set<string>();
-  /** The files that differed from the platform's before this run, with their hash then (null: not in the folder). */
+  /** The files that differed from the server's before this runner process, with their hash then (null: not in the folder). */
   readonly #differedAtStart = new Map<string, string | null>();
-  /** When the last listing started that found a changed file still as the platform held it. */
+  /** When the last listing started that found a changed file still as the server held it. */
   readonly #changedSince = new Map<string, number>();
   /** When the last listing started. */
   #listedAt = 0;
@@ -123,20 +124,20 @@ export class FileSync {
 
   constructor(
     folder: FolderReader,
-    platform: FilePlatform,
+    server: FileServer,
     log: (line: string) => void,
     { prefix = "", ignore = () => false, now = Date.now }: FileSyncOptions = {},
   ) {
     this.#folder = folder;
-    this.#platform = platform;
+    this.#server = server;
     this.#log = log;
     this.#prefix = prefix;
     this.#ignore = ignore;
     this.#now = now;
   }
 
-  /** The platform's files that belong to this folder, by their path in the folder. */
-  #own(files: readonly PlatformFile[]): PlatformFile[] {
+  /** The server's files that belong to this folder, by their path in the folder. */
+  #own(files: readonly ServerFile[]): ServerFile[] {
     return files.flatMap((file) => {
       if (!file.path.startsWith(this.#prefix)) return [];
       const path = file.path.slice(this.#prefix.length);
@@ -150,7 +151,7 @@ export class FileSync {
     );
   }
 
-  /** The sha256 of each file of the folder that the platform can keep, by the platform's path. */
+  /** The sha256 of each file of the folder that the server can keep, by the server's path. */
   async held(): Promise<Map<string, string>> {
     return new Map(
       (await this.#listed()).flatMap(({ path, sha256 }) =>
@@ -162,14 +163,14 @@ export class FileSync {
   }
 
   /**
-   * Starts from what the platform holds at the open of the meeting, after
-   * the restore; it takes only the files under its prefix. A file of the platform that is still not in the folder (a
+   * Starts from what the server holds at the open of the team session, after
+   * the restore; it takes only the files under its prefix. A file of the server that is still not in the folder (a
    * link or a folder holds its name, or another file has the same name but
-   * for its case) is logged and is not deleted on the platform. A file that
-   * differs from the platform's now was changed before this run, so no
-   * command of this run is its author.
+   * for its case) is logged and is not deleted on the server. A file that
+   * differs from the server's now was changed before this runner process,
+   * so no command of this runner process is its author.
    */
-  async start(files: readonly PlatformFile[]): Promise<void> {
+  async start(files: readonly ServerFile[]): Promise<void> {
     const own = this.#own(files);
     this.#listedAt = this.#now();
     const listed = new Map(
@@ -180,7 +181,7 @@ export class FileSync {
       if (listed.has(file.path)) continue;
       this.#unrestored.add(file.path);
       this.#log(
-        `   (${this.#prefix}${file.path} is on the platform but could not be written into the folder; it is not deleted)`,
+        `   (${this.#prefix}${file.path} is on the server but could not be written into the folder; it is not deleted)`,
       );
     }
     const known = new Map(own.map((file) => [file.path, file.sha256]));
@@ -199,7 +200,7 @@ export class FileSync {
     }
   }
 
-  /** At `start` the folder had the file as the platform held it; `path` is the platform's. */
+  /** At `start` the folder had the file as the server held it; `path` is the server's. */
   heldAtStart(path: string): boolean {
     return (
       path.startsWith(this.#prefix) &&
@@ -208,17 +209,17 @@ export class FileSync {
   }
 
   /**
-   * Compares the folder with what the platform holds, and writes or deletes
-   * versions as `seatId`, or as the one seat that `authorOf` gives for a
+   * Compares the folder with what the server holds, and writes or deletes
+   * versions as `agentId`, or as the one agent that `authorOf` gives for a
    * change, or with no author when it gives none or several. It never
    * throws: a failure is logged, and the next sync tries again.
    */
-  sync(seatId: string, authorOf: AuthorOf = () => [seatId]): Promise<void> {
-    const next = this.#queue.then(() => this.#sync(seatId, authorOf));
+  sync(agentId: string, authorOf: AuthorOf = () => [agentId]): Promise<void> {
+    const next = this.#queue.then(() => this.#sync(agentId, authorOf));
     this.#queue = next.catch(() => {});
     return next.catch((error: unknown) => {
       this.#log(
-        `   (the team's files could not be compared with the platform's: ${error instanceof Error ? error.message : String(error)})`,
+        `   (the team's files could not be compared with the server's: ${error instanceof Error ? error.message : String(error)})`,
       );
     });
   }
@@ -229,7 +230,7 @@ export class FileSync {
     this.#log(line);
   }
 
-  /** When the file was last seen as the platform holds it, in this run. */
+  /** When the file was last seen as the server holds it, in this runner process. */
   #since(file: string, hash: string | null, listedBefore: number) {
     if (this.#differedAtStart.get(file) === hash) return undefined;
     this.#differedAtStart.delete(file);
@@ -238,7 +239,7 @@ export class FileSync {
     return since;
   }
 
-  async #sync(seatId: string, authorOf: AuthorOf): Promise<void> {
+  async #sync(agentId: string, authorOf: AuthorOf): Promise<void> {
     const known = this.#known;
     if (known === undefined) return;
     const listedBefore = this.#listedAt;
@@ -269,21 +270,21 @@ export class FileSync {
         this.#differedAtStart.delete(file.path);
         continue;
       }
-      const seats = authorOf(file.path, {
+      const agents = authorOf(file.path, {
         mtimeMs: file.mtimeMs,
         since: this.#since(file.path, file.sha256, listedBefore),
         until,
       });
-      if (seats === undefined) continue;
-      const as = seats.length === 1 ? seats[0] : seatId;
-      if (this.#passed.has(`refused\0${as}\0${file.path}\0${file.sha256}`))
+      if (agents === undefined) continue;
+      const as = agents.length === 1 ? agents[0] : agentId;
+      if (this.#passed.has(`denied\0${as}\0${file.path}\0${file.sha256}`))
         continue;
-      changed.set(file.path, seats);
+      changed.set(file.path, agents);
     }
     const contents = await this.#folder.read([...changed.keys()]);
     for (const [file, bytes] of contents) {
-      const seats = changed.get(file);
-      if (seats === undefined) continue;
+      const agents = changed.get(file);
+      if (agents === undefined) continue;
       const hash = sha256(bytes);
       const content = asText(bytes);
       if (content === undefined) {
@@ -294,8 +295,8 @@ export class FileSync {
         continue;
       }
       await this.#apply(
-        seatId,
-        seats,
+        agentId,
+        agents,
         "write_file",
         { path: file, content },
         hash,
@@ -307,17 +308,17 @@ export class FileSync {
     }
     for (const file of [...known.keys()]) {
       if (present.has(file) || this.#unrestored.has(file)) continue;
-      const seats = authorOf(file, {
+      const agents = authorOf(file, {
         mtimeMs: undefined,
         since: this.#since(file, null, listedBefore),
         until,
       });
-      if (seats === undefined) continue;
-      const as = seats.length === 1 ? seats[0] : seatId;
-      if (this.#passed.has(`refused\0${as}\0${file}\0deleted`)) continue;
+      if (agents === undefined) continue;
+      const as = agents.length === 1 ? agents[0] : agentId;
+      if (this.#passed.has(`denied\0${as}\0${file}\0deleted`)) continue;
       await this.#apply(
-        seatId,
-        seats,
+        agentId,
+        agents,
         "delete_file",
         { path: file },
         "deleted",
@@ -330,30 +331,30 @@ export class FileSync {
   }
 
   /**
-   * Writes the change as the one seat of `seats`. With none or several, the
-   * call is the syncing seat's and names the seats it can be, and the
-   * platform gives the version no author.
+   * Writes the change as the one agent of `agents`. With none or several, the
+   * call is the syncing agent's and names the agents it can be, and the
+   * server gives the version no author.
    */
   async #apply(
     syncing: string,
-    seats: readonly string[],
+    agents: readonly string[],
     tool: "write_file" | "delete_file",
     input: { path: string; content?: string },
     hash: string,
     done: () => void,
   ): Promise<void> {
     const file = `${this.#prefix}${input.path}`;
-    const author = seats.length === 1 ? seats[0] : undefined;
-    const seatId = author ?? syncing;
-    const answer = await this.#platform.call(
+    const author = agents.length === 1 ? agents[0] : undefined;
+    const agentId = author ?? syncing;
+    const answer = await this.#server.call(
       tool,
       {
         ...input,
         path: file,
-        ...(author === undefined ? { authorAmong: [...seats] } : {}),
+        ...(author === undefined ? { authorAmong: [...agents] } : {}),
         folderHolds: this.#holds.get(input.path),
       },
-      seatId,
+      agentId,
     );
     if (answer.ok) {
       done();
@@ -361,25 +362,27 @@ export class FileSync {
       if (written.success) this.#holds.set(input.path, written.data.version);
       const who =
         author ??
-        (seats.length > 1 ? `no author (${seats.join(" or ")})` : "no author");
+        (agents.length > 1
+          ? `no author (${agents.join(" or ")})`
+          : "no author");
       this.#log(
         `   ${who}: ${tool === "write_file" ? "new version of" : "deleted"} ${file}`,
       );
       return;
     }
-    const refusal = refusalSchema.safeParse(answer.body);
-    if (!refusal.success) {
+    const denied = deniedSchema.safeParse(answer.body);
+    if (!denied.success) {
       throw new Error(
         `${tool} of ${file} failed with status ${String(answer.status)}`,
       );
     }
-    if (ALREADY_SO.has(refusal.data.error.code)) {
+    if (ALREADY_SO.has(denied.data.error.code)) {
       done();
       return;
     }
     this.#once(
-      `refused\0${seatId}\0${input.path}\0${hash}`,
-      `   (the platform refused ${tool} of ${file} for ${seatId}: ${refusal.data.error.message}; the file stays as it is)`,
+      `denied\0${agentId}\0${input.path}\0${hash}`,
+      `   (the server denied ${tool} of ${file} for ${agentId}: ${denied.data.error.message}; the file stays as it is)`,
     );
   }
 }

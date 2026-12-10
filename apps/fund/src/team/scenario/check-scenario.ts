@@ -3,14 +3,14 @@ import path from "node:path";
 import { z } from "zod";
 import type { SourceProvider } from "#src/research/types.ts";
 import { getData } from "../get-data.ts";
-import type { PlatformClient } from "../platform-client.ts";
-import { fixedSeat } from "../roster.ts";
+import { fixedAgent } from "../roster.ts";
+import type { ServerClient } from "../server-client.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import type { Scenario } from "./load-scenario.ts";
 import { pageText, searchArticles, searchText } from "./stand-in-web.ts";
 
-const meetingsSchema = z.object({
-  meetings: z.array(
+const teamSessionsSchema = z.object({
+  teamSessions: z.array(
     z.object({ id: z.string(), date: z.string(), status: z.string() }),
   ),
 });
@@ -64,8 +64,8 @@ function usd(amount: number): string {
 }
 
 /**
- * The dry run of a built scenario, with no model: the book as the seats'
- * `get_status` gives it at the last meeting, the scenario's bars through a
+ * The dry run of a built scenario, with no model: the book as the agents'
+ * `get_status` gives it at the last team session, the scenario's bars through a
  * refresh of `get_data prices`, and the stand-in search and fetch. Gives
  * the number of checks that failed.
  */
@@ -73,13 +73,13 @@ export async function checkScenario({
   scenario,
   folders,
   research,
-  platform,
+  server,
   log,
 }: {
   scenario: Scenario;
   folders: TeamFolders;
   research: SourceProvider;
-  platform: PlatformClient;
+  server: ServerClient;
   log: (line: string) => void;
 }): Promise<number> {
   let failures = 0;
@@ -89,31 +89,33 @@ export async function checkScenario({
       `${ok ? "ok    " : "FAILED"} ${label}${detail === "" ? "" : `: ${detail}`}`,
     );
   };
-  const pm = fixedSeat("pm");
+  const pm = fixedAgent("pm");
   const symbols = Object.keys(scenario.prices);
 
-  const { meetings } = meetingsSchema.parse(
-    await platform.must("list_meetings", {}, pm.id),
+  const { teamSessions } = teamSessionsSchema.parse(
+    await server.must("list_team_sessions", {}, pm.id),
   );
   check(
-    `no meeting of ${scenario.meetingDate} yet`,
-    !meetings.some((meeting) => meeting.date === scenario.meetingDate),
+    `no team session of ${scenario.teamSessionDate} yet`,
+    !teamSessions.some(
+      (teamSession) => teamSession.date === scenario.teamSessionDate,
+    ),
   );
-  const last = meetings.at(-1);
+  const last = teamSessions.at(-1);
   if (last === undefined) {
     check("the history is built", false);
     return failures;
   }
   log(
-    `Meetings: ${meetings.map((meeting) => `${meeting.date} ${meeting.status}`).join(", ")}`,
+    `Team sessions: ${teamSessions.map((teamSession) => `${teamSession.date} ${teamSession.status}`).join(", ")}`,
   );
 
-  platform.meetingId = last.id;
-  const status = statusSchema.parse(
-    await platform.must("get_status", {}, pm.id),
+  server.teamSessionId = last.id;
+  const status = statusSchema.parse(await server.must("get_status", {}, pm.id));
+  server.teamSessionId = undefined;
+  log(
+    `get_status at the team session of ${last.date} (book of ${status.date}):`,
   );
-  platform.meetingId = undefined;
-  log(`get_status at the meeting of ${last.date} (book of ${status.date}):`);
   log(`  cash ${usd(status.cash)}`);
   for (const position of status.positions) {
     const value = position.marketValue ?? position.cost;
@@ -137,10 +139,11 @@ export async function checkScenario({
     dir: folders.research,
     provider: research,
     now: new Date(),
-    platform,
-    seatId: pm.id,
+    server,
+    agentId: pm.id,
   };
-  const from = Object.values(scenario.prices)[0]?.from ?? scenario.meetingDate;
+  const from =
+    Object.values(scenario.prices)[0]?.from ?? scenario.teamSessionDate;
   const prices = pricesSchema.parse(
     await wholeData(
       { dataset: "prices", symbols, from, refresh: true },
@@ -150,7 +153,7 @@ export async function checkScenario({
   for (const symbol of symbols) {
     const given = prices.bars[symbol] ?? [];
     const expected = scenario.prices[symbol].bars.filter(
-      (bar) => bar.date < scenario.meetingDate,
+      (bar) => bar.date < scenario.teamSessionDate,
     );
     const same = expected.every(
       (bar) =>

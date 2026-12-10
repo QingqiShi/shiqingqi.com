@@ -5,7 +5,7 @@ import { t } from "@tuja/i18n";
 import { Button } from "@tuja/ui/components/button";
 import { a11y } from "@tuja/ui/primitives/a11y.stylex";
 import { useState } from "react";
-import type { SeatNames } from "../views/load-seat-names.ts";
+import type { AgentNames } from "../views/load-agent-names.ts";
 import { CancelledOrder } from "./cancelled-order.tsx";
 import { useDividendTitle, WaitingDividend } from "./dividend-form.tsx";
 import { FillForm, useFillTitle } from "./fill-sheet.tsx";
@@ -47,18 +47,18 @@ function shownStep(item: TodoItem, step: TodoStep): TodoStep {
 interface DetailProps {
   item: TodoItem;
   today: string;
-  seatNames: SeatNames;
+  agentNames: AgentNames;
   leads: { fill: StepLead; note: StepLead; spinOff: StepLead };
   onClose: () => void;
 }
 
-function Detail({ item, today, seatNames, leads, onClose }: DetailProps) {
+function Detail({ item, today, agentNames, leads, onClose }: DetailProps) {
   switch (item.kind) {
     case "ticket":
       return (
         <OrderTicket
           ticket={item.order}
-          seatNames={seatNames}
+          agentNames={agentNames}
           fillLead={leads.fill}
           noteLead={leads.note}
         />
@@ -174,7 +174,7 @@ export function TodoSheet({
   step: pickedStep,
   onStep,
   today,
-  seatNames,
+  agentNames,
   drafts,
   onDraft,
   liftFrom,
@@ -184,7 +184,7 @@ export function TodoSheet({
   step: TodoStep;
   onStep: (step: TodoStep) => void;
   today: string;
-  seatNames: SeatNames;
+  agentNames: AgentNames;
   /** The notes not yet left, by the id of the order. */
   drafts: Readonly<Record<string, string>>;
   onDraft: (orderId: string, draft: string) => void;
@@ -228,7 +228,7 @@ export function TodoSheet({
           item={item}
           step={step}
           today={today}
-          seatNames={seatNames}
+          agentNames={agentNames}
           leads={leads}
           drafts={drafts}
           onDraft={onDraft}

@@ -84,7 +84,7 @@ function quoted(price: number): number {
 }
 
 /**
- * For a seat: the whole bars of each symbol before the date `before`,
+ * For an agent: the whole bars of each symbol before the date `before`,
  * oldest first, the last `tradingDays` of them or all from `from`, from what
  * was just fetched from the source and nothing stored (the database keeps
  * only the closes that value the fund). Prices are as traded on each date,

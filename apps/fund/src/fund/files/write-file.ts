@@ -1,6 +1,6 @@
 import type { FundDb } from "#src/db/types.ts";
 import type { BlobStore } from "../blobs/types.ts";
-import { PlatformError } from "../platform-error.ts";
+import { ServerError } from "../server-error.ts";
 import { addFileVersion, type FileChange } from "./add-file-version.ts";
 import type { FileVersionInfo } from "./file-version-info.ts";
 import { putFileContent, type StoredContent } from "./put-file-content.ts";
@@ -8,7 +8,7 @@ import { putFileContent, type StoredContent } from "./put-file-content.ts";
 /**
  * Adds a new version whose content `putFileContent` has stored. Every
  * version stays. The put comes first and outside the transaction, so that a
- * write that is rolled back or refused leaves at most a blob that no version
+ * write that is rolled back or denied leaves at most a blob that no version
  * names, which a later write of the same content uses.
  */
 export async function writeStoredFile(
@@ -17,7 +17,7 @@ export async function writeStoredFile(
 ): Promise<FileVersionInfo> {
   return addFileVersion(db, change, (latest) => {
     if (latest && !latest.deleted && latest.sha256 === change.sha256) {
-      throw new PlatformError(
+      throw new ServerError(
         409,
         "same_content",
         `The content is the same as version ${String(latest.version)} of ${change.path}, so nothing was written.`,

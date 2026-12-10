@@ -20,8 +20,8 @@ import type {
   CloseCorrectionItem,
   CorrectableSymbol,
 } from "../views/load-close-corrections.ts";
+import { Denied } from "./denied.tsx";
 import { displayDate } from "./display-date.ts";
-import { Refusal } from "./refusal.tsx";
 import { useUserSave } from "./use-user-save.ts";
 
 function useSymbolLabel() {
@@ -131,7 +131,7 @@ function CorrectionForm({
           setNote(event.target.value);
         }}
       />
-      <Refusal error={error} />
+      <Denied error={error} />
       <FormFooter>
         <Button
           look="primary"
@@ -177,7 +177,7 @@ function CorrectionRow({ item }: { item: CloseCorrectionItem }) {
           >
             {t({ en: "Delete", zh: "删除" })}
           </Button>
-          <Refusal error={error} />
+          <Denied error={error} />
         </>
       }
     >

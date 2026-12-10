@@ -10,16 +10,16 @@ export interface FileChange {
   path: string;
   /** May be empty. */
   reason: string;
-  /** A seat, or `owner` for the user; null when the runner did not see which seat made the change. */
+  /** An agent, or `owner` for the user; null when the runner did not see which agent made the change. */
   author: string | null;
-  /** With no author: the seats of which one made the change. */
+  /** With no author: the agents of which one made the change. */
   authorAmong?: readonly string[];
   /** The version whose content the user puts back. */
   restoredFrom?: number;
-  meetingId?: string | null;
+  teamSessionId?: string | null;
   /**
    * A change that the runner found in a folder: the version of the file that
-   * the folder took from the platform, when it took one.
+   * the folder took from the server, when it took one.
    */
   folder?: { holds?: number };
 }
@@ -32,20 +32,21 @@ export interface FileChange {
 function userVersionStands(
   latest: FileVersion | undefined,
   folder: FileChange["folder"],
-  meetingId: string | null,
+  teamSessionId: string | null,
 ): latest is FileVersion {
   return (
     folder !== undefined &&
     latest !== undefined &&
     latest.restoredFrom !== null &&
     latest.version !== folder.holds &&
-    (latest.toldInMeetingId === null || latest.toldInMeetingId === meetingId)
+    (latest.toldInTeamSessionId === null ||
+      latest.toldInTeamSessionId === teamSessionId)
   );
 }
 
 /**
  * Adds the next version of a file, one writer at a time. `next` gives its
- * content, or refuses. A change of the team to a file that the user set
+ * content, or denies. A change of the team to a file that the user set
  * back, made before the team took the user's version, goes below that
  * version: the user's stays the newest, and its number moves up by one.
  */
@@ -57,7 +58,7 @@ export async function addFileVersion(
     author,
     authorAmong = [],
     restoredFrom,
-    meetingId = null,
+    teamSessionId = null,
     folder,
   }: FileChange,
   next: (latest: FileVersion | undefined) => {
@@ -78,7 +79,7 @@ export async function addFileVersion(
         .orderBy(desc(fileVersions.version))
         .limit(1)
     ).at(0);
-    const stands = userVersionStands(latest, folder, meetingId)
+    const stands = userVersionStands(latest, folder, teamSessionId)
       ? latest
       : undefined;
     const below =
@@ -116,10 +117,15 @@ export async function addFileVersion(
         author,
         authorAmong: author === null ? [...authorAmong] : null,
         restoredFrom,
-        meetingId,
+        teamSessionId,
       })
       .returning();
-    const { id: _id, sha256: _sha256, toldInMeetingId: _told, ...info } = row;
+    const {
+      id: _id,
+      sha256: _sha256,
+      toldInTeamSessionId: _told,
+      ...info
+    } = row;
     return info;
   });
 }

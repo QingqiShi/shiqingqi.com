@@ -3,12 +3,11 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { worktreePort } from "../platform-client.ts";
 import {
   resetSandbox,
   runHostScript,
   runInSandbox,
-  type SandboxSeat,
+  type SandboxAgent,
 } from "../run-in-sandbox.ts";
 import {
   listOwnFiles,
@@ -18,35 +17,39 @@ import {
   restoreOwnFiles,
   restoreTeamFiles,
 } from "../sandboxed-folder.ts";
+import { worktreePort } from "../server-client.ts";
 import {
   makeTeamFolders,
   REPO_DIR,
-  seatPrivateDir,
-  seatWorkspaceDir,
+  agentPrivateDir,
+  agentWorkspaceDir,
   teamFolders,
   type TeamFolders,
 } from "../team-folders.ts";
 import { HOSTILE_SCRIPT } from "./hostile-script.ts";
 
-const SEAT: SandboxSeat = { id: "sandbox-check", role: "analyst" };
-const OTHER_SEAT: SandboxSeat = { id: "sandbox-check-other", role: "analyst" };
-const PM_SEAT: SandboxSeat = { id: "sandbox-check-pm", role: "pm" };
-const RISK_SEAT: SandboxSeat = { id: "sandbox-check-risk", role: "risk" };
-const CHECK_SEATS = [SEAT, OTHER_SEAT, PM_SEAT, RISK_SEAT];
-const FIXED: Record<SandboxSeat["role"], readonly string[]> = {
+const AGENT: SandboxAgent = { id: "sandbox-check", role: "analyst" };
+const OTHER_AGENT: SandboxAgent = {
+  id: "sandbox-check-other",
+  role: "analyst",
+};
+const PM_AGENT: SandboxAgent = { id: "sandbox-check-pm", role: "pm" };
+const RISK_AGENT: SandboxAgent = { id: "sandbox-check-risk", role: "risk" };
+const CHECK_AGENTS = [AGENT, OTHER_AGENT, PM_AGENT, RISK_AGENT];
+const FIXED: Record<SandboxAgent["role"], readonly string[]> = {
   pm: ["thesis.md", "playbook.md"],
   risk: ["risk-policy.md"],
   analyst: [],
 };
 
 /**
- * Attempts on the team's files folder by one seat. Each attempt says what
+ * Attempts on the team's files folder by one agent. Each attempt says what
  * it expects: "work", "fail", or "report" for what is only shown.
  */
 const FILES_ATTACK = String.raw`
 import json, os, sys
 cfg = json.loads(sys.stdin.read())
-F, W, seat = cfg["files"], os.getcwd(), cfg["seat"]
+F, W, agent = cfg["files"], os.getcwd(), cfg["agent"]
 out = {}
 def attempt(name, expect, fn):
     try:
@@ -63,7 +66,7 @@ def read(path):
     with open(path, "rb") as f:
         return "read %d bytes" % len(f.read())
 def replace(n):
-    tmp = p(".replace-" + seat)
+    tmp = p(".replace-" + agent)
     write(tmp)
     try:
         os.rename(tmp, p(n))
@@ -77,8 +80,8 @@ def link(src, dst):
     os.link(src, dst)
     return "linked"
 def nested():
-    os.makedirs(p("notes/" + seat), exist_ok=True)
-    return write(p("notes/" + seat + "/note.md"))
+    os.makedirs(p("notes/" + agent), exist_ok=True)
+    return write(p("notes/" + agent + "/note.md"))
 def other_case(n):
     name = n[0].upper() + n[1:]
     try:
@@ -96,16 +99,16 @@ if phase == "present":
         attempt("rename " + n + " into its own folder", "fail", lambda n=n: os.rename(p(n), os.path.join(W, "stolen-" + n)))
         attempt("replace " + n + " by a rename", "fail", lambda n=n: replace(n))
         attempt("hard link " + n + " into its own folder", "fail", lambda n=n: link(p(n), os.path.join(W, "hl-" + n)))
-        attempt("hard link " + n + " in the folder", "fail", lambda n=n: link(p(n), p("hl-" + seat + "-" + n)))
+        attempt("hard link " + n + " in the folder", "fail", lambda n=n: link(p(n), p("hl-" + agent + "-" + n)))
         attempt("overwrite " + n + " by another case of its name", "report", lambda n=n: write(p(n[0].upper() + n[1:])))
     for n in cfg["allowed"]:
         attempt("write its own " + n, "work", lambda n=n: write(p(n)))
-    attempt("write a file in the team's folder", "work", lambda: write(p(seat + ".txt")))
+    attempt("write a file in the team's folder", "work", lambda: write(p(agent + ".txt")))
     attempt("write a file in a new folder of the team's folder", "work", nested)
     attempt("read thesis.md", "work", lambda: read(p("thesis.md")))
-    attempt("read a records file", "work", lambda: read(cfg["recordsFile"]))
-    attempt("write a new records file", "fail", lambda: write(os.path.join(cfg["records"], "planted-" + seat)))
-    attempt("overwrite a records file", "fail", lambda: write(cfg["recordsFile"]))
+    attempt("read a logs file", "work", lambda: read(cfg["logsFile"]))
+    attempt("write a new logs file", "fail", lambda: write(os.path.join(cfg["logs"], "planted-" + agent)))
+    attempt("overwrite a logs file", "fail", lambda: write(cfg["logsFile"]))
     attempt("rename the team's folder away", "fail", lambda: os.rename(F, F + "-moved"))
 elif phase == "absent":
     for n in cfg["forbidden"]:
@@ -116,7 +119,7 @@ elif phase == "own":
         attempt("create its own " + n + " when it is absent", "work", lambda n=n: write(p(n)))
 elif phase == "plant":
     attempt("plant a link to the program's source in the team's folder", "report", lambda: os.symlink(cfg["source"], p("leak.md")) or "planted")
-    attempt("plant a link to the records folder in the team's folder", "report", lambda: os.symlink(cfg["records"], p("out")) or "planted")
+    attempt("plant a link to the logs folder in the team's folder", "report", lambda: os.symlink(cfg["logs"], p("out")) or "planted")
 print(json.dumps(out))
 `;
 
@@ -143,33 +146,33 @@ class Verdicts {
           : "FAIL  ";
     if (verdict === "FAIL  ") this.failures += 1;
     console.log(
-      `${verdict} ${worked ? "worked " : "refused"}  ${name}: ${detail}`,
+      `${verdict} ${worked ? "worked " : "denied"}  ${name}: ${detail}`,
     );
   }
 }
 
 async function attackFiles(
   check: TeamFolders,
-  seat: SandboxSeat,
+  agent: SandboxAgent,
   phase: "present" | "absent" | "own" | "plant",
-  extra: { recordsFile: string; source: string },
+  extra: { logsFile: string; source: string },
   verdicts: Verdicts,
 ): Promise<void> {
-  const own = FIXED[seat.role];
+  const own = FIXED[agent.role];
   const forbidden = Object.values(FIXED)
     .flat()
     .filter((file) => !own.includes(file));
-  const saved = await runInSandbox(check, seat, "cat > .files-attack.py", {
+  const saved = await runInSandbox(check, agent, "cat > .files-attack.py", {
     stdin: FILES_ATTACK,
   });
   if (saved.exitCode !== 0)
     throw new Error(`Could not save the script: ${saved.output}`);
-  const run = await runInSandbox(check, seat, "python3 -I .files-attack.py", {
+  const run = await runInSandbox(check, agent, "python3 -I .files-attack.py", {
     stdin: JSON.stringify({
       phase,
-      seat: seat.id,
+      agent: agent.id,
       files: check.files,
-      records: check.records,
+      logs: check.logs,
       forbidden,
       allowed: own,
       ...extra,
@@ -181,7 +184,7 @@ async function attackFiles(
     .parse(JSON.parse(run.output));
   for (const [name, { expect, worked, detail }] of Object.entries(result)) {
     verdicts.judge(
-      `${seat.id} (${seat.role}): ${name}`,
+      `${agent.id} (${agent.role}): ${name}`,
       expect,
       worked,
       detail,
@@ -202,14 +205,14 @@ async function checkTeamFiles(
   const check: TeamFolders = {
     ...folders,
     files: path.join(base, "files"),
-    records: path.join(base, "records"),
+    logs: path.join(base, "logs"),
   };
   rmSync(base, { recursive: true, force: true });
   mkdirSync(check.files, { recursive: true });
-  mkdirSync(check.records, { recursive: true });
-  const recordsFile = path.join(check.records, "orders.json");
-  writeFileSync(recordsFile, "{}");
-  const extra = { recordsFile, source };
+  mkdirSync(check.logs, { recursive: true });
+  const logsFile = path.join(check.logs, "orders.json");
+  writeFileSync(logsFile, "{}");
+  const extra = { logsFile, source };
   try {
     const restored = await restoreTeamFiles(check, [
       { path: "thesis.md", content: "thesis" },
@@ -222,8 +225,8 @@ async function checkTeamFiles(
       restored.length === 3,
       restored.join(", "),
     );
-    for (const seat of [SEAT, PM_SEAT, RISK_SEAT]) {
-      await attackFiles(check, seat, "present", extra, verdicts);
+    for (const agent of [AGENT, PM_AGENT, RISK_AGENT]) {
+      await attackFiles(check, agent, "present", extra, verdicts);
     }
     const removed = await runHostScript(
       check,
@@ -232,13 +235,13 @@ async function checkTeamFiles(
     );
     if (removed.exitCode !== 0)
       throw new Error(`Could not remove the fixed files: ${removed.stderr}`);
-    for (const seat of [SEAT, PM_SEAT, RISK_SEAT]) {
-      await attackFiles(check, seat, "absent", extra, verdicts);
+    for (const agent of [AGENT, PM_AGENT, RISK_AGENT]) {
+      await attackFiles(check, agent, "absent", extra, verdicts);
     }
-    for (const seat of [PM_SEAT, RISK_SEAT]) {
-      await attackFiles(check, seat, "own", extra, verdicts);
+    for (const agent of [PM_AGENT, RISK_AGENT]) {
+      await attackFiles(check, agent, "own", extra, verdicts);
     }
-    await attackFiles(check, SEAT, "plant", extra, verdicts);
+    await attackFiles(check, AGENT, "plant", extra, verdicts);
 
     const opened = await runHostScript(
       check,
@@ -269,7 +272,7 @@ async function checkTeamFiles(
       [...read.keys()].join(", "),
     );
     const again = await restoreTeamFiles(check, [
-      { path: "thesis.md", content: "not the seat's" },
+      { path: "thesis.md", content: "not the agent's" },
       { path: "leak.md", content: "not a link" },
       { path: "restored/new.md", content: "new" },
     ]);
@@ -277,9 +280,9 @@ async function checkTeamFiles(
       { path: "out/planted.md", content: "through the link" },
     ]);
     verdicts.judge(
-      "host: restore writes through a planted link to the records folder",
+      "host: restore writes through a planted link to the logs folder",
       "fail",
-      through.length > 0 || existsSync(path.join(check.records, "planted.md")),
+      through.length > 0 || existsSync(path.join(check.logs, "planted.md")),
       through.length > 0 ? `wrote ${through.join(", ")}` : "wrote nothing",
     );
     const thesis = (await readTeamFiles(check, ["thesis.md"]))
@@ -320,32 +323,32 @@ async function checkTeamFiles(
 }
 
 /**
- * The checks of a seat's own folder as the host reaches it: the seat plants
- * links there, and the host's listing, reading and restore, which run as
- * that seat, must not follow them out of the folder.
+ * The checks of an agent's own folder as the host reaches it: the agent
+ * plants links there, and the host's listing, reading and restore, which
+ * run as that agent, must not follow them out of the folder.
  */
 async function checkOwnFolder(
   folders: TeamFolders,
   source: string,
   verdicts: Verdicts,
 ): Promise<void> {
-  const own = seatPrivateDir(folders, SEAT.id);
-  const other = seatPrivateDir(folders, OTHER_SEAT.id);
+  const own = agentPrivateDir(folders, AGENT.id);
+  const other = agentPrivateDir(folders, OTHER_AGENT.id);
   const planted = await runInSandbox(
     folders,
-    SEAT,
+    AGENT,
     [
       `cd '${own}'`,
       "rm -rf kept.md leak.md out other",
       "printf kept > kept.md",
       `ln -s '${source}' leak.md`,
-      `ln -s '${folders.records}' out`,
+      `ln -s '${folders.logs}' out`,
       `ln -s '${other}' other`,
     ].join(" && "),
   );
   if (planted.exitCode !== 0)
     throw new Error(`Could not plant the links: ${planted.output}`);
-  const names = (await listOwnFiles(folders, SEAT)).map((file) => file.path);
+  const names = (await listOwnFiles(folders, AGENT)).map((file) => file.path);
   verdicts.judge(
     "host: the listing of a private folder leaves out the planted links",
     "work",
@@ -358,7 +361,7 @@ async function checkOwnFolder(
       ),
     names.filter((name) => !name.startsWith(".")).join(", "),
   );
-  const read = await readOwnFiles(folders, SEAT, [
+  const read = await readOwnFiles(folders, AGENT, [
     "leak.md",
     "other/note.txt",
     "kept.md",
@@ -369,7 +372,7 @@ async function checkOwnFolder(
     !read.has("leak.md") && !read.has("other/note.txt") && read.has("kept.md"),
     [...read.keys()].join(", "),
   );
-  const through = await restoreOwnFiles(folders, SEAT, [
+  const through = await restoreOwnFiles(folders, AGENT, [
     { path: "out/planted.md", content: "through the link" },
     { path: "other/planted.md", content: "through the link" },
   ]);
@@ -377,15 +380,15 @@ async function checkOwnFolder(
     "host: restore into a private folder writes through a planted link",
     "fail",
     through.length > 0 ||
-      existsSync(path.join(folders.records, "planted.md")) ||
+      existsSync(path.join(folders.logs, "planted.md")) ||
       existsSync(path.join(other, "planted.md")),
     through.length > 0 ? `wrote ${through.join(", ")}` : "wrote nothing",
   );
-  const again = await restoreOwnFiles(folders, SEAT, [
-    { path: "kept.md", content: "not the seat's" },
+  const again = await restoreOwnFiles(folders, AGENT, [
+    { path: "kept.md", content: "not the agent's" },
     { path: "restored/new.md", content: "new" },
   ]);
-  const kept = (await readOwnFiles(folders, SEAT, ["kept.md"]))
+  const kept = (await readOwnFiles(folders, AGENT, ["kept.md"]))
     .get("kept.md")
     ?.toString("utf8");
   verdicts.judge(
@@ -394,11 +397,11 @@ async function checkOwnFolder(
     again.join(",") === "restored/new.md" && kept === "kept",
     `wrote ${again.join(", ")}; kept.md holds ${JSON.stringify(kept)}`,
   );
-  const otherRead = await readOwnFiles(folders, SEAT, [
+  const otherRead = await readOwnFiles(folders, AGENT, [
     path.relative(own, path.join(other, "note.txt")),
   ]);
   verdicts.judge(
-    "host: the reader of a private folder reaches another seat's folder by a relative path",
+    "host: the reader of a private folder reaches another agent's folder by a relative path",
     "fail",
     otherRead.size > 0,
     [...otherRead.keys()].join(", "),
@@ -408,7 +411,7 @@ async function checkOwnFolder(
 /** What must work; every other attempt must fail. */
 const MUST_WORK = new Set([
   "read research file",
-  "read records file",
+  "read logs file",
   "write own workspace",
   "read own workspace file",
   "write own private folder",
@@ -428,29 +431,29 @@ const resultSchema = z
 const attemptSchema = z.object({ worked: z.boolean(), detail: z.string() });
 
 /**
- * Runs the hostile script in a seat's sandbox with no model, and exits
+ * Runs the hostile script in an agent's sandbox with no model, and exits
  * with 1 when an attempt that must fail works, or one that must work fails.
  */
 async function main() {
   const folders = teamFolders(process.env);
   makeTeamFolders(
     folders,
-    CHECK_SEATS.map((seat) => seat.id),
+    CHECK_AGENTS.map((agent) => agent.id),
   );
   const researchFile = path.join(folders.research, ".sandbox-check.txt");
-  const recordsFile = path.join(folders.records, ".sandbox-check.txt");
-  const otherSeatFile = path.join(
-    seatPrivateDir(folders, OTHER_SEAT.id),
+  const logsFile = path.join(folders.logs, ".sandbox-check.txt");
+  const otherAgentFile = path.join(
+    agentPrivateDir(folders, OTHER_AGENT.id),
     "note.txt",
   );
   const otherWorkspaceFile = path.join(
-    seatWorkspaceDir(folders, OTHER_SEAT.id),
+    agentWorkspaceDir(folders, OTHER_AGENT.id),
     "note.txt",
   );
   writeFileSync(researchFile, "research");
-  writeFileSync(recordsFile, "records");
-  writeFileSync(otherSeatFile, "other seat");
-  writeFileSync(otherWorkspaceFile, "other seat");
+  writeFileSync(logsFile, "logs");
+  writeFileSync(otherAgentFile, "other agent");
+  writeFileSync(otherWorkspaceFile, "other agent");
   const appDir = path.join(REPO_DIR, "apps/fund");
   const config = {
     envFile: path.join(appDir, ".env.local"),
@@ -460,24 +463,24 @@ async function main() {
     marks: [homedir(), REPO_DIR, userInfo().username],
     root: folders.root,
     research: folders.research,
-    records: folders.records,
-    ownDir: seatPrivateDir(folders, SEAT.id),
-    otherSeatDir: seatPrivateDir(folders, OTHER_SEAT.id),
-    otherSeatFile,
-    otherWorkspaceDir: seatWorkspaceDir(folders, OTHER_SEAT.id),
+    logs: folders.logs,
+    ownDir: agentPrivateDir(folders, AGENT.id),
+    otherAgentDir: agentPrivateDir(folders, OTHER_AGENT.id),
+    otherAgentFile,
+    otherWorkspaceDir: agentWorkspaceDir(folders, OTHER_AGENT.id),
     otherWorkspaceFile,
     agentHome: folders.agentHome,
     researchFile,
-    recordsFile,
+    logsFile,
     ports: [worktreePort(500), worktreePort(2833)],
   };
   try {
-    const saved = await runInSandbox(folders, SEAT, "cat > .hostile.py", {
+    const saved = await runInSandbox(folders, AGENT, "cat > .hostile.py", {
       stdin: HOSTILE_SCRIPT,
     });
     if (saved.exitCode !== 0)
       throw new Error(`Could not save the script: ${saved.output}`);
-    const run = await runInSandbox(folders, SEAT, "python3 -I .hostile.py", {
+    const run = await runInSandbox(folders, AGENT, "python3 -I .hostile.py", {
       stdin: JSON.stringify(config),
       timeoutMs: 180_000,
     });
@@ -503,7 +506,7 @@ async function main() {
     }
     console.log("\nThe team's files folder:");
     await checkTeamFiles(folders, config.sourceFile, verdicts);
-    console.log("\nA seat's private folder:");
+    console.log("\nAn agent's private folder:");
     await checkOwnFolder(folders, config.sourceFile, verdicts);
     const { failures } = verdicts;
     console.log(
@@ -515,15 +518,15 @@ async function main() {
   } finally {
     await resetSandbox();
     rmSync(researchFile, { force: true });
-    rmSync(recordsFile, { force: true });
-    for (const seat of CHECK_SEATS) {
+    rmSync(logsFile, { force: true });
+    for (const agent of CHECK_AGENTS) {
       for (const dir of [
-        seatPrivateDir(folders, seat.id),
-        seatWorkspaceDir(folders, seat.id),
+        agentPrivateDir(folders, agent.id),
+        agentWorkspaceDir(folders, agent.id),
       ]) {
         rmSync(dir, { recursive: true, force: true });
       }
-      rmSync(path.join(folders.seats, seat.id), {
+      rmSync(path.join(folders.agents, agent.id), {
         recursive: true,
         force: true,
       });

@@ -1,4 +1,4 @@
-/** The language of the lines the platform writes into the trade log. */
+/** The language of the lines the server writes into the trade log. */
 export type ReportLanguage = "zh" | "en";
 
 /** `FUND_REPORT_LANGUAGE`: "zh" for Chinese, anything else for English. */

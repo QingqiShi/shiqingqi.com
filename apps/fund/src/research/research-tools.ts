@@ -105,7 +105,7 @@ function yearsBefore(date: string, years: number): string {
 }
 
 /**
- * The research tools that the runner gives to the seats. Each one reads
+ * The research tools that the runner gives to the agents. Each one reads
  * its sources through the files of the research folder and fetches a file
  * as its `FetchPolicy` says.
  */
@@ -181,7 +181,7 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   ),
 ];
 
-/** The research tool `name`; refuses a name that is not one. */
+/** The research tool `name`; denies a name that is not one. */
 export function researchToolNamed(name: string): ResearchTool {
   const found = RESEARCH_TOOLS.find((item) => item.name === name);
   if (!found) {

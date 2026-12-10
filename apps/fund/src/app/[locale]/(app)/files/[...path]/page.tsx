@@ -11,7 +11,7 @@ import { getFundDb } from "#src/db/get-fund-db.ts";
 import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import { filePagePath } from "#src/fund/ui/file-page-path.ts";
 import { VersionedFile } from "#src/fund/ui/versioned-file.tsx";
-import { loadSeatNames } from "#src/fund/views/load-seat-names.ts";
+import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
 import { loadVersionedFile } from "#src/fund/views/load-versioned-file.ts";
 import { versionParam } from "#src/fund/views/version-param.ts";
 
@@ -49,9 +49,9 @@ export default async function Page({
   await requirePageSession(locale, href);
   const version = versionParam((await searchParams).version);
   const db = getFundDb();
-  const [file, seatNames] = await Promise.all([
+  const [file, agentNames] = await Promise.all([
     loadVersionedFile(db, fundBlobStore(), path, version),
-    loadSeatNames(db),
+    loadAgentNames(db),
   ]);
   if (file === null) notFound();
 
@@ -68,7 +68,7 @@ export default async function Page({
       <VersionedFile
         file={file}
         href={getLocalePath(href, locale)}
-        seatNames={seatNames}
+        agentNames={agentNames}
       />
     </NavigationStack>
   );

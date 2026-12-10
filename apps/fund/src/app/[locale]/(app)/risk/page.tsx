@@ -17,7 +17,7 @@ import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import { RISK_POLICY_PATH } from "#src/fund/files/check-file-path.ts";
 import { TRADING_TERMS } from "#src/fund/trading-terms.ts";
 import { VersionedFile } from "#src/fund/ui/versioned-file.tsx";
-import { loadSeatNames } from "#src/fund/views/load-seat-names.ts";
+import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
 import { loadVersionedFile } from "#src/fund/views/load-versioned-file.ts";
 import { versionParam } from "#src/fund/views/version-param.ts";
 
@@ -77,7 +77,7 @@ function TradingTerms() {
       <ListRow
         wrap
         detail={t({
-          en: "A buy that the cash cannot pay for, commission included, with what has not filled of every other buy proposed or working, is refused, when it is proposed and again when the risk officer approves it.",
+          en: "A buy that the cash cannot pay for, commission included, with what has not filled of every other buy proposed or working, is denied, when it is proposed and again when the risk officer approves it.",
           zh: "现金不够支付这笔买单及其手续费（连同其他已提议或挂着的买单中尚未成交的部分）时，买单会被拒绝；提议时检查一次，风控批准时再检查一次。",
         })}
       >
@@ -122,8 +122,8 @@ function TradingTerms() {
       <ListRow
         wrap
         detail={t({
-          en: "The platform never records a result you did not enter. An order stays open until it fills, its last day passes or the portfolio manager cancels it; a part fill leaves the rest open.",
-          zh: "平台不会替你记录你没有录入的结果。订单一直挂着，直到成交、过了最后一天或被基金经理撤单；部分成交后，其余部分继续挂着。",
+          en: "The system never records a result you did not enter. An order stays open until it fills, its last day passes or the portfolio manager cancels it; a part fill leaves the rest open.",
+          zh: "系统不会替你记录你没有录入的结果。订单一直挂着，直到成交、过了最后一天或被基金经理撤单；部分成交后，其余部分继续挂着。",
         })}
       >
         {t({
@@ -159,9 +159,9 @@ export default async function Page({
   await requirePageSession(locale, "/risk");
   const version = versionParam((await searchParams).version);
   const db = getFundDb();
-  const [policy, seatNames] = await Promise.all([
+  const [policy, agentNames] = await Promise.all([
     loadVersionedFile(db, fundBlobStore(), RISK_POLICY_PATH, version),
-    loadSeatNames(db),
+    loadAgentNames(db),
   ]);
   if (policy === null && version !== undefined) notFound();
 
@@ -200,7 +200,7 @@ export default async function Page({
           <VersionedFile
             file={policy}
             href={getLocalePath("/risk", locale)}
-            seatNames={seatNames}
+            agentNames={agentNames}
           />
         )}
       </Section>
@@ -209,8 +209,8 @@ export default async function Page({
         look="heading"
         title={t({ en: "Trading terms", zh: "交易条款" })}
         description={t({
-          en: "Your trading terms. The platform enforces them and refuses any order that breaks one; no one on the team can change them.",
-          zh: "你定的交易条款。平台强制执行，违反规则的订单会被拒绝；团队里任何人都改不了。",
+          en: "Your trading terms. The system enforces them and denies any order that breaks one; no one on the team can change them.",
+          zh: "你定的交易条款。系统强制执行，违反规则的订单会被拒绝；团队里任何人都改不了。",
         })}
       >
         <TradingTerms />

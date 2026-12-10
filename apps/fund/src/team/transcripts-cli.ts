@@ -7,28 +7,28 @@ import {
   type TranscriptEntry,
 } from "#src/fund/runner/transcript-entry.ts";
 import { readClaudeToken } from "./agent-env.ts";
+import { Roster } from "./roster.ts";
 import {
   appEnv,
   localBaseUrl,
-  PlatformClient,
+  ServerClient,
   runnerSecret,
-} from "./platform-client.ts";
-import { Roster } from "./roster.ts";
+} from "./server-client.ts";
 import { teamFolders } from "./team-folders.ts";
 import { TranscriptReporter } from "./transcript-reporter.ts";
 import { withoutSecrets } from "./without-secrets.ts";
 
 const USAGE =
-  "Usage: pnpm fund:transcripts backfill [--base-url <url>] [--secret-file <file>] [--projects <folder>] [--after <instant>] [--before <instant>] [--meeting <id> [--fit]] [--seat <from>=<to>]…";
+  "Usage: pnpm fund:transcripts backfill [--base-url <url>] [--secret-file <file>] [--projects <folder>] [--after <instant>] [--before <instant>] [--team-session <id> [--fit]] [--agent <from>=<to>]…";
 /** Long enough for any transcript, and under the longest timer Node keeps. */
 const NO_LIMIT_MS = 24 * 3_600_000;
 
-const meetingsSchema = z.object({
-  meetings: z.array(
+const teamSessionsSchema = z.object({
+  teamSessions: z.array(
     z.object({ id: z.string(), key: z.string(), openedAt: z.string() }),
   ),
 });
-const recordSchema = z.object({
+const messageLogSchema = z.object({
   entries: z.array(z.object({ createdAt: z.string() })),
 });
 const lineSchema = z.object({ cwd: z.string(), timestamp: z.string() });
@@ -40,12 +40,12 @@ function log(line: string): void {
 interface Transcript {
   file: string;
   agentSessionId: string;
-  seat: string;
+  agent: string;
   first: number;
   last: number;
 }
 
-/** Each agent session's transcript in the folder, with its seat (the last part of its working folder) and the times of its first and last line. */
+/** Each agent session's transcript in the folder, with its agent (the last part of its working folder) and the times of its first and last line. */
 function transcriptsIn(projects: string): Transcript[] {
   return readdirSync(projects, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -74,7 +74,7 @@ function transcriptsIn(projects: string): Transcript[] {
             {
               file,
               agentSessionId: id,
-              seat: path.basename(lines[0].cwd),
+              agent: path.basename(lines[0].cwd),
               first: Math.min(...times),
               last: Math.max(...times),
             },
@@ -85,14 +85,15 @@ function transcriptsIn(projects: string): Transcript[] {
 }
 
 /**
- * Gives the platform the transcripts that are already in a team folder's
+ * Gives the server the transcripts that are already in a team folder's
  * agent home, through the runner's own tool: each agent session goes to
- * the seat of its working folder and to the session that had begun last
- * when it began. A dev tool can send them all to one session instead
- * (`--meeting`), with seats renamed (`--seat from=to`) and their times
- * moved into the span of that session's record (`--fit`), to try the site
- * on a local fund; `--after` and `--before` keep the agent sessions that
- * began in a span. A part the site has already changes nothing.
+ * the agent of its working folder and to the team session that had begun
+ * last when it began. A dev tool can send them all to one team session
+ * instead (`--team-session`), with agents renamed (`--agent from=to`) and
+ * their times moved into the span of that team session's message log
+ * (`--fit`), to try the site on a local fund; `--after` and `--before` keep
+ * the agent sessions that began in a span. A part the site has already
+ * changes nothing.
  */
 async function main() {
   const { values, positionals } = parseArgs({
@@ -104,22 +105,22 @@ async function main() {
       projects: { type: "string" },
       after: { type: "string" },
       before: { type: "string" },
-      meeting: { type: "string" },
+      "team-session": { type: "string" },
       fit: { type: "boolean", default: false },
-      seat: { type: "string", multiple: true, default: [] },
+      agent: { type: "string", multiple: true, default: [] },
     },
   });
   if (positionals[0] !== "backfill" || positionals.length !== 1) {
     throw new Error(USAGE);
   }
-  if (values.fit && values.meeting === undefined) {
-    throw new Error("--fit needs --meeting.");
+  if (values.fit && values["team-session"] === undefined) {
+    throw new Error("--fit needs --team-session.");
   }
   const renamed = new Map(
-    values.seat.map((pair) => {
+    values.agent.map((pair) => {
       const [from, to] = pair.split("=");
       if (!from || !to)
-        throw new Error(`--seat takes <from>=<to>, not ${pair}.`);
+        throw new Error(`--agent takes <from>=<to>, not ${pair}.`);
       return [from, to] as const;
     }),
   );
@@ -139,21 +140,21 @@ async function main() {
       ".claude",
       "projects",
     );
-  const platform = new PlatformClient(baseUrl, secret, { log });
-  const chair = new Roster().chair().id;
-  const { meetings } = meetingsSchema.parse(
-    await platform.must("list_meetings", {}, chair),
+  const server = new ServerClient(baseUrl, secret, { log });
+  const pm = new Roster().pm().id;
+  const { teamSessions } = teamSessionsSchema.parse(
+    await server.must("list_team_sessions", {}, pm),
   );
-  const span = async (meetingId: string) => {
-    const { entries } = recordSchema.parse(
-      await platform.must("read_record", { meetingId }, chair),
+  const span = async (teamSessionId: string) => {
+    const { entries } = messageLogSchema.parse(
+      await server.must("read_message_log", { teamSessionId }, pm),
     );
     const times = entries.map((entry) => Date.parse(entry.createdAt));
     if (times.length < 2)
-      throw new Error("--fit needs a session with a record.");
+      throw new Error("--fit needs a team session with a message log.");
     return { from: Math.min(...times), to: Math.max(...times) };
   };
-  const target = values.meeting;
+  const target = values["team-session"];
   const window = values.fit && target !== undefined ? await span(target) : null;
   const instant = (name: string, value: string | undefined, or: number) => {
     if (value === undefined) return or;
@@ -175,14 +176,16 @@ async function main() {
   const last = Math.max(...transcripts.map((t) => t.last));
 
   for (const transcript of transcripts) {
-    const seat = renamed.get(transcript.seat) ?? transcript.seat;
-    const meeting =
+    const agent = renamed.get(transcript.agent) ?? transcript.agent;
+    const teamSession =
       target === undefined
-        ? meetings.findLast((m) => Date.parse(m.openedAt) <= transcript.first)
-        : meetings.find((m) => m.id === target);
-    if (meeting === undefined) {
+        ? teamSessions.findLast(
+            (m) => Date.parse(m.openedAt) <= transcript.first,
+          )
+        : teamSessions.find((m) => m.id === target);
+    if (teamSession === undefined) {
       log(
-        `${transcript.agentSessionId} (${seat}): no session had begun by then; skipped.`,
+        `${transcript.agentSessionId} (${agent}): no team session had begun by then; skipped.`,
       );
       continue;
     }
@@ -199,15 +202,15 @@ async function main() {
           };
     let parts = 0;
     let entries = 0;
-    let refused: string | undefined;
-    platform.meetingId = meeting.id;
+    let denied: string | undefined;
+    server.teamSessionId = teamSession.id;
     const reporter = new TranscriptReporter({
-      send: async (seatId, chunk) => {
-        const answer = await platform.call("report_transcript", chunk, seatId);
+      send: async (agentId, chunk) => {
+        const answer = await server.call("report_transcript", chunk, agentId);
         if (answer.ok) {
           parts += 1;
           entries += chunk.entries.length;
-        } else refused = JSON.stringify(answer.body);
+        } else denied = JSON.stringify(answer.body);
         return answer;
       },
       fileOf: (id) =>
@@ -218,10 +221,10 @@ async function main() {
       closeMs: NO_LIMIT_MS,
       mapEntry: retime,
     });
-    reporter.watch(seat, transcript.agentSessionId);
+    reporter.watch(agent, transcript.agentSessionId);
     await reporter.close();
     log(
-      `${transcript.agentSessionId} (${seat}) to ${meeting.key}: ${String(parts)} parts, ${String(entries)} entries${refused === undefined ? "" : `; refused: ${refused}`}.`,
+      `${transcript.agentSessionId} (${agent}) to ${teamSession.key}: ${String(parts)} parts, ${String(entries)} entries${denied === undefined ? "" : `; denied: ${denied}`}.`,
     );
   }
 }

@@ -7,15 +7,15 @@ import { motionConstants } from "@tuja/ui/primitives/motion.stylex";
 import { pageGutter } from "@tuja/ui/primitives/page-column.stylex";
 import { controlHeight, rhythm, safeArea, space } from "@tuja/ui/tokens.stylex";
 import { useRef, useState, type ReactNode } from "react";
-import type { RoomState } from "../record/room-of.ts";
-import type { RoomSeat } from "../views/load-live-record.ts";
-import type { RecordLine } from "../views/load-meeting.ts";
-import { memberLooks } from "./member-looks.ts";
+import type { MeetingState } from "../message-log/meeting-state-of.ts";
+import type { RoomAgent } from "../views/load-live-message-log.ts";
+import type { MessageLogLine } from "../views/load-team-session.ts";
+import { agentLooks } from "./agent-looks.ts";
 import { SessionChat, type ChatItem } from "./session-chat.tsx";
 import { SessionRoom } from "./session-room.tsx";
 import { TranscriptSheet } from "./transcript-sheet.tsx";
-import { useSeatLabel } from "./use-seat-label.ts";
-import { useSeatName } from "./use-seat-name.ts";
+import { useAgentLabel } from "./use-agent-label.ts";
+import { useAgentName } from "./use-agent-name.ts";
 
 const BESIDE = "@container (width >= 46rem)";
 /** A phone held upright, where the room spans the screen and its wall runs up to the top. */
@@ -158,12 +158,12 @@ const styles = stylex.create({
  * on a wider screen the room fills it, with the chat standing in it.
  */
 export function SessionStage({
-  meetingId,
+  teamSessionId,
   until = null,
-  seats,
+  agents,
   team,
   entries,
-  room,
+  meetingState,
   now,
   working,
   atMost,
@@ -172,20 +172,20 @@ export function SessionStage({
   children,
   onReading,
 }: {
-  meetingId: string;
-  /** In a replay, the instant of the playhead: a member's transcript shows up to it. */
+  teamSessionId: string;
+  /** In a replay, the instant of the playhead: an agent's transcript shows up to it. */
   until?: number | null;
   /** The page's heading, each child a line: on a phone at the end of the line of the back link, over the room's wall. */
   header: ReactNode;
-  /** Every seat of the fund, oldest first, for how each one looks and is named. */
-  seats: readonly RoomSeat[];
-  /** The seats on the team now. */
-  team: readonly RoomSeat[];
+  /** Every agent of the fund, oldest first, for how each one looks and is named. */
+  agents: readonly RoomAgent[];
+  /** The agents on the team now. */
+  team: readonly RoomAgent[];
   entries: readonly ChatItem[];
-  room: RoomState;
+  meetingState: MeetingState;
   /** The entry being shown as happening now. */
-  now: RecordLine | null;
-  /** The seats in a turn, each with the tool it called last; null when it is not known. */
+  now: MessageLogLine | null;
+  /** The agents in a turn, each with the tool it called last; null when it is not known. */
   working: ReadonlyMap<string, string | null> | null;
   /** The largest team the session reaches, for a room of one height. */
   atMost?: number;
@@ -196,12 +196,12 @@ export function SessionStage({
   /** Whether the reader has a message open. */
   onReading?: (reading: boolean) => void;
 }) {
-  const looks = memberLooks(seats);
-  const seatName = useSeatName({});
-  const seatLabel = useSeatLabel();
+  const looks = agentLooks(agents);
+  const agentName = useAgentName({});
+  const agentLabel = useAgentLabel();
   const nameOf = (id: string) => {
-    const seat = seats.find((candidate) => candidate.id === id);
-    return seat === undefined ? seatName(id) : seatLabel(seat);
+    const agent = agents.find((candidate) => candidate.id === id);
+    return agent === undefined ? agentName(id) : agentLabel(agent);
   };
   const [transcriptOf, setTranscriptOf] = useState<string | null>(null);
   const tappedRef = useRef<HTMLElement | null>(null);
@@ -214,7 +214,7 @@ export function SessionStage({
             css={[
               styles.wall,
               styles.officeWall,
-              room.meeting && styles.hidden,
+              meetingState.meeting && styles.hidden,
             ]}
           />
           <div
@@ -222,7 +222,7 @@ export function SessionStage({
             css={[
               styles.wall,
               styles.meetingWall,
-              !room.meeting && styles.hidden,
+              !meetingState.meeting && styles.hidden,
             ]}
           />
           {header}
@@ -230,18 +230,18 @@ export function SessionStage({
         <Card padding="none" css={styles.screen}>
           <div css={styles.picture}>
             <SessionRoom
-              seats={team}
+              agents={team}
               looks={looks}
-              room={room}
+              meetingState={meetingState}
               now={now}
               working={working}
               atMost={atMost}
               over={over}
               bleed
               fit
-              onMember={(seatId, from) => {
+              onAgent={(agentId, from) => {
                 tappedRef.current = from;
-                setTranscriptOf(seatId);
+                setTranscriptOf(agentId);
               }}
             />
           </div>
@@ -251,18 +251,18 @@ export function SessionStage({
           <SessionChat
             entries={entries}
             looks={looks}
-            seats={seats}
+            agents={agents}
             fresh={now?.id ?? null}
             onOpenChange={onReading}
           />
         </div>
       </div>
       <TranscriptSheet
-        meetingId={meetingId}
+        teamSessionId={teamSessionId}
         opened={
           transcriptOf === null
             ? null
-            : { seat: transcriptOf, name: nameOf(transcriptOf) }
+            : { agent: transcriptOf, name: nameOf(transcriptOf) }
         }
         looks={looks}
         nameOf={nameOf}

@@ -84,7 +84,7 @@ interface Checked {
   unconfirmedSplit: UnconfirmedSplit | undefined;
 }
 
-/** Refuses a spin-off that cannot enter the book as it is now. */
+/** Denies a spin-off that cannot enter the book as it is now. */
 export async function checkSpinOff(
   db: FundDb,
   {
@@ -159,7 +159,7 @@ async function closeFrom(
   return bar && bar.close > 0 ? { close: bar.close, date: bar.date } : null;
 }
 
-/** Refuses values that no spin-off can have. */
+/** Denies values that no spin-off can have. */
 export function checkSpinOffValues(
   {
     parentSymbol,
@@ -458,7 +458,7 @@ export async function recordSpinOff(
       now,
     });
     await tx.insert(tradeLogEntries).values({
-      meetingId: null,
+      teamSessionId: null,
       date,
       symbol: newSymbol,
       kind: "spin_off",

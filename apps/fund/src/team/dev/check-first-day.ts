@@ -1,21 +1,29 @@
 import { existsSync } from "node:fs";
 import { z } from "zod";
-import { ownPrefix } from "../kept-folders.ts";
-import type { PlatformClient } from "../platform-client.ts";
 import {
   EARLIER_HEADING,
   RESUME_LINE,
-  seatResumeLine,
+  agentResumeLine,
   wrapUpLine,
-} from "../run-meeting.ts";
+} from "../run-team-session.ts";
 import { readOwnFiles } from "../sandboxed-folder.ts";
+import type { ServerClient } from "../server-client.ts";
 import { joinedLine } from "../staffing.ts";
+import { ownPrefix } from "../synced-folders.ts";
 import {
-  seatPrivateDir,
-  seatProcessDir,
+  agentPrivateDir,
+  agentProcessDir,
   type TeamFolders,
 } from "../team-folders.ts";
-import { MESSAGES_HEADING } from "../unheard.ts";
+import { ADDRESSED_HEADING } from "../undelivered.ts";
+import {
+  filesSchema,
+  opensProcess,
+  textOf,
+  turnsOf,
+  type Received,
+} from "./check-message-log.ts";
+import type { Checks } from "./checks.ts";
 import {
   againstAnalyst,
   BEFORE_CUT,
@@ -27,38 +35,30 @@ import {
   otherAnalyst,
   pm,
   risk,
-} from "./canned-team.ts";
-import {
-  filesSchema,
-  opensRun,
-  textOf,
-  turnsOf,
-  type Received,
-} from "./check-record.ts";
-import type { Checks } from "./checks.ts";
+} from "./scripted-team.ts";
 
-const recordSchema = z.object({
+const messageLogSchema = z.object({
   entries: z.array(
-    z.object({ kind: z.string(), toSeats: z.array(z.string()) }),
+    z.object({ kind: z.string(), toAgents: z.array(z.string()) }),
   ),
-  seats: z.array(z.object({ id: z.string() })),
+  agents: z.array(z.object({ id: z.string() })),
 });
 
 const sorted = (ids: readonly string[]) => ids.toSorted().join();
 
 /**
- * The first day, which a failure of the program cuts off after the chair
- * has hired three analysts: the next start carries the session on, loads
- * them from the platform, starts the chair again with the index, and each
- * hire whose work was cut off gets it again; then the session ends on the
- * minutes the chair wrote, with no reminder.
+ * The first day, which a failure of the program interrupts after the PM
+ * has hired three analysts: the next start resumes the team session, loads
+ * them from the server, starts the PM again with the index, and each hire
+ * whose work was interrupted gets it again; then the team session ends on
+ * the minutes the PM wrote, with no reminder.
  */
 export async function checkFirstDay({
   cut,
   resumed,
   answers,
   folders,
-  platform,
+  server,
   date,
   minutesOf,
   checks,
@@ -67,7 +67,7 @@ export async function checkFirstDay({
   resumed: readonly Received[];
   answers: ReadonlyMap<string, string>;
   folders: TeamFolders;
-  platform: PlatformClient;
+  server: ServerClient;
   date: string;
   minutesOf: (date: string) => Promise<string | null | undefined>;
   checks: Checks;
@@ -75,8 +75,8 @@ export async function checkFirstDay({
   const day = [...cut, ...resumed];
   const opening = answers.get("pm-d1-opening") ?? "";
   checks.check(
-    "5. the chair's first message is the date and time, the playbook line and the index, in counts only, with no heading of a meeting",
-    opensRun(opening, date, folders.files) &&
+    "5. the PM's first message is the date and time, the playbook line and the index, in counts only, with no heading of a meeting",
+    opensProcess(opening, date, folders.files) &&
       (opening.split("\n\n", 1)[0] ?? "").endsWith(
         " Today is a trading day.",
       ) &&
@@ -88,45 +88,45 @@ export async function checkFirstDay({
   );
   const minutes = await minutesOf(date);
   checks.check(
-    "12. the session ends on the minutes the chair wrote, with no reminder",
+    "12. the team session ends on the minutes the PM wrote, with no reminder",
     turnsOf(day, pm.id).every(
       (turn) => !turn.prompt.endsWith(wrapUpLine(folders.files, date)),
-    ) && minutes === `[canned] minutes of ${date}`,
+    ) && minutes === `[scripted] minutes of ${date}`,
     String(minutes),
   );
 
-  const afterCut = HIRES.filter((seat) => !BEFORE_CUT.includes(seat));
+  const afterCut = HIRES.filter((agent) => !BEFORE_CUT.includes(agent));
   const pmCut = turnsOf(cut, pm.id);
   const pmBack = turnsOf(resumed, pm.id).at(0);
   const resumeAt = pmBack?.start ?? Infinity;
   const at = (key: string) => Number(answers.get(key) ?? Infinity);
   checks.check(
-    "13. a run cut off while the chair hires: the analysts hired before it are on the team when the session carries on, loaded from the platform, and the rest are hired after",
+    "13. a runner process interrupted while the PM hires: the analysts hired before it are on the team when the team session resumes, loaded from the server, and the rest are hired after",
     BEFORE_CUT.every(
-      (seat) =>
-        at(`hired-${seat.id}-at`) < resumeAt &&
-        (pmBack?.colleagues ?? "").includes(`${seat.id}: ${seat.name}`),
+      (agent) =>
+        at(`hired-${agent.id}-at`) < resumeAt &&
+        (pmBack?.colleagues ?? "").includes(`${agent.id}: ${agent.name}`),
     ) &&
       afterCut.every(
-        (seat) =>
-          at(`hiring-${seat.id}-at`) >= resumeAt &&
-          !(pmBack?.colleagues ?? "").includes(seat.id),
+        (agent) =>
+          at(`hiring-${agent.id}-at`) >= resumeAt &&
+          !(pmBack?.colleagues ?? "").includes(agent.id),
       ),
     pmBack?.colleagues,
   );
   const pmResume = answers.get("pm-d1-resume") ?? "";
   checks.check(
-    "13. the chair starts again when the session carries on, with the date and time, the playbook line, the same index, the resume line and whom it hired",
+    "13. the PM starts again when the team session resumes, with the date and time, the playbook line, the same index, the resume line and whom it hired",
     pmCut.length === 1 &&
       pmCut[0]?.failed === true &&
       pmBack?.prompt === pmResume &&
-      opensRun(pmResume, date, folders.files) &&
+      opensProcess(pmResume, date, folders.files) &&
       pmResume.includes("\n\nWhere things stand:\n- Net asset value: USD ") &&
       pmResume.includes(`${RESUME_LINE}\n\n${EARLIER_HEADING}\n\n`) &&
-      BEFORE_CUT.every((seat) =>
-        pmResume.includes(`You hired the ${seat.name} (${seat.id}).`),
+      BEFORE_CUT.every((agent) =>
+        pmResume.includes(`You hired the ${agent.name} (${agent.id}).`),
       ) &&
-      afterCut.every((seat) => !pmResume.includes(seat.name)),
+      afterCut.every((agent) => !pmResume.includes(agent.name)),
     pmBack?.prompt.slice(-300),
   );
   const healthCut = turnsOf(cut, otherAnalyst.id);
@@ -134,82 +134,82 @@ export async function checkFirstDay({
   const techCut = turnsOf(cut, ideaAnalyst.id);
   const techBack = turnsOf(resumed, ideaAnalyst.id);
   checks.check(
-    "13. a hire whose first turn was cut off gets its message again, with the date and time and the playbook line and no resume line; one whose turn ended starts only for its new message, with the resume line and the message it had before as what came before",
+    "13. a hire whose first turn was interrupted gets its message again, with the date and time and the playbook line and no resume line; one whose turn ended starts only for its new message, with the resume line and the message it had before as what came before",
     healthCut.length === 1 &&
       healthCut[0]?.failed === true &&
-      opensRun(healthBack, date, folders.files) &&
+      opensProcess(healthBack, date, folders.files) &&
       healthBack.includes("[msg-pm-health-d1]") &&
       !healthBack.includes(RESUME_LINE) &&
-      !healthBack.includes(seatResumeLine(undefined)) &&
+      !healthBack.includes(agentResumeLine(undefined)) &&
       techCut.length === 1 &&
       techCut[0]?.failed !== true &&
       techBack.length === 1 &&
-      (techBack[0]?.prompt ?? "").includes(seatResumeLine(undefined)) &&
+      (techBack[0]?.prompt ?? "").includes(agentResumeLine(undefined)) &&
       (techBack[0]?.prompt ?? "").includes(
         `${EARLIER_HEADING}\n\n${pm.name} (to you): [msg-pm-tech-d1a]`,
       ) &&
       (techBack[0]?.prompt ?? "")
-        .split(`\n\n${MESSAGES_HEADING}\n\n`)
+        .split(`\n\n${ADDRESSED_HEADING}\n\n`)
         .at(1)
         ?.includes("[msg-pm-tech-d1]") === true &&
       turnsOf(cut, againstAnalyst.id).length === 0,
     `${healthBack.slice(0, 300)} | ${techBack.map((turn) => turn.prompt.slice(-200)).join(" | ")}`,
   );
 
-  const record = recordSchema.parse(
-    await platform.must("read_record", {}, pm.id),
+  const messageLog = messageLogSchema.parse(
+    await server.must("read_message_log", {}, pm.id),
   );
-  const hiredIds = record.entries
+  const hiredIds = messageLog.entries
     .filter((entry) => entry.kind === "hired")
-    .flatMap((entry) => entry.toSeats);
-  const analysts = record.seats
-    .map((seat) => seat.id)
+    .flatMap((entry) => entry.toAgents);
+  const analysts = messageLog.agents
+    .map((agent) => agent.id)
     .filter((id) => id !== pm.id && id !== risk.id);
-  const hireIds = HIRES.map((seat) => seat.id);
+  const hireIds = HIRES.map((agent) => agent.id);
   checks.check(
-    "H. across the cut no analyst is hired twice and the platform makes no id twice",
+    "H. across the interruption no analyst is hired twice and the server makes no id twice",
     hiredIds.length === HIRES.length &&
       sorted(hiredIds) === sorted(hireIds) &&
       sorted(analysts) === sorted(hireIds),
     `${hiredIds.join(" ")} | ${analysts.join(" ")}`,
   );
-  const refusal = answers.get("hire-refused") ?? "";
+  const denied = answers.get("hire-denied") ?? "";
   checks.check(
-    "H. with the team full, the chair's further hire is refused in its tool answer, and nothing else happens: no folders, no seat, no joined line, no turn and no entry",
-    refusal.includes("code: team_full") &&
-      !existsSync(seatPrivateDir(folders, industrials.id)) &&
-      !existsSync(seatProcessDir(folders, industrials.id)) &&
+    "H. with the team full, the PM's further hire is denied in its tool answer, and nothing else happens: no folders, no agent, no joined line, no turn and no entry",
+    denied.includes("code: team_full") &&
+      !existsSync(agentPrivateDir(folders, industrials.id)) &&
+      !existsSync(agentProcessDir(folders, industrials.id)) &&
       !hiredIds.includes(industrials.id) &&
       !analysts.includes(industrials.id) &&
       day.every(
         (turn) =>
-          turn.seat !== industrials.id &&
+          turn.agent !== industrials.id &&
           !(turn.colleagues ?? "").includes(industrials.id) &&
           !textOf(turn).includes(joinedLine(industrials)),
       ),
-    refusal,
+    denied,
   );
   const files = filesSchema.parse(
-    await platform.must("read_all_files", {}, pm.id),
+    await server.must("read_all_files", {}, pm.id),
   ).files;
   const missing: string[] = [];
-  for (const seat of HIRES) {
-    const text = `${firstDayText(seat)}\n`;
-    const onDisk = await readOwnFiles(folders, seat, [firstDayFile]);
+  for (const agent of HIRES) {
+    const text = `${firstDayText(agent)}\n`;
+    const onDisk = await readOwnFiles(folders, agent, [firstDayFile]);
     const kept = files.find(
-      (file) => file.path === `${ownPrefix(seat.id)}${firstDayFile}`,
+      (file) => file.path === `${ownPrefix(agent.id)}${firstDayFile}`,
     );
     if (
-      !existsSync(seatPrivateDir(folders, seat.id)) ||
-      !existsSync(seatProcessDir(folders, seat.id)) ||
+      !existsSync(agentPrivateDir(folders, agent.id)) ||
+      !existsSync(agentProcessDir(folders, agent.id)) ||
       onDisk.get(firstDayFile)?.toString("utf8") !== text ||
       kept?.content !== text
     ) {
-      missing.push(seat.id);
+      missing.push(agent.id);
     }
   }
   checks.check(
-    "F. after the resume every hire has its own folders, and the file it keeps there is on the platform",
+    "F. after the resume every hire has its own folders, and the file it keeps there is on the server",
     missing.length === 0,
     missing.join(" "),
   );

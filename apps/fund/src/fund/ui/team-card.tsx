@@ -12,18 +12,18 @@ import { Sheet } from "@tuja/ui/components/sheet";
 import { Text } from "@tuja/ui/components/text";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
-import { roomOf } from "../record/room-of.ts";
-import type { LatestMeeting } from "../views/load-desk.ts";
+import { meetingStateOf } from "../message-log/meeting-state-of.ts";
+import type { LatestTeamSession } from "../views/load-desk.ts";
+import { agentLooks } from "./agent-looks.ts";
 import { displayDate } from "./display-date.ts";
 import { LiveStatus } from "./live-status.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
-import { memberLooks } from "./member-looks.ts";
 import { displayTime, sessionDate } from "./session-label.ts";
 import { SessionRoom } from "./session-room.tsx";
 import { useLiveSession } from "./use-live-session.ts";
 
 type Session = Pick<
-  LatestMeeting,
+  LatestTeamSession,
   | "id"
   | "status"
   | "minutes"
@@ -121,14 +121,14 @@ function LiveRoom({ session, today }: { session: Session; today: string }) {
   const locale = useLocale();
   const [first] = useState(session.team);
   const { live } = first;
-  const { seats, shown, now, working, ended, quietMinutes } = useLiveSession({
-    meetingId: session.id,
-    record: [],
+  const { agents, shown, now, working, ended, quietMinutes } = useLiveSession({
+    teamSessionId: session.id,
+    messageLog: [],
     after: live?.after ?? 0,
-    seats: first.seats,
+    agents: first.agents,
     live,
   });
-  const chair = seats.find((seat) => seat.role === "pm")?.id;
+  const pm = agents.find((agent) => agent.role === "pm")?.id;
 
   const day = sessionDate(session);
   const dayText =
@@ -167,9 +167,9 @@ function LiveRoom({ session, today }: { session: Session; today: string }) {
   return (
     <>
       <SessionRoom
-        seats={seats.filter((seat) => !seat.dismissed)}
-        looks={memberLooks(seats)}
-        room={roomOf(shown, chair, first.room)}
+        agents={agents.filter((agent) => !agent.dismissed)}
+        looks={agentLooks(agents)}
+        meetingState={meetingStateOf(shown, pm, first.meetingState)}
         now={now}
         working={working}
       />

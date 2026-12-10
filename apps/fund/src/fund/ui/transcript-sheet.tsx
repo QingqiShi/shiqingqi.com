@@ -12,7 +12,7 @@ import { space } from "@tuja/ui/tokens.stylex";
 import { getScrollBehavior } from "@tuja/ui/utils/get-scroll-behavior";
 import { useEffect, useRef, useState, type UIEvent } from "react";
 import { List, useDynamicRowHeight, useListCallbackRef } from "react-window";
-import type { MemberLook } from "./member-looks.ts";
+import type { AgentLook } from "./agent-looks.ts";
 import { rowKey, TranscriptRowView } from "./transcript-row-view.tsx";
 import {
   countUntil,
@@ -45,21 +45,21 @@ const styles = stylex.create({
 });
 
 interface Opened {
-  seat: string;
+  agent: string;
   name: string;
 }
 
 /**
- * The sheet of one member's transcript in a session: what the program sent
- * it (the colleagues' messages, reports and speech with who sent them, and
- * the program's own lines), what it wrote, thought and called, with what
- * each call gave, and what the agent process put in by itself. It follows
- * the newest row unless the reader scrolled up. While the session runs it
- * reads more every few seconds; in a replay it shows the rows up to the
- * playhead (`until`).
+ * The sheet of one agent's transcript in a session: what the program sent
+ * it (the colleagues' private messages, reports and speech with who sent
+ * them, and the program's own lines), what it wrote, thought and called,
+ * with what each call gave, and what the agent process put in by itself. It
+ * follows the newest row unless the reader scrolled up. While the session
+ * runs it reads more every few seconds; in a replay it shows the rows up to
+ * the playhead (`until`).
  */
 export function TranscriptSheet({
-  meetingId,
+  teamSessionId,
   opened,
   looks,
   nameOf,
@@ -67,17 +67,17 @@ export function TranscriptSheet({
   liftFrom,
   onClose,
 }: {
-  meetingId: string;
-  /** The member whose transcript is open; null when none is. */
+  teamSessionId: string;
+  /** The agent whose transcript is open; null when none is. */
   opened: Opened | null;
-  looks: ReadonlyMap<string, MemberLook>;
-  nameOf: (seatId: string) => string;
+  looks: ReadonlyMap<string, AgentLook>;
+  nameOf: (agentId: string) => string;
   /** The instant of the playhead in a replay; null to show every row. */
   until: number | null;
   liftFrom: () => HTMLElement | null;
   onClose: () => void;
 }) {
-  const transcript = useTranscript(meetingId, opened?.seat ?? null);
+  const transcript = useTranscript(teamSessionId, opened?.agent ?? null);
   const count = countUntil(transcript.entries, until);
   const rows = transcriptRows(transcript.entries.slice(0, count));
   const title = opened?.name ?? "";
@@ -117,9 +117,9 @@ export function TranscriptSheet({
         </Text>
       ) : (
         <TranscriptList
-          key={opened.seat}
+          key={opened.agent}
           rows={rows}
-          seat={opened.seat}
+          agent={opened.agent}
           looks={looks}
           nameOf={nameOf}
         />
@@ -130,14 +130,14 @@ export function TranscriptSheet({
 
 function TranscriptList({
   rows,
-  seat,
+  agent,
   looks,
   nameOf,
 }: {
   rows: readonly TranscriptRow[];
-  seat: string;
-  looks: ReadonlyMap<string, MemberLook>;
-  nameOf: (seatId: string) => string;
+  agent: string;
+  looks: ReadonlyMap<string, AgentLook>;
+  nameOf: (agentId: string) => string;
 }) {
   const [list, setList] = useListCallbackRef(null);
   const rowHeight = useDynamicRowHeight({
@@ -199,7 +199,7 @@ function TranscriptList({
         rowKey={rowKey}
         rowProps={{
           rows,
-          seat,
+          agent,
           looks,
           nameOf,
           kindName,

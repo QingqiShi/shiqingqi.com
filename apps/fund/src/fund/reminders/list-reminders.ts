@@ -7,12 +7,12 @@ import type { Reminder } from "../types.ts";
 export async function listReminders(
   db: FundDb,
   {
-    seat,
+    agent,
     status = "pending",
-  }: { seat?: string; status?: Reminder["status"] | "all" } = {},
+  }: { agent?: string; status?: Reminder["status"] | "all" } = {},
 ): Promise<Reminder[]> {
   const conditions: SQL[] = [];
-  if (seat !== undefined) conditions.push(eq(reminders.seat, seat));
+  if (agent !== undefined) conditions.push(eq(reminders.agent, agent));
   if (status !== "all") conditions.push(eq(reminders.status, status));
   return db
     .select()

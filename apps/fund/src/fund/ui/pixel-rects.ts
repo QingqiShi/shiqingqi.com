@@ -14,7 +14,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 
 /**
  * A sprite as rectangles, one for each run of a colour, as Buddy draws its
- * pet. The members scale and move, so their edges are smoothed, and two
+ * pet. The agents scale and move, so their edges are smoothed, and two
  * smoothed edges that meet let the room show between them. Thus a run goes a
  * little under the run on its right, and under the row below it.
  * `isOnMore` says that more is drawn under the last row, as the body under a hat.

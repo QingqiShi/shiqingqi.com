@@ -8,13 +8,13 @@ import { compareFills } from "./replay-ledger.ts";
 import { sharesHeldAtOpen } from "./waiting-dividends.ts";
 
 /**
- * Replays the whole book and refuses, with the first entry that no longer
+ * Replays the whole book and denies the write, with the first entry that no longer
  * fits, when a sell takes more shares than the fund could sell on its date
  * (more than it held, or shares still in their minimum holding period, counted from the
  * entries before that sell), or when a recorded spin-off or dividend is of
  * a stock that the fund did not hold at the open of its date. Call it
  * inside the transaction of a user's write that can change share counts,
- * after the change, so that a refusal rolls the change back.
+ * after the change, so that a denial rolls the change back.
  */
 export async function checkBook(tx: FundDb): Promise<void> {
   const ledger = await loadLedger(tx);

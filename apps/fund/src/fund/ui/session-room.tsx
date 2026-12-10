@@ -8,17 +8,17 @@ import { motionConstants } from "@tuja/ui/primitives/motion.stylex";
 import { buttonReset } from "@tuja/ui/primitives/reset.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
 import { useEffect, useState, type ReactNode } from "react";
-import type { RoomState } from "../record/room-of.ts";
-import type { RoomSeat } from "../views/load-live-record.ts";
-import type { RecordLine } from "../views/load-meeting.ts";
+import type { MeetingState } from "../message-log/meeting-state-of.ts";
+import type { RoomAgent } from "../views/load-live-message-log.ts";
+import type { MessageLogLine } from "../views/load-team-session.ts";
+import type { AgentLook } from "./agent-looks.ts";
+import { isLetter, drawnAgents, type DrawnAgent } from "./drawn-agents.ts";
 import { meetingHits, meetingLayout, MeetingScene } from "./meeting-scene.tsx";
-import type { MemberLook } from "./member-looks.ts";
 import { MessageFlight, type Point } from "./message-flight.tsx";
 import { officeHits, officeLayout, OfficeScene } from "./office-scene.tsx";
 import { overBox, type Box } from "./over-box.ts";
-import { isLetter, roomMembers, type RoomMember } from "./room-members.ts";
 import { ROOM_WIDTH, RoomBackdrop } from "./room-wall.tsx";
-import { useSeatLabel } from "./use-seat-label.ts";
+import { useAgentLabel } from "./use-agent-label.ts";
 import { useToolLabel } from "./use-tool-label.ts";
 
 const FADE_MS = 320;
@@ -71,18 +71,18 @@ const styles = stylex.create({
 
 const ROLE_ORDER = ["pm", "risk"];
 
-function roleRank(seat: RoomSeat): number {
-  const rank = ROLE_ORDER.indexOf(seat.role);
+function roleRank(agent: RoomAgent): number {
+  const rank = ROLE_ORDER.indexOf(agent.role);
   return rank === -1 ? ROLE_ORDER.length : rank;
 }
 
-/** The members at each size up to `atMost`. A room of seven or eight has smaller desks than one of six. */
+/** The agents at each size up to `atMost`. A room of seven or eight has smaller desks than one of six. */
 function sizesTo(
-  members: readonly RoomMember[],
-  atMost = members.length,
-): RoomMember[][] {
+  drawn: readonly DrawnAgent[],
+  atMost = drawn.length,
+): DrawnAgent[][] {
   return Array.from({ length: atMost }, (_, size) =>
-    Array.from({ length: size + 1 }, (_, i) => members[i % members.length]),
+    Array.from({ length: size + 1 }, (_, i) => drawn[i % drawn.length]),
   );
 }
 
@@ -91,30 +91,30 @@ function sizesTo(
  * office while they work apart, each at a desk with a laptop that is lit
  * while it is in a turn and a bubble that shows the tool it uses, and the
  * meeting room around a long table while the portfolio manager holds a
- * meeting. It shows who speaks, who sent a message to whom, and whose hand
- * is up; the scenes cross-fade when a meeting starts or ends. The board of
- * the office says when the session is over.
+ * meeting. It shows who speaks, who sent a private message to whom, and
+ * whose hand is up; the scenes cross-fade when a meeting starts or ends. The
+ * board of the office says when the session is over.
  */
 export function SessionRoom({
-  seats: team,
+  agents: team,
   looks,
-  room,
+  meetingState,
   now,
   working,
   atMost,
   over,
   bleed = false,
   fit = false,
-  onMember,
+  onAgent,
 }: {
   /** The team now, oldest first. */
-  seats: readonly RoomSeat[];
-  /** How each seat looks, kept for good from the order of hire. */
-  looks: ReadonlyMap<string, MemberLook>;
-  room: RoomState;
+  agents: readonly RoomAgent[];
+  /** How each agent looks, kept for good from the order of hire. */
+  looks: ReadonlyMap<string, AgentLook>;
+  meetingState: MeetingState;
   /** The entry being shown as happening now. */
-  now: RecordLine | null;
-  /** The seats in a turn, each with the tool it called last in the turn, null before its first call. Null when it is not known: everyone is then drawn neither at work nor idle. */
+  now: MessageLogLine | null;
+  /** The agents in a turn, each with the tool it called last in the turn, null before its first call. Null when it is not known: everyone is then drawn neither busy nor idle. */
   working: ReadonlyMap<string, string | null> | null;
   /** The largest team the session reaches, whose height the room keeps from the start. */
   atMost?: number;
@@ -124,36 +124,36 @@ export function SessionRoom({
   bleed?: boolean;
   /** Whether the room also fits the height of its container, which must then be a container of size. */
   fit?: boolean;
-  /** Called when the reader taps a member, with the element tapped. */
-  onMember?: (seatId: string, from: HTMLElement) => void;
+  /** Called when the reader taps an agent, with the element tapped. */
+  onAgent?: (agentId: string, from: HTMLElement) => void;
 }) {
   const reducedMotion = useReducedMotion();
-  const seatLabel = useSeatLabel();
+  const agentLabel = useAgentLabel();
   const toolLabel = useToolLabel();
   const meetingText = t({ en: "Meeting", zh: "开会中" });
   const apartText = t({ en: "Working", zh: "各自工作" });
   const closedText = t({ en: "Done for now", zh: "已收工" });
-  const cutOffText = t({ en: "Cut off", zh: "中断了" });
+  const interruptedText = t({ en: "Interrupted", zh: "中断了" });
   const teamText = t({
-    en: "The team: {count} members.",
+    en: "The team: {count} agents.",
     zh: "团队共 {count} 人。",
   }).replace("{count}", String(team.length));
-  const workingText = t({ en: "At work: {who}.", zh: "正在工作：{who}。" });
-  const doingText = t({ en: "{seat} ({doing})", zh: "{seat}（{doing}）" });
+  const workingText = t({ en: "Busy: {who}.", zh: "正在工作：{who}。" });
+  const doingText = t({ en: "{agent} ({doing})", zh: "{agent}（{doing}）" });
   const separator = t({ en: ", ", zh: "、" });
   const openText = t({
-    en: "Open {seat}'s transcript",
-    zh: "打开{seat}的完整记录",
+    en: "Open {agent}'s transcript",
+    zh: "打开{agent}的完整记录",
   });
 
-  const seats = team.toSorted((a, b) => roleRank(a) - roleRank(b));
+  const agents = team.toSorted((a, b) => roleRank(a) - roleRank(b));
   const officeText =
-    room.over === undefined
+    meetingState.over === undefined
       ? apartText
-      : room.over === "closed"
+      : meetingState.over === "closed"
         ? closedText
-        : cutOffText;
-  const scene = room.meeting ? "meeting" : "office";
+        : interruptedText;
+  const scene = meetingState.meeting ? "meeting" : "office";
   const [shown, setShown] = useState<{
     scene: "meeting" | "office";
     leaving: "meeting" | "office" | null;
@@ -171,48 +171,48 @@ export function SessionRoom({
     };
   }, [shown]);
 
-  const members = roomMembers({
-    team: seats,
+  const drawn = drawnAgents({
+    team: agents,
     looks,
-    room,
+    meetingState,
     now,
     working,
-    seatLabel,
+    agentLabel,
     toolLabel,
   });
-  const officeHeight = officeLayout(members).height;
-  const meetingHeight = meetingLayout(members).height;
+  const officeHeight = officeLayout(drawn).height;
+  const meetingHeight = meetingLayout(drawn).height;
   const height = Math.max(
     officeHeight,
     meetingHeight,
-    ...sizesTo(members, atMost).map((team) => officeLayout(team).height),
+    ...sizesTo(drawn, atMost).map((team) => officeLayout(team).height),
   );
-  const office = officeLayout(members, (height - officeHeight) / 2);
-  const meeting = meetingLayout(members, (height - meetingHeight) / 2);
+  const office = officeLayout(drawn, (height - officeHeight) / 2);
+  const meeting = meetingLayout(drawn, (height - meetingHeight) / 2);
   const box: Box = { x: 0, y: 0, width: ROOM_WIDTH, height };
   const nowKey = now?.id ?? "";
 
-  const atWork = seats.flatMap((seat) => {
-    const tool = working?.get(seat.id);
+  const busy = agents.flatMap((agent) => {
+    const tool = working?.get(agent.id);
     return tool === undefined
       ? []
       : [
           doingText
-            .replace("{seat}", seatLabel(seat))
+            .replace("{agent}", agentLabel(agent))
             .replace("{doing}", toolLabel(tool)),
         ];
   });
   const label =
-    atWork.length === 0
+    busy.length === 0
       ? teamText
-      : `${teamText} ${workingText.replace("{who}", atWork.join(separator))}`;
+      : `${teamText} ${workingText.replace("{who}", busy.join(separator))}`;
 
   const flights = (anchors: ReadonlyMap<string, Point>) => {
     if (!isLetter(now) || reducedMotion) return null;
-    const from = anchors.get(now.seat);
+    const from = anchors.get(now.agent);
     return from === undefined
       ? null
-      : now.toSeats.map((id) => {
+      : now.toAgents.map((id) => {
           const to = anchors.get(id);
           return to === undefined ? null : (
             <MessageFlight
@@ -289,16 +289,16 @@ export function SessionRoom({
           ))
         : null}
       {drawing}
-      {onMember === undefined ? null : (
+      {onAgent === undefined ? null : (
         <div css={styles.hits}>
           {(scene === "meeting"
             ? meetingHits(meeting)
             : officeHits(office)
-          ).map(({ member, box: hit }) => (
+          ).map(({ agent, box: hit }) => (
             <button
-              key={member.id}
+              key={agent.id}
               type="button"
-              aria-label={openText.replace("{seat}", member.label)}
+              aria-label={openText.replace("{agent}", agent.label)}
               css={[
                 buttonReset.base,
                 a11y.focusRing,
@@ -306,7 +306,7 @@ export function SessionRoom({
                 overBox(hit, box),
               ]}
               onClick={({ currentTarget }) => {
-                onMember(member.id, currentTarget);
+                onAgent(agent.id, currentTarget);
               }}
             />
           ))}

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { fencedText } from "./plain-text.ts";
-import type { PlatformClient } from "./platform-client.ts";
+import type { ServerClient } from "./server-client.ts";
 
 const waitingSchema = z.object({
   orders: z.array(
@@ -8,14 +8,14 @@ const waitingSchema = z.object({
   ),
 });
 
-/** The risk officer's sign-off request, with the orders that wait for it and that it was not shown, of this session or an earlier one. */
+/** The risk officer's sign-off request, with the orders that wait for it and that were not delivered to it, of this team session or an earlier one. */
 export function signOffRequest(waiting: unknown): string {
-  return `Risk sign-off. The orders below, proposed by the portfolio manager, wait for your decision; please approve or veto each one. An order goes live the moment you approve it.
+  return `Risk sign-off. The orders below, proposed by the portfolio manager, wait for your decision; please approve or veto each one. An order opens the moment you approve it.
 
 ${fencedText(waiting)}`;
 }
 
-/** The orders that the risk officer has decided on and the portfolio manager was not shown. */
+/** The orders that the risk officer has decided on and that were not delivered to the portfolio manager. */
 export function signOffResult(decided: unknown): string {
   return `The risk officer has decided on the orders below:
 
@@ -31,20 +31,20 @@ export function decidedOrders(body: unknown): string[] {
 }
 
 /**
- * The sign-off request for the proposed orders that wait, of this session
- * or an earlier one, and are not in `shown`, with their ids; undefined when
- * there are none.
+ * The sign-off request for the proposed orders that wait, of this team
+ * session or an earlier one, and are not in `delivered`, with their ids;
+ * undefined when there are none.
  */
 export async function signOffRequestFor(
-  platform: PlatformClient,
-  seatId: string,
-  shown: ReadonlySet<string>,
+  server: ServerClient,
+  agentId: string,
+  delivered: ReadonlySet<string>,
 ): Promise<{ text: string; ids: string[] } | undefined> {
   const { orders } = waitingSchema.parse(
-    await platform.must("get_orders", { status: ["proposed"] }, seatId),
+    await server.must("get_orders", { status: ["proposed"] }, agentId),
   );
   const waiting = orders.filter(
-    (order) => order.signedBy === null && !shown.has(order.id),
+    (order) => order.signedBy === null && !delivered.has(order.id),
   );
   if (waiting.length === 0) return undefined;
   return {
@@ -54,23 +54,23 @@ export async function signOffRequestFor(
 }
 
 /**
- * The sign-off result for the decisions on orders that are not in `shown`,
+ * The sign-off result for the decisions on orders that are not in `delivered`,
  * with their ids; undefined when there are none.
  */
 export async function signOffResultFor(
-  platform: PlatformClient,
-  seatId: string,
-  shown: ReadonlySet<string>,
+  server: ServerClient,
+  agentId: string,
+  delivered: ReadonlySet<string>,
 ): Promise<{ text: string; decided: string[] } | undefined> {
   const { orders } = waitingSchema.parse(
-    await platform.must(
+    await server.must(
       "get_orders",
-      { ofMeeting: platform.meetingId },
-      seatId,
+      { ofTeamSession: server.teamSessionId },
+      agentId,
     ),
   );
   const decided = orders.filter(
-    (order) => order.signedBy !== null && !shown.has(order.id),
+    (order) => order.signedBy !== null && !delivered.has(order.id),
   );
   if (decided.length === 0) return undefined;
   return {
@@ -84,7 +84,7 @@ const proposedSchema = z.object({
     z
       .object({
         id: z.string(),
-        meetingId: z.string(),
+        teamSessionId: z.string(),
         signedBy: z.string().nullable(),
       })
       .loose(),
@@ -92,32 +92,34 @@ const proposedSchema = z.object({
 });
 
 /**
- * What a run begins with from the orders: every order that waits for the
- * risk officer (`waiting`), of this session or an earlier one, and what a
- * carried-on session still owes from its own: the sign-off request when an
- * order proposed in this session waits and the risk officer was not shown it
- * (`asked`), and the result when the chair was not shown a decision of this
- * session (`told`). A proposal of an earlier session brings no request: the
- * chair's index counts it.
+ * What a runner process begins with from the orders: every order that waits
+ * for the risk officer (`waiting`), of this team session or an earlier one,
+ * and the pending notices that a resumed team session still owes from its
+ * own: the sign-off request when an order proposed in this team session
+ * waits and was not delivered to the risk officer (`asked`), and the result
+ * when a decision of this team session was not delivered to the PM
+ * (`told`). A proposal of an earlier team session brings no request: the
+ * PM's index counts it.
  */
-export async function duesOnResume(
-  platform: PlatformClient,
-  seatId: string,
+export async function pendingNoticesOnResume(
+  server: ServerClient,
+  agentId: string,
   asked: ReadonlySet<string>,
   told: ReadonlySet<string>,
 ): Promise<{ waiting: string[]; signOff: boolean; signOffResult: boolean }> {
   const waiting = proposedSchema
-    .parse(await platform.must("get_orders", { status: ["proposed"] }, seatId))
+    .parse(await server.must("get_orders", { status: ["proposed"] }, agentId))
     .orders.filter((order) => order.signedBy === null);
-  const body = await platform.must(
+  const body = await server.must(
     "get_orders",
-    { ofMeeting: platform.meetingId },
-    seatId,
+    { ofTeamSession: server.teamSessionId },
+    agentId,
   );
   return {
     waiting: waiting.map((order) => order.id),
     signOff: waiting.some(
-      (order) => order.meetingId === platform.meetingId && !asked.has(order.id),
+      (order) =>
+        order.teamSessionId === server.teamSessionId && !asked.has(order.id),
     ),
     signOffResult: decidedOrders(body).some((id) => !told.has(id)),
   };
@@ -146,13 +148,13 @@ export interface UnsignedOrder {
   limitPrice: number;
 }
 
-/** The proposed orders, of this session or an earlier one, that have neither an approval nor a veto. */
+/** The proposed orders, of this team session or an earlier one, that have neither an approval nor a veto. */
 export async function unsignedOrders(
-  platform: PlatformClient,
-  seatId: string,
+  server: ServerClient,
+  agentId: string,
 ): Promise<UnsignedOrder[]> {
   const { orders } = unsignedSchema.parse(
-    await platform.must("get_orders", { status: ["proposed"] }, seatId),
+    await server.must("get_orders", { status: ["proposed"] }, agentId),
   );
   return orders
     .filter((order) => order.signedBy === null)

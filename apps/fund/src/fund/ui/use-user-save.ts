@@ -2,25 +2,25 @@ import { postJson } from "@tuja/auth-ui/fetch-json";
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
 import { SavingContext } from "./saving-context.ts";
-import { useRefusalText } from "./use-refusal-text.ts";
+import { useDeniedText } from "./use-denied-text.ts";
 
 /**
  * Sends what the user enters in a form, and refreshes the page once it is
  * saved; `onSaved` gets the route's answer. `saving` names the button that saves; it stays after a save, so a
  * form that leaves cannot be sent twice. `error` is why the
- * last one was refused, and `refusedWhich` names its button; `onRefused`
- * gets the refusal itself. The `FormSheet` around the form knows while it
+ * last one was denied, and `deniedWhich` names its button; `onDenied`
+ * gets the denial itself. The `FormSheet` around the form knows while it
  * saves.
  */
 export function useUserSave<Which extends string>(
   onSaved: (answer: unknown) => void,
-  onRefused?: (cause: unknown) => void,
+  onDenied?: (cause: unknown) => void,
 ) {
   const router = useRouter();
-  const refusalText = useRefusalText();
+  const deniedText = useDeniedText();
   const reportSaving = use(SavingContext);
   const [saving, setSaving] = useState<Which | null>(null);
-  const [refused, setRefused] = useState<{
+  const [denied, setDenied] = useState<{
     which: Which;
     error: string;
   } | null>(null);
@@ -28,7 +28,7 @@ export function useUserSave<Which extends string>(
     if (saving !== null) return;
     setSaving(which);
     reportSaving(true);
-    setRefused(null);
+    setDenied(null);
     postJson(route, body)
       .then((answer) => {
         reportSaving(false);
@@ -37,15 +37,15 @@ export function useUserSave<Which extends string>(
       })
       .catch((cause: unknown) => {
         reportSaving(false);
-        setRefused({ which, error: refusalText(cause) });
+        setDenied({ which, error: deniedText(cause) });
         setSaving(null);
-        onRefused?.(cause);
+        onDenied?.(cause);
       });
   };
   return {
     save,
     saving,
-    error: refused === null ? null : refused.error,
-    refusedWhich: refused === null ? null : refused.which,
+    error: denied === null ? null : denied.error,
+    deniedWhich: denied === null ? null : denied.which,
   };
 }

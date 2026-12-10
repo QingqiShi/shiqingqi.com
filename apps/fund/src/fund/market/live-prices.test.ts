@@ -23,9 +23,9 @@ let db: TestDb;
 beforeEach(async () => {
   db = await createTestDb();
   await readyFund(db);
-  const meeting = await seed.meeting(db, "2026-06-01");
+  const teamSession = await seed.teamSession(db, "2026-06-01");
   const order = await seed.order(db, {
-    meetingId: meeting.id,
+    teamSessionId: teamSession.id,
     symbol: "AAPL",
     side: "buy",
     quantity: 10,

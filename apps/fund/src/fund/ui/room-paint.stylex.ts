@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 /**
  * The paint of the room's walls, floor and furniture, by day in a light page
  * and by night in a dark one. A part that only one of them has, such as the
- * sun or the stars, is transparent in the other. The members, the bubbles and
+ * sun or the stars, is transparent in the other. The agents, the bubbles and
  * the whiteboard's writing keep their own inks, as Buddy's do.
  */
 export const roomPaint = stylex.create({
@@ -36,7 +36,7 @@ export const roomPaint = stylex.create({
   deskFront: { fill: "light-dark(#B37E4A, #684A2E)" },
   tableRim: { fill: "light-dark(#6B4A2A, #3E2A17)" },
   chair: { fill: "light-dark(#7A5230, #4A3220)" },
-  chairSeat: { fill: "light-dark(#A87A4E, #6A4A30)" },
+  pmAgent: { fill: "light-dark(#A87A4E, #6A4A30)" },
   lid: { fill: "light-dark(#C7CED8, #8E97A3)" },
   lidEdge: { fill: "light-dark(#7C8794, #55606C)" },
   screenOff: { fill: "light-dark(#AAB3BE, #6B7480)" },

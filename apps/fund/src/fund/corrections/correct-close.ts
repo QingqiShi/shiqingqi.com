@@ -98,7 +98,7 @@ export async function correctClose(
     const key = entryKey.closeCorrection(symbol, date);
     await tx.delete(tradeLogEntries).where(eq(tradeLogEntries.entryKey, key));
     await tx.insert(tradeLogEntries).values({
-      meetingId: null,
+      teamSessionId: null,
       date,
       symbol,
       kind: "correction",

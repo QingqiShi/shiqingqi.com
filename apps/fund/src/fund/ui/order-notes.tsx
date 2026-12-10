@@ -10,10 +10,10 @@ import { Text } from "@tuja/ui/components/text";
 import { Textarea } from "@tuja/ui/components/textarea";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState, type Ref } from "react";
-import type { OrderNoteView } from "../views/load-meeting.ts";
+import type { OrderNoteView } from "../views/load-team-session.ts";
+import { Denied } from "./denied.tsx";
 import { FormSheet, useFormSheet } from "./form-sheet.tsx";
 import { orderName } from "./order-name.ts";
-import { Refusal } from "./refusal.tsx";
 import { sessionLabel } from "./session-label.ts";
 import { useUserSave } from "./use-user-save.ts";
 
@@ -98,7 +98,7 @@ export function NoteForm({
           onDraft(event.target.value);
         }}
       />
-      <Refusal error={error} />
+      <Denied error={error} />
       <FormFooter>
         <Button
           look="ghost"

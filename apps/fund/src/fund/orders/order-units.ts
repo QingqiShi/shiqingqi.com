@@ -15,7 +15,7 @@ export type UnitsOrder = Pick<
   | "placedFor"
   | "createdAt"
   | "validUntil"
-  | "cancelInMeetingId"
+  | "cancelInTeamSessionId"
   | "resolvedAt"
 >;
 
@@ -33,9 +33,9 @@ export interface OrderUnits {
 
 /** The last day an order can work at the broker: its last day, or the day the PM cancelled it. */
 export function lastLiveDay(
-  order: Pick<Order, "validUntil" | "cancelInMeetingId" | "resolvedAt">,
+  order: Pick<Order, "validUntil" | "cancelInTeamSessionId" | "resolvedAt">,
 ): string {
-  if (order.cancelInMeetingId === null || order.resolvedAt === null) {
+  if (order.cancelInTeamSessionId === null || order.resolvedAt === null) {
     return order.validUntil;
   }
   const cancelledOn = exchangeDate(order.resolvedAt, MARKET_TIME_ZONE);

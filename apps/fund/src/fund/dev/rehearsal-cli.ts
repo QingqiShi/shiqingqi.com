@@ -42,22 +42,22 @@ const errorSchema = z.object({
 
 /**
  * Plays a runner against a running server through the real HTTP interface,
- * with canned text and no model: on the local server of `pnpm dev`, it
+ * with scripted text and no model: on the local server of `pnpm dev`, it
  * first puts a made-up starting deposit into a fund that has none; it
  * starts a session, hires an analyst for
  * `--symbol` (any symbol the market data source knows), fills the team with stand-ins to show that a
- * further hire is refused and lets them go (on a full team it shows only
- * the refusal), writes files, proposes buys of `--symbol` (AAPL by
- * default), shows each refusal the platform must give, cancels one
+ * further hire is denied and dismisses them (on a full team it shows only
+ * the denial), writes files, proposes buys of `--symbol` (AAPL by
+ * default), shows each denial the server must give, cancels one
  * proposal, and ends the session with an approved buy of `--quantity`
  * shares (1 by default), an approved buy whose last day is the session's
- * date, and one unsigned order, after it lets the analyst go. An unsigned
+ * date, and one unsigned order, after it dismisses the analyst. An unsigned
  * order of an earlier session still waits at the end, with the new one.
  * Then it reads the lapsing buy as expired on the next day, begins a second
- * session later on the same date, cuts it off and carries it on. A session
- * is dated by the day the platform takes as now: with `--date`, the server
+ * session later on the same date, interrupts it and resumes it. A session
+ * is dated by the day the server takes as now: with `--date`, the server
  * takes every call as made on the morning of that date in New York (a dev
- * server only), with real time running on; without it, today. It exits with 1 when a refusal does not happen or a valid step fails.
+ * server only), with real time running on; without it, today. It exits with 1 when a denial does not happen or a valid step fails.
  */
 async function main() {
   const values = readCliOptions({
@@ -83,7 +83,7 @@ async function main() {
     readNextDevEnv(APP_DIR).FUND_RUNNER_SECRET ||
     localRunnerSecret().secret;
   const failures: string[] = [];
-  const session: { meetingId?: string } = {};
+  const session: { teamSessionId?: string } = {};
   const startedAt = Date.now();
   const morning =
     values.date === undefined ? undefined : Date.parse(`${date}T13:00:00Z`);
@@ -95,7 +95,7 @@ async function main() {
   async function call(
     tool: string,
     body: unknown,
-    seat: string,
+    agent: string,
     {
       withSecret = secret,
       at = clock(),
@@ -104,10 +104,10 @@ async function main() {
     const headers: Record<string, string> = {
       Authorization: `Bearer ${withSecret}`,
       "Content-Type": "application/json",
-      [RUNNER_HEADERS.seat]: seat,
+      [RUNNER_HEADERS.agent]: agent,
     };
-    if (session.meetingId) {
-      headers[RUNNER_HEADERS.meeting] = session.meetingId;
+    if (session.teamSessionId) {
+      headers[RUNNER_HEADERS.teamSession] = session.teamSessionId;
     }
     if (at !== undefined) headers[RUNNER_HEADERS.clock] = at.toISOString();
     const response = await fetch(`${baseUrl}/api/runner/${tool}`, {
@@ -142,19 +142,19 @@ async function main() {
     return answer.body;
   }
 
-  function refused(label: string, answer: Answer, code: string): void {
+  function denied(label: string, answer: Answer, code: string): void {
     const error = errorSchema.safeParse(answer.body);
     if (
       answer.status !== 200 &&
       error.success &&
       error.data.error.code === code
     ) {
-      console.log(`refused  ${label}\n         ${describe(answer)}`);
+      console.log(`denied   ${label}\n         ${describe(answer)}`);
       return;
     }
     failures.push(label);
     console.log(
-      `FAILED   ${label}: expected the refusal ${code}, got ${describe(answer)}`,
+      `FAILED   ${label}: expected the denial ${code}, got ${describe(answer)}`,
     );
   }
 
@@ -185,23 +185,25 @@ async function main() {
     }
   }
 
-  const opened = await call("open_meeting", { roster }, "pm");
+  const opened = await call("open_team_session", { roster }, "pm");
   if (opened.status !== 200) {
-    console.log(`FAILED   open_meeting: ${describe(opened)}`);
+    console.log(`FAILED   open_team_session: ${describe(opened)}`);
     process.exitCode = 1;
     return;
   }
   const started = openedSchema.parse(opened.body);
   if (started.resumed) {
     console.log(
-      `FAILED   open_meeting carried on the session ${started.meeting.key}, which did not end: end it first.`,
+      `FAILED   open_team_session resumed the session ${started.teamSession.key}, which did not end: end it first.`,
     );
     process.exitCode = 1;
     return;
   }
-  const meetingId = started.meeting.id;
-  session.meetingId = meetingId;
-  console.log(`ok       open_meeting (${started.meeting.key}, ${meetingId})`);
+  const teamSessionId = started.teamSession.id;
+  session.teamSessionId = teamSessionId;
+  console.log(
+    `ok       open_team_session (${started.teamSession.key}, ${teamSessionId})`,
+  );
   const waitingAtOpen = waitingSchema.parse(
     (await call("get_orders", { status: ["proposed"] }, "pm")).body,
   ).orders;
@@ -215,29 +217,29 @@ async function main() {
     name: `${symbol} Analyst`,
     brief: `${MARK} Cover ${symbol} and its sector, and bring me your best idea.`,
   };
-  refused(
-    "a hire by a seat that is not the portfolio manager",
+  denied(
+    "a hire by an agent that is not the portfolio manager",
     await call("hire_analyst", hire, "risk"),
     "wrong_role",
   );
   const analystsAtOpen = started.team.filter(
-    (member) => member.role === "analyst",
+    (agent) => agent.role === "analyst",
   ).length;
   let analyst: string | undefined;
   if (analystsAtOpen < MAX_ANALYSTS) {
     const hired = z
-      .object({ seat: z.object({ id: z.string() }) })
+      .object({ agent: z.object({ id: z.string() }) })
       .safeParse(ok("hire_analyst", await call("hire_analyst", hire, "pm")));
     if (!hired.success) {
       process.exitCode = 1;
       return;
     }
-    analyst = hired.data.seat.id;
+    analyst = hired.data.agent.id;
     console.log(`         ${hire.name}: ${analyst}`);
   }
   const standIns: string[] = [];
   for (let n = analystsAtOpen + 2; n <= MAX_ANALYSTS; n += 1) {
-    const standIn = z.object({ seat: z.object({ id: z.string() }) }).safeParse(
+    const standIn = z.object({ agent: z.object({ id: z.string() }) }).safeParse(
       ok(
         `hire_analyst, stand-in ${String(n)} of ${String(MAX_ANALYSTS)}`,
         await call(
@@ -250,9 +252,9 @@ async function main() {
         ),
       ),
     );
-    if (standIn.success) standIns.push(standIn.data.seat.id);
+    if (standIn.success) standIns.push(standIn.data.agent.id);
   }
-  refused(
+  denied(
     `a hire while the team has ${String(MAX_ANALYSTS)} analysts`,
     await call("hire_analyst", hire, "pm"),
     "team_full",
@@ -322,9 +324,9 @@ async function main() {
     ),
   );
   ok(
-    "add_to_record",
+    "add_to_message_log",
     await call(
-      "add_to_record",
+      "add_to_message_log",
       { kind: "statement", body: `${MARK} Good morning. One idea today.` },
       "pm",
     ),
@@ -361,7 +363,7 @@ async function main() {
     rationale: `${MARK} A small first position.`,
   });
 
-  refused(
+  denied(
     "a call with a wrong secret",
     await call("get_status", {}, "pm", { withSecret: "not-the-secret" }),
     "unauthorized",
@@ -370,7 +372,7 @@ async function main() {
   const status = z
     .object({ cash: z.number() })
     .parse((await call("get_status", {}, "pm")).body);
-  refused(
+  denied(
     "a buy above cash",
     await call(
       "propose_order",
@@ -379,7 +381,7 @@ async function main() {
     ),
     "hard_rule",
   );
-  refused(
+  denied(
     "a sell of shares not held",
     await call(
       "propose_order",
@@ -398,8 +400,8 @@ async function main() {
       ),
     );
   if (proposal.success) {
-    refused(
-      "a sign-off by a seat that is not the risk officer",
+    denied(
+      "a sign-off by an agent that is not the risk officer",
       await call(
         "sign_off",
         { orderId: proposal.data.id, verdict: "approve" },
@@ -436,7 +438,7 @@ async function main() {
         "pm",
       );
     ok("cancel_order of today's proposal", await cancel());
-    refused("a second cancel of it", await cancel(), "not_cancellable");
+    denied("a second cancel of it", await cancel(), "not_cancellable");
   }
   const lapsing = z
     .object({ id: z.string() })
@@ -478,18 +480,18 @@ async function main() {
         "pm",
       ),
     );
-    refused(
-      "a message to the analyst who was let go",
+    denied(
+      "a private message to the analyst who was dismissed",
       await call(
-        "add_to_record",
+        "add_to_message_log",
         {
-          kind: "message",
-          toSeats: [analyst],
+          kind: "private_message",
+          toAgents: [analyst],
           body: `${MARK} One more thing.`,
         },
         "pm",
       ),
-      "seat_dismissed",
+      "agent_dismissed",
     );
   }
   const closed = z
@@ -499,9 +501,9 @@ async function main() {
     })
     .safeParse(
       ok(
-        "close_meeting",
+        "close_team_session",
         await call(
-          "close_meeting",
+          "close_team_session",
           {
             minutes: `${MARK} One buy of ${symbol} goes out.`,
             usage: { rehearsal: true },
@@ -511,9 +513,9 @@ async function main() {
       ),
     );
   if (closed.success && closed.data.live.length !== 2) {
-    failures.push("two live orders");
+    failures.push("two open orders");
     console.log(
-      `FAILED   the session should end with exactly two live orders, not ${String(closed.data.live.length)}`,
+      `FAILED   the session should end with exactly two open orders, not ${String(closed.data.live.length)}`,
     );
   }
   if (closed.success) {
@@ -548,9 +550,10 @@ async function main() {
       ),
     })
     .parse(
-      (await call("get_orders", { status: ["open"], meetingId }, "pm")).body,
+      (await call("get_orders", { status: ["open"], teamSessionId }, "pm"))
+        .body,
     );
-  console.log("\nLive orders of this session:");
+  console.log("\nOpen orders of this session:");
   for (const order of live.orders) {
     console.log(
       `  ${order.side} ${String(order.quantity)} ${order.symbol} at $${order.limitPrice.toFixed(2)}, valid until ${order.validUntil}, signed by ${order.signedBy ?? "-"}, estimated commission $${(order.estimatedCommission ?? 0).toFixed(2)}`,
@@ -565,7 +568,7 @@ async function main() {
     session,
     roster,
     date,
-    meetingId,
+    teamSessionId,
     lapsingId: lapsing.success ? lapsing.data.id : undefined,
     laterThatDay:
       morning === undefined
