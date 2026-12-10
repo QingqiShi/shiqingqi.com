@@ -20,12 +20,12 @@ import type { TranscriptItem } from "#src/assistant/assistant-api.ts";
 import { AssistantText } from "./assistant-text.tsx";
 import { AttachmentChips } from "./attachment-chips.tsx";
 import { ResearchCards, SearchingLine } from "./research-cards.tsx";
-import { useSegmentDate } from "./use-segment-date.ts";
+import { useConversationDate } from "./use-conversation-date.ts";
 import type { TripAssistantModel } from "./use-trip-assistant.ts";
 
 type ChangeItem = Extract<TranscriptItem, { type: "change" }>;
 
-/** A stored line of one of these is a change that the server refused before it kept it. */
+/** A stored line of one of these is a change that the server denied before it kept it. */
 const CHANGE_TOOLS = new Set([
   "change_trip",
   // Conversations from before `change_trip` hold these.
@@ -40,7 +40,7 @@ function useChangeWords() {
     pending: t({ en: "Proposed", zh: "建议" }),
     accepted: t({ en: "Accepted", zh: "已接受" }),
     skipped: t({ en: "Skipped", zh: "已跳过" }),
-    refused: {
+    denied: {
       trip_changed: t({
         en: "Not saved: the trip changed in the same place after this was proposed",
         zh: "未保存：提出这项建议之后，行程的同一处已经改过",
@@ -58,7 +58,7 @@ function useEventWords() {
     accepted: t({ en: "You accepted: {summary}", zh: "你接受了：{summary}" }),
     skipped: t({ en: "You skipped: {summary}", zh: "你跳过了：{summary}" }),
     undone: t({ en: "You undid: {summary}", zh: "你撤销了：{summary}" }),
-    refused: t({
+    denied: t({
       en: "Could not apply: {summary}",
       zh: "无法应用：{summary}",
     }),
@@ -81,8 +81,8 @@ function ChangeCard({
   const isPending = item.kind === "proposal" && item.status === "pending";
   const isDone = item.status === "undone" || item.status === "skipped";
   const status =
-    item.status === "refused"
-      ? words.refused[item.refusal ?? "trip_changed"]
+    item.status === "denied"
+      ? words.denied[item.denial ?? "trip_changed"]
       : words[item.status];
   return (
     <Card padding="sm" css={[stack.tight, isDone && styles.doneCard]}>
@@ -101,7 +101,7 @@ function ChangeCard({
         <Text
           as="span"
           look="caption"
-          tone={item.status === "refused" ? "destructive" : "muted"}
+          tone={item.status === "denied" ? "destructive" : "muted"}
         >
           {status}
         </Text>
@@ -181,7 +181,7 @@ function TripCard({
           {range}
         </Text>
       </div>
-      <ol css={styles.dayList}>
+      <ol css={styles.untimedList}>
         {item.days.map((day) => (
           <li key={day.date} css={styles.dayLine}>
             <Text as="span" look="caption" tone="muted">
@@ -366,8 +366,8 @@ function Item({
 }
 
 /** A thin rule with the time at which the conversation began. */
-function SegmentStart({ startedAt }: { startedAt: string }) {
-  const dateOf = useSegmentDate();
+function ConversationStart({ startedAt }: { startedAt: string }) {
+  const dateOf = useConversationDate();
   return (
     <div css={[row.tight, styles.start]}>
       <Divider css={styles.rule} />
@@ -394,7 +394,7 @@ export function ReadOnlyConversation({
 }) {
   return (
     <div css={[stack.item, styles.log]}>
-      <SegmentStart startedAt={startedAt} />
+      <ConversationStart startedAt={startedAt} />
       {items.map((item, index) => (
         <Item
           key={item.key}
@@ -408,7 +408,7 @@ export function ReadOnlyConversation({
   );
 }
 
-/** The person's conversation with the assistant, oldest first, with its end in view. */
+/** The user's conversation with the assistant, oldest first, with its end in view. */
 export function Conversation({
   model,
   onOpenMemory,
@@ -476,7 +476,7 @@ export function Conversation({
           })}
         </Text>
       ) : model.startedAt ? (
-        <SegmentStart startedAt={model.startedAt} />
+        <ConversationStart startedAt={model.startedAt} />
       ) : null}
       {items.map((item, index) => (
         <Item
@@ -559,7 +559,7 @@ const styles = stylex.create({
     flexWrap: "wrap",
     gap: rhythm.tight,
   },
-  dayList: {
+  untimedList: {
     display: "grid",
     gridTemplateColumns: "auto 1fr",
     alignItems: "baseline",

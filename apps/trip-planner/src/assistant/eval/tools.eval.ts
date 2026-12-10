@@ -43,8 +43,8 @@ it.each([
     "Move dinner on day 1 to 9 pm. Read the trip, then save it with change_trip.",
   ],
   [
-    "ask_person",
-    "Ask me with ask_person whether I prefer fish or meat for dinner.",
+    "ask_user",
+    "Ask me with ask_user whether I prefer fish or meat for dinner.",
   ],
   ["memory", "Look at /memories with the memory tool."],
   [

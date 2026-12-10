@@ -9,7 +9,7 @@ const WATCH_MS = 15_000;
  * While `active`, asks every 15 seconds for the trip's version, and reads
  * the trip again when it is not the one on the page, so that a change by
  * another member shows. The frame already reads the page again when the
- * person comes back to it.
+ * user comes back to it.
  */
 export function useTripVersionWatch(
   tripId: string,

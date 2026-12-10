@@ -4,7 +4,7 @@ import type { CreatedTrip } from "./trip-view.ts";
 
 /**
  * How a turn ended. `cut_off`: the answer reached the output limit and
- * stopped. `stopped`: the person stopped it.
+ * stopped. `stopped`: the user stopped it.
  */
 export type TurnStatus = "ok" | "failed" | "timeout" | "cut_off" | "stopped";
 
@@ -19,7 +19,7 @@ export type TurnEvent =
       tool: string;
       state: "start" | "end";
     }
-  /** A change that the assistant saved (`applied`, which the person can undo) or proposed (`proposal`, a card to accept or skip). */
+  /** A change that the assistant saved (`applied`, which the user can undo) or proposed (`proposal`, a card to accept or skip). */
   | {
       type: "change";
       changeId: string;
@@ -28,9 +28,9 @@ export type TurnEvent =
       dayIds: string[];
       fromFile?: string;
     }
-  /** The reader is done with the files of the person's message. */
+  /** The attachment reader is done with the files of the user's message. */
   | { type: "attachments"; status: ReadStatus; items: number }
-  /** A question to the person, with options to tap. */
+  /** A question to the user, with options to tap. */
   | { type: "question"; question: string; options: string[] }
   /** The assistant wrote to or deleted from a memory. */
   | {

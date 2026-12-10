@@ -36,7 +36,7 @@ import { useOpenBlankTrip } from "./new-trip-provider.tsx";
 
 /**
  * New trip: a conversation with the assistant, which makes the trip from
- * what the person says, pastes or adds. A blank trip is the other way.
+ * what the user says, pastes or adds. A blank trip is the other way.
  * Before the first message, the prompt sits under a question, and from the
  * first message it docks at the bottom of the page.
  */

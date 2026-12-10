@@ -22,13 +22,13 @@ The exact time, address, entrance and parking; registration and identity papers;
 
 ## In the trip
 
-- Each visit is a moment with its clock time, `highlight.kind: "reservation"` and the address as `highlight.query`. Its text says whom they visit and why; a `place` item holds the institution, with the contact in its `note` when the person gave it.
-- What to bring and what to ask is a `checklist` in that moment.
-- The way between visits is a `nav` item; the time when the group meets is a moment.
-- A work meal is a `dining` item with `booking.party`, `status: "booked"` when it is.
-- Time for notes is a moment in the plan.
+- Each visit is an event with its clock time, `highlight.kind: "reservation"` and the address as `highlight.query`. Its text says whom they visit and why; a `place` item holds the institution, with the contact in its `note` when the user gave it.
+- What to bring and what to ask is a `checklist` in that event.
+- The way between visits is a `nav` item; the time when the group meets is an event.
+- A work meal is a `restaurant` item with `booking.party`, `status: "booked"` when it is.
+- Time for notes is an event in the plan.
 - The last day keeps half a day to sum up, with a `checklist` of findings, follow-ups and thanks to send.
 
 ## When a visit moves
 
-Find the visits and ways before and after that it affects, and propose them in one change. The time of a visit that falls out goes to one not yet placed or to notes, not to tourism. Remind the person to tell the group and the contacts.
+Find the visits and ways before and after that it affects, and propose them in one change. The time of a visit that falls out goes to one not yet placed or to notes, not to tourism. Remind the user to tell the group and the contacts.

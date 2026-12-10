@@ -13,14 +13,14 @@ describe("tripDetailsOps", () => {
   // Another member renamed the trip and moved its dates while the form was
   // open. A save of only "Who travels" then wrote the old title and the old
   // first day back.
-  it("sends only the details that the person changed in the form", () => {
+  it("sends only the details that the user changed in the form", () => {
     expect(tripDetailsOps(opened, { ...opened, party: "4 people" })).toEqual([
       { op: "setTrip", fields: { party: "4 people" } },
     ]);
     expect(tripDetailsOps(opened, opened)).toEqual([]);
   });
 
-  it("takes a line away when the person empties it, and moves the days with a new first day", () => {
+  it("takes a line away when the user empties it, and moves the days with a new first day", () => {
     expect(
       tripDetailsOps(opened, {
         ...opened,

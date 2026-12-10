@@ -1,5 +1,5 @@
 import type { TripsDb } from "#src/db/types.ts";
-import { ToolRefusal } from "./agent-tool.ts";
+import { ToolDenied } from "./agent-tool.ts";
 import type { Researcher } from "./research/research-agent.ts";
 import type { TurnEvent } from "./turn-events.ts";
 
@@ -45,7 +45,7 @@ export class TurnTrust {
 /** What the tools of one turn act on, and as whom. */
 export interface TurnContext {
   db: TripsDb;
-  /** The asker: every read and write runs as this user. */
+  /** The user: every read and write runs as this user. */
   userId: string;
   /** Null in a conversation that starts a new trip, until `create_trip` makes it. */
   tripId: string | null;
@@ -53,20 +53,20 @@ export interface TurnContext {
   turnId: string;
   trust: TurnTrust;
   emit: (event: TurnEvent) => void;
-  /** What the person wrote in this turn: the only source of links for the research sub-agent. */
+  /** What the user wrote in this turn: the only source of links for the research sub-agent. */
   memberText: string;
   researcher: Researcher;
   /** The names of the files attached in this conversation: a proposal can name one as its source. */
   attachmentNames: ReadonlySet<string>;
-  /** Aborts when the turn runs out of time, or the person stops it. */
+  /** Aborts when the turn runs out of time, or the user stops it. */
   signal: AbortSignal;
 }
 
 export const NO_TRIP =
   "There is no trip yet: this conversation starts a new one. Make it with create_trip first.";
 
-/** The trip of the turn; a refusal for the model when there is none yet. */
+/** The trip of the turn; a denial for the model when there is none yet. */
 export function tripOf(context: TurnContext): string {
-  if (context.tripId === null) throw new ToolRefusal(NO_TRIP);
+  if (context.tripId === null) throw new ToolDenied(NO_TRIP);
   return context.tripId;
 }

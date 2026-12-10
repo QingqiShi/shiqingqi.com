@@ -18,7 +18,7 @@ import type {
   DayChoice,
   TranscriptItem,
 } from "#src/assistant/assistant-api.ts";
-import { useNewTabLabel } from "#src/reader/use-new-tab-label.ts";
+import { useNewTabLabel } from "#src/trip-page/use-new-tab-label.ts";
 import type { TripAssistantModel } from "./use-trip-assistant.ts";
 
 type CardsItem = Extract<TranscriptItem, { type: "cards" }>;

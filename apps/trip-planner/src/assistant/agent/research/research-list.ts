@@ -39,12 +39,12 @@ export const researchList = z.strictObject({
 });
 export type ResearchList = z.output<typeof researchList>;
 
-/** One card that the person sees, made by the server from a stored item. */
+/** One card that the user sees, made by the server from a stored item. */
 export const researchCard = researchItem.extend({
   readAt: z.iso.datetime(),
   /** A search on Booking.com, for a place to stay. */
   bookingUrl: z.string().optional(),
-  /** The day that the card fits, from the list's dates; the person picks. */
+  /** The day that the card fits, from the list's dates; the user picks. */
   dayId: z.string().optional(),
 });
 export type ResearchCard = z.output<typeof researchCard>;

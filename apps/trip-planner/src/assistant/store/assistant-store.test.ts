@@ -67,7 +67,7 @@ async function tripWithEditor() {
   return { owner, editor, tripId };
 }
 
-/** A segment of the user in the trip, with a message, a card and a personal memory. */
+/** A conversation of the user in the trip, with a message, a card and a personal memory. */
 async function talk(userId: string, tripId: string | null) {
   return as(userId, async (tx) => {
     const conversation =
@@ -275,7 +275,7 @@ it("reads a message back exactly as it was written", async () => {
   expect(JSON.stringify(read[0].message)).toBe(JSON.stringify(message));
 });
 
-it("adds nothing for a turn whose time ended after another turn took the segment", async () => {
+it("adds nothing for a turn whose time ended after another turn took the conversation", async () => {
   const { owner, tripId } = await tripWithEditor();
   const hi = [
     { kind: "model" as const, message: { role: "user", content: "Hi" } },

@@ -8,18 +8,18 @@ import type {
   flightEndpoint,
   highlight,
   lodging,
-  moment,
-  momentItemSchema,
-  momentTimeSchema,
+  tripEvent,
+  eventItemSchema,
+  eventTimeSchema,
   navLeg,
-  person,
+  traveler,
   place,
   placesMap,
   presence,
   restaurant,
   roadSignGlyph,
-  signSheet,
-  stay,
+  roadSignGuide,
+  night,
   tip,
   travelMode,
   tripSchema,
@@ -27,13 +27,13 @@ import type {
 
 export type Trip = z.infer<typeof tripSchema>;
 export type Day = z.infer<typeof day>;
-export type Moment = z.infer<typeof moment>;
-export type MomentItem = z.infer<typeof momentItemSchema>;
-export type MomentTime = z.infer<typeof momentTimeSchema>;
+export type TripEvent = z.infer<typeof tripEvent>;
+export type EventItem = z.infer<typeof eventItemSchema>;
+export type EventTime = z.infer<typeof eventTimeSchema>;
 export type DayPart = (typeof DAY_PARTS)[number];
-export type Person = z.infer<typeof person>;
+export type Traveler = z.infer<typeof traveler>;
 export type PresenceKind = z.infer<typeof presence>;
-export type TravelVia = Person["via"];
+export type TravelVia = Traveler["via"];
 
 export type Booking = z.infer<typeof booking>;
 export type Restaurant = z.infer<typeof restaurant>;
@@ -45,16 +45,16 @@ export type TipKind = Tip["kind"];
 export type NavLeg = z.infer<typeof navLeg>;
 export type TravelMode = z.infer<typeof travelMode>;
 export type Checklist = z.infer<typeof checklist>;
-export type SignSheet = z.infer<typeof signSheet>;
+export type RoadSignGuide = z.infer<typeof roadSignGuide>;
 export type RoadSignGlyph = z.infer<typeof roadSignGlyph>;
 export type Flight = z.infer<typeof flight>;
 export type FlightEndpoint = z.infer<typeof flightEndpoint>;
 export type Highlight = z.infer<typeof highlight>;
 export type HighlightKind = Highlight["kind"];
 export type Lodging = z.infer<typeof lodging>;
-export type Stay = z.infer<typeof stay>;
+export type Night = z.infer<typeof night>;
 
-/** One person's part in a single day, for the presence chips. */
+/** One traveler's part in a single day, for the presence chips. */
 export interface DayPresence {
   id: string;
   name: string;

@@ -28,7 +28,7 @@ function briefText(max: number) {
     .max(max)
     .refine((text) => !looksLikeAddress(text), {
       error:
-        "Write no web address, domain or email address. The server gives the sub-agent the links from the person's own message.",
+        "Write no web address, domain or email address. The server gives the sub-agent the links from the user's own message.",
     })
     .refine((text) => !/[<>\r\n]/.test(text), {
       error: "Write one line, with no '<' or '>'.",
@@ -58,15 +58,15 @@ export const researchBrief = z.strictObject({
     .max(30)
     .optional()
     .describe(
-      "How many people it is for, when the person said or the trip has it.",
+      "How many people it is for, when the user said or the trip has it.",
     ),
   preferences: briefText(200)
     .optional()
-    .describe("Wishes that the person said, such as 'vegetarian, quiet'."),
+    .describe("Wishes that the user said, such as 'vegetarian, quiet'."),
   language: z
     .enum(RESEARCH_LANGUAGES)
     .describe(
-      "The language that you answer the person in: zh for Chinese, en for English and any other language. The list's area lines are written in it.",
+      "The language that you answer the user in: zh for Chinese, en for English and any other language. The list's area lines are written in it.",
     ),
 });
 export type ResearchBrief = z.output<typeof researchBrief>;
@@ -76,7 +76,7 @@ const MAX_LINK_CHARS = 500;
 const LINK = /https?:\/\/[^\s<>"'`]+/gi;
 const TRAILING = /[.,;:!?)\]}'"。，；：！？）」』]+$/u;
 
-/** The web addresses in the person's own message, at most 3, in order, once each. */
+/** The web addresses in the user's own message, at most 3, in order, once each. */
 export function memberLinks(text: string): string[] {
   const found = new Set<string>();
   for (const match of text.matchAll(LINK)) {

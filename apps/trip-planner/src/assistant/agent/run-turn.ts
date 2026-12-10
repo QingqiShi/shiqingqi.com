@@ -19,7 +19,7 @@ import {
   LONG_PASTE_CHARS,
   PASTED_TEXT_NAMES,
   uniqueNames,
-  type AttachmentRefusal,
+  type AttachmentDenied,
 } from "#src/assistant/check-attachments.ts";
 import { describeError } from "#src/assistant/describe-error.ts";
 import {
@@ -30,25 +30,28 @@ import { conversations } from "#src/assistant/store/conversations.ts";
 import { messages, type NewMessage } from "#src/assistant/store/messages.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
-import { callAgentTool, ToolRefusal, type AgentTool } from "./agent-tool.ts";
+import { callAgentTool, ToolDenied, type AgentTool } from "./agent-tool.ts";
 import {
   assistantPrompt,
   ATTACHMENT,
   MEMBER_LINK,
 } from "./assistant-prompt.ts";
+import {
+  attachmentReaderAgent,
+  type AttachmentReader,
+  type AttachmentReaderFile,
+} from "./attachment-reader/attachment-reader-agent.ts";
 import { contextManagement } from "./context-management.ts";
+import {
+  conversationMessages,
+  type ConversationEvent,
+} from "./conversation-messages.ts";
 import { LOAD_SKILL, loadSkill } from "./load-skill.ts";
 import { memoryTool } from "./memory-tool.ts";
 import { readFiles } from "./read-files.ts";
-import {
-  readerAgent,
-  type Reader,
-  type ReaderFile,
-} from "./reader/reader-agent.ts";
 import { researchAgent, type Researcher } from "./research/research-agent.ts";
 import { memberLinks } from "./research/research-brief.ts";
 import { researchTools } from "./research/research-tools.ts";
-import { segmentMessages, type SegmentEvent } from "./segment-messages.ts";
 import { tripTools } from "./trip-tools.ts";
 import { tripView } from "./trip-view.ts";
 import { TurnEvents, type TurnEvent, type TurnStatus } from "./turn-events.ts";
@@ -59,8 +62,8 @@ export const ASSISTANT_MODEL_ID = "claude-sonnet-5-5";
 
 /** The longest message that a turn takes. */
 export const MAX_MESSAGE_CHARS = 20_000;
-/** How long the reader may take, so that the turn keeps time to answer. */
-const READER_MS = 60_000;
+/** How long the attachment reader may take, so that the turn keeps time to answer. */
+const ATTACHMENT_READER_MS = 60_000;
 
 /** How long a turn holds the lock. The model stops before, so that the lock frees itself only after a crash. */
 const TURN_LOCK_SECONDS = 330;
@@ -68,8 +71,8 @@ const TURN_DEADLINE_MS = 280_000;
 /** This long before the deadline, the next step is the last, so that a long turn ends with words. */
 const WRAP_UP_MS = 60_000;
 const EARLIER_SUMMARIES = 3;
-/** The segments to look through for those summaries: a short one can have none. */
-const RECENT_SEGMENTS = 20;
+/** The conversations to look through for those summaries: a short one can have none. */
+const RECENT_CONVERSATIONS = 20;
 
 const INSTRUCTIONS: SystemModelMessage = {
   role: "system",
@@ -100,12 +103,12 @@ function withCacheBreakpoint(history: ModelMessage[]): ModelMessage[] {
 const WRAP_UP: ModelMessage = {
   role: "system",
   content:
-    "The app ends this turn now, and no more tools run in it. Answer the person with what you have: say what is done and what is not.",
+    "The app ends this turn now, and no more tools run in it. Answer the user with what you have: say what is done and what is not.",
 };
 
-const REFUSED_TURN: SegmentEvent = {
+const REFUSED_TURN: ConversationEvent = {
   type: "refused_turn",
-  text: "The person sent a message that got no answer, because a safety check stopped it. It is not shown here, and neither are the steps that followed it. Changes that those steps saved are in the trip.",
+  text: "The user sent a message that got no answer, because a safety check stopped it. It is not shown here, and neither are the steps that followed it. Changes that those steps saved are in the trip.",
 };
 
 /** The same tools in the same order for every turn, so that the cached prefix stays the same. */
@@ -116,7 +119,7 @@ function aiTools(context: TurnContext, skills: readonly TripSkill[]): ToolSet {
       const stopped = await asViewer(context.db, context.userId, (tx) =>
         hasStopped(tx, context),
       );
-      if (stopped) throw new ToolRefusal(TURN_STOPPED);
+      if (stopped) throw new ToolDenied(TURN_STOPPED);
       return agentTool.execute(input, call);
     },
   });
@@ -149,9 +152,9 @@ function aiTools(context: TurnContext, skills: readonly TripSkill[]): ToolSet {
 
 export interface TurnRequest {
   db: TripsDb;
-  /** The asker, a member who can change the trip. */
+  /** The user, a member who can change the trip. */
   userId: string;
-  /** How the model names the asker, such as a name or an email address. */
+  /** How the model names the user, such as a name or an email address. */
   askerName: string;
   conversationId: string;
   text: string;
@@ -165,15 +168,15 @@ export interface TurnRequest {
   researcher?: Researcher;
   /**
    * The files of the message, with the kind that the server found from
-   * their bytes. Only the reader sees them; the turn only proposes, and
+   * their bytes. Only the attachment reader sees them; the turn only proposes, and
    * writes no memory.
    */
-  attachments?: readonly ReaderFile[];
-  /** For a test or a script; else the reader sub-agent on `claude-haiku-5-5`. */
-  reader?: Reader;
+  attachments?: readonly AttachmentReaderFile[];
+  /** For a test or a script; else the attachment reader sub-agent on `claude-haiku-5-5`. */
+  attachmentReader?: AttachmentReader;
   /** For a test or a script; else the trip skills of the app. */
   skills?: () => Promise<readonly TripSkill[]>;
-  /** The person's language, which names a long text that becomes an attachment. */
+  /** The user's language, which names a long text that becomes an attachment. */
   locale?: SupportedLocale;
 }
 
@@ -189,19 +192,19 @@ export type TurnStart =
        */
       finished: Promise<TurnStatus>;
     }
-  /** No open segment of the asker with this id, in a trip that the asker can change. */
+  /** No open conversation of the user with this id, in a trip that the user can change. */
   | { status: "not_found" }
-  /** Another turn of the asker in this trip runs. */
+  /** Another turn of the user in this trip runs. */
   | { status: "busy" }
   /** The text is longer than `MAX_MESSAGE_CHARS`, or the message has neither text nor a file. */
   | { status: "too_long" }
   /** The files are more or larger than the limits. */
-  | { status: AttachmentRefusal }
+  | { status: AttachmentDenied }
   /** The message could not be stored. The lock is free again, and the log has the error without its message. */
   | { status: "failed" };
 
 /**
- * Runs one turn of the assistant: the asker's message, then the model's
+ * Runs one turn of the assistant: the user's message, then the model's
  * answer with its tool calls. It gives a handle once the turn has started;
  * the turn then runs on the server until it ends, also when nobody watches
  * it, and stores each step as it ends. A failed turn keeps what it stored,
@@ -223,14 +226,14 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
   }
   if (text.length === 0 && sent.length === 0) return { status: "too_long" };
   const decoder = new TextDecoder();
-  const refusal = checkAttachments(
+  const denial = checkAttachments(
     sent.map((file) => ({
       kind: file.kind,
       size: file.data.byteLength,
       chars: file.kind === "text" ? decoder.decode(file.data).length : 0,
     })),
   );
-  if (refusal) return { status: refusal };
+  if (denial) return { status: denial };
   const names = uniqueNames(sent.map((file) => file.name));
   const files = sent.map((file, index) => ({ ...file, name: names[index] }));
   const now = request.now ?? new Date();
@@ -291,11 +294,12 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
             userId,
             tripId,
             files,
-            reader: request.reader ?? readerAgent(),
+            attachmentReader:
+              request.attachmentReader ?? attachmentReaderAgent(),
             events,
             signal: AbortSignal.any([
               context.signal,
-              AbortSignal.timeout(READER_MS),
+              AbortSignal.timeout(ATTACHMENT_READER_MS),
             ]),
           })
         : undefined;
@@ -304,17 +308,21 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
       if (tripId !== null && !trip) {
         throw new Error("The trip of the conversation is gone.");
       }
-      const segment = await segmentMessages.read(tx, conversationId);
-      for (const entry of segment) {
+      const conversation = await conversationMessages.read(tx, conversationId);
+      for (const entry of conversation) {
         if (entry.kind !== "model") continue;
         for (const file of entry.attachments?.files ?? []) {
           attachmentNames.add(file.name);
         }
       }
-      const tapped = segmentMessages.isOptionTap(segment, text);
+      const tapped = conversationMessages.isOptionTap(conversation, text);
       if (
         tapped &&
-        (await segmentMessages.holdsUntrusted(tx, conversationId, segment))
+        (await conversationMessages.holdsUntrusted(
+          tx,
+          conversationId,
+          conversation,
+        ))
       ) {
         trust.holdMemory();
       }
@@ -324,12 +332,12 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
       );
       const appLanguage =
         tapped || !/\p{L}/u.test(ownWords) ? (request.locale ?? null) : null;
-      const isFirst = !segmentMessages
-        .withoutRefusedTurns(segment)
+      const isFirst = !conversationMessages
+        .withoutRefusedTurns(conversation)
         .some((entry) => entry.kind === "model");
       const earlier =
         isFirst && tripId !== null
-          ? (await conversations.list(tx, tripId, RECENT_SEGMENTS))
+          ? (await conversations.list(tx, tripId, RECENT_CONVERSATIONS))
               .flatMap(({ id, startedAt, summary }) =>
                 id !== conversationId && summary !== null
                   ? [{ startedAt, summary }]
@@ -337,7 +345,7 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
               )
               .slice(0, EARLIER_SUMMARIES)
           : [];
-      const userMessage = segmentMessages.userMessage(text, [
+      const userMessage = conversationMessages.userMessage(text, [
         ...(stored ? [assistantPrompt.attachmentBlock(stored)] : []),
         ...(earlier.length > 0 ? [assistantPrompt.earlierBlock(earlier)] : []),
       ]);
@@ -355,12 +363,12 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
         }),
       };
       const seq = await messages.append(tx, conversationId, turnId, [
-        segmentMessages.modelEntry(userMessage, stored),
-        segmentMessages.modelEntry(appMessage),
+        conversationMessages.modelEntry(userMessage, stored),
+        conversationMessages.modelEntry(appMessage),
       ]);
       if (seq === null) throw new Error("The turn lost its lock.");
-      return segmentMessages.forModel([
-        ...segment,
+      return conversationMessages.forModel([
+        ...conversation,
         {
           kind: "model",
           seq,
@@ -446,7 +454,9 @@ async function drive({
     stored = responseMessages.length;
     return fresh.length === 0
       ? saving
-      : append(fresh.map((message) => segmentMessages.modelEntry(message)));
+      : append(
+          fresh.map((message) => conversationMessages.modelEntry(message)),
+        );
   };
 
   const signal = AbortSignal.any([deadline, stop.modelSignal]);
@@ -461,7 +471,7 @@ async function drive({
       tools,
       abortSignal: signal,
       stopWhen: [
-        hasToolCall("ask_person"),
+        hasToolCall("ask_user"),
         stop.afterTools,
         // A step that the output limit cut can still end with a whole tool call, and then the loop goes on.
         ({ steps }) => steps.at(-1)?.finishReason === "length",
@@ -539,12 +549,12 @@ async function drive({
     const lastStep = steps[steps.length - 1];
     const isRefused = lastStep.finishReason === "content-filter";
     await (isRefused
-      ? append([segmentMessages.eventEntry(REFUSED_TURN)])
+      ? append([conversationMessages.eventEntry(REFUSED_TURN)])
       : store(await result.responseMessages));
     const isUnfinished =
       lastStep.finishReason === "length" ||
       (lastStep.finishReason === "tool-calls" &&
-        !lastStep.toolCalls.some(({ toolName }) => toolName === "ask_person"));
+        !lastStep.toolCalls.some(({ toolName }) => toolName === "ask_user"));
     status = isUnfinished
       ? "cut_off"
       : isRefused || lastStep.finishReason === "error"

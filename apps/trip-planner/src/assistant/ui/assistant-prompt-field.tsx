@@ -16,7 +16,7 @@ import type { SendFailure } from "#src/assistant/assistant-api.ts";
 import { LONG_PASTE_CHARS } from "#src/assistant/check-attachments.ts";
 import { useOnline } from "#src/trips/save/use-online.ts";
 import { AttachmentChips } from "./attachment-chips.tsx";
-import { useSegmentFailureWords } from "./conversation-entries.tsx";
+import { useConversationFailureWords } from "./conversation-entries.tsx";
 import type { AttachFailure } from "./draft-attachments.ts";
 import type {
   DecideFailure,
@@ -98,7 +98,7 @@ function useStatusLine(
   isOnline: boolean,
 ): ReactNode {
   const notices = useNotices();
-  const segmentFailureWords = useSegmentFailureWords();
+  const conversationFailureWords = useConversationFailureWords();
   const status = (words: ReactNode) => (
     <div css={[row.tight, styles.status]}>{words}</div>
   );
@@ -154,8 +154,8 @@ function useStatusLine(
       }),
     );
   }
-  if (model.segmentFailure) {
-    return alert(segmentFailureWords[model.segmentFailure]);
+  if (model.conversationFailure) {
+    return alert(conversationFailureWords[model.conversationFailure]);
   }
   if (model.sendFailure) return alert(notices.send[model.sendFailure]);
   if (model.decideFailure) return alert(notices.decide[model.decideFailure]);
@@ -167,10 +167,10 @@ function useStatusLine(
 }
 
 /**
- * The field where the person writes to the assistant, with the files that
+ * The field where the user writes to the assistant, with the files that
  * go with the message: "+" adds photos and PDFs, a pasted image becomes a
  * file, and a pasted text over the limit becomes a file too, as only the
- * reader may see it.
+ * attachment reader may see it.
  */
 export function AssistantPromptField({
   model,

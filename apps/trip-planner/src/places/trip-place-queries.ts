@@ -1,4 +1,4 @@
-import { lodgingQuery } from "#src/reader/tonight-beds.ts";
+import { lodgingQuery } from "#src/trip-page/tonights-lodging.ts";
 import type { Trip } from "#src/trips/types.ts";
 
 export interface PlaceQuery {
@@ -23,9 +23,9 @@ export function tripPlaceQueries(trip: Trip): Map<string, PlaceQuery> {
     if (!queries.has(stop)) queries.set(stop, { name: stop, isStop: true });
   };
   for (const day of trip.days) {
-    for (const moment of day.moments) {
-      for (const item of moment.items) {
-        if (item.type === "place" || item.type === "dining") {
+    for (const event of day.events) {
+      for (const item of event.items) {
+        if (item.type === "place" || item.type === "restaurant") {
           addItem(item.query, item.name);
         } else if (item.type === "nav") {
           if (item.from !== undefined) addStop(item.from);
@@ -34,10 +34,10 @@ export function tripPlaceQueries(trip: Trip): Map<string, PlaceQuery> {
         }
       }
     }
-    for (const item of [...day.places, ...day.dining]) {
+    for (const item of [...day.places, ...day.restaurants]) {
       addItem(item.query, item.name);
     }
-    for (const lodging of day.stay.lodging) {
+    for (const lodging of day.night.lodging) {
       addItem(lodgingQuery(lodging), lodging.name);
     }
   }

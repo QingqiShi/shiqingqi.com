@@ -11,8 +11,8 @@ import { TRIPS_MIGRATIONS_FOLDER } from "#src/db/trips-migrations-folder.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import sampleTrip from "#src/trips/sample-trip.json";
+import { conversationMessages } from "./conversation-messages.ts";
 import { runTurn } from "./run-turn.ts";
-import { segmentMessages } from "./segment-messages.ts";
 
 type CallOptions = Parameters<MockLanguageModelV4["doStream"]>[0];
 type StreamPart =
@@ -111,7 +111,9 @@ async function runOn(
   if (turn.status !== "started") throw new Error(turn.status);
   const status = await turn.finished;
   const history = await asViewer(db, userId, async (tx) =>
-    segmentMessages.forModel(await segmentMessages.read(tx, conversationId)),
+    conversationMessages.forModel(
+      await conversationMessages.read(tx, conversationId),
+    ),
   );
   return { status, history };
 }
@@ -129,7 +131,7 @@ it("ends a turn of endless tool calls with an answer before its deadline", async
   expect(JSON.stringify(history.at(-1))).toContain("did not change it");
 });
 
-it("marks a refused call as an error for the model", async () => {
+it("marks a denied call as an error for the model", async () => {
   let step = 0;
   const { history } = await runOn(() =>
     step++ === 0
@@ -137,7 +139,7 @@ it("marks a refused call as an error for the model", async () => {
           askFirst: false,
           version: "old",
           summary: "Later dinner",
-          ops: [{ op: "setMoment", id: "m0dinner", fields: { time: "21:00" } }],
+          ops: [{ op: "setEvent", id: "m0dinner", fields: { time: "21:00" } }],
         })
       : textStep("It did not work."),
   );

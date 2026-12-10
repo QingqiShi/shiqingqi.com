@@ -97,7 +97,7 @@ function setup() {
     failNextRead: () => {
       readFails = true;
     },
-    /** A change by another person, straight on the server. */
+    /** A change by another user, straight on the server. */
     other: (ops: readonly DraftOp[]) => {
       server.trip = applied(server.trip, ops);
     },
@@ -163,7 +163,7 @@ describe("the save queue", () => {
     expect(locateItem(queue.getState().trip, "tower")).toBeDefined();
   });
 
-  it("stops on a change that another person also made, and keeps their version when asked", async () => {
+  it("stops on a change that another user also made, and keeps their version when asked", async () => {
     const { queue, server, answer, other, dropped } = setup();
     other([rename("Their castle")]);
     queue.submit([rename("My castle")]);
@@ -178,8 +178,8 @@ describe("the save queue", () => {
 
     queue.keepTheirs();
     await answer();
-    // The person made the later change before they saw the other version.
-    // It goes with the first, so the person gets one question, not two.
+    // The user made the later change before they saw the other version.
+    // It goes with the first, so the user gets one question, not two.
     expect(nameOf(server.trip)).toBe("Their castle");
     expect(nameOf(queue.getState().trip)).toBe("Their castle");
     expect(queue.getState().problem).toBeNull();
@@ -240,25 +240,25 @@ describe("the save queue", () => {
     expect(nameOf(server.trip)).toBe("Keep");
   });
 
-  it("does not take out what another person added to a new thing when the person takes the thing back", async () => {
+  it("does not take out what another user added to a new thing when the user takes the thing back", async () => {
     const { queue, server, answer, other } = setup();
     const hasTea = (trip: Trip) => locateItem(trip, "tea") !== undefined;
     queue.submit([
       {
-        op: "addMoment",
+        op: "addEvent",
         dayId: dayOne.id,
-        moment: { id: "break", time: "16:00", text: "Break" },
+        event: { id: "break", time: "16:00", text: "Break" },
       },
     ]);
     await answer();
     other([
       {
         op: "addItem",
-        to: { momentId: "break" },
+        to: { eventId: "break" },
         item: { id: "tea", type: "place", name: "Tea room" },
       },
     ]);
-    // The queue has the addition of the other person before the undo.
+    // The queue has the addition of the other user before the undo.
     queue.sync();
     await answer();
     expect(hasTea(queue.getState().trip)).toBe(true);
@@ -277,7 +277,7 @@ describe("the save queue", () => {
     expect(queue.getState().problem).toBeNull();
   });
 
-  it("does not put back the older version of a field that another person changed after the person", async () => {
+  it("does not put back the older version of a field that another user changed after the user", async () => {
     const { queue, server, answer, other } = setup();
     const weatherOf = (trip: Trip) => trip.days[0].weather;
     queue.submit([
@@ -304,12 +304,12 @@ describe("the save queue", () => {
     expect(queue.getState().problem?.kind).toBe("conflict");
   });
 
-  it("tells the person when a change to a different thing goes with the version that they give up", async () => {
+  it("tells the user when a change to a different thing goes with the version that they give up", async () => {
     const { queue, server, answer, other, dropped } = setup();
     const titleOf = (trip: Trip) => trip.days[0].title;
     other([rename("Their castle")]);
     queue.submit([rename("My castle")]);
-    // One change of the person, to the castle and to the day.
+    // One change of the user, to the castle and to the day.
     queue.submit([
       rename("My castle, again"),
       { op: "setDay", id: dayOne.id, fields: { title: "Old town" } },
@@ -328,7 +328,7 @@ describe("the save queue", () => {
     expect(dropped.count).toBe(1);
   });
 
-  it("does not put back a thing that another person removed when the person takes their own removal back", async () => {
+  it("does not put back a thing that another user removed when the user takes their own removal back", async () => {
     const { queue, server, answer, other } = setup();
     other([{ op: "removeItem", id: "castle" }]);
     queue.submit([{ op: "removeItem", id: "castle" }]);

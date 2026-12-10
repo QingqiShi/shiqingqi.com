@@ -12,7 +12,7 @@ const BlankTripContext = createContext<OpenBlankTrip | null>(null);
 
 /**
  * Holds the one sheet of a blank trip, above the frame. It keeps what the
- * person typed when the sheet closes, until a trip is made.
+ * user typed when the sheet closes, until a trip is made.
  */
 export function NewTripProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);

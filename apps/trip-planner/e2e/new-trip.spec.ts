@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { signUp } from "./sign-up.ts";
 
-test("a person with no trips opens New trip, makes a blank trip from it, and lands on it in the reader", async ({
+test("a person with no trips opens New trip, makes a blank trip from it, and lands on the trip page", async ({
   page,
 }) => {
   await page.goto("/sign-in");

@@ -7,8 +7,8 @@ import type {
   DecideOutcome,
   MemoryLists,
   MemoryScopeName,
-  SegmentInfo,
-  SegmentTranscript,
+  ConversationInfo,
+  ConversationTranscript,
   StreamLine,
 } from "./types.ts";
 
@@ -24,9 +24,9 @@ export type {
   MemoryFile,
   MemoryLists,
   MemoryScopeName,
-  RefusalReason,
-  SegmentInfo,
-  SegmentTranscript,
+  DenialReason,
+  ConversationInfo,
+  ConversationTranscript,
   SendFailure,
   StreamLine,
   TranscriptItem,
@@ -67,15 +67,15 @@ async function* lines(response: Response): AsyncGenerator<StreamLine> {
 
 /**
  * The trip assistant, from the browser, as the signed-in member. Each call
- * throws `ApiError` on a refusal: 401 with no session, 404 for a trip,
- * conversation, change or memory that is not the person's to use, 409
- * `busy` while a turn of the person runs in the trip, and 400
+ * throws `ApiError` on a denial: 401 with no session, 404 for a trip,
+ * conversation, change or memory that is not the user's to use, 409
+ * `busy` while a turn of the user runs in the trip, and 400
  * `invalid_body`.
  */
 export const assistantApi = {
   /**
-   * Sends the person's message, and yields what happens in the turn: first
-   * `started` with the segment that it went to (a new one after 4 hours of
+   * Sends the user's message, and yields what happens in the turn: first
+   * `started` with the conversation that it went to (a new one after 4 hours of
    * quiet), then the turn's events, `done` last. The turn runs on the
    * server whatever happens here: when the stream breaks or the page goes
    * away, it has not failed; poll `state` until `runningTurnId` is null. An
@@ -84,7 +84,7 @@ export const assistantApi = {
    */
   async *send(
     input: {
-      /** Null on New trip: the message goes to the person's conversation that starts a trip. */
+      /** Null on New trip: the message goes to the user's conversation that starts a trip. */
       tripId: string | null;
       text: string;
       /** Up to 4 images, PDFs or pasted texts (`text/plain`), within the limits of `attachments.ts`. */
@@ -134,9 +134,9 @@ export const assistantApi = {
   },
 
   /**
-   * The person's open segment with its transcript, whether a turn runs, and
+   * The user's open conversation with its transcript, whether a turn runs, and
    * the trip's version. It makes nothing. Poll it while `runningTurnId`
-   * is set and no stream is read. With a null trip: the person's conversation that
+   * is set and no stream is read. With a null trip: the user's conversation that
    * starts a trip, when it moved in the last 4 hours.
    */
   state(tripId: string | null, signal?: AbortSignal): Promise<AssistantState> {
@@ -151,21 +151,23 @@ export const assistantApi = {
     return post("/api/assistant/version", { tripId }, signal);
   },
 
-  /** Ends the open segment, with its summary, and opens a clean one. An open segment with no message stays. */
+  /** Ends the open conversation, with its summary, and opens a clean one. An open conversation with no message stays. */
   startNew(tripId: string): Promise<AssistantState> {
     return post("/api/assistant/new", { tripId });
   },
 
-  /** The person's earlier segments in the trip with their summaries, the newest first, with the open one. */
-  conversations(tripId: string): Promise<{ segments: SegmentInfo[] }> {
+  /** The user's earlier conversations in the trip with their summaries, the newest first, with the open one. */
+  conversations(
+    tripId: string,
+  ): Promise<{ conversations: ConversationInfo[] }> {
     return post("/api/assistant/conversations", { tripId });
   },
 
-  /** One segment of the person, with its transcript. */
+  /** One conversation of the user, with its transcript. */
   conversation(
     conversationId: string,
     signal?: AbortSignal,
-  ): Promise<SegmentTranscript> {
+  ): Promise<ConversationTranscript> {
     return post(
       "/api/assistant/conversations/read",
       { conversationId },
@@ -174,7 +176,7 @@ export const assistantApi = {
   },
 
   /**
-   * Stops a turn that runs in the person's conversation; one that has ended
+   * Stops a turn that runs in the user's conversation; one that has ended
    * stays as it is. The turn ends a moment later, as `stopped`, and keeps
    * what it saved before.
    */
@@ -182,7 +184,7 @@ export const assistantApi = {
     return post("/api/assistant/stop", { conversationId, turnId });
   },
 
-  /** Goes on with an earlier segment: it becomes the open one, and the one open before ends with its summary. */
+  /** Goes on with an earlier conversation: it becomes the open one, and the one open before ends with its summary. */
   reopen(conversationId: string): Promise<AssistantState> {
     return post("/api/assistant/conversations/reopen", { conversationId });
   },
@@ -214,7 +216,7 @@ export const assistantApi = {
     return post("/api/assistant/card", input);
   },
 
-  /** The trip's memory and the person's own, for the memory panel. */
+  /** The trip's memory and the user's own, for the memory panel. */
   memory(tripId: string): Promise<MemoryLists> {
     return post("/api/assistant/memory", { tripId });
   },

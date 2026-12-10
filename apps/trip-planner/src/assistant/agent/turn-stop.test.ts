@@ -14,10 +14,10 @@ import { TRIPS_MIGRATIONS_FOLDER } from "#src/db/trips-migrations-folder.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import sampleTrip from "#src/trips/sample-trip.json";
-import type { Reader } from "./reader/reader-agent.ts";
+import type { AttachmentReader } from "./attachment-reader/attachment-reader-agent.ts";
+import { conversationMessages } from "./conversation-messages.ts";
 import type { Researcher } from "./research/research-agent.ts";
 import { runTurn } from "./run-turn.ts";
-import { segmentMessages } from "./segment-messages.ts";
 import { tripView } from "./trip-view.ts";
 import type { TurnEvent } from "./turn-events.ts";
 import { STOPPED_EVENT } from "./turn-stop.ts";
@@ -94,7 +94,7 @@ function hangingAfter(parts: readonly StreamPart[]) {
 type Step = () =>
   Promise<ReadableStream<StreamPart>> | ReadableStream<StreamPart>;
 
-async function newSegment() {
+async function newConversation() {
   const userId = crypto.randomUUID();
   await db
     .insert(users)
@@ -119,13 +119,13 @@ async function newSegment() {
       askFirst: false,
       version: tripView.version(await readTrip()),
       summary: `Dinner at ${time}`,
-      ops: [{ op: "setMoment", id: "m0dinner", fields: { time } }],
+      ops: [{ op: "setEvent", id: "m0dinner", fields: { time } }],
     });
   const turn = async (
     steps: readonly Step[],
     onEvent?: (event: TurnEvent) => Promise<unknown>,
     researcher?: Researcher,
-    reader?: Reader,
+    attachmentReader?: AttachmentReader,
   ) => {
     const calls: CallOptions[] = [];
     const started = await runTurn({
@@ -141,8 +141,8 @@ async function newSegment() {
         },
       }),
       researcher,
-      reader,
-      attachments: reader && [
+      attachmentReader,
+      attachments: attachmentReader && [
         {
           name: "booking.pdf",
           kind: "pdf",
@@ -167,14 +167,13 @@ async function newSegment() {
       );
     });
   const dinnerTime = async () =>
-    (await readTrip()).days[0].moments.find(({ id }) => id === "m0dinner")
-      ?.time;
+    (await readTrip()).days[0].events.find(({ id }) => id === "m0dinner")?.time;
   const read = () =>
     asViewer(db, userId, async (tx) => {
-      const entries = await segmentMessages.read(tx, conversationId);
+      const entries = await conversationMessages.read(tx, conversationId);
       const changeRows = await changes.list(tx, conversationId);
       return {
-        history: segmentMessages.forModel(entries),
+        history: conversationMessages.forModel(entries),
         shown: transcript.build(entries, changeRows),
       };
     });
@@ -194,21 +193,21 @@ function callsAndResults(prompt: CallOptions["prompt"]) {
   return { calls: ids("tool-call"), results: ids("tool-result") };
 }
 
-/** The API takes a system message in a conversation only after a person's message. The first is the instructions. */
-function expectSystemOnlyAfterPerson(prompt: CallOptions["prompt"]) {
+/** The API takes a system message in a conversation only after a user's message. The first is the instructions. */
+function expectSystemOnlyAfterUser(prompt: CallOptions["prompt"]) {
   const before = prompt.flatMap(({ role }, i) =>
     i > 0 && role === "system" ? [prompt[i - 1].role] : [],
   );
   expect(new Set(before)).toEqual(new Set(["user"]));
 }
 
-it("keeps what a stopped turn saved and what the person saw, and the next turn goes on from a valid history", async () => {
-  const segment = await newSegment();
-  const { status, calls } = await segment.turn(
+it("keeps what a stopped turn saved and what the user saw, and the next turn goes on from a valid history", async () => {
+  const conversation = await newConversation();
+  const { status, calls } = await conversation.turn(
     [
       async () =>
         convertArrayToReadableStream([
-          await segment.laterDinner("21:00"),
+          await conversation.laterDinner("21:00"),
           TOOLS_END,
         ]),
       () =>
@@ -221,13 +220,13 @@ it("keeps what a stopped turn saved and what the person saw, and the next turn g
         ]),
     ],
     async (event) => {
-      if (event.type === "text") await segment.stop();
+      if (event.type === "text") await conversation.stop();
     },
   );
 
   expect(status).toBe("stopped");
-  expect(await segment.dinnerTime()).toBe("21:00");
-  const { shown } = await segment.read();
+  expect(await conversation.dinnerTime()).toBe("21:00");
+  const { shown } = await conversation.read();
   expect(shown).toMatchObject([
     { type: "member" },
     { type: "change", status: "applied", canUndo: true },
@@ -235,7 +234,9 @@ it("keeps what a stopped turn saved and what the person saw, and the next turn g
     { type: "stopped" },
   ]);
 
-  const next = await segment.turn([() => convertArrayToReadableStream(DONE)]);
+  const next = await conversation.turn([
+    () => convertArrayToReadableStream(DONE),
+  ]);
   expect(next.status).toBe("ok");
   const [{ prompt }] = next.calls;
   const sent = JSON.stringify(prompt);
@@ -246,7 +247,7 @@ it("keeps what a stopped turn saved and what the person saw, and the next turn g
       .filter((message) => JSON.stringify(message).includes(STOPPED_EVENT))
       .map(({ role }) => role),
   ).toEqual(["system"]);
-  expectSystemOnlyAfterPerson(prompt);
+  expectSystemOnlyAfterUser(prompt);
   expect(callsAndResults(prompt)).toEqual({
     calls: ["call_21:00"],
     results: ["call_21:00"],
@@ -258,13 +259,13 @@ it("keeps what a stopped turn saved and what the person saw, and the next turn g
 });
 
 it("starts no tool after the stop is stored, also before the turn has found it", async () => {
-  const segment = await newSegment();
-  const before = await segment.dinnerTime();
+  const conversation = await newConversation();
+  const before = await conversation.dinnerTime();
 
-  const { status } = await segment.turn([
+  const { status } = await conversation.turn([
     async () => {
-      const change = await segment.laterDinner("22:00");
-      await segment.stop();
+      const change = await conversation.laterDinner("22:00");
+      await conversation.stop();
       return convertArrayToReadableStream([
         change,
         toolCall("call_memory", "memory", {
@@ -279,15 +280,15 @@ it("starts no tool after the stop is stored, also before the turn has found it",
   ]);
 
   expect(status).toBe("stopped");
-  expect(await segment.dinnerTime()).toBe(before);
-  const { shown } = await segment.read();
+  expect(await conversation.dinnerTime()).toBe(before);
+  const { shown } = await conversation.read();
   expect(shown.map((item) => item.type)).not.toContain("change");
   expect(shown.map((item) => item.type)).not.toContain("remembered");
 });
 
 it("stops a search that runs, and starts no step after it", async () => {
-  const segment = await newSegment();
-  const { status, calls } = await segment.turn(
+  const conversation = await newConversation();
+  const { status, calls } = await conversation.turn(
     [
       () =>
         convertArrayToReadableStream([
@@ -305,7 +306,7 @@ it("stops a search that runs, and starts no step after it", async () => {
     ],
     async (event) => {
       if (event.type === "tool" && event.state === "start") {
-        await segment.stop();
+        await conversation.stop();
       }
     },
     (_request, signal) =>
@@ -318,7 +319,9 @@ it("stops a search that runs, and starts no step after it", async () => {
 
   expect(status).toBe("stopped");
   expect(calls).toHaveLength(1);
-  const next = await segment.turn([() => convertArrayToReadableStream(DONE)]);
+  const next = await conversation.turn([
+    () => convertArrayToReadableStream(DONE),
+  ]);
   expect(callsAndResults(next.calls[0].prompt)).toEqual({
     calls: ["call_search"],
     results: ["call_search"],
@@ -326,8 +329,8 @@ it("stops a search that runs, and starts no step after it", async () => {
 });
 
 it("stops while the files of the message are read, and does not say that they could not be read", async () => {
-  const segment = await newSegment();
-  const { status } = await segment.turn(
+  const conversation = await newConversation();
+  const { status } = await conversation.turn(
     [() => hangingAfter([])],
     undefined,
     undefined,
@@ -335,21 +338,23 @@ it("stops while the files of the message are read, and does not say that they co
       const aborted = new Promise((resolve) => {
         signal.addEventListener("abort", resolve);
       });
-      await segment.stop();
+      await conversation.stop();
       await aborted;
       return { status: "failed", use: emptyUse(), timedOut: true };
     },
   );
 
   expect(status).toBe("stopped");
-  const { shown } = await segment.read();
+  const { shown } = await conversation.read();
   expect(shown).toMatchObject([
     { type: "member", attachments: [{ state: "stopped" }] },
     { type: "stopped" },
   ]);
-  const next = await segment.turn([() => convertArrayToReadableStream(DONE)]);
+  const next = await conversation.turn([
+    () => convertArrayToReadableStream(DONE),
+  ]);
   expect(next.status).toBe("ok");
   const [{ prompt }] = next.calls;
   expect(JSON.stringify(prompt.at(-1))).toContain(STOPPED_EVENT);
-  expectSystemOnlyAfterPerson(prompt);
+  expectSystemOnlyAfterUser(prompt);
 });

@@ -6,10 +6,10 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { emptyUse } from "#src/ai/empty-use.ts";
 import type {
-  Reader,
-  ReaderFile,
-} from "#src/assistant/agent/reader/reader-agent.ts";
-import { segmentMessages } from "#src/assistant/agent/segment-messages.ts";
+  AttachmentReader,
+  AttachmentReaderFile,
+} from "#src/assistant/agent/attachment-reader/attachment-reader-agent.ts";
+import { conversationMessages } from "#src/assistant/agent/conversation-messages.ts";
 import { tripView } from "#src/assistant/agent/trip-view.ts";
 import {
   MAX_PDF_BYTES,
@@ -29,8 +29,8 @@ import { TRIPS_MIGRATIONS_FOLDER } from "#src/db/trips-migrations-folder.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import sampleTrip from "#src/trips/sample-trip.json";
+import { conversationSummary } from "./conversation-summary.ts";
 import { makeAssistantRoutes } from "./make-assistant-routes.ts";
-import { segmentSummary } from "./segment-summary.ts";
 
 type StreamPart =
   Awaited<
@@ -67,10 +67,10 @@ let token: string;
 let tripId: string;
 const pending: Promise<unknown>[] = [];
 const prompts: Parameters<MockLanguageModelV4["doStream"]>[0]["prompt"][] = [];
-const readFiles: ReaderFile[][] = [];
+const readFiles: AttachmentReaderFile[][] = [];
 
 /** Reads one made-up stay from the first file, and keeps what it got. */
-const reader: Reader = (files) => {
+const attachmentReader: AttachmentReader = (files) => {
   readFiles.push([...files]);
   return Promise.resolve({
     status: "ok",
@@ -102,7 +102,7 @@ function greedyModel() {
                   summary: "Later dinner",
                   ops: [
                     {
-                      op: "setMoment",
+                      op: "setEvent",
                       id: "m0dinner",
                       fields: { time: "21:00" },
                     },
@@ -144,7 +144,7 @@ const routes = makeAssistantRoutes({
   getDb: () => db,
   summaryModel: () => null,
   turnModel: greedyModel,
-  reader: () => reader,
+  attachmentReader: () => attachmentReader,
   skills: () => Promise.resolve([]),
   afterResponse: (task) => {
     pending.push(task());
@@ -198,7 +198,7 @@ function pdf(size: number) {
 
 async function dinnerTime() {
   const trip = await asViewer(db, userId, (tx) => tripView.read(tx, tripId));
-  return trip?.days[0].moments.find((moment) => moment.id === "m0dinner")?.time;
+  return trip?.days[0].events.find((event) => event.id === "m0dinner")?.time;
 }
 
 async function storedRows() {
@@ -246,7 +246,7 @@ beforeEach(async () => {
   });
 });
 
-it("asks before a change and refuses a memory write in a turn with attachment items, and stores names and items but no file", async () => {
+it("asks before a change and denies a memory write in a turn with attachment items, and stores names and items but no file", async () => {
   const before = await dinnerTime();
   const pasted = new File([`Booking for two. ${SECRET}`], "Pasted text", {
     type: "text/plain",
@@ -286,12 +286,12 @@ it("asks before a change and refuses a memory write in a turn with attachment it
   expect(JSON.stringify(rows)).not.toContain(SECRET);
   expect(JSON.stringify(rows[0].message)).toContain("Hotel Exemplo");
   expect(JSON.stringify(prompts)).not.toContain(SECRET);
-  const refusals = JSON.stringify(rows.slice(1));
-  expect(refusals).toMatch(/The trip has not changed/);
-  expect(refusals).toMatch(/Memory cannot change/);
+  const denials = JSON.stringify(rows.slice(1));
+  expect(denials).toMatch(/The trip has not changed/);
+  expect(denials).toMatch(/Memory cannot change/);
 });
 
-it("asks before a change and refuses a memory write in a turn whose message has a web link", async () => {
+it("asks before a change and denies a memory write in a turn whose message has a web link", async () => {
   const { status, lines } = await post(
     JSON.stringify({
       tripId,
@@ -303,12 +303,12 @@ it("asks before a change and refuses a memory write in a turn whose message has 
   expect(status).toBe(200);
   expect(lines.at(-1)).toEqual({ type: "done", status: "ok" });
   expect(await dinnerTime()).not.toBe("21:00");
-  const refusals = JSON.stringify((await storedRows()).slice(1));
-  expect(refusals).toMatch(/The trip has not changed/);
-  expect(refusals).toMatch(/Memory cannot change/);
+  const denials = JSON.stringify((await storedRows()).slice(1));
+  expect(denials).toMatch(/The trip has not changed/);
+  expect(denials).toMatch(/Memory cannot change/);
 });
 
-it("sends a long text that came as plain text through the reader, never to the assistant", async () => {
+it("sends a long text that came as plain text through the attachment reader, never to the assistant", async () => {
   const long = `${"Hotel Exemplo, Rua Exemplo 1, Porto. ".repeat(80)}${SECRET}`;
 
   const { status } = await post(
@@ -327,18 +327,18 @@ it("sends a long text that came as plain text through the reader, never to the a
   expect(JSON.stringify(await storedRows())).not.toContain(SECRET);
   expect(await dinnerTime()).not.toBe("21:00");
 
-  const said = segmentSummary.said(
+  const said = conversationSummary.said(
     await asViewer(db, userId, async (tx) => {
       const open = await conversations.current(tx, tripId);
       if (!open) throw new Error("No conversation.");
-      return segmentMessages.read(tx, open.id);
+      return conversationMessages.read(tx, open.id);
     }),
   );
   expect(said).toContain("Member: (attached 1 files, not shown)");
   expect(said).not.toContain("Hotel Exemplo");
 });
 
-it("refuses more than 4 attachments, a PDF over 3 MB and more than 4 MB in all, and reads none of them", async () => {
+it("denies more than 4 attachments, a PDF over 3 MB and more than 4 MB in all, and reads none of them", async () => {
   const five = await post(
     form(
       "",

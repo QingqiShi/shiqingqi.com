@@ -11,7 +11,7 @@ import { writeTrips } from "./write-trips.ts";
 const STATUS_CODES = {
   applied: 200,
   conflict: 409,
-  refused: 422,
+  denied: 422,
   not_found: 404,
 } as const;
 
@@ -29,14 +29,14 @@ const changeTrip = signedInRoute(
       const [index, ...path] = issue.path;
       return json(
         {
-          status: "refused",
+          status: "denied",
           index,
           reason:
             path.length > 0
               ? `${path.join(".")}: ${issue.message}`
               : issue.message,
         },
-        STATUS_CODES.refused,
+        STATUS_CODES.denied,
       );
     }
     const db = getTripsDb();

@@ -20,7 +20,7 @@ async function makeTrip(page: Page): Promise<string> {
   });
 }
 
-test("an owner renames a trip on the reader, takes it back with Undo, and finds it as it was after a reload and through an old edit link", async ({
+test("an owner renames a trip on the trip page, takes it back with Undo, and finds it as it was after a reload and through an old edit link", async ({
   page,
 }) => {
   await page.goto("/sign-in");
@@ -46,7 +46,7 @@ test("an owner renames a trip on the reader, takes it back with Undo, and finds 
   await page.reload();
   await expect(title("Kyoto in autumn")).toBeVisible();
 
-  // The edit screen is gone. An old link to it opens the reader.
+  // The edit screen is gone. An old link to it opens the trip page.
   await page.goto(`/${tripId}/edit#day-2`);
   await expect(page).toHaveURL(new RegExp(`/${tripId}#day-2$`));
   await expect(title("Kyoto in autumn")).toBeVisible();

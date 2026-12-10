@@ -84,7 +84,7 @@ export function AppFrame({
         },
       ]}
     >
-      {/* A page can say a thing here that stays when the person goes to
+      {/* A page can say a thing here that stays when the user goes to
           another page, such as that a trip is deleted. */}
       <AppToasts>{children}</AppToasts>
     </TabView>

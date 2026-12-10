@@ -10,7 +10,7 @@ export interface RawBatch {
 const PLACEHOLDER = /^\$[A-Za-z0-9_-]{1,40}$/;
 
 /** The keys whose text is the id of a thing of the trip. */
-const ID_KEYS = new Set(["id", "dayId", "momentId", "personId", "before"]);
+const ID_KEYS = new Set(["id", "dayId", "eventId", "travelerId", "before"]);
 
 /** The keys whose list of text is the ids of things of the trip. */
 const ID_LIST_KEYS = new Set(["placeIds"]);
@@ -85,7 +85,7 @@ function bindOp(
 function modeOf(op: unknown, key: string): Mode {
   if (
     (op === "addDay" && key === "id") ||
-    (op === "addMoment" && key === "moment") ||
+    (op === "addEvent" && key === "event") ||
     (op === "addItem" && key === "item")
   ) {
     return "new";

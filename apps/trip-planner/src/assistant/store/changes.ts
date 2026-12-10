@@ -12,7 +12,7 @@ export type ChangeKind = (typeof assistantChangeKinds)[number];
 export type ChangeStatus = (typeof assistantChangeStatuses)[number];
 
 /**
- * - `applied` starts as `applied`, or `refused` when the server refused it.
+ * - `applied` starts as `applied`, or `denied` when the server denied it.
  * - `proposal` and `research` start as `pending`.
  * - An action of a research card is an `applied` change with `parentId` and
  *   `actionKey`; the same action of the same card is recorded once.
@@ -20,7 +20,7 @@ export type ChangeStatus = (typeof assistantChangeStatuses)[number];
 export type NewChange =
   | {
       kind: "applied";
-      status: "applied" | "refused";
+      status: "applied" | "denied";
       ops: unknown;
       inverseOps?: unknown;
       revision?: number | null;
@@ -59,8 +59,8 @@ export interface StoredChange {
 }
 
 /**
- * Records a change in a segment of the viewer and gives its id. Null for a
- * segment that is not the viewer's, for a trip that the viewer cannot
+ * Records a change in a conversation of the viewer and gives its id. Null for a
+ * conversation that is not the viewer's, for a trip that the viewer cannot
  * change, for a research card that is not pending, and for an action of a
  * card that is recorded already: then roll back anything that the caller
  * applied in the same transaction.
@@ -79,7 +79,7 @@ function record(
   );
 }
 
-export type Decision = "accept" | "skip" | "refuse" | "undo";
+export type Decision = "accept" | "skip" | "deny" | "undo";
 
 export interface DecidedChange {
   status: ChangeStatus;
@@ -94,7 +94,7 @@ export interface DecidedChange {
  * Moves a change of the viewer to its next status, under a lock of its row:
  * - accept: a pending proposal becomes `accepted`;
  * - skip: a pending proposal or research card becomes `skipped`;
- * - refuse: a pending proposal becomes `refused`;
+ * - deny: a pending proposal becomes `denied`;
  * - undo: an `applied` change or an `accepted` proposal that has inverse
  *   ops becomes `undone`.
  *
@@ -144,7 +144,7 @@ const changeColumns = {
   createdAt: assistantChanges.createdAt,
 };
 
-/** The changes of a segment of the viewer, the oldest first. */
+/** The changes of a conversation of the viewer, the oldest first. */
 function list(
   tx: Transaction,
   conversationId: string,

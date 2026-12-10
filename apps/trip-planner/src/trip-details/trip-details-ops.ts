@@ -1,7 +1,7 @@
 import type { DraftOp } from "#src/trips/ops/apply-ops.ts";
 import type { Trip } from "#src/trips/types.ts";
 
-/** The details of a trip as a person types them. */
+/** The details of a trip as a user types them. */
 export interface TripDetails {
   title: string;
   subtitle: string;
@@ -21,7 +21,7 @@ export function tripDetailsOf(trip: Trip): TripDetails {
 }
 
 /**
- * The ops for what the person changed in a form that opened with the
+ * The ops for what the user changed in a form that opened with the
  * details `opened`: a detail that they did not touch is not sent, so that
  * it cannot write over a change that someone else made meanwhile. A line
  * that is empty takes the line away. The title and the first day must not

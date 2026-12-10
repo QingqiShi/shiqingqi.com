@@ -234,7 +234,7 @@ function MemoryGroup({
   );
 }
 
-/** The trip's memory and the person's own, to read, change and delete. */
+/** The trip's memory and the user's own, to read, change and delete. */
 export function MemoryScreen({ tripId }: { tripId: string }) {
   const { loaded, reload } = useLoad(() => assistantApi.memory(tripId));
   if (loaded.status !== "ok") {

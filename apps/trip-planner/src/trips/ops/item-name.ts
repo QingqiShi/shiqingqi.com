@@ -6,14 +6,14 @@ export function itemName(item: Item): string {
     case "flight":
       return `${item.number} ${item.from.code} → ${item.to.code}`;
     case "checklist":
-    case "signSheet":
+    case "roadSignGuide":
       return item.title;
     case "nav":
     case "placesMap":
       return item.label;
     case "tip":
       return item.text;
-    case "dining":
+    case "restaurant":
     case "place":
     case "lodging":
       return item.name;

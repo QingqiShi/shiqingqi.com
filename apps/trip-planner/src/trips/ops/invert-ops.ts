@@ -1,4 +1,4 @@
-import type { Day, Moment, Trip } from "../types.ts";
+import type { Day, TripEvent, Trip } from "../types.ts";
 import {
   applyDrafts,
   applyOps,
@@ -17,7 +17,7 @@ import type { Item, ItemPlace } from "./op-schema.ts";
  * The undo first puts the days back as they were, op by op from the last,
  * so each day gets its plan and its date again. Then it changes what the
  * days hold to what `before` holds, so that it also brings back what the
- * batch took out on its own: a moment that it left empty, a lodging that it
+ * batch took out on its own: an event that it left empty, a lodging that it
  * copied for a stay.
  */
 export function invertOps(before: Trip, ops: readonly DraftOp[]): DraftOp[] {
@@ -87,86 +87,86 @@ function restoreContent(from: Trip, to: Trip): DraftOp[] {
     if (!now) continue;
     const dayFields = changed(now, day, [
       "title",
-      "route",
+      "routeSummary",
       "driving",
       "drivingMinutes",
       "weather",
       "coords",
     ]);
     if (dayFields) ops.push({ op: "setDay", id: day.id, fields: dayFields });
-    const stayFields = changed(now.stay, day.stay, [
+    const nightFields = changed(now.night, day.night, [
       "summary",
       "note",
       "bookingUrl",
-      "sameAs",
+      "sameLodgingAs",
     ]);
-    if (stayFields) {
-      ops.push({ op: "setStay", dayId: day.id, fields: stayFields });
+    if (nightFields) {
+      ops.push({ op: "setNight", dayId: day.id, fields: nightFields });
     }
   }
-  for (const person of to.people) {
-    const now = from.people.find((each) => each.id === person.id);
+  for (const traveler of to.travelers) {
+    const now = from.travelers.find((each) => each.id === traveler.id);
     if (!now) continue;
     for (const dayId of new Set([
       ...Object.keys(now.days),
-      ...Object.keys(person.days),
+      ...Object.keys(traveler.days),
     ])) {
-      if (now.days[dayId] !== person.days[dayId]) {
+      if (now.days[dayId] !== traveler.days[dayId]) {
         ops.push({
           op: "setPresence",
-          personId: person.id,
+          travelerId: traveler.id,
           dayId,
-          presence: person.days[dayId] ?? null,
+          presence: traveler.days[dayId] ?? null,
         });
       }
     }
   }
-  return [...ops, ...restoreMoments(from, to)];
+  return [...ops, ...restoreEvents(from, to)];
 }
 
 /**
- * Puts each moment and each item where `to` has it, with what `to` gives
- * it. A moment that is empty in `to` comes back last, as a new add, because
- * a batch takes out a moment that it leaves empty.
+ * Puts each event and each item where `to` has it, with what `to` gives
+ * it. An event that is empty in `to` comes back last, as a new add, because
+ * a batch takes out an event that it leaves empty.
  */
-function restoreMoments(from: Trip, to: Trip): DraftOp[] {
-  const fromMoments = momentsOf(from);
-  const toMoments = momentsOf(to);
+function restoreEvents(from: Trip, to: Trip): DraftOp[] {
+  const fromEvents = eventsOf(from);
+  const toEvents = eventsOf(to);
   const comesBack = new Set(
-    [...toMoments.values()]
+    [...toEvents.values()]
       .filter(
-        ({ moment }) =>
-          isEmpty(moment) && !same(fromMoments.get(moment.id)?.moment, moment),
+        ({ event }) =>
+          isEmpty(event) && !same(fromEvents.get(event.id)?.event, event),
       )
-      .map(({ moment }) => moment.id),
+      .map(({ event }) => event.id),
   );
 
   const ops: DraftOp[] = [];
   for (const day of to.days) {
-    const wanted = day.moments.filter((moment) => !comesBack.has(moment.id));
-    const now = from.days.find((each) => each.id === day.id)?.moments ?? [];
+    const wanted = day.events.filter((event) => !comesBack.has(event.id));
+    const now = from.days.find((each) => each.id === day.id)?.events ?? [];
     ops.push(
-      ...arrange(wanted, now, (moment, before) => {
-        if (!fromMoments.has(moment.id)) {
+      ...arrange(wanted, now, (event, before) => {
+        if (!fromEvents.has(event.id)) {
           return {
-            op: "addMoment",
+            op: "addEvent",
             dayId: day.id,
-            moment: newMoment(moment),
+            event: newEvent(event),
             ...before,
           };
         }
-        return { op: "moveMoment", id: moment.id, dayId: day.id, ...before };
+        return { op: "moveEvent", id: event.id, dayId: day.id, ...before };
       }),
     );
-    for (const moment of wanted) {
-      const was = fromMoments.get(moment.id)?.moment;
+    for (const event of wanted) {
+      const was = fromEvents.get(event.id)?.event;
       if (!was) continue;
-      const fields = changed(was, moment, ["text", "highlight"]);
-      if (was.time !== moment.time || fields) {
+      const fields = changed(was, event, ["text", "highlight"]);
+      if (was.time !== event.time || fields) {
         ops.push({
-          op: "setMoment",
-          id: moment.id,
-          fields: { ...fields, time: moment.time },
+          op: "setEvent",
+          id: event.id,
+          fields: { ...fields, time: event.time },
         });
       }
     }
@@ -174,20 +174,20 @@ function restoreMoments(from: Trip, to: Trip): DraftOp[] {
 
   ops.push(...restoreItems(from, to));
 
-  for (const id of fromMoments.keys()) {
-    if (!toMoments.has(id) || comesBack.has(id)) {
-      ops.push({ op: "removeMoment", id });
+  for (const id of fromEvents.keys()) {
+    if (!toEvents.has(id) || comesBack.has(id)) {
+      ops.push({ op: "removeEvent", id });
     }
   }
   for (const day of to.days) {
-    const moments = day.moments;
-    for (let i = moments.length - 1; i >= 0; i--) {
-      if (!comesBack.has(moments[i].id)) continue;
-      const next = moments.at(i + 1)?.id;
+    const events = day.events;
+    for (let i = events.length - 1; i >= 0; i--) {
+      if (!comesBack.has(events[i].id)) continue;
+      const next = events.at(i + 1)?.id;
       ops.push({
-        op: "addMoment",
+        op: "addEvent",
         dayId: day.id,
-        moment: newMoment(moments[i]),
+        event: newEvent(events[i]),
         ...(next && { before: next }),
       });
     }
@@ -276,10 +276,10 @@ function longestRising(values: readonly number[]): Set<number> {
   return run;
 }
 
-function momentsOf(trip: Trip): Map<string, { day: Day; moment: Moment }> {
+function eventsOf(trip: Trip): Map<string, { day: Day; event: TripEvent }> {
   return new Map(
     trip.days.flatMap((day) =>
-      day.moments.map((moment) => [moment.id, { day, moment }] as const),
+      day.events.map((event) => [event.id, { day, event }] as const),
     ),
   );
 }
@@ -290,10 +290,10 @@ function containersOf(
 ): Map<string, { place: ItemPlace; items: Item[] }> {
   const containers = new Map<string, { place: ItemPlace; items: Item[] }>();
   for (const day of trip.days) {
-    for (const moment of day.moments) {
-      containers.set(`moment:${moment.id}`, {
-        place: { momentId: moment.id },
-        items: moment.items,
+    for (const event of day.events) {
+      containers.set(`event:${event.id}`, {
+        place: { eventId: event.id },
+        items: event.items,
       });
     }
     for (const { list, items } of dayLists(day)) {
@@ -314,7 +314,7 @@ function itemsOf(trip: Trip): Map<string, { item: Item }> {
   );
 }
 
-function newMoment({ id, time, text, highlight }: Moment) {
+function newEvent({ id, time, text, highlight }: TripEvent) {
   return {
     id,
     time,
@@ -323,8 +323,8 @@ function newMoment({ id, time, text, highlight }: Moment) {
   };
 }
 
-function isEmpty(moment: Moment) {
-  return !moment.text && !moment.highlight && moment.items.length === 0;
+function isEmpty(event: TripEvent) {
+  return !event.text && !event.highlight && event.items.length === 0;
 }
 
 /** The fields among `keys` that differ, each with its value in `to`, or null to clear it. */

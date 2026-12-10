@@ -25,7 +25,7 @@ export function clampText(text: string, max: number): string {
   return line.length <= max ? line : `${line.slice(0, max - 1).trimEnd()}…`;
 }
 
-/** A line that the model writes and the app repeats: unquoted, and refused when it holds `<`, `>` or a line break. */
+/** A line that the model writes and the app repeats: unquoted, and denied when it holds `<`, `>` or a line break. */
 export function plainLine(max: number) {
   return z
     .string()

@@ -7,7 +7,7 @@ interface EditRouteProps {
   params: Promise<{ locale: string; trip: string }>;
 }
 
-// The edit screen is gone. An old link opens the reader, which checks access.
+// The edit screen is gone. An old link opens the trip page, which checks access.
 export default async function EditTripRoute({ params }: EditRouteProps) {
   const { locale, trip: id } = await params;
   if (!isTripId(id)) notFound();

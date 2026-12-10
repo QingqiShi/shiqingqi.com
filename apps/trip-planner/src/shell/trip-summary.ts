@@ -1,6 +1,6 @@
 import type { SupportedLocale } from "@tuja/i18n/types";
-import { shortRangeLabel } from "#src/reader/date-label.ts";
-import { resolveDay } from "#src/reader/resolve-day.ts";
+import { shortRangeLabel } from "#src/trip-page/date-label.ts";
+import { resolveDay } from "#src/trip-page/resolve-day.ts";
 import type { Trip, TripPhase } from "#src/trips/types.ts";
 
 /** What the trip list shows of a trip. It is public, so it holds no more than a title and dates. */

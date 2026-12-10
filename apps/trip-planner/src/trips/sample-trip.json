@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "sampletrip01",
   "title": "Lisbon and Porto",
   "subtitle": "5 days · trams, tiles, a day trip to Sintra and port by the Douro",
@@ -7,7 +7,7 @@
   "language": "en",
   "timeZone": "Europe/Lisbon",
   "firstDayNumber": 1,
-  "people": [
+  "travelers": [
     {
       "id": "ana",
       "name": "Ana",
@@ -46,7 +46,7 @@
       "id": "day0sample",
       "date": "2027-04-16",
       "title": "Arrive in Lisbon",
-      "route": "Airport → Baixa",
+      "routeSummary": "Airport → Baixa",
       "driving": "No car",
       "drivingMinutes": 0,
       "weather": {
@@ -55,7 +55,7 @@
         "note": "Bring a light jacket"
       },
       "coords": { "lat": 38.7107, "lon": -9.1366 },
-      "moments": [
+      "events": [
         {
           "id": "m0flight",
           "time": "10:40",
@@ -162,7 +162,7 @@
           "items": [
             {
               "id": "i0belcanto",
-              "type": "dining",
+              "type": "restaurant",
               "name": "Belcanto",
               "query": "Belcanto Lisbon",
               "area": "Chiado",
@@ -182,7 +182,7 @@
             },
             {
               "id": "i0taberna",
-              "type": "dining",
+              "type": "restaurant",
               "name": "Taberna da Rua das Flores",
               "query": "Taberna da Rua das Flores",
               "tag": "Petiscos",
@@ -199,7 +199,7 @@
           "text": "Most places take cards; carry a few euros for trams."
         }
       ],
-      "dining": [
+      "restaurants": [
         {
           "id": "r0pasteis",
           "name": "Manteigaria",
@@ -216,7 +216,7 @@
           "note": "Sunday market"
         }
       ],
-      "stay": {
+      "night": {
         "summary": "Baixa House",
         "lodging": [
           {
@@ -234,11 +234,11 @@
       "id": "day1sample",
       "date": "2027-04-17",
       "title": "Day trip to Sintra",
-      "route": "Lisbon → Sintra → Cabo da Roca → Lisbon",
+      "routeSummary": "Lisbon → Sintra → Cabo da Roca → Lisbon",
       "driving": "About 2 hours",
       "drivingMinutes": 120,
       "coords": { "lat": 38.7979, "lon": -9.3906 },
-      "moments": [
+      "events": [
         {
           "id": "m1signs",
           "time": "morning",
@@ -251,7 +251,7 @@
           "items": [
             {
               "id": "i1signs",
-              "type": "signSheet",
+              "type": "roadSignGuide",
               "title": "Portuguese road signs",
               "signs": [
                 {
@@ -285,12 +285,12 @@
         }
       ],
       "tips": [],
-      "dining": [],
+      "restaurants": [],
       "places": [],
-      "stay": {
+      "night": {
         "summary": "Baixa House, second night",
         "lodging": [],
-        "sameAs": {
+        "sameLodgingAs": {
           "dayId": "day0sample",
           "label": "Same as Day 1 · Baixa House"
         }
@@ -300,12 +300,12 @@
       "id": "day2sample",
       "date": "2027-04-18",
       "title": "Train to Porto",
-      "route": "Lisbon → Porto",
+      "routeSummary": "Lisbon → Porto",
       "driving": "No car",
       "drivingMinutes": 0,
       "weather": { "temp": "12–19°C", "summary": "Showers" },
       "coords": { "lat": 41.1496, "lon": -8.6109 },
-      "moments": [
+      "events": [
         {
           "id": "m2out",
           "time": "09:00",
@@ -343,9 +343,9 @@
         }
       ],
       "tips": [],
-      "dining": [],
+      "restaurants": [],
       "places": [],
-      "stay": {
+      "night": {
         "summary": "Casa do Douro",
         "lodging": [
           {
@@ -362,10 +362,10 @@
       "id": "day3sample",
       "date": "2027-04-19",
       "title": "Porto and the Douro",
-      "route": "Ribeira → Gaia → Foz",
+      "routeSummary": "Ribeira → Gaia → Foz",
       "weather": { "temp": "13–20°C", "summary": "Sunny spells" },
       "coords": { "lat": 41.1496, "lon": -8.6109 },
-      "moments": [
+      "events": [
         {
           "id": "m3port",
           "time": "10:30",
@@ -386,12 +386,12 @@
         }
       ],
       "tips": [],
-      "dining": [],
+      "restaurants": [],
       "places": [],
-      "stay": {
+      "night": {
         "summary": "Casa do Douro, second night",
         "lodging": [],
-        "sameAs": {
+        "sameLodgingAs": {
           "dayId": "day2sample",
           "label": "Same as Day 3 · Casa do Douro"
         }
@@ -401,8 +401,8 @@
       "id": "day4sample",
       "date": "2027-04-20",
       "title": "Fly home",
-      "route": "Ribeira → Airport",
-      "moments": [
+      "routeSummary": "Ribeira → Airport",
+      "events": [
         {
           "id": "m4out",
           "time": "09:00",
@@ -412,9 +412,9 @@
         }
       ],
       "tips": [],
-      "dining": [],
+      "restaurants": [],
       "places": [],
-      "stay": { "summary": "Home", "lodging": [], "note": "No hotel tonight" }
+      "night": { "summary": "Home", "lodging": [], "note": "No hotel tonight" }
     }
   ]
 }

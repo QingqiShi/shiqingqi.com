@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { eq, max } from "drizzle-orm";
 import { tripRevisions, trips } from "#src/db/schema.ts";
 import type { TripsDb } from "#src/db/types.ts";
-import { tripSchema } from "./trip-schema.ts";
+import { storedTripSchema } from "./trip-schema.ts";
 
 /**
  * Saves a trip document as the newest revision of the trip with this id,
@@ -16,7 +16,7 @@ export async function importTrip(
   tripId: string,
   document: unknown,
 ): Promise<"created" | "revised" | "known"> {
-  const trip = tripSchema.parse(document);
+  const trip = storedTripSchema.parse(document);
   return db.transaction(async (tx) => {
     await tx.insert(trips).values({ id: tripId }).onConflictDoNothing();
     await tx
@@ -31,7 +31,7 @@ export async function importTrip(
     // A revision from a build with another schema can fail this schema. It
     // is then not the same document.
     const isKnown = revisions.some((revision) => {
-      const stored = tripSchema.safeParse(revision.document);
+      const stored = storedTripSchema.safeParse(revision.document);
       return stored.success && isDeepStrictEqual(stored.data, trip);
     });
     if (isKnown) return "known";

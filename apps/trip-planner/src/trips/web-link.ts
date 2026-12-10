@@ -28,9 +28,9 @@ function badField(fields: object): string | null {
 function badIn(trip: Trip): string | null {
   for (const day of trip.days) {
     const things = [
-      day.stay,
-      ...day.dining,
-      ...day.moments.flatMap((moment) => moment.items),
+      day.night,
+      ...day.restaurants,
+      ...day.events.flatMap((event) => event.items),
     ];
     for (const thing of things) {
       const field = badField(thing);

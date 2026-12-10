@@ -11,9 +11,9 @@ import { space } from "@tuja/ui/tokens.stylex";
 import { assistantApi } from "#src/assistant/assistant-api.ts";
 import type { AssistantScreen } from "./conversation-entries.tsx";
 import { LoadState, useLoad } from "./load-state.tsx";
-import { useSegmentDate } from "./use-segment-date.ts";
+import { useConversationDate } from "./use-conversation-date.ts";
 
-/** The person's conversations in this trip, the newest first, each with its summary. */
+/** The user's conversations in this trip, the newest first, each with its summary. */
 export function HistoryScreen({
   tripId,
   onScreen,
@@ -22,13 +22,13 @@ export function HistoryScreen({
   onScreen: (screen: AssistantScreen) => void;
 }) {
   const { loaded, reload } = useLoad(() => assistantApi.conversations(tripId));
-  const dateOf = useSegmentDate();
+  const dateOf = useConversationDate();
   const noSummary = t({ en: "No summary yet", zh: "还没有小结" });
   const now = t({ en: "Now", zh: "当前" });
   if (loaded.status !== "ok") {
     return <LoadState loaded={loaded} onRetry={reload} />;
   }
-  const { segments } = loaded.value;
+  const { conversations } = loaded.value;
   return (
     <div css={stack.item}>
       <Text as="p" look="bodySmall" tone="muted">
@@ -37,7 +37,7 @@ export function HistoryScreen({
           zh: "你的对话只有你自己能看到。每段对话结束时会写一段小结，新对话开始时助手会读最近几段的小结。",
         })}
       </Text>
-      {segments.length === 0 ? (
+      {conversations.length === 0 ? (
         <Text as="p" tone="muted" css={styles.empty}>
           {t({
             en: "Each conversation that you have about this trip comes into this list, with what was decided in it.",
@@ -46,13 +46,13 @@ export function HistoryScreen({
         </Text>
       ) : (
         <List form="plain">
-          {segments.map((segment) => (
+          {conversations.map((conversation) => (
             <ListRow
-              key={segment.id}
+              key={conversation.id}
               wrap
-              detail={segment.summary ?? noSummary}
+              detail={conversation.summary ?? noSummary}
               trailing={
-                segment.endedAt === null ? (
+                conversation.endedAt === null ? (
                   <Badge size="sm" intent="neutral">
                     {now}
                   </Badge>
@@ -60,13 +60,13 @@ export function HistoryScreen({
               }
               onClick={() => {
                 onScreen(
-                  segment.endedAt === null
+                  conversation.endedAt === null
                     ? { name: "conversation" }
-                    : { name: "segment", id: segment.id },
+                    : { name: "earlier-conversation", id: conversation.id },
                 );
               }}
             >
-              {dateOf(segment.startedAt)}
+              {dateOf(conversation.startedAt)}
             </ListRow>
           ))}
         </List>

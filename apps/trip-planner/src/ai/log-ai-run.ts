@@ -6,7 +6,7 @@ import type { ModelUse } from "./empty-use.ts";
 export interface AiRun {
   /** The trip of a change, or null for a draft. */
   tripId: string | null;
-  /** `assistant` is one turn of the trip assistant; `summary` is the summary of one of its segments; `research` is one call of its research sub-agent; `reader` is one call of its reader sub-agent, for the files of one message. */
+  /** `assistant` is one turn of the trip assistant; `summary` is the summary of one of its conversations; `research` is one call of its research sub-agent; `reader` is one call of its attachment reader sub-agent, for the files of one message. */
   kind: "edit" | "draft" | "assistant" | "summary" | "research" | "reader";
   model: string;
   status: "ok" | "invalid" | "failed" | "aborted" | "timeout";

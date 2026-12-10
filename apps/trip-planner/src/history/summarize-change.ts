@@ -3,19 +3,19 @@ import type { Day, Trip } from "#src/trips/types.ts";
 
 /** What changed on one day of a trip. A day that is new or gone has no counts. */
 export interface DayChange {
-  /** The number that the reader shows for the day: in the newer trip, or in the older one for a day that is gone. */
+  /** The number that the trip page shows for the day: in the newer trip, or in the older one for a day that is gone. */
   number: number;
   status: "added" | "removed" | "changed";
-  /** Moments and items that are new on the day. */
+  /** Events and items that are new on the day. */
   added: number;
-  /** Moments and items that are different or in another place, and the day's own details. */
+  /** Events and items that are different or in another place, and the day's own details. */
   changed: number;
-  /** Moments and items that left the day. */
+  /** Events and items that left the day. */
   removed: number;
 }
 
 export interface ChangeSummary {
-  /** The trip's own details changed: its title, the lines under it, its dates, its time zone or its people. */
+  /** The trip's own details changed: its title, the lines under it, its dates, its time zone or its travelers. */
   trip: boolean;
   /** The days with a change, in the order of the newer trip, then the days that are gone. */
   days: DayChange[];
@@ -23,14 +23,14 @@ export interface ChangeSummary {
 
 interface Thing {
   dayId: string;
-  /** The list that holds the thing: a day's moments, a moment's items, or a day's list with no time. */
+  /** The list that holds the thing: a day's events, an event's items, or a day's list with no time. */
   list: string;
   content: string;
 }
 
 /**
- * What changed from one version of a trip to the next: for each day, the
- * moments and items that are new, different or gone, matched by their ids.
+ * What changed from one revision of a trip to the next: for each day, the
+ * events and items that are new, different or gone, matched by their ids.
  */
 export function summarizeChange(older: Trip, newer: Trip): ChangeSummary {
   const before = thingsOf(older);
@@ -105,29 +105,29 @@ export function summarizeChange(older: Trip, newer: Trip): ChangeSummary {
   return { trip: tripDetails(older) !== tripDetails(newer), days };
 }
 
-/** The moments and items of a trip by their ids. */
+/** The events and items of a trip by their ids. */
 function thingsOf(trip: Trip): Map<string, Thing> {
   const things = new Map<string, Thing>();
   for (const day of trip.days) {
-    for (const { items, ...moment } of day.moments) {
-      things.set(moment.id, {
+    for (const { items, ...event } of day.events) {
+      things.set(event.id, {
         dayId: day.id,
         list: day.id,
-        content: stable(moment),
+        content: stable(event),
       });
       for (const item of items) {
         things.set(item.id, {
           dayId: day.id,
-          list: moment.id,
+          list: event.id,
           content: stable(item),
         });
       }
     }
     for (const [name, list] of [
-      ["dining", day.dining],
+      ["restaurants", day.restaurants],
       ["places", day.places],
       ["tips", day.tips],
-      ["lodging", day.stay.lodging],
+      ["lodging", day.night.lodging],
     ] as const) {
       for (const entry of list) {
         things.set(entry.id, {
@@ -152,7 +152,7 @@ function listsOf(things: Map<string, Thing>): Map<string, string[]> {
 
 /**
  * The ids that are in both lists but in another order: the fewest that a
- * person would have to move to make `older` into `newer`.
+ * user would have to move to make `older` into `newer`.
  */
 function movedIds(
   older: readonly string[],
@@ -179,31 +179,31 @@ function movedIds(
   return kept.filter((_, i) => !stays.has(i));
 }
 
-/** The details of a day other than its date, its moments and its lists: a day keeps its plan when its date moves. */
+/** The details of a day other than its date, its events and its lists: a day keeps its plan when its date moves. */
 function ownDetails(trip: Trip, day: Day): string {
   const {
     id: _id,
     date: _date,
-    moments: _moments,
-    dining: _dining,
+    events: _events,
+    restaurants: _restaurants,
     places: _places,
     tips: _tips,
-    stay: { lodging: _lodging, ...stay },
+    night: { lodging: _lodging, ...night },
     ...details
   } = day;
-  const presence = trip.people.map((person) => [
-    person.id,
-    person.days[day.id],
+  const presence = trip.travelers.map((traveler) => [
+    traveler.id,
+    traveler.days[day.id],
   ]);
-  return stable({ details, stay, presence });
+  return stable({ details, night, presence });
 }
 
 function tripDetails(trip: Trip): string {
-  const { days, people, ...details } = trip;
+  const { days, travelers, ...details } = trip;
   return stable({
     details,
     firstDate: days[0].date,
-    people: people.map(({ days: _days, ...person }) => person),
+    travelers: travelers.map(({ days: _days, ...traveler }) => traveler),
   });
 }
 

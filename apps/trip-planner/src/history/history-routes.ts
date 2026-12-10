@@ -8,33 +8,33 @@ import { tripHistory } from "./trip-history.ts";
 const STATUS_CODES = {
   restored: 200,
   conflict: 409,
-  refused: 422,
+  denied: 422,
   not_found: 404,
 } as const;
 
 const revision = z.number().int().min(1);
 
-const restoreVersion = signedInRoute(
+const restoreRevision = signedInRoute(
   z.strictObject({
     tripId: z.uuid(),
     revision,
-    /** The newest version when the person read the trip. */
+    /** The newest revision when the user read the trip. */
     seen: z.strictObject({ revision, stamp: z.string().min(1) }),
   }),
   async (userId, { tripId, revision: from, seen }) => {
     const db = getTripsDb();
     const read = await tripHistory.read(db, userId, tripId, from);
     if (!read) return json({ status: "not_found" }, STATUS_CODES.not_found);
-    // A version that this build cannot read would break the reader.
-    if (!read.version.trip) {
-      return json({ status: "refused" }, STATUS_CODES.refused);
+    // A revision that this build cannot read would break the trip page.
+    if (!read.revision.trip) {
+      return json({ status: "denied" }, STATUS_CODES.denied);
     }
     const result = await tripHistory.restore(db, userId, tripId, seen, from);
     if (result.status === "restored") {
-      locateAfterResponse(db, userId, tripId, read.version.trip);
+      locateAfterResponse(db, userId, tripId, read.revision.trip);
     }
     return json(result, STATUS_CODES[result.status]);
   },
 );
 
-export const historyRoutes = { restoreVersion };
+export const historyRoutes = { restoreRevision };

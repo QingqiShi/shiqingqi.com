@@ -1,5 +1,5 @@
 import { tripSchema } from "../trip-schema.ts";
-import type { Day, Moment, Trip } from "../types.ts";
+import type { Day, TripEvent, Trip } from "../types.ts";
 import { webLink } from "../web-link.ts";
 import { addDays, daysBetween } from "./add-days.ts";
 import { digest } from "./digest.ts";
@@ -8,15 +8,15 @@ import {
   cleared,
   dayOf,
   findItem,
-  findMoment,
+  findEvent,
   insertBefore,
   patch,
   placeItem,
   takeItem,
   withQuery,
 } from "./find-item.ts";
+import { issueText, OpDenied } from "./op-denied.ts";
 import { opSchema, type DraftOp, type Op } from "./op-schema.ts";
-import { issueText, Refusal } from "./refusal.ts";
 
 export type ApplyResult =
   | { status: "applied"; trip: Trip }
@@ -32,15 +32,15 @@ export type ApplyResult =
       expect: string | null;
     }
   /** The op at `index` cannot apply, or makes a trip that is not valid. */
-  | { status: "refused"; index: number; reason: string };
+  | { status: "denied"; index: number; reason: string };
 
 export type { DraftOp };
 
-type AddOp = Extract<DraftOp, { op: "addDay" | "addMoment" | "addItem" }>;
+type AddOp = Extract<DraftOp, { op: "addDay" | "addEvent" | "addItem" }>;
 
 /** An add never conflicts, so it carries no `expect`. */
 function isAdd(op: DraftOp): op is AddOp {
-  return op.op === "addDay" || op.op === "addMoment" || op.op === "addItem";
+  return op.op === "addDay" || op.op === "addEvent" || op.op === "addItem";
 }
 
 /**
@@ -52,8 +52,8 @@ function isAdd(op: DraftOp): op is AddOp {
  *   it changes as the trip stands at that op (`withExpect` makes them).
  * - Dates stay in place and the plans of days move between them. Adding or
  *   removing a day moves each later day by one date.
- * - A moment that the batch empties, by taking its last item or clearing
- *   its text and highlight, goes. A moment that the batch adds stays, also
+ * - An event that the batch empties, by taking its last item or clearing
+ *   its text and highlight, goes. An event that the batch adds stays, also
  *   with nothing in it, unless the batch then empties it.
  * - A stay that would repeat a night that is gone or later gets its own copy
  *   of that night's lodging.
@@ -64,13 +64,13 @@ export function applyOps(trip: Trip, ops: readonly Op[]): ApplyResult {
   for (const [index, raw] of ops.entries()) {
     const parsed = opSchema.safeParse(raw);
     if (!parsed.success) {
-      return { status: "refused", index, reason: issueText(parsed.error) };
+      return { status: "denied", index, reason: issueText(parsed.error) };
     }
     const op = parsed.data;
     const link = badLinkOf(op);
     if (link !== null) {
       return {
-        status: "refused",
+        status: "denied",
         index,
         reason: `${link}: a link must be an http or https address with no user name or password.`,
       };
@@ -93,20 +93,20 @@ export function applyOps(trip: Trip, ops: readonly Op[]): ApplyResult {
     try {
       applyOne(state, op, touched);
     } catch (error) {
-      if (error instanceof Refusal) {
-        return { status: "refused", index, reason: error.message };
+      if (error instanceof OpDenied) {
+        return { status: "denied", index, reason: error.message };
       }
       throw error;
     }
     const valid = tripSchema.safeParse(state);
     if (!valid.success) {
-      return { status: "refused", index, reason: issueText(valid.error) };
+      return { status: "denied", index, reason: issueText(valid.error) };
     }
     state = valid.data;
   }
   for (const day of state.days) {
-    day.moments = day.moments.filter(
-      (moment) => !touched.has(moment.id) || !isEmptyMoment(moment),
+    day.events = day.events.filter(
+      (event) => !touched.has(event.id) || !isEmptyEvent(event),
     );
   }
   return { status: "applied", trip: state };
@@ -128,7 +128,7 @@ export function withExpect(trip: Trip, ops: readonly DraftOp[]): Op[] {
       op = { ...draft, expect: guard === undefined ? "gone" : digest(guard) };
     }
     // When the op cannot apply, the rest is stamped against the trip as it
-    // is. `applyOps` refuses this op in its turn.
+    // is. `applyOps` denies this op in its turn.
     state = step(state, op, touched) ?? state;
     return op;
   });
@@ -136,7 +136,7 @@ export function withExpect(trip: Trip, ops: readonly DraftOp[]): Op[] {
 
 /**
  * The trip after the drafts, as `applyOps` makes it, but with no check of
- * `expect` and with each moment kept; undefined when a draft cannot apply.
+ * `expect` and with each event kept; undefined when a draft cannot apply.
  */
 export function applyDrafts(
   trip: Trip,
@@ -160,7 +160,7 @@ function step(trip: Trip, op: Op, touched: Set<string>): Trip | undefined {
   try {
     applyOne(state, parsed.data, touched);
   } catch (error) {
-    if (error instanceof Refusal) return undefined;
+    if (error instanceof OpDenied) return undefined;
     throw error;
   }
   const valid = tripSchema.safeParse(state);
@@ -177,7 +177,7 @@ function badLinkOf(op: DraftOp): string | null {
     case "addItem":
       return webLink.badField(op.item);
     case "setItem":
-    case "setStay":
+    case "setNight":
       return webLink.badField(op.fields);
     default:
       return null;
@@ -194,7 +194,7 @@ export function expectedOf(trip: Trip, op: DraftOp): string | null {
 /**
  * What `expect` digests for an op: the thing that the op changes and, for
  * a move or a remove, each other thing that the op takes away or relies
- * on. That is where the thing is, a day, a moment or a list, because a
+ * on. That is where the thing is, a day, an event or a list, because a
  * remove takes the thing from the place where someone else put it and a
  * move writes over that place. It is not the position among the things
  * beside it, which changes each time that a neighbour moves. For a day it
@@ -210,32 +210,32 @@ function guardOf(trip: Trip, op: DraftOp): unknown {
       if (!day) return undefined;
       return {
         day,
-        presence: trip.people.map((person) => [
-          person.id,
-          person.days[op.id] ?? null,
+        presence: trip.travelers.map((traveler) => [
+          traveler.id,
+          traveler.days[op.id] ?? null,
         ]),
       };
     }
-    case "moveMoment":
-    case "removeMoment": {
-      const found = findMoment(trip, op.id);
-      return found && { moment: found.moment, dayId: found.day.id };
+    case "moveEvent":
+    case "removeEvent": {
+      const found = findEvent(trip, op.id);
+      return found && { event: found.event, dayId: found.day.id };
     }
     case "moveItem":
     case "removeItem": {
       const found = findItem(trip, op.id);
       return found && { item: found.item, place: found.place };
     }
-    case "setStay": {
+    case "setNight": {
       const day = trip.days.find((each) => each.id === op.dayId);
       if (!day) return undefined;
       const lodgingIds = (each: Day | undefined) =>
-        each?.stay.lodging.map((lodging) => lodging.id) ?? null;
+        each?.night.lodging.map((lodging) => lodging.id) ?? null;
       const repeated = trip.days.find(
-        (each) => each.id === day.stay.sameAs?.dayId,
+        (each) => each.id === day.night.sameLodgingAs?.dayId,
       );
       return {
-        stay: thingOf(trip, op),
+        night: thingOf(trip, op),
         lodging: lodgingIds(day),
         repeated: lodgingIds(repeated),
       };
@@ -252,9 +252,9 @@ function guardOf(trip: Trip, op: DraftOp): unknown {
  * it had. Remove this function when no such editor is open any more.
  */
 function expectBeforeGuards(trip: Trip, op: DraftOp): string | null {
-  // An old `setStay` does not see a stay that is new on its day or on the
+  // An old `setNight` does not see a stay that is new on its day or on the
   // day it repeats, and can hide that stay. Thus it gets a conflict.
-  if (op.op === "setStay") return null;
+  if (op.op === "setNight") return null;
   const thing = thingOf(trip, op);
   return thing === undefined ? null : digest(thing);
 }
@@ -286,46 +286,46 @@ function thingOf(trip: Trip, op: DraftOp): unknown {
       const {
         id: _id,
         date: _date,
-        moments: _moments,
+        events: _events,
         tips: _tips,
-        dining: _dining,
+        restaurants: _restaurants,
         places: _places,
-        stay: _stay,
+        night: _night,
         ...own
       } = day;
       return own;
     }
-    case "setMoment": {
-      const moment = findMoment(trip, op.id)?.moment;
-      if (!moment) return undefined;
+    case "setEvent": {
+      const event = findEvent(trip, op.id)?.event;
+      if (!event) return undefined;
       return {
-        time: moment.time,
-        text: moment.text,
-        highlight: moment.highlight,
+        time: event.time,
+        text: event.text,
+        highlight: event.highlight,
       };
     }
-    case "moveMoment":
-    case "removeMoment":
-      return findMoment(trip, op.id)?.moment;
+    case "moveEvent":
+    case "removeEvent":
+      return findEvent(trip, op.id)?.event;
     case "setItem":
     case "moveItem":
     case "removeItem":
       return findItem(trip, op.id)?.item;
-    case "setStay": {
+    case "setNight": {
       const day = trip.days.find((each) => each.id === op.dayId);
       if (!day) return undefined;
-      const { lodging: _lodging, ...own } = day.stay;
+      const { lodging: _lodging, ...own } = day.night;
       return own;
     }
     case "setPresence": {
-      const person = trip.people.find((each) => each.id === op.personId);
-      if (!person || !trip.days.some((day) => day.id === op.dayId)) {
+      const traveler = trip.travelers.find((each) => each.id === op.travelerId);
+      if (!traveler || !trip.days.some((day) => day.id === op.dayId)) {
         return undefined;
       }
-      return { presence: person.days[op.dayId] ?? null };
+      return { presence: traveler.days[op.dayId] ?? null };
     }
     case "addDay":
-    case "addMoment":
+    case "addEvent":
     case "addItem":
       return undefined;
   }
@@ -352,17 +352,17 @@ function applyOne(trip: Trip, op: DraftOp, touched: Set<string>) {
       trip.days.splice(at, 0, {
         id: op.id,
         date,
-        moments: [],
+        events: [],
         tips: [],
-        dining: [],
+        restaurants: [],
         places: [],
-        stay: { lodging: [] },
+        night: { lodging: [] },
       });
       return;
     }
     case "removeDay": {
       if (trip.days.length === 1) {
-        throw new Refusal("A trip keeps at least one day.");
+        throw new OpDenied("A trip keeps at least one day.");
       }
       const before = structuredClone(trip.days);
       const at = dayIndex(trip, op.id);
@@ -370,9 +370,9 @@ function applyOne(trip: Trip, op: DraftOp, touched: Set<string>) {
         day.date = addDays(day.date, -1);
       }
       trip.days.splice(at, 1);
-      for (const person of trip.people) {
-        person.days = Object.fromEntries(
-          Object.entries(person.days).filter(([dayId]) => dayId !== op.id),
+      for (const traveler of trip.travelers) {
+        traveler.days = Object.fromEntries(
+          Object.entries(traveler.days).filter(([dayId]) => dayId !== op.id),
         );
       }
       keepStaysEarlier(trip, before);
@@ -394,42 +394,42 @@ function applyOne(trip: Trip, op: DraftOp, touched: Set<string>) {
     case "setDay":
       patch(dayOf(trip, op.id), op.fields);
       return;
-    case "addMoment": {
-      const moment: Moment = {
-        id: op.moment.id,
-        time: op.moment.time,
+    case "addEvent": {
+      const event: TripEvent = {
+        id: op.event.id,
+        time: op.event.time,
         items: [],
       };
-      patch(moment, { text: op.moment.text, highlight: op.moment.highlight });
-      insertBefore(dayOf(trip, op.dayId).moments, moment, op.before);
-      touched.delete(moment.id);
+      patch(event, { text: op.event.text, highlight: op.event.highlight });
+      insertBefore(dayOf(trip, op.dayId).events, event, op.before);
+      touched.delete(event.id);
       return;
     }
-    case "setMoment": {
-      const found = findMoment(trip, op.id);
-      if (!found) throw new Refusal(`No moment ${op.id}.`);
-      const { text, highlight } = found.moment;
-      patch(found.moment, op.fields);
+    case "setEvent": {
+      const found = findEvent(trip, op.id);
+      if (!found) throw new OpDenied(`No event ${op.id}.`);
+      const { text, highlight } = found.event;
+      patch(found.event, op.fields);
       if (
-        (text && !found.moment.text) ||
-        (highlight && !found.moment.highlight)
+        (text && !found.event.text) ||
+        (highlight && !found.event.highlight)
       ) {
         touched.add(op.id);
       }
       return;
     }
-    case "moveMoment": {
+    case "moveEvent": {
       const target = dayOf(trip, op.dayId);
-      const found = findMoment(trip, op.id);
-      if (!found) throw new Refusal(`No moment ${op.id}.`);
-      found.day.moments.splice(found.index, 1);
-      insertBefore(target.moments, found.moment, op.before);
+      const found = findEvent(trip, op.id);
+      if (!found) throw new OpDenied(`No event ${op.id}.`);
+      found.day.events.splice(found.index, 1);
+      insertBefore(target.events, found.event, op.before);
       return;
     }
-    case "removeMoment": {
-      const found = findMoment(trip, op.id);
-      if (!found) throw new Refusal(`No moment ${op.id}.`);
-      found.day.moments.splice(found.index, 1);
+    case "removeEvent": {
+      const found = findEvent(trip, op.id);
+      if (!found) throw new OpDenied(`No event ${op.id}.`);
+      found.day.events.splice(found.index, 1);
       return;
     }
     case "addItem":
@@ -442,9 +442,9 @@ function applyOne(trip: Trip, op: DraftOp, touched: Set<string>) {
       return;
     case "setItem": {
       const found = findItem(trip, op.id);
-      if (!found) throw new Refusal(`No item ${op.id}.`);
+      if (!found) throw new OpDenied(`No item ${op.id}.`);
       if ("id" in op.fields || "type" in op.fields) {
-        throw new Refusal("The id and the kind of an item never change.");
+        throw new OpDenied("The id and the kind of an item never change.");
       }
       const next: Record<string, unknown> = { ...found.item };
       const queryFollows =
@@ -458,30 +458,30 @@ function applyOne(trip: Trip, op: DraftOp, touched: Set<string>) {
     }
     case "moveItem": {
       const found = findItem(trip, op.id);
-      if (!found) throw new Refusal(`No item ${op.id}.`);
+      if (!found) throw new OpDenied(`No item ${op.id}.`);
       takeItem(trip, found);
-      if ("momentId" in found.place) touched.add(found.place.momentId);
+      if ("eventId" in found.place) touched.add(found.place.eventId);
       placeItem(trip, found.item, op.to, op.before);
       return;
     }
     case "removeItem": {
       const found = findItem(trip, op.id);
-      if (!found) throw new Refusal(`No item ${op.id}.`);
+      if (!found) throw new OpDenied(`No item ${op.id}.`);
       takeItem(trip, found);
-      if ("momentId" in found.place) touched.add(found.place.momentId);
+      if ("eventId" in found.place) touched.add(found.place.eventId);
       return;
     }
-    case "setStay":
-      patch(dayOf(trip, op.dayId).stay, op.fields);
+    case "setNight":
+      patch(dayOf(trip, op.dayId).night, op.fields);
       return;
     case "setPresence": {
-      const person = trip.people.find((each) => each.id === op.personId);
-      if (!person) throw new Refusal(`No person ${op.personId}.`);
+      const traveler = trip.travelers.find((each) => each.id === op.travelerId);
+      if (!traveler) throw new OpDenied(`No traveler ${op.travelerId}.`);
       dayOf(trip, op.dayId);
       if (op.presence) {
-        person.days[op.dayId] = op.presence;
+        traveler.days[op.dayId] = op.presence;
       } else {
-        Reflect.deleteProperty(person.days, op.dayId);
+        Reflect.deleteProperty(traveler.days, op.dayId);
       }
       return;
     }
@@ -499,11 +499,11 @@ function dayIndex(trip: Trip, id: string) {
   return trip.days.findIndex((day) => day.id === id);
 }
 
-function isEmptyMoment(moment: Moment) {
+function isEmptyEvent(event: TripEvent) {
   return (
-    moment.text === undefined &&
-    moment.highlight === undefined &&
-    moment.items.length === 0
+    event.text === undefined &&
+    event.highlight === undefined &&
+    event.items.length === 0
   );
 }
 
@@ -513,8 +513,8 @@ function isEmptyMoment(moment: Moment) {
  */
 function moveOnMaps(trip: Trip, id: string, copyId: string) {
   if (findItem(trip, id)) return;
-  for (const moment of trip.days.flatMap((day) => day.moments)) {
-    for (const item of moment.items) {
+  for (const event of trip.days.flatMap((day) => day.events)) {
+    for (const item of event.items) {
       if (item.type !== "placesMap") continue;
       item.placeIds = item.placeIds.map((each) =>
         each === id ? copyId : each,
@@ -532,34 +532,34 @@ function moveOnMaps(trip: Trip, id: string, copyId: string) {
  */
 function keepStaysEarlier(trip: Trip, before: Day[]) {
   trip.days.forEach((day, i) => {
-    const sameAs = day.stay.sameAs;
-    if (!sameAs) return;
+    const sameLodgingAs = day.night.sameLodgingAs;
+    if (!sameLodgingAs) return;
     const isEarlier = (id: string) => {
       const at = dayIndex(trip, id);
       return at >= 0 && at < i;
     };
-    if (isEarlier(sameAs.dayId)) return;
+    if (isEarlier(sameLodgingAs.dayId)) return;
     const seen = new Set<string>();
-    let source = before.find((each) => each.id === sameAs.dayId);
-    while (source?.stay.sameAs && !seen.has(source.id)) {
+    let source = before.find((each) => each.id === sameLodgingAs.dayId);
+    while (source?.night.sameLodgingAs && !seen.has(source.id)) {
       seen.add(source.id);
-      const next = source.stay.sameAs.dayId;
+      const next = source.night.sameLodgingAs.dayId;
       if (isEarlier(next)) {
-        day.stay.sameAs = { ...sameAs, dayId: next };
+        day.night.sameLodgingAs = { ...sameLodgingAs, dayId: next };
         return;
       }
       source = before.find((each) => each.id === next);
     }
-    const held = new Set(day.stay.lodging.map((lodging) => lodging.id));
-    const copies = (source?.stay.lodging ?? [])
+    const held = new Set(day.night.lodging.map((lodging) => lodging.id));
+    const copies = (source?.night.lodging ?? [])
       .map((lodging) => ({
         ...structuredClone(lodging),
         id: `l${digest(`${lodging.id}@${day.id}`)}`,
       }))
       .filter((copy) => !held.has(copy.id));
-    day.stay.lodging = [...copies, ...day.stay.lodging];
-    delete day.stay.sameAs;
-    for (const lodging of source?.stay.lodging ?? []) {
+    day.night.lodging = [...copies, ...day.night.lodging];
+    delete day.night.sameLodgingAs;
+    for (const lodging of source?.night.lodging ?? []) {
       moveOnMaps(trip, lodging.id, `l${digest(`${lodging.id}@${day.id}`)}`);
     }
   });

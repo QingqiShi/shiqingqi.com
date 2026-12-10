@@ -30,11 +30,11 @@ import {
   useScreenTitle,
   type AssistantScreen,
 } from "./conversation-entries.tsx";
+import { ContinueBar, ConversationScreen } from "./conversation-screen.tsx";
 import { Conversation } from "./conversation.tsx";
 import { HistoryScreen } from "./history-screen.tsx";
 import { MemoryScreen } from "./memory-screen.tsx";
 import { promptDock } from "./prompt-dock.stylex.ts";
-import { ContinueBar, SegmentScreen } from "./segment-screen.tsx";
 import {
   useTripAssistant,
   type TripAssistantModel,
@@ -167,7 +167,7 @@ export function TripAssistant({
   });
   const screen = openScreen;
   const setScreen = (next: AssistantScreen) => {
-    model.dismissSegmentFailure();
+    model.dismissConversationFailure();
     setOpenScreen(next);
   };
   const fieldRef = useRef<TextControl>(null);
@@ -200,8 +200,8 @@ export function TripAssistant({
   const body =
     screen.name === "history" ? (
       <HistoryScreen tripId={tripId} onScreen={setScreen} />
-    ) : screen.name === "segment" ? (
-      <SegmentScreen key={screen.id} id={screen.id} />
+    ) : screen.name === "earlier-conversation" ? (
+      <ConversationScreen key={screen.id} id={screen.id} />
     ) : screen.name === "memory" ? (
       <MemoryScreen tripId={tripId} />
     ) : (
@@ -211,7 +211,7 @@ export function TripAssistant({
   const prompt =
     screen.name === "conversation" ? (
       <AssistantPromptField model={model} fieldRef={fieldRef} />
-    ) : screen.name === "segment" ? (
+    ) : screen.name === "earlier-conversation" ? (
       <ContinueBar
         id={screen.id}
         model={model}

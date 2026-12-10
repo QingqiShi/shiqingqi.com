@@ -4,13 +4,13 @@ import type {
   TranscriptItem,
 } from "#src/assistant/assistant-api.ts";
 
-/** The turn that streams now: what the person sent, and what came back so far. */
+/** The turn that streams now: what the user sent, and what came back so far. */
 export interface LiveTurn {
   member: string;
   attachments: AttachmentChip[];
   items: TranscriptItem[];
-  /** The segment that the turn went to, once the stream says it. */
-  segment: { id: string; startedAt: string; turnId: string } | null;
+  /** The conversation that the turn went to, once the stream says it. */
+  conversation: { id: string; startedAt: string; turnId: string } | null;
   /** The web addresses of the research lists of this turn. */
   links: string[];
 }
@@ -21,7 +21,7 @@ function withLine(turn: LiveTurn, line: StreamLine): LiveTurn {
     case "started":
       return {
         ...turn,
-        segment: {
+        conversation: {
           id: line.conversationId,
           startedAt: new Date().toISOString(),
           turnId: line.turnId,

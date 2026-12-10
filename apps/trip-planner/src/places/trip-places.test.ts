@@ -129,7 +129,7 @@ it("looks each place up once, stores a found and an unknown place, and nothing w
   expect(searched).toEqual(["Belém Tower", "Nowhere", "Offline", "Offline"]);
 });
 
-it("asks Google once for a place that two readers locate at the same time, and tells both", async () => {
+it("asks Google once for a place that two viewers locate at the same time, and tells both", async () => {
   const owner = await addUser();
   const { tripId, trip } = await tripWith(owner, ["Belém Tower"]);
   const { google: answers, searched } = fakeGoogle();

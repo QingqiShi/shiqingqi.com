@@ -15,7 +15,7 @@ A standalone Next.js app for planning trips, deployed as its **own Vercel projec
   `trips`. Pages read them through
   `src/trips/get-trips.ts`, which reads only the trips that the viewer can open.
   The real trips are only in the deployed database, not in the repository.
-- **Access:** a trip shows only to its members (`trip_members`). The reader
+- **Access:** a trip shows only to its members (`trip_members`). The app
   runs as the database role `trips_app`, and row-level security gives that
   role only the trips of the user in `trips.user_id`. A visitor who is not
   signed in goes to `/sign-in`; a user who is not a member gets a 404.
@@ -55,7 +55,7 @@ Each day renders an at-a-glance route map plus an expandable inline map on every
 nav leg. A person can ask the assistant for a map of some places at a time of
 the day, and the trip's Map view has every place, city by city. All are drawn with the [Maps JavaScript API](https://developers.google.com/maps/documentation/javascript),
 which, unlike the Embed API, has dark colours. A place's location belongs to
-the trip, not to each reader: when a place enters the trip, the server looks it
+the trip, not to each viewer: when a place enters the trip, the server looks it
 up once with [Places API (New)](https://developers.google.com/maps/documentation/places/web-service/op-overview)
 (a free IDs-only Text Search, then Place Details Essentials for the point) and
 stores the place id and the point in the trips database (`trip_places`), so
@@ -65,7 +65,7 @@ id. A place's pin comes from its own `category`, which whoever adds it sets. A
 city goes by the name that the trip's days give it, else by its days. Routes
 come from the [Routes API](https://developers.google.com/maps/documentation/routes),
 in the browser: Google does not let them be stored, so a route is asked for
-once per visit, when its map comes near the screen. If Google refuses a route, or the
+once per visit, when its map comes near the screen. If Google denies a route, or the
 Maps JavaScript API, the map falls back to the
 [Maps Embed API](https://developers.google.com/maps/documentation/embed), which
 has no usage charge and is light in both themes.

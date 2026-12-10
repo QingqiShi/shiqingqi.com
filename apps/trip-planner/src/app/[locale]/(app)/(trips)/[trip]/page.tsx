@@ -5,14 +5,14 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { TripAssistant } from "#src/assistant/ui/trip-assistant.tsx";
 import { TripLocationsProvider } from "#src/places/trip-locations-provider.tsx";
-import { dateRangeLabel } from "#src/reader/date-label.ts";
-import { QuickEditProvider } from "#src/reader/quick-edit/quick-edit-provider.tsx";
-import { TripDetailsButton } from "#src/reader/quick-edit/trip-details-button.tsx";
-import { resolveDay } from "#src/reader/resolve-day.ts";
-import { TripPage } from "#src/reader/trip-page.tsx";
-import { getTripWeather } from "#src/reader/weather/get-trip-weather.ts";
 import { getSharing } from "#src/share/get-sharing.ts";
 import { ShareTrip } from "#src/share/share-trip.tsx";
+import { dateRangeLabel } from "#src/trip-page/date-label.ts";
+import { QuickEditProvider } from "#src/trip-page/quick-edit/quick-edit-provider.tsx";
+import { TripDetailsButton } from "#src/trip-page/quick-edit/trip-details-button.tsx";
+import { resolveDay } from "#src/trip-page/resolve-day.ts";
+import { TripPage } from "#src/trip-page/trip-page.tsx";
+import { getTripWeather } from "#src/trip-page/weather/get-trip-weather.ts";
 import { canEditTrip } from "#src/trips/can-edit-trip.ts";
 import {
   getTrip,

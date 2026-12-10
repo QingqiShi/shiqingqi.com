@@ -85,13 +85,13 @@ const PORTO = {
   ],
 } as const;
 
-it("refuses the trip tools and the trip's memory in a conversation with no trip", async () => {
+it("denies the trip tools and the trip's memory in a conversation with no trip", async () => {
   const { context, tools, tripsOf } = await turnWithNoTrip();
   const change = {
     version: "v",
     summary: "Later dinner",
     askFirst: false,
-    ops: [{ op: "setMoment", id: "m0dinner", fields: { time: "21:00" } }],
+    ops: [{ op: "setEvent", id: "m0dinner", fields: { time: "21:00" } }],
   };
 
   for (const [tool, input] of [
@@ -116,7 +116,7 @@ it("refuses the trip tools and the trip's memory in a conversation with no trip"
   expect(await tripsOf()).toEqual([]);
 });
 
-it("makes the trip for the asker, also in a tainted turn, and attaches the conversation once", async () => {
+it("makes the trip for the user, also in a tainted turn, and attaches the conversation once", async () => {
   const { userId, conversationId, context, contextOf, tools, tripsOf } =
     await turnWithNoTrip();
   context.trust.taint("attachment");
@@ -148,7 +148,7 @@ it("makes the trip for the asker, also in a tainted turn, and attaches the conve
   expect(await tripsOf()).toHaveLength(1);
 });
 
-it("does not let another person make a trip in my conversation", async () => {
+it("does not let another user make a trip in my conversation", async () => {
   const mine = await turnWithNoTrip();
   const other = await turnWithNoTrip();
 

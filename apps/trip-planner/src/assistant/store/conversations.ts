@@ -10,11 +10,11 @@ export interface Conversation {
   startedAt: Date;
   /** Null until the first model message. */
   lastMessageAt: Date | null;
-  /** Null while the segment is open. */
+  /** Null while the conversation is open. */
   endedAt: Date | null;
   summary: string | null;
   summaryAt: Date | null;
-  /** The turn that holds the segment now. */
+  /** The turn that holds the conversation now. */
   runningTurnId: string | null;
 }
 
@@ -52,7 +52,7 @@ async function conversationFrom(tx: Transaction, id: string | null) {
 }
 
 /**
- * The viewer's open segment in the trip, which this makes when there is
+ * The viewer's open conversation in the trip, which this makes when there is
  * none. The caller decides from `lastMessageAt` whether it is too old, and
  * then calls `start`. Null when the viewer cannot change the trip.
  */
@@ -68,7 +68,7 @@ async function current(
 }
 
 /**
- * Ends the viewer's open segment in the trip and starts a new one. With a
+ * Ends the viewer's open conversation in the trip and starts a new one. With a
  * null trip, starts a conversation for a trip that is not made yet. Null
  * when the viewer cannot change the trip.
  */
@@ -83,7 +83,7 @@ async function start(
   return conversationFrom(tx, id);
 }
 
-/** False when the segment is not the viewer's or is not open. */
+/** False when the conversation is not the viewer's or is not open. */
 function end(tx: Transaction, conversationId: string): Promise<boolean> {
   return callFunction(
     tx,
@@ -92,7 +92,7 @@ function end(tx: Transaction, conversationId: string): Promise<boolean> {
 }
 
 /**
- * Opens an ended segment again, to go on with it, and ends the segment that
+ * Opens an ended conversation again, to go on with it, and ends the conversation that
  * was open in its trip. Its summary stays until `saveSummary` replaces it.
  */
 function reopen(tx: Transaction, conversationId: string): Promise<boolean> {
@@ -102,7 +102,7 @@ function reopen(tx: Transaction, conversationId: string): Promise<boolean> {
   );
 }
 
-/** Writes the summary of a segment, in place of any before. At most 8000 characters. */
+/** Writes the summary of a conversation, in place of any before. At most 8000 characters. */
 function saveSummary(
   tx: Transaction,
   conversationId: string,
@@ -115,7 +115,7 @@ function saveSummary(
 }
 
 /**
- * The viewer's segments in a trip, or with a null trip the conversations
+ * The viewer's conversations in a trip, or with a null trip the conversations
  * that have no trip yet, the newest first.
  */
 function list(
@@ -139,7 +139,7 @@ function list(
 }
 
 /**
- * Takes the viewer's turn in the trip of an open segment for `seconds`
+ * Takes the viewer's turn in the trip of an open conversation for `seconds`
  * (1 to 3600), and gives the id of the turn. Null while another turn of the
  * viewer in the same trip holds it. A turn that is not released frees
  * itself when its time ends, so give a little more than the longest turn.
@@ -166,7 +166,7 @@ function releaseTurn(
   );
 }
 
-/** Asks a turn that runs in the viewer's segment to stop. False when that turn does not run there. */
+/** Asks a turn that runs in the viewer's conversation to stop. False when that turn does not run there. */
 function stopTurn(
   tx: Transaction,
   conversationId: string,
@@ -178,7 +178,7 @@ function stopTurn(
   );
 }
 
-/** Whether the viewer stopped the turn, or another turn took its segment. */
+/** Whether the viewer stopped the turn, or another turn took its conversation. */
 async function turnStopped(
   tx: Transaction,
   conversationId: string,
@@ -202,7 +202,7 @@ async function turnStopped(
 
 /**
  * Puts a conversation that has no trip, with its changes, in the trip that
- * it made, as the viewer's open segment there.
+ * it made, as the viewer's open conversation there.
  */
 function attach(
   tx: Transaction,
@@ -216,7 +216,7 @@ function attach(
 }
 
 /**
- * The viewer's conversation segments. Each function takes a transaction of
+ * The viewer's conversations. Each function takes a transaction of
  * `asViewer`, so that the caller can join it with other writes, such as a
  * save of the trip. Row-level security and the functions of
  * `drizzle/0009_assistant.sql` and `drizzle/0011_assistant_stop.sql` limit

@@ -7,28 +7,28 @@ import { SegmentedControl } from "@tuja/ui/components/segmented-control";
 import { Text } from "@tuja/ui/components/text";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
-import { TripCalendar } from "#src/reader/calendar/trip-calendar.tsx";
-import { dateRangeLabel } from "#src/reader/date-label.ts";
-import { DayGlance } from "#src/reader/day-glance.tsx";
-import { dayHighlights } from "#src/reader/day-highlights.ts";
-import { DayParty } from "#src/reader/day-party.tsx";
-import { DayStepper } from "#src/reader/day-stepper.tsx";
-import { presencesOnDay } from "#src/reader/presences-on-day.ts";
-import { TripLanguageProvider, TripText } from "#src/reader/trip-text.tsx";
+import { TripCalendar } from "#src/trip-page/calendar/trip-calendar.tsx";
+import { dateRangeLabel } from "#src/trip-page/date-label.ts";
+import { DayGlance } from "#src/trip-page/day-glance.tsx";
+import { dayHighlights } from "#src/trip-page/day-highlights.ts";
+import { DayParty } from "#src/trip-page/day-party.tsx";
+import { DayStepper } from "#src/trip-page/day-stepper.tsx";
+import { presencesOnDay } from "#src/trip-page/presences-on-day.ts";
+import { TripLanguageProvider, TripText } from "#src/trip-page/trip-text.tsx";
 import type { Day, Trip } from "#src/trips/types.ts";
 
 const NOT_TODAY = -1;
 
-/** The day's commitments, as rows that do not jump, since the preview has no feed to jump to. */
+/** The day's commitments, as rows that do not jump, since the preview has no timeline to jump to. */
 function glanceOf(day: Day) {
   return dayHighlights(day).map((highlight) => ({
     ...highlight,
-    inFeed: false,
+    inTimeline: false,
   }));
 }
 
 /**
- * The made-up trip, read with the reader's own parts: the top of one day, or
+ * The made-up trip, read with the trip page's own parts: the top of one day, or
  * every day on the calendar. The place stays in this component and never in
  * the URL, as the landing page is not a trip.
  */
@@ -79,10 +79,10 @@ export function SampleTripPreview({ trip }: { trip: Trip }) {
                 <TripText>{day.title}</TripText>
               </Heading>
               <Text tone="muted">
-                <TripText>{day.route}</TripText>
+                <TripText>{day.routeSummary}</TripText>
               </Text>
             </div>
-            <DayParty people={presencesOnDay(trip.people, day.id)} />
+            <DayParty travelers={presencesOnDay(trip.travelers, day.id)} />
             {glance.length > 0 ? (
               <DayGlance highlights={glance} onJump={() => undefined} />
             ) : null}

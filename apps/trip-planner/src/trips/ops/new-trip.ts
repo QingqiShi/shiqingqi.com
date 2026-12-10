@@ -4,7 +4,7 @@ import type { Trip } from "../types.ts";
 import { addDays } from "./add-days.ts";
 import { newId } from "./new-id.ts";
 
-/** What a person gives to make a trip. */
+/** What a user gives to make a trip. */
 export const newTripSchema = z.strictObject({
   title: z.string().trim().min(1),
   firstDate: z.iso.date(),
@@ -25,15 +25,15 @@ export function newTrip(input: NewTrip): Trip {
     language: input.language,
     timeZone: input.timeZone,
     firstDayNumber: 1,
-    people: [],
+    travelers: [],
     days: Array.from({ length: input.days }, (_, i) => ({
       id: newId(),
       date: addDays(input.firstDate, i),
-      moments: [],
+      events: [],
       tips: [],
-      dining: [],
+      restaurants: [],
       places: [],
-      stay: { lodging: [] },
+      night: { lodging: [] },
     })),
   });
 }

@@ -1,11 +1,11 @@
 import type { Day, Trip } from "../types.ts";
+import { issueText, OpDenied } from "./op-denied.ts";
 import {
   itemSchema,
-  type DayList,
+  type UntimedList,
   type Item,
   type ItemPlace,
 } from "./op-schema.ts";
-import { issueText, Refusal } from "./refusal.ts";
 
 export /** Sets each named field. `null` and text that is only space clear it. */
 function patch(record: Record<string, unknown>, fields: object) {
@@ -29,7 +29,7 @@ export function cleared(item: object): Record<string, unknown> {
 /** A place to eat or go is found on a map by its name when it has no `query`. */
 export function withQuery(item: Record<string, unknown>) {
   if (
-    (item.type === "dining" || item.type === "place") &&
+    (item.type === "restaurant" || item.type === "place") &&
     item.query === undefined
   ) {
     item.query = item.name;
@@ -39,7 +39,7 @@ export function withQuery(item: Record<string, unknown>) {
 
 export function checkedItem(item: Record<string, unknown>): Item {
   const result = itemSchema.safeParse(item);
-  if (!result.success) throw new Refusal(issueText(result.error));
+  if (!result.success) throw new OpDenied(issueText(result.error));
   return result.data;
 }
 
@@ -52,13 +52,13 @@ export interface FoundItem {
 
 export function findItem(trip: Trip, id: string): FoundItem | undefined {
   for (const day of trip.days) {
-    for (const moment of day.moments) {
-      const index = moment.items.findIndex((item) => item.id === id);
+    for (const event of day.events) {
+      const index = event.items.findIndex((item) => item.id === id);
       if (index >= 0) {
         return {
-          item: moment.items[index],
-          place: { momentId: moment.id },
-          nextId: moment.items.at(index + 1)?.id,
+          item: event.items[index],
+          place: { eventId: event.id },
+          nextId: event.items.at(index + 1)?.id,
         };
       }
     }
@@ -77,11 +77,14 @@ export function findItem(trip: Trip, id: string): FoundItem | undefined {
 }
 
 /** The items of a day's lists with no time, each with its kind. */
-export function dayLists(day: Day): { list: DayList; items: Item[] }[] {
+export function dayLists(day: Day): { list: UntimedList; items: Item[] }[] {
   return [
     {
-      list: "dining",
-      items: day.dining.map((entry) => ({ ...entry, type: "dining" as const })),
+      list: "restaurants",
+      items: day.restaurants.map((entry) => ({
+        ...entry,
+        type: "restaurant" as const,
+      })),
     },
     {
       list: "places",
@@ -93,7 +96,7 @@ export function dayLists(day: Day): { list: DayList; items: Item[] }[] {
     },
     {
       list: "lodging",
-      items: day.stay.lodging.map((entry) => ({
+      items: day.night.lodging.map((entry) => ({
         ...entry,
         type: "lodging" as const,
       })),
@@ -102,15 +105,15 @@ export function dayLists(day: Day): { list: DayList; items: Item[] }[] {
 }
 
 export function takeItem(trip: Trip, { item, place }: FoundItem) {
-  if ("momentId" in place) {
-    const found = findMoment(trip, place.momentId);
-    if (found) removeById(found.moment.items, item.id);
+  if ("eventId" in place) {
+    const found = findEvent(trip, place.eventId);
+    if (found) removeById(found.event.items, item.id);
     return;
   }
   const day = dayOf(trip, place.dayId);
   switch (place.list) {
-    case "dining":
-      removeById(day.dining, item.id);
+    case "restaurants":
+      removeById(day.restaurants, item.id);
       return;
     case "places":
       removeById(day.places, item.id);
@@ -119,7 +122,7 @@ export function takeItem(trip: Trip, { item, place }: FoundItem) {
       removeById(day.tips, item.id);
       return;
     case "lodging":
-      removeById(day.stay.lodging, item.id);
+      removeById(day.night.lodging, item.id);
       return;
   }
 }
@@ -135,24 +138,24 @@ export function placeItem(
   place: ItemPlace,
   before: string | undefined,
 ) {
-  if ("momentId" in place) {
-    const found = findMoment(trip, place.momentId);
-    if (!found) throw new Refusal(`No moment ${place.momentId}.`);
+  if ("eventId" in place) {
+    const found = findEvent(trip, place.eventId);
+    if (!found) throw new OpDenied(`No event ${place.eventId}.`);
     if (item.type === "lodging") {
-      throw new Refusal("A lodging belongs in the stay of a day.");
+      throw new OpDenied("A lodging belongs in the stay of a day.");
     }
-    insertBefore(found.moment.items, item, before);
+    insertBefore(found.event.items, item, before);
     return;
   }
   const day = dayOf(trip, place.dayId);
-  const misfit = new Refusal(
+  const misfit = new OpDenied(
     `The list ${place.list} cannot hold a ${item.type}.`,
   );
   switch (item.type) {
-    case "dining": {
-      if (place.list !== "dining") throw misfit;
+    case "restaurant": {
+      if (place.list !== "restaurants") throw misfit;
       const { type: _type, ...entry } = item;
-      insertBefore(day.dining, entry, before);
+      insertBefore(day.restaurants, entry, before);
       return;
     }
     case "place": {
@@ -170,7 +173,7 @@ export function placeItem(
     case "lodging": {
       if (place.list !== "lodging") throw misfit;
       const { type: _type, ...entry } = item;
-      insertBefore(day.stay.lodging, entry, before);
+      insertBefore(day.night.lodging, entry, before);
       return;
     }
     default:
@@ -184,8 +187,8 @@ export function insertBefore<T extends { id: string }>(
   before: string | undefined,
 ) {
   const at = before ? entries.findIndex((each) => each.id === before) : -1;
-  // When another person removed `before`, the entry goes last. Thus the
-  // change of this person stays.
+  // When another user removed `before`, the entry goes last. Thus the
+  // change of this user stays.
   entries.splice(at < 0 ? entries.length : at, 0, entry);
 }
 
@@ -194,16 +197,16 @@ export function removeById(entries: { id: string }[], id: string) {
   if (at >= 0) entries.splice(at, 1);
 }
 
-export function findMoment(trip: Trip, id: string) {
+export function findEvent(trip: Trip, id: string) {
   for (const day of trip.days) {
-    const index = day.moments.findIndex((moment) => moment.id === id);
-    if (index >= 0) return { day, index, moment: day.moments[index] };
+    const index = day.events.findIndex((event) => event.id === id);
+    if (index >= 0) return { day, index, event: day.events[index] };
   }
   return undefined;
 }
 
 export function dayOf(trip: Trip, id: string): Day {
   const day = trip.days.find((each) => each.id === id);
-  if (!day) throw new Refusal(`No day ${id}.`);
+  if (!day) throw new OpDenied(`No day ${id}.`);
   return day;
 }

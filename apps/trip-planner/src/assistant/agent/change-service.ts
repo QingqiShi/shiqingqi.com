@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { changes, type Decision } from "#src/assistant/store/changes.ts";
 import { messages } from "#src/assistant/store/messages.ts";
-import type { RefusalReason } from "#src/assistant/types.ts";
+import type { DenialReason } from "#src/assistant/types.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { locateAfterResponse } from "#src/places/locate-trip.ts";
 import { asViewer, type Transaction } from "#src/trips/as-viewer.ts";
@@ -11,8 +11,11 @@ import { invertOps } from "#src/trips/ops/invert-ops.ts";
 import { opSchema } from "#src/trips/ops/op-schema.ts";
 import type { Trip } from "#src/trips/types.ts";
 import { retrySaves, writeTrips } from "#src/trips/write-trips.ts";
+import {
+  conversationMessages,
+  type ConversationEvent,
+} from "./conversation-messages.ts";
 import { labelledEvent } from "./plain-line.ts";
-import { segmentMessages, type SegmentEvent } from "./segment-messages.ts";
 import { tripView } from "./trip-view.ts";
 
 export type ChangeOutcome =
@@ -22,7 +25,7 @@ export type ChangeOutcome =
   | { status: "not_allowed" }
   /**
    * The trip changed since, in a thing that the change touches. A
-   * proposal is then refused for good; an undo stays possible to try again.
+   * proposal is then denied for good; an undo stays possible to try again.
    */
   | { status: "conflict" }
   /** The assistant is answering in that conversation. Try again when its turn ends. */
@@ -31,7 +34,7 @@ export type ChangeOutcome =
 /** An outcome of one step, with why an accept could not apply. */
 type StepOutcome =
   | Exclude<ChangeOutcome, { status: "conflict" }>
-  | { status: "conflict"; reason: RefusalReason };
+  | { status: "conflict"; reason: DenialReason };
 
 /** What a step answers, with the trip that it saved, if it saved one. */
 interface Applied {
@@ -57,10 +60,10 @@ function summaryOf(card: unknown): string {
 async function addEvent(
   tx: Transaction,
   conversationId: string,
-  event: SegmentEvent,
+  event: ConversationEvent,
 ): Promise<void> {
   const added = await messages.append(tx, conversationId, null, [
-    segmentMessages.eventEntry(event),
+    conversationMessages.eventEntry(event),
   ]);
   if (added === null) throw new Abort({ status: "busy" });
 }
@@ -76,7 +79,7 @@ async function decideAndApply(
   changeId: string,
   decision: Decision,
   event: (version: string | undefined) => string,
-  reason?: RefusalReason,
+  reason?: DenialReason,
 ): Promise<StepOutcome> {
   try {
     const { outcome, saved } = await retrySaves(() =>
@@ -104,7 +107,7 @@ async function decideAndApply(
           if (result.status === "conflict") {
             throw new Abort({ status: "conflict", reason: "trip_changed" });
           }
-          if (result.status === "refused" && decision === "accept") {
+          if (result.status === "denied" && decision === "accept") {
             throw new Abort({ status: "conflict", reason: "no_longer_fits" });
           }
           if (result.status !== "applied") {
@@ -133,7 +136,7 @@ async function decideAndApply(
                 ? "skipped"
                 : decision === "undo"
                   ? "undone"
-                  : "refused",
+                  : "denied",
           ...(reason !== undefined && { reason }),
           text: labelledEvent(event(version), summaryOf(stored.card)),
         });
@@ -158,7 +161,7 @@ async function decideAndApply(
  * Saves a proposal that the viewer accepts: only the ops that the server
  * stored for it, under the viewer's name. A second accept does nothing.
  * When the trip changed since in a thing that the proposal touches, the
- * proposal is refused, and the model reads that it could not apply.
+ * proposal is denied, and the model reads that it could not apply.
  */
 async function acceptProposal(
   db: TripsDb,
@@ -171,21 +174,21 @@ async function acceptProposal(
     changeId,
     "accept",
     (version) =>
-      `The person accepted proposal ${changeId}, and it is saved. The trip is now version ${version ?? "unknown"}.`,
+      `The user accepted proposal ${changeId}, and it is saved. The trip is now version ${version ?? "unknown"}.`,
   );
   if (outcome.status !== "conflict") return outcome;
-  const refused = await decideAndApply(
+  const denied = await decideAndApply(
     db,
     userId,
     changeId,
-    "refuse",
+    "deny",
     () =>
       outcome.reason === "trip_changed"
         ? `Proposal ${changeId} could not be saved, because the trip changed since in what it changes. Nothing changed.`
         : `Proposal ${changeId} could not be saved, because its changes no longer apply to the trip as it is now. Nothing changed.`,
     outcome.reason,
   );
-  return refused.status === "done" ? { status: "conflict" } : plain(refused);
+  return denied.status === "done" ? { status: "conflict" } : plain(denied);
 }
 
 function plain(outcome: StepOutcome): ChangeOutcome {
@@ -204,7 +207,7 @@ async function skipProposal(
       userId,
       changeId,
       "skip",
-      () => `The person skipped proposal ${changeId}. Nothing changed.`,
+      () => `The user skipped proposal ${changeId}. Nothing changed.`,
     ),
   );
 }
@@ -227,14 +230,14 @@ async function undoChange(
       changeId,
       "undo",
       (version) =>
-        `The person undid change ${changeId}. The trip is now version ${version ?? "unknown"}.`,
+        `The user undid change ${changeId}. The trip is now version ${version ?? "unknown"}.`,
     ),
   );
 }
 
 /**
- * What the person does with a change of the assistant: accept or skip a
- * proposal, undo a saved change. Each runs as the person and adds an event
+ * What the user does with a change of the assistant: accept or skip a
+ * proposal, undo a saved change. Each runs as the user and adds an event
  * to the conversation, which the model reads in the next turn.
  */
 export const changeService = {

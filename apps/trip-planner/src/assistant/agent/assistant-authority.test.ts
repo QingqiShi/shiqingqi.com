@@ -21,11 +21,11 @@ import type { Trip } from "#src/trips/types.ts";
 import { writeTrips } from "#src/trips/write-trips.ts";
 import { callAgentTool } from "./agent-tool.ts";
 import { changeService } from "./change-service.ts";
+import { conversationMessages } from "./conversation-messages.ts";
 import { runMemoryCommand } from "./memory-tool.ts";
 import { cardActions } from "./research/card-actions.ts";
 import type { ResearchRequest, Researcher } from "./research/research-agent.ts";
 import { researchTools } from "./research/research-tools.ts";
-import { segmentMessages } from "./segment-messages.ts";
 import { tripTools } from "./trip-tools.ts";
 import { tripView } from "./trip-view.ts";
 import { TurnTrust, type TurnContext } from "./turn-trust.ts";
@@ -67,7 +67,7 @@ function stubResearcher() {
   return { researcher, requests };
 }
 
-/** A user with the sample trip, an open segment, and the tools of a turn in it. */
+/** A user with the sample trip, an open conversation, and the tools of a turn in it. */
 async function turnInSampleTrip(
   options: { userId?: string; memberText?: string } = {},
 ) {
@@ -125,14 +125,14 @@ let calls = 0;
 const call = () => ({ toolCallId: `toolu_${String(++calls)}` });
 
 const DINNER_AT_21 = [
-  { op: "setMoment", id: "m0dinner", fields: { time: "21:00" } },
+  { op: "setEvent", id: "m0dinner", fields: { time: "21:00" } },
 ];
 
 function dinnerOf(trip: Trip) {
-  return trip.days[0].moments.find((moment) => moment.id === "m0dinner");
+  return trip.days[0].events.find((event) => event.id === "m0dinner");
 }
 
-it("asks the person before a change in a tainted turn, and saves nothing", async () => {
+it("asks the user before a change in a tainted turn, and saves nothing", async () => {
   const { trust, tools, readTrip, listChanges } = await turnInSampleTrip();
   const before = await readTrip();
   trust.taint("long_paste");
@@ -154,7 +154,7 @@ it("asks the person before a change in a tainted turn, and saves nothing", async
   ]);
 });
 
-it("asks the person before a change that names a file, and refuses a file that nobody attached", async () => {
+it("asks the user before a change that names a file, and denies a file that nobody attached", async () => {
   const { context, tools, readTrip, listChanges } = await turnInSampleTrip();
   const before = await readTrip();
   const input = {
@@ -178,7 +178,7 @@ it("asks the person before a change that names a file, and refuses a file that n
   expect(await listChanges()).toMatchObject([{ kind: "proposal" }]);
 });
 
-it("refuses a summary that could close the app's event block, and saves nothing", async () => {
+it("denies a summary that could close the app's event block, and saves nothing", async () => {
   const { tools, readTrip, listChanges } = await turnInSampleTrip();
   const before = await readTrip();
 
@@ -231,9 +231,9 @@ it("saves an accepted proposal once when it is accepted twice", async () => {
       askFirst: true,
       ops: [
         {
-          op: "addMoment",
+          op: "addEvent",
           dayId: "day3sample",
-          moment: { id: "$coffee", time: "09:00", text: "Coffee" },
+          event: { id: "$coffee", time: "09:00", text: "Coffee" },
         },
       ],
     },
@@ -250,19 +250,19 @@ it("saves an accepted proposal once when it is accepted twice", async () => {
     "done",
     "not_allowed",
   ]);
-  const coffees = (await readTrip()).days[3].moments.filter(
-    (moment) => moment.text === "Coffee",
+  const coffees = (await readTrip()).days[3].events.filter(
+    (event) => event.text === "Coffee",
   );
   expect(coffees).toHaveLength(1);
-  const segment = await asViewer(db, userId, (tx) =>
-    segmentMessages.read(tx, conversationId),
+  const conversation = await asViewer(db, userId, (tx) =>
+    conversationMessages.read(tx, conversationId),
   );
-  expect(segment).toMatchObject([
+  expect(conversation).toMatchObject([
     { kind: "event", event: { changeId: proposal.id, decision: "accepted" } },
   ]);
 });
 
-it("refuses an accepted proposal that no longer fits the trip, and says why", async () => {
+it("denies an accepted proposal that no longer fits the trip, and says why", async () => {
   const { userId, tripId, conversationId, tools, readTrip, listChanges } =
     await turnInSampleTrip();
   const before = await readTrip();
@@ -273,9 +273,9 @@ it("refuses an accepted proposal that no longer fits the trip, and says why", as
       askFirst: true,
       ops: [
         {
-          op: "addMoment",
+          op: "addEvent",
           dayId: "day3sample",
-          moment: { id: "$coffee", time: "09:00", text: "Coffee" },
+          event: { id: "$coffee", time: "09:00", text: "Coffee" },
         },
       ],
     },
@@ -292,14 +292,14 @@ it("refuses an accepted proposal that no longer fits the trip, and says why", as
   expect(await changeService.accept(db, userId, proposal.id)).toEqual({
     status: "conflict",
   });
-  expect((await listChanges())[0]).toMatchObject({ status: "refused" });
-  const segment = await asViewer(db, userId, (tx) =>
-    segmentMessages.read(tx, conversationId),
+  expect((await listChanges())[0]).toMatchObject({ status: "denied" });
+  const conversation = await asViewer(db, userId, (tx) =>
+    conversationMessages.read(tx, conversationId),
   );
-  expect(segment).toMatchObject([
+  expect(conversation).toMatchObject([
     {
       kind: "event",
-      event: { decision: "refused", reason: "no_longer_fits" },
+      event: { decision: "denied", reason: "no_longer_fits" },
     },
   ]);
 });
@@ -352,7 +352,7 @@ function isCardsRow(row: { card: unknown }): boolean {
   return z.object({ type: z.literal("cards") }).safeParse(row.card).success;
 }
 
-it("refuses a research brief that carries a web address, and gives the sub-agent only the person's own links", async () => {
+it("denies a research brief that carries a web address, and gives the sub-agent only the user's own links", async () => {
   const turn = await turnInSampleTrip({
     memberText: "Can you read https://menu.example.org/porto and find lunch?",
   });
@@ -381,7 +381,7 @@ it("refuses a research brief that carries a web address, and gives the sub-agent
   ]);
 });
 
-it("asks before a change and refuses a memory write once research entered the turn", async () => {
+it("asks before a change and denies a memory write once research entered the turn", async () => {
   const turn = await turnInSampleTrip();
   const before = await turn.readTrip();
   await researchCafe(turn);
@@ -450,10 +450,10 @@ it("adds a card to the trip once, from the card the server stored, and undoes it
     "done",
     "not_allowed",
   ]);
-  const dining = (await turn.readTrip()).days
+  const restaurants = (await turn.readTrip()).days
     .find((day) => day.id === dayId)
-    ?.dining.filter((place) => place.name === "Café Exemplo");
-  expect(dining).toEqual([
+    ?.restaurants.filter((place) => place.name === "Café Exemplo");
+  expect(restaurants).toEqual([
     expect.objectContaining({ website: CAFE_URL, status: "pick" }),
   ]);
 
@@ -485,7 +485,7 @@ it("lets only the addresses of this conversation's research lists show as links"
   );
 });
 
-it("refuses create_trip in a conversation that has a trip, and makes nothing", async () => {
+it("denies create_trip in a conversation that has a trip, and makes nothing", async () => {
   const { userId, tools } = await turnInSampleTrip();
 
   await expect(

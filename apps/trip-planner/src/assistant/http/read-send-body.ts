@@ -1,12 +1,12 @@
 import type { SupportedLocale } from "@tuja/i18n/types";
 import "server-only";
 import { z } from "zod";
-import type { ReaderFile } from "#src/assistant/agent/reader/reader-agent.ts";
+import type { AttachmentReaderFile } from "#src/assistant/agent/attachment-reader/attachment-reader-agent.ts";
 import { MAX_MESSAGE_CHARS } from "#src/assistant/agent/run-turn.ts";
 import {
   MAX_ATTACHMENTS,
   MAX_TOTAL_BYTES,
-  type AttachmentRefusal,
+  type AttachmentDenied,
 } from "#src/assistant/check-attachments.ts";
 
 /** The text fields of a form are small; this leaves room for them and the form's own lines. */
@@ -16,7 +16,7 @@ const fields = z.strictObject({
   /** Null for a conversation that starts a new trip. */
   tripId: z.uuid().nullable(),
   text: z.string().max(MAX_MESSAGE_CHARS),
-  /** The language of the person's screen; an unknown one counts as none. */
+  /** The language of the user's screen; an unknown one counts as none. */
   locale: z.enum(["en", "zh"]).optional().catch(undefined),
 });
 
@@ -25,10 +25,10 @@ export type SendBody =
       ok: true;
       tripId: string | null;
       text: string;
-      files: ReaderFile[];
+      files: AttachmentReaderFile[];
       locale?: SupportedLocale;
     }
-  | { ok: false; error: "invalid_body" | AttachmentRefusal };
+  | { ok: false; error: "invalid_body" | AttachmentDenied };
 
 const encoder = new TextEncoder();
 
@@ -41,7 +41,7 @@ function startsWith(bytes: Uint8Array, prefix: string | number[], at = 0) {
 function sniff(
   bytes: Uint8Array,
   declared: string,
-): Pick<ReaderFile, "kind" | "mediaType"> | null {
+): Pick<AttachmentReaderFile, "kind" | "mediaType"> | null {
   if (startsWith(bytes, "%PDF-")) {
     return { kind: "pdf", mediaType: "application/pdf" };
   }
@@ -98,7 +98,7 @@ export async function readSendBody(request: Request): Promise<SendBody> {
   if (entries.length > MAX_ATTACHMENTS) {
     return { ok: false, error: "too_many_attachments" };
   }
-  const files: ReaderFile[] = [];
+  const files: AttachmentReaderFile[] = [];
   let total = 0;
   for (const entry of entries) {
     if (typeof entry === "string") return { ok: false, error: "invalid_body" };

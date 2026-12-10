@@ -15,11 +15,11 @@ What can change the plan: which place and which meals are included, what they lo
 - Rest in the hottest hours; the evening is for the sunset, a walk or the stars.
 - Days out lie between days of rest, not in a row.
 - A day of rest still has a `title`, such as "Pool day", so that it looks planned.
-- A plan for bad weather, as a moment with `time: "backup"` or a place with `tier: "backup"`: what can be done indoors, the spa, a town nearby.
+- A plan for bad weather, as an event with `time: "backup"` or a place with `tier: "backup"`: what can be done indoors, the spa, a town nearby.
 
 ## What to settle with the place
 
-These depend on the place and the season, so write them as open questions for the person to ask, and make none up: meals and their times, how many people eat and what they do not eat, activities that need booking or run only in season and their price, the transfer, check-in and how the key is handed over, parking, phone signal.
+These depend on the place and the season, so write them as open questions for the user to ask, and make none up: meals and their times, how many people eat and what they do not eat, activities that need booking or run only in season and their price, the transfer, check-in and how the key is handed over, parking, phone signal.
 
 ## The way in and out
 
@@ -29,8 +29,8 @@ These depend on the place and the season, so write them as open questions for th
 
 ## In the trip
 
-- `lodging` with the host's phone and address when the person gave them; meals, room and how to get there in its `note`. Later nights take the stay with `sameAs`.
+- `lodging` with the host's phone and address when the user gave them; meals, room and how to get there in its `note`. Later nights take the stay with `sameLodgingAs`.
 - Arrival and departure have `highlight.kind: "checkin"` and `"checkout"`.
-- What is booked is a moment with its clock time and `highlight.kind: "reservation"`; what needs no booking goes in `places` or a `tip` of kind `info`.
-- A meal with the host is a moment with a `dining` item and `booking.party`.
-- What to bring to the country (shoes for mud, insect repellent, a torch, cash, medicine, offline maps) is a `checklist` in the moment of the way there, with what fits these people.
+- What is booked is an event with its clock time and `highlight.kind: "reservation"`; what needs no booking goes in `places` or a `tip` of kind `info`.
+- A meal with the host is an event with a `restaurant` item and `booking.party`.
+- What to bring to the country (shoes for mud, insect repellent, a torch, cash, medicine, offline maps) is a `checklist` in the event of the way there, with what fits these people.

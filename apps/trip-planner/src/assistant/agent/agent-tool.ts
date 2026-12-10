@@ -2,10 +2,10 @@ import { z } from "zod";
 import { describeError } from "#src/assistant/describe-error.ts";
 
 /** A guardrail said no. The model gets the message, and the turn goes on. */
-export class ToolRefusal extends Error {
+export class ToolDenied extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "ToolRefusal";
+    this.name = "ToolDenied";
   }
 }
 
@@ -40,7 +40,7 @@ export function agentTool<Schema extends z.ZodType>(definition: {
 
 const MAX_ERROR_CHARS = 2000;
 
-/** A call that was refused or failed. The model gets the message as the call's error, and the turn goes on. */
+/** A call that was denied or failed. The model gets the message as the call's error, and the turn goes on. */
 export class ToolCallError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
@@ -60,7 +60,7 @@ export async function callAgentTool(
   try {
     return await tool.execute(input, call);
   } catch (error) {
-    if (error instanceof ToolRefusal) {
+    if (error instanceof ToolDenied) {
       throw new ToolCallError(error.message, { cause: error });
     }
     if (error instanceof z.ZodError) {
