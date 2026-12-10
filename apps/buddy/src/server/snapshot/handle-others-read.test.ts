@@ -5,7 +5,7 @@ import {
   TEST_SECRET,
 } from "#src/testing/create-buddy-test-kit.ts";
 import { sampleUpload } from "#src/testing/sample-upload.ts";
-import { machineStore } from "../machines/machine-store.ts";
+import { macStore } from "../macs/mac-store.ts";
 import { handleUpload } from "../upload/handle-upload.ts";
 import {
   rawPublicKey,
@@ -24,45 +24,45 @@ let userId: string;
 
 async function connectMac(
   name: string,
-  account: { userId: string; name: string } = { userId, name: USER },
+  account: { userId: string; publicId: string } = { userId, publicId: USER },
 ) {
   const keys = generateKeyPairSync("ed25519");
   const publicKey = rawPublicKey(keys.publicKey);
-  const { machineId } = await machineStore.connect(kit.db, {
+  const { macId } = await macStore.connect(kit.db, {
     userId: account.userId,
     publicKey,
     name,
     now: new Date(kit.clock.now),
   });
   await kit.registry.connect({
-    machineId,
+    macId,
     userId: account.userId,
-    name: account.name,
+    publicId: account.publicId,
     publicKey,
   });
-  return { machine: machineId, privateKey: keys.privateKey };
+  return { mac: macId, privateKey: keys.privateKey };
 }
 
 type Mac = Awaited<ReturnType<typeof connectMac>>;
 
 /** The headers of a signed read, as the Mac signs them. */
 function signRead({
-  user,
-  machine,
+  publicId,
+  mac,
   at,
   privateKey,
 }: {
-  user: string;
-  machine: string;
+  publicId: string;
+  mac: string;
   at: number;
   privateKey: KeyObject;
 }): Record<string, string> {
   return {
-    [READ_HEADERS.machine]: machine,
+    [READ_HEADERS.mac]: mac,
     [READ_HEADERS.at]: String(at),
     [READ_HEADERS.signature]: sign(
       null,
-      readMessage({ user, machine, at }),
+      readMessage({ publicId, mac, at }),
       privateKey,
     ).toString("base64"),
   };
@@ -80,7 +80,7 @@ async function uploadDays(mac: Mac, days: { day: string; tokens: number }[]) {
   const response = await handleUpload(
     new Request(`https://buddy.test/api/v1/u/${USER}/upload`, {
       method: "POST",
-      headers: signUpload({ user: USER, ...mac, body }),
+      headers: signUpload({ publicId: USER, ...mac, body }),
       body: Buffer.from(body),
     }),
     USER,
@@ -98,7 +98,7 @@ function read(
 ) {
   return handleOthersRead(
     new Request(`https://buddy.test/api/v1/u/${USER}/others`, {
-      headers: { ...signRead({ user: USER, at, ...mac }), ...headers },
+      headers: { ...signRead({ publicId: USER, at, ...mac }), ...headers },
     }),
     USER,
     { kv: kit.kv, secret: TEST_SECRET, now: () => kit.clock.now },
@@ -131,9 +131,15 @@ describe("handleOthersRead", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     const body: unknown = await response.json();
-    expect(body).not.toHaveProperty("visitors");
+    expect(body).not.toHaveProperty("pageCare");
     expect(body).toMatchObject({
       user: USER,
+      growth: { highest: null, levelUp: null },
+      pet: { fed: 0, patted: 0 },
+      party: null,
+    });
+    expect(body).toMatchObject({
+      publicId: USER,
       days: [
         { day: "2026-11-06", tokens: 30 },
         { day: "2026-11-07", tokens: 5 },
@@ -147,7 +153,7 @@ describe("handleOthersRead", () => {
   it("answers an account with one Mac with no days", async () => {
     await uploadDays(connected, [{ day: "2026-11-07", tokens: 100 }]);
     expect(await (await read(connected)).json()).toMatchObject({
-      user: USER,
+      publicId: USER,
       updatedAt: null,
       days: [],
     });
@@ -168,13 +174,16 @@ describe("handleOthersRead", () => {
         const otherName = "otheracc";
         const otherId = await kit.addAccount(otherName, { isPublic: true });
         return read(
-          await connectMac("stranger", { userId: otherId, name: otherName }),
+          await connectMac("stranger", {
+            userId: otherId,
+            publicId: otherName,
+          }),
         );
       },
     ],
     [
-      "a machine id that has no key",
-      () => read({ ...connected, machine: "mac-unknown00" }),
+      "a mac id that has no key",
+      () => read({ ...connected, mac: "mac-unknown00" }),
     ],
     [
       "a time older than two minutes",

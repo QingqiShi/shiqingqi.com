@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { upgradeLegacyBody } from "../upload/upgrade-legacy-body.ts";
 import {
   snapshotDaySchema,
   uploadBodySchema,
@@ -21,7 +22,7 @@ export function parseSnapshot(value: string | null): MacSnapshot | null {
   } catch {
     json = undefined;
   }
-  const parsed = macSnapshotSchema.safeParse(json);
+  const parsed = macSnapshotSchema.safeParse(upgradeLegacyBody(json));
   if (parsed.success) return parsed.data;
   console.error(
     "Buddy: a Mac snapshot in Redis does not parse, so it is skipped.",

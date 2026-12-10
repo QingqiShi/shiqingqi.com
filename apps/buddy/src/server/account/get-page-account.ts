@@ -4,12 +4,12 @@ import { getBuddyDb } from "../db/get-buddy-db.ts";
 import { ownAccount } from "./own-account.ts";
 
 /**
- * The signed-in visitor's account, for a server component. Null without a
- * session cookie, so that a visitor who never signed in reads no Postgres.
+ * The signed-in viewer's account, for a server component. Null without a
+ * session cookie, so that a viewer who never signed in reads no Postgres.
  */
 export async function getPageAccount(): Promise<{
   userId: string;
-  name: string;
+  publicId: string;
   isPublic: boolean;
 } | null> {
   const db = getBuddyDb();

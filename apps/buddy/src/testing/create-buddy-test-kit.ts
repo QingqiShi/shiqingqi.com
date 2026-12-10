@@ -6,31 +6,31 @@ import {
   createTestDb,
   type TestDb,
 } from "#src/server/db/testing/create-test-db.ts";
-import { makeMachineRegistry } from "#src/server/machines/make-machine-registry.ts";
+import { makeMacRegistry } from "#src/server/macs/make-mac-registry.ts";
 import { MemoryBuddyKv } from "#src/server/store/memory-buddy-kv.ts";
 
 export const TEST_SECRET = "test-auth-secret";
 
 /**
  * A Postgres and a Redis, both in memory, on one clock that a test can move,
- * with the machine registry over them.
+ * with the Mac registry over them.
  */
 export async function createBuddyTestKit(start = 1_800_000_000_000) {
   const clock = { now: start };
   const db: TestDb = await createTestDb();
   const kv = new MemoryBuddyKv(() => clock.now);
-  const registry = makeMachineRegistry({ kv, secret: TEST_SECRET });
+  const registry = makeMacRegistry({ kv, secret: TEST_SECRET });
 
   /** Public unless `isPublic` is false, so that a test can read the pet as a visitor does. */
-  async function addAccount(name: string, { isPublic = true } = {}) {
+  async function addAccount(publicId: string, { isPublic = true } = {}) {
     const id = randomUUID();
     await db.insert(accounts).values({
       id,
-      name,
-      email: `${name}@example.com`,
+      publicId,
+      email: `${publicId}@example.com`,
       isPublic,
     });
-    await registry.setVisibility({ userId: id, name, isPublic });
+    await registry.setVisibility({ userId: id, publicId, isPublic });
     return id;
   }
 

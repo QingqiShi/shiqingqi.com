@@ -58,7 +58,7 @@ export function sceneCss(id: string, W: number, H: number, lift: number) {
 @keyframes jump-${id}{0%,50%,100%{${pose(0, 1, 1)}}5%{${pose(0, 1.11, 0.85)};${RISES}}10%{${pose(1.4, 0.91, 1.13, -3)};${RISES}}20%{${pose(4.6, 1.02, 0.98, -6)};${FALLS}}29%{${pose(1.1, 0.93, 1.1, -3)}}32%{${pose(0, 1.14, 0.82)}}39%{${pose(0, 0.96, 1.05)}}45%{${pose(0, 1.02, 0.985)}}55%{${pose(0, 1.11, 0.85)};${RISES}}60%{${pose(1.4, 0.91, 1.13, 3)};${RISES}}70%{${pose(4.6, 1.02, 0.98, 6)};${FALLS}}79%{${pose(1.1, 0.93, 1.1, 3)}}82%{${pose(0, 1.14, 0.82)}}89%{${pose(0, 0.96, 1.05)}}95%{${pose(0, 1.02, 0.985)}}}
 @keyframes crownjump-${id}{0%,50%,100%{transform:rotate(0) scaleY(1)}6%{transform:rotate(3deg) scaleY(.86)}13%{transform:rotate(8deg) scaleY(.9)}23%{transform:rotate(-5deg) scaleY(1.15)}33%{transform:rotate(3deg) scaleY(1.06)}36%{transform:rotate(-6deg) scaleY(.78)}42%{transform:rotate(4deg) scaleY(1.12)}47%{transform:rotate(-2deg) scaleY(.96)}56%{transform:rotate(-3deg) scaleY(.86)}63%{transform:rotate(-8deg) scaleY(.9)}73%{transform:rotate(5deg) scaleY(1.15)}83%{transform:rotate(-3deg) scaleY(1.06)}86%{transform:rotate(6deg) scaleY(.78)}92%{transform:rotate(-4deg) scaleY(1.12)}97%{transform:rotate(2deg) scaleY(.96)}}
 @keyframes shadejump-${id}{0%,5%,32%,50%,55%,82%,100%{transform:scale(1);opacity:1}20%,70%{transform:scale(.66);opacity:.5}}
-@keyframes bumpparty-${id}{0%,8%,36%,50%,58%,86%,100%{transform:translateY(0)}12%,62%{transform:translateY(${n(-0.2 * lift)}px);${RISES}}22%,72%{transform:translateY(${-lift}px);${FALLS}}33%,83%{transform:translateY(2px)}}
+@keyframes bumpcelebrating-${id}{0%,8%,36%,50%,58%,86%,100%{transform:translateY(0)}12%,62%{transform:translateY(${n(-0.2 * lift)}px);${RISES}}22%,72%{transform:translateY(${-lift}px);${FALLS}}33%,83%{transform:translateY(2px)}}
 @keyframes sway-${id}{0%{transform:rotate(-4.5deg)}100%{transform:rotate(4.5deg)}}
 @keyframes blink-${id}{0%,27%,31%,66%,70%,72.5%,76%,100%{transform:scaleY(1)}29%,68%,74%{transform:scaleY(.1)}}
 @keyframes look-${id}{0%,22%,48%,74%,100%{transform:translate(0,0)}25%,44%{transform:translate(-.55px,0)}77%,90%{transform:translate(.55px,.25px)}}
@@ -88,7 +88,7 @@ export function sceneCss(id: string, W: number, H: number, lift: number) {
 @keyframes aura-${id}{0%{opacity:.5;transform:scale(.96)}100%{opacity:1;transform:scale(1.04)}}
 @keyframes spark-${id}{0%,55%,100%{opacity:0;transform:scale(.2) rotate(0)}18%{opacity:1;transform:scale(1.15) rotate(45deg)}32%{opacity:1;transform:scale(.9) rotate(90deg)}}
 ${twice("hop", id, hop)}${twice("crownhop", id, crownHop)}${twice("shadehop", id, shadeHop)}${twice("jelly", id, jelly)}${twice("sip", id, sip)}${twice("crownsip", id, crownSip)}${twice("heart", id, heart)}${twice("drop", id, drop)}${twice("pop", id, pop)}${twice("bump", id, bump)}
-.breathe-happy-${id},.breathe-party-${id}{animation:breathe-${id} 1.7s ease-in-out infinite alternate}
+.breathe-happy-${id},.breathe-celebrating-${id}{animation:breathe-${id} 1.7s ease-in-out infinite alternate}
 .breathe-sleep-${id}{animation:snooze-${id} 4.6s ease-in-out infinite}
 .breathe-worry-${id}{animation:pant-${id} .55s ease-in-out infinite alternate}
 .move-happy-${id}{animation:perk-${id} 9.2s ease-in-out infinite}
@@ -96,12 +96,12 @@ ${twice("hop", id, hop)}${twice("crownhop", id, crownHop)}${twice("shadehop", id
 .tilt-happy-${id}{animation:tilt-${id} 13s ease-in-out infinite}
 .move-worry-${id}{animation:shiver-${id} 2.3s linear infinite}
 .crown-worry-${id}{animation:crownshiver-${id} 2.3s ease-in-out infinite}
-.move-party-${id}{animation:jump-${id} 2.8s ease-in-out infinite}
-.crown-party-${id}{animation:crownjump-${id} 2.8s ease-in-out infinite}
-.shade-party-${id}{animation:shadejump-${id} 2.8s ease-in-out infinite}
-.bumpparty-${id}{animation:bumpparty-${id} 2.8s ease-in-out infinite}
+.move-celebrating-${id}{animation:jump-${id} 2.8s ease-in-out infinite}
+.crown-celebrating-${id}{animation:crownjump-${id} 2.8s ease-in-out infinite}
+.shade-celebrating-${id}{animation:shadejump-${id} 2.8s ease-in-out infinite}
+.bumpcelebrating-${id}{animation:bumpcelebrating-${id} 2.8s ease-in-out infinite}
 .crown-sleep-${id}{animation:droop-${id} 4.6s ease-in-out infinite}
-.sway-happy-${id},.sway-party-${id}{animation:sway-${id} 1.45s ease-in-out infinite alternate}
+.sway-happy-${id},.sway-celebrating-${id}{animation:sway-${id} 1.45s ease-in-out infinite alternate}
 .sway-worry-${id}{animation:sway-${id} .9s ease-in-out infinite alternate}
 .blink-${id}{animation:blink-${id} 6.1s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 .look-${id}{animation:look-${id} 11s ease-in-out infinite}

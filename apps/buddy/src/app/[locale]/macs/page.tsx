@@ -6,10 +6,10 @@ import { PageHeader } from "@tuja/ui/components/page-header";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { MacsList } from "#src/macs-page/macs-list.tsx";
-import { ownAccountName } from "#src/server/account/own-account.ts";
+import { ownPublicId } from "#src/server/account/own-account.ts";
 import { requirePageSession } from "#src/server/auth/require-page-session.ts";
 import { getBuddyDb } from "#src/server/db/get-buddy-db.ts";
-import { machineStore } from "#src/server/machines/machine-store.ts";
+import { macStore } from "#src/server/macs/mac-store.ts";
 import { readSnapshots } from "#src/server/snapshot/read-snapshots.ts";
 import { getBuddyBackend } from "#src/server/store/get-buddy-backend.ts";
 import { AuthFrame } from "#src/sign-in/auth-frame.tsx";
@@ -27,13 +27,13 @@ export default async function Page({ params }: PageProps) {
   const db = getBuddyDb();
   if (!db) return <NotConfigured />;
   const { userId } = await requirePageSession(locale, "/macs");
-  const [name, machines] = await Promise.all([
-    ownAccountName(db, userId),
-    machineStore.list(db, userId),
+  const [name, macs] = await Promise.all([
+    ownPublicId(db, userId),
+    macStore.list(db, userId),
   ]);
   const snapshots = await readSnapshots(
     getBuddyBackend().kv,
-    machines.map((machine) => machine.machineId),
+    macs.map((mac) => mac.macId),
   );
 
   return (
@@ -46,11 +46,11 @@ export default async function Page({ params }: PageProps) {
         })}
       />
       <MacsList
-        macs={machines.map((machine) => ({
-          machineId: machine.machineId,
-          name: machine.name,
-          connectedAt: machine.createdAt.getTime(),
-          lastUploadAt: snapshots.get(machine.machineId)?.receivedAt ?? null,
+        macs={macs.map((mac) => ({
+          macId: mac.macId,
+          name: mac.name,
+          connectedAt: mac.createdAt.getTime(),
+          lastUploadAt: snapshots.get(mac.macId)?.receivedAt ?? null,
         }))}
       />
       <OwnerFooter

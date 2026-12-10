@@ -8,8 +8,8 @@ const SEND_AFTER_MS = 2000;
 
 type Timer = ReturnType<typeof setTimeout> | null;
 
-const none = (): PetCounters => ({ fed: 0, patted: 0 });
-const counterOf = (kind: CareKind) => (kind === "feed" ? "fed" : "patted");
+const none = (): PetCounters => ({ watered: 0, patted: 0 });
+const counterOf = (kind: CareKind) => (kind === "water" ? "watered" : "patted");
 
 function flush(
   url: string,
@@ -20,7 +20,7 @@ function flush(
   timerRef.current = null;
   const unsent = unsentRef.current;
   unsentRef.current = none();
-  if (unsent.fed + unsent.patted === 0) return;
+  if (unsent.watered + unsent.patted === 0) return;
   // `keepalive` lets the request finish after the page has gone.
   void fetch(url, {
     method: "POST",
@@ -39,9 +39,9 @@ function flush(
 export function useCareBatch(read: PublicPetState) {
   const unsentRef = useRef(none());
   const timerRef = useRef<Timer>(null);
-  const [before] = useState(read.visitors);
+  const [before] = useState(read.pageCare);
   const [pressed, setPressed] = useState(none);
-  const url = `/api/v1/u/${encodeURIComponent(read.user)}/care`;
+  const url = `/api/v1/u/${encodeURIComponent(read.publicId)}/care`;
 
   useEffect(() => {
     const flushNow = () => {
@@ -74,9 +74,12 @@ export function useCareBatch(read: PublicPetState) {
 
   const state: PublicPetState = {
     ...read,
-    visitors: {
-      fed: Math.max(read.visitors.fed, before.fed + pressed.fed),
-      patted: Math.max(read.visitors.patted, before.patted + pressed.patted),
+    pageCare: {
+      watered: Math.max(
+        read.pageCare.watered,
+        before.watered + pressed.watered,
+      ),
+      patted: Math.max(read.pageCare.patted, before.patted + pressed.patted),
     },
   };
 

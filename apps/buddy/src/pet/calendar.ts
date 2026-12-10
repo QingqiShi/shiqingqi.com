@@ -1,5 +1,5 @@
 import { addDays, dayFromNumber, dayNumber } from "./local-time.ts";
-import type { PetDay, PetMergeDay, Range } from "./types.ts";
+import type { UsageDay, PetMergeDay, Range } from "./types.ts";
 
 function fillDays<T extends { day: string }>(
   days: readonly T[],
@@ -17,7 +17,7 @@ function fillDays<T extends { day: string }>(
   return out;
 }
 
-export function calendar(days: readonly PetDay[], from: string, to: string) {
+export function calendar(days: readonly UsageDay[], from: string, to: string) {
   return fillDays(days, from, to, (day) => ({ day, tokens: 0, costUsd: 0 }));
 }
 
@@ -64,7 +64,7 @@ export function rangeFrom(
 
 /** A day of a scan stored before the cache counts were kept makes the hit rate of a range unknown, so it falls back to the all-time rate. */
 export function rangeTotals(
-  days: readonly PetDay[],
+  days: readonly UsageDay[],
   from: string,
   fallbackHitRate: number,
 ) {

@@ -7,7 +7,7 @@ import type { BuddyDb } from "../db/types.ts";
 export async function ownAccount(db: BuddyDb, userId: string) {
   const rows = await asViewer(db, userId, (tx) =>
     tx
-      .select({ name: accounts.name, isPublic: accounts.isPublic })
+      .select({ publicId: accounts.publicId, isPublic: accounts.isPublic })
       .from(accounts)
       .where(eq(accounts.id, userId))
       .limit(1),
@@ -15,8 +15,8 @@ export async function ownAccount(db: BuddyDb, userId: string) {
   return rows.at(0) ?? null;
 }
 
-export async function ownAccountName(db: BuddyDb, userId: string) {
-  return (await ownAccount(db, userId))?.name ?? null;
+export async function ownPublicId(db: BuddyDb, userId: string) {
+  return (await ownAccount(db, userId))?.publicId ?? null;
 }
 
 /**
@@ -29,23 +29,23 @@ export function setOwnVisibility(
     userId: string;
     isPublic: boolean;
     whileLocked: (account: {
-      name: string;
+      publicId: string;
       isPublic: boolean;
     }) => Promise<void>;
   },
-): Promise<{ name: string; isPublic: boolean } | null> {
+): Promise<{ publicId: string; isPublic: boolean } | null> {
   const { userId, isPublic } = input;
   return asViewer(db, userId, async (tx) => {
     const locked = (
       await tx
-        .select({ name: accounts.name })
+        .select({ publicId: accounts.publicId })
         .from(accounts)
         .where(eq(accounts.id, userId))
         .for("update")
     ).at(0);
     if (!locked) return null;
     await tx.update(accounts).set({ isPublic }).where(eq(accounts.id, userId));
-    const account = { name: locked.name, isPublic };
+    const account = { publicId: locked.publicId, isPublic };
     await input.whileLocked(account);
     return account;
   });

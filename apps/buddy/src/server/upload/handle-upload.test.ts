@@ -1,13 +1,15 @@
 import { generateKeyPairSync, type KeyObject } from "node:crypto";
+import { makeSigner } from "@tuja/server-auth/make-signer";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { PetDay } from "#src/pet/types.ts";
+import { z } from "zod";
+import type { UsageDay } from "#src/pet/types.ts";
 import {
   createBuddyTestKit,
   TEST_SECRET,
 } from "#src/testing/create-buddy-test-kit.ts";
 import { sampleUpload } from "#src/testing/sample-upload.ts";
-import { machineStore } from "../machines/machine-store.ts";
-import { signedMacKey } from "../machines/signed-mac-key.ts";
+import { macStore } from "../macs/mac-store.ts";
+import { signedMacKey } from "../macs/signed-mac-key.ts";
 import { parseSnapshot } from "../snapshot/parse-snapshot.ts";
 import { readPetState } from "../snapshot/read-pet-state.ts";
 import { buddyKeys } from "../store/buddy-keys.ts";
@@ -21,8 +23,8 @@ type Kit = Awaited<ReturnType<typeof createBuddyTestKit>>;
 
 let kit: Kit;
 let userId: string;
-let machine: string;
-const machineKey = generateKeyPairSync("ed25519");
+let mac: string;
+const macKeyPair = generateKeyPairSync("ed25519");
 
 function encode(value: unknown) {
   return new TextEncoder().encode(JSON.stringify(value));
@@ -40,18 +42,18 @@ function bodyOf(overrides: Partial<UploadBody> = {}) {
 
 function signedRequest({
   body = bodyOf(),
-  privateKey = machineKey.privateKey,
+  privateKey = macKeyPair.privateKey,
   sentBody = body,
-  machineId = machine,
+  macId = mac,
 }: {
   body?: Uint8Array;
   privateKey?: KeyObject;
   sentBody?: Uint8Array;
-  machineId?: string;
+  macId?: string;
 } = {}) {
   const headers = signUpload({
-    user: USER,
-    machine: machineId,
+    publicId: USER,
+    mac: macId,
     privateKey,
     body,
   });
@@ -70,24 +72,24 @@ function upload(request: Request) {
   });
 }
 
-async function days(): Promise<PetDay[]> {
+async function days(): Promise<UsageDay[]> {
   return (await readPetState(kit.kv, USER))?.days ?? [];
 }
 
 beforeEach(async () => {
   kit = await createBuddyTestKit();
   userId = await kit.addAccount(USER);
-  const publicKey = rawPublicKey(machineKey.publicKey);
-  ({ machineId: machine } = await machineStore.connect(kit.db, {
+  const publicKey = rawPublicKey(macKeyPair.publicKey);
+  ({ macId: mac } = await macStore.connect(kit.db, {
     userId,
     publicKey,
     name: "MacBook Pro",
     now: new Date(kit.clock.now),
   }));
   await kit.registry.connect({
-    machineId: machine,
+    macId: mac,
     userId,
-    name: USER,
+    publicId: USER,
     publicKey,
   });
 });
@@ -97,12 +99,13 @@ afterEach(async () => {
 });
 
 describe("handleUpload", () => {
-  it("stores a correctly signed upload, and answers with the visitors' counts", async () => {
+  it("stores a correctly signed upload, and answers with the page care counts", async () => {
     await kit.kv.incrementBy([[buddyKeys.carePatted(USER), 3]]);
     const response = await upload(signedRequest());
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       ok: true,
+      pageCare: { watered: 0, patted: 3 },
       visitors: { fed: 0, patted: 3 },
     });
     expect(await readPetState(kit.kv, USER)).toMatchObject({
@@ -112,7 +115,11 @@ describe("handleUpload", () => {
   });
 
   it("stores an upload for a private page, which only its owner reads", async () => {
-    await kit.registry.setVisibility({ userId, name: USER, isPublic: false });
+    await kit.registry.setVisibility({
+      userId,
+      publicId: USER,
+      isPublic: false,
+    });
     expect((await upload(signedRequest())).status).toBe(200);
     expect(await readPetState(kit.kv, USER)).toBeNull();
     expect(
@@ -189,7 +196,7 @@ describe("handleUpload", () => {
     expect((await upload(signedRequest())).status).toBe(200);
 
     const snapshot = parseSnapshot(
-      await kit.kv.get(buddyKeys.macSnapshot(machine)),
+      await kit.kv.get(buddyKeys.macSnapshot(mac)),
     );
     expect(snapshot?.days).toEqual([
       {
@@ -214,11 +221,13 @@ describe("handleUpload", () => {
     [
       "a changed body",
       () =>
-        signedRequest({ sentBody: bodyOf({ pet: { fed: 99, patted: 0 } }) }),
+        signedRequest({
+          sentBody: bodyOf({ macCare: { watered: 99, patted: 0 } }),
+        }),
     ],
     [
-      "a machine id that has no key",
-      () => signedRequest({ machineId: "mac-unknown00" }),
+      "a mac id that has no key",
+      () => signedRequest({ macId: "mac-unknown00" }),
     ],
     [
       "an `at` older than two minutes",
@@ -233,12 +242,12 @@ describe("handleUpload", () => {
   it("does not trust a key entry that was signed without the server secret", async () => {
     const attacker = generateKeyPairSync("ed25519");
     await kit.kv.set(
-      buddyKeys.macKey(machine),
+      buddyKeys.macKey(mac),
       signedMacKey.sign(
         {
-          machineId: machine,
+          macId: mac,
           userId,
-          name: USER,
+          publicId: USER,
           publicKey: rawPublicKey(attacker.publicKey),
         },
         "a-guessed-secret",
@@ -279,5 +288,99 @@ describe("handleUpload", () => {
   it("refuses a body over the size limit", async () => {
     const body = new Uint8Array(MAX_UPLOAD_BYTES + 1);
     expect((await upload(signedRequest({ body }))).status).toBe(413);
+  });
+});
+
+describe("a Mac app that still sends the names from before the glossary", () => {
+  const legacyBody = () => ({
+    v: 1,
+    at: kit.clock.now,
+    tzOffsetMin: 0,
+    firstDay: null,
+    days: [{ day: "2026-11-07", tokens: 100, costUsd: 1 }],
+    quota: {
+      at: kit.clock.now,
+      five: { pct: 40, resetsAt: null },
+      week: { pct: 10, resetsAt: null },
+      samples: [{ at: kit.clock.now, five: 40, week: 10 }],
+    },
+    github: null,
+    merges: null,
+    party: { number: 7, until: kit.clock.now + 1000 },
+    growth: { highest: 3, levelUp: null },
+    pet: { fed: 5, patted: 6 },
+  });
+
+  function legacyRequest(body: unknown) {
+    const bytes = encode(body);
+    const headers = signUpload({
+      publicId: USER,
+      mac,
+      privateKey: macKeyPair.privateKey,
+      body: bytes,
+    });
+    const legacyHeaders = new Headers(headers);
+    legacyHeaders.set("Buddy-Machine", legacyHeaders.get("Buddy-Mac") ?? "");
+    legacyHeaders.delete("Buddy-Mac");
+    return new Request(`https://buddy.test/api/v1/u/${USER}/upload`, {
+      method: "POST",
+      headers: legacyHeaders,
+      body: Buffer.from(bytes),
+    });
+  }
+
+  it("is stored under the new names and answered with both", async () => {
+    await kit.kv.incrementBy([[buddyKeys.legacyCareFed(USER), 4]]);
+    const response = await upload(legacyRequest(legacyBody()));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: true,
+      pageCare: { watered: 4, patted: 0 },
+      visitors: { fed: 4, patted: 0 },
+    });
+    expect(await readPetState(kit.kv, USER)).toMatchObject({
+      quota: { fiveHour: { pct: 40 }, sevenDay: { pct: 10 } },
+      prCelebration: { number: 7 },
+      level: { highest: 3 },
+      macCare: { watered: 5, patted: 6 },
+    });
+  });
+
+  it("is refused when a body mixes the old and the new names", async () => {
+    const response = await upload(
+      legacyRequest({ ...legacyBody(), macCare: { watered: 1, patted: 1 } }),
+    );
+    expect(response.status).toBe(400);
+  });
+
+  it("keeps the snapshot that Redis stored before the rename", async () => {
+    await kit.kv.set(
+      buddyKeys.macSnapshot(mac),
+      JSON.stringify({ ...legacyBody(), receivedAt: kit.clock.now }),
+    );
+    expect(await readPetState(kit.kv, USER)).toMatchObject({
+      level: { highest: 3 },
+      macCare: { watered: 5, patted: 6 },
+    });
+  });
+
+  it("is let in by a Mac key that was signed before the rename", async () => {
+    const legacySigner = makeSigner({
+      purpose: "buddy-mac-key-v1",
+      schema: z.unknown(),
+    });
+    await kit.kv.set(
+      buddyKeys.macKey(mac),
+      legacySigner.sign(
+        {
+          machineId: mac,
+          userId,
+          name: USER,
+          publicKey: rawPublicKey(macKeyPair.publicKey),
+        },
+        TEST_SECRET,
+      ),
+    );
+    expect((await upload(signedRequest())).status).toBe(200);
   });
 });

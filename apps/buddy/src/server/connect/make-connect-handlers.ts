@@ -1,12 +1,12 @@
 import { getRequestOrigin } from "@tuja/server-auth/get-request-origin";
 import { isSameOrigin } from "@tuja/server-auth/is-same-origin";
 import { z } from "zod";
-import { ownAccountName } from "../account/own-account.ts";
+import { ownPublicId } from "../account/own-account.ts";
 import { readSession } from "../auth/read-session.ts";
 import type { BuddyDb } from "../db/types.ts";
 import { slowDown, withinRateLimit } from "../http/within-rate-limit.ts";
-import { machineStore } from "../machines/machine-store.ts";
-import type { MachineRegistry } from "../machines/make-machine-registry.ts";
+import { macStore } from "../macs/mac-store.ts";
+import type { MacRegistry } from "../macs/make-mac-registry.ts";
 import type { BuddyKv } from "../store/types.ts";
 import { publicKeyFromRaw } from "../upload/verify-upload-signature.ts";
 import {
@@ -20,7 +20,7 @@ import {
 interface ConnectHandlerDeps {
   kv: BuddyKv;
   getDb: () => BuddyDb | null;
-  registry: Pick<MachineRegistry, "connect">;
+  registry: Pick<MacRegistry, "connect">;
   now: () => Date;
   clientIp: (request: Request) => string;
 }
@@ -113,10 +113,13 @@ export function makeConnectHandlers(deps: ConnectHandlerDeps) {
       const stored = await connectRequestStore.read(deps.kv, requestId);
       if (!stored) return json({ status: "expired" });
       if (stored.status === "approved") {
+        const mac = { id: stored.macId, name: stored.name };
         return json({
           status: "approved",
-          user: stored.user,
-          machine: { id: stored.machineId, name: stored.name },
+          publicId: stored.publicId,
+          mac,
+          user: stored.publicId,
+          machine: mac,
         });
       }
       return json({ status: stored.status });
@@ -141,8 +144,8 @@ export function makeConnectHandlers(deps: ConnectHandlerDeps) {
       if (!found) return reply({ error: "not_found" }, 404);
       const { requestId, request: pending } = found;
       const { userId } = signedIn.session;
-      const name = await ownAccountName(db, userId);
-      if (!name) return reply({ error: "unauthorized" }, 401);
+      const publicId = await ownPublicId(db, userId);
+      if (!publicId) return reply({ error: "unauthorized" }, 401);
       if (
         pending.status !== "pending" ||
         !(await connectRequestStore.claimDecision(deps.kv, requestId))
@@ -158,31 +161,31 @@ export function makeConnectHandlers(deps: ConnectHandlerDeps) {
           });
           return reply({ ok: true });
         }
-        const machine = await machineStore.connect(db, {
+        const mac = await macStore.connect(db, {
           userId,
           publicKey: pending.publicKey,
           name: pending.name,
           now: deps.now(),
         });
         await deps.registry.connect({
-          machineId: machine.machineId,
+          macId: mac.macId,
           userId,
-          name,
+          publicId,
           publicKey: pending.publicKey,
         });
         await connectRequestStore.saveDecision(deps.kv, requestId, {
           ...pending,
           status: "approved",
-          user: name,
-          machineId: machine.machineId,
+          publicId,
+          macId: mac.macId,
         });
         return reply({
           ok: true,
-          machine: { id: machine.machineId, name: machine.name },
+          mac: { id: mac.macId, name: mac.name },
         });
       } catch (error) {
         // Let the owner try again: a retry connects the same key to the
-        // same machine.
+        // same Mac.
         await connectRequestStore.releaseDecision(deps.kv, requestId);
         throw error;
       }

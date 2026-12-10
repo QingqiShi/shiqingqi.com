@@ -1,11 +1,11 @@
 import { isSameOrigin } from "@tuja/server-auth/is-same-origin";
 import { z } from "zod";
 import { MAX_CARE_PRESSES } from "#src/pet/max-care-presses.ts";
-import { ownAccountName } from "../account/own-account.ts";
-import { ACCOUNT_NAME_PATTERN } from "../account-name-pattern.ts";
+import { ownPublicId } from "../account/own-account.ts";
 import { readSession } from "../auth/read-session.ts";
 import type { BuddyDb } from "../db/types.ts";
 import { slowDown, withinRateLimit } from "../http/within-rate-limit.ts";
+import { PUBLIC_ID_PATTERN } from "../public-id-pattern.ts";
 import { buddyKeys } from "../store/buddy-keys.ts";
 import type { BuddyKv } from "../store/types.ts";
 
@@ -14,8 +14,13 @@ export const CARE_RATE_LIMIT = { limit: 30, windowSeconds: 10 * 60 };
 
 const pressesSchema = z.int().min(0).max(MAX_CARE_PRESSES);
 const careBody = z
-  .strictObject({ fed: pressesSchema, patted: pressesSchema })
-  .refine((body) => body.fed + body.patted > 0);
+  .union([
+    z.strictObject({ watered: pressesSchema, patted: pressesSchema }),
+    z
+      .strictObject({ fed: pressesSchema, patted: pressesSchema })
+      .transform(({ fed, patted }) => ({ watered: fed, patted })),
+  ])
+  .refine((body) => body.watered + body.patted > 0);
 
 interface CareDeps {
   kv: BuddyKv;
@@ -32,32 +37,36 @@ const notFound = () =>
 
 /**
  * The owner's session, when the request carries the session of the account
- * that `name` names, with the renewed cookie that the reply must send.
+ * that `publicId` names, with the renewed cookie that the reply must send.
  */
-async function ownerSession(deps: CareDeps, request: Request, name: string) {
+async function ownerSession(
+  deps: CareDeps,
+  request: Request,
+  publicId: string,
+) {
   const db = deps.getDb();
   if (!db) return null;
   const signedIn = await readSession(db, request, deps.now());
   if (!signedIn) return null;
-  return (await ownAccountName(db, signedIn.session.userId)) === name
+  return (await ownPublicId(db, signedIn.session.userId)) === publicId
     ? signedIn
     : null;
 }
 
 /**
- * `POST /api/v1/u/[user]/care`: a page's batch of waterings and pats. It
+ * `POST /api/v1/u/[publicId]/care`: a page's batch of waterings and pats. It
  * counts only where the caller may see the page, which is a public page, or
- * a private one with its owner's session; any other name answers as the read
- * API answers a name that no account has. Only a request with a session
+ * a private one with its owner's session; any other public id answers as the read
+ * API answers a public id that no account has. Only a request with a session
  * cookie for a private page reads Postgres, and as it counts by the cookie,
  * it must come from this origin.
  */
 export async function handleCare(
   request: Request,
-  user: string,
+  publicId: string,
   deps: CareDeps,
 ): Promise<Response> {
-  if (!ACCOUNT_NAME_PATTERN.test(user)) return notFound();
+  if (!PUBLIC_ID_PATTERN.test(publicId)) return notFound();
   let raw: unknown;
   try {
     raw = await request.json();
@@ -71,10 +80,11 @@ export async function handleCare(
       { status: 400, headers: noStore },
     );
   }
-  const isPublic = (await deps.kv.get(buddyKeys.publicAccount(user))) !== null;
+  const isPublic =
+    (await deps.kv.get(buddyKeys.publicAccount(publicId))) !== null;
   let setCookie: string | null = null;
   if (!isPublic) {
-    const owner = await ownerSession(deps, request, user);
+    const owner = await ownerSession(deps, request, publicId);
     if (!owner) return notFound();
     if (!isSameOrigin(request)) {
       return Response.json(
@@ -87,15 +97,15 @@ export async function handleCare(
   if (
     !(await withinRateLimit(
       deps.kv,
-      `care:${user}:${deps.clientIp(request)}`,
+      `care:${publicId}:${deps.clientIp(request)}`,
       CARE_RATE_LIMIT,
     ))
   ) {
     return slowDown(CARE_RATE_LIMIT.windowSeconds);
   }
   await deps.kv.incrementBy([
-    [buddyKeys.careFed(user), body.data.fed],
-    [buddyKeys.carePatted(user), body.data.patted],
+    [buddyKeys.careWatered(publicId), body.data.watered],
+    [buddyKeys.carePatted(publicId), body.data.patted],
   ]);
   const headers = new Headers(noStore);
   if (setCookie) headers.append("Set-Cookie", setCookie);

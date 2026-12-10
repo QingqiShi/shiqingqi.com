@@ -6,46 +6,49 @@ import {
   type KeyObject,
 } from "node:crypto";
 
-const MACHINE_PATTERN = /^[a-z0-9-]{3,32}$/;
+const MAC_PATTERN = /^[a-z0-9-]{3,32}$/;
 
 // The DER header of an Ed25519 SubjectPublicKeyInfo, before the 32 key bytes.
 const SPKI_ED25519_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 
 const UPLOAD_HEADERS = {
-  machine: "Buddy-Machine",
+  mac: "Buddy-Mac",
   signature: "Buddy-Signature",
 } as const;
+
+/** The Mac app that predates `Buddy-Mac` sends this header, so the server reads both. */
+const LEGACY_MAC_HEADER = "Buddy-Machine";
 
 /** A signed read carries the upload headers and the time it was signed at. */
 export const READ_HEADERS = { ...UPLOAD_HEADERS, at: "Buddy-At" } as const;
 
 /**
- * The bytes that the machine signs: they bind the user, the machine and the
+ * The bytes that the Mac signs: they bind the publicId, the Mac and the
  * body. The body's `at` makes each upload different, so the server refuses a
  * replay by its `at`.
  */
 function uploadMessage(fields: {
-  user: string;
-  machine: string;
+  publicId: string;
+  mac: string;
   body: Uint8Array;
 }) {
   const bodyHash = createHash("sha256").update(fields.body).digest("hex");
   return Buffer.from(
-    ["buddy-upload-v2", fields.user, fields.machine, bodyHash].join("\n"),
+    ["buddy-upload-v2", fields.publicId, fields.mac, bodyHash].join("\n"),
   );
 }
 
 /**
- * The bytes that the machine signs for a read of its account: `at` makes the
+ * The bytes that the Mac signs for a read of its account: `at` makes the
  * signature good for the server's clock-skew window alone.
  */
 export function readMessage(fields: {
-  user: string;
-  machine: string;
+  publicId: string;
+  mac: string;
   at: number;
 }) {
   return Buffer.from(
-    ["buddy-read-v1", fields.user, fields.machine, String(fields.at)].join(
+    ["buddy-read-v1", fields.publicId, fields.mac, String(fields.at)].join(
       "\n",
     ),
   );
@@ -66,18 +69,19 @@ export function rawPublicKey(key: KeyObject): string {
   return spki.subarray(SPKI_ED25519_PREFIX.length).toString("base64");
 }
 
-/** The machine and signature of the headers, or null when they cannot be a signed upload. */
+/** The Mac and signature of the headers, or null when they cannot be a signed upload. */
 export function readUploadHeaders(headers: Headers) {
-  const machine = headers.get(UPLOAD_HEADERS.machine) ?? "";
+  const mac =
+    headers.get(UPLOAD_HEADERS.mac) ?? headers.get(LEGACY_MAC_HEADER) ?? "";
   const signature = Buffer.from(
     headers.get(UPLOAD_HEADERS.signature) ?? "",
     "base64",
   );
-  if (!MACHINE_PATTERN.test(machine) || signature.length !== 64) return null;
-  return { machine, signature };
+  if (!MAC_PATTERN.test(mac) || signature.length !== 64) return null;
+  return { mac, signature };
 }
 
-/** The machine, signature and time of a signed read's headers, or null when they cannot be one. */
+/** The Mac, signature and time of a signed read's headers, or null when they cannot be one. */
 export function readReadHeaders(headers: Headers) {
   const signed = readUploadHeaders(headers);
   const at = headers.get(READ_HEADERS.at) ?? "";
@@ -97,43 +101,43 @@ function verifyMessage(
   }
 }
 
-/** True when the private half of `publicKey` signed this body for `user` from `machine`. */
+/** True when the private half of `publicKey` signed this body for `publicId` from `mac`. */
 export function verifyUploadSignature({
-  user,
-  machine,
+  publicId,
+  mac,
   signature,
   body,
   publicKey,
 }: {
-  user: string;
-  machine: string;
+  publicId: string;
+  mac: string;
   signature: Uint8Array;
   body: Uint8Array;
   publicKey: string;
 }): boolean {
   return verifyMessage(
-    uploadMessage({ user, machine, body }),
+    uploadMessage({ publicId, mac, body }),
     signature,
     publicKey,
   );
 }
 
-/** True when the private half of `publicKey` signed a read of `user` from `machine` at `at`. */
+/** True when the private half of `publicKey` signed a read of `publicId` from `mac` at `at`. */
 export function verifyReadSignature({
-  user,
-  machine,
+  publicId,
+  mac,
   at,
   signature,
   publicKey,
 }: {
-  user: string;
-  machine: string;
+  publicId: string;
+  mac: string;
   at: number;
   signature: Uint8Array;
   publicKey: string;
 }): boolean {
   return verifyMessage(
-    readMessage({ user, machine, at }),
+    readMessage({ publicId, mac, at }),
     signature,
     publicKey,
   );
@@ -141,21 +145,21 @@ export function verifyReadSignature({
 
 /** The headers of a signed upload. The Mac side does the same. */
 export function signUpload({
-  user,
-  machine,
+  publicId,
+  mac,
   privateKey,
   body,
 }: {
-  user: string;
-  machine: string;
+  publicId: string;
+  mac: string;
   privateKey: KeyObject;
   body: Uint8Array;
 }): Record<string, string> {
   return {
-    [UPLOAD_HEADERS.machine]: machine,
+    [UPLOAD_HEADERS.mac]: mac,
     [UPLOAD_HEADERS.signature]: sign(
       null,
-      uploadMessage({ user, machine, body }),
+      uploadMessage({ publicId, mac, body }),
       privateKey,
     ).toString("base64"),
   };

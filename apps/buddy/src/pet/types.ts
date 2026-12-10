@@ -1,4 +1,4 @@
-export type PetDay = {
+export type UsageDay = {
   day: string;
   tokens: number;
   costUsd: number;
@@ -8,12 +8,12 @@ export type PetDay = {
 
 export type PetLimit = { pct: number; resetsAt: number | null };
 
-export type PetSample = { at: number; five?: number; week?: number };
+export type PetSample = { at: number; fiveHour?: number; sevenDay?: number };
 
 export type PetQuota = {
   at: number | null;
-  five: PetLimit | null;
-  week: PetLimit | null;
+  fiveHour: PetLimit | null;
+  sevenDay: PetLimit | null;
   samples: PetSample[];
 };
 
@@ -33,33 +33,33 @@ export type PetMergeDay = {
 
 export type PetMerges = { from: string; days: PetMergeDay[] };
 
-export type PetParty = { number: number; until: number };
+export type PetCelebration = { number: number; until: number };
 
-export type PetGrowth = {
+export type PetLevel = {
   highest: number | null;
   levelUp: { level: number; until: number } | null;
 };
 
-export type PetCounters = { fed: number; patted: number };
+export type PetCounters = { watered: number; patted: number };
 
 /**
- * What the public read API returns and the page renders. `days` is the sum over all machines.
- * `updatedAt` is the newest upload from any machine, or null before the first upload. `pet` counts
- * the owner's presses on their Macs, `visitors` the presses on the web page.
+ * What the public read API returns and the page renders. `days` is the sum over all Macs.
+ * `updatedAt` is the newest upload from any Mac, or null before the first upload. `macCare` counts
+ * the presses on the Macs, `pageCare` the presses on the web page, the owner's there too.
  */
 export type PublicPetState = {
-  user: string;
+  publicId: string;
   updatedAt: number | null;
   tzOffsetMin: number | null;
   firstDay: string | null;
-  days: PetDay[];
+  days: UsageDay[];
   quota: PetQuota | null;
   github: PetGithub | null;
   merges: PetMerges | null;
-  party: PetParty | null;
-  growth: PetGrowth;
-  pet: PetCounters;
-  visitors: PetCounters;
+  prCelebration: PetCelebration | null;
+  level: PetLevel;
+  macCare: PetCounters;
+  pageCare: PetCounters;
 };
 
 /**
@@ -68,17 +68,17 @@ export type PublicPetState = {
  */
 export type OwnerPetState = PublicPetState & { connectedMacs: number };
 
-export type Bucket =
+export type LineKind =
   | "happy"
   | "worry"
   | "sleep"
   | "away"
-  | "party"
+  | "celebrating"
   | "night"
   | "streak"
   | "levelup"
   | "broken"
-  | "feed"
+  | "water"
   | "pat";
 
 /** The pure modules take their text as data, because `t()` can only run in render. */
@@ -97,8 +97,8 @@ export type PetCopy = {
   /** Level 1 first. */
   levelNames: readonly string[];
   levelLabel: string;
-  lines: Record<Bucket, readonly string[]>;
-  capsule: { out: string; over: string };
+  lines: Record<LineKind, readonly string[]>;
+  quotaBar: { usedUp: string; over: string };
   tiles: {
     cost: string;
     streak: string;
@@ -115,20 +115,20 @@ export type PetCopy = {
   };
   heatmap: { less: string; more: string };
   view: {
-    five: string;
-    week: string;
+    fiveHour: string;
+    sevenDay: string;
     resetDone: string;
     resetIn: string;
     resetAt: string;
-    out: string;
-    outUntil: string;
-    basisFiveRecent: string;
-    basisFiveAverage: string;
-    basisWeekRecent: string;
-    basisWeekAverage: string;
-    forecastFull: string;
-    forecastFive: string;
-    forecastWeek: string;
+    usedUp: string;
+    usedUpUntil: string;
+    basisFiveHourRecent: string;
+    basisFiveHourAverage: string;
+    basisSevenDayRecent: string;
+    basisSevenDayAverage: string;
+    forecastUsedUp: string;
+    forecastFiveHour: string;
+    forecastSevenDay: string;
     recent: string;
     sinceThisYear: string;
     sinceOtherYear: string;

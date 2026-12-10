@@ -16,15 +16,15 @@ import { row, stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { border, font, rhythm, space } from "@tuja/ui/tokens.stylex";
 import { Anchor } from "#src/links/anchor.tsx";
-import type { FirstRunStage } from "./first-run-stage.ts";
+import type { FirstRunStep } from "./first-run-step.ts";
 
 /**
  * The one job of the page before the first upload: get the owner's Mac connected. Every step
  * happens on the Mac, so the page only says what to do there and waits.
  */
-export function FirstRun({ stage }: { stage: FirstRunStage }) {
+export function FirstRun({ step }: { step: FirstRunStep }) {
   const locale = useLocale();
-  const isConnected = stage === "waiting-data";
+  const isConnected = step === "waiting-data";
   const doneLabel = t({ en: "Done:", zh: "已完成：" });
   const steps = [
     {

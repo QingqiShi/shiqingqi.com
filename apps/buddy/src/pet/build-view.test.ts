@@ -33,15 +33,15 @@ const COPY: PetCopy = {
     worry: ["worry"],
     sleep: ["sleep"],
     away: ["away since {ago}"],
-    party: ["party {pr}"],
+    celebrating: ["prCelebration {pr}"],
     night: ["night"],
     streak: ["streak"],
     levelup: ["levelup"],
     broken: ["broken"],
-    feed: ["feed {fed}"],
+    water: ["water {watered}"],
     pat: ["pat {patted}"],
   },
-  capsule: { out: "out", over: "over {pct}" },
+  quotaBar: { usedUp: "out", over: "over {pct}" },
   tiles: { cost: "cost", streak: "streak", streakUnit: "d", cacheHit: "hit" },
   trend: { peak: "peak {value}", average: "avg {value}" },
   merges: {
@@ -53,20 +53,20 @@ const COPY: PetCopy = {
   },
   heatmap: { less: "less", more: "more" },
   view: {
-    five: "5h",
-    week: "week",
+    fiveHour: "5h",
+    sevenDay: "sevenDay",
     resetDone: "reset",
     resetIn: "in {time}",
     resetAt: "at {time}",
-    out: "out",
-    outUntil: "out until {time}",
-    basisFiveRecent: "a",
-    basisFiveAverage: "b",
-    basisWeekRecent: "c",
-    basisWeekAverage: "d",
-    forecastFull: "{basis} full {time}",
-    forecastFive: "{basis} {pct}",
-    forecastWeek: "{basis} left {pct}",
+    usedUp: "out",
+    usedUpUntil: "out until {time}",
+    basisFiveHourRecent: "a",
+    basisFiveHourAverage: "b",
+    basisSevenDayRecent: "c",
+    basisSevenDayAverage: "d",
+    forecastUsedUp: "{basis} full {time}",
+    forecastFiveHour: "{basis} {pct}",
+    forecastSevenDay: "{basis} left {pct}",
     recent: "last {n}",
     sinceThisYear: "since {month} {d}",
     sinceOtherYear: "since {month} {d}, {y}",
@@ -84,7 +84,7 @@ const NOW = Date.parse("2026-11-06T13:00:00Z");
 
 function stateWith(overrides: Partial<PublicPetState>): PublicPetState {
   return {
-    user: "qingqi",
+    publicId: "qingqi",
     updatedAt: NOW - 5 * MINUTE_MS,
     tzOffsetMin: 0,
     firstDay: "2026-10-01",
@@ -107,10 +107,10 @@ function stateWith(overrides: Partial<PublicPetState>): PublicPetState {
     quota: null,
     github: null,
     merges: null,
-    party: null,
-    growth: { highest: null, levelUp: null },
-    pet: { fed: 0, patted: 0 },
-    visitors: { fed: 0, patted: 0 },
+    prCelebration: null,
+    level: { highest: null, levelUp: null },
+    macCare: { watered: 0, patted: 0 },
+    pageCare: { watered: 0, patted: 0 },
     ...overrides,
   };
 }
@@ -131,14 +131,15 @@ test("the pet sleeps with its away lines when the Mac has not uploaded for 30 mi
 
   const never = viewOf(stateWith({ updatedAt: null }));
   expect(never.mood).toBe("sleep");
-  expect(never.moodKey).toBe("away");
+  expect(never.moodKind).toBe("away");
 });
 
 test("a merged PR does not wake a pet whose owner is away", () => {
-  const party = { number: 7, until: NOW + MINUTE_MS };
-  expect(viewOf(stateWith({ party })).mood).toBe("party");
+  const prCelebration = { number: 7, until: NOW + MINUTE_MS };
+  expect(viewOf(stateWith({ prCelebration })).mood).toBe("celebrating");
   expect(
-    viewOf(stateWith({ party, updatedAt: NOW - 2 * 60 * MINUTE_MS })).mood,
+    viewOf(stateWith({ prCelebration, updatedAt: NOW - 2 * 60 * MINUTE_MS }))
+      .mood,
   ).toBe("sleep");
 });
 

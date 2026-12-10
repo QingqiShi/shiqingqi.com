@@ -1,6 +1,6 @@
 import { requireAuthSecret } from "../auth/get-auth-secret.ts";
 import { getBuddyDb } from "../db/get-buddy-db.ts";
-import { makeMachineRegistry } from "../machines/make-machine-registry.ts";
+import { makeMacRegistry } from "../macs/make-mac-registry.ts";
 import { nextSnapshot } from "../snapshot/next-snapshot.ts";
 import { buddyKeys } from "../store/buddy-keys.ts";
 import { getBuddyBackend } from "../store/get-buddy-backend.ts";
@@ -18,23 +18,23 @@ const SYNC_ATTEMPTS = 30;
 export async function seedDevStore(now: number) {
   const { kv, inMemory } = getBuddyBackend();
   if (!inMemory) return;
-  const registry = makeMachineRegistry({ kv, secret: requireAuthSecret() });
-  const { id: userId, name } = devAccount;
-  await registry.setVisibility({ userId, name, isPublic: true });
+  const registry = makeMacRegistry({ kv, secret: requireAuthSecret() });
+  const { id: userId, publicId } = devAccount;
+  await registry.setVisibility({ userId, publicId, isPublic: true });
   await registry.connect({
-    machineId: devAccount.machine,
+    macId: devAccount.mac,
     userId,
-    name,
+    publicId,
     publicKey: devAccount.publicKey(),
   });
   const uploads = devFixtureUploads(now);
   await kv.addToSet(
-    buddyKeys.accountMacs(name),
-    uploads.map(({ machine }) => machine),
+    buddyKeys.accountMacs(publicId),
+    uploads.map(({ mac }) => mac),
   );
-  for (const { machine, body } of uploads) {
+  for (const { mac, body } of uploads) {
     await kv.set(
-      buddyKeys.macSnapshot(machine),
+      buddyKeys.macSnapshot(mac),
       JSON.stringify(nextSnapshot(null, body, body.at)),
     );
   }

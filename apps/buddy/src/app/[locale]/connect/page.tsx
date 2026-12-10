@@ -45,7 +45,7 @@ export default async function Page({
   if (code && found?.request.status === "pending") {
     return (
       <AuthFrame>
-        <ConnectPanel code={code} machineName={found.request.name} />
+        <ConnectPanel code={code} macName={found.request.name} />
       </AuthFrame>
     );
   }

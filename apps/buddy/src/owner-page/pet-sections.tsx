@@ -23,7 +23,6 @@ import {
   updatedText,
   usedText,
 } from "#src/pet/build-view.ts";
-import { capsuleSvg, levelOf } from "#src/pet/capsule-svg.ts";
 import { fillTemplate } from "#src/pet/fill-template.ts";
 import { withCommas } from "#src/pet/format-tokens.ts";
 import {
@@ -32,6 +31,7 @@ import {
   usageHeatmap,
 } from "#src/pet/heatmap-svg.ts";
 import { mergesSvg } from "#src/pet/merges-svg.ts";
+import { quotaBarSvg, levelOf } from "#src/pet/quota-bar-svg.ts";
 import { trendSvg } from "#src/pet/trend-svg.ts";
 import type { PetCopy, PublicPetState, Range } from "#src/pet/types.ts";
 import { Drawing } from "./drawing.tsx";
@@ -215,7 +215,7 @@ function LimitsSection({
   copy: PetCopy;
 }) {
   const quotaAt = view.state.quota?.at;
-  const capsuleAltTemplate = t({
+  const quotaBarAltTemplate = t({
     en: "{label}: {pct}% used",
     zh: "{label}已用 {pct}%",
   });
@@ -246,8 +246,8 @@ function LimitsSection({
                 </Text>
               </div>
               <Drawing
-                svg={capsuleSvg(width, w.limit.pct, projected, copy)}
-                alt={fillTemplate(capsuleAltTemplate, {
+                svg={quotaBarSvg(width, w.limit.pct, projected, copy)}
+                alt={fillTemplate(quotaBarAltTemplate, {
                   label: w.label,
                   pct: Math.round(w.limit.pct),
                 })}

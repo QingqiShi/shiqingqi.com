@@ -22,10 +22,10 @@ type Decision = "approve" | "deny";
 /** Asks the signed-in owner to connect the Mac that shows `code` to their account. */
 export function ConnectPanel({
   code,
-  machineName,
+  macName,
 }: {
   code: string;
-  machineName: string;
+  macName: string;
 }) {
   const locale = useLocale();
   const [busy, setBusy] = useState<Decision | null>(null);
@@ -102,7 +102,7 @@ export function ConnectPanel({
           {t({ en: "Code", zh: "代码" })}
         </Text>
         <span css={[typeRole.subDisplay, styles.code]}>{code}</span>
-        <Text tone="muted">{machineName}</Text>
+        <Text tone="muted">{macName}</Text>
       </Card>
       <Text>
         {t({

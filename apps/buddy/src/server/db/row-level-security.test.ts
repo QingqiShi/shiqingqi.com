@@ -4,19 +4,19 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createBuddyTestKit } from "#src/testing/create-buddy-test-kit.ts";
 import { asArchive } from "./as-archive.ts";
 import { asViewer } from "./as-viewer.ts";
-import { buddyUsageDays, machines } from "./schema.ts";
+import { buddyUsageDays, macs } from "./schema.ts";
 
 let kit: Awaited<ReturnType<typeof createBuddyTestKit>>;
 let mara: string;
 let noor: string;
 
-async function addMac(userId: string, machineId: string) {
+async function addMac(userId: string, macId: string) {
   await kit.db
-    .insert(machines)
-    .values({ machineId, userId, publicKey: machineId, name: machineId });
+    .insert(macs)
+    .values({ macId, userId, publicKey: macId, name: macId });
   await kit.db.insert(buddyUsageDays).values({
     userId,
-    machineId,
+    macId,
     day: "2026-11-07",
     tokens: 100,
     costUsd: 1,
@@ -81,12 +81,12 @@ describe("as a signed-in user", () => {
     const seen = (userId: string | null) =>
       Promise.all([
         rowsAs(userId, sql`select id from accounts`),
-        rowsAs(userId, sql`select machine_id from machines`),
+        rowsAs(userId, sql`select mac_id from macs`),
       ]);
 
     expect(await seen(mara)).toEqual([
       [{ id: mara }],
-      [{ machine_id: "mac-mara" }],
+      [{ mac_id: "mac-mara" }],
     ]);
     expect(await seen(null)).toEqual([[], []]);
     expect(await seen(randomUUID())).toEqual([[], []]);
@@ -102,29 +102,29 @@ describe("as a signed-in user", () => {
     expect(
       await rowsAs(
         mara,
-        sql`update machines set name = 'renamed' returning machine_id`,
+        sql`update macs set name = 'renamed' returning mac_id`,
       ),
-    ).toEqual([{ machine_id: "mac-mara" }]);
+    ).toEqual([{ mac_id: "mac-mara" }]);
     expect(
       await ownerRows(
-        sql`select a.is_public, m.name from accounts a join machines m on m.user_id = a.id where a.id = ${noor}`,
+        sql`select a.is_public, m.name from accounts a join macs m on m.user_id = a.id where a.id = ${noor}`,
       ),
     ).toEqual([{ is_public: true, name: "mac-noor" }]);
 
     await refusal(
       rowsAs(
         mara,
-        sql`insert into machines (machine_id, user_id, public_key, name) values ('mac-planted', ${noor}, 'key', 'Planted')`,
+        sql`insert into macs (mac_id, user_id, public_key, name) values ('mac-planted', ${noor}, 'key', 'Planted')`,
       ),
     ).toThrow(/row-level security/);
   });
 
-  it("cannot read an email, change a name or a count, delete a Mac, or reach the archive and sign-in", async () => {
+  it("cannot read an email, change a public id or a count, delete a Mac, or reach the archive and sign-in", async () => {
     for (const query of [
       sql`select email from accounts`,
-      sql`update accounts set name = 'taken001'`,
-      sql`update accounts set visitor_fed = 1000`,
-      sql`delete from machines`,
+      sql`update accounts set public_id = 'taken001'`,
+      sql`update accounts set page_watered = 1000`,
+      sql`delete from macs`,
       sql`select 1 from buddy_usage_days`,
       sql`select 1 from buddy_usage_models`,
       sql`select 1 from sessions`,
@@ -138,42 +138,40 @@ describe("as a signed-in user", () => {
 describe("as the daily archive", () => {
   it("reads every account and Mac", async () => {
     expect(
-      await archiveRows(sql`select name from accounts order by name`),
-    ).toEqual([{ name: "mara0001" }, { name: "noor0001" }]);
+      await archiveRows(sql`select public_id from accounts order by public_id`),
+    ).toEqual([{ public_id: "mara0001" }, { public_id: "noor0001" }]);
     expect(
-      await archiveRows(
-        sql`select machine_id from machines order by machine_id`,
-      ),
-    ).toEqual([{ machine_id: "mac-mara" }, { machine_id: "mac-noor" }]);
+      await archiveRows(sql`select mac_id from macs order by mac_id`),
+    ).toEqual([{ mac_id: "mac-mara" }, { mac_id: "mac-noor" }]);
   });
 
   it("writes a day only under the account of its Mac", async () => {
     await archiveRows(
-      sql`insert into buddy_usage_days (user_id, machine_id, day, tokens, cost_usd) values (${mara}, 'mac-mara', '2026-11-08', 5, 0)`,
+      sql`insert into buddy_usage_days (user_id, mac_id, day, tokens, cost_usd) values (${mara}, 'mac-mara', '2026-11-08', 5, 0)`,
     );
     await refusal(
       archiveRows(
-        sql`insert into buddy_usage_days (user_id, machine_id, day, tokens, cost_usd) values (${noor}, 'mac-mara', '2026-11-08', 5, 0)`,
+        sql`insert into buddy_usage_days (user_id, mac_id, day, tokens, cost_usd) values (${noor}, 'mac-mara', '2026-11-08', 5, 0)`,
       ),
     ).toThrow(/row-level security/);
     await refusal(
       archiveRows(
-        sql`update buddy_usage_days set user_id = ${noor}, machine_id = 'mac-noor' where machine_id = 'mac-mara'`,
+        sql`update buddy_usage_days set user_id = ${noor}, mac_id = 'mac-noor' where mac_id = 'mac-mara'`,
       ),
     ).toThrow(/permission denied/);
     await refusal(
       archiveRows(
-        sql`insert into buddy_usage_models (user_id, machine_id, day, model, input_tokens, output_tokens, cache_read_tokens, cache_write_5m_tokens, cache_write_1h_tokens, messages) values (${noor}, 'mac-mara', '2026-11-08', 'claude-opus-5-5', 1, 1, 1, 1, 1, 1)`,
+        sql`insert into buddy_usage_models (user_id, mac_id, day, model, input_tokens, output_tokens, cache_read_tokens, cache_write_5m_tokens, cache_write_1h_tokens, messages) values (${noor}, 'mac-mara', '2026-11-08', 'claude-opus-5-5', 1, 1, 1, 1, 1, 1)`,
       ),
     ).toThrow(/row-level security/);
   });
 
-  it("cannot read an email, change a name or visibility, delete, or reach sign-in", async () => {
+  it("cannot read an email, change a public id or visibility, delete, or reach sign-in", async () => {
     for (const query of [
       sql`select email from accounts`,
       sql`update accounts set is_public = false`,
-      sql`update accounts set name = 'taken001'`,
-      sql`update machines set revoked_at = now()`,
+      sql`update accounts set public_id = 'taken001'`,
+      sql`update macs set revoked_at = now()`,
       sql`delete from buddy_usage_days`,
       sql`delete from buddy_usage_models`,
       sql`select 1 from sessions`,
@@ -215,25 +213,25 @@ it("limits every table, and gives each limited role only these privileges", asyn
         `${String(row.grantee)} ${String(row.privilege_type)} ${String(row.table_name)}(${String(row.columns)})`,
     ),
   ).toEqual([
-    "buddy_app SELECT accounts(id,is_public,name)",
+    "buddy_app SELECT accounts(id,is_public,public_id)",
     "buddy_app UPDATE accounts(is_public)",
-    "buddy_app INSERT machines(*)",
-    "buddy_app INSERT machines(created_at,machine_id,name,public_key,revoked_at,user_id)",
-    "buddy_app SELECT machines(*)",
-    "buddy_app SELECT machines(created_at,machine_id,name,public_key,revoked_at,user_id)",
-    "buddy_app UPDATE machines(name,revoked_at)",
-    "buddy_archive SELECT accounts(id,is_public,name,visitor_fed,visitor_patted)",
-    "buddy_archive UPDATE accounts(visitor_fed,visitor_patted)",
+    "buddy_app INSERT macs(*)",
+    "buddy_app INSERT macs(created_at,mac_id,name,public_key,revoked_at,user_id)",
+    "buddy_app SELECT macs(*)",
+    "buddy_app SELECT macs(created_at,mac_id,name,public_key,revoked_at,user_id)",
+    "buddy_app UPDATE macs(name,revoked_at)",
+    "buddy_archive SELECT accounts(id,is_public,page_patted,page_watered,public_id)",
+    "buddy_archive UPDATE accounts(page_patted,page_watered)",
     "buddy_archive INSERT buddy_usage_days(*)",
-    "buddy_archive INSERT buddy_usage_days(archived_at,cache_read,cost_usd,day,machine_id,prompt_tokens,tokens,user_id)",
+    "buddy_archive INSERT buddy_usage_days(archived_at,cache_read,cost_usd,day,mac_id,prompt_tokens,tokens,user_id)",
     "buddy_archive SELECT buddy_usage_days(*)",
-    "buddy_archive SELECT buddy_usage_days(archived_at,cache_read,cost_usd,day,machine_id,prompt_tokens,tokens,user_id)",
+    "buddy_archive SELECT buddy_usage_days(archived_at,cache_read,cost_usd,day,mac_id,prompt_tokens,tokens,user_id)",
     "buddy_archive UPDATE buddy_usage_days(archived_at,cache_read,cost_usd,prompt_tokens,tokens)",
     "buddy_archive INSERT buddy_usage_models(*)",
-    "buddy_archive INSERT buddy_usage_models(archived_at,cache_read_tokens,cache_write_1h_tokens,cache_write_5m_tokens,day,input_tokens,machine_id,messages,model,output_tokens,rate,user_id)",
+    "buddy_archive INSERT buddy_usage_models(archived_at,cache_read_tokens,cache_write_1h_tokens,cache_write_5m_tokens,day,input_tokens,mac_id,messages,model,output_tokens,rate,user_id)",
     "buddy_archive SELECT buddy_usage_models(*)",
-    "buddy_archive SELECT buddy_usage_models(archived_at,cache_read_tokens,cache_write_1h_tokens,cache_write_5m_tokens,day,input_tokens,machine_id,messages,model,output_tokens,rate,user_id)",
+    "buddy_archive SELECT buddy_usage_models(archived_at,cache_read_tokens,cache_write_1h_tokens,cache_write_5m_tokens,day,input_tokens,mac_id,messages,model,output_tokens,rate,user_id)",
     "buddy_archive UPDATE buddy_usage_models(archived_at,cache_read_tokens,cache_write_1h_tokens,cache_write_5m_tokens,input_tokens,messages,output_tokens)",
-    "buddy_archive SELECT machines(machine_id,public_key,revoked_at,user_id)",
+    "buddy_archive SELECT macs(mac_id,public_key,revoked_at,user_id)",
   ]);
 });

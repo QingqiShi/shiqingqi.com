@@ -3,7 +3,9 @@ import { nextSnapshot } from "../snapshot/next-snapshot.ts";
 import { parseSnapshot } from "../snapshot/parse-snapshot.ts";
 import { buddyKeys } from "../store/buddy-keys.ts";
 import type { BuddyKv } from "../store/types.ts";
-import { authenticateMachine } from "./authenticate-machine.ts";
+import { legacyCareCounts } from "../with-legacy-names.ts";
+import { authenticateMac } from "./authenticate-mac.ts";
+import { upgradeLegacyBody } from "./upgrade-legacy-body.ts";
 import { uploadBodySchema } from "./upload-body-schema.ts";
 import {
   readUploadHeaders,
@@ -51,13 +53,13 @@ const unauthorized = () =>
 
 /**
  * Stores a signed upload in two Redis commands, a GET of the Mac's key and
- * snapshot and the page's visitor counts, and a SET of the new snapshot. It
+ * snapshot and the page's care counts, and a SET of the new snapshot. It
  * never reads Postgres, so a request without a key cannot wake the database.
- * The reply carries the visitor counts, so that the Mac shows them.
+ * The reply carries the page care counts, so that the Mac shows them.
  */
 export async function handleUpload(
   request: Request,
-  user: string,
+  publicId: string,
   { kv, secret, now }: { kv: BuddyKv; secret: string; now: () => number },
 ): Promise<Response> {
   const body = await readBodyWithCap(request, MAX_UPLOAD_BYTES);
@@ -65,18 +67,18 @@ export async function handleUpload(
 
   const signed = readUploadHeaders(request.headers);
   if (!signed) return unauthorized();
-  const { machine, signature } = signed;
-  const [signedKey, storedSnapshot, fed, patted] = await kv.getMany([
-    buddyKeys.macKey(machine),
-    buddyKeys.macSnapshot(machine),
-    ...careKeys(user),
+  const { mac, signature } = signed;
+  const [signedKey, storedSnapshot, ...careValues] = await kv.getMany([
+    buddyKeys.macKey(mac),
+    buddyKeys.macSnapshot(mac),
+    ...careKeys(publicId),
   ]);
-  const key = authenticateMachine({ signedKey, secret, machine, user });
+  const key = authenticateMac({ signedKey, secret, mac, publicId });
   if (
     key === null ||
     !verifyUploadSignature({
-      user,
-      machine,
+      publicId,
+      mac,
       signature,
       body,
       publicKey: key.publicKey,
@@ -85,7 +87,7 @@ export async function handleUpload(
     return unauthorized();
   }
 
-  const parsed = uploadBodySchema.safeParse(parseJson(body));
+  const parsed = uploadBodySchema.safeParse(upgradeLegacyBody(parseJson(body)));
   if (!parsed.success) {
     return Response.json({ error: "invalid body" }, { status: 400 });
   }
@@ -100,8 +102,13 @@ export async function handleUpload(
   }
 
   await kv.set(
-    buddyKeys.macSnapshot(machine),
+    buddyKeys.macSnapshot(mac),
     JSON.stringify(nextSnapshot(previous, upload, receivedAt)),
   );
-  return Response.json({ ok: true, visitors: countersOf([fed, patted]) });
+  const pageCare = countersOf(careValues);
+  return Response.json({
+    ok: true,
+    pageCare,
+    visitors: legacyCareCounts(pageCare),
+  });
 }

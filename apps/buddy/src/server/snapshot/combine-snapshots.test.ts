@@ -13,8 +13,8 @@ function snapshot(
 
 const quota = (pct: number, at: number | null) => ({
   at,
-  five: { pct, resetsAt: null },
-  week: null,
+  fiveHour: { pct, resetsAt: null },
+  sevenDay: null,
   samples: [],
 });
 
@@ -52,8 +52,8 @@ describe("combineSnapshots", () => {
       quota: quota(40, 900),
       github: github(5, 2_000),
       merges: { from: "2026-11-01", days: [] },
-      growth: { highest: 4, levelUp: { level: 4, until: 9_000 } },
-      pet: { fed: 3, patted: 50 },
+      level: { highest: 4, levelUp: { level: 4, until: 9_000 } },
+      macCare: { watered: 3, patted: 50 },
       firstDay: "2026-09-30",
     });
     const newer = snapshot({
@@ -63,8 +63,8 @@ describe("combineSnapshots", () => {
       quota: quota(10, null),
       github: github(9, 1_000),
       merges: null,
-      growth: { highest: 2, levelUp: null },
-      pet: { fed: 8, patted: 1 },
+      level: { highest: 2, levelUp: null },
+      macCare: { watered: 8, patted: 1 },
       firstDay: "2026-10-02",
     });
     const state = combineSnapshots("qingqi", [older, newer]);
@@ -72,11 +72,11 @@ describe("combineSnapshots", () => {
       updatedAt: 3_100,
       tzOffsetMin: -300,
       firstDay: "2026-09-30",
-      quota: { five: { pct: 10 } },
+      quota: { fiveHour: { pct: 10 } },
       github: { total: 5 },
       merges: { from: "2026-11-01" },
-      growth: { highest: 4, levelUp: { level: 4 } },
-      pet: { fed: 8, patted: 50 },
+      level: { highest: 4, levelUp: { level: 4 } },
+      macCare: { watered: 8, patted: 50 },
     });
   });
 
@@ -85,7 +85,7 @@ describe("combineSnapshots", () => {
       snapshot({ at: 5_000, quota: quota(10, 1_000) }),
       snapshot({ at: 2_000, quota: quota(70, 2_000) }),
     ]);
-    expect(state.quota?.five?.pct).toBe(70);
+    expect(state.quota?.fiveHour?.pct).toBe(70);
   });
 
   it("reads no Mac as an empty pet", () => {
@@ -93,8 +93,8 @@ describe("combineSnapshots", () => {
       updatedAt: null,
       days: [],
       quota: null,
-      growth: { highest: null, levelUp: null },
-      pet: { fed: 0, patted: 0 },
+      level: { highest: null, levelUp: null },
+      macCare: { watered: 0, patted: 0 },
     });
   });
 });

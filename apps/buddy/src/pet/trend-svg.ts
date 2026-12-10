@@ -1,7 +1,7 @@
 import { fillTemplate } from "./fill-template.ts";
 import { formatTokens } from "./format-tokens.ts";
 import { esc, ld, n, paletteCss, svg, svgOpen, todayCss, uid } from "./svg.ts";
-import type { PetDay } from "./types.ts";
+import type { UsageDay } from "./types.ts";
 import type { PetCopy } from "./types.ts";
 
 const TREND_HEIGHT = 84;
@@ -22,7 +22,7 @@ export function trendStats(values: readonly number[]) {
 
 export function trendSvg(
   width: number,
-  days: readonly PetDay[],
+  days: readonly UsageDay[],
   isIntro: boolean,
   copy: PetCopy,
 ) {

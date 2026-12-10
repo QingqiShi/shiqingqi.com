@@ -123,7 +123,7 @@ export type SceneBox = {
 
 export type SceneInput = SceneBox & {
   mood: Mood;
-  action: "feed" | "pat" | null;
+  action: "water" | "pat" | null;
   isConfetti: boolean;
   level: number;
   isDay: boolean;
@@ -246,7 +246,7 @@ type Face = "open" | keyof typeof EYES;
 /** The pet shuts its eyes with joy while someone cares for it; a pet that sleeps stays asleep. */
 function faceOf(input: SceneInput): Face {
   if (input.mood === "sleep") return "shut";
-  if (input.action !== null || input.isConfetti || input.mood === "party")
+  if (input.action !== null || input.isConfetti || input.mood === "celebrating")
     return "smile";
 
   return input.mood === "worry" ? "squint" : "open";
@@ -268,7 +268,7 @@ function eyesSvg(face: Face, crownRows: number) {
 function motionOf(input: SceneInput) {
   if (input.mood === "sleep") return "sleep";
 
-  return input.isConfetti ? "party" : input.mood;
+  return input.isConfetti ? "celebrating" : input.mood;
 }
 
 /**
@@ -302,7 +302,7 @@ function petSvg(input: SceneInput, layout: Layout, id: string) {
   if (input.mood === "worry") {
     fx += svg`<g class="sweat-${id}"><rect x="15" y="${C + 1}" width="1" height="1" fill="#7DD3FC"/><rect x="15" y="${C + 2}" width="1" height="1" fill="#38BDF8"/></g>`;
   }
-  if (input.action === "feed") {
+  if (input.action === "water") {
     const heart = (x: number, y: number, fill: string, delay: number) =>
       svg`<g class="heart${take}-${id}" style="animation-delay:${delay}s"><rect x="${x}" y="${y}" width="1" height="1" fill="${fill}"/><rect x="${x + 2}" y="${y}" width="1" height="1" fill="${fill}"/><rect x="${x}" y="${y + 1}" width="3" height="1" fill="${fill}"/><rect x="${x + 1}" y="${y + 2}" width="1" height="1" fill="${fill}"/></g>`;
     fx += heart(0, C - 1, "#F472B6", 0.5) + heart(13, C - 3, "#F9A8D4", 0.68);
@@ -316,14 +316,14 @@ function petSvg(input: SceneInput, layout: Layout, id: string) {
 
   const isHop = input.action === "pat" && !isAsleep;
   const act =
-    input.action === "feed"
+    input.action === "water"
       ? svg`sip${take}`
       : input.action === "pat"
         ? svg`${isAsleep ? "jelly" : "hop"}${hopTake}`
         : "none";
   const crownAct = isHop
     ? svg`crownhop${hopTake}`
-    : input.action === "feed"
+    : input.action === "water"
       ? svg`crownsip${take}`
       : svg`crown-${motion}`;
   const shade =
@@ -417,8 +417,8 @@ function bubbleSvg(input: SceneInput, layout: Layout, id: string) {
 
   const bump = isBumped
     ? svg`bump${input.hop % 2 === 0 ? "a" : "b"}`
-    : motionOf(input) === "party" && !layout.isWide
-      ? "bumpparty"
+    : motionOf(input) === "celebrating" && !layout.isWide
+      ? "bumpcelebrating"
       : "none";
 
   return svg`<g class="float-${id}"><g class="${bump}-${id}"><g class="${input.isPop ? svg`pop${take}` : "none"}-${id}" style="transform-origin:${origin}"><g shape-rendering="crispEdges">${shadow}${frame}${tail}</g>${text}</g></g></g>`;

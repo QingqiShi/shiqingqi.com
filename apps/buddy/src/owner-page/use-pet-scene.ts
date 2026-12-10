@@ -8,11 +8,11 @@ import type { PetCopy, PublicPetState, Range } from "#src/pet/types.ts";
 import { useMinuteClock } from "./use-minute-clock.ts";
 import { useSceneBox } from "./use-scene-box.ts";
 
-/** What the visitor can do to the pet, as the buttons on the Mac's pane can. */
-export type CareKind = "feed" | "pat";
+/** What the visitor can do to the pet, as the buttons on the Mac app can. */
+export type CareKind = "water" | "pat";
 
 /** How long each action plays: the pet hops after a tap or a pat, and the water pours. */
-const ACTION_MS: Record<CareKind, number> = { feed: 1800, pat: 1100 };
+const ACTION_MS: Record<CareKind, number> = { water: 1800, pat: 1100 };
 /** How long a hop keeps the pet off the ground. A pat in this time does not start the hop again. */
 const HOP_AIR_MS = 800;
 

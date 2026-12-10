@@ -14,7 +14,7 @@ import type { TilesInput } from "#src/pet/build-view.ts";
 import { formatTokens, formatUsd } from "#src/pet/format-tokens.ts";
 import type { PetCopy } from "#src/pet/types.ts";
 
-/** The range in four tiles, each a figure and a small drawing of it, as the Mac's pane shows. */
+/** The range in four tiles, each a figure and a small drawing of it, as the Mac app shows. */
 export function PetTiles({
   tiles,
   copy,

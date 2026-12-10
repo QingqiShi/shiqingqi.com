@@ -1,6 +1,6 @@
 import { buddyKeys } from "../store/buddy-keys.ts";
 import type { BuddyKv } from "../store/types.ts";
-import { authenticateMachine } from "./authenticate-machine.ts";
+import { authenticateMac } from "./authenticate-mac.ts";
 import { MAX_CLOCK_SKEW_MS } from "./handle-upload.ts";
 import {
   readReadHeaders,
@@ -14,31 +14,31 @@ export type SignedReadDeps = {
 };
 
 /**
- * Checks a read of `user` that a connected Mac signed, and reads `extraKeys`
+ * Checks a read of `publicId` that a connected Mac signed, and reads `extraKeys`
  * in the same MGET as the Mac's key. The values of `extraKeys` and the
- * machine, or null for any auth failure, which the caller answers with its
+ * Mac, or null for any auth failure, which the caller answers with its
  * one 401. A request whose time is out of the clock-skew window costs no
  * Redis command.
  */
 export async function authenticateSignedRead(
   request: Request,
-  user: string,
+  publicId: string,
   { kv, secret, now }: SignedReadDeps,
   extraKeys: readonly string[] = [],
 ) {
   const signed = readReadHeaders(request.headers);
   if (!signed || Math.abs(now() - signed.at) > MAX_CLOCK_SKEW_MS) return null;
-  const { machine, signature, at } = signed;
+  const { mac, signature, at } = signed;
   const [signedKey, ...values] = await kv.getMany([
-    buddyKeys.macKey(machine),
+    buddyKeys.macKey(mac),
     ...extraKeys,
   ]);
-  const key = authenticateMachine({ signedKey, secret, machine, user });
+  const key = authenticateMac({ signedKey, secret, mac, publicId });
   if (
     key === null ||
     !verifyReadSignature({
-      user,
-      machine,
+      publicId,
+      mac,
       at,
       signature,
       publicKey: key.publicKey,
@@ -46,5 +46,5 @@ export async function authenticateSignedRead(
   ) {
     return null;
   }
-  return { machine, values };
+  return { mac, values };
 }

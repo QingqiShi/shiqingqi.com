@@ -8,7 +8,7 @@ import { PageHeader } from "@tuja/ui/components/page-header";
 import { Section } from "@tuja/ui/components/section";
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { ownAccountName } from "#src/server/account/own-account.ts";
+import { ownPublicId } from "#src/server/account/own-account.ts";
 import { accountEmail } from "#src/server/auth/account-email.ts";
 import { requirePageSession } from "#src/server/auth/require-page-session.ts";
 import { getBuddyDb } from "#src/server/db/get-buddy-db.ts";
@@ -28,7 +28,7 @@ export default async function Page({ params }: PageProps) {
   if (!db) return <NotConfigured />;
   const { userId } = await requirePageSession(locale, "/account");
   const [name, email] = await Promise.all([
-    ownAccountName(db, userId),
+    ownPublicId(db, userId),
     accountEmail(db, userId),
   ]);
 

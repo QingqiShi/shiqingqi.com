@@ -6,8 +6,8 @@ import {
   TEST_SECRET,
 } from "#src/testing/create-buddy-test-kit.ts";
 import { sampleUpload } from "#src/testing/sample-upload.ts";
-import { machines } from "../db/schema.ts";
-import { makeMachineHandlers } from "../machines/make-machine-handlers.ts";
+import { macs } from "../db/schema.ts";
+import { makeMacHandlers } from "../macs/make-mac-handlers.ts";
 import { readPetState } from "../snapshot/read-pet-state.ts";
 import { handleUpload } from "../upload/handle-upload.ts";
 import { rawPublicKey, signUpload } from "../upload/verify-upload-signature.ts";
@@ -18,7 +18,7 @@ const ORIGIN = "https://buddy.test";
 interface PollBody {
   status: string;
   user?: string;
-  machine?: { id: string; name: string };
+  mac?: { id: string; name: string };
 }
 
 type Kit = Awaited<ReturnType<typeof createBuddyTestKit>>;
@@ -86,7 +86,7 @@ async function decide(
 
 async function upload(
   user: string,
-  machine: string,
+  mac: string,
   privateKey: ReturnType<typeof newMac>["privateKey"],
 ) {
   const body = new TextEncoder().encode(
@@ -97,7 +97,7 @@ async function upload(
       }),
     ),
   );
-  const headers = signUpload({ user, machine, privateKey, body });
+  const headers = signUpload({ publicId: user, mac, privateKey, body });
   const response = await handleUpload(
     new Request(`${ORIGIN}/api/v1/u/${user}/upload`, {
       method: "POST",
@@ -136,11 +136,13 @@ describe("the connect flow", () => {
     const answer = await poll(requestId);
     expect(answer.body).toMatchObject({
       status: "approved",
+      publicId: "qingqi",
+      mac: { name: "MacBook Pro" },
       user: "qingqi",
       machine: { name: "MacBook Pro" },
     });
-    const machineId = answer.body.machine?.id ?? "";
-    expect(await upload("qingqi", machineId, mac.privateKey)).toBe(200);
+    const macId = answer.body.mac?.id ?? "";
+    expect(await upload("qingqi", macId, mac.privateKey)).toBe(200);
     expect((await readPetState(kit.kv, "qingqi"))?.days).toHaveLength(1);
   });
 
@@ -149,50 +151,42 @@ describe("the connect flow", () => {
     const connect = async (mac = newMac()) => {
       const { requestId, code } = await start(mac);
       await decide(code, "approve", { cookie });
-      return { mac, machineId: (await poll(requestId)).body.machine?.id ?? "" };
+      return { mac, macId: (await poll(requestId)).body.mac?.id ?? "" };
     };
     const tokens = async () =>
       (await readPetState(kit.kv, "qingqi"))?.days.reduce(
         (sum, day) => sum + day.tokens,
         0,
       );
-    const remove = (machineId: string) =>
-      makeMachineHandlers({
+    const remove = (macId: string) =>
+      makeMacHandlers({
         getDb: () => kit.db,
         registry: kit.registry,
         now: () => new Date(kit.clock.now),
       }).remove(
-        new Request(`${ORIGIN}/api/machines/remove`, {
+        new Request(`${ORIGIN}/api/macs/remove`, {
           method: "POST",
           headers: { Origin: ORIGIN, Cookie: cookie },
-          body: JSON.stringify({ machineId }),
+          body: JSON.stringify({ macId }),
         }),
       );
 
     const first = await connect();
-    expect(await upload("qingqi", first.machineId, first.mac.privateKey)).toBe(
-      200,
-    );
+    expect(await upload("qingqi", first.macId, first.mac.privateKey)).toBe(200);
     kit.clock.now += 60_000;
     const again = await connect(first.mac);
-    expect(again.machineId).toBe(first.machineId);
-    expect(await upload("qingqi", again.machineId, first.mac.privateKey)).toBe(
-      200,
-    );
+    expect(again.macId).toBe(first.macId);
+    expect(await upload("qingqi", again.macId, first.mac.privateKey)).toBe(200);
     expect(await tokens()).toBe(100);
 
-    expect((await remove(first.machineId)).status).toBe(200);
+    expect((await remove(first.macId)).status).toBe(200);
     kit.clock.now += 60_000;
-    expect(await upload("qingqi", first.machineId, first.mac.privateKey)).toBe(
-      401,
-    );
+    expect(await upload("qingqi", first.macId, first.mac.privateKey)).toBe(401);
     expect(await tokens()).toBe(0);
 
     const back = await connect(first.mac);
-    expect(back.machineId).not.toBe(first.machineId);
-    expect(await upload("qingqi", back.machineId, first.mac.privateKey)).toBe(
-      200,
-    );
+    expect(back.macId).not.toBe(first.macId);
+    expect(await upload("qingqi", back.macId, first.mac.privateKey)).toBe(200);
     expect(await tokens()).toBe(100);
   });
 
@@ -203,7 +197,7 @@ describe("the connect flow", () => {
         .status,
     ).toBe(200);
     expect((await poll(requestId)).body).toEqual({ status: "denied" });
-    expect(await kit.db.$count(machines)).toBe(0);
+    expect(await kit.db.$count(macs)).toBe(0);
   });
 
   it("expires a request that nobody answered in ten minutes", async () => {
@@ -215,7 +209,7 @@ describe("the connect flow", () => {
         cookie: await kit.sessionCookie(ownerId),
       }),
     ).toMatchObject({ status: 404 });
-    expect(await kit.db.$count(machines)).toBe(0);
+    expect(await kit.db.$count(macs)).toBe(0);
   });
 
   it("needs a signed-in owner on this origin to decide", async () => {
@@ -247,7 +241,7 @@ describe("the connect flow", () => {
       status: "approved",
     });
     expect((await poll(second.requestId)).body).toEqual({ status: "pending" });
-    expect(await kit.db.$count(machines)).toBe(1);
+    expect(await kit.db.$count(macs)).toBe(1);
   });
 
   it("connects the Mac to the account that approved it, not another", async () => {
@@ -256,15 +250,15 @@ describe("the connect flow", () => {
     await decide(code, "approve", { cookie: await kit.sessionCookie(otherId) });
 
     const answer = (await poll(requestId)).body;
-    const machineId = answer.machine?.id ?? "";
+    const macId = answer.mac?.id ?? "";
     expect(answer.user).toBe("someone");
-    expect(await upload("qingqi", machineId, mac.privateKey)).toBe(401);
-    expect(await upload("someone", machineId, mac.privateKey)).toBe(200);
+    expect(await upload("qingqi", macId, mac.privateKey)).toBe(401);
+    expect(await upload("someone", macId, mac.privateKey)).toBe(200);
     expect(
       await kit.db
-        .select({ userId: machines.userId })
-        .from(machines)
-        .where(eq(machines.machineId, machineId)),
+        .select({ userId: macs.userId })
+        .from(macs)
+        .where(eq(macs.macId, macId)),
     ).toEqual([{ userId: otherId }]);
   });
 

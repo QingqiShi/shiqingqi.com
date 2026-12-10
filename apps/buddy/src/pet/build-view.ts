@@ -31,13 +31,13 @@ import {
   whenText,
 } from "./local-time.ts";
 import type { Mood } from "./mood-of.ts";
-import { bucketsFor, moodOf } from "./mood-of.ts";
+import { lineKindsFor, moodOf } from "./mood-of.ts";
 import type { SceneBox, SceneInput } from "./scene-svg.ts";
 import { BUBBLE_ROWS, bubbleUnits } from "./scene-svg.ts";
-import { lostStreakOf, streakOf } from "./streak-of.ts";
+import { brokenStreakOf, streakOf } from "./streak-of.ts";
 import { trendStats } from "./trend-svg.ts";
-import type { PetDay, PetLimit, PublicPetState } from "./types.ts";
-import type { Bucket, PetCopy, Range } from "./types.ts";
+import type { UsageDay, PetLimit, PublicPetState } from "./types.ts";
+import type { LineKind, PetCopy, Range } from "./types.ts";
 import { wrapText } from "./wrap-text.ts";
 
 /** With no upload for this long, the owner is away and the pet sleeps. */
@@ -46,12 +46,12 @@ const LINE_FRESH_MS = 5 * MINUTE_MS;
 const AUTO_LINE_MS = 10 * MINUTE_MS;
 const POP_MS = 1000;
 const STALE_QUOTA_MS = 15 * MINUTE_MS;
-const MOOD_KEYS = new Set<Bucket>([
+const MOOD_KINDS = new Set<LineKind>([
   "happy",
   "worry",
   "sleep",
   "away",
-  "party",
+  "celebrating",
   "night",
   "streak",
   "levelup",
@@ -59,13 +59,13 @@ const MOOD_KEYS = new Set<Bucket>([
 ]);
 
 /**
- * A line the visitor asked for with "next line", or the answer to water or a pat; `index` picks it
- * from its bucket's pool.
+ * A line the viewer asked for with "next line", or the answer to water or a pat; `index` picks it
+ * from its kind's pool.
  */
-export type PickedLine = { bucket: Bucket; index: number; at: number };
+export type PickedLine = { kind: LineKind; index: number; at: number };
 
 type Window = {
-  kind: "five" | "week";
+  kind: "fiveHour" | "sevenDay";
   label: string;
   limit: PetLimit;
   forecast: Forecast | null;
@@ -78,12 +78,12 @@ type ViewOptions = {
   line?: PickedLine | null;
 };
 
-function poolFor(key: Bucket, streak: number): Bucket[] {
-  return key === "happy" && streak >= 7 ? ["happy", "streak"] : [key];
+function poolFor(kind: LineKind, streak: number): LineKind[] {
+  return kind === "happy" && streak >= 7 ? ["happy", "streak"] : [kind];
 }
 
 /** The hit rate over the days that carry the cache counts, for a range with a day that lacks them. */
-function knownHitRate(days: readonly PetDay[]) {
+function knownHitRate(days: readonly UsageDay[]) {
   let cacheRead = 0;
   let promptTokens = 0;
   for (const d of days) {
@@ -119,7 +119,7 @@ export function buildDays(state: PublicPetState, today: string, range: Range) {
         );
   const active = days.filter((d) => d.tokens > 0).map((d) => d.day);
   const level = Math.max(
-    state.growth.highest ?? 1,
+    state.level.highest ?? 1,
     levelForTokens(allTotals.tokens),
   );
 
@@ -133,7 +133,7 @@ export function buildDays(state: PublicPetState, today: string, range: Range) {
     mergeDays,
     merged: mergeTotals(mergeDays),
     streak: streakOf(active, today),
-    lost: lostStreakOf(active, today),
+    broken: brokenStreakOf(active, today),
     level,
     pips: pipsFor(level, allTotals.tokens),
   };
@@ -145,14 +145,18 @@ type DayView = ReturnType<typeof buildDays>;
 export function buildView(state: PublicPetState, options: ViewOptions) {
   const { now, copy } = options;
   const dayView = buildDays(state, todayOf(state, now), options.range);
-  const { today, allTotals, streak, lost, level } = dayView;
+  const { today, allTotals, streak, broken, level } = dayView;
   const tz = state.tzOffsetMin ?? 0;
   const local = localTime(now, tz);
   const days = state.days;
   const hasUsage = state.firstDay !== null;
   const quota = state.quota;
   const windows: Window[] = [];
-  const add = (kind: "five" | "week", label: string, raw: PetLimit | null) => {
+  const add = (
+    kind: "fiveHour" | "sevenDay",
+    label: string,
+    raw: PetLimit | null,
+  ) => {
     const limit = liveLimit(raw, now);
     if (limit === null || quota === null) return;
     const fc =
@@ -161,42 +165,42 @@ export function buildView(state: PublicPetState, options: ViewOptions) {
         : forecast(
             samplesOf(quota.samples, kind),
             { pct: limit.pct, at: quota.at, resetsAt: limit.resetsAt },
-            kind === "five" ? FIVE_HOUR : SEVEN_DAY,
+            kind === "fiveHour" ? FIVE_HOUR : SEVEN_DAY,
           );
     windows.push({ kind, label, limit, forecast: fc });
   };
-  add("five", copy.view.five, quota?.five ?? null);
-  add("week", copy.view.week, quota?.week ?? null);
-  const fiveWindow = windows.find((w) => w.kind === "five");
-  const weekWindow = windows.find((w) => w.kind === "week");
+  add("fiveHour", copy.view.fiveHour, quota?.fiveHour ?? null);
+  add("sevenDay", copy.view.sevenDay, quota?.sevenDay ?? null);
+  const fiveHourWindow = windows.find((w) => w.kind === "fiveHour");
+  const sevenDayWindow = windows.find((w) => w.kind === "sevenDay");
 
   const isAway = state.updatedAt === null || now - state.updatedAt > AWAY_MS;
-  const party =
-    !isAway && state.party !== null && state.party.until > now
-      ? state.party
+  const prCelebration =
+    !isAway && state.prCelebration !== null && state.prCelebration.until > now
+      ? state.prCelebration
       : null;
   const levelUp =
-    !isAway && state.growth.levelUp !== null && state.growth.levelUp.until > now
-      ? state.growth.levelUp
+    !isAway && state.level.levelUp !== null && state.level.levelUp.until > now
+      ? state.level.levelUp
       : null;
   const mood: Mood = isAway
     ? "sleep"
     : moodOf({
-        five: fiveWindow?.limit.pct ?? null,
-        week: weekWindow?.limit.pct ?? null,
+        fiveHour: fiveHourWindow?.limit.pct ?? null,
+        sevenDay: sevenDayWindow?.limit.pct ?? null,
         isOverForecast: windows.some((w) => (w.forecast?.projected ?? 0) > 100),
-        isCelebrating: party !== null || levelUp !== null,
+        isCelebrating: prCelebration !== null || levelUp !== null,
       });
 
   const todayEntry = days.find((d) => d.day === today);
-  const fullAt = windows
-    .map((w) => w.forecast?.fullAt ?? null)
+  const usedUpAt = windows
+    .map((w) => w.forecast?.usedUpAt ?? null)
     .filter((at): at is number => at !== null && at > now)
     .sort((a, b) => a - b)
     .at(0);
   const context: LineContext = {
     streak,
-    lost,
+    broken,
     level: levelLabel(levelUp === null ? level : levelUp.level, copy),
     total: hasUsage ? formatUsd(allTotals.costUsd) : null,
     today:
@@ -208,38 +212,38 @@ export function buildView(state: PublicPetState, options: ViewOptions) {
         ? null
         : String(Math.round(allTotals.cacheHitRate * 100)) + "%",
     tokens: hasUsage ? formatTokens(allTotals.tokens) : null,
-    five:
-      fiveWindow === undefined
+    fiveHour:
+      fiveHourWindow === undefined
         ? null
-        : String(Math.round(fiveWindow.limit.pct)) + "%",
-    week:
-      weekWindow === undefined
+        : String(Math.round(fiveHourWindow.limit.pct)) + "%",
+    sevenDay:
+      sevenDayWindow === undefined
         ? null
-        : String(Math.round(weekWindow.limit.pct)) + "%",
-    fullAt: fullAt === undefined ? null : whenText(fullAt, now, tz, copy),
+        : String(Math.round(sevenDayWindow.limit.pct)) + "%",
+    usedUpAt: usedUpAt === undefined ? null : whenText(usedUpAt, now, tz, copy),
     reset:
-      fiveWindow?.limit.resetsAt == null
+      fiveHourWindow?.limit.resetsAt == null
         ? null
-        : whenText(fiveWindow.limit.resetsAt, now, tz, copy),
-    pr: party === null ? null : "#" + String(party.number),
+        : whenText(fiveHourWindow.limit.resetsAt, now, tz, copy),
+    pr: prCelebration === null ? null : "#" + String(prCelebration.number),
     time: `${String(local.hour).padStart(2, "0")}:${String(local.minute).padStart(2, "0")}`,
     ago: state.updatedAt === null ? null : agoText(state.updatedAt, now, copy),
-    fed: state.pet.fed + state.visitors.fed,
-    patted: state.pet.patted + state.visitors.patted,
+    watered: state.macCare.watered + state.pageCare.watered,
+    patted: state.macCare.patted + state.pageCare.patted,
   };
-  const moodKey: Bucket = isAway
+  const moodKind: LineKind = isAway
     ? "away"
-    : (bucketsFor(mood, local.hour, streak, {
+    : (lineKindsFor(mood, local.hour, streak, {
         isLevelUp: levelUp !== null,
-        lost,
+        broken,
       })[0] ?? "happy");
   const line = options.line ?? null;
   const isLineLive =
     line !== null &&
     now - line.at < LINE_FRESH_MS &&
-    (!MOOD_KEYS.has(line.bucket) || line.bucket === moodKey);
-  const lineKey = isLineLive ? line.bucket : moodKey;
-  const pool = linesFor(poolFor(lineKey, streak), context, copy);
+    (!MOOD_KINDS.has(line.kind) || line.kind === moodKind);
+  const lineKind = isLineLive ? line.kind : moodKind;
+  const pool = linesFor(poolFor(lineKind, streak), context, copy);
   const index = isLineLive
     ? line.index
     : Math.floor(now / AUTO_LINE_MS) + Number.parseInt(hashOf(today), 36);
@@ -251,13 +255,13 @@ export function buildView(state: PublicPetState, options: ViewOptions) {
     now,
     tz,
     local,
-    party,
+    prCelebration,
     levelUp,
     isAway,
     levelLabel: levelLabel(level, copy),
     windows,
     mood,
-    moodKey,
+    moodKind,
     text,
     isPop: line !== null && now - line.at < POP_MS,
     isStaleQuota:
@@ -268,27 +272,27 @@ export function buildView(state: PublicPetState, options: ViewOptions) {
 type View = ReturnType<typeof buildView>;
 
 /**
- * The next line of `bucket`, the mood's by default as for "next line": one further along the pool
- * when that bucket's line is on show.
+ * The next line of `kind`, the mood's by default as for "next line": one further along the pool
+ * when that kind's line is on show.
  */
 export function nextLine(
   view: View,
   line: PickedLine | null,
   at: number,
-  bucket: Bucket = view.moodKey,
+  kind: LineKind = view.moodKind,
 ): PickedLine {
   const isSame =
-    line !== null && line.bucket === bucket && at - line.at < LINE_FRESH_MS;
+    line !== null && line.kind === kind && at - line.at < LINE_FRESH_MS;
   const index = isSame
     ? line.index + 1
     : Math.floor(view.now / AUTO_LINE_MS) +
       Number.parseInt(hashOf(view.today), 36) +
       1;
 
-  return { bucket, index, at };
+  return { kind, index, at };
 }
 
-/** What the page says and does over the view: the first-run line, a pat, the sprouting party. */
+/** What the page says and does over the view: the first-run line, a pat, the sprouting celebration. */
 export type SceneOverride = Partial<
   Pick<SceneInput, "mood" | "action" | "isConfetti" | "isPop" | "beat" | "hop">
 > & { text?: string };
@@ -306,7 +310,8 @@ export function sceneInputFor(
     mood: view.mood,
     action: null,
     isConfetti:
-      (view.party !== null || view.levelUp !== null) && view.mood === "party",
+      (view.prCelebration !== null || view.levelUp !== null) &&
+      view.mood === "celebrating",
     level: view.level,
     isDay: view.local.hour >= 7 && view.local.hour < 19,
     rows,
@@ -325,7 +330,7 @@ export function resetText(
 ) {
   const at = window.limit.resetsAt;
   if (at === null) return window.limit.pct === 0 ? copy.view.resetDone : "";
-  if (window.kind === "five") {
+  if (window.kind === "fiveHour") {
     return fillTemplate(copy.view.resetIn, {
       time: untilText(at, now, copy),
     });
@@ -346,32 +351,32 @@ export function forecastText(
   const fc = window.forecast;
   if (limit.pct >= 100) {
     return limit.resetsAt === null
-      ? copy.view.out
-      : fillTemplate(copy.view.outUntil, {
+      ? copy.view.usedUp
+      : fillTemplate(copy.view.usedUpUntil, {
           time: whenText(limit.resetsAt, now, tz, copy),
         });
   }
   if (fc === null) return null;
   const basis =
-    window.kind === "five"
+    window.kind === "fiveHour"
       ? fc.basis === "recent"
-        ? copy.view.basisFiveRecent
-        : copy.view.basisFiveAverage
+        ? copy.view.basisFiveHourRecent
+        : copy.view.basisFiveHourAverage
       : fc.basis === "recent"
-        ? copy.view.basisWeekRecent
-        : copy.view.basisWeekAverage;
-  if (fc.fullAt !== null) {
-    return fillTemplate(copy.view.forecastFull, {
+        ? copy.view.basisSevenDayRecent
+        : copy.view.basisSevenDayAverage;
+  if (fc.usedUpAt !== null) {
+    return fillTemplate(copy.view.forecastUsedUp, {
       basis,
-      time: whenText(fc.fullAt, now, tz, copy),
+      time: whenText(fc.usedUpAt, now, tz, copy),
     });
   }
   const projected = Math.round(fc.projected);
-  if (window.kind === "five") {
-    return fillTemplate(copy.view.forecastFive, { basis, pct: projected });
+  if (window.kind === "fiveHour") {
+    return fillTemplate(copy.view.forecastFiveHour, { basis, pct: projected });
   }
 
-  return fillTemplate(copy.view.forecastWeek, {
+  return fillTemplate(copy.view.forecastSevenDay, {
     basis,
     pct: Math.max(0, 100 - projected),
   });
@@ -432,7 +437,7 @@ export function tilesInputFor(
   };
 }
 
-export function trendDays(view: DayView): PetDay[] {
+export function trendDays(view: DayView): UsageDay[] {
   if (view.state.firstDay === null) return [];
 
   return calendar(view.state.days, view.from, view.today);
@@ -456,7 +461,7 @@ export function usedText(view: DayView, copy: PetCopy) {
   return fillTemplate(copy.view.used, { span, active });
 }
 
-export function trendText(days: readonly PetDay[], copy: PetCopy) {
+export function trendText(days: readonly UsageDay[], copy: PetCopy) {
   const { peak, average } = trendStats(days.map((d) => d.tokens));
 
   return fillTemplate(copy.view.trend, {

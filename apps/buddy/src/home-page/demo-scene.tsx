@@ -30,7 +30,7 @@ export function DemoScene({
   const copy = usePetCopy();
   const state = useLiveState(
     initialState,
-    isLive ? `/api/v1/u/${encodeURIComponent(initialState.user)}` : null,
+    isLive ? `/api/v1/u/${encodeURIComponent(initialState.publicId)}` : null,
     REFRESH_MS,
   );
   const { scene } = usePetScene(state, renderedAt, copy, "30");

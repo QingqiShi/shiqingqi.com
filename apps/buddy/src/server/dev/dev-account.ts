@@ -24,9 +24,9 @@ function privateKey() {
  */
 export const devAccount = {
   id: "00000000-0000-4000-8000-000000000001",
-  name: "qingqi",
+  publicId: "qingqi",
   email: "qingqi@buddy.invalid",
-  machine: "dev-mac",
+  mac: "dev-mac",
   privateKey,
   publicKey: () => rawPublicKey(createPublicKey(privateKey())),
 };
