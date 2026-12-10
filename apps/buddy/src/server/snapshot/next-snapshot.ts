@@ -25,14 +25,14 @@ function largerUsage(a: ModelUsage, b: ModelUsage): ModelUsage {
   ];
 }
 
-/** Every model of both, so a later upload that leaves a model out, or sends no models, does not lose it. */
+/** Every model of both, so a later upload that leaves a model out, or sends no models, does not delete it. */
 function mergeModels(
   stored: SnapshotDay["models"],
   incoming: SnapshotDay["models"],
 ): SnapshotDay["models"] {
   if (!stored) return incoming;
   if (!incoming) return stored;
-  // A Map, because an object also answers a model id such as `constructor` with a property that it inherits.
+  // A Map, because an object inherits properties, so a model id such as `constructor` would find one.
   const merged = new Map(Object.entries(stored));
   for (const [model, usage] of Object.entries(incoming)) {
     const old = merged.get(model);
@@ -52,7 +52,7 @@ function mergeDay(
   return {
     day: incoming.day,
     tokens: Math.max(stored.tokens, incoming.tokens),
-    // The cost is the tokens at the Mac's prices of the time of the upload, so a price that the Mac corrects can lower it. An upload with fewer tokens lost a part of the day, and its cost is of that part only.
+    // The cost is the upload's tokens at the Mac's prices when it sent them, so a price that the Mac corrects can lower it. An upload with fewer tokens covers only part of the day, so its cost covers only that part.
     costUsd:
       incoming.tokens >= stored.tokens ? incoming.costUsd : stored.costUsd,
     ...(cacheRead === undefined ? {} : { cacheRead }),
@@ -61,7 +61,7 @@ function mergeDay(
   };
 }
 
-/** Each day of both lists, each count the larger one, so a day never shrinks. Its cost goes with the upload that has the most tokens, the later one of two that have the same. */
+/** Each day of both lists, with each count the larger of the two, so a day never shrinks. The cost comes from the upload with the most tokens, or the later one when two have the same. */
 function mergeDays(
   stored: readonly SnapshotDay[],
   incoming: readonly SnapshotDay[],

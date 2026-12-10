@@ -15,8 +15,8 @@ type UsageModelRow = typeof buddyUsageModels.$inferInsert;
 
 /**
  * What an upsert does to a row that exists: each of `counts` becomes the
- * larger of the stored and the new value, as a day's counts only grow. A row
- * changes only when a value grows, so a daily run over every day rewrites
+ * larger of the stored and the new value, because a day's counts only grow. A
+ * row changes only when a value grows, so a daily run over every day rewrites
  * only the rows that changed.
  */
 function keepLarger(table: PgTable, counts: readonly PgColumn[]) {
@@ -114,9 +114,9 @@ export function upsertUsageModels(db: BuddyDb, rows: readonly UsageModelRow[]) {
 }
 
 /**
- * The model and the rate of a Mac's price key, which is the model id, with
- * `+` and the rate after it where the rate is not the standard one. Each key
- * gives its own pair, so one day never has two rows of one pair.
+ * The model and the rate of a Mac's price key. The key is the model id, with
+ * `+` and the rate after it when the rate is not the standard one. Each key
+ * gives its own pair, so one day never has two rows for the same pair.
  */
 function modelAndRate(priceKey: string) {
   const plus = priceKey.lastIndexOf("+");
@@ -157,8 +157,8 @@ function modelRowsOf(
 }
 
 /**
- * Copies every day of every Mac that ever connected, and the day's models
- * where the Mac sent them, from its Redis snapshot into Postgres.
+ * Copies every day of every Mac that ever connected from its Redis snapshot
+ * into Postgres, with the day's models when the Mac sent them.
  */
 export async function archiveUsageDays(kv: BuddyKv, db: BuddyDb) {
   const allMacs = await asArchive(db, (tx) =>

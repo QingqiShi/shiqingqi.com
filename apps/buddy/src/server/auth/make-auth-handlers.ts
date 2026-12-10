@@ -59,10 +59,10 @@ async function changeEmail(
 }
 
 /**
- * The passkey routes: sign-in with a saved passkey; sign-up with an emailed
- * code, then a passkey; recovery of an account that lost its passkeys
- * through a code sent to its email; and, for the signed-in account, one more
- * passkey and a new email by an emailed code.
+ * The passkey routes. Sign-in uses a saved passkey. Sign-up takes a code sent
+ * by email, then a passkey. Recovery, for an account that lost its passkeys,
+ * takes a code sent to its email. A signed-in account can add a passkey, and
+ * change its email with a code sent to the new address.
  */
 export function makeAuthHandlers(deps: AuthHandlerDeps): AuthHandlers {
   const auth = makeBuddyAuth(deps);

@@ -52,10 +52,10 @@ const unauthorized = () =>
   Response.json({ error: "unauthorized" }, { status: 401 });
 
 /**
- * Stores a signed upload in two Redis commands, a GET of the Mac's key and
- * snapshot and the page's care counts, and a SET of the new snapshot. It
- * never reads Postgres, so a request without a key cannot wake the database.
- * The reply carries the page care counts, so that the Mac shows them.
+ * Stores a signed upload in two Redis commands: an MGET of the Mac's key, its
+ * snapshot and the page's care counts, and a SET of the new snapshot. It never
+ * reads Postgres, so a request without a key cannot wake the database. The
+ * reply carries the page care counts, so that the Mac shows them.
  */
 export async function handleUpload(
   request: Request,

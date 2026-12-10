@@ -9,10 +9,10 @@ const unauthorized = () =>
   Response.json({ error: "unauthorized" }, { status: 401 });
 
 /**
- * `GET /api/v1/u/[publicId]/others`, signed by a connected Mac: the state of the
- * account's other Macs, also of a private page, so that the Mac can add its
- * own fresh count to what the others uploaded. Like the upload it reads
- * Redis alone, and every auth failure gets the same 401.
+ * `GET /api/v1/u/[publicId]/others`, signed by a connected Mac. It returns the
+ * combined state of the account's other Macs, also for a private page, so that
+ * the Mac can add its own fresh count to what the others uploaded. Like the
+ * upload, it reads only Redis, and every auth failure gets the same 401.
  */
 export async function handleOthersRead(
   request: Request,

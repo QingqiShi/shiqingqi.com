@@ -1,9 +1,9 @@
 import { signedMacKey, type MacKey } from "../macs/signed-mac-key.ts";
 
 /**
- * The key of a Mac that may act for `publicId`: one that `secret` signed for this
- * Mac and that belongs to `publicId`. Null for any other case, which the
- * caller answers with its one 401.
+ * The key of a Mac that may act for `publicId`: one that `secret` signed for
+ * this Mac and that belongs to `publicId`. Null in every other case, and the
+ * caller answers it with its single 401.
  */
 export function authenticateMac({
   signedKey,

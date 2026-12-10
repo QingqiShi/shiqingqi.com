@@ -56,7 +56,7 @@ function newBrowser(overrides: Partial<AuthHandlerDeps> = {}) {
   );
 }
 
-/** The user that the session cookie of the browser signs in, as a page reads it. */
+/** The user whom the browser's session cookie signs in, resolved the way a page resolves it. */
 async function signedInUser(browser: Client) {
   const token = browser.jar.get(buddySessionCookie.name);
   if (!token) return null;

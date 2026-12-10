@@ -17,9 +17,10 @@ const ACTION_MS: Record<CareKind, number> = { water: 1800, pat: 1100 };
 const HOP_AIR_MS = 800;
 
 /**
- * What a page needs to draw the pet's scene: the view at this minute, the props of `Scene`, whose
- * tap pats the pet and asks it for another line, and `care`, which waters or pats it and gets the
- * line that answers. `override` is what the page says and does over the view.
+ * Everything a page needs to draw the pet's scene: the view at this minute, the props for `Scene`
+ * (a tap on the scene pats the pet and picks another line), and `care`, which waters or pats the
+ * pet and picks the line that answers. `override` replaces parts of the view with what the page
+ * wants the pet to say and do.
  */
 export function usePetScene(
   state: PublicPetState,

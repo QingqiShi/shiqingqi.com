@@ -9,7 +9,7 @@ const currentMacKeySchema = z.strictObject({
   publicKey: z.string(),
 });
 
-/** The keys in Redis that were signed before `machineId` became `macId` and `name` became `publicId` stay valid. */
+/** Keys that were signed in Redis before `machineId` became `macId` and `name` became `publicId` stay valid. */
 const legacyMacKeySchema = z
   .strictObject({
     machineId: z.string(),

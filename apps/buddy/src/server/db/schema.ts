@@ -32,8 +32,8 @@ export const accounts = pgTable("accounts", {
   /** False until the owner makes the page public. A private page is a 404 to everyone else. */
   isPublic: boolean("is_public").notNull().default(false),
   /**
-   * How often the page's viewers watered and patted the pet: a copy of the Redis counts, which
-   * the daily archive cron keeps and uses to restore a lost count.
+   * How many times the page's viewers watered and patted the pet. It copies the Redis counts: the
+   * daily archive cron updates it and uses it to restore a lost Redis count.
    */
   pageWatered: bigint("page_watered", { mode: "number" }).notNull().default(0),
   pagePatted: bigint("page_patted", { mode: "number" }).notNull().default(0),
@@ -85,8 +85,8 @@ export const buddyUsageDays = pgTable(
 /**
  * Each Mac's daily usage by model, copied from Redis by the daily archive
  * cron. A day of `buddy_usage_days` without a row here was counted before its
- * Mac sent the models. `user_id` is the account id. It holds no cost: a
- * reader prices the tokens with the price list it has then.
+ * Mac sent the models. `user_id` is the account id. It stores no cost: a
+ * reader prices the tokens with the price list that it has at read time.
  */
 export const buddyUsageModels = pgTable(
   "buddy_usage_models",

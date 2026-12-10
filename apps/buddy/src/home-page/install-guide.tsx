@@ -28,8 +28,8 @@ const SETTINGS_SNIPPET = JSON.stringify(
 );
 
 /**
- * How to get Miao onto a phone, in two steps: install the mod on the Mac, by Claude's hand or by
- * one's own, then sync. People read this on the phone and do it on the Mac, so every line can be
+ * How to get Miao onto a phone, in two steps: install the mod on the Mac, either through Claude
+ * or by hand, then sync. People read this on the phone and do it on the Mac, so every line can be
  * copied.
  */
 export function InstallGuide({ syncAction }: { syncAction: ReactNode }) {
@@ -93,7 +93,7 @@ export function InstallGuide({ syncAction }: { syncAction: ReactNode }) {
                 <div css={stack.tight}>
                   <Text>
                     {t({
-                      en: "Have Claude Code load it, in ~/.claude/settings.json. If CLAUDE_CODE_PLUGIN_DIRS already has a value, add this one after a colon.",
+                      en: "In ~/.claude/settings.json, have Claude Code load it. If CLAUDE_CODE_PLUGIN_DIRS already has a value, add this one after a colon.",
                       zh: "在 ~/.claude/settings.json 里让 Claude Code 加载它。CLAUDE_CODE_PLUGIN_DIRS 已经有值的话，用英文冒号接在后面。",
                     })}
                   </Text>

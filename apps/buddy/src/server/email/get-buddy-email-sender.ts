@@ -5,10 +5,11 @@ import type { EmailSender } from "@tuja/server-email/types";
 import { DEV } from "esm-env";
 
 /**
- * `BUDDY_EMAIL_DIR` writes each email to that folder and sends nothing
- * (dev and tests); else `RESEND_API_KEY` with `BUDDY_EMAIL_FROM` sends
- * through Resend; else `next dev` writes to `.buddy-mail`; else Buddy
- * sends no email.
+ * Where the email goes, by the first rule that applies. With
+ * `BUDDY_EMAIL_DIR`, each email is written to that folder and nothing is
+ * sent (dev and tests). With `RESEND_API_KEY` and `BUDDY_EMAIL_FROM`, it is
+ * sent through Resend. Under `next dev`, it is written to `.buddy-mail`.
+ * Otherwise Buddy sends no email.
  */
 export function getBuddyEmailSender(): EmailSender | null {
   return getEmailSender({

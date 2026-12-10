@@ -21,9 +21,10 @@ type CopyBlockProps = {
   /** What the text is, such as the app or the file it goes in. */
   label: string;
   /**
-   * `code` is a command or a file's content, in a fixed-width font; `message` is words for Claude,
-   * in the body font, with each name between backticks, such as a path, in the fixed-width font.
-   * A message is the step's main action, so its Copy is filled; a code block's Copy is outlined.
+   * `code` is a command or a file's content, in a fixed-width font. `message` is words for Claude,
+   * in the body font; a name inside it, such as a path, sits between backticks and shows in the
+   * fixed-width font. A message is the step's main action, so its Copy button is filled; a code
+   * block's Copy button is outlined.
    */
   kind: "code" | "message";
 };
@@ -103,7 +104,7 @@ function setNames(text: string): ReactNode[] {
   });
 }
 
-/** How much further than its first line a wrapped line of code starts. */
+/** How far a wrapped line of code is indented past the indent of its first line. */
 const HANG_CH = 2;
 
 const styles = stylex.create({
@@ -132,8 +133,8 @@ const styles = stylex.create({
   code: {
     fontFamily: font.familyMono,
   },
-  // A line that is wider than the box wraps, and the rest of it starts
-  // further in than its first line, so it does not look like a new line.
+  // When a line is wider than the box, it wraps, and the wrapped part is
+  // indented so that it does not look like a new line.
   line: {
     display: "block",
     whiteSpace: "pre-wrap",

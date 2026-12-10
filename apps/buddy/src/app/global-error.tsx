@@ -20,8 +20,8 @@ const copy = {
 
 /**
  * Catches an error in the `[locale]` layout itself. It replaces that layout,
- * so the StyleX stylesheet and the theme may be missing: the styles are
- * inline, and they take the colours from the palette.
+ * so the StyleX stylesheet and the theme may be missing. Its styles are
+ * inline, and its colours come from the palette.
  */
 export default function GlobalError({
   error,

@@ -19,8 +19,8 @@ const FONT =
   "-apple-system, system-ui, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
 
 /**
- * The width of a glyph in em. A letter takes the wider of San Francisco and Roboto, so that a box
- * measured from it holds the text on an Apple device and on Android alike.
+ * The width of a glyph in em. It is the wider of the glyph in San Francisco and in Roboto, so that
+ * a box sized from it fits the text on an Apple device and on Android alike.
  */
 const GLYPH_GROUPS: ReadonlyArray<readonly [number, string]> = [
   [0.26, "'|ijl"],

@@ -62,7 +62,7 @@ export function rangeFrom(
   return range === "all" && firstDay !== null ? firstDay : recent;
 }
 
-/** A day of a scan stored before the cache counts were kept makes the hit rate of a range unknown, so it falls back to the all-time rate. */
+/** The totals from `from` on. When a day in the range has no cache counts (it was stored before the app kept them), the range's hit rate is unknown, and `fallbackHitRate` stands in for it. */
 export function rangeTotals(
   days: readonly UsageDay[],
   from: string,

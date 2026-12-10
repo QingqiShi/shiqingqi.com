@@ -39,7 +39,7 @@ export function BuddyFrame({
 }
 
 const styles = stylex.create({
-  // Under the top of the screen, as a page with no way back has nothing there.
+  // Top padding stands in for the back button that other pages have at the top of the screen; this page has none.
   column: {
     inlineSize: "100%",
     maxInlineSize: space._15,

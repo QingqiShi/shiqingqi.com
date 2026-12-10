@@ -77,8 +77,9 @@ export function CornerButton({
 
 const styles = stylex.create({
   mark: {
-    // `a11y.touchTarget` and `buttonReset.base` set the position under a
-    // coarse pointer, which ranks above a plain value, so the branch repeats it.
+    // Under a coarse pointer, `a11y.touchTarget` and `buttonReset.base` set
+    // `position`, and a conditional value wins over a plain one. This branch
+    // repeats `absolute` so that it wins.
     position: { default: "absolute", [pointer.coarse]: "absolute" },
     insetBlockStart: `calc(${safeArea.blockStart} + ${space._2})`,
     display: "inline-flex",

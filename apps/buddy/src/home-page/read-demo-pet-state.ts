@@ -29,7 +29,7 @@ function samplePetState(now: number): PublicPetState {
 /**
  * The pet the home page shows: the account `BUDDY_DEMO_USER` names, through the same read as
  * any visitor's, so a page made private leaves the demo too. Without that account, a sample, so
- * the doorway always has a living pet in it.
+ * the home page always shows a living pet.
  */
 export async function readDemoPetState(now: number): Promise<DemoPetState> {
   const publicId = process.env.BUDDY_DEMO_USER;
@@ -38,7 +38,7 @@ export async function readDemoPetState(now: number): Promise<DemoPetState> {
       const state = await readCachedPublicPetState(publicId);
       if (state !== null) return { state, isLive: true };
     } catch {
-      // Without a store the doorway still opens, on the sample.
+      // Without a store the home page still shows the sample.
     }
   }
   return { state: samplePetState(now), isLive: false };

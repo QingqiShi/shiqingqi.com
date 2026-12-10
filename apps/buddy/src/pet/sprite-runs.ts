@@ -4,10 +4,10 @@ import { n, svg } from "./svg.ts";
 const SEAM = 0.3;
 
 /**
- * The sprite as rectangles, one for each run of a colour. The pet scales and turns, so its edges
- * are smoothed, and two smoothed edges that meet let the sky show between them. Thus a run goes a
- * little under the run on its right, and under the row below it, which are drawn after it.
- * `isOnMore` says that more of the pet is drawn under the last row.
+ * Draws the sprite as rectangles, one for each run of a colour. The pet is scaled and rotated,
+ * which smooths its edges, and the sky shows through where two smoothed edges meet. So each run
+ * extends a little under the run to its right and under the row below it, which are drawn after
+ * it. `isOnMore` is true when more of the pet is drawn below the last row.
  */
 export function spriteRuns(
   rows: readonly string[],

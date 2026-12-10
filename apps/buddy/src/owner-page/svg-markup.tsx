@@ -16,7 +16,7 @@ const ENTITIES: Record<string, string> = {
   "&gt;": ">",
   "&quot;": '"',
 };
-/** Text in these elements is content; elsewhere a run of white space is only layout. */
+/** Text in these elements is content. In any other element, text that is only white space is dropped. */
 const TEXT_ELEMENTS = new Set(["text", "tspan", "style"]);
 
 function decode(text: string) {
@@ -27,7 +27,7 @@ function camelCase(name: string) {
   return name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
 }
 
-/** Reads the markup that the pet code builds. It is well formed, so the reader is small. */
+/** Parses the markup that the pet code builds. That markup is well formed, so the parser can be small. */
 function parse(markup: string): SvgNode | null {
   const root: SvgNode = { tag: "", attributes: {}, children: [] };
   const open: SvgNode[] = [root];

@@ -14,12 +14,14 @@ config({ path: ".env.local", quiet: true });
  * after it has the lock.
  */
 async function main() {
-  // The lock must stay on one server session, which the pooler does not keep.
+  // The lock belongs to one server session, and the pooler does not keep a
+  // connection on one session.
   const connectionString =
     process.env.BUDDY_DATABASE_URL_UNPOOLED ?? process.env.BUDDY_DATABASE_URL;
   if (!connectionString) {
-    // The page and the APIs do not use the archive database, so a deployment
-    // without it still works: only the archive cron returns 503.
+    // Uploads, and the page for a visitor who is not signed in, read only
+    // Redis, so a deployment without a database still serves them. Sign-in, the connect flow and the archive
+    // cron answer 503.
     console.warn("BUDDY_DATABASE_URL is not set: no migrations ran.");
     return;
   }

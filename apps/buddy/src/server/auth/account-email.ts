@@ -4,8 +4,8 @@ import type { BuddyDb } from "../db/types.ts";
 
 /**
  * The email of the signed-in account, to show it to its owner. The email is
- * sign-in data, which `buddy_app` cannot read, so sign-in reads it as the
- * owner of the tables. Pass only the user id of the session.
+ * sign-in data that `buddy_app` cannot read, so this query runs as the owner
+ * of the tables. Pass only the user id from the session.
  */
 export async function accountEmail(
   db: BuddyDb,

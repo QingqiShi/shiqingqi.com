@@ -6,8 +6,9 @@ export type LimitedTx = Parameters<Parameters<BuddyDb["transaction"]>[0]>[0];
 
 /**
  * Runs queries as `buddy_app`, the role that row-level security limits to
- * the rows of this account. The role and the setting end with the
- * transaction, so they never reach another request on a pooled connection.
+ * the rows of the user. The role and the `buddy.user_id` setting last only
+ * until the transaction ends, so they never reach another request on a
+ * pooled connection.
  */
 export function asViewer<T>(
   db: BuddyDb,

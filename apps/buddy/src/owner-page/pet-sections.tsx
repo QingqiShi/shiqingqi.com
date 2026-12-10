@@ -52,10 +52,10 @@ type PetSectionsProps = {
 };
 
 /**
- * What the owner comes back for, in the order it matters: the usage limits, then the records of
- * the range, then the whole history, quieter. A section with nothing to show is not there. From
- * `md` the records of the range take the second column, and the history goes below the limits, so
- * that the two columns are near the same height.
+ * What the owner comes back for, in order of importance: the usage limits, then the records of
+ * the selected range, then the whole history, shown more quietly. A section with nothing to show
+ * is left out. From the `md` breakpoint up, the records fill the second column and the history
+ * sits below the limits, so that the two columns end at about the same height.
  */
 export function PetSections({
   state,

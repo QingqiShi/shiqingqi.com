@@ -161,7 +161,7 @@ export function levelForTokens(tokens: number) {
   return lv;
 }
 
-/** Filled pips, rounded down, for the way from this level's threshold to the next. */
+/** The number of filled pips: the progress from this level's threshold to the next, rounded down. */
 export function pipsFor(level: number, tokens: number) {
   if (level >= MAX_LEVEL) return PIPS;
   const from = levelInfo(level).thresholdB * 1e9;

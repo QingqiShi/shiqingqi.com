@@ -84,8 +84,8 @@ const styles = stylex.create({
     gap: rhythm.inline,
     alignSelf: "center",
   },
-  // An empty pip is a ring whose edge is its only sign, so it takes the edge
-  // of an unselected control, which holds its contrast on every surface.
+  // An empty pip is a ring, so only its edge shows. It uses the border colour
+  // of an unselected control, which keeps its contrast on every surface.
   pip: {
     boxSizing: "border-box",
     inlineSize: space._1,

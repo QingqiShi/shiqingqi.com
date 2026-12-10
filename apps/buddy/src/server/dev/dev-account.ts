@@ -17,10 +17,10 @@ function privateKey() {
 }
 
 /**
- * The account that the dev database seeds, which the memory store's fixture
- * belongs to, and its Mac `dev-mac`. Anyone can derive the Mac's key pair
- * from this file; only the local dev database of `pnpm dev` holds its public
- * key, so a deployment never accepts it.
+ * The account that the dev database seeds, and its Mac `dev-mac`. The memory
+ * store's fixture belongs to this account. Anyone can derive the Mac's key
+ * pair from this file, but only the local dev database of `pnpm dev` holds
+ * its public key, so a deployment never accepts it.
  */
 export const devAccount = {
   id: "00000000-0000-4000-8000-000000000001",

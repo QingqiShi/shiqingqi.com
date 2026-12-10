@@ -3,9 +3,9 @@ function localBuddyDatabaseUrl(port: number): string {
 }
 
 /**
- * The settings that local development adds to `env`, without the ones that
- * the developer set. Null when the developer set `BUDDY_DATABASE_URL`, also
- * to an empty value. The secret is not a real secret.
+ * The settings that local development adds to `env`, leaving out any that
+ * the developer set. Null when the developer set `BUDDY_DATABASE_URL`, even
+ * to an empty value. The auth secret is a placeholder, not a real secret.
  */
 export function getLocalBuddyDefaults(
   env: Partial<Record<string, string>>,
