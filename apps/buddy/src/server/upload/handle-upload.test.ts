@@ -291,7 +291,7 @@ describe("handleUpload", () => {
   });
 });
 
-describe("a Mac app that still sends the names from before the glossary", () => {
+describe("a Mac app that still sends the old field names", () => {
   const legacyBody = () => ({
     v: 1,
     at: kit.clock.now,

@@ -1,9 +1,9 @@
 import type { PetCounters, PetQuota, PublicPetState } from "#src/pet/types.ts";
 
 /**
- * The Mac app is built outside this repository and still reads the names that
- * the glossary replaced. Every reply the Mac app reads carries the old and the
- * new names, until a Mac app that reads the new names is released.
+ * The Mac app is built outside this repository and still reads the old field
+ * names. Every reply the Mac app reads carries the old and the new names,
+ * until a Mac app that reads the new names is released.
  */
 
 export function legacyCareCounts(counts: PetCounters) {
