@@ -13,13 +13,14 @@ The team's own files are the playbook, the risk policy and the minutes. They liv
 ## Gotchas
 
 - A runner process on the live model preset (`fund:runner --models live`) must have the user's go-ahead for that process each time.
-- `fund:schedule install` installs the scheduled job. The job starts a live runner process every weekday, so installing it also needs the user's go-ahead.
+- `fund:schedule install` installs two launchd jobs that start live runner processes, so it also needs the user's go-ahead. The scheduled job starts one every weekday. The listener starts one only when the user asks for a start on the Desk.
 - `fund:meeting` is the old name of `fund:runner`. A scheduled job that was installed before the rename still calls it.
 - The repository is public. Never put anything about the user's fund in it: not in code, tests, fixtures, commits or PR text. This covers the playbook, the deposit, the scenario files and anything from the team folders.
 - Code must never write words into the message log or the minutes that an agent did not write.
 - Only the routes that the user operates write to the book: `recordFill`, `recordDividend`, `recordSplit` and `recordSpinOff`. Each of them calls `lockBook` first.
 - Stored closes are prices as traded. They are not adjusted for splits. Read prices only through `getCloses`, `sourceBars`, `getDividends` and `getSplits`.
 - The database's network transfer is capped at 5 GB a month. Code that polls must read only what changed.
+- The listener polls `POST /api/runner/start` every 30 seconds. While the start doorbell in Redis is silent, that route must not query the database, or the database never scales to zero.
 - Transcripts and file contents are gzipped Vercel Blob objects. Never store them as text in Postgres.
 - Production and preview share one Blob store. Never write over a blob. Delete a blob only when no row in either database names it.
 - A runner tool stores its request-id claim, its change and its answer in one transaction. So the tool must use only the `db` it is given, and must fetch market data before the transaction starts.

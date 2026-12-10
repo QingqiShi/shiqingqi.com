@@ -45,8 +45,8 @@ function validateReferer(request: NextRequest): NextResponse | null {
   return null;
 }
 
-// The runner is a program, not a page, so it sends no Referer. Its handler
-// checks the `FUND_RUNNER_SECRET` bearer token instead.
+// The runner and the Mac's listener are programs, not pages, so they send no
+// Referer. Their handlers check the `FUND_RUNNER_SECRET` bearer token instead.
 const RUNNER_PATH_PREFIX = "/api/runner/";
 // Vercel Cron sends no Referer either. Each handler under this path checks
 // the `CRON_SECRET` bearer token instead.

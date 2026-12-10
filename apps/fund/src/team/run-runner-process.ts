@@ -51,6 +51,8 @@ export interface RunnerProcessOptions {
     "scheduled-for"?: string;
     /** A file with the runner secret, used instead of the secret in the environment. */
     "secret-file"?: string;
+    /** Set when the Mac's listener started this runner process for the user's request on the Desk. When another runner process holds the team folder, this one then tells the server so. */
+    "on-request"?: boolean;
   };
   env: Partial<Record<string, string>>;
   folders: TeamFolders;
@@ -71,7 +73,8 @@ export interface RunnerProcessOptions {
  * job starts a runner process outside the job's start window, the runner
  * process ends before it touches a folder or the server. Only one runner
  * process works in a team folder at a time: a runner process that starts
- * while another is alive there ends at once. A scenario runs it with its
+ * while another is alive there ends at once, and tells the server so when it
+ * started for the user's request. A scenario runs it with its
  * own folders, research source and web tools. When a runner process fails
  * before a team session begins or resumes, it tells the server why, so that
  * the Desk shows it.
@@ -130,6 +133,16 @@ export async function runRunnerProcess({
     log(
       `Another runner process is working in ${folders.root}, so this one did not start.`,
     );
+    if (values["on-request"] === true) {
+      await reportStartFailure(
+        server,
+        pm.id,
+        sayIn(language)(
+          "Another runner process was already working in the team folder on your computer, so the start you asked for did not run.",
+          "你的电脑上已经有另一个运行进程在团队文件夹里工作，所以你要求的这次开工没有进行。",
+        ),
+      );
+    }
     return;
   }
   process.once("exit", lock.release);
@@ -137,13 +150,11 @@ export async function runRunnerProcess({
     await runWith();
   } catch (error) {
     if (!dryRun && server.teamSessionId === undefined) {
-      await reportStartFailure({
+      await reportStartFailure(
         server,
-        agentId: pm.id,
-        error,
-        secrets,
-        language,
-      });
+        pm.id,
+        startFailureReason(error, secrets, language),
+      );
     }
     throw error;
   } finally {
@@ -310,20 +321,11 @@ export function startFailureReason(
   ).concat(withoutSecrets(text, secrets).slice(0, REASON_LENGTH));
 }
 
-async function reportStartFailure({
-  server,
-  agentId,
-  error,
-  secrets,
-  language,
-}: {
-  server: ServerClient;
-  agentId: string;
-  error: unknown;
-  secrets: readonly string[];
-  language: ReportLanguage;
-}): Promise<void> {
-  const reason = startFailureReason(error, secrets, language);
+async function reportStartFailure(
+  server: ServerClient,
+  agentId: string,
+  reason: string,
+): Promise<void> {
   // The runner process is about to end, and a pending wait for the server would keep it alive.
   server.stopWaiting();
   try {

@@ -4,18 +4,11 @@ import { after } from "next/server";
 import "server-only";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { getFundEmailSender } from "#src/email/get-fund-email-sender.ts";
+import { hasRedis } from "#src/has-redis.ts";
 import { clientIp } from "./client-ip.ts";
 import { getAuthSecret } from "./get-auth-secret.ts";
 import { isAllowedFundOrigin } from "./is-allowed-fund-origin.ts";
 import { makeFundAuth } from "./make-fund-auth.ts";
-
-function hasRedis() {
-  return Boolean(
-    (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) ||
-    (process.env.UPSTASH_REDIS_REST_URL &&
-      process.env.UPSTASH_REDIS_REST_TOKEN),
-  );
-}
 
 /** The rate limits of the sign-in routes. Without Redis they are off, which only a local server permits. */
 const limiter = makeRateLimiter<AuthRateLimitBucket>({

@@ -10,9 +10,10 @@ import { Card } from "@tuja/ui/components/card";
 import { Section } from "@tuja/ui/components/section";
 import { Sheet } from "@tuja/ui/components/sheet";
 import { Text } from "@tuja/ui/components/text";
-import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
+import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
 import { meetingStateOf } from "../message-log/meeting-state-of.ts";
+import type { TeamStart } from "../team-start/types.ts";
 import type { LatestTeamSession } from "../views/load-desk.ts";
 import { agentLooks } from "./agent-looks.ts";
 import { displayDate } from "./display-date.ts";
@@ -20,6 +21,7 @@ import { LiveStatus } from "./live-status.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
 import { displayTime, sessionDate } from "./session-label.ts";
 import { SessionRoom } from "./session-room.tsx";
+import { TeamStartActions } from "./team-start-actions.tsx";
 import { useLiveSession } from "./use-live-session.ts";
 
 type Session = Pick<
@@ -36,14 +38,17 @@ type Session = Pick<
 /**
  * The team in its office: live while a session runs, and still once it is
  * over. Under the room are a line on what came of the session and links to
- * its minutes and its replay.
+ * its minutes and its replay. While no session runs, `start` gives the
+ * control that starts the team.
  */
 export function TeamCard({
   session,
   today,
+  start,
 }: {
   session: Session;
   today: string;
+  start?: TeamStart;
 }) {
   const locale = useLocale();
   // The text itself, so that the sheet keeps showing it when a new session begins while the user reads.
@@ -73,7 +78,10 @@ export function TeamCard({
                   })}
             </Text>
           ) : null}
-          <div css={cluster.tight}>
+          <TeamStartActions
+            start={start}
+            resume={session.status === "interrupted"}
+          >
             {minutes === null || isLive ? null : (
               <Button
                 look="outline"
@@ -96,7 +104,7 @@ export function TeamCard({
                 ? t({ en: "Watch live", zh: "看直播" })
                 : t({ en: "Replay", zh: "看回放" })}
             </Button>
-          </div>
+          </TeamStartActions>
         </div>
       </Card>
       <Sheet

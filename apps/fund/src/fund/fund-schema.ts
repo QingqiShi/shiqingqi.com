@@ -330,6 +330,7 @@ export const messageLogEntries = pgTable(
       t.teamSessionId,
       t.position,
     ),
+    index("message_log_entries_kind_created_at_idx").on(t.kind, t.createdAt),
   ],
 );
 

@@ -13,26 +13,54 @@ import {
   clock,
   DAILY_START_LABEL,
   launchdPlist,
+  listenerPlist,
   parseStartTime,
+  START_ON_REQUEST_LABEL,
   type DailyStart,
 } from "./launchd-plist.ts";
 import { appEnv } from "./server-client.ts";
 import { REPO_DIR } from "./team-folders.ts";
 
 const USAGE = `pnpm fund:schedule install --base-url <the deployed site> [--at HH:MM] [--secret-file <file>] [--dir <folder>]
-pnpm fund:schedule print --base-url <the deployed site> [...]   shows the job without writing anything
+pnpm fund:schedule print --base-url <the deployed site> [...]   shows the jobs without writing anything
 pnpm fund:schedule status
 pnpm fund:schedule remove`;
 
-const PLIST_FILE = path.join(
-  homedir(),
-  "Library/LaunchAgents",
-  `${DAILY_START_LABEL}.plist`,
+/** What the user chose for the jobs: the daily job without its log. */
+type Setup = Omit<DailyStart, "logFile">;
+
+interface Job {
+  label: string;
+  plistFile: string;
+  logFile: string;
+  plist: (setup: Setup, logFile: string) => string;
+}
+
+function job(
+  label: string,
+  logName: string,
+  plist: (setup: Setup, logFile: string) => string,
+): Job {
+  return {
+    label,
+    plistFile: path.join(homedir(), "Library/LaunchAgents", `${label}.plist`),
+    logFile: path.join(homedir(), "Library/Logs/paper-fund", logName),
+    plist,
+  };
+}
+
+const DAILY_START = job(
+  DAILY_START_LABEL,
+  "daily-start.log",
+  (setup, logFile) => launchdPlist({ ...setup, logFile }),
 );
-const LOG_FILE = path.join(
-  homedir(),
-  "Library/Logs/paper-fund/daily-start.log",
+const LISTENER = job(
+  START_ON_REQUEST_LABEL,
+  "start-on-request.log",
+  (setup, logFile) => listenerPlist({ ...setup, logFile }),
 );
+const JOBS: readonly Job[] = [DAILY_START, LISTENER];
+
 const DEFAULT_RUNNER_DIR = path.join(
   homedir(),
   ".local/share/paper-fund/runner",
@@ -74,12 +102,12 @@ function jobEnv(): Record<string, string> {
   };
 }
 
-function readJob(values: {
+function readSetup(values: {
   "base-url"?: string;
   at?: string;
   "secret-file"?: string;
   dir?: string;
-}): DailyStart {
+}): Setup {
   if (values["base-url"] === undefined) throw new Error(USAGE);
   const baseUrl = new URL(values["base-url"]);
   if (baseUrl.protocol !== "https:" || baseUrl.pathname !== "/") {
@@ -89,7 +117,6 @@ function readJob(values: {
     runnerDir: path.resolve(values.dir ?? DEFAULT_RUNNER_DIR),
     baseUrl: baseUrl.origin,
     secretFile: path.resolve(values["secret-file"] ?? DEFAULT_SECRET_FILE),
-    logFile: LOG_FILE,
     at: parseStartTime(values.at ?? "11:30"),
     env: jobEnv(),
   };
@@ -173,50 +200,65 @@ function passSecIdentity(runnerDir: string): void {
   console.log("Wrote the SEC identity to the runner's apps/fund/.env.local.");
 }
 
-function bootout(): void {
-  spawnSync("launchctl", ["bootout", `${domain()}/${DAILY_START_LABEL}`], {
+function bootout(label: string): void {
+  spawnSync("launchctl", ["bootout", `${domain()}/${label}`], {
     stdio: "ignore",
   });
 }
 
-function install(job: DailyStart): void {
-  if (!existsSync(job.secretFile)) {
-    throw new Error(`There is no runner secret at ${job.secretFile}.`);
+function install(setup: Setup): void {
+  if (!existsSync(setup.secretFile)) {
+    throw new Error(`There is no runner secret at ${setup.secretFile}.`);
   }
-  prepareRunnerDir(job.runnerDir);
-  passSecIdentity(job.runnerDir);
-  mkdirSync(path.dirname(job.logFile), { recursive: true });
-  mkdirSync(path.dirname(PLIST_FILE), { recursive: true });
-  writeFileSync(PLIST_FILE, launchdPlist(job));
-  bootout();
-  execFileSync("launchctl", ["bootstrap", domain(), PLIST_FILE], {
-    stdio: "inherit",
-  });
+  prepareRunnerDir(setup.runnerDir);
+  passSecIdentity(setup.runnerDir);
+  for (const { label, plistFile, logFile, plist } of JOBS) {
+    mkdirSync(path.dirname(logFile), { recursive: true });
+    mkdirSync(path.dirname(plistFile), { recursive: true });
+    writeFileSync(plistFile, plist(setup, logFile));
+    bootout(label);
+    execFileSync("launchctl", ["bootstrap", domain(), plistFile], {
+      stdio: "inherit",
+    });
+  }
   console.log(
-    `Installed. From Monday to Friday at ${clock(job.at)} by this Mac's clock, the job starts the team's work on the live models against ${job.baseUrl}. When the Mac sleeps through a start, the job runs when the Mac wakes, but only if that is a weekday within two hours of ${clock(job.at)}. The job starts the team session once a day, so an interrupted team session resumes only when someone runs it by hand. The Mac must be on, with this user logged in. Log: ${job.logFile}`,
+    `Installed two jobs, which run the team on the live models against ${setup.baseUrl}. The Mac must be on, with this user logged in.`,
+  );
+  console.log(
+    `${DAILY_START.label}: from Monday to Friday at ${clock(setup.at)} by this Mac's clock, it starts the team's work. When the Mac sleeps through a start, the job runs when the Mac wakes, but only if that is a weekday within two hours of ${clock(setup.at)}. It begins a new team session even when the latest one was interrupted. Log: ${DAILY_START.logFile}`,
+  );
+  console.log(
+    `${LISTENER.label}: every 30 seconds while the Mac is awake, it asks the site whether you asked the team to start on the Desk, and then starts it. That start resumes an interrupted team session. Log: ${LISTENER.logFile}`,
   );
 }
 
 function remove(): void {
-  bootout();
-  rmSync(PLIST_FILE, { force: true });
+  for (const { label, plistFile } of JOBS) {
+    bootout(label);
+    rmSync(plistFile, { force: true });
+  }
   console.log(
-    "Removed the job. The runner's checkout and the log stay where they are.",
+    "Removed both jobs. The runner's checkout and the logs stay where they are.",
   );
 }
 
 function status(): void {
-  if (!existsSync(PLIST_FILE)) {
+  for (const job of JOBS) {
+    console.log(`== ${job.label}`);
+    jobStatus(job);
+  }
+}
+
+function jobStatus({ label, plistFile, logFile }: Job): void {
+  if (!existsSync(plistFile)) {
     console.log("Not installed.");
     return;
   }
-  const printed = spawnSync(
-    "launchctl",
-    ["print", `${domain()}/${DAILY_START_LABEL}`],
-    { encoding: "utf8" },
-  );
+  const printed = spawnSync("launchctl", ["print", `${domain()}/${label}`], {
+    encoding: "utf8",
+  });
   if (printed.status !== 0) {
-    console.log(`${PLIST_FILE} is there, but launchd has not loaded the job.`);
+    console.log(`${plistFile} is there, but launchd has not loaded the job.`);
   } else {
     for (const line of printed.stdout.split("\n")) {
       if (/^\s*(state|runs|last exit code) = /.test(line)) {
@@ -224,21 +266,18 @@ function status(): void {
       }
     }
   }
-  if (existsSync(LOG_FILE)) {
-    console.log(`The end of ${LOG_FILE}:`);
+  if (existsSync(logFile)) {
+    console.log(`The end of ${logFile}:`);
     console.log(
-      readFileSync(LOG_FILE, "utf8")
-        .trimEnd()
-        .split("\n")
-        .slice(-20)
-        .join("\n"),
+      readFileSync(logFile, "utf8").trimEnd().split("\n").slice(-20).join("\n"),
     );
   }
 }
 
 /**
- * `pnpm fund:schedule`: installs, shows or removes this Mac's job, which
- * starts the team's day each weekday with no one at the keyboard.
+ * `pnpm fund:schedule`: installs, shows or removes this Mac's two jobs. One
+ * starts the team's day each weekday with no one at the keyboard. The other
+ * starts the team when the user asks for it on the Desk.
  */
 function main(): void {
   const { values, positionals } = parseArgs({
@@ -252,10 +291,13 @@ function main(): void {
     },
   });
   const [command] = positionals;
-  if (command === "install") install(readJob(values));
-  else if (command === "print")
-    process.stdout.write(launchdPlist(readJob(values)));
-  else if (command === "status") status();
+  if (command === "install") install(readSetup(values));
+  else if (command === "print") {
+    const setup = readSetup(values);
+    process.stdout.write(
+      JOBS.map(({ plist, logFile }) => plist(setup, logFile)).join("\n"),
+    );
+  } else if (command === "status") status();
   else if (command === "remove") remove();
   else throw new Error(USAGE);
 }
