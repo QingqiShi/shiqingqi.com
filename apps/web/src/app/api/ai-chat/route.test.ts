@@ -26,19 +26,22 @@ vi.mock("#src/movie-database/chat/chat.ts", () => ({
 
 const mockStore = new Map<string, UIMessage[]>();
 
-vi.mock("#src/movie-database/chat/session/generate-session-id.ts", () => ({
-  generateSessionId: vi.fn(() => "generated-session-id"),
-}));
+vi.mock(
+  "#src/movie-database/chat/conversation/generate-conversation-id.ts",
+  () => ({
+    generateConversationId: vi.fn(() => "generated-conversation-id"),
+  }),
+);
 
-vi.mock("#src/movie-database/chat/session/get-session-messages.ts", () => ({
-  getSessionMessages: vi.fn((sessionId: string) => {
-    return mockStore.get(sessionId) ?? null;
+vi.mock("#src/movie-database/chat/conversation/load-conversation.ts", () => ({
+  loadConversation: vi.fn((conversationId: string) => {
+    return mockStore.get(conversationId) ?? null;
   }),
 }));
 
-vi.mock("#src/movie-database/chat/session/save-session-messages.ts", () => ({
-  saveSessionMessages: vi.fn((sessionId: string, messages: UIMessage[]) => {
-    mockStore.set(sessionId, messages);
+vi.mock("#src/movie-database/chat/conversation/save-conversation.ts", () => ({
+  saveConversation: vi.fn((conversationId: string, messages: UIMessage[]) => {
+    mockStore.set(conversationId, messages);
   }),
 }));
 
@@ -102,22 +105,22 @@ describe("POST /api/ai-chat", () => {
     mockStore.clear();
     const { chat } = await import("#src/movie-database/chat/chat.ts");
     vi.mocked(chat).mockReset();
-    const { saveSessionMessages } =
-      await import("#src/movie-database/chat/session/save-session-messages.ts");
-    vi.mocked(saveSessionMessages).mockImplementation(
-      (sessionId: string, messages: UIMessage[]) => {
-        mockStore.set(sessionId, messages);
+    const { saveConversation } =
+      await import("#src/movie-database/chat/conversation/save-conversation.ts");
+    vi.mocked(saveConversation).mockImplementation(
+      (conversationId: string, messages: UIMessage[]) => {
+        mockStore.set(conversationId, messages);
         return Promise.resolve();
       },
     );
-    const { getSessionMessages } =
-      await import("#src/movie-database/chat/session/get-session-messages.ts");
-    vi.mocked(getSessionMessages).mockImplementation((sessionId: string) => {
-      return Promise.resolve(mockStore.get(sessionId) ?? null);
+    const { loadConversation } =
+      await import("#src/movie-database/chat/conversation/load-conversation.ts");
+    vi.mocked(loadConversation).mockImplementation((conversationId: string) => {
+      return Promise.resolve(mockStore.get(conversationId) ?? null);
     });
   });
 
-  it("creates a new session when no sessionId is provided", async () => {
+  it("creates a new conversation when no conversationId is provided", async () => {
     const { chat } = await import("#src/movie-database/chat/chat.ts");
     vi.mocked(chat).mockResolvedValueOnce(mockStreamResult());
 
@@ -136,7 +139,7 @@ describe("POST /api/ai-chat", () => {
     expect(text).toContain("movie!");
   });
 
-  it("loads existing session when sessionId is provided", async () => {
+  it("loads existing conversation when conversationId is provided", async () => {
     const { chat } = await import("#src/movie-database/chat/chat.ts");
     vi.mocked(chat).mockResolvedValueOnce(mockStreamResult());
 
@@ -156,7 +159,7 @@ describe("POST /api/ai-chat", () => {
 
     const response = await POST(
       chatRequest({
-        sessionId: "a0000000-0000-4000-8000-000000000001",
+        conversationId: "a0000000-0000-4000-8000-000000000001",
         message: validMessage(),
         trigger: "submit-message",
       }),
@@ -172,17 +175,17 @@ describe("POST /api/ai-chat", () => {
     );
   });
 
-  it("returns 404 when session is not found", async () => {
+  it("returns 404 when conversation is not found", async () => {
     const response = await POST(
       chatRequest({
-        sessionId: "00000000-0000-0000-0000-000000000000",
+        conversationId: "00000000-0000-0000-0000-000000000000",
         message: validMessage(),
         trigger: "submit-message",
       }),
     );
 
     expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ error: "session-not-found" });
+    expect(await response.json()).toEqual({ error: "conversation-not-found" });
   });
 
   it("truncates messages after last user message on regenerate", async () => {
@@ -205,7 +208,7 @@ describe("POST /api/ai-chat", () => {
 
     const response = await POST(
       chatRequest({
-        sessionId: "b0000000-0000-4000-8000-000000000002",
+        conversationId: "b0000000-0000-4000-8000-000000000002",
         trigger: "regenerate-message",
       }),
     );
@@ -219,10 +222,10 @@ describe("POST /api/ai-chat", () => {
     );
   });
 
-  it("returns 400 for invalid sessionId format", async () => {
+  it("returns 400 for invalid conversationId format", async () => {
     const response = await POST(
       chatRequest({
-        sessionId: "not-a-uuid",
+        conversationId: "not-a-uuid",
         message: validMessage(),
         trigger: "submit-message",
       }),
@@ -256,7 +259,7 @@ describe("POST /api/ai-chat", () => {
     });
   });
 
-  it("includes sessionId in stream metadata", async () => {
+  it("includes conversationId in stream metadata", async () => {
     const { chat } = await import("#src/movie-database/chat/chat.ts");
     vi.mocked(chat).mockResolvedValueOnce(mockStreamResult());
 
@@ -268,6 +271,6 @@ describe("POST /api/ai-chat", () => {
     );
 
     const text = await response.text();
-    expect(text).toContain("generated-session-id");
+    expect(text).toContain("generated-conversation-id");
   });
 });

@@ -215,7 +215,7 @@ export function NavigationSplitViewLab() {
       config={{
         doc: navigationSplitViewDoc,
         component: FollowedSplitView,
-        scene: "frame",
+        decorator: "frame",
         variants: [
           {
             id: "sidebar",

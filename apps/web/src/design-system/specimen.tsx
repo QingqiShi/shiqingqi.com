@@ -18,7 +18,7 @@ type SpecimenProps = SpecimenIdentity & {
    * What holds the instance on the page, such as a frame of a width the reader
    * picks. It stays out of the shown code, which is the instance alone.
    */
-  stage?: ComponentType<{ children: ReactNode }>;
+  decorator?: ComponentType<{ children: ReactNode }>;
   /** One instance. Put several in a layout element of their own. */
   children: ReactElement;
 };
@@ -33,12 +33,12 @@ export function Specimen({
   token,
   source,
   css,
-  stage: Stage,
+  decorator: Decorator,
   children,
 }: SpecimenProps) {
   return (
     <SpecimenReveal caption={caption} token={token} source={source} css={css}>
-      {Stage ? <Stage>{children}</Stage> : children}
+      {Decorator ? <Decorator>{children}</Decorator> : children}
     </SpecimenReveal>
   );
 }

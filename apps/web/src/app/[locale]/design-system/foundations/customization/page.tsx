@@ -2,12 +2,10 @@ import { t } from "@tuja/i18n";
 import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
+import { DocLink } from "#src/design-system/doc-link.tsx";
+import { DocNote } from "#src/design-system/doc-note.tsx";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { DocLink } from "#src/design-system/guide/doc-link.tsx";
-import {
-  GuideNote,
-  GuideSection,
-} from "#src/design-system/guide/guide-section.tsx";
+import { RuleSection } from "#src/design-system/rule-section.tsx";
 import { CustomizationContentExample } from "#src/design-system/sections/foundations/customization-content-example.tsx";
 import { CustomizationSurfaceExample } from "#src/design-system/sections/foundations/customization-surface-example.tsx";
 import { CustomizationTokensExample } from "#src/design-system/sections/foundations/customization-tokens-example.tsx";
@@ -30,7 +28,7 @@ export default function CustomizationPage() {
         zh: "改变组件有三种方式：它的 prop、你的样式，或你自己的元素。每一种都比上一种留给你更多的工作，所以用第一种能完成任务的方式即可。",
       })}
     >
-      <GuideSection
+      <RuleSection
         title={t({ en: "Start with props.", zh: "先从 prop 开始。" })}
         lead={t({
           en: "Props choose a size or a look, or put your content in a fixed place, such as trailing. The component keeps the styles, the ARIA and the keyboard.",
@@ -38,21 +36,21 @@ export default function CustomizationPage() {
         })}
       >
         <CustomizationContentExample />
-        <GuideNote>
+        <DocNote>
           {t({
             en: "Screen readers skip trailing and most icons, so put their meaning in the label.",
             zh: "读屏软件会跳过 trailing 与多数图标，所以请把它们的含义写进 label。",
           })}
-        </GuideNote>
-        <GuideNote>
+        </DocNote>
+        <DocNote>
           {t({
             en: "A link reloads the whole page until you set the link: LinkProvider at the root for Button, linkComponent on the others.",
             zh: "链接会重新加载整个页面，直到你设置链接组件：Button 用根部的 LinkProvider，其他组件用 linkComponent。",
           })}
-        </GuideNote>
-      </GuideSection>
+        </DocNote>
+      </RuleSection>
 
-      <GuideSection
+      <RuleSection
         title={t({
           en: "Style the outside, and reach inside with Tokens.",
           zh: "设置外部的样式，用令牌深入内部。",
@@ -63,27 +61,27 @@ export default function CustomizationPage() {
         })}
       >
         <CustomizationTokensExample />
-        <GuideNote>
+        <DocNote>
           {t({
             en: "A longhand such as paddingInline beats the shorthand padding, whatever the order.",
             zh: "paddingInline 这样的完整属性总会胜过简写属性 padding，与顺序无关。",
           })}
-        </GuideNote>
-        <GuideNote>
+        </DocNote>
+        <DocNote>
           {t({
             en: "TextField and Textarea put css on the whole field, label included. To style the input itself, use controlCss.",
             zh: "TextField 与 Textarea 把 css 用在包含标签的整个字段上。要为输入框本身设置样式，请使用 controlCss。",
           })}
-        </GuideNote>
-        <GuideNote>
+        </DocNote>
+        <DocNote>
           {t({
             en: "Do not set Tokens the component sets itself, such as progressTokens.indicatorSize.",
             zh: "不要设置组件自己设定的令牌，例如 progressTokens.indicatorSize。",
           })}
-        </GuideNote>
-      </GuideSection>
+        </DocNote>
+      </RuleSection>
 
-      <GuideSection
+      <RuleSection
         title={t({
           en: "Build your own from the system's parts.",
           zh: "用系统的零件自己搭建。",
@@ -94,27 +92,27 @@ export default function CustomizationPage() {
         })}
       >
         <CustomizationSurfaceExample />
-        <GuideNote>
+        <DocNote>
           {t({
             en: "A surface is the look only: no ARIA, no keyboard handling and no padding.",
             zh: "表面样式只有外观：没有 ARIA、没有键盘处理，也没有内边距。",
           })}
-        </GuideNote>
-        <GuideNote>
+        </DocNote>
+        <DocNote>
           {t({
             en: "A <select> beside an outline Button takes outlineSurface, so the two stay the same.",
             zh: "位于描边 Button 旁边的 <select> 使用 outlineSurface，两者因此保持一致。",
           })}
-        </GuideNote>
-        <GuideNote>
+        </DocNote>
+        <DocNote>
           {t({
             en: "For the behaviour, a hook brings state, ARIA and keyboard. Every hook is on ",
             zh: "行为交给 Hook，它提供状态、ARIA 与键盘操作。全部 Hook 都在",
           })}
           <DocLink path="/design-system/hooks" />
           {t({ en: ".", zh: "页面。" })}
-        </GuideNote>
-      </GuideSection>
+        </DocNote>
+      </RuleSection>
     </DocPage>
   );
 }

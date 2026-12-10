@@ -87,7 +87,7 @@ export function StickyControlsLab() {
       config={{
         doc: stickyControlsDoc,
         component: StickyControls,
-        scene: "scroll",
+        decorator: "scroll",
         variants: [
           {
             id: "apart",

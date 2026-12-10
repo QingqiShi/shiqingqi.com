@@ -8,7 +8,7 @@ import { Button } from "@tuja/ui/components/button";
 import { flex } from "@tuja/ui/primitives/flex.stylex";
 import { rhythm } from "@tuja/ui/tokens.stylex";
 import { useHeroVisibility } from "#src/movie-database/browse/hero-visibility-context.ts";
-import { PreferenceManager } from "#src/movie-database/taste/preference-panel.tsx";
+import { PreferenceManager } from "#src/movie-database/preferences/preference-panel.tsx";
 import { useAIChatContext } from "./ai-chat-provider.tsx";
 import { ChatTextarea } from "./chat-textarea.tsx";
 import { DATA_INLINE_CHAT_INPUT, useInlineChat } from "./inline-chat-context";
@@ -30,17 +30,18 @@ export function HeroChatInput({
 }: HeroChatInputProps) {
   const { send, isLoading } = useAIChatSend();
   const { heroInputRef, heroSlotRef, isHeroInputVisible } = useHeroVisibility();
-  const { previousSessionId, continueSessionStatus } = useAIChatContext();
-  const { openChatWithSession } = useInlineChat();
+  const { previousConversationId, continueConversationStatus } =
+    useAIChatContext();
+  const { openChatWithConversation } = useInlineChat();
 
-  const hasPreviousSession = previousSessionId != null;
+  const hasPreviousConversation = previousConversationId != null;
   const continueLabel =
-    continueSessionStatus === "error"
+    continueConversationStatus === "error"
       ? t({
           en: "Couldn't restore — try again",
           zh: "无法恢复，请重试",
         })
-      : continueSessionStatus === "pending"
+      : continueConversationStatus === "pending"
         ? t({ en: "Resuming previous chat…", zh: "恢复中…" })
         : t({
             en: "Continue previous conversation",
@@ -72,14 +73,16 @@ export function HeroChatInput({
         </div>
       </div>
       <div css={[flex.between, styles.meta]}>
-        {hasPreviousSession ? (
+        {hasPreviousConversation ? (
           <Button
             look="ghost"
             size="xs"
             bleed="start"
-            onClick={openChatWithSession}
-            disabled={continueSessionStatus === "pending"}
-            aria-busy={continueSessionStatus === "pending" ? true : undefined}
+            onClick={openChatWithConversation}
+            disabled={continueConversationStatus === "pending"}
+            aria-busy={
+              continueConversationStatus === "pending" ? true : undefined
+            }
             icon={
               <ClockCounterClockwiseIcon weight="bold" role="presentation" />
             }

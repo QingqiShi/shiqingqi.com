@@ -12,7 +12,7 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
 import { importLine } from "#src/design-system/lab/import-parts.ts";
 import { textOf } from "#src/design-system/lab/print-lab-value.ts";
-import { showcaseBleed } from "#src/design-system/showcase-bleed.stylex.ts";
+import { sectionBleed } from "#src/design-system/section-bleed.stylex.ts";
 
 /**
  * One import line, one comment, and one lowercase tag around a component
@@ -161,8 +161,8 @@ export function CodeBlockPartsControl() {
       <CodeBlock
         parts={BUTTON_SNIPPET_STATES[stateId]}
         label={t({ en: "Code", zh: "代码" })}
-        css={showcaseBleed.region}
-        contentCss={showcaseBleed.content}
+        css={sectionBleed.region}
+        contentCss={sectionBleed.content}
       />
     </div>
   );

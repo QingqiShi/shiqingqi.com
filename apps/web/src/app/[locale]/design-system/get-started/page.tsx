@@ -5,12 +5,10 @@ import { validateLocale } from "@tuja/i18n/validate-locale";
 import { Callout } from "@tuja/ui/components/callout";
 import { Text } from "@tuja/ui/components/text";
 import type { Metadata } from "next";
+import { DocLink } from "#src/design-system/doc-link.tsx";
+import { DocNote } from "#src/design-system/doc-note.tsx";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { DocLink } from "#src/design-system/guide/doc-link.tsx";
-import {
-  GuideNote,
-  GuideSection,
-} from "#src/design-system/guide/guide-section.tsx";
+import { RuleSection } from "#src/design-system/rule-section.tsx";
 import { GetStartedLayers } from "#src/design-system/sections/get-started/get-started-layers.tsx";
 import { GetStartedRipple } from "#src/design-system/sections/get-started/get-started-ripple.tsx";
 import { designSystemMetadata } from "../design-system-metadata.ts";
@@ -43,7 +41,7 @@ export default function GetStartedPage() {
         })}
       </Callout>
 
-      <GuideSection
+      <RuleSection
         title={t({ en: "Know the three layers.", zh: "认识三个层次。" })}
         lead={t({
           en: "Everything in the system sits in one of three layers. Each piece has its own import path under @tuja/ui.",
@@ -51,9 +49,9 @@ export default function GetStartedPage() {
         })}
       >
         <GetStartedLayers />
-      </GuideSection>
+      </RuleSection>
 
-      <GuideSection
+      <RuleSection
         title={t({
           en: "Press a button and watch it ripple.",
           zh: "按下按钮，看它泛起涟漪。",
@@ -64,21 +62,21 @@ export default function GetStartedPage() {
         })}
       >
         <GetStartedRipple />
-        <GuideNote>
+        <DocNote>
           {t({
             en: "Without WebGPU, nothing draws, and every control works the same.",
             zh: "没有 WebGPU 时什么都不绘制，所有控件照常工作。",
           })}
-        </GuideNote>
-        <GuideNote>
+        </DocNote>
+        <DocNote>
           {t({
             en: "Switch the language or the theme at the bottom of the sidebar, or in the menu on a phone, and every page follows.",
             zh: "在侧边栏底部切换语言或深浅色模式，手机上则在菜单里，每个页面都会随之改变。",
           })}
-        </GuideNote>
-      </GuideSection>
+        </DocNote>
+      </RuleSection>
 
-      <GuideSection
+      <RuleSection
         title={t({ en: "Start from what you want.", zh: "由目标出发。" })}
         lead={t({
           en: "Three ways in, by what you came for.",
@@ -104,7 +102,7 @@ export default function GetStartedPage() {
             zh: "中搜索；有实验室的组件，再打开它的实验室。",
           })}
         </Text>
-      </GuideSection>
+      </RuleSection>
     </DocPage>
   );
 }

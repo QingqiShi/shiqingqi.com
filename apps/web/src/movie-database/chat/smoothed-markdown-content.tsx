@@ -6,7 +6,7 @@ import { useSmoothedText } from "./use-smoothed-text";
 interface SmoothedMarkdownContentProps {
   content: string;
   onCaughtUp?: () => void;
-  sealed?: boolean;
+  complete?: boolean;
   startRevealed?: boolean;
   trailingBufferHint?: number;
 }
@@ -14,13 +14,13 @@ interface SmoothedMarkdownContentProps {
 export function SmoothedMarkdownContent({
   content,
   onCaughtUp,
-  sealed,
+  complete,
   startRevealed,
   trailingBufferHint,
 }: SmoothedMarkdownContentProps) {
   const displayedText = useSmoothedText(content, {
     onCaughtUp,
-    sealed,
+    complete,
     startRevealed,
     trailingBufferHint,
   });

@@ -107,7 +107,7 @@ describe("createPageScroll across views", () => {
       expect(scrollTo.mock.lastCall?.[0].top).toBe(500);
     });
 
-    it("stops and keeps where the visitor goes when the visitor scrolls", () => {
+    it("stops and keeps where the user goes when the user scrolls", () => {
       const { shell, entry } = restoreOnShortReport();
       frames();
 
@@ -118,7 +118,7 @@ describe("createPageScroll across views", () => {
       expect(savedAfterReload(shell, entry)).toBe(120);
     });
 
-    it("stops and keeps where the visitor goes when a scroll comes with no input, as from a scroll bar", () => {
+    it("stops and keeps where the user goes when a scroll comes with no input, as from a scroll bar", () => {
       const first = mountShell(phoneView());
       scrollPage(900);
       const entry: unknown = window.history.state;
@@ -138,14 +138,14 @@ describe("createPageScroll across views", () => {
       expect(savedAfterReload(shell, entry)).toBe(120);
     });
 
-    it("does not take the clamp for the visitor's scroll when an input comes before its event", () => {
+    it("does not take the clamp for the user's scroll when an input comes before its event", () => {
       const { shell, entry } = restoreOnShortReport();
       startDrag();
       frames();
       expect(savedAfterReload(shell, entry)).toBe(900);
     });
 
-    it("does not take the clamp of content that shrinks and regrows after a tap for the visitor's scroll", () => {
+    it("does not take the clamp of content that shrinks and regrows after a tap for the user's scroll", () => {
       const { shell, entry } = restoreOnShortReport();
       frames();
 
@@ -157,7 +157,7 @@ describe("createPageScroll across views", () => {
       expect(savedAfterReload(shell, entry)).toBe(900);
     });
 
-    it("does not take the clamp of content that shrinks and regrows after a key that does not scroll for the visitor's scroll", () => {
+    it("does not take the clamp of content that shrinks and regrows after a key that does not scroll for the user's scroll", () => {
       const { shell, entry } = restoreOnShortReport();
       frames();
 
@@ -244,7 +244,7 @@ describe("createPageScroll across views", () => {
       expect(savedAfterReload(shell, entry)).toBe(900);
     });
 
-    it("counts one scroll of the visitor after an input when the content grew first", () => {
+    it("counts one scroll of the user after an input when the content grew first", () => {
       const { shell, entry } = restoreOnShortReport();
       frames();
       startDrag();
@@ -256,7 +256,7 @@ describe("createPageScroll across views", () => {
       expect(savedAfterReload(shell, entry)).toBe(700);
     });
 
-    it("keeps where the visitor goes when the content grows and the scroll comes before the resize", () => {
+    it("keeps where the user goes when the content grows and the scroll comes before the resize", () => {
       const { shell, entry } = restoreOnShortReport();
       frames();
 
@@ -268,7 +268,7 @@ describe("createPageScroll across views", () => {
       expect(savedAfterReload(shell, entry)).toBe(120);
     });
 
-    it("keeps where the visitor goes when the visitor scrolls to the end of content that grew before the resize", () => {
+    it("keeps where the user goes when the user scrolls to the end of content that grew before the resize", () => {
       const { shell, entry } = restoreOnShortReport();
       frames();
 
@@ -278,7 +278,7 @@ describe("createPageScroll across views", () => {
       expect(savedAfterReload(shell, entry)).toBe(500);
     });
 
-    it("does not take the clamp for the visitor's scroll when the content gets shorter after an input", () => {
+    it("does not take the clamp for the user's scroll when the content gets shorter after an input", () => {
       const { shell, entry } = restoreOnShortReport();
       frames();
 

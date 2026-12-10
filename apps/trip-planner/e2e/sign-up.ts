@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, type Page } from "@playwright/test";
-import { readOutbox } from "@tuja/server-email/make-outbox-email-sender";
-import { emailOutbox } from "./email-outbox.ts";
+import { readMailFolder } from "@tuja/server-email/make-file-email-sender";
+import { mailDirOf } from "./mail-dir.ts";
 
 const port = execFileSync(
   "node",
@@ -29,7 +29,7 @@ async function signUpCode(email: string): Promise<string> {
   let code: string | undefined;
   await expect
     .poll(async () => {
-      const sent = (await readOutbox(emailOutbox(port))).findLast(
+      const sent = (await readMailFolder(mailDirOf(port))).findLast(
         ({ to }) => to === email,
       );
       code = /^(\d{6}) is your Trips sign-up code$/.exec(

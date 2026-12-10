@@ -7,9 +7,9 @@ import type {
 } from "@simplewebauthn/server";
 import { createSoftwareAuthenticator } from "@tuja/server-auth/testing/create-software-authenticator";
 import {
-  makeOutboxEmailSender,
-  readOutbox,
-} from "@tuja/server-email/make-outbox-email-sender";
+  makeFileEmailSender,
+  readMailFolder,
+} from "@tuja/server-email/make-file-email-sender";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import {
   createTestDb,
@@ -45,7 +45,7 @@ interface SignedInBody {
 
 export let db: TestDb;
 export let now: Date;
-export let outboxDir: string;
+export let mailDir: string;
 export let afterTasks: Promise<void>[];
 
 export function makeHandlers(overrides: Partial<AuthHandlerDeps> = {}) {
@@ -56,7 +56,7 @@ export function makeHandlers(overrides: Partial<AuthHandlerDeps> = {}) {
     limitRequest: () => Promise.resolve({ success: true, reset: 0 }),
     refundRequest: () => Promise.resolve(),
     isAllowedOrigin: isAllowedFinanceOrigin,
-    emailSender: () => makeOutboxEmailSender(outboxDir),
+    emailSender: () => makeFileEmailSender(mailDir),
     afterResponse: (task) => {
       afterTasks.push(task());
     },
@@ -159,15 +159,15 @@ export function advance(ms: number) {
   now = new Date(now.getTime() + ms);
 }
 
-/** Asks for a sign-up link for `email` and returns its token. The outbox is empty again after it. */
+/** Asks for a sign-up link for `email` and returns its token. The mail folder is empty again after it. */
 export async function requestSignUpToken(email = "owner@example.com") {
   const requested = await createAuthTestClient(makeHandlers()).post(
     "requestSignUp",
     { email, locale: "en" },
   );
   expect(requested.status).toBe(202);
-  const sent = await readOutbox(outboxDir);
-  await rm(outboxDir, { recursive: true, force: true });
+  const sent = await readMailFolder(mailDir);
+  await rm(mailDir, { recursive: true, force: true });
   return signUpTokenIn(sent.at(-1)?.text);
 }
 
@@ -305,7 +305,7 @@ export async function claimedHousehold() {
     invite.token,
     "owner@example.com",
   );
-  await rm(outboxDir, { recursive: true, force: true });
+  await rm(mailDir, { recursive: true, force: true });
   return { imported, owner };
 }
 
@@ -313,13 +313,13 @@ export function setUpAuthHandlerTests() {
   beforeEach(async () => {
     db = await createTestDb();
     now = new Date("2026-10-10T12:00:00Z");
-    outboxDir = await mkdtemp(path.join(tmpdir(), "finance-outbox-"));
+    mailDir = await mkdtemp(path.join(tmpdir(), "finance-mail-"));
     afterTasks = [];
   });
 
   afterEach(async () => {
     await Promise.all(afterTasks);
     await db.close();
-    await rm(outboxDir, { recursive: true, force: true });
+    await rm(mailDir, { recursive: true, force: true });
   });
 }

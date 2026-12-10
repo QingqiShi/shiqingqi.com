@@ -2,12 +2,15 @@ import type { d } from "typegpu";
 import type { Band, ScissorRect } from "./compute-bands.ts";
 import type { EffectBindGroup } from "./create-binding.ts";
 import type { RegisteredRegion } from "./create-effect-registry.ts";
-import type { CarrierClock, MeasureContext } from "./create-element-tracker.ts";
+import type {
+  AttachmentClock,
+  MeasureContext,
+} from "./create-element-tracker.ts";
 import type { ContentMode } from "./effect-content.ts";
 import type { LiquidControl } from "./liquid-reader.ts";
 import type { EffectColor } from "./parse-css-color.ts";
 import type { ElementBox } from "./read-element-box.ts";
-import type { CarrierKey } from "./resolve-carrier.ts";
+import type { AttachmentKey } from "./resolve-attachment.ts";
 import type { RingLightReading } from "./ring-light-effect.ts";
 import type { SliderLiquidReading } from "./slider-liquid-effect.ts";
 import type { FrameClock } from "./track-elements.ts";
@@ -24,9 +27,9 @@ export interface EffectSettings {
     readonly burst: number;
     readonly shakes: number;
     readonly drift?: boolean;
-    readonly carrier?: "viewport";
+    readonly attachment?: "viewport";
   };
-  readonly extractorFan?: {
+  readonly dustAttractor?: {
     readonly reach: number;
     readonly strength: number;
   };
@@ -87,17 +90,17 @@ export interface MeasuredElement extends ElementBox {
   /** The scope it holds as an Effect container, or `null`. */
   readonly holds: number | null;
   /**
-   * The Effect carrier it draws on: the one it was last measured on. The
-   * declared carrier comes from the nearest `EffectCarrier` above its effect
+   * The Effect attachment it draws on: the one it was last measured on. The
+   * declared attachment comes from the nearest `EffectAttachment` above its effect
    * hooks in the React tree. Measurement does not choose it.
    */
-  readonly carrier: CarrierKey;
+  readonly attachment: AttachmentKey;
   /**
-   * Each carrier it can draw on: `carrier`, and the other one of each
-   * sticky carrier that it is on, which it moves to when that box sticks or
+   * Each attachment it can draw on: `attachment`, and the other one of each
+   * sticky attachment that it is on, which it moves to when that box sticks or
    * lets go.
    */
-  readonly carriers: readonly CarrierKey[];
+  readonly attachments: readonly AttachmentKey[];
 }
 
 /**
@@ -109,8 +112,8 @@ export interface MeasuredElement extends ElementBox {
 export interface EffectElementRecord extends MeasuredElement {
   /** The index in `EffectFrame.scopes` of its scope. */
   readonly scopeIndex: number;
-  /** The index in `EffectFrame.carriers` of its carrier. */
-  readonly carrierIndex: number;
+  /** The index in `EffectFrame.attachments` of its attachment. */
+  readonly attachmentIndex: number;
 }
 
 /**
@@ -145,7 +148,7 @@ export interface EffectScope {
   readonly backdrop: EffectColor;
   /** Whether the backdrop is dark, so light effects add to it. */
   readonly dark: boolean;
-  /** Its elements on each carrier, in the order of `EffectFrame.carriers`. */
+  /** Its elements on each attachment, in the order of `EffectFrame.attachments`. */
   readonly ranges: readonly ElementRange[];
 }
 
@@ -201,10 +204,10 @@ export interface EffectSetup {
  */
 export interface EffectTarget {
   /**
-   * The index in `EffectFrame.carriers` of its carrier, which tells which
+   * The index in `EffectFrame.attachments` of its attachment, which tells which
    * `<canvas>` element it is part of.
    */
-  readonly carrier: number;
+  readonly attachment: number;
   /**
    * The band this pass draws, with the part drawn this frame, or `null` on
    * the fixed and the bottom `<canvas>` elements. The band of a Scroll
@@ -226,7 +229,7 @@ export interface EffectTarget {
   readonly drawnPageRange: readonly [number, number];
   /**
    * The elements that draw on this `<canvas>` element, as a range of
-   * `EffectFrame.elements`: the ones on its carrier, of every scope. Pass it to an instanced draw as
+   * `EffectFrame.elements`: the ones on its attachment, of every scope. Pass it to an instanced draw as
    * `pass.draw(vertices, elementCount, 0, firstElement)`.
    */
   readonly firstElement: number;
@@ -258,13 +261,13 @@ export interface EffectFrame {
   };
   readonly documentHeight: number;
   /**
-   * The carrier of each range of `EffectScope.ranges`: the page, the
+   * The attachment of each range of `EffectScope.ranges`: the page, the
    * viewport, the viewport's bottom edge, then each Scroll region by id.
    */
-  readonly carriers: readonly CarrierKey[];
+  readonly attachments: readonly AttachmentKey[];
   /**
    * Every registered element with a box, as it is at the start of this
-   * frame, grouped by carrier in the order of `carriers`, each group by
+   * frame, grouped by attachment in the order of `attachments`, each group by
    * scope in the order of `scopes`, so each scope is one range of each
    * group. An element whose Effect
    * container has no box is not here. An element is measured again only
@@ -345,17 +348,17 @@ export interface EffectRenderer {
    */
   followsPointer?: boolean | ((pointer: EffectPointer) => boolean);
   /**
-   * The carriers whose `<canvas>` elements the effect still draws on after
+   * The attachments whose `<canvas>` elements the effect still draws on after
    * the last element with a role has left them, as of its last `update`.
    */
-  holds?: () => readonly CarrierKey[];
+  holds?: () => readonly AttachmentKey[];
   destroy: () => void;
 }
 
 /**
  * Something the effect layer draws, set up once on the shared device. An
  * effect draws on each target of a frame. A target is a part of the
- * `<canvas>` element of an Effect carrier. An effect must not make its own
+ * `<canvas>` element of an Effect attachment. An effect must not make its own
  * `<canvas>` element.
  *
  * @internal
@@ -365,21 +368,21 @@ export interface Effect {
 }
 
 /**
- * A `<canvas>` element that the effect layer configured, as a carrier sees
+ * A `<canvas>` element that the effect layer configured, as an attachment sees
  * it.
  *
  * @internal
  */
-export interface CarrierSurface {
+export interface AttachmentSurface {
   readonly canvas: HTMLCanvasElement;
 }
 
 /**
- * What the `<canvas>` elements of a carrier take from the effect layer.
+ * What the `<canvas>` elements of an attachment take from the effect layer.
  *
  * @internal
  */
-export interface CanvasKit<Surface extends CarrierSurface> {
+export interface CanvasKit<Surface extends AttachmentSurface> {
   /** `null` when the `<canvas>` element has no WebGPU context. */
   readonly configure: (canvas: HTMLCanvasElement) => Surface | null;
   readonly release: (surface: Surface) => void;
@@ -392,13 +395,13 @@ export interface CanvasKit<Surface extends CarrierSurface> {
 }
 
 /**
- * What a frame tells each carrier: the clock of the frame, the document
+ * What a frame tells each attachment: the clock of the frame, the document
  * that the page's bands cover, in page coordinates, the large viewport
  * height, and the device pixel ratio.
  *
  * @internal
  */
-export interface CarrierFrame {
+export interface AttachmentFrame {
   readonly clock: FrameClock;
   readonly document: {
     readonly left: number;
@@ -411,48 +414,48 @@ export interface CarrierFrame {
 }
 
 /**
- * One render pass on one `<canvas>` element of a carrier.
+ * One render pass on one `<canvas>` element of an attachment.
  *
  * @internal
  */
-export interface CarrierPass<Surface extends CarrierSurface> {
+export interface AttachmentPass<Surface extends AttachmentSurface> {
   readonly surface: Surface;
   readonly target: EffectTarget;
   readonly scissor: ScissorRect;
 }
 
 /**
- * The `<canvas>` elements of one carrier, which it places, sizes and draws.
+ * The `<canvas>` elements of one attachment, which it places, sizes and draws.
  *
  * @internal
  */
-export interface CarrierCanvases<Surface extends CarrierSurface> {
+export interface AttachmentCanvases<Surface extends AttachmentSurface> {
   /** The `<canvas>` elements it was given. */
   readonly canvases: readonly HTMLCanvasElement[];
   /** Sizes the `<canvas>` elements again when the size they need changes. */
-  readonly size: (frame: CarrierFrame) => void;
+  readonly size: (frame: AttachmentFrame) => void;
   /**
    * Places the `<canvas>` elements and lists the passes of this frame.
-   * `carrier` is the index of the carrier in `EffectFrame.carriers`, and
+   * `attachment` is the index of the attachment in `EffectFrame.attachments`, and
    * `range` its elements.
    */
   readonly passes: (
-    frame: CarrierFrame,
-    carrier: number,
+    frame: AttachmentFrame,
+    attachment: number,
     range: ElementRange,
-  ) => CarrierPass<Surface>[];
+  ) => AttachmentPass<Surface>[];
   readonly release: () => void;
 }
 
 /**
- * The `<canvas>` elements that a carrier needs, and `content`, the content
+ * The `<canvas>` elements that an attachment needs, and `content`, the content
  * box of the Scroll region that holds them, or `null` when the effect layer
  * holds them.
  *
  * @internal
  */
 export interface CanvasNeed {
-  readonly key: CarrierKey;
+  readonly key: AttachmentKey;
   readonly content: Element | null;
 }
 
@@ -460,32 +463,32 @@ export interface CanvasNeed {
 export type RegionLookup = (id: number) => RegisteredRegion | undefined;
 
 /**
- * An Effect carrier: how a box moves on it, and its `<canvas>` elements.
- * `carrierOf` gives the carrier of a `CarrierKey`.
+ * An Effect attachment: how a box moves on it, and its `<canvas>` elements.
+ * `attachmentOf` gives the attachment of a `AttachmentKey`.
  *
  * @internal
  */
-export interface Carrier {
-  readonly key: CarrierKey;
+export interface Attachment {
+  readonly key: AttachmentKey;
   /**
    * The box, measured in viewport coordinates, in the coordinates of the
-   * carrier, or `null` when they cannot be read.
+   * attachment, or `null` when they cannot be read.
    */
   readonly toLocal: (
     box: ElementBox,
     context: MeasureContext,
   ) => ElementBox | null;
   /**
-   * A box in the coordinates of the carrier, in page coordinates at the
-   * time of `clock`, or `null` while the carrier has no place.
+   * A box in the coordinates of the attachment, in page coordinates at the
+   * time of `clock`, or `null` while the attachment has no place.
    */
   readonly toPage: (
     local: ElementBox,
-    clock: CarrierClock,
+    clock: AttachmentClock,
   ) => ElementBox | null;
   /**
    * The box that a move watch of `element` watches against: one that moves
-   * with the carrier, so that a scroll does not move the element in it.
+   * with the attachment, so that a scroll does not move the element in it.
    * `null` is the viewport.
    */
   readonly watchRoot: (
@@ -493,18 +496,18 @@ export interface Carrier {
     context: MeasureContext,
   ) => Element | null;
   /**
-   * The `<canvas>` elements that an element with a role on the carrier
-   * needs, or `null` while the modal Effect covers in `modalCovers` hide the
-   * carrier, or while it has no content box.
+   * The `<canvas>` elements that an element with a role on the attachment
+   * needs, or `null` while the modal occluders in `modalOccluders` hide the
+   * attachment, or while it has no content box.
    */
   readonly need: (
-    modalCovers: readonly Element[],
+    modalOccluders: readonly Element[],
     region: RegionLookup,
   ) => CanvasNeed | null;
-  readonly createCanvases: <Surface extends CarrierSurface>(
+  readonly createCanvases: <Surface extends AttachmentSurface>(
     canvases: readonly HTMLCanvasElement[],
     kit: CanvasKit<Surface>,
-  ) => CarrierCanvases<Surface>;
+  ) => AttachmentCanvases<Surface>;
 }
 
 declare const schemaOf: unique symbol;

@@ -28,7 +28,7 @@ export const Beam = d.struct({
   origin: d.vec2f,
   direction: d.vec2f,
   color: d.vec3f,
-  reach: d.f32,
+  range: d.f32,
   start: d.f32,
   element: d.u32,
 });

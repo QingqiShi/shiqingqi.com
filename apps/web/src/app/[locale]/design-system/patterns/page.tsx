@@ -11,13 +11,11 @@ import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { DocNote } from "#src/design-system/doc-note.tsx";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import {
-  GuideNote,
-  GuideSection,
-} from "#src/design-system/guide/guide-section.tsx";
 import { getPatternCopy } from "#src/design-system/patterns/get-pattern-copy.ts";
 import type { PatternPath } from "#src/design-system/patterns/pattern-paths.ts";
+import { RuleSection } from "#src/design-system/rule-section.tsx";
 import { UsageSnippet } from "#src/design-system/usage-snippet.tsx";
 import { designSystemMetadata } from "../design-system-metadata.ts";
 
@@ -77,7 +75,7 @@ export default function PatternsPage() {
         zh: "只用组件搭成的完整页面。每个页面都在自己的应用框架里打开，你可以调整窗口大小、切换主题，并操作每一个控件。",
       })}
     >
-      <GuideSection
+      <RuleSection
         title={t({
           en: "Start from the nearest screen.",
           zh: "从最接近的页面开始。",
@@ -101,15 +99,15 @@ export default function PatternsPage() {
             </ListRow>
           ))}
         </List>
-        <GuideNote>
+        <DocNote>
           {t({
             en: "Narrow the window, and the sidebar of each pattern becomes a rail of icons, then a tab bar.",
             zh: "把窗口调窄，每个模式的侧栏会先变成一列图标，再变成底部标签栏。",
           })}
-        </GuideNote>
-      </GuideSection>
+        </DocNote>
+      </RuleSection>
 
-      <GuideSection
+      <RuleSection
         title={t({
           en: "Let the components carry the hierarchy.",
           zh: "让组件来承担层次。",
@@ -120,13 +118,13 @@ export default function PatternsPage() {
         })}
       >
         <UsageSnippet code={SCREEN_SHAPE} />
-        <GuideNote>
+        <DocNote>
           {t({
             en: "A form ends with a FormFooter, and a settings page puts one SettingRow per setting.",
             zh: "表单以 FormFooter 结尾，设置页每个设置用一行 SettingRow。",
           })}
-        </GuideNote>
-      </GuideSection>
+        </DocNote>
+      </RuleSection>
     </DocPage>
   );
 }

@@ -12,9 +12,9 @@ import { flex } from "@tuja/ui/primitives/flex.stylex";
 import { border, space } from "@tuja/ui/tokens.stylex";
 import type { StyleProp } from "@tuja/ui/types";
 import type { ReactNode } from "react";
-import { DustTile, Fan as SharedFan, Token } from "./dust-tile.tsx";
+import { DustTile, Attractor as SharedAttractor, Token } from "./dust-tile.tsx";
 
-// Each fan reaches well past the container beside it, so a pull across the
+// Each attractor reaches well past the container beside it, so a pull across the
 // container's edge would show.
 const PAGE_REACH = 600;
 const CONTAINER_REACH = 600;
@@ -32,12 +32,12 @@ function Source({ testId }: CaseElementProps) {
   return <DustTile density={8} attributes={testAttributes(testId)} />;
 }
 
-function Fan({ testId, reach }: CaseElementProps & { reach: number }) {
+function Attractor({ testId, reach }: CaseElementProps & { reach: number }) {
   return (
-    <SharedFan
+    <SharedAttractor
       reach={reach}
       attributes={testAttributes(testId)}
-      css={styles.fan}
+      css={styles.attractor}
     />
   );
 }
@@ -87,7 +87,7 @@ function Case({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * Elements made for checking Effect containers: dust in a container beside a
- * fan on the page; dust on the page beside a container that holds a fan;
+ * attractor on the page; dust on the page beside a container that holds an attractor;
  * and an element with rings close to its container's edge.
  */
 export function EffectContainerTestBench() {
@@ -95,28 +95,28 @@ export function EffectContainerTestBench() {
     <div css={[flex.col, styles.bench]}>
       <Case
         label={t({
-          en: "Dust in a container, and a fan on the page",
-          zh: "容器中的灰尘，以及页面上的抽风机",
+          en: "Dust in a container, and an attractor on the page",
+          zh: "容器中的灰尘，以及页面上的吸引器",
         })}
       >
         <div css={[flex.row, styles.stage]}>
           <Container testId="dust-container" css={styles.wide}>
             <Source testId="inner-source" />
           </Container>
-          <Fan testId="page-fan" reach={PAGE_REACH} />
+          <Attractor testId="page-attractor" reach={PAGE_REACH} />
         </div>
       </Case>
 
       <Case
         label={t({
-          en: "Dust on the page, and a fan in a container",
-          zh: "页面上的灰尘，以及容器中的抽风机",
+          en: "Dust on the page, and an attractor in a container",
+          zh: "页面上的灰尘，以及容器中的吸引器",
         })}
       >
         <div css={[flex.row, styles.stage, styles.apart]}>
           <Source testId="page-source" />
-          <Container testId="fan-container">
-            <Fan testId="inner-fan" reach={CONTAINER_REACH} />
+          <Container testId="attractor-container">
+            <Attractor testId="inner-attractor" reach={CONTAINER_REACH} />
           </Container>
         </div>
       </Case>
@@ -137,7 +137,7 @@ export function EffectContainerTestBench() {
 
 const styles = stylex.create({
   bench: {
-    // This distance keeps each case out of the reach of the fan in the next case.
+    // This distance keeps each case out of the reach of the attractor in the next case.
     gap: space._14,
     containerType: "inline-size",
   },
@@ -151,11 +151,11 @@ const styles = stylex.create({
       "@container (min-width: 42.5rem)": "row",
     },
     alignItems: "center",
-    // The fan must reach past the edge of the container. This distance is part of the test.
+    // The attractor must reach past the edge of the container. This distance is part of the test.
     gap: space._10,
   },
   // Far enough that the dust does not drift to the container, and near
-  // enough for the container's fan to reach it if the container let it.
+  // enough for the container's attractor to reach it if the container let it.
   apart: {
     gap: space._14,
   },
@@ -190,7 +190,7 @@ const styles = stylex.create({
     color: color.primaryForeground,
     backgroundColor: color.primary,
   },
-  fan: {
+  attractor: {
     inlineSize: space._11,
     blockSize: space._11,
   },

@@ -2,7 +2,7 @@
 
 import * as stylex from "@stylexjs/stylex";
 import { color } from "@tuja/ui/color.stylex";
-import { EffectCarrier } from "@tuja/ui/components/effect-carrier";
+import { EffectAttachment } from "@tuja/ui/components/effect-attachment";
 import { SegmentedControl } from "@tuja/ui/components/segmented-control";
 import { SheetBoundary } from "@tuja/ui/components/sheet";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
@@ -57,7 +57,7 @@ export function DeviceFrame<TValue extends string>({
       <SheetBoundary
         css={[styles.frame, styles.size(size.inlineSize, size.blockSize)]}
       >
-        <EffectCarrier value="contained">{children}</EffectCarrier>
+        <EffectAttachment value="containing-block">{children}</EffectAttachment>
         <span aria-hidden css={styles.edge} />
       </SheetBoundary>
     </div>

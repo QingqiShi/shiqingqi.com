@@ -3,7 +3,7 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { ColumnsShowcase } from "#src/design-system/sections/components/columns-showcase.tsx";
+import { ColumnsSections } from "#src/design-system/sections/components/columns-sections.tsx";
 import { designSystemMetadata } from "../../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -23,7 +23,7 @@ export default function ColumnsPage() {
         zh: "并排的多列页面内容，按比例分配宽度，在容器变窄时堆叠成一列。",
       })}
     >
-      <ColumnsShowcase />
+      <ColumnsSections />
     </DocPage>
   );
 }

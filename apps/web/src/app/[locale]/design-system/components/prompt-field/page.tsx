@@ -3,7 +3,7 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { PromptFieldShowcase } from "#src/design-system/sections/components/prompt-field-showcase.tsx";
+import { PromptFieldSections } from "#src/design-system/sections/components/prompt-field-sections.tsx";
 import { designSystemMetadata } from "../../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -23,7 +23,7 @@ export default function PromptFieldPage() {
         zh: "用于提问的输入框，发送按钮与文字在同一个边框之内。",
       })}
     >
-      <PromptFieldShowcase />
+      <PromptFieldSections />
     </DocPage>
   );
 }

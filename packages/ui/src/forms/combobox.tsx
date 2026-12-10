@@ -14,7 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { Text } from "../content/text.tsx";
-import { useEffectCover } from "../effect-layer/use-effect-cover.ts";
+import { useEffectOccluder } from "../effect-layer/use-effect-occluder.ts";
 import { useControlled } from "../hooks/use-controlled.ts";
 import { useVisualViewport } from "../hooks/use-visual-viewport.ts";
 import { mergeRefs } from "../merge-refs.ts";
@@ -96,14 +96,14 @@ interface ComboboxSharedProps extends Omit<
   leading?: ReactNode;
   /**
    * In a picker, every option, in the order to show them; the field finds
-   * the ones that match what the visitor types. In a text field, the
+   * the ones that match what the user types. In a text field, the
    * suggestions for the text now, best first.
    *
    * @zh 选择器中为全部选项，按显示顺序排列，字段会找出与输入内容匹配的选项。自由文本字段中为针对当前文字的建议，最佳的在前。
    */
   options: readonly ComboboxOption[];
   /**
-   * Shown in the list when the visitor has typed text that finds no option,
+   * Shown in the list when the user has typed text that finds no option,
    * such as "No time zone matches". Without it, the list closes.
    *
    * @zh 当访客输入的文字找不到任何选项时，在列表中显示的文字，例如“没有匹配的时区”。不传时列表会关闭。
@@ -120,7 +120,7 @@ interface ComboboxSharedProps extends Omit<
 interface ComboboxPickerProps extends ComboboxSharedProps {
   /**
    * The id of the picked option, or `null` for none, when the parent holds
-   * it. Without `value`, the field is a picker: what the visitor types only
+   * it. Without `value`, the field is a picker: what the user types only
    * searches `options`, and the field shows the label of the picked option
    * again when it loses focus.
    *
@@ -135,7 +135,7 @@ interface ComboboxPickerProps extends ComboboxSharedProps {
    */
   defaultSelected?: string | null;
   /**
-   * Called with the id of the option the visitor picks.
+   * Called with the id of the option the user picks.
    *
    * @zh 访客选中选项时以其 id 调用。
    */
@@ -156,13 +156,13 @@ interface ComboboxTextProps extends ComboboxSharedProps {
    */
   value: string;
   /**
-   * Called with the text as the visitor types.
+   * Called with the text as the user types.
    *
    * @zh 访客输入时以当前文字调用。
    */
   onValueChange: (value: string) => void;
   /**
-   * Called with the suggestion the visitor picks.
+   * Called with the suggestion the user picks.
    *
    * @zh 访客选中建议时调用。
    */
@@ -175,7 +175,7 @@ interface ComboboxTextProps extends ComboboxSharedProps {
    */
   createLabel?: (text: string) => string;
   /**
-   * Called with the text when the visitor picks the `createLabel` option.
+   * Called with the text when the user picks the `createLabel` option.
    *
    * @zh 访客选中 `createLabel` 选项时以当前文字调用。
    */
@@ -246,7 +246,7 @@ export function Combobox(props: ComboboxProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const coverRef = useEffectCover();
+  const occluderRef = useEffectOccluder();
   const viewport = useVisualViewport();
 
   const picked = isPicker
@@ -450,7 +450,7 @@ export function Combobox(props: ComboboxProps) {
         onKeyDown={handleKeyDown}
       />
       <ul
-        ref={mergeRefs(coverRef, listRef)}
+        ref={mergeRefs(occluderRef, listRef)}
         id={listId}
         role="listbox"
         aria-label={label}

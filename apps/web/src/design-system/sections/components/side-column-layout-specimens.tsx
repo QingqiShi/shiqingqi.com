@@ -113,7 +113,7 @@ export function SideColumnLayoutDemo() {
   );
   return (
     <Specimen
-      stage={AssistantFrame}
+      decorator={AssistantFrame}
       caption={t({
         en: "open the assistant, then pick Phone",
         zh: "打开助手，再选择“手机”",

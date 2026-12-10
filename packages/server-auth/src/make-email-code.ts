@@ -9,7 +9,7 @@ import { normaliseEmailCode } from "./normalise-email-code.ts";
 import { readRequestCookie } from "./read-request-cookie.ts";
 
 /**
- * The emailed code of a flow, bound by a sealed cookie to the browser that
+ * The emailed code of a flow, bound by a signed cookie to the browser that
  * asked for it.
  */
 export function makeEmailCode<Db>({
@@ -25,7 +25,7 @@ export function makeEmailCode<Db>({
     issue(context: AuthContext<Db>, payload: EmailCodePayload) {
       context.setCookies.push(
         cookie.serialize(
-          cookie.seal(payload, context.secret, context.now),
+          cookie.sign(payload, context.secret, context.now),
           context.secure,
         ),
       );
@@ -46,7 +46,7 @@ export function makeEmailCode<Db>({
     ): Promise<string> {
       const value = readRequestCookie(request, cookie.name);
       const payload = value
-        ? cookie.open(value, context.secret, context.now)
+        ? cookie.verify(value, context.secret, context.now)
         : null;
       if (payload?.purpose !== purpose || payload.userId !== userId) {
         context.setCookies.push(cookie.clear(context.secure));

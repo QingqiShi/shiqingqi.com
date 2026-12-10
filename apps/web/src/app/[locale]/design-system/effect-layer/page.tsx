@@ -3,13 +3,13 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { BlackHoleShowcase } from "#src/design-system/sections/effect-layer/black-hole-showcase.tsx";
-import { DustShowcase } from "#src/design-system/sections/effect-layer/dust-showcase.tsx";
-import { EffectContainerShowcase } from "#src/design-system/sections/effect-layer/effect-container-showcase.tsx";
+import { BlackHoleSections } from "#src/design-system/sections/effect-layer/black-hole-sections.tsx";
+import { DustSections } from "#src/design-system/sections/effect-layer/dust-sections.tsx";
+import { EffectContainerSections } from "#src/design-system/sections/effect-layer/effect-container-sections.tsx";
 import { EffectLayerRipple } from "#src/design-system/sections/effect-layer/effect-layer-ripple.tsx";
-import { EffectLayerShowcase } from "#src/design-system/sections/effect-layer/effect-layer-showcase.tsx";
+import { EffectLayerSections } from "#src/design-system/sections/effect-layer/effect-layer-sections.tsx";
 import { EffectLayerTestBenches } from "#src/design-system/sections/effect-layer/effect-layer-test-benches.tsx";
-import { RingLightShowcase } from "#src/design-system/sections/effect-layer/ring-light-showcase.tsx";
+import { RingLightSections } from "#src/design-system/sections/effect-layer/ring-light-sections.tsx";
 import { designSystemMetadata } from "../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -29,12 +29,12 @@ export default function EffectLayerPage() {
         zh: "用 WebGPU 在页面之上的 <canvas> 元素上、围绕为效果登记的元素，绘制 CSS 难以画好的效果，例如粒子与光线。它仍在实验中：涟漪、灰尘和黑洞是最先的几个效果，本页的名称也可能改变。",
       })}
     >
-      <EffectLayerShowcase />
+      <EffectLayerSections />
       <EffectLayerRipple />
-      <DustShowcase />
-      <BlackHoleShowcase />
-      <RingLightShowcase />
-      <EffectContainerShowcase />
+      <DustSections />
+      <BlackHoleSections />
+      <RingLightSections />
+      <EffectContainerSections />
       <EffectLayerTestBenches />
     </DocPage>
   );

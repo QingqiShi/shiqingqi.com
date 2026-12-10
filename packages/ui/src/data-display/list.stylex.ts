@@ -23,11 +23,11 @@ export const listRowSizes = stylex.defineVars({
 export const listRowTokens = stylex.defineVars({
   caretDisplay: "inline-flex",
   /**
-   * How far the plate of a row in a plain list reaches into the gutter. The
+   * How far the hover fill of a row in a plain list reaches into the gutter. The
    * sidebar of a `NavigationSplitView` sets it to the inset of a `NavLink`
    * row, so that each fill in the sidebar starts on the same edge.
    */
-  plateInset: space._2,
+  hoverFillInset: space._2,
   divider: border.size_1,
   itemPaddingBlock: "0px",
   rowPaddingInline: space._3,
@@ -56,7 +56,7 @@ const headLines = `(${listRowTokens.titleSize} * ${font.lineHeightBody} + ${list
  * divider above every item but the first; `row` sets the height and padding
  * of a row. `withMedia` makes a row as tall as a row with a name line and a
  * detail line, as a `ListRow` with a `leadingSize` is. `plain` turns a list
- * root into the plain form: no dividers, and a rounded plate on each row that
+ * root into the plain form: no dividers, and a rounded hover fill on each row that
  * reaches into the gutter. `compact` gives the rows of a list root the
  * smaller type of a dense list, such as a sidebar.
  */
@@ -82,8 +82,8 @@ export const listSurface = stylex.create({
   plain: {
     [listRowTokens.divider]: "0px",
     [listRowTokens.itemPaddingBlock]: space._00,
-    [listRowTokens.rowPaddingInline]: listRowTokens.plateInset,
-    marginInline: `calc(-1 * ${listRowTokens.plateInset})`,
+    [listRowTokens.rowPaddingInline]: listRowTokens.hoverFillInset,
+    marginInline: `calc(-1 * ${listRowTokens.hoverFillInset})`,
     [listRowTokens.rowRadius]: border.radius_3,
   },
   compact: {

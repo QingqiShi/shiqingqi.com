@@ -1,14 +1,14 @@
 // The effect layer is global. One layer draws the effects of all elements.
-// Each <canvas> element belongs to an Effect carrier: the viewport or a
+// Each <canvas> element belongs to an Effect attachment: the viewport or a
 // Scroll region. The page is the root Scroll region. A <canvas> element
 // never belongs to one element. A component must not add a <canvas>
 // element.
-// The carrier of an element comes from EffectCarrierContext. Measurement
+// The attachment of an element comes from EffectAttachmentContext. Measurement
 // gives only the geometry. It does not choose the <canvas> element.
 // The scroll <canvas> elements are in the scrolled content, thus the
 // compositor moves them with the content. Do not measure elements again on
 // scroll to move their effects. That is one frame late.
-// While a modal Effect cover shows, the page and each Scroll region under
+// While a modal occluder shows, the page and each Scroll region under
 // it have no <canvas> element. Their elements keep their state.
 import {
   EffectElement,
@@ -23,7 +23,7 @@ import {
   prefersReducedMotion,
   subscribeReducedMotion,
 } from "../motion/prefers-reduced-motion.ts";
-import { carrierOf } from "./carrier-of.ts";
+import { attachmentOf } from "./attachment-of.ts";
 import { bandGeometry } from "./compute-bands.ts";
 import { MAX_PIXEL_RATIO, PREMULTIPLIED_BLEND } from "./constants.ts";
 import {
@@ -55,7 +55,7 @@ import {
   type ScopePlan,
 } from "./plan-scopes.ts";
 import type { EffectDevice } from "./request-effect-device.ts";
-import type { CarrierKey } from "./resolve-carrier.ts";
+import type { AttachmentKey } from "./resolve-attachment.ts";
 import { setBindGroup } from "./set-bind-group.ts";
 import type { EffectTarget as EffectTargetSchema } from "./target-layout.ts";
 import { trackElements } from "./track-elements.ts";
@@ -63,10 +63,10 @@ import { trackPointer } from "./track-pointer.ts";
 import type {
   CanvasKit,
   CanvasNeed,
-  CarrierCanvases,
-  CarrierFrame,
-  CarrierPass,
-  CarrierSurface,
+  AttachmentCanvases,
+  AttachmentFrame,
+  AttachmentPass,
+  AttachmentSurface,
   Effect,
   EffectFrame,
   EffectRenderer,
@@ -75,7 +75,7 @@ import type {
 
 const MAX_DELTA_SECONDS = 0.1;
 
-interface ConfiguredCanvas extends CarrierSurface {
+interface ConfiguredCanvas extends AttachmentSurface {
   readonly context: GPUCanvasContext;
   readonly uniform: EffectUniform<typeof EffectTargetSchema>;
   readonly bindGroup: EffectBindGroup;
@@ -128,7 +128,10 @@ export function createEffectLayer(
   let pointerFollowers: readonly NonNullable<
     EffectRenderer["followsPointer"]
   >[] = [];
-  const carriers = new Map<CarrierKey, CarrierCanvases<ConfiguredCanvas>>();
+  const attachments = new Map<
+    AttachmentKey,
+    AttachmentCanvases<ConfiguredCanvas>
+  >();
 
   const pageUniform = createUniformBuffer(device, EffectPage);
   const elementBuffer = createPackedBuffer(device, EffectElement);
@@ -286,21 +289,21 @@ export function createEffectLayer(
   };
 
   /**
-   * Gives the carrier `key` its `<canvas>` elements, or takes them away
+   * Gives the attachment `key` its `<canvas>` elements, or takes them away
    * with `null`.
    */
   function setCanvases(
-    key: CarrierKey,
+    key: AttachmentKey,
     canvases: readonly HTMLCanvasElement[] | null,
   ) {
-    const known = carriers.get(key);
+    const known = attachments.get(key);
     if (known !== undefined && known.canvases[0] === canvases?.[0]) {
       return;
     }
     known?.release();
-    carriers.delete(key);
+    attachments.delete(key);
     if (canvases !== null) {
-      carriers.set(key, carrierOf(key).createCanvases(canvases, kit));
+      attachments.set(key, attachmentOf(key).createCanvases(canvases, kit));
     }
     requestFrame();
   }
@@ -371,7 +374,7 @@ export function createEffectLayer(
   function reportCanvasNeeds(plan: ScopePlan) {
     const needs = planCanvasNeeds(
       plan,
-      registry.modalCovers(),
+      registry.modalOccluders(),
       registry.region,
       new Set(ready.flatMap(({ holds }) => holds?.() ?? [])),
     );
@@ -389,22 +392,22 @@ export function createEffectLayer(
   }
 
   /**
-   * Places the `<canvas>` elements of each carrier and lists this frame's
-   * passes, in the order of `plan.carriers`.
+   * Places the `<canvas>` elements of each attachment and lists this frame's
+   * passes, in the order of `plan.attachments`.
    */
   function planPasses(
-    frame: CarrierFrame,
+    frame: AttachmentFrame,
     plan: ScopePlan,
-  ): CarrierPass<ConfiguredCanvas>[] {
-    return plan.carriers.flatMap(
+  ): AttachmentPass<ConfiguredCanvas>[] {
+    return plan.attachments.flatMap(
       (key, index) =>
-        carriers.get(key)?.passes(frame, index, plan.ranges[index]) ?? [],
+        attachments.get(key)?.passes(frame, index, plan.ranges[index]) ?? [],
     );
   }
 
   function encodePass(
     encoder: GPUCommandEncoder,
-    { surface: configured, target, scissor }: CarrierPass<ConfiguredCanvas>,
+    { surface: configured, target, scissor }: AttachmentPass<ConfiguredCanvas>,
     frame: EffectFrame,
   ) {
     const { canvas, context, uniform, bindGroup } = configured;
@@ -443,13 +446,13 @@ export function createEffectLayer(
     const { scrollX, scrollY } = window;
     // Read the bottom edge before this frame writes a style, so that the
     // read does not cause one more layout.
-    let viewportBottom = carriers.has("fixedBottom")
+    let viewportBottom = attachments.has("fixedBottom")
       ? readViewportBottom()
       : null;
     const bottomNow = () => (viewportBottom ??= readViewportBottom());
-    const carrierClock = tracking.clock(scrollX, scrollY, bottomNow);
+    const attachmentClock = tracking.clock(scrollX, scrollY, bottomNow);
     const plan = planScopes(
-      registry.records(carrierClock),
+      registry.records(attachmentClock),
       tracking.pageBackdrop(),
     );
     const records = plan.elements;
@@ -460,8 +463,8 @@ export function createEffectLayer(
     }
     drawRequested = false;
 
-    const carrierFrame: CarrierFrame = {
-      clock: carrierClock,
+    const attachmentFrame: AttachmentFrame = {
+      clock: attachmentClock,
       document: {
         left: pageLeft,
         top: pageTop,
@@ -471,14 +474,14 @@ export function createEffectLayer(
       viewportHeight,
       pixelRatio: window.devicePixelRatio,
     };
-    for (const canvases of carriers.values()) {
-      canvases.size(carrierFrame);
+    for (const canvases of attachments.values()) {
+      canvases.size(attachmentFrame);
     }
     if (documentWidth === 0 || viewportHeight === 0) {
       return;
     }
 
-    const passes = planPasses(carrierFrame, plan);
+    const passes = planPasses(attachmentFrame, plan);
     const viewport = bandGeometry(viewportHeight).viewport;
     const frame: EffectFrame = {
       time: (now - startTime) / 1000,
@@ -491,7 +494,7 @@ export function createEffectLayer(
         height: viewport,
       },
       documentHeight,
-      carriers: plan.carriers,
+      attachments: plan.attachments,
       elements: records,
       scopes: plan.scopes,
       pointer: pointer.read(scrollX, scrollY, now),
@@ -508,7 +511,7 @@ export function createEffectLayer(
         delta: frame.delta,
         elementCount: records.length,
         scopeCount: plan.scopes.length,
-        carrierCount: plan.carriers.length,
+        attachmentCount: plan.attachments.length,
       }),
     );
 
@@ -525,7 +528,7 @@ export function createEffectLayer(
     }
     snapshots.settle();
     frames.wake(startTime + wakeTime * 1000);
-    // Report again after the updates. An effect can stop to hold a carrier
+    // Report again after the updates. An effect can stop to hold an attachment
     // in this frame, and this frame can be the last one.
     reportCanvasNeeds(plan);
     for (const pass of passes) {
@@ -553,10 +556,10 @@ export function createEffectLayer(
     }
     renderers.clear();
     ready = [];
-    for (const canvases of carriers.values()) {
+    for (const canvases of attachments.values()) {
       canvases.release();
     }
-    carriers.clear();
+    attachments.clear();
     pageUniform.destroy();
     elementBuffer.destroy();
     scopeBuffer.destroy();

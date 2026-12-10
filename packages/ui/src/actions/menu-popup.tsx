@@ -4,8 +4,8 @@ import * as stylex from "@stylexjs/stylex";
 import type { ReactNode, RefObject } from "react";
 import { RemoveScroll } from "react-remove-scroll";
 import { color } from "../color.stylex.ts";
-import { EffectCarrier } from "../effect-layer/effect-carrier.tsx";
-import { useEffectCover } from "../effect-layer/use-effect-cover.ts";
+import { EffectAttachment } from "../effect-layer/effect-attachment.tsx";
+import { useEffectOccluder } from "../effect-layer/use-effect-occluder.ts";
 import { useEffectSticky } from "../effect-layer/use-effect-sticky.ts";
 import { useScrollRegion } from "../effect-layer/use-scroll-region.ts";
 import { mergeRefs } from "../merge-refs.ts";
@@ -59,7 +59,7 @@ interface MenuPopupProps {
 /**
  * The open menu of a `MenuButton`, out of the page, so it covers the page and
  * its chrome. It renders inside the portal, so its effect hooks read the
- * carrier of the portal and not the one around the trigger.
+ * attachment of the portal and not the one around the trigger.
  *
  * @internal
  */
@@ -79,10 +79,10 @@ export function MenuPopup({
   menuContent,
   onBackdropClick,
 }: MenuPopupProps) {
-  const coverRef = useEffectCover();
+  const occluderRef = useEffectOccluder();
   const region = useScrollRegion();
   const { scroller, content } = region;
-  const popupRefs = mergeRefs(popupRef, coverRef, scroller);
+  const popupRefs = mergeRefs(popupRef, occluderRef, scroller);
 
   return (
     <div
@@ -150,7 +150,7 @@ export function MenuPopup({
                 ]}
               >
                 <div ref={content} css={styles.menuBody}>
-                  <EffectCarrier value={region}>
+                  <EffectAttachment value={region}>
                     {/* Hidden: aria-labelledby already names the popup, and
                           a bare node here would be invalid inside
                           role="menu". */}
@@ -158,7 +158,7 @@ export function MenuPopup({
                     <MenuPopupRoleContext value={popupRole}>
                       {menuContent}
                     </MenuPopupRoleContext>
-                  </EffectCarrier>
+                  </EffectAttachment>
                 </div>
               </div>
             </RemoveScroll>
@@ -170,7 +170,7 @@ export function MenuPopup({
 }
 
 /**
- * The title is in the carrier of the popup, so in a menu that scrolls it
+ * The title is in the attachment of the popup, so in a menu that scrolls it
  * sticks to the menu and not to the page.
  */
 function MenuTitle({ children }: { children: ReactNode }) {
@@ -187,7 +187,7 @@ function MenuTitle({ children }: { children: ReactNode }) {
       ]}
       aria-hidden
     >
-      <EffectCarrier value={sticky}>{children}</EffectCarrier>
+      <EffectAttachment value={sticky}>{children}</EffectAttachment>
     </div>
   );
 }

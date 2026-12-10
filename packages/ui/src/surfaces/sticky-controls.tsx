@@ -2,7 +2,7 @@
 
 import * as stylex from "@stylexjs/stylex";
 import { use, type ReactNode } from "react";
-import { EffectCarrier } from "../effect-layer/effect-carrier.tsx";
+import { EffectAttachment } from "../effect-layer/effect-attachment.tsx";
 import { useEffectSticky } from "../effect-layer/use-effect-sticky.ts";
 import { headerControlsTokens } from "../shells/header-controls.stylex.ts";
 import { layer, rhythm } from "../tokens.stylex.ts";
@@ -51,7 +51,7 @@ export function StickyControls({ children, css }: StickyControlsProps) {
   const sticky = useEffectSticky();
   const { ref, isStuck, css: stickyCss } = sticky;
   const hasPlaneAround = use(BlurPlaneContext) !== null;
-  const groups = <EffectCarrier value={sticky}>{children}</EffectCarrier>;
+  const groups = <EffectAttachment value={sticky}>{children}</EffectAttachment>;
 
   return (
     <StuckContext value={isStuck}>

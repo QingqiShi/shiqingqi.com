@@ -8,20 +8,20 @@ import {
 import type { EffectElementRecord, EffectInput } from "./types.ts";
 
 /**
- * The role bits of an element that sheds dust, and of an extractor fan.
+ * The role bits of an element that sheds dust, and of an dust attractor.
  *
  * @internal
  */
 export const DUST = roleBits(["dust"]);
 /** @internal */
-export const EXTRACTOR_FAN = roleBits(["extractorFan"]);
+export const DUST_ATTRACTOR = roleBits(["dustAttractor"]);
 /**
- * The pull of an extractor fan starts to fade at this share of its reach,
+ * The pull of an dust attractor starts to fade at this share of its reach,
  * and stops at its reach.
  *
  * @internal
  */
-export const EXTRACTOR_FAN_FALLOFF = 0.55;
+export const DUST_ATTRACTOR_FALLOFF = 0.55;
 const PARTICLE_OPACITY = { light: 0.9, dark: 1 } as const;
 
 /**
@@ -38,25 +38,28 @@ export function dustElementValue(
   onViewport: boolean,
 ): EffectInput<typeof DustElement> {
   const opacity = dark ? PARTICLE_OPACITY.dark : PARTICLE_OPACITY.light;
-  const isFan = (roles & EXTRACTOR_FAN) !== 0;
-  const fan = settings.extractorFan;
+  const isAttractor = (roles & DUST_ATTRACTOR) !== 0;
+  const attractor = settings.dustAttractor;
   return {
     color:
       (roles & DUST) === 0 || !colored
         ? 0
         : packColor([...dustColor(fill, dark), opacity]),
-    reach: isFan
-      ? Math.max(
-          0,
-          finiteOr(fan?.reach, EFFECT_SETTING_DEFAULTS.extractorFan.reach),
-        )
-      : 0,
-    pull: isFan
+    reach: isAttractor
       ? Math.max(
           0,
           finiteOr(
-            fan?.strength,
-            EFFECT_SETTING_DEFAULTS.extractorFan.strength,
+            attractor?.reach,
+            EFFECT_SETTING_DEFAULTS.dustAttractor.reach,
+          ),
+        )
+      : 0,
+    pull: isAttractor
+      ? Math.max(
+          0,
+          finiteOr(
+            attractor?.strength,
+            EFFECT_SETTING_DEFAULTS.dustAttractor.strength,
           ),
         )
       : 0,

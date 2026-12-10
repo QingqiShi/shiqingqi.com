@@ -29,11 +29,11 @@ export async function authenticateSignedRead(
   const signed = readReadHeaders(request.headers);
   if (!signed || Math.abs(now() - signed.at) > MAX_CLOCK_SKEW_MS) return null;
   const { machine, signature, at } = signed;
-  const [sealedKey, ...values] = await kv.getMany([
+  const [signedKey, ...values] = await kv.getMany([
     buddyKeys.macKey(machine),
     ...extraKeys,
   ]);
-  const key = authenticateMachine({ sealedKey, secret, machine, user });
+  const key = authenticateMachine({ signedKey, secret, machine, user });
   if (
     key === null ||
     !verifyReadSignature({

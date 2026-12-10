@@ -60,7 +60,7 @@ function collect(code, plugins) {
   });
 
   const result = transformSync(code, {
-    filename: "showcase.tsx",
+    filename: "specimen-section.tsx",
     parserOpts: { plugins: ["typescript", "jsx"] },
     plugins: [...plugins, capture],
     configFile: false,
@@ -168,7 +168,7 @@ function compiledSourceOf(code, element, locale) {
 
 const IMPORTS = `import { Button } from "@tuja/ui/components/button";
 import { t } from "@tuja/i18n";
-import { Showcase } from "../../showcase.tsx";
+import { SpecimenSection } from "../../specimen-section.tsx";
 import { Specimen } from "../../specimen.tsx";
 `;
 
@@ -176,13 +176,13 @@ describe("specimen-source", () => {
   describe("what it injects", () => {
     it("gives a Specimen the source of its children in each locale", () => {
       const code = `${IMPORTS}
-export function ButtonShowcase() {
+export function ButtonSections() {
   return (
-    <Showcase label={t({ en: "Looks", zh: "外观" })}>
+    <SpecimenSection label={t({ en: "Looks", zh: "外观" })}>
       <Specimen caption="primary">
         <Button look="primary">{t({ en: "Primary", zh: "主要" })}</Button>
       </Specimen>
-    </Showcase>
+    </SpecimenSection>
   );
 }
 `;
@@ -226,7 +226,7 @@ export function ShareExample() {
     it("reads t() before React Compiler and the i18n plugin rewrite it", () => {
       const code = `"use client";
 ${IMPORTS}
-export function ButtonShowcase() {
+export function ButtonSections() {
   return (
     <Specimen caption="default">
       <Button>{t({ en: "Save", zh: "保存" })}</Button>
@@ -236,7 +236,7 @@ export function ButtonShowcase() {
 `;
 
       const result = transformSync(code, {
-        filename: "showcase.tsx",
+        filename: "specimen-section.tsx",
         parserOpts: { plugins: ["typescript", "jsx"] },
         plugins: [
           require.resolve("babel-plugin-react-compiler"),
@@ -265,7 +265,7 @@ function SpecimenCell({ caption }: { caption: string }) {
   return <Text>{t({ en: "Cell", zh: "单元" })}: {caption}</Text>;
 }
 
-export function HooksShowcase() {
+export function HooksSections() {
   return (
     <Specimen caption="cell">
       <SpecimenCell caption="uncontrolled" />

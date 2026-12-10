@@ -6,8 +6,8 @@ import { corner } from "@tuja/ui/primitives/corner.stylex";
 import { flex, grow } from "@tuja/ui/primitives/flex.stylex";
 import { fill } from "@tuja/ui/primitives/layout.stylex";
 import { rhythm, space } from "@tuja/ui/tokens.stylex";
-import { ShowcaseHelper } from "#src/design-system/showcase-helper.tsx";
-import { Showcase } from "#src/design-system/showcase.tsx";
+import { SectionIntro } from "#src/design-system/section-intro.tsx";
+import { SpecimenSection } from "#src/design-system/specimen-section.tsx";
 import { Specimen, SpecimenGrid } from "#src/design-system/specimen.tsx";
 import { UsageSnippet } from "#src/design-system/usage-snippet.tsx";
 import { ApiGrid, type ApiEntry, GenreChips } from "./api-grid.tsx";
@@ -79,13 +79,13 @@ export function FlexSection() {
   ];
 
   return (
-    <Showcase label={t({ en: "Flex", zh: "Flex 布局" })}>
-      <ShowcaseHelper>
+    <SpecimenSection label={t({ en: "Flex", zh: "Flex 布局" })}>
+      <SectionIntro>
         {t({
           en: "Multi-property flex primitives. Drop to them when composing a bespoke layout the component library doesn't cover — they encode the alignment defaults so a callsite reads as intent, not CSS plumbing.",
           zh: "多属性 flex 原语。当组件库未覆盖某个自定义布局时下沉到它们——它们封装了对齐默认值，让调用处读起来是意图而非 CSS 细节。",
         })}
-      </ShowcaseHelper>
+      </SectionIntro>
       <SpecimenGrid css={primitivesSpecimen.tracks}>
         <Specimen
           caption={t({
@@ -158,7 +158,7 @@ export function FlexSection() {
 <div css={[flex.row, align.end]}>…</div>
 <div css={[flex.row, grow._1]}>…</div>`}
       />
-    </Showcase>
+    </SpecimenSection>
   );
 }
 

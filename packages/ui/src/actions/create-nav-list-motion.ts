@@ -1,4 +1,4 @@
-import { EXTRACTOR_FAN_FALLOFF } from "../effect-layer/dust-element-value.ts";
+import { DUST_ATTRACTOR_FALLOFF } from "../effect-layer/dust-element-value.ts";
 import {
   boxIn,
   CAN_HOVER_QUERY,
@@ -55,7 +55,7 @@ const PULL_SECONDS = 1;
 /** How far past the old icon the dust of a burst flies before it turns, in px. */
 const FLIGHT = 40;
 /**
- * How fast the new icon pulls the dust in, as `useExtractorFan` takes it: at
+ * How fast the new icon pulls the dust in, as `useDustAttractor` takes it: at
  * least `PULL_STRENGTH`, and more from `PULL_FAR` px away. A spring takes the
  * same time for any distance, so a pull that grows with the distance lands
  * the dust as the marker settles.
@@ -288,7 +288,7 @@ export function createNavListMotion(engine: MotionEngine): NavListMotion {
     placeOn(fan, to);
     const gap = Math.max(...sources.map((source) => farGap(source, to)));
     onPull(
-      (gap + FLIGHT) / EXTRACTOR_FAN_FALLOFF,
+      (gap + FLIGHT) / DUST_ATTRACTOR_FALLOFF,
       PULL_STRENGTH * Math.max(1, gap / PULL_FAR),
       sheds,
     );

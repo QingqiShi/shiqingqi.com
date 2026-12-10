@@ -1,5 +1,5 @@
 import { t } from "@tuja/i18n";
-import { ExampleFrame, type ExampleProps } from "./example-frame.tsx";
+import { ExampleCard, type ExampleProps } from "./example-card.tsx";
 
 /**
  * A live preview and the code that makes it, in one card: the preview on top,
@@ -9,5 +9,5 @@ import { ExampleFrame, type ExampleProps } from "./example-frame.tsx";
  * client module.
  */
 export function Example(props: ExampleProps) {
-  return <ExampleFrame {...props} codeLabel={t({ en: "Code", zh: "代码" })} />;
+  return <ExampleCard {...props} codeLabel={t({ en: "Code", zh: "代码" })} />;
 }

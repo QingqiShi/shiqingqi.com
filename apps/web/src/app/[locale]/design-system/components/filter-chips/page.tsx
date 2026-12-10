@@ -3,7 +3,7 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { FilterChipsShowcase } from "#src/design-system/sections/components/filter-chips-showcase.tsx";
+import { FilterChipsSections } from "#src/design-system/sections/components/filter-chips-sections.tsx";
 import { designSystemMetadata } from "../../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -23,7 +23,7 @@ export default function FilterChipsPage() {
         zh: "以一行筛选项为列表选择一个筛选条件，每项可带数字，过长时横向滚动。",
       })}
     >
-      <FilterChipsShowcase />
+      <FilterChipsSections />
     </DocPage>
   );
 }

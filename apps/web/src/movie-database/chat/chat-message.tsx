@@ -92,7 +92,8 @@ export function ChatMessage({
           const isActiveTextPart =
             isStreaming && currentTextIndex === releasedTextParts - 1;
           // Won't receive more content — safe to fire onCaughtUp
-          const isSealed = !isStreaming || currentTextIndex < textPartCount - 1;
+          const isComplete =
+            !isStreaming || currentTextIndex < textPartCount - 1;
           return (
             <div key={key} css={[typeRole.body, styles.partBase]}>
               <SmoothedMarkdownContent
@@ -104,7 +105,7 @@ export function ChatMessage({
                       }
                     : undefined
                 }
-                sealed={isSealed}
+                complete={isComplete}
                 startRevealed={!isStreaming}
                 trailingBufferHint={
                   isStreaming
@@ -190,7 +191,7 @@ function displayPartsOf(message: UIMessage) {
 
 const ATTACHED_MEDIA_PREFIX = /^\[About: .+ \((?:movie|tv)(?:, id:\d+)?\)] /;
 // The transport prepends `[User Preferences]\nLikes: …\nDislikes: …` to the
-// first user message of a fresh session so the assistant can personalise
+// first user message of a fresh conversation so the assistant can personalise
 // its first reply. The block is internal scaffolding; users never typed it.
 // The trailing `\n?` covers the (currently unused) shape where the prefs
 // would sit inline with the user's text in a single part.

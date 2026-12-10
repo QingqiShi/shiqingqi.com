@@ -93,7 +93,7 @@ export function ProgressiveBlurLab() {
       config={{
         doc: progressiveBlurDoc,
         component: ProgressiveBlur,
-        scene: "backdrop",
+        decorator: "backdrop",
         variants: [
           {
             id: "dialog",

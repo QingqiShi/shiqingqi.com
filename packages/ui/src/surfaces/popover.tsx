@@ -3,7 +3,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { color } from "../color.stylex.ts";
-import { useEffectCover } from "../effect-layer/use-effect-cover.ts";
+import { useEffectOccluder } from "../effect-layer/use-effect-occluder.ts";
 import {
   usePopover,
   type PopoverPlacement,
@@ -197,12 +197,12 @@ interface PopoverContentProps extends Omit<
 }
 
 /**
- * The fixed box of the content. It declares its Effect cover inside the
+ * The fixed box of the content. It declares its occluder inside the
  * portal, so the cover is on the viewport, as the box is.
  */
 function PopoverContent({ ref, css, ...props }: PopoverContentProps) {
-  const coverRef = useEffectCover();
-  return <div {...props} ref={mergeRefs(ref, coverRef)} css={css} />;
+  const occluderRef = useEffectOccluder();
+  return <div {...props} ref={mergeRefs(ref, occluderRef)} css={css} />;
 }
 
 const styles = stylex.create({

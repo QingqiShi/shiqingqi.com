@@ -6,6 +6,8 @@ export type ChatMood = (typeof MOOD_VALUES)[number];
 
 export interface ChatMessageMetadata {
   inputTokens?: number;
+  conversationId?: string;
+  /** Stored on messages saved before `conversationId` replaced it. */
   sessionId?: string;
   mood?: ChatMood;
 }

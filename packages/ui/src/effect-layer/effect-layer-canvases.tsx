@@ -8,7 +8,7 @@ import type { EffectRegistry } from "./create-effect-registry.ts";
 import { debugEffect } from "./debug-effect.ts";
 import { effectsForRoles } from "./effects-for-roles.ts";
 import type { EffectDevice } from "./request-effect-device.ts";
-import type { CarrierKey } from "./resolve-carrier.ts";
+import type { AttachmentKey } from "./resolve-attachment.ts";
 import type { CanvasNeed } from "./types.ts";
 
 interface EffectLayerCanvasesProps {
@@ -24,12 +24,12 @@ const NO_CANVASES: readonly CanvasNeed[] = [];
 type EffectLayer = ReturnType<typeof createEffectLayer>;
 
 type OnCanvases = (
-  carrier: CarrierKey,
+  attachment: AttachmentKey,
   canvases: HTMLCanvasElement[] | null,
 ) => void;
 
-interface CarrierCanvasesProps {
-  carrier: CarrierKey;
+interface AttachmentCanvasesProps {
+  attachment: AttachmentKey;
   /** Two scroll `<canvas>` elements, or one for the viewport. */
   count: 1 | 2;
   /** The value of `data-effect-layer` on each `<canvas>` element. */
@@ -39,25 +39,25 @@ interface CarrierCanvasesProps {
   onCanvases: OnCanvases;
 }
 
-/** The `<canvas>` elements of one carrier, which it gives to `onCanvases`. */
-function CarrierCanvases({
-  carrier,
+/** The `<canvas>` elements of one attachment, which it gives to `onCanvases`. */
+function AttachmentCanvases({
+  attachment,
   count,
   name,
   bottom = false,
   onCanvases,
-}: CarrierCanvasesProps) {
+}: AttachmentCanvasesProps) {
   const firstRef = useRef<HTMLCanvasElement>(null);
   const secondRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     onCanvases(
-      carrier,
+      attachment,
       [firstRef.current, secondRef.current].filter((canvas) => canvas !== null),
     );
     return () => {
-      onCanvases(carrier, null);
+      onCanvases(attachment, null);
     };
-  }, [carrier, onCanvases]);
+  }, [attachment, onCanvases]);
   const css = bottom ? styles.bottomCanvas : styles.canvas;
   return (
     <>
@@ -93,9 +93,11 @@ export function EffectLayerCanvases({
   const probeRef = useRef<HTMLDivElement>(null);
   const bottomAnchorRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<EffectLayer>(null);
-  const [mounted] = useState(() => new Map<CarrierKey, HTMLCanvasElement[]>());
+  const [mounted] = useState(
+    () => new Map<AttachmentKey, HTMLCanvasElement[]>(),
+  );
   const [needs, setNeeds] = useState(NO_CANVASES);
-  const has = (key: CarrierKey) =>
+  const has = (key: AttachmentKey) =>
     debug || needs.some((need) => need.key === key);
 
   useEffect(() => {
@@ -150,8 +152,8 @@ export function EffectLayerCanvases({
       >
         <div ref={probeRef} css={styles.probe} />
         {has("page") && (
-          <CarrierCanvases
-            carrier="page"
+          <AttachmentCanvases
+            attachment="page"
             count={2}
             name="scroll"
             onCanvases={onCanvases}
@@ -169,8 +171,8 @@ export function EffectLayerCanvases({
                   data-effect-canvases=""
                   css={[absoluteFill.all, styles.document]}
                 >
-                  <CarrierCanvases
-                    carrier={key}
+                  <AttachmentCanvases
+                    attachment={key}
                     count={2}
                     name="region"
                     onCanvases={onCanvases}
@@ -183,8 +185,8 @@ export function EffectLayerCanvases({
       )}
       {has("fixed") && (
         <div aria-hidden inert css={[viewportAnchor.fixed, styles.plane]}>
-          <CarrierCanvases
-            carrier="fixed"
+          <AttachmentCanvases
+            attachment="fixed"
             count={1}
             name="fixed"
             onCanvases={onCanvases}
@@ -198,8 +200,8 @@ export function EffectLayerCanvases({
         css={[viewportAnchor.fixed, styles.bottomAnchor, styles.plane]}
       >
         {has("fixedBottom") && (
-          <CarrierCanvases
-            carrier="fixedBottom"
+          <AttachmentCanvases
+            attachment="fixedBottom"
             count={1}
             name="fixed-bottom"
             bottom

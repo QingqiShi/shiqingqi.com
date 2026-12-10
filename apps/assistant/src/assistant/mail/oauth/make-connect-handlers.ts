@@ -66,7 +66,7 @@ function mailboxesUrl(
 
 /**
  * The OAuth web flow for Gmail and Outlook: `start` sends the browser to the
- * provider with a state and a PKCE challenge kept in a sealed cookie;
+ * provider with a state and a PKCE challenge kept in a signed cookie;
  * `callback` checks both, exchanges the code, tries the IMAP login, and
  * stores the account.
  */
@@ -98,7 +98,7 @@ export function makeConnectHandlers(deps: ConnectHandlerDeps) {
       }
       const state = randomBytes(24).toString("base64url");
       const pkce = createPkce();
-      const sealed = connectCookie.seal(
+      const signed = connectCookie.sign(
         {
           provider,
           state,
@@ -119,7 +119,7 @@ export function makeConnectHandlers(deps: ConnectHandlerDeps) {
           state,
           codeChallenge: pkce.challenge,
         }),
-        connectCookie.serialize(sealed, needsSecureCookie(origin)),
+        connectCookie.serialize(signed, needsSecureCookie(origin)),
       );
     },
 
@@ -135,7 +135,7 @@ export function makeConnectHandlers(deps: ConnectHandlerDeps) {
       const cookie = readRequestCookie(request, connectCookie.name);
       const payload =
         cookie && secret
-          ? connectCookie.open(cookie, secret, deps.now())
+          ? connectCookie.verify(cookie, secret, deps.now())
           : null;
       const locale = payload?.locale ?? "en";
       const fail = (error: ConnectErrorCode) =>

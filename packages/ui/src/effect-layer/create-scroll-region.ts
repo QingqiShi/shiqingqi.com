@@ -1,7 +1,7 @@
 import type { RegisteredRegion } from "./create-effect-registry.ts";
 import {
   createElementTracker,
-  type CarrierClock,
+  type AttachmentClock,
   type ElementTracker,
   type MeasureContext,
 } from "./create-element-tracker.ts";
@@ -42,7 +42,7 @@ interface RegionGeometry {
 
 /**
  * Tracks one Scroll region: the scroller's box on the region's parent
- * carrier, and where the content box is in the scroller. It reads the
+ * attachment, and where the content box is in the scroller. It reads the
  * scroll only when a frame asks for the region's place, so a scroll of the
  * region measures nothing. The elements on the region keep their place in
  * the content box, so the compositor moves their effects with the scroll.
@@ -142,7 +142,7 @@ export function createScrollRegion(
      * last measured box and the scroll now, or `null` while it is not
      * measured.
      */
-    place(clock: CarrierClock): RegionPlace | null {
+    place(clock: AttachmentClock): RegionPlace | null {
       const box = tracker.boxAt(clock);
       if (geometry === null || box === null) {
         return null;

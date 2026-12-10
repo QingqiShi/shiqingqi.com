@@ -78,7 +78,7 @@ export function NavigationStackDemo() {
   const projectsLabel = t({ en: "Projects", zh: "项目" });
   return (
     <Specimen
-      stage={StackFrame}
+      decorator={StackFrame}
       caption={t({
         en: "pick a project, then go back",
         zh: "选一个项目，再返回",

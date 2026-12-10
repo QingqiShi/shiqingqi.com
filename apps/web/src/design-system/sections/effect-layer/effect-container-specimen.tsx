@@ -11,9 +11,9 @@ import { flex } from "@tuja/ui/primitives/flex.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { border, rhythm, space } from "@tuja/ui/tokens.stylex";
 import type { StyleProp } from "@tuja/ui/types";
-import { DustTile, Fan } from "./dust-tile.tsx";
+import { DustTile, Attractor } from "./dust-tile.tsx";
 
-// The page's fan reaches past both cards, so it would pull their dust if the
+// The page's attractor reaches past both cards, so it would pull their dust if the
 // cards did not keep it apart.
 const PAGE_REACH = 640;
 const CARD_REACH = 220;
@@ -32,7 +32,7 @@ function Card({ title, dust }: { title: string; dust?: StyleProp }) {
         </Text>
         <div css={[flex.between, styles.cardStage]}>
           <DustTile density={5} css={[styles.tile, dust]} />
-          <Fan reach={CARD_REACH} />
+          <Attractor reach={CARD_REACH} />
         </div>
       </EffectContainer>
     </section>
@@ -40,8 +40,8 @@ function Card({ title, dust }: { title: string; dust?: StyleProp }) {
 }
 
 /**
- * Two cards, each an Effect container with dust and an Extractor fan of its
- * own, beside dust and a fan on the page whose reach covers both cards.
+ * Two cards, each an Effect container with dust and an dust attractor of its
+ * own, beside dust and an attractor on the page whose reach covers both cards.
  */
 export function EffectContainerSpecimen() {
   return (
@@ -50,7 +50,7 @@ export function EffectContainerSpecimen() {
         <Card title={t({ en: "Card A", zh: "卡片 A" })} />
         <div css={[stack.item, styles.page]}>
           <DustTile density={5} css={[styles.tile, styles.info]} />
-          <Fan reach={PAGE_REACH} />
+          <Attractor reach={PAGE_REACH} />
         </div>
         <Card title={t({ en: "Card B", zh: "卡片 B" })} dust={styles.success} />
       </div>

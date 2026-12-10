@@ -7,9 +7,9 @@ import type {
 } from "@simplewebauthn/server";
 import { createSoftwareAuthenticator } from "@tuja/server-auth/testing/create-software-authenticator";
 import {
-  makeOutboxEmailSender,
-  readOutbox,
-} from "@tuja/server-email/make-outbox-email-sender";
+  makeFileEmailSender,
+  readMailFolder,
+} from "@tuja/server-email/make-file-email-sender";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ACCOUNT_NAME_PATTERN } from "../account-name-pattern.ts";
 import { accounts, passkeys } from "../db/schema.ts";
@@ -33,7 +33,7 @@ interface OptionsBody {
 }
 
 let db: TestDb;
-let outboxDir: string;
+let mailDir: string;
 let afterTasks: Promise<void>[];
 let now: Date;
 
@@ -47,7 +47,7 @@ function newBrowser(overrides: Partial<AuthHandlerDeps> = {}) {
       limitRequest: () => Promise.resolve({ success: true, reset: 0 }),
       refundRequest: () => Promise.resolve(),
       clientIp: () => "test",
-      emailSender: () => makeOutboxEmailSender(outboxDir),
+      emailSender: () => makeFileEmailSender(mailDir),
       afterResponse: (task) => {
         afterTasks.push(task());
       },
@@ -69,7 +69,7 @@ async function signedInUser(browser: Client) {
 
 async function lastEmail() {
   await Promise.all(afterTasks);
-  return (await readOutbox(outboxDir)).at(-1);
+  return (await readMailFolder(mailDir)).at(-1);
 }
 
 function codeIn(text = ""): string {
@@ -134,7 +134,7 @@ function cookieShapes(setCookies: string[]): string[] {
 
 beforeEach(async () => {
   db = await createTestDb();
-  outboxDir = await mkdtemp(path.join(tmpdir(), "buddy-outbox-"));
+  mailDir = await mkdtemp(path.join(tmpdir(), "buddy-mail-"));
   afterTasks = [];
   now = new Date("2026-11-01T08:00:00Z");
 });
@@ -142,7 +142,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await Promise.all(afterTasks);
   await db.close();
-  await rm(outboxDir, { recursive: true, force: true });
+  await rm(mailDir, { recursive: true, force: true });
 });
 
 describe("sign-up", () => {
@@ -288,7 +288,7 @@ describe("recovery", () => {
     expect(cookieShapes(unknown.setCookies)).toEqual(
       cookieShapes(known.setCookies),
     );
-    const sent = await readOutbox(outboxDir);
+    const sent = await readMailFolder(mailDir);
     expect(sent.map(({ to }) => to)).toEqual([
       "owner@example.com",
       "owner@example.com",

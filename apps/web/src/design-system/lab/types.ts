@@ -180,7 +180,7 @@ export interface LabConfig<P> {
   controls: NoInfer<readonly LabControlSpec<P>[]>;
   state?: NoInfer<LabStateBinding<P>>;
   /** The box the Specimen needs around it to show what it does. */
-  scene?: LabSceneKind;
+  decorator?: LabDecoratorKind;
 }
 
 /**
@@ -190,7 +190,7 @@ export interface LabConfig<P> {
  * phone, for a shell that scrolls its own columns. `"page"`: the same screen,
  * which scrolls, for a shell that the page scrolls.
  */
-export type LabSceneKind = "scroll" | "backdrop" | "frame" | "page";
+export type LabDecoratorKind = "scroll" | "backdrop" | "frame" | "page";
 
 /** One sample with its label resolved for the locale in front of the visitor. */
 export interface LabSampleChoice extends Omit<LabSample, "label"> {

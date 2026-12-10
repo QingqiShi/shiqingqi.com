@@ -42,7 +42,7 @@ function reducedMarkPose(shown: number): Styles {
  * into it.
  *
  * With `fillGrows`, the ring does not follow the card's ARIA state: the fill
- * grows in with the dot, so that the mark can wait for the plate of its
+ * grows in with the dot, so that the mark can wait for the selected fill of its
  * group.
  * @internal
  */

@@ -3,7 +3,7 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { HooksShowcase } from "#src/design-system/sections/hooks/hooks-showcase.tsx";
+import { HooksSections } from "#src/design-system/sections/hooks/hooks-sections.tsx";
 import { designSystemMetadata } from "../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -23,7 +23,7 @@ export default function HooksPage() {
         zh: "不带外观的行为，用于你自己构建的控件。这些无头 Hook 承担了棘手的部分——受控/非受控状态、焦点困陷、视口感知的定位、按压物理与可访问的键盘模型——让自定义控件无需继承任何外观定见即可借用这些保证。",
       })}
     >
-      <HooksShowcase />
+      <HooksSections />
     </DocPage>
   );
 }

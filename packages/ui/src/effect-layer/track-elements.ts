@@ -5,7 +5,7 @@ import type {
 import {
   createElementTracker,
   createMeasureContext,
-  type CarrierClock,
+  type AttachmentClock,
   type ElementTracker,
   type MeasureContext,
 } from "./create-element-tracker.ts";
@@ -21,8 +21,8 @@ import { readPageBackdrop } from "./plan-scopes.ts";
 import {
   regionsOf,
   stickiesOf,
-  type EffectCarrierRef,
-} from "./resolve-carrier.ts";
+  type EffectAttachmentRef,
+} from "./resolve-attachment.ts";
 
 /** Events whose target, with its relative, can enter or leave a state. */
 const STATE_EVENTS = [
@@ -75,7 +75,7 @@ interface Measurable {
  *
  * @internal
  */
-export interface FrameClock extends CarrierClock {
+export interface FrameClock extends AttachmentClock {
   readonly regionPlace: (id: number) => RegionPlace | null;
 }
 
@@ -86,7 +86,7 @@ export interface FrameClock extends CarrierClock {
  * - its own `ResizeObserver` reports a new size;
  * - its own `IntersectionObserver` reports a move, as `observeMove` explains;
  * - a scroll of a box around it that no Scroll region declares moves it;
- * - a sticky carrier that it is on sticks or lets go, as the stuck watch of
+ * - a sticky attachment that it is on sticks or lets go, as the stuck watch of
  *   `useEffectSticky` tells the registry;
  * - an attribute of it or an ancestor changes, which can change its style;
  * - the pointer or the focus enters or leaves it or an ancestor, or a press
@@ -112,7 +112,7 @@ export interface FrameClock extends CarrierClock {
  * position. A scroll of a Scroll region measures nothing either: each
  * element in it keeps its place in the region's content box, and
  * `createScrollRegion` tracks where that box is. When a sticky box sticks or
- * lets go, the elements on it measure again together on their new carrier.
+ * lets go, the elements on it measure again together on their new attachment.
  * `readViewportBottom` reads the viewport's bottom edge, from which an
  * element on that edge is measured.
  * `onScroll` asks for a frame after each scroll of a Scroll region.
@@ -152,8 +152,8 @@ export function trackElements(
     }
   }
 
-  const chainOf = (tracker: ElementTracker): EffectCarrierRef =>
-    tracker.declared ?? registry.carrierOf(tracker.element);
+  const chainOf = (tracker: ElementTracker): EffectAttachmentRef =>
+    tracker.declared ?? registry.attachmentOf(tracker.element);
 
   const onSticky = (id: number, tracker: ElementTracker) =>
     stickiesOf(chainOf(tracker)).includes(id);
@@ -207,7 +207,7 @@ export function trackElements(
   // The root element's box is the root of each move watch in the document.
   // When its size changes, each of these watches is wrong.
   const rootObserver = new ResizeObserver(() => {
-    signalWhere(({ measured }) => measured?.carrier.key === "page");
+    signalWhere(({ measured }) => measured?.attachment.key === "page");
   });
   rootObserver.observe(root);
 
@@ -278,7 +278,7 @@ export function trackElements(
     signalWhere(
       (tracker) =>
         (tracker.measured !== null &&
-          tracker.measured.carrier.key !== "page") ||
+          tracker.measured.attachment.key !== "page") ||
         stickiesOf(chainOf(tracker)).length > 0,
     );
   }
@@ -316,7 +316,7 @@ export function trackElements(
   /**
    * Watches a Scroll region while it has both parts. The elements on it
    * measure again when the watch starts or stops, because they change
-   * carrier.
+   * attachment.
    */
   function watchRegion(region: RegisteredRegion) {
     const { id } = region;

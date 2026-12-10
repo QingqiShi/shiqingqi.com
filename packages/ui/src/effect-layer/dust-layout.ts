@@ -12,8 +12,8 @@ import { EFFECT_GROUP } from "./target-layout.ts";
  * - `color` is sRGB-encoded, alpha its opacity, as `unpack4x8unorm` reads it.
  * - `emitter` is the id of the element that shed it, so that element does
  *   not pull it in.
- * - `drift` is the seconds it floats before the extractor fans pull it.
- * - `intake` is 1 far from an extractor fan, falling to 0 at its edge.
+ * - `drift` is the seconds it floats before the dust attractors pull it.
+ * - `intake` is 1 far from an dust attractor, falling to 0 at its edge.
  * - `scope` is the id of the scope of the element that shed it, and
  *   `scopeIndex` the index of that scope in `effectScopes` this frame.
  * - `dark` is 1 when it draws over a dark backdrop, fixed at birth like its
@@ -62,8 +62,8 @@ export const DUST_BURST = 2;
  *
  * - `color` is the colour of the dust it sheds, packed like
  *   `DustParticle.color`.
- * - `reach` is how far from its edge an extractor fan pulls, in CSS px.
- * - `pull` is how fast an extractor fan pulls, as a multiple of the usual
+ * - `reach` is how far from its edge an dust attractor pulls, in CSS px.
+ * - `pull` is how fast an dust attractor pulls, as a multiple of the usual
  *   speed.
  * - `dark` is 1 when what its scope draws over is dark.
  * - `onViewport` is 1 when the dust it sheds stays on the viewport.

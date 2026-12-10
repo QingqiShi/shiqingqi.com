@@ -3,7 +3,7 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { RadioGroupShowcase } from "#src/design-system/sections/components/radio-group-showcase.tsx";
+import { RadioGroupSections } from "#src/design-system/sections/components/radio-group-sections.tsx";
 import { designSystemMetadata } from "../../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -23,7 +23,7 @@ export default function RadioGroupPage() {
         zh: "从几个答案中选一个，每个答案是一个圆形标记、一个标签，以及一行可选的说明。",
       })}
     >
-      <RadioGroupShowcase />
+      <RadioGroupSections />
     </DocPage>
   );
 }

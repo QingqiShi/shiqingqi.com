@@ -2,7 +2,7 @@
 
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode, RefCallback } from "react";
-import { EffectCarrier } from "../../effect-layer/effect-carrier.tsx";
+import { EffectAttachment } from "../../effect-layer/effect-attachment.tsx";
 import { useEffectSticky } from "../../effect-layer/use-effect-sticky.ts";
 import { useScrollRegion } from "../../effect-layer/use-scroll-region.ts";
 import { useElement } from "../../hooks/use-element.ts";
@@ -45,7 +45,7 @@ export type ColumnPageScroll = "never" | "stacked" | "always";
 interface ColumnProps {
   column: SplitViewColumnState["column"];
   /**
-   * Whether the visitor collapsed the column, where the view has its own
+   * Whether the user collapsed the column, where the view has its own
    * button for that. It tells the motion that the column goes out and comes
    * back.
    */
@@ -205,7 +205,11 @@ export function Column({
         awayCss,
       )}
     >
-      {sticks ? <EffectCarrier value={sticky}>{parts}</EffectCarrier> : parts}
+      {sticks ? (
+        <EffectAttachment value={sticky}>{parts}</EffectAttachment>
+      ) : (
+        parts
+      )}
     </Landmark>
   );
 }
@@ -337,7 +341,7 @@ function RegionScroller({
         data-split-view-padded=""
         css={[columnStyles.content, contentCss]}
       >
-        <EffectCarrier value={region}>{children}</EffectCarrier>
+        <EffectAttachment value={region}>{children}</EffectAttachment>
       </div>
     </div>
   );
@@ -348,9 +352,9 @@ function Accessory({ children }: { children: ReactNode }) {
   const { ref, css } = sticky;
   return (
     <div ref={ref} css={[columnStyles.accessory, css]}>
-      <EffectCarrier value={sticky}>
+      <EffectAttachment value={sticky}>
         <div css={columnStyles.accessoryControl}>{children}</div>
-      </EffectCarrier>
+      </EffectAttachment>
     </div>
   );
 }

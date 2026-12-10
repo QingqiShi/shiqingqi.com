@@ -7,7 +7,7 @@ const LEAST_ROOM = 176;
 /**
  * Puts the list under the field, or above it when there is more room there,
  * and makes it no taller than that room. The room is the part of the screen
- * that the visitor sees, less an on-screen keyboard, inside each box around
+ * that the user sees, less an on-screen keyboard, inside each box around
  * the field that clips or scrolls, such as a sheet.
  *
  * @internal

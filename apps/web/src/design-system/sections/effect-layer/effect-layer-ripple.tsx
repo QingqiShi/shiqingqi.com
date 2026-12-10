@@ -1,7 +1,7 @@
 import { t } from "@tuja/i18n";
 import { Text } from "@tuja/ui/components/text";
 import { PropsTable } from "#src/design-system/props-table.tsx";
-import { Showcase } from "#src/design-system/showcase.tsx";
+import { SpecimenSection } from "#src/design-system/specimen-section.tsx";
 import { UsageSnippet } from "#src/design-system/usage-snippet.tsx";
 
 const USAGE = `"use client";
@@ -22,7 +22,7 @@ function Cta({ label }) {
 export function EffectLayerRipple() {
   return (
     <>
-      <Showcase label={t({ en: "Ripple", zh: "涟漪" })} leadsWithText>
+      <SpecimenSection label={t({ en: "Ripple", zh: "涟漪" })} leadsWithText>
         <Text look="bodySmall" tone="muted">
           {t({
             en: "Ripple pulses an element's background colour out from its edge in rings that slow down and fade as they spread. Attach the ref from useRipple to one element.",
@@ -47,7 +47,7 @@ export function EffectLayerRipple() {
             zh: "在减少动态效果的设置下，圆环不会移动。悬停、聚焦与按下改由一个静止的圆环标示，自行脉动的元素也不再脉动。",
           })}
         </Text>
-      </Showcase>
+      </SpecimenSection>
 
       <UsageSnippet code={USAGE} />
 

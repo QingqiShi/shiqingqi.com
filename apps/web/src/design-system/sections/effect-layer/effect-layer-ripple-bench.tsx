@@ -8,7 +8,7 @@ import { Badge } from "@tuja/ui/components/badge";
 import { Button } from "@tuja/ui/components/button";
 import { Switch } from "@tuja/ui/components/switch";
 import { Text } from "@tuja/ui/components/text";
-import { useEffectBoundary } from "@tuja/ui/hooks/use-effect-boundary";
+import { useEffectElement } from "@tuja/ui/hooks/use-effect-element";
 import { useRipple } from "@tuja/ui/hooks/use-ripple";
 import { corner } from "@tuja/ui/primitives/corner.stylex";
 import { flex } from "@tuja/ui/primitives/flex.stylex";
@@ -53,8 +53,8 @@ function TileWithRipple({
   return <Tile ref={ref} {...props} />;
 }
 
-function TileWithBoundary(props: TileProps) {
-  const ref = useEffectBoundary();
+function TileWithEffectElement(props: TileProps) {
+  const ref = useEffectElement();
   return <Tile ref={ref} {...props} />;
 }
 
@@ -111,15 +111,15 @@ export function EffectLayerRippleBench() {
           token="color.glass"
           css={[corner.radius_2, styles.glass]}
         />
-        <TileWithBoundary
+        <TileWithEffectElement
           name="no-ripple"
-          token="useEffectBoundary"
+          token="useEffectElement"
           css={[corner.radius_3, styles.plain]}
         >
           <Text look="caption" tone="muted">
             {t({ en: "Registered, no ripple", zh: "已登记，无涟漪" })}
           </Text>
-        </TileWithBoundary>
+        </TileWithEffectElement>
         <TileWithRipple
           name="info"
           token="color.info"

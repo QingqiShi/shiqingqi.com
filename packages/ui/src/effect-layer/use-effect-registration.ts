@@ -1,6 +1,6 @@
 import { use, useLayoutEffect, useRef, useState } from "react";
 import type { EffectRegistration } from "./create-effect-registry.ts";
-import { EffectCarrierContext } from "./effect-carrier-context.ts";
+import { EffectAttachmentContext } from "./effect-attachment-context.ts";
 import { EffectLayerContext } from "./effect-layer-context.ts";
 import { EffectScopeContext } from "./effect-scope-context.ts";
 import type { EffectSettings } from "./types.ts";
@@ -8,12 +8,12 @@ import type { EffectSettings } from "./types.ts";
 /**
  * The registration under every effect hook: a ref callback that registers
  * each element it is attached to with `roles` and `settings`, in the scope
- * of the nearest `EffectContainer` above the hook, on the Effect carrier of
- * the nearest `EffectCarrier` above the hook. The ref stays the same when
- * the roles, the settings, the scope or the carrier change; the
+ * of the nearest `EffectContainer` above the hook, on the Effect attachment of
+ * the nearest `EffectAttachment` above the hook. The ref stays the same when
+ * the roles, the settings, the scope or the attachment change; the
  * registration takes the new values, so the element keeps its id. With
  * `holds`, each element is an Effect container that holds that scope. With
- * `covers`, each element is an Effect cover, and with `modal` a modal one.
+ * `occludes`, each element is an occluder, and with `modal` a modal one.
  * Outside an `EffectLayerProvider` the ref does nothing.
  *
  * @internal
@@ -22,21 +22,21 @@ export function useEffectRegistration(
   roles: number,
   settings: EffectSettings,
   holds: number | null = null,
-  covers = false,
+  occludes = false,
   modal = false,
 ) {
   const registry = use(EffectLayerContext);
   const scope = use(EffectScopeContext);
-  const carrier = use(EffectCarrierContext);
+  const attachment = use(EffectAttachmentContext);
   const [registrations] = useState(() => new Set<EffectRegistration>());
-  const currentRef = useRef({ roles, settings, scope, carrier });
+  const currentRef = useRef({ roles, settings, scope, attachment });
 
   useLayoutEffect(() => {
-    currentRef.current = { roles, settings, scope, carrier };
+    currentRef.current = { roles, settings, scope, attachment };
     for (const registration of registrations) {
-      registration.update(roles, settings, scope, carrier);
+      registration.update(roles, settings, scope, attachment);
     }
-  }, [registrations, roles, settings, scope, carrier]);
+  }, [registrations, roles, settings, scope, attachment]);
 
   return (element: Element | null): (() => void) | undefined => {
     if (element === null || registry === null) {
@@ -50,9 +50,9 @@ export function useEffectRegistration(
       {
         scope: current.scope,
         holds,
-        covers,
+        occludes,
         modal,
-        carrier: current.carrier,
+        attachment: current.attachment,
       },
     );
     registrations.add(registration);

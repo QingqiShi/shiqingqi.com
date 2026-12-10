@@ -6,7 +6,7 @@ import { Select } from "@tuja/ui/components/select";
 import { fill } from "@tuja/ui/primitives/layout.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
-import { StateReadout } from "#src/design-system/showcase.tsx";
+import { StateReadout } from "#src/design-system/specimen-section.tsx";
 
 export function LiveSelect() {
   const genres = [

@@ -5,7 +5,7 @@ import { render, screen, userEvent } from "#src/testing/test-utils.tsx";
 import { AIChatProvider } from "./ai-chat-provider.tsx";
 import { InlineChatProvider, useInlineChat } from "./inline-chat-context";
 
-const SESSION_KEY = "ai-chat-session:en";
+const CONVERSATION_KEY = "ai-chat-conversation:en";
 
 function CloseHarness() {
   const { isChatActive, openChat, closeChat } = useInlineChat();
@@ -33,13 +33,13 @@ function renderWithProviders(ui: ReactNode) {
 }
 
 afterEach(() => {
-  localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(CONVERSATION_KEY);
 });
 
 describe("InlineChatProvider closeChat", () => {
-  it("preserves the stored session id so the user can restore the conversation on reopen", async () => {
+  it("preserves the stored conversation id so the user can restore the conversation on reopen", async () => {
     const user = userEvent.setup();
-    localStorage.setItem(SESSION_KEY, "session-abc");
+    localStorage.setItem(CONVERSATION_KEY, "conversation-abc");
 
     renderWithProviders(<CloseHarness />);
 
@@ -52,6 +52,6 @@ describe("InlineChatProvider closeChat", () => {
     // The conversation is still alive server-side (Redis, 24h TTL); the
     // saved id is the only handle the client has on it. Closing chat must
     // not orphan that conversation by clearing the storage key.
-    expect(localStorage.getItem(SESSION_KEY)).toBe("session-abc");
+    expect(localStorage.getItem(CONVERSATION_KEY)).toBe("conversation-abc");
   });
 });

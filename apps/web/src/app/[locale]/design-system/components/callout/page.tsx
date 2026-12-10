@@ -2,7 +2,7 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { CalloutShowcase } from "#src/design-system/sections/components/callout-showcase.tsx";
+import { CalloutSections } from "#src/design-system/sections/components/callout-sections.tsx";
 import { designSystemMetadata } from "../../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -16,7 +16,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 export default function CalloutPage() {
   return (
     <DocPage path="/design-system/components/callout">
-      <CalloutShowcase />
+      <CalloutSections />
     </DocPage>
   );
 }

@@ -104,7 +104,7 @@ export interface TabBarItem {
    * others. Decorative: `label` names the tab.
    */
   icon: Icon;
-  /** Marks the tab as the page the visitor is on, with `aria-current="page"`. */
+  /** Marks the tab as the page the user is on, with `aria-current="page"`. */
   current?: boolean;
   /**
    * A small mark at the icon's top-end corner, such as a dot that says
@@ -131,7 +131,7 @@ export interface TabBarItem {
 interface TabBarProps {
   /**
    * The destinations, in order. Each tab takes the same width, whatever the
-   * length of its label. One with `current` set is the page the visitor is
+   * length of its label. One with `current` set is the page the user is
    * on; with none set, no tab is marked.
    *
    * @zh 按顺序排列的目标页。每个标签页宽度相同，与标签文字的长短无关。设置了 `current` 的那一项就是访客所在的页面；都没有设置时，不标记任何标签页。

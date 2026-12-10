@@ -55,7 +55,7 @@ interface PromptFieldProps {
    */
   onValueChange: (value: string) => void;
   /**
-   * Called when the visitor sends the prompt: Enter in the field, or the
+   * Called when the user sends the prompt: Enter in the field, or the
    * submit button in `action`. Enter that confirms an IME composition does
    * not send.
    *
@@ -162,7 +162,7 @@ export function PromptField({
     const field = fieldRef.current;
     if (!multiline || !field) return;
     // Above a keyboard on a small screen, twelve lines are more than the
-    // visitor sees. The field takes at most two fifths of the visible area,
+    // user sees. The field takes at most two fifths of the visible area,
     // so that the action and what is above the field stay in view. A zoom
     // does not change the limit.
     const viewport = window.visualViewport;

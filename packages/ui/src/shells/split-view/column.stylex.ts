@@ -365,7 +365,7 @@ export const stackStyles = stylex.create({
       default: null,
       [splitViewQueries.contentBesideSidebar]: "none",
     },
-    [listRowTokens.plateInset]: {
+    [listRowTokens.hoverFillInset]: {
       default: null,
       [splitViewQueries.contentBesideSidebar]: navListTokens.rowInset,
     },

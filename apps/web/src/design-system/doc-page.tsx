@@ -27,7 +27,7 @@ interface DocPageProps {
  * The documentation view of a single design-system entry — one foundation,
  * component, or composed example per route. Sets the description and the body
  * on the reading column, under the header, and ends it with the pager; a
- * breakout Showcase inside the body spans the Shell's content width instead,
+ * breakout SpecimenSection inside the body spans the Shell's content width instead,
  * and the pager with it when it comes last.
  */
 export function DocPage({ path, description, children }: DocPageProps) {
@@ -52,7 +52,7 @@ export function DocPage({ path, description, children }: DocPageProps) {
 }
 
 const styles = stylex.create({
-  // Full-width container: a breakout Showcase inside `readingColumn` sizes
+  // Full-width container: a breakout SpecimenSection inside `readingColumn` sizes
   // itself against this element's inline size.
   page: {
     containerType: "inline-size",

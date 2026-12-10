@@ -77,7 +77,7 @@ interface LabPageProps {
  * It takes the Shell's content width rather than the reading column, because
  * the Lab has nothing to read. It starts where the documentation view does, so
  * a switch between the two views moves nothing above it. Where the controls
- * panel stands beside the stage, it ends at the foot of the viewport.
+ * panel stands beside the preview, it ends at the foot of the viewport.
  */
 export function LabPage({ lab: Lab }: LabPageProps) {
   return (
@@ -89,7 +89,7 @@ export function LabPage({ lab: Lab }: LabPageProps) {
 
 const styles = stylex.create({
   // The Lab takes what the header leaves of the viewport, so the page does
-  // not scroll where the controls panel stands beside the stage.
+  // not scroll where the controls panel stands beside the preview.
   page: {
     display: "flex",
     flexDirection: "column",

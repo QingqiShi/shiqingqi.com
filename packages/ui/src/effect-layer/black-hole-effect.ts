@@ -31,8 +31,8 @@ import type {
 
 const LIGHT_BEAM = roleBits(["lightBeam"]);
 
-/** How far a beam reaches, as a multiple of the viewport's diagonal. */
-const REACH_SCALE = 1.1;
+/** How far a beam shines, as a multiple of the viewport's diagonal. */
+const RANGE_SCALE = 1.1;
 /** Inside its element and this far out, the pointer does not turn a beam. */
 const AIM_DEAD_ZONE = 8;
 
@@ -141,8 +141,8 @@ export const blackHoleEffect: Effect = {
       followsPointer: true,
       update(_encoder, frame) {
         drawn.clear();
-        const reach =
-          Math.hypot(frame.viewport.width, frame.viewport.height) * REACH_SCALE;
+        const beamRange =
+          Math.hypot(frame.viewport.width, frame.viewport.height) * RANGE_SCALE;
         const nextAims = new Map<number, Aim>();
         const kept = new Set<string>();
         let turning = false;
@@ -153,7 +153,7 @@ export const blackHoleEffect: Effect = {
             frame.viewport,
           );
           const lenses = shaderLenses.map(({ lens }) => lens);
-          for (const [carrier, range] of scope.ranges.entries()) {
+          for (const [attachment, range] of scope.ranges.entries()) {
             const beams: ShaderBeam[] = [];
             for (const element of indicesIn(range)) {
               const record = frame.elements[element];
@@ -177,7 +177,7 @@ export const blackHoleEffect: Effect = {
                     record.height / 2,
                     angle,
                   ),
-                  reach,
+                  range: beamRange,
                   color: beamColor(record.fill, scope.dark),
                 },
                 element,
@@ -186,11 +186,11 @@ export const blackHoleEffect: Effect = {
             if (beams.length === 0) {
               continue;
             }
-            const key = `${String(frame.carriers[carrier])} ${String(scope.id)}`;
+            const key = `${String(frame.attachments[attachment])} ${String(scope.id)}`;
             kept.add(key);
             const shown = new Set<ShaderBeam>();
             for (const target of frame.targets) {
-              if (target.carrier !== carrier) {
+              if (target.attachment !== attachment) {
                 continue;
               }
               const rect = drawnRect(target);

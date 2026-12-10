@@ -2,9 +2,9 @@ import { t } from "@tuja/i18n";
 import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
+import { DocLink } from "#src/design-system/doc-link.tsx";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { DocLink } from "#src/design-system/guide/doc-link.tsx";
-import { AccessibilityShowcase } from "#src/design-system/sections/foundations/accessibility-showcase.tsx";
+import { AccessibilitySections } from "#src/design-system/sections/foundations/accessibility-sections.tsx";
 import { designSystemMetadata } from "../../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -33,7 +33,7 @@ export default function AccessibilityPage() {
         </>
       }
     >
-      <AccessibilityShowcase />
+      <AccessibilitySections />
     </DocPage>
   );
 }

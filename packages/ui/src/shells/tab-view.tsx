@@ -17,7 +17,7 @@ import {
   type TabBarItem,
   type TabBarLinkProps,
 } from "../actions/tab-bar.tsx";
-import { EffectCarrier } from "../effect-layer/effect-carrier.tsx";
+import { EffectAttachment } from "../effect-layer/effect-attachment.tsx";
 import { useEffectSticky } from "../effect-layer/use-effect-sticky.ts";
 import type { StyleProp } from "../types.ts";
 import { RailFooter } from "./rail-footer.tsx";
@@ -107,7 +107,7 @@ interface TabViewBaseProps {
   sidebarToggleLabel: string;
   /**
    * Whether the server paints the sidebar collapsed to the rail of icons. The
-   * view keeps the visitor's choice in the `SIDEBAR_COLLAPSED_COOKIE` cookie
+   * view keeps the user's choice in the `SIDEBAR_COLLAPSED_COOKIE` cookie
    * and follows it once the page hydrates. Where the server can read the
    * cookie, pass its value here, so that the first paint has the choice too.
    *
@@ -154,7 +154,7 @@ type TabViewProps = TabViewBaseProps &
     | {
         /**
          * The destinations, in order, each with the `href`, `label`, `icon` and
-         * `skeleton` of its screen. `current` marks the page the visitor is on,
+         * `skeleton` of its screen. `current` marks the page the user is on,
          * `badge` is a small mark at the corner of the icon, and `status` is
          * hidden text that says what the mark means. `count`, such as the
          * number of open to-dos, shows at the end of a labelled row and as a
@@ -420,7 +420,7 @@ export function TabView({
                   data-tab-view-rail=""
                   css={[tabViewStyles.rail, stickyCss]}
                 >
-                  <EffectCarrier value={sticky}>
+                  <EffectAttachment value={sticky}>
                     {top}
                     <Rail
                       items={shownItems}
@@ -438,7 +438,7 @@ export function TabView({
                     {footer == null ? null : (
                       <RailFooter css={tabViewStyles.slot}>{footer}</RailFooter>
                     )}
-                  </EffectCarrier>
+                  </EffectAttachment>
                 </div>
                 <div
                   ref={setUnder}
@@ -469,7 +469,7 @@ export function TabView({
                   </div>
                   {waiting ? screenSkeleton : null}
                 </Content>
-                <EffectCarrier value="viewport-bottom">
+                <EffectAttachment value="viewport-bottom">
                   <TabBar
                     items={shownItems}
                     label={label}
@@ -477,7 +477,7 @@ export function TabView({
                     linkComponent={TabViewLink}
                     css={tabViewStyles.bar}
                   />
-                </EffectCarrier>
+                </EffectAttachment>
                 <div
                   ref={setLayer}
                   data-tab-view-flights=""

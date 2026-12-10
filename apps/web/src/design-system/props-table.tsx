@@ -32,7 +32,7 @@ import { firstSentence } from "./first-sentence.ts";
 import { Identifier } from "./identifier.tsx";
 import { PropAnchors } from "./prop-anchors.tsx";
 import { PropRow } from "./prop-row.tsx";
-import { Showcase } from "./showcase.tsx";
+import { SpecimenSection } from "./specimen-section.tsx";
 import { typeTokens, type TypeTokenKind } from "./type-tokens.ts";
 
 interface PropsTableProps {
@@ -62,7 +62,7 @@ export function PropsTable({ component }: PropsTableProps) {
   }`;
 
   return (
-    <Showcase label={title} frame="plain">
+    <SpecimenSection label={title} frame="plain">
       <PropAnchors css={styles.frame}>
         <FlowBlock surface css={cardSurface.base}>
           <Table
@@ -164,7 +164,7 @@ export function PropsTable({ component }: PropsTableProps) {
           {t({ en: " attribute.", zh: " 元素的原生属性。" })}
         </FlowBlock>
       )}
-    </Showcase>
+    </SpecimenSection>
   );
 }
 

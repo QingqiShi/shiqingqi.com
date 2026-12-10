@@ -29,7 +29,7 @@ function buttonUnderContexts({
         leaving: null,
         finishSwap: vi.fn(),
         openChat,
-        openChatWithSession: vi.fn(),
+        openChatWithConversation: vi.fn(),
         closeChat: vi.fn(),
       }}
     >

@@ -3,7 +3,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { Button } from "@tuja/ui/components/button";
-import { EffectCarrier } from "@tuja/ui/components/effect-carrier";
+import { EffectAttachment } from "@tuja/ui/components/effect-attachment";
 import { glassSurface } from "@tuja/ui/components/glass-surface.stylex";
 import { Text } from "@tuja/ui/components/text";
 import {
@@ -46,7 +46,7 @@ export function LabControls({
 }: LabControlsProps) {
   const sticky = useEffectSticky();
   return (
-    <EffectCarrier value={sticky}>
+    <EffectAttachment value={sticky}>
       <PanelScroller sticky={sticky}>
         <LabVariantSection
           variants={variants}
@@ -103,7 +103,7 @@ export function LabControls({
           {t({ en: "Reset", zh: "重置" })}
         </Button>
       </PanelScroller>
-    </EffectCarrier>
+    </EffectAttachment>
   );
 }
 
@@ -111,7 +111,7 @@ export function LabControls({
  * The panel is the sticky box, and the scroller is a box inside it: the Glass
  * rim is an absolute box, and in a scroller it stops at the scrollbar and
  * scrolls away with the content. The Scroll region must know the sticky
- * carrier as its parent, so it is a component inside that carrier.
+ * attachment as its parent, so it is a component inside that attachment.
  */
 function PanelScroller({
   sticky,
@@ -139,7 +139,7 @@ function PanelScroller({
           ]}
         >
           <div ref={content} css={styles.content}>
-            <EffectCarrier value={region}>{children}</EffectCarrier>
+            <EffectAttachment value={region}>{children}</EffectAttachment>
           </div>
         </div>
       </div>

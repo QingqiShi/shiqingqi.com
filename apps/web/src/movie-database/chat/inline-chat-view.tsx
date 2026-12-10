@@ -19,11 +19,11 @@ import { MediaDetailOverlay } from "#src/movie-database/details/media-detail-ove
 import { MediaDetailProvider } from "#src/movie-database/details/media-detail-provider.tsx";
 import { PersonDetailOverlay } from "#src/movie-database/details/person-detail-overlay.tsx";
 import { gutterBleed } from "#src/movie-database/gutter-bleed.stylex.ts";
+import { PreferenceManager } from "#src/movie-database/preferences/preference-panel.tsx";
 import {
   screenScrollerOf,
   scrollEventTargetOf,
 } from "#src/movie-database/screen-scroller-of.ts";
-import { PreferenceManager } from "#src/movie-database/taste/preference-panel.tsx";
 import { useAIChatContext } from "./ai-chat-provider.tsx";
 import {
   ChatActionsContext,
@@ -32,9 +32,9 @@ import {
 import { ChatInputBar } from "./chat-input-bar.tsx";
 import { ChatMessageList, extraRowsOf } from "./chat-message-list.tsx";
 import { hasVisibleContent } from "./chat-message.tsx";
+import { ConversationRestoreBanner } from "./conversation-restore-banner.tsx";
 import { DATA_INLINE_CHAT_INPUT } from "./inline-chat-context.tsx";
 import { ScrollToBottomButton } from "./scroll-to-bottom-button.tsx";
-import { SessionRestoreBanner } from "./session-restore-banner.tsx";
 
 interface InlineChatViewProps {
   emptyState: ReactNode;
@@ -66,10 +66,10 @@ export function InlineChatView({
     sendMessage,
     stop,
     toolOutputs,
-    previousSessionId,
-    continueSession,
-    continueSessionStatus,
-    dismissPreviousSession,
+    previousConversationId,
+    continueConversation,
+    continueConversationStatus,
+    dismissPreviousConversation,
   } = useAIChatContext();
   const [attachedMedia, setAttachedMedia] = useState<AttachedMedia | null>(
     null,
@@ -164,15 +164,15 @@ export function InlineChatView({
         }}
       >
         <div ref={containerRef} css={[pageColumn.base, styles.container]}>
-          {previousSessionId && messages.length === 0 && (
-            <SessionRestoreBanner
+          {previousConversationId && messages.length === 0 && (
+            <ConversationRestoreBanner
               onContinue={() => {
                 setIsPinned(true);
-                continueSession();
+                continueConversation();
               }}
-              onDismiss={dismissPreviousSession}
-              isPending={continueSessionStatus === "pending"}
-              hasError={continueSessionStatus === "error"}
+              onDismiss={dismissPreviousConversation}
+              isPending={continueConversationStatus === "pending"}
+              hasError={continueConversationStatus === "error"}
             />
           )}
           <div css={[flex.col, styles.messages]}>

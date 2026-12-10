@@ -11,8 +11,8 @@ import { corner } from "@tuja/ui/primitives/corner.stylex";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { shadow, space } from "@tuja/ui/tokens.stylex";
 import { useRef, useState } from "react";
-import { ShowcaseHelper } from "#src/design-system/showcase-helper.tsx";
-import { Showcase } from "#src/design-system/showcase.tsx";
+import { SectionIntro } from "#src/design-system/section-intro.tsx";
+import { SpecimenSection } from "#src/design-system/specimen-section.tsx";
 import { Specimen, SpecimenGrid } from "#src/design-system/specimen.tsx";
 import { UsageSnippet } from "#src/design-system/usage-snippet.tsx";
 import { hooksSpecimen } from "./hooks-specimen.stylex.ts";
@@ -85,13 +85,13 @@ function DialogSpecimen() {
 
 export function UseDialogFocusSection() {
   return (
-    <Showcase label="useDialogFocus" labelLook="code">
-      <ShowcaseHelper>
+    <SpecimenSection label="useDialogFocus" labelLook="code">
+      <SectionIntro>
         {t({
           en: "The full focus lifecycle for a modal in one call: it moves focus into the dialog on open, traps Tab and Shift+Tab inside it, closes on Escape, and restores focus to the trigger on unmount. Use it for any dialog, sheet, or popover that must not leak focus.",
           zh: "一次调用即处理模态的完整焦点生命周期：打开时将焦点移入对话框，把 Tab 与 Shift+Tab 困在其中，按 Escape 关闭，并在卸载时把焦点还给触发元素。适用于任何不得泄漏焦点的对话框、抽屉或弹出层。",
         })}
-      </ShowcaseHelper>
+      </SectionIntro>
       <SpecimenGrid css={hooksSpecimen.tracks}>
         <Specimen
           caption={t({
@@ -113,7 +113,7 @@ useDialogFocus({ isOpen, dialogRef, onClose: () => setOpen(false) });
   {/* Tab trap, Escape-to-close, focus restore all handled */}
 </div>`}
       />
-    </Showcase>
+    </SpecimenSection>
   );
 }
 

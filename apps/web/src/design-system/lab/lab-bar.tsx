@@ -6,7 +6,7 @@ import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { breakpoints } from "@tuja/ui/breakpoints.stylex";
 import { Button } from "@tuja/ui/components/button";
-import { EffectCarrier } from "@tuja/ui/components/effect-carrier";
+import { EffectAttachment } from "@tuja/ui/components/effect-attachment";
 import {
   glassSurface,
   glassTokens,
@@ -49,7 +49,7 @@ interface LabBarProps {
 }
 
 /**
- * The Lab's controls where it is too narrow for the panel beside the stage:
+ * The Lab's controls where it is too narrow for the panel beside the preview:
  * a bar of Glass at the foot of the viewport, carrying either the way into its
  * menu or the one control the visitor is tuning. The Specimen keeps the rest
  * of the screen.
@@ -194,7 +194,7 @@ export function LabBar({ variants, controls, state, dispatch }: LabBarProps) {
 function FixedFrame({ children }: { children: ReactNode }) {
   return (
     <div css={[styles.bar, styles.fixed]}>
-      <EffectCarrier value="viewport-bottom">{children}</EffectCarrier>
+      <EffectAttachment value="viewport-bottom">{children}</EffectAttachment>
     </div>
   );
 }
@@ -204,7 +204,7 @@ function StickyFrame({ children }: { children: ReactNode }) {
   const { ref, css } = sticky;
   return (
     <div ref={ref} css={[styles.bar, styles.sticky, css]}>
-      <EffectCarrier value={sticky}>{children}</EffectCarrier>
+      <EffectAttachment value={sticky}>{children}</EffectAttachment>
     </div>
   );
 }

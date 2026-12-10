@@ -1,5 +1,5 @@
 import { createSoftwareAuthenticator } from "@tuja/server-auth/testing/create-software-authenticator";
-import { readOutbox } from "@tuja/server-email/make-outbox-email-sender";
+import { readMailFolder } from "@tuja/server-email/make-file-email-sender";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { households } from "#src/finance/db/schema.ts";
@@ -10,7 +10,7 @@ import {
   finishSignUp,
   itChecksEmailCodes,
   makeHandlers,
-  outboxDir,
+  mailDir,
   recover,
   recoveryTokenIn,
   setUpAuthHandlerTests,
@@ -30,7 +30,7 @@ describe("sign-up by code", () => {
       locale: "en",
     });
     expect(requested.status).toBe(202);
-    const sent = (await readOutbox(outboxDir)).at(-1);
+    const sent = (await readMailFolder(mailDir)).at(-1);
     return {
       browser,
       code: codeIn(sent?.text),
@@ -90,7 +90,7 @@ describe("sign-up by code", () => {
       email: "taken@example.com",
       locale: "en",
     });
-    const code = codeIn((await readOutbox(outboxDir)).at(-1)?.text);
+    const code = codeIn((await readMailFolder(mailDir)).at(-1)?.text);
 
     const entered = await enterCode(browser, code);
 

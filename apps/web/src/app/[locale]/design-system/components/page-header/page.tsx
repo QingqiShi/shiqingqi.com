@@ -2,7 +2,7 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { PageHeaderShowcase } from "#src/design-system/sections/components/page-header-showcase.tsx";
+import { PageHeaderSections } from "#src/design-system/sections/components/page-header-sections.tsx";
 import { designSystemMetadata } from "../../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -16,7 +16,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 export default function PageHeaderPage() {
   return (
     <DocPage path="/design-system/components/page-header">
-      <PageHeaderShowcase />
+      <PageHeaderSections />
     </DocPage>
   );
 }

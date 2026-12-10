@@ -2,7 +2,7 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { SwitchShowcase } from "#src/design-system/sections/components/switch-showcase.tsx";
+import { SwitchSections } from "#src/design-system/sections/components/switch-sections.tsx";
 import { designSystemMetadata } from "../../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -16,7 +16,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 export default function SwitchPage() {
   return (
     <DocPage path="/design-system/components/switch">
-      <SwitchShowcase />
+      <SwitchSections />
     </DocPage>
   );
 }

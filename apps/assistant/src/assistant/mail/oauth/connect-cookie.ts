@@ -1,4 +1,4 @@
-import { makeSealedCookie } from "@tuja/server-auth/make-sealed-cookie";
+import { makeSignedCookie } from "@tuja/server-auth/make-signed-cookie";
 import { z } from "zod";
 import { OAUTH_PROVIDERS } from "./oauth-providers.ts";
 
@@ -7,7 +7,7 @@ import { OAUTH_PROVIDERS } from "./oauth-providers.ts";
  * route to the callback. `Lax`: the callback is a redirect from the
  * provider's site, and a `Strict` cookie would not come with it.
  */
-export const connectCookie = makeSealedCookie({
+export const connectCookie = makeSignedCookie({
   name: "assistant_connect",
   maxAgeSeconds: 10 * 60,
   path: "/api/connect",

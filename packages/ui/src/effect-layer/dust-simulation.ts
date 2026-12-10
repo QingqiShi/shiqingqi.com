@@ -1,8 +1,8 @@
 import { d, std, tgpu } from "typegpu";
 import {
   DUST_WORKGROUP_SIZE,
-  EXTRACTOR_FAN,
-  EXTRACTOR_FAN_FALLOFF,
+  DUST_ATTRACTOR,
+  DUST_ATTRACTOR_FALLOFF,
 } from "./dust-element-value.ts";
 import {
   DUST_BURST,
@@ -38,19 +38,19 @@ const BURST_LIFE_MAX = 2.4;
 const BURST_ENTRAIN_SECONDS = 0.3;
 /** How fast a burst particle slows to the speed of the air, per second. */
 const COUPLING_BURST = 3.5;
-/** How much faster a fan pulls a burst particle in. */
+/** How much faster an attractor pulls a burst particle in. */
 const BURST_PULL = 1.8;
 const NOISE_SCALE = 220;
 const DRIFT_SPEED = 20;
 const RISE_SPEED = 3;
 /**
  * How fast a particle takes on the speed of the air around it, per second:
- * loosely while it floats, closely once a fan pulls it.
+ * loosely while it floats, closely once an attractor pulls it.
  */
 const COUPLING_FLOATING = 1.2;
 const COUPLING_PULLED = 6;
 /**
- * The sink flow: `INTAKE_SPEED` at the fan's edge, and half that at a share
+ * The sink flow: `INTAKE_SPEED` at the attractor's edge, and half that at a share
  * `INTAKE_RADIUS` of its reach out.
  */
 const INTAKE_SPEED = 620;
@@ -76,7 +76,7 @@ const POINTER_RADIUS = 90;
 const POINTER_DRAG = 3.5;
 const POINTER_FULL_SPEED = 150;
 const DOCUMENT_MARGIN = 64;
-/** A particle that a fan pulls faster than this lives until it gets there. */
+/** A particle that an attractor pulls faster than this lives until it gets there. */
 const PULLED_SPEED = 20;
 const CURL_STEP = 0.01;
 const RADIANS_PER_HASH = 6.283_185_3 / U32_MAX;
@@ -135,27 +135,27 @@ const curlNoise = tgpu.fn(
 });
 
 /**
- * How near an extractor fan of the scope at this index of `effectScopes`
- * pulls at a page point: 0 at a fan's edge, 1 at its reach and beyond. A fan
+ * How near an dust attractor of the scope at this index of `effectScopes`
+ * pulls at a page point: 0 at an attractor's edge, 1 at its reach and beyond. An attractor
  * does not pull at its own dust.
  */
-const fanGap = tgpu.fn(
+const attractorGap = tgpu.fn(
   [d.vec2f, d.u32, d.u32],
   d.f32,
 )((page, emitter, scope) => {
   "use gpu";
   let gap = d.f32(1);
   for (
-    let carrier = d.u32(0);
-    carrier < pageLayout.$.effectPage.carrierCount;
-    carrier += 1
+    let attachment = d.u32(0);
+    attachment < pageLayout.$.effectPage.attachmentCount;
+    attachment += 1
   ) {
-    const span = effectRange(scope, carrier);
+    const span = effectRange(scope, attachment);
     for (let k = span.x; k < span.x + span.y; k += 1) {
       const element = pageLayout.$.effectElements[k];
       const reach = dustSimulationLayout.$.dustElements[k].reach;
       if (
-        (element.roles & EXTRACTOR_FAN) !== 0 &&
+        (element.roles & DUST_ATTRACTOR) !== 0 &&
         element.id !== emitter &&
         reach > 0
       ) {
@@ -199,13 +199,13 @@ const spawn = tgpu.fn(
   const isBurst = (entry & d.u32(DUST_BURST_SPAWN)) !== 0;
   const element = pageLayout.$.effectElements[elementIndex];
   const scope = element.scope;
-  // Of two points on the edge, shed from the one a fan pulls harder, so the
-  // side that faces a fan sheds the most.
+  // Of two points on the edge, shed from the one an attractor pulls harder, so the
+  // side that faces an attractor sheds the most.
   let edge = randomEdgePoint(element, state);
   const other = randomEdgePoint(element, state);
   if (
-    fanGap(other.position, element.id, scope) <
-    fanGap(edge.position, element.id, scope)
+    attractorGap(other.position, element.id, scope) <
+    attractorGap(edge.position, element.id, scope)
   ) {
     edge = EdgePoint(other);
   }
@@ -263,11 +263,11 @@ const spawn = tgpu.fn(
  *
  * - A particle leaves its element's edge slowly and floats on a soft curl
  *   noise field, like dust in still air.
- * - After a few seconds the air of every extractor fan in reach takes it: a
- *   sink flow, faster closer to the fan's edge, so it accelerates on the way
+ * - After a few seconds the air of every dust attractor in reach takes it: a
+ *   sink flow, faster closer to the attractor's edge, so it accelerates on the way
  *   in. It dies at the edge.
  * - A particle of a burst flies off the edge fast and slows down soon, the
- *   fans take it at once and pull it in faster, and it dies sooner.
+ *   attractors take it at once and pull it in faster, and it dies sooner.
  * - A particle of an element whose dust is on the viewport moves in
  *   viewport coordinates, so a scroll does not move it on the screen. It meets the elements at its
  *   page position, and the air's noise stays with the screen.
@@ -327,22 +327,26 @@ export const dustSimulation = tgpu.computeFn({
   const inScope =
     container === NO_INDEX ||
     effectElementDistance(pageLayout.$.effectElements[container], position) < 0;
-  for (let carrier = d.u32(0); carrier < page.carrierCount; carrier += 1) {
-    const span = effectRange(scope, carrier);
+  for (
+    let attachment = d.u32(0);
+    attachment < page.attachmentCount;
+    attachment += 1
+  ) {
+    const span = effectRange(scope, attachment);
     for (let k = span.x; k < span.x + span.y; k += 1) {
       const element = pageLayout.$.effectElements[k];
       if (element.id === particle.emitter) {
         particle.grayscale = element.grayscale;
       }
-      const isFan =
-        (element.roles & EXTRACTOR_FAN) !== 0 &&
+      const isAttractor =
+        (element.roles & DUST_ATTRACTOR) !== 0 &&
         element.id !== particle.emitter;
       const dust = dustSimulationLayout.$.dustElements[k];
       const reach = dust.reach;
       const range = std.select(
         d.f32(OBSTACLE_RANGE),
         std.max(reach, OBSTACLE_RANGE),
-        isFan,
+        isAttractor,
       );
       const outside = std.max(
         std
@@ -358,9 +362,9 @@ export const dustSimulation = tgpu.computeFn({
         continue;
       }
       const normal = elementNormal(element, position);
-      if (isFan) {
+      if (isAttractor) {
         const falloff =
-          1 - std.smoothstep(reach * EXTRACTOR_FAN_FALLOFF, reach, distance);
+          1 - std.smoothstep(reach * DUST_ATTRACTOR_FALLOFF, reach, distance);
         const radius = reach * INTAKE_RADIUS;
         const speed =
           (falloff * INTAKE_SPEED * dust.pull * radius) /

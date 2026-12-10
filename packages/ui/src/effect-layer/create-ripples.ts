@@ -53,7 +53,7 @@ const ECHO_GAIN = 0.5;
  * as a ring leaves the edge, once it has gone, and behind the still ring.
  */
 const WAKE = { start: 0.6, end: 0.08, held: 0.25 } as const;
-/** Where the still ring sits under reduced motion, as a share of the reach. */
+/** Where the still ring sits under reduced motion, as a share of the max radius. */
 const HELD_RADIUS = 0.3;
 
 /**
@@ -137,7 +137,7 @@ const isIn = ({ firstElement, elementCount }: ElementRange, index: number) =>
  *
  * @internal
  */
-function rippleReach(width: number, height: number) {
+function rippleMaxRadius(width: number, height: number) {
   return clamp(20 + 0.35 * Math.min(width, height), 32, 96);
 }
 
@@ -147,8 +147,8 @@ function rippleReach(width: number, height: number) {
  *
  * @internal
  */
-function pulseDuration(reach: number) {
-  return 0.9 + reach / 200;
+function pulseDuration(maxRadius: number) {
+  return 0.9 + maxRadius / 200;
 }
 
 /**
@@ -157,8 +157,8 @@ function pulseDuration(reach: number) {
  *
  * @internal
  */
-function frontRadius(progress: number, reach: number) {
-  return reach * (1 - (1 - clamp(progress, 0, 1)) ** 3);
+function frontRadius(progress: number, maxRadius: number) {
+  return maxRadius * (1 - (1 - clamp(progress, 0, 1)) ** 3);
 }
 
 /**
@@ -185,14 +185,14 @@ function pulseEnvelope(progress: number) {
 function pulseRing(
   pulse: RipplePulse,
   time: number,
-  reach: number,
+  maxRadius: number,
 ): RippleRing | null {
-  const progress = (time - pulse.start) / pulseDuration(reach);
+  const progress = (time - pulse.start) / pulseDuration(maxRadius);
   if (progress <= 0 || progress >= 1) {
     return null;
   }
   return {
-    front: frontRadius(progress, reach),
+    front: frontRadius(progress, maxRadius),
     amount: pulse.strength * pulseEnvelope(progress),
     aimX: pulse.aimX,
     aimY: pulse.aimY,
@@ -206,9 +206,9 @@ function pulseRing(
  *
  * @internal
  */
-function heldRing(strength: number, reach: number): RippleRing {
+function heldRing(strength: number, maxRadius: number): RippleRing {
   return {
-    front: reach * HELD_RADIUS,
+    front: maxRadius * HELD_RADIUS,
     amount: strength,
     ...EVEN,
     wake: WAKE.held,
@@ -270,10 +270,10 @@ function findNeighbours(
   records: readonly EffectElementRecord[],
   peers: ElementRange,
   index: number,
-  reach: number,
+  maxRadius: number,
 ) {
   const self = records[index];
-  const limit = reach + ABSORB_DISTANCE;
+  const limit = maxRadius + ABSORB_DISTANCE;
   const near: { index: number; gap: number }[] = [];
   for (const other of indicesIn(peers)) {
     if (other === index) {
@@ -293,12 +293,12 @@ function findNeighbours(
  *
  * @internal
  */
-function isInView(box: Box, reach: number, viewport: Box) {
+function isInView(box: Box, maxRadius: number, viewport: Box) {
   return (
-    box.x - reach < viewport.x + viewport.width &&
-    box.x + box.width + reach > viewport.x &&
-    box.y - reach < viewport.y + viewport.height &&
-    box.y + box.height + reach > viewport.y
+    box.x - maxRadius < viewport.x + viewport.width &&
+    box.x + box.width + maxRadius > viewport.x &&
+    box.y - maxRadius < viewport.y + viewport.height &&
+    box.y + box.height + maxRadius > viewport.y
   );
 }
 
@@ -350,7 +350,7 @@ interface RippleStep {
 interface Rippling {
   readonly index: number;
   readonly record: EffectElementRecord;
-  readonly reach: number;
+  readonly maxRadius: number;
 }
 
 const newPulse = (
@@ -419,8 +419,9 @@ export function createRipples() {
       current !== lastBeat && time - current * AMBIENT_PERIOD < BEAT_WINDOW;
     lastBeat = current;
     const ambient = rippling.filter(
-      ({ record, reach }) =>
-        (record.roles & ambientBit) !== 0 && isInView(record, reach, viewport),
+      ({ record, maxRadius }) =>
+        (record.roles & ambientBit) !== 0 &&
+        isInView(record, maxRadius, viewport),
     );
     if (ambient.length === 0) {
       return null;
@@ -436,13 +437,13 @@ export function createRipples() {
   /** Sets off each rippling neighbour once, as a strong ring reaches it. */
   function echo(rippling: readonly Rippling[], input: RippleStepInput) {
     const { time } = input;
-    for (const { record, reach } of rippling) {
+    for (const { record, maxRadius } of rippling) {
       const peers = peersOf(input.scopes, record);
       for (const pulse of pulsesById.get(record.id) ?? []) {
         const ring =
           pulse.strength < ECHO_THRESHOLD
             ? null
-            : pulseRing(pulse, time, reach);
+            : pulseRing(pulse, time, maxRadius);
         if (ring === null) {
           continue;
         }
@@ -490,7 +491,7 @@ export function createRipples() {
           rippling.push({
             index,
             record,
-            reach: rippleReach(record.width, record.height),
+            maxRadius: rippleMaxRadius(record.width, record.height),
           });
         }
       }
@@ -510,15 +511,15 @@ export function createRipples() {
 
       const live = new Map<number, RipplePulse[]>();
       const instances: RippleInstanceRecord[] = [];
-      for (const { index, record, reach } of rippling) {
+      for (const { index, record, maxRadius } of rippling) {
         const pulses = (pulsesById.get(record.id) ?? []).filter(
-          (pulse) => time - pulse.start < pulseDuration(reach),
+          (pulse) => time - pulse.start < pulseDuration(maxRadius),
         );
         if (pulses.length > 0) {
           live.set(record.id, pulses);
         }
         const held =
-          reducedMotion && isInView(record, reach, input.viewport)
+          reducedMotion && isInView(record, maxRadius, input.viewport)
             ? input.held(record.element)
             : 0;
         if (pulses.length === 0 && held <= 0) {
@@ -528,13 +529,15 @@ export function createRipples() {
           elementIndex: index,
           rings:
             held > 0
-              ? [heldRing(held, reach)]
-              : pulses.flatMap((pulse) => pulseRing(pulse, time, reach) ?? []),
+              ? [heldRing(held, maxRadius)]
+              : pulses.flatMap(
+                  (pulse) => pulseRing(pulse, time, maxRadius) ?? [],
+                ),
           neighbours: findNeighbours(
             elements,
             peersOf(input.scopes, record),
             index,
-            reach,
+            maxRadius,
           ),
         });
       }

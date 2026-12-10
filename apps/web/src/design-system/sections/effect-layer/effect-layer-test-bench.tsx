@@ -5,10 +5,10 @@ import { t } from "@tuja/i18n";
 import { color } from "@tuja/ui/color.stylex";
 import { Badge } from "@tuja/ui/components/badge";
 import { Button } from "@tuja/ui/components/button";
-import { EffectCarrier } from "@tuja/ui/components/effect-carrier";
+import { EffectAttachment } from "@tuja/ui/components/effect-attachment";
 import { Switch } from "@tuja/ui/components/switch";
 import { Text } from "@tuja/ui/components/text";
-import { useEffectBoundary } from "@tuja/ui/hooks/use-effect-boundary";
+import { useEffectElement } from "@tuja/ui/hooks/use-effect-element";
 import { useIsHydrated } from "@tuja/ui/hooks/use-is-hydrated";
 import { corner } from "@tuja/ui/primitives/corner.stylex";
 import { flex } from "@tuja/ui/primitives/flex.stylex";
@@ -28,7 +28,7 @@ function Swatch({
   shape: string;
   css: StyleProp;
 }) {
-  const ref = useEffectBoundary();
+  const ref = useEffectElement();
   return (
     <div
       ref={ref}
@@ -43,7 +43,7 @@ function Swatch({
 }
 
 function FixedElement() {
-  const ref = useEffectBoundary();
+  const ref = useEffectElement();
   return (
     <div
       ref={ref}
@@ -73,8 +73,8 @@ export function EffectLayerTestBench() {
   const [hasBlock, setHasBlock] = useState(false);
   const [fixedChoice, setFixedChoice] = useState<boolean | null>(null);
   const isHydrated = useIsHydrated();
-  const buttonRef = useEffectBoundary();
-  const badgeRef = useEffectBoundary();
+  const buttonRef = useEffectElement();
+  const badgeRef = useEffectElement();
   // Show the fixed element at the start only in the debug view, where you
   // check it. Elsewhere it covers the page for no reason.
   const hasFixed =
@@ -146,9 +146,9 @@ export function EffectLayerTestBench() {
 
       {hasFixed &&
         createPortal(
-          <EffectCarrier value="viewport-bottom">
+          <EffectAttachment value="viewport-bottom">
             <FixedElement />
-          </EffectCarrier>,
+          </EffectAttachment>,
           document.body,
         )}
     </div>

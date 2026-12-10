@@ -8,7 +8,7 @@ import * as stylex from "@stylexjs/stylex";
 export const readingColumn = stylex.defineConsts({ inlineSize: "48rem" });
 
 /**
- * The inline size of the doc page, which a breakout Showcase spans. The
+ * The inline size of the doc page, which a breakout SpecimenSection spans. The
  * reading column measures the page and gives the length to all its content.
  */
 export const docPageVars = stylex.defineVars({

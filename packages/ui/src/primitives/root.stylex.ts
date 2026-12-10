@@ -7,7 +7,7 @@ import { font, latinType } from "../tokens.stylex.ts";
  *
  * `root.html` turns on both colour schemes, which every `light-dark()` colour
  * token follows, paints the canvas, and stops mobile browsers from inflating
- * text. It sets no font size, so the visitor's browser font size reaches every
+ * text. It sets no font size, so the user's browser font size reaches every
  * `rem` token. On a Chinese page it sets the `latinType` tokens back to plain
  * values. `root.body` sets the text that everything inherits: colour,
  * typeface, a reading leading and tracking, and `overflow-wrap: break-word`,

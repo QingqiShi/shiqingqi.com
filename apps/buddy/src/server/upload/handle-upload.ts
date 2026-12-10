@@ -66,12 +66,12 @@ export async function handleUpload(
   const signed = readUploadHeaders(request.headers);
   if (!signed) return unauthorized();
   const { machine, signature } = signed;
-  const [sealedKey, storedSnapshot, fed, patted] = await kv.getMany([
+  const [signedKey, storedSnapshot, fed, patted] = await kv.getMany([
     buddyKeys.macKey(machine),
     buddyKeys.macSnapshot(machine),
     ...careKeys(user),
   ]);
-  const key = authenticateMachine({ sealedKey, secret, machine, user });
+  const key = authenticateMachine({ signedKey, secret, machine, user });
   if (
     key === null ||
     !verifyUploadSignature({

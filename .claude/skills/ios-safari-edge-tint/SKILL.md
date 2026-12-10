@@ -1,6 +1,6 @@
 ---
 name: ios-safari-edge-tint
-description: How iOS Safari tints its status bar and its bottom toolbar from the fixed and sticky boxes at the screen edges, and how to keep boxes out of that sampling. Trigger whenever someone adds or changes a `position: fixed` or `position: sticky` element, a portal target, an overlay, dialog, sheet, backdrop, scrim, modal, toast, header bar, or bottom bar; whenever a user reports the iOS Safari status bar or the band under the bottom toolbar turning solid, opaque, flat, or a constant colour, or the top of the page losing its blur, Liquid Glass, scroll edge effect, or safe-area transparency; and before using the native `<dialog>` or popover top layer.
+description: How iOS Safari tints its status bar and its bottom toolbar from the fixed and sticky boxes at the screen edges, and how to keep boxes out of that sampling. Trigger whenever someone adds or changes a `position: fixed` or `position: sticky` element, a portal target, an overlay, dialog, sheet, backdrop, scrim, modal, toast, header bar, or bottom bar; whenever a user reports the iOS Safari status bar or the bottom safe area turning solid, opaque, flat, or a constant colour, or the top of the page losing its blur, Liquid Glass, scroll edge effect, or safe-area transparency; and before using the native `<dialog>` or popover top layer.
 ---
 
 # iOS Safari edge tint
@@ -12,8 +12,8 @@ be hit. WebKit then walks the hit node and its ancestors, and the first box that
 counts as a candidate wins. A candidate replaces the blur with a flat colour.
 
 The bottom edge is sampled the same way, at the midpoint of the bottom edge
-pulled in by 4px. A candidate there turns the band under Safari's bottom
-toolbar into a flat colour, such as a sheet card's fill.
+pulled in by 4px. A candidate there turns the bottom safe area, under the toolbar of Safari,
+into a flat colour, such as a sheet card's fill.
 
 The colour then latches. It survives scrolling and client-side navigation, and
 clears only on a page load. So the cost of one wrong box is that the edge of the
@@ -62,7 +62,7 @@ it again if the header height or the bar's inset changes.
 ## A modal surface at the bottom edge
 
 A card that slides in from below the screen crosses the bottom sample point, so
-a fixed card latches the toolbar band to its fill. Two more Safari facts shape
+a fixed card latches the bottom safe area to its fill. Two more Safari facts shape
 the way around it:
 
 - Safari paints no fixed subtree below the top of its bottom toolbar, but it

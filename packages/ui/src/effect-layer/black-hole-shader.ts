@@ -2,7 +2,7 @@ import { d, std, tgpu } from "typegpu";
 import {
   BEAM_CUTOFF,
   BEAM_DIVERGENCE,
-  BEAM_DUST_REACH,
+  BEAM_DUST_RANGE,
   BEAM_WIDTH,
 } from "./beam-meets-rect.ts";
 import { Beam, blackHoleLayout, Lens } from "./black-hole-layout.ts";
@@ -84,21 +84,21 @@ const beamLight = tgpu.fn(
   "use gpu";
   const offset = source.sub(beam.origin);
   const along = std.dot(offset, beam.direction);
-  if (along <= 0 || along >= beam.reach) {
+  if (along <= 0 || along >= beam.range) {
     return d.vec2f(0);
   }
   const across = std.dot(offset, d.vec2f(-beam.direction.y, beam.direction.x));
   const spread = BEAM_WIDTH + along * BEAM_DIVERGENCE;
-  if (std.abs(across) > spread * BEAM_DUST_REACH * BEAM_CUTOFF) {
+  if (std.abs(across) > spread * BEAM_DUST_RANGE * BEAM_CUTOFF) {
     return d.vec2f(0);
   }
   const fade =
     std.smoothstep(0, std.max(beam.start, 1), along) *
-    (1 - std.smoothstep(beam.reach * 0.3, beam.reach, along));
+    (1 - std.smoothstep(beam.range * 0.3, beam.range, along));
   const core = std.exp(-(across * across) / (CORE_WIDTH * CORE_WIDTH));
   const soft =
     (std.exp(-(across * across) / (spread * spread)) * BEAM_WIDTH) / spread;
-  const dustSpread = spread * BEAM_DUST_REACH;
+  const dustSpread = spread * BEAM_DUST_RANGE;
   const dust =
     std.exp(-(across * across) / (dustSpread * dustSpread)) *
     std.sqrt(BEAM_WIDTH / spread);
@@ -125,8 +125,8 @@ const beamNear = tgpu.fn(
   const spread = BEAM_WIDTH + std.max(along + bend, 0) * BEAM_DIVERGENCE;
   return (
     along > -bend &&
-    along < beam.reach + bend &&
-    std.abs(across) < spread * BEAM_DUST_REACH * BEAM_CUTOFF + bend
+    along < beam.range + bend &&
+    std.abs(across) < spread * BEAM_DUST_RANGE * BEAM_CUTOFF + bend
   );
 });
 

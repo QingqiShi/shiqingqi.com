@@ -43,8 +43,8 @@ export const DUST_BURST_SPAWN = 0x80_00_00_00;
 const MAX_TOTAL_RATE = DUST_PARTICLE_BUDGET / DUST_MAX_LIFE;
 /** How far past the viewport, as a share of its height, an element sheds. */
 const VIEWPORT_MARGIN = 0.25;
-/** How much more dust an extractor fan lifts off an element at its edge. */
-const FAN_LIFT = 3;
+/** How much more dust an dust attractor lifts off an element at its edge. */
+const ATTRACTOR_LIFT = 3;
 /** How near the edge the pointer stirs up more dust, in CSS px. */
 const STIR_DISTANCE = 96;
 /** The pointer speed that stirs up the most dust, in CSS px per second. */
@@ -96,7 +96,7 @@ export interface DustEmitter extends DustBox {
  *
  * @internal
  */
-export interface DustFan extends DustBox {
+export interface DustAttractor extends DustBox {
   readonly id: number;
   /** How far from its edge it pulls, CSS px. */
   readonly reach: number;
@@ -135,46 +135,49 @@ function isNearViewport(box: DustBox, viewport: EffectFrame["viewport"]) {
 /**
  * Whether the dust an element sheds can come into view, so it sheds this
  * frame: the element is in the viewport or within a quarter of its height of
- * it, or an extractor fan that is pulls from as far as the element.
+ * it, or an dust attractor that is pulls from as far as the element.
  *
  * @internal
  */
 export function isShedding(
   emitter: DustEmitter,
-  fans: readonly DustFan[],
+  attractors: readonly DustAttractor[],
   viewport: EffectFrame["viewport"],
 ) {
   return (
     isNearViewport(emitter, viewport) ||
-    fans.some(
-      (fan) =>
-        fan.id !== emitter.id &&
-        isNearViewport(fan, viewport) &&
-        gapBetween(emitter, fan) < fan.reach,
+    attractors.some(
+      (attractor) =>
+        attractor.id !== emitter.id &&
+        isNearViewport(attractor, viewport) &&
+        gapBetween(emitter, attractor) < attractor.reach,
     )
   );
 }
 
 /**
  * The particles a second the element sheds: its density along its edge, more
- * the closer an extractor fan pulls at it, and more while the pointer is near
+ * the closer an dust attractor pulls at it, and more while the pointer is near
  * it, the most when the pointer moves fast.
  *
  * @internal
  */
 export function emissionRate(
   emitter: DustEmitter,
-  fans: readonly DustFan[],
+  attractors: readonly DustAttractor[],
   pointer: EffectPointer,
 ) {
   let rate = (emitter.density * 2 * (emitter.width + emitter.height)) / 100;
   let lift = 0;
-  for (const fan of fans) {
-    if (fan.id !== emitter.id && fan.reach > 0) {
-      lift = Math.max(lift, 1 - gapBetween(emitter, fan) / fan.reach);
+  for (const attractor of attractors) {
+    if (attractor.id !== emitter.id && attractor.reach > 0) {
+      lift = Math.max(
+        lift,
+        1 - gapBetween(emitter, attractor) / attractor.reach,
+      );
     }
   }
-  rate *= 1 + FAN_LIFT * lift;
+  rate *= 1 + ATTRACTOR_LIFT * lift;
   if (pointer.present) {
     const point = { x: pointer.x, y: pointer.y, width: 0, height: 0 };
     const near = 1 - smoothstep(0, STIR_DISTANCE, gapBetween(emitter, point));

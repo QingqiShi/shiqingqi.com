@@ -5,8 +5,8 @@ import { corner } from "@tuja/ui/primitives/corner.stylex";
 import { fill } from "@tuja/ui/primitives/layout.stylex";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
-import { ShowcaseHelper } from "#src/design-system/showcase-helper.tsx";
-import { Showcase } from "#src/design-system/showcase.tsx";
+import { SectionIntro } from "#src/design-system/section-intro.tsx";
+import { SpecimenSection } from "#src/design-system/specimen-section.tsx";
 import { Specimen, SpecimenGrid } from "#src/design-system/specimen.tsx";
 import { UsageSnippet } from "#src/design-system/usage-snippet.tsx";
 import { ApiGrid, type ApiEntry, GenreChips } from "./api-grid.tsx";
@@ -104,13 +104,13 @@ export function StackSection() {
   ];
 
   return (
-    <Showcase label={t({ en: "Stack", zh: "堆叠" })}>
-      <ShowcaseHelper>
+    <SpecimenSection label={t({ en: "Stack", zh: "堆叠" })}>
+      <SectionIntro>
         {t({
           en: "A container that owns the space between its children, at one Rhythm step: stack for a column, cluster for a row that wraps, row for a row that does not. Pick the step by how the children relate, not by the size you want. The children set no margin to push their neighbours away.",
           zh: "由容器负责子元素之间的间距，取一个节奏档位：stack 用于一列，cluster 用于可换行的一行，row 用于不换行的一行。按子元素之间的关系选择档位，而不是按想要的尺寸。子元素不设置外边距去推开相邻元素。",
         })}
-      </ShowcaseHelper>
+      </SectionIntro>
       <SpecimenGrid>
         <Specimen token="stack.item">
           <div css={[stack.item, fill.inline]}>
@@ -136,7 +136,7 @@ export function StackSection() {
 </section>
 <span css={row.inline}><Icon /> Label</span>`}
       />
-    </Showcase>
+    </SpecimenSection>
   );
 }
 

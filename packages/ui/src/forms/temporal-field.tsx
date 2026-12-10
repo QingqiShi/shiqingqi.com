@@ -48,7 +48,7 @@ const WHOLE = {
 
 /**
  * A native date or time input in the frame of a `TextField`. It reports a
- * whole value or `""`, and keeps a value that the visitor has half typed on
+ * whole value or `""`, and keeps a value that the user has half typed on
  * the screen until it is whole.
  *
  * @internal

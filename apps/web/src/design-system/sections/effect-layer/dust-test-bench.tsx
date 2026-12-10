@@ -5,8 +5,8 @@ import { t } from "@tuja/i18n";
 import { color } from "@tuja/ui/color.stylex";
 import { Text } from "@tuja/ui/components/text";
 import { useDust } from "@tuja/ui/hooks/use-dust";
-import { useEffectBoundary } from "@tuja/ui/hooks/use-effect-boundary";
-import { useExtractorFan } from "@tuja/ui/hooks/use-extractor-fan";
+import { useDustAttractor } from "@tuja/ui/hooks/use-dust-attractor";
+import { useEffectElement } from "@tuja/ui/hooks/use-effect-element";
 import { corner } from "@tuja/ui/primitives/corner.stylex";
 import { flex } from "@tuja/ui/primitives/flex.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
@@ -15,7 +15,7 @@ import { border, font, space } from "@tuja/ui/tokens.stylex";
 import type { StyleProp } from "@tuja/ui/types";
 import type { ReactNode } from "react";
 
-// Each fan reaches its own dust and no other case's: the cases sit further
+// Each attractor reaches its own dust and no other case's: the cases sit further
 // apart than the longest reach next to them.
 const NEAR_REACH = 300;
 const FAR_REACH = 760;
@@ -45,16 +45,16 @@ function Source({
   );
 }
 
-function Fan({ testId, reach }: CaseElementProps & { reach: number }) {
-  const ref = useExtractorFan({ reach });
+function Attractor({ testId, reach }: CaseElementProps & { reach: number }) {
+  const ref = useDustAttractor({ reach });
   return (
     <div
       ref={ref}
       data-effect-registered=""
       data-dust-test={testId}
-      css={[flex.center, corner.radius_round, styles.surface, styles.fan]}
+      css={[flex.center, corner.radius_round, styles.surface, styles.attractor]}
     >
-      <span css={[typeRole.label, styles.name]}>Extractor fan</span>
+      <span css={[typeRole.label, styles.name]}>dust attractor</span>
       <span css={[typeRole.caption, styles.token]}>reach={reach}</span>
     </div>
   );
@@ -62,7 +62,7 @@ function Fan({ testId, reach }: CaseElementProps & { reach: number }) {
 
 function Pillars() {
   const source = useDust();
-  const fan = useExtractorFan({ reach: PILLAR_REACH });
+  const attractor = useDustAttractor({ reach: PILLAR_REACH });
   return (
     <div css={[flex.row, styles.pillars]}>
       <div
@@ -72,9 +72,9 @@ function Pillars() {
         css={[corner.radius_round, styles.pillar, styles.success]}
       />
       <div
-        ref={fan}
+        ref={attractor}
         data-effect-registered=""
-        data-dust-test="pillar-fan"
+        data-dust-test="pillar-attractor"
         css={[corner.radius_round, styles.surface, styles.pillar]}
       />
     </div>
@@ -82,7 +82,7 @@ function Pillars() {
 }
 
 function Obstacle() {
-  const ref = useEffectBoundary();
+  const ref = useEffectElement();
   return (
     <div
       ref={ref}
@@ -91,7 +91,7 @@ function Obstacle() {
       css={[flex.center, corner.radius_round, styles.surface, styles.obstacle]}
     >
       <Text as="span" look="caption" tone="muted" css={styles.token}>
-        useEffectBoundary
+        useEffectElement
       </Text>
     </div>
   );
@@ -109,14 +109,14 @@ function Case({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * Elements made for checking the dust effect: dust with no fan in reach, a
- * fan close to its dust, two pillars taller than a band so the flow between
- * them always crosses a band edge, and a far fan past an obstacle.
+ * Elements made for checking the dust effect: dust with no attractor in reach, a
+ * attractor close to its dust, two pillars taller than a band so the flow between
+ * them always crosses a band edge, and a far attractor past an obstacle.
  */
 export function DustTestBench() {
   return (
     <div css={[flex.col, styles.bench]}>
-      <Case label={t({ en: "No fan in reach", zh: "范围内没有抽风机" })}>
+      <Case label={t({ en: "No attractor in reach", zh: "范围内没有吸引器" })}>
         <div css={styles.stage}>
           <Source
             testId="alone-source"
@@ -126,14 +126,14 @@ export function DustTestBench() {
         </div>
       </Case>
 
-      <Case label={t({ en: "A fan close by", zh: "近处的抽风机" })}>
+      <Case label={t({ en: "An attractor close by", zh: "近处的吸引器" })}>
         <div css={[styles.stage, styles.near]}>
           <Source
             testId="near-source"
             token="color.primary"
             css={styles.accent}
           />
-          <Fan testId="near-fan" reach={NEAR_REACH} />
+          <Attractor testId="near-attractor" reach={NEAR_REACH} />
         </div>
       </Case>
 
@@ -148,14 +148,14 @@ export function DustTestBench() {
 
       <Case
         label={t({
-          en: "A fan far away, past an obstacle",
-          zh: "远处的抽风机，中间隔着障碍物",
+          en: "An attractor far away, past an obstacle",
+          zh: "远处的吸引器，中间隔着障碍物",
         })}
       >
         <div css={[styles.stage, styles.near, styles.far]}>
           <Source testId="far-source" token="color.info" css={styles.info} />
           <Obstacle />
-          <Fan testId="far-fan" reach={FAR_REACH} />
+          <Attractor testId="far-attractor" reach={FAR_REACH} />
         </div>
       </Case>
     </div>
@@ -164,7 +164,7 @@ export function DustTestBench() {
 
 const styles = stylex.create({
   bench: {
-    // This distance keeps each case out of the reach of the fan in the next case.
+    // This distance keeps each case out of the reach of the attractor in the next case.
     gap: space._14,
     containerType: "inline-size",
   },
@@ -177,7 +177,7 @@ const styles = stylex.create({
       default: "column",
       "@container (min-width: 35rem)": "row",
     },
-    // The fan must be in reach of its dust. This distance is part of the test.
+    // The attractor must be in reach of its dust. This distance is part of the test.
     gap: space._12,
   },
   far: {
@@ -189,7 +189,7 @@ const styles = stylex.create({
   },
   pillars: {
     alignItems: "stretch",
-    // The fan must be in reach of its dust. This distance is part of the test.
+    // The attractor must be in reach of its dust. This distance is part of the test.
     gap: space._12,
   },
   pillar: {
@@ -211,7 +211,7 @@ const styles = stylex.create({
     borderStyle: "solid",
     borderColor: color.border,
   },
-  fan: {
+  attractor: {
     flexDirection: "column",
     inlineSize: space._12,
     blockSize: space._12,

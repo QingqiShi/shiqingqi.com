@@ -26,9 +26,9 @@ const {
 const CHROME = new Set([
   "ApiGrid",
   "Example",
-  "GuideNote",
+  "DocNote",
   "PropsTable",
-  "ShowcaseHelper",
+  "SectionIntro",
   "StateReadout",
   "UsageSnippet",
 ]);

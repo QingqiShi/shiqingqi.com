@@ -4,7 +4,7 @@ import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { color } from "@tuja/ui/color.stylex";
 import { Button } from "@tuja/ui/components/button";
-import { EffectCarrier } from "@tuja/ui/components/effect-carrier";
+import { EffectAttachment } from "@tuja/ui/components/effect-attachment";
 import { ScrollMask } from "@tuja/ui/components/scroll-mask";
 import { SegmentedControl } from "@tuja/ui/components/segmented-control";
 import { Switch } from "@tuja/ui/components/switch";
@@ -53,7 +53,7 @@ function StickyRegionBar() {
       data-effect-test-region-sticky=""
       css={[row.item, styles.row, styles.stickyBar, css]}
     >
-      <EffectCarrier value={sticky}>
+      <EffectAttachment value={sticky}>
         <Text look="bodySmall">
           {t({ en: "Sticky bar in region", zh: "区域中的吸顶栏" })}
         </Text>
@@ -63,7 +63,7 @@ function StickyRegionBar() {
             zh: "吸顶栏中的开关",
           })}
         />
-      </EffectCarrier>
+      </EffectAttachment>
     </div>
   );
 }

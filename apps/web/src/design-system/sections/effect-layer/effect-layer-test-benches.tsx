@@ -5,10 +5,10 @@ import { Heading } from "@tuja/ui/components/heading";
 import { PlainAnchor } from "@tuja/ui/components/link-provider";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type { ReactNode } from "react";
-import { GuideSection } from "#src/design-system/guide/guide-section.tsx";
 import { onReadingColumn } from "#src/design-system/reading-column.stylex.ts";
-import { ShowcaseHelper } from "#src/design-system/showcase-helper.tsx";
-import { Showcase } from "#src/design-system/showcase.tsx";
+import { RuleSection } from "#src/design-system/rule-section.tsx";
+import { SectionIntro } from "#src/design-system/section-intro.tsx";
+import { SpecimenSection } from "#src/design-system/specimen-section.tsx";
 import { BlackHoleTestBench } from "./black-hole-test-bench.tsx";
 import { DustTestBench } from "./dust-test-bench.tsx";
 import { EffectContainerTestBench } from "./effect-container-test-bench.tsx";
@@ -24,15 +24,15 @@ interface BenchProps {
 
 function Bench({ title, helper, children }: BenchProps) {
   return (
-    <Showcase frame="plain" breakout>
+    <SpecimenSection frame="plain" breakout>
       <div data-prose css={stack.text}>
         <Heading level={3} css={onReadingColumn.base}>
           {title}
         </Heading>
-        <ShowcaseHelper>{helper}</ShowcaseHelper>
+        <SectionIntro>{helper}</SectionIntro>
       </div>
       {children}
-    </Showcase>
+    </SpecimenSection>
   );
 }
 
@@ -44,7 +44,7 @@ function Bench({ title, helper, children }: BenchProps) {
 export function EffectLayerTestBenches() {
   return (
     <>
-      <GuideSection
+      <RuleSection
         title={t({ en: "Test benches", zh: "测试台" })}
         lead={t({
           en: "Elements made for checking the layer and each effect by hand. The debug view shows the bands: two scroll <canvas> elements, each a little taller than the viewport, take turns to cover the document, and a third is fixed to the viewport for fixed elements.",
@@ -63,7 +63,7 @@ export function EffectLayerTestBenches() {
             {t({ en: "Open the debug view", zh: "打开调试视图" })}
           </Button>
         </div>
-      </GuideSection>
+      </RuleSection>
 
       {/* The WebGPU specs scroll the Black hole and Dust benches past a band
             edge, so these two benches need page below them. */}
@@ -78,10 +78,10 @@ export function EffectLayerTestBenches() {
       </Bench>
 
       <Bench
-        title={t({ en: "Dust and Extractor fan", zh: "灰尘与抽风机" })}
+        title={t({ en: "Dust and dust attractor", zh: "灰尘与吸引器" })}
         helper={t({
-          en: "Dust with no fan in reach, a fan close by, two pillars taller than a band so the flow between them crosses a band edge, and a far fan past an obstacle. Move the pointer through the streams, scroll the pillars past a band edge, and switch the theme.",
-          zh: "范围内没有抽风机的灰尘、近处的抽风机、两根比带更高的柱子（它们之间的粒子流会跨过带的边缘），以及隔着障碍物的远处抽风机。让指针穿过粒子流，滚动页面让柱子经过带的边缘，再切换主题。",
+          en: "Dust with no attractor in reach, an attractor close by, two pillars taller than a band so the flow between them crosses a band edge, and a far attractor past an obstacle. Move the pointer through the streams, scroll the pillars past a band edge, and switch the theme.",
+          zh: "范围内没有吸引器的灰尘、近处的吸引器、两根比带更高的柱子（它们之间的粒子流会跨过带的边缘），以及隔着障碍物的远处吸引器。让指针穿过粒子流，滚动页面让柱子经过带的边缘，再切换主题。",
         })}
       >
         <DustTestBench />
@@ -90,8 +90,8 @@ export function EffectLayerTestBenches() {
       <Bench
         title={t({ en: "Effect container", zh: "效果容器" })}
         helper={t({
-          en: "Dust in a container beside a fan on the page; dust on the page beside a container that holds a fan; and an element with rings close to its container's edge. The dust stays in its own box, no fan pulls across an edge, and the rings stop at the container's edge. The debug view outlines each container in violet and labels it with the id of its scope.",
-          zh: "容器中的灰尘旁边是页面上的抽风机；页面上的灰尘旁边是装着抽风机的容器；还有一个靠近容器边缘、会泛起涟漪的元素。灰尘应留在自己的盒子里，抽风机不会跨过边缘去吸，涟漪止于容器的边缘。调试视图会用紫色勾出每个容器，并标出它作用域的 id。",
+          en: "Dust in a container beside an attractor on the page; dust on the page beside a container that holds an attractor; and an element with rings close to its container's edge. The dust stays in its own box, no attractor pulls across an edge, and the rings stop at the container's edge. The debug view outlines each container in violet and labels it with the id of its scope.",
+          zh: "容器中的灰尘旁边是页面上的吸引器；页面上的灰尘旁边是装着吸引器的容器；还有一个靠近容器边缘、会泛起涟漪的元素。灰尘应留在自己的盒子里，吸引器不会跨过边缘去吸，涟漪止于容器的边缘。调试视图会用紫色勾出每个容器，并标出它作用域的 id。",
         })}
       >
         <EffectContainerTestBench />
