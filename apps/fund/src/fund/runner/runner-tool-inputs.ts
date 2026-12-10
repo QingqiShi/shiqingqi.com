@@ -108,7 +108,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   report_events: {
     description:
-      "Sends the site the runner events of this team session: turns, tool calls and whom the portfolio manager called on, without any text. The page of a running team session uses them to show who is busy. processStartedAt is the instant at which this runner process started. line is the event's number in this runner process, counted from 0. An event that the site already has is kept as it is.",
+      "Sends the site the runner events of this team session: turns, tool calls, whom the portfolio manager called on and how full each agent's context window is, without any text. The page of a running team session uses them to show who is busy and how full each context window is. processStartedAt is the instant at which this runner process started. line is the event's number in this runner process, counted from 0. An event that the site already has is kept as it is.",
     input: z.strictObject({
       processStartedAt: z.iso.datetime({ offset: true }),
       lines: z

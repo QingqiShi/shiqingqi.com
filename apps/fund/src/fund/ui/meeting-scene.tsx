@@ -28,7 +28,7 @@ const HEAD_FEET = 44;
 /** From the feet of an agent standing on the carpet to the baseline of its name. */
 const NAME_GAP = 16;
 const PLATE_TOP = 4;
-const PLATE_HEIGHT = 32;
+const PLATE_HEIGHT = 40;
 const GAP = 8;
 
 interface Place {

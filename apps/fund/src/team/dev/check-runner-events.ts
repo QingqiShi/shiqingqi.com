@@ -24,6 +24,10 @@ const RUNNER_EVENT_FIELDS = new Set([
   "delivered",
   "action",
   "order",
+  "tokens",
+  "window",
+  "compactAt",
+  "compactions",
 ]);
 
 /** Checks the runner events of a day: they hold no text, no agent has two turns at once, and the day closes after every turn. */

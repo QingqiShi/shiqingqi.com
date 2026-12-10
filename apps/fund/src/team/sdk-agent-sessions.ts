@@ -6,6 +6,7 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import { agentEnv } from "./agent-env.ts";
 import { bySubagent, toolUseIdOf } from "./caller-of.ts";
+import { contextTokens } from "./context-tokens.ts";
 import { readCutAnswers } from "./find-transcript.ts";
 import { MidTurnFeed } from "./mid-turn-feed.ts";
 import type { ModelPreset } from "./model-presets.ts";
@@ -57,6 +58,9 @@ export class SdkAgentSessions implements AgentSessions {
   readonly #sessions = new Map<string, string>();
   readonly #running = new Set<{ close: () => void }>();
   readonly #busy = new Set<string>();
+  /** Each agent session's window and the tokens at which it compacts, once the agent session has told them. */
+  readonly #limits = new Map<string, { window: number; compactAt: number }>();
+  readonly #compactions = new Map<string, number>();
   #fatal: Error | undefined;
   readonly #stopped: Promise<void>;
   #onStop: () => void = () => {};
@@ -199,6 +203,7 @@ export class SdkAgentSessions implements AgentSessions {
     let failed: string | undefined;
     const toolNames = new Map<string, string>();
     const results = { count: 0 };
+    let lastResponse: string | undefined;
     this.#running.add(run);
     try {
       for await (const message of run) {
@@ -207,6 +212,30 @@ export class SdkAgentSessions implements AgentSessions {
           startedId = message.session_id;
           this.#sessions.set(agent.id, message.session_id);
           transcripts?.watch(agent.id, message.session_id);
+          void this.#readLimits(agent.id, run);
+        }
+        if (
+          message.type === "system" &&
+          message.subtype === "compact_boundary"
+        ) {
+          this.#compactions.set(
+            agent.id,
+            (this.#compactions.get(agent.id) ?? 0) + 1,
+          );
+        }
+        const context = contextTokens(message);
+        const limits = this.#limits.get(agent.id);
+        if (
+          context !== undefined &&
+          context.response !== lastResponse &&
+          limits !== undefined
+        ) {
+          lastResponse = context.response;
+          call.onContext({
+            tokens: context.tokens,
+            ...limits,
+            compactions: this.#compactions.get(agent.id) ?? 0,
+          });
         }
         const read = readMessage(message, {
           agentId: agent.id,
@@ -243,6 +272,23 @@ export class SdkAgentSessions implements AgentSessions {
     if (said === undefined)
       throw failure("the agent session ended without a result");
     return said;
+  }
+
+  /** Asks the agent session for its window once. When it does not answer, the next attempt asks again, and the context goes unreported meanwhile. */
+  async #readLimits(
+    agentId: string,
+    run: ReturnType<typeof query>,
+  ): Promise<void> {
+    if (this.#limits.has(agentId)) return;
+    try {
+      const usage = await run.getContextUsage({ detail: "summary" });
+      this.#limits.set(agentId, {
+        window: usage.rawMaxTokens,
+        compactAt: usage.autoCompactThreshold ?? usage.rawMaxTokens,
+      });
+    } catch {
+      return;
+    }
   }
 }
 

@@ -41,4 +41,8 @@ export const roomPaint = stylex.create({
   lidEdge: { fill: "light-dark(#7C8794, #55606C)" },
   screenOff: { fill: "light-dark(#AAB3BE, #6B7480)" },
   mug: { fill: "light-dark(#F2F2F2, #CFCFCF)" },
+  gaugeFrame: { fill: "light-dark(#6B5A48, #9C8B75)" },
+  gaugeTrack: { fill: "light-dark(#FFFDF6, #1E1B17)" },
+  gaugeFill: { fill: "light-dark(#3FAE6A, #5FD38A)" },
+  gaugeNear: { fill: "light-dark(#E08A1E, #F2A93B)" },
 });

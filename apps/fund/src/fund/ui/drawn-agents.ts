@@ -1,4 +1,5 @@
 import type { MeetingState } from "../message-log/meeting-state-of.ts";
+import type { AgentContext } from "../runner-events/agent-context-of.ts";
 import type { RoomAgent } from "../views/load-live-message-log.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 import type { AgentLook } from "./agent-looks.ts";
@@ -21,6 +22,8 @@ export interface DrawnAgent {
   hop: "now" | "later" | null;
   /** Seconds into its loops. */
   phase: number;
+  /** How full its context window is; null before its first response in this runner process. */
+  context: AgentContext | null;
 }
 
 const TOOL_POSES: Partial<Record<string, BubbleKind>> = {
@@ -52,6 +55,7 @@ export function drawnAgents({
   meetingState,
   now,
   working,
+  contexts,
   agentLabel,
   toolLabel,
 }: {
@@ -61,6 +65,7 @@ export function drawnAgents({
   now: MessageLogLine | null;
   /** The agents in a turn, each with the tool it called last in that turn, or null before its first call. The whole map is null when it is not known who is in a turn. */
   working: ReadonlyMap<string, string | null> | null;
+  contexts: Readonly<Partial<Record<string, AgentContext>>>;
   agentLabel: (agent: RoomAgent) => string;
   toolLabel: (tool: string | null) => string;
 }): DrawnAgent[] {
@@ -97,6 +102,7 @@ export function drawnAgents({
             ? "later"
             : null,
       phase: PHASES[index % PHASES.length],
+      context: contexts[agent.id] ?? null,
     };
   });
 }

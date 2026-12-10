@@ -11,8 +11,9 @@ import { teamSessions } from "../fund-schema.ts";
 
 /**
  * The runner events that the runner reports while a team session runs:
- * turns, tool calls and whom the PM called on, never the text of what was
- * said. The live page uses them to show who is busy.
+ * turns, tool calls, whom the PM called on and how full each agent's context
+ * window is, never the text of what was said. The live page uses them to
+ * show who is busy and how full each context window is.
  */
 export const runnerEvents = pgTable(
   "runner_events",

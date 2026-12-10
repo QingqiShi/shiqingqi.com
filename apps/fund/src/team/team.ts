@@ -435,6 +435,7 @@ export class Team {
             this.#runnerEvents.event("tool", agent.id, { name });
             called(turn, name);
           },
+          onContext: this.#runnerEvents.contextOf(agent.id),
           hearing: () => hearing(turn),
           afterFailedAttempt: () => this.#toolCalls.ended(agent.id),
           midTurn: this.#messages.midTurnOf(turn),
