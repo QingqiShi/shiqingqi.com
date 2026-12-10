@@ -49,7 +49,7 @@ export const financePasskeyClient = {
   },
 
   async getRecoveryEmail(): Promise<RecoveryEmail> {
-    const response = await fetchJson("/api/auth/email", {}, "request_failed");
+    const response = await fetchJson("/api/auth/email", {});
     return (await response.json()) as RecoveryEmail;
   },
 

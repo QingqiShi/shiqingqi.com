@@ -2,13 +2,12 @@ import { AssistantApiError } from "./assistant-api-error.ts";
 
 /**
  * Sends a same-origin JSON request to an Assistant route. On a refusal it throws
- * `AssistantApiError` with the body's `error` code, or `fallbackCode` when the
+ * `AssistantApiError` with the body's `error` code, or `request_failed` when the
  * body has none, the body itself, and the wait that a 429 asks for.
  */
 export async function assistantFetch(
   path: string,
   init: RequestInit = {},
-  fallbackCode = "request-failed",
 ): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("Content-Type", "application/json");
@@ -25,7 +24,7 @@ export async function assistantFetch(
       "error" in data &&
       typeof data.error === "string"
         ? data.error
-        : fallbackCode;
+        : "request_failed";
     throw new AssistantApiError(
       code,
       response.status,

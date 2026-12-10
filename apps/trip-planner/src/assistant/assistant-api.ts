@@ -39,11 +39,11 @@ export const MAX_MESSAGE_CHARS = 20_000;
 export const MAX_MEMORY_FILE_CHARS = 4000;
 
 async function post<T>(path: string, body: unknown, signal?: AbortSignal) {
-  const response = await fetchJson(
-    path,
-    { method: "POST", body: JSON.stringify(body), signal },
-    "request_failed",
-  );
+  const response = await fetchJson(path, {
+    method: "POST",
+    body: JSON.stringify(body),
+    signal,
+  });
   return (await response.json()) as T;
 }
 
@@ -96,19 +96,15 @@ export const assistantApi = {
   ): AsyncGenerator<StreamLine> {
     const files = input.files ?? [];
     if (files.length === 0) {
-      const response = await fetchJson(
-        "/api/assistant/send",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            tripId: input.tripId,
-            text: input.text,
-            locale: input.locale,
-          }),
-          signal,
-        },
-        "request_failed",
-      );
+      const response = await fetchJson("/api/assistant/send", {
+        method: "POST",
+        body: JSON.stringify({
+          tripId: input.tripId,
+          text: input.text,
+          locale: input.locale,
+        }),
+        signal,
+      });
       yield* lines(response);
       return;
     }
