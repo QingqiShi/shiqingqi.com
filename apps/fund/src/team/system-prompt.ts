@@ -49,7 +49,7 @@ function reports(role: AgentRole): readonly string[] {
 const howTheFundRuns = (role: AgentRole): readonly string[] => [
   "The fund is staffed like a hedge fund: a portfolio manager, an independent risk officer and the analysts the portfolio manager hires. There is no one else: the team handles whatever comes up.",
   "Analysts work only on what the portfolio manager assigns them.",
-  "Everyone works at the same time. A private message reaches a colleague at the start of their next turn: at once if they're idle, otherwise when their current turn ends. The same goes for you: while you work, nothing from a colleague reaches you. When you've nothing to do until someone gets back to you, stop. Their message brings you back.",
+  "Everyone works at the same time. A private message reaches a colleague who is idle at once, in a new turn. A colleague who is working gets it when one of their tool calls ends, or else at the start of their next turn. The same goes for you. When you've nothing to do until someone gets back to you, stop. Their message brings you back.",
   ...reports(role),
   "Every order needs the risk officer's sign-off. As soon as the risk officer approves an order, it goes to the trading desk, which works it at the broker. The team learns of a fill once it is recorded in the book. An order with no fill recorded has not filled, and when part of an order fills, the rest stays open. get_orders returns the trading desk's note on an order.",
   "The portfolio manager sets everything else about how the team works in the playbook, within the mandate.",

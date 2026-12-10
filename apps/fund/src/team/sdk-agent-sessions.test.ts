@@ -1,5 +1,6 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { describe, expect, it } from "vitest";
+import { MidTurnFeed } from "./mid-turn-feed.ts";
 import { ProcessMetricsLog } from "./process-metrics-log.ts";
 import { readMessage } from "./sdk-agent-sessions.ts";
 import { UsageReport } from "./usage-report.ts";
@@ -55,11 +56,20 @@ describe("readMessage", () => {
       }),
     ];
 
-    const reads = stream.map((each) => readMessage(each, deps));
+    const feed = new MidTurnFeed(
+      "[go]",
+      { listen: () => () => {}, take: () => undefined },
+      () => {},
+    );
+    const reads = stream.map((each) => {
+      feed.read(each);
+      return readMessage(each, deps);
+    });
 
     expect(reads.filter((read) => read !== undefined)).toEqual([
-      { said: "The agent's own words." },
+      { failed: undefined },
     ]);
+    expect(feed.said()).toBe("The agent's own words.");
     expect(builtIn).toEqual(["Agent"]);
   });
 });

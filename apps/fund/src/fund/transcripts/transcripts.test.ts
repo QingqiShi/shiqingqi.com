@@ -87,7 +87,7 @@ function chunk(
   lines: number[] = [fromLine],
 ) {
   return {
-    v: 2,
+    v: 3,
     agentSessionId,
     fromLine,
     toLine,

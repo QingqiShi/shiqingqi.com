@@ -56,7 +56,11 @@ const assistantBlock = z.discriminatedUnion("type", [
 const attachmentLine = z.object({
   type: z.literal("attachment"),
   timestamp,
-  attachment: z.object({ type: z.string().min(1).max(100) }),
+  attachment: z.object({
+    type: z.string().min(1).max(100),
+    /** The text of a message that reached the model during its turn. */
+    prompt: z.string().optional(),
+  }),
   rendered: z.array(z.object({ content: z.string() })).min(1),
 });
 const systemLine = z.object({
@@ -202,12 +206,13 @@ function assistantEntries(
 /**
  * The entries that one line of an agent session's transcript gives (`line`,
  * counted from 0): the runner's messages, with their parts where the runner
- * composed them; the agent's text, thinking and tool calls; the tool
- * results; and, as quiet lines, what Claude Code added by itself and the
- * model read (the rendered text of an attachment, a reminder, the summary
- * of a compaction, an interruption). Everything else gives no entry: the
- * requests, the costs, the titles, the account's ids, the system prompt,
- * and a line that does not parse.
+ * composed them, also those that reached the agent during its turn; the
+ * agent's text, thinking and tool calls; the tool results; and, as quiet
+ * lines, what Claude Code added by itself and the model read (the rendered
+ * text of an attachment, a reminder, the summary of a compaction, an
+ * interruption). Everything else gives no entry: the requests, the costs,
+ * the titles, the account's ids, the system prompt, and a line that does
+ * not parse.
  */
 export function normalizeLine(
   raw: string,
@@ -233,6 +238,19 @@ export function normalizeLine(
   }
   const attachment = attachmentLine.safeParse(parsed);
   if (attachment.success) {
+    const { prompt } = attachment.data.attachment;
+    const parts = prompt === undefined ? undefined : context.partsOf(prompt);
+    if (parts !== undefined) {
+      return [
+        {
+          line,
+          at: attachment.data.timestamp,
+          kind: "prompt",
+          midTurn: true,
+          parts: [...parts],
+        },
+      ];
+    }
     const text = unwrap(
       attachment.data.rendered.map((part) => part.content).join("\n\n"),
     );

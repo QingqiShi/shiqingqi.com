@@ -8,10 +8,11 @@ import {
   MEETING_RULES,
 } from "./meeting-rules.ts";
 import type { MeetingState } from "./meeting-state.ts";
+import { MidTurns } from "./mid-turns.ts";
 import type { RunnerEvents } from "./runner-events.ts";
 import type { ServerClient } from "./server-client.ts";
 import { signOffRequestFor, signOffResultFor } from "./sign-off-request.ts";
-import type { PendingNotice, Delivered, Turn } from "./types.ts";
+import type { PendingNotice, Delivered, MidTurn, Turn } from "./types.ts";
 import {
   arrangeHeard,
   heardLine,
@@ -115,6 +116,12 @@ export class TurnMessages {
   readonly #dayLines = new Map<string, string[]>();
   /** Changes to the team. They are delivered in the agent's next turn and start no turn themselves. */
   readonly #news = new Map<string, string[]>();
+  readonly #midTurns = new MidTurns({
+    messages: (turn, held) => this.#midTurnMessages(turn, held),
+    delivered: (turn, positions) => {
+      this.#deliveredMidTurn(turn, positions);
+    },
+  });
 
   constructor(deps: TurnMessagesDeps) {
     this.#deps = deps;
@@ -245,6 +252,77 @@ export class TurnMessages {
         positions: [...delivered.positions],
       });
     }
+  }
+
+  /** The messages that reach the agent during `turn`, until the turn ends. */
+  midTurnOf(turn: Turn): MidTurn {
+    return this.#midTurns.of(turn);
+  }
+
+  /** Tells the agent sessions of running turns that a message may have arrived. */
+  arrived(): void {
+    this.#midTurns.arrived();
+  }
+
+  /**
+   * The private messages to the agent that were not delivered to it and that
+   * are not in `held`, for the agent during its turn. They come under the
+   * heading of private messages, and the PM also gets the line that names
+   * who is busy. Undefined when there are none. Reports and speech wait for
+   * the start of a turn.
+   */
+  #midTurnMessages(
+    turn: Turn,
+    held: ReadonlySet<number>,
+  ): { text: string; parts: PromptPart[]; positions: number[] } | undefined {
+    const { delivered, messageLog, nameOf } = this.#deps;
+    const agentId = turn.agent.id;
+    const messages = undelivered(
+      messageLog.lines,
+      delivered.day(agentId).positions,
+      agentId,
+    ).filter(
+      (line) => line.kind === "private_message" && !held.has(line.position),
+    );
+    if (messages.length === 0) return undefined;
+    const senders = new Set(messages.map((line) => line.agent));
+    const parts = arrangeHeard<PromptPart>(
+      {
+        messages: messages.map((line) =>
+          heardPart(heardLine(line, agentId, nameOf), line),
+        ),
+        busy:
+          turn.agent.role === "pm"
+            ? {
+                kind: "program",
+                text: busyLine(
+                  this.#deps.busy().map((id) => ({
+                    name: nameOf(id),
+                    sent: senders.has(id),
+                  })),
+                ),
+              }
+            : undefined,
+        speech: [],
+      },
+      (heading) => ({ kind: "heading", text: heading }),
+    );
+    return {
+      text: turnPrompt(parts),
+      parts,
+      positions: messages.map((line) => line.position),
+    };
+  }
+
+  /** The agent got the messages at `positions` during `turn`, which makes it a turn of work. */
+  #deliveredMidTurn(turn: Turn, positions: readonly number[]): void {
+    this.#see(turn, {
+      positions: new Set(positions),
+      orders: new Set(),
+      decisions: new Set(),
+    });
+    turn.byMeeting = false;
+    turn.speechOnly = false;
   }
 
   /**

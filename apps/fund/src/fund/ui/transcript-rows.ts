@@ -10,7 +10,7 @@ type Entry<K extends TranscriptEntry["kind"]> = Extract<
 
 /** One row of an agent's transcript as the sheet shows it. */
 export type TranscriptRow = { id: string; at: string } & (
-  | { kind: "turn" }
+  | { kind: "turn"; midTurn: boolean }
   | { kind: "part"; part: PromptPart }
   | { kind: "text"; text: string }
   | { kind: "thinking"; text: string }
@@ -25,12 +25,12 @@ export type TranscriptRow = { id: string; at: string } & (
 
 /**
  * The rows of an agent's transcript, oldest first. Each message from the
- * runner process gives a turn row, then one row for each part of the message,
- * without the headings, because the rows already show who sent what. Each
- * tool call gets one row with its result, also when the result is in a later
- * entry. A result with no call before it gets a row of its own. A row's `id`
- * comes from its position in `entries`, which only grows, so a row keeps its
- * id.
+ * runner process gives a turn row, which says whether the message came
+ * during a turn, then one row for each part of the message, without the
+ * headings, because the rows already show who sent what. Each tool call gets
+ * one row with its result, also when the result is in a later entry. A
+ * result with no call before it gets a row of its own. A row's `id` comes
+ * from its position in `entries`, which only grows, so a row keeps its id.
  */
 export function transcriptRows(
   entries: readonly TranscriptEntry[],
@@ -49,7 +49,12 @@ export function transcriptRows(
     switch (entry.kind) {
       case "prompt":
         return [
-          { id: `${id}-turn`, at, kind: "turn" },
+          {
+            id: `${id}-turn`,
+            at,
+            kind: "turn",
+            midTurn: entry.midTurn === true,
+          },
           ...entry.parts.flatMap((part, place): TranscriptRow[] =>
             part.kind === "heading"
               ? []

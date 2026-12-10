@@ -73,7 +73,7 @@ function sendPrivateMessage(
       : "";
   return tool(
     "send_private_message",
-    `Sends a private message to one or more colleagues. A colleague who is idle gets it at once and starts a turn. A colleague who is in a turn gets it when that turn ends. This tool is denied while a meeting is on.${only} Your colleagues: ${others.map(colleagueLine).join("; ")}.`,
+    `Sends a private message to one or more colleagues. A colleague who is idle gets it at once and starts a turn. A colleague who is in a turn gets it when one of their tool calls ends, or else when that turn ends. This tool is denied while a meeting is on.${only} Your colleagues: ${others.map(colleagueLine).join("; ")}.`,
     {
       to: z.array(z.string().min(1)).min(1),
       message: z.string().min(1),
