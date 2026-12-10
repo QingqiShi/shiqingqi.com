@@ -33,6 +33,8 @@ import {
   tech,
   replaceRoster,
   freshTeamEachTest,
+  inMessageLog,
+  until,
 } from "./testing/open-team.ts";
 import { agentUnavailableLine } from "./unavailable-agents.ts";
 import { UsageReport } from "./usage-report.ts";
@@ -224,6 +226,63 @@ describe("Team", () => {
       server.entries.filter((entry) => entry.body === "[go]"),
     ).toHaveLength(1);
     expect(team.unsolved()).toEqual([]);
+  });
+
+  it("delivers a private message to a busy agent during its turn, and starts no turn of its own for it", async () => {
+    let given: string | undefined;
+    const team = await openTeam({
+      [tech.id]: async (call) => {
+        if (!call.prompt.includes("[go-t]")) return "";
+        await until(() => inMessageLog("[stop]"));
+        const message = call.midTurn.take();
+        given = message?.text;
+        message?.delivered();
+        expect(call.midTurn.take()).toBeUndefined();
+        return "[stopped]";
+      },
+      [pm.id]: async (call, use) => {
+        if (call.prompt.includes("[go-p]")) {
+          await use("send_private_message", {
+            to: [tech.id],
+            message: "[stop]",
+          });
+        }
+        return "";
+      },
+    });
+    team.begin(tech.id, "[go-t]");
+    team.give(pm.id, "[go-p]");
+    await team.settle();
+    expect(given).toContain("[stop]");
+    expect(promptsOf(tech.id)).toHaveLength(1);
+    expect(promptsOf(pm.id).at(-1)).toContain("[stopped]");
+  });
+
+  it("delivers a private message that an agent session took and did not deliver in the agent's next turn, once", async () => {
+    const team = await openTeam({
+      [tech.id]: async (call) => {
+        if (!call.prompt.includes("[go-t]")) return "";
+        await until(() => inMessageLog("[stop]"));
+        call.midTurn.take()?.returned();
+        return "";
+      },
+      [pm.id]: async (call, use) => {
+        if (call.prompt.includes("[go-p]")) {
+          await use("send_private_message", {
+            to: [tech.id],
+            message: "[stop]",
+          });
+        }
+        return "";
+      },
+    });
+    team.begin(tech.id, "[go-t]");
+    team.give(pm.id, "[go-p]");
+    await team.settle();
+    expect(promptsOf(tech.id)).toHaveLength(2);
+    expect(
+      promptsOf(tech.id).filter((prompt) => prompt.includes("[stop]")),
+    ).toHaveLength(1);
   });
 
   it("leaves a colleague that fails every attempt to the portfolio manager, and only a private message from the portfolio manager starts the colleague's next turn", async () => {

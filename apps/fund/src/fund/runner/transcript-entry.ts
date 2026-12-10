@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** The version of the entry format below. Every chunk names it. */
-export const TRANSCRIPT_VERSION = 2;
+export const TRANSCRIPT_VERSION = 3;
 
 /** An agent session's id, which is the name Claude Code gives its transcript. It becomes part of a Blob pathname. */
 export const agentSessionId = z.string().regex(/^[0-9A-Za-z-]{1,64}$/);
@@ -42,16 +42,18 @@ const base = {
 
 /**
  * One entry of an agent's transcript. `prompt` is what the runner sent the
- * agent, `text` is what the agent wrote, `thinking` is what it thought
- * (empty when the model did not show it), and `tool_use` is a tool call.
- * `tool_result` is what a call returned, and `system` is what the agent
- * process added by itself: reminders, the summary of a compaction, or an
- * interruption.
+ * agent; `midTurn` marks one that reached the agent when a tool call of its
+ * ended, so it began no turn. `text` is what the agent wrote, `thinking` is
+ * what it thought (empty when the model did not show it), and `tool_use` is
+ * a tool call. `tool_result` is what a call returned, and `system` is what
+ * the agent process added by itself: reminders, the summary of a compaction,
+ * or an interruption.
  */
 export const transcriptEntry = z.discriminatedUnion("kind", [
   z.strictObject({
     ...base,
     kind: z.literal("prompt"),
+    midTurn: z.literal(true).optional(),
     parts: z.array(promptPart).max(10_000),
   }),
   z.strictObject({ ...base, kind: z.literal("text"), text: z.string() }),

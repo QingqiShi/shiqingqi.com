@@ -7,8 +7,9 @@ import {
   type TranscriptEntry,
 } from "../runner/transcript-entry.ts";
 
+/** A blob of this version, or of the second, whose entries had no `midTurn`. */
 const blobSchema = z.object({
-  v: z.literal(TRANSCRIPT_VERSION),
+  v: z.union([z.literal(2), z.literal(TRANSCRIPT_VERSION)]),
   entries: z.array(transcriptEntry),
 });
 

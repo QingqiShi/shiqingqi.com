@@ -7,6 +7,7 @@ import {
 import { agentEnv } from "./agent-env.ts";
 import { bySubagent, toolUseIdOf } from "./caller-of.ts";
 import { readCutAnswers } from "./find-transcript.ts";
+import { MidTurnFeed } from "./mid-turn-feed.ts";
 import type { ModelPreset } from "./model-presets.ts";
 import type { ProcessMetricsLog } from "./process-metrics-log.ts";
 import { agentProcessDir, type TeamFolders } from "./team-folders.ts";
@@ -46,7 +47,8 @@ export interface SdkAgentSessionsOptions {
 /**
  * Runs the agents' turns as Claude Agent SDK sessions. Each agent has one
  * agent session, kept for the whole runner process, and an agent session
- * never runs two turns at once. When the agent session fails during a turn,
+ * never runs two turns at once. A private message that arrives during a
+ * turn reaches the agent when one of its tool calls ends. When the agent session fails during a turn,
  * the turn runs again (`withRetries`). `Team` does not see a failure that a
  * retry fixes.
  */
@@ -136,10 +138,14 @@ export class SdkAgentSessions implements AgentSessions {
         { kind: "program", text: prompt },
       ]);
     }
+    const feed = new MidTurnFeed(prompt, call.midTurn, (message) => {
+      this.#options.log(`   ${agent.id} <- a private message during its turn`);
+      transcripts?.composed(agent.id, message.text, message.parts);
+    });
     let run: ReturnType<typeof query>;
     try {
       run = query({
-        prompt,
+        prompt: feed.input(),
         options: {
           model,
           ...(preset.effort === undefined ? {} : { effort: preset.effort }),
@@ -184,9 +190,12 @@ export class SdkAgentSessions implements AgentSessions {
         },
       });
     } catch (error) {
+      feed.close();
       throw failure(error instanceof Error ? error.message : String(error));
     }
-    let said: string | undefined;
+    const stopListening = call.midTurn.listen(() => {
+      feed.offer();
+    });
     let failed: string | undefined;
     const toolNames = new Map<string, string>();
     const results = { count: 0 };
@@ -209,12 +218,15 @@ export class SdkAgentSessions implements AgentSessions {
           toolNames,
           results,
         });
-        if (read !== undefined) ({ said, failed } = read);
+        if (read !== undefined) failed = read.failed;
+        feed.read(message);
       }
     } catch (error) {
       if (this.#fatal) throw this.#fatal;
       throw failure(error instanceof Error ? error.message : String(error));
     } finally {
+      stopListening();
+      feed.close();
       this.#running.delete(run);
       run.close();
       if (startedId !== undefined) transcripts?.nudge(startedId);
@@ -227,6 +239,7 @@ export class SdkAgentSessions implements AgentSessions {
       }
     }
     if (failed !== undefined) throw failure(failed);
+    const said = feed.said();
     if (said === undefined)
       throw failure("the agent session ended without a result");
     return said;
@@ -252,13 +265,14 @@ export interface ReadDeps {
  * results, rate limits and usage.
  *
  * A message from a subagent names the agent's call that started it. Its tool
- * calls count as `subagent:<tool>`. Its text is never taken as what the agent
- * says, and its calls are not shown as the agent's in the runner events.
+ * calls count as `subagent:<tool>`, and its calls are not shown as the
+ * agent's in the runner events.
  *
- * Only the agent's own session gives a result: what the agent says at the
- * end of the turn, or why the session failed. A session can give more than
- * one result, for example after a subagent that ran in the background ends.
- * Then the last result counts.
+ * Only the agent's own session gives a result. At a result, it returns why
+ * the session failed, or no reason when the result is a success. A session
+ * can give more than one result, for example after a subagent that ran in
+ * the background ends. Then the last result counts. What the agent says
+ * comes from `MidTurnFeed`, which never takes a subagent's text.
  */
 export function readMessage(
   message: SDKMessage,
@@ -272,10 +286,7 @@ export function readMessage(
     toolNames,
     results,
   }: ReadDeps,
-):
-  | { said: string; failed?: undefined }
-  | { said?: undefined; failed: string }
-  | undefined {
+): { failed: string | undefined } | undefined {
   switch (message.type) {
     case "assistant": {
       const startedBy = message.parent_tool_use_id;
@@ -327,7 +338,7 @@ export function readMessage(
       if (message.subtype !== "success") {
         return { failed: `${message.subtype}: ${message.errors.join("; ")}` };
       }
-      return { said: message.result };
+      return { failed: undefined };
     default:
       return undefined;
   }

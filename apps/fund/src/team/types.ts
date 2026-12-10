@@ -39,6 +39,31 @@ export interface AgentSessionCall {
    * delivered to no one.
    */
   afterFailedAttempt: () => Promise<void>;
+  /** The messages that reach the agent while the turn runs. */
+  midTurn: MidTurn;
+}
+
+/**
+ * Messages to an agent that arrive while its turn runs. The agent session
+ * delivers them to the agent when one of its tool calls ends. A message
+ * that the session does not deliver waits for the agent's next turn.
+ */
+export interface MidTurn {
+  /** Calls `listener` whenever a message may have arrived. Returns the function that stops it. */
+  listen: (listener: () => void) => () => void;
+  /** The messages that were not delivered to the agent and that no earlier `take` of the turn holds, as one message. Undefined when there are none. */
+  take: () => MidTurnMessage | undefined;
+}
+
+/** Messages taken for an agent during its turn. Each ends with `delivered` or `returned`. */
+export interface MidTurnMessage {
+  text: string;
+  /** The parts that make up `text`, for the transcript on the site. */
+  parts: readonly PromptPart[];
+  /** The agent got the messages: they count as delivered in its turn. */
+  delivered: () => void;
+  /** The agent did not get them: they wait for its next turn. */
+  returned: () => void;
 }
 
 /** What runs the agents' turns: agent sessions, or scripted agents with no model. */

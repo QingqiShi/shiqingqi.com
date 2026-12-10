@@ -151,10 +151,10 @@ function RowBody({
       return (
         <div css={styles.turn}>
           <Text as="span" look="caption" tone="muted">
-            {t({ en: "Turn · {time}", zh: "新一轮 · {time}" }).replace(
-              "{time}",
-              time,
-            )}
+            {(row.midTurn
+              ? t({ en: "During the turn · {time}", zh: "工作中收到 · {time}" })
+              : t({ en: "Turn · {time}", zh: "新一轮 · {time}" })
+            ).replace("{time}", time)}
           </Text>
         </div>
       );

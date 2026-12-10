@@ -73,8 +73,11 @@ export class Deliveries {
     remove(this.day(agentId), delivered);
   }
 
-  /** Saves what was delivered to each agent today, except what `running` returns for that agent. */
-  save(running: (agentId: string) => Delivered | undefined): Promise<void> {
+  /** Saves what was delivered to each agent today, except what `running` returns for that agent. It never rejects: it tells `log` when the save fails. */
+  save(
+    running: (agentId: string) => Delivered | undefined,
+    log: (line: string) => void,
+  ): Promise<void> {
     if (this.#file === undefined) return Promise.resolve();
     const delivered = new Map<string, Delivered>();
     for (const [agentId, day] of this.#saved.delivered) {
@@ -84,6 +87,12 @@ export class Deliveries {
       if (skip !== undefined) remove(kept, skip);
       delivered.set(agentId, kept);
     }
-    return this.#file.save({ delivered, started: this.#saved.started });
+    return this.#file
+      .save({ delivered, started: this.#saved.started })
+      .catch((error: unknown) => {
+        log(
+          `   (the record of what was delivered to each agent could not be saved: ${error instanceof Error ? error.message : String(error)})`,
+        );
+      });
   }
 }

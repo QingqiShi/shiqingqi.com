@@ -42,9 +42,10 @@ export { BUILT_IN_TOOLS, SERVER } from "./agent-tools.ts";
  * An idle agent starts a turn as soon as something arrives that it may hear
  * (a private message, a report to it, or speech at a meeting), or the runner
  * has something for it (the start of the team session, the PM's call on it,
- * a sign-off request or result, or a line from `give`). A busy agent gets
- * the same things when its turn ends, in a new turn. `MeetingState` holds
- * the meeting itself. When the PM is unavailable, no turn starts.
+ * a sign-off request or result, or a line from `give`). A busy agent gets a
+ * private message when one of its tool calls ends (`MidTurn`), and the rest
+ * when its turn ends, in a new turn. `MeetingState` holds the meeting
+ * itself. When the PM is unavailable, no turn starts.
  */
 export class Team {
   readonly #options: TeamOptions;
@@ -352,6 +353,7 @@ export class Team {
   /** Starts a turn for every idle agent that has something waiting. It runs after each change, because what waits for the PM at a meeting depends on what every other agent is doing. */
   #wakeAll(): void {
     for (const agent of this.#options.roster.agents) this.#wake(agent.id);
+    this.#messages.arrived();
     this.#waiters.notify();
   }
 
@@ -435,6 +437,7 @@ export class Team {
           },
           hearing: () => hearing(turn),
           afterFailedAttempt: () => this.#toolCalls.ended(agent.id),
+          midTurn: this.#messages.midTurnOf(turn),
         });
       }
     } catch (error) {
@@ -484,13 +487,10 @@ export class Team {
 
   /** Saves the record of what was delivered to each agent, leaving out what was delivered to turns that are still running. */
   #persist(): Promise<void> {
-    this.#persisting = this.#delivered
-      .save((agentId) => this.#current.get(agentId)?.delivered)
-      .catch((error: unknown) => {
-        this.#options.log(
-          `   (the record of what was delivered to each agent could not be saved: ${error instanceof Error ? error.message : String(error)})`,
-        );
-      });
+    this.#persisting = this.#delivered.save(
+      (agentId) => this.#current.get(agentId)?.delivered,
+      this.#options.log,
+    );
     return this.#persisting;
   }
 

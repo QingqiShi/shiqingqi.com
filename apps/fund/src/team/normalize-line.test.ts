@@ -120,6 +120,18 @@ describe("normalizeLine", () => {
     expect(normalizeLine(message(composed), 3, context)).toEqual([
       { line: 3, at: AT, kind: "prompt", parts },
     ]);
+    const midTurn = line({
+      type: "attachment",
+      attachment: { type: "queued_command", prompt: composed },
+      rendered: [
+        {
+          content: `<system-reminder>\nThe user sent a new message while you were working:\n${composed}\n</system-reminder>`,
+        },
+      ],
+    });
+    expect(normalizeLine(midTurn, 5, context)).toEqual([
+      { line: 5, at: AT, kind: "prompt", midTurn: true, parts },
+    ]);
     expect(
       normalizeLine(
         message(
