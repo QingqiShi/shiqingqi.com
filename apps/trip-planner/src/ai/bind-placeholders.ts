@@ -32,8 +32,8 @@ export type BindResult =
   | { ok: false; reason: string };
 
 /**
- * Puts a new id in place of each placeholder, the same id for the same
- * placeholder through all the batches. A placeholder must be made by an add
+ * Replaces each placeholder with a new id, the same id wherever the
+ * placeholder repeats across the batches. An add must create a placeholder
  * before an op names it, and only once. `known` gives placeholders that name
  * things that exist, such as `$day1` for the first day of a draft.
  */

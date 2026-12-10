@@ -22,8 +22,9 @@ import { Glyph } from "./glyph.tsx";
 import type { TripStay } from "./trip-stays.ts";
 
 /**
- * A stay as a horizontal stay bar in the colour of that stay. `text` is trip text. With no
- * `text` it shows the lodging alone, and a screen reader gets `name`.
+ * A stay as a horizontal stay bar in the colour of that stay. `text` is trip
+ * text. With no `text` the bar shows only the bed icon, and a screen reader
+ * reads the name of the stay.
  */
 export function StayBar({
   stay,

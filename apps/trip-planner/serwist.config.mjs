@@ -12,7 +12,7 @@ import { serwist } from "@serwist/next/config";
 function offlinePage(locale) {
   // On Vercel, the build adapter of Next puts prerendered HTML in
   // `.next/server/route-cache/`, not in `.next/server/app/`, where the
-  // `precachePrerendered` option of Serwist finds it. Thus look in both.
+  // `precachePrerendered` option of Serwist looks for it. So search both.
   const [file] = globSync(`.next/server/**/${locale}/~offline.html`);
   if (!file) {
     throw new Error(

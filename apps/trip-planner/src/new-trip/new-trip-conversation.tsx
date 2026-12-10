@@ -35,10 +35,10 @@ import { useTripAssistant } from "#src/assistant/ui/use-trip-assistant.ts";
 import { useOpenBlankTrip } from "./new-trip-provider.tsx";
 
 /**
- * New trip: a conversation with the assistant, which makes the trip from
- * what the user says, pastes or adds. A blank trip is the other way.
- * Before the first message, the prompt sits under a question, and from the
- * first message it docks at the bottom of the page.
+ * The New trip page: the user talks to the assistant, which makes the trip
+ * from what the user says, pastes or adds. The other way to start a trip is
+ * a blank trip. Before the first message, the prompt sits under a question.
+ * From the first message on, it is docked at the bottom of the page.
  */
 export function NewTripConversation() {
   const model = useTripAssistant(null, null);
@@ -58,8 +58,8 @@ export function NewTripConversation() {
     loadOnce();
   }, []);
 
-  // Until the conversation loads, it is not known which layout the page has,
-  // so the conversation shows its spinner alone.
+  // Before the conversation loads, the page does not know which layout to
+  // use, so it shows only the spinner.
   const isLoading =
     !model.isLoaded && !model.loadFailed && model.transcript.length === 0;
   const isStart =

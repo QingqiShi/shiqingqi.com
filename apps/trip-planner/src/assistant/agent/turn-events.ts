@@ -32,7 +32,7 @@ export type TurnEvent =
   | { type: "attachments"; status: ReadStatus; items: number }
   /** A question to the user, with options to tap. */
   | { type: "question"; question: string; options: string[] }
-  /** The assistant wrote to or deleted from a memory. */
+  /** The assistant wrote, deleted or renamed a memory file. */
   | {
       type: "remembered";
       scope: "trip" | "personal";
@@ -52,9 +52,9 @@ export type TurnEvent =
   | { type: "done"; status: TurnStatus };
 
 /**
- * The events of one turn, kept from the start, so that a watcher who comes
- * late, or goes and comes back, sees all of them. Nobody needs to watch for
- * the turn to go on.
+ * The events of one turn, kept from the start, so that a watcher who joins
+ * late, or leaves and returns, still sees all of them. The turn does not
+ * need a watcher to run.
  */
 export class TurnEvents implements AsyncIterable<TurnEvent> {
   readonly #events: TurnEvent[] = [];

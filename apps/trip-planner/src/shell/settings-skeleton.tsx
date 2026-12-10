@@ -7,7 +7,7 @@ import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { SkeletonRows } from "./skeleton-rows.tsx";
 
-/** Settings before it can show: the title over its rows. */
+/** The loading skeleton of Settings: the title over its rows. */
 export function SettingsSkeleton() {
   const title = t({ en: "Settings", zh: "设置" });
   return (

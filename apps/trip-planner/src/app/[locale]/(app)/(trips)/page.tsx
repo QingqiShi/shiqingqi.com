@@ -20,7 +20,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
       }),
     },
     description: t({
-      en: "A group’s trip on one page, day by day, on a phone: flights, places, food and beds. It reads offline after one visit.",
+      en: "A group’s trip on one page, day by day, on a phone: flights, places, food and lodging. It reads offline after one visit.",
       zh: "把结伴旅行按天放在一页上，手机上就能看：航班、景点、餐厅和住宿。打开过一次，离线也能看。",
     }),
     ...publicPageMetadata("/", locale),
@@ -28,9 +28,9 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 }
 
 /**
- * The landing page for a visitor who is not signed in. For a member, it is
- * beside the trip list before a trip is open; where the list has no room,
- * the list is this page.
+ * The home page. A visitor who is not signed in sees the landing page. A
+ * member sees a prompt beside the trip list when no trip is open; where the
+ * screen has no room for both, the trip list is the page.
  */
 export default async function HomePage() {
   const icon = <SuitcaseRollingIcon weight="bold" />;
@@ -42,7 +42,7 @@ export default async function HomePage() {
         icon={icon}
         title={t({ en: "No trips yet", zh: "还没有行程" })}
         description={t({
-          en: "Make a trip, or join one by an invite link from its owner.",
+          en: "Make a trip, or join one with an invite link from its owner.",
           zh: "新建一个行程，或通过所有者的邀请链接加入一个。",
         })}
         action={<NewTripEmptyAction />}

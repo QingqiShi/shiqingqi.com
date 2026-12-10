@@ -15,8 +15,8 @@ export const globalStyles = stylex.create({
     position: "relative",
   },
   // Safari shows the page background at the status bar and in the overscroll.
-  // The content of the shell is at the top centre of each screen, so it is the
-  // fill of the content.
+  // The shell's content sits at the top centre of each screen, so the page
+  // background uses the fill of that content.
   html: {
     backgroundColor: color.background,
   },

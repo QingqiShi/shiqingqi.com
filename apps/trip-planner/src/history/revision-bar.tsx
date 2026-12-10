@@ -9,10 +9,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 /**
- * Says which revision of a trip the page shows, and puts it back as the
- * newest revision after one question. The newest revision that the user
- * saw guards the restore: when someone changed the trip since, nothing
- * changes, and the user gets the revisions as they are now.
+ * Shows which revision of a trip the page displays, and restores it as the
+ * newest revision after the user confirms once. The newest revision that the
+ * user saw guards the restore: if someone changed the trip since, nothing is
+ * restored and the user is sent to the history, which shows the revisions as
+ * they are now.
  */
 export function RevisionBar({
   tripId,
@@ -35,8 +36,9 @@ export function RevisionBar({
   historyHref: string;
 }) {
   const router = useRouter();
-  // Keep the newest revision from when the page opened. A refresh gives a
-  // newer one, and a restore with it would not see the change between.
+  // Keep the newest revision from when the page opened. After a refresh
+  // `seen` is newer, and a restore guarded by it would miss the change in
+  // between.
   const [guard] = useState(seen);
   const [state, setState] = useState<"idle" | "asking" | "busy" | "failed">(
     "idle",

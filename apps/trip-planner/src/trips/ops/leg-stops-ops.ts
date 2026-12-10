@@ -3,13 +3,13 @@ import type { Item } from "./op-schema.ts";
 
 type Leg = Extract<Item, { type: "nav" }>;
 
-/** A stop to add at the end of the stops of a leg, or the place of a stop to take out. */
+/** A stop to append to a leg, or the index of a stop to remove. */
 export type StopChange = { add: string } | { remove: number };
 
 /**
- * The ops that add a stop at the end of the stops of a leg, or take one out.
- * Text that is only space adds nothing, and a leg with no stop left has no
- * list of stops.
+ * The ops that append a stop to a leg or remove one. A blank stop adds
+ * nothing, an index that is out of range removes nothing, and a leg with no
+ * stops left has no list of stops.
  */
 export function legStopsOps(leg: Leg, change: StopChange): DraftOp[] {
   const stops = leg.waypoints ?? [];

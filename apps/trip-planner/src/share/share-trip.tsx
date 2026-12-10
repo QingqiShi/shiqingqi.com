@@ -40,7 +40,7 @@ interface NewLink {
   url: string;
 }
 
-/** Scrolls the sheet to a message that appears after a press, where the sheet is longer than the screen. */
+/** Scrolls the sheet to a message that appears after a button press, when the sheet is taller than the screen. */
 function Revealed({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -78,7 +78,7 @@ function NewLinkCallout({ url }: { url: string }) {
               icon={<ShareNetworkIcon weight="bold" />}
               onClick={() => {
                 navigator.share({ title, url }).catch(() => {
-                  // The person closed the share sheet.
+                  // The user closed the share sheet.
                 });
               }}
             >
@@ -102,7 +102,7 @@ function NewLinkCallout({ url }: { url: string }) {
   );
 }
 
-/** The owner's way to bring people onto a trip: make an invite link, send it, end it, and take a person out. */
+/** How an owner adds people to a trip: make an invite link, send it, end it, and remove a member. */
 export function ShareTrip({
   tripId,
   members,
@@ -130,7 +130,7 @@ export function ShareTrip({
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
   const isBusy = sending !== null || isRefreshing;
 
-  /** Sends a change, then reads the people and the links again from the server. */
+  /** Sends a change, then fetches the members and the links from the server again. */
   function send(key: string, change: () => Promise<void>) {
     setSending(key);
     setProblem(null);
@@ -186,7 +186,7 @@ export function ShareTrip({
               <Callout intent="destructive" role="alert">
                 {problem === "full"
                   ? t({
-                      en: "This trip has as many open links as it can. End one first.",
+                      en: "This trip has reached the limit of open links. End one first.",
                       zh: "这个行程的有效链接已达上限，请先结束一个。",
                     })
                   : t({

@@ -1,10 +1,9 @@
-/** Live weather for a single day, derived from Open-Meteo. */
+/** The weather of one day, from Open-Meteo. */
 export interface LiveWeather {
-  /** Temperature range for the day, e.g. "12–17°C". */
+  /** The day's temperature range, such as "12–17°C". */
   temp: string;
-  /** Raw WMO weather code, for the condition and its icon. */
+  /** The WMO weather code, which gives the condition and its icon. */
   code: number;
-  /** The trip-local date the forecast was fetched, as "YYYY-MM-DD". It is the
-   *  same for every day of one fetch. */
+  /** The date of the fetch on the trip's clock, as "YYYY-MM-DD". Every day of one fetch has the same date. */
   updated: string;
 }

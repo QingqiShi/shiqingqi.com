@@ -6,7 +6,7 @@ import type { TripRevision } from "./trip-history.ts";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-/** The most days that a change line names; the rest are a count. */
+/** A change line names at most this many days; the remaining days are a count. */
 const DAYS_SHOWN = 3;
 
 /** The translated words of the history, which a component reads with `t()`. */
@@ -32,10 +32,10 @@ export interface RevisionWords {
 }
 
 /**
- * "17 Nov 2026, 14:05" in the time zone of the trip, or "17 Nov, 14:05" in
- * the year of `now`. The labels of the history use Intl, which
- * `date-label.ts` does not: only the server renders them, so the browser
- * never renders them a second time with other locale data.
+ * "17 Nov 2026, 14:05" in the trip's time zone, or "17 Nov, 14:05" when the
+ * date is in the year of `now`. The labels of the history use Intl, unlike
+ * `date-label.ts`, because only the server renders them: the browser never
+ * renders them again with different locale data.
  */
 export function savedAtLabel(
   savedAt: Date,
@@ -98,7 +98,7 @@ export function revisionLabels(words: RevisionWords, locale: SupportedLocale) {
       return relative.format(-Math.floor(elapsed / (30 * DAY)), "month");
     },
 
-    /** Who saved a revision, with no name: only an owner may see who the members are. */
+    /** Who saved a revision, without a name, because only an owner may see who the members are. */
     author(author: TripRevision["author"]) {
       if (author === "you") return words.you;
       if (author === "member") return words.member;

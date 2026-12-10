@@ -18,10 +18,10 @@ function genericName(zone: string, locale: string) {
 const known = new Map<string, ComboboxOption[]>();
 
 /**
- * Every time zone that the browser knows, with `current` in it, sorted by
- * city. The detail is the country and the name of the zone's time. A search
- * also finds a zone by its city and its country in the other language, and by
- * its IANA name.
+ * Every time zone that the browser knows, plus `current`, sorted by city.
+ * The detail is the country and the generic name of the zone's time, such as
+ * "Central European Time". A search also finds a zone by its city and its
+ * country in the other language, and by its IANA name.
  */
 export function timeZoneOptions(
   locale: string,

@@ -116,7 +116,7 @@ it("denies the trip tools and the trip's memory in a conversation with no trip",
   expect(await tripsOf()).toEqual([]);
 });
 
-it("makes the trip for the user, also in a tainted turn, and attaches the conversation once", async () => {
+it("makes the trip for the user, even in a tainted turn, and attaches the conversation once", async () => {
   const { userId, conversationId, context, contextOf, tools, tripsOf } =
     await turnWithNoTrip();
   context.trust.taint("attachment");
@@ -141,7 +141,7 @@ it("makes the trip for the user, also in a tainted turn, and attaches the conver
   await expect(tools.create_trip.execute(PORTO, call())).rejects.toThrow(
     /already has its trip/,
   );
-  // Another turn that still takes the conversation to have no trip.
+  // Another turn that still believes that the conversation has no trip.
   await expect(
     tripTools(contextOf()).create_trip.execute(PORTO, call()),
   ).rejects.toThrow(/Nothing was made/);

@@ -9,7 +9,7 @@ import {
   type AttachmentDenied,
 } from "#src/assistant/check-attachments.ts";
 
-/** The text fields of a form are small; this leaves room for them and the form's own lines. */
+/** Room above the file limit for the form's text fields and its boundary and header lines. */
 const FORM_SLACK_BYTES = 256 * 1024;
 
 const fields = z.strictObject({
@@ -37,7 +37,7 @@ function startsWith(bytes: Uint8Array, prefix: string | number[], at = 0) {
   return expected.every((byte, index) => bytes[at + index] === byte);
 }
 
-/** The kind of a file from its first bytes; a declared type is not trusted. Null for a kind that is not taken. */
+/** Detects the kind of a file from its first bytes, not from the declared type; only `text/plain` is taken from the declared type, and only when the bytes are valid UTF-8. Null for a kind that the assistant does not accept. */
 function sniff(
   bytes: Uint8Array,
   declared: string,
@@ -69,10 +69,10 @@ function sniff(
 }
 
 /**
- * The body of a sent message: JSON `{ tripId, text }`, or a form with the
- * fields `tripId` (left out for a new trip) and `text` and up to 4 files
- * under `file`. The limits of
- * the files are checked on their bytes.
+ * Reads a sent message, either as JSON `{ tripId, text }` or as a form with
+ * the fields `tripId` (left out for a new trip) and `text`, and up to 4 files
+ * under `file`. The limits of the files are checked against their actual
+ * bytes.
  */
 export async function readSendBody(request: Request): Promise<SendBody> {
   const type = request.headers.get("Content-Type") ?? "";

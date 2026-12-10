@@ -17,9 +17,9 @@ export interface AiRun {
 }
 
 /**
- * Writes the counts of one request of the user to the model, never its
- * text. The database writes the row only for a signed-in user, and keeps the
- * trip only when the user is a member of it (`trips_log_ai_run`).
+ * Records the counts for one model request from the user, never its text.
+ * The database stores the row only for a signed-in user, and keeps the trip
+ * only when the user is a member of it (`trips_log_ai_run`).
  */
 export async function logAiRun(
   db: TripsDb,

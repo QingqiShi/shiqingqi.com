@@ -28,9 +28,9 @@ import type { CalendarProps } from "./trip-calendar.tsx";
 import { useStayLabel } from "./use-stay-label.ts";
 
 /**
- * The trip as a list of its days, for a narrow view. The stay bars beside the
- * days has the colour of the stay of each night, and changes at the day of a
- * check-in.
+ * The trip as a list of its days, for a narrow view. A stay bar runs beside the
+ * days in the colour of the stay of each night, and changes colour on the day
+ * of a check-in.
  */
 export function Agenda({
   trip,

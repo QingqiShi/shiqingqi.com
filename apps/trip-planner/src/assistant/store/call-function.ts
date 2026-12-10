@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { Transaction } from "#src/trips/as-viewer.ts";
 
-/** The value that a function of the database gives, such as `public.f(…)`. */
+/** Calls a database function, such as `public.f(…)`, and returns its value. */
 export async function callFunction<T>(tx: Transaction, call: SQL): Promise<T> {
   const [{ value }] = await tx
     .select({ value: sql<T>`value` })

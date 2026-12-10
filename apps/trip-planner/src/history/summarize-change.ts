@@ -161,7 +161,7 @@ function movedIds(
   const at = new Map(older.map((id, index) => [id, index]));
   const kept = newer.filter((id) => at.has(id));
   const positions = kept.map((id) => at.get(id) ?? 0);
-  // The longest run of ids that keep their order stays; the rest moved.
+  // The longest subsequence of ids that keeps its order stays; the rest moved.
   const length = positions.map(() => 1);
   const previous = positions.map(() => -1);
   let best = -1;
@@ -179,7 +179,7 @@ function movedIds(
   return kept.filter((_, i) => !stays.has(i));
 }
 
-/** The details of a day other than its date, its events and its lists: a day keeps its plan when its date moves. */
+/** A day's details other than its date, events and lists. The date is left out: a day keeps its plan when its date moves. */
 function ownDetails(trip: Trip, day: Day): string {
   const {
     id: _id,
@@ -207,7 +207,7 @@ function tripDetails(trip: Trip): string {
   });
 }
 
-/** JSON with the keys of each object in order, so that two equal values give equal text. */
+/** JSON with the keys of each object sorted, so that equal values give equal text. */
 export function stable(value: unknown): string {
   return JSON.stringify(value, (_key, field: unknown) =>
     field !== null && typeof field === "object" && !Array.isArray(field)

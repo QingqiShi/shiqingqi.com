@@ -12,7 +12,7 @@ import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { font, space } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
 
-/** The narrow column of sign-in, sign-up and recovery, under the wordmark that leads home. */
+/** The narrow column of the sign-in, sign-up and recovery pages, under the wordmark that links home. */
 export function AuthFrame({ children }: { children: ReactNode }) {
   const brand = t({ en: "Trips", zh: "旅行计划" });
   return (
@@ -31,7 +31,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
 }
 
 const styles = stylex.create({
-  // Under the top of the screen, as a page with no way back has nothing there.
+  // Sits below the top of the screen, because a page with no back link has nothing there.
   column: {
     inlineSize: "100%",
     maxInlineSize: space._15,

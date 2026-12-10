@@ -4,9 +4,9 @@ import { signUp } from "./sign-up.ts";
 
 const tripPath = `/${SAMPLE_TRIP_ID}`;
 
-// The sample trip came from a seed with no author, so the first change of a
-// new owner makes a revision of its own. Other specs can change the trip at
-// the same time, so the steps look only at the newest revisions.
+// The sample trip was seeded with no author, so a new owner's first change
+// makes a revision of its own. Other specs can change the trip at the same
+// time, so the steps look only at the newest revisions.
 test("an owner changes a time, finds the revision before it in the history, and restores it", async ({
   page,
 }) => {
@@ -15,10 +15,11 @@ test("an owner changes a time, finds the revision before it in the history, and 
   await expect(
     page.getByRole("heading", { level: 1, name: "Lisbon and Porto" }),
   ).toBeVisible();
-  // A run before this one can have left the trip at another time. A time
-  // that an older revision has makes the history call the change a restore.
-  // No other event of the day has a time that is not a multiple of 5.
-  // The innermost section that holds the text is the event.
+  // A run before this one can have left the trip at another time, so the
+  // old time is read from the page. If the new time were one that an older
+  // revision has, the history would call the change a restore. A time that
+  // is not a multiple of 5 differs from the time of every other event of
+  // the day. The innermost section that holds the text is the event.
   const event = page
     .locator("section", {
       has: page.getByText("Metro to the hotel", { exact: true }),

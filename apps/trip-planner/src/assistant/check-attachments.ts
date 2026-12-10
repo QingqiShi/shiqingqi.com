@@ -56,7 +56,7 @@ export interface AttachmentFileInfo {
   size: number;
 }
 
-/** How the read of a message's files ended: `stopped` when the user stopped the answer before its end. */
+/** How reading a message's files ended. `stopped` means the user stopped the answer before it finished. */
 export const READ_STATUSES = ["read", "failed", "stopped"] as const;
 
 export type ReadStatus = (typeof READ_STATUSES)[number];
@@ -90,7 +90,7 @@ export function checkAttachments(
   return total > MAX_TOTAL_BYTES ? "attachment_too_large" : null;
 }
 
-/** The text cut to at most `max` UTF-16 units, never in the middle of a surrogate pair. */
+/** Cuts the text to at most `max` UTF-16 units, without splitting a surrogate pair. */
 export function capChars(text: string, max: number): string {
   const capped = text.slice(0, max);
   return /[\uD800-\uDBFF]$/.test(capped) ? capped.slice(0, -1) : capped;
@@ -108,7 +108,7 @@ export function cleanName(name: string): string {
   return capChars(line, MAX_NAME_CHARS).trim() || "File";
 }
 
-/** The names of one message's files, each one different, so that a card can say which file it came from. */
+/** Makes the names of one message's files different from each other, by adding (2), (3) and so on to repeats, so that a card can say which file it came from. */
 export function uniqueNames(names: readonly string[]): string[] {
   const used = new Set<string>();
   return names.map((raw) => {

@@ -28,10 +28,10 @@ export const trips = pgTable("trips", {
 });
 
 /**
- * The saves of a trip, as whole documents. The newest revision is the trip.
- * Saves by one author within 10 minutes of the start of the newest revision
- * go into that revision, and a trip keeps its newest 100
- * (`trips_save` in `drizzle/0006_trip_writes.sql`).
+ * The saves of a trip, each a whole document. The newest revision is the
+ * trip. A save by the same author within 10 minutes of the start of the
+ * newest revision goes into that revision, and a trip keeps its newest 100
+ * revisions (`trips_save` in `drizzle/0006_trip_writes.sql`).
  */
 export const tripRevisions = pgTable(
   "trip_revisions",
@@ -41,7 +41,7 @@ export const tripRevisions = pgTable(
       .notNull()
       .references(() => trips.id, { onDelete: "cascade" }),
     revision: integer("revision").notNull(),
-    /** A `Trip`. Read it through `tripSchema`, never as it is. */
+    /** A `Trip`. Parse it with `tripSchema`; never use it as stored. */
     document: jsonb("document").notNull(),
     /** Who saved it; null for an imported trip and after the user is deleted. */
     authorId: uuid("author_id").references(() => users.id, {
@@ -75,12 +75,12 @@ export const tripMembers = pgTable(
 );
 
 /**
- * Where each place of a trip is on a map, by the text that finds it
- * (`query`), as the server looked it up once for every viewer. Google lets
- * the place id stay for good and the coordinates for 30 days, so
- * `trips_expire_place_locations` clears older ones every day. A row with no
- * place id is a place that Google does not know. Members of the trip read
- * and write the rows (`drizzle/0012_trip_places.sql`).
+ * Where each place of a trip is on a map, keyed by the text that finds it
+ * (`query`). The server looks each one up once, for all viewers. Google lets
+ * the app keep a place id for good but coordinates for 30 days only, so
+ * `trips_expire_place_locations` clears older coordinates every day. A row
+ * with no place id is a place that Google does not know. Members of the trip
+ * read and write the rows (`drizzle/0012_trip_places.sql`).
  */
 export const tripPlaces = pgTable(
   "trip_places",
@@ -129,7 +129,7 @@ export const tripInvites = pgTable("trip_invites", {
  * One row for each request to change or draft a trip with a model: the
  * counts, never the text. A member cannot read or write the rows; the app
  * writes one only through `trips_log_ai_run` (`drizzle/0007_ai_runs.sql`).
- * A row stays when its user or its trip goes.
+ * A row stays after its user or its trip is deleted.
  */
 export const aiRuns = pgTable("ai_runs", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -160,9 +160,9 @@ export const aiRuns = pgTable("ai_runs", {
 });
 
 /**
- * One conversation of the assistant's conversation of one user, in one trip or,
- * before the trip is made, in none. Only its user reads it, and while it has
- * a trip, the user must be a member of that trip: removing the member removes
+ * One conversation between the assistant and one user, in one trip or, before
+ * the trip is made, in no trip. Only its user reads it, and while it has a
+ * trip, the user must be a member of that trip: removing the member removes
  * the rows (`drizzle/0009_assistant.sql`).
  */
 export const assistantConversations = pgTable(
@@ -184,10 +184,10 @@ export const assistantConversations = pgTable(
     endedAt: timestamp("ended_at", { withTimezone: true }),
     summary: text("summary"),
     summaryAt: timestamp("summary_at", { withTimezone: true }),
-    /** The turn that runs now, while `turnExpiresAt` is still ahead. */
+    /** The turn that is running now, while `turnExpiresAt` is in the future. */
     turnId: uuid("turn_id"),
     turnExpiresAt: timestamp("turn_expires_at", { withTimezone: true }),
-    /** The turn that the user stopped. It is past once `turnId` is another turn or null. */
+    /** The turn that the user stopped. It is over once `turnId` is a different turn or null. */
     stoppedTurnId: uuid("stopped_turn_id"),
   },
   (t) => [

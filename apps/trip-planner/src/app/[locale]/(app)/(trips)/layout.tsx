@@ -18,7 +18,7 @@ export default async function Layout({
   // A visitor who is not signed in gets the landing page, which has its own
   // frame. A trip page sends such a visitor to sign in.
   if ((await getViewerId()) === null) return children;
-  // Which trip is on today depends on the wall clock.
+  // Which trip is under way today depends on the current time.
   await connection();
   const now = new Date();
   const trips = await getTrips();

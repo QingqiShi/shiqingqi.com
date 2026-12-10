@@ -1,13 +1,11 @@
 /**
  * Live weather for the trip, from Open-Meteo's free forecast API (no key).
  *
- * Server-only: imported solely by the server page. We fetch every day's
- * representative point in a single batched request, then map each trip day to a
- * forecast *only* when its date falls inside the forecast horizon (~16 days).
- * Days beyond the horizon — and any fetch failure — are intentionally left out
- * of the result so the UI falls back to the day's written forecast, when it has
- * one. That keeps the page as unbreakable as it was when the weather was fully
- * static.
+ * Server-only: only the server page imports it. It fetches the point of every
+ * day in one request, and gives a day a forecast only when its date is within
+ * the forecast horizon (about 16 days). A day beyond the horizon, or any failed
+ * fetch, has no entry in the result, so the page shows the day's written
+ * forecast when it has one. A failed fetch therefore never breaks the page.
  */
 
 import { unstable_cache } from "next/cache";
@@ -20,7 +18,7 @@ const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 /** Open-Meteo's free daily forecast reaches ~16 days out. */
 const FORECAST_DAYS = 16;
 
-/** Refresh a few times a day — forecasts update roughly that often. */
+/** Forecasts change a few times a day, so the cache refreshes every 3 hours. */
 const REVALIDATE_SECONDS = 3 * 60 * 60;
 
 /** The trip page waits for the forecast, so a slow answer must not hold it. */
@@ -49,10 +47,9 @@ export function weatherPoints(trip: Trip): WeatherPoint[] {
   );
 }
 
-// Open-Meteo returns `null` in the daily arrays for any day it can't resolve —
-// typically the last day or two at the edge of the forecast horizon. We must
-// accept those nulls at the array level and skip only the individual null day,
-// rather than discarding the whole location.
+// Open-Meteo puts `null` in the daily arrays for a day it cannot resolve,
+// typically the last day or two of the forecast horizon. The arrays must accept
+// those nulls, so that only the null day is skipped and not the whole location.
 function isNullableNumberArray(value: unknown): value is (number | null)[] {
   return (
     Array.isArray(value) &&
@@ -71,7 +68,7 @@ interface DailyBlock {
   temperature_2m_min: (number | null)[];
 }
 
-/** Narrow one location's payload to the daily arrays we need, or give up. */
+/** The daily arrays that the forecast needs from one location's payload, or undefined when it lacks them. */
 function asDailyBlock(value: unknown): DailyBlock | undefined {
   if (typeof value !== "object" || value === null || !("daily" in value)) {
     return undefined;
@@ -108,7 +105,7 @@ function readForecast(
   updated: string,
 ): LiveWeather | undefined {
   const i = daily.time.indexOf(date);
-  if (i < 0) return undefined; // date is beyond the forecast horizon
+  if (i < 0) return undefined; // the date is beyond the forecast horizon
   const code = daily.weather_code[i];
   const min = daily.temperature_2m_min[i];
   const max = daily.temperature_2m_max[i];
@@ -131,8 +128,8 @@ async function fetchWeather(
     latitude: points.map((p) => String(p.lat)).join(","),
     longitude: points.map((p) => String(p.lon)).join(","),
     daily: "weather_code,temperature_2m_max,temperature_2m_min",
-    // Each place's own day: a trip's one zone would cut a day in a far place
-    // at the wrong hours.
+    // Each place's own time zone sets where its day starts. The trip's one
+    // time zone would cut the day of a far place at the wrong hours.
     timezone: "auto",
     forecast_days: String(FORECAST_DAYS),
   });
@@ -144,10 +141,11 @@ async function fetchWeather(
     throw new Error(`Open-Meteo answered ${String(response.status)}`);
   }
   const body: unknown = await response.json();
-  // One coordinate returns a single object; many return an aligned array.
+  // One point returns an object. Several points return an array, in the order of the points.
   const blocks = Array.isArray(body) ? body : [body];
-  // Stamp every live day with the fetch time; `unstable_cache` freezes it
-  // until the next revalidation, so it reads as "last refreshed at".
+  // Every day gets the date of the fetch. `unstable_cache` keeps the result
+  // until the next revalidation, so the date is when the forecast was last
+  // refreshed.
   const updated = dateInZone(new Date(), timeZone);
   const result: Record<string, LiveWeather> = {};
   points.forEach((point, i) => {
@@ -160,10 +158,10 @@ async function fetchWeather(
 }
 
 /**
- * `unstable_cache` keeps its own revalidation independent of the page's
- * `force-dynamic` rendering, and folds the points into the cache key, so a
- * trip caches by its places and dates and an edit to them fetches again. A
- * fetch that fails throws, so that the cache keeps only a real forecast.
+ * `unstable_cache` revalidates on its own schedule, whatever the page's
+ * `force-dynamic` rendering does. It puts the points in the cache key, so a trip
+ * is cached by its places and dates, and an edit to them fetches again. A failed
+ * fetch throws, so the cache stores only a real forecast.
  */
 const cachedWeather = unstable_cache(fetchWeather, ["trip-weather-v5"], {
   revalidate: REVALIDATE_SECONDS,

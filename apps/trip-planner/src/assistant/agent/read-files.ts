@@ -11,9 +11,10 @@ import type { TurnEvents } from "./turn-events.ts";
 import { stoppedByUser } from "./turn-stop.ts";
 
 /**
- * Gives the files to the attachment reader, once, and keeps what it found: the names,
- * kinds and sizes of the files and the items, never the files themselves.
- * A failure keeps no items, and the turn goes on without them.
+ * Sends the files to the attachment reader once, and stores the result: the
+ * names, kinds and sizes of the files and the items found in them, never the
+ * files themselves. When the reader fails, no items are stored and the turn
+ * goes on without them.
  */
 export async function readFiles({
   db,

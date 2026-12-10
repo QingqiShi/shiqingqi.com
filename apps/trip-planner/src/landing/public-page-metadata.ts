@@ -7,8 +7,9 @@ import { BASE_URL } from "#src/base-url.ts";
 export const PUBLIC_PATHS = ["/", "/terms"] as const;
 
 /**
- * Opens a public page to search engines, which the locale layout closes for
- * every other page, and names the page in each language.
+ * The metadata of a public page. The locale layout blocks search engines
+ * on every other page, so this lets them in. It also gives the page's
+ * canonical URL and its URL in each language.
  */
 export function publicPageMetadata(
   path: (typeof PUBLIC_PATHS)[number],

@@ -78,8 +78,8 @@ const styles = stylex.create({
     height: space._0,
     borderRadius: border.radius_round,
     cornerShape: "round",
-    // The border colour shows on a card and on the fill of a row under the
-    // pointer, which is `color.muted` itself.
+    // The track uses the border colour so that it shows on a card and on a
+    // hovered row, whose fill is `color.muted` itself.
     backgroundColor: color.border,
     overflow: "hidden",
   },

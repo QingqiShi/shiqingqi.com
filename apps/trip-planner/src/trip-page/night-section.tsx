@@ -216,7 +216,7 @@ export function NightSection({
 }
 
 const styles = stylex.create({
-  // A section that another screen opens the page at stops under the header.
+  // Leaves room for the header when the page scrolls to a section.
   section: {
     scrollMarginBlockStart: "4rem",
   },

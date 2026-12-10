@@ -7,7 +7,7 @@ import { RevisionBar } from "./revision-bar.tsx";
 import { savedAtLabel } from "./revision-labels.ts";
 import type { TripRevision } from "./trip-history.ts";
 
-/** One revision of a trip in the trip page, read only, under the bar that names it and restores it. */
+/** One revision of a trip as a read-only trip page, under the bar that names the revision and restores it. */
 export function RevisionView({
   tripId,
   timeZone,
@@ -18,7 +18,7 @@ export function RevisionView({
   locale,
 }: {
   tripId: string;
-  /** The time zone of the trip as it is now, in which the history shows its times. */
+  /** The trip's current time zone, which the history uses to show times. */
   timeZone: string;
   revision: TripRevision;
   /** The document of `revision`. */

@@ -93,7 +93,7 @@ function StatusControl<V extends string>({
   );
 }
 
-/** Booked, or one of the other places to eat. A first choice keeps its own value. */
+/** Booked or Option. First choice is listed only for a place that already has it, so that it stays selectable. */
 function RestaurantStatusControl({
   quickEdit,
   item,
@@ -190,7 +190,7 @@ function PlaceCategoryControl({
 }
 
 /**
- * The nights in a row of the stay of a day, with a plus and a minus. Each
+ * The number of nights in the stay of a day, with a plus and a minus button. Each
  * press saves at once and closes the sheet, so that its Undo can be reached.
  */
 function NightsControl({
@@ -265,8 +265,8 @@ function NightsControl({
 }
 
 /**
- * The stops on the way of a leg, each with a way to take it out, and a field
- * that adds one at the end. Each change saves at once and closes the sheet,
+ * The stops of a leg, each with a button that removes it, and a field that
+ * adds one at the end. Each change saves at once and closes the sheet,
  * so that its Undo can be reached.
  */
 function LegStopsControl({

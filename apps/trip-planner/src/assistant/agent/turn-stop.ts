@@ -29,8 +29,9 @@ export function stoppedByUser(signal: AbortSignal): boolean {
 }
 
 /**
- * Whether no tool of the turn may start any more. It reads the row, so that
- * the stop counts from the event that its request is stored.
+ * Whether the turn may start no more tools. It reads the stored stop
+ * request, so that a tool does not start once the stop is stored, even if the
+ * turn has not found it yet.
  */
 export async function hasStopped(
   tx: Transaction,
@@ -47,12 +48,13 @@ export async function hasStopped(
 }
 
 /**
- * The user's stop of one running turn. The request can reach another
- * server than the turn, so the turn looks for it in the database.
+ * Handles the user's stop of one running turn. The stop request can reach a
+ * different server than the one that runs the turn, so the turn polls the
+ * database for it.
  *
- * While the model writes, a stop aborts it. While tools run, they get the
- * stop, and the turn ends after their step: an abort there would leave the
- * model's calls with no results in the history.
+ * While the model writes, a stop aborts the model. While tools run, the stop
+ * is passed to them and the turn ends after their step: aborting then would
+ * leave the model's calls without results in the history.
  */
 export class TurnStop {
   readonly #requested = new AbortController();
@@ -82,7 +84,7 @@ export class TurnStop {
         }
       } catch (error) {
         console.error(
-          "The assistant turn could not look for a stop:",
+          "The assistant turn could not check for a stop:",
           describeError(error),
         );
       }
@@ -111,14 +113,14 @@ export class TurnStop {
     return this.cutModel || this.#endedAfterTools;
   }
 
-  /** The model starts a step, with the steps before it stored. */
+  /** Called when the model starts a step. `storedSteps` is how many earlier steps are stored. */
   modelStarts(storedSteps: number): void {
     this.#storedSteps = storedSteps;
     this.#modelWrites = true;
     if (this.signal.aborted) this.#model.abort();
   }
 
-  /** The model wrote its whole step: its tools run now, or the turn is done. */
+  /** Called when the model has written its whole step. Its tools run next, or the turn is done. */
   modelEnds(): void {
     this.#modelWrites = false;
   }
@@ -141,8 +143,8 @@ export class TurnStop {
   }
 
   /**
-   * The end of a stopped turn's history: the text that the user saw of a
-   * step that the stop cut, and the stop.
+   * The entries that end a stopped turn's history: the text that the user
+   * saw from the step that the stop cut, then the stop event.
    */
   entries(): NewMessage[] {
     const seen: TextPart[] = this.#texts.flatMap(({ step, text }) =>

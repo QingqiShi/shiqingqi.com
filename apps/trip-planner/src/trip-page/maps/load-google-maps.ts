@@ -9,8 +9,8 @@ declare global {
 }
 
 /**
- * `refused` is for good: Google turned the key down. A failed load is tried
- * again once the browser is back online.
+ * `refused` is permanent: Google rejected the key. A failed load is retried
+ * once the browser is back online.
  */
 let failure: "failed" | "refused" | null = null;
 let loading: Promise<void> | null = null;

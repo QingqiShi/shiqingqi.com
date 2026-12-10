@@ -21,22 +21,23 @@ import { tripView } from "./trip-view.ts";
 export type ChangeOutcome =
   /** Done. `version` is the trip's version after a change to it. */
   | { status: "done"; version?: string }
-  /** No such change of the viewer, or it is not in a state for this, such as a second accept. */
+  /** The viewer has no such change, or it is in a state that does not allow this, such as a second accept. */
   | { status: "not_allowed" }
   /**
-   * The trip changed since, in a thing that the change touches. A
-   * proposal is then denied for good; an undo stays possible to try again.
+   * The trip changed, since the change was made, in something that the
+   * change touches. A proposal is then denied for good; an undo can be tried
+   * again.
    */
   | { status: "conflict" }
   /** The assistant is answering in that conversation. Try again when its turn ends. */
   | { status: "busy" };
 
-/** An outcome of one step, with why an accept could not apply. */
+/** The outcome of one step. A conflict says why an accept could not apply. */
 type StepOutcome =
   | Exclude<ChangeOutcome, { status: "conflict" }>
   | { status: "conflict"; reason: DenialReason };
 
-/** What a step answers, with the trip that it saved, if it saved one. */
+/** The outcome of a step, and the trip that the step saved, or null when it saved none. */
 interface Applied {
   outcome: StepOutcome;
   saved: { tripId: string; trip: Trip } | null;
@@ -69,9 +70,9 @@ async function addEvent(
 }
 
 /**
- * Moves a change of the viewer on, applies what that needs to the trip, and
- * adds an event for the model, all in one transaction: when any part fails,
- * nothing of it stays.
+ * Records the viewer's decision on a change, applies the ops that the
+ * decision needs to the trip, and adds an event for the model, all in one
+ * transaction: when any part fails, none of it is kept.
  */
 async function decideAndApply(
   db: TripsDb,
@@ -158,10 +159,10 @@ async function decideAndApply(
 }
 
 /**
- * Saves a proposal that the viewer accepts: only the ops that the server
- * stored for it, under the viewer's name. A second accept does nothing.
- * When the trip changed since in a thing that the proposal touches, the
- * proposal is denied, and the model reads that it could not apply.
+ * Saves a proposal that the viewer accepts, as the viewer. It applies only
+ * the ops that the server stored for the proposal. A second accept does
+ * nothing. When the trip has changed in something that the proposal touches,
+ * the proposal is denied, and the model reads that it could not be applied.
  */
 async function acceptProposal(
   db: TripsDb,
@@ -184,7 +185,7 @@ async function acceptProposal(
     "deny",
     () =>
       outcome.reason === "trip_changed"
-        ? `Proposal ${changeId} could not be saved, because the trip changed since in what it changes. Nothing changed.`
+        ? `Proposal ${changeId} could not be saved, because the trip changed since then in something that the proposal changes. Nothing changed.`
         : `Proposal ${changeId} could not be saved, because its changes no longer apply to the trip as it is now. Nothing changed.`,
     outcome.reason,
   );
@@ -213,10 +214,10 @@ async function skipProposal(
 }
 
 /**
- * Takes back a change that the assistant saved or a proposal that the
- * viewer accepted, with the inverse ops that the server stored. When a
- * thing that it touches changed since, nothing changes, and the change
- * can still be undone later.
+ * Undoes a change that the assistant saved or a proposal that the viewer
+ * accepted, by applying the inverse ops that the server stored. When
+ * something that the change touches has changed since, the undo does
+ * nothing and can be tried again later.
  */
 async function undoChange(
   db: TripsDb,

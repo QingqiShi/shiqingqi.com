@@ -21,11 +21,10 @@ export function tripDetailsOf(trip: Trip): TripDetails {
 }
 
 /**
- * The ops for what the user changed in a form that opened with the
- * details `opened`: a detail that they did not touch is not sent, so that
- * it cannot write over a change that someone else made meanwhile. A line
- * that is empty takes the line away. The title and the first day must not
- * be empty.
+ * The ops for what the user changed in a form that opened with the details
+ * `opened`. A detail that the user did not touch is not sent, so it cannot
+ * overwrite a change that someone else made meanwhile. Emptying a line
+ * removes it. The title and the first day must not be empty.
  */
 export function tripDetailsOps(
   opened: TripDetails,

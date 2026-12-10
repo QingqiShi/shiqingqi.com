@@ -47,7 +47,7 @@ export const restaurant = z.object({
 export const place = z.object({
   name: text,
   query: text,
-  /** Its pin on a map; "other" when it has none. */
+  /** Sets the pin on a map. "other" when it is absent. */
   category: z.enum(PLACE_CATEGORIES).optional(),
   note: text.optional(),
   tier: z.enum(["primary", "backup", "optional"]).optional(),
@@ -102,7 +102,7 @@ export const roadSignGuide = z.object({
   note: text.optional(),
 });
 
-/** A map of some of the places, places to eat and stays of the trip, by their ids. */
+/** A map that marks some of the trip's places, restaurants and lodgings, by their ids. */
 export const placesMap = z.object({
   label: text,
   placeIds: z.array(id).min(1),
@@ -193,7 +193,7 @@ export const lodging = z.object({
 export const night = z.object({
   summary: text.optional(),
   lodging: z.array(lodging),
-  /** The same lodging as an earlier night. */
+  /** Says that this night has the same lodging as an earlier night. */
   sameLodgingAs: z.object({ dayId: id, label: text }).optional(),
   note: text.optional(),
   bookingUrl: z.url().optional(),
@@ -205,13 +205,13 @@ export const day = z.object({
   title: text.optional(),
   routeSummary: text.optional(),
   driving: text.optional(),
-  /** The time at the wheel that `driving` describes, for sums and charts. */
+  /** The driving time in minutes that `driving` describes, for sums and charts. */
   drivingMinutes: z.number().int().min(0).optional(),
   /** The written forecast, shown when no live forecast covers the day. */
   weather: z
     .object({ temp: text, summary: text, note: text.optional() })
     .optional(),
-  /** Where to fetch the day's live weather. */
+  /** The coordinates for fetching the day's live weather. */
   coords: z
     .object({
       lat: z.number().min(-90).max(90),
@@ -219,11 +219,11 @@ export const day = z.object({
     })
     .optional(),
   events: z.array(tripEvent),
-  /** Heads-ups for the whole day. */
+  /** Tips for the whole day. */
   tips: z.array(tip.extend({ id })),
-  /** Places to eat with no meal slot. */
+  /** Restaurants with no time. */
   restaurants: z.array(restaurant.extend({ id })),
-  /** Places to go with no time. */
+  /** Places with no time. */
   places: z.array(place.extend({ id })),
   night,
 });
@@ -233,10 +233,10 @@ export const presence = z.enum(["arrive", "depart", "home", "present"]);
 export const traveler = z.object({
   id,
   name: text,
-  /** One character for the avatar. */
+  /** One or two characters for the avatar. */
   initial: z.string().trim().min(1).max(2),
   via: z.enum(["air", "ground"]),
-  /** The days the traveler takes part in, and how. */
+  /** How the traveler takes part in each day, by day id. */
   days: z.record(id, presence),
 });
 
@@ -332,7 +332,7 @@ export const tripSchema = z
       ) {
         ctx.addIssue({
           code: "custom",
-          message: "A stay can only repeat an earlier night",
+          message: "A night can only repeat an earlier night",
           path: ["days", di, "night", "sameLodgingAs", "dayId"],
         });
       }

@@ -14,9 +14,9 @@ import {
 import { PinOnMap } from "./pin-on-map.tsx";
 import type { MapPin } from "./trip-pin-sources.ts";
 
-// Legacy styles still apply without a Map ID. They take Google's own points
-// of interest, the whole transit layer and the road number shields off the
-// map, so that only the trip's pins stand out; parks stay.
+// Legacy styles still apply without a Map ID. They hide Google's own points
+// of interest, the whole transit layer and the road number shields, so that
+// only the trip's pins stand out. Parks stay.
 const QUIET_STYLES: google.maps.MapTypeStyle[] = [
   ...NO_POI_LABELS,
   { featureType: "transit", stylers: [{ visibility: "off" }] },

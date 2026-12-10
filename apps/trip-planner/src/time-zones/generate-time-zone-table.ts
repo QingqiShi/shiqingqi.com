@@ -1,8 +1,8 @@
 /**
  * Writes `time-zone-table.ts` from CLDR: the city of each time zone in
  * English and in Chinese, its country, and the old names of each zone. Run
- * it with `pnpm --filter trip-planner time-zones:generate` when the CLDR of
- * Node moves on (`process.versions.cldr`).
+ * it with `pnpm --filter trip-planner time-zones:generate` when the CLDR
+ * version of Node changes (`process.versions.cldr`).
  */
 import { execFileSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";

@@ -34,12 +34,12 @@ function upgradeDay(day: unknown): unknown {
 }
 
 /**
- * Reads a trip document that was saved at schema version 1, which named
- * things differently: a day's `route`, `moments`, `dining` and `stay` were
- * `routeSummary`, `events`, `restaurants` and `night`, the trip's `people`
- * were `travelers`, and the item types `signSheet` and `dining` and the
- * place tier `fallback` were `roadSignGuide`, `restaurant` and `optional`.
- * A document of another version is not changed.
+ * Upgrades a trip document saved at schema version 1 to version 2, which
+ * renamed these: in a day, `route`, `moments`, `dining` and `stay` became
+ * `routeSummary`, `events`, `restaurants` and `night`; the trip's `people`
+ * became `travelers`; the item types `signSheet` and `dining` became
+ * `roadSignGuide` and `restaurant`; and the place tier `fallback` became
+ * `optional`. A document of another version is not changed.
  */
 export function upgradeTripDocument(document: unknown): unknown {
   if (!isJsonRecord(document) || document["schemaVersion"] !== 1) {

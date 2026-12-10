@@ -13,10 +13,10 @@ Visas, entry, passport validity, driving permits, customs and medicine rules dep
 
 ## Read these from the trip
 
-- The countries, also those of a connection, and how long they stay in each.
+- The countries, including those they pass through on a connection, and how long they stay in each.
 - Whether there is driving (`driving`, `drivingMinutes`, a `nav` with `mode: "driving"`, a `pickup`), and the rental.
 - What is not booked yet: restaurants with `status: "pick"`, stays with `"option"` or `"pending"`.
-- Who travels: children, older people. Passports and where they leave from are not in the trip; ask when the list turns on them.
+- Who travels: children, older people. Passports and where they leave from are not in the trip; ask when the list depends on them.
 
 ## What to think of
 

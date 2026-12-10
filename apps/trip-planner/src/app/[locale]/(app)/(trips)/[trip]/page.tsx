@@ -36,11 +36,11 @@ export async function generateMetadata({
   const trip = (await getTrip(id))?.trip;
   if (!trip) return {};
   const withSubtitle = t({
-    en: "{dates}. {subtitle}: the plan for each day, with places, food and beds.",
+    en: "{dates}. {subtitle}: the plan for each day, with places, food and lodging.",
     zh: "{dates}{subtitle}：每日安排、景点、餐厅与住宿。",
   });
   const withoutSubtitle = t({
-    en: "{dates}: the plan for each day, with places, food and beds.",
+    en: "{dates}: the plan for each day, with places, food and lodging.",
     zh: "{dates}：每日安排、景点、餐厅与住宿。",
   });
   return {
@@ -56,8 +56,8 @@ export default async function TripRoute({ params }: TripRouteProps) {
   if (!isTripId(id)) notFound();
   const viewed = await getTrip(id);
   if (!viewed) {
-    // The answer is the same for a trip that exists and one that does not,
-    // so that it does not tell which trips there are.
+    // A trip that does not exist and a trip that the viewer cannot see get
+    // the same answer, so that the page does not reveal which trips exist.
     if ((await getViewerId()) === null) {
       redirect(signInPath(validateLocale(locale), `/${id}`));
     }
@@ -70,7 +70,7 @@ export default async function TripRoute({ params }: TripRouteProps) {
       ? await getSharing(viewerId, viewed.id)
       : null;
 
-  // force-dynamic page: request time IS the content, and render is its only per-request phase.
+  // force-dynamic page: this runs on each request, so `new Date()` is the time of the request.
   const serverToday = resolveDay(new Date(), trip.days, trip.timeZone);
   const [weatherByDay, locations] = await Promise.all([
     // Live forecast for the days within Open-Meteo's horizon; cached server-side.

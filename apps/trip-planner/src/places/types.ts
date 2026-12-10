@@ -4,8 +4,8 @@ export interface LatLng {
 }
 
 /**
- * Where the places of a trip are, by the text that finds each one: a point,
- * or null for a place that Google does not know. A query that is not here
- * has not been located yet.
+ * The location of each place of a trip, keyed by the query that finds it: a
+ * point, or null when Google does not know the place. A query that is
+ * missing has not been looked up yet.
  */
 export type TripLocations = Record<string, LatLng | null>;

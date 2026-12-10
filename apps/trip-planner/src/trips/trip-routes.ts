@@ -49,7 +49,7 @@ const changeTrip = signedInRoute(
   },
 );
 
-/** The newest trip, with where its places are, for a member of it. Any other user gets the answer of a trip that does not exist. */
+/** The newest revision of a trip, with the locations of its places, for a member of it. Any other user gets the same answer as for a trip that does not exist. */
 const readTrip = signedInRoute(
   z.object({ tripId: z.uuid() }),
   async (userId, { tripId }) => {

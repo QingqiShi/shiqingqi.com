@@ -2,9 +2,9 @@ import { EMBED_BASE, GOOGLE_MAPS_KEY } from "./constants";
 import type { TravelMode } from "@/trips/types";
 
 /**
- * Embed-API URL that previews a route. Unlike the deep-link, the Embed API
- * requires a concrete `origin` (no current-location) and accepts intermediate
- * `waypoints`.
+ * Embed-API URL that previews a route. Unlike the link to Google Maps, the
+ * Embed API needs an `origin` (it cannot start from the current location), and
+ * it takes `waypoints`.
  */
 export function googleMapsEmbedDirectionsUrl({
   origin,

@@ -6,10 +6,10 @@ export type ResearchKind = (typeof RESEARCH_KINDS)[number];
 const RESEARCH_LANGUAGES = ["zh", "en"] as const;
 
 /**
- * Text that names a web address in any form: a scheme, `www.`, a host with
- * a top-level domain, an IPv4 address, or an email address. The sub-agent
- * can fetch an address that is in its prompt, so such text could carry trip
- * data out.
+ * Matches text that holds a web address in any form: a scheme, `www.`, a
+ * host with a top-level domain, an IPv4 address, or an email address. The
+ * sub-agent can fetch an address that is in its prompt, so such text could
+ * be used to send trip data out.
  */
 const ADDRESS_LIKE =
   /:\/\/|www\.|@|[a-z0-9-]\.[a-z]{2,}\b|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/i;
@@ -50,7 +50,7 @@ export const researchBrief = z.strictObject({
     .strictObject({ from: z.iso.date(), to: z.iso.date() })
     .optional()
     .describe(
-      "The dates that it is for. For a place to stay: the night of arrival and the day of departure.",
+      "The dates that the places are for. For a place to stay: the night of arrival and the day of departure.",
     ),
   people: z
     .int()
@@ -58,7 +58,7 @@ export const researchBrief = z.strictObject({
     .max(30)
     .optional()
     .describe(
-      "How many people it is for, when the user said or the trip has it.",
+      "How many people the places are for, when the user said so or the trip has it.",
     ),
   preferences: briefText(200)
     .optional()

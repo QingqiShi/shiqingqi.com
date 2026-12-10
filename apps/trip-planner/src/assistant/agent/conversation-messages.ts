@@ -16,15 +16,15 @@ import { upgradeStoredMessage } from "./upgrade-stored-message.ts";
 
 /**
  * Something that happened after a turn, such as an accepted card. `text` is
- * written once when it happened, so that the history that the model reads
- * again stays the same to the byte.
+ * written once, when the event happens, so that the history that the model
+ * reads again stays byte for byte the same.
  */
 export type ConversationEvent =
   | {
       type: "change";
       changeId: string;
       decision: "accepted" | "skipped" | "undone" | "denied";
-      /** Why a `denied` change could not apply. Events stored before it existed have none. */
+      /** Why a `denied` change could not be applied. Events stored before this field existed have none. */
       reason?: DenialReason;
       text: string;
     }
@@ -45,7 +45,7 @@ export type ConversationEvent =
     }
   /** The model refused the turn that ends here. */
   | { type: "refused_turn"; text: string }
-  /** The user stopped the answer before it. */
+  /** The user stopped the answer that ends here. */
   | { type: "stopped"; text: string };
 
 export type ConversationEntry =
@@ -58,7 +58,7 @@ export type ConversationEntry =
     }
   | { kind: "event"; seq: number; event: ConversationEvent };
 
-/** The value with `found: true` in place of each `foundAt`. */
+/** A copy of the value in which each object's `foundAt` is replaced by `found: true`. */
 function withoutAddresses<T>(value: T): T {
   return JSON.parse(JSON.stringify(value), (_key, inner: unknown) => {
     if (typeof inner !== "object" || inner === null || !("foundAt" in inner)) {
@@ -70,10 +70,11 @@ function withoutAddresses<T>(value: T): T {
 }
 
 /**
- * A model message, whole, with each part's `providerOptions`: the next turn
- * sends it again as it is. The one exception is the address at which the map
- * found a place, in a tool result: Google does not let it be stored, so the
- * stored result says only that the place was found.
+ * Makes the stored entry for a model message. It keeps the whole message,
+ * with each part's `providerOptions`, because the next turn sends the message
+ * again unchanged. The one exception is the address where the map found a
+ * place, in a tool result: Google does not allow storing it, so the stored
+ * result says only that the place was found.
  */
 function modelEntry(
   message: ModelMessage,
@@ -132,7 +133,7 @@ function eventEntry(event: ConversationEvent): NewMessage {
   return { kind: "event", message: event };
 }
 
-/** Only this module writes the rows, so a look at the shape is enough. */
+/** Only this module writes the rows, so checking the shape is enough. */
 function isModelMessage(value: unknown): value is ModelMessage {
   return (
     typeof value === "object" &&
@@ -184,8 +185,9 @@ async function read(
 }
 
 /**
- * The entries without the turns that the model refused: a history that holds
- * such a turn is refused again. What the user did meanwhile stays.
+ * The entries without the turns that the model refused to answer, because a
+ * history that holds such a turn is refused again. Events that happened
+ * during a refused turn stay.
  */
 function withoutRefusedTurns(
   entries: readonly ConversationEntry[],
@@ -248,7 +250,7 @@ function forModel(conversation: readonly ConversationEntry[]): ModelMessage[] {
   return history;
 }
 
-/** A user's message that was stored with the app's lines in front of its words, as it is stored now. */
+/** Converts a user's message that was stored with the app's lines in front of its words into the form that is stored now: the user's words, then a system message with the app's lines. */
 function withAppMessage(message: ModelMessage): ModelMessage[] {
   if (message.role !== "user") return [message];
   const parts =
@@ -267,10 +269,11 @@ function withAppMessage(message: ModelMessage): ModelMessage[] {
 }
 
 /**
- * A call that the output limit cuts is not run and never gets a result. The
- * model cannot read a history with such a call, so the history drops it. An
- * answer itself holds a result only of a tool that the provider ran, which a
- * conversation from before the app stopped using such tools can have.
+ * Removes tool calls that have no result from the history. A call that the
+ * output limit cut is never run, and the model cannot read a history with
+ * such a call. It also removes tool results inside assistant messages, which
+ * only a tool that the provider ran leaves there, as in a conversation from
+ * before the app stopped using such tools.
  */
 function withoutOpenCalls(history: ModelMessage[]): ModelMessage[] {
   const ended = new Set(
@@ -297,8 +300,8 @@ function withoutOpenCalls(history: ModelMessage[]): ModelMessage[] {
 }
 
 /**
- * The provider stores a compacted history as a text part too, marked
- * `compaction`. That is not something anyone said.
+ * Whether a text part is the provider's compaction summary, which is marked
+ * `compaction`. No one said that text.
  */
 function isCompaction(part: Pick<TextPart, "providerOptions">): boolean {
   const options = part.providerOptions;
@@ -309,7 +312,7 @@ function isCompaction(part: Pick<TextPart, "providerOptions">): boolean {
   );
 }
 
-/** Says which parts of a user's message are their own words. The model provider does not read it. */
+/** Marks which parts of a user's message are the user's own words. The model provider ignores the marks. */
 const WORDS = { trips: { part: "words" } };
 const BLOCK = { trips: { part: "block" } };
 

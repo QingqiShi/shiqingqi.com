@@ -46,8 +46,9 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     }),
     robots: { index: false, follow: false },
     icons: {
-      // The 16px and 32px icons draw the lines of the road two times as wide.
-      // When a browser tab makes the 192px icon smaller, the lines go.
+      // The 16px and 32px icons draw the road lines twice as wide as the
+      // 192px icon, because a browser tab scales the 192px icon down and
+      // the lines vanish.
       icon: [
         { url: icon16.src, sizes: "16x16", type: "image/png" },
         { url: icon32.src, sizes: "32x32", type: "image/png" },
@@ -90,9 +91,9 @@ export default async function LocaleLayout({
           <SerwistProvider
             swUrl="/sw.js"
             disable={DEV}
-            // A reload when the device comes online discards what is on the
-            // screen, also a page load that is in progress. Only the offline
-            // page loads again (`ReloadWhenOnline`).
+            // Reloading when the device comes back online would discard what
+            // is on the screen, including a page that is still loading. Only
+            // the offline page reloads then (`ReloadWhenOnline`).
             reloadOnOnline={false}
           >
             <script>{themeHack}</script>

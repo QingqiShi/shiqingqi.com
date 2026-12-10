@@ -1,4 +1,4 @@
-/** Coarse parts of a day, in the order they come. */
+/** Coarse parts of a day, in order. */
 export const DAY_PARTS = [
   "dawn",
   "early-morning",

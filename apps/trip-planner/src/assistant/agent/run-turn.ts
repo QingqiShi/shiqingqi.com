@@ -60,31 +60,32 @@ import { TurnTrust, type TurnContext } from "./turn-trust.ts";
 
 export const ASSISTANT_MODEL_ID = "claude-sonnet-5-5";
 
-/** The longest message that a turn takes. */
+/** The longest message, in characters, that a turn accepts. */
 export const MAX_MESSAGE_CHARS = 20_000;
 /** How long the attachment reader may take, so that the turn keeps time to answer. */
 const ATTACHMENT_READER_MS = 60_000;
 
-/** How long a turn holds the lock. The model stops before, so that the lock frees itself only after a crash. */
+/** How long a turn holds the lock, in seconds. The model's deadline is earlier, so the lock expires on its own only after a crash. */
 const TURN_LOCK_SECONDS = 330;
 const TURN_DEADLINE_MS = 280_000;
-/** This long before the deadline, the next step is the last, so that a long turn ends with words. */
+/** When less than this time is left before the deadline, the next step is the last, so that a long turn still ends with an answer. */
 const WRAP_UP_MS = 60_000;
 const EARLIER_SUMMARIES = 3;
-/** The conversations to look through for those summaries: a short one can have none. */
+/** How many recent conversations to search for those summaries: a short conversation may have none. */
 const RECENT_CONVERSATIONS = 20;
 
 const INSTRUCTIONS: SystemModelMessage = {
   role: "system",
   content: assistantPrompt.instructions,
-  // The tools come before the system prompt, so this one breakpoint keeps
-  // both for an hour: people often take minutes to answer.
+  // Tools come before the system prompt in the request, so this one
+  // breakpoint caches both. It lasts an hour because people often take
+  // minutes to answer.
   providerOptions: {
     anthropic: { cacheControl: { type: "ephemeral", ttl: "1h" } },
   },
 };
 
-/** The messages of a step, with a cache breakpoint on the last, so that each step reads the ones before from the cache. */
+/** Puts a cache breakpoint on the last message of a step's history, so that the next step reads the earlier messages from the cache. */
 function withCacheBreakpoint(history: ModelMessage[]): ModelMessage[] {
   const last = history.at(-1);
   if (!last) return history;
@@ -158,25 +159,25 @@ export interface TurnRequest {
   askerName: string;
   conversationId: string;
   text: string;
-  /** For a test or a script; else the time of the call. */
+  /** For a test or a script. Default: the time of the call. */
   now?: Date;
-  /** For a test or a script; else `claude-sonnet-5-5`. */
+  /** For a test or a script. Default: `claude-sonnet-5-5`. */
   model?: LanguageModel;
-  /** For a test or a script; else 280 s, under the lock's time. */
+  /** For a test or a script. Default: 280 s, under the lock's time. */
   deadlineMs?: number;
-  /** For a test or a script; else the web research sub-agent on `claude-haiku-5-5`. */
+  /** For a test or a script. Default: the web research sub-agent on `claude-haiku-5-5`. */
   researcher?: Researcher;
   /**
-   * The files of the message, with the kind that the server found from
-   * their bytes. Only the attachment reader sees them; the turn only proposes, and
-   * writes no memory.
+   * The files of the message, each with the kind that the server found from
+   * its bytes. Only the attachment reader sees the files. A turn with files
+   * can only propose changes, and it writes no memory.
    */
   attachments?: readonly AttachmentReaderFile[];
-  /** For a test or a script; else the attachment reader sub-agent on `claude-haiku-5-5`. */
+  /** For a test or a script. Default: the attachment reader sub-agent on `claude-haiku-5-5`. */
   attachmentReader?: AttachmentReader;
-  /** For a test or a script; else the trip skills of the app. */
+  /** For a test or a script. Default: the trip skills of the app. */
   skills?: () => Promise<readonly TripSkill[]>;
-  /** The user's language, which names a long text that becomes an attachment. */
+  /** The user's language. It sets the name of a long text that becomes an attachment. */
   locale?: SupportedLocale;
 }
 
@@ -194,11 +195,11 @@ export type TurnStart =
     }
   /** No open conversation of the user with this id, in a trip that the user can change. */
   | { status: "not_found" }
-  /** Another turn of the user in this trip runs. */
+  /** Another turn of the user in this trip is running. */
   | { status: "busy" }
   /** The text is longer than `MAX_MESSAGE_CHARS`, or the message has neither text nor a file. */
   | { status: "too_long" }
-  /** The files are more or larger than the limits. */
+  /** The message has more files, or larger files, than the limits allow. */
   | { status: AttachmentDenied }
   /** The message could not be stored. The lock is free again, and the log has the error without its message. */
   | { status: "failed" };
@@ -206,8 +207,8 @@ export type TurnStart =
 /**
  * Runs one turn of the assistant: the user's message, then the model's
  * answer with its tool calls. It gives a handle once the turn has started;
- * the turn then runs on the server until it ends, also when nobody watches
- * it, and stores each step as it ends. A failed turn keeps what it stored,
+ * the turn then runs on the server until it ends, even when nobody watches
+ * it, and stores each step when the step ends. A failed turn keeps what it stored,
  * and frees the lock.
  */
 export async function runTurn(request: TurnRequest): Promise<TurnStart> {
@@ -473,7 +474,7 @@ async function drive({
       stopWhen: [
         hasToolCall("ask_user"),
         stop.afterTools,
-        // A step that the output limit cut can still end with a whole tool call, and then the loop goes on.
+        // A step that the output limit cut can still end with a complete tool call, which would make the loop go on.
         ({ steps }) => steps.at(-1)?.finishReason === "length",
       ],
       onError: ({ error }) => {
@@ -489,8 +490,8 @@ async function drive({
           },
         } satisfies AnthropicLanguageModelOptions,
       },
-      // Each step's messages are stored before the next step, so that a
-      // turn that stops keeps the steps that it ended.
+      // Store each step's messages before the next step starts, so that a
+      // stopped turn keeps the steps that it finished.
       prepareStep: async ({
         stepNumber,
         initialMessages,

@@ -8,10 +8,10 @@ import { isTripId } from "#src/trips/is-trip-id.ts";
 import type { ViewedTrip } from "#src/trips/read-trips.ts";
 
 /**
- * The trip at `/<id>` for a page that only a member who can change the trip
- * opens. Anyone else gets the answer of a trip that does not exist, so that
- * the page does not tell which trips there are; a visitor who is not signed
- * in goes to sign-in first.
+ * Loads the trip at `/<id>` for a page that only a member who can change the
+ * trip may open. For anyone else it responds as for a trip that does not
+ * exist, so the page does not reveal which trips exist. A visitor who is not
+ * signed in is redirected to sign-in first.
  */
 export async function requireEditableTrip(
   locale: string,

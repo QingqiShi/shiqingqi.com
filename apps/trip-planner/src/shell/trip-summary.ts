@@ -5,7 +5,7 @@ import type { Trip, TripPhase } from "#src/trips/types.ts";
 
 /** What the trip list shows of a trip. It is public, so it holds no more than a title and dates. */
 export interface TripSummary {
-  /** The id of the trip, which is its path. */
+  /** The id of the trip, which is also its URL path. */
   id: string;
   title: string;
   language: Trip["language"];

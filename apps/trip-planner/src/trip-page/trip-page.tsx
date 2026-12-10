@@ -56,8 +56,8 @@ export function TripPage({
   actions,
 }: {
   /**
-   * The trip whose checklist ticks stay on this device. A past revision has
-   * none: it shows its lists with no ticks, and keeps none.
+   * The id of the trip whose checklist ticks stay on this device. It is null
+   * for a past revision, which shows its lists with no ticks and keeps none.
    */
   tripId: string | null;
   trip: Trip;

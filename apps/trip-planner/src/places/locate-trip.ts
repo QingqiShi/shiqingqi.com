@@ -9,9 +9,10 @@ import type { TripLocations } from "./types.ts";
 const WAIT_MS = 4_000;
 
 /**
- * Where the places of the trip are, for a response to the user, who must be
- * a member of it. It waits for Google for 4 seconds at most; the lookups not
- * done by then finish after the response, and the next read has them.
+ * Finds where the trip's places are, for a response to the user, who must be
+ * a member of the trip. It waits at most 4 seconds for Google. Lookups that
+ * are not done by then finish after the response, and the next read has
+ * their results.
  */
 export async function locateTrip(
   db: TripsDb,
@@ -27,8 +28,8 @@ export async function locateTrip(
 }
 
 /**
- * Locates the places of the trip for a response that does not carry them:
- * the lookups start now and the response does not wait for them.
+ * Looks up the trip's places for a response that does not include them. The
+ * lookups start now, and the response does not wait for them.
  */
 export function locateAfterResponse(
   db: TripsDb,

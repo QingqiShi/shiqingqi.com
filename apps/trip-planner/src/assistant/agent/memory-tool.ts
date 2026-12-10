@@ -191,7 +191,7 @@ async function run(
         throw new MemoryError(
           count === 0
             ? `The text was not found in ${input.path}.`
-            : `The text is in ${input.path} ${String(count)} times. Give more of it, so that it is there once.`,
+            : `The text is in ${input.path} ${String(count)} times. Give more of it, so that it appears once.`,
         );
       }
       await write(
@@ -256,7 +256,7 @@ async function run(
             result === "missing"
               ? `${input.old_path} does not exist.`
               : result === "exists"
-                ? `${input.new_path} exists already.`
+                ? `${input.new_path} already exists.`
                 : WRITE_ANSWERS[result],
           );
         }

@@ -33,9 +33,9 @@ export function PlacesMap({
   focusKey: string;
   /** False while the box waits for its pins. */
   isReady?: boolean;
-  /** How close the map goes to pins that stand close together. */
+  /** How far the map zooms in on pins that stand close together. */
   maxZoom?: number;
-  /** The time of the day that holds the map. A map of the whole trip has none. */
+  /** The day and event that the map belongs to. A map of the whole trip has none. */
   standsAt?: { dayIndex: number; eventId: string };
   selectedQuery: string | null;
   onSelect: (query: string | null) => void;

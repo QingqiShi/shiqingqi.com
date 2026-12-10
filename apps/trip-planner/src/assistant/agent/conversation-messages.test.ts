@@ -82,7 +82,7 @@ it("keeps what a user writes out of the app's messages, and the app's facts in t
   expect(history[4].content).toBe("The user added card k1.\nVersion 2.");
 });
 
-it("has a system message only between a user's message and an answer, also after a turn that gave none", () => {
+it("has a system message only between a user's message and an answer, even after a turn that gave none", () => {
   const history = conversationMessages.forModel([
     model(1, conversationMessages.userMessage("Hi", [])),
     model(2, { role: "system", content: "Version 1." }),

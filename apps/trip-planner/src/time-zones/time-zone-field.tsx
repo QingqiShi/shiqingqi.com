@@ -7,7 +7,7 @@ import { useState } from "react";
 import { timeZoneLabel } from "./time-zone-label.ts";
 import { timeZoneOptions } from "./time-zone-options.ts";
 
-/** The field of the time zone of a trip, which finds a zone by a city or a country. */
+/** The time zone field of a trip. The user finds a zone by searching for a city or a country. */
 export function TimeZoneField({
   value,
   onChange,
@@ -15,13 +15,13 @@ export function TimeZoneField({
 }: {
   value: string;
   onChange: (timeZone: string) => void;
-  /** What the zone does, shown under the field. */
+  /** What the zone is used for, shown under the field. */
   description: string;
 }) {
   const locale = useLocale();
   const zoneLabel = timeZoneLabel(value, locale);
-  // The list of all zones costs a slow phone more than a frame, so it waits
-  // until the person goes to the field.
+  // Building the list of all zones takes a slow phone longer than one frame,
+  // so it waits until the user reaches the field.
   const [hasAllZones, setHasAllZones] = useState(false);
   const [isZoneKept, setIsZoneKept] = useState(false);
   const kept = t({

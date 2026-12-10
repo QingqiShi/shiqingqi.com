@@ -41,8 +41,8 @@ function withLine(turn: LiveTurn, line: StreamLine): LiveTurn {
       return { ...turn, items };
     }
     // The item keeps the texts before and after the call apart. It draws
-    // nothing: most calls end within a moment, so a line for each one only
-    // flickers, and the prompt says "Answering…" for the whole turn.
+    // nothing: most calls end within a moment, so a line for each would only
+    // flicker, and the prompt already says "Answering…" for the whole turn.
     case "tool": {
       const key = `live:tool:${line.toolCallId}`;
       if (line.state === "end") {

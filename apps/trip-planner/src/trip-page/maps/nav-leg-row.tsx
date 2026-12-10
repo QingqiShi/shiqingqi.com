@@ -28,8 +28,8 @@ function legStops(leg: NavLeg) {
   return leg.from ? [leg.from, ...(leg.waypoints ?? []), leg.to] : [leg.to];
 }
 
-/** One leg of the day as a row of a `List`: it opens the directions in Google
- *  Maps, and can show the route on a map in place. */
+/** One leg of the day as a row of a `List`. It opens the directions in Google
+ * Maps, and it can show the route on a map in the row. */
 export function NavLegRow({ leg }: { leg: NavLeg & { id: string } }) {
   const [mapOpen, setMapOpen] = useState(false);
   const changeButton = useItemChangeButton(leg.id, leg.label);

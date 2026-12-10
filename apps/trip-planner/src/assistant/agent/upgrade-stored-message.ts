@@ -3,10 +3,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Reads a stored message that names things as the app did before `ask_user`
- * and `denied`: a tool call or result of `ask_person` is one of `ask_user`,
- * and a change event that was `refused` is `denied`. Any other message is
- * not changed.
+ * Upgrades a message that was stored under the old names. A tool call or
+ * result for `ask_person` becomes one for `ask_user`, and a change event with
+ * the decision `refused` becomes `denied`. Any other message is returned
+ * unchanged.
  */
 export function upgradeStoredMessage(message: unknown): unknown {
   if (!isRecord(message)) return message;

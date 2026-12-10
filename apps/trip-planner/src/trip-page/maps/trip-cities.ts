@@ -4,7 +4,7 @@ import type { Day, Trip } from "#src/trips/types.ts";
 import { locatePins, uniquePins } from "./locate-pins.ts";
 import { tripPinSources, type MapPin } from "./trip-pin-sources.ts";
 
-/** The places and places to eat of the trip around one city, with its lodgings. */
+/** The pins around one city: its places to go and to eat, and its lodgings. */
 export interface TripCity {
   /** The query of its first pin. */
   key: string;
@@ -13,14 +13,14 @@ export interface TripCity {
   /** The days that have a place or a place to eat here. */
   dayIndexes: number[];
   pins: MapPin[];
-  /** The pins that the map starts on. A far one would make the rest a blot. */
+  /** The pins that the map first fits: those within 12 km of the middle of the city, or all of them when fewer than half are. A far pin would zoom the map out and shrink the rest. */
   core: MapPin[];
 }
 
 const CITY_KM = 50;
 const CORE_KM = 12;
 
-/** The distance between two points, as the crow flies. */
+/** The straight-line distance between two points, in km. */
 function distanceKm(a: LatLng, b: LatLng) {
   const toRad = (degrees: number) => (degrees * Math.PI) / 180;
   const dLat = toRad(b.lat - a.lat);
@@ -42,7 +42,7 @@ function placeNames(day: Day): Set<string> {
   );
 }
 
-/** The name that most of the days here, and two at least, share alone. */
+/** The one name that the most days share, when at least two days and at least half of them have it. It is null on a tie. */
 function sharedName(days: Day[]): string | null {
   const counts = new Map<string, number>();
   for (const day of days) {
@@ -85,9 +85,9 @@ function coreOf(pins: MapPin[], center: LatLng): MapPin[] {
 }
 
 /**
- * The pins of the trip by city, in the order of the trip. A pin joins the
- * nearest city within 50 km of its middle, else it begins a city. A lodging joins
- * a city and never makes one.
+ * Groups the pins of the trip by city, in trip order. A place joins the nearest
+ * city whose middle pin is within 50 km, or starts a new city. A lodging only
+ * joins a city.
  */
 export function tripCities(
   trip: Trip,

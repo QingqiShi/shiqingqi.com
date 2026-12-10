@@ -9,13 +9,13 @@ import { TRIPS_MIGRATIONS_FOLDER } from "./trips-migrations-folder.ts";
 config({ path: ".env.local", quiet: true });
 
 /**
- * Runs the pending migrations. The builds of several preview deployments do
- * this to the same database at the same time: the session lock makes them run
- * one after the other, and each one reads the applied migrations only after
- * it has the lock.
+ * Runs the pending migrations. The builds of several preview deployments can
+ * run this on the same database at the same time. The session lock makes
+ * them take turns, and each build reads the applied migrations only after it
+ * gets the lock.
  */
 async function main() {
-  // The lock must stay on one server session, which the pooler does not keep.
+  // One server session must hold the lock, and the pooler does not keep a session.
   const connectionString =
     process.env.TRIPS_DATABASE_URL_UNPOOLED ?? process.env.TRIPS_DATABASE_URL;
   if (!connectionString) throw new Error("Set TRIPS_DATABASE_URL.");

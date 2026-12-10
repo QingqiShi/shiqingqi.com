@@ -25,9 +25,9 @@ import { tripSchema } from "#src/trips/trip-schema.ts";
 import { SampleTripPreview } from "./sample-trip-preview.tsx";
 
 /**
- * The front door, for a visitor who is not signed in: what Trips is, the
- * made-up trip as it reads in the app, and the way to sign up or sign in.
- * It shows only the sample trip from the repo, never a trip from the database.
+ * The page for a visitor who is not signed in: what Trips is, the made-up
+ * trip as it reads in the app, and links to sign up or sign in. It shows
+ * only the sample trip from the repo, never a trip from the database.
  */
 export function LandingPage() {
   const locale = getLocale();
@@ -72,7 +72,7 @@ export function LandingPage() {
             </Heading>
             <Text>
               {t({
-                en: "Trips keeps a group’s trip on one page, day by day: the flights and trains, the places to go and eat, and the bed for each night. It is made for the phone in your pocket.",
+                en: "Trips keeps a group’s trip on one page, day by day: the flights and trains, the places to go and eat, and where you sleep each night. It is made for the phone in your pocket.",
                 zh: "旅行计划把一趟结伴旅行按天放在一页上：航班和火车、去哪儿玩、在哪儿吃、每晚住哪儿。为装在口袋里的手机而做。",
               })}
             </Text>

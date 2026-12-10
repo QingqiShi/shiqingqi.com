@@ -12,7 +12,7 @@ import type { LatLng, TripLocations } from "./types.ts";
 
 const MAX_RUNNING = 8;
 
-/** A query of an item that this call looked up by its text, and what Google said. A stop of a leg is not one. */
+/** An item that this call searched for by its query, with Google's answer. Leg stops are not reported. */
 export type SearchedPlace = { name: string; query: string } & (
   | { foundAt: string }
   | { notFound: true }
@@ -23,11 +23,11 @@ export type SearchedPlace = { name: string; query: string } & (
 export interface EnsuredPlaces {
   locations: TripLocations;
   searched: SearchedPlace[];
-  /** The lookups that were still running at `waitMs`; each saves its row when it ends. */
+  /** The lookups still running when `waitMs` ran out. Each saves its row when it finishes. */
   rest: Promise<void> | null;
 }
 
-/** What Google said about a query, or null when it could not be reached. */
+/** Google's answer for a query, or null when Google could not be reached. */
 type Looked = { row: PlaceRow; address?: string } | null;
 
 type LookupStep = Extract<PlaceStep, { kind: "search" | "refresh" }>;
@@ -39,12 +39,12 @@ interface Job {
 }
 
 interface Options {
-  /** How long to wait for Google. The lookups not done by then go on in `rest`. Without it, all are awaited. */
+  /** How long to wait for Google, in milliseconds. Lookups still running after that continue in `rest`. Without `waitMs`, every lookup is awaited. */
   waitMs?: number;
   google?: GooglePlaces | null;
 }
 
-/** The lookups that this instance is running, by trip and query, so that calls at the same time ask Google once. */
+/** The lookups this server instance is running, keyed by trip and query, so that simultaneous calls ask Google once. */
 const running = new Map<string, Promise<Looked>>();
 
 async function lookUp(
@@ -143,16 +143,17 @@ async function save(
 }
 
 function logFailure(error: unknown) {
-  console.error("Could not save where the places of a trip are.", error);
+  console.error("Could not save the locations of a trip's places.", error);
 }
 
 /**
- * Makes sure that the trips database knows where each place of the trip is,
- * as the user, who must be a member of the trip. It looks up each query once
- * for every reader: one with no row, coordinates that are too old, and a
- * place that Google did not know a day or more ago. A failed lookup stores
- * nothing and is tried again on the next call. Rows of queries that left
- * the trip stay, for its older revisions. It never throws.
+ * Makes sure that the trips database holds the location of each place of the
+ * trip, acting as the user, who must be a member of the trip. It looks up a
+ * query once for all readers when the query has no row, has coordinates that
+ * are too old, or is a place that Google did not know at least a day ago. A
+ * failed lookup stores nothing, and the next call tries again. Rows of
+ * queries that left the trip stay, for the trip's older revisions. It never
+ * throws.
  */
 export async function ensureTripPlaces(
   db: TripsDb,
@@ -183,7 +184,7 @@ export async function ensureTripPlaces(
         .where(eq(tripPlaces.tripId, tripId)),
     );
   } catch (error) {
-    console.error("Could not read where the places of a trip are.", error);
+    console.error("Could not read the locations of a trip's places.", error);
     return { locations, searched: [], rest: null };
   }
   const rowOf = new Map(rows.map((row) => [row.query, row]));

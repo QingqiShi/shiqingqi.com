@@ -16,7 +16,7 @@ import type {
 
 type Item<T extends EventItem["type"]> = Extract<EventItem, { type: T }>;
 
-/** One time slot of a day, with what happens around it, grouped by kind. */
+/** An event of a day, with its items grouped by type. */
 export interface DayEvent {
   id: string;
   time: EventTime;
@@ -36,8 +36,7 @@ function ofType<T extends EventItem["type"]>(event: TripEvent, type: T) {
   return event.items.filter((item): item is Item<T> => item.type === type);
 }
 
-/** The events of a day in time order. An event that only marks a highlight
- *  has nothing to show in the timeline, so it is left out. */
+/** The events of a day in time order. An event with no text and no items only marks a highlight, so it is left out. */
 export function buildDayTimeline(day: Day): DayEvent[] {
   return day.events
     .filter((event) => event.text !== undefined || event.items.length > 0)

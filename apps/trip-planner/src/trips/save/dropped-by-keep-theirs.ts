@@ -29,12 +29,12 @@ export function withUndos(pending: readonly Batch[], ids: readonly number[]) {
 }
 
 /**
- * The batches that go when the user keeps the other version in a conflict
- * on the first batch of `pending`: that batch, each later batch that does
- * not apply to the other version as the user made it, and the undo of
- * each. The user made each of them on the version that they give up, and
- * the server would answer it as it answered the first. A batch goes whole,
- * because its ops can depend on each other.
+ * The batches to drop when the user keeps the other version after a
+ * conflict on the first batch of `pending`: that batch, each later batch
+ * that does not apply to the other version as the user made it, and the
+ * undo of each. The user made each of them on the version that they give
+ * up, so the server would answer each as it answered the first. A batch is
+ * dropped whole, because its ops can depend on each other.
  */
 export function droppedByKeepTheirs(
   theirs: Trip,

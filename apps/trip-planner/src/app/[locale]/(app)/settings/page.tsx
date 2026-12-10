@@ -18,7 +18,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   return { title: t({ en: "Settings", zh: "设置" }) };
 }
 
-/** The user's trips, by what a deletion of the account does to each. */
+/** The user's trips, split by what deleting the account does to each: a trip that the user owns alone goes, and the others stay. */
 async function tripsOfAccount(userId: string) {
   const [trips, ownedAlone] = await Promise.all([
     getTrips(),

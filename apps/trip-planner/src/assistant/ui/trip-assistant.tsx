@@ -279,8 +279,8 @@ const styles = stylex.create({
   // Safari on iOS takes the colour of its toolbar from a sticky box that is
   // almost as wide as the screen, and the card moves this box past the
   // bottom edge of the screen. So the sticky box is half as wide as the
-  // content, and the prompt in it is twice as wide as the box, as the title
-  // row of the sheet does it. It goes down into the padding of the card.
+  // content, and the prompt inside it is twice as wide as the box, as in the
+  // title row of the sheet. The box extends down into the padding of the card.
   sheetPromptRow: {
     position: "sticky",
     insetBlockEnd: `calc(-1 * ${space._7})`,
@@ -297,7 +297,7 @@ const styles = stylex.create({
     paddingBlockEnd: space._3,
     backgroundColor: color.card,
   },
-  // Less than the default minimum, so that the column shows on a 1280px
+  // Smaller than the default minimum, so that the column fits in a 1280px
   // window with the sidebar open.
   layout: {
     [sideColumnTokens.mainMinInlineSize]: "34rem",

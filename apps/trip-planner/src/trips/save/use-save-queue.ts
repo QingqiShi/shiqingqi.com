@@ -7,10 +7,10 @@ import { createSaveQueue } from "./create-save-queue.ts";
 import { useOnline } from "./use-online.ts";
 
 /**
- * The save queue of one trip, with its state and the connection. Each change
- * that lands refreshes the pages of the app, and the places that it brings
- * show on the maps at once. When the connection comes back, the queue reads
- * the newest trip.
+ * The save queue of one trip, with its state and whether the browser is
+ * online. Each change that the server applies refreshes the app's pages, and
+ * its locations are added to the maps at once. When the browser comes back
+ * online, the queue reads the newest trip.
  */
 export function useSaveQueue(tripId: string, trip: Trip) {
   const router = useRouter();

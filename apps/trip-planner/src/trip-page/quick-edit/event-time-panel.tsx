@@ -10,7 +10,7 @@ import type { TripEvent, EventTime } from "#src/trips/types.ts";
 import { eventMinutes } from "../day-timeline/event-minutes.ts";
 import type { QuickEdit } from "./quick-edit-context.ts";
 
-/** The clock time that a time shows as, as `HH:MM`: a part of the day gives the time it stands for, and a backup plan none. */
+/** The `HH:MM` clock time of an event time: a part of the day gives the time it stands for, and a backup plan gives an empty string. */
 function clockOf(time: EventTime): string {
   if (time === "backup") return "";
   const minutes = eventMinutes(time);
@@ -19,9 +19,10 @@ function clockOf(time: EventTime): string {
 }
 
 /**
- * A new clock time for an event. It saves on Done, not at each turn of the
- * picker, and only when the user changed the time that the panel opened
- * with, so that Done cannot write over a newer time from someone else.
+ * A new clock time for an event. It saves when the user presses Done, not at
+ * each change of the picker, and only when the time differs from the one the
+ * panel opened with, so that Done cannot write over a newer time that someone
+ * else saved.
  */
 export function EventTimePanel({
   quickEdit,

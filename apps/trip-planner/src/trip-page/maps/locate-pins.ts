@@ -1,7 +1,7 @@
 import type { PlaceStatus } from "#src/places/trip-locations-provider.tsx";
 import type { MapPin, PinSource } from "./trip-pin-sources.ts";
 
-/** The pins of the sources that the trip has located. */
+/** The pins of the sources whose location Google found. */
 export function locatePins(
   sources: PinSource[],
   statusOf: (query: string) => PlaceStatus,

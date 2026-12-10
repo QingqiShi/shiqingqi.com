@@ -19,7 +19,7 @@ import type { Day, Trip } from "#src/trips/types.ts";
 
 const NOT_TODAY = -1;
 
-/** The day's commitments, as rows that do not jump, since the preview has no timeline to jump to. */
+/** The day's highlights as rows that do not link to the timeline, because the preview has no timeline. */
 function glanceOf(day: Day) {
   return dayHighlights(day).map((highlight) => ({
     ...highlight,
@@ -28,9 +28,10 @@ function glanceOf(day: Day) {
 }
 
 /**
- * The made-up trip, read with the trip page's own parts: the top of one day, or
- * every day on the calendar. The place stays in this component and never in
- * the URL, as the landing page is not a trip.
+ * The made-up trip, shown with the trip page's own components: either the
+ * top of one day, or every day on the calendar. The open day and view are
+ * kept in this component, never in the URL, because the landing page is not
+ * a trip.
  */
 export function SampleTripPreview({ trip }: { trip: Trip }) {
   const locale = useLocale();

@@ -2,8 +2,9 @@ import { dayBefore } from "./calendar-weeks.ts";
 import type { TripStay } from "./trip-stays.ts";
 
 /**
- * A stay under one week of the month grid. The week has fourteen tracks, two
- * for each day, between the grid lines 1 and 15.
+ * The part of a stay that falls in one week of the month grid. The week has
+ * 14 tracks, two for each day, between the grid lines 1 and 15, and `start`
+ * and `end` are grid lines.
  */
 export interface WeekStayBar {
   stay: TripStay;
@@ -14,18 +15,18 @@ export interface WeekStayBar {
   /** It goes on into the week after. */
   continues: boolean;
   /**
-   * The text of the stay bar: none where the stay bar is shorter than a day, the
-   * name with the count of nights on the first stay bar of the stay that has
-   * room, and the name alone on a later one.
+   * The text of the stay bar. It is null when the bar is shorter than a day.
+   * Otherwise the first bar of the stay shows the name with the count of
+   * nights, and each later bar of it shows the name alone.
    */
   label: "nights" | "name" | null;
 }
 
-/** The fewest tracks of a stay bar that hold text: one day. */
+/** The fewest tracks that a stay bar needs to hold text: 2, which is one day. */
 const TEXT_TRACKS = 2;
 
 /**
- * The stays under one week. A night runs from the middle of its day to the
+ * The stay bars under one week. A night runs from the middle of its day to the
  * middle of the next day, as a booking does, so the stay bar of the night of
  * Sunday ends in the next week.
  */
@@ -53,7 +54,7 @@ function weekStayBars(week: string[], stays: Map<string, TripStay>) {
   return stayBars;
 }
 
-/** The stays under each week of the month grid. */
+/** The stay bars under each week of the month grid. */
 export function monthStayBars(
   weeks: string[][],
   stays: Map<string, TripStay>,

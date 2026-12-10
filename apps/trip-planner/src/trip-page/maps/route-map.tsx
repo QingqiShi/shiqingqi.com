@@ -64,7 +64,7 @@ function RouteLine({
   return null;
 }
 
-/** The Embed API wants one place, or a route that starts somewhere. */
+/** The Embed API URL for one stop as a place, or for two or more as directions. */
 function embedSrcOf(stops: string[], mode: TravelMode) {
   const [origin, ...rest] = stops;
   const destination = rest.at(-1);
@@ -84,7 +84,7 @@ type RouteAnswer =
 
 /**
  * A map of the stops, with the route through them when there is more than
- * one. It is Google's Maps JavaScript API and not the Embed API, which has no
+ * one stop. It is Google's Maps JavaScript API and not the Embed API, which has no
  * dark colours. Nothing loads from Google until it is about a screen away.
  * Google's embed shows instead when the JavaScript API or a route fails.
  */
@@ -220,7 +220,7 @@ export function RouteMap({
 }
 
 const styles = stylex.create({
-  // The slot under a row of a list is as wide as its content, and a map has none.
+  // A slot under a list row is only as wide as its content, and a map has no width of its own, so it takes the full width.
   root: {
     inlineSize: "100%",
   },

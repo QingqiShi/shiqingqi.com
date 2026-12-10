@@ -177,11 +177,12 @@ function createdTrip(result: unknown): CreatedTrip | null {
 }
 
 /**
- * What a UI draws of a conversation, in order: the user's and the assistant's
- * texts, a line per tool call, a card per change with its status now, a
- * question, a line per memory write, and the user's later decisions and
- * stops. No reasoning and no tool payloads. A change whose message was not stored,
- * as in a turn that stopped, comes at the end, so that its Undo still shows.
+ * The items that the UI draws for a conversation, in order: the user's and
+ * the assistant's texts, a line per tool call, a card per change with its
+ * current status, a question, a line per memory write, and the user's later
+ * decisions and stops. Reasoning and tool payloads are left out. A change
+ * whose message was not stored, as in a turn that stopped, comes last, so that
+ * its Undo still shows.
  */
 function build(
   entries: readonly ConversationEntry[],

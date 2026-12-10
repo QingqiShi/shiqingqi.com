@@ -2,9 +2,9 @@ import { withExpect, type DraftOp } from "#src/trips/ops/apply-ops.ts";
 import type { Trip } from "#src/trips/types.ts";
 
 /**
- * Whether the newest trip holds what a batch makes: each thing that the
- * batch adds, changes or removes is in `newest` as it is in `expected`. A
- * move is not looked at, because a move that goes again does no harm.
+ * Whether the newest trip already has the result of a batch: each thing
+ * that the batch adds, changes or removes is the same in `newest` as in
+ * `expected`. Moves are skipped, because applying a move twice does no harm.
  */
 export function isAlreadyApplied(
   ops: readonly DraftOp[],
@@ -21,9 +21,10 @@ export function isAlreadyApplied(
 }
 
 /**
- * An op whose `expect` is the digest of the thing that `op` makes or
- * changes. For a thing that `op` adds, that is a set, whose digest does not
- * change when someone else moves the thing.
+ * A probe op for `op`: `withExpect` stamps it with the digest of the thing
+ * that `op` adds, changes or removes. For an add, the probe is a set op,
+ * whose digest does not change when someone else moves the thing. Null for
+ * a move.
  */
 function probeOf(op: DraftOp): DraftOp | null {
   switch (op.op) {

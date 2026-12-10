@@ -5,15 +5,16 @@ import type { Transaction } from "#src/trips/as-viewer.ts";
 import { callFunction } from "./call-function.ts";
 
 /**
- * A trip's memory, which every member of the trip reads and an owner or an
- * editor changes, or the viewer's own memory across all trips.
+ * Either a trip's memory, which every member of the trip reads and an owner or
+ * an editor changes, or the viewer's own memory across all trips.
  */
 export type MemoryScope = { tripId: string } | "personal";
 
 /**
- * A path is like `preferences.md` or `food/dislikes.md`: at most 200
- * characters, of letters, digits, `.`, `_` and `-`, with no part that
- * starts with `.`. A file holds at most 16 KiB, and a scope at most 100 files.
+ * A path looks like `preferences.md` or `food/dislikes.md`: at most 200
+ * characters of letters, digits, `.`, `_` and `-`, with `/` between parts, and
+ * no part starts with `.`. A file holds at most 16 KiB, and a scope at most
+ * 100 files.
  */
 export interface Memory {
   path: string;
@@ -34,7 +35,7 @@ function inScope(scope: MemoryScope) {
     : eq(assistantMemories.tripId, scope.tripId);
 }
 
-/** The files of a scope, by path. Row-level security gives none to a non-member. */
+/** The files of a scope, ordered by path. Row-level security returns none to a non-member. */
 function list(tx: Transaction, scope: MemoryScope): Promise<Memory[]> {
   return tx
     .select({
@@ -65,7 +66,7 @@ async function read(
 
 export type WriteMemoryResult = "written" | "forbidden" | "invalid" | "full";
 
-/** Writes a file in place of any file at its path. */
+/** Writes a file, replacing any file at its path. */
 function write(
   tx: Transaction,
   scope: MemoryScope,
@@ -79,8 +80,9 @@ function write(
 }
 
 /**
- * Deletes the file at the path, or every file under it as a directory, and
- * gives how many went. Null when the viewer cannot change the scope.
+ * Deletes the file at the path, or every file under it when the path is a
+ * directory, and returns how many were deleted. Null when the viewer cannot
+ * change the scope.
  */
 function remove(
   tx: Transaction,
@@ -96,7 +98,7 @@ function remove(
 export type RenameMemoryResult =
   "renamed" | "forbidden" | "invalid" | "missing" | "exists";
 
-/** Moves the file at a path, or every file under it as a directory, to a new path. */
+/** Moves the file at a path, or every file under it when the path is a directory, to a new path. */
 function rename(
   tx: Transaction,
   scope: MemoryScope,
@@ -109,5 +111,5 @@ function rename(
   );
 }
 
-/** The assistant's memory files. Each function takes a transaction of `asViewer`. */
+/** The assistant's memory files. Each function takes a transaction from `asViewer`. */
 export const memories = { list, read, write, remove, rename };

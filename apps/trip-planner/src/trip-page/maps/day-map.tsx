@@ -27,8 +27,8 @@ function dayRoute(day: Day) {
 
   const waypoints = points.slice(1, -1).slice(0, MAX_ROUTE_WAYPOINTS);
   // A round-trip day (origin === destination, e.g. Inverness ↔ Speyside) still
-  // draws as a meaningful loop via its waypoints; only skip when there is
-  // genuinely nothing to route between.
+  // draws as a loop through its waypoints. Only a day with no waypoints has
+  // nothing to route.
   if (origin === destination && waypoints.length === 0) return null;
 
   const mode = dayRouteMode(legs);

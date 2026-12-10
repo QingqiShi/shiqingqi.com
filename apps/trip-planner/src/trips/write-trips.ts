@@ -22,9 +22,10 @@ export type SavedChange = Extract<ChangeResult, { status: "applied" }> & {
 };
 
 /**
- * `change` as one attempt, inside a transaction of `asViewer`, so that a
- * caller can join it with other writes. Run the whole transaction again
- * with `retrySaves` when another save comes between.
+ * One attempt of `change`, run in a transaction of `asViewer` so that a
+ * caller can join it with other writes. When another save of the trip comes
+ * between the read and the save, run the whole transaction again with
+ * `retrySaves`.
  */
 async function changeIn(
   tx: Transaction,
@@ -76,7 +77,8 @@ export async function retrySaves<T>(attempt: () => Promise<T>): Promise<T> {
  * result, as the user. The database lets only an owner or an editor of the
  * trip save (`trips_save`). When another save of the trip comes between the
  * read and the save, it reads and applies again, so that neither save is
- * lost; the `expect` of each op then finds a change to the same thing.
+ * lost. The `expect` of each op then returns a conflict if the other save
+ * changed the same thing.
  */
 async function change(
   db: TripsDb,
@@ -92,7 +94,7 @@ async function change(
 }
 
 /**
- * `create` with a whole trip, inside a transaction of `asViewer`, so that a
+ * `create` for a given trip, run in a transaction of `asViewer` so that a
  * caller can join it with other writes. The trip must be valid.
  */
 async function createIn(tx: Transaction, trip: Trip): Promise<string> {
@@ -105,12 +107,12 @@ async function createIn(tx: Transaction, trip: Trip): Promise<string> {
   return tripId;
 }
 
-/** Makes a trip with the user as its owner, and gives its id. */
+/** Creates a trip with the user as its owner, and returns its id. */
 function create(db: TripsDb, userId: string, input: NewTrip): Promise<string> {
   return asViewer(db, userId, (tx) => createIn(tx, newTrip(input)));
 }
 
-/** Deletes a trip with all that it has. Only an owner of the trip can; any other user gets false. */
+/** Deletes a trip with its revisions, members and invites. Only an owner can; any other user gets false. */
 async function remove(
   db: TripsDb,
   userId: string,
@@ -124,7 +126,7 @@ async function remove(
   return deleted;
 }
 
-/** Whether a save lost to another save of the trip (40001). */
+/** Whether a save failed because of another save of the trip (Postgres error 40001, a serialization failure). */
 export function isSerializationFailure(error: unknown): boolean {
   for (let cause = error; cause instanceof Error; cause = cause.cause) {
     if ("code" in cause && cause.code === "40001") return true;

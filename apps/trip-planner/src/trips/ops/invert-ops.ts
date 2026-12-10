@@ -14,11 +14,11 @@ import type { Item, ItemPlace } from "./op-schema.ts";
  * `before`, it gives `before` again, with the same ids. It is empty when
  * `ops` do not apply to `before`.
  *
- * The undo first puts the days back as they were, op by op from the last,
- * so each day gets its plan and its date again. Then it changes what the
- * days hold to what `before` holds, so that it also brings back what the
- * batch took out on its own: an event that it left empty, a lodging that it
- * copied for a stay.
+ * The undo first reverses the ops on days, from the last op to the first,
+ * so each day gets its contents and its date back. Then it changes what the
+ * days hold to what `before` holds. That also undoes what the batch changed
+ * on its own: an event that it removed because it left it empty, and a
+ * lodging that it copied into a night.
  */
 export function invertOps(before: Trip, ops: readonly DraftOp[]): DraftOp[] {
   const forward = applyOps(before, withExpect(before, ops));
@@ -39,7 +39,7 @@ export function invertOps(before: Trip, ops: readonly DraftOp[]): DraftOp[] {
   return [...undo, ...restoreContent(days, before)];
 }
 
-/** The ops that put the days back in order and on their dates, last op first. */
+/** The ops that put the days back in order and on their dates, for the last op first. */
 function undoDays(before: Trip, ops: readonly DraftOp[]): DraftOp[] {
   const undo: DraftOp[] = [];
   let state = before;
@@ -125,9 +125,9 @@ function restoreContent(from: Trip, to: Trip): DraftOp[] {
 }
 
 /**
- * Puts each event and each item where `to` has it, with what `to` gives
- * it. An event that is empty in `to` comes back last, as a new add, because
- * a batch takes out an event that it leaves empty.
+ * The ops that put each event and each item where `to` has it, with the
+ * values that `to` has. An event that is empty in `to` is added last,
+ * because a batch removes an event that it leaves empty.
  */
 function restoreEvents(from: Trip, to: Trip): DraftOp[] {
   const fromEvents = eventsOf(from);
@@ -195,7 +195,7 @@ function restoreEvents(from: Trip, to: Trip): DraftOp[] {
   return ops;
 }
 
-/** The ops that change each item to what `to` has, put it where `to` has it, and take out the rest. */
+/** The ops that change each item to what `to` has, move it where `to` has it, and remove the rest. */
 function restoreItems(from: Trip, to: Trip): DraftOp[] {
   const fromItems = itemsOf(from);
   const toItems = itemsOf(to);
@@ -209,8 +209,8 @@ function restoreItems(from: Trip, to: Trip): DraftOp[] {
       const value: unknown = Reflect.get(item, key);
       if (!same(Reflect.get(was, key), value)) fields[key] = value ?? null;
     }
-    // A `query` that is the same as `name` follows a new name unless the
-    // op names it.
+    // `applyOps` changes a `query` that equals `name` along with a new name,
+    // unless the op sets `query`.
     if ("name" in fields) fields.query = Reflect.get(item, "query") ?? null;
     ops.push({ op: "setItem", id, fields });
   }
@@ -233,10 +233,10 @@ function restoreItems(from: Trip, to: Trip): DraftOp[] {
 }
 
 /**
- * The ops that put `wanted` in this order in a place that now holds `now`.
- * The longest run of `wanted` that is already in order stays; each other
- * entry goes in just before the entry that follows it in `wanted`, from the
- * last entry back, so that its anchor is in place first.
+ * The ops that put `wanted` in order in a place that now holds `now`. The
+ * longest subsequence that is already in the right order stays. Each other
+ * entry goes just before the entry that follows it in `wanted`, working from
+ * the last entry back, so that the entry it goes before is already in place.
  */
 function arrange<T extends { id: string }>(
   wanted: readonly T[],
@@ -255,7 +255,7 @@ function arrange<T extends { id: string }>(
   return ops;
 }
 
-/** The values of the longest rising run that `values` holds in order. */
+/** The values in the longest strictly increasing subsequence of `values`. */
 function longestRising(values: readonly number[]): Set<number> {
   const length = values.map(() => 1);
   const previous = values.map(() => -1);

@@ -9,13 +9,13 @@ import { usePortalTarget } from "@tuja/ui/hooks/use-portal-target";
 import type { StyleProp } from "@tuja/ui/types";
 import type { ReactNode } from "react";
 
-/** The toasts of the pages inside it. They show above the tab bar. */
+/** Shows the toasts of the pages inside it, above the tab bar. */
 export function AppToasts({
   children,
   css,
 }: {
   children: ReactNode;
-  /** Styles after the box's own, for a screen that has more than the tab bar at its bottom. */
+  /** Styles applied after the box's own, for a screen with more than the tab bar at its bottom. */
   css?: StyleProp;
 }) {
   const portalTarget = usePortalTarget();

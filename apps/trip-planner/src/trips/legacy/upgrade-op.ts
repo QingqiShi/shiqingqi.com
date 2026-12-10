@@ -27,12 +27,12 @@ function upgradeFields(op: string, fields: unknown): unknown {
 }
 
 /**
- * Reads an op that was stored, or sent by an editor that was open, before
- * schema version 2 (see `upgradeTripDocument`): an op on a moment is an op
- * on an event, `setStay` is `setNight`, and `personId` is `travelerId`. An
- * op with the current names is not changed. Its `expect` is kept, but it
- * digests a thing as it was named then, so an op on a thing that has a
- * renamed part is answered as a conflict.
+ * Upgrades an op that was stored, or sent by an editor that was open, before
+ * schema version 2 (see `upgradeTripDocument`): an op on a moment becomes an
+ * op on an event, `setStay` becomes `setNight`, and `personId` becomes
+ * `travelerId`. An op with the current names is not changed. The op keeps
+ * its `expect`, which digests the thing under the old names, so an op on a
+ * thing that has a renamed part gets a conflict.
  */
 export function upgradeOp(op: unknown): unknown {
   if (!isJsonRecord(op)) return op;

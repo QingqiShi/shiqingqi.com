@@ -32,8 +32,8 @@ export function useChangeToasts(queue: SaveQueue, state: QueueState) {
     [queue, showToast, droppedMessage],
   );
 
-  // The toast of a change says that it is saved before the server answers.
-  // When the request fails, this takes its place.
+  // The toast for a change says that it is saved before the server answers.
+  // When the request fails, this toast replaces it.
   const failedId =
     state.problem?.kind === "failed" ? state.problem.batch.id : null;
   useEffect(() => {
@@ -51,7 +51,7 @@ export function useChangeToasts(queue: SaveQueue, state: QueueState) {
 
   return {
     undo,
-    /** Says that a change is made, with Undo. */
+    /** Shows a toast that a change was made, with an Undo button. */
     saved: (message: string) => {
       showToast({ message, action: { label: undoLabel, onAction: undo } });
     },

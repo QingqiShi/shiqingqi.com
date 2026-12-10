@@ -51,22 +51,22 @@ import {
 import { readSendBody } from "./read-send-body.ts";
 import { transcript } from "./transcript.ts";
 
-/** The time of a turn, with the summary before it, under the send route's `maxDuration` of 300 s. */
+/** The most time that a turn and the summary before it may take together: under the send route's `maxDuration` of 300 s. */
 const SEND_BUDGET_MS = 280_000;
 
 export interface AssistantRouteDeps {
   getDb: () => TripsDb;
   /** The model of conversation summaries, or null when none is set up. */
   summaryModel: () => LanguageModel | null;
-  /** The model of turns; undefined for the assistant's own. */
+  /** The model for turns; undefined for the assistant's default model. */
   turnModel: () => LanguageModel | undefined;
-  /** The research sub-agent of turns; undefined for the assistant's own. */
+  /** The research sub-agent for turns; undefined for the assistant's default one. */
   researcher?: () => Researcher | undefined;
-  /** The attachment reader sub-agent of attachments; undefined for the assistant's own. */
+  /** The attachment reader sub-agent for attachments; undefined for the assistant's default one. */
   attachmentReader?: () => AttachmentReader | undefined;
-  /** The skills of turns; undefined for the trip skills of the app. */
+  /** The skills for turns; undefined for the app's trip skills. */
   skills?: () => Promise<readonly TripSkill[]>;
-  /** Keeps the server alive for a task after the answer, such as `after`. */
+  /** Runs a task after the response is sent and keeps the server alive until it ends, like `after`. */
   afterResponse: (task: () => Promise<unknown>) => void;
   now: () => Date;
 }
@@ -124,7 +124,7 @@ async function transcriptOf(tx: Transaction, conversationId: string) {
   };
 }
 
-/** The open conversation of the user in a trip, without making one. Null for a user who cannot change the trip. */
+/** The user's open conversation in a trip, read without creating one. Null when the user cannot change the trip. */
 function readState(
   db: TripsDb,
   userId: string,
@@ -154,7 +154,7 @@ function readState(
   });
 }
 
-/** The user's open conversation that starts a new trip, without making one. */
+/** The user's open conversation that starts a new trip, read without creating one. */
 function readNewTripState(
   db: TripsDb,
   userId: string,
@@ -177,7 +177,7 @@ function readNewTripState(
 
 class TurnRunning extends Error {}
 
-/** The result of `write`, or `busy` when a turn holds the conversation, and then nothing of it stays. */
+/** Runs `write` and returns its result. Returns `busy` when a turn holds the conversation, and then nothing that `write` did is kept. */
 async function whileNoTurn<T>(write: () => Promise<T>): Promise<T | "busy"> {
   try {
     return await write();
@@ -193,9 +193,10 @@ const MEMORY_DIRECTORIES = {
 } as const;
 
 /**
- * Tells the model, in the user's open conversation in the trip, that the
- * user changed or deleted a memory file, so that it does not write the
- * same again from the conversation. A memory path has no `<` or `>`.
+ * Adds a message to the user's open conversation in the trip that tells the
+ * model the user changed or deleted a memory file, so that the model does not
+ * write the same content again from earlier in the conversation. A memory
+ * path has no `<` or `>`.
  */
 async function tellAssistant(
   tx: Transaction,
@@ -241,7 +242,7 @@ async function stateAnswer(
 function ndjson(lines: AsyncIterable<StreamLine>): Response {
   const iterator = lines[Symbol.asyncIterator]();
   const encoder = new TextEncoder();
-  // An attachment reader that goes away only stops the reading: the turn goes on.
+  // When the browser disconnects, only the reading of the stream stops: the turn goes on.
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
       const next = await iterator.next();
@@ -263,8 +264,8 @@ function ndjson(lines: AsyncIterable<StreamLine>): Response {
 
 /**
  * The HTTP routes of the trip assistant, for a signed-in member who can
- * change the trip. A conversation, change or memory of another user
- * answers 404, as one that does not exist.
+ * change the trip. A conversation, change or memory that belongs to another
+ * user gets a 404, as if it did not exist.
  */
 export function makeAssistantRoutes(deps: AssistantRouteDeps) {
   function route<T>(

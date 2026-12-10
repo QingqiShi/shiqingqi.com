@@ -10,11 +10,11 @@ import {
 } from "../trip-schema.ts";
 import type { Lodging, EventItem } from "../types.ts";
 
-/** An item of a trip: anything an event holds, or a lodging of a stay. */
+/** An item of a trip: anything an event holds, or a lodging of a night. */
 export type Item = EventItem | (Lodging & { type: "lodging" });
 export type ItemKind = Item["type"];
 
-/** An item that stands at one point of a map. */
+/** An item that is one point on a map. */
 export type PlacedItem = Extract<
   Item,
   { type: "place" | "restaurant" | "lodging" }
@@ -28,7 +28,7 @@ export function isPlacedItem(item: Item): item is PlacedItem {
   );
 }
 
-/** The schema of each kind of item, which refuses a field it does not know. */
+/** The schema of each kind of item. It refuses a field that the kind does not have. */
 export const itemSchemas = {
   flight: eventItemSchemas.flight.strict(),
   checklist: eventItemSchemas.checklist.strict(),
@@ -41,7 +41,7 @@ export const itemSchemas = {
   lodging: lodging.extend({ type: z.literal("lodging") }).strict(),
 };
 
-/** Any item, which refuses a field that its kind does not know. */
+/** The schema of any item. It refuses a field that the item's kind does not have. */
 export const itemSchema = z.discriminatedUnion("type", [
   itemSchemas.flight,
   itemSchemas.checklist,
@@ -69,12 +69,12 @@ type ItemFields<T> = T extends Item ? Patch<Omit<T, "id" | "type">> : never;
 /**
  * New values for the fields of an item. `null`, or text that is only space,
  * clears a field; a field that is not named stays. The kind of an item never
- * changes. For a place to eat or go, `query` follows `name` while the two
- * were the same.
+ * changes. For a restaurant or a place, `query` changes with `name` when the
+ * two were equal.
  */
 export type ItemPatch = ItemFields<Item>;
 
-/** A new item. `query`, the text to find it on a map, is its name when it is not given. */
+/** A new item. `query`, the text that finds it on a map, defaults to its name. */
 export type NewItem =
   | Exclude<Item, { type: "restaurant" | "place" }>
   | (Omit<Extract<Item, { type: "restaurant" }>, "query"> & { query?: string })
@@ -84,7 +84,7 @@ const nullable = <T extends z.ZodType>(schema: T) =>
   schema.nullable().optional();
 const fields = z.record(z.string(), z.unknown());
 
-/** Where an item is: in an event, or in one of a day's lists with no time (`lodging` is the day's stay). */
+/** Where an item is: in an event, or in one of a day's lists with no time (`lodging` is the lodging list of the day's night). */
 const itemPlace = z.union([
   z.strictObject({ eventId: entityId }),
   z.strictObject({
@@ -95,8 +95,8 @@ const itemPlace = z.union([
 export type ItemPlace = z.infer<typeof itemPlace>;
 
 /**
- * The kinds of op. `expect` is the field that an op on a thing that exists
- * carries, or nothing for an op as the sender makes it.
+ * The kinds of op. `expect` is the field that an op on an existing thing
+ * carries. Pass `{}` for an op as the sender makes it, before `withExpect`.
  */
 function opVariants<Expect extends z.core.$ZodLooseShape>(expect: Expect) {
   return [
@@ -120,7 +120,7 @@ function opVariants<Expect extends z.core.$ZodLooseShape>(expect: Expect) {
       op: z.literal("addDay"),
       id: entityId,
       before: entityId.optional(),
-      /** The date of the new day. Else it takes the date where it goes. */
+      /** The date of the new day. It defaults to the date of the position where the day goes. */
       date: z.iso.date().optional(),
     }),
     z.strictObject({ op: z.literal("removeDay"), id: entityId, ...expect }),
@@ -229,16 +229,16 @@ function opVariants<Expect extends z.core.$ZodLooseShape>(expect: Expect) {
 }
 
 /**
- * One change to a trip. Each op on a thing that exists carries `expect`,
- * the `digest` of that thing as the sender last saw it (see `expectedOf`).
- * The payloads of items are checked by `applyOps`, by the kind of the item.
+ * One change to a trip. Each op on an existing thing carries `expect`: the
+ * `digest` of that thing as the sender last saw it (see `expectedOf`).
+ * `applyOps` checks the payload of an item against its kind.
  */
 export const opSchema = z.preprocess(
   upgradeOp,
   z.discriminatedUnion("op", opVariants({ expect: z.string().min(1) })),
 );
 
-/** An op as the sender makes it, before `withExpect` adds what it saw. */
+/** An op as the sender makes it, before `withExpect` adds `expect`. */
 export const draftOpSchema = z.discriminatedUnion("op", opVariants({}));
 
 export type Op = z.infer<typeof opSchema>;

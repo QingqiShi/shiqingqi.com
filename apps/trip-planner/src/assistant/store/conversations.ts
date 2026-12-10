@@ -52,9 +52,9 @@ async function conversationFrom(tx: Transaction, id: string | null) {
 }
 
 /**
- * The viewer's open conversation in the trip, which this makes when there is
- * none. The caller decides from `lastMessageAt` whether it is too old, and
- * then calls `start`. Null when the viewer cannot change the trip.
+ * Gets the viewer's open conversation in the trip, and creates one when there
+ * is none. The caller checks `lastMessageAt` to decide whether it is too old,
+ * and then calls `start`. Null when the viewer cannot change the trip.
  */
 async function current(
   tx: Transaction,
@@ -69,7 +69,7 @@ async function current(
 
 /**
  * Ends the viewer's open conversation in the trip and starts a new one. With a
- * null trip, starts a conversation for a trip that is not made yet. Null
+ * null trip, starts a conversation for a trip that does not exist yet. Null
  * when the viewer cannot change the trip.
  */
 async function start(
@@ -92,8 +92,9 @@ function end(tx: Transaction, conversationId: string): Promise<boolean> {
 }
 
 /**
- * Opens an ended conversation again, to go on with it, and ends the conversation that
- * was open in its trip. Its summary stays until `saveSummary` replaces it.
+ * Reopens an ended conversation, and ends the conversation that was open in
+ * its trip. The reopened conversation keeps its summary until `saveSummary`
+ * replaces it.
  */
 function reopen(tx: Transaction, conversationId: string): Promise<boolean> {
   return callFunction(
@@ -102,7 +103,7 @@ function reopen(tx: Transaction, conversationId: string): Promise<boolean> {
   );
 }
 
-/** Writes the summary of a conversation, in place of any before. At most 8000 characters. */
+/** Writes the summary of a conversation, replacing any earlier one. At most 8000 characters. */
 function saveSummary(
   tx: Transaction,
   conversationId: string,
@@ -139,10 +140,10 @@ function list(
 }
 
 /**
- * Takes the viewer's turn in the trip of an open conversation for `seconds`
- * (1 to 3600), and gives the id of the turn. Null while another turn of the
- * viewer in the same trip holds it. A turn that is not released frees
- * itself when its time ends, so give a little more than the longest turn.
+ * Starts a turn of the viewer in an open conversation, for `seconds` (1 to
+ * 3600), and returns the turn's id. Null while another turn of the viewer in
+ * the same trip is running. A turn that is not released ends by itself when
+ * `seconds` have passed, so pass a little more than the longest turn.
  */
 function takeTurn(
   tx: Transaction,
@@ -201,8 +202,8 @@ async function turnStopped(
 }
 
 /**
- * Puts a conversation that has no trip, with its changes, in the trip that
- * it made, as the viewer's open conversation there.
+ * Moves a conversation that has no trip, with its changes, into the trip that
+ * it created, as the viewer's open conversation there.
  */
 function attach(
   tx: Transaction,
@@ -216,9 +217,9 @@ function attach(
 }
 
 /**
- * The viewer's conversations. Each function takes a transaction of
- * `asViewer`, so that the caller can join it with other writes, such as a
- * save of the trip. Row-level security and the functions of
+ * The viewer's conversations. Each function takes a transaction from
+ * `asViewer`, so that the caller can run it together with other writes, such
+ * as saving the trip. Row-level security and the functions in
  * `drizzle/0009_assistant.sql` and `drizzle/0011_assistant_stop.sql` limit
  * it to the viewer's own rows.
  */

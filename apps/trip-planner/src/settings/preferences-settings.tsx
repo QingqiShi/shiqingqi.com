@@ -18,7 +18,7 @@ import { usePathname } from "next/navigation";
 import { useId } from "react";
 import { SettingsSection } from "./settings-section.tsx";
 
-/** The Language and Theme this device shows the trips in. */
+/** The Language and Theme settings, which apply to this device only. */
 export function PreferencesSettings() {
   const locale = useLocale();
   const pathname = usePathname();
@@ -105,8 +105,8 @@ function ScriptGlyph({ lang, children }: { lang: string; children: string }) {
 }
 
 const styles = stylex.create({
-  // Language has two options, but it uses the same three columns as Theme.
-  // Thus the tiles of the two groups align, and Theme does not wrap on a phone.
+  // Language has two options but uses the same three columns as Theme, so
+  // that the tiles of both groups line up and Theme does not wrap on a phone.
   tiles: {
     gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
     maxInlineSize: measure.form,

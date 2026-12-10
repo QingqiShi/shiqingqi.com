@@ -64,10 +64,10 @@ export type Researcher = (
   signal: AbortSignal,
 ) => Promise<ResearchOutcome>;
 
-const INSTRUCTIONS = `You find places for a trip on the web: places to eat, places to stay, things to see. You get a brief with fixed fields, and maybe links that the traveller gave.
+const INSTRUCTIONS = `You find places for a trip on the web: places to eat, places to stay, things to see. You get a brief with fixed fields, and maybe links that the user gave.
 
-- Search the web before you name any place, also one that you know: places close and change, and a name from memory does not count. Read the pages that you use. When the brief has links, read those first.
-- Each link from the traveller is a place that they ask about. When you could read its page, give that place first, with a sentence from that page: one that says why it fits, or else one that says what the place is. When you could not read it, give no item for it.
+- Search the web before you name any place, even one that you know: places close and change, and a name from memory does not count. Read the pages that you use. When the brief has links, read those first.
+- Each link from the user is a place that they ask about. When you could read its page, give that place first, with a sentence from that page: one that says why it fits or, if there is none, one that says what the place is. When you could not read it, give no item for it.
 - List only places that a page you read names. Never invent a place, an address or a link.
 - For each place give: its name; its kind; its address or area; one sentence from the page, copied word for word, that says why it fits; and the address of that page.
 - Write the area of each place in the language of the brief. Write each name as it is written where the place is, and never translate it. Copy the quote in the language of its page.
@@ -104,7 +104,7 @@ function briefMessage({ brief, links }: ResearchRequest): string {
   if (brief.preferences) lines.push(`Wishes: ${brief.preferences}`);
   lines.push(`Language: ${LANGUAGE_NAMES[brief.language]}`);
   if (links.length > 0) {
-    lines.push(`Links from the traveller:\n${links.join("\n")}`);
+    lines.push(`Links from the user:\n${links.join("\n")}`);
   }
   return lines.join("\n");
 }
@@ -114,8 +114,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The same page under the forms that a model or a tool may write: with
- * `%C3%B3` or `ó`, with or without a last `/`, with or without a `#part`.
+ * A key that is the same for every way to write the URL of one page: with
+ * `%C3%B3` or `ó`, with or without a trailing `/`, with or without a
+ * `#fragment`.
  */
 export function pageKey(url: string): string {
   if (!URL.canParse(url)) return url;
@@ -172,9 +173,10 @@ function pagesOf(steps: readonly StepResult<ToolSet>[]): Pages {
 }
 
 /**
- * The text that a user reads, for a comparison: fetched pages come as
- * Markdown, so the targets of links go, and so do footnote marks such as
- * `[12]`, which a quote of a sentence leaves out.
+ * Normalizes text so that a quote can be compared with a page. Fetched pages
+ * are Markdown, so it drops link targets and footnote marks such as `[12]`,
+ * which a quoted sentence leaves out. It then lowercases the text and keeps
+ * only letters and digits.
  */
 function plain(text: string): string {
   return text
@@ -185,8 +187,8 @@ function plain(text: string): string {
 }
 
 /**
- * The items that the pages support, capped: an item whose page the web
- * tools did not give is dropped, and so is an item whose quote is not on
+ * The items that the pages support, capped at `MAX_ITEMS`. It drops an item
+ * whose page the web tools did not return, and an item whose quote is not on
  * the page that the tools fetched.
  */
 export function keepSupported(

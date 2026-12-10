@@ -1,10 +1,10 @@
 import type { NavLeg } from "@/trips/types";
 
 /**
- * Collapse a day's single-hop legs into one ordered list of stops for an
- * overview route. A leg whose `from` is omitted (current location) inherits the
- * previous leg's destination, and consecutive identical points are de-duped, so
- * a chain like N17→Gatwick, Gatwick→Cambridge becomes [N17, Gatwick, Cambridge].
+ * Turns the legs of a day into one ordered list of stops for the overview
+ * route. A leg without `from` (it starts at the current location) starts where
+ * the previous leg ended, and a stop equal to the one before it is dropped. So
+ * N17→Gatwick followed by Gatwick→Cambridge gives [N17, Gatwick, Cambridge].
  */
 export function dayRoutePoints(legs: NavLeg[]) {
   const points: string[] = [];

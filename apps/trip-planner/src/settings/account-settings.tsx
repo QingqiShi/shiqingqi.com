@@ -23,9 +23,9 @@ export interface AccountTrip {
 
 interface AccountSettingsProps {
   email: string;
-  /** The trips that only this user owns: a deletion of the account deletes them. */
+  /** The trips that only this user owns. Deleting the account deletes them. */
   tripsThatGo: AccountTrip[];
-  /** The trips that stay for their other members when the account goes. */
+  /** The trips that stay for their other members when the account is deleted. */
   tripsThatStay: AccountTrip[];
 }
 
@@ -52,7 +52,7 @@ function TripList({
   );
 }
 
-/** The signed-in account: its email and passkeys, sign-out, and the deletion of the account with the trips that only it owns. */
+/** The signed-in account: its email and passkeys, signing out, and deleting the account together with the trips that only it owns. */
 export function AccountSettings({
   email,
   tripsThatGo,
@@ -62,7 +62,7 @@ export function AccountSettings({
   const [signingOut, setSigningOut] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
-  /** A full load, so that no page that the router keeps shows the account. */
+  /** A full page load, so that no page that the router cached still shows the account. */
   const leave = async (path: string) => {
     await forgetAccountPages().catch(() => undefined);
     window.location.assign(getLocalePath(path, locale));
@@ -124,7 +124,7 @@ export function AccountSettings({
         <TripList
           title={t({ en: "Trips that are deleted", zh: "会被删除的行程" })}
           description={t({
-            en: "Only you own these. They are deleted with everything in them, also for the people you shared them with.",
+            en: "Only you own these. They are deleted with everything in them, so the people you shared them with lose access too.",
             zh: "这些行程只有你是所有者。它们会连同全部内容一起删除，你邀请的人也将无法再看到。",
           })}
           trips={tripsThatGo}

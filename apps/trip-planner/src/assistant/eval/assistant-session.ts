@@ -26,7 +26,7 @@ import sampleTrip from "#src/trips/sample-trip.json";
  */
 const EVAL_MODEL_ID = "claude-haiku-5-5";
 
-/** Before the sample trip, so that "tomorrow" and a day's forecast do not change with the day that the eval runs. */
+/** A fixed time before the sample trip, so that "tomorrow" and a day's forecast do not depend on the day the eval runs. */
 const NOW = new Date("2027-03-20T10:00:00Z");
 
 export interface EvalToolCall {
@@ -72,9 +72,9 @@ async function openDb() {
 }
 
 /**
- * A user's conversation with the assistant on a real small model, on a database of
- * its own that holds the made-up sample trip, or no trip for a conversation
- * that starts one.
+ * A conversation between a user and the assistant, run on a real small model
+ * against its own database. The database holds the made-up sample trip, or no
+ * trip when the conversation starts one.
  */
 export async function assistantSession({
   trip = "sample",

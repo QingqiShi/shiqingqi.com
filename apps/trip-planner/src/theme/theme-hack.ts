@@ -2,7 +2,7 @@ import { CANVAS_COLORS } from "./canvas-colors.ts";
 import { getDocumentClassName } from "./global-styles.ts";
 
 interface ThemeColor {
-  /** The media query where the colour applies, or none for everywhere else. */
+  /** The media query that the colour applies under, or none for a colour that applies in every case. */
   media?: string;
   dark: string;
   light: string;
@@ -11,7 +11,7 @@ interface ThemeColor {
 /**
  * The mobile browser-chrome tint, as `<meta name="theme-color">` tags in
  * order: the first that matches wins. It is the colour at the top edge of the
- * page, which is the fill of the content of the shell.
+ * page, which is the fill of the shell's content.
  */
 export const themeColors: ThemeColor[] = [CANVAS_COLORS];
 

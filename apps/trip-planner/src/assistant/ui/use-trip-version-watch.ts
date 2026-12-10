@@ -6,10 +6,10 @@ import { assistantApi } from "#src/assistant/assistant-api.ts";
 const WATCH_MS = 15_000;
 
 /**
- * While `active`, asks every 15 seconds for the trip's version, and reads
- * the trip again when it is not the one on the page, so that a change by
- * another member shows. The frame already reads the page again when the
- * user comes back to it.
+ * While `active`, asks every 15 seconds for the trip's version, and refreshes
+ * the page when the version differs from the one on the page, so that a change
+ * by another member shows. The frame already refreshes the page when the user
+ * returns to it.
  */
 export function useTripVersionWatch(
   tripId: string,

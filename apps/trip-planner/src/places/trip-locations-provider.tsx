@@ -3,7 +3,7 @@
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import type { LatLng, TripLocations } from "#src/places/types.ts";
 
-/** Where the trip has one place. */
+/** What is known about the location of one place of the trip. */
 export type PlaceStatus =
   | { kind: "found"; location: LatLng }
   /** Google does not know it. */
@@ -31,8 +31,9 @@ function storedKeys(): string[] {
   }
 }
 
-// Browsers once kept the coordinates of each place here. Google lets them
-// stay for 30 days, and nothing else removes them now.
+// Browsers once stored each place's coordinates in localStorage under this
+// prefix. Google allows storing them for 30 days at most, and nothing else
+// clears them now.
 function forgetOldLocations() {
   for (const key of storedKeys()) {
     if (key.startsWith(OLD_STORAGE_PREFIX)) localStorage.removeItem(key);
@@ -40,9 +41,10 @@ function forgetOldLocations() {
 }
 
 /**
- * Where the places of the trip are, as the server stored them for every
- * reader. A change that lands brings the places that it added, before the
- * page itself comes again; a newer answer wins until it does.
+ * The locations of the trip's places, as the server stored them for all
+ * readers. When a change is applied, its response carries the places that it
+ * added, before the page is fetched again. Until then, the newer response
+ * wins.
  */
 export function TripLocationsProvider({
   locations,
@@ -74,7 +76,7 @@ export function TripLocationsProvider({
   );
 }
 
-/** Where each place of the trip is, by the text that finds it. */
+/** Returns the status of a place, by the query that finds it. */
 export function usePlaceStatusOf(): (query: string) => PlaceStatus {
   const locations = use(LocationsContext);
   return (query) => {
@@ -84,7 +86,7 @@ export function usePlaceStatusOf(): (query: string) => PlaceStatus {
   };
 }
 
-/** Takes in the places that the answer of a change or a read brings. */
+/** Adds the places that the response to a change or a read carries. */
 export function useAddTripLocations(): (more: TripLocations) => void {
   return use(AddLocationsContext);
 }

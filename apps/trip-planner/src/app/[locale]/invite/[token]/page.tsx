@@ -51,11 +51,11 @@ export default async function Page({
             description={
               isSignedIn
                 ? t({
-                    en: "You are invited to a trip. Join to see it with your trips.",
+                    en: "You are invited to a trip. Join to see it among your trips.",
                     zh: "你受邀加入一个行程。加入后，它会出现在你的行程里。",
                   })
                 : t({
-                    en: "You are invited to a trip. Sign in or sign up first. This page then lets you join.",
+                    en: "You are invited to a trip. Sign in or sign up first, then join from this page.",
                     zh: "你受邀加入一个行程。请先登录或注册，之后即可在此页加入。",
                   })
             }
@@ -77,7 +77,7 @@ export default async function Page({
         <AuthNotice
           heading={t({ en: "This invite has ended", zh: "此邀请已失效" })}
           text={t({
-            en: "It was used already, or it is past its time. Ask the person who sent it for a new one.",
+            en: "It was already used, or it has expired. Ask the person who sent it for a new one.",
             zh: "邀请已被使用或已过期。请向发给你邀请的人要一个新的。",
           })}
           href={getLocalePath("/", locale)}

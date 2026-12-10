@@ -1,12 +1,13 @@
 import type { AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 
-/** How the API makes the context of a long conversation smaller, for the tools of the turn. */
+/** The API settings that shrink the context of a long conversation, given the names of the turn's tools. */
 export function contextManagement(toolNames: readonly string[]) {
   return {
     edits: [
-      // Only old trip reads go: they are large, and a newer read replaces
-      // them. The high trigger makes this happen seldom, as each time it
-      // costs the cache of the history after the first cleared result.
+      // Clear only old `read_trip` results: they are large, and a newer read
+      // replaces them. The trigger is high so that clearing happens rarely:
+      // each time, it invalidates the cache of the history after the first
+      // cleared result.
       {
         type: "clear_tool_uses_20250919",
         trigger: { type: "input_tokens", value: 60_000 },

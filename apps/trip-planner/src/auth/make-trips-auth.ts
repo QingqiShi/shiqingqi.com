@@ -52,7 +52,7 @@ async function findUserId(tx: TripsDb, email: string) {
   return user.at(0)?.id ?? null;
 }
 
-/** What only Trips has in the shared sign-in: a user is an email address, and no more. */
+/** The parts of the shared sign-in that Trips supplies. A Trips user is an email address and nothing more. */
 export const tripsAuthConfig = {
   appName: "Trips",
   passkeyRpId,
@@ -91,7 +91,7 @@ export const tripsAuthConfig = {
 
 export type AuthHandlers = ReturnType<typeof makeTripsAuth>;
 
-/** The user of the session cookie. Refuses a request with no live session. */
+/** The user of the request's session cookie. Throws a 401 when the request has no live session. */
 async function requireUser(
   request: Request,
   { db, now }: AuthContext<TripsDb>,
@@ -105,9 +105,9 @@ async function requireUser(
 }
 
 /**
- * Takes the user out of every trip, by the rule of `trips_forget_user`, and
- * then deletes the user. A trip that only this user owns goes; a trip with
- * one more owner stays.
+ * Runs `trips_forget_user`, which removes the user from every trip, then
+ * deletes the user. A trip that only this user owns is deleted. A trip with
+ * another owner stays.
  */
 async function deleteUser(tx: TripsDb, userId: string) {
   await tx.execute(sql`select public.trips_forget_user(${userId})`);
@@ -118,7 +118,7 @@ async function deleteUser(tx: TripsDb, userId: string) {
   return { email: deleted.at(0)?.email ?? null };
 }
 
-/** Gives the user `email`. False when another user has it. */
+/** Sets the user's email. Returns false when another user already has it. */
 async function changeEmail(
   tx: TripsDb,
   { userId, email }: { userId: string; email: string },
@@ -133,11 +133,14 @@ async function changeEmail(
 }
 
 /**
- * The passkey routes: sign-in with a saved passkey; sign-up with an emailed
- * code, then a passkey; recovery of a user who lost every passkey, through a
- * code sent to the user's email; and, for the signed-in user, one more
- * passkey, a new email by an emailed code, and the deletion of the account
- * after a check with one of the user's passkeys.
+ * The auth routes of Trips:
+ * - sign-in with a saved passkey;
+ * - sign-up with an emailed code, then a passkey;
+ * - recovery, for a user who lost every passkey, with a code sent to the
+ *   user's email;
+ * - for a signed-in user: adding a passkey, changing the email with an
+ *   emailed code, and deleting the account after a check with one of the
+ *   user's passkeys.
  */
 export function makeTripsAuth(deps: AuthHandlerDeps) {
   const auth = makeAuth({ ...deps, ...tripsAuthConfig });
