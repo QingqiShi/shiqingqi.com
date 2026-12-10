@@ -23,6 +23,11 @@ runs:
     # `timeout-minutes` bounds it. Once the build job has succeeded, the
     # artifact gets five minutes to appear. Uses curl + node rather than `gh`
     # because the Playwright container image does not ship the GitHub CLI.
+    #
+    # The jobs of all runs in the repository share one hourly API limit.
+    # About a dozen jobs wait in each run, and a stack of PRs pushed together
+    # starts a run for each, so while the build runs a job asks once every 30
+    # seconds, and only for the build job's state.
     - name: Wait for the artifact
       # The container's default shell is `sh` (dash), which rejects
       # `set -o pipefail`; force bash, which the Playwright image ships.
@@ -37,29 +42,68 @@ runs:
         set -euo pipefail
         auth="Authorization: Bearer $GH_TOKEN"
         accept="Accept: application/vnd.github+json"
-        lag_checks=60
-        while true; do
-          id=$(curl -sf -G -H "$auth" -H "$accept" --data-urlencode "name=$ARTIFACT" "$RUN_URL/artifacts" \
-               | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));const a=(d.artifacts||[]).find((x)=>x.name===process.env.ARTIFACT);process.stdout.write(a?String(a.id):"")' || true)
-          if [ -n "$id" ] && [ "$(curl -s -o /dev/null -w '%{http_code}' -H "$auth" -H "$accept" "$REPO_URL/actions/artifacts/$id/zip")" = "302" ]; then
-            echo "Build artifact is ready."
-            exit 0
+        body=$(mktemp)
+        headers=$(mktemp)
+
+        # Sends a GET, puts the response body in $body, and succeeds on a 2xx or
+        # 3xx answer. When GitHub limits the rate, it waits until the limit
+        # resets before it returns.
+        request() {
+          : > "$headers"
+          status=$(curl -s -o "$body" -D "$headers" -w '%{http_code}' -H "$auth" -H "$accept" "$@") || true
+          case "$status" in 2??|3??) return 0 ;; esac
+          echo "GitHub answered ${status:-nothing} to ${*: -1}" >&2
+          retry_after=$(grep -i '^retry-after:' "$headers" | tr -dc '0-9' || true)
+          remaining=$(grep -i '^x-ratelimit-remaining:' "$headers" | tr -dc '0-9' || true)
+          reset=$(grep -i '^x-ratelimit-reset:' "$headers" | tr -dc '0-9' || true)
+          pause=
+          if [ -n "$retry_after" ]; then
+            pause=$retry_after
+          elif [ "$remaining" = 0 ] && [ -n "$reset" ]; then
+            pause=$((reset - $(date +%s) + 1))
           fi
-          conclusion=$(curl -sf -H "$auth" -H "$accept" "$RUN_URL/jobs?per_page=100" \
-               | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));const b=(d.jobs||[]).find((j)=>j.name===process.env.BUILD_JOB);process.stdout.write((b&&b.conclusion)||"")' || true)
+          if [ -n "$pause" ]; then
+            [ "$pause" -gt 0 ] || pause=1
+            echo "The API rate limit is used up; waiting ${pause}s." >&2
+            sleep "$pause"
+          fi
+          return 1
+        }
+
+        artifact_ready() {
+          request -G --data-urlencode "name=$ARTIFACT" "$RUN_URL/artifacts" || return 1
+          id=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const a=(d.artifacts||[]).find((x)=>x.name===process.env.ARTIFACT);process.stdout.write(a?String(a.id):"")' "$body")
+          [ -n "$id" ] && request "$REPO_URL/actions/artifacts/$id/zip" && [ "$status" = 302 ]
+        }
+
+        # A rerun of failed jobs keeps the build of the first attempt, whose
+        # artifact is already there.
+        if artifact_ready; then
+          echo "Build artifact is ready."
+          exit 0
+        fi
+
+        while true; do
+          conclusion=
+          if request "$RUN_URL/jobs?per_page=100"; then
+            conclusion=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const b=(d.jobs||[]).find((j)=>j.name===process.env.BUILD_JOB);process.stdout.write((b&&b.conclusion)||"")' "$body" || true)
+          fi
           case "$conclusion" in
-            "" ) ;;
-            success)
-              lag_checks=$((lag_checks - 1))
-              if [ "$lag_checks" -le 0 ]; then
-                echo "Job $BUILD_JOB succeeded, but its artifact did not appear." >&2
-                exit 1
-              fi
-              ;;
+            "" ) sleep 30 ;;
+            success) break ;;
             *)
               echo "Job $BUILD_JOB $conclusion — aborting." >&2
               exit 1
               ;;
           esac
+        done
+
+        for _ in $(seq 60); do
+          if artifact_ready; then
+            echo "Build artifact is ready."
+            exit 0
+          fi
           sleep 5
         done
+        echo "Job $BUILD_JOB succeeded, but its artifact did not appear." >&2
+        exit 1
