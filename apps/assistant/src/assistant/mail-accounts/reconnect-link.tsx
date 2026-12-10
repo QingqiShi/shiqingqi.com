@@ -7,7 +7,7 @@ import { Fragment } from "react";
 import { Anchor } from "#src/links/anchor.tsx";
 import { AddressText } from "./address-text.tsx";
 
-/** "Connect … again", a link to the Mail accounts settings that names the mail accounts. */
+/** A link to the Mail accounts settings, labelled "Connect <addresses> again" with the addresses of the accounts to reconnect. */
 export function ReconnectLink({ addresses }: { addresses: string[] }) {
   const locale = useLocale();
   const and = t({ en: " and ", zh: "和" });

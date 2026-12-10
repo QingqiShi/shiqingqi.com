@@ -209,8 +209,8 @@ const styles = stylex.create({
   running: {
     flexWrap: "nowrap",
   },
-  // The callout has the width of the paragraph above it. That paragraph is
-  // body at the prose measure, so this box uses the body size too.
+  // The callout is as wide as the paragraph above it. That paragraph is body
+  // text at the prose measure, so the callout uses the same measure.
   measure: {
     maxInlineSize: measure.prose,
   },

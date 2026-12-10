@@ -37,9 +37,9 @@ export interface TodoStore {
   today: string;
   /** How the page writes dates. */
   locale: DateLocale;
-  /** The user's time zone, which the times of the page are read in. */
+  /** The user's time zone, in which the page reads times. */
   timeZone: string;
-  /** Every open to-do of the user, also those not on this page. */
+  /** Every open to-do of the user, including those not on this page. */
   openCount: number;
   /** The user has a calendar to put a to-do on. */
   hasCalendar: boolean;
@@ -48,8 +48,9 @@ export interface TodoStore {
   /** Adds a to-do and answers with its id. */
   add: (todo: { title: string; dueDate: string | null }) => string;
   /**
-   * Changes a to-do. A change that moves it to the other view says so, with
-   * Undo, unless `quiet`, for an action that has its own message.
+   * Changes a to-do. When the change moves it to the other view, a toast says
+   * so, with an Undo. `quiet` skips that toast, for an action that has its own
+   * message.
    */
   edit: (id: string, edit: TodoEdit, options?: { quiet?: boolean }) => void;
   setDone: (id: string, done: boolean) => void;
@@ -63,7 +64,7 @@ export interface TodoStore {
   removeMany: (ids: readonly string[]) => void;
   /** Gives these to-dos one due date with one request and one Undo. */
   moveMany: (ids: readonly string[], dueDate: string | null) => void;
-  /** Puts these to-dos in this order, in the places that they hold. */
+  /** Reorders these to-dos into this order, within the places that they hold. */
   reorder: (ids: readonly string[]) => void;
   addChecklistItem: (todoId: string, text: string) => void;
   changeChecklistItem: (
@@ -72,9 +73,9 @@ export interface TodoStore {
     change: Partial<Pick<ChecklistItem, "text" | "done">>,
   ) => void;
   removeChecklistItem: (todoId: string, itemId: string) => void;
-  /** Puts these items of a checklist in this order, in the places that they hold. */
+  /** Reorders these items of a checklist into this order, within the places that they hold. */
   reorderChecklistItems: (todoId: string, ids: readonly string[]) => void;
-  /** Puts time for a to-do on the calendar, or moves the time it holds. */
+  /** Puts a to-do's time on the calendar, or moves the time that it holds. */
   setTimeBlock: (id: string, timeBlock: CalendarTimeBlock) => void;
   removeTimeBlock: (id: string) => void;
 }
@@ -227,8 +228,9 @@ function Store({
 }
 
 /**
- * Holds the to-dos of a page on the client: each change shows at once, is
- * sent to the server, and goes away with a message when the server refuses it.
+ * Holds the to-dos of a page on the client. Each change shows at once and is
+ * sent to the server. When the server refuses it, the change is undone and a
+ * message says so.
  */
 export function TodoStoreProvider({
   todos,
@@ -248,7 +250,7 @@ export function TodoStoreProvider({
   hasCalendar?: boolean;
   /** When the server began this render, in milliseconds. */
   renderedAt: number;
-  /** A refresh would replace what the page shows, so it waits until the user leaves. */
+  /** A refresh would replace what the page shows, so it waits until the user leaves the page. */
   refreshesOnLeave?: boolean;
   children: ReactNode;
 }) {

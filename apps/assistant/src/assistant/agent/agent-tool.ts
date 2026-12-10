@@ -3,7 +3,7 @@ import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { OTHER_ACTIVITY, type AgentActivity } from "./agent-activity.ts";
 
-/** A guardrail said no. The model gets the message, and the run goes on. */
+/** A guardrail denied the call. The model gets the message, and the run goes on. */
 export class ToolDenied extends Error {
   constructor(message: string) {
     super(message);
@@ -12,8 +12,8 @@ export class ToolDenied extends Error {
 }
 
 /**
- * A tool that an agent can call, free of any one framework: the AI SDK
- * runner wraps it with `toAiTools`, and an MCP server could wrap the same.
+ * A tool that an agent can call, not tied to one framework: the AI SDK
+ * runner wraps it with `toAiTools`, and an MCP server could wrap it too.
  */
 export interface AgentTool {
   description: string;
@@ -24,7 +24,7 @@ export interface AgentTool {
    * not pay for the schemas of tools it does not use.
    */
   loadUpFront: boolean;
-  /** What a call with this input is doing. It never throws, also for an input that the tool will deny. */
+  /** What a call with this input is doing. It never throws, even for an input that the tool will deny. */
   describe: (input: unknown) => AgentActivity;
   /** Checks the input again with `inputSchema`, so that no caller can skip the check. */
   execute: (input: unknown) => Promise<unknown>;

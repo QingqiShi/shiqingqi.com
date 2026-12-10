@@ -32,7 +32,7 @@ interface ConnectHandlerDeps extends MailHandlerDeps {
   fetch: Fetch;
 }
 
-/** Why a connect failed, as the accounts page reads it from `?error=`. */
+/** Why connecting an account failed, as the mail accounts page reads it from `?error=`. */
 export type ConnectErrorCode =
   | "not-configured"
   | "state"
@@ -66,9 +66,9 @@ function mailAccountsUrl(
 
 /**
  * The OAuth web flow for Gmail and Outlook: `start` sends the browser to the
- * provider with a state and a PKCE challenge kept in a signed cookie;
- * `callback` checks both, exchanges the code, tries the IMAP login, and
- * stores the account.
+ * provider with a state and a PKCE challenge, and keeps the state and the PKCE
+ * verifier in a signed cookie; `callback` checks the state, exchanges the code
+ * with the verifier, tries the IMAP login, and stores the account.
  */
 export function makeConnectHandlers(deps: ConnectHandlerDeps) {
   return {

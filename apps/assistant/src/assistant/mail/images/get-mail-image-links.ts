@@ -7,7 +7,7 @@ import {
   type MailImageLinks,
 } from "./make-mail-image-links.ts";
 
-/** The image links of the page being rendered, at the origin the browser used; null without `ASSISTANT_AUTH_SECRET` or at a Host the app does not accept. */
+/** The image links for the page being rendered, at the origin that the browser used. Null when `ASSISTANT_AUTH_SECRET` is missing or the Host is one that the app does not accept. */
 export async function getMailImageLinks(): Promise<MailImageLinks | null> {
   const secret = process.env.ASSISTANT_AUTH_SECRET;
   const requestHeaders = await headers();

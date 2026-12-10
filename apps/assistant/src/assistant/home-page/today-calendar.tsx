@@ -15,10 +15,10 @@ import { fillTemplate } from "../shell/fill-template.tsx";
 const FALLBACK_ROWS = 3;
 
 /**
- * Today's calendar, read live. When the live read fails, today's report
- * still holds the agenda that it read this morning, so that shows, with a
- * note that says where it is from. A failed read with no such agenda is one
- * line, not a failed page.
+ * Today's calendar, read live. When the live read fails and today's report
+ * holds the agenda that it read this morning, that agenda shows with a note
+ * saying where it comes from. When there is no such agenda, the failure shows
+ * as one line, not as a failed page.
  */
 export async function TodayCalendar({
   agenda: agendaPromise,

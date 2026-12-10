@@ -16,7 +16,7 @@ import { RejectedTodoList } from "./rejected-todo-list.tsx";
 import { SettingsForm } from "./settings-form.tsx";
 import { SettingsSection } from "./settings-section.tsx";
 
-/** The time and language of the morning report, and its notification. */
+/** The report hour and language of the morning report, and its notification. */
 export async function ReportSettingsSection({
   session,
   locale,

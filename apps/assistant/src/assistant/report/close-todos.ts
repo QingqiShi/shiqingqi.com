@@ -26,7 +26,7 @@ class CloseFailed extends Error {
   }
 }
 
-/** True when only a new connect can fix the login: the server refused it, or no password is stored. */
+/** True when only connecting the mail account again can fix the login: the server refused it, or no password is stored. */
 function refusedLogin(error: string) {
   return (
     error.startsWith("Invalid credentials") ||
@@ -62,11 +62,12 @@ async function withinCalendarTime(
 }
 
 /**
- * Frees the time blocks to come of these to-dos, as part of their close or delete in
- * `tx`. It deletes each event and then takes the time block off the row. An event that
- * changed in the calendar stays there, and the row lets it go. A time block that has
- * begun stays as a record of the time. It throws `CloseFailed` when an event
- * cannot be deleted, so that `tx` rolls back. Gives the ids whose event it deleted.
+ * Frees the future time blocks of these to-dos, as part of closing or deleting
+ * them in `tx`. It deletes each event, then takes the time block off the row.
+ * An event that changed in the calendar stays there, and the row drops it. A
+ * time block that has begun stays as a record of the time. It throws
+ * `CloseFailed` when an event cannot be deleted, so that `tx` rolls back. It
+ * gives the ids of the to-dos whose event it deleted.
  */
 export async function freeTimeBlocksOf(
   tx: AssistantDb,
@@ -173,9 +174,10 @@ function lockTodos(
 }
 
 /**
- * Closes many to-dos and frees their time blocks, all or none. It gives back those
- * that it closed, because one that is done already must stay done after an
- * undo, and those whose event it deleted. False when the user lacks one of them.
+ * Closes many to-dos and frees their time blocks, all or none. It gives back
+ * the to-dos that it closed, because one that was done already must stay done
+ * after an undo, and the ones whose event it deleted. False when the user lacks
+ * one of them.
  */
 export function closeTodos(
   scope: UserScope,

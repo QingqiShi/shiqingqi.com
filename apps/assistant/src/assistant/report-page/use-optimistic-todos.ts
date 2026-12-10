@@ -26,9 +26,10 @@ export type RunTodoOp = (
 ) => void;
 
 /**
- * Makes the function that shows a change at once and sends the requests one by
- * one, in the order of the changes. A denied change goes away, and the
- * changes after it stay. `onDenied` gets a way to try the change again.
+ * Makes the function that runs a change: it shows the change at once and sends
+ * the requests one at a time, in the order of the changes. When the server
+ * denies a change, that change is dropped and the later ones stay. `onDenied`
+ * gets a function that tries the change again.
  */
 function createOpRunner(
   setPending: Dispatch<SetStateAction<readonly PendingOp[]>>,
@@ -107,10 +108,11 @@ export function useOptimisticTodos({
     });
   }
 
-  // New rows from the server replace the list, and the changes that it does
-  // not know of yet stay on top. A refresh that began before the last save can
-  // land after it, and then its rows are older than the list. The clocks of the
-  // server and the browser can differ, but then only a replacement comes late.
+  // New rows from the server replace the list, and the changes that the server
+  // does not know of yet stay on top. A refresh that started before the last
+  // save can arrive after it, with rows older than the list, so those rows do
+  // not replace it. The server and browser clocks can differ, and the only
+  // result is that a replacement comes late.
   if (seenTodos !== todos) {
     setSeenTodos(todos);
     if (renderedAt >= savedAt) setConfirmed(todos);

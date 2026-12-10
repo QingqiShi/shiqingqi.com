@@ -9,7 +9,7 @@ interface CalendarInfo {
   displayName: string;
   /** The account's default calendar for new events. */
   isDefault: boolean;
-  /** Shared with other people, or by another person: they see its events. */
+  /** Shared with other people, or shared by another person. Either way, other people see its events. */
   shared: boolean;
 }
 
@@ -31,7 +31,7 @@ export interface CalendarSession {
   ): Promise<CalendarObject[]>;
   /** Null when the resource does not exist. */
   getEvent(url: string): Promise<CalendarObject | null>;
-  /** Fails when the resource exists already. `etag` is null when the server does not say it. */
+  /** Fails when the resource exists already. `etag` is null when the server does not return one. */
   createEvent(
     calendarUrl: string,
     filename: string,

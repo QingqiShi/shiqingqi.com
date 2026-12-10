@@ -9,19 +9,21 @@ import {
 import { openImapSession, type MailAccountDeps } from "./open-imap-session.ts";
 import { ownAccount } from "./own-account.ts";
 
-/** How long a server may refuse fresh tokens before the account asks for a new connect. */
+/** How long a server may refuse fresh tokens before the account asks the user to reconnect. */
 export const SESSION_REFUSED_LIMIT_MS = 24 * 60 * 60 * 1000;
 
 /**
  * How long a server may refuse the stored password before the account asks
- * for a new connect: four or five runs of the organise cron. It is short,
- * because many bad logins can make a provider lock the account.
+ * the user to reconnect. It is short, about four or five runs of the organise
+ * cron, because many failed logins can make a provider lock the account.
  */
 export const PASSWORD_REFUSED_LIMIT_MS = 2 * 60 * 60 * 1000;
 
 /**
- * When a refusal that can pass has lasted too long, and the time that
- * `last_error_at` keeps while it has not. Both read the row before the update.
+ * For a refusal that can pass (`session_refused` or `password_refused`), two
+ * SQL expressions: `overLimit`, whether the refusal has lasted too long, and
+ * `since`, the time that `last_error_at` keeps while it has not. Both read the
+ * row as it was before the update. Null for any other code.
  */
 function refusalLimit(code: SyncErrorCode, now: Date) {
   const at = sql`${now.toISOString()}::timestamptz`;
@@ -44,16 +46,20 @@ function refusalLimit(code: SyncErrorCode, now: Date) {
 }
 
 /**
- * Records a failed login or run on the account; `reconnect` stops the crons
- * until the user connects again. A refusal can pass, so it keeps the account
- * in `error` and becomes `login_refused` only after its limit: a
- * `session_refused` account that has not opened for
- * `SESSION_REFUSED_LIMIT_MS`, or a `password_refused` one whose password the
- * server has refused, with no other result between, since
- * `PASSWORD_REFUSED_LIMIT_MS` ago. While a password is refused,
- * `last_error_at` keeps the first refusal. An account that waits for a new
- * connect stays so when its password is refused again. The connect flow
- * tries the typed password itself and shows a refusal at once.
+ * Records a failed login or run on the account. Status `reconnect` stops the
+ * crons until the user reconnects the account.
+ *
+ * A refusal can pass, so the account keeps status `error` and gets
+ * `login_refused` only once the refusal's limit is over:
+ * - `session_refused`: the account has not synced successfully for
+ *   `SESSION_REFUSED_LIMIT_MS`.
+ * - `password_refused`: the server has refused the password, with no other
+ *   result in between, for `PASSWORD_REFUSED_LIMIT_MS`.
+ *
+ * While the password stays refused, `last_error_at` keeps the first refusal.
+ * An account in status `reconnect` stays there when the server refuses its
+ * password again. Connecting an account tries the typed password at once and
+ * shows a refusal, so it needs no limit.
  */
 export async function recordAccountError(
   db: AssistantDb,

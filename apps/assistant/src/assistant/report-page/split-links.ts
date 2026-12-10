@@ -11,7 +11,7 @@ function count(text: string, char: string) {
   return text.split(char).length - 1;
 }
 
-/** A web address without the punctuation of the sentence after it, but with a closing bracket that it opened. */
+/** A web address without the sentence punctuation after it. A closing bracket stays when the address opened it. */
 function trimLink(link: string) {
   let end = link.length;
   while (end > 0 && TRAILING.includes(link[end - 1])) {
@@ -22,7 +22,7 @@ function trimLink(link: string) {
   return link.slice(0, end);
 }
 
-/** The text of a note in parts, where each web address that starts with http or https is a part of its own. */
+/** Splits the text of a note into parts. Each web address that starts with http or https is a part of its own. */
 export function splitLinks(text: string): NotePart[] {
   const parts: NotePart[] = [];
   let from = 0;

@@ -32,9 +32,9 @@ export function byAccount(handles: MailHandles, ids: readonly string[]) {
 }
 
 /**
- * Ids of one account by the folder they are in now. It runs while the tool
- * holds the account, so it sees the moves of calls that went before; an id
- * that stopped working since goes to `skipped`.
+ * Groups the ids of one account by the folder that each mail is in now. The
+ * tool holds the account while this runs, so it sees the moves that earlier
+ * calls made. An id that has stopped working goes to `skipped`.
  */
 function byFolder(
   handles: MailHandles,
@@ -57,10 +57,10 @@ function byFolder(
 }
 
 /**
- * Finds each mail of one folder where the run last saw it, and fetches it
- * as it is now, up to `maxBytes`. The folder must be open. Mail whose
- * UIDVALIDITY changed or whose new UID is unknown is found again by its
- * Message-ID; mail that is gone gets its id forgotten.
+ * Fetches each mail of one folder as it is now, up to `maxBytes`. The folder
+ * must be open. When the UIDVALIDITY of a mail changed or its UID is unknown,
+ * a search by Message-ID finds it again. When a mail is gone, its id is
+ * forgotten.
  */
 export async function locate(
   mailAccount: HeldMailAccount,
@@ -108,9 +108,9 @@ export async function locate(
 }
 
 /**
- * Runs `task` for the mail of each folder that the ids name, while the tool
- * holds the account. `check` sees every folder of the account first, so a
- * denial comes before any change.
+ * Runs `task` on the mail of each folder that the ids name, while the tool
+ * holds the account. `check` runs on every folder of an account before `task`
+ * runs on any of them, so a denial comes before that account changes.
  */
 export async function eachFolder(
   {
@@ -131,7 +131,7 @@ export async function eachFolder(
   }
 }
 
-/** The count and the first mail of a call on several mails; a denial for an unknown first id. */
+/** The number of mails in a call, and the subject and sender of the first one. Throws a denial when the first id is unknown. */
 export function mailsOf(handles: MailHandles, ids: readonly string[]) {
   const { subject, sender } = handles.get(ids[0]);
   return { count: new Set(ids).size, subject, sender };

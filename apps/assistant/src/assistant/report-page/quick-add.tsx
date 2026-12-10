@@ -16,12 +16,12 @@ import { parseTodoDate } from "./parse-todo-date.ts";
 import { useTodoStore } from "./todo-store-provider.tsx";
 
 /**
- * The input at the top of the to-dos. Enter adds a to-do and keeps the focus
- * here for the next one. A date in the text shows as a chip while typing, and
- * dropping the chip keeps the text as it is. Text with no date takes the date of
- * the view it is added from, as a chip too, so the new to-do stays in sight.
- * What another app shared starts in
- * it, and goes from the address so that a reload does not bring it back.
+ * The input at the top of the to-dos. Enter adds a to-do and keeps the focus in
+ * the input for the next one. While the user types, a date in the text shows as
+ * a chip, and removing the chip leaves the text unchanged. Text with no date
+ * gets the due date of the view it is added from, also as a chip, so the new
+ * to-do stays in sight. Text that another app shared starts in the input, and
+ * the page removes it from the address so that a reload does not bring it back.
  */
 export function QuickAdd({
   sharedText = "",

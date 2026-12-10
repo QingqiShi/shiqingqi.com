@@ -1,6 +1,6 @@
 import { t } from "@tuja/i18n";
 
-/** The words of a `ReorderList` of to-dos or items, for its handle and for a screen reader after a move. */
+/** The labels of a `ReorderList` of to-dos or items: one for its handle, and one that a screen reader announces after a move. */
 export function useMoveLabels() {
   const move = t({ en: "Move {title}", zh: "移动 {title}" });
   const movedTo = t({

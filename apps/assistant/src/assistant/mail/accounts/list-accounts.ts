@@ -6,7 +6,7 @@ import {
 } from "#src/assistant/db/schema.ts";
 import type { UserScope } from "#src/assistant/db/types.ts";
 
-/** The accounts page: each account with its last check and errors, and the user's time zone. */
+/** The data of the mail accounts page: each account with its last check and errors, and the user's time zone. */
 export async function listAccounts({ db, userId }: UserScope) {
   const accounts = await db
     .select({

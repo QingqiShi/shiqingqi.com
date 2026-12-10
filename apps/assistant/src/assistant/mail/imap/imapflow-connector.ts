@@ -53,7 +53,7 @@ function toFetchedMessage(message: FetchMessageObject): FetchedMessage {
   };
 }
 
-/** Response codes of a NO or BAD to a login that say the server is busy or broken, not that the login is wrong. */
+/** Response codes of a NO or BAD answer to a login that say the server is busy or broken, not that the login is wrong. */
 const NOT_A_REFUSAL_CODES: ReadonlySet<string> = new Set([
   "UNAVAILABLE",
   "INUSE",
@@ -65,12 +65,7 @@ const NOT_A_REFUSAL_CODES: ReadonlySet<string> = new Set([
   "CLIENTBUG",
 ]);
 
-/**
- * imapflow sets `authenticationFailed` on any NO or BAD to a login. It is a
- * refused password unless the server's response code is one of the busy or
- * broken codes: a bare NO, AUTHENTICATIONFAILED, AUTHORIZATIONFAILED, EXPIRED
- * and the like all count as a refusal.
- */
+/** imapflow sets `authenticationFailed` on any NO or BAD answer to a login. */
 function isLoginFailure(error: unknown): error is ImapFlowError {
   return (
     error instanceof Error &&
@@ -79,6 +74,11 @@ function isLoginFailure(error: unknown): error is ImapFlowError {
   );
 }
 
+/**
+ * A login failure counts as a refusal unless the response code is one of the
+ * busy or broken codes. A bare NO, AUTHENTICATIONFAILED, AUTHORIZATIONFAILED
+ * and EXPIRED all count as refusals.
+ */
 function isRefusedLogin(error: unknown): error is ImapFlowError {
   if (!isLoginFailure(error)) return false;
   const code = error.serverResponseCode;

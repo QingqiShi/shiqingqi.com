@@ -103,10 +103,11 @@ function FollowUpBadge({
 }
 
 /**
- * Why the morning report closed the to-do, or what it says of the wait, led by
- * the glyph that the activity page gives that change, so that it does not read
- * as part of the note above it. The glyph sits in the text, as the icon of
- * "Open mail" does, so that a wrapped line starts at the row's text edge.
+ * Shows why the morning report closed the to-do, or what it says about the
+ * wait. The line starts with the glyph that the activity page uses for that
+ * change, so that it does not read as part of the note above it. The glyph sits
+ * inside the text, like the icon of "Open mail", so that a wrapped line starts
+ * at the row's text edge.
  */
 function ReasonLine({
   glyph,
@@ -125,18 +126,19 @@ function ReasonLine({
   );
 }
 
-/** What a list that the user can put in order gives each of its rows. */
+/** What a list that the user can reorder gives each of its rows. */
 export interface TodoItemSortable {
   itemRef: Ref<HTMLLIElement>;
   itemCss: StyleProp;
-  /** Where a pointer picks the row up. */
+  /** What a pointer grabs to drag the row. */
   handle: ReactNode;
   moves: TodoMoves;
 }
 
 /**
- * One to-do: a box to tick it off, its title, which opens its editor in place,
- * and a menu for all else. It shows `fallback` once the to-do is deleted.
+ * One to-do: a checkbox to tick it off, its title, which opens its editor in
+ * place, and a menu for every other action. It shows `fallback` once the to-do
+ * is deleted.
  */
 export function TodoItem({
   id,
@@ -146,9 +148,9 @@ export function TodoItem({
   sortable,
 }: {
   id: string;
-  /** Say that the morning report added or closed it, where nothing else on the row says so. The report's own page does not need to. */
+  /** Says that the morning report added or closed it, when nothing else on the row says so. A report's own page does not need it. */
   showSource?: boolean;
-  /** Say which day it was done, where no day heading says so. */
+  /** Says which day it was done, when no day heading says so. */
   showDoneDate?: boolean;
   fallback?: ReactNode;
   sortable?: TodoItemSortable;
@@ -476,7 +478,7 @@ const styles = stylex.create({
     verticalAlign: "top",
     marginInlineEnd: rhythm.inline,
   },
-  // On a small touch screen, the title gets the space. The row menu can move the row.
+  // On a small touch screen the handle is hidden, so the title gets the space. The row menu can move the row.
   handle: {
     display: {
       default: "flex",

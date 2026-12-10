@@ -207,18 +207,18 @@ const HomeCardContext = createContext<HomeCard>({ kind: "none" });
 const UnseenReportContext = createContext(false);
 
 /**
- * What the agents do now, on `/`: a run that goes on shows as a card above
- * the view, and the countdown to the next organise run as `HomeStatusLine` in
- * the top row of the view. Mostly it shows nothing. The live region stays in
- * the page, because a screen reader announces only a change in a region that
- * it already knows.
+ * Shows what the agents are doing now, on `/`. A run in progress shows as a
+ * card above the view, and the countdown to the next organise run shows as
+ * `HomeStatusLine` in the top row of the view. Most of the time it shows
+ * nothing. The live region always stays in the page, because a screen reader
+ * announces a change only in a region that it already knows about.
  */
 export function HomeStatusProvider({
   seed,
   view,
   children,
 }: {
-  /** The status of the server's render. */
+  /** The status that the server rendered. */
   seed: HomeStatus;
   view: HomeView;
   children: ReactNode;
@@ -239,7 +239,7 @@ export function HomeStatusProvider({
   );
 }
 
-/** Whether the newest report is unseen now, as the last poll found. */
+/** Whether the newest report is still unseen, as of the last poll. */
 export function useUnseenReport() {
   return use(UnseenReportContext);
 }

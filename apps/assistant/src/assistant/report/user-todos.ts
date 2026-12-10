@@ -170,9 +170,9 @@ async function removeRejection(
 }
 
 /**
- * Puts the listed to-dos in the listed order, in the positions that they hold,
- * so that every other to-do keeps its own. A row that is gone or is someone
- * else's counts for nothing.
+ * Puts the listed to-dos in the order of `ids`, in the positions that they hold
+ * now. Every other to-do keeps its position. A to-do that is deleted or belongs
+ * to someone else is ignored.
  */
 async function reorderTodos(
   scope: UserScope,

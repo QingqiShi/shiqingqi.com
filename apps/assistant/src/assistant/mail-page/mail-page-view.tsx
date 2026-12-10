@@ -212,7 +212,7 @@ function FoundMail({
   );
 }
 
-/** The subject and sender that the agents kept, when the mail cannot be read. */
+/** The subject and sender from the agents' latest action on the mail, shown when the mail cannot be read. */
 function KnownHeader({ known }: { known: KnownMailHeaders | null }) {
   const subject = known?.subject?.trim();
   return (
@@ -293,7 +293,7 @@ function SkeletonLine({
   );
 }
 
-/** The mail page's frame, with the way back. */
+/** The mail page's layout, with the back link. */
 function MailFrame({ children }: { children: ReactNode }) {
   return (
     <MailSplitView
@@ -319,7 +319,7 @@ function MailFrame({ children }: { children: ReactNode }) {
   );
 }
 
-/** The mail page before it can show: the header lines over the body frame. */
+/** Placeholder for the mail page while it loads: header lines above the body frame. */
 export function MailPageSkeleton() {
   return (
     <MailFrame>
@@ -356,7 +356,7 @@ export function MailPageSkeleton() {
   );
 }
 
-/** One mail, read live from the mail account, or why it cannot show. */
+/** One mail, read from the mail server on each visit, or why it cannot show. */
 export function MailPageView({
   result,
   openHref,

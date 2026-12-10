@@ -54,14 +54,14 @@ function matchesText(events: IcsEvent[], text: string) {
 }
 
 /**
- * The calendar tools of an agent run. Every guardrail lives in these tools,
- * not in a prompt: they act only on the user's own iCloud calendars, on calendars
- * the policy lets them write, and only on events this run listed or made,
- * in the version the run saw. They never change a repeating event or one
- * with attendees, which could send mail to other people, and never make an
- * event that is over or a second copy of one. Every write needs a reason
- * and goes to the action log, with the event's data from before an update
- * or a delete.
+ * The calendar tools of an agent run. Every guardrail is in the tools, not
+ * in a prompt. The tools act only on the user's own iCloud calendars, only
+ * on calendars the policy lets them write, and only on events this run
+ * listed or made, in the version the run saw. They never change a repeating
+ * event or one with attendees, because that could send mail to other
+ * people. They never make an event that is over, or a second copy of an
+ * event. Every write needs a reason and goes to the action log, with the
+ * event's data from before an update or a delete.
  */
 export function createCalendarTools({
   limits = CALENDAR_TOOL_LIMITS,

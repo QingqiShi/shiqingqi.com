@@ -25,13 +25,13 @@ import { readReportSettings } from "./read-report-settings.ts";
 /** The longest that one action of the user waits for the calendar. */
 export const CALENDAR_TIMEOUT_MS = 20_000;
 
-/** A time that the user sets aside. */
+/** The start and end of a time block. */
 interface TimeBlockTime {
   start: Date;
   end: Date;
 }
 
-/** Why a write of a time block did not happen. The to-do stays as it was, and only `gone` takes its time block away. */
+/** Why a write of a time block did not happen. The to-do stays as it was, and only `calendar-gone` takes its time block off. */
 export type TimeBlockDenied =
   | "not-found"
   | "no-calendar"
@@ -55,7 +55,7 @@ const timeBlockColumns = {
   start: todos.calendarStart,
 };
 
-/** The columns of a to-do that holds no time. */
+/** The columns of a to-do without a time block. */
 export const NO_TIME_BLOCK = {
   calendarAccountId: null,
   calendarUrl: null,
@@ -78,7 +78,7 @@ function isStatus(error: unknown, status: number) {
   return error instanceof CalendarRequestError && error.status === status;
 }
 
-/** Runs work on the calendar, for one request of the user. Any failure on the way counts as no answer. */
+/** Runs `work` on the calendar for one request of the user. Any failure counts as no answer from the calendar. */
 async function reach<T>(work: () => Promise<T>) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -101,7 +101,7 @@ async function reach<T>(work: () => Promise<T>) {
   }
 }
 
-/** A login to the user's own iCloud accounts, with the session of each that answered. */
+/** Logs in to the user's own iCloud accounts, and gives the session of each that answered. */
 async function openCalendars({ db, userId }: UserScope, deps: Deps) {
   if (!deps) throw new CalendarUnreachable();
   const calendars = await RunCalendars.open(db, userId, deps);
@@ -167,8 +167,9 @@ function calendarForNewTimeBlock(calendars: readonly RunCalendar[]) {
 }
 
 /**
- * Makes the event. An earlier try of this request can have made it and lost the
- * answer, and then the same name finds it, so a retry makes no second event.
+ * Makes the event. An earlier try of this request may have made it and lost the
+ * answer. The retry then finds the event by its name, so it makes no second
+ * event.
  */
 async function createOrFind(
   session: CalendarSession,
@@ -193,7 +194,7 @@ async function createOrFind(
   }
 }
 
-/** Puts time for an open to-do on the default calendar. `name` is made by the page, so that a retry names the same event. */
+/** Adds a time block for an open to-do to the default calendar. The page makes `name`, so that a retry names the same event. */
 async function addTimeBlock(
   scope: UserScope,
   deps: Deps,
@@ -258,7 +259,7 @@ async function addTimeBlock(
   });
 }
 
-/** One event with an end, and no rule or attendees: the app can move it without a word to other people. */
+/** The start and end of the event when `ics` holds one timed event with an end, no recurrence rule and no attendees, which the app can move without notifying other people; else null. */
 function plainEventIn(ics: string, timeZone: string) {
   const events = readIcsEvents(ics, timeZone);
   const event = events.at(0);
@@ -378,9 +379,10 @@ async function removeTimeBlock(
 }
 
 /**
- * The user takes what the calendar holds now, after a write found the event
- * changed. A later write sends the new etag. An event that the app cannot move
- * any more, such as one that now has attendees, stays there and leaves the to-do.
+ * Keeps the event as the calendar holds it now, after a write found that it
+ * changed. A later write sends the new etag. When the app cannot move the event
+ * any more, for example because it now has attendees, the event stays on the
+ * calendar and the to-do loses its time block.
  */
 async function adoptTimeBlock(
   scope: UserScope,

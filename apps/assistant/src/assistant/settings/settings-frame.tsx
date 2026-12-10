@@ -15,7 +15,7 @@ import { isSettingsSection } from "./settings-sections.ts";
 
 /**
  * Settings: the menu of sections is the first page, and each section opens
- * over it with a way back.
+ * over it with a back link.
  */
 export function SettingsFrame({ children }: { children: ReactNode }) {
   const locale = useLocale();

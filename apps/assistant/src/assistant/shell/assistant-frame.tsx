@@ -8,9 +8,9 @@ import type { ReactNode } from "react";
 import { AssistantLogo } from "../pwa/assistant-logo.tsx";
 
 /**
- * The narrow column a page outside the shell sits in, under the app's mark
- * and name: the public home, sign-in, the legal pages, and the not-found and
- * error screens.
+ * The narrow column for a page outside the app shell, below the app's mark and
+ * name. These pages are the public home, sign-in, the legal pages, and the
+ * not-found and error screens.
  */
 export function AssistantFrame({
   brand,
@@ -36,7 +36,7 @@ export function AssistantFrame({
 }
 
 const styles = stylex.create({
-  // Under the top of the screen, as a page with no way back has nothing there.
+  // Leaves space above the logo, because a page with no back link has nothing at the top of the screen.
   column: {
     inlineSize: "100%",
     maxInlineSize: space._15,

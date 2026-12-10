@@ -29,7 +29,7 @@ export function createTodoEntries({
         `Unknown to-do "${key}". Use an id that list_todos gives.`,
       );
     }
-    if (entry.done) throw new ToolDenied(`To-do ${key} is done already.`);
+    if (entry.done) throw new ToolDenied(`To-do ${key} is already done.`);
     return entry;
   }
 
@@ -51,8 +51,9 @@ export function createTodoEntries({
   }
 
   /**
-   * The time of a mail that ends a wait. An older mail is not the reply: the
-   * user can read a reply, write again and only then mark the to-do.
+   * The time of a mail that ends a wait. A mail from before the wait began is
+   * not the reply: the user can read a reply, write back, and only then mark
+   * the to-do waiting.
    */
   function replyTime(key: string, entry: Entry, mail: string) {
     const receivedAt = receivedAtOf(mail);

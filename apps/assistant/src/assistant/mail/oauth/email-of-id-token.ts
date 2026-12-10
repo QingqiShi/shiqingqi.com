@@ -6,9 +6,9 @@ const idTokenClaimsSchema = z.object({
 });
 
 /**
- * The mail account address in an ID token. The token came straight from the
- * provider's token endpoint over TLS, so its signature is not checked
- * (OpenID Connect Core 3.1.3.7).
+ * The mail account address in an ID token. The token comes straight from the
+ * provider's token endpoint over TLS, so the function does not check its
+ * signature (OpenID Connect Core 3.1.3.7).
  */
 export function emailOfIdToken(idToken: string | null): string | null {
   const payload = idToken?.split(".")[1];

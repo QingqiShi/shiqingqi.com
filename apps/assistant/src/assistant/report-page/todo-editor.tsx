@@ -31,11 +31,11 @@ function openDatePicker(field: HTMLInputElement) {
   try {
     field.showPicker();
   } catch {
-    // Without a recent tap the browser refuses. The field has focus, which is enough.
+    // The browser refuses to open the picker without a recent tap. The field has focus, which is enough.
   }
 }
 
-/** A date, or none. It takes the focus and opens its picker when the menu asked for it. */
+/** A date field that can be empty. It takes the focus and opens its picker when the row menu asked for it. */
 function OptionalDateField({
   label,
   value,
@@ -86,7 +86,7 @@ function OptionalDateField({
   );
 }
 
-/** The row of a to-do while its title, detail and dates can change. */
+/** The row of a to-do while the user edits its title, detail and dates. */
 export function TodoEditor({
   todo,
   focus,

@@ -11,16 +11,16 @@ import {
   StackedOnly,
 } from "@tuja/ui/components/navigation-split-view";
 
-// Where the reports' split view stacks: below 48rem of view, which leaves
+// The reports' split view stacks below 48rem of viewport width, which leaves
 // about 45rem for the content inside the island's inset and padding.
 const NARROW = "@container (width < 45rem)";
 
 /**
- * The way to the list of reports, at the end of a line, only where the list
- * does not show beside the report. What follows it in the line starts a new
- * line. With `narrowOnly`, for a page that never shows the list beside, it
- * shows only where a report would not show it beside either, so the line
- * looks the same on both.
+ * The link to the list of reports, at the end of a line. It shows only when the
+ * list does not show beside the report, and whatever follows it in the line
+ * starts a new line. `narrowOnly` is for a page that never shows the list
+ * beside it: the link then shows only at widths where a report would not show
+ * the list beside it either, so the line looks the same on both pages.
  */
 export function ReportPastLink({
   locale,

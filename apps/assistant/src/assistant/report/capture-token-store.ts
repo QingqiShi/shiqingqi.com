@@ -17,7 +17,7 @@ export const captureLimits = {
   bodyBytes: 8 * 1024,
 };
 
-/** What a token can be used for at this moment. `scope` is the token's user. */
+/** Whether a token may be used now: denied, limited until a later time, or allowed with `scope`, the scope of the token's user. */
 type CaptureTokenUse =
   | { kind: "denied" }
   | { kind: "limited"; retryAfterSeconds: number }
@@ -38,7 +38,7 @@ function partsOf(token: string) {
     : null;
 }
 
-/** Makes a token, and gives it back this one time. Only the hash of its secret is stored. */
+/** Creates a token and returns it. This is the only time that the whole token is available, because only the hash of its secret is stored. */
 async function create({ db, userId }: UserScope, now: Date) {
   const id = randomUUID();
   const secret = generateToken();
@@ -64,7 +64,7 @@ function list({ db, userId }: UserScope) {
     .orderBy(desc(captureTokens.createdAt));
 }
 
-/** Takes a token away. False when the user has no such token. */
+/** Deletes a token. False when the user has no such token. */
 async function revoke({ db, userId }: UserScope, id: string) {
   const revoked = await db
     .delete(captureTokens)
@@ -74,10 +74,10 @@ async function revoke({ db, userId }: UserScope, id: string) {
 }
 
 /**
- * Checks a token and counts one use of it in one atomic update, so that requests
- * at the same time cannot pass the limit. The row is found by the id in the
- * token, and the secret is then compared in constant time. A wrong secret does
- * not count, so nobody can use up the limit of a token that they do not hold.
+ * Checks a token and counts one use of it in a single atomic update, so that
+ * concurrent requests cannot exceed the limit. It looks up the row by the id in
+ * the token, then compares the secret in constant time. A wrong secret is not
+ * counted, so nobody can use up the limit of a token that they do not hold.
  *
  * Before the user is known, only the database function
  * `assistant_capture_token` reads the row. The count runs as the token's user.

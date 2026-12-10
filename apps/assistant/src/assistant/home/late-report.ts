@@ -5,9 +5,10 @@ import {
 } from "#src/assistant/report/due-report-date.ts";
 
 /**
- * Whether today's report is late, and the local hour of its next try: null
- * while it is not due yet, is there, or is being written now, and for a user
- * with no mail account, who gets no report. The cron tries each hour on the hour.
+ * Whether today's report is late, with the local hour of the next try. The
+ * result is null when the report is not due yet, is already there or is being
+ * written, and when the user has no mail account or no report yet. `nextTryHour`
+ * is null after the last try of the day. The cron tries at the start of each hour.
  */
 export function lateReport({
   now,

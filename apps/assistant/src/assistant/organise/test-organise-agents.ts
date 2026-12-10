@@ -42,7 +42,7 @@ function call(name: string, input: unknown, id = name) {
   };
 }
 
-/** The output of each tool result the model has got so far, by call id. */
+/** The output of each tool result that the model has received so far, by call id. */
 function toolOutputs(prompt: Prompt) {
   const outputs = new Map<string, unknown>();
   for (const message of prompt) {
@@ -232,9 +232,9 @@ const foundSchema = z.object({
 });
 
 /**
- * An agent model that reads a flight booking and its change, looks for the
- * flight in the calendar, makes it, finds it again by its reference, and
- * moves it to the new time.
+ * An agent model that reads a flight booking and a change to it, searches the
+ * calendar for the flight, creates the event, finds the event again by its
+ * reference, and updates it to the new time.
  */
 export function calendarAgent() {
   const prompts: string[] = [];

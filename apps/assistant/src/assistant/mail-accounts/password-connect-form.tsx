@@ -11,7 +11,7 @@ import { toAssistantApiError } from "../http/assistant-api-error.ts";
 import { assistantFetch } from "../http/assistant-fetch.ts";
 import { keepHyphenatedText } from "../shell/keep-hyphenated.tsx";
 
-/** Connects a mail account with an app-specific password. The server tries the login before it keeps it. */
+/** Connects a mail account with an app-specific password. The app tries the login on the mail server first and stores it only when the server accepts it. */
 export function PasswordConnectForm({
   provider,
   onConnected,

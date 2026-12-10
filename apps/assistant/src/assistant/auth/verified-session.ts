@@ -1,10 +1,10 @@
 const sessionReadKey: unique symbol = Symbol("session read");
 
 /**
- * A session that the session cookie proved. Only `verifiedSession` makes one:
- * the constructor needs a key that only this module has.
- * The user id is in a private field, so neither an object literal nor a copy
- * such as `{ ...session, userId }` passes as a session, and the instance is
+ * A session whose cookie was verified. Only `verifiedSession` makes one,
+ * because the constructor needs a key that only this module has. The user id
+ * is in a private field, so an object literal or a copy such as
+ * `{ ...session, userId }` does not pass as a session. The instance is
  * frozen.
  */
 export class AssistantSession {
@@ -13,7 +13,7 @@ export class AssistantSession {
 
   constructor(sessionId: string, userId: string, key: typeof sessionReadKey) {
     if (key !== sessionReadKey) {
-      throw new Error("Only the session read makes a session.");
+      throw new Error("Only `verifiedSession` makes a session.");
     }
     this.sessionId = sessionId;
     this.#userId = userId;
@@ -24,7 +24,7 @@ export class AssistantSession {
     return this.#userId;
   }
 
-  /** The user of a real session. Anything else throws, also when its type says it is a session. */
+  /** The user of a real session. Anything else throws, even when its type says it is a session. */
   static userIdOf(session: AssistantSession): string {
     if (typeof session !== "object" || !(#userId in session)) {
       throw new Error("This is not a session that the session cookie proved.");
@@ -33,7 +33,7 @@ export class AssistantSession {
   }
 }
 
-/** Marks the session that the session store found for a cookie. */
+/** Makes the verified session that the session store found for a cookie. */
 export function verifiedSession({
   sessionId,
   userId,

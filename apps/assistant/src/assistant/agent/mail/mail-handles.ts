@@ -5,7 +5,7 @@ export interface MailRef {
   accountKey: string;
   folder: string;
   uidValidity: number;
-  /** Null after a move to a server that does not say the new UID: a search by Message-ID finds it. */
+  /** Null after a move to a server that does not report the new UID. A search by Message-ID finds the mail then. */
   uid: number | null;
   /** In angle brackets. */
   messageId: string;
@@ -76,7 +76,7 @@ export class MailHandles {
     if (next.uid !== null) this.#idOfPlace.set(placeKey(next), id);
   }
 
-  /** Puts the mail of a renamed folder, and of the folders inside it, at its new path. */
+  /** Points the mail of a renamed folder, and of the folders inside it, at the new path. */
   renameFolder(
     accountKey: string,
     path: string,
@@ -93,7 +93,7 @@ export class MailHandles {
     }
   }
 
-  /** Forgets mail that is not where the run saw it: its id stops working, and says why. */
+  /** Makes the id fail with `why` as the reason, because the mail is not where the run saw it. */
   forget(id: string, why: string) {
     const ref = this.#refs.get(id);
     if (!ref) return;

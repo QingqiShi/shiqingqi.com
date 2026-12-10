@@ -107,10 +107,10 @@ function WriteErrorText({ code }: { code: string }) {
 }
 
 /**
- * One connected mail account, a row of a `List`: its last check, or the time of
- * a check that failed since, the last error, and what to do about it. The
- * error is the one line that says what to do; the server's own words stay in
- * the log.
+ * A row of a `List` for one connected mail account. It shows the time of the
+ * last check, or of a later check that failed, the last error, and what to do
+ * about it. The error is one line that says what to do; the server's own words
+ * stay in the log.
  */
 export function AccountCard({
   account,

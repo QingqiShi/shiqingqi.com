@@ -9,11 +9,11 @@ const CONSUMER_OUTLOOK_DOMAINS = new Set([
 ]);
 
 /**
- * A link that opens a mail in the user's mail app or webmail, from its
- * Message-ID alone: Apple Mail by `message:`, Gmail by an `rfc822msgid:`
- * search. Outlook on the web has no link by Message-ID, and the app keeps
- * no sender or subject to search for, so the link opens the mail account. Null
- * for a Message-ID the app made, which no search finds.
+ * Builds a link that opens a mail in the user's mail app or webmail, from its
+ * Message-ID alone. iCloud uses a `message:` link and Gmail an `rfc822msgid:`
+ * search. Outlook on the web has no link by Message-ID, and the app keeps no
+ * sender or subject to search for, so for Outlook the link opens the mailbox.
+ * Null for a Message-ID that the app made up, which no search finds.
  */
 export function openMailHref({
   provider,

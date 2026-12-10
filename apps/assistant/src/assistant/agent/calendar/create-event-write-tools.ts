@@ -180,7 +180,7 @@ export function createEventWriteTools({
     });
   }
 
-  /** An event in any calendar that is this one said again. */
+  /** An event in any calendar that is the same as the new one (see `isSameEvent`). */
   async function findSame(
     timing: EventTiming,
     title: string,
@@ -221,7 +221,7 @@ export function createEventWriteTools({
 
   return {
     create_event: agentTool({
-      description: `Puts a new event into the calendar that fits it, such as a work calendar for a work meeting; without calendar, into the default one. The people a shared calendar is shared with see its events. It denies an event that is over, or one a calendar has already: the same title and start, or another event from the same mail at the same time. It then gives that event's id. At most ${String(limits.creates)} per run.`,
+      description: `Puts a new event into the calendar that fits it, such as a work calendar for a work meeting; without calendar, into the default one. The people a shared calendar is shared with see its events. It denies an event that is over, and one that a calendar already has: the same title and start, or another event from the same mail at the same time. That denial gives the id of the existing event. At most ${String(limits.creates)} per run.`,
       inputSchema: z.object({
         calendar: calendarKey.optional(),
         title: z.string().trim().min(1).max(200),

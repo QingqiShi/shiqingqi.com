@@ -9,7 +9,7 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
 import { PasswordConnectForm } from "./password-connect-form.tsx";
 
-/** The other way to connect Gmail, for when Google keeps asking to connect again: a button that opens the app password form in a sheet. */
+/** A button that opens the app password form in a sheet. It is the other way to connect Gmail, for when Google keeps asking the user to connect again. */
 export function GmailPasswordConnect() {
   const [open, setOpen] = useState(false);
   const close = () => {

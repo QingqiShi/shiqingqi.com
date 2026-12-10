@@ -5,8 +5,8 @@ import type { RunMailAccounts } from "../mail/run-mail-accounts.ts";
 import type { SourceMail } from "./types.ts";
 
 /**
- * The mail of a run id such as `m12`; a denial for an id the run does not
- * know. The link goes in the event, which other apps show, so it is the full
+ * The mail that a run id such as `m12` stands for. Throws a denial when the
+ * run does not know the id. Other apps show the event, so its link is the full
  * URL of the app's mail page.
  */
 export function sourceMailOf(

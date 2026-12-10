@@ -9,7 +9,7 @@ export const AGENT_RUN_MAX_MS: Record<AgentTask, number> = {
 
 export const LONGEST_RUN_MS = Math.max(...Object.values(AGENT_RUN_MAX_MS));
 
-/** A run with the status `running` that is older than its function can live has died with it. */
+/** Whether a run with the status `running` can still be alive: after its route's `maxDuration`, the platform has stopped it. */
 export function isRunLive(
   task: AgentTask,
   startedAtMs: number,

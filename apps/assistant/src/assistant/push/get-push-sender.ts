@@ -4,7 +4,7 @@ import { isPushServiceEndpoint } from "./is-push-service-endpoint.ts";
 import type { DevicePushSubscription } from "./push-devices.ts";
 
 const VAPID_SUBJECT = "https://assistant.qingqi.dev";
-/** A push that waits longer than this at the push service is dropped: the next report replaces it. */
+/** The push service drops a push that it has held longer than this, because the next report replaces it. */
 const TIME_TO_LIVE_SECONDS = 12 * 60 * 60;
 
 /** What the service worker shows. */
@@ -15,7 +15,7 @@ export interface PushMessage {
   url: string;
 }
 
-/** `gone`: the push service no longer knows the device, so its subscription is removed. */
+/** `gone`: the push service no longer knows the device, or the endpoint is not a push service, so the subscription is removed. */
 export type PushOutcome = "sent" | "gone" | "failed";
 
 export type PushSender = (

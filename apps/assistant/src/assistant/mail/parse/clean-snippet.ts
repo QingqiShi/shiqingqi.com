@@ -1,4 +1,4 @@
-/** The longest text kept of one mail. */
+/** The most characters kept of one mail. */
 const SNIPPET_MAX_CHARS = 16_000;
 
 // Zero-width and other invisible characters that marketing mail pads its preview text with.
@@ -11,9 +11,9 @@ function isQuoteHeader(line: string) {
 }
 
 /**
- * The text of a mail as the models read it: invisible characters gone,
- * the quoted earlier mail of a reply cut off, blank lines and runs of spaces
- * collapsed, at most `SNIPPET_MAX_CHARS` characters.
+ * The text of a mail as the models read it. It removes invisible characters
+ * and the quoted earlier mail of a reply, collapses blank lines and runs of
+ * spaces, and keeps at most `SNIPPET_MAX_CHARS` characters.
  */
 export function cleanSnippet(text: string): string {
   const lines: string[] = [];

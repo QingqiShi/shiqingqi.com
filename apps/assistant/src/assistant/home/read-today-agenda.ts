@@ -29,7 +29,7 @@ async function readAgenda(
       and(eq(mailAccounts.userId, userId), eq(mailAccounts.provider, "icloud")),
     );
     if (waitingForConnect === 0) return { status: "none" };
-    throw new Error("The iCloud account needs a new connect");
+    throw new Error("The iCloud account must be connected again");
   }
   const events = await readDayEvents(
     calendars,

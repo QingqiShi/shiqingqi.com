@@ -23,10 +23,10 @@ function keepInText(text: string): ReactNode {
 }
 
 /**
- * Keeps each short hyphenated word, such as "to-dos" or "#2026-041", on one line.
- * Haffer does not have the non-breaking hyphen U+2011. Thus, a span holds the word.
- * It changes the text of a string or of an array, such as the result of
- * `t(…, { parse: true })`, but not the text in an element.
+ * Keeps each short hyphenated word, such as "to-dos" or "#2026-041", on one
+ * line. The Haffer font has no non-breaking hyphen (U+2011), so a `nowrap` span
+ * wraps the word. It works on a string or an array, such as the result of
+ * `t(…, { parse: true })`, but not on the text inside an element.
  */
 export function keepHyphenated(node: ReactNode): ReactNode {
   if (typeof node === "string") return keepInText(node);

@@ -8,14 +8,14 @@ import { Text } from "@tuja/ui/components/text";
 import { rhythm } from "@tuja/ui/tokens.stylex";
 import type { ChecklistItem } from "../report/own-todo.ts";
 
-/** How far a checklist has come, such as 2/5. Nothing when it has no items. */
+/** The done items out of all items of a checklist, such as 2/5. Undefined when it has no items. */
 export function checklistProgress(items: readonly ChecklistItem[]) {
   return items.length === 0
     ? undefined
     : `${String(items.filter((item) => item.done).length)}/${String(items.length)}`;
 }
 
-/** The progress of a to-do's checklist. It opens the checklist where the to-do can change. */
+/** The progress of a to-do's checklist. When `onOpen` is set, it is a button that opens the checklist in the editor. */
 export function ChecklistProgress({
   items,
   onOpen,

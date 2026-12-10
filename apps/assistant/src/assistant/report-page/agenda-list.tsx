@@ -10,12 +10,12 @@ function clockOf(localTime: string | null) {
   return localTime && localTime.length > 10 ? localTime.slice(11, 16) : null;
 }
 
-/** The place an IANA zone names, such as "Tokyo" for Asia/Tokyo. */
+/** The place that an IANA time zone is named after, such as "Tokyo" for Asia/Tokyo. */
 function placeOf(timeZone: string) {
   return timeZone.slice(timeZone.lastIndexOf("/") + 1).replaceAll("_", " ");
 }
 
-/** Today's events, each with its time, place and what the mail says of it. */
+/** Today's events, each with its time, its place and what the mail says about it. */
 export function AgendaList({ items }: { items: readonly AgendaItem[] }) {
   const allDay = t({ en: "All day", zh: "全天" });
   return (

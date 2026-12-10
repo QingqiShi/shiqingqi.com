@@ -13,9 +13,9 @@ import type { HomeView } from "../home/types.ts";
 import { useUnseenReport } from "./home-status-provider.tsx";
 
 /**
- * The switch between the views of the home page, each at its own address.
- * When a report comes while the today view shows, that view stays, and a dot on
- * Report says that a report waits.
+ * Switches between the views of the home page; each view has its own address.
+ * When a report arrives while the Today view shows, that view stays, and a dot
+ * on Report shows that a report is waiting.
  */
 export function HomeViewSwitch({ view }: { view: HomeView }) {
   const locale = useLocale();

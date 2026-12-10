@@ -111,7 +111,7 @@ describe("mailFrameDocument", () => {
         "<div>".repeat(size / 5) + "</span>".repeat(size / 7),
     };
     // A loaded CI runner pauses the test in the middle of a run, and a long
-    // run gets more pauses than a short one. Thus the clock is the CPU time
+    // run gets more pauses than a short one. So the clock is the CPU time
     // of the test's process, which does not count a pause.
     const cpuTime = () => {
       const { user, system } = process.cpuUsage();

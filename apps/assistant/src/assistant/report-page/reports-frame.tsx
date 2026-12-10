@@ -28,7 +28,7 @@ const HomeReportContext = createContext<(date: string | null) => void>(
   () => undefined,
 );
 
-/** Tells the list which report the home page shows, so that the list marks it. */
+/** Tells the list which report the home page shows, so that the list marks it as selected. */
 export function HomeReportMark({ date }: { date: string }) {
   const setHomeReportDate = use(HomeReportContext);
   useEffect(() => {
@@ -41,10 +41,10 @@ export function HomeReportMark({ date }: { date: string }) {
 }
 
 /**
- * The home page and the morning reports: the list of days in the sidebar, beside
- * the page, where both fit. Where they do not, `/reports` is the list, and the
- * report of `/` and each other report open over it, with the way back to it.
- * The Today view is about the day, not the reports, so it shows no list.
+ * The home page and the morning reports. When both fit, the list of days is in
+ * the sidebar beside the page. When they do not, `/reports` is the list, and
+ * the report at `/` and every other report open over it, with a link back to
+ * it. The Today view is about the day, not the reports, so it shows no list.
  */
 export function ReportsFrame({ reports, children }: ReportsFrameProps) {
   const segments = useSelectedLayoutSegments();
@@ -81,7 +81,7 @@ interface ReportsColumnsProps {
   children: ReactNode;
 }
 
-/** The columns of the reports, with the list as a prop, so that the skeleton can show them. */
+/** The columns of the reports. The list is a prop, so that the skeleton can pass its own. */
 export function ReportsColumns({
   segments,
   list,

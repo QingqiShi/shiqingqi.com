@@ -89,7 +89,7 @@ export interface MorningReportContentV2 {
   unreadMailAccounts: { accountId: string; address: string }[];
   /** Open to-dos the agent closed because the mail shows they are done. */
   doneTodos: { id: string; title: string; reason: string }[];
-  /** To-dos the agent closed that stay open, because their time block on the calendar could not be freed. Older reports do not have this. */
+  /** To-dos the agent tried to close that stay open, because their time block on the calendar could not be freed. Older reports do not have this. */
   keptOpenTodos?: { id: string; title: string; failure: CloseFailure }[];
   /** Open to-dos the agent made wait. Older reports do not have this. */
   waitingTodoIds?: string[];

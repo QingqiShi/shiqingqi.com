@@ -21,7 +21,7 @@ import type {
 import { findMailAnywhere } from "./find-mail-anywhere.ts";
 import { type MailFrame, mailFrameDocument } from "./mail-frame-document.ts";
 
-/** The most of a mail the page reads; a larger mail shows cut off. */
+/** The most bytes of a mail that the page reads. A larger mail shows cut off. */
 const MAX_MAIL_BYTES = 10 * 1024 * 1024;
 
 export interface MailView {
@@ -42,7 +42,7 @@ interface MailAccountView {
   address: string;
 }
 
-/** The headers that the agents' actions on the mail kept, for when the mail cannot be read. */
+/** The subject and sender stored with the agents' latest action on the mail. The page shows them when it cannot read the mail. */
 export interface KnownMailHeaders {
   subject: string | null;
   sender: string | null;
@@ -58,7 +58,7 @@ export type MailViewResult =
   | { kind: "found"; account: MailAccountView; mail: MailView }
   /** No folder holds it: deleted, or never in this mail account. */
   | MailProblem<"not-found">
-  /** Only a new connect can open the mail account, for the reason that `code` names. */
+  /** Only reconnecting the account can fix the login, for the reason that `code` names. */
   | (MailProblem<"reconnect"> & { code: string | null })
   /** The mail server or the app's setup failed; a later try can work. */
   | MailProblem<"unavailable">;
@@ -86,7 +86,7 @@ async function knownHeaders(
   return row ?? null;
 }
 
-/** The folder the agents last moved the mail into, where it most likely is. */
+/** The folder that the agents last moved the mail into, where the mail most likely is. When the user undid that move, the folder it came from. */
 async function likelyFolder(
   { db, userId }: UserScope,
   accountId: string,
@@ -156,9 +156,9 @@ async function readFound(
 }
 
 /**
- * Null when the account is not the user's. A login that only a new connect
- * can fix goes on the account, as a run puts it, so that Mail accounts and Home
- * ask for that connect.
+ * Null when the account is not the user's. When the login fails in a way that
+ * only reconnecting fixes, it records the error on the account, as a sync run
+ * does, so that the Mail accounts page and Home ask the user to reconnect.
  */
 export async function readMailView(
   scope: UserScope,

@@ -138,7 +138,7 @@ describe("a user scope", () => {
     expect(await db.$count(mailAccounts)).toBe(2);
   });
 
-  it("limits statements and transactions at once to the user, and leaves the connections clean", async () => {
+  it("limits parallel statements and transactions to the user, and leaves the connections clean", async () => {
     await insertRows(db, alice);
     await insertRows(db, bob);
     const { db: scoped } = scopeTo(db, alice);
@@ -282,7 +282,7 @@ describe("a user scope", () => {
 });
 
 describe("a transaction of a user scope", () => {
-  it("denies the transaction, a savepoint and a query kept past its end", async () => {
+  it("denies a transaction, a savepoint and a query that outlive the transaction's work", async () => {
     await insertRows(db, bob);
     const scope = scopeTo(db, alice);
     const kept: (() => PromiseLike<unknown>)[] = [];
@@ -307,7 +307,7 @@ describe("a transaction of a user scope", () => {
 
   // A regression test: a query that the work did not await ran as the owner
   // while the COMMIT or the ROLLBACK ran.
-  it("denies a query from the end of the work, also while COMMIT or ROLLBACK runs", async () => {
+  it("denies a query that the work did not await, also while COMMIT or ROLLBACK runs", async () => {
     await insertRows(db, bob);
     let hold = Promise.withResolvers<null>();
     let held = Promise.withResolvers<null>();
@@ -343,7 +343,7 @@ describe("a transaction of a user scope", () => {
     }
   });
 
-  it("runs a query and a transaction of the same scope in it, on its connection, and denies another scope's", async () => {
+  it("runs queries and transactions of the same scope inside it, on its connection, and denies another scope's", async () => {
     await withOneConnection(async (owner) => {
       const userId = await insertUser(owner);
       const otherUserId = await insertUser(owner);
@@ -452,7 +452,7 @@ describe("a transaction of a user scope", () => {
     expect(await titlesOf(db)).toEqual(["first"]);
   });
 
-  it("fails loudly when a caught error of a statement made COMMIT roll back", async () => {
+  it("fails when the work caught a statement's error and COMMIT rolled back", async () => {
     const scope = scopeTo(db, alice);
 
     await expect(
@@ -521,7 +521,7 @@ describe("a push device", () => {
     keys: { p256dh: "key", auth: "auth" },
   };
 
-  it("leaves the user who subscribed it before when another user subscribes it", async () => {
+  it("moves from the user who subscribed it to another user who subscribes it", async () => {
     await pushDevices.save(scopeTo(db, alice), device, "browser");
     await pushDevices.save(scopeTo(db, bob), device, "browser");
 
@@ -529,7 +529,7 @@ describe("a push device", () => {
     expect(await pushDevices.list(scopeTo(db, bob))).toEqual([device]);
   });
 
-  it("is not taken from another user without a user", async () => {
+  it("is not taken from its user by `assistant_app` with no user", async () => {
     await pushDevices.save(scopeTo(db, alice), device, "browser");
     await withoutUser(db).execute(
       sql`select assistant_take_push_endpoint(${device.endpoint})`,

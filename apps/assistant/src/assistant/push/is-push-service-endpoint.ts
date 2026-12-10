@@ -7,8 +7,8 @@ const PUSH_SERVICE_HOSTS = [
 ];
 
 /**
- * True for an https URL at a browser's push service. The server sends to
- * the endpoint a browser gave, so any other host would let a user make the
+ * True for an https URL at a browser's push service. The server sends to the
+ * endpoint that a browser gave, so any other host would let a user make the
  * server call an address of their choice.
  */
 export function isPushServiceEndpoint(endpoint: string) {

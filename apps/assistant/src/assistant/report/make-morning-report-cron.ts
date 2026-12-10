@@ -10,9 +10,9 @@ import {
 import { notifyReport } from "./notify-report.ts";
 
 /**
- * The report agent submits by this time. Its last step can take 45 s more,
- * then the report is stored, its mail marked read and the headline
- * pushed; the function may run 800 s.
+ * The report agent submits within this time. Its last step can take 45 s more.
+ * Then the report is stored, its mail is marked read and the headline is
+ * pushed. The function may run 800 s.
  */
 export const MORNING_REPORT_BUDGET_MS = 600_000;
 

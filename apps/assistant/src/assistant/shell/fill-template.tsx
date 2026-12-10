@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
 /**
- * Puts the parts of a sentence into a template such as "Moved {mail} to {to}".
- * Each part is isolated, because a mail header can hold text that runs the
- * other way.
+ * Fills a template such as "Moved {mail} to {to}" with parts. Each part is
+ * wrapped in `<bdi>`, which isolates its text direction, because a mail header
+ * can hold text that runs in the opposite direction.
  */
 export function fillTemplate(
   template: string,

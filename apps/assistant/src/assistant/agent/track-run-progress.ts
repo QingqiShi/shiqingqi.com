@@ -7,7 +7,7 @@ import type { ToolCallObserver } from "./agent-tool.ts";
 
 const MAX_RECENT = 6;
 const WRITE_INTERVAL_MS = 1000;
-/** How long the end of a run waits for a write that has started. */
+/** How long `settle` waits for a write that has started. */
 const SETTLE_MS = 2000;
 
 function logFailedWrite(error: unknown) {
@@ -21,10 +21,10 @@ function logFailedWrite(error: unknown) {
 }
 
 /**
- * Follows the tool calls of a run and writes what they do. It holds only the
- * newest state and has one write at a time, at most one a second, so that
- * calls in parallel cannot write out of order and no call waits for the
- * database. A failed write is logged and the next change tries again.
+ * Records what the tool calls of a run are doing. It keeps only the newest
+ * state and runs one write at a time, at most one per second. So parallel
+ * calls cannot write out of order, and no call waits for the database. When a
+ * write fails, the error is logged and the next change writes again.
  */
 export function trackRunProgress(
   write: (progress: AgentRunProgress) => Promise<void>,
@@ -71,7 +71,7 @@ export function trackRunProgress(
 
   return {
     observe,
-    /** Stops the writes, and waits a short time for the one that has started. */
+    /** Stops further writes, and waits up to 2 seconds for the one that has started. */
     settle: async () => {
       settled = true;
       if (timer) clearTimeout(timer);

@@ -21,7 +21,7 @@ const HOURS = Array.from({ length: 24 }, (_, hour) => ({
   label: `${String(hour).padStart(2, "0")}:00`,
 }));
 
-/** The time zone, the hour and the language of the morning report. */
+/** The time zone, report hour and language of the morning report. */
 export function SettingsForm({
   initial,
   timeZones,

@@ -46,7 +46,7 @@ export function SerwistProvider({ children }: { children: ReactNode }) {
       // can reject uncaught.
       cacheOnNavigation={false}
       // A reload when the device comes online discards what is on the
-      // screen, also a page load that is in progress.
+      // screen, including a page load that is in progress.
       reloadOnOnline={false}
     >
       <ServiceWorkerRegistrar />

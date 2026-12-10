@@ -6,7 +6,7 @@ import { ownAccount } from "./own-account.ts";
 /** What `mail_accounts.write_error_code` can hold. */
 export type WriteErrorCode = "move_unsupported";
 
-/** Records why the agent cannot change an account's mail, or clears it with null. */
+/** Records why the agent cannot change an account's mail, or clears the record when `error` is null. */
 export async function recordWriteState(
   db: AssistantDb,
   userId: string,

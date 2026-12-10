@@ -38,7 +38,7 @@ function ItemLine({
   besideTodos = false,
 }: {
   item: ReportItemView;
-  /** Mark the line where the to-dos beside it have their box, so its text starts where their titles do. */
+  /** Set when to-dos with a checkbox sit beside the line, so that its text starts where their titles do. */
   besideTodos?: boolean;
 }) {
   return (
@@ -63,8 +63,8 @@ function ItemLine({
 }
 
 /**
- * The lines of a section. A line with a to-do shows as that to-do, with
- * a box to tick it off, so that the page says it once. Once the user deletes
+ * The lines of a section. A line that has a to-do shows as that to-do, with a
+ * checkbox to tick it off, so that the page says it once. When the user deletes
  * that to-do, the line shows its own words.
  */
 function ItemList({ items }: { items: readonly ReportItemView[] }) {
@@ -126,7 +126,7 @@ function Notes({
 }: {
   report: Report;
   locale: SupportedLocale;
-  /** Mail accounts that a callout above already asks to connect again, which the note on missing mail leaves out. */
+  /** Mail accounts that a callout above already asks the user to connect again. The note on missing mail leaves them out. */
   coveredMailAccounts: readonly string[];
 }) {
   const { content } = report;
@@ -206,12 +206,13 @@ function Notes({
 
 /**
  * One morning report: the headline and its counts, what needs the user (a
- * line with a to-do shows as that to-do), its other open to-dos, today's
- * agenda, what is worth knowing, what the report closed and a line on the
- * rest. In a wide container, what asks something of the user takes one
- * column, with what the report closed at its foot, and the rest the other.
- * In a narrow one, the second column follows the first, and what the report
- * closed comes just above the rest.
+ * line that has a to-do shows as that to-do), the other open to-dos, today's
+ * agenda, what is good to know, what the report closed, and a line on the
+ * rest. In a wide container, what asks something of the user goes in the first
+ * column, followed by what the report closed and the to-dos it kept open, and
+ * the other sections go in the second column. In a narrow container, the second
+ * column follows the first, and what the report closed comes just above the
+ * rest.
  */
 export function ReportView({
   report,
@@ -242,7 +243,7 @@ export function ReportView({
   /** How the page writes dates. */
   dateLocale: DateLocale;
   headingLevel: 1 | 2;
-  /** Whether the report shows the way to the list of reports, where the list does not show beside it. */
+  /** Whether the report shows the link to the list of reports when the list does not show beside it. */
   pastLink?: boolean;
   /** When the server began this render, in milliseconds. */
   renderedAt: number;
@@ -250,13 +251,13 @@ export function ReportView({
   refreshesOnLeave?: boolean;
   /** See `TodoStoreProvider`. */
   hasCalendar?: boolean;
-  /** The report is a preview, whose changes to the to-dos have not happened. */
+  /** The report is a preview, so changes to its to-dos do not take effect. */
   preview?: boolean;
   /** See `DayHead`. */
   status?: ReactNode;
   /** See `DayHead`. */
   note?: ReactNode;
-  /** Its mail accounts to connect again get a callout above the report's own notes, which then leave them out. */
+  /** Mail accounts to connect again get a callout above the report's own notes, and the notes then leave them out. */
   mailAccountHealth?: MailAccountHealth;
   /** See `DayHead`. */
   controls?: ReactNode;

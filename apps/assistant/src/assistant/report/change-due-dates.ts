@@ -12,7 +12,7 @@ export interface DueDateChange {
   dueDate: string | null;
   /** Whether the date counts as the user's. An undo sets this to what it was. */
   userSet: boolean;
-  /** A new start date, for a due date that would come before the one the to-do has. */
+  /** A new start date, for when the new due date would come before the to-do's start date. */
   start?: { date: string | null; userSet: boolean };
 }
 

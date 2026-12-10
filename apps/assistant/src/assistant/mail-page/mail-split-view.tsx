@@ -12,7 +12,7 @@ import { useCameFrom } from "../shell/use-came-from.ts";
 
 const REPORT_PATH = /^\/reports\/(\d{4}-\d{2}-\d{2})$/;
 
-/** The words of the mail page's frame: its name, Home's, and the name of each page that can open it, by its path. */
+/** The labels of the mail page's layout: the name of the mail page, the name of Home, and a name for each page that can open the mail page, keyed by path. */
 interface MailFrameLabels {
   mail: string;
   home: string;
@@ -22,10 +22,11 @@ interface MailFrameLabels {
 }
 
 /**
- * The mail page, with a way back to the page of the app that opened it, or
- * else to Home, because a mail opened from a notification or from the home
- * screen has no page under it. The labels come from the server, because the
- * page's loading screen has no translations of its own on the client.
+ * The mail page, with a back link to the page of the app that opened it, or to
+ * Home when none did, because a mail opened from a notification or from the
+ * home screen has no earlier page in the app. The server passes in the labels,
+ * because the page's loading screen has no translations of its own on the
+ * client.
  */
 export function MailSplitView({
   labels,

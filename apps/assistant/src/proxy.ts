@@ -51,9 +51,9 @@ function validateReferer(request: NextRequest): NextResponse | null {
 // `CRON_SECRET` bearer token instead.
 const CRON_PATH_PREFIX = "/api/cron/";
 
-// The browser comes back to an OAuth callback from the provider's site, with
-// its Referer or none. The handler checks the state in the signed connect
-// cookie instead.
+// The browser returns to an OAuth callback from the provider's site, so the
+// Referer is the provider's or missing. The handler checks the state in the
+// signed connect cookie instead.
 const OAUTH_CALLBACK_PATH = /^\/api\/connect\/[a-z]+\/callback$/;
 
 // An iOS Shortcut sends no Referer. The handler checks the capture token

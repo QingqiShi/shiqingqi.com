@@ -25,13 +25,13 @@ interface FakeFolder {
   messages: FakeMessage[];
 }
 
-/** A command that changed the mail account. */
+/** A command that changed mail in the account. */
 export type FakeMailWrite =
   | { command: "add"; path: string; uids: number[]; flags: string[] }
   | { command: "remove"; path: string; uids: number[]; flags: string[] }
   | { command: "move"; path: string; uids: number[]; destination: string };
 
-/** What a fake mail server saw, for tests that check what the app did to the mail account. */
+/** What a fake mail server saw, for tests that check what the app did to the mail in the account. */
 export interface FakeMailServerLog {
   logins: number;
   /** Each folder a session opened, and whether it opened it for writes. */
@@ -48,9 +48,9 @@ const MESSAGE_ID_HEADER = /^message-id:[ \t]*(.*)$/im;
 /**
  * An in-memory IMAP server for one mail account. `connector` logs in with
  * `password` or `accessToken`, and fails with `failNextConnects` when it is
- * set. `uidPlus: false` makes MOVE say no new UIDs; `move: false` makes a
- * server without MOVE, which moves by UID EXPUNGE unless `uidPlus` is false
- * too. `refusal` is the error message of a refused login.
+ * set. `uidPlus: false` makes MOVE report no new UIDs; `move: false` makes a
+ * server without MOVE, which moves mail with UID EXPUNGE, or cannot move it
+ * when `uidPlus` is false too. `refusal` is the error message of a refused login.
  */
 export function createFakeMailServer({
   user,
@@ -367,7 +367,7 @@ export function createFakeMailServer({
         ...(folderOf(path).messages.find((m) => m.uid === uid)?.flags ?? []),
       ];
     },
-    /** Closes every open connection, as a server does to a connection that waited too long. */
+    /** Closes every open connection, as a server does to an idle connection. */
     dropConnections() {
       for (const session of sessions) dropped.add(session);
     },

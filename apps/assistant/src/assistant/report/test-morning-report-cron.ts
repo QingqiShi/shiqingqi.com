@@ -28,7 +28,7 @@ import { makeMorningReportCron } from "./make-morning-report-cron.ts";
 import { reply, textOf } from "./test-morning-report-agents.ts";
 
 const SECRET = "test-cron-secret";
-/** 09:00 in London (GMT): the report of 1 November, set for 08:00, about the mail from 08:00 the day before up to 08:00. */
+/** 09:00 in London (GMT). The report of 1 November is set for 08:00 and covers the mail from 08:00 the day before up to 08:00. */
 export const NOW = new Date("2026-11-01T09:00:00Z");
 export const SEEN = "\\Seen";
 export let clock: Date;
@@ -134,7 +134,7 @@ export function deliver(
   });
 }
 
-/** The four mails of the window, one on each side of it, and one the user sent. */
+/** The four mails inside the report window, one mail just before it, one mail at its end, and one mail that the user sent. */
 export function deliverDay() {
   return {
     invoice: deliver("INBOX", "<invoice@example.com>", "2026-10-31T10:00:00Z", {

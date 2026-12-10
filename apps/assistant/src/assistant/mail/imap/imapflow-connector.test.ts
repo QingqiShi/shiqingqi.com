@@ -26,7 +26,7 @@ function uidsOf(set: string) {
  * A scripted IMAP server without UNSELECT. Like a real server, CLOSE and
  * EXPUNGE remove the mail flagged \Deleted from a folder selected for writes,
  * and UID EXPUNGE only the named mail of it. A command that starts with an
- * entry of `refuseOnce` gets a NO, the first time.
+ * entry of `refuseOnce` gets a NO the first time it is sent.
  */
 function startImapServer(
   folders: Map<string, ScriptedMail[]>,

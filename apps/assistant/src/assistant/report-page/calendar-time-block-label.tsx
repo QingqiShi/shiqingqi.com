@@ -9,7 +9,7 @@ import { formatTimeBlockTime } from "./format-day.ts";
 import type { CalendarTimeBlock } from "./to-todo-item-data.ts";
 import { useTodoStore } from "./todo-store-provider.tsx";
 
-/** The time that a to-do holds on the calendar. A closed to-do shows it only while the calendar did not let it go. */
+/** The time that a to-do holds on the calendar. `stillHeld` is for a closed to-do whose event is still on the calendar. */
 export function CalendarTimeBlockLabel({
   timeBlock,
   stillHeld,

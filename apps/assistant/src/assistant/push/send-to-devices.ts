@@ -3,9 +3,10 @@ import type { PushMessage, PushSender } from "./get-push-sender.ts";
 import { pushDevices } from "./push-devices.ts";
 
 /**
- * Sends one message to each of the user's devices. A device the push
- * service no longer knows is removed; a failed send is not retried.
- * `onSent` runs in the same transaction when at least one device got it.
+ * Sends one message to each of the user's devices. It removes a device that
+ * the push service no longer knows, and it does not retry a failed send.
+ * When at least one device got the message, `onSent` runs in the same
+ * transaction as the updates to the devices.
  */
 export async function sendToDevices(
   scope: UserScope,

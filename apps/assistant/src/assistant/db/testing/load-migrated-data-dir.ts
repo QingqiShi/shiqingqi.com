@@ -29,7 +29,7 @@ async function packageVersion(name: string) {
   return packageSchema.parse(JSON.parse(await readFile(file, "utf8"))).version;
 }
 
-/** Changes when the migrations or the packages that apply and dump them change. */
+/** The cache key. It changes when the migrations, or the packages that apply and dump them, change. */
 async function schemaKey() {
   const hash = createHash("sha256");
   for (const name of ["@electric-sql/pglite", "drizzle-orm"]) {
@@ -73,8 +73,8 @@ function isMissing(error: unknown) {
 
 /**
  * The data directory of an empty, migrated database. It is cached in
- * `node_modules/.cache`, so only the first run after a migration changes pays
- * for the migrations.
+ * `node_modules/.cache`, so only the first run after the migrations change
+ * pays for running them.
  */
 export async function loadMigratedDataDir(): Promise<Blob> {
   const file = path.join(CACHE_FOLDER, `${await schemaKey()}.tar`);
@@ -85,9 +85,9 @@ export async function loadMigratedDataDir(): Promise<Blob> {
   }
   const dataDir = await migrateNewDataDir();
   await mkdir(CACHE_FOLDER, { recursive: true });
-  // Other test workers can write the same file at the same time. Write a file
-  // with a unique name and then rename it, because a rename replaces the file
-  // in one step.
+  // Other test workers can write the same file at the same time. Write to a
+  // file with a unique name and then rename it, because a rename replaces the
+  // file in one step.
   const temporary = `${file}.${randomUUID()}.tmp`;
   await writeFile(temporary, new Uint8Array(await dataDir.arrayBuffer()));
   await rename(temporary, file);

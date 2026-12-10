@@ -46,12 +46,12 @@ function updatedAt() {
 export const users = pgTable("users", {
   id: uuid("id").primaryKey(),
   displayName: text("display_name").notNull(),
-  /** Lower case and confirmed by an emailed code. Null until the user sets it in Settings. */
+  /** Lower case, and confirmed with an emailed code. Null until the user sets it in Settings. */
   email: text("email").unique(),
   createdAt: createdAt(),
 });
 
-/** The tables of sign-in that every app has. */
+/** The sign-in tables that every app has. */
 export const { emailCodes, signUps, recoveries, passkeys, sessions } =
   makeAuthTables(() => users.id);
 
@@ -101,7 +101,7 @@ export const mailAccounts = pgTable(
     /** Lower case. The IMAP login name. */
     address: text("address").notNull(),
     credential: bytea("credential").notNull(),
-    /** `reconnect` when only a new connect fixes the stored login, such as one the provider kept refusing. */
+    /** `reconnect` when only connecting again fixes the stored login, for example when the provider keeps refusing it. */
     status: text("status", { enum: MAIL_ACCOUNT_STATUSES })
       .notNull()
       .default("ok"),
@@ -109,7 +109,7 @@ export const mailAccounts = pgTable(
     lastErrorCode: text("last_error_code"),
     lastErrorMessage: text("last_error_message"),
     lastErrorAt: timestamp("last_error_at", { withTimezone: true }),
-    /** The last failed write to the mail account; cleared by a write run without failures. */
+    /** The last write to the mail account that failed. A later write run with no failure clears it. */
     writeErrorCode: text("write_error_code"),
     writeErrorMessage: text("write_error_message"),
     writeErrorAt: timestamp("write_error_at", { withTimezone: true }),
@@ -123,8 +123,8 @@ export const mailAccounts = pgTable(
 
 /**
  * The morning report of one local day: what the model wrote about the mail
- * of the 24 hours before the report time. It holds no mail, only the model's words, counts and
- * the Message-IDs that its lines link to.
+ * of the 24 hours before the report hour. It holds no mail, only the model's
+ * words, counts and the Message-IDs that its lines link to.
  */
 export const morningReports = pgTable(
   "morning_reports",
@@ -159,9 +159,9 @@ const TODO_EDITABLE_FIELDS = [
 export type TodoEditableField = (typeof TODO_EDITABLE_FIELDS)[number];
 
 /**
- * A to-do that the user wrote or that a morning report found in the mail. Of
- * the mail it keeps only the account and the Message-ID, so that the page can
- * open it.
+ * A to-do that the user wrote, or that a morning report found in the mail. For
+ * a to-do from mail, it keeps only the mail account and the Message-ID, so that
+ * the page can open the mail.
  */
 export const todos = pgTable(
   "todos",
@@ -171,27 +171,27 @@ export const todos = pgTable(
     title: text("title").notNull(),
     detail: text("detail"),
     dueDate: date("due_date", { mode: "string" }),
-    /** The day it joins the user's list for today, before its due date does. */
+    /** The day the to-do joins the Today list. It can be earlier than the due date. */
     startDate: date("start_date", { mode: "string" }),
-    /** Where the user put it in the list. A new row takes the next value, so it goes last. */
+    /** The to-do's place in the list, as the user ordered it. A new row takes the next value, so it goes last. */
     position: integer("position").notNull().generatedByDefaultAsIdentity(),
-    /** Who or what it waits on. A to-do waits while this is set. */
+    /** Who or what the to-do waits on. The to-do is waiting while this is set. */
     waitingOn: text("waiting_on"),
-    /** The day that a to-do that waits comes back to the list for today. */
+    /** The day a waiting to-do comes back to the Today list. */
     followUpDate: date("follow_up_date", { mode: "string" }),
-    /** When the wait began. Only a later mail can be the reply. */
+    /** When the wait began. Only a mail that arrives later can be the reply. */
     waitingSince: timestamp("waiting_since", { withTimezone: true }),
-    /** Why the report agent made it wait or ended the wait; null when the user did the last of these. */
+    /** Why the report agent made the to-do wait, or ended the wait. Null when the user made the last of these changes. */
     waitingNote: text("waiting_note"),
-    /** The login of the event that holds time for it. It is set while it has one. */
+    /** The mail account whose calendar holds the event of the to-do's time block. Set while the to-do has a time block. */
     calendarAccountId: uuid("calendar_account_id").references(
       () => mailAccounts.id,
       { onDelete: "set null" },
     ),
-    /** The calendar of that event. */
+    /** The calendar that holds that event. */
     calendarUrl: text("calendar_url"),
     calendarHref: text("calendar_href"),
-    /** The etag of the app's last write: a later write that sees another one changes nothing. */
+    /** The event's etag after the app's last write. A later write that finds a different etag changes nothing. */
     calendarEtag: text("calendar_etag"),
     calendarStart: timestamp("calendar_start", { withTimezone: true }),
     calendarEnd: timestamp("calendar_end", { withTimezone: true }),
@@ -208,14 +208,14 @@ export const todos = pgTable(
     createdBy: text("created_by", { enum: TODO_CREATORS })
       .notNull()
       .default("report"),
-    /** The fields that the user set: the report agent leaves them as they are. */
+    /** The fields that the user has set. The report agent leaves them as they are. */
     userEditedFields: text("user_edited_fields", {
       enum: TODO_EDITABLE_FIELDS,
     })
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
-    /** The deleted to-do of the same matter that a new mail brought back. */
+    /** The deleted to-do that a new mail about the same matter brought back. */
     reAddsTodoId: uuid("re_adds_todo_id").references(
       (): AnyPgColumn => todos.id,
       { onDelete: "set null" },
@@ -223,15 +223,15 @@ export const todos = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     doneAt: timestamp("done_at", { withTimezone: true }),
-    /** Why the report agent closed it; null when the user did, or it is open. */
+    /** Why the report agent closed the to-do. Null when the user closed it, or when it is open. */
     doneReason: text("done_reason"),
-    /** When the user deleted it; the row stays so that the agent does not add it again. */
+    /** When the user deleted the to-do. The row stays, so that the agent does not add it again. */
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    /** When the user said that the report should not have added it. Only a deleted row has this. */
+    /** When the user said the report should not have added the to-do. Only a deleted row has this. */
     rejectedAt: timestamp("rejected_at", { withTimezone: true }),
     /** Why, in the user's words. */
     rejectionNote: text("rejection_note"),
-    /** When the user undid the report's add on the activity page. Such a row is deleted, but the user did not delete it, so the report agent does not hear of it as deleted. */
+    /** When the user undid the report's add on the activity page. The row counts as deleted, but the user did not delete it, so the report agent is not told that the user deleted it. */
     addUndoneAt: timestamp("add_undone_at", { withTimezone: true }),
   },
   (t) => [
@@ -268,8 +268,8 @@ export const todos = pgTable(
 );
 
 /**
- * One step of a to-do's checklist. Only the user writes these. An id is unique
- * only in its to-do.
+ * One item of a to-do's checklist. Only the user writes these. An id is unique
+ * only within its to-do.
  */
 export const todoChecklistItems = pgTable(
   "todo_checklist_items",
@@ -281,7 +281,7 @@ export const todoChecklistItems = pgTable(
       .references(() => todos.id, { onDelete: "cascade" }),
     text: text("text").notNull(),
     done: boolean("done").notNull().default(false),
-    /** Where the user put it in the checklist. A new row takes the next value, so it goes last. */
+    /** The item's place in the checklist, as the user ordered it. A new row takes the next value, so it goes last. */
     position: integer("position").notNull().generatedByDefaultAsIdentity(),
     createdAt: createdAt(),
   },
@@ -291,7 +291,7 @@ export const todoChecklistItems = pgTable(
 /**
  * A token that lets a client without a session add a to-do, such as an iOS
  * Shortcut. The client holds `<id>.<secret>`, and the row keeps only the hash of
- * the secret. `window_started_at` and `window_count` are its rate limit.
+ * the secret. `window_started_at` and `window_count` hold the token's rate limit.
  */
 export const captureTokens = pgTable(
   "capture_tokens",
@@ -309,7 +309,7 @@ export const captureTokens = pgTable(
   (t) => [index("capture_tokens_user_idx").on(t.userId)],
 );
 
-/** One device that gets the morning report notification. */
+/** One device that receives the morning report notification. */
 export const pushSubscriptions = pgTable(
   "push_subscriptions",
   {
@@ -340,8 +340,8 @@ const REPORT_PREVIEW_ERRORS = [
 export type ReportPreviewError = (typeof REPORT_PREVIEW_ERRORS)[number];
 
 /**
- * The latest preview of the user's next morning report, overwritten by each
- * new one. It is the only thing a preview stores besides its `agent_runs` row:
+ * The latest preview of the user's next morning report. Each new preview
+ * overwrites it. A preview stores nothing else besides its `agent_runs` row:
  * what the report would say and the to-do changes it would make, never the mail.
  */
 export const morningReportPreviews = pgTable("morning_report_previews", {
@@ -383,14 +383,14 @@ export const agentRuns = pgTable(
     endedAt: timestamp("ended_at", { withTimezone: true }),
     /** The model's last words: what it says it did. */
     finalText: text("final_text"),
-    /** The steps, with each text, tool input and tool output cut short. */
+    /** The steps. Each text, tool input and tool output is cut short. */
     transcript: jsonb("transcript")
       .$type<AgentStepRecord[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
     usage: jsonb("usage").$type<AgentUsage>(),
     errorMessage: text("error_message"),
-    /** What the run is doing while it runs; null before its first tool call and after its end. */
+    /** What the run is doing now. Null before its first tool call and after it ends. */
     progress: jsonb("progress").$type<AgentRunProgress>(),
     createdAt: createdAt(),
   },
@@ -423,11 +423,11 @@ const AGENT_ACTION_KINDS = [
 export type AgentActionKind = (typeof AGENT_ACTION_KINDS)[number];
 
 /**
- * One change that an agent made, with what it takes to find the mail, the event
- * or the to-do again and undo the change: one row for each. For an event, the
- * mail columns name the mail it came from, and `detail` holds the calendar, the
- * event's href and, before an update or a delete, its ICS. For a to-do, `detail`
- * holds `TodoActionDetail`.
+ * One change that an agent made: one row per change. The row holds what is
+ * needed to find the mail, event or to-do again and to undo the change. For an
+ * event, the mail columns name the mail it came from, and `detail` holds the
+ * calendar, the event's href and, before an update or a delete, its ICS. For a
+ * to-do, `detail` holds `TodoActionDetail`.
  */
 export const agentActions = pgTable(
   "agent_actions",
@@ -446,9 +446,9 @@ export const agentActions = pgTable(
     messageId: text("message_id"),
     subject: text("subject"),
     sender: text("sender"),
-    /** The folder the mail was in; for a move, the folder it left; for a renamed or deleted folder, its old path. */
+    /** The folder the mail was in. For a move, the folder it left. For a renamed or deleted folder, its old path. */
     fromFolder: text("from_folder"),
-    /** For a move, the folder the mail went to; for a new or renamed folder, its path. */
+    /** For a move, the folder the mail went to. For a new or renamed folder, its path. */
     toFolder: text("to_folder"),
     detail: jsonb("detail").$type<Record<string, unknown>>(),
     /** Why the agent did it, in its own words. */

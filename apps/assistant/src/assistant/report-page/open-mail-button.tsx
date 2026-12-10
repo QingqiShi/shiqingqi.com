@@ -9,7 +9,7 @@ import { Text } from "@tuja/ui/components/text";
 import { cluster } from "@tuja/ui/primitives/stack.stylex";
 import { Anchor } from "#src/links/anchor.tsx";
 
-/** Opens the mail a row came from on the app's mail page; `href` has no locale. */
+/** Opens the mail that a row came from, on the app's mail page. `href` has no locale prefix. */
 export function OpenMailButton({ href }: { href: string }) {
   const locale = useLocale();
   return (
@@ -23,7 +23,7 @@ export function OpenMailButton({ href }: { href: string }) {
   );
 }
 
-/** `OpenMailButton` as a link in a row's line of details, beside its dates. */
+/** `OpenMailButton` as a link in a row's line of details, next to its dates. */
 export function OpenMailLink({ href }: { href: string }) {
   const locale = useLocale();
   return (

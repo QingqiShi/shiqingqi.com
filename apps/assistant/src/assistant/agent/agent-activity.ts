@@ -29,13 +29,13 @@ function bare<Kind extends string>(kind: Kind) {
 }
 
 /**
- * What a tool call of a run is doing, for the home page to say in the
- * user's language: never localised text, and only mail headers, folder
- * names, event titles and to-do titles, never mail text or what the reader
- * says of it. Parsing it cuts long text and drops any other field.
+ * What a tool call is doing. The home page words it in the user's language,
+ * so it holds no localised text. It holds only mail headers, folder names,
+ * event titles and to-do titles, never mail text or the reader's description
+ * of a mail. Parsing it cuts long text and drops any other field.
  */
 export const agentActivity = z.discriminatedUnion("kind", [
-  /** The call's input or a mail or event id in it is not valid; the tool will deny it. */
+  /** The call's input, or a mail or event id in it, is not valid; the tool will deny the call. */
   bare("other"),
   bare("list_accounts"),
   bare("list_folders"),

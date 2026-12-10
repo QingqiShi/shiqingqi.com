@@ -4,13 +4,13 @@ import { Text } from "@tuja/ui/components/text";
 import { Anchor } from "#src/links/anchor.tsx";
 import { splitLinks } from "./split-links.ts";
 
-/** The note of a to-do, with each web address in it as a link that opens in a new tab. */
+/** The note of a to-do. Each web address in it is a link that opens in a new tab. */
 export function NoteText({
   text,
   clamped,
 }: {
   text: string;
-  /** Show the first two lines, where the editor shows the rest. */
+  /** Shows only the first two lines. The editor shows the rest. */
   clamped: boolean;
 }) {
   return (

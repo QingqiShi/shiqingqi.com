@@ -1,7 +1,7 @@
 import "server-only";
 import type { DateLocale, DatePart } from "./write-date.ts";
 
-/** A Sunday at 05:06: a day, hour or minute with two digits in its text is padded. */
+/** A Sunday at 05:06, whose day, hour and minute have one digit each. Where the locale writes one of them with two digits, it is padded. */
 const SAMPLE = new Date("2026-01-04T05:06:00Z");
 const MONTHS = Array.from(
   { length: 12 },
@@ -46,8 +46,8 @@ function partsOf(tag: string, options: Intl.DateTimeFormatOptions): DatePart[] {
 /** How the server's Intl writes dates in the locale `tag`, as data. */
 export function makeDateLocale(tag: string): DateLocale {
   /*
-   * Chinese takes the short weekday (周一) in all dates, because the long form
-   * (星期一) beside it in a list looks like a different format.
+   * Chinese uses the short weekday (周一) in all dates, because the long form
+   * (星期一) next to it in a list looks like a different format.
    */
   const weekday = tag.startsWith("zh") ? "short" : "long";
   return {

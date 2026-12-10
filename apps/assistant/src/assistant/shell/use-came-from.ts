@@ -9,9 +9,10 @@ function pathnameOf(path: string) {
 }
 
 /**
- * Keeps the page that showed before this one, with its query, for
- * `useCameFrom`: Home's views differ only by their query. The frame of every
- * page renders it once, in a Suspense boundary, as search params need one.
+ * Records the page that showed before this one, with its query, for
+ * `useCameFrom`; Home's views differ only by their query. The frame of every
+ * page renders it once, inside a Suspense boundary, because reading search
+ * params needs one.
  */
 export function RecordShownPath() {
   const pathname = usePathname();
@@ -26,15 +27,16 @@ export function RecordShownPath() {
 }
 
 /**
- * The path and query of the page that the user opened this page from in the
- * app, as they first see this page; null after a load from outside, such as a
- * link in a notification or a page opened from the home screen.
+ * The path and query of the page in the app that the user opened this page
+ * from. It is fixed when the page first renders. Null after a load from
+ * outside the app, such as a link in a notification or a launch from the home
+ * screen.
  */
 export function useCameFrom(): string | null {
   const pathname = usePathname();
   const [cameFrom] = useState(() => {
-    // The frame records a page after its first render, so the page that a
-    // render of a new page finds there can still be the page before it.
+    // The frame records a page after its first render. During the first render
+    // of a new page, `shownPath` can therefore still be the previous page.
     if (shownPath === null) return null;
     return pathnameOf(shownPath) === pathname ? pathBefore : shownPath;
   });

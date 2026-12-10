@@ -80,8 +80,8 @@ function hrefOf(value: unknown) {
 async function defaultCalendarPath(account: DAVAccount, request: typeof fetch) {
   if (!account.principalUrl) return null;
   const root = account.rootUrl ?? ICLOUD_CALDAV_URL;
-  // A server need not tell the default calendar. When it does not, or the
-  // request fails, no calendar is the default and the agent chooses by name.
+  // A server need not say which calendar is the default. When it does not, or
+  // the request fails, no calendar is the default and the agent chooses by name.
   try {
     const principal = await propfind({
       url: account.principalUrl,
@@ -110,7 +110,7 @@ function collectionPath(url: string) {
   return pathname.endsWith("/") ? pathname : `${pathname}/`;
 }
 
-/** CalendarServer marks a calendar that its owner shares, and one shared with the user. */
+/** CalendarServer marks both a calendar that its owner shares and a calendar that is shared with the user. */
 const SHARED_RESOURCE_TYPES = new Set(["shared", "sharedOwner"]);
 
 function isShared(resourceTypes: unknown) {

@@ -38,7 +38,7 @@ interface RunAccount {
   address: string;
 }
 
-/** Wraps each session of the run, also one from a login after an idle timeout. */
+/** Wraps each session of the run, including one opened again after the server closed it. */
 export type SessionDecorator = (
   session: ImapSession,
   accountId: string,
@@ -51,11 +51,11 @@ interface OpenOptions {
    */
   mustMove?: boolean;
   /**
-   * Gives an account that fails to open `times` more tries, each after
-   * `wait`, unless only a new connect can fix the failure or the server
-   * refused the password: many bad logins can make a provider lock the
-   * account, so a refused password waits for the next run. Other accounts do
-   * not wait for it.
+   * Retries an account that fails to open, up to `times` more times, each
+   * after `wait`. It does not retry when only a reconnect can fix the
+   * failure, or when the server refused the password: many bad logins can
+   * make a provider lock the account, so a refused password waits for the
+   * next run. The other accounts do not wait for the retries.
    */
   loginRetries?: { times: number; wait: () => Promise<void> };
   decorateSession?: SessionDecorator;
@@ -70,7 +70,7 @@ export interface HeldMailAccount {
   folder(path: string): MailFolder;
   /** Opens a folder, for writes when `write` is set, unless it is open already; returns its UIDVALIDITY. */
   select(path: string, write: boolean): Promise<number>;
-  /** Reads the folder list again after a tool made, renamed or deleted a folder, and opens the next folder anew. */
+  /** Reads the folder list again after a tool made, renamed or deleted a folder. The next `select` then opens its folder again. */
   refreshFolders(): Promise<void>;
 }
 
@@ -99,9 +99,9 @@ async function logIn(
 }
 
 /**
- * The mail accounts of one user for one agent run. It opens only the user's own
- * accounts that do not wait for a new connect, keeps each session for the
- * whole run, and records at the end whether each account worked.
+ * The mail accounts of one user for one agent run. It opens each of the
+ * user's accounts except those that wait for a reconnect, keeps each session
+ * for the whole run, and records at the end whether each account worked.
  */
 export class RunMailAccounts {
   readonly #db: AssistantDb;
@@ -109,7 +109,7 @@ export class RunMailAccounts {
   readonly #deps: MailAccountDeps;
   readonly #decorateSession: SessionDecorator | undefined;
   readonly #states: Map<string, AccountState>;
-  /** Accounts that did not open: their errors are recorded already. */
+  /** Accounts that did not open. Their errors are already recorded. */
   readonly failedAccounts: number;
 
   private constructor(

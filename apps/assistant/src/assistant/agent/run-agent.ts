@@ -31,14 +31,14 @@ export type NewAgentAction = Omit<
   "id" | "runId" | "userId" | "createdAt" | "undoneAt"
 >;
 
-/** What the tools of a run can do with the run. */
+/** What a run gives its tools: logging an action and adding a sub-agent's tokens. */
 export interface AgentRunContext {
   logAction: (action: NewAgentAction) => Promise<void>;
   /** For the tokens of a sub-agent call. */
   addUsage: (modelId: string, usage: LanguageModelUsage) => void;
 }
 
-/** One kind of job for the agent. */
+/** One kind of task the agent can run. */
 interface AgentTaskSpec {
   task: AgentTask;
   instructions: string;
@@ -61,7 +61,7 @@ export interface AgentRunResult {
   status: AgentRunStatus;
   steps: number;
   text: string | null;
-  /** The step cap or the time made the last step call the finish tool. */
+  /** The last step was limited to the finish tool, because the step cap or `endsAt` came. */
   forcedFinish: boolean;
 }
 
@@ -221,7 +221,7 @@ export async function runAgent(
         and(
           eq(agentRuns.id, run.id),
           eq(agentRuns.userId, userId),
-          // A write that is late for the final update changes no row.
+          // A write that arrives after the final update changes no row.
           eq(agentRuns.status, "running"),
         ),
       );
@@ -265,7 +265,7 @@ export async function runAgent(
             ...history,
             {
               role: "user",
-              content: `The time for this task is up. Call ${finish.tool} now with what you have.`,
+              content: `This task has used up its time or its steps. Call ${finish.tool} now with what you have.`,
             },
           ]),
           activeTools: [finish.tool],

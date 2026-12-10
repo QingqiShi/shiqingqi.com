@@ -51,9 +51,9 @@ interface Loaded {
 }
 
 /**
- * The iCloud calendars of one user for one agent run. They log in with the
- * app-specific password of the user's own iCloud mail accounts, only when a
- * tool first needs them, and keep the sessions for the whole run.
+ * The iCloud calendars of one user for one agent run. They log in to each of
+ * the user's iCloud mail accounts with its app-specific password, only when
+ * a tool first needs them, and keep the sessions for the whole run.
  */
 export class RunCalendars {
   readonly #db: AssistantDb;
@@ -77,7 +77,7 @@ export class RunCalendars {
     this.#accounts = accounts;
   }
 
-  /** Reads the user's iCloud accounts that do not wait for a new connect. It logs in to none. */
+  /** Reads the user's iCloud accounts, except those that wait for a reconnect. It logs in to none. */
   static async open(
     db: AssistantDb,
     userId: string,

@@ -30,7 +30,7 @@ beforeEach(async () => {
   db = await createTestDb();
   userId = await insertUser(db);
   accountId = await insertAccount(db, userId);
-  // A day since the last run that opened it, as when only the morning report reads the mail account.
+  // A day since the last run that logged in to it, as when only the morning report reads the mail account.
   await db.update(mailAccounts).set({
     lastSyncedAt: new Date(FIRST_REFUSAL.getTime() - 24 * 60 * MINUTE),
   });
@@ -73,7 +73,7 @@ describe("a refused password login", () => {
     });
   });
 
-  it("asks for a new connect once the refusals have lasted two hours, and keeps asking", async () => {
+  it("asks the user to reconnect once the refusals have lasted two hours, and keeps asking", async () => {
     await checkAt(0, true);
     expect(await checkAt(90, true)).toEqual({
       ok: false,

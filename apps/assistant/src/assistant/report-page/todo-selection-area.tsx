@@ -22,21 +22,21 @@ import { idsBetween, todoShortcutOf } from "./todo-shortcut-of.ts";
 import { useTodoStore } from "./todo-store-provider.tsx";
 
 interface TodoSelection {
-  /** Whether a tap on a row picks it. */
+  /** Whether a tap on a row selects it. */
   selecting: boolean;
   isSelected: (id: string) => boolean;
-  /** Picks a row or takes it out. `extend` picks all rows from the last one. */
+  /** Selects a row or deselects it. `extend` selects every row from the last selected one. */
   pick: (id: string, extend: boolean) => void;
   start: () => void;
   stop: () => void;
   openHelp: () => void;
-  /** The button that opens the list of keys, where the page shows one. */
+  /** The button that opens the list of shortcuts, when the page has one. */
   helpButtonRef: RefObject<HTMLButtonElement | null>;
 }
 
 const TodoSelectionContext = createContext<TodoSelection | null>(null);
 
-/** The selection and the keys of the list around this row. A list without them, such as a report's, gets null. */
+/** The selection and the shortcuts of the list around this row. A list without them, such as a report's, gets null. */
 export function useTodoSelection() {
   return use(TodoSelectionContext);
 }
@@ -46,17 +46,17 @@ function idOfRow(row: HTMLElement) {
 }
 
 /**
- * A list of to-dos that keys and a selection can act on. Each row is in the DOM
- * in the order the user sees, over the groups of the list, so the DOM gives the
- * order of `j` and `k` and of a range, and focus marks the row that the keys
- * act on.
+ * A list of to-dos that shortcuts and a selection can act on. The rows are in
+ * the DOM in the order the user sees them, across the groups of the list. So the
+ * DOM order gives the order for `j`, `k` and a range selection, and focus marks
+ * the row that the shortcuts act on.
  */
 export function TodoSelectionArea({
   canAdd,
   canSearch,
   children,
 }: {
-  /** Whether the area holds the input for a new to-do. */
+  /** Whether the area contains the input for a new to-do. */
   canAdd: boolean;
   /** Whether the page has the search box. */
   canSearch: boolean;
@@ -95,9 +95,9 @@ export function TodoSelectionArea({
     setHelpOpen(true);
   }
 
-  // The sheet gives the focus back only to an element that had the focus.
-  // When no element had it, the focus stays in the sheet while the sheet
-  // closes, and the keys do not work. Safari does not focus a button on a click.
+  // The sheet gives focus back only to an element that had focus. When no
+  // element had it, focus stays in the sheet while it closes, and the shortcuts
+  // do not work. Safari does not focus a button on a click.
   function closeHelp() {
     setHelpOpen(false);
     const target = focusBeforeHelpRef.current?.isConnected
@@ -136,7 +136,7 @@ export function TodoSelectionArea({
       return todo !== undefined && isOpen(todo);
     }
 
-    /** After a tick, the next open to-do, so that a second `x` does not reopen a done one. */
+    /** The next open to-do after a tick, so that a second `x` does not reopen a done one. */
     function nextOpenRow(row: HTMLElement) {
       const elements = rowElements();
       const index = elements.indexOf(row);
@@ -275,7 +275,7 @@ export function TodoSelectionArea({
   );
 }
 
-/** The way into a selection, for a finger and a mouse, and the way to the list of keys. */
+/** The controls that start a selection, for a finger and a mouse, and the one that opens the list of shortcuts. */
 export function TodoListTools() {
   const { rows } = useTodoStore();
   const selection = useTodoSelection();

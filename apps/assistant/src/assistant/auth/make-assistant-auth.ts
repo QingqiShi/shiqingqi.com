@@ -53,9 +53,9 @@ async function findUserId(tx: AssistantDb, email: string) {
 }
 
 /**
- * What only Assistant has in the shared sign-in. Only its one user gets in
- * until the user opens it to more, so no request makes an account and no email
- * gets a person in: there is no sign-up and no recovery.
+ * Assistant's settings for the shared sign-in. Only its one user can sign in,
+ * until the user opens it to more people. So no request creates an account and
+ * no email gives anyone access: there is no sign-up and no recovery.
  */
 export const assistantAuthConfig = {
   appName: "Qi Assistant",
@@ -86,7 +86,7 @@ export const assistantAuthConfig = {
   signIn: () => Promise.resolve({ ok: true }),
 } as const;
 
-/** The user of the request's session. Denies a request with no live session. */
+/** The user of the request's session. Throws 401 when the request has no live session. */
 async function requireUser(
   request: Request,
   { db, now }: AuthContext<AssistantDb>,
@@ -102,9 +102,9 @@ async function requireUser(
 export type AssistantAuthHandlers = ReturnType<typeof makeAssistantAuth>;
 
 /**
- * The auth routes of Assistant: sign-in with a saved passkey, sign-out, and,
- * for the signed-in user, one more passkey and the email by an emailed code.
- * The shared sign-up and recovery routes are left out.
+ * Assistant's auth routes: sign-in with a saved passkey, and sign-out. For
+ * the signed-in user, also adding a passkey and setting the email with an
+ * emailed code. The shared sign-up and recovery routes are left out.
  */
 export function makeAssistantAuth(deps: AuthHandlerDeps) {
   const auth = makeAuth({ ...deps, ...assistantAuthConfig });

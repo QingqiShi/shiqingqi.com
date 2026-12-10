@@ -165,7 +165,7 @@ function editEvent(event: Block, edit: EventEdit): Block {
  * Changes the one VEVENT of an iCalendar object and keeps every other line
  * as it was: attendees, notes, alarms and the properties of other apps. It
  * raises SEQUENCE and sets DTSTAMP. New times get the VTIMEZONEs they need,
- * and a VTIMEZONE that no line names any more goes.
+ * and a VTIMEZONE that no line names any more is removed.
  */
 export function editEventIcs(ics: string, edit: EventEdit): string {
   const lines = unfoldIcs(ics);

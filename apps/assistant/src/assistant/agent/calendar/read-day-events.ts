@@ -9,15 +9,15 @@ import { localDayBounds } from "#src/assistant/report/local-day-bounds.ts";
 import { eventKey, occurrenceOf } from "./event-handles.ts";
 import type { RunCalendars } from "./run-calendars.ts";
 
-/** An event of the day, with what names it across reads of the calendar. */
+/** An event of the day, with the key that identifies it across reads of the calendar. */
 interface DayEvent extends AgendaEvent {
   key: string;
 }
 
 /**
- * An all-day event starts at 00:00 UTC of its first day, so a range of
- * instants in another zone also finds the event of the day before or after.
- * Its own dates say if it is on `day`.
+ * An all-day event starts at 00:00 UTC of its first day. In another time zone,
+ * a range of instants therefore also finds the all-day events of the day
+ * before or after. The event's own dates tell whether it is on `day`.
  */
 function isOn(event: IcsEvent, day: string) {
   if (!event.allDay) return true;
@@ -25,8 +25,8 @@ function isOn(event: IcsEvent, day: string) {
 }
 
 /**
- * The events on a local day, with each occurrence of a repeating event and
- * no cancelled event. It throws when any account or calendar fails, because an
+ * The events on a local day: every occurrence of a repeating event, and no
+ * cancelled event. Throws when any account or calendar fails, because an
  * agenda with events missing looks complete.
  */
 export async function readDayEvents(
@@ -63,7 +63,7 @@ export async function readDayEvents(
   });
 }
 
-/** What the read gives, or a rejection when it takes longer than `ms`. */
+/** Resolves with the result of the read, or rejects when the read takes longer than `ms`. */
 export async function withinTime<T>(read: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

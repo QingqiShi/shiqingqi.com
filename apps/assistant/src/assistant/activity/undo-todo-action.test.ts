@@ -430,7 +430,7 @@ describe("undo of a wait", () => {
 });
 
 describe("the actions of a run", () => {
-  it("name only what the run really changed", async () => {
+  it("record only what the run really changed", async () => {
     const closed = await insertTodo({ doneAt: NOW });
     const owned = await insertTodo({ userEditedFields: ["dueDate"] });
     await applyChanges({
@@ -443,7 +443,7 @@ describe("the actions of a run", () => {
     expect(await db.select().from(agentActions)).toEqual([]);
   });
 
-  it("keep what the user undid apart for each agent", async () => {
+  it("give each agent only the undone changes that it makes", async () => {
     const added = newTodo("Sign the form");
     const runId = await applyChanges({ added: [added] });
     await db.insert(agentActions).values({

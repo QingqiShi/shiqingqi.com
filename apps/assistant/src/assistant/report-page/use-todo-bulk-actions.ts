@@ -30,7 +30,7 @@ function sendDueDates(changes: readonly DueDateChange[]) {
   });
 }
 
-/** A change of many due dates, and its undo. A change that the server refused needs no undo. */
+/** A change of many due dates, and its undo, which sends back the earlier dates that the server reports. When the server denied the change, there is nothing to undo. */
 function dueDatesMove(changes: readonly DueDateChange[]) {
   let earlier: readonly DueDateChange[] = [];
   return {

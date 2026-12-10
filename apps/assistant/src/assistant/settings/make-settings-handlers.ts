@@ -41,7 +41,7 @@ const unsubscribeBody = z.object({ endpoint: PUSH_ENDPOINT });
 
 export function makeSettingsHandlers(
   deps: RequestGuardDependencies & {
-    /** The scope of the user of the session. */
+    /** The scope of the session's user. */
     userScope: (session: AssistantSession) => UserScope;
     now: () => Date;
   },
@@ -59,7 +59,7 @@ export function makeSettingsHandlers(
   }
 
   return {
-    /** Saves the time zone, the hour of the morning report and the language. */
+    /** Saves the time zone, the report hour and the language. */
     save: async (request: Request): Promise<Response> => {
       const session = await guardRequest(deps, request, { write: true });
       if (session instanceof Response) return session;
@@ -87,7 +87,7 @@ export function makeSettingsHandlers(
       return assistantNoContent();
     },
 
-    /** Saves the user's instructions on where mail goes, which the organise model reads. */
+    /** Saves the organise instructions: the user's instructions on where mail goes, which the organise model reads. */
     saveOrganiseInstructions: async (request: Request): Promise<Response> => {
       const session = await guardRequest(deps, request, { write: true });
       if (session instanceof Response) return session;

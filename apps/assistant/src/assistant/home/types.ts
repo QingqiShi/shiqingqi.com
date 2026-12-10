@@ -2,7 +2,7 @@ import type { AgentRunProgress } from "#src/assistant/agent/agent-activity.ts";
 import type { AgentTask } from "#src/assistant/db/schema.ts";
 import type { AgendaItem } from "#src/assistant/report/types.ts";
 
-/** A run that is going on now. */
+/** A run that is in progress. */
 export interface HomeRun {
   id: string;
   task: AgentTask;
@@ -14,9 +14,9 @@ export interface HomeRun {
 /** What `GET /api/home/status` sends. Its times are ISO 8601. */
 export interface HomeStatus {
   serverNow: string;
-  /** The newest live run; null when none runs. */
+  /** The newest live run; null when no run is live. */
   run: HomeRun | null;
-  /** The next organise cron; null when organising is off or the user has no mail account. */
+  /** When the next organise cron is due; null when organising is off or the user has no mail account. */
   nextOrganiseAt: string | null;
   /** The local date of the user's newest report while it is unseen; else null. */
   unseenReportDate: string | null;
@@ -30,5 +30,5 @@ export type TodayAgenda =
   | { status: "ok"; items: AgendaItem[] }
   /** The user has no iCloud account. */
   | { status: "none" }
-  /** The calendar could not be read in time: a login, a network or a server failure. */
+  /** The calendar could not be read in time, because the login, the network or the server failed. */
   | { status: "error" };

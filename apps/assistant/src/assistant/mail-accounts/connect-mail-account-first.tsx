@@ -4,8 +4,8 @@ import { fillTemplate } from "../shell/fill-template.tsx";
 import { MailAccountsLink } from "./mail-accounts-link.tsx";
 
 /**
- * Takes the place of a control that needs a mail account while none is connected:
- * says why, and links to Mail accounts.
+ * Replaces a control that needs a mail account when none is connected. It says
+ * why and links to Mail accounts.
  */
 export function ConnectMailAccountFirst({
   why,

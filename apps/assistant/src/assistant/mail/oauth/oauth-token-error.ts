@@ -1,4 +1,4 @@
-/** The provider refused the token request. `invalid_grant` means the user must connect again. */
+/** The provider refused the token request. `invalid_grant` means the user must reconnect the account. */
 export class OAuthTokenError extends Error {
   readonly code: string;
 

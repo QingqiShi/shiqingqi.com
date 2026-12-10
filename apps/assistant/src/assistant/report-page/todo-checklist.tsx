@@ -107,7 +107,7 @@ function ChecklistItemRow({
   const [draft, setDraft] = useState(item.text);
   const textRef = useRef<HTMLTextAreaElement>(null);
 
-  // A change that the server refused takes the text back, and the field follows.
+  // When the server refuses a change, the item gets its old text back, and the field follows.
   if (seenText !== item.text) {
     setSeenText(item.text);
     setDraft(item.text);
@@ -176,8 +176,8 @@ function ChecklistItemRow({
 }
 
 /**
- * The items of a to-do, in its editor. Each change of an item saves at once, as a
- * tick must. Only the text in the box for a new item waits for Save.
+ * The items of a to-do, in its editor. Each change to an item saves at once, as
+ * a tick must. Only the text in the field for a new item waits for Save.
  */
 export function TodoChecklist({
   todoId,
@@ -188,7 +188,7 @@ export function TodoChecklist({
 }: {
   todoId: string;
   items: readonly ChecklistItem[];
-  /** The editor opened on the checklist. */
+  /** Whether the editor opened on the checklist, so that the checklist takes the focus. */
   takeFocus: boolean;
   newChecklistItem: string;
   onNewChecklistItemChange: (text: string) => void;

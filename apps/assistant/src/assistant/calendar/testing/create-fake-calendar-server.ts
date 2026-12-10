@@ -37,7 +37,7 @@ export function createFakeCalendarServer({
   const writes: FakeCalendarWrite[] = [];
   let etags = 0;
   let calendarCount = 0;
-  /** Every login name the connector was asked for, also refused ones. */
+  /** Every login name the connector was asked for, including refused ones. */
   const loginUsers: string[] = [];
   const state = { loginUsers, failNextWrites: 0 };
 

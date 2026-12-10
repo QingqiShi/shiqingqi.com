@@ -36,9 +36,9 @@ function TabLink(props: TabViewLinkProps) {
 }
 
 /**
- * The frame of every signed-in page. From 34rem, the rail holds the mark and
- * the sidebar the mark, name and tagline, each with the four destinations. Below 34rem, the tab bar holds the
- * destinations.
+ * The frame of every signed-in page. From 34rem, the four destinations sit in
+ * a rail that shows the mark, or in a sidebar that shows the mark, name and
+ * tagline. Below 34rem, a tab bar holds them.
  */
 export function AppFrame({
   mailAccountNeedsYou,
@@ -47,7 +47,7 @@ export function AppFrame({
 }: {
   /** A mail account must be connected again: the Settings destination says so. */
   mailAccountNeedsYou: boolean;
-  /** The visitor collapsed the sidebar, from the cookie that the `TabView` keeps. */
+  /** True when the visitor collapsed the sidebar, as the cookie that `TabView` keeps says. */
   defaultCollapsed: boolean;
   children: ReactNode;
 }) {

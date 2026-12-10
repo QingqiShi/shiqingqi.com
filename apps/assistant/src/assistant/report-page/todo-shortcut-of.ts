@@ -24,13 +24,14 @@ const SHORTCUT_OF_KEY = new Map<string, TodoShortcut>([
 const ACTS_WHEN_HELD = new Set<TodoShortcut>(["next", "previous"]);
 
 /**
- * Where a key belongs to what has focus. A text field also covers the keydown
- * that Safari sends after a composition ends, which has `isComposing` false.
+ * Elements that use keys themselves, so shortcuts do not fire in them. Matching
+ * text fields also keeps out the keydown that Safari sends after a composition
+ * ends, whose `isComposing` is false.
  */
 const OWNS_ITS_KEYS =
   'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable], [role="dialog"], [data-todo-editor]';
 
-/** The shortcut of a key press, or null when the key must do what it does anyway. */
+/** The shortcut that a key press triggers, or null when the key must keep its normal behaviour. */
 export function todoShortcutOf(event: KeyboardEvent): TodoShortcut | null {
   if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) {
     return null;
@@ -44,7 +45,7 @@ export function todoShortcutOf(event: KeyboardEvent): TodoShortcut | null {
     : shortcut;
 }
 
-/** The ids from one id to the other, both included, in either direction. Only `to` when `from` is gone. */
+/** The ids from `from` to `to`, both included, in either direction. Only `to` when `from` is not in `ids`. */
 export function idsBetween(ids: readonly string[], from: string, to: string) {
   const start = ids.indexOf(from);
   const end = ids.indexOf(to);

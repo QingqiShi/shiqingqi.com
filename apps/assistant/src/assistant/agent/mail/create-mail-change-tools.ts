@@ -117,7 +117,11 @@ export function createMailChangeTools({
           const changing: Located[] = [];
           for (const item of found.located) {
             if (item.message.flags.includes(flag) !== on) changing.push(item);
-            else skipped.push({ id: item.id, why: "it is like that already." });
+            else
+              skipped.push({
+                id: item.id,
+                why: "it is already in that state.",
+              });
           }
           if (changing.length === 0) return;
           const uids = changing.map((item) => item.uid);
@@ -187,7 +191,7 @@ export function createMailChangeTools({
           const destination = mailAccount.folder(input.folder);
           if (destination.path === group.folder) {
             for (const { id } of group.items) {
-              skipped.push({ id, why: "it is in that folder already." });
+              skipped.push({ id, why: "it is already in that folder." });
             }
             return;
           }

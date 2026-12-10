@@ -6,7 +6,7 @@ import { keepTogether } from "../shell/keep-together.ts";
 import { Quoted } from "../shell/quoted.tsx";
 import type { DateLocale } from "../shell/write-date.ts";
 
-/** A start as the tools write it, `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm`, at the event's place. */
+/** Formats a start that the tools write as `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm`, in the event's local time. */
 export function formatEventStart(
   local: string,
   dateLocale: DateLocale,

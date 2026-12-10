@@ -1,6 +1,7 @@
 /**
- * The body as text, or null when it holds more than `maxBytes`. It counts what
- * arrives and stops there, because a client can leave out Content-Length.
+ * The body as text, or null when it holds more than `maxBytes`. It counts the
+ * bytes as they arrive and stops reading at the limit, because a client can
+ * omit Content-Length.
  */
 export async function readLimitedText(
   body: ReadableStream<Uint8Array> | null,

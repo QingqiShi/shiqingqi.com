@@ -28,9 +28,9 @@ const readOnlyCalendars: CalendarPolicy = () => ({
 
 /**
  * The Message-IDs, per account, of the mail that real reports marked read since
- * `since`. A preview covers this mail as if it were still unread, as a real
- * report sees it. A mail marked read comes after its arrival, so no older row
- * can be of mail that the preview covers.
+ * `since`. A preview shows this mail as unread, as the real report saw it. A
+ * mail is marked read only after it arrives, so a mark from before `since`
+ * cannot be on mail that the preview covers.
  */
 async function readMailMarkedReadByReports(
   { db, userId }: UserScope,
@@ -132,11 +132,11 @@ async function buildPreview(
 
 /**
  * Runs the real report agent for a claimed preview and stores what it
- * submits in the preview row. A failure keeps the last built preview there.
- * It stores no report and applies no to-do
- * change, and it never calls `markWindowMailRead` and pushes nothing. Its
- * agent has the calendar write tools, but the calendars are read-only. Every
- * failure ends in a `failed` row. It does not throw while the database works.
+ * submits in the preview row. A failure keeps the last built preview in the
+ * row. It stores no report, applies no to-do changes, never calls
+ * `markWindowMailRead` and sends no push. The agent has the calendar write
+ * tools, but the calendars are read-only. Every failure ends as a `failed`
+ * row, so this does not throw unless the database fails.
  */
 export async function runReportPreview(
   scope: UserScope,

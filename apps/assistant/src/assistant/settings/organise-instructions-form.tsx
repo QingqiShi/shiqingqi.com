@@ -10,7 +10,7 @@ import { useState } from "react";
 import { assistantFetch } from "../http/assistant-fetch.ts";
 import { ORGANISE_INSTRUCTIONS_MAX_CHARS } from "../organise/organise-instructions-max-chars.ts";
 
-/** The user's instructions on where mail goes, for the model that picks a folder. */
+/** The organise instructions: the user's instructions on where mail goes, for the model that picks a folder. */
 export function OrganiseInstructionsForm({ initial }: { initial: string }) {
   const router = useRouter();
   const [instructions, setInstructions] = useState(initial);

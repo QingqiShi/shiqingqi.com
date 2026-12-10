@@ -10,10 +10,10 @@ const scopeOf = cache((userId: string): UserScope =>
 );
 
 /**
- * The scope of the user of a session. It takes the session, not a user id, so
- * that only a user that the session cookie proved gets a scope; anything that
- * is not a real session throws. In one render, each call for the same user
- * gives the same scope, so the reads that `cache` keeps per scope run once.
+ * The scope of the session's user. It takes the session, not a user id, so
+ * that only a user whose session cookie was verified gets a scope; anything
+ * that is not a real session throws. Within one render, every call for the
+ * same user returns the same scope, so reads cached per scope run once.
  */
 export function getUserScope(session: AssistantSession): UserScope {
   return scopeOf(verifiedUserId(session));

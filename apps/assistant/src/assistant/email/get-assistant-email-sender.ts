@@ -5,10 +5,11 @@ import type { EmailSender } from "@tuja/server-email/types";
 import { DEV } from "esm-env";
 
 /**
- * `ASSISTANT_EMAIL_DIR` writes each email to that folder and sends nothing
- * (dev and e2e); else `RESEND_API_KEY` with `ASSISTANT_EMAIL_FROM` sends
- * through Resend; else `next dev` writes to `.assistant-mail`; else
- * Assistant sends no email.
+ * With `ASSISTANT_EMAIL_DIR` set, writes each email to that folder and
+ * sends nothing (dev and e2e). Otherwise, with `RESEND_API_KEY` and
+ * `ASSISTANT_EMAIL_FROM` set, sends through Resend. Otherwise, under
+ * `next dev`, writes to `.assistant-mail`. Otherwise Assistant sends no
+ * email.
  */
 export function getAssistantEmailSender(): EmailSender | null {
   return getEmailSender({

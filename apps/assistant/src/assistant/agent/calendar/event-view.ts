@@ -13,8 +13,8 @@ function madeByAssistant(event: IcsEvent) {
 
 /**
  * What the model sees of an event, or of one occurrence of a repeating
- * event, with what the other events of its object add: never its notes,
- * which can hold text from other people.
+ * event, plus whether its object repeats or has attendees. It never
+ * includes the event's notes, which can hold text from other people.
  */
 export function eventView(
   id: string,

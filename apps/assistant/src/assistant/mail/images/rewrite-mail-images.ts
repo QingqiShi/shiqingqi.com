@@ -2,14 +2,14 @@ import { Tokenizer } from "htmlparser2";
 import { isTrackerUrl } from "./is-tracker-url.ts";
 import { remoteImageUrl } from "./make-mail-image-links.ts";
 
-/** A pixel this small or smaller is there to count opens. */
+/** An image no larger than this many CSS pixels is there to count opens. */
 const PIXEL_MAX = 2;
-/** Past this many image references in one mail, the rest stay as they are, which the frame's CSP does not load. */
+/** Image references past this count in one mail stay as they are, and the frame's CSP does not load them. */
 const MAX_IMAGE_REFERENCES = 300;
 /*
  * This pattern takes linear time on 10 MB of CSS: the whitespace before and
- * after the URL cannot match the same characters, and a URL without quotes
- * has no `(`, as in CSS, so each `url(` stops at the next.
+ * after the URL cannot match the same characters, and an unquoted URL
+ * cannot contain `(`, as in CSS, so each `url(` stops at the next.
  */
 const CSS_URL = /url\(\s*(?:"([^"]*)"\s*|'([^']*)'\s*|([^()\s"']+)\s*)?\)/gi;
 const ATTRIBUTE_NAME = /^[^\s"'<>/=]+$/;
@@ -106,11 +106,11 @@ const HTML_INTEGRATION_ELEMENTS = new Set([
   "desc",
   "title",
 ]);
-/** Deeper nesting of SVG, MathML and the HTML in them counts as this deep. */
+/** The most levels of SVG, MathML and the HTML inside them that the scanner tracks. It ignores deeper levels. */
 const MAX_CONTEXT_DEPTH = 64;
 
 interface TagHandlers {
-  /** A start tag from `start` up to `end`, with lower-case names and decoded attribute values; the first of two same attributes counts. */
+  /** A start tag from `start` up to `end`, with lower-case names and decoded attribute values. When an attribute appears twice, the first one counts. */
   onOpenTag(
     name: string,
     attributes: Attributes,
@@ -122,11 +122,11 @@ interface TagHandlers {
 }
 
 /*
- * This uses the tokenizer of htmlparser2, not its Parser. The Parser keeps
- * all open elements in an array and adds each one at the front, so a mail
- * of many nested tags makes it quadratic. This function keeps only SVG,
- * MathML and the HTML parts in them, up to MAX_CONTEXT_DEPTH, because the
- * tokenizer must know if a `<style>` is CSS text or markup.
+ * This uses the tokenizer of htmlparser2, not its Parser. The Parser adds each
+ * open element at the front of an array, so a mail with many nested tags makes
+ * it quadratic. This function tracks only SVG, MathML and the HTML inside
+ * them, up to MAX_CONTEXT_DEPTH levels, because the tokenizer needs to know
+ * whether a `<style>` holds CSS text or markup.
  */
 function scanTags(html: string, handlers: TagHandlers) {
   const contexts: { name: string; foreign: boolean }[] = [];
@@ -207,12 +207,12 @@ function scanTags(html: string, handlers: TagHandlers) {
 }
 
 /**
- * Sends each web image of an HTML mail through the app: `<img src>`, the
- * `background` attribute and CSS `url()` in `style` attributes and
- * `<style>`. Tracking pixels go: a URL on the tracker list, an image of at
- * most 2 px, or one that is hidden. `srcset` goes too, because a browser
- * takes it over `src`. A URL that this misses stays as it was, and the
- * frame's CSP does not load it.
+ * Rewrites each web image of an HTML mail to load through the app: `<img src>`,
+ * the `background` attribute, and CSS `url()` in `style` attributes and
+ * `<style>` elements. It removes tracking pixels: an image on the tracker
+ * list, an image of at most 2 px, or a hidden image with no size above 2 px.
+ * It also removes `srcset`, because a browser prefers it to `src`. A URL that
+ * it misses stays as it was, and the frame's CSP does not load it.
  */
 export function rewriteMailImages(
   html: string,

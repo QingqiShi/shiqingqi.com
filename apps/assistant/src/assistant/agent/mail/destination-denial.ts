@@ -53,9 +53,10 @@ export function delimiterOf(folders: readonly MailFolder[]): string | null {
 }
 
 /**
- * The name of a new top-level folder from what the model wrote: no control
- * characters, no hierarchy delimiter and no IMAP wildcards, one space between
- * words, at most 40 characters. Null when nothing is left.
+ * Cleans a folder name that the model wrote: removes control characters, the
+ * hierarchy delimiter and IMAP wildcards, replaces each run of whitespace
+ * with one space, and cuts the name to 40 characters. Null when nothing is
+ * left.
  */
 export function newFolderName(
   raw: string,
@@ -76,8 +77,8 @@ function matchKey(name: string) {
 }
 
 /**
- * The folder that a new name stands for already, when its path or its own
- * name is the same but for case and spaces: "my bills" finds "My Bills".
+ * The existing folder that `name` would duplicate: one whose path or name is
+ * the same when case and spaces are ignored. "my bills" finds "My Bills".
  */
 export function findFolderNamed(
   name: string,

@@ -6,8 +6,8 @@ import type { DateLocale } from "./write-date.ts";
 const DateLocaleContext = createContext<DateLocale | null>(null);
 
 /**
- * Gives the client how the server writes dates for this request, so that the
- * server and the client write each date the same.
+ * Passes the client the date locale that the server uses for this request, so
+ * that the server and the client write each date the same way.
  */
 export function DateLocaleProvider({
   dateLocale,

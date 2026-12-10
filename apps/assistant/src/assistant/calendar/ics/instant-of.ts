@@ -92,7 +92,7 @@ export function instantOf(local: LocalTime, timeZone: string): number {
   return guess - offsetMinutesAt(first, timeZone) * MINUTE;
 }
 
-/** Adds minutes to a wall-clock time, as a clock on the wall would. */
+/** Adds minutes to a wall-clock time without using a zone, so a clock change does not shift the result. */
 export function addMinutes(local: LocalTime, minutes: number): LocalTime {
   return fromUtc(asUtc(local) + minutes * MINUTE);
 }

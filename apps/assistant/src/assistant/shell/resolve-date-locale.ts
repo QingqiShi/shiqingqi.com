@@ -4,8 +4,8 @@ import type { SupportedLocale } from "@tuja/i18n/types";
 const FALLBACK_ENGLISH = "en-GB";
 
 /**
- * The most preferred English with a region in an `Accept-Language` header,
- * such as `en-US`, or null when it names none.
+ * The English locale with a region, such as `en-US`, that ranks highest in an
+ * `Accept-Language` header, or null when the header has none.
  */
 export function regionalEnglishOf(
   acceptLanguage: string | null,

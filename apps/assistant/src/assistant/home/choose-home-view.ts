@@ -13,8 +13,8 @@ export function askedHomeView(asked?: string | string[]): HomeView | null {
 }
 
 /**
- * What `/` shows: the view that `?view=` asks for, else the newest report
- * until the user has seen it, then today.
+ * Chooses what `/` shows: the view that `?view=` asks for. Without one, the
+ * report view while the newest report is unseen, otherwise the today view.
  */
 export function chooseHomeView(
   { unseenReportDate }: Pick<HomeStatus, "unseenReportDate">,
@@ -25,7 +25,7 @@ export function chooseHomeView(
   );
 }
 
-/** The address of one view of the home page, which every render shows the same. */
+/** The address of one view of the home page. Every render of that address shows the same view. */
 export function homeViewHref(view: HomeView, locale: SupportedLocale) {
   return `${getLocalePath("/", locale)}?view=${VIEW_PARAMS[view]}`;
 }

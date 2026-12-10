@@ -11,10 +11,10 @@ import { ReportPastLink } from "./report-past-link.tsx";
 
 /**
  * The top of a report and of the home page: a line with `controls`, the date
- * and `status`, then the title. The date's part of the line is as tall as a
+ * and `status`, then the title. The date part of the line is as tall as a
  * control, with or without one, so the date and the title start at the same
- * place on every page of the reports. Where the list of reports does not show
- * beside, the way to it ends the line of `controls`, and the date and
+ * place on every page of the reports. When the list of reports does not show
+ * beside the page, the link to it ends the line of `controls`, and the date and
  * `status` go on a line of their own.
  */
 export function DayHead({
@@ -33,13 +33,14 @@ export function DayHead({
   dateIsTitle?: boolean;
   locale: SupportedLocale;
   /**
-   * Whether to show the way to the list of reports, where the list does not
-   * show beside. `narrow` is for a page without the list: see `ReportPastLink`.
+   * Whether to show the link to the list of reports when the list does not show
+   * beside the page. `narrow` is for a page that never has the list beside it:
+   * see `ReportPastLink`.
    */
   pastLink?: boolean | "narrow";
   /** A quiet status at the end of the date's line. */
   status?: ReactNode;
-  /** A line about the day under the date, such as that its report is late. */
+  /** A line about the day under the date, such as a note that its report is late. */
   note?: ReactNode;
   /** At the start of the line, such as the switch between the views of the home page. */
   controls?: ReactNode;

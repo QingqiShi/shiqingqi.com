@@ -28,7 +28,7 @@ import {
 import type { TodoEditFocus } from "./todo-editor.tsx";
 import { useTodoStore } from "./todo-store-provider.tsx";
 
-/** The groups of a menu, with a line between each two. A null group shows nothing. */
+/** The groups of a menu, with a divider between neighbouring groups. A null group shows nothing. */
 function MenuGroups({ groups }: { groups: readonly ReactNode[] }) {
   return (
     <div css={[stack.rows, styles.menu]}>
@@ -52,15 +52,16 @@ function MenuCaption({ children }: { children: string }) {
   );
 }
 
-/** How a to-do can move in its list. Each is null where it has no neighbour on that side. */
+/** How a to-do can move in its list. Each is null when the to-do has no neighbour on that side. */
 export interface TodoMoves {
   up: (() => void) | null;
   down: (() => void) | null;
 }
 
 /**
- * The popover gives focus back to its button. Then React can move the row in the
- * DOM, and a moved element loses focus. Thus give focus again after the move.
+ * When the popover closes, it gives focus back to its button. React then moves
+ * the row in the DOM, and a moved element loses focus. So this hook gives the
+ * button focus again after a move.
  */
 export function useFocusAfterMove(open: boolean) {
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -336,7 +337,7 @@ function TodoRowActions({
   );
 }
 
-/** What a row can do besides ticking it off: reschedule it, edit it, move it and delete it. */
+/** What a row can do besides being ticked off: reschedule, edit, move and delete. */
 export function TodoRowMenu({
   todo,
   moves,
@@ -344,7 +345,7 @@ export function TodoRowMenu({
 }: {
   todo: TodoItemData;
   moves?: TodoMoves;
-  /** Opens the row's editor, on the given field. */
+  /** Opens the row's editor with the given field focused. */
   onEdit: (field: TodoEditFocus) => void;
 }) {
   const [open, setOpen] = useState(false);

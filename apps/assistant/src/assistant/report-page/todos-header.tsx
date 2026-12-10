@@ -4,7 +4,7 @@ import { flex } from "@tuja/ui/primitives/flex.stylex";
 import { rhythm } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
 
-/** The heading of the to-dos and, at the end of its line, their search. */
+/** The heading of the to-dos, with the search at the end of its line. */
 export function TodosHeader({
   title,
   children,

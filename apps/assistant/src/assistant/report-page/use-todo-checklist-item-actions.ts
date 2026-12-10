@@ -12,7 +12,7 @@ function checklistItemPath(todoId: string, itemId?: string) {
   return itemId === undefined ? checklist : `${checklist}/${itemId}`;
 }
 
-/** A delete of an item, and its undo, which puts the item back where the server says it was. */
+/** The delete of an item, and its undo, which puts the item back at the position that the server reports. */
 function checklistItemRemoval(todoId: string, item: ChecklistItem) {
   let position: number | null = null;
   return {

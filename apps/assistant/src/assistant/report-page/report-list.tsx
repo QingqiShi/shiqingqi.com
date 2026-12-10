@@ -45,8 +45,8 @@ interface ReportListProps {
 }
 
 /**
- * Every morning report, newest first and split by month. The newest opens in
- * the home page's Report view, which shows it with the day's status.
+ * Every morning report, newest first and grouped by month. The newest opens in
+ * the Report view of the home page, which shows it with the day's status.
  */
 export function ReportList({
   reports,

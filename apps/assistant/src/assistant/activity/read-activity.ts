@@ -20,7 +20,7 @@ import { localClock } from "#src/assistant/report/due-report-date.ts";
 /** How many runs one page of the activity reads: about four days of runs every 30 minutes. */
 const ACTIVITY_PAGE_RUNS = 200;
 
-/** A run still `running` after this has outlived its function (at most 800 s): it was cut off. */
+/** A run that still has the status `running` after this long was cut off, because a function runs at most 800 s. */
 const INTERRUPTED_AFTER_MS = 15 * 60_000;
 
 type ActivityRunStatus =
@@ -40,7 +40,7 @@ export interface TodoFieldChange {
   to: string | null;
 }
 
-/** One change, or a few of the same kind that one tool call made, as the page tells it. */
+/** One item on the activity page: one change, or the changes of one kind that one tool call made. */
 export type ActivityItem =
   | {
       type: "mail";
@@ -54,7 +54,7 @@ export type ActivityItem =
       mails: ActivityMail[];
     }
   | {
-      /** The agent moved all mail of `fromFolder` into `toFolder`, then deleted it. */
+      /** The agent moved all mail of `fromFolder` into `toFolder`, then deleted `fromFolder`. */
       type: "merge";
       actionId: string;
       fromFolder: string;
@@ -84,7 +84,7 @@ export type ActivityItem =
       actionId: string;
       title: string;
       calendar: string | null;
-      /** `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm` at the event's place; null when the change kept the time. */
+      /** `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` in the event's local time; null when the change kept the time. */
       start: string | null;
       /** The start before an update or a delete. */
       previousStart: string | null;
@@ -102,9 +102,9 @@ export type ActivityItem =
       changes: TodoFieldChange[];
       /** The due date of a new to-do. */
       dueDate: string | null;
-      /** Who or what it began to wait on, or waited on until the reply. */
+      /** What the to-do began to wait on, or waited on until the reply came. */
       waitingOn: string | null;
-      /** What the undo left as it was, because it changed after the action. */
+      /** Fields that the undo left as they were, because they changed after the action. */
       kept: TodoPlainField[];
       reason: string;
       undone: boolean;
@@ -119,7 +119,7 @@ export interface ActivityRun {
   note: string | null;
   errorMessage: string | null;
   items: ActivityItem[];
-  /** Actions of the run not undone yet. */
+  /** Actions of the run that are not undone yet. */
   undoable: number;
   actions: number;
 }
@@ -234,10 +234,10 @@ function isMailKind(kind: AgentActionKind): kind is MailKind {
 }
 
 /**
- * The actions of one run as the page tells them, oldest first: a folder
- * that the run emptied into one other folder and then deleted is one
- * merge; other mail changes of one kind for the same reason, with moves
- * between the same folders, are one item.
+ * The actions of one run as items of the page, oldest first. A folder that
+ * the run emptied into one other folder and then deleted is one merge.
+ * Consecutive mail changes of one kind with the same reason, and for moves
+ * the same two folders, are one item.
  */
 export function itemsOfRun(actions: readonly ActionRow[]): ActivityItem[] {
   const merges = new Map<string, ActionRow[]>();
@@ -322,11 +322,11 @@ export function itemsOfRun(actions: readonly ActionRow[]): ActivityItem[] {
 }
 
 /**
- * The runs newest first. Organise runs that ended well and changed
- * nothing, and report previews that were built, which never change
- * anything, fold into one quiet line per task and local day; a report run,
- * a run that failed, was cut off or still runs, and a run with changes
- * show on their own.
+ * The runs newest first. Organise runs that are `done` or `limit-reached`,
+ * and report previews that were built, fold into one quiet line per task and
+ * local day when they changed nothing (a preview never changes anything).
+ * Every other run shows on its own: a report run, a run that failed, was cut
+ * off or still runs, and a run with changes.
  */
 function buildActivity(
   runs: readonly RunRow[],
@@ -388,7 +388,7 @@ function buildActivity(
   return entries;
 }
 
-/** One page of the user's agent runs, newest first, from before `before`. */
+/** One page of the user's agent runs, newest first, that started before `before`. */
 export async function readActivity(
   { db, userId }: UserScope,
   {

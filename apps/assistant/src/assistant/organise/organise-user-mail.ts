@@ -55,9 +55,9 @@ interface OrganiseUserResult extends MailToolStats, CalendarToolStats {
 }
 
 /**
- * Runs the organise agent over a user's mail accounts, while the user has
- * organising on. It opens each account first and calls no model when no
- * inbox holds mail. With an iCloud account, the agent also gets the
+ * Runs the organise agent over a user's mail accounts when the user has
+ * turned organising on. It opens each account first and calls no model when
+ * no inbox holds mail. With an iCloud account, the agent also gets the
  * calendar tools, which log in only when the agent first uses them.
  */
 export async function organiseUserMail(

@@ -261,7 +261,7 @@ describe("a time block that the user sets", () => {
     expect(await stored(id)).toEqual(timeBlock);
   });
 
-  it("takes the calendar's time when the user asks, and a later move then goes through", async () => {
+  it("keeps the event as the calendar holds it when the user asks, and a later move then goes through", async () => {
     const { id, event } = await todoWithTimeBlock();
     changeInCalendar(event.url);
 
@@ -279,7 +279,7 @@ describe("a time block that the user sets", () => {
     ).toBe(204);
   });
 
-  it("lets go of an event that now has attendees, and leaves the event as it is", async () => {
+  it("drops the time block of an event that now has attendees, and leaves the event as it is", async () => {
     const { id, event } = await todoWithTimeBlock();
     server.putEvent(
       calendarUrl,
@@ -337,8 +337,8 @@ describe("a time block that the user sets", () => {
   });
 });
 
-describe("a to-do that ends while it holds time", () => {
-  it("frees time to come when it closes or is deleted", async () => {
+describe("a to-do that ends while it has a time block", () => {
+  it("frees a future time block when the to-do closes or is deleted", async () => {
     const closing = await todoWithTimeBlock();
     const closed = await handlers.update(
       request("PATCH", { done: true }),
@@ -356,7 +356,7 @@ describe("a to-do that ends while it holds time", () => {
     expect((await stored(deleting.id)).deletedAt).toEqual(NOW);
   });
 
-  it("frees the time of many in one request", async () => {
+  it("frees the time blocks of many in one request", async () => {
     const first = await insertTodo();
     const second = await insertTodo();
     await addTimeBlock(first.id);
@@ -437,7 +437,7 @@ describe("a to-do that ends while it holds time", () => {
     }
   });
 
-  it("asks for a new connect when no login to the calendar works, and changes nothing", async () => {
+  it("asks to connect the mail account again when no login to the calendar works, and changes nothing", async () => {
     const { id, event } = await todoWithTimeBlock();
     const offline = makeTodoHandlers({
       isConfigured: () => true,

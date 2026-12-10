@@ -8,7 +8,7 @@ import {
 } from "#src/assistant/http/guard-request.ts";
 import { undoAgentActions, type UndoDeps } from "./undo-agent-actions.ts";
 
-/** A run holds at most this many actions: the moves and flag changes of the tools' limits, and a few more. */
+/** The most actions that one run can hold: the tools' limits on moves and on flag changes, plus a few more. */
 const MAX_ACTION_IDS = 1200;
 
 const undoBody = z.union([
@@ -20,7 +20,7 @@ const undoBody = z.union([
 
 export function makeActivityHandlers(
   deps: RequestGuardDependencies & {
-    /** The scope of the user of the session. */
+    /** The scope of the session's user. */
     userScope: (session: AssistantSession) => UserScope;
     /** Null when the credential key is missing. */
     getUndoDeps: () => UndoDeps | null;
@@ -29,8 +29,8 @@ export function makeActivityHandlers(
 ) {
   return {
     /**
-     * Undoes the given actions, or every action of a run, of the session's
-     * user, newest first. It answers with what happened to each action.
+     * Undoes the given actions, or every action of a run, for the session's
+     * user, newest first, and answers with the outcome of each action.
      */
     undo: async (request: Request): Promise<Response> => {
       const session = await guardRequest(deps, request, { write: true });

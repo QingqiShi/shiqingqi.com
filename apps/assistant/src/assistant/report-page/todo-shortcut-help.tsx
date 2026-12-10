@@ -10,7 +10,7 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { border, font, rhythm, space } from "@tuja/ui/tokens.stylex";
 
-/** The keys of a list of to-dos. It names only those that this page has. */
+/** The keyboard shortcuts of a list of to-dos. It lists only the shortcuts that this page has. */
 export function TodoShortcutHelp({
   isOpen,
   canAdd,

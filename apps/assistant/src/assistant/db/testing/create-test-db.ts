@@ -9,14 +9,14 @@ import type { AssistantDb } from "../types.ts";
 import { loadMigratedDataDir } from "./load-migrated-data-dir.ts";
 
 export type TestDb = AssistantDb & {
-  /** The pool of the connections, for a test that counts them. */
+  /** The connection pool, for a test that counts connections. */
   pool: Pool;
   close: () => Promise<void>;
 };
 
-/** How to put a database that a test changed back to the migrated state. */
+/** How to restore a database that a test changed to the migrated state. */
 interface ResetPlan {
-  /** Counts the rows of each system catalog and finds the newest of them. */
+  /** Counts the rows of each system catalog and finds the newest row of each. */
   catalogStateSql: string;
   clearSql: string;
   /** The tables that the migrations fill, with their rows in COPY format. */
@@ -40,7 +40,7 @@ let migratedDataDir: Promise<Blob> | null = null;
 let resetPlan: Promise<ResetPlan> | null = null;
 const closedClients: PooledClient[] = [];
 
-// The import of this module adds the hook to the test file. Without it, the
+// Importing this module adds this hook to the test file. Without it, the
 // databases that tests closed stay open after the last test.
 afterAll(async () => {
   await Promise.all(
@@ -84,9 +84,9 @@ async function makeResetPlan(client: PGlite): Promise<ResetPlan> {
   );
   return {
     catalogStateSql,
-    // A `delete` keeps the space of the rows, and the next rows go into it.
-    // Then rows that an `order by` does not separate can come back in an order
-    // that is different from a new database. `truncate` gives empty tables.
+    // A `delete` leaves the freed space for the next rows to fill. Then rows
+    // that an `order by` does not separate can come back in a different order
+    // than in a new database. `truncate` leaves the tables empty.
     clearSql: `truncate ${tables.join(", ")};`,
     seededTables,
     restoreSequencesSql,
@@ -98,16 +98,16 @@ async function catalogState(client: PGlite, plan: ResetPlan) {
 }
 
 /**
- * Gives the data, sequences and session of the database the state of the
- * migrated database. It is false when the test changed the schema, roles or
- * another catalog, which a reset does not undo.
+ * Restores the data, sequences and session of the database to the migrated
+ * state. Returns false when the test changed the schema, roles or another
+ * catalog, which a reset does not undo.
  */
 async function reset(pooled: PooledClient, plan: ResetPlan) {
   const { client } = pooled;
   await client.exec("discard all");
   if ((await catalogState(client, plan)) !== pooled.catalogState) return false;
-  // The replica role stops the triggers, which include the foreign keys. Thus
-  // the order in which the tables are copied is not important.
+  // The replica role turns off triggers, which include the foreign keys, so
+  // the order of the copies does not matter.
   await client.exec(
     `begin; set local session_replication_role = replica; ${plan.clearSql}`,
   );
@@ -122,9 +122,9 @@ async function reset(pooled: PooledClient, plan: ResetPlan) {
 
 async function openClient(): Promise<PooledClient> {
   migratedDataDir ??= loadMigratedDataDir();
-  // PGlite 0.5.10 makes `close` wait for the queries that run. A database that
-  // the caller never queries does not become ready, and then `close` waits for
-  // ever. `create` waits for the database to become ready.
+  // In PGlite 0.5.10, `close` waits for the running queries. A database that
+  // the caller never queries does not become ready, so `close` would wait
+  // forever. `create` waits until the database is ready.
   const client = await PGlite.create({ loadDataDir: await migratedDataDir });
   resetPlan ??= makeResetPlan(client);
   return { client, catalogState: await catalogState(client, await resetPlan) };

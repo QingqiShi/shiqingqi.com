@@ -5,8 +5,8 @@ import type { ReactNode } from "react";
 
 /**
  * A Settings section (level 2) or a part of one with a title of its own (level
- * 3). A part's title is a step above the labels of its fields, and its
- * description is help text, like a field's.
+ * 3). A part's title ranks between the section title and the labels of its
+ * fields, and its description is help text, like a field's.
  */
 export function SettingsSection({
   level,
