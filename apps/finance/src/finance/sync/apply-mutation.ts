@@ -3,9 +3,9 @@ import {
   applyToDraft,
   type MutationCall,
 } from "../mutations/apply-to-draft.ts";
-import { ruleChangeOf } from "../mutations/rule-mutations.ts";
+import { recurringRuleChangeOf } from "../mutations/recurring-rule-mutations.ts";
 import type { MutationArgs, Provenance } from "../mutations/types.ts";
-import { ruleOccurrences } from "../rules/rule-occurrences.ts";
+import { recurringRuleOccurrences } from "../recurring-rules/recurring-rule-occurrences.ts";
 import { createStrictDraft, type StrictDraft } from "./create-strict-draft.ts";
 import { loadMutationRows } from "./load-mutation-rows.ts";
 import type { AccountRow } from "./row-schemas.ts";
@@ -55,24 +55,20 @@ function accountEffects(
   return effects;
 }
 
-/** The Rule's Expected Transactions follow a schedule or template change. */
-async function followRuleChange(
+/** The Recurring rule's Expected Transactions follow a schedule or template change. */
+async function followRecurringRuleChange(
   context: WriteContext,
   strict: StrictDraft,
-  args: MutationArgs<"upsertRule">,
+  args: MutationArgs<"upsertRecurringRule">,
 ) {
-  const change = strict.changes("rules").at(0);
+  const change = strict.changes("recurringRules").at(0);
   if (!change?.before || args.deleted) return;
   const { id: _id, deleted: _deleted, paused, ...fields } = args;
-  const { before, merged, scheduleChanged, templateChanged } = ruleChangeOf(
-    change.before,
-    fields,
-    paused,
-    context.today,
-  );
+  const { before, merged, scheduleChanged, templateChanged } =
+    recurringRuleChangeOf(change.before, fields, paused, context.today);
   if (!scheduleChanged && !templateChanged) return;
-  await ruleOccurrences.rewriteExpected(context, {
-    ruleId: args.id,
+  await recurringRuleOccurrences.rewriteExpected(context, {
+    recurringRuleId: args.id,
     schedules: scheduleChanged
       ? { before: change.before, after: merged }
       : null,
@@ -85,7 +81,7 @@ async function followRuleChange(
  * Applies one checked mutation inside an open write: loads the rows it
  * needs, runs it as the Replica does, and writes the rows it changed. Then
  * does what only the server does: an account change reports its effects,
- * and a Rule change rewrites the Rule's Expected Transactions. Throws
+ * and a Recurring rule change rewrites the Recurring rule's Expected Transactions. Throws
  * `MutationError` to reject the mutation.
  */
 export async function applyMutation(
@@ -116,8 +112,8 @@ export async function applyMutation(
   if (mutation.name === "upsertAccount") {
     return accountEffects(strict, mutation.args, baseCurrency);
   }
-  if (mutation.name === "upsertRule") {
-    await followRuleChange(context, strict, mutation.args);
+  if (mutation.name === "upsertRecurringRule") {
+    await followRecurringRuleChange(context, strict, mutation.args);
   }
   return [];
 }

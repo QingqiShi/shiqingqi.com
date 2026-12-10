@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  accountBalanceDays,
+  dailyBalances,
   entries,
   transactions,
   valuations,
@@ -15,8 +15,8 @@ import {
 } from "../db/testing/seed-test-household.ts";
 import {
   balanceSeriesToRows,
-  computeBalanceDays,
-} from "../domain/balance/compute-balance-days.ts";
+  computeDailyBalances,
+} from "../domain/balance/compute-daily-balances.ts";
 import { applyMutations } from "./apply-mutations.ts";
 import { pullChanges } from "./pull-changes.ts";
 import type { PushRequest } from "./push-request-schema.ts";
@@ -64,24 +64,24 @@ function expense(
   });
 }
 
-async function storedBalanceDays(accountId: string) {
+async function storedDailyBalances(accountId: string) {
   return db
     .select({
-      day: accountBalanceDays.day,
-      balanceMinor: accountBalanceDays.balanceMinor,
+      day: dailyBalances.day,
+      balanceMinor: dailyBalances.balanceMinor,
     })
-    .from(accountBalanceDays)
+    .from(dailyBalances)
     .where(
       and(
-        eq(accountBalanceDays.accountId, accountId),
-        isNull(accountBalanceDays.deletedAt),
+        eq(dailyBalances.accountId, accountId),
+        isNull(dailyBalances.deletedAt),
       ),
     )
-    .orderBy(asc(accountBalanceDays.day));
+    .orderBy(asc(dailyBalances.day));
 }
 
-/** The balance days the domain engine gives from the account's stored rows. */
-async function engineBalanceDays(accountId: string) {
+/** The daily balances the domain engine gives from the account's stored rows. */
+async function engineDailyBalances(accountId: string) {
   const valuationRows = await db
     .select({ on: valuations.on, amountMinor: valuations.amountMinor })
     .from(valuations)
@@ -100,11 +100,11 @@ async function engineBalanceDays(accountId: string) {
         eq(transactions.status, "posted"),
       ),
     );
-  return balanceSeriesToRows(computeBalanceDays(valuationRows, entryRows));
+  return balanceSeriesToRows(computeDailyBalances(valuationRows, entryRows));
 }
 
 describe("applyMutations", () => {
-  it("creates a transfer with two entries and keeps account_balance_days equal to computeBalanceDays", async () => {
+  it("creates a transfer with two entries and keeps daily_balances equal to computeDailyBalances", async () => {
     const transferId = randomUUID();
     const result = await push([
       mutation("putValuation", {
@@ -137,11 +137,11 @@ describe("applyMutations", () => {
     expect(transferEntries.every((entry) => entry.version === 1)).toBe(true);
 
     for (const accountId of [home.currentId, home.savingsId]) {
-      expect(await storedBalanceDays(accountId)).toEqual(
-        await engineBalanceDays(accountId),
+      expect(await storedDailyBalances(accountId)).toEqual(
+        await engineDailyBalances(accountId),
       );
     }
-    expect(await storedBalanceDays(home.currentId)).toEqual([
+    expect(await storedDailyBalances(home.currentId)).toEqual([
       { day: "2026-09-30", balanceMinor: 100_000 },
       { day: "2026-10-02", balanceMinor: 97_500 },
       { day: "2026-10-03", balanceMinor: 47_500 },
@@ -161,10 +161,10 @@ describe("applyMutations", () => {
     ]);
     await push([expense(randomUUID(), "2026-09-05", -300)]);
 
-    expect(await storedBalanceDays(home.currentId)).toEqual(
-      await engineBalanceDays(home.currentId),
+    expect(await storedDailyBalances(home.currentId)).toEqual(
+      await engineDailyBalances(home.currentId),
     );
-    expect(await storedBalanceDays(home.currentId)).toEqual([
+    expect(await storedDailyBalances(home.currentId)).toEqual([
       { day: "2026-09-01", balanceMinor: -1_000 },
       { day: "2026-09-05", balanceMinor: -1_300 },
       { day: "2026-09-10", balanceMinor: 5_000 },
@@ -189,7 +189,7 @@ describe("applyMutations", () => {
         deletedAt: A_DATE,
       }),
     ]);
-    expect(pull.tables.accountBalanceDays).toEqual([
+    expect(pull.tables.dailyBalances).toEqual([
       expect.objectContaining({
         day: "2026-10-01",
         deletedAt: A_DATE,
@@ -227,7 +227,7 @@ describe("applyMutations", () => {
     expect(later.tables.transactions).toHaveLength(1);
     const all = await pullChanges(db, home.householdId, 0);
     expect(all.tables.transactions).toHaveLength(2);
-    expect(await storedBalanceDays(home.currentId)).toEqual([
+    expect(await storedDailyBalances(home.currentId)).toEqual([
       { day: "2026-10-01", balanceMinor: -100 },
       { day: "2026-10-02", balanceMinor: -300 },
     ]);

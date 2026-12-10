@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addDays } from "../../domain/dates/add-days.ts";
 import { nameBasedUuid } from "../../ids/name-based-uuid.ts";
 import {
-  accountBalanceDays,
+  dailyBalances,
   accounts,
   entries,
   transactions,
@@ -33,17 +33,17 @@ afterAll(async () => {
 async function storedRows(accountId: string) {
   return db
     .select({
-      day: accountBalanceDays.day,
-      balanceMinor: accountBalanceDays.balanceMinor,
+      day: dailyBalances.day,
+      balanceMinor: dailyBalances.balanceMinor,
     })
-    .from(accountBalanceDays)
+    .from(dailyBalances)
     .where(
       and(
-        eq(accountBalanceDays.accountId, accountId),
-        isNull(accountBalanceDays.deletedAt),
+        eq(dailyBalances.accountId, accountId),
+        isNull(dailyBalances.deletedAt),
       ),
     )
-    .orderBy(asc(accountBalanceDays.day));
+    .orderBy(asc(dailyBalances.day));
 }
 
 let nextId = 0;
@@ -104,7 +104,7 @@ async function recomputeFrom(fromByAccount: Record<string, string>) {
       { accounts: new Map(Object.entries(fromByAccount)) },
     ),
   );
-  return { version, written: written.balanceDays };
+  return { version, written: written.dailyBalances };
 }
 
 /**
@@ -119,7 +119,7 @@ async function expectSameAsFullRebuild(accountIds: readonly string[]) {
       { accounts: new Map(accountIds.map((id) => [id, "1900-01-01"])) },
     ),
   );
-  expect(written.balanceDays).toBe(0);
+  expect(written.dailyBalances).toBe(0);
 }
 
 describe("recomputeDerived", () => {

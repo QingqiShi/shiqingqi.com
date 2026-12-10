@@ -4,7 +4,7 @@ import { t } from "@tuja/i18n";
 import { useSplitViewColumn } from "@tuja/ui/components/navigation-split-view";
 import { useSearchParams } from "next/navigation";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { UnbackedTransactionNotice } from "../accounts/bank-balance-notice.tsx";
+import { UnmatchedTransactionNotice } from "../accounts/bank-balance-notice.tsx";
 import {
   readNewTransaction,
   type FinanceDestination,
@@ -23,8 +23,8 @@ import {
   transactionFilters,
   type TransactionKind,
 } from "../transactions/transaction-filters.ts";
+import { useInstructionChange } from "../transactions/use-instruction-change.tsx";
 import { useQuickAddInterpretation } from "../transactions/use-quick-add-interpretation.ts";
-import { useTeachAi } from "../transactions/use-teach-ai.tsx";
 import { TransactionEditorSkeleton } from "./transaction-editor-skeleton.tsx";
 import {
   TransactionEditor,
@@ -120,7 +120,7 @@ export function useTransactionTask(
   const params = useSearchParams();
   const newTransaction = readNewTransaction(params);
   const bootstrapped = useReplica((snapshot) => snapshot.bootstrapped);
-  const teach = useTeachAi();
+  const instructionChange = useInstructionChange();
   const [seed, setSeed] = useState<{
     seed: EditorSeed;
     nonce: number;
@@ -178,7 +178,7 @@ export function useTransactionTask(
       replaceWith(inList(context, transactionId));
     },
     refund,
-    watchCorrection: teach.watch,
+    watchCorrection: instructionChange.watch,
   };
 
   const detailHost = (
@@ -207,7 +207,7 @@ export function useTransactionTask(
         replaceWith(inDetail(context, otherId));
       },
       refund,
-      watchCorrection: teach.watch,
+      watchCorrection: instructionChange.watch,
     };
   };
 
@@ -241,7 +241,7 @@ export function useTransactionTask(
             />
           ) : null}
         </PaneSheet>
-        {teach.sheet}
+        {instructionChange.sheet}
       </>
     ),
     openNew: (given) => {
@@ -366,7 +366,7 @@ function TaskDetail({
           transactionId={transactionId}
           notice={
             accountId === null ? null : (
-              <UnbackedTransactionNotice
+              <UnmatchedTransactionNotice
                 accountId={accountId}
                 transactionId={transactionId}
                 onDeleted={host.close}

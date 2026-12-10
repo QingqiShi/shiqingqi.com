@@ -1,8 +1,8 @@
 import {
-  readRowShape,
-  ROW_SHAPE_HEADER,
-  ROW_SHAPE_MISMATCH_STATUS,
-} from "../sync/replica-row-shape.ts";
+  readSchemaVersion,
+  SCHEMA_VERSION_HEADER,
+  SCHEMA_VERSION_MISMATCH_STATUS,
+} from "../sync/replica-schema-version.ts";
 import type { SyncProblem } from "./types.ts";
 
 export const BACKOFF_MAX_MS = 60_000;
@@ -20,17 +20,17 @@ export class SyncHttpError extends Error {
   }
 }
 
-export class RowShapeError extends Error {
-  readonly serverRowShape: number;
+export class SchemaVersionError extends Error {
+  readonly serverSchemaVersion: number;
   readonly serverIsNewer: boolean;
 
-  constructor(serverRowShape: number, rowShape: number) {
+  constructor(serverSchemaVersion: number, schemaVersion: number) {
     super(
-      `The server has row shape ${String(serverRowShape)}, not ${String(rowShape)}`,
+      `The server has schema version ${String(serverSchemaVersion)}, not ${String(schemaVersion)}`,
     );
-    this.name = "RowShapeError";
-    this.serverRowShape = serverRowShape;
-    this.serverIsNewer = serverRowShape > rowShape;
+    this.name = "SchemaVersionError";
+    this.serverSchemaVersion = serverSchemaVersion;
+    this.serverIsNewer = serverSchemaVersion > schemaVersion;
   }
 }
 
@@ -51,7 +51,7 @@ export function isUnauthorised(error: unknown) {
 
 export function problemOf(error: unknown, online: boolean): SyncProblem {
   if (!online) return "offline";
-  if (error instanceof RowShapeError) {
+  if (error instanceof SchemaVersionError) {
     return error.serverIsNewer ? "outdated" : "server-behind";
   }
   if (error instanceof SyncHttpError) {
@@ -62,10 +62,10 @@ export function problemOf(error: unknown, online: boolean): SyncProblem {
   return "server";
 }
 
-export function createSyncSender(request: typeof fetch, rowShape: number) {
+export function createSyncSender(request: typeof fetch, schemaVersion: number) {
   return async function send(url: string, init?: RequestInit) {
     const headers = new Headers(init?.headers);
-    headers.set(ROW_SHAPE_HEADER, String(rowShape));
+    headers.set(SCHEMA_VERSION_HEADER, String(schemaVersion));
     const response = await request(url, {
       credentials: "same-origin",
       cache: "no-store",
@@ -75,10 +75,13 @@ export function createSyncSender(request: typeof fetch, rowShape: number) {
     if (response.status === 401) {
       throw new SyncHttpError(401);
     }
-    if (response.ok || response.status === ROW_SHAPE_MISMATCH_STATUS) {
-      const serverRowShape = readRowShape(response.headers);
-      if (serverRowShape !== undefined && serverRowShape !== rowShape) {
-        throw new RowShapeError(serverRowShape, rowShape);
+    if (response.ok || response.status === SCHEMA_VERSION_MISMATCH_STATUS) {
+      const serverSchemaVersion = readSchemaVersion(response.headers);
+      if (
+        serverSchemaVersion !== undefined &&
+        serverSchemaVersion !== schemaVersion
+      ) {
+        throw new SchemaVersionError(serverSchemaVersion, schemaVersion);
       }
     }
     return response;

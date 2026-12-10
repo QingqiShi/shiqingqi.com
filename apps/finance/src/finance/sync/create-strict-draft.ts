@@ -23,11 +23,11 @@ function emptyRows(): Rows {
     categories: new Map(),
     payees: new Map(),
     tags: new Map(),
-    rules: new Map(),
+    recurringRules: new Map(),
     transactions: new Map(),
     entries: new Map(),
     transactionTags: new Map(),
-    accountBalanceDays: new Map(),
+    dailyBalances: new Map(),
     bankLinks: new Map(),
   };
 }
@@ -37,7 +37,7 @@ function keyFieldsOf(table: SyncTableName, key: string): object {
   const [first, second] = key.split("|");
   if (table === "transactionTags")
     return { transactionId: first, tagId: second };
-  if (table === "accountBalanceDays") return { accountId: first, day: second };
+  if (table === "dailyBalances") return { accountId: first, day: second };
   return { id: key };
 }
 

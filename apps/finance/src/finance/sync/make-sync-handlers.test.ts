@@ -8,7 +8,10 @@ import {
   type SeededHousehold,
 } from "../db/testing/seed-test-household.ts";
 import { makeSyncHandlers } from "./make-sync-handlers.ts";
-import { REPLICA_ROW_SHAPE, ROW_SHAPE_HEADER } from "./replica-row-shape.ts";
+import {
+  REPLICA_SCHEMA_VERSION,
+  SCHEMA_VERSION_HEADER,
+} from "./replica-schema-version.ts";
 import {
   householdRowSchema,
   isSyncTableName,
@@ -44,9 +47,9 @@ afterEach(async () => {
   await db.close();
 });
 
-function handlers(rowShape?: number) {
+function handlers(schemaVersion?: number) {
   return makeSyncHandlers({
-    rowShape,
+    schemaVersion,
     isConfigured: () => configured,
     getDb: () => db,
     getSession: () => Promise.resolve(session),
@@ -60,14 +63,16 @@ function handlers(rowShape?: number) {
 function pushRequest(
   body: unknown,
   origin: string | null = ORIGIN,
-  rowShape: number | null = REPLICA_ROW_SHAPE,
+  schemaVersion: number | null = REPLICA_SCHEMA_VERSION,
 ) {
   return new Request(URL_BASE, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       ...(origin === null ? {} : { Origin: origin }),
-      ...(rowShape === null ? {} : { [ROW_SHAPE_HEADER]: String(rowShape) }),
+      ...(schemaVersion === null
+        ? {}
+        : { [SCHEMA_VERSION_HEADER]: String(schemaVersion) }),
     },
     body: JSON.stringify(body),
   });
@@ -75,10 +80,13 @@ function pushRequest(
 
 function pullRequest(
   since: number,
-  rowShape: number | null = REPLICA_ROW_SHAPE,
+  schemaVersion: number | null = REPLICA_SCHEMA_VERSION,
 ) {
   return new Request(`${URL_BASE}?since=${String(since)}`, {
-    headers: rowShape === null ? {} : { [ROW_SHAPE_HEADER]: String(rowShape) },
+    headers:
+      schemaVersion === null
+        ? {}
+        : { [SCHEMA_VERSION_HEADER]: String(schemaVersion) },
   });
 }
 
@@ -199,14 +207,14 @@ describe("makeSyncHandlers", () => {
     expect(tables.get("transactions")).toHaveLength(1);
     expect(tables.get("entries")).toHaveLength(1);
     expect(tables.get("transactionTags")).toHaveLength(1);
-    expect(tables.get("accountBalanceDays")).toHaveLength(1);
+    expect(tables.get("dailyBalances")).toHaveLength(1);
     for (const [table, rows] of tables) {
       expect(isSyncTableName(table)).toBe(true);
       if (isSyncTableName(table)) expectWireRows(table, rows);
     }
   });
 
-  it("bootstraps a Transaction with its Entries, tags and balance days however old it is", async () => {
+  it("bootstraps a Transaction with its Entries, tags and daily balances however old it is", async () => {
     await handlers().POST(
       pushRequest({
         clientId: randomUUID(),
@@ -227,7 +235,7 @@ describe("makeSyncHandlers", () => {
     expect(tables.get("transactions")).toHaveLength(1);
     expect(tables.get("entries")).toHaveLength(1);
     expect(tables.get("transactionTags")).toHaveLength(1);
-    expect(tables.get("accountBalanceDays")).toHaveLength(1);
+    expect(tables.get("dailyBalances")).toHaveLength(1);
   });
 
   it("pulls only what changed after the clock", async () => {
@@ -249,7 +257,7 @@ describe("makeSyncHandlers", () => {
     expect(pull.clock).toBe(2);
     expect(pull.household.id).toBe(home.householdId);
     expect(Object.keys(pull.tables).sort()).toEqual([
-      "accountBalanceDays",
+      "dailyBalances",
       "entries",
       "transactionTags",
       "transactions",
@@ -270,8 +278,8 @@ describe("makeSyncHandlers", () => {
   });
 });
 
-describe("the row shape handshake", () => {
-  const SERVER_SHAPE = REPLICA_ROW_SHAPE;
+describe("the schema version handshake", () => {
+  const SERVER_SHAPE = REPLICA_SCHEMA_VERSION;
 
   async function storedTransactionCount() {
     const pull = await handlers().GET(pullRequest(0));
@@ -288,8 +296,8 @@ describe("the row shape handshake", () => {
     ["older", SERVER_SHAPE - 1],
     ["newer", SERVER_SHAPE + 1],
   ])(
-    "answers 426 and applies nothing to a client with an %s row shape",
-    async (_, clientShape) => {
+    "answers 426 and applies nothing to a client with an %s schema version",
+    async (_, clientSchemaVersion) => {
       const push = await handlers().POST(
         pushRequest(
           {
@@ -297,12 +305,14 @@ describe("the row shape handshake", () => {
             mutations: [expenseMutation("2026-10-01")],
           },
           ORIGIN,
-          clientShape,
+          clientSchemaVersion,
         ),
       );
-      const pull = await handlers().GET(pullRequest(1, clientShape));
+      const pull = await handlers().GET(pullRequest(1, clientSchemaVersion));
       expect([push.status, pull.status]).toEqual([426, 426]);
-      expect(push.headers.get(ROW_SHAPE_HEADER)).toBe(String(SERVER_SHAPE));
+      expect(push.headers.get(SCHEMA_VERSION_HEADER)).toBe(
+        String(SERVER_SHAPE),
+      );
       expect(await storedTransactionCount()).toBe(0);
     },
   );

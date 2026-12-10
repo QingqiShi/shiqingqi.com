@@ -4,21 +4,24 @@ export function createSyncStatusStore(initialStatus: SyncStatus) {
   let status = initialStatus;
   /** This device can not write the Replica; it shows over every other problem. */
   let storageFailed = false;
-  /** The row shape of a newer tab. This tab then never syncs again. */
-  let newerTabRowShape: number | null = null;
+  /** The schema version of a newer tab. This tab then never syncs again. */
+  let newerTabSchemaVersion: number | null = null;
   let shown = status;
   const statusListeners = new Set<() => void>();
 
   function setStatus(patch: Partial<SyncStatus>) {
     status = { ...status, ...patch };
     let next = status;
-    if (newerTabRowShape !== null) {
+    if (newerTabSchemaVersion !== null) {
       next = {
         ...next,
         problem: "outdated",
         activity: "idle",
         leader: false,
-        newerRowShape: Math.max(newerTabRowShape, next.newerRowShape ?? 0),
+        newerSchemaVersion: Math.max(
+          newerTabSchemaVersion,
+          next.newerSchemaVersion ?? 0,
+        ),
       };
     }
     if (storageFailed) next = { ...next, problem: "storage" };
@@ -32,7 +35,7 @@ export function createSyncStatusStore(initialStatus: SyncStatus) {
       next.pushProblem === shown.pushProblem &&
       next.pushFailures === shown.pushFailures &&
       next.leader === shown.leader &&
-      next.newerRowShape === shown.newerRowShape
+      next.newerSchemaVersion === shown.newerSchemaVersion
     ) {
       return;
     }
@@ -48,11 +51,14 @@ export function createSyncStatusStore(initialStatus: SyncStatus) {
     },
 
     hasNewerTab() {
-      return newerTabRowShape !== null;
+      return newerTabSchemaVersion !== null;
     },
 
-    noteNewerTab(newerRowShape: number) {
-      newerTabRowShape = Math.max(newerTabRowShape ?? 0, newerRowShape);
+    noteNewerTab(newerSchemaVersion: number) {
+      newerTabSchemaVersion = Math.max(
+        newerTabSchemaVersion ?? 0,
+        newerSchemaVersion,
+      );
     },
 
     getStatus: (): SyncStatus => {

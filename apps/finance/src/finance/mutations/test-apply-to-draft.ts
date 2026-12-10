@@ -55,7 +55,7 @@ type Rows = Partial<Record<SyncTableName, Record<string, unknown>[]>>;
 function tablesOf(rows: Partial<Record<SyncTableName, readonly object[]>>) {
   const tables: Rows = {};
   for (const table of SYNC_TABLE_NAMES) {
-    if (table === "accountBalanceDays") continue;
+    if (table === "dailyBalances") continue;
     const list = rows[table];
     if (!list || list.length === 0) continue;
     tables[table] = list

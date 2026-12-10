@@ -11,7 +11,7 @@ type BankTransactionState = BankTransactionRecord["state"];
 const MATCH_BATCH = 500;
 
 export const bankTransactionRepository = {
-  /** The link's bank rows. */
+  /** The link's bank transactions. */
   async listForLink(scope: RepositoryScope, linkId: string) {
     return scope.db
       .select()
@@ -25,7 +25,7 @@ export const bankTransactionRepository = {
       .orderBy(bankTransactions.date, bankTransactions.providerTxId);
   },
 
-  /** Each bank row of the link, with only what the balance check needs. */
+  /** Each bank transaction of the link, with only what the balance check needs. */
   async listBacking(scope: RepositoryScope, linkId: string) {
     return scope.db
       .select({

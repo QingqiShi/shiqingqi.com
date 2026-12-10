@@ -8,7 +8,7 @@ import { rowKey } from "./row-key.ts";
 import type { ReplicaRow, ReplicaTableWrites } from "./types.ts";
 
 /** Derived tables: their deleted rows carry nothing a screen needs, so the Replica drops them. */
-const DROP_DELETED = new Set<SyncTableName>(["accountBalanceDays"]);
+const DROP_DELETED = new Set<SyncTableName>(["dailyBalances"]);
 
 export function writesOf(tables: TablesDraft, changed: ChangedKeys) {
   const writes: ReplicaTableWrites = {};

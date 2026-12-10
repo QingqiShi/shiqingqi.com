@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { LabellingModel } from "../ai/label-bank-rows.ts";
+import type { LabellingModel } from "../ai/label-bank-transactions.ts";
 import type { FinanceSession } from "../auth/types.ts";
 import { accountRepository } from "../db/repositories/account-repository.ts";
 import { bankLinkRepository } from "../db/repositories/bank-link-repository.ts";
@@ -21,16 +21,16 @@ import { runServerWrite } from "../sync/run-server-write.ts";
 import { BalanceCheckNotFoundError, balanceCheck } from "./balance-check.ts";
 import { credentialCipher } from "./credential-cipher.ts";
 import { BankError } from "./lunchflow/bank-error.ts";
-import { processBankRows } from "./process-bank-rows.ts";
+import { processBankTransactions } from "./process-bank-transactions.ts";
 import { syncBankLinks } from "./sync-bank-links.ts";
 import type {
   BankApiErrorCode,
-  BankConnection,
+  ProviderAccess,
   BankLinkView,
   CredentialView,
   ProviderAccountsResponse,
   SyncNowResponse,
-  UnbackedEntriesResponse,
+  UnmatchedEntriesResponse,
 } from "./types.ts";
 
 export interface BankHandlerDependencies extends FinanceRequestGuardDependencies {
@@ -39,10 +39,10 @@ export interface BankHandlerDependencies extends FinanceRequestGuardDependencies
     db: FinanceDb,
     householdId: string,
     now: Date,
-  ) => Promise<BankConnection>;
+  ) => Promise<ProviderAccess>;
   /** Throws the provider's `BankError` when it refuses `apiKey`. */
   verifyApiKey: (apiKey: string) => Promise<void>;
-  /** The key that seals each Connection's credential, or null when it is not set. */
+  /** The key that seals each provider key's credential, or null when it is not set. */
   credentialKey: () => Uint8Array | null;
   getModel: () => LabellingModel | null;
   /** Runs `task` after the response is sent, as Next's `after` does. */
@@ -101,7 +101,7 @@ function toView(link: {
 }
 
 /**
- * The Connections settings and Review routes under `/api/bank/`.
+ * The Bank data settings and Review routes under `/api/bank/`.
  * Every route needs a session; every write also needs a same-origin
  * request. The Household always comes from the session.
  */
@@ -141,51 +141,52 @@ export function makeBankHandlers(dependencies: BankHandlerDependencies) {
     };
   }
 
-  function lunchFlowConnectionId(scope: SessionHousehold) {
+  function lunchFlowProviderKeyId(scope: SessionHousehold) {
+    // The `connection:` prefix stays: the stored row ids derive from it.
     return nameBasedUuid(`connection:${scope.householdId}:lunchflow`);
   }
 
   async function connectedClient(scope: SessionHousehold, now: Date) {
-    const connection = await dependencies.getBankClient(
+    const access = await dependencies.getBankClient(
       scope.db,
       scope.householdId,
       now,
     );
-    if (connection.status !== "connected") {
+    if (access.status !== "connected") {
       throw new BankRequestError("not-connected", 409);
     }
-    return connection;
+    return access;
   }
 
   return {
     /** `GET /api/bank/accounts`: provider accounts with their link state. */
     listAccounts: guarded(
       async (_request, _session, scope) => {
-        const connection = await dependencies.getBankClient(
+        const access = await dependencies.getBankClient(
           scope.db,
           scope.householdId,
           dependencies.now(),
         );
-        if (connection.status !== "connected") {
-          return financeJson(connection satisfies ProviderAccountsResponse);
+        if (access.status !== "connected") {
+          return financeJson(access satisfies ProviderAccountsResponse);
         }
-        const [accounts, { connectionId, liveLinks }] = await Promise.all([
-          connection.client.listAccounts(),
+        const [accounts, { providerKeyId, liveLinks }] = await Promise.all([
+          access.client.listAccounts(),
           withHousehold(scope.db, scope.householdId, async (read) => ({
-            connectionId: await bankLinkRepository.findConnectionId(read),
+            providerKeyId: await bankLinkRepository.findProviderKeyId(read),
             liveLinks: await bankLinkRepository.listLive(read),
           })),
         ]);
         const links = liveLinks.filter(
-          (link) => link.connectionId === connectionId,
+          (link) => link.providerKeyId === providerKeyId,
         );
         const linkOf = new Map(
           links.map((link) => [link.providerAccountId, link]),
         );
         return financeJson({
           status: "connected",
-          mode: connection.mode,
-          credential: connection.credential,
+          mode: access.mode,
+          credential: access.credential,
           accounts: accounts.map((account) => {
             const link = linkOf.get(account.id);
             return {
@@ -207,7 +208,7 @@ export function makeBankHandlers(dependencies: BankHandlerDependencies) {
 
     /**
      * `PUT /api/bank/credential`: stores the Lunch Flow API key on the
-     * Household's Connection, sealed, after Lunch Flow takes it. 422 `auth`
+     * Household's provider key, sealed, after Lunch Flow takes it. 422 `auth`
      * when Lunch Flow refuses it. The key never comes back.
      */
     putCredential: guarded(
@@ -233,7 +234,7 @@ export function makeBankHandlers(dependencies: BankHandlerDependencies) {
         await runServerWrite(scope.db, scope.householdId, now, (context) =>
           bankLinkRepository.saveCredential(
             context.scope,
-            lunchFlowConnectionId(scope),
+            lunchFlowProviderKeyId(scope),
             credential,
           ),
         );
@@ -265,8 +266,8 @@ export function makeBankHandlers(dependencies: BankHandlerDependencies) {
         const input = await readFinanceBody(request, putLinkSchema);
         if (input instanceof Response) return input;
         const now = dependencies.now();
-        const connection = await connectedClient(scope, now);
-        const provider = (await connection.client.listAccounts()).find(
+        const access = await connectedClient(scope, now);
+        const provider = (await access.client.listAccounts()).find(
           (account) => account.id === input.providerAccountId,
         );
         if (!provider)
@@ -291,13 +292,13 @@ export function makeBankHandlers(dependencies: BankHandlerDependencies) {
             if (provider.currency && provider.currency !== account.currency) {
               throw new BankRequestError("currency-mismatch", 400);
             }
-            const connectionId = await bankLinkRepository.ensureConnection(
+            const providerKeyId = await bankLinkRepository.ensureProviderKey(
               write,
-              lunchFlowConnectionId(scope),
+              lunchFlowProviderKeyId(scope),
             );
             const holder = await bankLinkRepository.findByProviderAccount(
               write,
-              connectionId,
+              providerKeyId,
               provider.id,
             );
             if (holder && holder.accountId !== account.id) {
@@ -310,7 +311,7 @@ export function makeBankHandlers(dependencies: BankHandlerDependencies) {
             }
 
             const fields = {
-              connectionId,
+              providerKeyId,
               providerAccountId: provider.id,
               providerName: provider.name,
               providerInstitution: provider.institution,
@@ -335,7 +336,7 @@ export function makeBankHandlers(dependencies: BankHandlerDependencies) {
                       lastSyncedOn: null,
                       bankBalanceMinor: null,
                       bankBalanceOn: null,
-                      bankRowsWaiting: false,
+                      bankTransactionsWaiting: false,
                     }
                   : {}),
               });
@@ -359,7 +360,7 @@ export function makeBankHandlers(dependencies: BankHandlerDependencies) {
       { write: true, owner: true },
     ),
 
-    /** `DELETE /api/bank/links?linkId=…`: removes a link; its bank rows stay. */
+    /** `DELETE /api/bank/links?linkId=…`: removes a link; its bank transactions stay. */
     removeLink: guarded(
       async (request, _session, scope) => {
         const parsed = linkIdSchema.safeParse({
@@ -394,22 +395,22 @@ export function makeBankHandlers(dependencies: BankHandlerDependencies) {
 
     /**
      * `POST /api/bank/sync-now`: syncs every link of the Household
-     * now, and labels the new bank rows after the response. 429 `rate_limited` when the bank provider refused every link (it
+     * now, and labels the new bank transactions after the response. 429 `rate_limited` when the bank provider refused every link (it
      * allows a few pulls per account a day), 429 `too-many-requests` when the
      * Household asked too often.
      */
     syncNow: guarded(
       async (_request, _session, scope) => {
         const now = dependencies.now();
-        const connection = await connectedClient(scope, now);
+        const access = await connectedClient(scope, now);
         const links = await syncBankLinks({
           db: scope.db,
           householdId: scope.householdId,
-          client: connection.client,
+          client: access.client,
           now,
         });
         dependencies.afterResponse(async () => {
-          await processBankRows({
+          await processBankTransactions({
             db: scope.db,
             householdId: scope.householdId,
             model: dependencies.getModel(),
@@ -441,22 +442,22 @@ export function makeBankHandlers(dependencies: BankHandlerDependencies) {
     ),
 
     /**
-     * `GET /api/bank/unbacked-entries?linkId=…`: the Entries behind
-     * the link's balance difference, which no bank row backs.
+     * `GET /api/bank/unmatched-entries?linkId=…`: the Entries behind
+     * the link's balance difference, which no bank transaction backs.
      */
-    listUnbackedEntries: guarded(
+    listUnmatchedEntries: guarded(
       async (request, _session, scope) => {
         const parsed = linkIdSchema.safeParse({
           linkId: new URL(request.url).searchParams.get("linkId"),
         });
         if (!parsed.success) return failure("invalid-body", 400);
-        const unbacked = await withHousehold(
+        const unmatched = await withHousehold(
           scope.db,
           scope.householdId,
-          (read) => balanceCheck.unbackedEntries(read, parsed.data.linkId),
+          (read) => balanceCheck.unmatchedEntries(read, parsed.data.linkId),
         );
-        const entryIds = unbacked.map((entry) => entry.id);
-        return financeJson({ entryIds } satisfies UnbackedEntriesResponse);
+        const entryIds = unmatched.map((entry) => entry.id);
+        return financeJson({ entryIds } satisfies UnmatchedEntriesResponse);
       },
       { write: false },
     ),

@@ -3,8 +3,11 @@ import {
   type LanguageModel,
   type LanguageModelMiddleware,
 } from "ai";
-import { getFinanceModel, getTeachingModel } from "../get-finance-model.ts";
-import type { LabellingModel } from "../label-bank-rows.ts";
+import {
+  getFinanceModel,
+  getInstructionChangeModel,
+} from "../get-finance-model.ts";
+import type { LabellingModel } from "../label-bank-transactions.ts";
 
 interface Price {
   input: number;
@@ -56,9 +59,11 @@ export function meterFinanceModel() {
   return { model, summary };
 }
 
-/** The teaching model, wrapped to count its calls, tokens and web searches for an eval's report. */
-export function meterTeachingModel(onGenerate?: (result: Generated) => void) {
-  return meterModel(getTeachingModel(), SONNET_PRICE, onGenerate);
+/** The instruction change model, wrapped to count its calls, tokens and web searches for an eval's report. */
+export function meterInstructionChangeModel(
+  onGenerate?: (result: Generated) => void,
+) {
+  return meterModel(getInstructionChangeModel(), SONNET_PRICE, onGenerate);
 }
 
 function meterModel(

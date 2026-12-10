@@ -7,7 +7,7 @@ export interface TransactionShape {
   payeeId: string | null;
   memberId: string | null;
   refundOfId?: string | null;
-  ruleId?: string | null;
+  recurringRuleId?: string | null;
   entries: readonly { accountId: string; amountMinor: number }[];
   tagIds: readonly string[];
 }

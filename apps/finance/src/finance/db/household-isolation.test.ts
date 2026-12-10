@@ -15,12 +15,12 @@ import { applyMutations } from "../sync/apply-mutations.ts";
 import { pullChanges } from "../sync/pull-changes.ts";
 import { streamBootstrap } from "../sync/stream-bootstrap.ts";
 import {
-  accountBalanceDays,
+  dailyBalances,
   appliedMutations,
   bankBalances,
   bankLinks,
   bankTransactions,
-  connections,
+  providerKeys,
   emailCodes,
   emailVerifications,
   entries,
@@ -34,7 +34,7 @@ import {
   passkeys,
   recoveries,
   reports,
-  rules,
+  recurringRules,
   schema,
   sessions,
   signUps,
@@ -136,8 +136,8 @@ async function seedEveryTable(
   const id = (key: string) => `${key}-${householdId}`;
   const userId = randomUUID();
   const transactionId = randomUUID();
-  const ruleId = randomUUID();
-  const connectionId = randomUUID();
+  const recurringRuleId = randomUUID();
+  const providerKeyId = randomUUID();
   const linkId = randomUUID();
   const day = `${month}-10`;
   await db.insert(users).values({ id: userId, displayName: id("user") });
@@ -157,8 +157,8 @@ async function seedEveryTable(
     amountMinor: 100,
     version: 1,
   });
-  await db.insert(rules).values({
-    id: ruleId,
+  await db.insert(recurringRules).values({
+    id: recurringRuleId,
     householdId,
     name: "Rent",
     unit: "month",
@@ -175,7 +175,7 @@ async function seedEveryTable(
     categoryId: home.groceriesId,
     payeeId: home.grocerId,
     memberId: home.memberId,
-    ruleId,
+    recurringRuleId,
     version: 1,
   });
   await db.insert(entries).values({
@@ -193,7 +193,7 @@ async function seedEveryTable(
     householdId,
     version: 1,
   });
-  await db.insert(accountBalanceDays).values({
+  await db.insert(dailyBalances).values({
     householdId,
     accountId: home.currentId,
     day,
@@ -222,8 +222,8 @@ async function seedEveryTable(
     clientId: randomUUID(),
     mutationId: randomUUID(),
   });
-  await db.insert(connections).values({
-    id: connectionId,
+  await db.insert(providerKeys).values({
+    id: providerKeyId,
     householdId,
     label: "Lunch Flow",
     credential: hashToken(householdId),
@@ -234,7 +234,7 @@ async function seedEveryTable(
   await db.insert(bankLinks).values({
     id: linkId,
     householdId,
-    connectionId,
+    providerKeyId,
     accountId: home.currentId,
     providerAccountId: id("provider-account"),
     currency: "GBP",
@@ -506,7 +506,7 @@ describe("sync", () => {
         categoryId: home.groceriesId,
         payeeId: home.grocerId,
         memberId: home.memberId,
-        ruleId: null,
+        recurringRuleId: null,
         refundOfId: null,
         note: "",
         needsReview: false,

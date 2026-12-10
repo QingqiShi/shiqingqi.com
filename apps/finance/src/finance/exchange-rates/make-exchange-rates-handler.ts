@@ -7,9 +7,9 @@ import {
   guardFinanceRequest,
   type FinanceRequestGuardDependencies,
 } from "../http/guard-finance-request.ts";
-import { refuseOtherRowShape } from "../sync/refuse-other-row-shape.ts";
-import { REPLICA_ROW_SHAPE } from "../sync/replica-row-shape.ts";
-import { withRowShape } from "../sync/with-row-shape.ts";
+import { refuseOtherSchemaVersion } from "../sync/refuse-other-schema-version.ts";
+import { REPLICA_SCHEMA_VERSION } from "../sync/replica-schema-version.ts";
+import { withSchemaVersion } from "../sync/with-schema-version.ts";
 import {
   exchangeRateCursor,
   type ExchangeRateCursor,
@@ -23,7 +23,7 @@ import {
 
 interface ExchangeRatesHandlerDependencies extends FinanceRequestGuardDependencies {
   getDb: () => FinanceDb;
-  rowShape?: number;
+  schemaVersion?: number;
 }
 
 async function readRates(
@@ -50,17 +50,17 @@ async function readRates(
   };
 }
 
-/** Follows the row shape handshake of `/api/sync`. */
+/** Follows the schema version handshake of `/api/sync`. */
 export function makeExchangeRatesHandler(
   dependencies: ExchangeRatesHandlerDependencies,
 ) {
-  const rowShape = dependencies.rowShape ?? REPLICA_ROW_SHAPE;
-  return withRowShape(rowShape, async (request) => {
+  const schemaVersion = dependencies.schemaVersion ?? REPLICA_SCHEMA_VERSION;
+  return withSchemaVersion(schemaVersion, async (request) => {
     const session = await guardFinanceRequest(dependencies, request, {
       write: false,
     });
     if (session instanceof Response) return session;
-    const refused = refuseOtherRowShape(request, rowShape);
+    const refused = refuseOtherSchemaVersion(request, schemaVersion);
     if (refused) return refused;
     const since = exchangeRateCursor.parse(
       new URL(request.url).searchParams.get("since"),

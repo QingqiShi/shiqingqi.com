@@ -50,7 +50,7 @@ export interface FoundTransaction {
     amountMinor: number;
     currency: string;
   }[];
-  /** What the bank said: the merchant and description of each bank row. */
+  /** What the bank said: the merchant and description of each bank transaction. */
   bankTexts: string[];
   /** "ai" when the AI labelled it and no Member changed it since. */
   labelledBy: "member" | "ai";
@@ -253,7 +253,7 @@ export const transactionSearchRepository = {
         ),
       )
       .orderBy(entries.position);
-    const bankRows = await db
+    const bankTransactionRows = await db
       .select({
         transactionId: sql<string>`${bankTransactions.transactionId}`,
         merchant: bankTransactions.merchant,
@@ -290,7 +290,7 @@ export const transactionSearchRepository = {
       .orderBy(tags.position, tags.name);
 
     const entriesOf = group(entryRows);
-    const bankOf = group(bankRows);
+    const bankOf = group(bankTransactionRows);
     const tagsOf = group(tagRows);
     return found.map((row) => ({
       ...row,

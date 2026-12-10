@@ -5,7 +5,7 @@ import { toEpochDay } from "../domain/dates/to-epoch-day.ts";
 import { payeeNameKey } from "../domain/payees/payee-name-key.ts";
 import {
   amountOf,
-  BANK_ROW,
+  BANK_TRANSACTION,
   describePast,
   evidenceOf,
   NO_LOAN,
@@ -27,9 +27,9 @@ export function newPayeeLabel(name: string) {
   return `${name} (new payee)`;
 }
 
-/** The label of another bank row of the batch that is the other side of a transfer. */
+/** The label of another bank transaction of the batch that is the other side of a transfer. */
 export function pairLabel(accountName: string, date: string) {
-  return `bank row on ${accountName}, ${date}`;
+  return `bank transaction on ${accountName}, ${date}`;
 }
 
 export type Kind = "expense" | "income" | "transfer";
@@ -41,7 +41,7 @@ export type TransferTarget =
 
 export type PayeeChoice = { id: string } | { name: string } | null;
 
-/** The Choice questions about one bank row, by their names in the request. */
+/** The Choice questions about one bank transaction, by their names in the request. */
 export type RowChoices = {
   kind: Options<Kind>;
   expenseCategory?: Options<string>;
@@ -71,7 +71,7 @@ export function dayOf(date: string) {
   return `${date} (${WEEKDAYS[weekdayOf(date) - 1]})`;
 }
 
-/** What Jev reads about one bank row. */
+/** What Jev reads about one bank transaction. */
 export function rowState(
   household: HouseholdQuestions,
   row: RowToLabel,
@@ -83,7 +83,7 @@ export function rowState(
   return {
     household_instructions:
       context.instructions.trim() || "(the household wrote none)",
-    bank_row: {
+    bank_transaction: {
       date: dayOf(row.date),
       amount: amountOf(row.amountMinor, currency),
       direction: row.amountMinor < 0 ? "money out" : "money in",
@@ -192,7 +192,7 @@ export function payeeOptions(
   );
 }
 
-/** The other bank rows of the batch that can be the other side of a transfer. */
+/** The other bank transactions of the batch that can be the other side of a transfer. */
 function pairsOf(
   household: HouseholdQuestions,
   row: RowToLabel,
@@ -226,7 +226,7 @@ function transferOptions(
     return {
       label: pairLabel(account?.name ?? "?", other.date),
       description: {
-        about: "A bank row that arrived with this one",
+        about: "A bank transaction that arrived with this one",
         account: account?.name ?? "?",
         date: other.date,
         amount: amountOf(other.amountMinor, currency),
@@ -245,7 +245,7 @@ function transferOptions(
       description: {
         ...household.described.get(account.id),
         ...(account.defaultPaymentAccountId === row.accountId
-          ? { note: "a card that this bank row's account pays off" }
+          ? { note: "a card that this bank transaction's account pays off" }
           : {}),
       },
       value:
@@ -261,7 +261,7 @@ function transferOptions(
     value: { type: "unknown" },
   });
   return optionsOf(
-    `Suppose \`bank_row\` is a transfer between two of the household's own accounts. Which is the other side? When a bank row that arrived with it is the other side, choose that bank row. ${evidenceOf(BANK_ROW)}`,
+    `Suppose \`bank_transaction\` is a transfer between two of the household's own accounts. Which is the other side? When a bank transaction that arrived with it is the other side, choose that bank transaction. ${evidenceOf(BANK_TRANSACTION)}`,
     options,
   );
 }
@@ -298,7 +298,7 @@ export function paysDownOptions(
 }
 
 /**
- * The Choice questions about one bank row. Each question that depends on
+ * The Choice questions about one bank transaction. Each question that depends on
  * the kind says which kind it supposes, so that all of them go in one
  * request; the labeller reads only the answers for the kind that wins.
  */

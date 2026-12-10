@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { draftInstructionChange } from "./draft-instruction-change.ts";
-import { meterTeachingModel } from "./eval/meter-finance-model.ts";
+import { meterInstructionChangeModel } from "./eval/meter-finance-model.ts";
 
 const INSTRUCTIONS = `Payments to J SMITH are our rent.
 Alex also has an HSBC account that is not in this app; money to or from it is a transfer.`;
 
-describe("Teach the AI (real model)", () => {
+describe("Update AI instructions (real model)", () => {
   it("drafts one new line that names the merchant for a commute the AI labelled as travel", async () => {
     let answer = "";
-    const meter = meterTeachingModel((result) => {
+    const meter = meterInstructionChangeModel((result) => {
       for (const part of result.content) {
         if (part.type === "text") answer += part.text;
       }

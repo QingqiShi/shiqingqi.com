@@ -1,5 +1,5 @@
 import { bankLinkRepository } from "../../db/repositories/bank-link-repository.ts";
-import { bankLinks, categories, connections } from "../../db/schema.ts";
+import { bankLinks, categories, providerKeys } from "../../db/schema.ts";
 import type { SeededHousehold } from "../../db/testing/seed-test-household.ts";
 import type { FinanceDb } from "../../db/types.ts";
 import { nameBasedUuid } from "../../ids/name-based-uuid.ts";
@@ -47,11 +47,11 @@ export async function seedBankLink(
     signMultiplier?: number;
   },
 ) {
-  const connectionId = nameBasedUuid(`test:${home.householdId}:connection`);
+  const providerKeyId = nameBasedUuid(`test:${home.householdId}:connection`);
   await db
-    .insert(connections)
+    .insert(providerKeys)
     .values({
-      id: connectionId,
+      id: providerKeyId,
       householdId: home.householdId,
       label: "Lunch Flow",
       version: 0,
@@ -61,7 +61,7 @@ export async function seedBankLink(
   await db.insert(bankLinks).values({
     id,
     householdId: home.householdId,
-    connectionId,
+    providerKeyId,
     accountId: link.accountId,
     providerAccountId: link.providerAccountId,
     currency: "GBP",
@@ -71,7 +71,7 @@ export async function seedBankLink(
   return id;
 }
 
-/** Stores `apiKey`, sealed with `key`, on the Household's Lunch Flow Connection. */
+/** Stores `apiKey`, sealed with `key`, on the Household's Lunch Flow provider key. */
 export async function seedCredential(
   db: FinanceDb,
   home: SeededHousehold,

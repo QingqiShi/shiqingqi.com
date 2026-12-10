@@ -7,11 +7,13 @@ import {
   formatDay,
   parseDay,
 } from "../domain/dates/to-epoch-day.ts";
+import type { RecurringRuleSchedule } from "../recurring-rules/next-occurrence.ts";
 import { fillTemplate } from "../reports/fill-template.ts";
-import type { RuleSchedule } from "../rules/next-occurrence.ts";
 
-/** Says when a Rule happens: "Monthly on day 1, or the next working day", "每月最后一天，遇周末或节假日提前". */
-export function useDescribeSchedule(): (schedule: RuleSchedule) => string {
+/** Says when a Recurring rule happens: "Monthly on day 1, or the next working day", "每月最后一天，遇周末或节假日提前". */
+export function useDescribeSchedule(): (
+  schedule: RecurringRuleSchedule,
+) => string {
   const locale = useLocale();
   const once = {
     week: t({ en: "Weekly on {weekday}", zh: "每{weekday}" }),
@@ -40,7 +42,7 @@ export function useDescribeSchedule(): (schedule: RuleSchedule) => string {
   };
   const separator = locale === "zh" ? "，" : ", ";
 
-  function describeCycle(schedule: RuleSchedule) {
+  function describeCycle(schedule: RecurringRuleSchedule) {
     const templates = schedule.interval === 1 ? once : every;
     const n = String(schedule.interval);
     switch (schedule.unit) {

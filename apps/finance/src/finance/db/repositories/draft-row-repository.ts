@@ -20,7 +20,7 @@ import {
   liveTransactionColumns,
   members,
   payees,
-  rules,
+  recurringRules,
   tags,
   transactions,
   transactionTags,
@@ -31,7 +31,7 @@ import type { RepositoryScope, WriteScope } from "./types.ts";
 /** The synced tables a mutation writes. */
 export type DraftTableName = Exclude<
   SyncTableName,
-  "accountBalanceDays" | "bankLinks"
+  "dailyBalances" | "bankLinks"
 >;
 
 interface Source {
@@ -72,7 +72,7 @@ const SOURCES: Record<DraftTableName, Source> = {
   categories: source(categories, [categories.id]),
   payees: source(payees, [payees.id]),
   tags: source(tags, [tags.id]),
-  rules: source(rules, [rules.id]),
+  recurringRules: source(recurringRules, [recurringRules.id]),
   transactions: source(transactions, [transactions.id], liveTransactionColumns),
   entries: source(entries, [entries.id], liveEntryColumns),
   transactionTags: source(transactionTags, [

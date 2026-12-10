@@ -4,7 +4,7 @@ import {
   householdQuestions,
   type HouseholdQuestions,
 } from "./household-questions.ts";
-import { TAG_AT, type LabellingModel } from "./label-bank-rows.ts";
+import { TAG_AT, type LabellingModel } from "./label-bank-transactions.ts";
 import { outcomeProbability, type Options } from "./options-of.ts";
 import {
   quickAddCandidates,

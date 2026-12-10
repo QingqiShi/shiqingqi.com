@@ -1,4 +1,4 @@
-import type { LabellingModel } from "../ai/label-bank-rows.ts";
+import type { LabellingModel } from "../ai/label-bank-transactions.ts";
 import { bankLinkRepository } from "../db/repositories/bank-link-repository.ts";
 import type { FinanceDb } from "../db/types.ts";
 import { withHousehold } from "../db/with-household.ts";
@@ -6,16 +6,16 @@ import {
   makeHouseholdCronHandler,
   type HouseholdCronDependencies,
 } from "../http/make-household-cron-handler.ts";
-import { processBankRows } from "./process-bank-rows.ts";
+import { processBankTransactions } from "./process-bank-transactions.ts";
 import { syncBankLinks } from "./sync-bank-links.ts";
-import type { BankConnection } from "./types.ts";
+import type { ProviderAccess } from "./types.ts";
 
 interface BankSyncCronDependencies extends HouseholdCronDependencies {
   getBankClient: (
     db: FinanceDb,
     householdId: string,
     now: Date,
-  ) => Promise<BankConnection>;
+  ) => Promise<ProviderAccess>;
   getModel: () => LabellingModel | null;
 }
 
@@ -26,20 +26,20 @@ interface BankSyncCronDependencies extends HouseholdCronDependencies {
  */
 const CRON_MIN_GAP_MS = 5 * 60 * 60 * 1000;
 
-/** The six-hourly cron: syncs the Bank links of every connected Household, then labels their new bank rows. */
+/** The six-hourly cron: syncs the Bank links of every connected Household, then labels their new bank transactions. */
 export function makeBankSyncHandler(dependencies: BankSyncCronDependencies) {
   return makeHouseholdCronHandler(dependencies, {
     start: () => ({ households: 0, links: 0, failed: 0, created: 0 }),
     runHousehold: async (db, householdId, now, totals) => {
-      const connection = await dependencies.getBankClient(db, householdId, now);
-      if (connection.status !== "connected") {
-        if (connection.keyUnreadable) {
-          const connectionId = await withHousehold(db, householdId, (read) =>
-            bankLinkRepository.findConnectionId(read),
+      const access = await dependencies.getBankClient(db, householdId, now);
+      if (access.status !== "connected") {
+        if (access.keyUnreadable) {
+          const providerKeyId = await withHousehold(db, householdId, (read) =>
+            bankLinkRepository.findProviderKeyId(read),
           );
           console.warn(
             "Bank sync skipped a household: its stored Lunch Flow key does not open with FINANCE_CREDENTIAL_KEY",
-            { householdId, connectionId },
+            { householdId, providerKeyId },
           );
         }
         return;
@@ -47,11 +47,11 @@ export function makeBankSyncHandler(dependencies: BankSyncCronDependencies) {
       const results = await syncBankLinks({
         db,
         householdId,
-        client: connection.client,
+        client: access.client,
         now,
         skipSyncedAfter: new Date(now.getTime() - CRON_MIN_GAP_MS),
       });
-      const processed = await processBankRows({
+      const processed = await processBankTransactions({
         db,
         householdId,
         model: dependencies.getModel(),

@@ -4,7 +4,7 @@ import { weekdayOf } from "./start-of-week.ts";
 
 export const NON_BUSINESS_DAYS = ["stay", "next", "previous"] as const;
 
-/** What a Rule does with an occurrence that falls on a weekend or a bank holiday. */
+/** What a Recurring rule does with an occurrence that falls on a weekend or a bank holiday. */
 export type NonBusinessDay = (typeof NON_BUSINESS_DAYS)[number];
 
 /** A weekday that is not an England and Wales bank holiday. */

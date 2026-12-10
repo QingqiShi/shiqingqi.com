@@ -3,9 +3,9 @@ import type { SyncNowResponse } from "../bank/types.ts";
 /** What "Sync now" did to one Bank link's account. */
 export interface BankSyncLine {
   name: string;
-  /** New bank rows the AI labels after the sync. */
+  /** New bank transactions the AI labels after the sync. */
   waiting: number;
-  /** Bank rows matched to a recorded or an Expected transaction. */
+  /** Bank transactions matched to a recorded or an Expected transaction. */
   matched: number;
   /** The account's transactions that wait in Review after the sync. */
   review: number;

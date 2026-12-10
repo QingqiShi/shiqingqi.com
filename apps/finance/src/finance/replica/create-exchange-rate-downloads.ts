@@ -5,7 +5,7 @@ import type { ReplicaStore } from "./create-replica-store.ts";
 import {
   httpError,
   isUnauthorised,
-  RowShapeError,
+  SchemaVersionError,
   type SyncSender,
 } from "./create-sync-sender.ts";
 
@@ -122,7 +122,7 @@ export function createExchangeRateDownloads(
   /**
    * Downloads the rates that are new since the last download, and gives up
    * after `timeoutMs`. True when it got them. Only a lost session or another
-   * row shape throws; the rates on the device stay in use.
+   * schema version throws; the rates on the device stay in use.
    */
   async function downloadExchangeRates(timeoutMs?: number) {
     const controller = new AbortController();
@@ -145,7 +145,8 @@ export function createExchangeRateDownloads(
       downloadedExchangeRates = true;
       clearTimeout(exchangeRatesTimer);
     } catch (error) {
-      if (isUnauthorised(error) || error instanceof RowShapeError) throw error;
+      if (isUnauthorised(error) || error instanceof SchemaVersionError)
+        throw error;
       exchangeRatesFailed = true;
       retryExchangeRatesLater();
       return false;

@@ -5,7 +5,7 @@ const cache = new WeakMap<readonly object[], ReadonlySet<string>>();
 
 /**
  * The accounts with a live Bank link. Bank sync imports their real
- * Transactions, so a Rule on one of them does not post automatically.
+ * Transactions, so a Recurring rule on one of them does not post automatically.
  */
 export function selectBankLinkedAccountIds(
   snapshot: ReplicaSnapshot,

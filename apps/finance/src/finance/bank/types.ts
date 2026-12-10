@@ -1,6 +1,6 @@
 import type { BankClient, BankErrorKind } from "./lunchflow/types.ts";
 
-/** What the owner sees of the Connection's API key: never the key itself. */
+/** What the owner sees of the provider key's API key: never the key itself. */
 export interface CredentialView {
   lastFour: string;
   savedAt: string;
@@ -14,7 +14,7 @@ interface NotConnected {
 }
 
 /** Whether the Household can reach a bank provider, and with which client. */
-export type BankConnection =
+export type ProviderAccess =
   | {
       status: "connected";
       mode: "real" | "fake";
@@ -23,7 +23,7 @@ export type BankConnection =
     }
   | NotConnected;
 
-/** A Bank link as the Connections settings show it. */
+/** A Bank link as the Bank data settings show it. */
 export interface BankLinkView {
   id: string;
   accountId: string;
@@ -64,8 +64,8 @@ export interface PutBankLinkRequest {
   signMultiplier?: 1 | -1;
 }
 
-/** `GET /api/bank/unbacked-entries`: the Entries behind a balance difference, oldest first. */
-export interface UnbackedEntriesResponse {
+/** `GET /api/bank/unmatched-entries`: the Entries behind a balance difference, oldest first. */
+export interface UnmatchedEntriesResponse {
   entryIds: string[];
 }
 

@@ -13,9 +13,9 @@ import { createTestDb, type TestDb } from "../db/testing/create-test-db.ts";
 import { seedTestHousehold } from "../db/testing/seed-test-household.ts";
 import { seedSyntheticHousehold } from "../dev/seed/seed-synthetic-household.ts";
 import {
-  computeBalanceDays,
+  computeDailyBalances,
   type BalanceSeries,
-} from "../domain/balance/compute-balance-days.ts";
+} from "../domain/balance/compute-daily-balances.ts";
 import { createFxIndex } from "../domain/balance/create-fx-index.ts";
 import { netWorthAt } from "../domain/balance/net-worth-at.ts";
 import { addDays } from "../domain/dates/add-days.ts";
@@ -126,7 +126,7 @@ beforeAll(async () => {
   for (const account of accountRows) {
     series.set(
       account.id,
-      computeBalanceDays(
+      computeDailyBalances(
         valuationRows.filter((row) => row.accountId === account.id),
         entryRows.filter(
           (row) => row.accountId === account.id && row.status === "posted",

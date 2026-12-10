@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { NON_BUSINESS_DAYS } from "../domain/dates/to-business-day.ts";
-import { ruleTemplateSchema } from "../rules/rule-template-schema.ts";
+import { recurringRuleTemplateSchema } from "../recurring-rules/recurring-rule-template-schema.ts";
 import { wireFields } from "./wire-fields.ts";
 
 const { id, day, minorUnits, currency, timestamp, version, position } =
@@ -18,7 +18,7 @@ export const accountKindSchema = z.enum([
 export const transactionKindSchema = z.enum(["expense", "income", "transfer"]);
 export const categoryKindSchema = z.enum(["expense", "income"]);
 export const groupSideSchema = z.enum(["asset", "liability"]);
-export const ruleUnitSchema = z.enum(["week", "month", "year"]);
+export const recurringRuleUnitSchema = z.enum(["week", "month", "year"]);
 export const nonBusinessDaySchema = z.enum(NON_BUSINESS_DAYS);
 
 export const householdRowSchema = z.object({
@@ -136,11 +136,11 @@ const tagRowSchema = z.object({
   deletedAt,
 });
 
-const ruleRowSchema = z.object({
+const recurringRuleRowSchema = z.object({
   id,
   householdId: id,
   name: z.string(),
-  unit: ruleUnitSchema,
+  unit: recurringRuleUnitSchema,
   interval: z.int(),
   dayOfMonth: z.int().nullable(),
   weekday: z.int().nullable(),
@@ -150,7 +150,7 @@ const ruleRowSchema = z.object({
   endsOn: day.nullable(),
   nextOn: day,
   autoPost: z.boolean(),
-  template: ruleTemplateSchema,
+  template: recurringRuleTemplateSchema,
   pausedAt: timestamp.nullable(),
   version,
   createdAt: timestamp,
@@ -167,10 +167,10 @@ const transactionRowSchema = z.object({
   categoryId: id.nullable(),
   payeeId: id.nullable(),
   memberId: id.nullable(),
-  ruleId: id.nullable(),
+  recurringRuleId: id.nullable(),
   refundOfId: id.nullable(),
   note: z.string(),
-  source: z.enum(["manual", "rule", "bank", "import"]),
+  source: z.enum(["manual", "recurring_rule", "bank", "import"]),
   needsReview: z.boolean(),
   labelledBy: z.enum(["member", "ai"]),
   aiReason: z.string().nullable(),
@@ -203,7 +203,7 @@ const transactionTagRowSchema = z.object({
   deletedAt,
 });
 
-const accountBalanceDayRowSchema = z.object({
+const accountDailyBalanceRowSchema = z.object({
   householdId: id,
   accountId: id,
   day,
@@ -227,8 +227,8 @@ const bankLinkRowSchema = z.object({
   /** What the bank said the balance was at the end of `bankBalanceOn`. */
   bankBalanceMinor: minorUnits.nullable(),
   bankBalanceOn: day.nullable(),
-  /** True while bank rows of the link wait for the AI step, so the ledger is not complete. */
-  bankRowsWaiting: z.boolean(),
+  /** True while bank transactions of the link wait for the AI step, so the ledger is not complete. */
+  bankTransactionsWaiting: z.boolean(),
   version,
   deletedAt,
 });
@@ -245,11 +245,11 @@ export const rowSchemas = {
   categories: categoryRowSchema,
   payees: payeeRowSchema,
   tags: tagRowSchema,
-  rules: ruleRowSchema,
+  recurringRules: recurringRuleRowSchema,
   transactions: transactionRowSchema,
   entries: entryRowSchema,
   transactionTags: transactionTagRowSchema,
-  accountBalanceDays: accountBalanceDayRowSchema,
+  dailyBalances: accountDailyBalanceRowSchema,
   bankLinks: bankLinkRowSchema,
 };
 
@@ -271,7 +271,7 @@ export const LIVE_ON_BOOTSTRAP_TABLES: ReadonlySet<SyncTableName> = new Set([
   "transactions",
   "entries",
   "transactionTags",
-  "accountBalanceDays",
+  "dailyBalances",
 ]);
 
 export type SyncRows = {
@@ -286,9 +286,11 @@ export type ValuationRow = z.infer<typeof valuationRowSchema>;
 export type CategoryRow = z.infer<typeof categoryRowSchema>;
 export type PayeeRow = z.infer<typeof payeeRowSchema>;
 export type TagRow = z.infer<typeof tagRowSchema>;
-export type RuleRow = z.infer<typeof ruleRowSchema>;
+export type RecurringRuleRow = z.infer<typeof recurringRuleRowSchema>;
 export type TransactionRow = z.infer<typeof transactionRowSchema>;
 export type EntryRow = z.infer<typeof entryRowSchema>;
 export type TransactionTagRow = z.infer<typeof transactionTagRowSchema>;
-export type AccountBalanceDayRow = z.infer<typeof accountBalanceDayRowSchema>;
+export type AccountDailyBalanceRow = z.infer<
+  typeof accountDailyBalanceRowSchema
+>;
 export type BankLinkRow = z.infer<typeof bankLinkRowSchema>;

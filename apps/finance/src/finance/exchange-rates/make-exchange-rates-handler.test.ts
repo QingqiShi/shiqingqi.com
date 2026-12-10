@@ -9,9 +9,9 @@ import {
   type SeededHousehold,
 } from "../db/testing/seed-test-household.ts";
 import {
-  REPLICA_ROW_SHAPE,
-  ROW_SHAPE_HEADER,
-} from "../sync/replica-row-shape.ts";
+  REPLICA_SCHEMA_VERSION,
+  SCHEMA_VERSION_HEADER,
+} from "../sync/replica-schema-version.ts";
 import { exchangeRateCursor } from "./exchange-rate-cursor.ts";
 import {
   exchangeRatesResponseSchema,
@@ -72,18 +72,24 @@ async function setCurrency(accountId: string, currency: string) {
   await db.update(accounts).set({ currency }).where(eq(accounts.id, accountId));
 }
 
-function handlerOf(rowShape?: number) {
+function handlerOf(schemaVersion?: number) {
   return makeExchangeRatesHandler({
-    rowShape,
+    schemaVersion,
     isConfigured: () => true,
     getDb: () => db,
     getSession: () => Promise.resolve(session),
   });
 }
 
-function ratesRequest(query = "", rowShape: number | null = REPLICA_ROW_SHAPE) {
+function ratesRequest(
+  query = "",
+  schemaVersion: number | null = REPLICA_SCHEMA_VERSION,
+) {
   return new Request(`${URL_BASE}${query}`, {
-    headers: rowShape === null ? {} : { [ROW_SHAPE_HEADER]: String(rowShape) },
+    headers:
+      schemaVersion === null
+        ? {}
+        : { [SCHEMA_VERSION_HEADER]: String(schemaVersion) },
   });
 }
 
@@ -165,21 +171,21 @@ describe("makeExchangeRatesHandler", () => {
   });
 });
 
-describe("the row shape handshake of the exchange rates route", () => {
-  const SERVER_SHAPE = REPLICA_ROW_SHAPE;
+describe("the schema version handshake of the exchange rates route", () => {
+  const SERVER_SHAPE = REPLICA_SCHEMA_VERSION;
 
   it.each([
     ["older", SERVER_SHAPE - 1],
     ["newer", SERVER_SHAPE + 1],
   ])(
-    "answers 426 and sends no rates to a client with an %s row shape",
-    async (_, clientShape) => {
-      const response = await handlerOf()(ratesRequest("", clientShape));
+    "answers 426 and sends no rates to a client with an %s schema version",
+    async (_, clientSchemaVersion) => {
+      const response = await handlerOf()(ratesRequest("", clientSchemaVersion));
 
       expect(response.status).toBe(426);
       expect(await response.json()).toEqual({
-        error: "row-shape",
-        rowShape: SERVER_SHAPE,
+        error: "schema-version",
+        schemaVersion: SERVER_SHAPE,
       });
     },
   );

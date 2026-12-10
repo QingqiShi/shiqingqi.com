@@ -20,10 +20,10 @@ interface NewTransaction {
   categoryId: string | null;
   payeeId?: string | null;
   memberId?: string | null;
-  ruleId?: string | null;
+  recurringRuleId?: string | null;
   refundOfId?: string | null;
   note?: string;
-  source?: "manual" | "rule" | "bank";
+  source?: "manual" | "recurring_rule" | "bank";
   needsReview?: boolean;
   labelledBy?: "member" | "ai";
   aiReason?: string | null;
@@ -70,7 +70,7 @@ export function createSyntheticLedger({
       categoryId: transaction.categoryId,
       payeeId: transaction.payeeId ?? null,
       memberId: transaction.memberId ?? null,
-      ruleId: transaction.ruleId ?? null,
+      recurringRuleId: transaction.recurringRuleId ?? null,
       refundOfId: transaction.refundOfId ?? null,
       note: transaction.note ?? "",
       source: transaction.source ?? "manual",

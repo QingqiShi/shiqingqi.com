@@ -27,13 +27,13 @@ function account(
 
 function source(
   accounts: ReportSourceAccount[],
-  balanceDays: ReportSource["balanceDays"],
+  dailyBalances: ReportSource["dailyBalances"],
 ): ReportSource {
   return {
     baseCurrency: "GBP",
     groups: [{ id: "cash", name: "流动资产", side: "asset", position: 0 }],
     accounts,
-    balanceDays,
+    dailyBalances,
     exchangeRates: [],
     categories: [],
     payees: [],

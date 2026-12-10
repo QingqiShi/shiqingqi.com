@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { LabelResult, RowLabel } from "../ai/label-bank-rows.ts";
+import type { LabelResult, RowLabel } from "../ai/label-bank-transactions.ts";
 import { accountRepository } from "../db/repositories/account-repository.ts";
 import {
   bankTransactionRepository,
@@ -17,7 +17,7 @@ import type { TransactionInput } from "../sync/mutation-schema.ts";
 import type { ServerWriteContext } from "../sync/run-server-write.ts";
 import { MAX_NOTE_LENGTH } from "../sync/wire-fields.ts";
 import { ensureInTransitAccount } from "./ensure-in-transit-account.ts";
-import { matchBankRows } from "./match-bank-rows.ts";
+import { matchBankTransactions } from "./match-bank-transactions.ts";
 import { toEntryAmount } from "./to-entry-amount.ts";
 
 /** After this many failed tries, a row is written as Uncategorised for a person to label. */
@@ -29,7 +29,7 @@ export interface ProcessLink extends MatchLink {
   ownerMemberId: string | null;
 }
 
-/** One bank row of a batch, with the ref the model knows it by. */
+/** One bank transaction of a batch, with the ref the model knows it by. */
 export interface BatchRow {
   ref: string;
   row: BankTransactionRecord;
@@ -37,7 +37,7 @@ export interface BatchRow {
 }
 
 export interface WriteOutcome {
-  /** New Transactions, by the account of the bank row. */
+  /** New Transactions, by the account of the bank transaction. */
   createdByAccount: Map<string, number>;
   /** Rows to label again: the answer was not usable. */
   retry: BatchRow[];
@@ -112,7 +112,7 @@ async function fallbackInput(
       context.scope,
       link.ownerMemberId,
     ),
-    ruleId: null,
+    recurringRuleId: null,
     refundOfId: null,
     note: bankNote(row).slice(0, MAX_NOTE_LENGTH),
     needsReview: true,
@@ -216,7 +216,7 @@ async function labelledInput(
         context.scope,
         link.ownerMemberId,
       )),
-    ruleId: null,
+    recurringRuleId: null,
     refundOfId: null,
     note: bankNote(row).slice(0, MAX_NOTE_LENGTH),
     tagIds: label.tagIds,
@@ -350,7 +350,9 @@ export async function writeLabelledRows(
     const row = current.get(item.row.id);
     if (!row || row.state !== "new" || writer.done.has(row.id)) continue;
     const fresh = { ...item, row };
-    const { matchedIds } = await matchBankRows(context, item.link, [row]);
+    const { matchedIds } = await matchBankTransactions(context, item.link, [
+      row,
+    ]);
     if (matchedIds.has(row.id)) {
       writer.done.add(row.id);
       continue;

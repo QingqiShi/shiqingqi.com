@@ -1,6 +1,6 @@
-import type { RuleTemplate } from "../rules/rule-template-schema.ts";
+import type { RecurringRuleTemplate } from "../recurring-rules/recurring-rule-template-schema.ts";
 
-/** The accounts of a template in the simple shape the Rule form can edit. */
+/** The accounts of a template in the simple shape the Recurring rule form can edit. */
 interface TemplateAccounts {
   /** The account an expense spends from, an income earns into, or a transfer moves money from. */
   accountId: string;
@@ -15,7 +15,7 @@ interface TemplateAccounts {
  * currency), so its amount and accounts are edited on a Transaction instead.
  */
 export function simpleTemplateAccounts(
-  template: RuleTemplate,
+  template: RecurringRuleTemplate,
   isBaseCurrency: (accountId: string) => boolean,
 ): TemplateAccounts | null {
   if (!template.entries.every((entry) => isBaseCurrency(entry.accountId))) {
@@ -31,6 +31,6 @@ export function simpleTemplateAccounts(
 }
 
 /** The size of a template's movement in its first account's currency, always positive. */
-export function templateAmount(template: RuleTemplate): number {
+export function templateAmount(template: RecurringRuleTemplate): number {
   return Math.abs(template.entries[0]?.amountMinor ?? 0);
 }

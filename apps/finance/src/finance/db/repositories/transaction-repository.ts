@@ -16,7 +16,7 @@ import {
   liveEntryColumns,
   liveTransactionColumns,
   payees,
-  rules,
+  recurringRules,
   transactions,
   transactionTags,
   type LiveEntryRow,
@@ -293,29 +293,36 @@ export const transactionRepository = {
       );
   },
 
-  /** A Rule's Transactions dated on or after `from`, deleted ones included. */
-  async findOfRuleFrom(scope: RepositoryScope, ruleId: string, from: string) {
+  /** A Recurring rule's Transactions dated on or after `from`, deleted ones included. */
+  async findOfRecurringRuleFrom(
+    scope: RepositoryScope,
+    recurringRuleId: string,
+    from: string,
+  ) {
     return scope.db
       .select(liveTransactionColumns)
       .from(transactions)
       .where(
         and(
           eq(transactions.householdId, scope.householdId),
-          eq(transactions.ruleId, ruleId),
+          eq(transactions.recurringRuleId, recurringRuleId),
           gte(transactions.date, from),
         ),
       );
   },
 
-  /** Soft-deletes a Rule's Expected Transactions that are not confirmed yet. */
-  async softDeleteExpectedOfRule(scope: WriteScope, ruleId: string) {
+  /** Soft-deletes a Recurring rule's Expected Transactions that are not confirmed yet. */
+  async softDeleteExpectedOfRecurringRule(
+    scope: WriteScope,
+    recurringRuleId: string,
+  ) {
     const deleted = await scope.db
       .update(transactions)
       .set({ deletedAt: now, version: scope.version, updatedAt: now })
       .where(
         and(
           eq(transactions.householdId, scope.householdId),
-          eq(transactions.ruleId, ruleId),
+          eq(transactions.recurringRuleId, recurringRuleId),
           eq(transactions.status, "expected"),
           isNull(transactions.deletedAt),
         ),
@@ -337,7 +344,7 @@ export const transactionRepository = {
       );
   },
 
-  /** Posts the Expected Transactions of `auto_post` Rules that are due by `today`. */
+  /** Posts the Expected Transactions of `auto_post` Recurring rules that are due by `today`. */
   async postDueAutoPost(scope: WriteScope, today: string) {
     return scope.db
       .update(transactions)
@@ -349,16 +356,16 @@ export const transactionRepository = {
           isNull(transactions.deletedAt),
           lte(transactions.date, today),
           inArray(
-            transactions.ruleId,
+            transactions.recurringRuleId,
             scope.db
-              .select({ id: rules.id })
-              .from(rules)
+              .select({ id: recurringRules.id })
+              .from(recurringRules)
               .where(
                 and(
-                  eq(rules.householdId, scope.householdId),
-                  eq(rules.autoPost, true),
-                  isNull(rules.pausedAt),
-                  isNull(rules.deletedAt),
+                  eq(recurringRules.householdId, scope.householdId),
+                  eq(recurringRules.autoPost, true),
+                  isNull(recurringRules.pausedAt),
+                  isNull(recurringRules.deletedAt),
                 ),
               ),
           ),

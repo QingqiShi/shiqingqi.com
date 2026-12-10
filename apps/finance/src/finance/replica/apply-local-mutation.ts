@@ -1,5 +1,5 @@
 import { balanceAt } from "../domain/balance/balance-at.ts";
-import { computeBalanceDays } from "../domain/balance/compute-balance-days.ts";
+import { computeDailyBalances } from "../domain/balance/compute-daily-balances.ts";
 import { applyToDraft } from "../mutations/apply-to-draft.ts";
 import { rowMatcher } from "../mutations/row-matcher.ts";
 import type { MutationContext, MutationDraft } from "../mutations/types.ts";
@@ -38,7 +38,7 @@ function localBalanceAt(draft: TablesDraft, accountId: string, day: string) {
       entries.push(entry);
     }
   }
-  return balanceAt(computeBalanceDays(valuations, entries), day);
+  return balanceAt(computeDailyBalances(valuations, entries), day);
 }
 
 /** What a mutation wrote that the search text follows. */

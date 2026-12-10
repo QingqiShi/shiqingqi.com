@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { isInstitutionDomain } from "../domain/accounts/parse-institution-domain.ts";
-import { ruleTemplateSchema } from "../rules/rule-template-schema.ts";
+import { recurringRuleTemplateSchema } from "../recurring-rules/recurring-rule-template-schema.ts";
 import {
   accountKindSchema,
   categoryKindSchema,
   groupSideSchema,
   nonBusinessDaySchema,
-  ruleUnitSchema,
+  recurringRuleUnitSchema,
   transactionKindSchema,
 } from "./row-schemas.ts";
 import { wireFields } from "./wire-fields.ts";
@@ -38,7 +38,7 @@ const transactionInputSchema = z.object({
   ...transactionFields.shape,
   id,
   status: z.enum(["posted", "expected"]).default("posted"),
-  ruleId: id.nullable().default(null),
+  recurringRuleId: id.nullable().default(null),
   categoryId: id.nullable().default(null),
   payeeId: id.nullable().default(null),
   memberId: id.nullable().default(null),
@@ -98,9 +98,9 @@ export const payeeFieldsSchema = z.object({
 
 export const tagFieldsSchema = z.object({ name, position });
 
-export const ruleFieldsSchema = z.object({
+export const recurringRuleFieldsSchema = z.object({
   name,
-  unit: ruleUnitSchema,
+  unit: recurringRuleUnitSchema,
   interval: z.int().min(1).max(99),
   dayOfMonth: z.int().min(1).max(31).nullable(),
   weekday: z.int().min(1).max(7).nullable(),
@@ -110,7 +110,7 @@ export const ruleFieldsSchema = z.object({
   endsOn: day.nullable(),
   nextOn: day,
   autoPost: z.boolean(),
-  template: ruleTemplateSchema,
+  template: recurringRuleTemplateSchema,
   paused: z.boolean(),
 });
 
@@ -126,7 +126,9 @@ export const upsertAccountGroupArgsSchema = upsertArgs(
 export const upsertCategoryArgsSchema = upsertArgs(categoryFieldsSchema);
 export const upsertPayeeArgsSchema = upsertArgs(payeeFieldsSchema);
 export const upsertTagArgsSchema = upsertArgs(tagFieldsSchema);
-export const upsertRuleArgsSchema = upsertArgs(ruleFieldsSchema);
+export const upsertRecurringRuleArgsSchema = upsertArgs(
+  recurringRuleFieldsSchema,
+);
 
 const putValuationArgsSchema = z.object({
   id,
@@ -170,7 +172,7 @@ export const mutationSchema = z.discriminatedUnion("name", [
   mutation("upsertCategory", upsertCategoryArgsSchema),
   mutation("upsertPayee", upsertPayeeArgsSchema),
   mutation("upsertTag", upsertTagArgsSchema),
-  mutation("upsertRule", upsertRuleArgsSchema),
+  mutation("upsertRecurringRule", upsertRecurringRuleArgsSchema),
   mutation("mergePayee", mergePayeeArgsSchema),
   mutation("upsertMember", z.object({ id, name })),
 ]);

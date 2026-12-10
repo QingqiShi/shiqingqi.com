@@ -1,9 +1,9 @@
 import { firstActiveDay } from "../charts/first-active-day.ts";
 import {
   balanceSeriesFromRows,
-  type BalanceDayRow,
+  type DailyBalanceRow,
   type BalanceSeries,
-} from "../domain/balance/compute-balance-days.ts";
+} from "../domain/balance/compute-daily-balances.ts";
 import {
   createFxIndex,
   type FxIndex,
@@ -141,8 +141,8 @@ export function createReportContext(source: ReportSource): ReportContext {
         a.name.localeCompare(b.name),
     );
 
-  const rowsByAccount = new Map<string, BalanceDayRow[]>();
-  for (const row of source.balanceDays) {
+  const rowsByAccount = new Map<string, DailyBalanceRow[]>();
+  for (const row of source.dailyBalances) {
     const rows = rowsByAccount.get(row.accountId) ?? [];
     rows.push(row);
     rowsByAccount.set(row.accountId, rows);

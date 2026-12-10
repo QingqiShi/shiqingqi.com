@@ -7,7 +7,7 @@ import { setStatementTimeout } from "../db/set-statement-timeout.ts";
 import type { FinanceDb } from "../db/types.ts";
 import { withHousehold, withSavepoint } from "../db/with-household.ts";
 import { todayInTimeZone } from "../domain/dates/today-in-time-zone.ts";
-import { materialiseRulesInTransaction } from "../rules/materialise-rules.ts";
+import { materialiseRecurringRulesInTransaction } from "../recurring-rules/materialise-recurring-rules.ts";
 import { applyMutation } from "./apply-mutation.ts";
 import { DerivedTouches } from "./derived-touches.ts";
 import { mutationSchema, RETIRED_MUTATION_NAMES } from "./mutation-schema.ts";
@@ -104,7 +104,8 @@ export async function applyMutations(
       touches,
       actor: "server",
     };
-    if ((await materialiseRulesInTransaction(context)) > 0) written = true;
+    if ((await materialiseRecurringRulesInTransaction(context)) > 0)
+      written = true;
     if (!written) {
       return { applied, rejected, clock: household.clock, effects };
     }

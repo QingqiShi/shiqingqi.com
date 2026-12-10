@@ -17,15 +17,15 @@ import {
   bankLinks,
   bankTransactions,
   entries,
-  rules,
+  recurringRules,
   transactions,
 } from "../db/schema.ts";
 import { addDays } from "../domain/dates/add-days.ts";
-import { occurrenceId } from "../rules/occurrence-id.ts";
+import { occurrenceId } from "../recurring-rules/occurrence-id.ts";
 import {
-  ruleTemplateSchema,
-  type RuleTemplate,
-} from "../rules/rule-template-schema.ts";
+  recurringRuleTemplateSchema,
+  type RecurringRuleTemplate,
+} from "../recurring-rules/recurring-rule-template-schema.ts";
 import { mayAutoPost } from "./may-auto-post.ts";
 import {
   MATCH_DAY_WINDOW,
@@ -42,8 +42,8 @@ export interface MatchLink {
   inTransitAccountId: string | null;
 }
 
-/** A bank row that no Transaction stands for yet. */
-export interface OpenBankRow {
+/** A bank transaction that no Transaction stands for yet. */
+export interface OpenBankTransaction {
   id: string;
   date: string;
   /** As the bank sent it, before the link's sign multiplier. */
@@ -51,27 +51,27 @@ export interface OpenBankRow {
 }
 
 /**
- * The Transaction that stands for a bank row: an Expected one to confirm, a
+ * The Transaction that stands for a bank transaction: an Expected one to confirm, a
  * recorded one to link, or one whose In transit Entry the row settles.
  */
-type BankRowPair =
+type BankTransactionPair =
   | { action: "confirm"; transactionId: string; transactionDate: string }
   | { action: "link"; transactionId: string }
   | { action: "settle"; transactionId: string; entryId: string };
 
 /**
- * The Transaction that stands for a day of a Rule: a Transaction of the
- * Rule, or a bank-backed one it may take. A Transaction the Rule made holds
- * the day its id names, so one that Bank sync moved to the bank row's date
- * still holds its first day. Another Transaction of the Rule, for example an
- * imported one, holds its date. A bank-backed Transaction with no Rule
- * holds a day within `MATCH_DAY_WINDOW` of its date, paired as a bank row
- * pairs with an Expected Transaction, and so does one the Rule took that way
+ * The Transaction that stands for a day of a Recurring rule: a Transaction of the
+ * Recurring rule, or a bank-backed one it may take. A Transaction the Recurring rule made holds
+ * the day its id names, so one that Bank sync moved to the bank transaction's date
+ * still holds its first day. Another Transaction of the Recurring rule, for example an
+ * imported one, holds its date. A bank-backed Transaction with no Recurring rule
+ * holds a day within `MATCH_DAY_WINDOW` of its date, paired as a bank transaction
+ * pairs with an Expected Transaction, and so does one the Recurring rule took that way
  * before.
  */
 type OccurrenceHolder =
-  | { kind: "rule"; transactionId: string }
-  | { kind: "bank"; transactionId: string; ruleId: string | null };
+  | { kind: "recurringRule"; transactionId: string }
+  | { kind: "bank"; transactionId: string; recurringRuleId: string | null };
 
 /** The days on which a Transaction may stand for one of `days`. */
 function windowAround(days: readonly string[]) {
@@ -156,17 +156,17 @@ async function findMatchCandidates(
 }
 
 /**
- * The Transaction that stands for each of the link's open bank rows, by
- * bank row id; a row without one is left out. A row pairs with a Transaction
+ * The Transaction that stands for each of the link's open bank transactions, by
+ * bank transaction id; a row without one is left out. A row pairs with a Transaction
  * of the same amount on the linked account, or on In transit, at most
  * `MATCH_DAY_WINDOW` days away, as `planBankMatches` chooses.
  */
-async function pairBankRows(
+async function pairBankTransactions(
   scope: RepositoryScope,
   link: MatchLink,
-  rows: readonly OpenBankRow[],
+  rows: readonly OpenBankTransaction[],
 ) {
-  const pairs = new Map<string, BankRowPair>();
+  const pairs = new Map<string, BankTransactionPair>();
   if (rows.length === 0) return pairs;
   const candidates = await findMatchCandidates(
     scope,
@@ -199,22 +199,24 @@ async function pairBankRows(
 }
 
 /**
- * The Transaction of the Rule, live or deleted, that holds each of `days`.
+ * The Transaction of the Recurring rule, live or deleted, that holds each of `days`.
  * A deleted one holds its day too, so a skipped occurrence stays skipped.
  */
-async function ruleHolders(
+async function recurringRuleHolders(
   scope: RepositoryScope,
-  ruleId: string,
+  recurringRuleId: string,
   days: readonly string[],
 ) {
-  const dayById = new Map(days.map((day) => [occurrenceId(ruleId, day), day]));
+  const dayById = new Map(
+    days.map((day) => [occurrenceId(recurringRuleId, day), day]),
+  );
   const rows = await scope.db
     .select({ id: transactions.id, date: transactions.date })
     .from(transactions)
     .where(
       and(
         eq(transactions.householdId, scope.householdId),
-        eq(transactions.ruleId, ruleId),
+        eq(transactions.recurringRuleId, recurringRuleId),
         or(
           inArray(transactions.date, [...days]),
           inArray(transactions.id, [...dayById.keys()]),
@@ -225,20 +227,20 @@ async function ruleHolders(
   for (const row of rows) {
     const day = dayById.get(row.id) ?? row.date;
     if (!holders.has(day)) {
-      holders.set(day, { kind: "rule", transactionId: row.id });
+      holders.set(day, { kind: "recurringRule", transactionId: row.id });
     }
   }
   return { holders, ids: new Set(rows.map((row) => row.id)) };
 }
 
 /**
- * Live Transactions that a bank row backs: each has a live Entry in `range`
- * with one of the template's accounts and amounts, and a bank row of a Bank
+ * Live Transactions that a bank transaction backs: each has a live Entry in `range`
+ * with one of the template's accounts and amounts, and a bank transaction of a Bank
  * link on that account. One row per Transaction, at its earliest such Entry.
  */
 async function findBankBacked(
   scope: RepositoryScope,
-  templateEntries: RuleTemplate["entries"],
+  templateEntries: RecurringRuleTemplate["entries"],
   range: { from: string; to: string },
 ) {
   if (templateEntries.length === 0) return [];
@@ -246,7 +248,7 @@ async function findBankBacked(
     .select({
       transactionId: transactions.id,
       entryId: entries.id,
-      ruleId: transactions.ruleId,
+      recurringRuleId: transactions.recurringRuleId,
       source: transactions.source,
       status: transactions.status,
       date: entries.date,
@@ -298,19 +300,24 @@ async function findBankBacked(
 /** The bank-backed Transaction that holds each of `days`, none of them in `taken`. */
 async function bankHolders(
   scope: RepositoryScope,
-  rule: { id: string; template: RuleTemplate },
+  recurringRule: { id: string; template: RecurringRuleTemplate },
   days: readonly string[],
   taken: ReadonlySet<string>,
 ) {
   const holders = new Map<string, OccurrenceHolder>();
   if (days.length === 0) return holders;
   const candidates = (
-    await findBankBacked(scope, rule.template.entries, windowAround(days))
+    await findBankBacked(
+      scope,
+      recurringRule.template.entries,
+      windowAround(days),
+    )
   ).filter(
     (candidate) =>
       !taken.has(candidate.transactionId) &&
-      (candidate.ruleId === null ||
-        (candidate.ruleId === rule.id && candidate.source !== "rule")),
+      (candidate.recurringRuleId === null ||
+        (candidate.recurringRuleId === recurringRule.id &&
+          candidate.source !== "recurring_rule")),
   );
   const candidateById = new Map(
     candidates.map((candidate) => [candidate.transactionId, candidate]),
@@ -333,30 +340,34 @@ async function bankHolders(
       holders.set(day, {
         kind: "bank",
         transactionId: candidate.transactionId,
-        ruleId: candidate.ruleId,
+        recurringRuleId: candidate.recurringRuleId,
       });
     }
   }
   return holders;
 }
 
-/** What holds each of `days` of the Rule, by day; a day without a holder is free. */
+/** What holds each of `days` of the Recurring rule, by day; a day without a holder is free. */
 async function occurrenceHolders(
   scope: RepositoryScope,
-  rule: { id: string; template: RuleTemplate },
+  recurringRule: { id: string; template: RecurringRuleTemplate },
   days: readonly string[],
 ): Promise<Map<string, OccurrenceHolder>> {
-  const byRule = await ruleHolders(scope, rule.id, days);
+  const byRecurringRule = await recurringRuleHolders(
+    scope,
+    recurringRule.id,
+    days,
+  );
   const byBank = await bankHolders(
     scope,
-    rule,
-    days.filter((day) => !byRule.holders.has(day)),
-    byRule.ids,
+    recurringRule,
+    days.filter((day) => !byRecurringRule.holders.has(day)),
+    byRecurringRule.ids,
   );
-  return new Map([...byRule.holders, ...byBank]);
+  return new Map([...byRecurringRule.holders, ...byBank]);
 }
 
-/** The ids among `transactionIds` that a bank row stands for. */
+/** The ids among `transactionIds` that a bank transaction stands for. */
 async function bankBackedIds(
   scope: RepositoryScope,
   transactionIds: readonly string[],
@@ -374,39 +385,47 @@ async function bankBackedIds(
   return new Set(rows.flatMap((row) => row.transactionId ?? []));
 }
 
-const templateEntriesSchema = ruleTemplateSchema.pick({ entries: true });
+const templateEntriesSchema = recurringRuleTemplateSchema.pick({
+  entries: true,
+});
 
-/** Stops each Rule that `mayAutoPost` refuses once the account has a Bank link from posting automatically. */
+/** Stops each Recurring rule that `mayAutoPost` refuses once the account has a Bank link from posting automatically. */
 async function onAccountLinked(scope: WriteScope, accountId: string) {
   const autoPosting = await scope.db
-    .select({ id: rules.id, template: rules.template })
-    .from(rules)
+    .select({ id: recurringRules.id, template: recurringRules.template })
+    .from(recurringRules)
     .where(
-      and(eq(rules.householdId, scope.householdId), eq(rules.autoPost, true)),
+      and(
+        eq(recurringRules.householdId, scope.householdId),
+        eq(recurringRules.autoPost, true),
+      ),
     );
-  const refused = autoPosting.flatMap((rule) => {
-    const parsed = templateEntriesSchema.safeParse(rule.template);
+  const refused = autoPosting.flatMap((recurringRule) => {
+    const parsed = templateEntriesSchema.safeParse(recurringRule.template);
     return parsed.success &&
       !mayAutoPost(parsed.data.entries, (id) => id === accountId)
-      ? [rule.id]
+      ? [recurringRule.id]
       : [];
   });
   if (refused.length === 0) return;
   await scope.db
-    .update(rules)
+    .update(recurringRules)
     .set({ autoPost: false, version: scope.version, updatedAt: sql`now()` })
     .where(
-      and(eq(rules.householdId, scope.householdId), inArray(rules.id, refused)),
+      and(
+        eq(recurringRules.householdId, scope.householdId),
+        inArray(recurringRules.id, refused),
+      ),
     );
 }
 
 /**
- * Which Transaction stands for each bank row and each Rule occurrence, and
- * the Rules that may post automatically because no bank row will stand for
+ * Which Transaction stands for each bank transaction and each Recurring rule occurrence, and
+ * the Recurring rules that may post automatically because no bank transaction will stand for
  * their Transactions.
  */
 export const reconciliation = {
-  pairBankRows,
+  pairBankTransactions,
   occurrenceHolders,
   bankBackedIds,
   onAccountLinked,

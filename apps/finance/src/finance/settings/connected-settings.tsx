@@ -114,7 +114,7 @@ export function ConnectedSettings({
     reviewCount: t({ en: "to review", zh: "待审核" }),
     didNotSync: t({ en: "did not sync", zh: "未能同步" }),
     ownerOnly: t({
-      en: "Only the owner can change connections.",
+      en: "Only the owner can change the bank data.",
       zh: "只有所有者可以更改银行连接。",
     }),
   };

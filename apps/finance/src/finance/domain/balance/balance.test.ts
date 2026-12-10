@@ -5,11 +5,11 @@ import { balanceAt } from "./balance-at.ts";
 import {
   balanceSeriesFromRows,
   balanceSeriesToRows,
-  computeBalanceDays,
+  computeDailyBalances,
   type BalanceSeries,
   type EntryInput,
   type ValuationInput,
-} from "./compute-balance-days.ts";
+} from "./compute-daily-balances.ts";
 import { createFxIndex } from "./create-fx-index.ts";
 import {
   accountBalanceAt,
@@ -31,15 +31,15 @@ function rows(series: BalanceSeries) {
   );
 }
 
-describe("computeBalanceDays", () => {
+describe("computeDailyBalances", () => {
   it("is empty for an account with no history", () => {
-    const series = computeBalanceDays([], []);
+    const series = computeDailyBalances([], []);
     expect(rows(series)).toEqual([]);
     expect(balanceAt(series, "2026-10-09")).toBe(0);
   });
 
   it("adds entries up from zero, one row per day with a change", () => {
-    const series = computeBalanceDays(
+    const series = computeDailyBalances(
       [],
       [
         entry("2026-10-01", 10000),
@@ -51,7 +51,7 @@ describe("computeBalanceDays", () => {
   });
 
   it("takes a valuation as the balance and adds later entries to it", () => {
-    const series = computeBalanceDays(
+    const series = computeDailyBalances(
       [valuation("2026-10-02", 50000)],
       [entry("2026-10-01", 10000), entry("2026-10-04", -500)],
     );
@@ -63,7 +63,7 @@ describe("computeBalanceDays", () => {
   });
 
   it("keeps entries on a valuation day inside the valuation", () => {
-    const series = computeBalanceDays(
+    const series = computeDailyBalances(
       [valuation("2026-10-02", 50000)],
       [
         entry("2026-10-02", -999),
@@ -75,7 +75,7 @@ describe("computeBalanceDays", () => {
   });
 
   it("starts again from each valuation", () => {
-    const series = computeBalanceDays(
+    const series = computeDailyBalances(
       [valuation("2026-01-01", 1000), valuation("2026-03-01", 5000)],
       [
         entry("2026-02-01", 100),
@@ -102,8 +102,8 @@ describe("computeBalanceDays", () => {
       entry("2025-12-01", 40),
       entry("2026-02-01", 1),
     ];
-    const shuffled = computeBalanceDays(valuations, entries);
-    const sorted = computeBalanceDays(
+    const shuffled = computeDailyBalances(valuations, entries);
+    const sorted = computeDailyBalances(
       [...valuations].sort((a, b) => a.on.localeCompare(b.on)),
       [...entries].sort((a, b) => a.date.localeCompare(b.date)),
     );
@@ -140,7 +140,7 @@ describe("computeBalanceDays", () => {
       const valuations = [...valuationDays].map((on) =>
         valuation(on, Math.round(random() * 1_000_000)),
       );
-      const series = computeBalanceDays(valuations, entries);
+      const series = computeDailyBalances(valuations, entries);
 
       let expected = 0;
       for (let offset = -1; offset <= 401; offset++) {
@@ -159,8 +159,8 @@ describe("computeBalanceDays", () => {
 });
 
 describe("balance series rows", () => {
-  it("round-trip through account_balance_days rows in any order", () => {
-    const series = computeBalanceDays(
+  it("round-trip through daily_balances rows in any order", () => {
+    const series = computeDailyBalances(
       [valuation("2026-10-05", 10000)],
       [entry("2026-10-01", 500), entry("2026-10-08", -2000)],
     );
@@ -267,17 +267,20 @@ describe("netWorthAt", () => {
   const series = new Map<string, BalanceSeries>([
     [
       "current",
-      computeBalanceDays(
+      computeDailyBalances(
         [valuation("2026-01-01", 500000)],
         [entry("2026-03-01", -12345)],
       ),
     ],
-    ["card", computeBalanceDays([], [entry("2026-02-01", -20000)])],
-    ["alipay", computeBalanceDays([valuation("2026-01-01", 10003)], [])],
-    ["instalments", computeBalanceDays([valuation("2026-01-01", -99999)], [])],
+    ["card", computeDailyBalances([], [entry("2026-02-01", -20000)])],
+    ["alipay", computeDailyBalances([valuation("2026-01-01", 10003)], [])],
+    [
+      "instalments",
+      computeDailyBalances([valuation("2026-01-01", -99999)], []),
+    ],
     [
       "student-loan",
-      computeBalanceDays(
+      computeDailyBalances(
         [valuation("2026-01-01", -300000)],
         [entry("2026-05-01", 1003)],
       ),
@@ -316,8 +319,8 @@ describe("netWorthAt", () => {
 
   it("rounds the converted sum once, at the end", () => {
     const halfPennies = new Map<string, BalanceSeries>([
-      ["a", computeBalanceDays([valuation("2026-01-01", 5)], [])],
-      ["b", computeBalanceDays([valuation("2026-01-01", 5)], [])],
+      ["a", computeDailyBalances([valuation("2026-01-01", 5)], [])],
+      ["b", computeDailyBalances([valuation("2026-01-01", 5)], [])],
     ]);
     const cny = (id: string): NetWorthAccount => ({
       id,

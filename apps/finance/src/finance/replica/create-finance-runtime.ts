@@ -1,11 +1,11 @@
-import { REPLICA_ROW_SHAPE } from "../sync/replica-row-shape.ts";
+import { REPLICA_SCHEMA_VERSION } from "../sync/replica-schema-version.ts";
 import { coordinateTabs } from "./coordinate-tabs.ts";
 import { createMemoryPersistence } from "./create-memory-persistence.ts";
 import { createReplicaStore } from "./create-replica-store.ts";
 import { createSyncLoop, PULL_INTERVAL_MS } from "./create-sync-loop.ts";
 import { guardUnsavedOutbox } from "./guard-unsaved-outbox.ts";
 import { openReplicaDb } from "./open-replica-db.ts";
-import { reloadForRowShape } from "./reload-for-row-shape.ts";
+import { reloadForSchemaVersion } from "./reload-for-schema-version.ts";
 import { reloadPage } from "./reload-page.ts";
 import type { ReplicaPersistence, SyncStatus } from "./types.ts";
 
@@ -20,8 +20,8 @@ interface FinanceRuntimeOptions {
   onUnauthorised: () => void;
   persistence?: ReplicaPersistence;
   fetch?: typeof fetch;
-  /** Tests give another row shape to act as older or newer code. */
-  rowShape?: number;
+  /** Tests give another schema version to act as older or newer code. */
+  schemaVersion?: number;
   /** Tests replace the page reload. */
   reload?: (confirm?: () => boolean) => Promise<boolean>;
 }
@@ -91,7 +91,7 @@ function followerTriggers(
  */
 export function createFinanceRuntime(options: FinanceRuntimeOptions) {
   const { householdId, readOnly = false } = options;
-  const rowShape = options.rowShape ?? REPLICA_ROW_SHAPE;
+  const schemaVersion = options.schemaVersion ?? REPLICA_SCHEMA_VERSION;
   const reload = options.reload ?? reloadPage;
   const deletedListeners = new Set<() => void>();
   const { persistence, inMemory } = options.persistence
@@ -110,7 +110,7 @@ export function createFinanceRuntime(options: FinanceRuntimeOptions) {
     store,
     fetch: options.fetch,
     onUnauthorised: options.onUnauthorised,
-    rowShape,
+    schemaVersion,
     sendOutbox: !readOnly,
   });
   let loading: Promise<void> | null = null;
@@ -123,12 +123,13 @@ export function createFinanceRuntime(options: FinanceRuntimeOptions) {
   let reloading = false;
   let reloadTimer: ReturnType<typeof setTimeout> | undefined;
   function reloadIfSafe() {
-    const { problem, newerRowShape } = loop.getStatus();
-    if (problem !== "outdated" || newerRowShape === null || reloading) return;
+    const { problem, newerSchemaVersion } = loop.getStatus();
+    if (problem !== "outdated" || newerSchemaVersion === null || reloading)
+      return;
     reloading = true;
     clearTimeout(reloadTimer);
     const current = session;
-    reloadForRowShape(store, newerRowShape, {
+    reloadForSchemaVersion(store, newerSchemaVersion, {
       storage: () => sessionStorage,
       reload,
       isHidden: () => document.visibilityState === "hidden",
@@ -174,14 +175,14 @@ export function createFinanceRuntime(options: FinanceRuntimeOptions) {
         name: inMemory()
           ? `finance-sync-${householdId}-${crypto.randomUUID()}`
           : `finance-sync-${householdId}`,
-        rowShape,
+        schemaVersion,
         onLeader: () => {
           leader = true;
           loop.start();
         },
-        onNewerTab: (newerRowShape) => {
+        onNewerTab: (newerSchemaVersion) => {
           leader = false;
-          loop.stopForNewerTab(newerRowShape);
+          loop.stopForNewerTab(newerSchemaVersion);
         },
         onMessage: (message) => {
           if (message.type === "replica-changed" && !leader) {

@@ -17,13 +17,13 @@ import {
   type SeededHousehold,
 } from "../db/testing/seed-test-household.ts";
 import { makeSyncHandlers } from "../sync/make-sync-handlers.ts";
-import { REPLICA_ROW_SHAPE } from "../sync/replica-row-shape.ts";
+import { REPLICA_SCHEMA_VERSION } from "../sync/replica-schema-version.ts";
 import { createFinanceRuntime } from "./create-finance-runtime.ts";
 import { createMemoryPersistence } from "./create-memory-persistence.ts";
 import type { SyncProblem } from "./types.ts";
 
-const OLD = REPLICA_ROW_SHAPE;
-const NEW = REPLICA_ROW_SHAPE + 1;
+const OLD = REPLICA_SCHEMA_VERSION;
+const NEW = REPLICA_SCHEMA_VERSION + 1;
 
 let householdId: string;
 const runtimes: ReturnType<typeof createFinanceRuntime>[] = [];
@@ -49,8 +49,8 @@ afterEach(() => {
   Reflect.deleteProperty(document, "visibilityState");
 });
 
-/** The real sync handlers, with a database that is gone: only a request of another row shape gets past them, as a 426. */
-function serverWithRowShape(rowShape: number) {
+/** The real sync handlers, with a database that is gone: only a request of another schema version gets past them, as a 426. */
+function serverWithSchemaVersion(schemaVersion: number) {
   const session: FinanceSession = {
     sessionId: randomUUID(),
     userId: randomUUID(),
@@ -66,7 +66,7 @@ function serverWithRowShape(rowShape: number) {
     },
     getSession: () => Promise.resolve(session),
     now: () => new Date(),
-    rowShape,
+    schemaVersion,
   });
   return (input: RequestInfo | URL, init?: RequestInit) => {
     const url =
@@ -85,10 +85,10 @@ function serverWithRowShape(rowShape: number) {
   };
 }
 
-async function openTab(rowShape: number, serverRowShape: number) {
+async function openTab(schemaVersion: number, serverSchemaVersion: number) {
   let reloads = 0;
   let requests = 0;
-  const server = serverWithRowShape(serverRowShape);
+  const server = serverWithSchemaVersion(serverSchemaVersion);
   const problems: (SyncProblem | null)[] = [];
   const runtime = createFinanceRuntime({
     householdId,
@@ -98,7 +98,7 @@ async function openTab(rowShape: number, serverRowShape: number) {
       requests++;
       return server(input, init);
     },
-    rowShape,
+    schemaVersion,
     reload: (confirm) => {
       if (confirm && !confirm()) return Promise.resolve(false);
       reloads++;
@@ -119,8 +119,8 @@ async function openTab(rowShape: number, serverRowShape: number) {
   };
 }
 
-describe("tabs that run code of different row shapes", () => {
-  // In most tests the server has the older row shape, as after a rollback.
+describe("tabs that run code of different schema versions", () => {
+  // In most tests the server has the older schema version, as after a rollback.
   // Thus only the newer tab can make the older tab outdated.
   it("lets a newer tab take the lead from an older leader, which stops syncing and shows Reload", async () => {
     const older = await openTab(OLD, OLD);
@@ -135,7 +135,7 @@ describe("tabs that run code of different row shapes", () => {
     expect(older.status()).toMatchObject({
       leader: false,
       problem: "outdated",
-      newerRowShape: NEW,
+      newerSchemaVersion: NEW,
     });
     expect(newer.problems).not.toContain("outdated");
   });
@@ -150,7 +150,7 @@ describe("tabs that run code of different row shapes", () => {
     await vi.waitFor(() => {
       expect(older.status()).toMatchObject({
         problem: "outdated",
-        newerRowShape: NEW,
+        newerSchemaVersion: NEW,
       });
     });
     expect(older.requests()).toBe(0);
@@ -189,7 +189,7 @@ describe("a tab that opens beside the tab that syncs", () => {
       getDb: () => db,
       getSession: () => Promise.resolve(session),
       now: () => new Date(),
-      rowShape: REPLICA_ROW_SHAPE,
+      schemaVersion: REPLICA_SCHEMA_VERSION,
     });
     const persistence = createMemoryPersistence();
     const openSyncedTab = async () => {

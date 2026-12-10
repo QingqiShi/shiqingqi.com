@@ -178,8 +178,9 @@ function draftWithoutAmount(data: EditorData, parsed: QuickAdd): EditorDraft {
       isUsableAccount: (id) =>
         data.openAccounts.some((account) => account.id === id),
       isActiveMember: (id) => data.members.some((member) => member.id === id),
-      ruleTemplate: data.rules.find((rule) => rule.template.payeeId === best.id)
-        ?.template,
+      recurringRuleTemplate: data.recurringRules.find(
+        (recurringRule) => recurringRule.template.payeeId === best.id,
+      )?.template,
     });
     draft.payeeId = best.id;
     draft.payeeName = best.name;

@@ -3,7 +3,7 @@ import {
   makeHouseholdCronHandler,
   type HouseholdCronDependencies,
 } from "../http/make-household-cron-handler.ts";
-import { repairBalanceDays } from "./repair-balance-days.ts";
+import { repairDailyBalances } from "./repair-daily-balances.ts";
 
 interface BalanceRepairCronDependencies extends HouseholdCronDependencies {
   /** Defaults to an error log: a drift is a bug in a write that did not work out its balances again. */
@@ -22,9 +22,14 @@ export function makeBalanceRepairCronHandler(
   return makeHouseholdCronHandler(dependencies, {
     start: () => ({ households: 0, checked: 0, drifts: 0, failed: 0 }),
     runHousehold: async (db, householdId, now, totals) => {
-      const result = await repairBalanceDays(db, householdId, now, (drift) => {
-        onDrift(householdId, drift);
-      });
+      const result = await repairDailyBalances(
+        db,
+        householdId,
+        now,
+        (drift) => {
+          onDrift(householdId, drift);
+        },
+      );
       totals.households++;
       totals.checked += result.checked;
       totals.drifts += result.drifts;

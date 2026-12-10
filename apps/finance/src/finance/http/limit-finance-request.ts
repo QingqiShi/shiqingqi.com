@@ -18,7 +18,7 @@ const limiter = makeRateLimiter<FinanceRateLimitBucket>({
     "bank-sync": { tokens: 6, window: "1 h" },
     "ai-suggest": { tokens: 30, window: "60 s" },
     "ai-quick-add": { tokens: 60, window: "60 s" },
-    "ai-teach": { tokens: 10, window: "60 s" },
+    "ai-instruction-change": { tokens: 10, window: "60 s" },
     "report-regenerate": { tokens: 10, window: "60 s" },
   },
   // Off when Redis is not set up, and in end-to-end tests.

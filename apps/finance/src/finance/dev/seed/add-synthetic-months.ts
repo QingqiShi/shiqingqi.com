@@ -9,7 +9,7 @@ import {
   type SyntheticAccount,
 } from "./synthetic-accounts.ts";
 import { SYNTHETIC_PAYEES, type SyntheticPayee } from "./synthetic-payees.ts";
-import { SYNTHETIC_RULES } from "./synthetic-rules.ts";
+import { SYNTHETIC_RECURRING_RULES } from "./synthetic-recurring-rules.ts";
 
 const CARD_REPAYMENT_DAY = 5;
 const RETAIL_PURCHASES_PER_REFUND = 12;
@@ -262,12 +262,12 @@ export function addSyntheticMonths(
       if (previous === undefined || account.kind === "cash") continue;
       if (account.kind === "receivable") continue;
       let value = previous;
-      for (const rule of SYNTHETIC_RULES) {
-        if (rule.toAccount !== account.key) continue;
-        const occurred = (occurrenceDays.get(rule.key) ?? []).filter(
+      for (const recurringRule of SYNTHETIC_RECURRING_RULES) {
+        if (recurringRule.toAccount !== account.key) continue;
+        const occurred = (occurrenceDays.get(recurringRule.key) ?? []).filter(
           (day) => day >= monthStart && day <= monthEnd,
         ).length;
-        value += occurred * minorOf(rule.amount);
+        value += occurred * minorOf(recurringRule.amount);
       }
       if (account.monthlyContribution && parseDay(monthEnd).dayOfMonth >= 25) {
         value += minorOf(account.monthlyContribution);

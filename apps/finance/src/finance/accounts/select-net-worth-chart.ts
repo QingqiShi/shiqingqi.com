@@ -7,7 +7,7 @@ import { chartRangeStart } from "../charts/chart-range-start.ts";
 import type { ChartRange } from "../charts/chart-ranges.ts";
 import { firstActiveDay } from "../charts/first-active-day.ts";
 import { sampleBalances } from "../charts/sample-balances.ts";
-import type { BalanceSeries } from "../domain/balance/compute-balance-days.ts";
+import type { BalanceSeries } from "../domain/balance/compute-daily-balances.ts";
 import type { FxIndex } from "../domain/balance/create-fx-index.ts";
 import type { NetWorthAccount } from "../domain/balance/net-worth-at.ts";
 import { fromEpochDay } from "../domain/dates/to-epoch-day.ts";

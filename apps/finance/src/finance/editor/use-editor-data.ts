@@ -22,7 +22,7 @@ export function useEditorData() {
   const members = useReplica(liveRowSelectors.members);
   const tags = useReplica(liveRowSelectors.tags);
   const payees = useReplica(liveRowSelectors.payees);
-  const rules = useReplica(liveRowSelectors.rules);
+  const recurringRules = useReplica(liveRowSelectors.recurringRules);
   const transactions = useReplica(selectTransactionsByDateDesc);
   const byPayee = useReplica(selectTransactionsByPayee);
   const byAccount = useReplica(selectTransactionsByAccount);
@@ -60,7 +60,7 @@ export function useEditorData() {
     members,
     tags,
     payees: livePayees,
-    rules,
+    recurringRules,
     transactions,
     transactionsTable,
     byPayee,

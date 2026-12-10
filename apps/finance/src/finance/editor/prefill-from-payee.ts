@@ -1,4 +1,4 @@
-import type { RuleTemplate } from "../rules/rule-template-schema.ts";
+import type { RecurringRuleTemplate } from "../recurring-rules/recurring-rule-template-schema.ts";
 import type {
   CategoryRow,
   EntryRow,
@@ -32,8 +32,11 @@ interface PayeePrefillInput {
   isUsableAccount: (accountId: string) => boolean;
   /** False for a Member the owner removed. */
   isActiveMember: (memberId: string) => boolean;
-  /** The template of a Rule for this Payee, used when its history has no pays-down Entry. */
-  ruleTemplate?: Pick<RuleTemplate, "kind" | "entries"> | null;
+  /** The template of a Recurring rule for this Payee, used when its history has no pays-down Entry. */
+  recurringRuleTemplate?: Pick<
+    RecurringRuleTemplate,
+    "kind" | "entries"
+  > | null;
 }
 
 /**
@@ -102,8 +105,8 @@ export function prefillFromPayee(input: PayeePrefillInput): PayeePrefill {
     ? paysDownOf(input.entriesByTransaction.get(sameKind.id) ?? [])
     : null;
   if (paysDown) fromLastTime.add("paysDown");
-  else if (input.ruleTemplate?.kind === input.kind) {
-    paysDown = paysDownOf(input.ruleTemplate.entries);
+  else if (input.recurringRuleTemplate?.kind === input.kind) {
+    paysDown = paysDownOf(input.recurringRuleTemplate.entries);
   }
 
   return { categoryId, accountId, memberId, tagIds, paysDown, fromLastTime };

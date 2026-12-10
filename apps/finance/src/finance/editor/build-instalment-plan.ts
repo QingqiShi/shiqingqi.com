@@ -28,7 +28,7 @@ export interface InstalmentPlanInput {
   accounts: readonly Pick<AccountRow, "groupId" | "kind">[];
   groups: readonly Pick<AccountGroupRow, "id" | "side" | "position">[];
   /** The names the new rows get, in the reader's language. */
-  names: { account: string; rule: string; group: string };
+  names: { account: string; recurringRule: string; group: string };
   createId: () => string;
 }
 
@@ -52,7 +52,7 @@ export function canPayInInstalments(
   return (
     transaction.kind === "expense" &&
     transaction.status === "posted" &&
-    transaction.ruleId === null &&
+    transaction.recurringRuleId === null &&
     entries.length === 1 &&
     entries[0].amountMinor < 0
   );
@@ -61,7 +61,7 @@ export function canPayInInstalments(
 /**
  * Turns a purchase into an instalment plan, as MoneyThings' 分期付款 does:
  * a loan account (left out of net worth) that starts at the price plus the
- * fee, the purchase as the first monthly payment, and a Rule that posts the
+ * fee, the purchase as the first monthly payment, and a Recurring rule that posts the
  * other payments. Each payment is spending from the paying account and pays
  * the loan down by the same amount, so the loan ends at zero.
  */
@@ -167,14 +167,14 @@ export function buildInstalmentPlan(
     },
   });
 
-  const ruleId = createId();
+  const recurringRuleId = createId();
   const startsOn = addMonths(transaction.date, 1);
   const lastPaymentOn = addMonths(transaction.date, months - 1);
   mutations.push({
-    name: "upsertRule",
+    name: "upsertRecurringRule",
     args: {
-      id: ruleId,
-      name: input.names.rule,
+      id: recurringRuleId,
+      name: input.names.recurringRule,
       unit: "month",
       interval: 1,
       dayOfMonth: parseDay(transaction.date).dayOfMonth,
@@ -202,7 +202,10 @@ export function buildInstalmentPlan(
   });
 
   undo.push(
-    { name: "upsertRule", args: { id: ruleId, deleted: true } },
+    {
+      name: "upsertRecurringRule",
+      args: { id: recurringRuleId, deleted: true },
+    },
     {
       name: "updateTransaction",
       args: {

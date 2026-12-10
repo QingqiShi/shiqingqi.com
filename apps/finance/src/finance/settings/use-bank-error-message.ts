@@ -8,7 +8,7 @@ export function useBankErrorMessage(): (code: string | null) => string | null {
       zh: "银行连接已过期。请在 Lunch Flow 重新连接。",
     }),
     auth: t({
-      en: "Lunch Flow refused the API key. The owner can replace it in Connections.",
+      en: "Lunch Flow refused the API key. The owner can replace it in Bank data.",
       zh: "Lunch Flow 拒绝了 API 密钥。所有者可在“银行连接”中更换。",
     }),
     not_found: t({

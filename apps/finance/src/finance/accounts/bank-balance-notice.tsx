@@ -51,7 +51,7 @@ export function BankBalanceSummary({
     zh: "银行未显示 {count} 笔交易",
   });
   if (view === null) return null;
-  const count = view.unbacked?.length ?? 0;
+  const count = view.unmatched?.length ?? 0;
   const parts = [
     account.name,
     offLabel.replace(
@@ -86,7 +86,7 @@ export function BankBalanceSummary({
 }
 
 /**
- * "Bank says £X · we say £Y", and the Entries no bank row backs, oldest
+ * "Bank says £X · we say £Y", and the Entries no bank transaction backs, oldest
  * first: each is a payment the bank has not posted yet, a duplicate to
  * delete here, or a real payment the bank left out, to keep here. Where our
  * balance is above the bank's, what they do not explain is money out that the
@@ -113,14 +113,14 @@ export function BankBalanceNotice({ link }: { link: BankLinkRow }) {
             {` · ${displayDay(check.on, locale, "day")}`}
           </Text>
         </Text>
-        <UnbackedEntryList link={link} view={view} />
+        <UnmatchedEntryList link={link} view={view} />
       </div>
     </Callout>
   );
 }
 
 /** The Entries behind the difference, each deletable or keepable here, and what they do not explain. */
-function UnbackedEntryList({
+function UnmatchedEntryList({
   link,
   view,
 }: {
@@ -154,7 +154,7 @@ function UnbackedEntryList({
 
   const showAllLabel = t({ en: "Show all {count}", zh: "显示全部 {count} 笔" });
 
-  const rows = view.unbacked;
+  const rows = view.unmatched;
   if (rows === null) return null;
   const accountId = link.accountId;
   const shown = expanded ? rows : rows.slice(0, 5);
@@ -258,7 +258,7 @@ function UnbackedEntryList({
  * "Delete" for a duplicate. Nothing shows where the bank shows it, or where
  * the account's balance agrees with the bank's.
  */
-export function UnbackedTransactionNotice({
+export function UnmatchedTransactionNotice({
   accountId,
   transactionId,
   onDeleted,
@@ -275,7 +275,7 @@ export function UnbackedTransactionNotice({
   );
   if (link === null) return null;
   return (
-    <UnbackedTransactionBanner
+    <UnmatchedTransactionBanner
       link={link}
       transactionId={transactionId}
       onDeleted={onDeleted}
@@ -283,7 +283,7 @@ export function UnbackedTransactionNotice({
   );
 }
 
-function UnbackedTransactionBanner({
+function UnmatchedTransactionBanner({
   link,
   transactionId,
   onDeleted,
@@ -296,7 +296,9 @@ function UnbackedTransactionBanner({
   const view = useBalanceCheck(link);
   const deletedLabel = t({ en: "Deleted", zh: "已删除" });
   if (
-    !view?.unbacked?.some(({ transaction }) => transaction.id === transactionId)
+    !view?.unmatched?.some(
+      ({ transaction }) => transaction.id === transactionId,
+    )
   ) {
     return null;
   }

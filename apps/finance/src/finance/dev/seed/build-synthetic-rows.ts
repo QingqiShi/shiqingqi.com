@@ -4,7 +4,7 @@ import type {
   categories,
   entries,
   payees,
-  rules,
+  recurringRules,
   tags,
   transactions,
   transactionTags,
@@ -16,7 +16,7 @@ import { startOfMonth } from "../../domain/dates/start-of-month.ts";
 import { startOfWeek } from "../../domain/dates/start-of-week.ts";
 import type { ExchangeRateRow } from "../../exchange-rates/exchange-rate-row-schema.ts";
 import { addSyntheticMonths } from "./add-synthetic-months.ts";
-import { addSyntheticRules } from "./add-synthetic-rules.ts";
+import { addSyntheticRecurringRules } from "./add-synthetic-recurring-rules.ts";
 import { addSyntheticWaitingRows } from "./add-synthetic-waiting-rows.ts";
 import { createSyntheticContext, minorOf } from "./create-synthetic-context.ts";
 import { createSyntheticLedger } from "./create-synthetic-ledger.ts";
@@ -47,7 +47,7 @@ interface SyntheticRows {
   categories: Row<typeof categories>[];
   payees: Row<typeof payees>[];
   tags: Row<typeof tags>[];
-  rules: Row<typeof rules>[];
+  recurringRules: Row<typeof recurringRules>[];
   valuations: Row<typeof valuations>[];
   transactions: Row<typeof transactions>[];
   entries: Row<typeof entries>[];
@@ -180,10 +180,14 @@ export function buildSyntheticRows(options: SyntheticOptions): SyntheticRows {
   const ledger = createSyntheticLedger(context);
   const { add, valuationState, addValuation, postedByAccount } = ledger;
 
-  const { ruleRows, occurrenceDays } = addSyntheticRules(context, ledger, {
-    start,
-    openedAt,
-  });
+  const { recurringRuleRows, occurrenceDays } = addSyntheticRecurringRules(
+    context,
+    ledger,
+    {
+      start,
+      openedAt,
+    },
+  );
 
   // valuations
 
@@ -251,7 +255,7 @@ export function buildSyntheticRows(options: SyntheticOptions): SyntheticRows {
     categories: categoryRows,
     payees: payeeRows,
     tags: tagRows,
-    rules: ruleRows,
+    recurringRules: recurringRuleRows,
     valuations: ledger.valuationRows,
     transactions: ledger.transactionRows,
     entries: ledger.entryRows,

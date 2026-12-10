@@ -17,16 +17,16 @@ import type {
   TransactionRow,
 } from "../sync/row-schemas.ts";
 
-interface UnbackedRow {
+interface UnmatchedRow {
   entry: EntryRow;
   transaction: TransactionRow;
 }
 
 export interface BalanceCheckView {
   check: BalanceCheck;
-  /** The Entries behind the difference that no bank row backs, oldest first: only those whose amount has the sign of our excess. Null while the server reads them. */
-  unbacked: UnbackedRow[] | null;
-  /** The part of our excess over the bank that the unbacked Entries do not explain. */
+  /** The Entries behind the difference that no bank transaction backs, oldest first: only those whose amount has the sign of our excess. Null while the server reads them. */
+  unmatched: UnmatchedRow[] | null;
+  /** The part of our excess over the bank that the unmatched Entries do not explain. */
   unexplainedMinor: number;
   /** Keeps a Transaction that the bank left out, with an Undo on the toast. */
   keep: (transactionId: string) => Promise<void>;
@@ -34,11 +34,11 @@ export interface BalanceCheckView {
 
 /**
  * The ids of the Entries behind a Bank link's balance difference, read from
- * the server, which holds the bank rows. It reads them again when
+ * the server, which holds the bank transactions. It reads them again when
  * `readKey` changes, once the server has every local mutation, and reads
  * nothing while `readKey` is null.
  */
-function useUnbackedIds(
+function useUnmatchedIds(
   linkId: string,
   readKey: string | null,
 ): readonly string[] | null {
@@ -58,7 +58,7 @@ function useUnbackedIds(
     const settle = (ids: readonly string[] | null) => {
       if (!controller.signal.aborted) setResult({ key, ids });
     };
-    bankApiClient.listUnbackedEntries(linkId, controller.signal).then(
+    bankApiClient.listUnmatchedEntries(linkId, controller.signal).then(
       ({ entryIds }) => {
         settle(entryIds);
       },
@@ -77,7 +77,7 @@ function useUnbackedIds(
 }
 
 /** The server read the list before the last local change: an Entry that left the account's posted Ledger since is no longer behind the difference. */
-function isUnbackedStill(
+function isUnmatchedStill(
   entry: EntryRow,
   transaction: TransactionRow,
   accountId: string,
@@ -140,9 +140,9 @@ function useKeepTransaction(
 
 /**
  * The balance check of a Bank link as the Replica has it now: the bank's
- * balance against ours, and the Entries no bank row backs. Our balance comes
+ * balance against ours, and the Entries no bank transaction backs. Our balance comes
  * from the Replica, so the check goes once a Member deletes a duplicate.
- * Null when the balances agree, while bank rows wait, when the bank gave
+ * Null when the balances agree, while bank transactions wait, when the bank gave
  * no balance, or in the demo, which cannot keep a Transaction.
  */
 export function useBalanceCheck(link: BankLinkRow): BalanceCheckView | null {
@@ -159,7 +159,7 @@ export function useBalanceCheck(link: BankLinkRow): BalanceCheckView | null {
   const transactionRows = useReplica(
     (snapshot) => snapshot.tables.transactions,
   );
-  const unbackedIds = useUnbackedIds(
+  const unmatchedIds = useUnmatchedIds(
     link.id,
     check === null
       ? null
@@ -177,25 +177,25 @@ export function useBalanceCheck(link: BankLinkRow): BalanceCheckView | null {
   });
 
   if (check === null || readOnly) return null;
-  const unbacked =
-    unbackedIds?.flatMap((id) => {
+  const unmatched =
+    unmatchedIds?.flatMap((id) => {
       const entry = entryRows.get(id);
       const transaction = entry && transactionRows.get(entry.transactionId);
       return entry &&
         transaction &&
         !keptIds.has(transaction.id) &&
-        isUnbackedStill(entry, transaction, link.accountId)
+        isUnmatchedStill(entry, transaction, link.accountId)
         ? [{ entry, transaction }]
         : [];
     }) ?? null;
   const { behind, unexplainedMinor } = entriesBehindDifference(
     check.ourExcessMinor,
-    unbacked ?? [],
+    unmatched ?? [],
     (row) => row.entry.amountMinor,
   );
   return {
     check,
-    unbacked: unbacked === null ? null : behind,
+    unmatched: unmatched === null ? null : behind,
     unexplainedMinor,
     keep,
   };

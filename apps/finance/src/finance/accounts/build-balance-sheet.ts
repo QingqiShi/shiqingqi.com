@@ -4,7 +4,7 @@ import {
   type BalanceCheck,
 } from "../bank/balance-check-of.ts";
 import { isIdleSystemAccount } from "../domain/accounts/is-idle-system-account.ts";
-import type { BalanceSeries } from "../domain/balance/compute-balance-days.ts";
+import type { BalanceSeries } from "../domain/balance/compute-daily-balances.ts";
 import type { FxIndex } from "../domain/balance/create-fx-index.ts";
 import { accountBalanceAt } from "../domain/balance/net-worth-at.ts";
 import { toEpochDay } from "../domain/dates/to-epoch-day.ts";

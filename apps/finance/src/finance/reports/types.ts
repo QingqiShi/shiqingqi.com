@@ -36,7 +36,7 @@ export interface ReportSourceTransaction {
 
 /**
  * The plain rows a weekly Report is built from: the live Groups and
- * Accounts, the stored balance days, FX rates, names, and the Transactions
+ * Accounts, the stored daily balances, FX rates, names, and the Transactions
  * of the weeks the Report covers (with the four weeks before each, for the
  * averages).
  */
@@ -44,7 +44,7 @@ export interface ReportSource {
   baseCurrency: string;
   groups: readonly ReportSourceGroup[];
   accounts: readonly ReportSourceAccount[];
-  balanceDays: readonly {
+  dailyBalances: readonly {
     accountId: string;
     day: string;
     balanceMinor: number;

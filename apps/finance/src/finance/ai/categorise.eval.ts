@@ -5,7 +5,7 @@ import {
   type LabelCase,
 } from "./eval/categorise-fixture.ts";
 import { meterFinanceModel } from "./eval/meter-finance-model.ts";
-import { labelBankRows } from "./label-bank-rows.ts";
+import { labelBankTransactions } from "./label-bank-transactions.ts";
 
 const {
   context,
@@ -17,9 +17,9 @@ const {
 } = categoriseFixture;
 const tagNames = new Map(context.tags.map((tag) => [tag.id, tag.name]));
 
-/** Asks Jev for the label of the case's bank row alone, with the case's past Transactions. */
+/** Asks Jev for the label of the case's bank transaction alone, with the case's past Transactions. */
 async function labelOf(evalCase: LabelCase) {
-  const results = await labelBankRows(
+  const results = await labelBankTransactions(
     meterFinanceModel().model,
     context,
     [evalCase.row],
@@ -42,7 +42,7 @@ async function categoryAndTagsOf(evalCase: EvalCase) {
 }
 
 describe("Finance labelling (real model)", () => {
-  it("gives a bank row the category and tags of its similar past Transactions", async () => {
+  it("gives a bank transaction the category and tags of its similar past Transactions", async () => {
     const { labels, reason } = await categoryAndTagsOf(withPast);
 
     expect(labels, reason).toEqual({
@@ -51,7 +51,7 @@ describe("Finance labelling (real model)", () => {
     });
   });
 
-  it("gives a bank row with no past Transactions the category and tags its instruction says", async () => {
+  it("gives a bank transaction with no past Transactions the category and tags its instruction says", async () => {
     const { labels, reason } = await categoryAndTagsOf(withInstruction);
 
     expect(labels, reason).toEqual({
@@ -68,7 +68,7 @@ describe("Finance labelling (real model)", () => {
   });
 
   it.each(kindCases)(
-    "gives the bank row $row.ref its kind",
+    "gives the bank transaction $row.ref its kind",
     async (evalCase) => {
       const label = await labelOf(evalCase);
 

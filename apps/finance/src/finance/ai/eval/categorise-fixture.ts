@@ -3,7 +3,7 @@ import { nameBasedUuid } from "../../ids/name-based-uuid.ts";
 import type { LabellingContext, RowToLabel } from "../types.ts";
 
 /**
- * An invented Household with bank rows to label: one with similar past
+ * An invented Household with bank transactions to label: one with similar past
  * Transactions, one that an instruction speaks of, with none, and rows whose
  * kind is the question.
  */

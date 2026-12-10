@@ -12,7 +12,7 @@ describe("isBusinessDay", () => {
 });
 
 describe("toBusinessDay", () => {
-  it("keeps every day when the Rule stays", () => {
+  it("keeps every day when the Recurring rule stays", () => {
     expect(toBusinessDay("2026-11-01", "stay")).toBe("2026-11-01");
   });
 

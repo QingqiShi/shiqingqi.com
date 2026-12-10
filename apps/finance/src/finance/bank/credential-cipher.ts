@@ -6,7 +6,7 @@ const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
 /**
- * The key that seals each Connection's credential: `FINANCE_CREDENTIAL_KEY`,
+ * The key that seals each provider key's credential: `FINANCE_CREDENTIAL_KEY`,
  * 32 random bytes in base64. Null when it is unset or not 32 bytes.
  */
 export function readCredentialKey(

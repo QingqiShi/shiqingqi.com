@@ -34,8 +34,8 @@ export interface ReplicaMeta {
   clock: number;
   /** A whole bootstrap is on disk. */
   bootstrapped: boolean;
-  /** The `REPLICA_ROW_SHAPE` of the rows on disk. */
-  rowShape: number;
+  /** The `REPLICA_SCHEMA_VERSION` of the rows on disk. */
+  schemaVersion: number;
   household: HouseholdRow | null;
   lastSyncedAt: string | null;
   /** The `cursor` of the last exchange rate download; absent or null before the first. */
@@ -153,6 +153,6 @@ export interface SyncStatus {
   pushFailures: number;
   /** True when this tab runs the network loop; other tabs follow it. */
   leader: boolean;
-  /** While `problem` is "outdated": the row shape of the newer code, on the server or in another tab. */
-  newerRowShape: number | null;
+  /** While `problem` is "outdated": the schema version of the newer code, on the server or in another tab. */
+  newerSchemaVersion: number | null;
 }

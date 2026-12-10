@@ -10,7 +10,7 @@ import type { ReportSource } from "./types.ts";
 /**
  * Reads what the weekly Reports need from the database. `transactionsFrom`
  * limits the Transactions to the weeks asked for (null reads them all);
- * every balance day is read, because net worth needs the whole history.
+ * every daily balance is read, because net worth needs the whole history.
  * Whether a Transaction is in Review is decided as of `today`.
  */
 export async function loadReportSource(
@@ -23,7 +23,7 @@ export async function loadReportSource(
   const [
     groups,
     everyAccount,
-    balanceDays,
+    dailyBalances,
     exchangeRates,
     categories,
     payees,
@@ -34,7 +34,7 @@ export async function loadReportSource(
   ] = await Promise.all([
     reportSourceRepository.listGroups(scope),
     reportSourceRepository.listAccounts(scope),
-    reportSourceRepository.listBalanceDays(scope),
+    reportSourceRepository.listDailyBalances(scope),
     listHouseholdExchangeRates(scope, household.baseCurrency),
     reportSourceRepository.listCategories(scope),
     reportSourceRepository.listPayees(scope),
@@ -72,7 +72,7 @@ export async function loadReportSource(
     baseCurrency: household.baseCurrency,
     groups,
     accounts,
-    balanceDays,
+    dailyBalances,
     exchangeRates,
     categories,
     payees,

@@ -133,7 +133,7 @@ describe("buildTransactionMutations on an existing Transaction", () => {
     });
   });
 
-  it("confirms an Expected occurrence of a mortgage Rule with its loan Entry, and Undo makes it Expected again", () => {
+  it("confirms an Expected occurrence of a mortgage Recurring rule with its loan Entry, and Undo makes it Expected again", () => {
     const { transaction, entries, draft } = mortgagePayment("expected");
     const result = buildTransactionMutations(
       draft,

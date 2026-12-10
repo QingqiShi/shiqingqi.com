@@ -1,6 +1,6 @@
 import { toEpochDay } from "../dates/to-epoch-day.ts";
 import { balanceAtEpochDay } from "./balance-at.ts";
-import type { BalanceSeries } from "./compute-balance-days.ts";
+import type { BalanceSeries } from "./compute-daily-balances.ts";
 import type { FxIndex } from "./create-fx-index.ts";
 
 export interface NetWorthAccount {

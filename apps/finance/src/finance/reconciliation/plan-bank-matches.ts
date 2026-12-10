@@ -57,7 +57,7 @@ const SKIP_CANDIDATE = 2;
 const SKIP_ROW = 3;
 
 /**
- * Pairs the bank rows and candidates of one signed amount. Both lists are in
+ * Pairs the bank transactions and candidates of one signed amount. Both lists are in
  * date order, and some best pairing never crosses, so a DP over the two
  * lists finds it. On a tie it matches the earlier row. Each row keeps only
  * the cells of the candidates in its day window, so the DP grows with the
@@ -142,7 +142,7 @@ function planAmount(
 }
 
 /**
- * What to do with each new bank row, in the order of `rows`. Each
+ * What to do with each new bank transaction, in the order of `rows`. Each
  * `amountMinor` already has the link's sign multiplier applied. A row can
  * match a candidate with the same signed amount and a date at most three days
  * away, and each candidate matches at most one row. The plan matches as many

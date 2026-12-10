@@ -9,7 +9,7 @@ import { sampleAccountBalance } from "../charts/sample-balances.ts";
 import {
   EMPTY_BALANCE_SERIES,
   type BalanceSeries,
-} from "../domain/balance/compute-balance-days.ts";
+} from "../domain/balance/compute-daily-balances.ts";
 import { fromEpochDay } from "../domain/dates/to-epoch-day.ts";
 import type { ReplicaSnapshot } from "../replica/types.ts";
 import { selectBalanceSeriesByAccount } from "../store/select-balance-series-by-account.ts";
