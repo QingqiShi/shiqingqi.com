@@ -12,11 +12,11 @@ import {
   RISK_POLICY_PATH,
   THESIS_PATH,
 } from "#src/fund/files/check-file-path.ts";
-import type { TeamSeat } from "./roster.ts";
+import type { TeamAgent } from "./roster.ts";
 import {
   REPO_DIR,
-  seatPrivateDir,
-  seatWorkspaceDir,
+  agentPrivateDir,
+  agentWorkspaceDir,
   type TeamFolders,
 } from "./team-folders.ts";
 
@@ -57,7 +57,7 @@ function isLocalAddress(host: string): boolean {
 
 /**
  * The network is open to the internet. The local machine and the local
- * network are closed, because the platform and its database listen there.
+ * network are closed, because the server and its database listen there.
  */
 export function allowHost({ host }: NetworkHostPattern): Promise<boolean> {
   return Promise.resolve(!LOCAL_HOSTS.test(host) && !isLocalAddress(host));
@@ -70,7 +70,7 @@ function deniedReads(folders: TeamFolders): string[] {
     REPO_DIR,
     folders.private,
     folders.workspace,
-    folders.seats,
+    folders.agents,
     folders.agentHome,
     "/private/tmp",
     "/private/var/folders",
@@ -80,49 +80,49 @@ function deniedReads(folders: TeamFolders): string[] {
 
 const DENIED_WRITES = ["/tmp/claude", "/private/tmp/claude"];
 
-/** The TMPDIR of a seat's commands, inside its workspace, which is also their HOME. */
-const SEAT_TMP = ".tmp";
+/** The TMPDIR of an agent's commands, inside its workspace, which is also their HOME. */
+const AGENT_TMP = ".tmp";
 
-/** The seat whose commands run, as the sandbox needs it. */
-export interface SandboxSeat {
+/** The agent whose commands run, as the sandbox needs it. */
+export interface SandboxAgent {
   id: string;
-  role: TeamSeat["role"];
+  role: TeamAgent["role"];
 }
 
 /** The fixed files of the team's folder and the one role that writes each. */
-const FIXED_FILES: readonly [string, TeamSeat["role"]][] = [
+const FIXED_FILES: readonly [string, TeamAgent["role"]][] = [
   [THESIS_PATH, "pm"],
   [PLAYBOOK_PATH, "pm"],
   [RISK_POLICY_PATH, "risk"],
 ];
 
 /** False for a fixed file of the team's folder that the role's commands may not write. */
-export function roleWrites(role: TeamSeat["role"], file: string): boolean {
+export function roleWrites(role: TeamAgent["role"], file: string): boolean {
   return FIXED_FILES.every(
     ([fixed, writer]) => fixed !== file || writer === role,
   );
 }
 
 /**
- * The filesystem rules of one seat's commands: read anything but the home
+ * The filesystem rules of one agent's commands: read anything but the home
  * folder, the program, the temporary folders of this machine (they hold
- * copies of the program's files) and the other seats' folders; write the
- * seat's own folder, its workspace and the team's files, but not a fixed
+ * copies of the program's files) and the other agents' folders; write the
+ * agent's own folder, its workspace and the team's files, but not a fixed
  * file of another role.
  */
-export function seatFilesystem(
+export function agentFilesystem(
   folders: TeamFolders,
-  seat: SandboxSeat,
+  agent: SandboxAgent,
 ): SandboxRuntimeConfig["filesystem"] {
-  const own = seatPrivateDir(folders, seat.id);
-  const workspace = seatWorkspaceDir(folders, seat.id);
+  const own = agentPrivateDir(folders, agent.id);
+  const workspace = agentWorkspaceDir(folders, agent.id);
   return {
     denyRead: deniedReads(folders),
     allowRead: [own, workspace],
     allowWrite: [own, workspace, folders.files],
     denyWrite: [
       ...DENIED_WRITES,
-      ...FIXED_FILES.filter(([, role]) => role !== seat.role).map(([file]) =>
+      ...FIXED_FILES.filter(([, role]) => role !== agent.role).map(([file]) =>
         path.join(folders.files, file),
       ),
     ],
@@ -131,8 +131,8 @@ export function seatFilesystem(
 
 /**
  * The filesystem rules of the host's own commands on the team's files: they
- * read what a seat reads and nothing more, so a link that a seat puts in
- * the folder reaches only what a seat reaches anyway.
+ * read what an agent reads and nothing more, so a link that an agent puts in
+ * the folder reaches only what an agent reaches anyway.
  */
 export function hostFilesystem(
   folders: TeamFolders,
@@ -147,16 +147,16 @@ export function hostFilesystem(
 }
 
 /**
- * The filesystem rules of the host's own commands on one seat's own folder:
- * they read what that seat reads, and write only its own folder, so a link
- * that the seat puts there reaches only what the seat reaches anyway.
+ * The filesystem rules of the host's own commands on one agent's own folder:
+ * they read what that agent reads, and write only its own folder, so a link
+ * that the agent puts there reaches only what the agent reaches anyway.
  */
 export function ownFolderFilesystem(
   folders: TeamFolders,
-  seat: SandboxSeat,
+  agent: SandboxAgent,
   { write }: { write: boolean },
 ): SandboxRuntimeConfig["filesystem"] {
-  const own = seatPrivateDir(folders, seat.id);
+  const own = agentPrivateDir(folders, agent.id);
   return {
     denyRead: deniedReads(folders),
     allowRead: [own],
@@ -282,12 +282,12 @@ function wrap(
 }
 
 /**
- * Runs `command` with bash in the sandbox of `seat`, in its workspace,
+ * Runs `command` with bash in the sandbox of `agent`, in its workspace,
  * with a clean environment: no secret and nothing of the host's variables.
  */
 export async function runInSandbox(
   folders: TeamFolders,
-  seat: SandboxSeat,
+  agent: SandboxAgent,
   command: string,
   {
     stdin,
@@ -296,8 +296,8 @@ export async function runInSandbox(
   }: { stdin?: string; timeoutMs?: number; maxOutput?: number } = {},
 ): Promise<SandboxRun> {
   await initialize(folders);
-  const home = seatWorkspaceDir(folders, seat.id);
-  const tmp = path.join(home, SEAT_TMP);
+  const home = agentWorkspaceDir(folders, agent.id);
+  const tmp = path.join(home, AGENT_TMP);
   const wrapped = await wrap(
     [
       `export HOME=${quote(home)} TMPDIR=${quote(tmp)}`,
@@ -309,7 +309,7 @@ export async function runInSandbox(
       `cd ${quote(home)} || exit 1`,
       command,
     ].join("\n"),
-    seatFilesystem(folders, seat),
+    agentFilesystem(folders, agent),
   );
   let output = "";
   let truncated = false;
@@ -367,8 +367,8 @@ export async function runHostScript(
     args?: readonly string[];
     stdin?: string;
     write?: boolean;
-    /** The seat whose own folder the script works on. */
-    as?: SandboxSeat;
+    /** The agent whose own folder the script works on. */
+    as?: SandboxAgent;
     timeoutMs?: number;
   } = {},
 ): Promise<HostRun> {

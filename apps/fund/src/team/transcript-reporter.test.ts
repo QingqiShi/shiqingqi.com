@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PromptPart } from "#src/fund/runner/transcript-entry.ts";
-import type { PlatformAnswer } from "./platform-client.ts";
+import type { ServerAnswer } from "./server-client.ts";
 import {
   TranscriptReporter,
   type TranscriptChunk,
@@ -39,11 +39,11 @@ function write(...lines: Record<string, unknown>[]) {
   );
 }
 
-function reporter(answer: (chunk: TranscriptChunk) => PlatformAnswer) {
+function reporter(answer: (chunk: TranscriptChunk) => ServerAnswer) {
   const sent: TranscriptChunk[] = [];
   const logged: string[] = [];
   const made = new TranscriptReporter({
-    send: (_seat, chunk) => {
+    send: (_agent, chunk) => {
       sent.push(chunk);
       return Promise.resolve(answer(chunk));
     },
@@ -56,7 +56,7 @@ function reporter(answer: (chunk: TranscriptChunk) => PlatformAnswer) {
   return { made, sent, logged };
 }
 
-const kept = (chunk: TranscriptChunk): PlatformAnswer => ({
+const kept = (chunk: TranscriptChunk): ServerAnswer => ({
   ok: true,
   body: { toLine: chunk.toLine, kept: true },
 });
@@ -67,9 +67,9 @@ describe("TranscriptReporter", () => {
     const parts: PromptPart[] = [
       { kind: "heading", text: "Messages for you:" },
       {
-        kind: "message",
+        kind: "private_message",
         text: `Risk Officer (to you): see ${RUNNER_SECRET}`,
-        seat: "risk",
+        agent: "risk",
         to: ["pm"],
         toEveryone: false,
         body: `see ${RUNNER_SECRET}`,
@@ -141,7 +141,7 @@ describe("TranscriptReporter", () => {
       kind: "prompt",
       parts: [
         { kind: "heading" },
-        { kind: "message", seat: "risk", body: "see …" },
+        { kind: "private_message", agent: "risk", body: "see …" },
       ],
     });
     expect(body).not.toContain(RUNNER_SECRET);
@@ -160,7 +160,7 @@ describe("TranscriptReporter", () => {
         message: { content: [{ type: "text", text: "two" }] },
       },
     );
-    const answers: ((chunk: TranscriptChunk) => PlatformAnswer)[] = [
+    const answers: ((chunk: TranscriptChunk) => ServerAnswer)[] = [
       () => ({
         ok: false,
         status: 503,

@@ -4,7 +4,7 @@ import { t } from "@tuja/i18n";
 import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
-import type { MeetingOrder } from "../views/load-meeting.ts";
+import type { TeamSessionOrder } from "../views/load-team-session.ts";
 import { OrderBadges } from "./order-badges.tsx";
 import { orderName } from "./order-name.ts";
 import { LeaveNoteButton, OrderNotes } from "./order-notes.tsx";
@@ -17,7 +17,7 @@ export function WaitingOrder({
   order,
   noteLead,
 }: {
-  order: MeetingOrder;
+  order: TeamSessionOrder;
   noteLead: StepLead;
 }) {
   return (
@@ -29,7 +29,7 @@ export function WaitingOrder({
       />
       <Text as="p" look="bodySmall" measure="none">
         {t({
-          en: "This order is not live yet, so do not place it. It waits until the risk officer approves or vetoes it, the portfolio manager withdraws it, or its last day passes.",
+          en: "This order is not open yet, so do not place it. It waits until the risk officer approves or vetoes it, the portfolio manager withdraws it, or its last day passes.",
           zh: "这笔订单还没有生效，先不要下单。它会一直等着，直到风控批准或否决、基金经理撤回，或者过了最后一天。",
         })}
       </Text>

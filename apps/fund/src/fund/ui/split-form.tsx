@@ -12,8 +12,8 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
 import { formatShares } from "../orders/format-price.ts";
 import type { DeskView } from "../views/load-desk.ts";
+import { Denied } from "./denied.tsx";
 import { displayDate } from "./display-date.ts";
-import { Refusal } from "./refusal.tsx";
 import type { StepLead } from "./use-step-leads.ts";
 import { useUserSave } from "./use-user-save.ts";
 
@@ -69,7 +69,7 @@ export function SplitForm({
   const [answer, setAnswer] = useState<SplitAnswer>(
     recordedAnswer ?? "applied",
   );
-  const { save, saving, error, refusedWhich } = useUserSave<
+  const { save, saving, error, deniedWhich } = useUserSave<
     "confirm" | "notAtBroker"
   >(onClose);
   const send = (body: { cashUsd: number; notAtBroker?: boolean }) => {
@@ -148,8 +148,8 @@ export function SplitForm({
       }}
     />
   ) : null;
-  const refusal = (button: "confirm" | "notAtBroker") => (
-    <Refusal error={refusedWhich === button ? error : null} />
+  const denied = (button: "confirm" | "notAtBroker") => (
+    <Denied error={deniedWhich === button ? error : null} />
   );
 
   if (recordedAnswer !== undefined) {
@@ -196,7 +196,7 @@ export function SplitForm({
           onChange={setAnswer}
         />
         {applied ? cashField : null}
-        <Refusal error={error} />
+        <Denied error={error} />
         <FormFooter>
           <Button
             look="ghost"
@@ -227,7 +227,7 @@ export function SplitForm({
         </Text>
       </div>
       {cashField}
-      {refusal("confirm")}
+      {denied("confirm")}
       <FormFooter>
         <Button
           look="ghost"
@@ -274,7 +274,7 @@ export function SplitForm({
           })}
         </Button>
       </div>
-      {refusal("notAtBroker")}
+      {denied("notAtBroker")}
       <Text as="p" look="bodySmall" tone="muted" measure="none">
         {t({
           en: "If you also got shares of a new company, it was a spin-off: record them, and the fund holds them from {date}.",

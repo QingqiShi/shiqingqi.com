@@ -5,13 +5,14 @@ import { z } from "zod";
 import type { FundDb } from "#src/db/types.ts";
 import type { BlobStore } from "../blobs/types.ts";
 import { DeskError } from "../desk/desk-error.ts";
-import { meetings, runnerRequests, seats } from "../fund-schema.ts";
+import { teamSessions, agents } from "../fund-schema.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import type { MarketProvider } from "../market/types.ts";
-import { PlatformError } from "../platform-error.ts";
+import { ServerError } from "../server-error.ts";
 import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { RUNNER_HEADERS } from "./runner-headers.ts";
+import { runnerRequests } from "./runner-requests-schema.ts";
 import type { RunnerToolName } from "./runner-tool-inputs.ts";
 import { RUNNER_TOOLS } from "./runner-tools.ts";
 import type { RunnerTool, ToolChange } from "./tool.ts";
@@ -47,7 +48,7 @@ function respond({ status, body }: Answer): Response {
   });
 }
 
-function refusal(
+function denied(
   status: number,
   code: string,
   message: string,
@@ -57,14 +58,14 @@ function refusal(
 }
 
 function errorAnswer(error: unknown): Answer {
-  if (error instanceof PlatformError) {
-    return refusal(error.status, error.code, error.message, error.details);
+  if (error instanceof ServerError) {
+    return denied(error.status, error.code, error.message, error.details);
   }
   if (error instanceof DeskError) {
-    return refusal(error.status, "refused", error.message);
+    return denied(error.status, "denied", error.message);
   }
   console.error("Runner tool failed:", error);
-  return refusal(
+  return denied(
     500,
     "internal",
     "Something went wrong while this was being done. The change may or may not have been made, so check before you try again.",
@@ -82,7 +83,7 @@ async function readBody(request: Request): Promise<unknown> {
     const body: unknown = JSON.parse(text);
     return body;
   } catch {
-    throw new PlatformError(
+    throw new ServerError(
       400,
       "invalid_json",
       "The body is not valid JSON. Send the tool's input as a JSON object.",
@@ -90,26 +91,26 @@ async function readBody(request: Request): Promise<unknown> {
   }
 }
 
-async function loadMeeting(db: FundDb, header: string | null) {
+async function loadTeamSession(db: FundDb, header: string | null) {
   if (header === null || header === "") return null;
   if (!z.uuid().safeParse(header).success) {
-    throw new PlatformError(
+    throw new ServerError(
       400,
-      "unknown_meeting",
-      "The meeting id of this call is not valid. Use the id that open_meeting returned.",
+      "unknown_team_session",
+      "The team session id of this call is not valid. Use the id that open_team_session returned.",
     );
   }
-  const meeting = (
-    await db.select().from(meetings).where(eq(meetings.id, header))
+  const teamSession = (
+    await db.select().from(teamSessions).where(eq(teamSessions.id, header))
   ).at(0);
-  if (!meeting) {
-    throw new PlatformError(
+  if (!teamSession) {
+    throw new ServerError(
       404,
-      "unknown_meeting",
-      "There is no meeting with the id of this call. Use the id that open_meeting returned.",
+      "unknown_team_session",
+      "There is no team session with the id of this call. Use the id that open_team_session returned.",
     );
   }
-  return meeting;
+  return teamSession;
 }
 
 /** Reads the call and runs its fetch, then gives its change. */
@@ -119,43 +120,43 @@ async function prepareCall(
   runnerTool: RunnerTool,
   deps: RunnerDeps,
 ): Promise<ToolChange> {
-  const seatId = request.headers.get(RUNNER_HEADERS.seat)?.trim() ?? "";
-  if (seatId === "") {
-    throw new PlatformError(
+  const agentId = request.headers.get(RUNNER_HEADERS.agent)?.trim() ?? "";
+  if (agentId === "") {
+    throw new ServerError(
       400,
-      "no_seat",
-      "The call does not say which seat makes it.",
+      "no_agent",
+      "The call does not say which agent makes it.",
     );
   }
   const run = runnerTool.prepare(await readBody(request));
   const db = deps.db();
-  const seat = runnerTool.knownSeat
-    ? (await db.select().from(seats).where(eq(seats.id, seatId))).at(0)
+  const agent = runnerTool.knownAgent
+    ? (await db.select().from(agents).where(eq(agents.id, agentId))).at(0)
     : undefined;
-  if (runnerTool.knownSeat && !seat) {
-    throw new PlatformError(
+  if (runnerTool.knownAgent && !agent) {
+    throw new ServerError(
       403,
-      "unknown_seat",
-      `There is no seat ${seatId} in the roster. The roster is set when a meeting opens.`,
+      "unknown_agent",
+      `There is no agent ${agentId} in the roster. The roster is set when a team session opens.`,
     );
   }
-  const meeting = await loadMeeting(
+  const teamSession = await loadTeamSession(
     db,
-    request.headers.get(RUNNER_HEADERS.meeting),
+    request.headers.get(RUNNER_HEADERS.teamSession),
   );
-  if (runnerTool.meeting === "required" && !meeting) {
-    throw new PlatformError(
+  if (runnerTool.teamSession === "required" && !teamSession) {
+    throw new ServerError(
       400,
-      "no_meeting",
-      `${name} works only inside a meeting, and this call names none. Open the meeting first.`,
+      "no_team_session",
+      `${name} works only inside a team session, and this call names none. Open the team session first.`,
     );
   }
   const now = deps.now?.() ?? new Date();
   return run({
     db,
-    seatId,
-    seat: seat ?? null,
-    meeting,
+    agentId,
+    agent: agent ?? null,
+    teamSession,
     provider: deps.provider,
     blobs: deps.blobs ?? (() => null),
     language: deps.language,
@@ -183,7 +184,7 @@ function pause(ms: number): Promise<void> {
 }
 
 function stillRunning(): Answer {
-  return refusal(
+  return denied(
     503,
     "still_running",
     "The same call is still running. Send it again in a moment, with the same request id.",
@@ -265,7 +266,7 @@ async function runOnce(
   prepare: () => Promise<ToolChange>,
 ): Promise<Answer> {
   if (!z.uuid().safeParse(requestId).success) {
-    return refusal(
+    return denied(
       400,
       "invalid_request_id",
       "The request id of this call is not valid: send one UUID for each call.",
@@ -287,7 +288,7 @@ async function runOnce(
     ).at(0);
     if (stored === undefined) continue;
     if (stored.tool !== name) {
-      return refusal(
+      return denied(
         409,
         "request_id_reused",
         `The request id of this call was already used for ${stored.tool}. Send a new UUID for each call.`,
@@ -316,8 +317,8 @@ async function runOnce(
 /**
  * The one HTTP interface of the runner: `POST /api/runner/<tool>` with the
  * tool's input as the JSON body. The bearer secret proves the runner; the
- * `x-fund-seat` and `x-fund-meeting` headers say who calls and in which
- * meeting, so that no input can claim another seat. A call of a tool that
+ * `x-fund-agent` and `x-fund-team-session` headers say who calls and in which
+ * team session, so that no input can claim another agent. A call of a tool that
  * changes something runs once for each `x-fund-request-id`: a resend with
  * the same id gets the answer of the first send (`runOnce`). A read tool
  * simply runs again.
@@ -329,7 +330,7 @@ export async function handleRunnerRequest(
 ): Promise<Response> {
   if (!deps.secret) {
     return respond(
-      refusal(
+      denied(
         503,
         "not_configured",
         "The runner interface is not configured on this server.",
@@ -339,12 +340,12 @@ export async function handleRunnerRequest(
   const authorization = request.headers.get("Authorization") ?? "";
   if (!constantTimeEqual(authorization, `Bearer ${deps.secret}`)) {
     return respond(
-      refusal(401, "unauthorized", "The runner secret is wrong or missing."),
+      denied(401, "unauthorized", "The runner secret is wrong or missing."),
     );
   }
   if (!hasTool(name)) {
     return respond(
-      refusal(
+      denied(
         404,
         "unknown_tool",
         `There is no tool ${name}. The tools are: ${Object.keys(RUNNER_TOOLS).join(", ")}.`,

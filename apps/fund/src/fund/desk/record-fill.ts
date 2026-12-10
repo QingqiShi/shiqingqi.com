@@ -56,7 +56,7 @@ export type FillValues = Pick<
 >;
 
 /**
- * The statuses of an order that was live at the broker and can still take
+ * The statuses of an order that was open at the broker and can still take
  * a fill: an open order, and one that expired or that the PM cancelled,
  * since the user can record a fill made before the end late. An order that
  * the risk officer never approved was never at the broker.
@@ -81,7 +81,7 @@ async function orderFills(
 }
 
 /**
- * Refuses a fill that the order cannot have had. `editing` is the id of the
+ * Denies a fill that the order cannot have had. `editing` is the id of the
  * order's own fill that the values replace: the shares still open and a
  * sell's shares are then counted without it. The fill is in the share
  * units of its date, so the order is read in them (`orderUnits`), and
@@ -239,7 +239,7 @@ export async function checkFill(
 /** The date of the PM's cancel of the order (`cancelDates`); null when no one cancelled it. */
 export async function cancelDate(
   tx: FundDb,
-  order: Pick<Order, "id" | "cancelInMeetingId">,
+  order: Pick<Order, "id" | "cancelInTeamSessionId">,
 ): Promise<string | null> {
   return (await cancelDates(tx, [order])).get(order.id) ?? null;
 }
@@ -307,7 +307,7 @@ export async function settleOrder(
     orderUnits(order, recorded, await loadConfirmedSplits(tx)).open === 0;
   const status: Order["status"] = full
     ? "filled"
-    : order.cancelInMeetingId !== null
+    : order.cancelInTeamSessionId !== null
       ? "cancelled"
       : order.status === "expired"
         ? "expired"
@@ -362,7 +362,7 @@ export async function settleOrdersOf(
   }
 }
 
-/** The refusal of a fill when another was recorded on the order since the form opened: the form then changes that one. */
+/** The denial of a fill when another was recorded on the order since the form opened: the form then changes that one. */
 function recordedMeanwhile(fill: typeof fills.$inferSelect): DeskError {
   return new DeskError(
     409,
@@ -401,14 +401,14 @@ export async function leaveNote(
 /**
  * Records that an order traded, with the commission the user enters: an
  * open order, or one that expired or was cancelled, on a day on which it
- * was live. A fill of fewer shares than are still open leaves the rest of
+ * was open. A fill of fewer shares than are still open leaves the rest of
  * the order open, for more fills until it is full, expires or is
  * cancelled. A note that comes with it is stored with the order.
  *
  * When the order has a fill that the form did not show (`seen`), recorded
  * from another device or by a send whose answer was lost, nothing is
  * recorded: a fill with the same values is this one, and is given back;
- * else the refusal gives the latest such fill, for the form to change.
+ * else the denial gives the latest such fill, for the form to change.
  */
 export async function recordFill(
   db: FundDb,
@@ -468,7 +468,7 @@ export async function recordFill(
     await settleOrder(tx, order, { now });
     await leaveNote(tx, { orderId, note, now });
     await tx.insert(tradeLogEntries).values({
-      meetingId: null,
+      teamSessionId: null,
       symbol: order.symbol,
       kind: "filled",
       orderId,

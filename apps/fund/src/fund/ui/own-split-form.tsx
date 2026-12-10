@@ -13,9 +13,9 @@ import { TextField } from "@tuja/ui/components/text-field";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
 import type { OwnSplitEdit } from "../views/load-book-edits.ts";
+import { Denied } from "./denied.tsx";
 import { displayDate } from "./display-date.ts";
 import { FormSheet, useFormSheet } from "./form-sheet.tsx";
-import { Refusal } from "./refusal.tsx";
 import { useUserSave } from "./use-user-save.ts";
 
 /** An unconfirmed split of the data, as the form compares the user's entry with it. */
@@ -269,7 +269,7 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
           unconfirmed={props.unconfirmed}
         />
       ) : null}
-      <Refusal error={error} />
+      <Denied error={error} />
       <FormFooter>
         <Button
           look="ghost"

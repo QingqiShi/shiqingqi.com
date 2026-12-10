@@ -15,10 +15,10 @@ import { commission } from "../ledger/commission.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { formatShares } from "../orders/format-price.ts";
 import type { FillFormOrder } from "../views/fill-form.ts";
+import { Denied } from "./denied.tsx";
 import { displayDate } from "./display-date.ts";
 import { FormSheet, type FormSheetState } from "./form-sheet.tsx";
 import { formatMoney } from "./format-money.ts";
-import { Refusal } from "./refusal.tsx";
 import { useUserSave } from "./use-user-save.ts";
 
 function parseNumber(text: string): number | null {
@@ -44,7 +44,7 @@ const recordedMeanwhile = z.object({
   recorded: z.object({ fillId: z.uuid(), fee: z.number() }),
 });
 
-/** The fill that a refusal of the record says was recorded since the form opened (`recordFill`). */
+/** The fill that a denial of the record says was recorded since the form opened (`recordFill`). */
 function recordedIn(cause: unknown): FillFormEdit | null {
   if (!(cause instanceof ApiError)) return null;
   const parsed = recordedMeanwhile.safeParse(cause.body);
@@ -56,7 +56,7 @@ function recordedIn(cause: unknown): FillFormEdit | null {
  * the shares still open and the limit, with an optional note for the team.
  * With `edit` it changes a recorded fill: it starts with what was
  * recorded, and can also take the fill out. When a fill of the order was
- * recorded since it opened, from another device, the record is refused
+ * recorded since it opened, from another device, the record is denied
  * and the form changes that fill instead, with what the user entered.
  */
 export function FillForm({
@@ -71,7 +71,7 @@ export function FillForm({
   const locale = useLocale();
   // The page refreshes under an open form when another device saves. The
   // form keeps the order as it was when it opened: its record is then
-  // refused for the fill it did not show, and the shares it allows still
+  // denied for the fill it did not show, and the shares it allows still
   // leave that fill out when the form changes it.
   const [order] = useState(loaded);
   const { prefill } = order;
@@ -268,7 +268,7 @@ export function FillForm({
           }}
         />
       ) : null}
-      <Refusal error={error} />
+      <Denied error={error} />
       <FormFooter>
         <Button
           look="ghost"

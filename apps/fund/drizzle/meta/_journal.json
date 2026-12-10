@@ -78,6 +78,13 @@
       "when": 1796877252217,
       "tag": "0010_trade_log_entries",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796878737325,
+      "tag": "0011_team_session_names",
+      "breakpoints": true
     }
   ]
 }

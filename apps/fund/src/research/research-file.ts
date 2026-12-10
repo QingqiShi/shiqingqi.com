@@ -18,7 +18,7 @@ export function isFileName(name: string): boolean {
 /**
  * The path, relative to the research folder and with `/`, of the file
  * `name` in `folder`. Every part must be made of safe characters, so that
- * the path cannot leave the research folder. Refuses any other part.
+ * the path cannot leave the research folder. Denies any other part.
  */
 export function researchFile(folder: readonly string[], name: string): string {
   const bad =
@@ -33,7 +33,7 @@ export function researchFile(folder: readonly string[], name: string): string {
   return [...folder, name].join("/");
 }
 
-/** The absolute path of `relative` in `dir`. Refuses a path that leaves `dir`. */
+/** The absolute path of `relative` in `dir`. Denies a path that leaves `dir`. */
 export function absolutePath(dir: string, relative: string): string {
   const root = path.resolve(dir);
   const full = path.resolve(root, relative);

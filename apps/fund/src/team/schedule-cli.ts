@@ -16,7 +16,7 @@ import {
   parseStartTime,
   type DailyStart,
 } from "./launchd-plist.ts";
-import { appEnv } from "./platform-client.ts";
+import { appEnv } from "./server-client.ts";
 import { REPO_DIR } from "./team-folders.ts";
 
 const USAGE = `pnpm fund:schedule install --base-url <the deployed site> [--at HH:MM] [--secret-file <file>] [--dir <folder>]
@@ -191,7 +191,7 @@ function install(job: DailyStart): void {
     stdio: "inherit",
   });
   console.log(
-    `Installed. Monday to Friday at ${clock(job.at)} of this Mac's clock the team's work starts on the live models against ${job.baseUrl}. A start that the Mac sleeps through runs when it wakes, and does nothing unless that is a weekday within two hours of ${clock(job.at)}. The job starts the session once a day: a session that is cut off carries on only when someone runs it by hand. The Mac must be on, with this user logged in. Log: ${job.logFile}`,
+    `Installed. Monday to Friday at ${clock(job.at)} of this Mac's clock the team's work starts on the live models against ${job.baseUrl}. A start that the Mac sleeps through runs when it wakes, and does nothing unless that is a weekday within two hours of ${clock(job.at)}. The job starts the team session once a day: a team session that is interrupted resumes only when someone runs it by hand. The Mac must be on, with this user logged in. Log: ${job.logFile}`,
   );
 }
 

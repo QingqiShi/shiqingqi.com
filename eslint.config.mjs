@@ -45,7 +45,7 @@ const restrictedPlugin = {
     "vercel-observability": builtinRules.get("no-restricted-imports"),
     "fund-research": builtinRules.get("no-restricted-imports"),
     "fund-team": builtinRules.get("no-restricted-imports"),
-    "fund-platform": builtinRules.get("no-restricted-imports"),
+    "fund-server": builtinRules.get("no-restricted-imports"),
   },
 };
 
@@ -1192,7 +1192,7 @@ export default defineConfig([
   },
   // The research tools of Paper Fund keep their data in files, not in the
   // database, and run outside the site. So they reach no database, no Next
-  // and none of the platform's code but a few pure helpers.
+  // and none of the server's code but a few pure helpers.
   {
     files: ["apps/fund/src/research/**/*.ts"],
     rules: {
@@ -1204,16 +1204,16 @@ export default defineConfig([
               regex:
                 "^pg$|^drizzle-orm(/|$)|^drizzle-kit(/|$)|^@electric-sql/|^next(/|$)|^server-only$|^@tuja/server-|^#src/(?!research/)|/db/|^(\\.\\./)+fund/(?!market/(with-retries|exchange-date)\\.ts$|ledger/add-days\\.ts$)",
               message:
-                "The research tools reach no database, no Next and no platform code. Share only a pure helper: `with-retries`, `exchange-date` or `add-days`.",
+                "The research tools reach no database, no Next and no server code. Share only a pure helper: `with-retries`, `exchange-date` or `add-days`.",
             },
           ],
         },
       ],
     },
   },
-  // The runner of Paper Fund (`src/team`) talks to the platform only over
-  // HTTP, so it reaches no database, no Next and no platform code but the
-  // tool inputs and a few pure helpers. The platform never imports it.
+  // The runner of Paper Fund (`src/team`) talks to the server only over
+  // HTTP, so it reaches no database, no Next and no server code but the
+  // tool inputs and a few pure helpers. The server never imports it.
   {
     files: ["apps/fund/src/team/**/*.ts"],
     rules: {
@@ -1223,9 +1223,9 @@ export default defineConfig([
           patterns: [
             {
               regex:
-                "^pg$|^drizzle-orm(/|$)|^drizzle-kit(/|$)|^@electric-sql/|^next(/|$)|^server-only$|^@tuja/server-|^#src/(?!research/|team/|fund/runner/(runner-(tool-inputs|headers)|transcript-entry)\\.ts$|fund/trade-log/say-in\\.ts$|fund/ledger/add-days\\.ts$|fund/market/(exchange-date|add-trading-days|is-trading-day)\\.ts$|fund/files/check-file-path\\.ts$|fund/record/empty-body\\.ts$|db/dev/local-(runner-secret|db-dir)\\.ts$|scenario/scenario-marker\\.ts$)",
+                "^pg$|^drizzle-orm(/|$)|^drizzle-kit(/|$)|^@electric-sql/|^next(/|$)|^server-only$|^@tuja/server-|^#src/(?!research/|team/|fund/runner/(runner-(tool-inputs|headers)|transcript-entry)\\.ts$|fund/trade-log/say-in\\.ts$|fund/ledger/add-days\\.ts$|fund/market/(exchange-date|add-trading-days|is-trading-day)\\.ts$|fund/files/check-file-path\\.ts$|fund/message-log/empty-body\\.ts$|db/dev/local-(runner-secret|db-dir)\\.ts$|scenario/scenario-marker\\.ts$)",
               message:
-                "The runner talks to the platform only over HTTP: it reaches no database, no Next and no platform code but the runner's tool inputs, the transcript entries, a scenario's marker and a few pure helpers.",
+                "The runner talks to the server only over HTTP: it reaches no database, no Next and no server code but the runner's tool inputs, the transcript entries, a scenario's marker and a few pure helpers.",
             },
           ],
         },
@@ -1236,14 +1236,14 @@ export default defineConfig([
     files: ["apps/fund/src/**/*.{ts,tsx}"],
     ignores: ["apps/fund/src/team/**"],
     rules: {
-      "restricted/fund-platform": [
+      "restricted/fund-server": [
         "error",
         {
           patterns: [
             {
               regex: "^#src/team/|(^|/)team/",
               message:
-                "The platform does not import the runner (`src/team`), which runs on the owner's computer.",
+                "The server does not import the runner (`src/team`), which runs on the owner's computer.",
             },
           ],
         },

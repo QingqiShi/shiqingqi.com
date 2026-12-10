@@ -43,7 +43,7 @@ export interface DocumentsQuery<T> {
   parse: (body: string, key: string) => T;
   /** What the document of `key` holds, such as `the financial facts of CLX`. */
   what: (key: string) => string;
-  /** What a seat calls to try again for `key`. */
+  /** What an agent calls to try again for `key`. */
   retry: (key: string) => string;
 }
 
@@ -129,8 +129,8 @@ function wantsFetch(
  * The new body replaces the file. A fetched answer that
  * `parse` refuses is a failed fetch and is not written. A failed fetch
  * gives the stored file and a `fetchFailures` entry; when no file is
- * stored, the read refuses with `source_unavailable`. A file that cannot
- * be written refuses the read with `storage_failed`.
+ * stored, the read is denied with `source_unavailable`. A file that cannot
+ * be written denies the read with `storage_failed`.
  */
 export async function readDocuments<T>(
   { dir, now }: { dir: string; now: Date },

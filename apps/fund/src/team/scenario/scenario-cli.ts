@@ -19,19 +19,19 @@ import {
 } from "#src/scenario/scenario-marker.ts";
 import { putLocalPlaybook } from "../dev/put-local-playbook.ts";
 import { putMadeUpDeposit } from "../dev/put-made-up-deposit.ts";
-import { KeptFolders } from "../kept-folders.ts";
-import { OperationsLog } from "../operations-log.ts";
+import { LogsFolder } from "../logs-folder.ts";
+import { ProcessMetricsLog } from "../process-metrics-log.ts";
+import { analystAgent, FIXED_AGENTS, fixedAgent, Roster } from "../roster.ts";
+import { resetSandbox } from "../run-in-sandbox.ts";
+import { runRunnerProcess } from "../run-runner-process.ts";
+import { runTeamSession } from "../run-team-session.ts";
 import {
   appEnv,
   localBaseUrl,
-  PlatformClient,
+  ServerClient,
   runnerSecret,
-} from "../platform-client.ts";
-import { Records } from "../records.ts";
-import { analystSeat, FIXED_SEATS, fixedSeat, Roster } from "../roster.ts";
-import { resetSandbox } from "../run-in-sandbox.ts";
-import { runMeetingCli } from "../run-meeting-cli.ts";
-import { runMeeting } from "../run-meeting.ts";
+} from "../server-client.ts";
+import { SyncedFolders } from "../synced-folders.ts";
 import {
   makeTeamFolders,
   teamFolders,
@@ -46,15 +46,15 @@ import { ScriptedSessions } from "./scripted-sessions.ts";
 import { standInWeb } from "./stand-in-web.ts";
 
 const USAGE = `Usage:
-  pnpm fund:scenario build --file <scenario.json> --playbook <playbook.md>   plays the past meetings on an empty local fund, which gets the playbook and a made-up deposit first
+  pnpm fund:scenario build --file <scenario.json> --playbook <playbook.md>   plays the past team sessions on an empty local fund, which gets the playbook and a made-up deposit first
   pnpm fund:scenario check                          the dry run, with no model
-  pnpm fund:scenario meeting [--date YYYY-MM-DD] [--dry-run] [--seat <id> --prompt <text>]`;
+  pnpm fund:scenario runner [--date YYYY-MM-DD] [--dry-run] [--agent <id> --prompt <text>]`;
 
-const meetingsSchema = z.object({
-  meetings: z.array(z.object({ date: z.string() })),
+const teamSessionsSchema = z.object({
+  teamSessions: z.array(z.object({ date: z.string() })),
 });
-const unknownSeatSchema = z.object({
-  error: z.object({ code: z.literal("unknown_seat") }),
+const unknownAgentSchema = z.object({
+  error: z.object({ code: z.literal("unknown_agent") }),
 });
 const ordersSchema = z.object({
   orders: z.array(z.object({ id: z.string(), symbol: z.string() })),
@@ -71,7 +71,7 @@ function log(line: string): void {
 }
 
 /**
- * Refuses unless `pnpm dev` runs on this worktree's local database, the
+ * Throws unless `pnpm dev` runs on this worktree's local database, the
  * only database a scenario may change.
  */
 function requireLocalFund(env: Partial<Record<string, string>>): void {
@@ -123,7 +123,7 @@ function markedScenario(): { file: string; scenario: Scenario } {
   return { file: marker.file, scenario: loadScenario(marker.file) };
 }
 
-/** A session cookie of the user for the user's routes, from `fund:session`. */
+/** A sign-in session cookie of the user for the user's routes, from `fund:session`. */
 function userCookie(): string {
   const printed = execFileSync("pnpm", ["--silent", "fund:session"], {
     cwd: APP_DIR,
@@ -152,7 +152,7 @@ async function recordFill(
   });
   if (!response.ok) {
     throw new Error(
-      `The fill of ${orderId} was refused (${String(response.status)}): ${(await response.text()).slice(0, 300)}`,
+      `The fill of ${orderId} was denied (${String(response.status)}): ${(await response.text()).slice(0, 300)}`,
     );
   }
 }
@@ -164,28 +164,30 @@ async function build(file: string, playbookFile: string): Promise<void> {
   const scenario = loadScenario(scenarioFile);
   const folders = scenarioFolders(scenario, env);
   const baseUrl = localBaseUrl();
-  // The platform takes each past session as worked on the morning of its
+  // The server takes each past team session as worked on the morning of its
   // date in New York, so that its orders' first days are its date.
   const clock = { base: 0, from: Date.now() };
-  const platform = new PlatformClient(baseUrl, runnerSecret(env), {
+  const server = new ServerClient(baseUrl, runnerSecret(env), {
     clock: () => new Date(clock.base + Date.now() - clock.from),
   });
-  const pm = fixedSeat("pm");
-  // The made-up past's analysts go with each open; the platform adds them
+  const pm = fixedAgent("pm");
+  // The made-up past's analysts go with each open; the server adds them
   // once, and the team it gives back is the roster from then on.
-  const roster = new Roster({ seeded: scenario.analysts.map(analystSeat) });
+  const roster = new Roster({ seeded: scenario.analysts.map(analystAgent) });
 
-  // A fund that never opened a meeting has no roster, so it refuses the seat.
-  const listed = await platform.call("list_meetings", {}, pm.id);
-  if (!listed.ok && !unknownSeatSchema.safeParse(listed.body).success) {
+  // A fund that never opened a team session has no roster, so the server denies the agent.
+  const listed = await server.call("list_team_sessions", {}, pm.id);
+  if (!listed.ok && !unknownAgentSchema.safeParse(listed.body).success) {
     throw new Error(
-      `list_meetings failed with ${String(listed.status)}: ${JSON.stringify(listed.body).slice(0, 300)}`,
+      `list_team_sessions failed with ${String(listed.status)}: ${JSON.stringify(listed.body).slice(0, 300)}`,
     );
   }
-  const meetings = listed.ok ? meetingsSchema.parse(listed.body).meetings : [];
-  if (meetings.length > 0) {
+  const teamSessions = listed.ok
+    ? teamSessionsSchema.parse(listed.body).teamSessions
+    : [];
+  if (teamSessions.length > 0) {
     throw new Error(
-      `The local fund has ${String(meetings.length)} meeting(s). Build a scenario on an empty local fund: stop \`pnpm dev\`, delete apps/fund/.fund-db and start it again.`,
+      `The local fund has ${String(teamSessions.length)} team session(s). Build a scenario on an empty local fund: stop \`pnpm dev\`, delete apps/fund/.fund-db and start it again.`,
     );
   }
   const put = putLocalPlaybook(path.resolve(playbookFile));
@@ -204,63 +206,63 @@ async function build(file: string, playbookFile: string): Promise<void> {
 
   for (const dir of [
     folders.files,
-    folders.records,
+    folders.logs,
     folders.private,
-    folders.seats,
+    folders.agents,
     folders.research,
   ]) {
     rmSync(dir, { recursive: true, force: true });
   }
   makeTeamFolders(
     folders,
-    FIXED_SEATS.map((seat) => seat.id),
+    FIXED_AGENTS.map((agent) => agent.id),
   );
 
-  const sessions = new ScriptedSessions(folders, roster, platform);
+  const sessions = new ScriptedSessions(folders, roster, server);
   const research = scenarioResearch(scenario, env);
   const cookie = userCookie();
-  for (const [index, meeting] of scenario.history.entries()) {
-    log(`== The meeting of ${meeting.date}`);
-    const files = new KeptFolders(folders, platform, log);
-    const records = new Records(platform, folders, pm.id, roster.nameOf, log);
-    clock.base = Date.parse(`${meeting.date}T13:00:00Z`);
+  for (const [index, teamSession] of scenario.history.entries()) {
+    log(`== The team session of ${teamSession.date}`);
+    const files = new SyncedFolders(folders, server, log);
+    const logs = new LogsFolder(server, folders, pm.id, roster.nameOf, log);
+    clock.base = Date.parse(`${teamSession.date}T13:00:00Z`);
     clock.from = Date.now();
-    const operations = new OperationsLog();
+    const metrics = new ProcessMetricsLog();
     const team = new Team({
       folders,
       roster,
-      platform,
+      server,
       files,
-      records,
+      logs,
       research,
       sessions,
       language: reportLanguageFromEnv(env.FUND_REPORT_LANGUAGE),
-      operations,
+      metrics,
       log,
       web: standInWeb(scenario.articles),
     });
-    sessions.play(meeting);
-    await runMeeting({
-      seats: team,
-      platform,
+    sessions.play(teamSession);
+    await runTeamSession({
+      agents: team,
+      server,
       folders,
       files,
-      records,
+      logs,
       roster,
       usage: new UsageReport(),
-      operations,
+      metrics,
       log,
       language: reportLanguageFromEnv(env.FUND_REPORT_LANGUAGE),
     });
     sessions.checkDone();
-    platform.meetingId = undefined;
-    // The platform knows the seats only after the first meeting opens.
-    if (index === 0) await checkBars(platform, scenario, meeting.date);
-    if (meeting.fills.length === 0) continue;
+    server.teamSessionId = undefined;
+    // The server knows the agents only after the first team session opens.
+    if (index === 0) await checkBars(server, scenario, teamSession.date);
+    if (teamSession.fills.length === 0) continue;
     const { orders } = ordersSchema.parse(
-      await platform.must("get_orders", { status: ["open"] }, pm.id),
+      await server.must("get_orders", { status: ["open"] }, pm.id),
     );
-    for (const { symbol, ...fill } of meeting.fills) {
+    for (const { symbol, ...fill } of teamSession.fills) {
       const order = orders.find((candidate) => candidate.symbol === symbol);
       if (order === undefined) {
         throw new Error(`No open order of ${symbol} to fill.`);
@@ -272,21 +274,21 @@ async function build(file: string, playbookFile: string): Promise<void> {
     }
   }
   log(
-    `Built: ${String(scenario.history.length)} meetings. The scenario's meeting is ${scenario.meetingDate}: pnpm fund:scenario meeting`,
+    `Built: ${String(scenario.history.length)} team sessions. The scenario's team session is ${scenario.teamSessionDate}: pnpm fund:scenario runner`,
   );
 }
 
-/** Throws unless the platform gives the scenario's closes for each of its symbols. */
-/** Checks that the platform reads the scenario's bars through `through`, the date it takes as today. */
+/** Throws unless the server gives the scenario's closes for each of its symbols. */
+/** Checks that the server reads the scenario's bars through `through`, the date it takes as today. */
 async function checkBars(
-  platform: PlatformClient,
+  server: ServerClient,
   scenario: Scenario,
   through: string,
 ): Promise<void> {
-  const pm = fixedSeat("pm");
+  const pm = fixedAgent("pm");
   for (const [symbol, prices] of Object.entries(scenario.prices)) {
     const { bars } = barsSchema.parse(
-      await platform.must(
+      await server.must(
         "get_bars",
         { symbols: [symbol], from: prices.from },
         pm.id,
@@ -300,11 +302,11 @@ async function checkBars(
     );
     if (wrong.length > 0) {
       throw new Error(
-        `The platform gives other closes than the scenario for ${symbol} (${wrong.map((bar) => bar.date).join(", ")}): the server did not read the scenario, or the database held real bars before. Restart \`pnpm dev\` with an empty .fund-db and build again.`,
+        `The server gives other closes than the scenario for ${symbol} (${wrong.map((bar) => bar.date).join(", ")}): it did not read the scenario, or the database held real bars before. Restart \`pnpm dev\` with an empty .fund-db and build again.`,
       );
     }
   }
-  log("The platform gives the scenario's bars.");
+  log("The server gives the scenario's bars.");
 }
 
 async function main() {
@@ -316,7 +318,7 @@ async function main() {
       playbook: { type: "string" },
       date: { type: "string" },
       "dry-run": { type: "boolean" },
-      seat: { type: "string" },
+      agent: { type: "string" },
       prompt: { type: "string" },
     },
   });
@@ -328,26 +330,28 @@ async function main() {
     await build(values.file, values.playbook);
     return;
   }
-  if (command !== "check" && command !== "meeting") throw new Error(USAGE);
+  if (command !== "check" && command !== "runner") throw new Error(USAGE);
   const env = appEnv();
   requireLocalFund(env);
   const { file, scenario } = markedScenario();
   log(`Scenario ${scenario.name} (${file}).`);
   const folders = scenarioFolders(scenario, env);
   const research = scenarioResearch(scenario, env);
-  const base = Date.parse(`${values.date ?? scenario.meetingDate}T13:00:00Z`);
+  const base = Date.parse(
+    `${values.date ?? scenario.teamSessionDate}T13:00:00Z`,
+  );
   const from = Date.now();
   const clock = () => new Date(base + Date.now() - from);
   if (command === "check") {
     makeTeamFolders(
       folders,
-      FIXED_SEATS.map((seat) => seat.id),
+      FIXED_AGENTS.map((agent) => agent.id),
     );
     const failures = await checkScenario({
       scenario,
       folders,
       research,
-      platform: new PlatformClient(localBaseUrl(), runnerSecret(env), {
+      server: new ServerClient(localBaseUrl(), runnerSecret(env), {
         clock,
       }),
       log,
@@ -355,8 +359,8 @@ async function main() {
     if (failures > 0) process.exitCode = 1;
     return;
   }
-  await runMeetingCli({
-    values: { seat: values.seat, prompt: values.prompt },
+  await runRunnerProcess({
+    values: { agent: values.agent, prompt: values.prompt },
     env,
     folders,
     research,

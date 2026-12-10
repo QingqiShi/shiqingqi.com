@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
-import { openMeeting } from "../meetings/open-meeting.ts";
-import { readyFund, ROSTER } from "../testing/ready-fund.ts";
 import {
-  reportTimeline,
+  reportRunnerEvents,
   type ReportedLine,
-} from "../timeline/report-timeline.ts";
+} from "../runner-events/report-runner-events.ts";
+import { openTeamSession } from "../team-sessions/open-team-session.ts";
+import { readyFund, ROSTER } from "../testing/ready-fund.ts";
 import { loadLiveActivity } from "./load-live-activity.ts";
 
 let db: TestDb;
@@ -21,36 +21,40 @@ afterEach(async () => {
 });
 
 function lines(
-  events: readonly [seat: string, event: string, name?: string][],
+  events: readonly [agent: string, event: string, name?: string][],
 ): ReportedLine[] {
-  return events.map(([seat, event, name], line) => ({
+  return events.map(([agent, event, name], line) => ({
     line,
     at: AT,
-    seat,
+    agent,
     event,
     fields: name === undefined ? {} : { name },
   }));
 }
 
-it("names the seats in a turn in the run that reported last, each with the tool it called last in that turn", async () => {
-  const { meeting } = await openMeeting(db, {
+it("names the agents in a turn in the runner process that reported last, each with the tool it called last in that turn", async () => {
+  const { teamSession } = await openTeamSession(db, {
     roster: ROSTER,
     now: new Date(AT),
   });
-  expect(await loadLiveActivity(db, meeting.id)).toBeNull();
+  expect(await loadLiveActivity(db, teamSession.id)).toBeNull();
 
   const first = {
-    run: "2026-06-01T12:00:00.000Z",
+    processStartedAt: "2026-06-01T12:00:00.000Z",
     lines: lines([
       ["pm", "turn_start"],
       ["risk", "turn_start"],
     ]),
   };
-  expect(await reportTimeline(db, meeting.id, first)).toEqual({ kept: 2 });
-  expect(await reportTimeline(db, meeting.id, first)).toEqual({ kept: 0 });
+  expect(await reportRunnerEvents(db, teamSession.id, first)).toEqual({
+    kept: 2,
+  });
+  expect(await reportRunnerEvents(db, teamSession.id, first)).toEqual({
+    kept: 0,
+  });
 
-  await reportTimeline(db, meeting.id, {
-    run: "2026-06-01T13:00:00.000Z",
+  await reportRunnerEvents(db, teamSession.id, {
+    processStartedAt: "2026-06-01T13:00:00.000Z",
     lines: lines([
       ["pm", "turn_start"],
       ["pm", "tool", "get_data"],
@@ -61,12 +65,12 @@ it("names the seats in a turn in the run that reported last, each with the tool 
       ["pm", "turn_start"],
     ]),
   });
-  const activity = await loadLiveActivity(db, meeting.id);
+  const activity = await loadLiveActivity(db, teamSession.id);
   expect(activity?.quietFor).toBeLessThan(60);
   expect(
-    activity?.working.toSorted((a, b) => a.seat.localeCompare(b.seat)),
+    activity?.working.toSorted((a, b) => a.agent.localeCompare(b.agent)),
   ).toEqual([
-    { seat: "analyst-tech", tool: "bash" },
-    { seat: "pm", tool: null },
+    { agent: "analyst-tech", tool: "bash" },
+    { agent: "pm", tool: null },
   ]);
 });

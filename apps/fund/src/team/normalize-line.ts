@@ -73,7 +73,7 @@ function unwrap(text: string): string {
   return text.replace(REMINDER, "$1").trim();
 }
 
-/** A tool's name as the seat knows it: `mcp__fund__bash` is `bash`. */
+/** A tool's name as the agent knows it: `mcp__fund__bash` is `bash`. */
 function toolName(name: string): string {
   return name.replace(/^mcp__[^_]+__/, "");
 }
@@ -92,7 +92,7 @@ function resultText(
 }
 
 export interface NormalizeContext {
-  /** The parts of a message that the program composed for this agent session's seat, by its exact text. */
+  /** The parts of a message that the program composed for this agent session's agent, by its exact text. */
   partsOf: (text: string) => readonly PromptPart[] | undefined;
 }
 
@@ -195,7 +195,7 @@ function assistantEntries(
 /**
  * The entries of one line of an agent session's transcript (`line`, from
  * 0): the program's messages, with their parts where the program composed
- * them; the seat's text, thinking and tool calls; the tool results; and,
+ * them; the agent's text, thinking and tool calls; the tool results; and,
  * as quiet lines, what the agent process put in by itself that the model
  * read (the rendered text of an attachment, a reminder, the summary of a
  * compaction, an interruption). Everything else (the requests, the costs,
@@ -275,7 +275,7 @@ function cleanPart(
   clean: (text: string) => string,
 ): PromptPart {
   if (
-    part.kind === "message" ||
+    part.kind === "private_message" ||
     part.kind === "report" ||
     part.kind === "said"
   ) {

@@ -247,16 +247,16 @@ export const spinOffs = pgTable(
 );
 
 /**
- * Every seat the team has had. The fixed seats (`pm`, `risk`) are what the
- * runner sends at each open; an analyst is a seat that the portfolio
- * manager hired, with an id the platform made. A seat is never deleted:
- * an analyst who was let go keeps the row, with `dismissedAt`.
+ * Every agent the team has had. The fixed agents (`pm`, `risk`) are what the
+ * runner sends at each open; an analyst is an agent that the portfolio
+ * manager hired, with an id the server made. An agent is never deleted:
+ * an analyst who was dismissed keeps the row, with `dismissedAt`.
  */
-export const seats = pgTable("seats", {
+export const agents = pgTable("agents", {
   id: text("id").primaryKey(),
   role: text("role").notNull(),
   name: text("name").notNull(),
-  /** An analyst's brief, as the portfolio manager wrote it; empty for the fixed seats. */
+  /** An analyst's brief, as the portfolio manager wrote it; empty for the fixed agents. */
   brief: text("brief").notNull().default(""),
   dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -268,19 +268,19 @@ export const seats = pgTable("seats", {
 });
 
 /**
- * One session of the team's work (the code keeps the name meeting). A date
+ * One team session: one unit of the team's work. A date
  * has any number of them; `date` is the New York date it began on, or the
  * date its start named.
  */
-export const meetings = pgTable(
-  "meetings",
+export const teamSessions = pgTable(
+  "team_sessions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     date: day("date").notNull(),
     status: text("status", {
       enum: ["open", "interrupted", "closed"],
     }).notNull(),
-    /** The portfolio manager's minutes file as it stood when the meeting closed; null when it wrote none. */
+    /** The portfolio manager's minutes file as it stood when the team session closed; null when it wrote none. */
     minutes: text("minutes"),
     /** What the runner reports; its shape is the runner's. */
     usage: jsonb("usage"),
@@ -292,34 +292,37 @@ export const meetings = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("meetings_opened_at_idx").on(t.openedAt)],
+  (t) => [index("team_sessions_opened_at_idx").on(t.openedAt)],
 );
 
-/** The record of a meeting: everything said at it, in order. Append-only. */
-export const recordEntries = pgTable(
-  "record_entries",
+/** The message log of a team session: everything said in it, in order. Append-only. */
+export const messageLogEntries = pgTable(
+  "message_log_entries",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    meetingId: uuid("meeting_id")
+    teamSessionId: uuid("team_session_id")
       .notNull()
-      .references(() => meetings.id),
+      .references(() => teamSessions.id),
     position: integer("position").notNull(),
-    /** The speaker: a seat, or `platform`. */
-    seat: text("seat").notNull(),
-    /** What the seats put in the record: `said` at the meeting, a `message`, a working `note`, a raised `hand` (`statement` and `reply` in older records); or what the platform writes. */
+    /** The speaker: an agent, or `server`. */
+    agent: text("agent").notNull(),
+    /** What the agents put in the message log: `said` at the meeting, a `private_message`, a working `note`, a raised `hand` (`statement` and `reply` in older message logs); or what the server writes. */
     kind: text("kind").notNull(),
-    /** The seats addressed, in the order named; empty for a note. */
-    toSeats: text("to_seats")
+    /** The agents addressed, in the order named; empty for a note. */
+    toAgents: text("to_agents")
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
-    /** True when the speaker spoke to everyone; `to_seats` then lists them all. */
+    /** True when the speaker spoke to everyone; `to_agents` then lists them all. */
     toEveryone: boolean("to_everyone").notNull().default(false),
     body: text("body").notNull(),
     createdAt: createdAt(),
   },
   (t) => [
-    unique("record_entries_meeting_position_key").on(t.meetingId, t.position),
+    unique("message_log_entries_team_session_position_key").on(
+      t.teamSessionId,
+      t.position,
+    ),
   ],
 );
 
@@ -342,15 +345,17 @@ export const fileVersions = pgTable(
     version: integer("version").notNull(),
     deleted: boolean("deleted").notNull().default(false),
     reason: text("reason").notNull(),
-    /** A seat, or `owner` for the user; null when the runner did not see which seat made the change. */
+    /** An agent, or `owner` for the user; null when the runner did not see which agent made the change. */
     author: text("author"),
-    /** With no author: the seats of which one made the change, none when the runner cannot narrow it. */
+    /** With no author: the agents of which one made the change, none when the runner cannot narrow it. */
     authorAmong: text("author_among").array(),
     /** The version whose content the user put back with this one; null for any other version. */
     restoredFrom: integer("restored_from"),
-    /** The meeting at whose open the team was told of this version of the user. */
-    toldInMeetingId: uuid("told_in_meeting_id").references(() => meetings.id),
-    meetingId: uuid("meeting_id").references(() => meetings.id),
+    /** The team session at whose open the team was told of this version of the user. */
+    toldInTeamSessionId: uuid("told_in_team_session_id").references(
+      () => teamSessions.id,
+    ),
+    teamSessionId: uuid("team_session_id").references(() => teamSessions.id),
     createdAt: createdAt(),
     /** The sha256 of the content as UTF-8, in hex, which names its blob; null for a delete. */
     sha256: text("sha256"),
@@ -370,15 +375,15 @@ export const reminders = pgTable(
   "reminders",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** The seat that is reminded. */
-    seat: text("seat").notNull(),
+    /** The agent that is reminded. */
+    agent: text("agent").notNull(),
     dueOn: day("due_on").notNull(),
     body: text("body").notNull(),
     createdBy: text("created_by").notNull(),
-    createdInMeetingId: uuid("created_in_meeting_id").references(
-      () => meetings.id,
+    createdInTeamSessionId: uuid("created_in_team_session_id").references(
+      () => teamSessions.id,
     ),
-    /** A pending reminder is due from `due_on` until a seat cancels it. */
+    /** A pending reminder is due from `due_on` until an agent cancels it. */
     status: text("status", {
       enum: ["pending", "cancelled"],
     }).notNull(),
@@ -391,7 +396,7 @@ export const reminders = pgTable(
 /**
  * A limit order. Its terms are fixed once proposed. It waits for the risk
  * officer's sign-off, in any session, until it is signed, the PM withdraws
- * it or its last day passes; it goes live (`open`) when the risk officer
+ * it or its last day passes; it opens (`open`) when the risk officer
  * approves it, and stays open, also after a part of it filled, until the
  * user's fills add up to its quantity (`filled`), its last day passes or
  * the PM cancels it. An order stored as `open` or `proposed` whose last
@@ -402,9 +407,9 @@ export const orders = pgTable(
   "orders",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    meetingId: uuid("meeting_id")
+    teamSessionId: uuid("team_session_id")
       .notNull()
-      .references(() => meetings.id),
+      .references(() => teamSessions.id),
     symbol: text("symbol")
       .notNull()
       .references(() => instruments.symbol),
@@ -414,7 +419,7 @@ export const orders = pgTable(
     limitPrice: doublePrecision("limit_price").notNull(),
     /** The order's first day: the New York date on which the risk officer approved it; until then, the one on which it was proposed. */
     placedFor: day("placed_for").notNull(),
-    /** The last trading day the order is live in. */
+    /** The last trading day the order is open in. */
     validUntil: day("valid_until").notNull(),
     unfilledPlan: text("unfilled_plan").notNull(),
     rationale: text("rationale").notNull(),
@@ -434,9 +439,9 @@ export const orders = pgTable(
     signedAt: timestamp("signed_at", { withTimezone: true }),
     signoffVerdict: text("signoff_verdict", { enum: ["approve", "veto"] }),
     signoffNote: text("signoff_note"),
-    /** The session in which the PM cancelled this live order. A fill can be on a trading day up to the date of the cancel, since the order may still have been working at the broker that day. */
-    cancelInMeetingId: uuid("cancel_in_meeting_id").references(
-      () => meetings.id,
+    /** The session in which the PM cancelled this open order. A fill can be on a trading day up to the date of the cancel, since the order may still have been working at the broker that day. */
+    cancelInTeamSessionId: uuid("cancel_in_team_session_id").references(
+      () => teamSessions.id,
     ),
     cancelReason: text("cancel_reason"),
     statusNote: text("status_note"),
@@ -445,7 +450,7 @@ export const orders = pgTable(
   },
   (t) => [
     index("orders_status_idx").on(t.status),
-    index("orders_meeting_id_idx").on(t.meetingId),
+    index("orders_team_session_id_idx").on(t.teamSessionId),
   ],
 );
 
@@ -477,7 +482,7 @@ export const tradeLogEntries = pgTable(
   "trade_log_entries",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    meetingId: uuid("meeting_id").references(() => meetings.id, {
+    teamSessionId: uuid("team_session_id").references(() => teamSessions.id, {
       onDelete: "set null",
     }),
     date: day("date").notNull(),
@@ -511,14 +516,14 @@ export const tradeLogEntries = pgTable(
   },
   (t) => [
     index("trade_log_entries_symbol_idx").on(t.symbol),
-    index("trade_log_entries_meeting_id_idx").on(t.meetingId),
+    index("trade_log_entries_team_session_id_idx").on(t.teamSessionId),
     index("trade_log_entries_entry_key_idx").on(t.entryKey),
   ],
 );
 
 /**
  * A note that the user leaves on an order, with or without a fill, for the
- * team: an obstacle at the broker, a wrong price in the proposal. The seats
+ * team: an obstacle at the broker, a wrong price in the proposal. The agents
  * read it with the order as a note from the trading desk.
  */
 export const orderNotes = pgTable(
@@ -540,7 +545,7 @@ export const orderNotes = pgTable(
 /**
  * The runner's report that it started and no session came of it, with the
  * reason. The Desk shows the latest one until a session begins or is
- * carried on after it.
+ * resumed after it.
  */
 export const startReports = pgTable(
   "start_reports",
@@ -552,26 +557,6 @@ export const startReports = pgTable(
   (t) => [index("start_reports_reported_at_idx").on(t.reportedAt)],
 );
 
-/**
- * Each runner call that changes something and carried a request id, so
- * that a call the runner sends again after a lost answer gets the same
- * answer and has its effect only once. The call claims the id first; the
- * answer is committed with the tool's change. A server error deletes the
- * claim.
- */
-export const runnerRequests = pgTable("runner_requests", {
-  id: uuid("id").primaryKey(),
-  tool: text("tool").notNull(),
-  /** Null while the call still runs. */
-  status: integer("status"),
-  /** The JSON text of the answer as it was sent; null while the call still runs. */
-  body: text("body"),
-  /** When the call that runs it claimed the id. */
-  claimedAt: timestamp("claimed_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
-
 export const fundSchema = {
   instruments,
   dailyBars,
@@ -582,16 +567,15 @@ export const fundSchema = {
   cashEntries,
   confirmedSplits,
   spinOffs,
-  seats,
-  meetings,
-  recordEntries,
+  agents,
+  teamSessions,
+  messageLogEntries,
   files,
   fileVersions,
   reminders,
   orders,
   fills,
   tradeLogEntries,
-  runnerRequests,
   orderNotes,
   startReports,
 };

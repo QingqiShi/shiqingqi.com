@@ -34,10 +34,10 @@ describe("bookSymbols", () => {
   });
 
   it("has every stock held or sold out and both sides of a spin-off, and no stock that only has orders", async () => {
-    const meeting = await seed.meeting(db, "2026-06-01");
+    const teamSession = await seed.teamSession(db, "2026-06-01");
     const order = (symbol: string, status: "open" | "proposed" | "expired") =>
       seed.order(db, {
-        meetingId: meeting.id,
+        teamSessionId: teamSession.id,
         symbol,
         side: "buy",
         quantity: 1,
@@ -84,7 +84,7 @@ describe("bookSymbols", () => {
     await order("JPM", "open");
     await order("XOM", "expired");
     await seed.order(db, {
-      meetingId: meeting.id,
+      teamSessionId: teamSession.id,
       symbol: "XOM",
       side: "buy",
       quantity: 1,

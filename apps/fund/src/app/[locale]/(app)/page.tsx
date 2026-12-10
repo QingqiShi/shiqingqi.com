@@ -31,15 +31,15 @@ import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
 import { sessionLabel } from "#src/fund/ui/session-label.ts";
 import { SignOutButton } from "#src/fund/ui/sign-out-button.tsx";
 import { TeamCard } from "#src/fund/ui/team-card.tsx";
+import type { AgentNames } from "#src/fund/views/load-agent-names.ts";
 import { loadDeskStamp } from "#src/fund/views/load-desk-stamp.ts";
 import {
   loadDesk,
   type DeskView,
-  type LatestMeeting,
+  type LatestTeamSession,
 } from "#src/fund/views/load-desk.ts";
 import type { FundState } from "#src/fund/views/load-fund-state.ts";
 import { loadInvestorNotes } from "#src/fund/views/load-investor-notes.ts";
-import type { SeatNames } from "#src/fund/views/load-seat-names.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
   validateLocale((await props.params).locale);
@@ -62,30 +62,30 @@ function heroFund(state: FundState): HeroFund | null {
   };
 }
 
-function CutOffCallout({
-  meeting,
+function InterruptedCallout({
+  teamSession,
   locale,
 }: {
-  meeting: LatestMeeting;
+  teamSession: LatestTeamSession;
   locale: SupportedLocale;
 }) {
-  if (meeting.status !== "interrupted") return null;
+  if (teamSession.status !== "interrupted") return null;
   return (
     <Callout
       intent="warning"
       title={t({
-        en: "The session that began {when} was cut off",
+        en: "The session that began {when} was interrupted",
         zh: "{when} 开始的工作中断了",
-      }).replace("{when}", sessionLabel(meeting, locale))}
+      }).replace("{when}", sessionLabel(teamSession, locale))}
     >
       <div css={stack.item}>
-        {meeting.interruptNote === null ? null : (
-          <MarkdownText>{meeting.interruptNote}</MarkdownText>
+        {teamSession.interruptNote === null ? null : (
+          <MarkdownText>{teamSession.interruptNote}</MarkdownText>
         )}
         <Text as="p" look="bodySmall" measure="none">
           {t({
-            en: "Approved orders stay live. A start by hand carries this session on, and the daily start begins a new one.",
-            zh: "已批准的订单仍然有效。手动开工会接着这次继续，每天的定时开工则开始新的一次。",
+            en: "Approved orders stay open. A start by hand resumes this session, and the scheduled start begins a new one.",
+            zh: "已批准的订单仍然有效。手动开工会接着这次继续，定时开工则开始新的一次。",
           })}
         </Text>
       </div>
@@ -120,7 +120,7 @@ function StartFailureCallout({
         </Text>
         <Text as="p" look="bodySmall" measure="none">
           {t({
-            en: "This notice stays until a session begins or carries on.",
+            en: "This notice stays until a session begins or resumes.",
             zh: "等到有一次工作开始或接着进行，这条提示才会消失。",
           })}
         </Text>
@@ -129,22 +129,22 @@ function StartFailureCallout({
   );
 }
 
-/** A seat's name, shown as written inside Markdown: the PM names the analysts it hires. */
+/** An agent's name, shown as written inside Markdown: the PM names the analysts it hires. */
 function markdownLiteral(text: string): string {
   return text.replaceAll(/[!-/:-@[-`{-~]/g, "\\$&");
 }
 
-function UnsolvedSeats({
-  meeting,
-  seatNames,
+function UnsolvedAgents({
+  teamSession,
+  agentNames,
   locale,
 }: {
-  meeting: LatestMeeting;
-  seatNames: SeatNames;
+  teamSession: LatestTeamSession;
+  agentNames: AgentNames;
   locale: SupportedLocale;
 }) {
-  if (meeting.unsolvedBesidesNote.length === 0) return null;
-  const downLine = t({
+  if (teamSession.unsolvedBesidesNote.length === 0) return null;
+  const unavailableLine = t({
     en: "{name} could not work in it: {reason}",
     zh: "{name} 这次没能工作：{reason}",
   });
@@ -153,15 +153,15 @@ function UnsolvedSeats({
       intent="warning"
       title={t({
         en: "Not all of the team could work in the session that began {when}",
-        zh: "{when} 开始的工作里有团队成员没能工作",
-      }).replace("{when}", sessionLabel(meeting, locale))}
+        zh: "{when} 开始的工作里有 agent 没能工作",
+      }).replace("{when}", sessionLabel(teamSession, locale))}
     >
       <div css={stack.item}>
-        {meeting.unsolvedBesidesNote.map(({ seatId, reason }, index) => (
-          <MarkdownText key={`${seatId}:${String(index)}`}>
-            {downLine
+        {teamSession.unsolvedBesidesNote.map(({ agentId, reason }, index) => (
+          <MarkdownText key={`${agentId}:${String(index)}`}>
+            {unavailableLine
               .replace("{name}", () =>
-                markdownLiteral(seatNames[seatId] ?? seatId),
+                markdownLiteral(agentNames[agentId] ?? agentId),
               )
               .replace("{reason}", () => reason)}
           </MarkdownText>
@@ -180,7 +180,7 @@ export default async function Page({ params }: PageProps) {
     loadDeskStamp(db),
     loadInvestorNotes(db),
   ]);
-  const { state, latestMeeting, seatNames } = desk;
+  const { state, latestTeamSession, agentNames } = desk;
 
   return (
     <LivePrices book={state.bookStamp}>
@@ -198,16 +198,19 @@ export default async function Page({ params }: PageProps) {
           {desk.startFailure === null ? null : (
             <StartFailureCallout failure={desk.startFailure} locale={locale} />
           )}
-          {latestMeeting === null ? null : (
+          {latestTeamSession === null ? null : (
             <>
-              <CutOffCallout meeting={latestMeeting} locale={locale} />
-              <UnsolvedSeats
-                meeting={latestMeeting}
-                seatNames={seatNames}
+              <InterruptedCallout
+                teamSession={latestTeamSession}
                 locale={locale}
               />
-              {!latestMeeting.workedToday &&
-              latestMeeting.status !== "open" &&
+              <UnsolvedAgents
+                teamSession={latestTeamSession}
+                agentNames={agentNames}
+                locale={locale}
+              />
+              {!latestTeamSession.workedToday &&
+              latestTeamSession.status !== "open" &&
               isTradingDay(state.today) ? (
                 <Callout
                   intent="neutral"
@@ -235,11 +238,11 @@ export default async function Page({ params }: PageProps) {
                 dividends={desk.dividends}
                 splits={desk.splits}
                 today={state.today}
-                seatNames={seatNames}
+                agentNames={agentNames}
               />
             </div>
             <div css={stack.group}>
-              {latestMeeting === null ? (
+              {latestTeamSession === null ? (
                 <EmptyState
                   icon={<CalendarBlankIcon weight="bold" />}
                   title={t({
@@ -252,7 +255,7 @@ export default async function Page({ params }: PageProps) {
                   })}
                 />
               ) : (
-                <TeamCard session={latestMeeting} today={state.today} />
+                <TeamCard session={latestTeamSession} today={state.today} />
               )}
               <InvestorNotesCard notes={investorNotes} />
             </div>

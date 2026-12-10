@@ -15,9 +15,9 @@ import nvdaPriceHistory from "../market/fixtures/nvda-price-history.json";
 import { getInstruments } from "../market/get-instruments.ts";
 import { refreshMarketData } from "../market/refresh-market-data.ts";
 import type { MarketProvider, PriceHistory } from "../market/types.ts";
-import { closeMeeting } from "../meetings/close-meeting.ts";
-import { openMeeting } from "../meetings/open-meeting.ts";
 import { checkOrder } from "../orders/check-order.ts";
+import { closeTeamSession } from "../team-sessions/close-team-session.ts";
+import { openTeamSession } from "../team-sessions/open-team-session.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { PM, readyFund, RISK, ROSTER } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
@@ -35,7 +35,7 @@ import { recordSpinOff } from "./record-spin-off.ts";
 import { removeSpinOff } from "./remove-spin-off.ts";
 
 let db: TestDb;
-let meetingId: string;
+let teamSessionId: string;
 const NOW = new Date("2026-06-26T22:00:00Z");
 const SPIN_OFF_DAY = "2026-06-22";
 const TRADING_DAYS = [
@@ -97,7 +97,7 @@ function fakeProvider({
 beforeEach(async () => {
   db = await createTestDb();
   await readyFund(db);
-  meetingId = (await seed.meeting(db, "2026-06-01")).id;
+  teamSessionId = (await seed.teamSession(db, "2026-06-01")).id;
   await seed.closes(
     db,
     BENCHMARK_SYMBOL,
@@ -117,7 +117,7 @@ async function buy(
   filledOn: string,
 ) {
   const order = await seed.order(db, {
-    meetingId,
+    teamSessionId,
     symbol,
     side: "buy",
     quantity,
@@ -294,7 +294,7 @@ describe("a spin-off of a stock held in two lots", () => {
     ).toMatchObject([{ symbol: "HON", date: SPIN_OFF_DAY }]);
   });
 
-  it("refuses a second record of the same spin-off", async () => {
+  it("denies a second record of the same spin-off", async () => {
     await spinOff();
     await expect(spinOff()).rejects.toMatchObject({ status: 409 });
   });
@@ -370,7 +370,7 @@ describe("a spin-off of a stock held in two lots", () => {
     ).toMatchObject({ ok: true });
   });
 
-  it("sells the new shares of a parent lot past its minimum holding period, and refuses the shares of a younger one", async () => {
+  it("sells the new shares of a parent lot past its minimum holding period, and denies the shares of a younger one", async () => {
     await spinOff(
       {},
       fakeProvider({
@@ -383,15 +383,15 @@ describe("a spin-off of a stock held in two lots", () => {
       }),
     );
     setNewYorkClock("2026-07-06");
-    const meeting = (
-      await openMeeting(db, {
+    const teamSession = (
+      await openTeamSession(db, {
         roster: ROSTER,
       })
-    ).meeting.id;
+    ).teamSession.id;
     const sell = (quantity: number) =>
       proposeOrder(db, {
         pm: PM,
-        meetingId: meeting,
+        teamSessionId: teamSession,
         symbol: "SOLS",
         side: "sell",
         quantity,
@@ -405,12 +405,12 @@ describe("a spin-off of a stock held in two lots", () => {
     const order = await sell(1);
     await signOff(db, {
       risk: RISK,
-      meetingId: meeting,
+      teamSessionId: teamSession,
       orderId: order.id,
       verdict: "approve",
       note: "Fine.",
     });
-    await closeMeeting(db, meeting, { minutes: "Sell SOLS." });
+    await closeTeamSession(db, teamSession, { minutes: "Sell SOLS." });
     await recordFill(db, {
       orderId: order.id,
       quantity: 1,
@@ -424,7 +424,7 @@ describe("a spin-off of a stock held in two lots", () => {
     ]);
 
     const late = await seed.order(db, {
-      meetingId: meeting,
+      teamSessionId: teamSession,
       symbol: "SOLS",
       side: "sell",
       quantity: 1,
@@ -472,15 +472,15 @@ it("lets the fund buy more of a new company", async () => {
     now: NOW,
   });
   setNewYorkClock("2026-06-29");
-  const meeting = (
-    await openMeeting(db, {
+  const teamSession = (
+    await openTeamSession(db, {
       roster: ROSTER,
     })
-  ).meeting.id;
+  ).teamSession.id;
   await expect(
     proposeOrder(db, {
       pm: PM,
-      meetingId: meeting,
+      teamSessionId: teamSession,
       symbol: "SNDK",
       side: "buy",
       quantity: 2,

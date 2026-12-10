@@ -23,28 +23,28 @@ import type { Fill, Order } from "../types.ts";
 export interface OrderFilter {
   /** The statuses as they stand now: an order past its last day is `expired`. */
   status?: readonly Order["status"][];
-  meetingId?: string;
-  /** The orders of that meeting as its seats see them (`ofMeeting`). */
-  ofMeeting?: string;
-  /** The live orders that the PM cancelled in that meeting. */
+  teamSessionId?: string;
+  /** The orders of that team session as its agents see them (`ofTeamSession`). */
+  ofTeamSession?: string;
+  /** The open orders that the PM cancelled in that team session. */
   cancelledIn?: string;
-  /** The proposals withdrawn from `from` until `before`: a withdrawal keeps no meeting, only its time. */
+  /** The proposals withdrawn from `from` until `before`: a withdrawal keeps no team session, only its time. */
   withdrawnBetween?: { from: Date; before?: Date };
   symbol?: string;
 }
 
 /**
- * The orders of a session as its seats see them: those proposed in it,
+ * The orders of a session as its agents see them: those proposed in it,
  * those of earlier sessions that the risk officer decided in it, and every
  * proposal that still waits for a sign-off on `today`, of any session.
  */
-export function ofMeeting(
+export function ofTeamSession(
   db: FundDb,
-  meetingId: string,
+  teamSessionId: string,
   today: string,
 ): SQL | undefined {
   return or(
-    eq(orders.meetingId, meetingId),
+    eq(orders.teamSessionId, teamSessionId),
     statusNowIn(["proposed"], today),
     inArray(
       orders.id,
@@ -53,7 +53,7 @@ export function ofMeeting(
         .from(tradeLogEntries)
         .where(
           and(
-            eq(tradeLogEntries.meetingId, meetingId),
+            eq(tradeLogEntries.teamSessionId, teamSessionId),
             inArray(tradeLogEntries.kind, ["buy", "sell", "vetoed"]),
           ),
         ),
@@ -68,8 +68,8 @@ export interface DeskNote {
   at: Date;
 }
 
-/** An order as a seat reads it, with what trading it costs. USD. */
-export type SeatOrder = Order & {
+/** An order as an agent reads it, with what trading it costs. USD. */
+export type AgentOrder = Order & {
   /** For a proposed or open order: the commission if all of it fills at the limit. */
   estimatedCommission: number | null;
   /** Every fill recorded, oldest first, each with the commission paid. An order with no fill recorded did not fill. */
@@ -82,7 +82,7 @@ export type SeatOrder = Order & {
 
 export function withEstimatedCommission<T extends Order>(
   order: T,
-): T & Pick<SeatOrder, "estimatedCommission"> {
+): T & Pick<AgentOrder, "estimatedCommission"> {
   return {
     ...order,
     estimatedCommission:
@@ -97,23 +97,24 @@ export async function getOrders(
   db: FundDb,
   {
     status,
-    meetingId,
-    ofMeeting: of,
+    teamSessionId,
+    ofTeamSession: of,
     cancelledIn,
     withdrawnBetween,
     symbol,
   }: OrderFilter = {},
   { now = new Date() }: { now?: Date } = {},
-): Promise<SeatOrder[]> {
+): Promise<AgentOrder[]> {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   const conditions: (SQL | undefined)[] = [];
   if (status !== undefined && status.length > 0) {
     conditions.push(statusNowIn(status, today));
   }
-  if (meetingId !== undefined) conditions.push(eq(orders.meetingId, meetingId));
-  if (of !== undefined) conditions.push(ofMeeting(db, of, today));
+  if (teamSessionId !== undefined)
+    conditions.push(eq(orders.teamSessionId, teamSessionId));
+  if (of !== undefined) conditions.push(ofTeamSession(db, of, today));
   if (cancelledIn !== undefined) {
-    conditions.push(eq(orders.cancelInMeetingId, cancelledIn));
+    conditions.push(eq(orders.cancelInTeamSessionId, cancelledIn));
   }
   if (withdrawnBetween !== undefined) {
     const { from, before } = withdrawnBetween;
@@ -148,7 +149,7 @@ export async function getOrders(
 
 /** What `loadOrderExtras` gives. */
 export interface OrderExtras {
-  fillsOf: Map<string, SeatOrder["fills"]>;
+  fillsOf: Map<string, AgentOrder["fills"]>;
   /** The ids of each order's fills, which a fill form sends back (`FillFormOrder.recorded`). */
   fillIdsOf: Map<string, string[]>;
   notesOf: Map<string, DeskNote[]>;
@@ -173,7 +174,7 @@ export async function loadOrderExtras(
   db: FundDb,
   ids: readonly string[],
 ): Promise<OrderExtras> {
-  const fillsOf = new Map<string, SeatOrder["fills"]>();
+  const fillsOf = new Map<string, AgentOrder["fills"]>();
   const fillIdsOf = new Map<string, string[]>();
   const notesOf = new Map<string, DeskNote[]>();
   if (ids.length === 0) return { fillsOf, fillIdsOf, notesOf, splits: [] };

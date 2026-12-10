@@ -15,7 +15,7 @@ const entries: TranscriptEntry[] = [
       {
         kind: "report",
         text: "Risk Officer (finished; report to you): Done.",
-        seat: "risk",
+        agent: "risk",
         to: ["pm"],
         toEveryone: false,
         body: "Done.",

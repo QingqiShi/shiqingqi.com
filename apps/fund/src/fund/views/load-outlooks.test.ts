@@ -28,9 +28,9 @@ afterEach(async () => {
 
 describe("the last close on the sheet of an order of a stock the fund does not hold", () => {
   const outlookOf = async (provider: ReturnType<typeof fakeMarketProvider>) => {
-    const meeting = await seed.meeting(db, "2026-06-03");
+    const teamSession = await seed.teamSession(db, "2026-06-03");
     const order = await seed.order(db, {
-      meetingId: meeting.id,
+      teamSessionId: teamSession.id,
       symbol: "NVDA",
       side: "buy",
       quantity: 10,
@@ -75,9 +75,9 @@ describe("the last close on the sheet of an order of a stock the fund does not h
 
 describe("the last close on the sheet of an order of a stock first bought today", () => {
   it("comes from the source while the database has no close of the stock yet", async () => {
-    const meeting = await seed.meeting(db, "2026-06-03");
+    const teamSession = await seed.teamSession(db, "2026-06-03");
     const order = await seed.order(db, {
-      meetingId: meeting.id,
+      teamSessionId: teamSession.id,
       symbol: "NVDA",
       side: "buy",
       quantity: 10,

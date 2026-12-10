@@ -20,7 +20,7 @@ export function findTranscript(
 
 /**
  * How many tool answers the agent process did not give the model whole,
- * because they were too long, in the transcript it wrote for a session.
+ * because they were too long, in the transcript it wrote for an agent session.
  * Undefined when the transcript is not there.
  */
 export function readCutAnswers(

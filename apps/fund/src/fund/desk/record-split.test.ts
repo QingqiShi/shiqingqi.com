@@ -6,7 +6,7 @@ import { getStatus } from "../book/get-status.ts";
 import { cashEntries, fills, tradeLogEntries } from "../fund-schema.ts";
 import { loadUnconfirmedSplits } from "../ledger/load-unconfirmed-splits.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
-import { openMeeting } from "../meetings/open-meeting.ts";
+import { openTeamSession } from "../team-sessions/open-team-session.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { PM, readyFund, ROSTER } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
@@ -19,7 +19,7 @@ import { recordSplit } from "./record-split.ts";
 import { removeSplit } from "./remove-split.ts";
 
 let db: TestDb;
-let meetingId: string;
+let teamSessionId: string;
 const NOW = new Date("2026-06-15T20:00:00Z");
 const SPLIT_DAY = "2026-06-10";
 const TRADING_DAYS = [
@@ -38,7 +38,7 @@ const TRADING_DAYS = [
 beforeEach(async () => {
   db = await createTestDb();
   await readyFund(db);
-  meetingId = (await seed.meeting(db, "2026-06-01")).id;
+  teamSessionId = (await seed.teamSession(db, "2026-06-01")).id;
   await seed.closes(
     db,
     BENCHMARK_SYMBOL,
@@ -57,7 +57,7 @@ async function buy(
   filledOn: string,
 ) {
   const order = await seed.order(db, {
-    meetingId,
+    teamSessionId,
     symbol,
     side: "buy",
     quantity,
@@ -195,18 +195,18 @@ describe("a forward split", () => {
     expect((await splitLines())[0].summary).toBe(line.summary);
   });
 
-  it("lists the unconfirmed split for the seats before the confirmation, and says so when a sell is refused", async () => {
-    const opened = await openMeeting(db, {
+  it("lists the unconfirmed split for the agents before the confirmation, and says so when a sell is denied", async () => {
+    const opened = await openTeamSession(db, {
       roster: ROSTER,
       now: NOW,
     });
     expect(
-      (await getStatus(db, { seat: PM, now: NOW })).unconfirmedSplits,
+      (await getStatus(db, { agent: PM, now: NOW })).unconfirmedSplits,
     ).toEqual([expect.objectContaining({ symbol: "NVDA", date: SPLIT_DAY })]);
     await expect(
       proposeOrder(db, {
         pm: PM,
-        meetingId: opened.meeting.id,
+        teamSessionId: opened.teamSession.id,
         symbol: "NVDA",
         side: "sell",
         quantity: 40,
@@ -235,9 +235,9 @@ describe("a forward split", () => {
     });
   });
 
-  it("refuses a sell fill dated after the split until the user confirms it", async () => {
+  it("denies a sell fill dated after the split until the user confirms it", async () => {
     const sell = await seed.order(db, {
-      meetingId,
+      teamSessionId,
       symbol: "NVDA",
       side: "sell",
       quantity: 10,
@@ -282,14 +282,14 @@ describe("a forward split", () => {
     ).toMatchObject([{ symbol: "NVDA", shares: 10, gross: 5 }]);
   });
 
-  it("refuses a second confirmation", async () => {
+  it("denies a second confirmation", async () => {
     await confirm("NVDA", 0);
     await expect(confirm("NVDA", 0)).rejects.toMatchObject({ status: 409 });
   });
 
   it("splits a fill that the user records after the confirmation but dated before the split", async () => {
     const late = await seed.order(db, {
-      meetingId,
+      teamSessionId,
       symbol: "NVDA",
       side: "buy",
       quantity: 5,
@@ -317,7 +317,7 @@ describe("a forward split", () => {
   describe("an order proposed before it, with a part filled before it and the rest after", () => {
     const spanning = (side: "buy" | "sell", quantity: number, limit: number) =>
       seed.order(db, {
-        meetingId,
+        teamSessionId,
         symbol: "NVDA",
         side,
         quantity,
@@ -463,7 +463,7 @@ describe("a reverse split", () => {
   });
 });
 
-it("refuses to confirm a split of shares the fund bought after it", async () => {
+it("denies the confirmation of a split of shares the fund bought after it", async () => {
   await seed.split(db, {
     symbol: "MSFT",
     date: "2026-06-05",

@@ -33,7 +33,7 @@ export interface Schedule13Cusip {
  * it: the newest such filings in the SEC's recent filings of the company
  * whose primary document is XML, at most 5, are read until one has the
  * company as its issuer. A filing never changes, so each is fetched once.
- * Refuses with `cusip_not_found` when none names one.
+ * Denies the read with `cusip_not_found` when none names one.
  */
 export async function readSchedule13Cusip(
   context: ResearchContext,

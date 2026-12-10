@@ -1,25 +1,25 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
+import { requireRole } from "../agents/require-role.ts";
 import { tradeLogEntries, orders } from "../fund-schema.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import { lockOpenMeeting } from "../meetings/lock-meeting.ts";
 import { statusNow } from "../orders/status-now.ts";
 import { termsNow } from "../orders/terms-now.ts";
-import { PlatformError, requireText } from "../platform-error.ts";
-import { requireRole } from "../seats/require-role.ts";
+import { ServerError, requireText } from "../server-error.ts";
+import { lockOpenTeamSession } from "../team-sessions/lock-team-session.ts";
 import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
-import type { Order, Seat } from "../types.ts";
+import type { Order, Agent } from "../types.ts";
+import { agentStatus } from "./agent-status.ts";
 import { lockOrder } from "./lock-order.ts";
-import { seatStatus } from "./seat-status.ts";
 
-function nothingToCancel(status: Order["status"]): PlatformError {
-  return new PlatformError(
+function nothingToCancel(status: Order["status"]): ServerError {
+  return new ServerError(
     409,
     "not_cancellable",
-    `The order is ${seatStatus(status)}, so it is no longer live and nothing needs to be done.`,
+    `The order is ${agentStatus(status)}, so it is no longer live and nothing needs to be done.`,
   );
 }
 
@@ -34,14 +34,14 @@ export async function cancelOrder(
   db: FundDb,
   {
     pm,
-    meetingId,
+    teamSessionId,
     orderId,
     reason,
     language = "zh",
     now = new Date(),
   }: {
-    pm: Pick<Seat, "id" | "role">;
-    meetingId: string;
+    pm: Pick<Agent, "id" | "role">;
+    teamSessionId: string;
     orderId: string;
     reason: string;
     language?: ReportLanguage;
@@ -52,7 +52,7 @@ export async function cancelOrder(
   const why = requireText(reason, "reason for the cancellation");
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   return runTransaction(db, async (tx) => {
-    await lockOpenMeeting(tx, meetingId);
+    await lockOpenTeamSession(tx, teamSessionId);
     const stored = await lockOrder(tx, orderId);
     const terms = await termsNow(tx, stored);
     const order = { ...stored, ...terms };
@@ -72,13 +72,13 @@ export async function cancelOrder(
         status: "cancelled",
         resolvedAt: now,
         statusNote: why,
-        cancelInMeetingId: meetingId,
+        cancelInTeamSessionId: teamSessionId,
         cancelReason: why,
       })
       .where(eq(orders.id, orderId))
       .returning();
     await tx.insert(tradeLogEntries).values({
-      meetingId,
+      teamSessionId,
       date: today,
       symbol: order.symbol,
       kind: "cancel_order",

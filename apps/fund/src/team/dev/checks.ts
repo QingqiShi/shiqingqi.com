@@ -1,4 +1,4 @@
-/** The marker at the start of a canned text, such as `[m-pm-1]`. */
+/** The marker at the start of a scripted text, such as `[m-pm-1]`. */
 export function markerOf(text: string): string | undefined {
   return /^\[([a-z0-9-]+)\]/.exec(text)?.[1];
 }

@@ -3,7 +3,7 @@ import { inArray } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { instruments } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
-import { PlatformError } from "../platform-error.ts";
+import { ServerError } from "../server-error.ts";
 import { storedPriceStarts } from "./book-symbols.ts";
 import { dataFailure, type DataFailure } from "./data-failure.ts";
 import { defaultReadStart } from "./default-read-start.ts";
@@ -40,7 +40,7 @@ export interface ReadCoverage {
 }
 
 export interface PricesRead {
-  /** What the seat is told of the fetches. */
+  /** What the agent is told of the fetches. */
   read: ReadCoverage;
   /** What the read fetched and did not store: give it to `getCloses`, `sourceBars`, `getDividends` and `getSplits`. */
   unstored: UnstoredPrices;
@@ -141,19 +141,19 @@ function readRanges(
   return ranges;
 }
 
-function readRefusal(
+function readDenial(
   failures: readonly DataFailure[],
   then: (names: string) => string,
 ) {
   const names = failures.map((failure) => failure.symbol).join(", ");
   if (failures.every((failure) => failure.final === true)) {
-    return new PlatformError(
+    return new ServerError(
       404,
       "unusable_prices",
       failures.map((failure) => failure.note).join(" "),
     );
   }
-  return new PlatformError(
+  return new ServerError(
     502,
     "source_unavailable",
     `The market data source did not answer for ${names} (${failures.map((failure) => failure.error).join("; ")}), ${then(names)}`,
@@ -162,10 +162,10 @@ function readRefusal(
 
 /**
  * Fetches every symbol of a read from the source, for that read alone, and
- * stores nothing: what a seat reads of whole trading days comes from the source,
+ * stores nothing: what an agent reads of whole trading days comes from the source,
  * as the database keeps only the closes that value the fund (the user's
  * rule, 2026-12-05). A symbol the source fails for is named in
- * `fetchFailures` and has no data; it refuses only when the source gave
+ * `fetchFailures` and has no data; it denies the read only when the source gave
  * nothing at all.
  */
 export async function pricesFromSource(
@@ -187,7 +187,7 @@ export async function pricesFromSource(
     a.symbol.localeCompare(b.symbol),
   );
   if (fetched.unstored.size === 0 && failures.length > 0) {
-    throw readRefusal(
+    throw readDenial(
       failures,
       () => "so nothing can be read now. Try again in a moment.",
     );
@@ -217,7 +217,7 @@ export async function pricesFromSource(
  * stored symbol before what the book needs of it, are fetched from the
  * source for this read alone, and nothing of them is stored (the user's
  * rule, 2026-12-05). When the source fails for a symbol of which nothing is
- * stored, it refuses: an empty answer would look like a symbol with no data.
+ * stored, it denies the read: an empty answer would look like a symbol with no data.
  */
 export async function pricesForRead(
   db: FundDb,
@@ -276,7 +276,7 @@ export async function pricesForRead(
   }
   const missing = failures.filter((failure) => !coverage.has(failure.symbol));
   if (missing.length > 0) {
-    throw readRefusal(
+    throw readDenial(
       missing,
       (names) =>
         `and nothing of ${names} is stored. Try again in a moment, or leave ${names} out to read the others.`,

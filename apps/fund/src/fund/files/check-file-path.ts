@@ -1,4 +1,4 @@
-import { PlatformError } from "../platform-error.ts";
+import { ServerError } from "../server-error.ts";
 
 export const MAX_PATH_LENGTH = 255;
 
@@ -8,23 +8,23 @@ export const THESIS_PATH = "thesis.md";
 export const PLAYBOOK_PATH = "playbook.md";
 export const RISK_POLICY_PATH = "risk-policy.md";
 
-/** `private/<seat id>/…` holds the files of one seat's own folder. */
+/** `private/<agent id>/…` holds the files of one agent's own folder. */
 export const PRIVATE_FOLDER = "private";
 
-/** The seat whose own folder holds `path`, or undefined for a file of the team's folder. */
+/** The agent whose own folder holds `path`, or undefined for a file of the team's folder. */
 export function privateOwner(path: string): string | undefined {
   const [top, owner] = path.split("/");
   return top === PRIVATE_FOLDER ? owner : undefined;
 }
 
 /**
- * Refuses a path that is not relative and `/` separated, such as
+ * Denies a path that is not relative and `/` separated, such as
  * `research/AAPL.md`: no leading `/`, no empty, `.` or `..` part, no
  * backslash or control character.
  */
 export function checkFilePath(path: string): string {
   const refuse = (why: string): never => {
-    throw new PlatformError(
+    throw new ServerError(
       400,
       "invalid_path",
       `${JSON.stringify(path)} is not a valid file path: ${why} A path is relative and / separated, such as research/AAPL.md.`,

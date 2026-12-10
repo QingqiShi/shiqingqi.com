@@ -12,15 +12,15 @@ import { recordFill } from "./record-fill.ts";
 import { removeFill } from "./remove-fill.ts";
 
 let db: TestDb;
-let meetingId: string;
-/** AAPL, buy 10 at a limit of $190, live from Monday 1 to Friday 5 June 2026. */
+let teamSessionId: string;
+/** AAPL, buy 10 at a limit of $190, open from Monday 1 to Friday 5 June 2026. */
 let buy: Order;
 const NOW = new Date("2026-08-03T21:00:00Z");
 
 beforeEach(async () => {
   db = await createTestDb();
   await seed.instruments(db);
-  meetingId = (await seed.meeting(db, "2026-06-01")).id;
+  teamSessionId = (await seed.teamSession(db, "2026-06-01")).id;
   await db.insert(cashEntries).values({
     date: "2026-05-29",
     kind: "deposit",
@@ -29,7 +29,7 @@ beforeEach(async () => {
     note: "The starting capital of the test fund.",
   });
   buy = await seed.order(db, {
-    meetingId,
+    teamSessionId,
     symbol: "AAPL",
     side: "buy",
     quantity: 10,
@@ -107,10 +107,10 @@ describe("editFill", () => {
     });
   });
 
-  it("is refused when a later sale would no longer fit, and changes nothing", async () => {
+  it("is denied when a later sale would no longer fit, and changes nothing", async () => {
     const fillId = await fillBuy();
     const sell = await seed.order(db, {
-      meetingId,
+      teamSessionId,
       symbol: "AAPL",
       side: "sell",
       quantity: 10,
@@ -172,12 +172,12 @@ describe("a late fill", () => {
   });
 
   it("on an order that the PM cancelled: a fill is taken up to the day that cancelled it, and taken out it ends cancelled", async () => {
-    const cancelling = await seed.meeting(db, "2026-06-03");
+    const cancelling = await seed.teamSession(db, "2026-06-03");
     await db
       .update(orders)
       .set({
         status: "cancelled",
-        cancelInMeetingId: cancelling.id,
+        cancelInTeamSessionId: cancelling.id,
         cancelReason: "The thesis changed.",
       })
       .where(eq(orders.id, buy.id));

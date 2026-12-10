@@ -1,16 +1,16 @@
 import { z } from "zod";
 
 /** The version of the entries below, which every chunk names. */
-export const TRANSCRIPT_VERSION = 1;
+export const TRANSCRIPT_VERSION = 2;
 
 /** An agent session's id, as Claude Code names its transcript; it goes into a Blob pathname. */
 export const agentSessionId = z.string().regex(/^[0-9A-Za-z-]{1,64}$/);
 
-const seatId = z.string().min(1).max(200);
+const agentId = z.string().min(1).max(200);
 
 /**
  * A part of a turn's message, as the program composed it: its opening note
- * of the run, a heading, what a colleague sent or said (with the sender and
+ * of the runner process, a heading, what a colleague sent or said (with the sender and
  * the addressees), the hands that are up, a line of the program, or text
  * that the program did not describe.
  */
@@ -20,10 +20,10 @@ export const promptPart = z.discriminatedUnion("kind", [
     text: z.string(),
   }),
   z.strictObject({
-    kind: z.enum(["message", "report", "said"]),
+    kind: z.enum(["private_message", "report", "said"]),
     text: z.string(),
-    seat: seatId,
-    to: z.array(seatId).max(100),
+    agent: agentId,
+    to: z.array(agentId).max(100),
     toEveryone: z.boolean(),
     /** What the colleague wrote, without the line in front of it. */
     body: z.string(),
@@ -39,7 +39,7 @@ const base = {
 };
 
 /**
- * One entry of a seat's transcript: what the program sent it (`prompt`),
+ * One entry of an agent's transcript: what the program sent it (`prompt`),
  * what it wrote (`text`), thought (`thinking`, empty when the model did not
  * show it) and called (`tool_use`), what a call gave (`tool_result`), and
  * what the agent process put in by itself (`system`: reminders, the

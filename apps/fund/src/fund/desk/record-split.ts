@@ -68,7 +68,7 @@ export function splitCashKey(symbol: string, date: string): string {
   return `split_cash:${symbol}:${date}`;
 }
 
-/** Refuses cash for a part of a share that no broker pays. */
+/** Denies cash for a part of a share that no broker pays. */
 export function checkSplitCash(cashUsd: number): void {
   if (
     !Number.isFinite(cashUsd) ||
@@ -312,7 +312,7 @@ async function answerUnconfirmedSplit(
   };
 }
 
-/** Refuses a ratio that no split has. */
+/** Denies a ratio that no split has. */
 function checkSplitRatio({ numerator, denominator }: SplitRatio): void {
   if (
     !Number.isInteger(numerator) ||
@@ -533,7 +533,7 @@ export async function recordSplit(
             now,
           });
     await tx.insert(tradeLogEntries).values({
-      meetingId: null,
+      teamSessionId: null,
       date,
       symbol,
       kind: "split",

@@ -72,7 +72,7 @@ function frame(w: number, h: number): PixelRect[] {
   ];
 }
 
-/** A stepped tail at the bottom left corner, the one nearest the member. */
+/** A stepped tail at the bottom left corner, the one nearest the agent. */
 function tail(h: number): PixelRect[] {
   const x = 4;
   return [
@@ -84,7 +84,7 @@ function tail(h: number): PixelRect[] {
   ];
 }
 
-/** A thought's tail: two small rings that step down to the member. */
+/** A thought's tail: two small rings that step down to the agent. */
 function thoughtTail(h: number): PixelRect[] {
   const x = 4;
   return [
@@ -199,7 +199,7 @@ const styles = stylex.create({
 });
 
 /**
- * A pixel bubble at the right of a member, with its tail towards it. It fills
+ * A pixel bubble at the right of an agent, with its tail towards it. It fills
  * a positioned parent of the shape of `BUBBLE_BOX`.
  */
 export function RoomBubble({

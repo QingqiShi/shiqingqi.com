@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { roomOf } from "../record/room-of.ts";
+import { meetingStateOf } from "../message-log/meeting-state-of.ts";
 import type { LiveActivity } from "../views/load-live-activity.ts";
-import type { ReplaySeat } from "../views/load-live-record.ts";
-import type { RecordLine } from "../views/load-meeting.ts";
+import type { ReplayAgent } from "../views/load-live-message-log.ts";
 import type { ReplayEvent } from "../views/load-replay-events.ts";
+import type { MessageLogLine } from "../views/load-team-session.ts";
 import {
   buildReplay,
   instantAt,
@@ -21,20 +21,20 @@ import { usePlayback } from "./use-playback.ts";
 
 const NOW_MS = 5_000;
 
-function teamAt(seats: readonly ReplaySeat[], at: string): ReplaySeat[] {
-  return seats.filter(
-    (seat) =>
-      (seat.role !== "analyst" || seat.createdAt <= at) &&
-      (seat.dismissedAt === null || seat.dismissedAt > at),
+function teamAt(agents: readonly ReplayAgent[], at: string): ReplayAgent[] {
+  return agents.filter(
+    (agent) =>
+      (agent.role !== "analyst" || agent.createdAt <= at) &&
+      (agent.dismissedAt === null || agent.dismissedAt > at),
   );
 }
 
 interface SessionProps {
   /** The page's header, which the stage sets over the top of the room. */
   header: ReactNode;
-  meetingId: string;
-  record: RecordLine[];
-  seats: ReplaySeat[];
+  teamSessionId: string;
+  messageLog: MessageLogLine[];
+  agents: ReplayAgent[];
   /** Null when the session is over. */
   live: { orders: string; activity: LiveActivity | null } | null;
 }
@@ -48,37 +48,35 @@ export function SessionView({
   events,
   ...session
 }: SessionProps & { events: ReplayEvent[] }) {
-  const chair = session.seats.find((seat) => seat.role === "pm")?.id;
+  const pm = session.agents.find((agent) => agent.role === "pm")?.id;
   const replay =
-    session.live === null ? buildReplay(session.record, events, chair) : null;
+    session.live === null ? buildReplay(session.messageLog, events, pm) : null;
   const atMost = replay?.lines.reduce(
-    (most, { line }) => Math.max(most, teamAt(session.seats, line.at).length),
+    (most, { line }) => Math.max(most, teamAt(session.agents, line.at).length),
     0,
   );
-  return (
-    <SessionScreen {...session} chair={chair} replay={replay} atMost={atMost} />
-  );
+  return <SessionScreen {...session} pm={pm} replay={replay} atMost={atMost} />;
 }
 
 function SessionScreen({
   header,
-  meetingId,
-  record,
-  seats,
+  teamSessionId,
+  messageLog,
+  agents,
   live,
-  chair,
+  pm,
   replay,
   atMost,
 }: SessionProps & {
-  chair: string | undefined;
+  pm: string | undefined;
   replay: Replay | null;
   atMost: number | undefined;
 }) {
   const now = useLiveSession({
-    meetingId,
-    record,
-    after: record.at(-1)?.position ?? 0,
-    seats,
+    teamSessionId,
+    messageLog,
+    after: messageLog.at(-1)?.position ?? 0,
+    agents,
     live,
   });
   const player = usePlayback(
@@ -94,15 +92,15 @@ function SessionScreen({
   if (replay === null) {
     return (
       <SessionStage
-        meetingId={meetingId}
+        teamSessionId={teamSessionId}
         header={header}
-        seats={now.seats}
-        team={now.seats.filter((seat) => !seat.dismissed)}
+        agents={now.agents}
+        team={now.agents.filter((agent) => !agent.dismissed)}
         entries={now.shown.map((line) => ({
           line,
           happenedAt: Date.parse(line.at),
         }))}
-        room={roomOf(now.shown, chair)}
+        meetingState={meetingStateOf(now.shown, pm)}
         now={now.now}
         working={now.working}
         over={now.quietMinutes > 0 ? null : <LiveBadge ended={now.ended} />}
@@ -122,14 +120,14 @@ function SessionScreen({
     player.position - shown.at < NOW_MS;
   return (
     <SessionStage
-      meetingId={meetingId}
+      teamSessionId={teamSessionId}
       until={player.ended ? null : instantAt(replay, player.position)}
       header={header}
-      seats={seats}
-      team={teamAt(seats, shown.line.at)}
+      agents={agents}
+      team={teamAt(agents, shown.line.at)}
       atMost={atMost}
       entries={replay.lines.slice(0, index + 1)}
-      room={shown.room}
+      meetingState={shown.meetingState}
       now={happensNow ? shown.line : null}
       working={workingAt(replay, player.position)}
       onReading={player.hold}

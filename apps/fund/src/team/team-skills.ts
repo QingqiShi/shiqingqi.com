@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const PLUGIN = "fund";
 const SOURCE = fileURLToPath(new URL("./skills", import.meta.url));
 
-/** The skills every seat can load, by the name the agent process gives them. */
+/** The skills every agent can load, by the name the agent process gives them. */
 export const TEAM_SKILLS: readonly string[] = readdirSync(SOURCE).map(
   (name) => `${PLUGIN}:${name}`,
 );
@@ -17,7 +17,7 @@ export function skillPluginDir(agentHome: string): string {
 
 /**
  * Writes the team's skills as a plugin into the agent processes' home folder
- * before a run, so that a skill's folder, which the agent process gives the
+ * before a runner process starts, so that a skill's folder, which the agent process gives the
  * model, is under the team root and not in the repository.
  */
 export function writeSkillPlugin(agentHome: string): void {

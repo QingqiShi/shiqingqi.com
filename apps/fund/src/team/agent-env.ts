@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import type { SeatModel } from "./model-plans.ts";
+import type { AgentModel } from "./model-presets.ts";
 
 /** The long-lived subscription token of `claude setup-token`, when the user saved one. */
 export const CLAUDE_TOKEN_FILE = path.join(
@@ -29,20 +29,20 @@ const PASSED_ON = [
 ] as const;
 
 /**
- * The environment of a seat's agent process. Only the variables it needs
- * to find the subscription login, plus the settings that hold it to
- * `model`, keep the account's connectors out, and bound what a long session
- * costs. No API key, no other `CLAUDE_*` or `ANTHROPIC_*` setting and
- * nothing from the app's env files reaches it, because an API key would
- * outrank the subscription. Its home folder is `home`, not the user's.
- * With `claudeToken` it signs in with that subscription token instead of
- * the keychain's login, which reaches a time limit that no unattended run
- * can renew.
+ * The environment of the agent process that runs an agent. Only the
+ * variables it needs to find the subscription login, plus the settings that
+ * hold it to `model`, keep the account's connectors out, and bound what a
+ * long agent session costs. No API key, no other `CLAUDE_*` or
+ * `ANTHROPIC_*` setting and nothing from the app's env files reaches it,
+ * because an API key would outrank the subscription. Its home folder is
+ * `home`, not the user's. With `claudeToken` it signs in with that
+ * subscription token instead of the keychain's login, which reaches a time
+ * limit that no unattended runner process can renew.
  */
 export function agentEnv(
   hostEnv: Partial<Record<string, string>>,
   home: string,
-  model: SeatModel,
+  model: AgentModel,
   claudeToken?: string,
 ): Record<string, string> {
   const env: Record<string, string> = {};

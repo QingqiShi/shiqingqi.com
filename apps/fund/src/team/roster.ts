@@ -1,17 +1,17 @@
 import { z } from "zod";
 import rosterData from "./roster.json";
 
-export type SeatRole = "pm" | "risk" | "analyst";
+export type AgentRole = "pm" | "risk" | "analyst";
 
-/** A seat of the team, as the runner knows it. */
-export interface TeamSeat {
+/** An agent of the team, as the runner knows it. */
+export interface TeamAgent {
   id: string;
-  role: SeatRole;
-  /** The name the seats see, in the team's working language. */
+  role: AgentRole;
+  /** The name the agents see, in the team's working language. */
   name: string;
-  /** The name the platform stores and the site shows. */
+  /** The name the server stores and the site shows. */
   displayName: string;
-  /** An analyst's brief, as the portfolio manager wrote it; empty for the fixed seats. */
+  /** An analyst's brief, as the portfolio manager wrote it; empty for the fixed agents. */
   brief: string;
 }
 
@@ -22,121 +22,131 @@ const fixedSchema = z.strictObject({
   displayName: z.string().min(1),
 });
 
-/** The seats every day has, from `roster.json`: the portfolio manager and the risk officer. */
-export const FIXED_SEATS: readonly TeamSeat[] = z
+/** The agents every day has, from `roster.json`: the portfolio manager and the risk officer. */
+export const FIXED_AGENTS: readonly TeamAgent[] = z
   .array(fixedSchema)
   .parse(rosterData)
-  .map((seat) => ({ ...seat, brief: "" }));
+  .map((agent) => ({ ...agent, brief: "" }));
 
-export function fixedSeat(role: "pm" | "risk"): TeamSeat {
-  const seat = FIXED_SEATS.find((candidate) => candidate.role === role);
-  if (!seat) throw new Error(`roster.json has no seat with the role ${role}.`);
-  return seat;
+export function fixedAgent(role: "pm" | "risk"): TeamAgent {
+  const agent = FIXED_AGENTS.find((candidate) => candidate.role === role);
+  if (!agent)
+    throw new Error(`roster.json has no agent with the role ${role}.`);
+  return agent;
 }
 
 /** `<id>: <Name>`, how a tool description lists a colleague. */
-export function colleagueLine(seat: TeamSeat): string {
-  return `${seat.id}: ${seat.name}`;
+export function colleagueLine(agent: TeamAgent): string {
+  return `${agent.id}: ${agent.name}`;
 }
 
-/** A seat of the team as the platform gives it back at the open. */
-export interface Member {
+/** An agent of the team as the server gives it back at the open. */
+export interface TeamAgentInfo {
   id: string;
   role: string;
   name: string;
   brief: string;
 }
 
-/** An analyst hired by the portfolio manager, by what the platform gave back. */
-export function analystSeat(member: Omit<Member, "role">): TeamSeat {
+/** An analyst hired by the portfolio manager, by what the server gave back. */
+export function analystAgent(agent: Omit<TeamAgentInfo, "role">): TeamAgent {
   return {
-    id: member.id,
+    id: agent.id,
     role: "analyst",
-    name: member.name,
-    displayName: member.name,
-    brief: member.brief,
+    name: agent.name,
+    displayName: agent.name,
+    brief: agent.brief,
   };
 }
 
 /**
- * The team of a run, which every part of the runner reads live: the fixed
- * seats, and the analysts the platform holds, which the open loads and a
- * hire or a dismissal changes during the day. A seat that was let go is no
- * longer on the team, but its name is still known, because the record and
- * a turn that was already running still name it.
+ * The team of a runner process, which every part of the runner reads live:
+ * the fixed agents, and the analysts the server holds, which the open loads
+ * and a hire or a dismissal changes during the day. An agent that was
+ * dismissed is no longer on the team, but its name is still known, because
+ * the message log and a turn that was already running still name it.
  */
 export class Roster {
-  readonly #known = new Map<string, TeamSeat>();
+  readonly #known = new Map<string, TeamAgent>();
   readonly #gone = new Set<string>();
   /** Analysts sent with the open: a made-up past's own team, never a hire. */
-  readonly #seeded: readonly TeamSeat[];
+  readonly #seeded: readonly TeamAgent[];
 
-  constructor({ seeded = [] }: { seeded?: readonly TeamSeat[] } = {}) {
+  constructor({ seeded = [] }: { seeded?: readonly TeamAgent[] } = {}) {
     this.#seeded = seeded;
-    for (const seat of FIXED_SEATS) this.#known.set(seat.id, seat);
+    for (const agent of FIXED_AGENTS) this.#known.set(agent.id, agent);
   }
 
-  /** The seats on the team now: the fixed seats, then the analysts in the order they joined. */
-  get seats(): readonly TeamSeat[] {
-    return [...this.#known.values()].filter((seat) => !this.#gone.has(seat.id));
+  /** The agents on the team now: the fixed agents, then the analysts in the order they joined. */
+  get agents(): readonly TeamAgent[] {
+    return [...this.#known.values()].filter(
+      (agent) => !this.#gone.has(agent.id),
+    );
   }
 
-  /** True when the seat is on the team now. */
+  /** True when the agent is on the team now. */
   has(id: string): boolean {
     return this.#known.has(id) && !this.#gone.has(id);
   }
 
-  /** True when the seat was let go. */
+  /** True when the agent was dismissed. */
   gone(id: string): boolean {
     return this.#gone.has(id);
   }
 
-  /** Any seat the run knows, on the team or let go. */
-  find(id: string): TeamSeat | undefined {
+  /** Any agent the runner process knows, on the team or dismissed. */
+  find(id: string): TeamAgent | undefined {
     return this.#known.get(id);
+  }
+
+  /** Like `find`, for an agent that must be known. */
+  get(id: string): TeamAgent {
+    const agent = this.#known.get(id);
+    if (!agent) throw new Error(`There is no agent ${id}.`);
+    return agent;
   }
 
   readonly nameOf = (id: string): string => this.#known.get(id)?.name ?? id;
 
-  chair(): TeamSeat {
-    return fixedSeat("pm");
+  pm(): TeamAgent {
+    return fixedAgent("pm");
   }
 
-  risk(): TeamSeat {
-    return fixedSeat("risk");
+  risk(): TeamAgent {
+    return fixedAgent("risk");
   }
 
-  /** What `open_meeting` gets: the fixed seats with the names the site shows, and the seeded analysts. */
+  /** What `open_team_session` gets: the fixed agents with the names the site shows, and the seeded analysts. */
   forOpen(): { id: string; role: string; name: string; brief?: string }[] {
-    return [...FIXED_SEATS, ...this.#seeded].map((seat) => ({
-      id: seat.id,
-      role: seat.role,
-      name: seat.displayName,
-      ...(seat.role === "analyst" ? { brief: seat.brief } : {}),
+    return [...FIXED_AGENTS, ...this.#seeded].map((agent) => ({
+      id: agent.id,
+      role: agent.role,
+      name: agent.displayName,
+      ...(agent.role === "analyst" ? { brief: agent.brief } : {}),
     }));
   }
 
-  /** At the open: the team the platform holds, and the names of the analysts who were let go. */
+  /** At the open: the team the server holds, and the names of the analysts who were dismissed. */
   load(
-    team: readonly Member[],
+    team: readonly TeamAgentInfo[],
     former: readonly { id: string; name: string }[],
   ): void {
-    for (const seat of [...this.#known.values()]) {
-      if (seat.role === "analyst") this.#known.delete(seat.id);
+    for (const agent of [...this.#known.values()]) {
+      if (agent.role === "analyst") this.#known.delete(agent.id);
     }
     this.#gone.clear();
-    for (const member of team) {
-      if (member.role === "analyst") this.join(analystSeat(member));
+    for (const agent of team) {
+      if (agent.role === "analyst") this.join(analystAgent(agent));
     }
     for (const { id, name } of former) {
-      this.#known.set(id, analystSeat({ id, name, brief: "" }));
+      this.#known.set(id, analystAgent({ id, name, brief: "" }));
       this.#gone.add(id);
     }
   }
 
-  join(seat: TeamSeat): void {
-    this.#known.set(seat.id, seat);
-    this.#gone.delete(seat.id);
+  join(agent: TeamAgent): void {
+    this.#known.set(agent.id, agent);
+    this.#gone.delete(agent.id);
   }
 
   leave(id: string): void {

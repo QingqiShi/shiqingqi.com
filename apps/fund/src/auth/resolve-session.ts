@@ -16,7 +16,7 @@ interface ResolveSessionOptions {
   allowRefresh: boolean;
 }
 
-/** The live session of a token, or null. */
+/** The live sign-in session of a token, or null. */
 export function resolveSession(
   db: FundDb,
   token: string,

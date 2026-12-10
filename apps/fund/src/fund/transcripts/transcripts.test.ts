@@ -4,7 +4,7 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { GET } from "#src/app/api/meetings/[meetingId]/transcript/route.ts";
+import { GET } from "#src/app/api/team-sessions/[teamSessionId]/transcript/route.ts";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { localBlobStore } from "../blobs/local-blob-store.ts";
 import type { BlobStore } from "../blobs/types.ts";
@@ -40,14 +40,14 @@ afterEach(async () => {
 async function call(
   tool: string,
   body: unknown,
-  { seat = "pm", meeting }: { seat?: string; meeting?: string } = {},
+  { agent = "pm", teamSession }: { agent?: string; teamSession?: string } = {},
 ) {
   const headers = new Headers({
     Authorization: `Bearer ${SECRET}`,
     "Content-Type": "application/json",
-    [RUNNER_HEADERS.seat]: seat,
+    [RUNNER_HEADERS.agent]: agent,
   });
-  if (meeting) headers.set(RUNNER_HEADERS.meeting, meeting);
+  if (teamSession) headers.set(RUNNER_HEADERS.teamSession, teamSession);
   const response = await handleRunnerRequest(
     new Request(`http://localhost/api/runner/${tool}`, {
       method: "POST",
@@ -69,9 +69,10 @@ async function call(
 
 async function openSession(): Promise<string> {
   await readyFund(db);
-  const opened = await call("open_meeting", { roster: ROSTER });
-  return z.object({ meeting: z.object({ id: z.string() }) }).parse(opened.body)
-    .meeting.id;
+  const opened = await call("open_team_session", { roster: ROSTER });
+  return z
+    .object({ teamSession: z.object({ id: z.string() }) })
+    .parse(opened.body).teamSession.id;
 }
 
 function said(line: number, text = `line ${String(line)}`): TranscriptEntry {
@@ -86,7 +87,7 @@ function chunk(
   lines: number[] = [fromLine],
 ) {
   return {
-    v: 1,
+    v: 2,
     agentSessionId,
     fromLine,
     toLine,
@@ -94,11 +95,11 @@ function chunk(
   };
 }
 
-async function rowsOf(meetingId: string) {
+async function rowsOf(teamSessionId: string) {
   return db
     .select()
     .from(transcriptChunks)
-    .where(eq(transcriptChunks.meetingId, meetingId));
+    .where(eq(transcriptChunks.teamSessionId, teamSessionId));
 }
 
 function blobFiles(): string[] {
@@ -135,71 +136,78 @@ function linesOf(page: { entries: TranscriptEntry[] } | null) {
 
 describe("the transcripts", () => {
   it("keeps a part once: a resend, or a part from a line the site has, changes nothing and says how far the site has it", async () => {
-    const meeting = await openSession();
+    const teamSession = await openSession();
 
     const first = await call("report_transcript", chunk(FIRST, 0, 3, [0, 2]), {
-      meeting,
+      teamSession,
     });
     const again = await call("report_transcript", chunk(FIRST, 0, 3, [0, 2]), {
-      meeting,
+      teamSession,
     });
     const inside = await call("report_transcript", chunk(FIRST, 1, 5, [2, 4]), {
-      meeting,
+      teamSession,
     });
     const next = await call("report_transcript", chunk(FIRST, 3, 6, [4]), {
-      meeting,
+      teamSession,
     });
 
     expect(first).toEqual({ status: 200, body: { toLine: 3, kept: true } });
     expect(again).toEqual({ status: 200, body: { toLine: 3, kept: false } });
     expect(inside).toEqual({ status: 200, body: { toLine: 3, kept: false } });
     expect(next).toEqual({ status: 200, body: { toLine: 6, kept: true } });
-    expect(await rowsOf(meeting)).toHaveLength(2);
+    expect(await rowsOf(teamSession)).toHaveLength(2);
     expect(blobFiles()).toHaveLength(2);
   });
 
-  it("takes a part only from a seat of the roster, in a session, on a server with a blob store", async () => {
-    const meeting = await openSession();
+  it("takes a part only from an agent of the roster, in a session, on a server with a blob store", async () => {
+    const teamSession = await openSession();
 
     expect(
       await call("report_transcript", chunk(FIRST, 0, 1), {
-        meeting,
-        seat: "stranger",
+        teamSession,
+        agent: "stranger",
       }),
-    ).toMatchObject({ status: 403, body: { error: { code: "unknown_seat" } } });
+    ).toMatchObject({
+      status: 403,
+      body: { error: { code: "unknown_agent" } },
+    });
     expect(await call("report_transcript", chunk(FIRST, 0, 1))).toMatchObject({
       status: 400,
-      body: { error: { code: "no_meeting" } },
+      body: { error: { code: "no_team_session" } },
     });
     expect(
-      await call("report_transcript", chunk("../../etc", 0, 1), { meeting }),
+      await call("report_transcript", chunk("../../etc", 0, 1), {
+        teamSession,
+      }),
     ).toMatchObject({
       status: 400,
       body: { error: { code: "invalid_input" } },
     });
     blobs = null;
     expect(
-      await call("report_transcript", chunk(FIRST, 0, 1), { meeting }),
+      await call("report_transcript", chunk(FIRST, 0, 1), { teamSession }),
     ).toMatchObject({
       status: 503,
       body: { error: { code: "not_configured" } },
     });
   });
 
-  it("reads a seat's entries in order across its agent sessions, from a cursor while the session runs, and joins its parts once it is over", async () => {
-    const meeting = await openSession();
+  it("reads an agent's entries in order across its agent sessions, from a cursor while the session runs, and joins its parts once it is over", async () => {
+    const teamSession = await openSession();
     const store = localBlobStore(dir);
-    await call("report_transcript", chunk(FIRST, 0, 2, [0, 1]), { meeting });
-    await call("report_transcript", chunk(FIRST, 2, 4, [3]), { meeting });
-    await call("report_transcript", chunk(SECOND, 0, 1, [0]), { meeting });
+    await call("report_transcript", chunk(FIRST, 0, 2, [0, 1]), {
+      teamSession,
+    });
+    await call("report_transcript", chunk(FIRST, 2, 4, [3]), { teamSession });
+    await call("report_transcript", chunk(SECOND, 0, 1, [0]), { teamSession });
     await call("report_transcript", chunk(RISKS, 0, 1, [0]), {
-      meeting,
-      seat: "risk",
+      teamSession,
+      agent: "risk",
     });
 
     const all = await loadTranscript(db, store, {
-      meetingId: meeting,
-      seat: "pm",
+      teamSessionId: teamSession,
+      agent: "pm",
       after: null,
     });
     expect(
@@ -219,19 +227,19 @@ describe("the transcripts", () => {
       cursor: `${SECOND}:1`,
     });
 
-    await call("report_transcript", chunk(SECOND, 1, 3, [2]), { meeting });
+    await call("report_transcript", chunk(SECOND, 1, 3, [2]), { teamSession });
     const newer = await loadTranscript(db, store, {
-      meetingId: meeting,
-      seat: "pm",
+      teamSessionId: teamSession,
+      agent: "pm",
       after: parseCursor(all?.cursor ?? null) ?? null,
     });
     expect(newer?.entries.map(({ line }) => line)).toEqual([2]);
     expect(newer?.cursor).toBe(`${SECOND}:3`);
 
-    await call("interrupt_meeting", { note: "stopped" }, { meeting });
+    await call("interrupt_team_session", { note: "stopped" }, { teamSession });
     const over = await loadTranscript(db, store, {
-      meetingId: meeting,
-      seat: "pm",
+      teamSessionId: teamSession,
+      agent: "pm",
       after: null,
     });
     expect(over?.entries).toEqual([
@@ -239,10 +247,10 @@ describe("the transcripts", () => {
       ...(newer?.entries ?? []),
     ]);
     expect(over?.open).toBe(false);
-    const rows = await rowsOf(meeting);
+    const rows = await rowsOf(teamSession);
     expect(
       rows
-        .filter((row) => row.seat === "pm")
+        .filter((row) => row.agent === "pm")
         .map((row) => [row.agentSessionId, row.fromLine, row.toLine]),
     ).toEqual(
       expect.arrayContaining([
@@ -255,13 +263,17 @@ describe("the transcripts", () => {
   });
 
   it("loses no entry when two reads join the same parts at once", async () => {
-    const meeting = await openSession();
+    const teamSession = await openSession();
     const store = localBlobStore(dir);
-    await call("report_transcript", chunk(FIRST, 0, 2, [0, 1]), { meeting });
-    await call("report_transcript", chunk(FIRST, 2, 3, [2]), { meeting });
-    await call("report_transcript", chunk(FIRST, 3, 5, [3, 4]), { meeting });
-    await call("interrupt_meeting", { note: "stopped" }, { meeting });
-    const query = { meetingId: meeting, seat: "pm", after: null };
+    await call("report_transcript", chunk(FIRST, 0, 2, [0, 1]), {
+      teamSession,
+    });
+    await call("report_transcript", chunk(FIRST, 2, 3, [2]), { teamSession });
+    await call("report_transcript", chunk(FIRST, 3, 5, [3, 4]), {
+      teamSession,
+    });
+    await call("interrupt_team_session", { note: "stopped" }, { teamSession });
+    const query = { teamSessionId: teamSession, agent: "pm", after: null };
     const late = heldStore(store);
 
     const lateRead = loadTranscript(db, late.store, query);
@@ -274,33 +286,37 @@ describe("the transcripts", () => {
     for (const page of [first, second, third]) {
       expect(linesOf(page)).toEqual([0, 1, 2, 3, 4]);
     }
-    expect(await rowsOf(meeting)).toHaveLength(1);
+    expect(await rowsOf(teamSession)).toHaveLength(1);
     expect(blobFiles()).toHaveLength(1);
   });
 
   it("reads the rows again when a join takes away the parts a read was reading", async () => {
-    const meeting = await openSession();
+    const teamSession = await openSession();
     const store = localBlobStore(dir);
-    await call("report_transcript", chunk(FIRST, 0, 2, [0, 1]), { meeting });
-    await call("report_transcript", chunk(FIRST, 2, 4, [2, 3]), { meeting });
-    const query = { meetingId: meeting, seat: "pm", after: null };
+    await call("report_transcript", chunk(FIRST, 0, 2, [0, 1]), {
+      teamSession,
+    });
+    await call("report_transcript", chunk(FIRST, 2, 4, [2, 3]), {
+      teamSession,
+    });
+    const query = { teamSessionId: teamSession, agent: "pm", after: null };
     const late = heldStore(store);
 
     const lateRead = loadTranscript(db, late.store, query);
     await late.waiting;
-    await call("interrupt_meeting", { note: "stopped" }, { meeting });
+    await call("interrupt_team_session", { note: "stopped" }, { teamSession });
     const first = await loadTranscript(db, store, query);
     late.release();
     const second = await lateRead;
 
     expect(linesOf(first)).toEqual([0, 1, 2, 3]);
     expect(linesOf(second)).toEqual([0, 1, 2, 3]);
-    expect(await rowsOf(meeting)).toHaveLength(1);
+    expect(await rowsOf(teamSession)).toHaveLength(1);
   });
 
-  it("is read only by a page of this app with a session", async () => {
-    const url = `https://fund.test/api/meetings/${FIRST}/transcript?seat=pm`;
-    const ctx = { params: Promise.resolve({ meetingId: FIRST }) };
+  it("is read only by a page of this app with a sign-in session", async () => {
+    const url = `https://fund.test/api/team-sessions/${FIRST}/transcript?agent=pm`;
+    const ctx = { params: Promise.resolve({ teamSessionId: FIRST }) };
     const elsewhere = await GET(
       new Request(url, { headers: { "Sec-Fetch-Site": "cross-site" } }),
       ctx,

@@ -16,10 +16,10 @@ import { roundCents } from "../ledger/round-cents.ts";
 import { formatPrice, formatShares } from "../orders/format-price.ts";
 import { TRADING_TERMS } from "../trading-terms.ts";
 import type { DeskView } from "../views/load-desk.ts";
+import { Denied } from "./denied.tsx";
 import { displayDate } from "./display-date.ts";
 import { FormSheet, useFormSheet } from "./form-sheet.tsx";
 import { formatMoney } from "./format-money.ts";
-import { Refusal } from "./refusal.tsx";
 import { useUserSave } from "./use-user-save.ts";
 
 type DividendView = DeskView["dividends"][number];
@@ -302,7 +302,7 @@ export function DividendForm({
           net === null ? "—" : formatMoney(net),
         )}
       </Text>
-      <Refusal error={error} />
+      <Denied error={error} />
       <FormFooter>
         <Button
           look="ghost"

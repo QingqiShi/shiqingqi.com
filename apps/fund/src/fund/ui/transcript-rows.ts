@@ -8,7 +8,7 @@ type Entry<K extends TranscriptEntry["kind"]> = Extract<
   { kind: K }
 >;
 
-/** One row of a seat's transcript as the sheet shows it. */
+/** One row of an agent's transcript as the sheet shows it. */
 export type TranscriptRow = { id: string; at: string } & (
   | { kind: "turn" }
   | { kind: "part"; part: PromptPart }
@@ -24,7 +24,7 @@ export type TranscriptRow = { id: string; at: string } & (
 );
 
 /**
- * The rows of a seat's transcript, oldest first: a turn's start before each
+ * The rows of an agent's transcript, oldest first: a turn's start before each
  * message of the program, each part of that message on its own (the
  * headings left out, as the rows show who sent what), and each tool call
  * with what it gave, also when the result came in a later part. A result

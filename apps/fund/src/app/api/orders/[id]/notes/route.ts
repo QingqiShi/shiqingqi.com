@@ -2,8 +2,8 @@ import { z } from "zod";
 import { json, signedInRoute } from "#src/auth/signed-in-route.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { addOrderNote } from "#src/fund/desk/add-order-note.ts";
+import { deskDenied } from "#src/fund/desk/desk-denied.ts";
 import { DeskError } from "#src/fund/desk/desk-error.ts";
-import { deskRefusal } from "#src/fund/desk/desk-refusal.ts";
 import { NO_SUCH_ORDER } from "#src/fund/desk/desk-text.ts";
 
 const bodySchema = z.object({ body: z.string() });
@@ -19,7 +19,7 @@ export async function POST(
       if (!id.success) throw new DeskError(404, NO_SUCH_ORDER);
       await addOrderNote(getFundDb(), { orderId: id.data, body });
     } catch (error) {
-      if (error instanceof DeskError) return deskRefusal(error);
+      if (error instanceof DeskError) return deskDenied(error);
       throw error;
     }
     return json({ ok: true });

@@ -1,6 +1,6 @@
 /**
- * The user's fixed numbers. The platform enforces the hard rules with them;
- * no seat can change them.
+ * The user's fixed numbers. The server enforces the hard rules with them;
+ * no agent can change them.
  */
 export const TRADING_TERMS = {
   /** Calendar days from the fill date, for each lot, with no exception. */

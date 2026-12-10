@@ -11,7 +11,7 @@ const EXISTS = "The local fund has this file already.";
 /**
  * For the dev tools that play made-up days: writes `<file>` into the local
  * fund of `pnpm dev` as the first version of `<path>`, as the user wrote
- * it. A fund's first day reads its playbook before any seat has a turn, so
+ * it. A fund's first day reads its playbook before any agent has a turn, so
  * a test fund needs it before its first open. It works on the local
  * database only, and it leaves a path alone that has a version.
  */

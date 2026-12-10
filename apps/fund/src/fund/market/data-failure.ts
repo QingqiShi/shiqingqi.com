@@ -1,6 +1,6 @@
 import { UnusablePricesError } from "./unusable-prices-error.ts";
 
-/** A fetch from the market data source that failed. A seat reads it. */
+/** A fetch from the market data source that failed. An agent reads it. */
 export interface DataFailure {
   symbol: string;
   failed: "prices";
@@ -8,7 +8,7 @@ export interface DataFailure {
   error: string;
   /** What this means for the stored data and what to do. */
   note: string;
-  /** Only when the source gave an answer that the platform cannot use, which asking again does not change. */
+  /** Only when the source gave an answer that the server cannot use, which asking again does not change. */
   final?: true;
 }
 

@@ -1,37 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_BODY } from "#src/fund/record/empty-body.ts";
-import { FLOOR_LINE } from "./meeting-rules.ts";
+import { EMPTY_BODY } from "#src/fund/message-log/empty-body.ts";
+import { CALLED_ON_LINE } from "./meeting-rules.ts";
 import {
   health,
   openTeam,
-  platform,
+  server,
   pm,
   promptsOf,
   risk,
   sleep,
   tech,
   freshTeamEachTest,
-  onRecord,
+  inMessageLog,
   until,
 } from "./testing/open-team.ts";
-import { atWorkLine } from "./turn-messages.ts";
-import { reportLine } from "./unheard.ts";
+import { busyLine } from "./turn-messages.ts";
+import { reportLine } from "./undelivered.ts";
 
 freshTeamEachTest();
 
 describe("what the portfolio manager learns of its analysts' work", () => {
-  it("tells the portfolio manager that an analyst who sent it a message and works on is still at work", async () => {
+  it("tells the portfolio manager that an analyst who sent it a private message and works on is still busy", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
-          await use("send_message", { to: [tech.id], message: "[go]" });
+          await use("send_private_message", { to: [tech.id], message: "[go]" });
         }
         return "";
       },
       [tech.id]: async (call, use) => {
         if (!call.prompt.includes("[go]")) return "";
         await sleep(20);
-        await use("send_message", { to: [pm.id], message: "[progress]" });
+        await use("send_private_message", {
+          to: [pm.id],
+          message: "[progress]",
+        });
         for (let i = 0; i < 400; i++) {
           if (promptsOf(pm.id).some((prompt) => prompt.includes("[progress]")))
             break;
@@ -44,8 +47,10 @@ describe("what the portfolio manager learns of its analysts' work", () => {
     await team.settle();
     expect(
       promptsOf(pm.id).find((prompt) => prompt.includes("[progress]")),
-    ).toContain(atWorkLine([{ name: tech.name, sent: true }]));
-    expect(promptsOf(tech.id).join("\n")).not.toContain("at work");
+    ).toContain(busyLine([{ name: tech.name, sent: true }]));
+    expect(promptsOf(tech.id).join("\n")).not.toContain(
+      busyLine([{ name: tech.name, sent: true }]).split(":")[0],
+    );
   });
 
   it("delivers what an analyst wrote at the end of a turn of work to the portfolio manager alone, whose turn it starts is a working one", async () => {
@@ -54,7 +59,10 @@ describe("what the portfolio manager learns of its analysts' work", () => {
       {
         [pm.id]: async (call, use) => {
           if (call.prompt.includes("[opening]")) {
-            await use("send_message", { to: [tech.id], message: "[go]" });
+            await use("send_private_message", {
+              to: [tech.id],
+              message: "[go]",
+            });
             return "[pm-opening]";
           }
           return call.prompt.includes("[t-report]") ? "[pm-read-report]" : "";
@@ -65,25 +73,25 @@ describe("what the portfolio manager learns of its analysts' work", () => {
           return "[t-report]";
         },
       },
-      (seatId) => {
-        synced.push(seatId);
+      (agentId) => {
+        synced.push(agentId);
         return Promise.resolve();
       },
     );
     team.begin(pm.id, "[opening]");
     await team.settle();
     expect(
-      platform.entries.find((entry) => entry.body === "[t-report]"),
-    ).toMatchObject({ seat: tech.id, kind: "report", toSeats: [pm.id] });
+      server.entries.find((entry) => entry.body === "[t-report]"),
+    ).toMatchObject({ agent: tech.id, kind: "report", toAgents: [pm.id] });
     const heard = promptsOf(pm.id).filter((prompt) =>
       prompt.includes("[t-report]"),
     );
     expect(heard).toHaveLength(1);
     expect(heard[0]).toContain(reportLine(tech.name, "[t-report]"));
     expect(
-      platform.entries.find((entry) => entry.body === "[pm-read-report]"),
-    ).toMatchObject({ seat: pm.id, kind: "note", toSeats: [] });
-    expect(synced.filter((seatId) => seatId === pm.id)).toHaveLength(2);
+      server.entries.find((entry) => entry.body === "[pm-read-report]"),
+    ).toMatchObject({ agent: pm.id, kind: "note", toAgents: [] });
+    expect(synced.filter((agentId) => agentId === pm.id)).toHaveLength(2);
     expect(team.hearingTurns).toBe(0);
     expect(
       [...promptsOf(health.id), ...promptsOf(risk.id)].join("\n"),
@@ -99,7 +107,7 @@ describe("what the portfolio manager learns of its analysts' work", () => {
         return "";
       },
       [tech.id]: async (call, use) => {
-        if (call.prompt.includes(FLOOR_LINE)) {
+        if (call.prompt.includes(CALLED_ON_LINE)) {
           await use("speak", { message: "[t1]" });
           return "[t-closing]";
         }
@@ -109,8 +117,8 @@ describe("what the portfolio manager learns of its analysts' work", () => {
     team.begin(pm.id, "[opening]");
     await team.settle();
     expect(
-      platform.entries.find((entry) => entry.body === "[t-closing]"),
-    ).toMatchObject({ seat: tech.id, kind: "note", toSeats: [] });
+      server.entries.find((entry) => entry.body === "[t-closing]"),
+    ).toMatchObject({ agent: tech.id, kind: "note", toAgents: [] });
     expect(promptsOf(pm.id).join("\n")).not.toContain("[t-closing]");
   });
 
@@ -120,7 +128,7 @@ describe("what the portfolio manager learns of its analysts' work", () => {
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
           await use("speak", { message: "[p1]" });
-          await until(() => onRecord("[t-closing]"));
+          await until(() => inMessageLog("[t-closing]"));
           afterClosing = await use("get_orders");
         }
         return "";
@@ -134,8 +142,8 @@ describe("what the portfolio manager learns of its analysts' work", () => {
     team.begin(pm.id, "[opening]");
     await team.settle();
     expect(
-      platform.entries.find((entry) => entry.body === "[t-closing]"),
-    ).toMatchObject({ seat: tech.id, kind: "note", toSeats: [] });
+      server.entries.find((entry) => entry.body === "[t-closing]"),
+    ).toMatchObject({ agent: tech.id, kind: "note", toAgents: [] });
     expect(afterClosing).not.toContain("[t-closing]");
     expect(promptsOf(pm.id).join("\n")).not.toContain("[t-closing]");
   });
@@ -145,7 +153,7 @@ describe("what the portfolio manager learns of its analysts' work", () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
-          sent = await use("send_message", {
+          sent = await use("send_private_message", {
             to: [risk.id, tech.id],
             message: "[go]",
           });
@@ -161,12 +169,15 @@ describe("what the portfolio manager learns of its analysts' work", () => {
     expect(heard).toContain(reportLine(tech.name, EMPTY_BODY.report));
   });
 
-  it("never tells the portfolio manager that an analyst whose report it reads is still at work", async () => {
+  it("never tells the portfolio manager that an analyst whose report it reads is still busy", async () => {
     const team = await openTeam(
       {
         [pm.id]: async (call, use) => {
           if (call.prompt.includes("[opening]")) {
-            await use("send_message", { to: [tech.id], message: "[go]" });
+            await use("send_private_message", {
+              to: [tech.id],
+              message: "[go]",
+            });
           }
           return "";
         },
@@ -176,8 +187,8 @@ describe("what the portfolio manager learns of its analysts' work", () => {
           return "[t-report]";
         },
       },
-      async (seatId) => {
-        if (seatId !== tech.id) return;
+      async (agentId) => {
+        if (agentId !== tech.id) return;
         // The report is out while the analyst's turn still syncs its files.
         for (let i = 0; i < 400; i++) {
           if (promptsOf(pm.id).some((prompt) => prompt.includes("[t-report]")))
@@ -190,6 +201,6 @@ describe("what the portfolio manager learns of its analysts' work", () => {
     await team.settle();
     expect(
       promptsOf(pm.id).find((prompt) => prompt.includes("[t-report]")),
-    ).toContain(atWorkLine([]));
+    ).toContain(busyLine([]));
   });
 });

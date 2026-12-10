@@ -1,5 +1,5 @@
 import type { FundDb } from "#src/db/types.ts";
-import type { RosterSeat } from "../seats/upsert-roster.ts";
+import type { RosterAgent } from "../agents/upsert-roster.ts";
 import { MADE_UP_DEPOSIT, putStartingDeposit } from "./put-starting-deposit.ts";
 import { seed } from "./seed.ts";
 
@@ -25,7 +25,7 @@ export const HEALTH = {
   name: "Health analyst",
 };
 
-export const ROSTER: RosterSeat[] = [PM, RISK, TECH, MEDIA, HEALTH];
+export const ROSTER: RosterAgent[] = [PM, RISK, TECH, MEDIA, HEALTH];
 
 /**
  * The instruments, an AAPL close of $200 on the Friday before `FIRST_DAY`,

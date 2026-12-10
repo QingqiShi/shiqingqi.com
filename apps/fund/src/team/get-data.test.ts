@@ -7,9 +7,9 @@ import {
   fakeSourceProvider,
   type FakeSources,
 } from "#src/research/testing/fake-source-provider.ts";
-import type { DataContext, PlatformCaller } from "./data-sets.ts";
+import type { DataContext, ServerCaller } from "./data-sets.ts";
 import { getData } from "./get-data.ts";
-import type { PlatformAnswer } from "./platform-client.ts";
+import type { ServerAnswer } from "./server-client.ts";
 
 /** Tuesday, 17:00 in New York. */
 const TUESDAY = new Date("2026-11-24T22:00:00Z");
@@ -24,16 +24,16 @@ const fixture = (name: string) =>
     "utf8",
   );
 
-interface PlatformCall {
+interface ServerCall {
   tool: string;
   input: unknown;
 }
 
-/** The platform's answers to the price reads, with `tradingDays` bars for each symbol. */
-function fakePlatform(tradingDays: number): PlatformCaller & {
-  calls: PlatformCall[];
+/** The server's answers to the price reads, with `tradingDays` bars for each symbol. */
+function fakeServer(tradingDays: number): ServerCaller & {
+  calls: ServerCall[];
 } {
-  const calls: PlatformCall[] = [];
+  const calls: ServerCall[] = [];
   const symbolsOf = (input: unknown) =>
     z.object({ symbols: z.array(z.string()) }).parse(input).symbols;
   return {
@@ -60,7 +60,7 @@ function fakePlatform(tradingDays: number): PlatformCaller & {
           dividends: [],
         },
       };
-      const answer: PlatformAnswer = { ok: true, body: bodies[tool] };
+      const answer: ServerAnswer = { ok: true, body: bodies[tool] };
       return Promise.resolve(answer);
     },
   };
@@ -68,25 +68,25 @@ function fakePlatform(tradingDays: number): PlatformCaller & {
 
 let dir: string;
 
-async function refusal(input: unknown) {
+async function denial(input: unknown) {
   try {
     await getData(input, contextWith({}));
   } catch (error) {
     return z.object({ code: z.string(), message: z.string() }).parse(error);
   }
-  throw new Error("get_data did not refuse the input");
+  throw new Error("get_data did not deny the input");
 }
 
 function contextWith(
   sources: FakeSources,
-  platform: PlatformCaller = fakePlatform(1),
+  server: ServerCaller = fakeServer(1),
 ): DataContext {
   return {
     dir,
     provider: fakeSourceProvider(sources),
     now: TUESDAY,
-    platform,
-    seatId: "analyst-tech",
+    server,
+    agentId: "analyst-tech",
   };
 }
 
@@ -140,8 +140,8 @@ describe("get_data", () => {
     expect(saved.toLowerCase()).toContain("item 5.02");
   });
 
-  it("refuses a field the dataset does not take, and one company too many, naming the fields it takes", async () => {
-    const wrongField = await refusal({
+  it("denies a field the dataset does not take, and one company too many, naming the fields it takes", async () => {
+    const wrongField = await denial({
       dataset: "sp500",
       sector: "Energy",
       period: "2026-09-30",
@@ -150,7 +150,7 @@ describe("get_data", () => {
     for (const word of ["sp500", "period", "sector"]) {
       expect(wrongField.message).toContain(word);
     }
-    const twoCompanies = await refusal({
+    const twoCompanies = await denial({
       dataset: "filings",
       symbols: ["NVDA", "AAPL"],
     });
@@ -161,7 +161,7 @@ describe("get_data", () => {
   });
 
   it("fetches the latest prices first when asked, reads up to the last day given, and saves a large answer as a file", async () => {
-    const platform = fakePlatform(400);
+    const server = fakeServer(400);
     const answer = await getData(
       {
         dataset: "prices",
@@ -169,13 +169,13 @@ describe("get_data", () => {
         to: "2026-11-24",
         refresh: true,
       },
-      contextWith({}, platform),
+      contextWith({}, server),
     );
-    expect(platform.calls).toContainEqual({
+    expect(server.calls).toContainEqual({
       tool: "refresh_data",
       input: { symbols: ["AAPL", "MSFT"] },
     });
-    expect(platform.calls).toContainEqual({
+    expect(server.calls).toContainEqual({
       tool: "get_bars",
       input: { symbols: ["AAPL", "MSFT"], before: "2026-11-25" },
     });

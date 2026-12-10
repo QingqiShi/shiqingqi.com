@@ -8,7 +8,7 @@ export interface Answer {
 }
 
 export const openedSchema = z.object({
-  meeting: z.object({ id: z.string(), key: z.string(), date: z.string() }),
+  teamSession: z.object({ id: z.string(), key: z.string(), date: z.string() }),
   resumed: z.boolean(),
   team: z.array(z.object({ role: z.string() })),
 });
@@ -16,15 +16,15 @@ export const openedSchema = z.object({
 type Call = (
   tool: string,
   body: unknown,
-  seat: string,
+  agent: string,
   options?: { at?: Date },
 ) => Promise<Answer>;
 
 /**
  * The rehearsal after its first session has ended: the buy whose last day
  * was the session's date reads as expired on `nextDay`, with nothing
- * written; a second session on the same date begins later that day, is cut
- * off, and is carried on by the next start, on `nextDay`, on its own date.
+ * written; a second session on the same date begins later that day, is
+ * interrupted, and is resumed by the next start, on `nextDay`, on its own date.
  */
 export async function rehearseSessions({
   call,
@@ -33,7 +33,7 @@ export async function rehearseSessions({
   session,
   roster,
   date,
-  meetingId,
+  teamSessionId,
   lapsingId,
   laterThatDay,
   nextDay,
@@ -41,11 +41,11 @@ export async function rehearseSessions({
   call: Call;
   ok: (label: string, answer: Answer) => unknown;
   failures: string[];
-  session: { meetingId?: string };
+  session: { teamSessionId?: string };
   roster: readonly { id: string; role: string; name: string }[];
   date: string;
   /** The first session of the rehearsal. */
-  meetingId: string;
+  teamSessionId: string;
   /** The approved buy whose last day is `date`. */
   lapsingId: string | undefined;
   /** Hours after the first session on `date`, when the server takes the rehearsal's clock. */
@@ -87,39 +87,39 @@ export async function rehearseSessions({
   }
 
   const start = async (label: string, at: Date | undefined) => {
-    session.meetingId = undefined;
+    session.teamSessionId = undefined;
     const answer = openedSchema.safeParse(
-      ok(label, await call("open_meeting", { roster }, "pm", { at })),
+      ok(label, await call("open_team_session", { roster }, "pm", { at })),
     );
-    if (answer.success) session.meetingId = answer.data.meeting.id;
+    if (answer.success) session.teamSessionId = answer.data.teamSession.id;
     return answer.data;
   };
   const end = async (label: string) =>
-    ok(label, await call("close_meeting", { minutes: null }, "pm"));
+    ok(label, await call("close_team_session", { minutes: null }, "pm"));
 
   const second = await start("a second session on the same date", laterThatDay);
   expect(
     `it begins a new session, ${date}-2`,
     second?.resumed === false &&
-      second.meeting.id !== meetingId &&
-      second.meeting.key === `${date}-2`,
-    JSON.stringify(second?.meeting),
+      second.teamSession.id !== teamSessionId &&
+      second.teamSession.key === `${date}-2`,
+    JSON.stringify(second?.teamSession),
   );
   ok(
-    "interrupt_meeting (the session is cut off)",
+    "interrupt_team_session (the session is interrupted)",
     await call(
-      "interrupt_meeting",
-      { note: `${MARK} Cut off on purpose.` },
+      "interrupt_team_session",
+      { note: `${MARK} Interrupted on purpose.` },
       "pm",
     ),
   );
   const carried = await start("the next start, on the next day", nextDay);
   expect(
-    "it carries the cut-off session on, on its own date",
+    "it resumes the interrupted session, on its own date",
     carried?.resumed === true &&
-      carried.meeting.id === second?.meeting.id &&
-      carried.meeting.date === date,
-    JSON.stringify(carried?.meeting),
+      carried.teamSession.id === second?.teamSession.id &&
+      carried.teamSession.date === date,
+    JSON.stringify(carried?.teamSession),
   );
-  await end("close_meeting with no minutes");
+  await end("close_team_session with no minutes");
 }

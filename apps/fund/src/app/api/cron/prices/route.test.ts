@@ -6,7 +6,7 @@ afterEach(() => {
 });
 
 describe("the daily price job", () => {
-  it("refuses a call without the cron secret", async () => {
+  it("denies a call without the cron secret", async () => {
     vi.stubEnv("CRON_SECRET", "cron-secret");
     const url = "https://fund.test/api/cron/prices";
 
@@ -19,7 +19,7 @@ describe("the daily price job", () => {
     expect(wrong.status).toBe(401);
   });
 
-  it("refuses every call when no secret is set", async () => {
+  it("denies every call when no secret is set", async () => {
     vi.stubEnv("CRON_SECRET", "");
 
     const response = await GET(

@@ -1,6 +1,6 @@
 import { t } from "@tuja/i18n";
 
-/** What a seat in a turn is doing, from the tool it called last in the turn: a few words that fit under its seat in the room. */
+/** What an agent in a turn is doing, from the tool it called last in the turn: a few words that fit under its place in the room. */
 export function useToolLabel(): (tool: string | null) => string {
   const thinking = t({ en: "Thinking", zh: "思考中" });
   const labels: Partial<Record<string, string>> = {
@@ -9,7 +9,7 @@ export function useToolLabel(): (tool: string | null) => string {
     WebSearch: t({ en: "Web search", zh: "搜索网页" }),
     WebFetch: t({ en: "Reading a page", zh: "读网页" }),
     Skill: t({ en: "Reading a guide", zh: "看指南" }),
-    send_message: t({ en: "Messaging", zh: "发消息" }),
+    send_private_message: t({ en: "Messaging", zh: "发私信" }),
     speak: t({ en: "Speaking", zh: "发言" }),
     raise_hand: t({ en: "Raising a hand", zh: "举手" }),
     lower_hand: t({ en: "Lowering a hand", zh: "放下手" }),
@@ -23,7 +23,7 @@ export function useToolLabel(): (tool: string | null) => string {
     cancel_order: t({ en: "Cancelling an order", zh: "撤销订单" }),
     sign_off: t({ en: "Reviewing an order", zh: "审核订单" }),
     hire_analyst: t({ en: "Hiring", zh: "招分析师" }),
-    dismiss_analyst: t({ en: "Letting go", zh: "辞退分析师" }),
+    dismiss_analyst: t({ en: "Dismissing", zh: "辞退分析师" }),
   };
   return (tool) => (tool === null ? thinking : (labels[tool] ?? tool));
 }

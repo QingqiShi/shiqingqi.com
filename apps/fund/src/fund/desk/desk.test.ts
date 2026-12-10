@@ -5,7 +5,7 @@ import { getStatus } from "../book/get-status.ts";
 import {
   fills,
   tradeLogEntries,
-  meetings,
+  teamSessions,
   orderNotes,
   orders,
 } from "../fund-schema.ts";
@@ -22,7 +22,7 @@ import { recordFill } from "./record-fill.ts";
 import { removeFill } from "./remove-fill.ts";
 
 let db: TestDb;
-let meetingId: string;
+let teamSessionId: string;
 /** An AAPL buy of 10 shares at a limit of $199, from 2026-11-02 to 2026-11-04. */
 let buy: Order;
 /** After the sells of the test, so that no fill date is still to come. */
@@ -31,9 +31,9 @@ const AFTER_SELLS = new Date("2026-12-04T22:00:00Z");
 beforeEach(async () => {
   db = await createTestDb();
   await seed.instruments(db);
-  meetingId = (await seed.meeting(db, "2026-11-02")).id;
+  teamSessionId = (await seed.teamSession(db, "2026-11-02")).id;
   buy = await seed.order(db, {
-    meetingId,
+    teamSessionId,
     symbol: "AAPL",
     side: "buy",
     quantity: 10,
@@ -52,7 +52,7 @@ const orderNow = async (id: string) =>
 
 const sellOrder = (placedFor: string, quantity: number) =>
   seed.order(db, {
-    meetingId,
+    teamSessionId,
     symbol: "AAPL",
     side: "sell",
     quantity,
@@ -62,7 +62,7 @@ const sellOrder = (placedFor: string, quantity: number) =>
   });
 
 describe("recordFill", () => {
-  it("refuses a fill the order could not have had", async () => {
+  it("denies a fill the order could not have had", async () => {
     const fill = (patch: Partial<Parameters<typeof recordFill>[1]>) =>
       recordFill(db, {
         orderId: buy.id,
@@ -181,7 +181,7 @@ describe("recordFill", () => {
     expect(await expiredIds()).toEqual([]);
   });
 
-  it("records a part fill that two devices send at once only once, and refuses other values with the fill to change", async () => {
+  it("records a part fill that two devices send at once only once, and denies other values with the fill to change", async () => {
     const send = (quantity: number, seen: readonly string[], note?: string) =>
       recordFill(db, {
         orderId: buy.id,
@@ -233,7 +233,7 @@ describe("removeFill", () => {
     ).toEqual([]);
   });
 
-  it("gives back the cash and takes the shares off the holding, and a fill edited past the order's quantity is refused", async () => {
+  it("gives back the cash and takes the shares off the holding, and a fill edited past the order's quantity is denied", async () => {
     const book = async () =>
       derivePortfolio({ ...(await loadLedger(db)), asOf: "2026-11-30" });
     const record = (quantity: number) =>
@@ -276,7 +276,7 @@ describe("order notes", () => {
   it("keeps a note on an order with or without a fill, gives it to the team, and counts the notes since the previous session began, as it counts the investor's notes", async () => {
     const at = (iso: string) => new Date(iso);
     const [previous] = await db
-      .insert(meetings)
+      .insert(teamSessions)
       .values({
         date: "2026-11-03",
         status: "closed",
@@ -315,7 +315,7 @@ describe("order notes", () => {
     });
 
     const [current] = await db
-      .insert(meetings)
+      .insert(teamSessions)
       .values({
         date: "2026-11-04",
         status: "open",
@@ -328,13 +328,15 @@ describe("order notes", () => {
       "The broker filled only part of it.",
       "Leave the rest working.",
     ]);
-    const counted = (meetingId: string | null) =>
-      getStatus(db, { seat: { id: "pm" }, meetingId, now: AFTER_SELLS }).then(
-        (status) => [
-          status.notesFromTheTradingDeskSincePreviousSession,
-          status.notesFromTheInvestorSincePreviousSession,
-        ],
-      );
+    const counted = (teamSessionId: string | null) =>
+      getStatus(db, {
+        agent: { id: "pm" },
+        teamSessionId,
+        now: AFTER_SELLS,
+      }).then((status) => [
+        status.notesFromTheTradingDeskSincePreviousSession,
+        status.notesFromTheInvestorSincePreviousSession,
+      ]);
     expect(await counted(current.id)).toEqual([2, 1]);
     expect(await counted(previous.id)).toEqual([3, 2]);
   });
@@ -349,7 +351,7 @@ describe("order notes", () => {
       now: AFTER_SELLS,
     });
     const lapsed = await seed.order(db, {
-      meetingId,
+      teamSessionId,
       symbol: "MSFT",
       side: "buy",
       quantity: 1,
@@ -368,8 +370,8 @@ describe("order notes", () => {
       now: AFTER_SELLS,
     });
     const status = await getStatus(db, {
-      seat: { id: "pm" },
-      meetingId: null,
+      agent: { id: "pm" },
+      teamSessionId: null,
       now: AFTER_SELLS,
     });
     const orders = await getOrders(

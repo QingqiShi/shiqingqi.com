@@ -1,72 +1,76 @@
 import { describe, expect, it } from "vitest";
-import { cutOffMeeting } from "./cut-off-meeting.ts";
-import { seatDownLine } from "./down-seats.ts";
+import { interruptedMeeting } from "./interrupted-meeting.ts";
 import {
   cannotEnd,
-  CHAIR_NO_PRIVATE_MESSAGES,
+  PM_NO_PRIVATE_MESSAGES,
   couldNotSpeak,
   didNotSpeak,
   END_ALONE,
-  FLOOR_LINE,
+  CALLED_ON_LINE,
   handsLine,
-  lullLine,
+  everyoneHeardLine,
   MEETING_ENDED,
   MEETING_RULES,
   NO_PRIVATE_MESSAGES,
-  NOT_YOUR_FLOOR,
+  NOT_CALLED_ON,
   notSpokenYet,
 } from "./meeting-rules.ts";
-import { DATE, MEETING } from "./testing/fake-platform.ts";
+import { runnerEventLines } from "./runner-events.ts";
+import { DATE, TEAM_SESSION } from "./testing/fake-server.ts";
 import {
   folders,
   freshTeamEachTest,
   health,
-  onRecord,
+  inMessageLog,
   openTeam,
-  platform,
+  server,
   pm,
   promptsOf,
   risk,
   tech,
   until,
 } from "./testing/open-team.ts";
-import { timelineLines } from "./timeline.ts";
-import { reportLine, UNHEARD_HEADING } from "./unheard.ts";
-import { SessionFailure } from "./with-retries.ts";
+import { agentUnavailableLine } from "./unavailable-agents.ts";
+import { reportLine, UNDELIVERED_HEADING } from "./undelivered.ts";
+import { AgentSessionFailure } from "./with-retries.ts";
 
 freshTeamEachTest();
 
-const kindsOf = (seatId: string) =>
-  platform.entries
-    .filter(({ seat }) => seat === seatId)
+const kindsOf = (agentId: string) =>
+  server.entries
+    .filter(({ agent }) => agent === agentId)
     .map(({ kind }) => kind);
 
 const times = (text: string, part: string) => text.split(part).length - 1;
 
-const turnsEnded = (seatId: string) =>
-  timelineLines(folders, DATE).filter(
+const turnsEnded = (agentId: string) =>
+  runnerEventLines(folders, DATE).filter(
     (line) =>
       line.includes('"event":"turn_end"') &&
-      line.includes(`"seat":"${seatId}"`),
+      line.includes(`"agent":"${agentId}"`),
   ).length;
 
 const meetingEvents = () =>
-  timelineLines(folders, DATE).flatMap(
+  runnerEventLines(folders, DATE).flatMap(
     (line) => /"event":"(meeting_\w+)"/.exec(line)?.[1] ?? [],
   );
 
-const down = () => Promise.reject(new SessionFailure("no answer", undefined));
+const unavailable = () =>
+  Promise.reject(new AgentSessionFailure("no answer", undefined));
 
 describe("the answer of a tool", () => {
-  it("holds nothing of what colleagues sent or said while the seat worked: that starts its next turn", async () => {
+  it("holds nothing of what colleagues sent or said while the agent worked: that starts its next turn", async () => {
     const answers: string[] = [];
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
-          await use("send_message", { to: [tech.id], message: "[go]" });
+          await use("send_private_message", { to: [tech.id], message: "[go]" });
           await until(() => promptsOf(tech.id).length === 1);
-          await use("send_message", { to: [tech.id], message: "[go-2]" });
-          await until(() => onRecord("[t-report-2]"));
+          await use("send_private_message", {
+            to: [tech.id],
+            message: "[go-2]",
+          });
+          await until(() => inMessageLog("[t-report-2]"));
           answers.push(await use("get_orders"));
           return "";
         }
@@ -79,13 +83,13 @@ describe("the answer of a tool", () => {
       },
       [tech.id]: async (call, use) => {
         if (call.prompt.includes("[go]")) {
-          await until(() => onRecord("[go-2]"));
+          await until(() => inMessageLog("[go-2]"));
           answers.push(await use("get_orders"));
           return "[t-report]";
         }
         if (call.prompt.includes("[go-2]")) return "[t-report-2]";
         if (call.prompt.includes("[p1]")) {
-          await until(() => onRecord("[p2]"));
+          await until(() => inMessageLog("[p2]"));
           answers.push(await use("raise_hand"), await use("get_orders"));
         }
         return "";
@@ -110,22 +114,25 @@ describe("the answer of a tool", () => {
 });
 
 describe("private messages while a meeting is on", () => {
-  it("are refused to an analyst and to the portfolio manager, also in the step that begins the meeting, and reach no one", async () => {
-    const refusals: string[] = [];
+  it("are denied to an analyst and to the portfolio manager, also in the step that begins the meeting, and reach no one", async () => {
+    const denials: string[] = [];
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (!call.prompt.includes("[opening]")) return "";
         const [, sent] = await Promise.all([
           use("speak", { message: "[p1]" }),
-          use("send_message", { to: [tech.id], message: "[pm-private]" }),
+          use("send_private_message", {
+            to: [tech.id],
+            message: "[pm-private]",
+          }),
         ]);
-        refusals.push(sent);
+        denials.push(sent);
         return "";
       },
       [tech.id]: async (call, use) => {
         if (!call.prompt.includes("[p1]")) return "";
-        refusals.push(
-          await use("send_message", {
+        denials.push(
+          await use("send_private_message", {
             to: [pm.id, health.id],
             message: "[t-private]",
           }),
@@ -135,16 +142,18 @@ describe("private messages while a meeting is on", () => {
     });
     team.begin(pm.id, "[opening]");
     await team.settle();
-    expect(refusals.toSorted()).toEqual(
-      [CHAIR_NO_PRIVATE_MESSAGES, NO_PRIVATE_MESSAGES].toSorted(),
+    expect(denials.toSorted()).toEqual(
+      [PM_NO_PRIVATE_MESSAGES, NO_PRIVATE_MESSAGES].toSorted(),
     );
-    expect(platform.entries.map(({ kind }) => kind)).not.toContain("message");
+    expect(server.entries.map(({ kind }) => kind)).not.toContain(
+      "private_message",
+    );
   });
 });
 
-describe("the floor", () => {
-  it("goes to the colleague called on last, and the hand of the one that had it stays up", async () => {
-    let refused = "";
+describe("a call from the portfolio manager", () => {
+  it("goes to the colleague called on last, and the hand of the one called on before stays up", async () => {
+    let denied = "";
     let takenOver = false;
     const team = await openTeam({
       [pm.id]: async (call, use) => {
@@ -153,19 +162,19 @@ describe("the floor", () => {
           await until(() => promptsOf(tech.id).length === 1);
           await use("speak", { message: "[p2]", next: health.id });
           takenOver = true;
-          await until(() => refused !== "");
+          await until(() => denied !== "");
         }
         return "";
       },
       [tech.id]: async (call, use) => {
-        if (!call.prompt.includes(FLOOR_LINE)) return "";
+        if (!call.prompt.includes(CALLED_ON_LINE)) return "";
         await use("raise_hand");
         await until(() => takenOver);
-        refused = await use("speak", { message: "[t1]" });
+        denied = await use("speak", { message: "[t1]" });
         return "";
       },
       [health.id]: async (call, use) => {
-        if (call.prompt.includes(FLOOR_LINE)) {
+        if (call.prompt.includes(CALLED_ON_LINE)) {
           await use("speak", { message: "[h1]" });
         }
         return "";
@@ -173,15 +182,15 @@ describe("the floor", () => {
     });
     team.begin(pm.id, "[opening]");
     await team.settle();
-    expect(refused).toBe(NOT_YOUR_FLOOR);
-    expect(onRecord("[h1]")).toBe(true);
+    expect(denied).toBe(NOT_CALLED_ON);
+    expect(inMessageLog("[h1]")).toBe(true);
     const heard = promptsOf(pm.id)[1];
     expect(heard).toContain("[h1]");
     expect(heard).toContain(handsLine([tech.name]));
     expect(promptsOf(pm.id).join("\n")).not.toContain(didNotSpeak(tech));
   });
 
-  it("returns with a line that starts the portfolio manager's turn when its holder does not speak or goes down", async () => {
+  it("returns with a line that starts the portfolio manager's turn when the colleague called on does not speak or becomes unavailable", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
@@ -192,22 +201,25 @@ describe("the floor", () => {
         return "";
       },
       [health.id]: (call) =>
-        call.prompt.includes(FLOOR_LINE) ? down() : Promise.resolve(""),
+        call.prompt.includes(CALLED_ON_LINE)
+          ? unavailable()
+          : Promise.resolve(""),
     });
     team.begin(pm.id, "[opening]");
     await team.settle();
     expect(promptsOf(pm.id)[1]).toBe(didNotSpeak(tech));
     expect(promptsOf(pm.id)[2]).toBe(
-      [couldNotSpeak(health), seatDownLine(health, "no answer", 3)].join(
-        "\n\n",
-      ),
+      [
+        couldNotSpeak(health),
+        agentUnavailableLine(health, "no answer", 3),
+      ].join("\n\n"),
     );
   });
 
-  it("is used only once it has been shown, and one called on twice keeps it", async () => {
+  it("is used only once it has been delivered, and one called on twice keeps it", async () => {
     const answers: string[] = [];
     let calledOn = false;
-    let shown = false;
+    let delivered = false;
     let again = false;
     const team = await openTeam({
       [pm.id]: async (call, use) => {
@@ -216,7 +228,7 @@ describe("the floor", () => {
         await until(() => promptsOf(tech.id).length === 1);
         await use("speak", { message: "[p2]", next: tech.id });
         calledOn = true;
-        await until(() => shown);
+        await until(() => delivered);
         await use("speak", { message: "[p3]", next: tech.id });
         again = true;
         return "";
@@ -225,8 +237,8 @@ describe("the floor", () => {
         if (promptsOf(tech.id).length === 1) {
           await until(() => calledOn);
           answers.push(await use("speak", { message: "[t-early]" }));
-        } else if (call.prompt.includes(FLOOR_LINE)) {
-          shown = true;
+        } else if (call.prompt.includes(CALLED_ON_LINE)) {
+          delivered = true;
           await until(() => again);
           answers.push(await use("speak", { message: "[t1]" }));
         }
@@ -235,11 +247,11 @@ describe("the floor", () => {
     });
     team.begin(pm.id, "[opening]");
     await team.settle();
-    expect(answers).toEqual([NOT_YOUR_FLOOR, "Said."]);
-    expect(promptsOf(tech.id).join("").split(FLOOR_LINE)).toHaveLength(2);
+    expect(answers).toEqual([NOT_CALLED_ON, "Said."]);
+    expect(promptsOf(tech.id).join("").split(CALLED_ON_LINE)).toHaveLength(2);
   });
 
-  it("is named to the portfolio manager when a hand starts its turn before the holder has spoken", async () => {
+  it("is named to the portfolio manager when a hand starts its turn before the colleague called on has spoken", async () => {
     let told: string | undefined;
     const team = await openTeam({
       [pm.id]: async (call, use) => {
@@ -251,7 +263,7 @@ describe("the floor", () => {
         return "";
       },
       [tech.id]: async (call, use) => {
-        if (!call.prompt.includes(FLOOR_LINE)) return "";
+        if (!call.prompt.includes(CALLED_ON_LINE)) return "";
         await until(() => told !== undefined);
         await use("speak", { message: "[t1]" });
         return "";
@@ -264,7 +276,7 @@ describe("the floor", () => {
     team.begin(pm.id, "[opening]");
     await team.settle();
     expect(told).toContain(notSpokenYet(tech.name));
-    expect(onRecord("[t1]")).toBe(true);
+    expect(inMessageLog("[t1]")).toBe(true);
   });
 });
 
@@ -286,7 +298,7 @@ describe("the portfolio manager at its meeting", () => {
       },
       [tech.id]: async (call) => {
         if (call.prompt.includes("[p1]")) {
-          await until(() => onRecord("[pm-told]"));
+          await until(() => inMessageLog("[pm-told]"));
         }
         return "";
       },
@@ -295,7 +307,7 @@ describe("the portfolio manager at its meeting", () => {
     await team.settle();
     expect(promptsOf(pm.id).slice(1)).toEqual([
       handsLine([health.name]),
-      lullLine([health.name]),
+      everyoneHeardLine([health.name]),
     ]);
     expect(kindsOf(pm.id)).toEqual([
       "meeting_start",
@@ -305,9 +317,9 @@ describe("the portfolio manager at its meeting", () => {
       "meeting_end",
       "note",
     ]);
-    expect(cutOffMeeting(timelineLines(folders, DATE), MEETING)).toBe(
-      undefined,
-    );
+    expect(
+      interruptedMeeting(runnerEventLines(folders, DATE), TEAM_SESSION),
+    ).toBe(undefined);
   });
 
   it("cannot end it while a colleague listens or looks something up or a hand is up that it was not told of, and then can, sends out work and holds a second one in the same turn", async () => {
@@ -335,9 +347,12 @@ describe("the portfolio manager at its meeting", () => {
         if (call.prompt !== handsLine([health.name])) return "";
         answers.push(await use("speak", { end: true }));
         answers.push(
-          await use("send_message", { to: [tech.id], message: "[work]" }),
+          await use("send_private_message", {
+            to: [tech.id],
+            message: "[work]",
+          }),
         );
-        await until(() => onRecord("[t-report]"));
+        await until(() => inMessageLog("[t-report]"));
         answers.push(await use("speak", { message: "[p-early]" }));
         return "";
       },
@@ -368,7 +383,7 @@ describe("the portfolio manager at its meeting", () => {
     expect(meetingEvents()).toEqual(["meeting_start", "meeting_end"]);
   });
 
-  it("cannot end it before it has heard what the colleague with the floor said", async () => {
+  it("cannot end it before it has heard what the colleague it called on said", async () => {
     const answers: string[] = [];
     const team = await openTeam({
       [pm.id]: async (call, use) => {
@@ -388,7 +403,7 @@ describe("the portfolio manager at its meeting", () => {
         return "";
       },
       [tech.id]: async (call, use) => {
-        if (call.prompt.includes(FLOOR_LINE)) {
+        if (call.prompt.includes(CALLED_ON_LINE)) {
           await use("speak", { message: "[t1]" });
         }
         return "";
@@ -400,12 +415,12 @@ describe("the portfolio manager at its meeting", () => {
     expect(promptsOf(pm.id)[1]).toContain("[t1]");
   });
 
-  it("goes on after a turn that a lull started and that set a colleague to work without a word", async () => {
+  it("goes on after a turn that started because everyone had heard and that set a colleague to work without a word", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
           await use("speak", { message: "[p1]" });
-        } else if (call.prompt === lullLine([])) {
+        } else if (call.prompt === everyoneHeardLine([])) {
           await use("propose_order", {
             symbol: "AAPL",
             side: "buy",
@@ -426,13 +441,13 @@ describe("the portfolio manager at its meeting", () => {
     team.begin(pm.id, "[opening]");
     await team.settle();
     expect(promptsOf(pm.id).slice(1, 3)).toEqual([
-      lullLine([]),
+      everyoneHeardLine([]),
       handsLine([risk.name]),
     ]);
     expect(meetingEvents()).toEqual(["meeting_start", "meeting_end"]);
   });
 
-  it("ends it by ending the turn that a lull started without a word, and is told so with its next thing", async () => {
+  it("ends it by ending without a word the turn that started because everyone had heard, and is told so with its next thing", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
@@ -444,7 +459,7 @@ describe("the portfolio manager at its meeting", () => {
     });
     team.begin(pm.id, "[opening]");
     await team.settle();
-    expect(promptsOf(pm.id)[1]).toBe(lullLine([]));
+    expect(promptsOf(pm.id)[1]).toBe(everyoneHeardLine([]));
     expect(kindsOf(pm.id)).toEqual([
       "meeting_start",
       "said",
@@ -458,7 +473,7 @@ describe("the portfolio manager at its meeting", () => {
     expect(promptsOf(pm.id)[2]).toBe(`${MEETING_ENDED}\n\n[more]`);
   });
 
-  it("speaks and ends it at once in a one-seat run", async () => {
+  it("speaks and ends it at once in a runner process for one agent", async () => {
     const answers: string[] = [];
     const team = await openTeam({
       [pm.id]: async (_, use) => {
@@ -477,11 +492,11 @@ describe("the portfolio manager at its meeting", () => {
   });
 });
 
-describe("a meeting that the portfolio manager's failure cuts off", () => {
+describe("a meeting that the portfolio manager's failure interrupts", () => {
   it("is over at once, and the work that it started and that ends after it is reported", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
-        if (!call.prompt.includes("[opening]")) return down();
+        if (!call.prompt.includes("[opening]")) return unavailable();
         await use("speak", { message: "[p1]" });
         return "";
       },
@@ -498,35 +513,43 @@ describe("a meeting that the portfolio manager's failure cuts off", () => {
     });
     team.begin(pm.id, "[opening]");
     await team.settle();
-    expect(team.unsolved().map(({ seatId }) => seatId)).toEqual([pm.id]);
+    expect(team.unsolved().map(({ agentId }) => agentId)).toEqual([pm.id]);
     expect(kindsOf(pm.id)).not.toContain("meeting_end");
     expect(
-      platform.entries.find(({ body }) => body === "[t-report]"),
-    ).toMatchObject({ kind: "report", toSeats: [pm.id] });
-    expect(cutOffMeeting(timelineLines(folders, DATE), MEETING)).toEqual({
-      floor: undefined,
+      server.entries.find(({ body }) => body === "[t-report]"),
+    ).toMatchObject({ kind: "report", toAgents: [pm.id] });
+    expect(
+      interruptedMeeting(runnerEventLines(folders, DATE), TEAM_SESSION),
+    ).toEqual({
+      calledOn: undefined,
     });
   });
 });
 
 describe("how a meeting works", () => {
-  it("is told to every seat but the portfolio manager once at each meeting, right before the first speech it hears of it", async () => {
+  it("is told to every agent but the portfolio manager once at each meeting, right before the first speech it hears of it", async () => {
     const team = await openTeam({
       [pm.id]: async (call, use) => {
         if (call.prompt.includes("[opening]")) {
           await use("speak", { message: "[p1]" });
         } else if (call.prompt.includes("[t1]")) {
           await use("speak", { message: "[p3]" });
-        } else if (call.prompt.includes(lullLine([])) && !onRecord("[p2]")) {
+        } else if (
+          call.prompt.includes(everyoneHeardLine([])) &&
+          !inMessageLog("[p2]")
+        ) {
           await use("speak", { message: "[p2]", next: tech.id });
-        } else if (call.prompt.includes(lullLine([])) && !onRecord("[p4]")) {
+        } else if (
+          call.prompt.includes(everyoneHeardLine([])) &&
+          !inMessageLog("[p4]")
+        ) {
           await use("speak", { end: true });
           await use("speak", { message: "[p4]" });
         }
         return "";
       },
       [tech.id]: async (call, use) => {
-        if (call.prompt.includes(FLOOR_LINE)) {
+        if (call.prompt.includes(CALLED_ON_LINE)) {
           await use("speak", { message: "[t1]" });
         }
         return "";
@@ -534,12 +557,12 @@ describe("how a meeting works", () => {
     });
     team.begin(pm.id, "[opening]");
     await team.settle();
-    for (const seat of [tech, health, risk]) {
-      const text = promptsOf(seat.id).join("\n\n");
+    for (const agent of [tech, health, risk]) {
+      const text = promptsOf(agent.id).join("\n\n");
       expect(times(text, MEETING_RULES)).toBe(2);
       for (const first of ["[p1]", "[p4]"]) {
         expect(text).toContain(
-          `${MEETING_RULES}\n\n${UNHEARD_HEADING}\n\n${pm.name} (to everyone): ${first}`,
+          `${MEETING_RULES}\n\n${UNDELIVERED_HEADING}\n\n${pm.name} (to everyone): ${first}`,
         );
       }
     }

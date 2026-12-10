@@ -81,15 +81,15 @@ export function RestoreVersion({
             }).replace("{n}", String(version))}
             {privateOwner(path) === undefined
               ? t({
-                  en: " At that start the portfolio manager is told that the file was set back, and so is the member who wrote the version that yours replaces.",
-                  zh: "那次开工时，基金经理会被告知这个文件被改回了旧版本，写了被替换那一版的成员也会。",
+                  en: " At that start the portfolio manager is told that the file was set back, and so is the agent who wrote the version that yours replaces.",
+                  zh: "那次开工时，基金经理会被告知这个文件被改回了旧版本，写了被替换那一版的 agent 也会。",
                 })
               : t({
-                  en: " At that start the member whose folder it is is told that the file was set back.",
-                  zh: "那次开工时，这位成员会被告知这个文件被改回了旧版本。",
+                  en: " At that start the agent whose folder it is is told that the file was set back.",
+                  zh: "那次开工时，这个 agent 会被告知这个文件被改回了旧版本。",
                 })}
             {t({
-              en: " If the team is at work right now, what it changes in this file also stays in the history, below your version.",
+              en: " If the team is busy right now, what it changes in this file also stays in the history, below your version.",
               zh: "如果团队此刻正在开工，它对这个文件的改动也会留在修改记录里，排在你这一版下面。",
             })}
           </Text>

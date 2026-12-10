@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { tradeLogEntries, meetings } from "../fund-schema.ts";
+import { tradeLogEntries, teamSessions } from "../fund-schema.ts";
 import type { Order } from "../types.ts";
 
 /**
@@ -12,10 +12,10 @@ import type { Order } from "../types.ts";
  */
 export async function cancelDates(
   db: Pick<FundDb, "select">,
-  cancelled: readonly Pick<Order, "id" | "cancelInMeetingId">[],
+  cancelled: readonly Pick<Order, "id" | "cancelInTeamSessionId">[],
 ): Promise<Map<string, string>> {
   const withCancel = cancelled.filter(
-    (order) => order.cancelInMeetingId !== null,
+    (order) => order.cancelInTeamSessionId !== null,
   );
   if (withCancel.length === 0) return new Map();
   const lines = await db
@@ -32,13 +32,15 @@ export async function cancelDates(
     )
     .orderBy(desc(tradeLogEntries.createdAt));
   const sessions = await db
-    .select({ id: meetings.id, date: meetings.date })
-    .from(meetings)
+    .select({ id: teamSessions.id, date: teamSessions.date })
+    .from(teamSessions)
     .where(
       inArray(
-        meetings.id,
+        teamSessions.id,
         withCancel.flatMap((order) =>
-          order.cancelInMeetingId === null ? [] : [order.cancelInMeetingId],
+          order.cancelInTeamSessionId === null
+            ? []
+            : [order.cancelInTeamSessionId],
         ),
       ),
     );
@@ -51,9 +53,9 @@ export async function cancelDates(
   }
   for (const order of withCancel) {
     const date =
-      order.cancelInMeetingId === null
+      order.cancelInTeamSessionId === null
         ? undefined
-        : sessionDate.get(order.cancelInMeetingId);
+        : sessionDate.get(order.cancelInTeamSessionId);
     if (!dates.has(order.id) && date !== undefined) dates.set(order.id, date);
   }
   return dates;

@@ -1,5 +1,5 @@
 import type { FundDb } from "#src/db/types.ts";
-import { PlatformError } from "../platform-error.ts";
+import { ServerError } from "../server-error.ts";
 import { addFileVersion } from "./add-file-version.ts";
 import type { FileVersionInfo } from "./file-version-info.ts";
 import { findFileVersion } from "./read-file.ts";
@@ -18,7 +18,7 @@ export async function restoreFileVersion(
 ): Promise<FileVersionInfo> {
   const { sha256, size } = await findFileVersion(db, { path, version });
   if (sha256 === null) {
-    throw new PlatformError(
+    throw new ServerError(
       409,
       "version_deleted",
       `Version ${String(version)} of ${path} deletes the file, so it has no content to put back.`,
@@ -29,7 +29,7 @@ export async function restoreFileVersion(
     { path, reason: "", author: USER_AUTHOR, restoredFrom: version },
     (latest) => {
       if (latest && !latest.deleted && latest.sha256 === sha256) {
-        throw new PlatformError(
+        throw new ServerError(
           409,
           "same_content",
           `${path} already has the content of version ${String(version)}.`,

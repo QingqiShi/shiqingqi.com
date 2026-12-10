@@ -18,7 +18,7 @@ function main() {
   const baseUrl = `http://localhost:${String(worktreePort(APP_PORT_OFFSET))}`;
   console.log(`Base URL: ${baseUrl}`);
   console.log(
-    "Call: POST <base URL>/api/runner/<tool>, with the headers Authorization: Bearer <secret>, x-fund-seat: <seat id> and, in a meeting, x-fund-meeting: <meeting id>.",
+    "Call: POST <base URL>/api/runner/<tool>, with the headers Authorization: Bearer <secret>, x-fund-agent: <agent id> and, in a team session, x-fund-team-session: <team session id>.",
   );
   if (devEnv.FUND_RUNNER_SECRET) {
     console.log(

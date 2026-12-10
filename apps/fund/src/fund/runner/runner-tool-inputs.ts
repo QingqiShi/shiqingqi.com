@@ -5,7 +5,7 @@ import {
   transcriptEntry,
 } from "./transcript-entry.ts";
 
-/** The most analysts the team has at one time; the fixed seats do not count. */
+/** The most analysts the team has at one time; the fixed agents do not count. */
 export const MAX_ANALYSTS = 6;
 
 const day = z.iso.date();
@@ -22,11 +22,11 @@ const orderStatus = z.enum([
 ]);
 
 /**
- * Given when the runner did not see which seat changed a file: the seats of
+ * Given when the runner did not see which agent changed a file: the agents of
  * which one did, none when it cannot narrow it. The version then has no author.
  */
 const authorAmong = z.array(z.string().min(1)).optional();
-/** The version of the file that the runner's folder took from the platform. */
+/** The version of the file that the runner's folder took from the server. */
 const folderHolds = z.number().int().positive().optional();
 
 export interface RunnerToolInput {
@@ -37,13 +37,13 @@ export interface RunnerToolInput {
 
 /**
  * The input of each tool of the runner interface, with what it does. The
- * route checks a call against it, and the runner gives it to the seats, so
+ * route checks a call against it, and the runner gives it to the agents, so
  * this file reaches no database code.
  */
 export const RUNNER_TOOL_INPUTS = {
-  open_meeting: {
+  open_team_session: {
     description:
-      "Starts the team's work with the fixed seats of the roster: carries on the latest session when it did not close, else begins a new one, dated today in New York. Gives back the session and the team on it. An analyst in the roster is added once and never changed: analysts join when the portfolio manager hires them. dailyStartAt, given only by a start of the daily job, is the instant of its time today: when a session began at or after it, nothing is done and the answer is alreadyBegan; else a new session begins, and a latest session that did not close ends as it stands.",
+      "Starts the team's work with the fixed agents of the roster: resumes the latest team session when it did not close, else begins a new one, dated today in New York. Gives back the team session and the team on it. An analyst in the roster is added once and never changed: analysts join when the portfolio manager hires them. dailyStartAt, given only by a start of the scheduled job, is the instant of its time today: when a team session began at or after it, nothing is done and the answer is alreadyBegan; else a new team session begins, and a latest team session that did not close ends as it stands.",
     input: z.strictObject({
       dailyStartAt: z.iso.datetime({ offset: true }).optional(),
       roster: z
@@ -58,63 +58,63 @@ export const RUNNER_TOOL_INPUTS = {
         .min(1),
     }),
   },
-  interrupt_meeting: {
+  interrupt_team_session: {
     description:
-      "Marks the session as cut off. note says why. unsolved lists each seat that could not work and was still down when the run stopped, with the reason.",
+      "Marks the team session as interrupted. note says why. unsolved lists each agent that could not work and was still unavailable when the runner process stopped, with the reason.",
     input: z.strictObject({
       note: z.string().default(""),
       unsolved: z
         .array(
           z.strictObject({
-            seatId: z.string().min(1),
+            agentId: z.string().min(1),
             reason: z.string().min(1),
           }),
         )
         .default([]),
     }),
   },
-  close_meeting: {
+  close_team_session: {
     description:
-      "Ends the session. Approvals, vetoes and cancellations took effect when they were made; a proposal the risk officer has not signed keeps waiting. minutes is the portfolio manager's minutes file, or null when it wrote none. unsolved lists each seat that could not work and was still down at the end, with the reason.",
+      "Ends the team session. Approvals, vetoes and cancellations took effect when they were made; a proposal the risk officer has not signed keeps waiting. minutes is the portfolio manager's minutes file, or null when it wrote none. unsolved lists each agent that could not work and was still unavailable at the end, with the reason.",
     input: z.strictObject({
       minutes: z.string().nullable(),
       usage: z.json().optional(),
       unsolved: z
         .array(
           z.strictObject({
-            seatId: z.string().min(1),
+            agentId: z.string().min(1),
             reason: z.string().min(1),
           }),
         )
         .default([]),
     }),
   },
-  list_meetings: {
+  list_team_sessions: {
     description:
-      "Lists every session of the team's work, in the order they began, with its id, date, start time, status, name in the files (key) and minutes. read_record gives its record.",
+      "Lists every team session, in the order they began, with its id, date, start time, status, name in the files (key) and minutes. read_message_log gives its message log.",
     input: z.strictObject({}),
   },
   session_work: {
     description:
-      "Returns what the book shows that the calling seat did in a session: the orders it proposed, with their status now, the orders it signed off, the reminders it set, with their status now, and the reminders it cancelled.",
-    input: z.strictObject({ meetingId: z.uuid() }),
+      "Returns what the book shows that the calling agent did in a team session: the orders it proposed, with their status now, the orders it signed off, the reminders it set, with their status now, and the reminders it cancelled.",
+    input: z.strictObject({ teamSessionId: z.uuid() }),
   },
   report_start_failure: {
     description:
-      "Tells the site that the program started and no session came of it, with the reason, so that the Desk shows it until a session begins or is carried on.",
+      "Tells the site that the program started and no team session came of it, with the reason, so that the Desk shows it until a team session begins or is resumed.",
     input: z.strictObject({ reason: z.string().min(1) }),
   },
-  report_timeline: {
+  report_events: {
     description:
-      "Gives the site lines of the program's timeline of this session (turns, tool calls and the floor, with no text), so that the page of a running session shows who is at work. run is the instant at which this run of the program started its timeline, and line the number of the line in the run, from 0. A line the site already has is left as it is.",
+      "Gives the site runner events of this team session (turns, tool calls and whom the portfolio manager called on, with no text), so that the page of a running team session shows who is busy. processStartedAt is the instant at which this runner process started, and line the number of the event in this runner process, from 0. An event the site already has is left as it is.",
     input: z.strictObject({
-      run: z.iso.datetime({ offset: true }),
+      processStartedAt: z.iso.datetime({ offset: true }),
       lines: z
         .array(
           z.strictObject({
             line: z.number().int().min(0).max(2_147_483_647),
             at: z.iso.datetime({ offset: true }),
-            seat: z.string().min(1).max(200).optional(),
+            agent: z.string().min(1).max(200).optional(),
             event: z.string().min(1).max(64),
             fields: z.record(
               z.string().max(64),
@@ -133,7 +133,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   report_transcript: {
     description:
-      "Gives the site a part of the transcript of one of the calling seat's agent sessions in this session: the entries of its lines from fromLine up to toLine, not included, each with the number of its line. A part from a line that the site already has is left as it is. The answer's toLine is the line up to which the site now has the agent session's transcript from fromLine on.",
+      "Gives the site a part of the transcript of one of the calling agent's agent sessions in this team session: the entries of its lines from fromLine up to toLine, not included, each with the number of its line. A part from a line that the site already has is left as it is. The answer's toLine is the line up to which the site now has the agent session's transcript from fromLine on.",
     input: z.strictObject({
       v: z.literal(TRANSCRIPT_VERSION),
       agentSessionId,
@@ -147,21 +147,21 @@ export const RUNNER_TOOL_INPUTS = {
       "Fetches the latest prices, dividends and stock splits, either for everything in the portfolio or for the symbols you name.",
     input: z.strictObject({ symbols: symbols.optional() }),
   },
-  add_to_record: {
+  add_to_message_log: {
     description:
-      "Adds an entry to the record of this session. Entries cannot be changed or removed afterwards.",
+      "Adds an entry to the message log of this team session. Entries cannot be changed or removed afterwards.",
     input: z.strictObject({
       kind: z.string(),
       body: z.string(),
-      toSeats: z.array(z.string().min(1)).optional(),
+      toAgents: z.array(z.string().min(1)).optional(),
       toEveryone: z.boolean().optional(),
     }),
   },
-  read_record: {
+  read_message_log: {
     description:
-      "Returns the record of a session, every entry in order: this session's by default, or another one's by its id. With after, only the entries after that position.",
+      "Returns the message log of a team session, every entry in order: this team session's by default, or another one's by its id. With after, only the entries after that position.",
     input: z.strictObject({
-      meetingId: z.uuid().optional(),
+      teamSessionId: z.uuid().optional(),
       after: z.number().int().min(0).max(2_147_483_647).optional(),
     }),
   },
@@ -196,7 +196,7 @@ export const RUNNER_TOOL_INPUTS = {
     description:
       "Sets a reminder for a date, for yourself or a colleague. From that date it is due, and it stays due until someone cancels it with cancel_reminder; get_reminders lists them, and the portfolio manager is told how many are due when the team starts work.",
     input: z.strictObject({
-      seat: z.string().min(1).optional(),
+      agent: z.string().min(1).optional(),
       dueOn: day,
       body: z.string(),
     }),
@@ -217,11 +217,11 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_orders: {
     description:
-      "Returns orders with their full rationale, plan if unfilled and the risk officer's decision, newest first, each with its estimated commission, its fills so far and every note from the trading desk on it. An open order can fill in parts: what has not filled stays open until it fills, its expiry date passes or it is cancelled. An order with no fill recorded has not filled. Filter by status, symbol or session: meetingId gives the orders proposed in that session; ofMeeting gives those, the orders of earlier sessions that the risk officer decided in it, and every order that waits for a sign-off. An order whose expiry date has passed is expired.",
+      "Returns orders with their full rationale, plan if unfilled and the risk officer's decision, newest first, each with its estimated commission, its fills so far and every note from the trading desk on it. An open order can fill in parts: what has not filled stays open until it fills, its expiry date passes or it is cancelled. An order with no fill recorded has not filled. Filter by status, symbol or session: teamSessionId gives the orders proposed in that session; ofTeamSession gives those, the orders of earlier sessions that the risk officer decided in it, and every order that waits for a sign-off. An order whose expiry date has passed is expired.",
     input: z.strictObject({
       status: z.array(orderStatus).optional(),
-      meetingId: z.uuid().optional(),
-      ofMeeting: z.uuid().optional(),
+      teamSessionId: z.uuid().optional(),
+      ofTeamSession: z.uuid().optional(),
       symbol: z.string().min(1).optional(),
     }),
   },
@@ -260,7 +260,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   propose_order: {
     description:
-      "Proposes a limit order. Give the side, the number of whole shares, the limit price, the expiry date, what you will do if it does not fill, and your rationale. A buy needs a price of the symbol from the market data source. An order cannot be amended once proposed, only cancelled. It goes to the risk officer and is live as soon as they approve it; until then it waits for them, until they sign it, you cancel it or its expiry date passes.",
+      "Proposes a limit order. Give the side, the number of whole shares, the limit price, the expiry date, what you will do if it does not fill, and your rationale. A buy needs a price of the symbol from the market data source. An order cannot be amended once proposed, only cancelled. It goes to the risk officer and opens as soon as they approve it; until then it waits for them, until they sign it, you cancel it or its expiry date passes.",
     input: z.strictObject({
       symbol: z.string().min(1),
       side: z.enum(["buy", "sell"]),
@@ -273,7 +273,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   sign_off: {
     description:
-      "Approves or vetoes an order that waits for your sign-off, whenever it was proposed; give your reasons. An order you approve is live at once, so an approval is checked against the fund's rules again, on today's cash and holdings. An order waits for you until you sign it, the portfolio manager cancels it or its expiry date passes.",
+      "Approves or vetoes an order that waits for your sign-off, whenever it was proposed; give your reasons. An order you approve opens at once, so an approval is checked against the fund's rules again, on today's cash and holdings. An order waits for you until you sign it, the portfolio manager cancels it or its expiry date passes.",
     input: z.strictObject({
       orderId: z.uuid(),
       verdict: z.enum(["approve", "veto"]),
@@ -290,7 +290,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   dismiss_analyst: {
     description:
-      "Lets an analyst go, effective at once: they take on no more work and can't be messaged. Their files and everything they wrote stay on file. Give their id and the reason.",
+      "Dismisses an analyst, effective at once: they take on no more work and can't be sent private messages. Their files and everything they wrote stay on file. Give their id and the reason.",
     input: z.strictObject({
       analyst: z.string().min(1),
       reason: z.string().min(1),

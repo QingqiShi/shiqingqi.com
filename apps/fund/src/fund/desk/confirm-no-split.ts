@@ -28,7 +28,7 @@ export async function confirmNoSplit(
     now,
   });
   await tx.insert(tradeLogEntries).values({
-    meetingId: null,
+    teamSessionId: null,
     date: split.date,
     symbol: split.symbol,
     kind: "split",

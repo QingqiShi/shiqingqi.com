@@ -1,8 +1,8 @@
 import { MAX_ANALYSTS } from "#src/fund/runner/runner-tool-inputs.ts";
 import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
-import type { SeatRole, TeamSeat } from "./roster.ts";
+import type { AgentRole, TeamAgent } from "./roster.ts";
 
-/** The fund's mandate, the same for every seat. */
+/** The fund's mandate, the same for every agent. */
 const MANDATE = [
   "Objective: to achieve extraordinarily high long-term compound returns by owning exceptional businesses bought at fair prices. The fund is run by a team of talented self-organizing AI agents who embrace strict risk management and continuously evolve their methodology.",
   "Investment universe: the S&P 500.",
@@ -15,41 +15,41 @@ const MANDATE = [
 
 const FUND = "a small, concentrated equity fund";
 
-function introduction(seat: TeamSeat): string {
-  switch (seat.role) {
+function introduction(agent: TeamAgent): string {
+  switch (agent.role) {
     case "pm":
-      return `You are the ${seat.name} of ${FUND}. Do the job the way an experienced portfolio manager at such a fund would.`;
+      return `You are the ${agent.name} of ${FUND}. Do the job the way an experienced portfolio manager at such a fund would.`;
     case "risk":
-      return `You are the ${seat.name} of ${FUND}. Do the job the way an experienced risk officer at such a fund would.`;
+      return `You are the ${agent.name} of ${FUND}. Do the job the way an experienced risk officer at such a fund would.`;
     case "analyst":
-      return `You are the ${seat.name} at ${FUND}. Do the job the way an experienced analyst at such a fund would.`;
+      return `You are the ${agent.name} at ${FUND}. Do the job the way an experienced analyst at such a fund would.`;
   }
 }
 
 const OWN_REPORT =
-  "What you write at the end of a turn of work goes to the portfolio manager as your report of it, so don't also send it as a message.";
+  "What you write at the end of a turn of work goes to the portfolio manager as your report of it, so don't also send it as a private message.";
 
-/** How the reports work, told to the seat they concern. */
-function reports(role: SeatRole): readonly string[] {
+/** How the reports work, told to the agent they concern. */
+function reports(role: AgentRole): readonly string[] {
   switch (role) {
     case "pm":
       return [
-        "When an analyst or the risk officer ends a turn of work, what they wrote at the end comes to you as their report. A report that asks nothing needs no answer: a message from you sets them to work again.",
+        "When an analyst or the risk officer ends a turn of work, what they wrote at the end comes to you as their report. A report that asks nothing needs no answer: a private message from you sets them to work again.",
       ];
     case "risk":
       return [OWN_REPORT];
     case "analyst":
       return [
-        `${OWN_REPORT} Send a message for something a colleague needs before you finish, and to reach colleagues other than the portfolio manager. When the portfolio manager answers, you carry on from where you stopped.`,
+        `${OWN_REPORT} Send a private message for something a colleague needs before you finish, and to reach colleagues other than the portfolio manager. When the portfolio manager answers, you carry on from where you stopped.`,
       ];
   }
 }
 
-/** How this fund differs from the fund that a seat would assume. */
-const howTheFundRuns = (role: SeatRole): readonly string[] => [
+/** How this fund differs from the fund that an agent would assume. */
+const howTheFundRuns = (role: AgentRole): readonly string[] => [
   "The fund is staffed like a hedge fund: a portfolio manager, an independent risk officer and the analysts the portfolio manager hires. There is no one else: the team handles whatever comes up.",
   "Analysts work only on what the portfolio manager assigns them.",
-  "Everyone works at the same time, and a message reaches a colleague at the start of their next turn: at once when they're idle, when their turn ends otherwise. The same goes for you: while you work, nothing from a colleague reaches you. When you've nothing to do until someone gets back to you, stop there: their message brings you back.",
+  "Everyone works at the same time, and a private message reaches a colleague at the start of their next turn: at once when they're idle, when their turn ends otherwise. The same goes for you: while you work, nothing from a colleague reaches you. When you've nothing to do until someone gets back to you, stop there: their message brings you back.",
   ...reports(role),
   "Every order needs the risk officer's sign-off. As soon as the risk officer approves an order, it goes to the trading desk, which works it at the broker. The team learns of a fill when it is in the book: an order with no fill recorded has not filled, and when part of an order fills, the rest stays open. A note from the trading desk on an order comes with get_orders.",
   "Everything else about how the team works is set by the portfolio manager in the playbook, within the mandate.",
@@ -67,13 +67,13 @@ export const ANALYST_STANDARDS: readonly string[] = [
 ];
 
 /** What this fund asks of a role beyond what the role does at any fund. */
-function work(role: SeatRole): readonly string[] {
+function work(role: AgentRole): readonly string[] {
   switch (role) {
     case "pm":
       return [
         "Write and maintain the fund's investment thesis: your own view of the market, the evidence behind it, the strategy that follows from it, and what would change your mind.",
         "Write and maintain the fund's investment principles, learning from the investors with the best long-term records.",
-        `Build the team. The fund starts with no analysts: hire the ones it needs, write each one's brief yourself, and let go of any it no longer needs. The team carries ${String(MAX_ANALYSTS)} analysts at most.`,
+        `Build the team. The fund starts with no analysts: hire the ones it needs, write each one's brief yourself, and dismiss any it no longer needs. The team carries ${String(MAX_ANALYSTS)} analysts at most.`,
         "Hold investment memos to a high bar. If the evidence is thin or something is missing, send the memo back and revisit it later.",
         `For each decision, state ${EXPECTATIONS}`,
       ];
@@ -94,31 +94,34 @@ function list(lines: readonly string[]): string {
 }
 
 /** An analyst's brief, word for word as the portfolio manager wrote it. */
-function brief(seat: TeamSeat): string {
-  return seat.role === "analyst"
-    ? `\n\n## Your brief\nThe portfolio manager wrote this brief when hiring you:\n\n${seat.brief}`
+function brief(agent: TeamAgent): string {
+  return agent.role === "analyst"
+    ? `\n\n## Your brief\nThe portfolio manager wrote this brief when hiring you:\n\n${agent.brief}`
     : "";
 }
 
 /**
- * The system prompt of a seat: who it is at what kind of fund, then only
+ * The system prompt of an agent: who it is at what kind of fund, then only
  * what is particular to this fund (how it runs, its mandate, and what it
  * asks of the role), and for an analyst the brief the portfolio manager
  * wrote. What a role does at any such fund is not listed. What belongs to
  * one session comes with that session's messages, and each tool describes
  * itself. The program's text names no person, no repository and no site.
  */
-export function systemPrompt(seat: TeamSeat, language: ReportLanguage): string {
-  const prompt = `${introduction(seat)}
+export function systemPrompt(
+  agent: TeamAgent,
+  language: ReportLanguage,
+): string {
+  const prompt = `${introduction(agent)}
 
 ## How the fund runs
-${list(howTheFundRuns(seat.role))}
+${list(howTheFundRuns(agent.role))}
 
 ## The fund's mandate
 ${list(MANDATE)}
 
 ## Your responsibilities
-${list(work(seat.role))}${brief(seat)}`;
+${list(work(agent.role))}${brief(agent)}`;
   return language === "zh"
     ? `${prompt}\n\nWrite everything in Chinese (中文).`
     : prompt;

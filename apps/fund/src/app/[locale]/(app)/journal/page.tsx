@@ -11,7 +11,7 @@ import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import type { Metadata } from "next";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
-import { MeetingList } from "#src/fund/ui/meeting-list.tsx";
+import { TeamSessionList } from "#src/fund/ui/team-session-list.tsx";
 import { TradeLogList } from "#src/fund/ui/trade-log-list.tsx";
 import { loadJournal } from "#src/fund/views/load-journal.ts";
 
@@ -46,7 +46,7 @@ export default async function Page({ params }: PageProps) {
           zh: "最新的在前，时间为开始时的美东时间。",
         })}
       >
-        {journal.meetings.length === 0 ? (
+        {journal.teamSessions.length === 0 ? (
           <EmptyState
             icon={<NotebookIcon weight="bold" />}
             title={t({ en: "No sessions yet", zh: "还没有开过工" })}
@@ -56,7 +56,7 @@ export default async function Page({ params }: PageProps) {
             })}
           />
         ) : (
-          <MeetingList meetings={journal.meetings} />
+          <TeamSessionList teamSessions={journal.teamSessions} />
         )}
       </Section>
       <Section

@@ -94,7 +94,7 @@ export const fundAuthConfig = {
 
 export type AuthHandlers = ReturnType<typeof makeFundAuth>;
 
-/** The user of the session cookie. Refuses a request with no live session. */
+/** The user of the session cookie. Denies a request with no live sign-in session. */
 async function requireUser(request: Request, { db, now }: AuthContext<FundDb>) {
   const token = readRequestCookie(request, fundSessionCookie.name);
   const resolved = token
@@ -127,8 +127,8 @@ async function changeEmail(
  */
 export function makeFundAuth(deps: AuthHandlerDeps) {
   const auth = makeAuth({ ...deps, ...fundAuthConfig });
-  // `createUser` also refuses. This refusal comes first, so that no code goes to an address that cannot sign up.
-  const refuseSignUp = auth.handle(() =>
+  // `createUser` also denies it. This denial comes first, so that no code goes to an address that cannot sign up.
+  const denySignUp = auth.handle(() =>
     Promise.reject(new HttpError(403, "sign_up_closed")),
   );
   return {
@@ -141,7 +141,7 @@ export function makeFundAuth(deps: AuthHandlerDeps) {
           .catch(() => null),
       );
       return body.success && !maySignUp(body.data.email)
-        ? refuseSignUp(request)
+        ? denySignUp(request)
         : auth.handlers.requestSignUp(request);
     },
     ...auth.addPasskeyHandlers({ requireUser }),

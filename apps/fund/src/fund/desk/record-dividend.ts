@@ -45,7 +45,7 @@ function wholeCents(amount: number): boolean {
   );
 }
 
-/** Refuses amounts or a day received that no dividend can have. */
+/** Denies amounts or a day received that no dividend can have. */
 export function checkDividendAmounts(
   {
     exDate,
@@ -107,7 +107,7 @@ export interface DividendBasisOf {
 
 /**
  * The shares the fund held at the open of a dividend's ex-date, and what
- * the data says of the dividend. Refuses only when the fund held none of
+ * the data says of the dividend. Denies only when the fund held none of
  * the stock then. `leaveOut` is the key of a recorded dividend that counts
  * as not recorded: an edit reads its own dividend so.
  */
@@ -270,7 +270,7 @@ export async function recordDividend(
     const entry = inserted.at(0);
     if (!entry) throw new DeskError(409, ALREADY_RECORDED);
     await tx.insert(tradeLogEntries).values({
-      meetingId: null,
+      teamSessionId: null,
       date: receivedOn,
       symbol,
       kind: "dividend",

@@ -21,23 +21,29 @@ import {
   useListCallbackRef,
   type RowComponentProps,
 } from "react-window";
-import { EMPTY_BODY } from "../record/empty-body.ts";
-import type { RoomSeat } from "../views/load-live-record.ts";
-import type { RecordLine } from "../views/load-meeting.ts";
+import { EMPTY_BODY } from "../message-log/empty-body.ts";
+import type { RoomAgent } from "../views/load-live-message-log.ts";
+import type { MessageLogLine } from "../views/load-team-session.ts";
+import type { AgentLook } from "./agent-looks.ts";
+import { AgentPortrait } from "./agent-sprite.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
-import type { MemberLook } from "./member-looks.ts";
-import { MemberPortrait } from "./member-sprite.tsx";
 import { plainText } from "./plain-text.ts";
 import { displayTime } from "./session-label.ts";
+import { useAgentLabel } from "./use-agent-label.ts";
+import { useAgentName } from "./use-agent-name.ts";
 import { useKindName } from "./use-kind-name.ts";
-import { useSeatLabel } from "./use-seat-label.ts";
-import { useSeatName } from "./use-seat-name.ts";
 
 /** The most characters of a message that its bubble shows whole. */
 const WHOLE = 220;
 /** About the mean height of a row, for the rows that have not been drawn. */
 const DEFAULT_ROW_HEIGHT = 108;
-const BUBBLES = new Set(["said", "message", "report", "statement", "reply"]);
+const BUBBLES = new Set([
+  "said",
+  "private_message",
+  "report",
+  "statement",
+  "reply",
+]);
 const BESIDE = "@container (width >= 46rem)";
 const NO_TEXT = new Set<string>(Object.values(EMPTY_BODY));
 
@@ -100,28 +106,28 @@ const styles = stylex.create({
 
 /** One entry of the chat. */
 export interface ChatItem {
-  line: RecordLine;
+  line: MessageLogLine;
   /** The instant at which it happened. */
   happenedAt: number;
 }
 
 /**
- * What was said in a session as a chat, oldest first: a bubble for what a
- * member said to others, a quiet line for the rest. The newest is at the end,
+ * What was said in a session as a chat, oldest first: a bubble for what an
+ * agent said to others, a quiet line for the rest. The newest is at the end,
  * and the chat follows it unless the reader has scrolled up, when a button
  * counts what came since. A long message shows its start and opens whole.
  */
 export function SessionChat({
   entries,
   looks,
-  seats,
+  agents,
   fresh,
   onOpenChange,
 }: {
   entries: readonly ChatItem[];
-  looks: ReadonlyMap<string, MemberLook>;
-  /** Every seat of the fund, for how each one is named. */
-  seats: readonly RoomSeat[];
+  looks: ReadonlyMap<string, AgentLook>;
+  /** Every agent of the fund, for how each one is named. */
+  agents: readonly RoomAgent[];
   /** The id of the entry that happens now, which comes in with a motion. */
   fresh: string | null;
   /** Whether a message is open whole. */
@@ -138,11 +144,11 @@ export function SessionChat({
   const [opened, setOpened] = useState<ChatItem | null>(null);
   const liftedRef = useRef<HTMLElement | null>(null);
   const kindName = useKindName();
-  const seatName = useSeatName({});
-  const seatLabel = useSeatLabel();
+  const agentName = useAgentName({});
+  const agentLabel = useAgentLabel();
   const nameOf = (id: string) => {
-    const seat = seats.find((candidate) => candidate.id === id);
-    return seat === undefined ? seatName(id) : seatLabel(seat);
+    const agent = agents.find((candidate) => candidate.id === id);
+    return agent === undefined ? agentName(id) : agentLabel(agent);
   };
   const locale = useLocale();
   const count = entries.length;
@@ -236,7 +242,7 @@ export function SessionChat({
         isOpen={opened !== null}
         onClose={close}
         closeLabel={t({ en: "Close", zh: "关闭" })}
-        title={opened === null ? "" : nameOf(opened.line.seat)}
+        title={opened === null ? "" : nameOf(opened.line.agent)}
         liftFrom={() => liftedRef.current}
       >
         {opened === null ? null : (
@@ -254,7 +260,7 @@ export function SessionChat({
 
 interface ChatRowProps {
   entries: readonly ChatItem[];
-  looks: ReadonlyMap<string, MemberLook>;
+  looks: ReadonlyMap<string, AgentLook>;
   nameOf: (id: string) => string;
   kindName: (kind: string) => string;
   locale: ReturnType<typeof useLocale>;
@@ -285,7 +291,7 @@ function ChatRow({
         <ChatEntry
           entry={entry}
           before={index === 0 ? null : entries[index - 1]}
-          look={looks.get(entry.line.seat)}
+          look={looks.get(entry.line.agent)}
           nameOf={nameOf}
           kindName={kindName}
           time={displayTime(new Date(entry.happenedAt), locale)}
@@ -309,7 +315,7 @@ function ChatEntry({
 }: {
   entry: ChatItem;
   before: ChatItem | null;
-  look: MemberLook | undefined;
+  look: AgentLook | undefined;
   nameOf: (id: string) => string;
   kindName: (kind: string) => string;
   time: string;
@@ -317,7 +323,7 @@ function ChatEntry({
   onOpen: (entry: ChatItem, from: HTMLElement) => void;
 }) {
   const { line } = entry;
-  const everyone = t({ en: "everyone", zh: "全体成员" });
+  const everyone = t({ en: "everyone", zh: "全体 agent" });
   const separator = t({ en: ", ", zh: "、" });
   const colon = t({ en: ": ", zh: "：" });
   const fullText = t({ en: "Read all {n} characters", zh: "全文 {n} 字" });
@@ -325,10 +331,10 @@ function ChatEntry({
   const isBubble = BUBBLES.has(line.kind) && look !== undefined;
   const to = line.toEveryone
     ? everyone
-    : line.toSeats.map(nameOf).join(separator);
+    : line.toAgents.map(nameOf).join(separator);
 
   if (!isBubble) {
-    const who = nameOf(line.seat);
+    const who = nameOf(line.agent);
     const readable = !NO_TEXT.has(line.body);
     const label = `${time} · ${who} · ${kindName(line.kind)}${
       line.kind === "hired" || line.kind === "dismissed" ? ` ${to}` : ""
@@ -359,9 +365,9 @@ function ChatEntry({
   const long = text.length > WHOLE;
   const grouped =
     before !== null &&
-    before.line.seat === line.seat &&
+    before.line.agent === line.agent &&
     before.line.kind === line.kind &&
-    before.line.toSeats.join() === line.toSeats.join();
+    before.line.toAgents.join() === line.toAgents.join();
   const bubble = long ? (
     <button
       type="button"
@@ -399,7 +405,7 @@ function ChatEntry({
       <div css={styles.avatar} aria-hidden>
         {grouped ? null : (
           <svg viewBox="-1 -18 18 19" width="100%" height="100%">
-            <MemberPortrait look={look} />
+            <AgentPortrait look={look} />
           </svg>
         )}
       </div>
@@ -407,7 +413,7 @@ function ChatEntry({
         {grouped ? null : (
           <div css={flex.wrap}>
             <Text as="span" look="caption" tone="muted">
-              {`${nameOf(line.seat)}${to === "" ? "" : ` → ${to}`} · ${time}${
+              {`${nameOf(line.agent)}${to === "" ? "" : ` → ${to}`} · ${time}${
                 line.kind === "report" ? ` · ${kindName(line.kind)}` : ""
               }`}
             </Text>

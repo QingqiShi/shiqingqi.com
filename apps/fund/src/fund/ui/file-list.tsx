@@ -8,7 +8,7 @@ import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
 import { TabViewLink } from "@tuja/ui/components/tab-view";
 import { privateOwner } from "../files/check-file-path.ts";
-import type { SeatNames } from "../views/load-seat-names.ts";
+import type { AgentNames } from "../views/load-agent-names.ts";
 import type { FileVersionView } from "../views/load-versioned-file.ts";
 import { displayDate } from "./display-date.ts";
 import { filePagePath } from "./file-page-path.ts";
@@ -20,16 +20,16 @@ export interface FileListItem extends FileVersionView {
 
 function FileRow({
   file,
-  seatNames,
+  agentNames,
 }: {
   file: FileListItem;
-  seatNames: SeatNames;
+  agentNames: AgentNames;
 }) {
   const locale = useLocale();
-  const authorName = useAuthorName(seatNames);
+  const authorName = useAuthorName(agentNames);
   const ownFolder = t({
-    en: "A member's own folder",
-    zh: "某成员自己的文件夹",
+    en: "An agent's own folder",
+    zh: "某个 agent 自己的文件夹",
   });
   return (
     <ListRow
@@ -59,15 +59,15 @@ function FileRow({
 /** The team's files by path, each with its latest change. */
 export function FileList({
   files,
-  seatNames,
+  agentNames,
 }: {
   files: readonly FileListItem[];
-  seatNames: SeatNames;
+  agentNames: AgentNames;
 }) {
   return (
     <List>
       {files.map((file) => (
-        <FileRow key={file.path} file={file} seatNames={seatNames} />
+        <FileRow key={file.path} file={file} agentNames={agentNames} />
       ))}
     </List>
   );

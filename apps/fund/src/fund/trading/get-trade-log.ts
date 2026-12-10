@@ -3,7 +3,7 @@ import type { FundDb } from "#src/db/types.ts";
 import { entryKey, parseEntryKey } from "../desk/entry-key.ts";
 import { fills, tradeLogEntries, orders } from "../fund-schema.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import { requireDay } from "../platform-error.ts";
+import { requireDay } from "../server-error.ts";
 import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
@@ -50,7 +50,7 @@ async function expiredLines(
     const order = orderInUnitsNow(stored, extras);
     return {
       id: `expired-${order.id}`,
-      meetingId: null,
+      teamSessionId: null,
       date: order.validUntil,
       symbol: order.symbol,
       kind: "expired",

@@ -8,24 +8,24 @@ import { ResearchError } from "#src/research/research-error.ts";
 import type { SourceProvider } from "#src/research/types.ts";
 import { answer } from "./answer.ts";
 import { GET_DATA_DESCRIPTION, GET_DATA_INPUT, getData } from "./get-data.ts";
-import type { FolderSync } from "./kept-folders.ts";
-import type { PlatformAnswer, PlatformClient } from "./platform-client.ts";
-import type { Records } from "./records.ts";
-import type { TeamSeat } from "./roster.ts";
+import type { LogsFolder } from "./logs-folder.ts";
+import type { TeamAgent } from "./roster.ts";
 import { runInSandbox } from "./run-in-sandbox.ts";
 import { MAX_VERSIONED_BYTES } from "./sandboxed-folder.ts";
+import type { ServerAnswer, ServerClient } from "./server-client.ts";
+import type { FolderSync } from "./synced-folders.ts";
 import {
-  seatPrivateDir,
-  seatWorkspaceDir,
+  agentPrivateDir,
+  agentWorkspaceDir,
   type TeamFolders,
 } from "./team-folders.ts";
-import type { SeatTool } from "./team.ts";
-import { onRecordFile } from "./unheard.ts";
+import type { AgentTool } from "./team.ts";
+import { onMessageLogFile } from "./undelivered.ts";
 
-/** How long a command of bash may run when the seat gives no time. */
+/** How long a command of bash may run when the agent gives no time. */
 const DEFAULT_COMMAND_SECONDS = 900;
 
-const EVERY_SEAT: readonly RunnerToolName[] = [
+const EVERY_AGENT: readonly RunnerToolName[] = [
   "get_status",
   "get_orders",
   "get_trade_log",
@@ -34,14 +34,14 @@ const EVERY_SEAT: readonly RunnerToolName[] = [
   "cancel_reminder",
 ];
 
-/** The platform tools that only one role may use; the platform enforces it too. */
-const BY_ROLE: Record<TeamSeat["role"], readonly RunnerToolName[]> = {
+/** The server tools that only one role may use; the server enforces it too. */
+const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
   pm: ["get_investor_notes", "propose_order", "cancel_order"],
   risk: ["sign_off"],
   analyst: [],
 };
 
-/** After these, the host writes the orders and today's record again. */
+/** After these, the host writes the orders and today's message log file again. */
 const ORDER_ACTIONS = new Set<RunnerToolName>([
   "propose_order",
   "cancel_order",
@@ -50,9 +50,9 @@ const ORDER_ACTIONS = new Set<RunnerToolName>([
 
 const STATUS_NOTE = " get_orders gives the full text of each order.";
 
-/** The platform's tools of a seat with `role`, the same in every working turn. */
-export function platformToolsFor(role: TeamSeat["role"]): RunnerToolName[] {
-  return [...EVERY_SEAT, ...BY_ROLE[role]];
+/** The server's tools of an agent with `role`, the same in every working turn. */
+export function serverToolsFor(role: TeamAgent["role"]): RunnerToolName[] {
+  return [...EVERY_AGENT, ...BY_ROLE[role]];
 }
 
 function shapeOf(schema: z.ZodType): z.ZodRawShape {
@@ -62,40 +62,40 @@ function shapeOf(schema: z.ZodType): z.ZodRawShape {
   return schema.shape;
 }
 
-/** The folders a seat sees, with the layout of the team's folder; `key` names this session's files. */
+/** The folders an agent sees, with the layout of the team's folder; `key` names this session's files. */
 function bashDescription(
-  seat: TeamSeat,
+  agent: TeamAgent,
   folders: TeamFolders,
   key: string,
 ): string {
   return `Runs a shell command (bash; python3 is installed) and returns the exit code and output. Commands have internet access. The folders:
-- ${seatWorkspaceDir(folders, seat.id)}: your workspace, the working directory where every command starts, and your home folder (~). Put here what you can make again: Python virtual environments and installed packages, caches, downloads and intermediate output. Only you can read or write it. It stays on this machine from one session to the next, but the fund keeps no copy of it, so anything in it can be lost.
-- ${seatPrivateDir(folders, seat.id)}: your private folder, for your memory and anything you want to keep. Only you can read or write it. You remember nothing from earlier sessions except what is on file, so keep your notes, scripts and working files here, by this full path. The fund saves every version of each document and script in it; a data file (.json, .csv, .parquet and the like) or a file over ${String(MAX_VERSIONED_BYTES / 1024)} kB stays in this folder only, with no saved copy.
+- ${agentWorkspaceDir(folders, agent.id)}: your workspace, the working directory where every command starts, and your home folder (~). Put here what you can make again: Python virtual environments and installed packages, caches, downloads and intermediate output. Only you can read or write it. It stays on this machine from one session to the next, but the fund keeps no copy of it, so anything in it can be lost.
+- ${agentPrivateDir(folders, agent.id)}: your private folder, for your memory and anything you want to keep. Only you can read or write it. You remember nothing from earlier sessions except what is on file, so keep your notes, scripts and working files here, by this full path. The fund saves every version of each document and script in it; a data file (.json, .csv, .parquet and the like) or a file over ${String(MAX_VERSIONED_BYTES / 1024)} kB stays in this folder only, with no saved copy.
 - ${folders.files}: the shared team folder, which everyone can read and write. Some paths in it are fixed: thesis.md is the investment thesis and playbook.md the playbook (only the portfolio manager can write them); risk-policy.md is the risk policy (only the risk officer can write it); minutes/ holds the minutes of each session, one file per session (this session's is ${folders.files}/minutes/${key}.md). Everyone reads the playbook when they start work. The rest of the folder is the team's to organise. A suggested layout: company-research/ for the analysts' research files, one per company (${folders.files}/company-research/MSFT.md), and investment-memos/ for the investment memos, one per buy recommendation (${folders.files}/investment-memos/${key.slice(0, 10)}-MSFT.md).
-- ${folders.records} (read-only): meetings/ holds a transcript of what was said at the meetings of each session, one file per session, named by its date (a second session on a date adds -2, a third -3), with this session's updated live, so there is no need to take notes at a meeting; operations/ an operations log, one file per session: how long each member worked, which tool calls failed, and token usage; orders.json every order with its full rationale and the risk officer's decision; trade-log.json the trade log, with the corrections of closes.
+- ${folders.logs} (read-only): sessions/ holds a transcript of what was said at the meetings of each session, one file per session, named by its date (a second session on a date adds -2, a third -3), with this session's updated live, so there is no need to take notes at a meeting; metrics/ the metrics of each session, one file per session: how long each agent worked, which tool calls failed, and token usage; orders.json every order with its full rationale and the risk officer's decision; trade-log.json the trade log, with the corrections of closes.
 - ${folders.research} (read-only): where get_data saves large results.`;
 }
 
 function bashTool(
-  seat: TeamSeat,
+  agent: TeamAgent,
   {
     folders,
     files,
     sessionKey,
   }: { folders: TeamFolders; files: FolderSync; sessionKey: string },
-): SeatTool {
+): AgentTool {
   return tool(
     "bash",
-    bashDescription(seat, folders, sessionKey),
+    bashDescription(agent, folders, sessionKey),
     {
       command: z.string().min(1),
       stdin: z.string().optional(),
       timeoutSeconds: z.number().int().positive().optional(),
     },
     async ({ command, stdin, timeoutSeconds }) => {
-      const window = files.beforeCommand(seat.id, command);
+      const window = files.beforeCommand(agent.id, command);
       try {
-        const run = await runInSandbox(folders, seat, command, {
+        const run = await runInSandbox(folders, agent, command, {
           stdin,
           timeoutMs: (timeoutSeconds ?? DEFAULT_COMMAND_SECONDS) * 1000,
         });
@@ -114,24 +114,24 @@ function bashTool(
           run.exitCode !== 0,
         );
       } finally {
-        await files.afterCommand(seat.id, window);
+        await files.afterCommand(agent.id, window);
       }
     },
   );
 }
 
 function getDataTool(
-  seat: TeamSeat,
+  agent: TeamAgent,
   {
     folders,
     research,
-    platform,
+    server,
   }: {
     folders: TeamFolders;
     research: SourceProvider;
-    platform: PlatformClient;
+    server: ServerClient;
   },
-): SeatTool {
+): AgentTool {
   return tool(
     "get_data",
     GET_DATA_DESCRIPTION,
@@ -142,9 +142,9 @@ function getDataTool(
           await getData(input, {
             dir: folders.research,
             provider: research,
-            now: platform.now(),
-            platform,
-            seatId: seat.id,
+            now: server.now(),
+            server,
+            agentId: agent.id,
           }),
         );
       } catch (error) {
@@ -164,7 +164,7 @@ function getDataTool(
   );
 }
 
-/** Called after a platform tool of a seat answered yes. */
+/** Called after a server tool of an agent answered yes. */
 export type AfterCall = (
   name: RunnerToolName,
   input: unknown,
@@ -172,63 +172,63 @@ export type AfterCall = (
 ) => void;
 
 /**
- * A platform answer for a seat: a refusal (4xx) is an answer for the seat;
+ * A server answer for an agent: a denial (4xx) is an answer for the agent;
  * an answer that is not JSON, or a 5xx, is a failure of the program.
  */
-function forSeat(
+function forAgent(
   name: RunnerToolName,
-  result: PlatformAnswer,
+  result: ServerAnswer,
 ): { ok: boolean; body: unknown } {
   // An answer that is not JSON is an error page of the server, which can
-  // hold paths of the program: the seat never sees it.
+  // hold paths of the program: the agent never sees it.
   if (typeof result.body === "string") {
     throw new Error(
-      `The platform answered ${name} with ${result.ok ? "200" : String(result.status)} and a body that is not JSON.`,
+      `The server answered ${name} with ${result.ok ? "200" : String(result.status)} and a body that is not JSON.`,
     );
   }
   if (!result.ok && result.status >= 500) {
     throw new Error(
-      `The platform failed on ${name} with ${String(result.status)}: ${JSON.stringify(result.body).slice(0, 500)}`,
+      `The server failed on ${name} with ${String(result.status)}: ${JSON.stringify(result.body).slice(0, 500)}`,
     );
   }
   return { ok: result.ok, body: result.body };
 }
 
-/** Calls a platform tool for a seat (`forSeat`). */
-export async function callForSeat(
-  platform: PlatformClient,
+/** Calls a server tool for an agent (`forAgent`). */
+export async function callForAgent(
+  server: ServerClient,
   name: RunnerToolName,
   input: unknown,
-  seatId: string,
+  agentId: string,
 ): Promise<{ ok: boolean; body: unknown }> {
-  return forSeat(name, await platform.call(name, input, seatId));
+  return forAgent(name, await server.call(name, input, agentId));
 }
 
-function platformTool(
-  seat: TeamSeat,
+function serverTool(
+  agent: TeamAgent,
   name: RunnerToolName,
   {
-    platform,
-    records,
+    server,
+    logs,
     afterCall,
-  }: { platform: PlatformClient; records: Records; afterCall?: AfterCall },
-): SeatTool {
+  }: { server: ServerClient; logs: LogsFolder; afterCall?: AfterCall },
+): AgentTool {
   const spec = RUNNER_TOOL_INPUTS[name];
   const description =
     name === "get_status"
       ? `${spec.description}${STATUS_NOTE}`
       : spec.description;
   return tool(name, description, shapeOf(spec.input), async (input) => {
-    const result = await platform.call(name, input, seat.id);
-    if (ORDER_ACTIONS.has(name)) await records.ordersChanged();
-    const checked = forSeat(name, result);
+    const result = await server.call(name, input, agent.id);
+    if (ORDER_ACTIONS.has(name)) await logs.ordersChanged();
+    const checked = forAgent(name, result);
     if (checked.ok) afterCall?.(name, input, checked.body);
     return answer(checked.body, !checked.ok);
   });
 }
 
 const sessionsSchema = z.object({
-  meetings: z.array(
+  teamSessions: z.array(
     z
       .object({
         id: z.string(),
@@ -240,8 +240,8 @@ const sessionsSchema = z.object({
       .loose(),
   ),
 });
-const recordSchema = z.object({
-  meeting: z
+const messageLogSchema = z.object({
+  teamSession: z
     .object({
       id: z.string(),
       key: z.string(),
@@ -254,7 +254,7 @@ const recordSchema = z.object({
   entries: z.array(
     z
       .object({
-        seat: z.string(),
+        agent: z.string(),
         kind: z.string(),
         toEveryone: z.boolean(),
         body: z.string(),
@@ -264,28 +264,28 @@ const recordSchema = z.object({
 });
 
 /**
- * The sessions as a seat reads them: what the session files of the records
- * folder hold, never a colleague's messages or working notes.
+ * The sessions as an agent reads them: what the message log files of the logs
+ * folder hold, never a colleague's private messages or working notes.
  */
 function sessionTools(
-  seat: TeamSeat,
-  { platform }: { platform: PlatformClient },
-): SeatTool[] {
+  agent: TeamAgent,
+  { server }: { server: ServerClient },
+): AgentTool[] {
   return [
     tool(
       "list_sessions",
-      "Lists the team's sessions of work, oldest first: each with its id, its date, its name in the records folder, when it began and whether it is open, was cut off or has ended.",
+      "Lists the team's sessions of work, oldest first: each with its id, its date, its name in the logs folder, when it began and whether it is open, was interrupted or has ended.",
       {},
       async () => {
-        const result = forSeat(
-          "list_meetings",
-          await platform.call("list_meetings", {}, seat.id),
+        const result = forAgent(
+          "list_team_sessions",
+          await server.call("list_team_sessions", {}, agent.id),
         );
         if (!result.ok) return answer(result.body, true);
         return answer({
           sessions: sessionsSchema
             .parse(result.body)
-            .meetings.map(({ id, key, date, openedAt, status }) => ({
+            .teamSessions.map(({ id, key, date, openedAt, status }) => ({
               id,
               name: key,
               date,
@@ -297,30 +297,30 @@ function sessionTools(
     ),
     tool(
       "read_session",
-      "Returns one session, by default this one: its minutes, then in order what was said at its meetings and the session's own entries (when work began, was cut off, carried on and ended). Messages and working notes are not in it. Give sessionId for another session; list_sessions lists them.",
+      "Returns one session, by default this one: its minutes, then in order what was said at its meetings and the session's own entries (when work began, was interrupted, resumed and ended). Private messages and working notes are not in it. Give sessionId for another session; list_sessions lists them.",
       { sessionId: z.uuid().optional() },
       async ({ sessionId }) => {
-        const result = forSeat(
-          "read_record",
-          await platform.call(
-            "read_record",
-            sessionId === undefined ? {} : { meetingId: sessionId },
-            seat.id,
+        const result = forAgent(
+          "read_message_log",
+          await server.call(
+            "read_message_log",
+            sessionId === undefined ? {} : { teamSessionId: sessionId },
+            agent.id,
           ),
         );
         if (!result.ok) return answer(result.body, true);
-        const { meeting, entries } = recordSchema.parse(result.body);
+        const { teamSession, entries } = messageLogSchema.parse(result.body);
         return answer({
           session: {
-            id: meeting.id,
-            name: meeting.key,
-            date: meeting.date,
-            began: meeting.openedAt,
-            status: meeting.status,
-            minutes: meeting.minutes,
+            id: teamSession.id,
+            name: teamSession.key,
+            date: teamSession.date,
+            began: teamSession.openedAt,
+            status: teamSession.status,
+            minutes: teamSession.minutes,
           },
-          entries: entries.filter(onRecordFile).map((entry) => ({
-            from: entry.seat,
+          entries: entries.filter(onMessageLogFile).map((entry) => ({
+            from: entry.agent,
             kind: entry.kind,
             body: entry.body,
           })),
@@ -331,28 +331,26 @@ function sessionTools(
 }
 
 /**
- * The tools of a seat for its own work: the shell, the data, the sessions,
- * and the platform's tools of its role. `sessionKey` names this session's
+ * The tools of an agent for its own work: the shell, the data, the sessions,
+ * and the server's tools of its role. `sessionKey` names this session's
  * files in the folders' layout.
  */
 export function workTools(
-  seat: TeamSeat,
+  agent: TeamAgent,
   deps: {
     folders: TeamFolders;
     files: FolderSync;
     research: SourceProvider;
-    platform: PlatformClient;
-    records: Records;
+    server: ServerClient;
+    logs: LogsFolder;
     sessionKey: string;
     afterCall?: AfterCall;
   },
-): SeatTool[] {
+): AgentTool[] {
   return [
-    bashTool(seat, deps),
-    getDataTool(seat, deps),
-    ...sessionTools(seat, deps),
-    ...platformToolsFor(seat.role).map((name) =>
-      platformTool(seat, name, deps),
-    ),
+    bashTool(agent, deps),
+    getDataTool(agent, deps),
+    ...sessionTools(agent, deps),
+    ...serverToolsFor(agent.role).map((name) => serverTool(agent, name, deps)),
   ];
 }

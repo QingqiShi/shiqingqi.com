@@ -18,7 +18,7 @@ import { listFiles } from "#src/fund/files/list-files.ts";
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
 import { MARKET_TIME_ZONE } from "#src/fund/trading-terms.ts";
 import { FileList } from "#src/fund/ui/file-list.tsx";
-import { loadSeatNames } from "#src/fund/views/load-seat-names.ts";
+import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
   validateLocale((await props.params).locale);
@@ -29,9 +29,9 @@ export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
   await requirePageSession(locale, "/files");
   const db = getFundDb();
-  const [files, seatNames] = await Promise.all([
+  const [files, agentNames] = await Promise.all([
     listFiles(db),
-    loadSeatNames(db),
+    loadAgentNames(db),
   ]);
   const others = files
     .filter(
@@ -75,7 +75,7 @@ export default async function Page({ params }: PageProps) {
           })}
         />
       ) : (
-        <FileList files={others} seatNames={seatNames} />
+        <FileList files={others} agentNames={agentNames} />
       )}
     </NavigationStack>
   );

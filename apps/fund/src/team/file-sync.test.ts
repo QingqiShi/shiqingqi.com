@@ -1,16 +1,16 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { FileSync, type FilePlatform } from "./file-sync.ts";
-import { authorOf, type CommandWindow } from "./kept-folders.ts";
-import type { PlatformAnswer } from "./platform-client.ts";
+import { FileSync, type FileServer } from "./file-sync.ts";
 import { MAX_VERSIONED_BYTES } from "./sandboxed-folder.ts";
+import type { ServerAnswer } from "./server-client.ts";
+import { authorOf, type CommandWindow } from "./synced-folders.ts";
 
 function hash(bytes: Buffer): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/** A file as the platform gives it. */
+/** A file as the server gives it. */
 function stored(path: string, content: string) {
   return { path, content, sha256: hash(Buffer.from(content)) };
 }
@@ -51,30 +51,30 @@ const inputSchema = z.object({
 interface Call {
   tool: string;
   input: z.infer<typeof inputSchema>;
-  seatId: string;
+  agentId: string;
 }
 
-function platform(refuse: (call: Call) => PlatformAnswer | undefined) {
+function server(deny: (call: Call) => ServerAnswer | undefined) {
   const calls: Call[] = [];
-  const stand: FilePlatform = {
-    call: (tool, input, seatId) => {
-      const call = { tool, input: inputSchema.parse(input), seatId };
+  const stand: FileServer = {
+    call: (tool, input, agentId) => {
+      const call = { tool, input: inputSchema.parse(input), agentId };
       calls.push(call);
-      return Promise.resolve(refuse(call) ?? { ok: true, body: {} });
+      return Promise.resolve(deny(call) ?? { ok: true, body: {} });
     },
   };
   return { calls, stand };
 }
 
 describe("FileSync", () => {
-  it("writes nothing before it starts from the platform's files", async () => {
+  it("writes nothing before it starts from the server's files", async () => {
     const files = new Map([["a.md", Buffer.from("a")]]);
-    const { calls, stand } = platform(() => undefined);
+    const { calls, stand } = server(() => undefined);
     await new FileSync(folder(files), stand, () => {}).sync("pm");
     expect(calls).toEqual([]);
   });
 
-  it("versions what changed as the seat, deletes what vanished, and leaves the rest", async () => {
+  it("versions what changed as the agent, deletes what vanished, and leaves the rest", async () => {
     const files = new Map([
       ["same.md", Buffer.from("same")],
       ["changed.md", Buffer.from("new text")],
@@ -85,7 +85,7 @@ describe("FileSync", () => {
       [".venv/lib/libpython.so", Buffer.from("\u007fELF\u0002\u0001\u0000")],
       ["gone.md", Buffer.from("gone")],
     ]);
-    const { calls, stand } = platform(() => undefined);
+    const { calls, stand } = server(() => undefined);
     const sync = new FileSync(folder(files), stand, () => {});
     await sync.start([
       stored("same.md", "same"),
@@ -95,7 +95,7 @@ describe("FileSync", () => {
     files.delete("gone.md");
     await sync.sync("analyst-tech");
     expect(
-      calls.map((call) => [call.tool, call.input.path, call.seatId]),
+      calls.map((call) => [call.tool, call.input.path, call.agentId]),
     ).toEqual(
       expect.arrayContaining([
         ["write_file", "changed.md", "analyst-tech"],
@@ -109,19 +109,19 @@ describe("FileSync", () => {
     expect(calls).toEqual([]);
   });
 
-  it("does not delete a platform file that the restore could not write", async () => {
+  it("does not delete a server file that the restore could not write", async () => {
     const files = new Map<string, Buffer>();
-    const { calls, stand } = platform(() => undefined);
+    const { calls, stand } = server(() => undefined);
     const sync = new FileSync(folder(files), stand, () => {});
     await sync.start([stored("notes", "a file named as a folder")]);
     await sync.sync("pm");
     expect(calls).toEqual([]);
   });
 
-  it("logs a refusal once and tries again when another seat syncs", async () => {
+  it("logs a denial once and tries again when another agent syncs", async () => {
     const files = new Map([["thesis.md", Buffer.from("draft")]]);
-    const { calls, stand } = platform((call) =>
-      call.seatId === "pm"
+    const { calls, stand } = server((call) =>
+      call.agentId === "pm"
         ? undefined
         : {
             ok: false,
@@ -139,15 +139,15 @@ describe("FileSync", () => {
     await sync.sync("pm");
     expect(calls.at(-1)).toMatchObject({
       tool: "write_file",
-      seatId: "pm",
+      agentId: "pm",
       input: { path: "thesis.md", content: "draft" },
     });
   });
 
-  // A refused file of a seat's own folder was sent again on every sync.
-  it("sends a refused file of a seat's own folder once", async () => {
+  // A denied file of an agent's own folder was sent again on every sync.
+  it("sends a denied file of an agent's own folder once", async () => {
     const files = new Map([["notes.md", Buffer.from("draft")]]);
-    const { calls, stand } = platform(() => ({
+    const { calls, stand } = server(() => ({
       ok: false,
       status: 400,
       body: { error: { code: "not_text", message: "Not text." } },
@@ -161,9 +161,11 @@ describe("FileSync", () => {
     expect(calls).toHaveLength(1);
   });
 
-  // Seats once wrote each other's changes, the risk officer the minutes and the thesis.
-  it("gives a change to a seat only when the program saw that it alone can have made it", async () => {
-    const files = new Map([["old.md", Buffer.from("left by an earlier run")]]);
+  // Agents once wrote each other's changes, the risk officer the minutes and the thesis.
+  it("gives a change to an agent only when the program saw that it alone can have made it", async () => {
+    const files = new Map([
+      ["old.md", Buffer.from("left by an earlier runner process")],
+    ]);
     const changedAt = new Map<string, number>();
     const pm = { id: "pm", role: "pm" } as const;
     const risk = { id: "risk", role: "risk" } as const;
@@ -171,16 +173,16 @@ describe("FileSync", () => {
     const running: CommandWindow = { start: 600, command: "python3 run.py" };
     const commands = [
       {
-        seat: pm,
+        agent: pm,
         windows: [{ start: 100, end: 200, command: "cat > notes/named.md" }],
       },
       {
-        seat: risk,
+        agent: risk,
         windows: [{ start: 120, end: 400, command: "python3 screen.py" }],
       },
-      { seat: tech, windows: [running] },
+      { agent: tech, windows: [running] },
     ];
-    const { calls, stand } = platform(() => undefined);
+    const { calls, stand } = server(() => undefined);
     const sync = new FileSync(folder(files, changedAt), stand, () => {}, {
       now: () => 1_000,
     });
@@ -197,7 +199,7 @@ describe("FileSync", () => {
       Object.fromEntries(
         calls.map((call) => [
           call.input.path,
-          call.input.authorAmong ?? call.seatId,
+          call.input.authorAmong ?? call.agentId,
         ]),
       );
 

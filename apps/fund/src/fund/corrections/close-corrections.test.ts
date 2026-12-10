@@ -16,9 +16,9 @@ let db: TestDb;
 beforeEach(async () => {
   db = await createTestDb();
   await readyFund(db);
-  const meeting = await seed.meeting(db, "2026-06-01");
+  const teamSession = await seed.teamSession(db, "2026-06-01");
   const order = await seed.order(db, {
-    meetingId: meeting.id,
+    teamSessionId: teamSession.id,
     symbol: "AAPL",
     side: "buy",
     quantity: 10,
@@ -96,7 +96,7 @@ describe("the user's correction of a close", () => {
     ).toEqual([]);
   });
 
-  it("refuses a stock the fund never held and a date with no stored close", async () => {
+  it("denies a stock the fund never held and a date with no stored close", async () => {
     await expect(
       correctClose(db, {
         symbol: "MSFT",

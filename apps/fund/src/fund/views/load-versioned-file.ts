@@ -5,16 +5,16 @@ import { fileHistory } from "../files/file-history.ts";
 import { readFile } from "../files/read-file.ts";
 import { requireFileBlobs } from "../files/require-file-blobs.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import { PlatformError } from "../platform-error.ts";
+import { ServerError } from "../server-error.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 
 export interface FileVersionView {
   version: number;
   deleted: boolean;
   reason: string;
-  /** A seat, or `owner` for the user; null when the runner did not see which seat made the change. */
+  /** An agent, or `owner` for the user; null when the runner did not see which agent made the change. */
   author: string | null;
-  /** With no author: the seats of which one made the change. */
+  /** With no author: the agents of which one made the change. */
   authorAmong: readonly string[];
   /** The version whose content the user put back with this one. */
   restoredFrom: number | null;
@@ -83,7 +83,7 @@ export async function loadVersionedFile(
       versions: history.map(view),
     };
   } catch (error) {
-    if (error instanceof PlatformError) return null;
+    if (error instanceof ServerError) return null;
     throw error;
   }
 }

@@ -6,18 +6,18 @@ export const START_WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5];
 
 /**
  * What the job runs. It brings the runner's checkout to the default
- * branch first, so that the runner and the deployed platform are the same
+ * branch first, so that the runner and the deployed server are the same
  * version. `caffeinate -i` keeps the Mac from idle sleep until the day ends.
  */
 const START_SCRIPT = [
   "set -e",
-  `echo "== $(date '+%Y-%m-%d %H:%M') daily start"`,
+  `echo "== $(date '+%Y-%m-%d %H:%M') scheduled start"`,
   `cd "$1"`,
   "git fetch --quiet origin",
   "git checkout --quiet --detach origin/HEAD",
   "pnpm install --frozen-lockfile --filter 'fund...' >/dev/null",
   "cd apps/fund",
-  `exec caffeinate -i pnpm --silent fund:meeting --scheduled-for "$4" --models live --base-url "$2" --secret-file "$3"`,
+  `exec caffeinate -i pnpm --silent fund:runner --scheduled-for "$4" --models live --base-url "$2" --secret-file "$3"`,
 ].join("\n");
 
 export interface DailyStart {

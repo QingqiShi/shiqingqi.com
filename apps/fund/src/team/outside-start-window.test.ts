@@ -6,7 +6,7 @@ const at = (hour: number, minute: number, day = 2) =>
   new Date(2026, 11, day, hour, minute);
 
 describe("outsideStartWindow", () => {
-  it("lets a start of the daily job work from its time to two hours after it", () => {
+  it("lets a start of the scheduled job work from its time to two hours after it", () => {
     expect(outsideStartWindow("10:00", at(10, 0))).toBeNull();
     expect(outsideStartWindow("10:00", at(11, 17))).toBeNull();
     expect(outsideStartWindow("10:00", at(12, 0))).toBeNull();

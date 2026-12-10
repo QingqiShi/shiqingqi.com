@@ -123,9 +123,9 @@ describe("refreshMarketData", () => {
     const db = await createTestDb();
     try {
       await seed.instruments(db);
-      const meeting = await seed.meeting(db, "2026-11-02");
+      const teamSession = await seed.teamSession(db, "2026-11-02");
       const order = await seed.order(db, {
-        meetingId: meeting.id,
+        teamSessionId: teamSession.id,
         symbol: "AAPL",
         side: "buy",
         quantity: 1,

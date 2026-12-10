@@ -6,7 +6,7 @@ import {
 import type { Order } from "../types.ts";
 import { sayIn, type ReportLanguage } from "./say-in.ts";
 
-/** The one-line summaries of the trade log entries the platform writes. */
+/** The one-line summaries of the trade log entries the server writes. */
 export function tradeLogText(language: ReportLanguage) {
   const say = sayIn(language);
   const side = (s: Order["side"]) =>

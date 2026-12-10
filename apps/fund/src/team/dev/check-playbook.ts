@@ -1,37 +1,37 @@
 import { PLAYBOOK_PATH } from "#src/fund/files/check-file-path.ts";
-import type { PlatformClient } from "../platform-client.ts";
-import { playbookLine } from "../run-meeting.ts";
+import { playbookLine } from "../run-team-session.ts";
+import type { ServerClient } from "../server-client.ts";
 import type { TeamFolders } from "../team-folders.ts";
-import { filesSchema, type Received } from "./check-record.ts";
+import { filesSchema, type Received } from "./check-message-log.ts";
 import { count, type Checks } from "./checks.ts";
 
 /**
- * Checks that in each run every seat's first message holds the playbook
- * line once and no later message holds it. A turn that failed gives the
- * seat its first message again.
+ * Checks that in each runner process every agent's first message holds the
+ * playbook line once and no later message holds it. A turn that failed
+ * gives the agent its first message again.
  */
 export async function checkPlaybook({
-  platform,
+  server,
   pmId,
   folders,
-  runs,
+  processes,
   checks,
 }: {
-  platform: PlatformClient;
+  server: ServerClient;
   pmId: string;
   folders: TeamFolders;
-  runs: readonly (readonly Received[])[];
+  processes: readonly (readonly Received[])[];
   checks: Checks;
 }): Promise<void> {
   const text = filesSchema
-    .parse(await platform.must("read_all_files", {}, pmId))
+    .parse(await server.must("read_all_files", {}, pmId))
     .files.find((file) => file.path === PLAYBOOK_PATH)?.content;
   const block = playbookLine(folders.files);
-  const problems = runs.flatMap((turns, index) =>
-    [...new Set(turns.map((turn) => turn.seat))].flatMap((seat) => {
+  const problems = processes.flatMap((turns, index) =>
+    [...new Set(turns.map((turn) => turn.agent))].flatMap((agent) => {
       let due = true;
       return turns
-        .filter((turn) => turn.seat === seat)
+        .filter((turn) => turn.agent === agent)
         .flatMap((turn, at) => {
           const found = count(turn.prompt, block);
           const wanted = due ? 1 : 0;
@@ -39,13 +39,13 @@ export async function checkPlaybook({
           return found === wanted
             ? []
             : [
-                `run ${String(index + 1)} ${seat} turn ${String(at + 1)}: ${String(found)}`,
+                `runner process ${String(index + 1)} ${agent} turn ${String(at + 1)}: ${String(found)}`,
               ];
         });
     }),
   );
   checks.check(
-    "B. in each run, every seat's first message tells it once to read the playbook, and no later message does",
+    "B. in each runner process, every agent's first message tells it once to read the playbook, and no later message does",
     text !== undefined && problems.length === 0,
     problems.join("; "),
   );

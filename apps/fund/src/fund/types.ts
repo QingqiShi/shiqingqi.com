@@ -5,16 +5,16 @@ import type {
   fileVersions,
   instruments,
   tradeLogEntries,
-  meetings,
+  teamSessions,
   orders,
-  recordEntries,
+  messageLogEntries,
   reminders,
-  seats,
+  agents,
   spinOffs,
 } from "./fund-schema.ts";
 
-export type Seat = typeof seats.$inferSelect;
-export type RecordEntry = typeof recordEntries.$inferSelect;
+export type Agent = typeof agents.$inferSelect;
+export type MessageLogEntry = typeof messageLogEntries.$inferSelect;
 export type FileVersion = typeof fileVersions.$inferSelect;
 export type Reminder = typeof reminders.$inferSelect;
 export type Instrument = typeof instruments.$inferSelect;
@@ -22,7 +22,7 @@ export type CashEntry = typeof cashEntries.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type Fill = typeof fills.$inferSelect;
 export type TradeLogEntry = typeof tradeLogEntries.$inferSelect;
-export type Meeting = typeof meetings.$inferSelect;
+export type TeamSession = typeof teamSessions.$inferSelect;
 export type ConfirmedSplit = typeof confirmedSplits.$inferSelect;
 export type SpinOff = typeof spinOffs.$inferSelect;
 

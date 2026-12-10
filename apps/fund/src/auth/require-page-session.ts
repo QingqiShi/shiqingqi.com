@@ -5,7 +5,7 @@ import "server-only";
 import { getPageSession } from "./get-page-session.ts";
 import type { FundSession } from "./types.ts";
 
-/** Returns the session of a page, or redirects to sign-in with `next` set to `nextPath`. */
+/** Returns the sign-in session of a page, or redirects to sign-in with `next` set to `nextPath`. */
 export async function requirePageSession(
   locale: SupportedLocale,
   nextPath: string,

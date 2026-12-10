@@ -1,6 +1,6 @@
 /**
- * A request that a research tool refuses, or a source that cannot answer.
- * `message` says what was wrong and what to do instead, because a seat reads
+ * A request that a research tool denies, or a source that cannot answer.
+ * `message` says what was wrong and what to do instead, because an agent reads
  * it and acts on it. It never holds an absolute path.
  */
 export class ResearchError extends Error {

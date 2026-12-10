@@ -68,7 +68,7 @@ export async function fetchHistory(
   if (history.quoteCurrency !== "USD") {
     throw new UnusablePricesError(
       symbol,
-      `${symbol} is quoted in ${history.quoteCurrency}, and the platform reads only prices quoted in USD.`,
+      `${symbol} is quoted in ${history.quoteCurrency}, and the server reads only prices quoted in USD.`,
     );
   }
   const { bars, dividends, splits } = endedTradingDays(history, { now });

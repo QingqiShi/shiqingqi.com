@@ -22,7 +22,7 @@ export interface SecCompanyRead extends SecCompany {
 /**
  * The SEC's company of `symbol`, from the SEC's own ticker file, fetched
  * when `fetchDue` allows. Any company in that file can be asked for.
- * Refuses first when there is no identity for the SEC.
+ * Denies the read first when there is no identity for the SEC.
  */
 export async function readSecCompany(
   { dir, provider, now }: ResearchContext,

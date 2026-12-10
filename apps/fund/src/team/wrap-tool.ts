@@ -1,12 +1,12 @@
-import type { SeatTool } from "./types.ts";
+import type { AgentTool } from "./types.ts";
 
-/** The tool calls of the program that run now, by seat. */
+/** The tool calls of the program that run now, by agent. */
 export class RunningToolCalls {
   readonly #calls = new Map<string, Set<Promise<unknown>>>();
 
-  async track<T>(seatId: string, running: Promise<T>): Promise<T> {
-    const calls = this.#calls.get(seatId) ?? new Set();
-    this.#calls.set(seatId, calls);
+  async track<T>(agentId: string, running: Promise<T>): Promise<T> {
+    const calls = this.#calls.get(agentId) ?? new Set();
+    this.#calls.set(agentId, calls);
     calls.add(running);
     try {
       return await running;
@@ -15,9 +15,9 @@ export class RunningToolCalls {
     }
   }
 
-  /** Resolves when no tool call of the seat runs. */
-  async ended(seatId: string): Promise<void> {
-    const calls = this.#calls.get(seatId);
+  /** Resolves when no tool call of the agent runs. */
+  async ended(agentId: string): Promise<void> {
+    const calls = this.#calls.get(agentId);
     while (calls !== undefined && calls.size > 0) {
       await Promise.allSettled([...calls]);
     }
@@ -25,21 +25,21 @@ export class RunningToolCalls {
 }
 
 export interface WrapDeps {
-  /** The failure of the program that stopped the run, if it stopped. */
+  /** The failure of the program that stopped the runner process, if it stopped. */
   error: () => Error | undefined;
   calls: RunningToolCalls;
-  /** The seat called the tool. */
+  /** The agent called the tool. */
   called: (name: string) => void;
-  /** A failure of the program: every session stops. */
+  /** A failure of the program: every agent session stops. */
   fail: (error: unknown) => void;
 }
 
-/** A tool of the program, as a session calls it. */
+/** A tool of the program, as an agent session calls it. */
 export function wrapTool(
-  seatId: string,
-  given: SeatTool,
+  agentId: string,
+  given: AgentTool,
   deps: WrapDeps,
-): SeatTool {
+): AgentTool {
   return {
     ...given,
     handler: async (input, extra) => {
@@ -47,9 +47,9 @@ export function wrapTool(
       if (stopped !== undefined) throw stopped;
       deps.called(given.name);
       try {
-        return await deps.calls.track(seatId, given.handler(input, extra));
+        return await deps.calls.track(agentId, given.handler(input, extra));
       } catch (error) {
-        // A throw here is the program's own failure, not an answer for the seat.
+        // A throw here is the program's own failure, not an answer for the agent.
         deps.fail(error);
         throw error;
       }

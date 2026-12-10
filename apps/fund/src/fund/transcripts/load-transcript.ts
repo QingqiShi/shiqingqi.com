@@ -2,7 +2,7 @@ import { runTransaction } from "@tuja/server-db/run-transaction";
 import { and, eq, inArray } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import type { BlobStore } from "../blobs/types.ts";
-import { meetings } from "../fund-schema.ts";
+import { teamSessions } from "../fund-schema.ts";
 import type { TranscriptEntry } from "../runner/transcript-entry.ts";
 import {
   decodeTranscript,
@@ -22,9 +22,9 @@ const LIVE_JOIN = 12;
 const READ_ATTEMPTS = 5;
 
 export interface TranscriptPage {
-  /** The seat's entries after the cursor that was given, in order. */
+  /** The agent's entries after the cursor that was given, in order. */
   entries: TranscriptEntry[];
-  /** Where the next read starts; null when the seat has no entry yet. */
+  /** Where the next read starts; null when the agent has no entry yet. */
   cursor: string | null;
   /** True when entries after `cursor` are there already. */
   more: boolean;
@@ -47,7 +47,7 @@ export function parseCursor(text: string | null): Cursor | null | undefined {
     : { agentSessionId: match[1], line: Number(match[2]) };
 }
 
-/** The agent sessions of a seat in the order they began, each with its parts by line. */
+/** The agent sessions of an agent in the order they began, each with its parts by line. */
 function bySession(rows: readonly ChunkRow[]): ChunkRow[][] {
   const sessions = new Map<string, ChunkRow[]>();
   for (const row of rows) {
@@ -100,7 +100,7 @@ export function partsToJoin(
 /** A blob was missing because a join took its row away after the rows were read. */
 class StaleRows extends Error {
   constructor() {
-    super("The seat's transcript kept changing while it was read.");
+    super("The agent's transcript kept changing while it was read.");
   }
 }
 
@@ -178,8 +178,8 @@ async function join(
   const first = run[0];
   const { entries, toLine } = joinParts(parts, first.fromLine);
   const pathname = transcriptPathname(
-    first.meetingId,
-    first.seat,
+    first.teamSessionId,
+    first.agent,
     first.agentSessionId,
     first.fromLine,
     toLine,
@@ -195,8 +195,8 @@ async function join(
         .returning({ id: transcriptChunks.id });
       if (taken.length !== ids.length) throw new AlreadyJoined();
       await tx.insert(transcriptChunks).values({
-        meetingId: first.meetingId,
-        seat: first.seat,
+        teamSessionId: first.teamSessionId,
+        agent: first.agent,
         agentSessionId: first.agentSessionId,
         fromLine: first.fromLine,
         toLine,
@@ -217,20 +217,20 @@ async function join(
   await blobs.delete(run.map((row) => row.pathname));
 }
 
-async function seatRows(db: FundDb, meetingId: string, seat: string) {
+async function agentRows(db: FundDb, teamSessionId: string, agent: string) {
   return db
     .select()
     .from(transcriptChunks)
     .where(
       and(
-        eq(transcriptChunks.meetingId, meetingId),
-        eq(transcriptChunks.seat, seat),
+        eq(transcriptChunks.teamSessionId, teamSessionId),
+        eq(transcriptChunks.agent, agent),
       ),
     );
 }
 
 /**
- * A page of a seat's transcript in a session, from `after` on: its agent
+ * A page of an agent's transcript in a session, from `after` on: its agent
  * sessions in the order they began, each in the order of its lines, up to
  * about `PART_BYTES` of entries. A read first joins the small parts that
  * are ready to join (`partsToJoin`), so that a session that is over costs
@@ -240,7 +240,7 @@ async function seatRows(db: FundDb, meetingId: string, seat: string) {
 export async function loadTranscript(
   db: FundDb,
   blobs: BlobStore,
-  query: { meetingId: string; seat: string; after: Cursor | null },
+  query: { teamSessionId: string; agent: string; after: Cursor | null },
 ): Promise<TranscriptPage | null> {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -257,25 +257,25 @@ async function readPage(
   db: FundDb,
   blobs: BlobStore,
   {
-    meetingId,
-    seat,
+    teamSessionId,
+    agent,
     after,
-  }: { meetingId: string; seat: string; after: Cursor | null },
+  }: { teamSessionId: string; agent: string; after: Cursor | null },
 ): Promise<TranscriptPage | null> {
-  const meeting = (
+  const teamSession = (
     await db
-      .select({ status: meetings.status })
-      .from(meetings)
-      .where(eq(meetings.id, meetingId))
+      .select({ status: teamSessions.status })
+      .from(teamSessions)
+      .where(eq(teamSessions.id, teamSessionId))
   ).at(0);
-  if (meeting === undefined) return null;
-  const open = meeting.status === "open";
+  if (teamSession === undefined) return null;
+  const open = teamSession.status === "open";
 
-  let rows = await seatRows(db, meetingId, seat);
+  let rows = await agentRows(db, teamSessionId, agent);
   const runs = bySession(rows).flatMap((parts) => partsToJoin(parts, !open));
   if (runs.length > 0) {
     for (const run of runs) await join(db, blobs, run);
-    rows = await seatRows(db, meetingId, seat);
+    rows = await agentRows(db, teamSessionId, agent);
   }
 
   const sessions = bySession(rows);

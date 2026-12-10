@@ -41,7 +41,7 @@ export interface BookPosition {
   unconfirmedSplitNote?: string;
 }
 
-export interface SeatBook {
+export interface AgentBook {
   /** The trading day the book is for: positions and cash at its open, prices of the closes before it. */
   date: string;
   startedOn: string | null;
@@ -79,7 +79,7 @@ export interface SeatBook {
 }
 
 /**
- * The book as the seats see it, in USD: what the fund holds at the open of
+ * The book as the agents see it, in USD: what the fund holds at the open of
  * `date`, valued at the closes before it; with `asOf`, what it holds at the
  * end of that day instead (the book as of now is `asOf` today with `date`
  * tomorrow, as the site shows it).
@@ -91,7 +91,7 @@ export async function getBook(
     asOf = date,
     history = false,
   }: { date: string; asOf?: string; history?: boolean },
-): Promise<SeatBook> {
+): Promise<AgentBook> {
   const ledger = await loadLedger(db);
   const { splits, spinOffs, cashEntries: cashRows } = ledger;
   const unconfirmedSplits = await loadUnconfirmedSplits(db, { asOf });

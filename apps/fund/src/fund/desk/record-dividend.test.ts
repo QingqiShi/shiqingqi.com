@@ -18,9 +18,9 @@ const NOW = new Date("2026-06-15T20:00:00Z");
 beforeEach(async () => {
   db = await createTestDb();
   await seed.instruments(db);
-  const meeting = await seed.meeting(db, "2026-06-01");
+  const teamSession = await seed.teamSession(db, "2026-06-01");
   const order = await seed.order(db, {
-    meetingId: meeting.id,
+    teamSessionId: teamSession.id,
     symbol: "AAPL",
     side: "buy",
     quantity: 10,
@@ -78,7 +78,7 @@ describe("recordDividend", () => {
     );
     expect(await loadWaitingDividends(db, { asOf: "2026-06-15" })).toEqual([]);
   });
-  it("books a dividend the data lacks or gives another amount for, saying so in its line, and refuses one of a day the fund held no shares", async () => {
+  it("books a dividend the data lacks or gives another amount for, saying so in its line, and denies one of a day the fund held no shares", async () => {
     const record = (exDate: string, gross: number) =>
       recordDividend(db, {
         symbol: "AAPL",

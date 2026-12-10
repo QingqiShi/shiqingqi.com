@@ -1,8 +1,8 @@
 import { and, eq, gt, lte } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import type { BlobStore } from "../blobs/types.ts";
-import { PlatformError } from "../platform-error.ts";
 import type { TranscriptEntry } from "../runner/transcript-entry.ts";
+import { ServerError } from "../server-error.ts";
 import { encodeTranscript, transcriptPathname } from "./encode-transcript.ts";
 import { deleteUnnamed } from "./load-transcript.ts";
 import { transcriptChunks } from "./transcript-schema.ts";
@@ -15,7 +15,7 @@ export interface TranscriptChunk {
 }
 
 /**
- * Keeps a part of a seat's transcript in the blob store and its place in
+ * Keeps a part of an agent's transcript in the blob store and its place in
  * `transcript_chunks`. A part from a line that the site already has is not
  * kept again: the answer gives the line up to which the site has it, so
  * that a resend, or a part cut otherwise, changes nothing. A part with no
@@ -25,28 +25,28 @@ export async function reportTranscript(
   db: FundDb,
   blobs: BlobStore | null,
   {
-    meetingId,
-    seat,
+    teamSessionId,
+    agent,
     chunk,
-  }: { meetingId: string; seat: string; chunk: TranscriptChunk },
+  }: { teamSessionId: string; agent: string; chunk: TranscriptChunk },
 ): Promise<{ toLine: number; kept: boolean }> {
   const { agentSessionId, fromLine, toLine, entries } = chunk;
   if (blobs === null) {
-    throw new PlatformError(
+    throw new ServerError(
       503,
       "not_configured",
       "This server keeps no transcripts.",
     );
   }
   if (toLine <= fromLine) {
-    throw new PlatformError(
+    throw new ServerError(
       400,
       "invalid_input",
       "The input is not valid: toLine must be after fromLine.",
     );
   }
   if (entries.some((entry) => entry.line < fromLine || entry.line >= toLine)) {
-    throw new PlatformError(
+    throw new ServerError(
       400,
       "invalid_input",
       "The input is not valid: every entry's line must be from fromLine up to toLine.",
@@ -58,7 +58,7 @@ export async function reportTranscript(
       .from(transcriptChunks)
       .where(
         and(
-          eq(transcriptChunks.meetingId, meetingId),
+          eq(transcriptChunks.teamSessionId, teamSessionId),
           eq(transcriptChunks.agentSessionId, agentSessionId),
           lte(transcriptChunks.fromLine, fromLine),
           gt(transcriptChunks.toLine, fromLine),
@@ -73,8 +73,8 @@ export async function reportTranscript(
   const firstAt = times.reduce((a, b) => Math.min(a, b));
   const lastAt = times.reduce((a, b) => Math.max(a, b));
   const pathname = transcriptPathname(
-    meetingId,
-    seat,
+    teamSessionId,
+    agent,
     agentSessionId,
     fromLine,
     toLine,
@@ -84,8 +84,8 @@ export async function reportTranscript(
   const kept = await db
     .insert(transcriptChunks)
     .values({
-      meetingId,
-      seat,
+      teamSessionId,
+      agent,
       agentSessionId,
       fromLine,
       toLine,
@@ -108,7 +108,7 @@ export async function reportTranscript(
       .from(transcriptChunks)
       .where(
         and(
-          eq(transcriptChunks.meetingId, meetingId),
+          eq(transcriptChunks.teamSessionId, teamSessionId),
           eq(transcriptChunks.agentSessionId, agentSessionId),
           eq(transcriptChunks.fromLine, fromLine),
         ),

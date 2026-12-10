@@ -19,7 +19,7 @@ import { recordSplit } from "./record-split.ts";
 import { removeSplit } from "./remove-split.ts";
 
 let db: TestDb;
-let meetingId: string;
+let teamSessionId: string;
 const NOW = new Date("2026-06-15T20:00:00Z");
 const SPLIT_DAY = "2026-06-10";
 const TRADING_DAYS = ["2026-06-08", "2026-06-09", "2026-06-10", "2026-06-11"];
@@ -28,7 +28,7 @@ const TRADING_DAYS = ["2026-06-08", "2026-06-09", "2026-06-10", "2026-06-11"];
 beforeEach(async () => {
   db = await createTestDb();
   await readyFund(db);
-  meetingId = (await seed.meeting(db, "2026-06-01")).id;
+  teamSessionId = (await seed.teamSession(db, "2026-06-01")).id;
   await seed.closes(
     db,
     BENCHMARK_SYMBOL,
@@ -76,7 +76,7 @@ describe("a buy proposed before a split, with a part filled before it", () => {
   ) {
     await closesAround("MSFT", limit, (limit * denominator) / numerator);
     const order = await seed.order(db, {
-      meetingId,
+      teamSessionId,
       symbol: "MSFT",
       side: "buy",
       quantity,
@@ -209,7 +209,7 @@ describe("a buy proposed before a split, with a part filled before it", () => {
       { quantity: 12, limit: 100, before: 5 },
     );
     const unfilled = await seed.order(db, {
-      meetingId,
+      teamSessionId,
       symbol: "MSFT",
       side: "buy",
       quantity: 5,
@@ -232,7 +232,7 @@ describe("a buy proposed before a split, with a part filled before it", () => {
 it("counts only the whole shares still open of a part-filled sell against what the fund can sell after a split", async () => {
   await closesAround("MSFT", 30, 90);
   const bought = await seed.order(db, {
-    meetingId,
+    teamSessionId,
     symbol: "MSFT",
     side: "buy",
     quantity: 18,
@@ -252,7 +252,7 @@ it("counts only the whole shares still open of a part-filled sell against what t
   await db.update(cashEntries).set({ date: "2026-05-01" });
   await db.update(fills).set({ filledOn: "2026-05-01" });
   const sell = await seed.order(db, {
-    meetingId,
+    teamSessionId,
     symbol: "MSFT",
     side: "sell",
     quantity: 14,
@@ -295,9 +295,9 @@ it("counts only the whole shares still open of a part-filled sell against what t
 
 it("leaves an order cancelled before a split as it was, when the split is confirmed and when it is taken out", async () => {
   await closesAround("MSFT", 100, 1000);
-  const session = await seed.meeting(db, "2026-06-09", "open");
+  const session = await seed.teamSession(db, "2026-06-09", "open");
   const order = await seed.order(db, {
-    meetingId: session.id,
+    teamSessionId: session.id,
     symbol: "MSFT",
     side: "buy",
     quantity: 12,
@@ -315,7 +315,7 @@ it("leaves an order cancelled before a split as it was, when the split is confir
   });
   await cancelOrder(db, {
     pm: PM,
-    meetingId: session.id,
+    teamSessionId: session.id,
     orderId: order.id,
     reason: "Changed view.",
     now: new Date("2026-06-09T20:00:00Z"),

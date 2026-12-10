@@ -2,19 +2,19 @@ import type { z } from "zod";
 import type { FundDb } from "#src/db/types.ts";
 import type { BlobStore } from "../blobs/types.ts";
 import type { MarketProvider } from "../market/types.ts";
-import { PlatformError } from "../platform-error.ts";
+import { ServerError } from "../server-error.ts";
 import type { ReportLanguage } from "../trade-log/say-in.ts";
-import type { Meeting, Seat } from "../types.ts";
+import type { TeamSession, Agent } from "../types.ts";
 
 export interface ToolContext {
   /** In a change, the transaction that commits the change with its kept answer; in a fetch, the database. */
   db: FundDb;
-  /** The `x-fund-seat` header. */
-  seatId: string;
-  /** The seat of `seatId`; null only for a tool with `knownSeat: false`. */
-  seat: Seat | null;
-  /** The meeting of the `x-fund-meeting` header, when it is given. */
-  meeting: Meeting | null;
+  /** The `x-fund-agent` header. */
+  agentId: string;
+  /** The agent of `agentId`; null only for a tool with `knownAgent: false`. */
+  agent: Agent | null;
+  /** The team session of the `x-fund-team-session` header, when it is given. */
+  teamSession: TeamSession | null;
   provider: () => MarketProvider;
   /** The fund's blob store; null on a server that has none. */
   blobs: () => BlobStore | null;
@@ -25,13 +25,13 @@ export interface ToolContext {
 }
 
 export interface RunnerTool {
-  /** `required`: the call must name a meeting in `x-fund-meeting`. */
-  meeting: "required" | "optional";
+  /** `required`: the call must name a team session in `x-fund-team-session`. */
+  teamSession: "required" | "optional";
   /** False only for the tool that brings the roster itself. */
-  knownSeat: boolean;
+  knownAgent: boolean;
   /** True for a tool that changes nothing of the fund, so that a resend may simply run it again. */
   reads: boolean;
-  /** Reads the input, or refuses it; then gives the call to run. */
+  /** Reads the input, or denies it; then gives the call to run. */
   prepare: (body: unknown) => ToolCall;
 }
 
@@ -66,8 +66,8 @@ function nulAt(value: unknown, path: string): string | undefined {
 }
 
 interface ToolOptions {
-  meeting?: RunnerTool["meeting"];
-  knownSeat?: boolean;
+  teamSession?: RunnerTool["teamSession"];
+  knownAgent?: boolean;
   reads?: boolean;
   /** True for a tool whose text goes only to the blob store, which keeps a NUL character that the database refuses. */
   allowsNul?: boolean;
@@ -97,20 +97,20 @@ export function fetchingTool<S extends z.ZodType, F>(
   fetch: (ctx: ToolContext, input: z.output<S>) => Promise<F>,
   run: (ctx: ToolContext, input: z.output<S>, fetched: F) => Promise<unknown>,
   {
-    meeting = "optional",
-    knownSeat = true,
+    teamSession = "optional",
+    knownAgent = true,
     reads = false,
     allowsNul = false,
   }: ToolOptions = {},
 ): RunnerTool {
   return {
-    meeting,
-    knownSeat,
+    teamSession,
+    knownAgent,
     reads,
     prepare: (body) => {
       const parsed = input.safeParse(body);
       if (!parsed.success) {
-        throw new PlatformError(
+        throw new ServerError(
           400,
           "invalid_input",
           `The input is not valid: ${describeIssues(parsed.error)}.`,
@@ -118,10 +118,10 @@ export function fetchingTool<S extends z.ZodType, F>(
       }
       const nul = allowsNul ? undefined : nulAt(parsed.data, "");
       if (nul !== undefined) {
-        throw new PlatformError(
+        throw new ServerError(
           400,
           "not_text",
-          `${nul === "" ? "The input" : nul} has a NUL character (U+0000), as a binary file does, and the platform keeps only text. Send it again without NUL characters.`,
+          `${nul === "" ? "The input" : nul} has a NUL character (U+0000), as a binary file does, and the server keeps only text. Send it again without NUL characters.`,
         );
       }
       return async (ctx) => {
@@ -132,25 +132,25 @@ export function fetchingTool<S extends z.ZodType, F>(
   };
 }
 
-/** The seat that calls. The handler has checked that it is in the roster. */
-export function seatOf(ctx: ToolContext): Seat {
-  if (!ctx.seat) {
-    throw new PlatformError(
+/** The agent that calls. The handler has checked that it is in the roster. */
+export function agentOf(ctx: ToolContext): Agent {
+  if (!ctx.agent) {
+    throw new ServerError(
       403,
-      "unknown_seat",
-      `There is no seat ${ctx.seatId} in the roster.`,
+      "unknown_agent",
+      `There is no agent ${ctx.agentId} in the roster.`,
     );
   }
-  return ctx.seat;
+  return ctx.agent;
 }
 
-export function meetingOf(ctx: ToolContext): Meeting {
-  if (!ctx.meeting) {
-    throw new PlatformError(
+export function teamSessionOf(ctx: ToolContext): TeamSession {
+  if (!ctx.teamSession) {
+    throw new ServerError(
       400,
-      "no_meeting",
-      "This tool works only inside a meeting, and this call names none. Open the meeting first.",
+      "no_team_session",
+      "This tool works only inside a team session, and this call names none. Open the team session first.",
     );
   }
-  return ctx.meeting;
+  return ctx.teamSession;
 }

@@ -186,7 +186,7 @@ export function MarkdownText({
   keepLines = false,
   children,
 }: {
-  /** Starts a new line where the text does, as a seat writes a short note. Markdown alone runs such lines into one paragraph. */
+  /** Starts a new line where the text does, as an agent writes a short note. Markdown alone runs such lines into one paragraph. */
   keepLines?: boolean;
   children: string;
 }) {

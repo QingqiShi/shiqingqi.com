@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PlatformClient } from "./platform-client.ts";
+import type { ServerClient } from "./server-client.ts";
 
 const indexSchema = z.object({
   status: z.object({
@@ -9,7 +9,7 @@ const indexSchema = z.object({
     unconfirmedSplits: z.array(z.unknown()),
     orders: z.array(z.object({ status: z.string() })),
     notesFromTheTradingDeskSincePreviousSession: z.number(),
-    // A platform deployed before the investor's notes gives no such count.
+    // A server deployed before the investor's notes gives no such count.
     notesFromTheInvestorSincePreviousSession: z.number().default(0),
   }),
   reminders: z.object({ reminders: z.array(z.unknown()) }),
@@ -31,13 +31,13 @@ export interface SessionIndex {
 
 /** Reads the index as the portfolio manager's `get_status` and `get_reminders` answer now. */
 export async function loadIndex(
-  platform: PlatformClient,
+  server: ServerClient,
   pmId: string,
 ): Promise<SessionIndex> {
-  const at = platform.now();
+  const at = server.now();
   const { status, reminders } = indexSchema.parse({
-    status: await platform.must("get_status", {}, pmId),
-    reminders: await platform.must("get_reminders", { due: true }, pmId),
+    status: await server.must("get_status", {}, pmId),
+    reminders: await server.must("get_reminders", { due: true }, pmId),
   });
   const count = (state: string) =>
     status.orders.filter((order) => order.status === state).length;
