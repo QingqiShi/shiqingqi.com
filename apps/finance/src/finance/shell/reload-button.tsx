@@ -5,7 +5,7 @@ import { Button } from "@tuja/ui/components/button";
 import type { ComponentProps } from "react";
 import { useFinanceRuntime } from "../replica/use-finance-runtime.ts";
 
-/** Gets the newest code when this tab runs older code than the server or another tab. */
+/** Reloads to get the newest code when this tab runs older code than the server or another tab. */
 export function ReloadButton(
   props: Pick<ComponentProps<typeof Button>, "size" | "look">,
 ) {

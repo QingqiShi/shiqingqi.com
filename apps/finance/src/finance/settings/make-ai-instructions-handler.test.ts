@@ -52,7 +52,7 @@ function find() {
 }
 
 describe("makeAiInstructionsHandler", () => {
-  it("refuses text that is too long, another field, or another origin", async () => {
+  it("refuses text that is too long, an unknown field, or a cross-site request", async () => {
     expect((await patch({ aiInstructions: "x".repeat(8001) })).status).toBe(
       400,
     );
@@ -65,7 +65,7 @@ describe("makeAiInstructionsHandler", () => {
     expect((await find())?.aiInstructions).toBe("");
   });
 
-  it("adds a taught line at the end, or changes the line it replaces, on the text as it is now", async () => {
+  it("adds a line at the end, or changes the line it replaces, in the stored text", async () => {
     await patch({ aiInstructions: "J SMITH is rent.\nTesco is groceries." });
 
     expect(

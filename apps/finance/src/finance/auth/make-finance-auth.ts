@@ -40,8 +40,9 @@ export interface AuthHandlerDeps {
 export type FinanceAuth = ReturnType<typeof makeFinanceAuth>;
 
 /**
- * What only Finance has in the shared sign-in. A new user is a Member of no
- * Household: the first-run screen makes one, or the user accepts an invite.
+ * The parts of the shared sign-in that only Finance has. A new user is a
+ * Member of no Household. The user then either makes one on the first-run
+ * screen or accepts an invite.
  */
 export const financeAuthConfig = {
   appName: "Finance",
@@ -84,7 +85,7 @@ export const financeAuthConfig = {
     tx: FinanceAppDb,
     { userId, email, now }: { userId: string; email: string; now: Date },
   ) => {
-    // The first-run screen puts the person's name in place of the address.
+    // The first-run screen replaces the address with the person's name.
     await tx
       .insert(users)
       .values({ id: userId, displayName: email, email, emailVerifiedAt: now });

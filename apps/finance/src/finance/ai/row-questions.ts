@@ -27,7 +27,7 @@ export function newPayeeLabel(name: string) {
   return `${name} (new payee)`;
 }
 
-/** The label of another bank transaction of the batch that is the other side of a transfer. */
+/** The label of a bank transaction in the same batch that can be the other side of a transfer. */
 export function pairLabel(accountName: string, date: string) {
   return `bank transaction on ${accountName}, ${date}`;
 }
@@ -131,7 +131,7 @@ export function kindOptions(
   );
 }
 
-/** Known Payees, those that `text` or its past Transactions name first, then the new names cut from `text`. */
+/** The Payees that past Transactions used, then those that `text` names, then the other known Payees, then the new names cut from `text`. */
 export function payeeOptions(
   household: HouseholdQuestions,
   text: string,
@@ -187,7 +187,7 @@ export function payeeOptions(
     value: null,
   });
   return optionsOf(
-    `Who is the payee of ${subject.name}: the merchant or person on the other side of the money? When the household already has that payee, choose it, however ${subject.text} writes its name. Else choose the new payee with the shortest full name of that merchant or person. When a platform takes the payment for a seller, the payee is the platform. ${evidenceOf(subject)}`,
+    `Who is the payee of ${subject.name}: the merchant or person on the other side of the money? When the household already has that payee, choose it, however ${subject.text} writes its name. Otherwise choose the new payee with the shortest full name of that merchant or person. When a platform takes the payment for a seller, the payee is the platform. ${evidenceOf(subject)}`,
     options,
   );
 }

@@ -19,7 +19,7 @@ const ENTRY_TRAILING = [
   { width: "4rem", height: ".875rem" },
 ];
 
-/** `AccountLedger` before it shows: a few days of entries, as blocks of the same size. */
+/** Placeholder blocks for `AccountLedger` while it loads: a few days of entries. */
 export function AccountLedgerSkeleton() {
   return (
     <div aria-busy>

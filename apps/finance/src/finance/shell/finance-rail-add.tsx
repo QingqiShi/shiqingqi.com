@@ -8,8 +8,8 @@ import { NewTransactionLink } from "./finance-add-button.tsx";
 import { useNewTransactionHref } from "./use-new-transaction-href.ts";
 
 /**
- * The Add action at the top of the sidebar, `labelled`, and of the rail of
- * icons. It opens what `FinanceAddButton` opens.
+ * The Add action at the top of the sidebar (`labelled`) and of the icon rail.
+ * It opens the same sheet as `FinanceAddButton`.
  */
 export function FinanceRailAdd({ labelled = false }: { labelled?: boolean }) {
   const href = useNewTransactionHref();

@@ -3,9 +3,9 @@ import { nameBasedUuid } from "../../ids/name-based-uuid.ts";
 import type { LabellingContext, RowToLabel } from "../types.ts";
 
 /**
- * An invented Household with bank transactions to label: one with similar past
- * Transactions, one that an instruction speaks of, with none, and rows whose
- * kind is the question.
+ * An invented Household with bank transactions to label. Some have similar
+ * past Transactions, some are covered by an instruction, some have no history,
+ * and for some the kind (expense, income or transfer) is the question.
  */
 const id = (key: string) => nameBasedUuid(`eval:${key}`);
 

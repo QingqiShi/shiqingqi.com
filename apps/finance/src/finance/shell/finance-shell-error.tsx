@@ -15,9 +15,8 @@ import { controlSize, space } from "@tuja/ui/tokens.stylex";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-// An error boundary is not an entry that the i18n codegen traces, so it gets
-// no client translation bundle and `t()` throws here. This screen keeps its
-// own copy.
+// The i18n codegen does not trace error boundaries, so they get no client
+// translation bundle and `t()` throws here. This screen keeps its own text.
 const copy = {
   en: {
     heading: "Something went wrong",
@@ -32,8 +31,9 @@ const copy = {
 };
 
 /**
- * The error of one screen, inside the Finance shell: the destinations and
- * the sync status stay, so the visitor can go to another screen.
+ * The error screen for one Finance screen. It renders inside the shell, so
+ * the destinations and the sync status stay and the visitor can go to
+ * another screen.
  */
 export function FinanceShellError({
   error,
@@ -49,9 +49,9 @@ export function FinanceShellError({
     captureException(error);
   }, [error]);
 
-  // Next clears an error when the path changes, but not when only the query
-  // changes, and a Finance screen keeps its pick, such as an account, in the
-  // query.
+  // Next clears the error when the path changes but not when only the query
+  // does, and a Finance screen keeps its selection, such as an account, in
+  // the query.
   const search = useSearchParams().toString();
   const lastSearchRef = useRef(search);
   useEffect(() => {

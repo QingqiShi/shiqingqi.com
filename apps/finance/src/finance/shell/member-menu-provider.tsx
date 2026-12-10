@@ -10,9 +10,9 @@ interface MemberMenu {
 const MemberMenuContext = createContext<MemberMenu | null>(null);
 
 /**
- * Holds whether the signed-in Member's menu is open, above the screens. The
- * sidebar draws the Member under the list of each screen, and that copy
- * mounts again with its screen.
+ * Holds, above the screens, whether the signed-in Member's menu is open. The
+ * sidebar renders the Member under each screen's list, and that copy
+ * remounts with its screen.
  */
 export function MemberMenuProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);

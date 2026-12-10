@@ -49,7 +49,7 @@ async function findOwner(db: FinanceDb) {
 
 /**
  * Prints a Finance session cookie for the owner of the first Household in
- * the database of `pnpm dev`, so that an agent can sign in without a passkey.
+ * the `pnpm dev` database, so that an agent can sign in without a passkey.
  */
 async function main() {
   const values = readCliOptions({

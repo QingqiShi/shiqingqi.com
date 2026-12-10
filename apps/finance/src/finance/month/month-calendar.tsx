@@ -38,10 +38,10 @@ const MAX_DOTS = 3;
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 
 /**
- * The month as a calendar of weeks from Monday. Each day shows its
- * everyday spending in its corner and its notable Transactions as chips;
- * where the calendar is narrow, the chips become dots. A press anywhere on
- * a day opens its Transactions under the calendar.
+ * The month as a calendar of weeks that start on Monday. Each day shows its
+ * everyday spending in its corner and its notable Transactions as chips. In
+ * a narrow calendar, the chips become dots. Pressing anywhere on a day
+ * opens its Transactions under the calendar.
  */
 export function MonthCalendar({
   view,

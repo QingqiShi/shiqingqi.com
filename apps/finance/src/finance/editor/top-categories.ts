@@ -32,9 +32,9 @@ function countCategories(
 }
 
 /**
- * The Category chips the editor shows first: the ones this Payee used most,
- * then the ones used most overall in recent Transactions, then the rest in
- * tree order, up to `limit`.
+ * The Category chips the editor shows first, up to `limit`: the Categories
+ * this Payee used most, then the Categories used most in recent Transactions
+ * overall, then the rest in tree order.
  */
 export function topCategories(input: TopCategoriesInput): string[] {
   const limit = input.limit ?? 8;

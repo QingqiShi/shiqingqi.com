@@ -6,9 +6,9 @@ import { withPending } from "../shell/with-pending.ts";
 import { reportApiClient } from "./report-api-client.ts";
 
 /**
- * Builds a Report again on the server (last week when `periodEnd` is left
- * out), then reads the list and the Report again.
- * Resolves to the Report's id, or null when it failed.
+ * Asks the server to build a Report again (last week's when `periodEnd` is
+ * left out), then fetches the list and that Report again. Resolves to the
+ * Report's id, or null when it failed.
  */
 export function useRegenerateReport() {
   const queryClient = useQueryClient();

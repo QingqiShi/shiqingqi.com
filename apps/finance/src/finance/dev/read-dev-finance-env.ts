@@ -16,8 +16,8 @@ function readNextDevEnv(appDir = APP_DIR): Env {
     true,
   );
   // loadEnvConfig writes into process.env, removes empty values, and marks
-  // process.env as loaded. Put back the shell's environment, so that `next dev`
-  // gets it and loads the env files itself.
+  // process.env as loaded. Restore the shell's environment, so that `next dev`
+  // receives it and loads the env files itself.
   for (const name of Object.keys(process.env)) {
     if (!(name in shellEnv)) Reflect.deleteProperty(process.env, name);
   }
@@ -26,8 +26,8 @@ function readNextDevEnv(appDir = APP_DIR): Env {
 }
 
 /**
- * The Finance settings of `next dev` in apps/finance. `defaults` are the local
- * settings that it adds, or null when the developer set
+ * The Finance settings for `next dev` in apps/finance. `defaults` holds the
+ * local settings that dev adds, or is null when the developer set
  * `FINANCE_DATABASE_URL`. An empty `databaseUrl` means Finance is off.
  */
 export function readDevFinanceEnv(databasePort: number) {

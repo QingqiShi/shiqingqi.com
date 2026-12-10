@@ -6,15 +6,15 @@ import { Text } from "@tuja/ui/components/text";
 import { cluster } from "@tuja/ui/primitives/stack.stylex";
 import type { ReactNode } from "react";
 
-/** The mark beside a field's name: where its value came from, a value to check, or a value a save needs. */
+/** The mark beside a field's name. It shows where the value came from, that the value needs a check, or that a save needs a value. */
 export type LabelMark =
   | { type: "ai" }
   | { type: "lastTime" }
-  /** `runnerUp` is the next best value, as the Member reads it. */
+  /** `runnerUp` is the next best value, in the form the Member reads. */
   | { type: "unsure"; runnerUp?: string }
   | { type: "missing" };
 
-/** A quiet badge for a value the AI or the last time gave, a warning badge for a value to check, and an outlined one for a value a save needs. */
+/** A quiet badge when the AI or the Payee's last Transaction filled the value, a warning badge when the value needs a check, and an outlined badge when a save needs the value. */
 export function MarkBadge({ mark }: { mark: LabelMark }) {
   const notSure = t({ en: "Not sure", zh: "不确定" });
   const or = t({ en: "or", zh: "或" });
@@ -54,7 +54,7 @@ interface FieldLabelProps {
   children: ReactNode;
 }
 
-/** The name above an editor field, with the mark of where its value came from. */
+/** The name above an editor field, with a mark that shows where its value came from. */
 export function FieldLabel({ id, mark, children }: FieldLabelProps) {
   return (
     <span css={cluster.tight}>

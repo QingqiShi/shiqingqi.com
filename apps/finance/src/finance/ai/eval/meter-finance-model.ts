@@ -59,7 +59,7 @@ export function meterFinanceModel() {
   return { model, summary };
 }
 
-/** The instruction change model, wrapped to count its calls, tokens and web searches for an eval's report. */
+/** The model that drafts changes to the AI instructions, wrapped to count its calls, tokens and web searches for an eval's report. */
 export function meterInstructionChangeModel(
   onGenerate?: (result: Generated) => void,
 ) {

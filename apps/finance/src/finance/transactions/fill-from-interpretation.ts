@@ -9,10 +9,10 @@ import type { QuickAddInterpretation } from "./interpret-quick-add.ts";
 import { amountTextFor, currencyOfAccount } from "./quick-add-draft.ts";
 
 /**
- * The editor's draft and marks after a new interpretation: each field the
- * Member has not touched takes the reading's value and mark. A touched kind,
- * or a touched Category of another kind, keeps the editor's kind, and the
- * fields come from the reading of that kind.
+ * The editor's draft and marks after a new interpretation. Each field that
+ * the Member has not touched takes the value and mark from the reading. When
+ * the Member touched the kind, or touched a Category of another kind, the
+ * editor keeps its kind, and the fields come from the reading of that kind.
  */
 export function fillFromInterpretation(
   data: EditorData,

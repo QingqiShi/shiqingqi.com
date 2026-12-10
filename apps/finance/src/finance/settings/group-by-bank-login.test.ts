@@ -49,7 +49,7 @@ describe("groupByBankLogin", () => {
     ]);
   });
 
-  it("numbers a login whose account names another login at the same bank also has", () => {
+  it("numbers a login when every account name also appears in another login at the same bank", () => {
     const groups = groupByBankLogin([
       account("1", "a", "Round-up", "Chase Bank"),
       account("2", "b", "Round-up", "Chase Bank"),

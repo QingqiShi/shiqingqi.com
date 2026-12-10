@@ -36,9 +36,10 @@ interface NewRecurringRuleContext {
 }
 
 /**
- * The `upsertRecurringRule` arguments for a Recurring rule made from scratch. The first
- * Expected is on or after both the start and today, so no past occurrence
- * comes back. A transfer stays in one currency.
+ * The `upsertRecurringRule` arguments for a Recurring rule made from scratch.
+ * The first Expected is on or after both the start date and today, so the
+ * rule never creates an Expected in the past. A transfer must be in one
+ * currency.
  */
 export function buildNewRecurringRule(
   input: NewRecurringRuleInput,

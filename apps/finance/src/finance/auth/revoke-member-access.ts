@@ -4,11 +4,10 @@ import { invites, recoveries, users } from "#src/finance/db/schema.ts";
 import { financeAuthStore } from "./finance-auth-store.ts";
 
 /**
- * Cancels the Member's pending invites, and ends every session and recovery
- * link, deletes every passkey and clears the Recovery email of the user it
- * was bound to,
- * so that the person can sign up again with that address. Call it in the
- * write that removes the Member.
+ * Cancels the Member's pending invites. For the user bound to the Member, it
+ * ends every session and recovery link, deletes every passkey and clears the
+ * Recovery email, so that the person can sign up again with that address.
+ * Call it in the write that removes the Member.
  */
 export async function revokeMemberAccess(
   scope: RepositoryScope,

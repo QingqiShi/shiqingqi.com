@@ -19,7 +19,7 @@ export interface AmountAccount {
 
 type AccountOf = (accountId: string) => AmountAccount | undefined;
 
-/** The Entry the amount of an expense or income starts from: the one with the lowest position. */
+/** The main Entry of an expense or income: the one with the lowest position. */
 export function mainEntryOf<Entry extends AmountEntry>(
   entries: readonly Entry[],
 ): Entry | undefined {
@@ -31,11 +31,11 @@ export function mainEntryOf<Entry extends AmountEntry>(
 }
 
 /**
- * The Entries whose sum is the amount of an expense or income: the main
- * Entry and every other Entry on money owed to the Household. A shared bill
- * counts only the Household's part, and a repayment of money owed counts
- * nothing. An Entry on a loan does not count, so a purchase paid in
- * instalments counts in full. A transfer has none.
+ * The Entries that add up to the amount of an expense or income: the main
+ * Entry and every other Entry on money owed to the Household. So a shared
+ * bill counts only the Household's part, and a repayment of money owed
+ * counts nothing. An Entry on a loan is not counted, so a purchase paid in
+ * instalments counts in full. A transfer has no counted Entries.
  */
 export function countedEntries<Entry extends AmountEntry>(
   transaction: AmountTransaction,
@@ -61,9 +61,9 @@ export type TransactionAmountOf = (
 
 /**
  * Converts each counted Entry to the base currency at the rate on the
- * Transaction's date, and rounds the sum to whole minor units. It keeps the
- * rate of each currency and day it reads, because Analytics reads thousands
- * of Transactions on few days.
+ * Transaction's date, then rounds the sum to whole minor units. It caches
+ * the rate for each currency and day, because Analytics reads thousands of
+ * Transactions that fall on few days.
  */
 export function createTransactionAmount(
   fx: FxIndex,

@@ -16,11 +16,11 @@ import { floatingActionTokens } from "./floating-action.stylex.ts";
 import { useSignOut } from "./use-sign-out.ts";
 
 /**
- * Says on every screen of the demo that its changes are not saved, at the
- * bottom start, level with the Add action. It opens what the demo is and a
- * way to leave it. Renders nothing outside the demo. Render it in the
- * `TabView`: from the rail up, it stays at the start of the content, beside
- * the rail or the sidebar.
+ * On every demo screen, says that changes are not saved. It sits at the
+ * bottom start, level with the Add action, and opens an explanation of the
+ * demo with a way to leave it. Renders nothing outside the demo. Render it
+ * inside the `TabView`: from the rail width up, it stays at the start of the
+ * content, beside the rail or the sidebar.
  */
 export function DemoNotice() {
   const { readOnly } = useFinanceRuntime();
@@ -67,13 +67,13 @@ const styles = stylex.create({
   anchor: {
     position: { default: "fixed", [tabViewWidth.fromRail]: "sticky" },
     zIndex: layer.header,
-    // The notice takes no height at the end of the content, and the button
-    // stands on its bottom edge.
+    // The anchor has zero height, so the notice sits at the end of the content
+    // without taking space, and its button rests on the bottom edge.
     display: "flex",
     alignItems: "flex-end",
     blockSize: 0,
     insetInlineStart: pageGutter.inlineStart,
-    // A sticky box takes no offset from its inline inset.
+    // A sticky box does not move inline by `insetInlineStart`, so padding does it.
     paddingInlineStart: {
       default: 0,
       [tabViewWidth.fromRail]: pageGutter.inlineStart,

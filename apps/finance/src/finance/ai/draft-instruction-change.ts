@@ -74,9 +74,10 @@ The member's labels: ${describeLabels(correction.member)}`;
 
 /**
  * Asks the model for the smallest change to the AI instructions that would
- * have given the Member's labels: usually one new line, else a changed line.
- * A `replaces` that is not a line of the instructions becomes an added line.
- * A failing call or an empty line throws.
+ * have given the Member's labels: usually one new line, otherwise a changed
+ * line. When `replaces` is not a line of the instructions, the change adds
+ * the line instead. Throws when the call fails or the model drafts an empty
+ * line.
  */
 export async function draftInstructionChange(
   model: LanguageModel,

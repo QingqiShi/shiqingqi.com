@@ -6,9 +6,9 @@ import { useFinanceNavigator } from "./finance-navigator.ts";
 const URL_DELAY_MS = 400;
 
 /**
- * The state of a screen that its URL also holds. React state leads and the
- * URL follows a moment later, in place, so a new state draws before the
- * router re-renders. `destinationOf` gives the URL of a state.
+ * A screen state that the URL also holds. The React state updates first and
+ * the URL follows 400 ms later, through `replace`, so a new state draws
+ * before the router re-renders. `destinationOf` gives the URL of a state.
  */
 export function useStateInUrl<State>(
   initial: () => State,
@@ -23,8 +23,8 @@ export function useStateInUrl<State>(
   } | null>(null);
 
   useEffect(() => {
-    // A late replaceState cancels a navigation that is in progress, so a
-    // click that can navigate first writes the waiting URL.
+    // A late replaceState cancels a navigation in progress, so a click or
+    // key press that can navigate first writes the pending URL.
     const flush = () => {
       const pending = pendingRef.current;
       if (pending === null) return;

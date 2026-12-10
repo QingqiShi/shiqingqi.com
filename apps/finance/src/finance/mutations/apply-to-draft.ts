@@ -2,7 +2,7 @@ import type { Mutation } from "../sync/mutation-schema.ts";
 import { bindMutation } from "./bind-mutation.ts";
 import type { MutationContext, MutationDraft, MutationScope } from "./types.ts";
 
-/** A mutation without the id that the Outbox and the idempotency check use. */
+/** A mutation without the id that the Outbox and the idempotency check need. */
 export type MutationCall = Mutation extends infer Each
   ? Each extends Mutation
     ? Omit<Each, "id">
@@ -10,11 +10,11 @@ export type MutationCall = Mutation extends infer Each
   : never;
 
 /**
- * Applies one mutation to the draft, the same on the Replica and on the
- * server. Throws `MutationError` when the mutation breaks a rule, and
- * `WaitForServer` when the draft lacks the rows to decide; the draft may then
- * hold part of the change, so the caller discards it. Returns the accounts
- * whose balances change, with the first day that changes.
+ * Applies one mutation to the draft, in the same way on the Replica and on
+ * the server. Throws `MutationError` when the mutation breaks a rule. Throws
+ * `WaitForServer` when the draft lacks the rows to decide, and the draft may
+ * then hold part of the change, so the caller must discard it. Returns the
+ * accounts whose balances change, with the first day that changes.
  */
 export function applyToDraft(
   draft: MutationDraft,

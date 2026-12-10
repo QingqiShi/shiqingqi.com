@@ -29,9 +29,9 @@ const serwist = new Serwist({
 
 serwist.addEventListeners();
 
-// A stored Finance page names the script chunks of its own build, and a
-// stored Report has the data shape of its own build. A new worker comes with
-// a new build, so the pages and Reports of the old build are deleted.
+// A stored Finance page refers to the script chunks of the build that made it,
+// and a stored Report has the data shape of that build. A new worker arrives
+// with a new build, so it deletes the pages and Reports of the old build.
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     Promise.all([

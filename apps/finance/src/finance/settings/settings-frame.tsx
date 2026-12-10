@@ -28,7 +28,7 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
   );
 }
 
-/** The screen of Settings, without the sheet, so that the skeleton can show them. */
+/** The menu and the section of Settings, without the new-Transaction sheet, so that the skeleton can show them too. */
 export function SettingsColumns({ children }: { children: ReactNode }) {
   const locale = useLocale();
   const router = useRouter();

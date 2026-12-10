@@ -220,8 +220,8 @@ async function getOnce(
 
 /**
  * GETs `url` within `policy`, following up to five redirects and checking
- * each one again. Null for any failure or non-2xx answer; throws only when
- * `policy.signal` aborts.
+ * each redirect target against the policy again. Returns null on any failure
+ * or non-2xx response, and throws only when `policy.signal` aborts.
  */
 export async function fetchPublicResource(
   url: URL,

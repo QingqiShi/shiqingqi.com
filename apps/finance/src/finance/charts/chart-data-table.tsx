@@ -8,8 +8,8 @@ interface ChartDataTableProps {
 }
 
 /**
- * The chart's values as a table, read by assistive technology and never seen.
- * A table is never narrower than its content, so the 1px hidden box wraps it.
+ * The chart's values as a table for assistive technology, hidden from sight.
+ * A table is never narrower than its content, so a 1px hidden box wraps it.
  */
 export function ChartDataTable({
   caption,

@@ -1,4 +1,4 @@
-// React Compiler cannot compile `finally` in a component or hook. For this reason, these functions are in a plain module.
+// React Compiler cannot compile `finally` in a component or hook, so these functions live in a plain module.
 
 /**
  * Sets the pending state, runs `action`, and resets the state when `action`

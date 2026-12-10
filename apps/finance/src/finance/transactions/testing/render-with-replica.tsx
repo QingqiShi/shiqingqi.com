@@ -57,9 +57,9 @@ function BrowserLocation({ children }: { children: ReactNode }) {
 
 /**
  * Renders `ui` inside the Finance providers, signed in as Alex unless
- * `memberId` says otherwise. It is at `pathname` with the query `search`
- * when they are given, or, with `followsHistory`, at `window.location` as
- * the history changes. `pushed` records the navigations of the router.
+ * `memberId` is given. The page is at `pathname` with the query `search`
+ * when they are given. With `followsHistory`, it is at `window.location` and
+ * follows changes to the history. `pushed` records the router's navigations.
  */
 export function renderWithReplica(
   runtime: FinanceRuntime,

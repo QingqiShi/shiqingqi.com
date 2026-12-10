@@ -6,7 +6,7 @@ import { financeSessionCookie } from "./finance-session-cookie.ts";
 import { resolveSession } from "./resolve-session.ts";
 import type { FinanceSession } from "./types.ts";
 
-/** The session of the request. A `write` refuses the read-only demo. */
+/** The session of the request. A `write` request refuses the read-only demo. */
 export async function requireSession(
   request: Request,
   context: AuthContext<FinanceDb>,

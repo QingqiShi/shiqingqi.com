@@ -207,9 +207,9 @@ export function makeBankHandlers(dependencies: BankHandlerDependencies) {
     ),
 
     /**
-     * `PUT /api/bank/credential`: stores the Lunch Flow API key on the
-     * Household's provider key, sealed, after Lunch Flow takes it. 422 `auth`
-     * when Lunch Flow refuses it. The key never comes back.
+     * `PUT /api/bank/credential`: stores the Lunch Flow API key, sealed, on the
+     * Household's provider key once Lunch Flow accepts it. Answers 422 `auth`
+     * when Lunch Flow refuses it. The key is never sent back.
      */
     putCredential: guarded(
       async (request, _session, scope) => {
@@ -394,10 +394,11 @@ export function makeBankHandlers(dependencies: BankHandlerDependencies) {
     ),
 
     /**
-     * `POST /api/bank/sync-now`: syncs every link of the Household
-     * now, and labels the new bank transactions after the response. 429 `rate_limited` when the bank provider refused every link (it
-     * allows a few pulls per account a day), 429 `too-many-requests` when the
-     * Household asked too often.
+     * `POST /api/bank/sync-now`: syncs every link of the Household now, and
+     * labels the new bank transactions after the response. Answers 429
+     * `rate_limited` when the bank provider refused every link (it allows a few
+     * pulls per account a day), and 429 `too-many-requests` when the Household
+     * asked too often.
      */
     syncNow: guarded(
       async (_request, _session, scope) => {

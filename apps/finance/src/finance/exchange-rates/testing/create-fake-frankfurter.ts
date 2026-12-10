@@ -15,7 +15,7 @@ function isWeekend(day: string) {
 }
 
 /**
- * A Frankfurter that, like the real one, publishes on weekdays only and
+ * A fake Frankfurter that, like the real one, publishes on weekdays only and
  * starts a series at the last weekday on or before its start.
  */
 export function createFakeFrankfurter(): FakeFrankfurter {

@@ -24,11 +24,11 @@ function isSubject(value: string): value is AiDoubtSubject {
 }
 
 /**
- * Reads the reason that `labelBankTransactions` writes, such as "Unsure of the kind:
- * expense 52%, transfer 48%; Unsure of the category: Food > Groceries 55%",
- * so the list can show it in the Member's language. Returns null for any
- * other text, such as a reason a person or an older labeller wrote, or one
- * cut short at its length limit.
+ * Reads a reason in the format that `labelBankTransactions` writes, such as
+ * "Unsure of the kind: expense 52%, transfer 48%; Unsure of the category:
+ * Food > Groceries 55%", so the list can show it in the Member's language.
+ * Returns null for other text: a reason that a person or an older labeller
+ * wrote, or a reason cut short at its length limit.
  */
 export function parseAiDoubts(reason: string): AiDoubt[] | null {
   const doubts: AiDoubt[] = [];

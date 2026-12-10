@@ -10,8 +10,8 @@ import type { ReactNode } from "react";
 import { floatingActionTokens } from "./floating-action.stylex.ts";
 
 /**
- * The Finance toasts: `ToastProvider` in the site portal, above the tab bar
- * and the floating Add action.
+ * `ToastProvider` for Finance. It renders in the site portal, above the tab
+ * bar and the floating Add action.
  */
 export function FinanceToastProvider({ children }: { children: ReactNode }) {
   const portalTarget = usePortalTarget();
@@ -30,8 +30,8 @@ const styles = stylex.create({
   clearance: {
     [toastTokens.clearance]: {
       default: `calc(${floatingActionTokens.insetBlockEnd} + ${floatingActionTokens.blockSize})`,
-      // A null value keeps the default above at `lg`. "unset" gives the
-      // design-system value.
+      // At `lg`, "unset" drops the clearance above, so the design-system
+      // value applies. A null value would keep the clearance.
       [breakpoints.lg]: "unset",
     },
   },

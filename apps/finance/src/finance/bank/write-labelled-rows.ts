@@ -127,7 +127,7 @@ async function fallbackInput(
   };
 }
 
-/** The Entry on the other side of a transfer, and whether the row partners another of the batch. */
+/** The Entry on the other side of a transfer, the row of the batch that is the transfer's other half (if any), and whether the Transaction needs Review. */
 async function otherSide(
   writer: Writer,
   item: BatchRow,
@@ -144,7 +144,7 @@ async function otherSide(
   if (transfer.type === "pair") {
     const partner = writer.byRef.get(transfer.ref);
     if (!partner || writer.done.has(partner.row.id)) {
-      throw new Unusable("The pair is gone");
+      throw new Unusable("The paired row is missing or already written");
     }
     const partnerAmount = toEntryAmount(partner.row.amountMinor, partner.link);
     return {

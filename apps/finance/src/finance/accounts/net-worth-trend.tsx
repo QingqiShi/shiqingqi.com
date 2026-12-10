@@ -21,7 +21,7 @@ import { useStoredRange } from "./use-stored-range.ts";
 /** The key under which this device keeps the range of the net-worth trend. */
 const RANGE_KEY = "finance:net-worth-range";
 
-/** The Shared element of the net-worth trend: the chart of the household view and its compact form in the sidebar. */
+/** The name of the net-worth trend's Shared element: the chart in the household view and its compact form in the sidebar. */
 export const HOUSEHOLD_TREND = "household-trend";
 
 /** The range of the net-worth trend that this device remembers. */
@@ -31,21 +31,21 @@ export function useNetWorthRange() {
 
 interface NetWorthTrendProps {
   range: ChartRange;
-  /** The drawing's height in pixels, or `"fill"` for the height of a flex column around it. */
+  /** The chart's height in pixels, or `"fill"` to take the height of the flex column around it. */
   height: number | "fill";
-  /** Hears each new pick; the parent then shows it in place of the readout. */
+  /** Called on each new pick, so that the parent can show it in the headline in place of today's figure. */
   onPick?: (pick: ChartPick | null) => void;
   /** In a Navigation split view, the name of the Shared element that the chart is a form of. */
   shared?: string;
-  /** Below `md`, the plot goes through the gutter to the edges of the screen. */
+  /** Below `md`, the plot extends through the gutter to the screen edges. */
   bleeds?: boolean;
 }
 
 /**
- * The net-worth trend chart over `range`, and the change over the range
- * for assistive technology. Unless it `bleeds`, it stays inside its
- * parent, such as a card. Only this part re-renders on a new range, so the
- * switch costs one sample of at most 400 days.
+ * The net-worth trend chart over `range`, plus the change over the range as
+ * text for assistive technology. Unless `bleeds` is set, the chart stays
+ * inside its parent, such as a card. A new range re-renders only this
+ * component, and the switch samples at most 400 days once.
  */
 export function NetWorthTrend({
   range,

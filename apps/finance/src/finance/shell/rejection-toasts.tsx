@@ -14,7 +14,7 @@ const TRANSACTION_MUTATIONS = new Set([
   "skipExpected",
 ]);
 
-/** Tells the visitor once when the server turned down a change made here. */
+/** Shows a toast when the server rejects a change made on this device. */
 export function RejectionToasts() {
   const store = useReplicaStore();
   const showToast = useToast();

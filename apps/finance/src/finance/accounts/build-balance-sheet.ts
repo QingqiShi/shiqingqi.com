@@ -61,10 +61,10 @@ export interface BalanceSheetInput {
 }
 
 /**
- * The balance sheet on `day`: each Group with its accounts in order, the
- * Group subtotal, and the asset, liability and net-worth totals. Closed and
- * excluded accounts are listed but not counted, the same as `netWorthAt`.
- * In transit is left out while nothing is on its way.
+ * The balance sheet on `day`: each Group with its accounts in order and its
+ * subtotal, then the asset, liability and net-worth totals. Closed and
+ * excluded accounts are listed but not counted, as in `netWorthAt`. In
+ * transit is left out while no money is on its way.
  */
 export function buildBalanceSheet(input: BalanceSheetInput): BalanceSheet {
   const epochDay = toEpochDay(input.day);

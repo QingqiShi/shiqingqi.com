@@ -8,7 +8,7 @@ import type { FinanceSession } from "./types.ts";
 
 /**
  * For server components. A server component cannot set a cookie, so this
- * never renews the session; the next API request does.
+ * never renews the session. The next API request renews it.
  */
 export async function getFinancePageSession(): Promise<FinanceSession | null> {
   if (!isFinanceConfigured()) return null;

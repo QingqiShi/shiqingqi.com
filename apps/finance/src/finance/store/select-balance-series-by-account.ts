@@ -38,9 +38,9 @@ function serverSeries(snapshot: ReplicaSnapshot): SeriesByAccount {
 }
 
 /**
- * The server's series up to the day before `fromDay`, then the series worked
- * out again from the Replica's rows: the server balance on the day before
- * acts as a valuation, as in the server's own recompute.
+ * Keeps the server's series up to the day before `fromDay`, then recomputes
+ * the rest from the Replica's rows. The server's balance on the day before
+ * counts as a valuation, as in the server's own recompute.
  */
 function recomputeFrom(
   server: BalanceSeries | undefined,
@@ -78,9 +78,9 @@ let last: {
 
 /**
  * Each account's end-of-day balances. They come from the server's
- * `daily_balances`; an account a local mutation changed is worked out
- * again from the day it changed, so a new Transaction moves its balance at
- * once.
+ * `daily_balances`. For an account that a local mutation changed, the
+ * balances are recomputed from the day it changed, so a new Transaction moves
+ * the balance at once.
  */
 export function selectBalanceSeriesByAccount(
   snapshot: ReplicaSnapshot,

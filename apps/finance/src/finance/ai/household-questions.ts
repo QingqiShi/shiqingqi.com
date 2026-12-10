@@ -14,9 +14,9 @@ export const UNKNOWN_ACCOUNT = "unknown account";
 export const NO_LOAN = "none";
 export const UNKNOWN_MEMBER = "unknown";
 
-/** What the questions call the thing they ask about, its text, and the past Transactions like it. */
+/** How the questions name what they ask about, its text, and the state entry that holds the past Transactions like it. */
 export interface Subject {
-  /** Its path in the state, in backticks. */
+  /** The state path of what they ask about, in backticks. */
   name: string;
   text: string;
   past: string;
@@ -28,7 +28,7 @@ export const BANK_TRANSACTION: Subject = {
   past: "past_transactions_with_similar_bank_text",
 };
 
-/** The question whether a Tag applies. */
+/** The question that asks whether a Tag applies. */
 export function tagInstructions(tagName: string, subject = BANK_TRANSACTION) {
   return `Does the tag "${tagName}" apply to ${subject.name}? Yes only when the household's instructions or past transactions like it say so.`;
 }
@@ -38,7 +38,7 @@ export interface TagQuestion {
   question: NoulQuestion;
 }
 
-/** What the questions of every bank transaction of one Household share. */
+/** What the questions about all the bank transactions of one Household have in common. */
 export interface HouseholdQuestions {
   context: LabellingContext;
   subject: Subject;
@@ -178,7 +178,7 @@ function memberOptions(context: LabellingContext, subject: Subject) {
   );
 }
 
-/** Builds once per Household what the questions of each of its bank transactions share. */
+/** Builds, once per Household, what the questions about each of its bank transactions have in common. */
 export function householdQuestions(
   context: LabellingContext,
   subject = BANK_TRANSACTION,

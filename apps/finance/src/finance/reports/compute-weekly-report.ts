@@ -347,10 +347,10 @@ function weekActivity(
 }
 
 /**
- * The weekly Report for the week that holds `weekDay`, from
- * an indexed source. Balances follow the balance engine, so the net worth
- * equals the app's on that day; account amounts add up to their Group, the
- * Groups to their side, and the sides to the net worth, to the penny.
+ * The weekly Report for the week that holds `weekDay`, from an indexed
+ * `ReportContext`. Balances follow the balance engine, so the net worth equals
+ * the app's on that day. Account amounts add up to their Group, the Groups to
+ * their side, and the sides to the net worth, to the penny.
  * Pass `shared.trend` (from `computeNetWorthTrend` up to a later week) and
  * `shared.groupTotals` (from `computeGroupTotals` over its week ends) to
  * reuse them across many weeks.

@@ -5,8 +5,8 @@ import { deleteReplicaDb } from "../replica/open-replica-db.ts";
 /**
  * Deletes every copy of the Household's data on this device: the Replica,
  * the stored Finance pages and the stored Reports. It closes this tab's
- * Replica first. It rejects when one of them is not deleted, after it tried
- * all of them.
+ * Replica first, then tries all three deletions. It rejects if any of them
+ * fails.
  */
 export async function clearHouseholdFromDevice(
   householdId: string,

@@ -14,7 +14,7 @@ let last: {
 } | null = null;
 
 /**
- * `computeAnalyticsView`, kept for the last inputs and timed as
+ * `computeAnalyticsView`, cached for the last inputs and timed as
  * `finance:analytics` outside production builds.
  */
 export function selectAnalyticsView(

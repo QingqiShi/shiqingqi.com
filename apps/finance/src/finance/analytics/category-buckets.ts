@@ -12,7 +12,7 @@ interface CategoryBuckets {
   categories: Int32Array;
   /** The bucket that holds Transactions on the drilled-into Category itself, or -1. */
   directBucket: number;
-  /** A colour per bucket from its rank over all time, so it keeps it in every range. */
+  /** A colour per bucket from its rank over all time, so that a bucket keeps its colour in every range. */
   tones: readonly SeriesTone[];
   count: number;
 }
@@ -36,7 +36,7 @@ function ancestorUnder(
 
 /**
  * Groups Categories for a breakdown: every root Category (and no Category)
- * when `parent` is -1, else the children of `parent`, with Transactions on
+ * when `parent` is -1, otherwise the children of `parent`, with Transactions on
  * `parent` itself in a bucket of their own. Each Category counts in the
  * bucket of its ancestor at that level.
  */

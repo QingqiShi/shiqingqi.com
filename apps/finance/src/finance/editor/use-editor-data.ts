@@ -12,7 +12,7 @@ import { selectTransactionsByDateDesc } from "../store/select-transactions-by-da
 import { selectTransactionsByPayee } from "../store/select-transactions-by-payee.ts";
 import { useTransactionLookups } from "../transactions/use-transaction-lookups.ts";
 
-/** Everything the editor reads from the Replica, each part stable until its tables change. */
+/** Everything the editor reads from the Replica. Each part keeps the same identity until its tables change. */
 export function useEditorData() {
   const { memberId } = useFinanceRuntime();
   const lookups = useTransactionLookups();

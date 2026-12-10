@@ -7,8 +7,9 @@ function isInDialog(target: EventTarget | null) {
 }
 
 /**
- * True when `event` can be a one-key shortcut of the screen: nothing took
- * it, no modifier is held, and it is not typed in a field or in a dialog.
+ * True when `event` can trigger a one-key shortcut: nothing has handled it
+ * yet, no modifier key is held, and it was not typed in a field or in a
+ * dialog.
  */
 export function isShortcutKey(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing) return false;

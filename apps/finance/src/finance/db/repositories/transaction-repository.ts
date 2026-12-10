@@ -388,8 +388,8 @@ export const transactionRepository = {
   },
 
   /**
-   * Brings `search_text` up to date on the Transactions `where` selects. Only
-   * rows whose text changes get a new version.
+   * Updates `search_text` on the Transactions that `where` selects. Only rows
+   * whose text changes get a new version.
    */
   async refreshSearchText(scope: WriteScope, where: SQL | undefined) {
     await scope.db

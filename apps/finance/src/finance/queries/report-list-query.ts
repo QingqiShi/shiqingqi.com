@@ -5,9 +5,9 @@ import { reportQuery } from "./report-query.ts";
 const MINUTE = 60 * 1000;
 
 /**
- * Every Report without its data, newest week first. Each read marks the
- * Reports in memory that the server wrote again since as stale, so they are
- * read again.
+ * Every Report without its data, newest week first. Each read also marks as
+ * stale every cached Report that the server has written again since, so that
+ * it is fetched again.
  */
 export const reportListQuery = queryOptions({
   queryKey: ["finance", "reports"],

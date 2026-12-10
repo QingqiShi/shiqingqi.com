@@ -28,7 +28,7 @@ const CONCURRENCY = 4;
 const CALL_TIMEOUT_MS = 45_000;
 
 export interface RefreshInstitutionIconsDependencies {
-  /** Guesses the domain of an institution name, null for none; throws when it cannot answer now. Absent when no model is set up. */
+  /** Guesses the domain of an institution name. Returns null when the name has no domain, and throws when it cannot answer now. Absent when no model is set up. */
   guessDomain?: (
     name: string,
     hints: InstitutionHints,
@@ -40,7 +40,7 @@ export interface RefreshInstitutionIconsDependencies {
     signal: AbortSignal,
   ) => Promise<Uint8Array | null>;
   now: () => Date;
-  /** Epoch milliseconds, by `now`, when the run must be done: a model call or fetch starts only when it can time out before then. */
+  /** The run's deadline in epoch milliseconds, as measured by `now`. A model call or fetch starts only if its timeout would end before the deadline. */
   endsAt?: number;
   /** How long one model call or fetch may take before it counts as failed. */
   callTimeoutMs?: number;
@@ -66,7 +66,7 @@ interface Work<T> {
   failure: string;
   claim: (app: FinanceAppDb) => Promise<number | null>;
   call: (signal: AbortSignal) => Promise<T>;
-  /** Records the answer; false when it is no answer, so that the work is tried again later. */
+  /** Records the answer. Returns false when the value is not an answer, so the work is tried again later. */
   save: (app: FinanceAppDb, value: T) => Promise<boolean>;
   fail: (app: FinanceAppDb, attempts: number) => Promise<void>;
 }
@@ -85,7 +85,7 @@ function guessKeyOf(
     : { nameKey, baseCurrency, accountCurrency: account.currency };
 }
 
-/** The guess an account must hold: none without a name, else the cached answer, else the guess it holds now. */
+/** The guess an account should hold: none when it has no name, else the cached answer, else the guess it holds now. */
 function guessFor(
   account: AccountInstitution,
   key: DomainGuessKey | null,
@@ -113,11 +113,11 @@ function domainFieldsAfterGuess(
 }
 
 /**
- * The accounts whose server fields are not what they must be, with the
- * fields they must hold: the guess that `guessFor` gives, and the version in
- * `versions` of the domain that the account then shows. An account that
- * shows a domain that is not in `versions` keeps its version, because the
- * write that gave it that domain also set the version.
+ * The accounts whose server fields are out of date, each with the fields it
+ * should hold: the guess from `guessFor`, and the icon version from
+ * `versions` for the domain the account then shows. An account whose domain
+ * is not in `versions` keeps its version, because the write that set that
+ * domain also set the version.
  */
 function staleInstitutionFields(
   accounts: readonly AccountInstitution[],
@@ -152,7 +152,7 @@ function staleInstitutionFields(
   return stale;
 }
 
-/** The items, the most counted first, else in their first order. */
+/** The items sorted by how often each occurs, most frequent first. Items with equal counts keep their first order. */
 function byCountDescending<T>(
   items: Iterable<T>,
   countOf: (item: T) => number,
@@ -163,7 +163,7 @@ function byCountDescending<T>(
     .map(({ item }) => item);
 }
 
-/** Gives the signal to `call` and rejects when the time is up, also when `call` does not stop. */
+/** Passes an abort signal to `call` and rejects when time is up, even if `call` ignores the signal. */
 function callWithin<T>(
   timeoutMs: number,
   call: (signal: AbortSignal) => Promise<T>,
@@ -181,7 +181,7 @@ function callWithin<T>(
   return Promise.race([call(signal), timedOut]);
 }
 
-/** Claims the work, calls out of every transaction, then records the answer or the failure. */
+/** Claims the work, makes the call outside any transaction, then records the answer or the failure. */
 async function attempt<T>(db: FinanceDb, timeoutMs: number, work: Work<T>) {
   const attempts = await asFinanceApp(db, work.claim);
   if (attempts === null) return "skipped";
@@ -197,16 +197,16 @@ async function attempt<T>(db: FinanceDb, timeoutMs: number, work: Work<T>) {
 }
 
 /**
- * Works out the institution icon and its version for every account of one
- * Household: guesses the domain of each institution name whose guess key
- * has no answer (from the global cache, else from the model), fetches the
- * icon of each domain that is due, then writes the changed guesses and icon
- * versions to the accounts in one server write, so that clients see them on
- * their next pull. A failed guess or fetch is recorded in the cache and
- * tried again by a later run. The names and domains of the most accounts go
- * first, so that they get the time when the run ends before all work is
- * done. Work that another run holds is skipped, and this run goes on to the
- * next.
+ * Brings the institution icon and its version up to date for every account
+ * of one Household. For each institution name whose guess key has no answer,
+ * it guesses the domain, from the global cache or else from the model. For
+ * each domain that is due, it fetches the icon. It then writes the changed
+ * guesses and icon versions to the accounts in one server write, so clients
+ * see them on their next pull. A failed guess or fetch is recorded in the
+ * cache and retried by a later run. The names and domains of the most
+ * accounts go first, so they are done before the deadline cuts off the
+ * rest. Work that another run holds is skipped, and this run continues with
+ * the next item.
  */
 export async function refreshInstitutionIcons(
   db: FinanceDb,

@@ -3,9 +3,9 @@ import type { SyncTableName } from "../sync/row-schemas.ts";
 import type { MutationDraft } from "./types.ts";
 
 /**
- * The Replica lacks the rows to decide a mutation, for example a Transaction
- * deleted before its bootstrap. The mutation goes to the server, and the
- * Replica shows its result only when the server answers.
+ * Thrown when the Replica lacks the rows to decide a mutation, for example a
+ * Transaction deleted before its bootstrap. The mutation goes to the server,
+ * and the Replica shows the result only after the server answers.
  */
 export class WaitForServer extends Error {
   constructor() {
@@ -14,7 +14,7 @@ export class WaitForServer extends Error {
   }
 }
 
-/** Throws `error`, or waits for the server when the row may be one the draft does not hold. */
+/** Throws `error`, or waits for the server when the row may exist but the draft does not hold it. */
 export function absent(
   draft: MutationDraft,
   table: SyncTableName,

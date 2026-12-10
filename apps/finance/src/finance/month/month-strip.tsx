@@ -34,7 +34,7 @@ interface MonthStripProps {
 
 const PLOT = "4.5rem";
 
-/** One bar that grows up from the baseline for money left over, or down for money overspent. */
+/** One bar that grows up from the baseline for money left over, and down for money overspent. */
 function StripBar({
   engine,
   share,
@@ -92,8 +92,8 @@ function StripBar({
 
 /**
  * What was left over in each month of the strip, as bars on one baseline.
- * The picked month's bar fills with colour, and a marker with its amount
- * springs along the strip to it. A bar opens its month.
+ * The picked month's bar is filled with colour, and a marker with its amount
+ * animates along the strip to that bar. A bar opens its month.
  */
 export function MonthStrip({
   bars,

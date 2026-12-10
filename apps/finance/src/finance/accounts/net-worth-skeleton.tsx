@@ -22,7 +22,7 @@ import type { NetWorthHeadlineForm } from "./net-worth-headline.tsx";
 
 const GROUP_ROWS = [3, 4];
 
-/** `/` before it can show: the same columns, title, figures, trend and Groups of accounts, as blocks. */
+/** Placeholder blocks for `/` while it loads: the same columns, title, figures, trend and Groups of accounts. */
 export function NetWorthSkeleton() {
   return (
     <div aria-busy>

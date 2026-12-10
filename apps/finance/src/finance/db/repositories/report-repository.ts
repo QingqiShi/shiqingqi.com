@@ -34,7 +34,7 @@ export const reportRepository = {
       .orderBy(desc(reports.periodEnd));
   },
 
-  /** Deletes the Reports of the weeks that end before `periodEnd`, and says how many. */
+  /** Deletes the Reports of the weeks that end before `periodEnd`, and returns how many. */
   async removeBefore(scope: RepositoryScope, periodEnd: string) {
     const removed = await scope.db
       .delete(reports)

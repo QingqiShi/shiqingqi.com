@@ -34,7 +34,7 @@ export function maskEmail(email: string): string {
   return `${email.slice(0, Math.min(1, at))}•••${email.slice(at)}`;
 }
 
-/** The notice to the confirmed Recovery email that a User replaced, so that the person can act when they did not make the change. */
+/** Tells the old confirmed Recovery email that it was replaced, so that the person can act when they did not make the change. */
 export function buildRecoveryEmailChangedEmail({
   to,
   locale,

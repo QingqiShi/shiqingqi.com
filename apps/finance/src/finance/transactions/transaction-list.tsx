@@ -115,8 +115,8 @@ function Row({
 
 /**
  * The day-grouped list: a header per day with its spending and income, then
- * the day's Transactions. Only the rows on screen are in the DOM, so it stays
- * smooth with tens of thousands of rows.
+ * the day's Transactions. Only the visible rows are in the DOM, so the list
+ * stays fast with tens of thousands of rows.
  */
 export function TransactionList({
   listLabel,
@@ -149,8 +149,8 @@ export function TransactionList({
 }
 
 const styles = stylex.create({
-  // The first row pads its text by up to `space._3` at the top. The list
-  // goes up by the same amount, so that the first line of text sits one gap
+  // The first row has up to `space._3` of padding above its text. The list
+  // moves up by that amount, so that the first line of text sits one gap
   // below the block above the list.
   list: {
     containerType: "inline-size",

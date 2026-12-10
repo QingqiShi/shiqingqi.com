@@ -16,9 +16,9 @@ interface RollingFigureProps {
 }
 
 /**
- * A figure that counts to its new value on the month's spring, from 0 when
- * it first shows. A screen reader reads only the value it lands on. Under
- * reduced motion it changes at once.
+ * A figure that counts up or down to its new value with the month's spring
+ * animation, and from 0 when it first shows. A screen reader reads only the
+ * final value. Under reduced motion it changes at once.
  */
 export function RollingFigure({ value, format, css }: RollingFigureProps) {
   const engine = useMotionEngine();

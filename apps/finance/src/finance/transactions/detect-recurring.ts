@@ -45,11 +45,11 @@ function isNear(
 }
 
 /**
- * Finds a schedule in a Payee's history: the Transaction and at least three
- * Transactions before it with near-equal amounts (± 5 %, in the same
- * currency) and the same gap
- * each time — 7 ± 1, 30 ± 3 or 365 ± 7 days. `history` is the Payee's
- * Transactions, newest first. Null when there is no such pattern.
+ * Finds a schedule in a Payee's history. The pattern is the Transaction plus
+ * three earlier Transactions of the same kind, each within 5 % of the
+ * Transaction's amount and in the same currency, with the same gap between
+ * them each time: 7 ± 1, 30 ± 3 or 365 ± 7 days. `history` is the Payee's
+ * Transactions, newest first. Returns null when there is no such pattern.
  */
 export function detectRecurring(
   transaction: Candidate,

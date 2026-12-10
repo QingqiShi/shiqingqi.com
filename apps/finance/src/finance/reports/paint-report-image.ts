@@ -10,9 +10,9 @@ import type {
 const MAX_CANVAS_AREA = 4096 * 4096;
 
 /**
- * The image is drawn in Inter, not in the page's Haffer: the Haffer licence
+ * The image uses Inter, not the page's Haffer, because the Haffer licence
  * covers web pages, not images. Inter's `@font-face` covers Latin only, so
- * other text falls back to the device's sans-serif.
+ * other scripts fall back to the device's sans-serif.
  */
 function fontOf({ size, weight }: ReportImageFont) {
   return `${String(weight)} ${String(size)}px Inter, sans-serif`;

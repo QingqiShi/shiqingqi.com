@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { rhythm } from "@tuja/ui/tokens.stylex";
 
-/** Where the column has room for the cards in a column beside the trend. */
+/** Where the column is wide enough to put the cards in a column beside the trend. */
 const BESIDE = "@container (min-width: 64rem)";
 
 export const householdLayout = stylex.create({
@@ -11,8 +11,8 @@ export const householdLayout = stylex.create({
     flexGrow: 1,
     gap: { default: rhythm.group, [BESIDE]: rhythm.item },
   },
-  // Beside the trend, the column takes its height from the trend, and the
-  // list of movers fills it. So its content must not set its height.
+  // Beside the trend, the column takes its height from the trend and the
+  // list of movers fills it, so the content must not set the column's height.
   cards: {
     display: "flex",
     flexDirection: { default: "row", [BESIDE]: "column" },
@@ -28,8 +28,8 @@ export const householdLayout = stylex.create({
     flexBasis: { default: 0, [BESIDE]: "auto" },
     minInlineSize: "min(100%, 18rem)",
   },
-  // The bars of the movers need the width, so the card goes under "Needs a
-  // look" before they get short.
+  // The movers' bars need the width, so this card moves below "Needs a look"
+  // before the bars get short.
   wideCard: {
     flexGrow: { default: 3, [BESIDE]: 1 },
     flexBasis: { default: 0, [BESIDE]: "auto" },

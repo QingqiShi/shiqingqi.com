@@ -4,8 +4,8 @@ import { isUuid } from "./is-uuid.ts";
 export type TransactionKind = "expense" | "income" | "transfer";
 
 /**
- * What the Transactions list shows. Every list field is "any of"; an empty
- * list does not filter.
+ * What the Transactions list shows. A Transaction matches a list field when
+ * it matches any one of the values, and an empty list does not filter.
  */
 export interface TransactionFilters {
   accountIds: readonly string[];
@@ -27,7 +27,7 @@ export interface TransactionFilters {
   query: string;
 }
 
-/** The search param of each list field. A param repeats, or holds ids split by commas. */
+/** The search param of each list field. The param can repeat, or hold ids separated by commas. */
 export const MAX_QUERY_LENGTH = 200;
 
 const LIST_PARAMS = [
@@ -81,9 +81,9 @@ function dayOf(params: ReadableParams, name: string) {
 /**
  * The search-param contract of `/transactions`, so other screens can
  * link to a filtered list: `account`, `category`, `payee`, `member`, `tag`
- * (ids; repeat the param or split by commas), `kind` (expense, income,
- * transfer), `review=1`, `expected=1`, `from` and `to` (YYYY-MM-DD,
- * inclusive) and `q` (search text). Values it cannot read are dropped.
+ * (ids: repeat the param, or separate ids with commas), `kind` (expense,
+ * income, transfer), `review=1`, `expected=1`, `from` and `to` (YYYY-MM-DD,
+ * inclusive) and `q` (search text). Values that it cannot read are dropped.
  */
 export const transactionFilters = {
   parse(params: ReadableParams): TransactionFilters {

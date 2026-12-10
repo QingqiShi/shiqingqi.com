@@ -336,8 +336,9 @@ describe("recovery by email", () => {
   }
 
   /**
-   * Sends `request` two times. The first time counts its transactions. The
-   * second time, a recovery of the user is complete before the last one.
+   * Sends `request` twice. The first time it counts the request's database
+   * transactions. The second time it completes a recovery of the user just
+   * before the request's last transaction starts.
    */
   async function raceWithRecovery(
     state: ReturnType<typeof racingHandlers>["state"],

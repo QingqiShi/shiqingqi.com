@@ -34,12 +34,12 @@ interface BackingRow {
 }
 
 /**
- * Marks each live link whose usable `new` bank transactions wait for the AI step, as
- * its ledger is not complete while they wait, and returns how many wait on
- * each. Given a `fetched` bank balance, it does this for that link only, and
- * stores the balance on it with the link's sign, dated today, and keeps it in
- * the balance history; null when the bank answers in another currency. A link
- * is written only when something changed.
+ * Marks each live link that has usable `new` bank transactions waiting for the AI
+ * step, because its ledger is incomplete until they are written, and returns how
+ * many wait on each link. Given a `fetched` bank balance, it handles only that
+ * link and also stores the balance on it: with the link's sign, dated today, and
+ * added to the balance history. The stored balance is null when the bank answers
+ * in another currency. A link is written only when something changed.
  */
 async function refresh(
   context: ServerWriteContext,
@@ -89,11 +89,11 @@ async function refresh(
 }
 
 /**
- * Of `entries`, those dated within the bank history of the link that no
- * matched bank transaction of the link backs and no Member kept. Each is a payment
- * the bank has not posted yet, a duplicate, or a real payment the bank left
- * out. Oldest first: the bank has had longest to post an old one, so it is
- * the likelier duplicate.
+ * Of `entries`, those dated within the link's bank history that no matched bank
+ * transaction of the link backs and no Member kept. Each is a payment the bank
+ * has not posted yet, a duplicate, or a real payment the bank left out. Oldest
+ * first: the bank has had longest to post an old one, so it is more likely a
+ * duplicate.
  */
 function selectUnmatchedEntries(
   entries: readonly UnmatchedEntry[],
@@ -129,9 +129,9 @@ async function findLiveLink(scope: RepositoryScope, linkId: string) {
 }
 
 /**
- * The Entries behind the link's balance difference: the posted Entries
- * after the latest Valuation on or before the bank balance's day, up to that
- * day, that no matched bank transaction backs and no Member kept. Oldest first.
+ * The Entries behind the link's balance difference, oldest first. These are the
+ * posted Entries dated after the latest Valuation on or before the bank balance's
+ * day, and up to that day, that no matched bank transaction backs and no Member kept.
  */
 async function unmatchedEntries(
   scope: RepositoryScope,

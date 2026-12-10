@@ -48,14 +48,16 @@ export function NetWorthPickProvider({ children }: { children: ReactNode }) {
 function usePickStore() {
   const store = use(PickContext);
   if (store === null) {
-    throw new Error("Use the net-worth pick inside NetWorthPickProvider.");
+    throw new Error(
+      "useNetWorthPick and useSetNetWorthPick must be used inside NetWorthPickProvider.",
+    );
   }
   return store;
 }
 
 /**
- * What is picked on the net-worth trend now. A pick draws the caller again
- * only while `shownIn`, the element that shows the pick, renders.
+ * What is picked on the net-worth trend now. A pick re-renders the caller
+ * only while `shownIn`, the element that shows the pick, is visible.
  */
 export function useNetWorthPick(shownIn: Element | null) {
   const store = usePickStore();

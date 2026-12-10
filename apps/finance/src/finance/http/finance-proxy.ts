@@ -6,7 +6,7 @@ import { FINANCE_PATH_HEADER, FINANCE_SHELL_HEADER } from "./constants.ts";
 
 const OVERRIDE_HEADERS = "x-middleware-override-headers";
 
-/** Adds a request header the way `NextResponse.next({ request })` does, on a response another router made. */
+/** Adds a request header to a response that another router made, the way `NextResponse.next({ request })` does. */
 function setRequestHeader(response: NextResponse, name: string, value: string) {
   const overrides = response.headers.get(OVERRIDE_HEADERS);
   if (overrides === null) return;
@@ -25,11 +25,11 @@ function withoutLocale(pathname: string) {
 }
 
 /**
- * Finance pages behind the session: a visitor with no session cookie goes to
- * sign-in with the page as `next`, and a response for one with a cookie is
- * marked with `x-finance-shell: 1` and its request carries the page as
- * `x-finance-path`. The layout still checks the session itself; the cookie
- * can be stale, and then the layout uses that path as `next`.
+ * Guards the Finance pages that need a session. A visitor with no session
+ * cookie goes to sign-in, with the page as `next`. For a visitor with a
+ * cookie, the response gets `x-finance-shell: 1` and the request gets the
+ * page as `x-finance-path`. The layout still checks the session itself,
+ * because the cookie can be stale. It then uses `x-finance-path` as `next`.
  */
 export function financeProxy(
   request: NextRequest,

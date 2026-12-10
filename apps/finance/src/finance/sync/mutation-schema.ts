@@ -178,10 +178,10 @@ export const mutationSchema = z.discriminatedUnion("name", [
 ]);
 
 /**
- * Mutations an older client may still hold in its Outbox, though the server
- * no longer takes them. A push reports them as applied and does nothing, so
- * that they leave the Outbox with no error. `setFxRate`: exchange rates are
- * global market rates now, and nobody edits them.
+ * Mutations that an older client may still hold in its Outbox, although the
+ * server no longer accepts them. A push reports them as applied and does
+ * nothing, so they leave the Outbox without an error. `setFxRate` is one:
+ * exchange rates are global market rates now, and nobody edits them.
  */
 export const RETIRED_MUTATION_NAMES: ReadonlySet<string> = new Set([
   "setFxRate",

@@ -1,6 +1,6 @@
 import type { EditorDraft } from "./editor-draft.ts";
 
-/** The editor fields that a reading of quick add or a Payee's last Transaction can fill, and that a Member can touch. */
+/** The editor fields that a quick add reading or a Payee's last Transaction can fill, and that a Member can edit. */
 export const MARKED_FIELDS = [
   "kind",
   "amount",
@@ -16,7 +16,7 @@ export const MARKED_FIELDS = [
 
 export type MarkedField = (typeof MARKED_FIELDS)[number];
 
-/** The draft fields that each marked field holds. */
+/** The draft fields behind each marked field. */
 export const MARKED_FIELD_KEYS = {
   kind: ["kind"],
   amount: ["amountText"],
@@ -30,7 +30,7 @@ export const MARKED_FIELD_KEYS = {
   tags: ["tagIds"],
 } as const satisfies Record<MarkedField, readonly (keyof EditorDraft)[]>;
 
-/** Where a field's value came from, and whether to check it. */
+/** Where a field's value came from, and whether the Member should check it. */
 export interface FieldMark {
   source: "ai" | "rules" | "lastTime";
   /** The value is a guess the Member should check. */
@@ -44,10 +44,10 @@ export interface FieldMark {
 
 export type FieldMarks = Partial<Record<MarkedField, FieldMark>>;
 
-/** A field that a save cannot do without. */
+/** A field that a save needs. */
 export type RequiredField = "amount" | "category" | "account" | "toAccount";
 
-/** How a field reads to the Member: a value to trust, one to check, or a value it still needs. */
+/** What the Member sees for a field: a value to trust, a value to check, or a missing value. */
 export type FieldStatus = "sure" | "unsure" | "missing";
 
 /** The fields a save needs that `draft` leaves empty, in the order the form shows them. */
@@ -64,7 +64,7 @@ export function missingFields(draft: EditorDraft): RequiredField[] {
   return missing;
 }
 
-/** The status of `field`, or null for a field that nothing filled and a save does not need. */
+/** The status of `field`, or null when nothing filled it and a save does not need it. */
 export function fieldStatus(
   draft: EditorDraft,
   marks: FieldMarks,

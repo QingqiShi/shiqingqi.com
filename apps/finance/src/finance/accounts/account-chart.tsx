@@ -12,7 +12,7 @@ import type { AccountRow } from "../sync/row-schemas.ts";
 import { selectAccountChart } from "./select-account-chart.ts";
 import { useStoredRange } from "./use-stored-range.ts";
 
-/** The drawing's height in pixels, axis included: short, so the Ledger shows soon. */
+/** The chart's height in pixels, axis included. It is short so that the Ledger comes into view sooner. */
 export const CHART_HEIGHT = 150;
 
 interface AccountChartProps {

@@ -9,10 +9,10 @@ const VERIFICATION_LIFETIME_MS = 60 * 60 * 1000;
 
 /**
  * Sets the user's Recovery email and returns the raw token of a new
- * verification link for it. A new address is not verified until its link is
- * opened. An earlier link of the user stops working. The link remembers the
- * confirmed Recovery email it replaces, also across several changes that
- * were not confirmed.
+ * verification link for it. A new address is not verified until the user
+ * opens its link. The user's earlier links stop working. The link records the
+ * confirmed Recovery email that it replaces, even when the user changed the
+ * address several times without confirming.
  */
 export async function startEmailVerification(
   db: FinanceAppDb,
@@ -64,11 +64,11 @@ export async function startEmailVerification(
 interface VerifiedRecoveryEmail {
   userId: string;
   email: string;
-  /** The confirmed Recovery email that the user had before, when it is a different address. */
+  /** The confirmed Recovery email that the user had before, if it is a different address. */
   replacedEmail: string | null;
 }
 
-/** Marks the link used and the user's Recovery email verified. Null when the link is unknown, used or expired, or the user's email changed after it was sent. */
+/** Marks the link used and the user's Recovery email verified. Null when the link is unknown, used or expired, or when the user's email changed after the link was sent. */
 export async function verifyRecoveryEmail(
   db: FinanceAppDb,
   token: string,

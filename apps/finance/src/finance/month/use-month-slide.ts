@@ -8,17 +8,17 @@ import {
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { MonthKey } from "./month-bounds.ts";
 
-/** The spring of everything that moves when the month changes. */
+/** The spring animation of everything that moves when the month changes. */
 export const monthSpring = springOf(springRoles.move);
 
 /** A short fade in place of a slide under reduced motion. */
 const REDUCED_FADE = { duration: 0.2 };
 
 /**
- * Slides what `ref` holds in from the side the visitor travels to when
- * `month` changes, `distance` px, as it fades in: a later month comes in
- * from the end, an earlier one from the start. A new change starts the
- * new month from that side again. Under reduced motion it only fades.
+ * When `month` changes, slides the content of `ref` in by `distance` px
+ * while it fades in. A later month comes in from the end and an earlier
+ * month from the start. Another change restarts the slide from the same
+ * side. Under reduced motion the content only fades.
  */
 export function useMonthSlide(
   ref: RefObject<HTMLElement | null>,

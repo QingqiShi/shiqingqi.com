@@ -35,9 +35,10 @@ function initialsOf(name: string) {
 }
 
 /**
- * Where most of the month's money went: each Payee on a tile in the colour
- * of its main Category, with its Category's emoji or its initials, how many
- * Transactions it has, and the total. A row opens those Transactions.
+ * Where most of the month's money went. Each Payee has a tile in the colour
+ * of its main Category, showing that Category's emoji or the Payee's
+ * initials, the number of Transactions, and the total. A row opens those
+ * Transactions.
  */
 export function TopPayees({
   view,

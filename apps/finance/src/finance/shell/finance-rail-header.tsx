@@ -15,9 +15,9 @@ import { FinanceLogo } from "../pwa/finance-logo.tsx";
 import { FinanceRailAdd } from "./finance-rail-add.tsx";
 
 /**
- * The top of the sidebar and of the rail: the Finance mark with the name of
- * the Household, a link to the Net worth screen, and the Add action on its
- * own line.
+ * The top of the sidebar and of the rail: the Finance mark with the
+ * Household's name, linking to the Net worth screen, and the Add action on
+ * its own line.
  */
 export function FinanceRailHeader({
   locale,

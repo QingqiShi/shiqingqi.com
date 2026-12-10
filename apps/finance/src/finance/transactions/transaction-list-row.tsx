@@ -181,9 +181,9 @@ export function TransactionListRow({
     </div>
   ) : null;
 
-  // Every row in Review gets an answer in place: a Category and "Looks
-  // right", "Looks right" alone for a transfer, or a way to the account
-  // that a transfer on In transit still needs.
+  // A row in Review has its actions in the row: a Category picker and "Looks
+  // right", only "Looks right" for a transfer, or a button to choose the
+  // account that a transfer on In transit still needs.
   const reviewActions = reviewing ? (
     <div css={[cluster.tight, styles.reviewActions]}>
       {isTransfer ? null : (
@@ -236,8 +236,8 @@ export function TransactionListRow({
           linkComponent={TransactionLink}
           aria-current={isSelected ? "true" : undefined}
           caret={false}
-          // A row in Review stacks its lines, so that the name and the amount
-          // lead and the reason and the answer share one line under them.
+          // A row in Review stacks its lines: the name and the amount come
+          // first, and the reason and the actions share one line under them.
           columns={!reviewMode}
           leading={icon}
           leadingShape="circle"
@@ -278,9 +278,9 @@ const styles = stylex.create({
   select: {
     maxInlineSize: "12rem",
   },
-  // The reason on the start and the answer on the end, as wide as the row,
-  // so the buttons of every row line up under the amounts. Where both do not
-  // fit, the answer wraps under the reason.
+  // The reason at the start and the actions at the end, across the full row
+  // width, so that the buttons of every row line up under the amounts. When
+  // both do not fit on one line, the actions wrap under the reason.
   reviewBar: {
     justifySelf: "stretch",
     justifyContent: "space-between",

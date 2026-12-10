@@ -3,8 +3,8 @@ import type { AccountRow } from "../sync/row-schemas.ts";
 
 /**
  * The URL of the account's institution icon; undefined when the server has
- * no icon for its domain. The version in the URL lets a new icon replace the
- * one that the browser holds.
+ * no icon for its domain. The version in the URL makes the browser fetch a
+ * new icon instead of using the one it has cached.
  */
 export function institutionIconUrl(
   account: Pick<

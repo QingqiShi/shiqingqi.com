@@ -22,8 +22,8 @@ const CACHE_CONTROL = "private, max-age=31536000, immutable";
 
 /**
  * `GET /api/institution-icons/[domain]`: the cached icon of an
- * institution's domain. Only a signed-in Member may read it; it never
- * fetches anything, so a request cannot make the server call a site.
+ * institution's domain. Only a signed-in Member may read it. It never
+ * fetches from the web, so a request cannot make the server call a site.
  */
 export function makeInstitutionIconHandler(
   dependencies: InstitutionIconHandlerDependencies,
@@ -53,7 +53,7 @@ export function makeInstitutionIconHandler(
   };
 }
 
-/** Every driver gives bytea on an `ArrayBuffer`; the check lets `Response` take the bytes without a copy. */
+/** Every driver returns bytea backed by an `ArrayBuffer`. This type guard lets `Response` take the bytes without copying them. */
 function isOnArrayBuffer(bytes: Uint8Array): bytes is Uint8Array<ArrayBuffer> {
   return bytes.buffer instanceof ArrayBuffer;
 }

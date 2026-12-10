@@ -10,8 +10,8 @@ interface ThemeColor {
 
 /**
  * The mobile browser-chrome tint, as `<meta name="theme-color">` tags in
- * order: the first that matches wins. It is the colour at the top edge of the
- * page, which is the fill of the content of the shell.
+ * order: the first that matches wins. It is the colour of the page's top edge,
+ * which is the fill of the shell's content.
  */
 export const themeColors: ThemeColor[] = [CANVAS_COLORS];
 

@@ -63,10 +63,10 @@ function clamp(value: number, low: number, high: number) {
 }
 
 /**
- * Every row of a synthetic household, from a seed. Pure: the same options
- * always give the same rows, so a database can be seeded again and match.
- * The household and its two members are created by `createHousehold`; their
- * ids come from here.
+ * Every row of a synthetic household, built from a seed. Pure: the same
+ * options always give the same rows, so reseeding a database gives the same
+ * data. `createHousehold` creates the household and its two members, using the
+ * ids from here.
  */
 export function buildSyntheticRows(options: SyntheticOptions): SyntheticRows {
   const { years, transactionsPerYear, seed, today, version } = options;

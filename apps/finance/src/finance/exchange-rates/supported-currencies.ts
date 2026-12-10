@@ -1,7 +1,7 @@
 /**
- * The currencies Finance supports: the ones the European Central Bank
- * publishes a daily rate for, as Frankfurter's `GET /v1/currencies` lists
- * them, EUR included. Each maps to the first day the bank published it.
+ * The currencies Finance supports: those the European Central Bank publishes
+ * a daily rate for, as listed by Frankfurter's `GET /v1/currencies`, EUR
+ * included. Each maps to the first day the bank published it.
  */
 const FIRST_ECB_DAY: Readonly<Record<string, string>> = {
   AUD: "1999-01-04",

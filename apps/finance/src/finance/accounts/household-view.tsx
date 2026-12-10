@@ -46,14 +46,15 @@ const STACKED_TREND_HEIGHT = 200;
 
 /**
  * The Household in the content column of Net worth: the trend of its net
- * worth with the range to show, what needs a look, and the accounts that
- * moved most this week. The trend fills the height of the column that the
- * rest leaves. Where the column is wide, the two cards make a column beside
- * the trend, and "What moved this week" lists as many accounts as fit beside
- * it. Elsewhere the cards go under the trend, each as tall as its content, and
- * "Needs a look" takes the narrower part. Where the column fills a stack, as
- * on a phone, the Household is a page over the list of accounts: today's net
- * worth, the trend at full width with the range under it, then the cards.
+ * worth with its range picker, what needs a look, and the accounts that
+ * moved most this week. The trend fills the column height that the other
+ * parts leave. When the column is wide, the two cards form a column beside
+ * the trend, and "What moved this week" lists as many accounts as fit. In a
+ * narrower column the cards go under the trend, each as tall as its content,
+ * and "Needs a look" takes the narrower part. When the column fills a stack,
+ * as on a phone, the Household is a page over the list of accounts: today's
+ * net worth, the trend at full width with the range picker under it, then
+ * the cards.
  */
 export function HouseholdView({
   sheet,

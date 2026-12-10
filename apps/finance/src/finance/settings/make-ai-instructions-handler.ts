@@ -38,12 +38,12 @@ const patchSchema = z.union([
 ]);
 
 /**
- * `PATCH /api/household/ai-instructions`: saves what the Household
- * tells the AI that labels its bank transactions. Any Member may change it, as any
- * Member may change the Categories. The body holds the whole text, or one
- * line to add or change ("Update AI instructions"), which is made on the text as it is
- * now. The write moves the clock, so the next pull brings the Household row
- * to every device.
+ * `PATCH /api/household/ai-instructions`: saves the instructions the AI
+ * follows when it labels the Household's bank transactions. Any Member may
+ * call it, as any Member may change the Categories. The body holds either the
+ * whole text, or one line to add or change ("Update AI instructions"), which
+ * the server applies to the text it has stored. The write advances the sync
+ * clock, so every device gets the Household row on its next pull.
  */
 export function makeAiInstructionsHandler(
   dependencies: AiInstructionsHandlerDependencies,

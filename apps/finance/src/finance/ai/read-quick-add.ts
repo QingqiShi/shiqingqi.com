@@ -28,8 +28,9 @@ type Answers = Readonly<Partial<Record<string, ResultFor<Question>>>>;
 export class UnreadableAnswer extends Error {}
 
 /**
- * The chosen value with the probability of every label that leads to the
- * same outcome, and the value of the strongest label that leads elsewhere.
+ * The chosen value, the probability of every label that leads to the same
+ * outcome added up, and the value of the strongest label that leads to
+ * another outcome.
  */
 function guessOf<Value>(
   answers: Answers,
@@ -56,7 +57,7 @@ function guessOf<Value>(
     : { value, probability, runnerUp: runnerUpValue };
 }
 
-/** A value that code found and that no question asked about. */
+/** A value that code found without asking Jev. */
 function certain<Value>(value: Value): QuickAddGuess<Value> {
   return { value, probability: 1 };
 }

@@ -6,8 +6,9 @@ import type { TransactionRow } from "../sync/row-schemas.ts";
 import type { TransactionLookups } from "./select-transaction-lookups.ts";
 
 /**
- * What marks a Transaction in a list, hidden from a screen reader: arrows for
- * a transfer, else its Category's emoji, else the first letter of its title.
+ * The icon of a Transaction in a list, hidden from screen readers: arrows for
+ * a transfer, otherwise the Category's emoji, otherwise the first letter of
+ * the title.
  */
 export function transactionIcon(
   transaction: Pick<TransactionRow, "kind" | "categoryId">,

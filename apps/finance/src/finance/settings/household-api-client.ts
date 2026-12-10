@@ -2,9 +2,9 @@ import { fetchJson } from "@tuja/auth-ui/fetch-json";
 import type { InstructionChange } from "../ai/types.ts";
 
 /**
- * Changes to the Household; pull afterwards. Throws `ApiError` on a
- * refusal, with status 403 for a Member who is not the owner where only the
- * owner may make the change.
+ * Changes to the Household. Pull afterwards. Throws `ApiError` when the server
+ * refuses a change, with status 403 when only the owner may make it and the
+ * Member is not the owner.
  */
 export const householdApiClient = {
   /** Renames the Household or changes its timezone. */

@@ -15,9 +15,10 @@ function FieldSkeleton({ label }: { label: string }) {
 }
 
 /**
- * `TransactionEditor` before it shows: the headline, the kind, and the
- * first fields, as blocks of their size. On a phone it is taller than the
- * sheet, as the editor is, so the sheet has the same size with either.
+ * A placeholder for `TransactionEditor` while it loads. It draws the
+ * headline, the kind and the first fields as blocks of their size. On a
+ * phone it is taller than the sheet, as the editor is, so the sheet has the
+ * same size with either.
  */
 export function TransactionEditorSkeleton() {
   return (

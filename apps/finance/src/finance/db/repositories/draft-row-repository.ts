@@ -138,7 +138,6 @@ function matchingAny(
   return or(...matches.map((match) => and(...matching(of, match))));
 }
 
-/** The value a column stores for a wire value: a timestamp column takes a `Date`. */
 /** The fields as column values: a timestamp column takes a `Date`, not the wire shape's ISO string. */
 function toColumnValues(of: Source, fields: Readonly<Record<string, unknown>>) {
   return Object.fromEntries(
@@ -165,8 +164,9 @@ function byKeys(of: Source, keys: readonly string[]) {
 }
 
 /**
- * Reads and writes the rows a mutation runs on, in the wire shape: the
- * Replica's shape, which the strict draft of `applyMutation` holds.
+ * Reads and writes the rows that a mutation works on, in the wire shape.
+ * The Replica uses that shape, and so does the strict draft of
+ * `applyMutation`.
  */
 export const draftRowRepository = {
   /** The Household's rows of `table` with these keys, or whose fields equal those of one of `matches`. */

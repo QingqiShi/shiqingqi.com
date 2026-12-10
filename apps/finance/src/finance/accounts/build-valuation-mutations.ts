@@ -31,7 +31,7 @@ interface ValuationMutations {
 /**
  * The `putValuation` arguments for every field whose typed amount differs
  * from the balance that day. An empty or unchanged field is skipped, so
- * confirming a value costs nothing.
+ * confirming a value writes nothing.
  */
 export function buildValuationMutations(
   fields: readonly ValuationField[],

@@ -16,7 +16,7 @@ interface PayeePrefill {
   tagIds: readonly string[];
   /** The loan or card the last payment also paid down, and by how much (positive). */
   paysDown: { accountId: string; amountMinor: number } | null;
-  /** The fields that came from the Payee's last Transaction, for the "from last time" mark. */
+  /** The fields that came from the Payee's last Transaction, which get the "From last time" mark. */
   fromLastTime: ReadonlySet<PrefillField>;
 }
 
@@ -40,9 +40,9 @@ interface PayeePrefillInput {
 }
 
 /**
- * What a Payee's last Transaction says about a new one: its Category (only
- * from a Transaction of the same kind), account, Member and Tags. The Payee's
- * own defaults fill a gap. The caller fills what is still null.
+ * What a Payee's last Transaction gives a new one: its Category (only when
+ * that Transaction has the same kind), account, Member and Tags. The Payee's
+ * own defaults fill any gap. The caller fills what is still null.
  */
 export function prefillFromPayee(input: PayeePrefillInput): PayeePrefill {
   const fromLastTime = new Set<PrefillField>();

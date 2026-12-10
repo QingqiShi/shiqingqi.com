@@ -58,10 +58,10 @@ const SKIP_ROW = 3;
 
 /**
  * Pairs the bank transactions and candidates of one signed amount. Both lists are in
- * date order, and some best pairing never crosses, so a DP over the two
- * lists finds it. On a tie it matches the earlier row. Each row keeps only
- * the cells of the candidates in its day window, so the DP grows with the
- * rows, not with rows times candidates.
+ * date order, and the best pairing can always be chosen without crossing pairs,
+ * so dynamic programming over the two lists finds it. On a tie it matches the
+ * earlier row. Each row stores cells only for the candidates in its day window,
+ * so the table grows with the number of rows, not with rows times candidates.
  */
 function planAmount(
   rows: readonly { index: number; day: number }[],
@@ -145,12 +145,14 @@ function planAmount(
  * What to do with each new bank transaction, in the order of `rows`. Each
  * `amountMinor` already has the link's sign multiplier applied. A row can
  * match a candidate with the same signed amount and a date at most three days
- * away, and each candidate matches at most one row. The plan matches as many
- * rows as it can; then settles as few In transit Entries as it can, so a
- * Transaction already on the account wins; then confirms as many Expected
- * Transactions as it can;
- * then keeps the sum of the day gaps smallest; then uses the earliest
- * created candidates. A row without a match gets a new Transaction.
+ * away, and each candidate matches at most one row. A row without a match gets
+ * a new Transaction. Among the possible plans, the one chosen is the first to win
+ * on each of these, in order:
+ * 1. most rows matched;
+ * 2. fewest In transit Entries settled, so a Transaction already on the account wins;
+ * 3. most Expected Transactions confirmed;
+ * 4. smallest sum of day gaps;
+ * 5. earliest created candidates.
  */
 export function planBankMatches(
   rows: readonly { date: string; amountMinor: number }[],

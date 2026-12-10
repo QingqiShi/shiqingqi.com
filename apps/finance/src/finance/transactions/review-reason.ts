@@ -12,9 +12,10 @@ export type ReviewReason =
   | { type: "aiFailed" };
 
 /**
- * The reason to show for a Transaction: where its money went, when a
- * transfer still has an Entry on In transit; else what the AI said; else,
- * for an AI Transaction on Uncategorised, that the AI could not label it.
+ * The reason to show for a Transaction, the first that applies: where its
+ * money went, when a transfer still has an Entry on In transit; what the AI
+ * said; that the AI could not label it, for an AI Transaction on
+ * Uncategorised. Null when none applies.
  */
 export function reviewReason(
   row: Pick<TransactionRow, "kind" | "labelledBy" | "aiReason" | "categoryId">,

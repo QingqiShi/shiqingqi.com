@@ -50,12 +50,11 @@ export function hasAccounts(sheet: BalanceSheet) {
 }
 
 /**
- * The first column of Net worth. Beside the content it is a list of links:
- * see `AccountNavList`. Where it is a page of its own, it is today's net
- * worth, which is the Household and opens it; its trend with the range to
- * show; "Update balances" and
- * "+ Account"; each account whose bank balance differs; and every account
- * by Group.
+ * The first column of Net worth. When it sits beside the content, it is a
+ * list of links: see `AccountNavList`. When it is a page of its own, it
+ * shows today's net worth, which is the Household and opens it; the trend
+ * with its range picker; "Update balances" and "+ Account"; each account
+ * whose bank balance differs; and every account by Group.
  */
 export function NetWorthSidebar({
   sheet,
@@ -170,7 +169,7 @@ export function NetWorthActions({
   );
 }
 
-/** Each account whose Bank balance differs from ours, which opens the account. */
+/** A line for each account whose bank balance differs from ours. Each line opens the account. */
 function BankDifferences({
   sheet,
   url,
@@ -206,8 +205,8 @@ export function bankDifferenceLines(sheet: BalanceSheet) {
 }
 
 /**
- * Today's net worth, or what is picked on a trend. While it does not show,
- * such as in a hidden column, a pick does not draw it again.
+ * Today's net worth, or what is picked on a trend. While it is not visible,
+ * such as in a hidden column, a pick does not re-render it.
  */
 export function PickedHeadline({
   sheet,

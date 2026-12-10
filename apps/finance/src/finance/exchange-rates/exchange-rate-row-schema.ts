@@ -21,7 +21,7 @@ export type ExchangeRateRow = z.infer<typeof exchangeRateRowSchema>;
 
 export const exchangeRatesResponseSchema = z.object({
   cursor: z.string(),
-  /** True: the rates replace the rates on the device. False: they add to them. */
+  /** When true, the rates replace the ones on the device. When false, they are added to them. */
   replace: z.boolean(),
   rates: z.array(exchangeRateRowSchema),
 });

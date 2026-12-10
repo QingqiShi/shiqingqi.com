@@ -264,7 +264,7 @@ export const SYNC_TABLE_NAMES: readonly SyncTableName[] =
   Object.keys(rowSchemas).filter(isSyncTableName);
 /**
  * The tables that grow without bound. A bootstrap skips their deleted rows,
- * so the Replica can lack a deleted row of them.
+ * so the Replica may not hold a deleted row of these tables.
  */
 export const LIVE_ON_BOOTSTRAP_TABLES: ReadonlySet<SyncTableName> = new Set([
   "valuations",

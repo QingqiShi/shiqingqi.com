@@ -16,15 +16,15 @@ interface RecurringRuleFromTransactionInput {
   transaction: TransactionRow;
   entries: readonly EntryRow[];
   tagIds: readonly string[];
-  /** A detected schedule; without one the Recurring rule repeats monthly on the Transaction's day. */
+  /** A detected schedule. When null, the Recurring rule repeats monthly on the Transaction's day. */
   pattern: RecurringPattern | null;
   today: string;
 }
 
 /**
- * The `upsertRecurringRule` arguments for "Make this a recurring rule": the Transaction as the
- * template, starting from the first occurrence after today so no past
- * occurrence comes back as Expected.
+ * The `upsertRecurringRule` arguments for "Make this a recurring rule". The
+ * Transaction is the template. The rule starts at the first occurrence after
+ * today, so no past occurrence comes back as Expected.
  */
 export function recurringRuleFromTransaction(
   input: RecurringRuleFromTransactionInput,

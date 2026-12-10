@@ -17,7 +17,7 @@ interface CachedAmount {
   amount: number;
 }
 
-/** By Transaction id, from the last call. */
+/** The amounts from the last call, by Transaction id. */
 let cachedById = new Map<string, CachedAmount>();
 
 let lastAmountOf: {
@@ -46,10 +46,11 @@ function amountOfFor(snapshot: ReplicaSnapshot) {
 
 /**
  * The amount in the base currency of each live expense and income, by
- * Transaction id; see `createTransactionAmount`. A transfer has none. Only a
- * Transaction whose row or Entries changed is worked out again, unless the
- * accounts or the exchange rates changed. The Entries keep their identity
- * until they change; see `selectEntriesByTransaction`.
+ * Transaction id (see `createTransactionAmount`). A transfer has none. A
+ * Transaction is recomputed only when its row or Entries changed, unless the
+ * accounts or the exchange rates changed, which recomputes all of them. The
+ * Entries stay the same objects until they change; see
+ * `selectEntriesByTransaction`.
  */
 export function selectTransactionAmounts(
   snapshot: ReplicaSnapshot,

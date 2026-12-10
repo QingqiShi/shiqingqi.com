@@ -10,9 +10,9 @@ const LEGACY_REPORTS_DB = "finance-reports";
 
 /**
  * React Query for the Finance screens that read the server directly, such as
- * the Reports. The service worker keeps the last answer of each Reports read,
- * so they show offline. When sign-out in another tab deletes the Replica, this
- * tab forgets them too.
+ * the Reports. The service worker keeps the last answer of each read, so the
+ * screens still show offline. When sign-out in another tab deletes the
+ * Replica, this tab clears the cached queries too.
  */
 export function FinanceQueryProvider({ children }: { children: ReactNode }) {
   const { runtime } = useFinanceRuntime();
@@ -32,7 +32,7 @@ export function FinanceQueryProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // An open tab of the earlier version can block this delete. Do not wait
-    // for it: IndexedDB deletes the database when that tab closes.
+    // for it: IndexedDB completes the delete when that tab closes.
     indexedDB.deleteDatabase(LEGACY_REPORTS_DB);
   }, []);
 

@@ -20,7 +20,7 @@ interface DayInputProps {
 }
 
 /**
- * A date input that matches an outline `Button` beside it, with a hidden label.
+ * A date input styled to match an outline `Button` beside it, with a hidden label.
  * It reports only valid `YYYY-MM-DD` days.
  */
 export function DayInput({

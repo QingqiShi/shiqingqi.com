@@ -34,15 +34,16 @@ const RADIUS = (SIZE - STROKE) / 2;
 const TURN = 100;
 const CAP = (STROKE / 2 / (2 * Math.PI * RADIUS)) * TURN;
 const GAP = 1.4;
-/** The shortest dash of a slice, so that each slice reads as an arc and not as a dot. */
+/** The shortest dash of a slice, so that each slice looks like an arc and not a dot. */
 const MIN_DASH = 3;
-/** The least share of the ring that a slice with any spending takes. */
+/** The smallest share of the ring that a slice with any spending gets. */
 const MIN_SWEEP = (2 * CAP + GAP + MIN_DASH) / TURN;
 
 /**
- * The dash of a slice from `start` for `length`, both shares of the ring,
- * with round caps and a gap either side. A slice too short for its caps,
- * as it springs from nothing or to nothing, shows as a dot in its middle.
+ * The dash of a slice that begins at `start` and runs for `length`, both as
+ * shares of the ring. The dash has round caps and a gap on each side. When
+ * a slice is too short for its caps, such as while it animates from or to
+ * nothing, it shows as a dot in its middle.
  */
 function arcPose(start: number, length: number) {
   const span = length * TURN;
@@ -87,10 +88,11 @@ function Arc({
 }
 
 /**
- * The month's spending as a ring of slices in the colours of Analytics,
- * with the total inside and a list of each Category's share. The slices
- * keep their order between months, so a new month springs each one from
- * its old share to its new one, and the ring sweeps in when it first shows.
+ * The month's spending as a ring of slices, in the colours of Analytics. The
+ * total is inside the ring, and a list shows each Category's share. The
+ * slices keep their order between months, so a new month animates each
+ * slice from its old share to its new one. The ring sweeps in when it first
+ * shows.
  */
 export function SpendingRing({
   view,

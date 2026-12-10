@@ -5,7 +5,7 @@ import {
   motionKeyframes,
 } from "@tuja/ui/primitives/motion.stylex";
 
-/** How content fades in where its skeleton showed. */
+/** The fade-in for content that replaces its skeleton. */
 export const reveal = stylex.create({
   fadeIn: {
     animationName: motionKeyframes.fadeIn,

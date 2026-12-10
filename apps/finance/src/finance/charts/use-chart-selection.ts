@@ -70,8 +70,8 @@ function selectionAfterKey(
 }
 
 /**
- * The selection the fingers on a chart make, in the order they touched: one
- * finger reads a point, two read the range between them.
+ * The selection that the fingers on a chart make, in the order they touched:
+ * one finger reads a point, and two fingers read the range between them.
  */
 function selectionFromTouches(
   indices: readonly number[],

@@ -7,7 +7,7 @@ export interface BalanceDrift {
   accountId: string;
   /** The first checked day whose stored balance is wrong or missing, or should not be there. */
   day: string;
-  /** The balance on `day` from the stored balance before it, the Valuation and the Entries; null when no row should be stored on `day`. */
+  /** The balance that should be stored on `day`, from the stored balance before it, the Valuation and the Entries; null when no row should be stored on `day`. */
   expectedMinor: number | null;
   /** The live stored balance on `day`; null when none is stored. */
   storedMinor: number | null;
@@ -42,11 +42,11 @@ async function nextIds(scope: RepositoryScope, upToId: number, limit: number) {
 
 /**
  * Checks each queued account day, and the next stored day after it, against
- * the rule of `computeDailyBalances` one day at a time: the stored balance is
- * the Valuation on that day, or else the stored balance before it (0 when
- * none) plus that day's posted Entries; a day with neither has no stored
- * row. Every read is an index lookup, so the cost follows the queue, not the
- * history.
+ * the rule of `computeDailyBalances`, one day at a time. The stored balance
+ * on a day is the Valuation on that day. Without a Valuation, it is the
+ * stored balance before that day (0 if none) plus the day's posted Entries.
+ * A day with neither has no stored row. Every read is an index lookup, so the
+ * cost grows with the queue, not with the history.
  */
 async function findDrift(
   scope: RepositoryScope,

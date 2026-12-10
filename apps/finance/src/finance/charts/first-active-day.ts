@@ -1,8 +1,8 @@
 import type { BalanceSeries } from "../domain/balance/compute-daily-balances.ts";
 
 /**
- * The first epoch day a series holds a balance other than zero, or null.
- * An opening valuation of zero years before any money moved does not
+ * The first epoch day on which the series has a balance other than zero, or
+ * null. A zero opening valuation from years before any money moved does not
  * stretch the "All" range.
  */
 export function firstActiveDay(series: BalanceSeries): number | null {

@@ -11,13 +11,13 @@ import { bindUserToMember } from "./bind-user-to-member.ts";
 
 /**
  * Uses the open invite of `token` to make the user the invited Member, and
- * gives the user the Member's name. Refuses a user who is a Member already.
+ * gives the user the Member's name. Refuses a user who is already a Member.
  */
 export async function acceptInvite(
   tx: FinanceAppDb,
   { token, userId, now }: { token: string; userId: string; now: Date },
 ) {
-  // The lock makes a second request of the same user wait, and then refuse.
+  // The lock makes a second request from the same user wait, and then refuse.
   await tx
     .select({ id: users.id })
     .from(users)

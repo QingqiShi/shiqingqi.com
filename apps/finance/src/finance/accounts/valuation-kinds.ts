@@ -1,6 +1,6 @@
 import type { AccountKind } from "../domain/accounts/side-of-kind.ts";
 
-/** Kinds whose balance moves by Valuations rather than by Entries: the ones "Update balances" lists. */
+/** Account kinds whose balance changes through Valuations, not Entries. "Update balances" lists these. */
 export const VALUATION_KINDS: ReadonlySet<AccountKind> = new Set([
   "investment",
   "property",

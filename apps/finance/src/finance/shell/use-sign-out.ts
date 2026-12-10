@@ -11,8 +11,8 @@ const CLEAR_FAILED_TOAST_MS = 60_000;
 
 /**
  * Ends the session, removes every copy of the Household's data from this
- * device, and opens the sign-in page. When a copy stays, it says so and
- * offers to try again, and it stays on the page.
+ * device, and opens the sign-in page. If a copy cannot be removed, it says
+ * so, offers to try again, and stays on the current page.
  */
 export function useSignOut() {
   const locale = useLocale();

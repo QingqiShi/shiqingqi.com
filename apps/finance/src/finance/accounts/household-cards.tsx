@@ -35,8 +35,8 @@ import type { NetWorthUrl } from "./use-net-worth-url.ts";
 
 /**
  * "Needs a look" and "What moved this week", with as many
- * movers as `useMoverRows` finds room for. It is a component of its own, so
- * that a new measure does not render the trend again.
+ * movers as `useMoverRows` finds room for. It is a separate component so
+ * that a new measurement does not re-render the trend.
  */
 export function HouseholdCards({
   differences,
@@ -77,9 +77,10 @@ export function HouseholdCards({
 }
 
 /**
- * The accounts that moved net worth most since a week ago, each with a bar
- * from the middle: to the right for a gain, to the left for a loss, and the
- * signed change beside it, in rows of `rowHeight`. Each opens its account.
+ * The accounts that moved net worth most since a week ago, in rows of
+ * `rowHeight`. Each row has a bar that grows from the middle (to the right
+ * for a gain, to the left for a loss) and the signed change beside it. Each
+ * row opens its account.
  */
 function WhatMoved({
   movers,
@@ -180,11 +181,11 @@ function WhatMoved({
 }
 
 /**
- * What waits for a member: each account whose bank balance differs, the
- * Transactions in Review, and the Expected Transactions dated today or
- * earlier.
- * Each line opens where to deal with it. A line with nothing to do does not
- * show, and the card says so when no line shows.
+ * What waits for a member to act on: each account whose bank balance
+ * differs, the Transactions in Review, and the Expected Transactions dated
+ * today or earlier. Each line opens the screen where the member deals with
+ * it. A line with nothing to do is hidden, and when every line is hidden the
+ * card says so.
  */
 function NeedsALook({
   differences,

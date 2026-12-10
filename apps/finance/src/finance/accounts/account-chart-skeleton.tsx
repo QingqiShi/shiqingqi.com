@@ -4,7 +4,7 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { controlHeight, rhythm, space } from "@tuja/ui/tokens.stylex";
 import { CHART_HEIGHT } from "./account-chart.tsx";
 
-/** `AccountChart` before it draws: the range, the range picker and the drawing, as blocks of the same size. */
+/** Placeholder blocks for `AccountChart` while it loads, the size of the range, the range picker and the chart. */
 export function AccountChartSkeleton() {
   return (
     <div aria-busy css={stack.tight}>

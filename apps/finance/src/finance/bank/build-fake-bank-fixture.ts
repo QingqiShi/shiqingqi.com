@@ -67,14 +67,14 @@ function cycleDay(today: string, phase: number) {
 }
 
 /**
- * A fake bank built from the Household's own data, so matching and Review
- * can be shown with no Lunch Flow key (design §7.1). Each cash or credit
- * account is a provider account, and the accounts one Member holds at one
+ * A fake bank built from the Household's own data, so that matching and Review
+ * can be shown without a Lunch Flow key (design §7.1). Each cash or credit
+ * account is a provider account, and the accounts that one Member holds at one
  * institution share a Bank login. As in Lunch Flow, the accounts come in
- * descending id order. Its rows are the account's posted Entries
- * of the last 90 days as bank-style strings, three unknown merchants, and
- * one Entry with an amount 1p off. The balance is ours, moved by what the
- * bank has that we do not yet have and by the Entry it shows 1p off.
+ * descending id order. The rows are the account's posted Entries of the last 90
+ * days with bank-style descriptions, plus three unknown merchants, and one Entry
+ * whose amount is 1p off. The balance is ours, adjusted by what the bank has and
+ * we do not yet have, and by the Entry that the bank shows 1p off.
  */
 export async function buildFakeBankFixture(
   scope: RepositoryScope,

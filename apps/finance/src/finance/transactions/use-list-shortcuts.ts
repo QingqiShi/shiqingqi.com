@@ -22,7 +22,7 @@ function isControl(target: EventTarget | null) {
  * The desktop keys of the Transactions screen: `/` search, `j`/`k` move,
  * Enter open, `e` edit, `c` Category, `d` delete, Esc close. None of them
  * fires while the person types in a field or holds a modifier. The shell
- * holds `n`, which opens a new Transaction on every screen.
+ * handles `n`, which opens a new Transaction on every screen.
  */
 export function useListShortcuts(shortcuts: ListShortcuts) {
   useWindowKeydown((event) => {

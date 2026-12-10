@@ -10,7 +10,7 @@ interface HomepageLinks {
   manifests: URL[];
 }
 
-/** An apple-touch-icon without `sizes` is the iOS home-screen icon, which is 180 px today. */
+/** An apple-touch-icon without `sizes` is assumed to be 180 px, the current iOS home-screen icon size. */
 export const APPLE_TOUCH_ICON_SIZE = 180;
 
 const MARKUP =

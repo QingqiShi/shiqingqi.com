@@ -1,4 +1,4 @@
-/** A change of more than this share of the last value asks for a second look. */
+/** A change larger than this share of the last value is flagged as large, and the person must confirm it. */
 const LARGE_CHANGE_SHARE = 0.25;
 
 export interface ValuationChange {
@@ -6,7 +6,7 @@ export interface ValuationChange {
   isLarge: boolean;
 }
 
-/** How far a typed value moves from the last one, both as shown in the field. */
+/** The change from the last value to the typed one, both as the field shows them. */
 export function valuationChange(
   current: number,
   next: number,

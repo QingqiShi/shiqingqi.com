@@ -256,7 +256,7 @@ describe("upsertRecurringRule", () => {
         },
       }),
       "invalid",
-      "A recurring rule keeps its kind",
+      "A recurring rule cannot change kind",
     );
     await expectRefused(
       mutation("upsertRecurringRule", {

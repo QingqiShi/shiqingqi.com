@@ -39,8 +39,9 @@ for (const [network, prefix] of NON_PUBLIC_IPV6) {
 }
 
 /**
- * True for a public unicast address only. IPv6 must be in 2000::/3, so
- * loopback, ULA, link-local, multicast, NAT64 and IPv4-mapped addresses fail.
+ * True only for a public unicast address. An IPv6 address must be in
+ * 2000::/3, so loopback, ULA, link-local, multicast, NAT64 and IPv4-mapped
+ * addresses fail.
  */
 export function isPublicAddress(address: string, family: 4 | 6): boolean {
   if (isIP(address) !== family) return false;

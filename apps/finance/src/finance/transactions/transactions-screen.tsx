@@ -57,11 +57,11 @@ import { useTransactionLookups } from "./use-transaction-lookups.ts";
 import { useTransactionsUrl } from "./use-transactions-url.ts";
 
 /**
- * The Transactions screen: quick add, search and filters over a virtualised
- * day-grouped list, and the open Transaction (`?id=`) in the column after
- * it, which covers the list where the two do not fit side by side. A new
- * Transaction (`?new=`) is a task, so it opens in a sheet. Every filter and
- * the selection live in the URL.
+ * The Transactions screen: quick add, search and filters above a virtualised
+ * day-grouped list. The open Transaction (`?id=`) shows in the next column,
+ * or covers the list when the two do not fit side by side. A new Transaction
+ * (`?new=`) is a task, so it opens in a sheet. Every filter and the
+ * selection are in the URL.
  */
 export function TransactionsScreen() {
   const locale = useLocale();
@@ -91,8 +91,9 @@ export function TransactionsScreen() {
   const today = useHouseholdToday();
 
   const [query, setQuery] = useState(url.filters.query);
-  // Do not copy `?q=` from `url.filters` after each change. Next gives it one
-  // render late, and the old value replaces the text while an IME composes.
+  // Do not copy `?q=` from `url.filters` on each change: Next delivers it one
+  // render late, and the old value would overwrite the text while an IME is
+  // composing.
   useEffect(() => {
     const onPopState = () => {
       const params = new URLSearchParams(window.location.search);

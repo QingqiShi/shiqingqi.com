@@ -11,7 +11,7 @@ interface TestResponse<T> {
 
 /**
  * Calls auth handlers the way a browser on `TEST_ORIGIN` would, and keeps
- * the cookies they set between calls.
+ * the cookies that the handlers set between calls.
  */
 export function createAuthTestClient(handlers: AuthHandlers) {
   const jar = new Map<string, string>();

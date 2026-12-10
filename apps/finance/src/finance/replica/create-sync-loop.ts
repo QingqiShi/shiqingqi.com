@@ -43,20 +43,23 @@ interface SyncLoopOptions {
 }
 
 /**
- * Keeps the Replica in step with the server: pushes the Outbox, then pulls
- * what changed since the Replica's clock, or bootstraps when it has none,
- * then pushes what was queued meanwhile, then downloads new exchange rates.
+ * Keeps the Replica in step with the server. A run does this in order:
+ * pushes the Outbox; pulls the changes since the Replica's clock, or
+ * bootstraps when it has no clock; pushes what was queued meanwhile; then
+ * downloads new exchange rates.
+ *
  * A device with no exchange rates tries to download them before its
  * bootstrap finishes, for at most 5 s. When that fails, the bootstrap
- * finishes without them, a currency with no rate counts one unit as one
- * unit of the base currency, and a timer tries the download again after 2 s,
- * doubling, until it gets them.
+ * finishes without them, and a currency with no rate counts one unit as one
+ * unit of the base currency. A timer then retries the download after 2 s,
+ * doubling each time, until it succeeds.
+ *
  * A failed push does not stop the pull: the Outbox stays on this device and
- * the status shows it as not sent. One run at a time; a trigger during a
- * run starts one more run after it. A failed run retries after 1 s,
- * doubling up to 60 s. A server with another schema version gets nothing from
- * this device and gives it nothing; while the server has a newer one, only
- * coming online, focus or the tab showing tries again.
+ * the status shows it as not sent. Only one run goes at a time; a trigger
+ * during a run starts one more run after it. A failed run retries after 1 s,
+ * doubling up to 60 s. When the server has another schema version, the
+ * device sends it nothing and takes nothing from it. While the server has a
+ * newer version, only coming online, focus or the tab showing tries again.
  */
 export function createSyncLoop(options: SyncLoopOptions) {
   const { store } = options;

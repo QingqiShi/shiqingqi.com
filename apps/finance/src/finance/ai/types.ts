@@ -35,7 +35,7 @@ export interface LabellingContext {
   categories: readonly LabellingCategory[];
   tags: readonly { id: string; name: string }[];
   members: readonly { id: string; name: string }[];
-  /** The most recently used first. */
+  /** Ordered with the most recently used first. */
   payees: readonly {
     id: string;
     name: string;
@@ -95,10 +95,11 @@ export interface QuickAddGuess<Value> {
 }
 
 /**
- * What the AI reads in a quick-add line. Jev answers the questions of every
- * kind together, so the fields of each kind are here whatever `kind` says:
- * read those of the kind in force. A field is null when the Household gives
- * nothing to choose from, or, for the amount, when the text has no number.
+ * What the AI reads from a quick-add line. Jev answers the questions for every
+ * kind at once, so this has the fields of every kind whatever `kind` says:
+ * use only the fields of the kind that applies. A field is null when the
+ * Household has nothing to choose from; the amount is also null when the text
+ * has no number.
  */
 export interface QuickAddResponse {
   /** The request's text, as it was sent. */

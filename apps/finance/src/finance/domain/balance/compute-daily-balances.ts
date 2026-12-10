@@ -1,9 +1,10 @@
 import { fromEpochDay, toEpochDay } from "../dates/to-epoch-day.ts";
 
 /**
- * One account's end-of-day balances on the days they change, in the account's
- * currency. Parallel typed arrays, ascending by day, so a lookup is a binary
- * search and a series of 10,000 days costs 120 KB.
+ * One account's end-of-day balances, stored only for the days on which they
+ * change, in the account's currency. Two parallel typed arrays sorted by
+ * day, so a lookup is a binary search and a series of 10,000 days takes
+ * 120 KB.
  */
 export interface BalanceSeries {
   /** Epoch days (see `toEpochDay`), strictly ascending. */
@@ -32,7 +33,7 @@ export const EMPTY_BALANCE_SERIES: BalanceSeries = {
   balances: new Float64Array(0),
 };
 
-/** Indices of `days` in ascending day order, stable; `null` when already in order. */
+/** The indices of `days` sorted by day (a stable sort), or `null` when `days` is already in order. */
 function sortOrder(days: Int32Array): Uint32Array | null {
   for (let i = 1; i < days.length; i++) {
     if (days[i - 1] > days[i]) {
@@ -44,10 +45,10 @@ function sortOrder(days: Int32Array): Uint32Array | null {
 }
 
 /**
- * The balance series of one account from its valuations and entries, in any
- * order. A valuation is the balance at the end of its day, so entries dated
- * on that day are inside it and are not added again; entries before the first
- * valuation add up from zero.
+ * Builds the balance series of one account from its valuations and entries,
+ * given in any order. A valuation is the balance at the end of its day, so
+ * entries dated that day are already included and are not added again.
+ * Entries before the first valuation add up from zero.
  */
 export function computeDailyBalances(
   valuations: readonly ValuationInput[],

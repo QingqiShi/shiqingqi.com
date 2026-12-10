@@ -31,7 +31,7 @@ interface MonthSummaryProps {
   onMonth: (month: MonthKey) => void;
 }
 
-/** The month's name with the steps to the months either side, then money in, money out and what is left. */
+/** The month's name with buttons to the previous and next month, then money in, money out and what is left. */
 export function MonthSummary({
   view,
   bounds,

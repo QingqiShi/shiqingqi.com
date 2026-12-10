@@ -39,8 +39,8 @@ export const financePasskeyClient = {
 
   /**
    * Returns the path of the link's page, without a locale. For a Member who
-   * has signed in before, only the owner may make the link, and it is a
-   * recovery link (`recovery: true`), which replaces that Member's passkeys.
+   * has signed in before, the link is a recovery link (`recovery: true`),
+   * which replaces that Member's passkeys, and only the owner may make it.
    */
   async createInvite(
     memberId: string,
@@ -61,7 +61,7 @@ export const financePasskeyClient = {
     return postAuth("/email", { email, locale });
   },
 
-  /** Opens the verification link with `token`. False when the link is unknown, used or expired, or the email changed after it was sent. Throws `email_registered` when another user has the address. `locale` is for the notice to the Recovery email that this one replaces. */
+  /** Opens the verification link with `token`. False when the link is unknown, used or expired, or when the email changed after the link was sent. Throws `email_registered` when another user has the address. `locale` is for the notice to the Recovery email that this one replaces. */
   async verifyEmail(token: string, locale: SupportedLocale): Promise<boolean> {
     const { verified } = await postAuth<{ verified: boolean }>(
       "/email/verify",

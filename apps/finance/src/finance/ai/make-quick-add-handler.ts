@@ -37,8 +37,8 @@ const quickAddRequestSchema = z.object({
 });
 
 /**
- * `POST /api/ai/quick-add`: what a line a Member typed or pasted into quick
- * add means. Code finds the amounts, days and new Payee names in the text
+ * `POST /api/ai/quick-add`: reads what a line that a Member typed or pasted
+ * into quick add means. Code finds the amounts, days and new Payee names in the text
  * and the Household's past Transactions like it; Jev chooses among them and
  * the Household's accounts, Categories, Payees, Members and Tags. Nothing
  * is saved.

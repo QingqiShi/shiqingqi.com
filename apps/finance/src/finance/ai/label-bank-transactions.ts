@@ -26,7 +26,7 @@ import type { LabellingContext, RowToLabel } from "./types.ts";
 /** The System One model that labels bank transactions. */
 export type LabellingModel = Pick<TypeSafeClient, "systemOne">;
 
-/** The most bank transactions one run of the labeller reads together, so that it can pair the two sides of a transfer. */
+/** The most bank transactions the labeller reads in one run, so that it can pair the two sides of a transfer. */
 export const LABEL_BATCH_SIZE = 20;
 /** The most rows the labeller asks about at the same time. */
 const CONCURRENCY = 5;
@@ -34,7 +34,7 @@ const CONCURRENCY = 5;
 export const TAG_AT = 0.5;
 const MAX_REASON_LENGTH = 500;
 
-/** The labels the model chose for one bank transaction, with ids it knows. */
+/** The labels Jev chose for one bank transaction, as ids; a new Payee is a name. */
 export interface RowLabel {
   kind: Kind;
   /** Null for a transfer. */
@@ -47,7 +47,7 @@ export interface RowLabel {
   transfer: TransferTarget | null;
   /** A loan or receivable account that takes an opposite Entry. */
   paysDownAccountId: string | null;
-  /** Which answers Jev was unsure of, when it was; else empty. */
+  /** The answers that Jev was unsure of; empty when it was sure of them all. */
   reason: string;
   needsReview: boolean;
 }
@@ -65,7 +65,7 @@ function check(condition: unknown, problem: string): asserts condition {
 
 interface Chosen<Value> {
   value: Value;
-  /** The probability of the answer as the labeller reads it. */
+  /** The probability of every label that leads to the same outcome as the answer, added up. */
   probability: number;
   answer: ChoiceResponse;
 }
@@ -159,12 +159,12 @@ function toLabel(
 }
 
 /**
- * Asks Jev for the labels of up to 20 bank transactions, one request per row. For
- * each row, code first finds the Household's past Transactions with similar
- * bank text and cuts new Payee names from the bank text; Jev only chooses
- * among them. Rows with the same search words share one search. A row
- * whose answer cannot be read comes back with the problem. A failing
- * request throws.
+ * Asks Jev for the labels of up to 20 bank transactions, one request per row.
+ * For each row, code first finds the Household's past Transactions with
+ * similar bank text and cuts new Payee names from the bank text, and Jev
+ * chooses among them. Rows with the same search words share one search. When
+ * Jev's answer for a row cannot be read, the result for that row has the
+ * problem instead of a label. A failing request throws.
  */
 export async function labelBankTransactions(
   model: LabellingModel,

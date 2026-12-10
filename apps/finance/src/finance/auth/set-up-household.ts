@@ -26,20 +26,20 @@ function isTimeZone(timeZone: string): boolean {
 export const setUpFields = z.object({
   memberName: z.string().trim().min(1).max(100),
   baseCurrency: z.string().refine(isSupportedCurrency),
-  /** The browser's time zone. The household takes the default zone when it is not one Node knows. */
+  /** The browser's time zone. The household gets the default zone when Node does not know this one. */
   timezone: z.string().max(100).optional(),
   locale: authBodies.locale,
 });
 
 /**
  * Makes the first Household of a user who is a Member of none, with the
- * user as its Owner. Refuses a user who is a Member already.
+ * user as its Owner. Refuses a user who is already a Member.
  */
 export async function setUpHousehold(
   tx: FinanceAppDb,
   { userId, fields }: { userId: string; fields: z.infer<typeof setUpFields> },
 ) {
-  // The lock makes a second request of the same user wait, and then refuse.
+  // The lock makes a second request from the same user wait, and then refuse.
   await tx
     .select({ id: users.id })
     .from(users)

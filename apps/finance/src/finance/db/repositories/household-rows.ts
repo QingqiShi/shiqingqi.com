@@ -24,7 +24,7 @@ function softDeletePatch(deleted: boolean | undefined): {
   return { deletedAt: deleted ? sql`now()` : null };
 }
 
-/** The row with the Household and the write's version that every insert sets. */
+/** The row plus the Household and the write's version, which every insert sets. */
 export function stamped<Row>(scope: WriteScope, row: Row) {
   return { ...row, householdId: scope.householdId, version: scope.version };
 }

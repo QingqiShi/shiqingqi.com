@@ -82,8 +82,8 @@ export function useTransactionForm({
   const [duplicate, setDuplicate] = useState<TransactionRow | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const column = useSplitViewColumn();
-  // In a column or in its sheet, the Transaction is a place to read, not a
-  // task: a headline names it and nothing takes focus on open.
+  // In a column or in its sheet, the Transaction opens for reading, not for
+  // editing: a headline names it and nothing takes focus on open.
   const isPlace = column !== null && transactionId !== null;
   const { focusRequest, focusTargetRef, close } = host;
   const newIdRef = useRef<string | null>(null);
@@ -120,8 +120,8 @@ export function useTransactionForm({
       toAccount: toAccountRef.current,
     }[target];
     if (focusTargetRef) focusTargetRef.current = element;
-    // In a sheet, the card can still be below the screen. A focus that
-    // scrolls would then move the page behind it.
+    // In a sheet, the card can still be below the screen. If focus scrolled
+    // here, it would move the page behind the sheet.
     element?.focus({ preventScroll: !isPlace });
     if (target === "amount") amountRef.current?.select();
   }, [focusRequest, focusTargetRef, isNew, isPlace]);

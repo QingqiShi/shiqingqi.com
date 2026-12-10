@@ -45,9 +45,10 @@ export function ledgerBalanceAt(
 }
 
 /**
- * Of the Entries no bank transaction backs, those that can be behind the difference,
- * and the part of our excess they do not explain. Only an Entry whose amount
- * has the sign of our excess moves our balance toward the bank's when it goes.
+ * Of the Entries that no bank transaction backs, those that can be behind the
+ * difference, and the part of our excess that they do not explain. Removing an
+ * Entry moves our balance toward the bank's only when its amount has the sign of
+ * our excess.
  */
 export function entriesBehindDifference<T>(
   ourExcessMinor: number,

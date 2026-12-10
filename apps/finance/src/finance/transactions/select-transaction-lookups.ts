@@ -11,10 +11,10 @@ import type {
 export interface TransactionLookups {
   /** Every account, deleted ones too, so an old Transaction still names its account. */
   accountById: ReadonlyMap<string, AccountRow>;
-  /** A name that tells accounts apart: the name, with the institution or the owner when names repeat, and both only when neither is enough. */
+  /** The account's name. When another account has the same name, it adds the institution or the owner, and both only when neither is enough. */
   accountLabelById: ReadonlyMap<string, string>;
   categoryById: ReadonlyMap<string, CategoryRow>;
-  /** The Category's emoji, else its parent's. */
+  /** The Category's emoji, or its parent's when it has none. */
   categoryEmojiById: ReadonlyMap<string, string>;
   /** Each Category with every Category below it. */
   categoryDescendantsById: ReadonlyMap<string, ReadonlySet<string>>;
@@ -115,7 +115,7 @@ let last: {
   result: TransactionLookups;
 } | null = null;
 
-/** Maps from id to row for the small tables a Transaction names. The same object until one of them changes. */
+/** Maps from id to row for the small tables that a Transaction refers to. Returns the same object until one of those tables changes. */
 export function selectTransactionLookups(
   snapshot: ReplicaSnapshot,
 ): TransactionLookups {
@@ -150,7 +150,7 @@ const labelled = new WeakMap<
   { names: SystemAccountNames; result: TransactionLookups }
 >();
 
-/** The lookups with In transit labelled in the visitor's language. The same object until the lookups or the names change. */
+/** The lookups with the In transit account labelled in the visitor's language. Returns the same object until the lookups or the names change. */
 export function withSystemAccountLabels(
   lookups: TransactionLookups,
   names: SystemAccountNames,

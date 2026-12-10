@@ -8,15 +8,15 @@ const financeApp: unique symbol = Symbol("finance_app");
 const household: unique symbol = Symbol("household");
 
 /**
- * A transaction that runs as the `finance_app` role: it reaches the global
+ * A transaction that runs as the `finance_app` role. It can reach the global
  * tables (users, passkeys, sessions) and the lookups that run before a
- * Household is known, and row level security limits every Household table
- * to the Household in `app.household_id`. Only `asFinanceApp` and
- * `withHousehold` make one.
+ * Household is known. Row level security limits every Household table to the
+ * Household in `app.household_id`. Only `asFinanceApp` and `withHousehold`
+ * make one.
  */
 export type FinanceAppDb = FinanceDb & { readonly [financeApp]: true };
 
-/** A `FinanceAppDb` with `app.household_id` set: every statement in it reaches one Household only. */
+/** A `FinanceAppDb` with `app.household_id` set: every statement in it can reach only that Household. */
 export type HouseholdDb = FinanceAppDb & { readonly [household]: true };
 
 function markHousehold(tx: FinanceDb): HouseholdDb {
@@ -27,9 +27,9 @@ function markHousehold(tx: FinanceDb): HouseholdDb {
 }
 
 /**
- * Runs `run` in a transaction as `finance_app`. Both settings are `local`,
- * the one form that is safe behind a connection pooler and the PGlite wire
- * server: they end with the transaction and never reach another client.
+ * Runs `run` in a transaction as `finance_app`. The role is set with `set
+ * local`, the one form that is safe behind a connection pooler and the PGlite
+ * wire server: it ends with the transaction and never reaches another client.
  */
 export function asFinanceApp<T>(
   db: FinanceDb,
@@ -42,9 +42,9 @@ export function asFinanceApp<T>(
 }
 
 /**
- * Runs `run` in a transaction as `finance_app` scoped to one Household. The
+ * Runs `run` in a transaction as `finance_app`, limited to one Household. The
  * Household comes from the session or a cron, never from a request body.
- * Inside an open `FinanceAppDb` it is a savepoint that sets the Household
+ * Inside an open `FinanceAppDb`, it opens a savepoint and sets the Household
  * for the rest of the outer transaction.
  */
 export function withHousehold<T>(
@@ -65,7 +65,7 @@ export function withHousehold<T>(
   );
 }
 
-/** Runs `run` in a savepoint of the scope's transaction, so that its writes roll back on their own. */
+/** Runs `run` in a savepoint of the scope's transaction, so its writes can roll back without the rest of the transaction. */
 export function withSavepoint<Scope extends RepositoryScope, T>(
   scope: Scope,
   run: (scope: Scope) => Promise<T>,

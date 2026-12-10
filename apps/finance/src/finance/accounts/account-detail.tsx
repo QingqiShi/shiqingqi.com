@@ -41,12 +41,12 @@ interface AccountDetailProps {
 }
 
 /**
- * One account in the content column of Net worth: who and what it is, with
- * its balance and the actions on it beside that where the column is wide
- * enough, the bank's balance where it differs, its chart, and its Ledger.
- * The chart and the Ledger take the most time to draw, so they draw after
- * the rest, as skeletons first, and fade in. Thus a push to the account
- * starts at once.
+ * One account in the content column of Net worth: who and what it is, its
+ * balance with the actions beside it when the column is wide enough, the
+ * bank's balance when it differs, its chart, and its Ledger. The chart and
+ * the Ledger are the slowest to render, so they render after the rest:
+ * skeletons first, then they fade in. This way a push to the account starts
+ * at once.
  */
 export function AccountDetail({ accountId, onDeleted }: AccountDetailProps) {
   const locale = useLocale();

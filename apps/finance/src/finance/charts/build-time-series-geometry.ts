@@ -27,9 +27,9 @@ interface GradientStop {
 }
 
 /**
- * A vertical gradient in plot pixels that is transparent at zero and deepest
- * at the point furthest from it, above or below. When zero is off the plot,
- * the edge nearest it stands in for it.
+ * A vertical gradient in plot pixels. It is transparent at zero and deepest
+ * at the point furthest from zero, above or below. When zero is outside the
+ * plot, the plot edge nearest zero takes its place.
  */
 interface AreaGradient {
   y1: number;

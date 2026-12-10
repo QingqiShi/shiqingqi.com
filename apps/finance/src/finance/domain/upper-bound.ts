@@ -1,4 +1,4 @@
-/** The index of the first of `values` (ascending) above `value`, or `values.length`. */
+/** The index of the first element of ascending `values` that is greater than `value`, or `values.length` when there is none. */
 export function upperBound(values: ArrayLike<number>, value: number): number {
   let low = 0;
   let high = values.length;

@@ -37,7 +37,7 @@ export async function seedDevDatabase(
     const result = await seedDemoHousehold(db, options);
     seeded.push(`demo household ${result.householdId} (to ${result.today})`);
   }
-  // The query planner needs statistics for the new rows. PGlite does not run autovacuum.
+  // The query planner needs statistics on the new rows, and PGlite does not run autovacuum.
   await pool.query("analyze");
   console.log(
     `Seeded ${seeded.join("; ")} in ${((performance.now() - started) / 1000).toFixed(1)} s`,

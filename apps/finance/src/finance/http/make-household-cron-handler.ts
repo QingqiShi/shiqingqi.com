@@ -16,7 +16,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 interface HouseholdCronJob<Totals> {
   /** The totals before the first Household. */
   start: (householdIds: readonly string[]) => Totals;
-  /** `endsAt` is the epoch milliseconds, by `now`, after which the job starts no new work. */
+  /** `endsAt` is the time, in epoch milliseconds on the `now` clock, after which the job starts no new work. */
   runHousehold: (
     db: FinanceDb,
     householdId: string,
@@ -25,12 +25,12 @@ interface HouseholdCronJob<Totals> {
     endsAt: number,
   ) => Promise<void>;
   /**
-   * When set, the run starts no Household after this many milliseconds, and
-   * each day it starts at the next Household, so that the Households a run
-   * leaves out are not always the same ones.
+   * When set, the run starts no Household after this many milliseconds. It
+   * also starts at a different Household each day, so the Households that a
+   * run skips are not always the same ones.
    */
   budgetMs?: number;
-  /** When set, a Household that fails is counted here and the run goes on; else the run stops. */
+  /** When set, a Household that fails is counted here and the run goes on. Without it, the failure stops the run. */
   onHouseholdError?: (error: unknown, totals: Totals) => void;
 }
 
@@ -41,8 +41,8 @@ function rotatedForDay(householdIds: readonly string[], now: Date) {
 }
 
 /**
- * A Vercel Cron handler that runs `job` for every Household and sends its
- * totals. It needs the cron secret and a database.
+ * A Vercel Cron handler that runs `job` for every Household and responds with
+ * its totals. It needs the cron secret and a database.
  */
 export function makeHouseholdCronHandler<Totals>(
   dependencies: HouseholdCronDependencies,

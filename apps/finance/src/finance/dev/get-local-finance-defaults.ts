@@ -1,9 +1,9 @@
 import { buildLocalFinanceEnv } from "./build-local-finance-env.ts";
 
 /**
- * The Finance settings that local development adds to `env`, without the
- * ones that the developer set. Null when the developer set
- * `FINANCE_DATABASE_URL`, also to an empty value.
+ * The Finance settings that local development adds to `env`, except the
+ * ones that the developer already set. Null when the developer set
+ * `FINANCE_DATABASE_URL`, even to an empty value.
  */
 export function getLocalFinanceDefaults(
   env: Partial<Record<string, string>>,

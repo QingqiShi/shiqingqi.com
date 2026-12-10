@@ -9,7 +9,7 @@ interface FinanceScreenFrameProps {
   children: ReactNode;
 }
 
-/** A Finance screen of one pane with the Add action, the same for the screen and its skeleton. */
+/** A single-pane Finance screen with the Add action. The screen and its skeleton both use it. */
 export function FinanceScreenFrame({
   label,
   children,

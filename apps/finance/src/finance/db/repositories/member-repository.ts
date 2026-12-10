@@ -52,7 +52,7 @@ export const memberRepository = {
       );
   },
 
-  /** Brings a removed Member back without a user: they sign in again only through a new invite. */
+  /** Restores a removed Member without a user. The Member can sign in again only through a new invite. */
   async restore(scope: WriteScope, id: string) {
     await scope.db
       .update(members)

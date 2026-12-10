@@ -127,10 +127,10 @@ interface QuickAddChipsProps {
 }
 
 /**
- * What quick add read, as one chip for each field under the line. A chip to
- * check has a warning tint and ends in "?", and a field a save needs has a
+ * What quick add read, as one chip per field under the line. A value to
+ * check has a warning tint and ends in "?". A field that a save needs has a
  * dashed outline. Each chip opens its field's picker; for a value to check,
- * the AI's next best value comes first.
+ * the picker offers the AI's runner-up value first.
  */
 export function QuickAddChips({
   draft,

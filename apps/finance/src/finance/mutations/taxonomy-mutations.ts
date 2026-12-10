@@ -39,7 +39,7 @@ function checkParent(
   }
 }
 
-/** A live Transaction or child Category keeps a Category from deletion. */
+/** A Category cannot be deleted while a live Transaction or child Category uses it. */
 function isCategoryInUse(scope: MutationScope, id: string) {
   return (
     scope.draft.hasLive("transactions", { categoryId: id }) ||
@@ -58,11 +58,11 @@ function upsertCategory(
   const existing = draft.get("categories", id);
   if (existing) {
     if (fields.kind !== undefined && fields.kind !== existing.kind) {
-      invalid("A category keeps its kind");
+      invalid("A category cannot change kind");
     }
     if (fields.parentId) checkParent(scope, id, existing.kind, fields.parentId);
     if (deleted && !existing.deletedAt) {
-      if (existing.isSystem) invalid("A system category stays");
+      if (existing.isSystem) invalid("A system category cannot be deleted");
       if (isCategoryInUse(scope, id)) {
         invalid(
           "Transactions or subcategories still use the category; archive it",
@@ -166,8 +166,9 @@ function namesPayee(template: unknown, payeeId: string) {
 }
 
 /**
- * Folds one Payee into another: its Transactions and Recurring rule templates move to
- * the other Payee, and it is soft-deleted with a pointer to where it went.
+ * Merges one Payee into another. Its Transactions and Recurring rule templates
+ * move to the other Payee, and it is soft-deleted with a pointer to the Payee
+ * it merged into.
  */
 function mergePayee(scope: MutationScope, args: MutationArgs<"mergePayee">) {
   const { draft, context } = scope;

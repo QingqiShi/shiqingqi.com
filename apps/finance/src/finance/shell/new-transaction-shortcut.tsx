@@ -7,8 +7,8 @@ import { useNewTransactionHref } from "./use-new-transaction-href.ts";
 import { useWindowKeydown } from "./use-window-keydown.ts";
 
 /**
- * The `n` key on every Finance screen: it opens what the Add action opens,
- * a blank expense in a sheet over the screen.
+ * The `n` key on every Finance screen opens what the Add action opens: a
+ * blank expense in a sheet over the screen.
  */
 export function NewTransactionShortcut() {
   const open = useColumnOpen();

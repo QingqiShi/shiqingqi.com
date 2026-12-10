@@ -4,7 +4,7 @@ export interface SyntheticPayee {
   name: string;
   /** The key of the usual category. */
   category: string;
-  /** How often the payee turns up among random spending; 0 means only recurring rules and special rows use it. */
+  /** How often the payee appears in random spending. 0 means that only recurring rules and special rows use it. */
   weight: number;
   /** The usual amount in pounds. */
   median: number;

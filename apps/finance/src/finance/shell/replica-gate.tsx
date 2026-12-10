@@ -21,10 +21,11 @@ import { ReloadButton } from "./reload-button.tsx";
 const BOOTSTRAP_FAILURES_BEFORE_NOTICE = 2;
 
 /**
- * Shows the screens once this device holds the Household's data. Before
- * that, the screens show skeletons; when the first download cannot happen
- * (offline, or the server or another tab runs other code) or keeps failing, a notice takes
- * their place, so a skeleton never waits forever.
+ * Shows the screens once this device holds the Household's data. Until
+ * then, the screens show skeletons. When the first download cannot happen
+ * (the device is offline, or the server or another tab runs different code)
+ * or keeps failing, a notice replaces the skeletons, so a skeleton never
+ * waits forever.
  */
 export function ReplicaGate({ children }: { children: ReactNode }) {
   const loaded = useReplica((snapshot) => snapshot.loaded);

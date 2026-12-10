@@ -11,9 +11,9 @@ export interface UndoableToast {
 }
 
 /**
- * Applies a batch of mutations to the Replica and shows a toast with Undo
- * for the whole batch. A refused mutation undoes the ones before it and
- * throws, like `applyLocal`.
+ * Applies a batch of mutations to the Replica and shows a toast whose Undo
+ * reverts the whole batch. When a mutation is refused, it reverts the ones
+ * applied before it and throws, as `applyLocal` does.
  */
 export function useUndoableMutations() {
   const store = useReplicaStore();

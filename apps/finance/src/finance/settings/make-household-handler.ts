@@ -27,10 +27,10 @@ const patchSchema = z
   .strict();
 
 /**
- * `PATCH /api/household`: renames the Household or changes its
- * timezone. The Household row is not a synced table, so the write moves the
- * clock and the next pull brings the row to every device. The base currency
- * stays fixed in v1. Only the owner may change the Household.
+ * `PATCH /api/household`: renames the Household or changes its timezone. Only
+ * the owner may call it. The base currency cannot change in v1. The Household
+ * row is not a synced table, so the write advances the sync clock by hand,
+ * and every device gets the row on its next pull.
  */
 export function makeHouseholdHandler(
   dependencies: HouseholdHandlerDependencies,

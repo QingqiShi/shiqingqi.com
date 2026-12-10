@@ -132,7 +132,7 @@ export async function seedSyntheticHousehold(
         { id: memberIds.sam, name: "Sam", role: "member" },
       ],
     });
-    // createHousehold picks random ids; fixed ids keep two seeded databases equal.
+    // createHousehold picks random ids. Fixed ids keep two seeded databases equal.
     await tx
       .update(categories)
       .set({ id: uncategorised.expense })

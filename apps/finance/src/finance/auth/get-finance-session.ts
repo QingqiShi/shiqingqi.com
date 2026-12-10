@@ -14,7 +14,7 @@ interface GetFinanceSessionDeps {
   /** Null when finance has no database. */
   getDb: () => FinanceDb | null;
   now: () => Date;
-  /** Sends the session cookie again with a new Max-Age. */
+  /** Sends the session cookie again, with a new Max-Age. */
   reissueCookie: (token: string, secure: boolean) => Promise<void>;
 }
 

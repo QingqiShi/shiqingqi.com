@@ -7,7 +7,7 @@ import {
 import { bindUserToMember } from "./bind-user-to-member.ts";
 
 /**
- * Creates a user and binds it to a member that has no user yet, as a claim
+ * Creates a user and binds it to a member who has no user yet, as a claim
  * without a passkey. Returns the user's id.
  */
 export async function bindNewUserToMember(
@@ -23,6 +23,6 @@ export async function bindNewUserToMember(
   const bound = await withHousehold(db, householdId, (scope) =>
     bindUserToMember(scope, { memberId, userId }),
   );
-  if (!bound) throw new Error(`Member ${memberId} has a user already.`);
+  if (!bound) throw new Error(`Member ${memberId} already has a user.`);
   return userId;
 }

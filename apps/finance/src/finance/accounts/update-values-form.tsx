@@ -56,11 +56,11 @@ import {
 import { VALUATION_KINDS } from "./valuation-kinds.ts";
 
 /**
- * "Update balances": every valuation-driven account, and any other the person
- * adds, as one field each in one form. Enter moves to the next field; each field
- * shows its change as it is typed, a change of more than a quarter asks for
- * a second look, and "Save all" writes one Valuation per changed field with
- * one Undo for the lot.
+ * "Update balances": one form with a field for each account whose balance is
+ * set by Valuations, plus any other account the person adds. Enter moves to
+ * the next field. Each field shows its change as the person types. A change
+ * of more than a quarter must be confirmed with "Save anyway". "Save all"
+ * writes one Valuation per changed field, with a single Undo for all of them.
  */
 export function UpdateValuesForm() {
   const locale = useLocale();

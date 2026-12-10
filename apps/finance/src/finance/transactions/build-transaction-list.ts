@@ -49,7 +49,7 @@ function anyOf(ids: readonly string[]) {
   return ids.length === 0 ? null : new Set(ids);
 }
 
-/** Builds the test for one Transaction from the filters, so the loop does no work for a filter that is off. */
+/** Builds the function that tests one Transaction against the filters, so the loop does no work for a filter that is off. */
 function matcherFor(
   filters: TransactionFilters,
   sources: TransactionListSources,

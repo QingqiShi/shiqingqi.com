@@ -36,10 +36,10 @@ export const dailyBalances = pgTable(
 );
 
 /**
- * The account days whose stored balance a write may have changed, filled by
- * triggers on `entries`, `transactions`, `valuations` and
- * `daily_balances`. The daily balance repair checks each one and
- * deletes it. Server-only, never synced.
+ * The account days whose stored balance a write may have changed. Triggers on
+ * `entries`, `transactions`, `valuations` and `daily_balances` add them. The
+ * daily balance repair checks each one, then deletes it. Server-only, never
+ * synced.
  */
 export const balanceDriftDays = pgTable(
   "balance_drift_days",

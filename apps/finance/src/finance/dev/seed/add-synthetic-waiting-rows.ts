@@ -49,7 +49,7 @@ const REVIEW_ROWS = [
   },
 ] as const;
 
-/** A transfer the labeller was unsure of: which account the money went to. */
+/** A transfer where the labeller was unsure which account received the money. */
 const REVIEW_TRANSFER = {
   from: "alexCurrent",
   to: "savings",

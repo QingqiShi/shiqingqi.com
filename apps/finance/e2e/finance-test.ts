@@ -177,11 +177,6 @@ export function uniqueEmail(name: string): string {
   return `${name}-${randomUUID()}@example.com`;
 }
 
-/**
- * Asks for a sign-up code on the sign-in page and types it. Creates the User
- * and their Household with a passkey from the page's authenticator, and
- * waits for the Household's home page.
- */
 /** On the sign-in page: asks for a sign-up code for `email`, types it, and saves a passkey. */
 async function signUpOnSignInPage(page: Page, email: string) {
   await page.getByRole("textbox", { name: /^Email/ }).fill(email);

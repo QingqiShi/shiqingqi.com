@@ -10,14 +10,14 @@ import {
   type SyntheticHouseholdOptions,
 } from "./seed-synthetic-household.ts";
 
-/** Another seed than `finance:seed` uses, so that both fit in one database. */
+/** A different seed from the one `finance:seed` uses, so that both fit in one database. */
 const DEMO_SEED = 2;
 
 /**
  * Seeds the synthetic Household as the demo that the sign-in page opens
- * read-only: its owner, Alex, gets a user that every demo session shares.
- * Its weekly Reports are made too, because a demo session cannot ask for
- * them. Throws when the database has a demo already.
+ * read-only. Its owner, Alex, gets a user that every demo session shares.
+ * It also makes the weekly Reports, because a demo session cannot ask for
+ * them. Throws when the database already has a demo.
  */
 export async function seedDemoHousehold(
   db: FinanceDb,
@@ -26,7 +26,7 @@ export async function seedDemoHousehold(
   const existing = await asFinanceApp(db, (tx) => lookups.demoOwner(tx));
   if (existing) {
     throw new Error(
-      `The database has a demo Household already: ${existing.householdId}.`,
+      `The database already has a demo Household: ${existing.householdId}.`,
     );
   }
   const household = await seedSyntheticHousehold(db, {

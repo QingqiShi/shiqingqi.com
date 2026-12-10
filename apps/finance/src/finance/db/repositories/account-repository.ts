@@ -92,7 +92,7 @@ export const accountRepository = {
     return rows.at(0)?.next ?? 0;
   },
 
-  /** The ids among `ids` of accounts in the Household that are not deleted. */
+  /** The ids in `ids` that belong to accounts of the Household that are not deleted. */
   async findActiveIds(scope: RepositoryScope, ids: readonly string[]) {
     if (ids.length === 0) return new Set<string>();
     const rows = await scope.db

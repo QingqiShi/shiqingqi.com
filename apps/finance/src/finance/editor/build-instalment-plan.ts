@@ -59,11 +59,12 @@ export function canPayInInstalments(
 }
 
 /**
- * Turns a purchase into an instalment plan, as MoneyThings' 分期付款 does:
- * a loan account (left out of net worth) that starts at the price plus the
- * fee, the purchase as the first monthly payment, and a Recurring rule that posts the
- * other payments. Each payment is spending from the paying account and pays
- * the loan down by the same amount, so the loan ends at zero.
+ * Turns a purchase into an instalment plan, as MoneyThings' 分期付款 does.
+ * The plan has a loan account, left out of net worth, that starts at the
+ * price plus the fee. The purchase becomes the first monthly payment, and a
+ * Recurring rule posts the other payments. Each payment is spending from the
+ * paying account and pays the loan down by the same amount, so the loan ends
+ * at zero.
  */
 export function buildInstalmentPlan(
   input: InstalmentPlanInput,

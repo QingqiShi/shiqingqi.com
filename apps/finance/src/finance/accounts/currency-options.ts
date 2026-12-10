@@ -17,8 +17,9 @@ const COMMON_CURRENCIES = [
 ] as const;
 
 /**
- * Each `kept` currency stays an option, also when it is not supported. Thus
- * an account made before Finance limited the currencies still shows its own.
+ * Every `kept` currency stays an option even when Finance does not support
+ * it, so an account made before Finance limited the currencies still shows
+ * its own.
  */
 export function currencyOptions(
   base: string,

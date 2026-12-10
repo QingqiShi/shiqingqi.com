@@ -24,7 +24,7 @@ type LedgerItem = LedgerEntryItem | LedgerValuationItem;
 
 interface LedgerDay {
   day: string;
-  /** Posted expenses on this account net of refunds: negative for money out. Counts the whole day, also past the limit. */
+  /** Posted expenses on this account, net of refunds; negative for money out. Counts the whole day, including entries beyond `limit`. */
   expenseMinor: number;
   incomeMinor: number;
   /** Valuations, then Expected Entries, then posted Entries. */
@@ -40,7 +40,7 @@ interface AccountLedger {
 interface AccountLedgerSources {
   /** Newest first. */
   valuations: readonly ValuationRow[];
-  /** Newest first. An Expected one dated after `today` is left out. */
+  /** Newest first. An Expected Transaction dated after `today` is left out. */
   transactions: readonly TransactionRow[];
   /** On this account. */
   amountOf: (transaction: TransactionRow) => number;

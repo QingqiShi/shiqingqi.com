@@ -86,12 +86,12 @@ export function BankBalanceSummary({
 }
 
 /**
- * "Bank says £X · we say £Y", and the Entries no bank transaction backs, oldest
- * first: each is a payment the bank has not posted yet, a duplicate to
- * delete here, or a real payment the bank left out, to keep here. Where our
- * balance is above the bank's, what they do not explain is money out that the
- * ledger lacks; where it is below, it is older than the bank's records, or the
- * bank left it out.
+ * "Bank says £X · we say £Y", then the Entries no bank transaction backs,
+ * oldest first. Each is a payment the bank has not posted yet, a duplicate
+ * to delete here, or a real payment the bank left out, to keep here. When
+ * our balance is above the bank's, the part these Entries do not explain is
+ * money out that the ledger lacks. When it is below, that part is older than
+ * the bank's records, or the bank left a transaction out.
  */
 export function BankBalanceNotice({ link }: { link: BankLinkRow }) {
   const locale = useLocale();
@@ -253,10 +253,10 @@ function UnmatchedEntryList({
 }
 
 /**
- * The notice on one Transaction of a linked account's Ledger that the bank
- * does not show, with "Keep it" for a real payment the bank left out and
- * "Delete" for a duplicate. Nothing shows where the bank shows it, or where
- * the account's balance agrees with the bank's.
+ * The notice on a Transaction in a linked account's Ledger that the bank
+ * does not show. "Keep it" is for a real payment the bank left out, and
+ * "Delete" for a duplicate. Nothing shows when the bank shows the
+ * Transaction, or when the account's balance agrees with the bank's.
  */
 export function UnmatchedTransactionNotice({
   accountId,

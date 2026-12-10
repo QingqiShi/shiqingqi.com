@@ -18,7 +18,7 @@ const MUTATION_SPECS: MutationSpecs = {
   ...recurringRuleMutations,
 };
 
-/** The reads, apply and inverse of the mutation that `call` names, bound to its args. */
+/** The reads, apply and inverse of the mutation that `call` names, bound to the call's args. */
 export function bindMutation<Name extends MutationName>(call: {
   name: Name;
   args: MutationArgs<Name>;

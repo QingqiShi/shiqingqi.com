@@ -1,17 +1,17 @@
 /**
- * Resolve the client IP for rate-limit bucketing.
+ * Returns the IP address that rate limiting counts a request against.
  *
- * Header preference order (most-trusted first):
- *   1. `x-vercel-forwarded-for` — set by Vercel's edge and not forwardable
- *      from the client, so it's the safest source of the original IP.
- *   2. `x-forwarded-for` — broadly used but client-spoofable, so only
- *      consulted when the platform-trusted header is absent.
- *   3. `"unknown"` — a stable bucket so misconfigured deployments still
- *      apply *some* throttling rather than offering an unmetered escape
- *      hatch.
+ * It reads these headers in order and uses the first one that is set:
+ *   1. `x-vercel-forwarded-for`. Vercel's edge sets it, and a client cannot
+ *      forward it, so it is the most reliable source of the original IP.
+ *   2. `x-forwarded-for`. Many proxies set it, but a client can fake it, so
+ *      it is read only when the first header is missing.
+ *   3. `"unknown"`. All requests without an IP share this one count, so a
+ *      misconfigured deployment is still rate limited.
  *
- * Both header values are comma-separated lists; we take the first non-empty
- * trimmed entry (the original client IP as recorded by the proxy).
+ * Both headers hold a comma-separated list. The result is the first entry
+ * that is not empty after trimming, which is the original client IP as the
+ * proxy recorded it.
  */
 export function resolveClientIp(headers: Headers): string {
   const candidates = [

@@ -5,7 +5,7 @@ import { applyAll } from "../replica/apply-with-undo.ts";
 import type { LocalMutationInput } from "../replica/create-replica-store.ts";
 import { useReplicaStore } from "../replica/use-replica-store.ts";
 
-/** Shows a toast whose Undo applies `undo`, and no Undo when `undo` is empty. */
+/** Shows a toast whose Undo button applies `undo`. When `undo` is empty, the toast has no Undo button. */
 export function useUndoToast() {
   const store = useReplicaStore();
   const showToast = useToast();
@@ -28,7 +28,7 @@ export function useUndoToast() {
                 try {
                   applyAll(store, undo);
                 } catch {
-                  // The row changed again since; nothing is left to undo.
+                  // The row has changed again since, so there is nothing left to undo.
                 }
               },
             },

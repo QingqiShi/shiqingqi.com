@@ -31,7 +31,7 @@ function compareCandidates(a: IconCandidate, b: IconCandidate) {
   );
 }
 
-/** Each URL once, `.ico` last, then the largest declared size and the most trusted source first. */
+/** Each URL once, sorted: `.ico` last, then by largest declared size, then by most trusted source. */
 export function rankIconCandidates(
   candidates: IconCandidate[],
 ): IconCandidate[] {

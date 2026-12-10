@@ -40,15 +40,16 @@ function buildSeries(
   };
 }
 
-/** Converts minor units of `currency` to minor units of `baseCurrency` at a rate of 1 in major units. */
+/** The factor that converts minor units of `currency` to minor units of `baseCurrency` when one major unit is worth one major unit. */
 function minorFactorOf(currency: string, baseCurrency: string) {
   return 10 ** (currencyExponent(baseCurrency) - currencyExponent(currency));
 }
 
 /**
- * Indexes rates that convert to `baseCurrency`. A row in either orientation
- * counts (`X/base` as given, `base/X` inverted); rows between two other
- * currencies are ignored. The rate on a day is the latest on or before it.
+ * Indexes the rates that convert to `baseCurrency`. A row in either
+ * orientation is used (`X/base` as given, `base/X` inverted); rows between
+ * two other currencies are ignored. The rate for a day is the latest one on
+ * or before it.
  */
 export function createFxIndex(
   rows: readonly FxRateInput[],
@@ -71,9 +72,9 @@ export function createFxIndex(
 
   function lookup(currency: string, epochDay: number) {
     const found = series.get(currency);
-    // Same as the MoneyThings app: with no rate on or before the day, use
-    // the earliest rate; with no rate at all, count one unit as one unit of
-    // the base currency.
+    // Matches the MoneyThings app: when no rate is on or before the day, use
+    // the earliest rate; when there is no rate at all, treat one unit as one
+    // unit of the base currency.
     if (!found) {
       return { rate: 1, minorFactor: minorFactorOf(currency, baseCurrency) };
     }

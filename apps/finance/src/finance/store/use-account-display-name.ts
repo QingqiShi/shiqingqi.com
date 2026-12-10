@@ -12,8 +12,8 @@ export function useSystemAccountNames(): SystemAccountNames {
 }
 
 /**
- * Names an account for display. In transit keeps an English name in the
- * database, so it shows in the visitor's language.
+ * Names an account for display. The In transit account keeps an English name
+ * in the database, so this shows its name in the visitor's language.
  */
 export function useAccountDisplayName() {
   const names = useSystemAccountNames();

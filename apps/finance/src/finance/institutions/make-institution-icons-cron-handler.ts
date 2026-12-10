@@ -7,7 +7,7 @@ import {
   type RefreshInstitutionIconsDependencies,
 } from "./refresh-institution-icons.ts";
 
-/** Below the route's `maxDuration` of 300 s, with time left to write the last guesses. */
+/** Shorter than the route's `maxDuration` of 300 s, leaving time to write the last guesses. */
 const RUN_BUDGET_MS = 280_000;
 
 type InstitutionIconsCronDependencies = HouseholdCronDependencies &
@@ -16,9 +16,9 @@ type InstitutionIconsCronDependencies = HouseholdCronDependencies &
   };
 
 /**
- * The daily cron: for every Household, guesses the domains and fetches the
- * icons that a run after a push did not finish, retries the failures that
- * are due, and refreshes old icons.
+ * The daily cron. For every Household, it guesses the domains and fetches
+ * the icons that a run after a push did not finish, retries the failures
+ * that are due, and refreshes old icons.
  */
 export function makeInstitutionIconsCronHandler(
   dependencies: InstitutionIconsCronDependencies,

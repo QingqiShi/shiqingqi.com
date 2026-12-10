@@ -13,9 +13,9 @@ interface DuplicateQuery {
 }
 
 /**
- * A posted Transaction that looks like the one being saved: an Entry on the
- * same account with the same amount, dated within a day. Duplicates are
- * real, so the editor only asks.
+ * A posted Transaction that looks like the one being saved: it has an Entry
+ * on the same account with the same amount, and is dated within a day.
+ * Real duplicates exist, so the editor only asks the person.
  */
 export function findDuplicate(
   query: DuplicateQuery,
@@ -45,8 +45,9 @@ export function findDuplicate(
 }
 
 /**
- * The latest Valuation of any of the accounts on or after `date`: a
- * Transaction dated before it does not change today's balance.
+ * The latest Valuation of any of the accounts that is dated on or after
+ * `date`. A Transaction dated on or before a Valuation does not change the
+ * balance that Valuation set.
  */
 export function latestValuationFrom(
   valuations: ReadonlyMap<string, ValuationRow>,

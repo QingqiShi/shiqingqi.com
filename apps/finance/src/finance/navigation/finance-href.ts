@@ -25,7 +25,7 @@ interface OverScreen {
 
 export type NetWorthMode = "update" | "reorder";
 
-/** `/`: `?account=` in the content column, `&tx=` for a Transaction of its Ledger in the detail column, `?household` for the Household opened from the list on a narrow screen, or `?mode=`. */
+/** `/`: `?account=` opens an account in the content column, `&tx=` one of its Transactions in the detail column, `?household` opens the Household as a page on a narrow screen, and `?mode=` sets the mode. */
 interface NetWorthDestination extends OverScreen {
   screen: "netWorth";
   /** The account in the content column, or null for the Household. */
@@ -33,8 +33,8 @@ interface NetWorthDestination extends OverScreen {
   /** A Transaction of the account's Ledger. It needs `account`. */
   tx?: string | null;
   /**
-   * Whether the Household is open as a page over the list of accounts. A wide
-   * screen shows the Household beside the list with or without it.
+   * Whether the Household opens as a page over the list of accounts. A wide
+   * screen shows the Household beside the list either way.
    */
   household?: boolean;
   mode?: NetWorthMode | null;
@@ -47,19 +47,19 @@ export interface TransactionsDestination extends OverScreen {
   id?: string | null;
 }
 
-/** `/analytics` with its state, the default one when it is not given. */
+/** `/analytics` with `state`, or the default state when none is given. */
 interface AnalyticsDestination extends OverScreen {
   screen: "analytics";
   state?: AnalyticsState;
 }
 
-/** `/analytics/month`: one calendar month, `?month=YYYY-MM`, the current month when it is not given. */
+/** `/analytics/month`: one calendar month, `?month=YYYY-MM`, or the current month when none is given. */
 interface MonthDestination extends OverScreen {
   screen: "month";
   month?: string | null;
 }
 
-/** The screen that shows, with its own state as it is. */
+/** The screen that is open now, with its state unchanged. */
 interface CurrentDestination extends OverScreen {
   screen: "current";
 }
@@ -156,8 +156,8 @@ function withQuery(pathname: string, params: URLSearchParams) {
 }
 
 /**
- * The href of `to`. A `current` destination keeps the path and the query of
- * `current`, the location that shows, and takes `window.location` when it
+ * The href of `to`. A `current` destination keeps the path and query of the
+ * location that is open now: `current`, or `window.location` when `current`
  * is not given.
  */
 export function financeHref(

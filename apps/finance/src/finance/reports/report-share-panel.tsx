@@ -27,10 +27,10 @@ import { useReportImageCopy } from "./use-report-image-copy.ts";
 const IDLE_TIMEOUT_MS = 1000;
 
 /**
- * Share the Report as an image, save it, or copy a short text summary. The
- * image is drawn on the device when the browser is idle, before a tap:
- * Safari refuses a share that starts too long after the tap. A tap before
- * then draws it at once.
+ * Shares the Report as an image, saves it, or copies a short text summary.
+ * The image is drawn on the device while the browser is idle, before any
+ * tap, because Safari refuses a share that starts too long after the tap.
+ * A tap before the drawing is done draws it at once.
  */
 export function ReportSharePanel({ report }: { report: WeeklyReportResponse }) {
   const locale = useLocale();

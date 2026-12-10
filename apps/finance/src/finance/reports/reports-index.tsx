@@ -9,7 +9,8 @@ import { useReportList } from "./use-report-list.ts";
 
 /**
  * The content of `/reports`, beside the list where both fit: the newest Report.
- * Where the list covers it, as on a phone, it reads no Report.
+ * Where the list covers it, as on a phone, it shows a skeleton and does not
+ * fetch the Report.
  */
 export function ReportsIndex() {
   const isShown = useSplitViewColumn()?.isShown ?? true;

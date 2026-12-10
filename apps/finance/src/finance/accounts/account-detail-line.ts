@@ -1,8 +1,8 @@
 import type { AccountRow } from "../sync/row-schemas.ts";
 
 /**
- * The owner and institution that tell the account apart, leaving out a part
- * that is empty or that the name already holds.
+ * The account's owner and institution, to tell it apart from accounts with
+ * the same name. A part that is empty or already in the name is left out.
  */
 export function accountQualifiers(
   account: Pick<AccountRow, "name" | "institution">,
@@ -17,8 +17,8 @@ export function accountQualifiers(
 }
 
 /**
- * The owner and institution that tell apart accounts with the same name,
- * such as two "Savings" accounts: `Alex · Example Bank`. Empty when neither is set.
+ * The owner and institution, to tell apart accounts with the same name (two
+ * "Savings" accounts, say): `Alex · Example Bank`. Empty when neither is set.
  */
 export function accountDetailLine(
   account: Pick<AccountRow, "name" | "institution">,

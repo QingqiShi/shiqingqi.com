@@ -9,7 +9,7 @@ import { selectEntriesByTransaction } from "../store/select-entries-by-transacti
 import { selectTagIdsByTransaction } from "../store/select-tag-ids-by-transaction.ts";
 import type { TransactionLookups } from "./select-transaction-lookups.ts";
 
-/** The labels of a Transaction that a Member corrects, by id. */
+/** The labels of a Transaction that a Member can correct, as ids. */
 interface LabelIds {
   kind: NamedLabels["kind"];
   categoryId: string | null;
@@ -100,8 +100,8 @@ function nameLabels(
 }
 
 /**
- * What "Update AI instructions" sends after a save: the AI's labels from before the
- * save and the Member's from after it, by name. Null unless the AI labelled
+ * What "Update AI instructions" sends after a save: the AI's labels from
+ * before the save and the Member's labels from after it, as names. Null unless the AI labelled
  * the Transaction and the save changed its labels.
  */
 export function aiCorrection(
