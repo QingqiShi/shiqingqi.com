@@ -18,10 +18,20 @@ export function findTranscript(
   return undefined;
 }
 
+/** The transcripts of the subagents that an agent session started, next to its own. */
+function subagentTranscripts(file: string): string[] {
+  const dir = path.join(file.slice(0, -".jsonl".length), "subagents");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => name.endsWith(".jsonl"))
+    .map((name) => path.join(dir, name));
+}
+
 /**
  * How many tool answers the agent process did not give the model whole,
- * because they were too long, in the transcript it wrote for an agent session.
- * Undefined when the transcript is not there.
+ * because they were too long, in the transcripts it wrote for an agent
+ * session and the subagents it started. Undefined when the agent session's
+ * transcript is not there.
  */
 export function readCutAnswers(
   home: string,
@@ -29,9 +39,12 @@ export function readCutAnswers(
 ): number | undefined {
   const file = findTranscript(home, sessionId);
   if (file === undefined) return undefined;
-  const text = readFileSync(file, "utf8");
-  return (
-    count(text, "exceeds maximum allowed tokens") +
-    count(text, "<persisted-output>")
-  );
+  return [file, ...subagentTranscripts(file)].reduce((total, each) => {
+    const text = readFileSync(each, "utf8");
+    return (
+      total +
+      count(text, "exceeds maximum allowed tokens") +
+      count(text, "<persisted-output>")
+    );
+  }, 0);
 }

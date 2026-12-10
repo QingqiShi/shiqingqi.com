@@ -26,6 +26,7 @@ const userLine = z.object({
   timestamp,
   isCompactSummary: z.boolean().optional(),
   isMeta: z.boolean().optional(),
+  origin: z.object({ kind: z.string() }).loose().optional(),
   message: z.object({
     content: z.union([
       z.string(),
@@ -133,14 +134,20 @@ function userEntries(
   const { content } = line.message;
   const blocks =
     typeof content === "string" ? [{ type: "text", text: content }] : content;
-  if (line.isCompactSummary === true || line.isMeta === true) {
+  const notification = line.origin?.kind === "task-notification";
+  if (line.isCompactSummary === true || line.isMeta === true || notification) {
     const text = blocks
       .flatMap((block) => {
         const parsed = textBlock.safeParse(block);
         return parsed.success ? [parsed.data.text] : [];
       })
       .join("\n\n");
-    const label = line.isCompactSummary === true ? "compaction" : "meta";
+    const label =
+      line.isCompactSummary === true
+        ? "compaction"
+        : notification
+          ? "task_notification"
+          : "meta";
     return [{ ...base, kind: "system", label, text: unwrap(text) }];
   }
   return blocks.flatMap((block): TranscriptEntry[] => {

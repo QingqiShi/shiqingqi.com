@@ -145,7 +145,7 @@ describe("normalizeLine", () => {
     ]);
   });
 
-  it("gives what the agent process put in by itself as a quiet line: a rendered attachment, a compaction and an interruption", () => {
+  it("gives what the agent process put in by itself as a quiet line: a rendered attachment, a compaction, an interruption and the notice that a subagent ended", () => {
     expect(
       normalizeLine(
         line({
@@ -222,5 +222,19 @@ describe("normalizeLine", () => {
         none,
       ),
     ).toMatchObject([{ kind: "system", label: "interrupted" }]);
+    expect(
+      normalizeLine(
+        line({
+          type: "user",
+          origin: { kind: "task-notification", producer: "session-task" },
+          message: {
+            content:
+              "<task-notification>\n<status>completed</status>\n<result>The subagent's report.</result>\n</task-notification>",
+          },
+        }),
+        5,
+        none,
+      ),
+    ).toMatchObject([{ kind: "system", label: "task_notification" }]);
   });
 });

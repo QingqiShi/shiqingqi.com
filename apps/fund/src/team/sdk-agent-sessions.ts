@@ -1,9 +1,11 @@
 import {
   createSdkMcpServer,
   query,
+  type HookCallback,
   type SDKMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import { agentEnv } from "./agent-env.ts";
+import { bySubagent, toolUseIdOf } from "./caller-of.ts";
 import { readCutAnswers } from "./find-transcript.ts";
 import type { ModelPreset } from "./model-presets.ts";
 import type { ProcessMetricsLog } from "./process-metrics-log.ts";
@@ -28,7 +30,7 @@ const LOGGED_BY_TEAM = new Set([
 
 export interface SdkAgentSessionsOptions {
   folders: TeamFolders;
-  /** The model of each role in this runner process, and the effort of every agent session. */
+  /** The model of each role and of a subagent in this runner process, and the effort of every agent session. */
   preset: ModelPreset;
   usage: UsageReport;
   metrics: ProcessMetricsLog;
@@ -108,6 +110,17 @@ export class SdkAgentSessions implements AgentSessions {
     const { agent, systemPrompt, tools, builtInTools, allowedTools } = call;
     const { folders, preset, transcripts, claudeToken } = this.#options;
     const model = preset.models[agent.role];
+    const bySubagents = new Set<string>();
+    const noteCaller: HookCallback = (input) => {
+      if (
+        input.hook_event_name === "PreToolUse" &&
+        input.agent_id !== undefined &&
+        input.tool_name.startsWith(`mcp__${SERVER}__`)
+      ) {
+        bySubagents.add(input.tool_use_id);
+      }
+      return Promise.resolve({});
+    };
     const skills = builtInTools.includes("Skill") ? TEAM_SKILLS : [];
     const sessionId = this.#sessions.get(agent.id);
     let startedId: string | undefined;
@@ -141,12 +154,31 @@ export class SdkAgentSessions implements AgentSessions {
           strictMcpConfig: true,
           tools: [...builtInTools],
           mcpServers: {
-            [SERVER]: createSdkMcpServer({ name: SERVER, tools }),
+            [SERVER]: createSdkMcpServer({
+              name: SERVER,
+              tools: tools.map((given) => ({
+                ...given,
+                handler: (input, extra) => {
+                  const id = toolUseIdOf(extra);
+                  if (id === undefined || !bySubagents.delete(id)) {
+                    return given.handler(input, extra);
+                  }
+                  return given.handler(input, bySubagent(extra));
+                },
+              })),
+            }),
           },
+          // `disableAllHooks` turns off the hooks of settings files and plugins, not these.
+          hooks: { PreToolUse: [{ hooks: [noteCaller] }] },
           allowedTools: [...allowedTools],
           permissionMode: "dontAsk",
           cwd: agentProcessDir(folders, agent.id),
-          env: agentEnv(process.env, folders.agentHome, model, claudeToken),
+          env: agentEnv(
+            process.env,
+            folders.agentHome,
+            preset.subagent,
+            claudeToken,
+          ),
           ...(sessionId === undefined ? {} : { resume: sessionId }),
         },
       });
@@ -156,6 +188,7 @@ export class SdkAgentSessions implements AgentSessions {
     let said: string | undefined;
     let failed: string | undefined;
     const toolNames = new Map<string, string>();
+    const results = { count: 0 };
     this.#running.add(run);
     try {
       for await (const message of run) {
@@ -165,9 +198,17 @@ export class SdkAgentSessions implements AgentSessions {
           this.#sessions.set(agent.id, message.session_id);
           transcripts?.watch(agent.id, message.session_id);
         }
-        const read = this.#read(message, call, toolNames);
-        if (read?.said !== undefined) said = read.said;
-        if (read?.failed !== undefined) failed = read.failed;
+        const read = readMessage(message, {
+          agentId: agent.id,
+          usage: this.#options.usage,
+          metrics: this.#options.metrics,
+          log: this.#options.log,
+          onBuiltInTool: call.onBuiltInTool,
+          hearing: call.hearing,
+          toolNames,
+          results,
+        });
+        if (read !== undefined) ({ said, failed } = read);
       }
     } catch (error) {
       if (this.#fatal) throw this.#fatal;
@@ -189,68 +230,102 @@ export class SdkAgentSessions implements AgentSessions {
       throw failure("the agent session ended without a result");
     return said;
   }
+}
 
-  /**
-   * Counts one message of an agent session (tool calls, failed tool
-   * results, the rate limits and the usage; `toolNames` keeps the name of
-   * each call by its id), and gives the final text, or why the agent session
-   * failed, when it is the result.
-   */
-  #read(
-    message: SDKMessage,
-    { agent, onBuiltInTool, hearing }: AgentSessionCall,
-    toolNames: Map<string, string>,
-  ): { said?: string; failed?: string } | undefined {
-    const { usage, metrics, log } = this.#options;
-    switch (message.type) {
-      case "assistant":
-        for (const block of message.message.content) {
-          if (block.type === "tool_use" || block.type === "server_tool_use") {
-            const ours = block.name.startsWith(`mcp__${SERVER}__`);
-            const name = block.name.replace(`mcp__${SERVER}__`, "");
-            if (!ours) onBuiltInTool(name);
-            usage.toolCall(name);
-            metrics.toolCall(agent.id, name);
-            toolNames.set(block.id, name);
-            if (!LOGGED_BY_TEAM.has(name)) log(`   ${agent.id} -> ${name}`);
-          }
+/** What `readMessage` counts with. */
+export interface ReadDeps {
+  agentId: string;
+  usage: UsageReport;
+  metrics: ProcessMetricsLog;
+  log: (line: string) => void;
+  onBuiltInTool: AgentSessionCall["onBuiltInTool"];
+  hearing: AgentSessionCall["hearing"];
+  /** The name of each tool call by its id, as it was counted. */
+  toolNames: Map<string, string>;
+  /** The results that this attempt of the turn gave so far. */
+  results: { count: number };
+}
+
+/**
+ * Counts one message of an agent session: tool calls, failed tool results,
+ * the rate limits and the usage. A message of a subagent that the agent
+ * started (it names the agent's call that started it) counts its tool calls
+ * as `subagent:<tool>`, and is never the agent's: its text is not what the
+ * agent says, and its calls are not the agent's in the runner events. A
+ * result, which only the agent's own session gives, is what the agent says
+ * at the end of the turn, or why the agent session failed; when the agent
+ * session gives more than one, such as after a subagent in the background
+ * ended, the last one counts.
+ */
+export function readMessage(
+  message: SDKMessage,
+  {
+    agentId,
+    usage,
+    metrics,
+    log,
+    onBuiltInTool,
+    hearing,
+    toolNames,
+    results,
+  }: ReadDeps,
+):
+  | { said: string; failed?: undefined }
+  | { said?: undefined; failed: string }
+  | undefined {
+  switch (message.type) {
+    case "assistant": {
+      const startedBy = message.parent_tool_use_id;
+      const bySubagent = startedBy !== null;
+      if (bySubagent) usage.subagent(startedBy, message.message.model);
+      for (const block of message.message.content) {
+        if (block.type === "tool_use" || block.type === "server_tool_use") {
+          const ours = block.name.startsWith(`mcp__${SERVER}__`);
+          const tool = block.name.replace(`mcp__${SERVER}__`, "");
+          const name = bySubagent ? `subagent:${tool}` : tool;
+          if (!ours && !bySubagent) onBuiltInTool(name);
+          usage.toolCall(name);
+          metrics.toolCall(agentId, name);
+          toolNames.set(block.id, name);
+          if (!LOGGED_BY_TEAM.has(name)) log(`   ${agentId} -> ${name}`);
         }
-        return undefined;
-      case "user": {
-        const { content } = message.message;
-        if (typeof content === "string") return undefined;
-        for (const block of content) {
-          if (block.type === "tool_result" && block.is_error === true) {
-            metrics.failedToolCall(
-              agent.id,
-              toolNames.get(block.tool_use_id) ?? "unknown",
-            );
-          }
-        }
-        return undefined;
       }
-      case "rate_limit_event":
-        usage.rate(message.rate_limit_info);
-        return undefined;
-      case "result":
-        metrics.usage(
-          agent.id,
-          usage.result(
-            agent.id,
-            message.session_id,
-            message.total_cost_usd,
-            message.modelUsage,
-            hearing(),
-          ),
-        );
-        if (message.subtype !== "success") {
-          return {
-            failed: `${message.subtype}: ${message.errors.join("; ")}`,
-          };
-        }
-        return { said: message.result };
-      default:
-        return undefined;
+      return undefined;
     }
+    case "user": {
+      const { content } = message.message;
+      if (typeof content === "string") return undefined;
+      for (const block of content) {
+        if (block.type === "tool_result" && block.is_error === true) {
+          metrics.failedToolCall(
+            agentId,
+            toolNames.get(block.tool_use_id) ?? "unknown",
+          );
+        }
+      }
+      return undefined;
+    }
+    case "rate_limit_event":
+      usage.rate(message.rate_limit_info);
+      return undefined;
+    case "result":
+      results.count += 1;
+      metrics.usage(
+        agentId,
+        usage.result(
+          agentId,
+          message.session_id,
+          message.total_cost_usd,
+          message.modelUsage,
+          hearing(),
+          results.count > 1,
+        ),
+      );
+      if (message.subtype !== "success") {
+        return { failed: `${message.subtype}: ${message.errors.join("; ")}` };
+      }
+      return { said: message.result };
+    default:
+      return undefined;
   }
 }
