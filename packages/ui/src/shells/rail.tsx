@@ -14,7 +14,7 @@ import {
 import { useTabPress } from "../actions/use-tab-press.ts";
 import { pointer } from "../breakpoints.stylex.ts";
 import { color } from "../color.stylex.ts";
-import { EffectCarrier } from "../effect-layer/effect-carrier.tsx";
+import { EffectAttachment } from "../effect-layer/effect-attachment.tsx";
 import { useScrollRegion } from "../effect-layer/use-scroll-region.ts";
 import { segmentSurface } from "../forms/segment-track.stylex.ts";
 import { useScrollMask } from "../hooks/use-scroll-mask.ts";
@@ -54,13 +54,13 @@ export function Rail({ label, css, ...track }: RailProps) {
       css={[styles.scroller, css]}
     >
       <div ref={content} css={styles.scrolled}>
-        <EffectCarrier value={region}>
+        <EffectAttachment value={region}>
           <RailTrack
             {...track}
             form="icons"
             scrolls={showStartMask || showEndMask}
           />
-        </EffectCarrier>
+        </EffectAttachment>
       </div>
     </nav>
   );
@@ -82,7 +82,7 @@ export function RailSidebar({ label, css, ...track }: RailSidebarProps) {
   return (
     <div ref={mergeRefs(scroller, scrollerRef)} css={[styles.scroller, css]}>
       <div ref={content} css={styles.scrolled}>
-        <EffectCarrier value={region}>
+        <EffectAttachment value={region}>
           <nav aria-label={label}>
             {/* The liquid rests in a pill as wide as a row is tall, so it
                 cannot fill a row that is wider than tall. */}
@@ -93,7 +93,7 @@ export function RailSidebar({ label, css, ...track }: RailSidebarProps) {
               scrolls={showStartMask || showEndMask}
             />
           </nav>
-        </EffectCarrier>
+        </EffectAttachment>
       </div>
     </div>
   );

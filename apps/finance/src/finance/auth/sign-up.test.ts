@@ -1,5 +1,5 @@
 import { createSoftwareAuthenticator } from "@tuja/server-auth/testing/create-software-authenticator";
-import { readOutbox } from "@tuja/server-email/make-outbox-email-sender";
+import { readMailFolder } from "@tuja/server-email/make-file-email-sender";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
@@ -24,7 +24,7 @@ import {
   finishSignUp,
   makeHandlers,
   now,
-  outboxDir,
+  mailDir,
   recover,
   recoveryTokenIn,
   requestSignUpToken,
@@ -45,7 +45,7 @@ describe("sign-up", () => {
       { email: " New@Example.com ", locale: "zh" },
     );
     expect(requested).toMatchObject({ status: 202, body: { ok: true } });
-    const [sent] = await readOutbox(outboxDir);
+    const [sent] = await readMailFolder(mailDir);
     expect(sent.to).toBe("new@example.com");
     expect(sent.subject).toMatch(/^家庭账本注册验证码：\d{6}$/);
     expect(sent.text).toContain(`${TEST_ORIGIN}/zh/sign-up/`);
@@ -148,7 +148,7 @@ describe("sign-up", () => {
     expect(cookieShapes(unknown.setCookies)).toEqual(
       cookieShapes(known.setCookies),
     );
-    const sent = await readOutbox(outboxDir);
+    const sent = await readMailFolder(mailDir);
     expect(sent.map(({ to }) => to)).toEqual([
       "taken@example.com",
       "nobody@example.com",
@@ -185,7 +185,7 @@ describe("sign-up", () => {
     await owner.post("setRecoveryEmail", { email: "taken@example.com" });
     expect(
       await confirmRecoveryEmail(
-        verificationTokenIn((await readOutbox(outboxDir)).at(-1)?.text),
+        verificationTokenIn((await readMailFolder(mailDir)).at(-1)?.text),
       ),
     ).toBe(true);
 
@@ -347,7 +347,7 @@ describe("sign-up", () => {
       status: 503,
       body: { error: "email_not_configured" },
     });
-    expect(await readOutbox(outboxDir)).toEqual([]);
+    expect(await readMailFolder(mailDir)).toEqual([]);
   });
 
   it("limits requests by address and by IP", async () => {
@@ -375,6 +375,6 @@ describe("sign-up", () => {
       expect.stringMatching(/^sign-up-ip /),
       expect.stringMatching(/^sign-up-address [0-9a-f]{64}$/),
     ]);
-    expect(await readOutbox(outboxDir)).toEqual([]);
+    expect(await readMailFolder(mailDir)).toEqual([]);
   });
 });

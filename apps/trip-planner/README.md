@@ -38,7 +38,7 @@ in `.trips-db/`, with the made-up sample trip. After a change to
 
 In that database, each user who signs up at `/sign-in` becomes an owner of the
 made-up sample trip at `/00000000-0000-4000-8000-000000000001`; the emailed code is in
-`.trips-outbox/`. A user whose address starts with `guest` gets no trip, so
+`.trips-mail/`. A user whose address starts with `guest` gets no trip, so
 that you can try an invite with it. Use the sample trip for tests and screenshots, because the
 real trips show bookings and phone numbers.
 

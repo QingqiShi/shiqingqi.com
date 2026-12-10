@@ -1,5 +1,5 @@
 import { createSoftwareAuthenticator } from "@tuja/server-auth/testing/create-software-authenticator";
-import { readOutbox } from "@tuja/server-email/make-outbox-email-sender";
+import { readMailFolder } from "@tuja/server-email/make-file-email-sender";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { invites, members, passkeys, users } from "#src/finance/db/schema.ts";
@@ -14,7 +14,7 @@ import {
   db,
   makeHandlers,
   now,
-  outboxDir,
+  mailDir,
   recover,
   setUpAuthHandlerTests,
   signIn,
@@ -236,7 +236,7 @@ describe("recovery links from the owner", () => {
       locale: "en",
     });
     await Promise.all(afterTasks.splice(0));
-    expect((await readOutbox(outboxDir)).at(-1)?.to).toBe(
+    expect((await readMailFolder(mailDir)).at(-1)?.to).toBe(
       "partner@example.com",
     );
 

@@ -9,7 +9,7 @@ interface TabPressOptions extends Pick<
   SegmentTrackOptions<HTMLDivElement>,
   "effect" | "surface" | "orientation" | "scrolls" | "hoverSurface"
 > {
-  /** The tab of the page the visitor is on, or -1 for none. */
+  /** The tab of the page the user is on, or -1 for none. */
   current: number;
 }
 

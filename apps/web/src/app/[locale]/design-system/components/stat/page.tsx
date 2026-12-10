@@ -3,7 +3,7 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { StatShowcase } from "#src/design-system/sections/components/stat-showcase.tsx";
+import { StatSections } from "#src/design-system/sections/components/stat-sections.tsx";
 import { designSystemMetadata } from "../../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -23,7 +23,7 @@ export default function StatPage() {
         zh: "页面所关注的几个关键数字，各带标签与一行背景说明，排成一行并适应自身宽度。",
       })}
     >
-      <StatShowcase />
+      <StatSections />
     </DocPage>
   );
 }

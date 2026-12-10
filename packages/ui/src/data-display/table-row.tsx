@@ -10,7 +10,7 @@ interface TableRowProps extends Omit<
   "className" | "style"
 > {
   /**
-   * Marks the row the visitor is on, pairing the tint with heavier type so
+   * Marks the row the user is on, pairing the tint with heavier type so
    * the state survives a colour-blind or forced-colours read.
    * Sets `aria-current="true"` by default; pass `aria-current` yourself for a
    * different value.
@@ -20,7 +20,7 @@ interface TableRowProps extends Omit<
   current?: boolean;
   /**
    * Tints the row in the colour of an Intent. `"warning"` marks a row that
-   * waits for the visitor, such as a transaction with no category; `"destructive"`
+   * waits for the user, such as a transaction with no category; `"destructive"`
    * marks a row where something failed. The tint does not say why, so put
    * the reason or the action in a cell of the row.
    *

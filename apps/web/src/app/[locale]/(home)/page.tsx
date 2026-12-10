@@ -25,10 +25,10 @@ import WtcLogo from "#src/brand/wtc-logo.tsx";
 import { BUDDY_ORIGIN } from "#src/buddy-origin.mjs";
 import { FINANCE_ORIGIN } from "#src/finance-origin.mjs";
 import { FUND_ORIGIN } from "#src/fund-origin.mjs";
-import { EducationCard } from "#src/portfolio/education-card.tsx";
-import { ExperienceCard } from "#src/portfolio/experience-card.tsx";
-import { projectCardTokens } from "#src/portfolio/project-card.stylex.ts";
-import { ProjectCard } from "#src/portfolio/project-card.tsx";
+import { EducationCard } from "#src/home/education-card.tsx";
+import { ExperienceCard } from "#src/home/experience-card.tsx";
+import { projectCardTokens } from "#src/home/project-card.stylex.ts";
+import { ProjectCard } from "#src/home/project-card.tsx";
 import { TRIPS_ORIGIN } from "#src/trips-origin.mjs";
 
 export default async function Home(props: PageProps) {

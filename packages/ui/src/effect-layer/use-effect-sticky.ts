@@ -10,14 +10,14 @@ import type {
 } from "./create-effect-registry.ts";
 import {
   allocateSticky,
-  EffectCarrierContext,
+  EffectAttachmentContext,
   EffectContainedContext,
   onRegionScrollers,
   scrollerOf,
-} from "./effect-carrier-context.ts";
+} from "./effect-attachment-context.ts";
 import { EffectLayerContext } from "./effect-layer-context.ts";
 import { watchStuck } from "./observe-stuck.ts";
-import type { EffectCarrierRef } from "./resolve-carrier.ts";
+import type { EffectAttachmentRef } from "./resolve-attachment.ts";
 
 /** A sticky box as `useEffectSticky` returns it. */
 export interface EffectSticky {
@@ -32,28 +32,28 @@ export interface EffectSticky {
    * Styles for the sticky box, after its own. While the box is not stuck,
    * they put it on the plane right under the scroll `<canvas>` elements, so
    * the effects of its controls show. While it is stuck, and inside
-   * `<EffectCarrier value="contained">`, they are empty, and the box's own
+   * `<EffectAttachment value="containing-block">`, they are empty, and the box's own
    * `zIndex` applies: `layer.raised` for sticky chrome.
    */
   readonly css: StyleProp;
   /** @internal */
-  readonly carrier: EffectCarrierRef;
+  readonly attachment: EffectAttachmentRef;
 }
 
 /**
- * Makes a `position: sticky` box an Effect carrier, and gives it its plane.
+ * Makes a `position: sticky` box an Effect attachment, and gives it its plane.
  * Attach `ref` to the sticky box, compose `css` after the box's own styles,
- * and wrap the box's content in `<EffectCarrier value={sticky}>`:
+ * and wrap the box's content in `<EffectAttachment value={sticky}>`:
  *
  * ```tsx
  * const sticky = useEffectSticky();
  * const { ref, css } = sticky;
  * <div ref={ref} css={[styles.bar, css]}>
- *   <EffectCarrier value={sticky}>{children}</EffectCarrier>
+ *   <EffectAttachment value={sticky}>{children}</EffectAttachment>
  * </div>
  * ```
  *
- * One stuck watch gives the plane and the carrier. While the box is stuck,
+ * One stuck watch gives the plane and the attachment. While the box is stuck,
  * the effects of the elements in it draw with the viewport, and the box is
  * on its own plane. When it lets go, they draw with the page again, and the
  * box goes down right under the page's effects. A scroll moves the effects
@@ -62,21 +62,21 @@ export interface EffectSticky {
  * late.
  *
  * The box sticks to the scroller of the Scroll region that it is in, from
- * the carrier context, or else to the page. The stuck watch reads the box
- * against that scroller, and a stuck box in a region draws on the carrier
+ * the attachment context, or else to the page. The stuck watch reads the box
+ * against that scroller, and a stuck box in a region draws on the attachment
  * around the region. A box that is fixed at one breakpoint and sticky at
  * another can use it too:
  * while it is fixed, it counts as stuck. The effect hooks of the box itself
- * are on its sticky carrier too. The stuck watch and the plane work also
- * without an `EffectLayerProvider`. Inside `<EffectCarrier value="contained">`,
- * the box is not a carrier, and it always has its own plane.
+ * are on its sticky attachment too. The stuck watch and the plane work also
+ * without an `EffectLayerProvider`. Inside `<EffectAttachment value="containing-block">`,
+ * the box is not an attachment, and it always has its own plane.
  */
 export function useEffectSticky(): EffectSticky {
   const registry = use(EffectLayerContext);
-  const parent = use(EffectCarrierContext);
+  const parent = use(EffectAttachmentContext);
   const isContained = use(EffectContainedContext);
-  const [carrier, setCarrier] = useState(
-    (): EffectCarrierRef & { kind: "sticky" } => ({
+  const [attachment, setAttachment] = useState(
+    (): EffectAttachmentRef & { kind: "sticky" } => ({
       kind: "sticky",
       id: allocateSticky(),
       parent,
@@ -84,15 +84,15 @@ export function useEffectSticky(): EffectSticky {
   );
   const [isStuck, setIsStuck] = useState(false);
   const { ref: flowRef } = useFlowBlock({ sticky: true });
-  // The descendants compare carriers by identity, so keep this one until the
+  // The descendants compare attachments by identity, so keep this one until the
   // parent changes.
-  if (carrier.parent !== parent) {
-    setCarrier({ ...carrier, parent });
+  if (attachment.parent !== parent) {
+    setAttachment({ ...attachment, parent });
   }
   // A box that holds its sticky descendants makes this box stick to it, not
-  // to the page. Thus, the box is not a carrier there.
+  // to the page. Thus, the box is not an attachment there.
   const ref = mergeRefs<Element>(
-    stickyRef(isContained ? null : registry, carrier, setIsStuck),
+    stickyRef(isContained ? null : registry, attachment, setIsStuck),
     (element) => {
       if (element === null || element instanceof HTMLElement) {
         return flowRef(element);
@@ -107,13 +107,13 @@ export function useEffectSticky(): EffectSticky {
     ref: ref ?? flowRef,
     isStuck,
     css: isStuck || isContained ? null : styles.unstuck,
-    carrier,
+    attachment,
   };
 }
 
 function stickyRef(
   registry: EffectRegistry | null,
-  carrier: EffectCarrierRef & { kind: "sticky" },
+  attachment: EffectAttachmentRef & { kind: "sticky" },
   setIsStuck: (stuck: boolean) => void,
 ): RefCallback<Element> {
   return (element) => {
@@ -125,13 +125,14 @@ function stickyRef(
       setIsStuck(stuck);
       registration?.changed();
     };
-    let scroller = scrollerOf(carrier.parent);
+    let scroller = scrollerOf(attachment.parent);
     let watch = watchStuck(element, onChange, scroller);
     registration =
-      registry?.registerSticky(element, carrier, () => watch.isStuck()) ?? null;
+      registry?.registerSticky(element, attachment, () => watch.isStuck()) ??
+      null;
     setIsStuck(watch.isStuck());
     const stopScrollers = onRegionScrollers(() => {
-      const next = scrollerOf(carrier.parent);
+      const next = scrollerOf(attachment.parent);
       if (next !== scroller) {
         scroller = next;
         const wasStuck = watch.isStuck();

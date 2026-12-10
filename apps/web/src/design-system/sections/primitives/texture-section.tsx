@@ -6,8 +6,8 @@ import { corner } from "@tuja/ui/primitives/corner.stylex";
 import { texture, textureTokens } from "@tuja/ui/primitives/texture.stylex";
 import { wash, washTokens } from "@tuja/ui/primitives/wash.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
-import { ShowcaseHelper } from "#src/design-system/showcase-helper.tsx";
-import { Showcase } from "#src/design-system/showcase.tsx";
+import { SectionIntro } from "#src/design-system/section-intro.tsx";
+import { SpecimenSection } from "#src/design-system/specimen-section.tsx";
 import { Specimen, SpecimenGrid } from "#src/design-system/specimen.tsx";
 import { UsageSnippet } from "#src/design-system/usage-snippet.tsx";
 import { ApiGrid, type ApiEntry } from "./api-grid.tsx";
@@ -42,13 +42,13 @@ export function TextureSection() {
   ];
 
   return (
-    <Showcase label={t({ en: "Texture", zh: "纹理" })}>
-      <ShowcaseHelper>
+    <SpecimenSection label={t({ en: "Texture", zh: "纹理" })}>
+      <SectionIntro>
         {t({
           en: "A dot 1px across, repeated on a square grid over the element's background colour. Set the pitch and the ink per surface through the Tokens in a local style. When to use it is on the Material page.",
           zh: "一个 1px 的点，在元素背景色之上按方格重复。通过局部样式中的令牌，为每个表面设定间距与墨色。何时使用见质感页。",
         })}
-      </ShowcaseHelper>
+      </SectionIntro>
       <SpecimenGrid css={primitivesSpecimen.tracks}>
         <Specimen token="texture.dot">
           <div
@@ -85,7 +85,7 @@ const styles = stylex.create({
   card: { [textureTokens.pitch]: space._4 },
 });`}
       />
-    </Showcase>
+    </SpecimenSection>
   );
 }
 
@@ -118,13 +118,13 @@ export function WashSection() {
   ];
 
   return (
-    <Showcase label={t({ en: "Wash", zh: "淡彩" })}>
-      <ShowcaseHelper>
+    <SpecimenSection label={t({ en: "Wash", zh: "淡彩" })}>
+      <SectionIntro>
         {t({
           en: "A linear gradient from one tone to transparent, across the whole element, so the element's background colour shows through as the tone fades. When to use it is on the Material page.",
           zh: "从一种颜色渐变到透明的线性渐变，铺满整个元素，因此颜色淡去时元素的背景色会透出来。何时使用见质感页。",
         })}
-      </ShowcaseHelper>
+      </SectionIntro>
       <SpecimenGrid css={primitivesSpecimen.tracks}>
         <Specimen token="wash.toBottom">
           <div
@@ -168,7 +168,7 @@ const styles = stylex.create({
   card: { [washTokens.tone]: color.primarySubtle },
 });`}
       />
-    </Showcase>
+    </SpecimenSection>
   );
 }
 

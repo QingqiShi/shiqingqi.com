@@ -32,7 +32,7 @@ function gapBefore(column: HTMLElement) {
 }
 
 /**
- * The sidebar that the visitor collapses, where it shows beside `box`, the
+ * The sidebar that the user collapses, where it shows beside `box`, the
  * box of the content, or else null. It reads the layout.
  */
 function ridingOf(view: HTMLElement, box: DOMRect): Riding | null {
@@ -185,7 +185,7 @@ export function createColumnParts(
     ) {
       fadeOut(pageOf("leaving"));
     }
-    // A sidebar that the visitor collapses goes at once: its button is in
+    // A sidebar that the user collapses goes at once: its button is in
     // it, and it shows at its new place, so it must not fade out.
     const sidebar = view.querySelector<HTMLElement>(SELECTOR.sidebar);
     if (change.sidebar === "in" && sidebar !== null) {

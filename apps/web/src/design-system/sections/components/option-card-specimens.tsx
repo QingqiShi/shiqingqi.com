@@ -18,7 +18,7 @@ import { useRadioGroup } from "@tuja/ui/hooks/use-radio-group";
 import { fill } from "@tuja/ui/primitives/layout.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState, type ReactNode } from "react";
-import { StateReadout } from "#src/design-system/showcase.tsx";
+import { StateReadout } from "#src/design-system/specimen-section.tsx";
 
 type Plan = "free" | "pro" | "enterprise";
 type AddOn = "support" | "seats" | "audit";

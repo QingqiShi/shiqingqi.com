@@ -167,7 +167,7 @@ const styles = stylex.create({
 
 ## Material
 
-`texture.stylex.ts` and `wash.stylex.ts` are primitives. Glass is the component style `glassSurface` from `@tuja/ui/components/glass-surface.stylex` (`packages/ui/src/surfaces/glass-surface.stylex.ts`). Each file states its rules and its dial tokens. The Material page and its showcases (`apps/web/src/design-system/sections/foundations/texture-showcase.tsx`, `wash-showcase.tsx`, `glass-showcase.tsx`) say when to use each one.
+`texture.stylex.ts` and `wash.stylex.ts` are primitives. Glass is the component style `glassSurface` from `@tuja/ui/components/glass-surface.stylex` (`packages/ui/src/surfaces/glass-surface.stylex.ts`). Each file states its rules and its dial tokens. The Material page and its showcases (`apps/web/src/design-system/sections/foundations/texture-sections.tsx`, `wash-sections.tsx`, `glass-sections.tsx`) say when to use each one.
 
 ## A class that a third-party stylesheet needs
 

@@ -1,4 +1,4 @@
-import { scrollsBlock } from "../effect-layer/check-declared-carrier.ts";
+import { scrollsBlock } from "../effect-layer/check-declared-attachment.ts";
 
 /** How long, in ms, a scroll after a navigation starts does not count as the scroll of the page that shows. */
 const HOLD_MS = 1000;
@@ -12,7 +12,7 @@ const STACK_ROOT =
 const STACK_ROOT_SHOWN = `${STACK_ROOT}[data-split-view-stack="root"]`;
 
 /**
- * What says that the visitor scrolls, and that the view no longer takes the page
+ * What says that the user scrolls, and that the view no longer takes the page
  * back to its scroll. This excludes `touchstart`, because a tap also starts with it.
  */
 const USER_SCROLL_INPUTS = ["wheel", "touchmove", "keydown"] as const;
@@ -131,7 +131,7 @@ let scrollOwners = 0;
  *   Back and Forward change the entry before the router changes the page, and
  *   the old page can stay for a long time. Until `follow`, a scroll waits, as
  *   only a step that stays at the same page makes it the scroll of the entry.
- *   That step gets no `follow`, so the scroll counts when the visitor leaves.
+ *   That step gets no `follow`, so the scroll counts when the user leaves.
  *   A `destroy` drops it, as the router has shown another page.
  * - `follow` scrolls the page after the page that shows changes: a page
  *   that a push or a swap shows starts at the top, and a page that a pop
@@ -165,7 +165,7 @@ let scrollOwners = 0;
  * skeleton of a destination that opens, at the URL of the screen that leaves: it
  * does not go to the scroll of the entry and does not keep it. A shorter new page clamps the scroll that a view mounts at, and a
  * loading fallback would keep that for the page that replaces it, so such a
- * scroll does not count for a short time, until the visitor scrolls.
+ * scroll does not count for a short time, until the user scrolls.
  *
  * @internal
  */
@@ -391,7 +391,7 @@ export function createPageScroll(
    * changes its height clamps too, and the event comes before the resize. WebKit
    * can make the page shorter and then taller before the event, so with no input,
    * any change of height counts, not only a smaller height. After an input, the
-   * visitor can scroll before the resize, so the height tells nothing. Then only
+   * user can scroll before the resize, so the height tells nothing. Then only
    * a move up to the end of the scroll range is a clamp.
    */
   function isClampOfRestoration() {

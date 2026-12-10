@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createEffectRegistry } from "../effect-layer/create-effect-registry.ts";
-import { scrollerOf } from "../effect-layer/effect-carrier-context.ts";
+import { scrollerOf } from "../effect-layer/effect-attachment-context.ts";
 import { EffectLayerContext } from "../effect-layer/effect-layer-context.ts";
-import { useEffectBoundary } from "../effect-layer/use-effect-boundary.ts";
+import { useEffectElement } from "../effect-layer/use-effect-element.ts";
 import { ScrollMask } from "./scroll-mask.tsx";
 
 // jsdom lays nothing out, so no region ever overflows. This gives the
@@ -70,7 +70,7 @@ describe("ScrollMask scroll buttons", () => {
 describe("ScrollMask chrome", () => {
   it("sticks to the scroller of its own Scroll region", () => {
     function Control() {
-      return <button ref={useEffectBoundary()} type="button" />;
+      return <button ref={useEffectElement()} type="button" />;
     }
     // jsdom has no StyleX CSS, so the scroller gets its overflow here.
     const overflow = document.createElement("style");
@@ -85,7 +85,7 @@ describe("ScrollMask chrome", () => {
       </EffectLayerContext>,
     );
 
-    expect(scrollerOf(registry.carrierOf(screen.getByRole("button")))).toBe(
+    expect(scrollerOf(registry.attachmentOf(screen.getByRole("button")))).toBe(
       screen.getByTestId("scroller"),
     );
     overflow.remove();

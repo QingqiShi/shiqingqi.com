@@ -1,8 +1,8 @@
 import { authChallenges } from "@tuja/server-auth/auth-challenges";
-import { makeSealedCookie } from "@tuja/server-auth/make-sealed-cookie";
+import { makeSignedCookie } from "@tuja/server-auth/make-signed-cookie";
 import { z } from "zod";
 
-export const assistantChallengeCookie = makeSealedCookie({
+export const assistantChallengeCookie = makeSignedCookie({
   name: "assistant_challenge",
   maxAgeSeconds: 5 * 60,
   schema: z.discriminatedUnion("purpose", [

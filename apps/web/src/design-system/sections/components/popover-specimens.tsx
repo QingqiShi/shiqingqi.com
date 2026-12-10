@@ -12,7 +12,7 @@ import { fill } from "@tuja/ui/primitives/layout.stylex";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { border, font, measure, space } from "@tuja/ui/tokens.stylex";
 import { useState } from "react";
-import { StateReadout } from "#src/design-system/showcase.tsx";
+import { StateReadout } from "#src/design-system/specimen-section.tsx";
 
 /** The trigger and its panel, illustrating a Popover with arbitrary content. */
 export function AnchoredPanelDemo() {

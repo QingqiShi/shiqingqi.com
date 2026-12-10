@@ -108,7 +108,7 @@ type RadioGroupProps<TValue extends string> = Omit<
      */
     defaultValue?: TValue;
     /**
-     * Called with the value the visitor picks.
+     * Called with the value the user picks.
      *
      * @zh 访客选择某个值时调用，参数为该值。
      */

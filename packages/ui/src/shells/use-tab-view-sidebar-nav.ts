@@ -18,7 +18,7 @@ export interface TabViewSidebarNav {
   list?: ReactNode;
   /** What shows under the list, such as the `footer`, or null. */
   bottom: ReactNode;
-  /** Whether the visitor collapsed the sidebar. */
+  /** Whether the user collapsed the sidebar. */
   isCollapsed: boolean;
   /**
    * The last press of the button that collapses the sidebar of the `TabView`,

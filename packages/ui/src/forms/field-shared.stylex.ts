@@ -221,7 +221,7 @@ export const fieldStyles = stylex.create({
   errorText: {
     color: color.destructiveText,
   },
-  // The frame that sheds dust while the visitor types. The dust takes its
+  // The frame that sheds dust while the user types. The dust takes its
   // fill, which is the colour of the border of a field with focus. It does
   // not show: `filter` hides it from the page but not from the effect layer.
   dust: {
@@ -255,7 +255,7 @@ export const fieldSizeInline = stylex.create({
 });
 
 // Per-size height of a single-line control. A minimum, so text that the
-// visitor enlarges can still grow the box.
+// user enlarges can still grow the box.
 export const fieldSizeLine = stylex.create({
   sm: { paddingBlock: controlSize._0, minBlockSize: controlHeight.sm },
   md: { paddingBlock: controlSize._0, minBlockSize: controlHeight.md },

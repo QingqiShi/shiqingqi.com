@@ -4,8 +4,8 @@ import { color } from "@tuja/ui/color.stylex";
 import { Text } from "@tuja/ui/components/text";
 import { corner, cornerTokens } from "@tuja/ui/primitives/corner.stylex";
 import { controlHeight, space } from "@tuja/ui/tokens.stylex";
-import { ShowcaseHelper } from "#src/design-system/showcase-helper.tsx";
-import { Showcase } from "#src/design-system/showcase.tsx";
+import { SectionIntro } from "#src/design-system/section-intro.tsx";
+import { SpecimenSection } from "#src/design-system/specimen-section.tsx";
 import { Specimen, SpecimenGrid } from "#src/design-system/specimen.tsx";
 import { UsageSnippet } from "#src/design-system/usage-snippet.tsx";
 import { ApiGrid, type ApiEntry } from "./api-grid.tsx";
@@ -40,13 +40,13 @@ export function CornerSection() {
   ];
 
   return (
-    <Showcase label={t({ en: "Corner", zh: "圆角原语" })}>
-      <ShowcaseHelper>
+    <SpecimenSection label={t({ en: "Corner", zh: "圆角原语" })}>
+      <SectionIntro>
         {t({
           en: "Pairs each border.radius step with its corner shape in one declaration — squircle on the fixed steps, circular caps on radius_round — so corners ship shaped without a global corner-shape rule. A browser without corner-shape support keeps circular corners.",
           zh: "在同一条声明中为每一级 border.radius 配对角形——固定阶梯用超椭圆角，radius_round 用圆弧端帽——无需全局 corner-shape 规则。不支持 corner-shape 的浏览器会回退为圆弧。",
         })}
-      </ShowcaseHelper>
+      </SectionIntro>
       <SpecimenGrid css={primitivesSpecimen.tracks}>
         <Specimen caption="corner.radius_3 — card">
           <div css={[corner.radius_3, styles.cornerCard]} />
@@ -74,7 +74,7 @@ export function CornerSection() {
 <span css={corner.radius_round}>…</span>
 <button css={[corner.squircle_round, styles.button]}>…</button>`}
       />
-    </Showcase>
+    </SpecimenSection>
   );
 }
 

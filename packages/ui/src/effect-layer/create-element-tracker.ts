@@ -1,6 +1,6 @@
 import { DEV } from "esm-env";
-import { carrierOf } from "./carrier-of.ts";
-import { checkDeclaredCarrier } from "./check-declared-carrier.ts";
+import { attachmentOf } from "./attachment-of.ts";
+import { checkDeclaredAttachment } from "./check-declared-attachment.ts";
 import type {
   RegisteredRegion,
   RegisteredSticky,
@@ -9,12 +9,12 @@ import { observeMove, type Edges, type MoveWatch } from "./observe-move.ts";
 import { readElementBox, type ElementBox } from "./read-element-box.ts";
 import { readRoles } from "./read-roles.ts";
 import {
-  PAGE_CARRIER,
-  resolveCarrier,
-  type CarrierState,
-  type EffectCarrierRef,
-} from "./resolve-carrier.ts";
-import type { Carrier, EffectReadings } from "./types.ts";
+  PAGE_ATTACHMENT,
+  resolveAttachment,
+  type AttachmentState,
+  type EffectAttachmentRef,
+} from "./resolve-attachment.ts";
+import type { Attachment, EffectReadings } from "./types.ts";
 
 interface Size {
   readonly width: number;
@@ -25,22 +25,22 @@ interface Size {
 interface MeasuredElement {
   /** In viewport coordinates, as it was measured. */
   readonly box: ElementBox;
-  /** The carrier it was measured on, which tells how its box moves. */
-  readonly carrier: Carrier;
-  /** The box in the coordinates of its carrier, as `Carrier.toLocal` gives it. */
+  /** The attachment it was measured on, which tells how its box moves. */
+  readonly attachment: Attachment;
+  /** The box in the coordinates of its attachment, as `Attachment.toLocal` gives it. */
   readonly local: ElementBox;
   /** What the effects of its roles read of it, as `readRoles` gives it. */
   readonly readings: EffectReadings;
 }
 
 /**
- * What a frame knows about the carriers when it reads the elements: the
+ * What a frame knows about the attachments when it reads the elements: the
  * window's scroll, the viewport's bottom edge, and where the content box of
  * each Scroll region is.
  *
  * @internal
  */
-export interface CarrierClock {
+export interface AttachmentClock {
   readonly scrollX: number;
   readonly scrollY: number;
   /** The viewport's bottom edge now, in viewport coordinates. */
@@ -55,26 +55,26 @@ export interface CarrierClock {
 }
 
 /**
- * What a measurement takes from the registry: the carrier that each
- * element declares, each sticky carrier with whether it is stuck, each
+ * What a measurement takes from the registry: the attachment that each
+ * element declares, each sticky attachment with whether it is stuck, each
  * Scroll region with its scroller and its content box, whether an element
- * is in a modal Effect cover, and the roles of each element.
+ * is in a modal occluder, and the roles of each element.
  *
  * @internal
  */
 interface RegistryLookup {
-  readonly carrierOf: (element: Element) => EffectCarrierRef;
+  readonly attachmentOf: (element: Element) => EffectAttachmentRef;
   readonly sticky: (id: number) => RegisteredSticky | undefined;
   readonly region: (id: number) => RegisteredRegion | undefined;
-  readonly isInModalCover: (element: Element) => boolean;
+  readonly isInModalOccluder: (element: Element) => boolean;
   readonly rolesOf: (element: Element) => number;
 }
 
 const PAGE_ONLY: RegistryLookup = {
-  carrierOf: () => PAGE_CARRIER,
+  attachmentOf: () => PAGE_ATTACHMENT,
   sticky: () => undefined,
   region: () => undefined,
-  isInModalCover: () => false,
+  isInModalOccluder: () => false,
   rolesOf: () => 0,
 };
 
@@ -96,12 +96,12 @@ interface ContentFrame {
 /**
  * What the elements measured in one frame share: the scroll, the computed
  * styles and boxes of their ancestors, whether an animation source still
- * runs, the roots of their move watches, whether each sticky carrier is
+ * runs, the roots of their move watches, whether each sticky attachment is
  * stuck, and where each Scroll region is.
  *
  * @internal
  */
-export interface MeasureContext extends CarrierState {
+export interface MeasureContext extends AttachmentState {
   readonly scrollX: number;
   readonly scrollY: number;
   readonly styleOf: (element: Element) => CSSStyleDeclaration;
@@ -113,9 +113,9 @@ export interface MeasureContext extends CarrierState {
   readonly watchRoot: (root: Element | null) => Edges;
   /** The viewport's bottom edge now, in viewport coordinates. */
   readonly viewportBottom: () => number;
-  /** The carrier that the element declares. */
-  readonly carrierOf: (element: Element) => EffectCarrierRef;
-  /** The box of the sticky carrier `id`, or `null`. */
+  /** The attachment that the element declares. */
+  readonly attachmentOf: (element: Element) => EffectAttachmentRef;
+  /** The box of the sticky attachment `id`, or `null`. */
   readonly stickyBox: (id: number) => Element | null;
   /** The Scroll region `id`, or `undefined`. */
   readonly region: (id: number) => RegisteredRegion | undefined;
@@ -123,8 +123,8 @@ export interface MeasureContext extends CarrierState {
   readonly regionScroller: (id: number) => Element | null;
   /** Where the content box of the Scroll region `id` is, or `null`. */
   readonly contentFrame: (id: number) => ContentFrame | null;
-  /** Whether the element is in a registered modal Effect cover. */
-  readonly isInModalCover: (element: Element) => boolean;
+  /** Whether the element is in a registered modal occluder. */
+  readonly isInModalOccluder: (element: Element) => boolean;
   /** The roles of a registered element, or 0. */
   readonly rolesOf: (element: Element) => number;
 }
@@ -143,10 +143,10 @@ function isRunning(animation: Animation) {
 export function createMeasureContext(
   readViewportBottom: () => number,
   {
-    carrierOf,
+    attachmentOf,
     sticky,
     region,
-    isInModalCover,
+    isInModalOccluder,
     rolesOf,
   }: RegistryLookup = PAGE_ONLY,
 ): MeasureContext {
@@ -207,12 +207,12 @@ export function createMeasureContext(
       viewportBottom ??= readViewportBottom();
       return viewportBottom;
     },
-    carrierOf,
+    attachmentOf,
     stickyBox: (id) => sticky(id)?.element ?? null,
     region,
     regionScroller: (id) => region(id)?.scroller ?? null,
     hasRegion,
-    isInModalCover,
+    isInModalOccluder,
     rolesOf,
     contentFrame: (id) => {
       if (contentFrames.has(id)) {
@@ -253,15 +253,15 @@ function edgesOf({ x, y, width, height }: ElementBox): Edges {
  * `ResizeObserver`, also on the other elements that its readings use, and
  * a move watch from `observeMove`. On each signal it
  * calls `onSignal`, which queues it to measure again before the next paint.
- * A new tracker is queued at once. `declared` is its carrier, for an
- * element that is not registered; else the carrier comes from the context.
+ * A new tracker is queued at once. `declared` is its attachment, for an
+ * element that is not registered; else the attachment comes from the context.
  *
  * @internal
  */
 export function createElementTracker(
   element: Element,
   onSignal: (tracker: ElementTracker) => void,
-  declared: EffectCarrierRef | null = null,
+  declared: EffectAttachmentRef | null = null,
 ) {
   let measured: MeasuredElement | null = null;
   /** The size of each observed element when it was last measured. */
@@ -317,7 +317,7 @@ export function createElementTracker(
       watch = null;
       return;
     }
-    const rootElement = measured.carrier.watchRoot(element, context);
+    const rootElement = measured.attachment.watchRoot(element, context);
     const area = {
       rect: edgesOf(measured.box),
       rootElement,
@@ -332,20 +332,20 @@ export function createElementTracker(
 
   const tracker = {
     element,
-    /** The carrier the tracker gives its element, or `null` for its own. */
+    /** The attachment the tracker gives its element, or `null` for its own. */
     declared,
     get measured() {
       return measured;
     },
     /**
      * The last measured box in page coordinates at the time of `clock`:
-     * the element keeps its place on the carrier it was measured on. `null`
-     * while it has no box, or while its carrier has no place.
+     * the element keeps its place on the attachment it was measured on. `null`
+     * while it has no box, or while its attachment has no place.
      */
-    boxAt(clock: CarrierClock): ElementBox | null {
+    boxAt(clock: AttachmentClock): ElementBox | null {
       return measured === null
         ? null
-        : measured.carrier.toPage(measured.local, clock);
+        : measured.attachment.toPage(measured.local, clock);
     },
     signal,
     /**
@@ -359,7 +359,7 @@ export function createElementTracker(
     },
     /**
      * Reads the element's box and the readings of its roles now, on the
-     * carrier that it declares, and watches it from there. While an
+     * attachment that it declares, and watches it from there. While an
      * animation it follows still runs, it queues itself again instead.
      */
     measure(context: MeasureContext) {
@@ -372,12 +372,12 @@ export function createElementTracker(
       measured = null;
       let parts: Element[] = [];
       if (box !== null) {
-        const ref = declared ?? context.carrierOf(element);
-        const carrier = carrierOf(resolveCarrier(ref, context));
+        const ref = declared ?? context.attachmentOf(element);
+        const attachment = attachmentOf(resolveAttachment(ref, context));
         if (DEV) {
-          checkDeclaredCarrier(element, ref, context);
+          checkDeclaredAttachment(element, ref, context);
         }
-        const local = carrier.toLocal(box, context);
+        const local = attachment.toLocal(box, context);
         if (local !== null) {
           const { readings, observed: used } = readRoles(
             element,
@@ -385,7 +385,7 @@ export function createElementTracker(
             box,
             context,
           );
-          measured = { box, carrier, local, readings };
+          measured = { box, attachment, local, readings };
           parts = used;
         }
       }

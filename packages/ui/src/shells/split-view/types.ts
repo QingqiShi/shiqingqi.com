@@ -77,7 +77,7 @@ export interface NavigationSplitViewColumn {
 }
 
 /**
- * The list of a `NavigationSplitView`: what the visitor picks from, such as
+ * The list of a `NavigationSplitView`: what the user picks from, such as
  * the accounts of a household or the pages of a site.
  *
  * @internal
@@ -119,7 +119,7 @@ export interface NavigationSplitViewSidebar extends NavigationSplitViewColumn {
   toggleLabel?: string;
   /**
    * Whether the server paints the sidebar collapsed, outside a
-   * `TabView`. The view keeps the visitor's choice in the
+   * `TabView`. The view keeps the user's choice in the
    * `SIDEBAR_COLLAPSED_COOKIE` cookie and follows it once the page
    * hydrates. Where the server can read the cookie, pass its value here.
    *

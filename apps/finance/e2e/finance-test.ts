@@ -8,7 +8,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { isPortOpen } from "@tuja/dev-tools/is-port-open";
-import { readOutbox } from "@tuja/server-email/make-outbox-email-sender";
+import { readMailFolder } from "@tuja/server-email/make-file-email-sender";
 import type { Email } from "@tuja/server-email/types";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -30,7 +30,7 @@ import {
 } from "../src/finance/dev/seed/seed-synthetic-household.ts";
 import {
   FINANCE_E2E_DB_PORT,
-  FINANCE_E2E_EMAIL_OUTBOX,
+  FINANCE_E2E_EMAIL_DIR,
   financeE2eEnv,
 } from "./finance-e2e-env.ts";
 import { SYNC_TIMEOUT } from "./transactions-page.ts";
@@ -149,7 +149,7 @@ export async function emailTo(
   await expect
     .poll(
       async () => {
-        found = (await readOutbox(FINANCE_E2E_EMAIL_OUTBOX)).findLast(
+        found = (await readMailFolder(FINANCE_E2E_EMAIL_DIR)).findLast(
           (email) =>
             email.to === to &&
             (typeof subject === "string"

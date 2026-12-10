@@ -12,9 +12,9 @@ import {
 import { pointer } from "../breakpoints.stylex.ts";
 import { color } from "../color.stylex.ts";
 import { EffectContainer } from "../effect-layer/effect-container.tsx";
+import { useDustAttractor } from "../effect-layer/use-dust-attractor.ts";
 import { useDust } from "../effect-layer/use-dust.ts";
 import { useEffectContainer } from "../effect-layer/use-effect-container.ts";
-import { useExtractorFan } from "../effect-layer/use-extractor-fan.ts";
 import { useIsEffectMeasured } from "../effect-layer/use-is-effect-measured.ts";
 import { mergeRefs } from "../merge-refs.ts";
 import { useFlowBlock } from "../motion/use-flow-block.tsx";
@@ -200,7 +200,7 @@ function IconDust({
   strength: number;
 }) {
   const dustRef = useDust({ density: 0, burst: SHED_BURST, shakes });
-  const pullRef = useExtractorFan({ reach, strength });
+  const pullRef = useDustAttractor({ reach, strength });
   return (
     <>
       <span

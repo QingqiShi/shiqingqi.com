@@ -269,7 +269,7 @@ export function MenuButton({
 
   // A parent that closes the menu leaves focus in a box that is about to go
   // inert, so the trigger takes it back. Focus that has already landed on an
-  // element outside the menu is the visitor's own move — usually a Tab out —
+  // element outside the menu is the user's own move — usually a Tab out —
   // and must stay where it is.
   const wasMenuShownRef = useRef(isMenuShown);
   useEffect(() => {

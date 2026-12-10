@@ -156,11 +156,11 @@ const styles = stylex.create({
     flexDirection: "column",
     gap: rhythm.inline,
   },
-  // The box of the headline's plate in the sidebar.
+  // The box of the headline's hover fill in the sidebar.
   figures: {
-    marginInline: `calc(-1 * ${listRowTokens.plateInset})`,
+    marginInline: `calc(-1 * ${listRowTokens.hoverFillInset})`,
     paddingBlock: space._2,
-    paddingInline: listRowTokens.plateInset,
+    paddingInline: listRowTokens.hoverFillInset,
   },
   groupHeader: {
     justifyContent: "space-between",

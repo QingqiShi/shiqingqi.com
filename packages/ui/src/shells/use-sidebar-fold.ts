@@ -5,7 +5,7 @@ import { createSidebarFold, type SidebarFold } from "./create-sidebar-fold.ts";
 
 /**
  * The motion of the sidebar of a `TabView` between its two forms. Call
- * `pressed` as the visitor presses the button, before the form changes. The
+ * `pressed` as the user presses the button, before the form changes. The
  * first paint and the hydration can also change the form, and they are no
  * motion.
  *

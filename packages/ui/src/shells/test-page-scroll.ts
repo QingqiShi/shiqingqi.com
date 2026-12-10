@@ -227,7 +227,7 @@ export function scrollAfterReload(entry: unknown) {
 }
 
 /**
- * A scroll that the visitor makes with no input the view hears, as with a scroll bar.
+ * A scroll that the user makes with no input the view hears, as with a scroll bar.
  *
  * @internal
  */

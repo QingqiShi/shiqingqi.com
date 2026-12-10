@@ -6,8 +6,8 @@ import {
   TEST_SECRET,
 } from "#src/testing/create-buddy-test-kit.ts";
 import { sampleUpload } from "#src/testing/sample-upload.ts";
-import { macKeySeal } from "../machines/mac-key-seal.ts";
 import { machineStore } from "../machines/machine-store.ts";
+import { signedMacKey } from "../machines/signed-mac-key.ts";
 import { parseSnapshot } from "../snapshot/parse-snapshot.ts";
 import { readPetState } from "../snapshot/read-pet-state.ts";
 import { buddyKeys } from "../store/buddy-keys.ts";
@@ -230,11 +230,11 @@ describe("handleUpload", () => {
     expect(await days()).toEqual([]);
   });
 
-  it("does not trust a key entry that was sealed without the server secret", async () => {
+  it("does not trust a key entry that was signed without the server secret", async () => {
     const attacker = generateKeyPairSync("ed25519");
     await kit.kv.set(
       buddyKeys.macKey(machine),
-      macKeySeal.seal(
+      signedMacKey.sign(
         {
           machineId: machine,
           userId,

@@ -2,8 +2,8 @@ import { d, std, tgpu } from "typegpu";
 import { EffectElement, pageLayout } from "./page-layout.ts";
 
 /**
- * The elements of the scope at this index of `effectScopes` on the carrier
- * at this index of `EffectFrame.carriers`: the index of the first, and the
+ * The elements of the scope at this index of `effectScopes` on the attachment
+ * at this index of `EffectFrame.attachments`: the index of the first, and the
  * count.
  *
  * @internal
@@ -11,10 +11,10 @@ import { EffectElement, pageLayout } from "./page-layout.ts";
 export const effectRange = tgpu.fn(
   [d.u32, d.u32],
   d.vec2u,
-)((scope, carrier) => {
+)((scope, attachment) => {
   "use gpu";
   return pageLayout.$.effectRanges[
-    scope * pageLayout.$.effectPage.carrierCount + carrier
+    scope * pageLayout.$.effectPage.attachmentCount + attachment
   ];
 });
 

@@ -1,8 +1,11 @@
-import { carrierOf } from "./carrier-of.ts";
+import { attachmentOf } from "./attachment-of.ts";
 import { isDarkBackground } from "./dust-color.ts";
 import type { EffectColor } from "./parse-css-color.ts";
 import { readFill } from "./read-element-box.ts";
-import { FIXED_CARRIER_KEYS, type CarrierKey } from "./resolve-carrier.ts";
+import {
+  FIXED_ATTACHMENT_KEYS,
+  type AttachmentKey,
+} from "./resolve-attachment.ts";
 import type {
   CanvasNeed,
   EffectElementRecord,
@@ -44,27 +47,27 @@ export function readPageBackdrop(
 }
 
 /**
- * The elements of one carrier as a range of `EffectFrame.elements`.
+ * The elements of one attachment as a range of `EffectFrame.elements`.
  *
  * @internal
  */
-interface CarrierRange extends ElementRange {
+interface AttachmentRange extends ElementRange {
   /**
-   * An element with a role is in the range, or is on a sticky carrier and
-   * can move into it, so the carrier's `<canvas>` elements are needed.
+   * An element with a role is in the range, or is on a sticky attachment and
+   * can move into it, so the attachment's `<canvas>` elements are needed.
    */
   readonly hasRole: boolean;
 }
 
 /**
  * The elements and scopes of one frame, and where the elements of each
- * carrier are.
+ * attachment are.
  *
  * @internal
  */
 export interface ScopePlan {
   /**
-   * The measured elements, grouped by carrier in the order of `carriers`,
+   * The measured elements, grouped by attachment in the order of `attachments`,
    * each group by scope, less each element whose Effect container, or a
    * container around that one, has no box.
    */
@@ -73,24 +76,24 @@ export interface ScopePlan {
    * The page, the viewport, the viewport's bottom edge, then each Scroll
    * region that an element can draw on, by id.
    */
-  readonly carriers: readonly CarrierKey[];
-  /** The elements of each carrier, in the order of `carriers`. */
-  readonly ranges: readonly CarrierRange[];
+  readonly attachments: readonly AttachmentKey[];
+  /** The elements of each attachment, in the order of `attachments`. */
+  readonly ranges: readonly AttachmentRange[];
   /** The page first, then the scope of each Effect container with a box. */
   readonly scopes: readonly EffectScope[];
 }
 
 /**
  * The range of `EffectFrame.elements` with the elements that the effects of
- * a record can meet: those of its scope on its carrier.
+ * a record can meet: those of its scope on its attachment.
  *
  * @internal
  */
 export function peersOf(
   scopes: readonly EffectScope[],
-  record: Pick<EffectElementRecord, "scopeIndex" | "carrierIndex">,
+  record: Pick<EffectElementRecord, "scopeIndex" | "attachmentIndex">,
 ): ElementRange {
-  return scopes[record.scopeIndex].ranges[record.carrierIndex];
+  return scopes[record.scopeIndex].ranges[record.attachmentIndex];
 }
 
 /**
@@ -105,27 +108,27 @@ export function* indicesIn({ firstElement, elementCount }: ElementRange) {
 }
 
 /**
- * Each carrier that the records can draw on, in the order of
- * `ScopePlan.carriers`.
+ * Each attachment that the records can draw on, in the order of
+ * `ScopePlan.attachments`.
  */
-function carriersOf(records: readonly MeasuredElement[]): CarrierKey[] {
+function attachmentsOf(records: readonly MeasuredElement[]): AttachmentKey[] {
   const regions = new Set<number>();
   for (const record of records) {
-    for (const key of record.carriers) {
+    for (const key of record.attachments) {
       if (typeof key === "number") {
         regions.add(key);
       }
     }
   }
   return [
-    ...FIXED_CARRIER_KEYS,
+    ...FIXED_ATTACHMENT_KEYS,
     ...[...regions].sort((first, second) => first - second),
   ];
 }
 
 /**
  * Puts the measured elements in scopes, and orders them so that each scope
- * is one range on each carrier. An element whose Effect container has no
+ * is one range on each attachment. An element whose Effect container has no
  * box, because its ref is not attached yet or the container is not
  * measured, is left out until the container has one.
  *
@@ -156,8 +159,10 @@ export function planScopes(
     return placed;
   }
 
-  const carriers = carriersOf(records);
-  const indexOfCarrier = new Map(carriers.map((key, index) => [key, index]));
+  const attachments = attachmentsOf(records);
+  const indexOfAttachment = new Map(
+    attachments.map((key, index) => [key, index]),
+  );
   const scopeIds = [
     PAGE_SCOPE,
     ...[...holders.keys()].filter((scope) => isPlaced(scope)),
@@ -166,14 +171,14 @@ export function planScopes(
   const elements = records
     .flatMap((record): EffectElementRecord[] => {
       const scopeIndex = indexOfScope.get(record.scope);
-      const carrierIndex = indexOfCarrier.get(record.carrier);
-      return scopeIndex === undefined || carrierIndex === undefined
+      const attachmentIndex = indexOfAttachment.get(record.attachment);
+      return scopeIndex === undefined || attachmentIndex === undefined
         ? []
-        : [{ ...record, scopeIndex, carrierIndex }];
+        : [{ ...record, scopeIndex, attachmentIndex }];
     })
     .sort(
       (first, second) =>
-        first.carrierIndex - second.carrierIndex ||
+        first.attachmentIndex - second.attachmentIndex ||
         first.scopeIndex - second.scopeIndex,
     );
 
@@ -181,22 +186,22 @@ export function planScopes(
     elements.map((record, index) => [record.id, index]),
   );
   const scopeRanges = scopeIds.map(() =>
-    carriers.map(() => ({ firstElement: 0, elementCount: 0 })),
+    attachments.map(() => ({ firstElement: 0, elementCount: 0 })),
   );
-  const counts = carriers.map(() => 0);
-  const hasRole = carriers.map(() => false);
+  const counts = attachments.map(() => 0);
+  const hasRole = attachments.map(() => false);
   for (const [index, record] of elements.entries()) {
-    const range = scopeRanges[record.scopeIndex][record.carrierIndex];
+    const range = scopeRanges[record.scopeIndex][record.attachmentIndex];
     if (range.elementCount === 0) {
       range.firstElement = index;
     }
     range.elementCount += 1;
-    counts[record.carrierIndex] += 1;
+    counts[record.attachmentIndex] += 1;
     if (record.roles !== 0) {
-      for (const reachable of record.carriers) {
-        const carrierIndex = indexOfCarrier.get(reachable);
-        if (carrierIndex !== undefined) {
-          hasRole[carrierIndex] = true;
+      for (const reachable of record.attachments) {
+        const attachmentIndex = indexOfAttachment.get(reachable);
+        if (attachmentIndex !== undefined) {
+          hasRole[attachmentIndex] = true;
         }
       }
     }
@@ -224,7 +229,7 @@ export function planScopes(
   }
 
   let firstElement = 0;
-  const ranges = carriers.map((_, index) => {
+  const ranges = attachments.map((_, index) => {
     const range = {
       firstElement,
       elementCount: counts[index],
@@ -236,7 +241,7 @@ export function planScopes(
 
   return {
     elements,
-    carriers,
+    attachments,
     ranges,
     scopes: scopeIds.map((id, index) => {
       const backdrop = backdropOf(index);
@@ -252,24 +257,24 @@ export function planScopes(
 }
 
 /**
- * The `<canvas>` elements that a plan needs: those of each carrier with an
- * element with a role or in `held`, as `Carrier.need` gives them. While a modal Effect
- * cover in `modalCovers` shows, the page and each Scroll region outside
- * every modal cover need none: nothing on them can show or move. Their
+ * The `<canvas>` elements that a plan needs: those of each attachment with an
+ * element with a role or in `held`, as `Attachment.need` gives them. While a modal
+ * occluder in `modalOccluders` shows, the page and each Scroll region outside
+ * every modal occluder need none: nothing on them can show or move. Their
  * elements stay in the plan, so the effects keep their state.
  *
  * @internal
  */
 export function planCanvasNeeds(
-  plan: Pick<ScopePlan, "carriers" | "ranges">,
-  modalCovers: readonly Element[],
+  plan: Pick<ScopePlan, "attachments" | "ranges">,
+  modalOccluders: readonly Element[],
   region: RegionLookup,
-  held: ReadonlySet<CarrierKey> = new Set(),
+  held: ReadonlySet<AttachmentKey> = new Set(),
 ): CanvasNeed[] {
-  return plan.carriers.flatMap((key, index) => {
+  return plan.attachments.flatMap((key, index) => {
     const need =
       plan.ranges[index].hasRole || held.has(key)
-        ? carrierOf(key).need(modalCovers, region)
+        ? attachmentOf(key).need(modalOccluders, region)
         : null;
     return need === null ? [] : [need];
   });

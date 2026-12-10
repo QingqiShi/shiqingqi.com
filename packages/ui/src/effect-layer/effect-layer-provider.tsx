@@ -101,7 +101,7 @@ interface EffectLayerProviderProps {
 
 /**
  * Draws effects with WebGPU on `<canvas>` elements over the page's content,
- * around the elements that `useEffectBoundary` and the effect hooks register.
+ * around the elements that `useEffectElement` and the effect hooks register.
  * The `<canvas>` elements sit on `layer.effect`, under the Blur plane, sticky
  * chrome, the header and overlays, and they are inert: pointers, focus, hit
  * tests and text selection go through to the content under them. Content on
@@ -119,7 +119,7 @@ interface EffectLayerProviderProps {
  * Mount it once, high in the page, inside a positioned `<body>` so that the
  * scroll `<canvas>` elements cover the document and no more. Elements join
  * the layer through the effect hooks. A component that pins content to the
- * viewport, scrolls content, or sticks, declares this with `EffectCarrier`.
+ * viewport, scrolls content, or sticks, declares this with `EffectAttachment`.
  * It does not add a `<canvas>` element.
  */
 export function EffectLayerProvider({ children }: EffectLayerProviderProps) {

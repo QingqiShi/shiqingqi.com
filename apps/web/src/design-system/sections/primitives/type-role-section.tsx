@@ -1,8 +1,8 @@
 import { t } from "@tuja/i18n";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeModifier, typeRole } from "@tuja/ui/primitives/type.stylex";
-import { ShowcaseHelper } from "#src/design-system/showcase-helper.tsx";
-import { Showcase } from "#src/design-system/showcase.tsx";
+import { SectionIntro } from "#src/design-system/section-intro.tsx";
+import { SpecimenSection } from "#src/design-system/specimen-section.tsx";
 import { Specimen, SpecimenGrid } from "#src/design-system/specimen.tsx";
 import { UsageSnippet } from "#src/design-system/usage-snippet.tsx";
 import { ApiGrid, type ApiEntry } from "./api-grid.tsx";
@@ -92,13 +92,13 @@ export function TypeRoleSection() {
   ];
 
   return (
-    <Showcase label={t({ en: "Type role", zh: "字体角色" })}>
-      <ShowcaseHelper>
+    <SpecimenSection label={t({ en: "Type role", zh: "字体角色" })}>
+      <SectionIntro>
         {t({
           en: "The job a piece of text does. Each type role sets the size, line height, weight and tracking together, so text you style yourself matches Text and Heading. Compose it first, so a later style can still change the weight. Never set a font size on its own.",
           zh: "一段文字所承担的工作。每个字体角色同时设定字号、行高、字重与字距，因此你自己设置样式的文字也与 Text 和 Heading 一致。把它放在最前面组合，后面的样式仍可改变字重。不要单独设置字号。",
         })}
-      </ShowcaseHelper>
+      </SectionIntro>
       <SpecimenGrid>
         <Specimen token="typeRole.h3 · label">
           <div css={stack.text}>
@@ -123,6 +123,6 @@ import { typeModifier, typeRole } from "@tuja/ui/primitives/type.stylex";
 <span css={[typeRole.h1, typeModifier.numeric]}>4.8</span>
 <Text as="dt" look="caption" tone="muted">Rating</Text>`}
       />
-    </Showcase>
+    </SpecimenSection>
   );
 }

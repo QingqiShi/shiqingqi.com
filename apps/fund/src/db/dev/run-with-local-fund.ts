@@ -33,7 +33,7 @@ runWithLocalDb({
   dataDir: LOCAL_DB_DIR,
   seed,
   localEnv: {
-    // Not a secret: it seals cookies only on this machine.
+    // Not a secret: it signs cookies only on this machine.
     FUND_AUTH_SECRET: "local-fund-auth-secret-for-dev-only",
     FUND_RUNNER_SECRET: localRunnerSecret().secret,
     // Only a server that uses the local database reads its scenario.

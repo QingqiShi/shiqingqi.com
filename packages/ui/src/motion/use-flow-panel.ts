@@ -7,9 +7,9 @@ import {
   useState,
 } from "react";
 import {
-  EffectCarrierContext,
+  EffectAttachmentContext,
   scrollerOf,
-} from "../effect-layer/effect-carrier-context.ts";
+} from "../effect-layer/effect-attachment-context.ts";
 import { duration, easing } from "../primitives/motion.stylex.ts";
 import {
   CONTENT_HOLD,
@@ -53,7 +53,7 @@ export function useFlowPanel<Content extends HTMLElement = HTMLDivElement>(
   const panelRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<Content>(null);
   const motionRef = useRef<FlowMotion | null>(null);
-  const carrier = use(EffectCarrierContext);
+  const attachment = use(EffectAttachmentContext);
   useBinding(panelRef, progress, {
     pose: (at) => ({ opacity: unit(at * 2).toFixed(3) }),
     reducedPose: (at) => ({ opacity: unit(at).toFixed(3) }),
@@ -97,7 +97,7 @@ export function useFlowPanel<Content extends HTMLElement = HTMLDivElement>(
             panel,
             content,
             scroller:
-              scrollerOf(carrier) ??
+              scrollerOf(attachment) ??
               document.scrollingElement ??
               document.documentElement,
           },
@@ -124,7 +124,7 @@ export function useFlowPanel<Content extends HTMLElement = HTMLDivElement>(
         if (motionRef.current === null) rest();
         else motionRef.current.settle(rest);
       });
-  }, [carrier, engine, isOpen, progress]);
+  }, [attachment, engine, isOpen, progress]);
 
   useEffect(
     () => () => {

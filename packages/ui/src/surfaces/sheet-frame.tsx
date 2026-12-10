@@ -5,10 +5,10 @@ import { use, useId, useLayoutEffect, useRef, useState } from "react";
 import { RemoveScroll } from "react-remove-scroll";
 import { Button } from "../actions/button.tsx";
 import { Heading } from "../content/heading.tsx";
-import { EffectCarrier } from "../effect-layer/effect-carrier.tsx";
+import { EffectAttachment } from "../effect-layer/effect-attachment.tsx";
 import { EffectContainer } from "../effect-layer/effect-container.tsx";
 import { useEffectContainer } from "../effect-layer/use-effect-container.ts";
-import { useEffectCover } from "../effect-layer/use-effect-cover.ts";
+import { useEffectOccluder } from "../effect-layer/use-effect-occluder.ts";
 import { useScrollRegion } from "../effect-layer/use-scroll-region.ts";
 import { useDialogFocus } from "../hooks/use-dialog-focus.ts";
 import { useVisualViewport } from "../hooks/use-visual-viewport.ts";
@@ -37,7 +37,7 @@ type SheetFrameProps = SheetProps & {
 
 /**
  * The box that dims the page, and the card. It renders inside the `Portal`, so its effect hooks
- * read the viewport carrier that the Portal gives, and not the carrier around
+ * read the viewport attachment that the Portal gives, and not the attachment around
  * the Sheet.
  *
  * @internal
@@ -137,7 +137,7 @@ export function SheetFrame({
     onClose: onDismiss,
     initialFocusRef,
   });
-  const coverRef = useEffectCover({ modal: true });
+  const occluderRef = useEffectOccluder({ modal: true });
   const container = useEffectContainer();
   const region = useScrollRegion();
   const { scroller, content } = region;
@@ -175,12 +175,12 @@ export function SheetFrame({
       >
         {/* The anchor is in the document and not fixed. But the modal cover
             locks the page, and the anchor follows the visual viewport. Thus
-            the card stays on the viewport carrier that the Portal gives. */}
+            the card stays on the viewport attachment that the Portal gives. */}
         {/* The mover is what the motion moves and fades. The canvases of the
             Scroll region are inside it, so the effects of the content move
             and fade with the card. */}
         <div
-          ref={mergeRefs(moverRef, coverRef)}
+          ref={mergeRefs(moverRef, occluderRef)}
           css={[
             isContained ? styles.moverContained : styles.mover,
             movingMarker,
@@ -249,7 +249,7 @@ export function SheetFrame({
                           ]}
                         >
                           <div ref={content} css={styles.content}>
-                            <EffectCarrier value={region}>
+                            <EffectAttachment value={region}>
                               {title !== undefined ? (
                                 <div ref={titleFlowRef} css={styles.titleRow}>
                                   <div css={styles.titleBar}>
@@ -269,7 +269,7 @@ export function SheetFrame({
                               <SheetRecedeContext value={null}>
                                 {children}
                               </SheetRecedeContext>
-                            </EffectCarrier>
+                            </EffectAttachment>
                           </div>
                         </div>
                       </EffectContainer>

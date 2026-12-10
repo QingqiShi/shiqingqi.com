@@ -4,7 +4,7 @@ import type { ChatMessageMetadata } from "#src/movie-database/chat/types.ts";
 
 export function buildChatMessageMetadata(
   part: TextStreamPart<ToolSet>,
-  sessionId: string,
+  conversationId: string,
 ): ChatMessageMetadata | undefined {
   if (part.type === "tool-call" && part.toolName === "classify_mood") {
     const parsed = classifyMoodInputSchema.safeParse(part.input);
@@ -17,7 +17,7 @@ export function buildChatMessageMetadata(
     return undefined;
   }
   if (part.type === "finish-step") {
-    return { inputTokens: part.usage.inputTokens, sessionId };
+    return { inputTokens: part.usage.inputTokens, conversationId };
   }
   return undefined;
 }

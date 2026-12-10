@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { defineConfig, devices } from "@playwright/test";
-import { emailOutbox } from "./e2e/email-outbox.ts";
+import { mailDirOf } from "./e2e/mail-dir.ts";
 
 const port = execFileSync(
   "node",
@@ -36,7 +36,7 @@ export default defineConfig({
     // before this one builds the app, so this only starts it.
     command: process.env.CI ? start : `pnpm build && ${start}`,
     url: baseURL,
-    env: { TRIPS_EMAIL_OUTBOX: emailOutbox(port) },
+    env: { TRIPS_EMAIL_DIR: mailDirOf(port) },
     reuseExistingServer: !process.env.CI,
     timeout: (process.env.CI ? 2 : 10) * 60 * 1000,
   },

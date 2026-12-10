@@ -6,7 +6,7 @@ import { t } from "@tuja/i18n";
 import { breakpoints, pointer } from "@tuja/ui/breakpoints.stylex";
 import { color } from "@tuja/ui/color.stylex";
 import { useDialogFocus } from "@tuja/ui/hooks/use-dialog-focus";
-import { useEffectCover } from "@tuja/ui/hooks/use-effect-cover";
+import { useEffectOccluder } from "@tuja/ui/hooks/use-effect-occluder";
 import { usePortalTarget } from "@tuja/ui/hooks/use-portal-target";
 import { corner } from "@tuja/ui/primitives/corner.stylex";
 import { flex } from "@tuja/ui/primitives/flex.stylex";
@@ -73,11 +73,11 @@ export function DetailOverlay({
   const portalTarget = usePortalTarget();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const coverRef = useEffectCover({ modal: true });
+  const occluderRef = useEffectOccluder({ modal: true });
   // RemoveScroll puts its ref on the card container. It calls the ref with
   // null and does not keep the cleanup that the ref gives. mergeRefs does
   // that cleanup.
-  const cardContainerRef = mergeRefs(coverRef);
+  const cardContainerRef = mergeRefs(occluderRef);
 
   useDialogFocus({
     isOpen,

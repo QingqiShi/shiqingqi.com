@@ -264,12 +264,12 @@ export function NoAccounts({
 }
 
 const styles = stylex.create({
-  // The plate reaches into the gutter as far as the plate of an account row,
+  // The hover fill reaches into the gutter as far as the hover fill of an account row,
   // so that the headline lines up with the text around it.
   household: {
     display: "block",
-    marginInline: `calc(-1 * ${listRowTokens.plateInset})`,
+    marginInline: `calc(-1 * ${listRowTokens.hoverFillInset})`,
     paddingBlock: space._2,
-    paddingInline: listRowTokens.plateInset,
+    paddingInline: listRowTokens.hoverFillInset,
   },
 });

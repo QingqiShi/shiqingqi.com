@@ -8,7 +8,7 @@
  * only to restore a lost count). A read merges the snapshots.
  */
 export const buddyKeys = {
-  /** The sealed `MacKey` of a connected Mac. */
+  /** The signed `MacKey` of a connected Mac. */
   macKey: (machineId: string) => `buddy:mac:${machineId}:key`,
   /** The Mac's newest upload, its days merged with every upload before. */
   macSnapshot: (machineId: string) => `buddy:mac:${machineId}:snapshot`,

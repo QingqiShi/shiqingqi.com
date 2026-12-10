@@ -289,15 +289,15 @@ export function createMarkerTracker() {
 // ---------------------------------------------------------------------------
 
 interface UseSmoothedTextOptions {
-  /** Fires when the animation catches up to the target text AND sealed is true. */
+  /** Fires when the animation catches up to the target text AND complete is true. */
   onCaughtUp?: () => void;
   /**
    * When true, the text part is finalized (won't receive more content).
-   * onCaughtUp only fires when sealed — this prevents premature release
+   * onCaughtUp only fires when complete — this prevents premature release
    * when the animation temporarily catches up between streaming chunks.
    * @default true
    */
-  sealed?: boolean;
+  complete?: boolean;
   /**
    * When false, animation starts from position 0 instead of showing the
    * initial text immediately. Use for queued text parts that mount with
@@ -332,7 +332,7 @@ export function useSmoothedText(
   targetText: string,
   options?: UseSmoothedTextOptions,
 ) {
-  const sealed = options?.sealed ?? true;
+  const complete = options?.complete ?? true;
   const startRevealed = options?.startRevealed ?? true;
   const trailingBufferHint = options?.trailingBufferHint ?? 0;
 
@@ -364,7 +364,7 @@ export function useSmoothedText(
     if (prefersReducedMotion) {
       cancelAnimationFrame(rafRef.current);
       displayedLengthRef.current = targetText.length;
-      if (sealed) {
+      if (complete) {
         onCaughtUp();
       }
       return;
@@ -383,7 +383,7 @@ export function useSmoothedText(
       setDisplayedText(
         trackerRef.current.closeAt(targetText, targetText.length),
       );
-      if (sealed) {
+      if (complete) {
         onCaughtUp();
       }
       return;
@@ -432,7 +432,7 @@ export function useSmoothedText(
           setDisplayedText(trackerRef.current.closeAt(target, newLength));
         }
         rafRef.current = requestAnimationFrame(animate);
-      } else if (sealed) {
+      } else if (complete) {
         onCaughtUp();
       }
     };
@@ -442,7 +442,7 @@ export function useSmoothedText(
     return () => {
       cancelAnimationFrame(rafRef.current);
     };
-  }, [targetText, sealed, prefersReducedMotion]);
+  }, [targetText, complete, prefersReducedMotion]);
 
   return prefersReducedMotion ? targetText : displayedText;
 }

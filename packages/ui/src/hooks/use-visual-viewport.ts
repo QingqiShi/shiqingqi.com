@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-/** The part of the document that the visitor sees, in whole px. */
+/** The part of the document that the user sees, in whole px. */
 interface VisibleArea {
   /** The top of the visible area, down from the top of the document. */
   readonly top: number;
@@ -57,8 +57,8 @@ function subscribe(onChange: () => void) {
 
 /**
  * The visual viewport in document coordinates: the part of the page that the
- * visitor sees, without an on-screen keyboard or the browser's toolbars. Use
- * it to place an absolute box at what the visitor sees, such as a sheet above
+ * user sees, without an on-screen keyboard or the browser's toolbars. Use
+ * it to place an absolute box at what the user sees, such as a sheet above
  * the keyboard. It is null on the server.
  *
  * The area can go past the end of the document: iOS can scroll the visual

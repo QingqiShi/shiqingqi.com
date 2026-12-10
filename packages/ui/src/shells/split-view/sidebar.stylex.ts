@@ -38,7 +38,7 @@ export const sidebarStyles = stylex.create({
   awayBesideDetailAlways: {
     display: "none",
   },
-  // The visitor collapsed the sidebar of a view with its own button: where the
+  // The user collapsed the sidebar of a view with its own button: where the
   // sidebar shows beside the content, it keeps its box, but it takes no room
   // and is hidden. The button in it makes itself visible, over the content,
   // at the place where it is in the sidebar. Where the view is narrower, the

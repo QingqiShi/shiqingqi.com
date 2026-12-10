@@ -3,8 +3,8 @@ import type { PageProps, SupportedLocale } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { BASE_URL } from "#src/constants.ts";
-import { DesignSystemFrame } from "#src/design-system/design-system-frame.tsx";
 import { DesignSystemNav } from "#src/design-system/design-system-nav.tsx";
+import { DesignSystemShell } from "#src/design-system/design-system-shell.tsx";
 import { DesignSystemSidebarControls } from "#src/design-system/design-system-sidebar-controls.tsx";
 import { DesignSystemSidebarHeader } from "#src/design-system/design-system-sidebar-header.tsx";
 import { PlaceholderLinkGuard } from "#src/design-system/placeholder-link-guard.tsx";
@@ -78,7 +78,7 @@ export default async function Layout({
   return (
     <>
       <SkipToContent />
-      <DesignSystemFrame
+      <DesignSystemShell
         sidebar={
           <DesignSystemNav
             routeLabels={getDesignSystemRouteLabels()}
@@ -92,7 +92,7 @@ export default async function Layout({
         toggleLabel={t({ en: "Sidebar", zh: "侧边栏" })}
       >
         <PlaceholderLinkGuard>{children}</PlaceholderLinkGuard>
-      </DesignSystemFrame>
+      </DesignSystemShell>
     </>
   );
 }

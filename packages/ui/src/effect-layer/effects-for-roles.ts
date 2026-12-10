@@ -17,7 +17,7 @@ const ROLE_EFFECTS = new Map<EffectRole, Effect>([
   ["ripple", rippleEffect],
   ["rippleAmbient", rippleEffect],
   ["dust", dustEffect],
-  ["extractorFan", dustEffect],
+  ["dustAttractor", dustEffect],
   ["blackHole", blackHoleEffect],
   ["lightBeam", blackHoleEffect],
   ["liquid", liquidEffect],

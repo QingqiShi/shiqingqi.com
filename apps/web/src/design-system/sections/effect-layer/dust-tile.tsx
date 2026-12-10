@@ -3,7 +3,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { color } from "@tuja/ui/color.stylex";
 import { useDust } from "@tuja/ui/hooks/use-dust";
-import { useExtractorFan } from "@tuja/ui/hooks/use-extractor-fan";
+import { useDustAttractor } from "@tuja/ui/hooks/use-dust-attractor";
 import { corner } from "@tuja/ui/primitives/corner.stylex";
 import { flex } from "@tuja/ui/primitives/flex.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
@@ -39,18 +39,18 @@ export function DustTile({
   );
 }
 
-export function Fan({
+export function Attractor({
   attributes,
   css,
   reach,
 }: BenchElementProps & { reach: number }) {
-  const ref = useExtractorFan({ reach });
+  const ref = useDustAttractor({ reach });
   return (
     <div
       ref={ref}
       data-effect-registered=""
       {...attributes}
-      css={[flex.center, corner.radius_round, styles.fan, css]}
+      css={[flex.center, corner.radius_round, styles.attractor, css]}
     >
       <Token>reach={reach}</Token>
     </div>
@@ -65,7 +65,7 @@ const styles = stylex.create({
     color: color.primaryForeground,
     backgroundColor: color.primary,
   },
-  fan: {
+  attractor: {
     flexShrink: 0,
     inlineSize: space._10,
     blockSize: space._10,

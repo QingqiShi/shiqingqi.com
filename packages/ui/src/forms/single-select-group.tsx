@@ -8,7 +8,10 @@ import type {
 } from "./option-card-group.tsx";
 import { OptionCardStack } from "./option-card-stack.tsx";
 import { OptionCard } from "./option-card.tsx";
-import { PlateCardContext, usePlateGroup } from "./use-plate-group.tsx";
+import {
+  SelectedFillCardContext,
+  useSelectedFillGroup,
+} from "./use-selected-fill-group.tsx";
 
 /** @internal */
 export type SingleSelectProps<TValue extends string> =
@@ -66,21 +69,24 @@ export function SingleSelectGroup<TValue extends string>({
     value,
     onChange,
   });
-  const plate = usePlateGroup(value);
+  const selectedFill = useSelectedFillGroup(value);
 
   return (
     <OptionCardStack
       {...restProps}
-      ref={mergeRefs(ref, plate.groupRef)}
+      ref={mergeRefs(ref, selectedFill.groupRef)}
       role="radiogroup"
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
       look={look}
       descriptionLines={descriptionLines}
-      css={[plate.groupCss, css]}
+      css={[selectedFill.groupCss, css]}
     >
       {options.map((option) => (
-        <PlateCardContext key={option.value} value={plate.cardOf(option.value)}>
+        <SelectedFillCardContext
+          key={option.value}
+          value={selectedFill.cardOf(option.value)}
+        >
           <OptionCard
             {...getOptionProps(option.value)}
             selected={option.value === value}
@@ -90,7 +96,7 @@ export function SingleSelectGroup<TValue extends string>({
             label={option.label}
             description={option.description}
           />
-        </PlateCardContext>
+        </SelectedFillCardContext>
       ))}
     </OptionCardStack>
   );

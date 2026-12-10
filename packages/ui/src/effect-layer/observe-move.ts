@@ -73,7 +73,7 @@ interface MoveWatchArea {
   readonly rect: Edges;
   /**
    * The box to watch against: `null` for the viewport, for an element fixed
-   * to it. Otherwise an ancestor that moves with the element's carrier, such
+   * to it. Otherwise an ancestor that moves with the element's attachment, such
    * as the root element or the content box of a Scroll region, so that a
    * scroll moves neither.
    */

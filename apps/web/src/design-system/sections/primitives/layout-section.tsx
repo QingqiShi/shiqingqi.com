@@ -14,8 +14,8 @@ import {
 } from "@tuja/ui/primitives/layout.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { font, rhythm, space } from "@tuja/ui/tokens.stylex";
-import { ShowcaseHelper } from "#src/design-system/showcase-helper.tsx";
-import { Showcase } from "#src/design-system/showcase.tsx";
+import { SectionIntro } from "#src/design-system/section-intro.tsx";
+import { SpecimenSection } from "#src/design-system/specimen-section.tsx";
 import { Specimen, SpecimenGrid } from "#src/design-system/specimen.tsx";
 import { UsageSnippet } from "#src/design-system/usage-snippet.tsx";
 import { ApiGrid, type ApiEntry } from "./api-grid.tsx";
@@ -103,13 +103,13 @@ export function LayoutSection() {
   ];
 
   return (
-    <Showcase label={t({ en: "Layout", zh: "布局" })}>
-      <ShowcaseHelper>
+    <SpecimenSection label={t({ en: "Layout", zh: "布局" })}>
+      <SectionIntro>
         {t({
           en: "Position fills, scroll containers, truncation, and image fit — the recurring layout primitives that would otherwise be copy-pasted property clusters.",
           zh: "定位填充、滚动容器、文本截断与图像适配——否则就得到处复制粘贴的重复布局原语。",
         })}
-      </ShowcaseHelper>
+      </SectionIntro>
       <SpecimenGrid css={primitivesSpecimen.tracks}>
         <Specimen caption="truncate.base">
           <Text
@@ -187,7 +187,7 @@ export function LayoutSection() {
 <div css={absoluteFill.all}>{scrim}</div>
 <img css={imageCover.base} src={src} alt={alt} />`}
       />
-    </Showcase>
+    </SpecimenSection>
   );
 }
 

@@ -2,7 +2,7 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { NavigationStackShowcase } from "#src/design-system/sections/components/navigation-stack-showcase.tsx";
+import { NavigationStackSections } from "#src/design-system/sections/components/navigation-stack-sections.tsx";
 import { designSystemMetadata } from "../../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -16,7 +16,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 export default function NavigationStackPage() {
   return (
     <DocPage path="/design-system/components/navigation-stack">
-      <NavigationStackShowcase />
+      <NavigationStackSections />
     </DocPage>
   );
 }

@@ -147,7 +147,7 @@ export function HeaderFooterLayoutLab() {
       config={{
         doc: headerFooterLayoutDoc,
         component: HeaderFooterLayout,
-        scene: "page",
+        decorator: "page",
         variants: [
           {
             id: "reading",

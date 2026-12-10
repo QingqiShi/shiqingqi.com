@@ -11,8 +11,8 @@ import {
 } from "@tuja/ui/primitives/motion.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { rhythm, space } from "@tuja/ui/tokens.stylex";
-import { ShowcaseHelper } from "#src/design-system/showcase-helper.tsx";
-import { Showcase } from "#src/design-system/showcase.tsx";
+import { SectionIntro } from "#src/design-system/section-intro.tsx";
+import { SpecimenSection } from "#src/design-system/specimen-section.tsx";
 import { Specimen, SpecimenGrid } from "#src/design-system/specimen.tsx";
 import { UsageSnippet } from "#src/design-system/usage-snippet.tsx";
 import { ApiGrid, type ApiEntry } from "./api-grid.tsx";
@@ -89,13 +89,13 @@ export function MotionSection() {
   ];
 
   return (
-    <Showcase label={t({ en: "Motion", zh: "动效" })}>
-      <ShowcaseHelper>
+    <SpecimenSection label={t({ en: "Motion", zh: "动效" })}>
+      <SectionIntro>
         {t({
           en: "Transition and animation presets. Compose them onto your own element instead of writing keyframes by hand. The Motion page says what each one does under reduced motion, and lists the duration and easing constants.",
           zh: "过渡与动画预设。将它们组合到你自己的元素上，而不必手写关键帧。动效页说明了每个预设在减弱动效下的表现，并列出时长与缓动常量。",
         })}
-      </ShowcaseHelper>
+      </SectionIntro>
       <SpecimenGrid css={primitivesSpecimen.tracks}>
         <Specimen
           caption={t({
@@ -184,7 +184,7 @@ export function MotionSection() {
 <a css={transition.colors}>…</a>
 <div css={animate.fadeIn}>…</div>`}
       />
-    </Showcase>
+    </SpecimenSection>
   );
 }
 

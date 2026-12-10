@@ -1,0 +1,179 @@
+import type { StyleXStyles } from "@stylexjs/stylex";
+import * as stylex from "@stylexjs/stylex";
+import { t } from "@tuja/i18n";
+import { color } from "@tuja/ui/color.stylex";
+import { Text } from "@tuja/ui/components/text";
+import { corner } from "@tuja/ui/primitives/corner.stylex";
+import { stack } from "@tuja/ui/primitives/stack.stylex";
+import { font, rhythm, space } from "@tuja/ui/tokens.stylex";
+import { DocNote } from "#src/design-system/doc-note.tsx";
+import { RuleSection } from "#src/design-system/rule-section.tsx";
+
+interface IntentColumn {
+  name: string;
+  job: string;
+  fill: StyleXStyles;
+  tint: StyleXStyles;
+}
+
+export function ColorIntentsSections() {
+  const intents: IntentColumn[] = [
+    {
+      name: "primary",
+      job: t({
+        en: "Highlights, such as on or selected",
+        zh: "突出显示，例如开启或选中",
+      }),
+      fill: styles.fillAccent,
+      tint: styles.tintAccent,
+    },
+    {
+      name: "destructive",
+      job: t({
+        en: "Destroys, or is wrong",
+        zh: "会销毁，或有错误",
+      }),
+      fill: styles.fillDanger,
+      tint: styles.tintDanger,
+    },
+    {
+      name: "info",
+      job: t({ en: "A status to note", zh: "需要留意的状态" }),
+      fill: styles.fillInfo,
+      tint: styles.tintInfo,
+    },
+    {
+      name: "success",
+      job: t({ en: "A status that went well", zh: "顺利完成的状态" }),
+      fill: styles.fillSuccess,
+      tint: styles.tintSuccess,
+    },
+    {
+      name: "warning",
+      job: t({ en: "A status that needs care", zh: "需要小心的状态" }),
+      fill: styles.fillWarning,
+      tint: styles.tintWarning,
+    },
+  ];
+  const fillLabel = t({ en: "Fill", zh: "填充" });
+  const tintLabel = t({ en: "Tint", zh: "淡色" });
+
+  return (
+    <RuleSection
+      title={t({
+        en: "Give every colour a job.",
+        zh: "让每种颜色都有用途。",
+      })}
+      lead={t({
+        en: "An Intent is a colour with one job across the system. Pick the one whose job is yours, so your element agrees with the components.",
+        zh: "意图色是在整个系统中只有一种用途的颜色。选用途与你相符的那一种，你的元素就与组件含义一致。",
+      })}
+    >
+      <div css={styles.container}>
+        {/* Safari drops the list role from a list without markers. */}
+        <ul role="list" css={styles.grid}>
+          {intents.map((intent) => (
+            <li key={intent.name} css={stack.tight}>
+              <div aria-hidden css={styles.tiles}>
+                <span css={[corner.radius_2, styles.tile, intent.fill]}>
+                  {fillLabel}
+                </span>
+                <span css={[corner.radius_2, styles.tile, intent.tint]}>
+                  {tintLabel}
+                </span>
+              </div>
+              <span css={stack.text}>
+                <Text as="span" look="label" weight="semibold">
+                  {intent.name}
+                </Text>
+                <Text as="span" look="bodySmall" tone="muted">
+                  {intent.job}
+                </Text>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <DocNote>
+        {t({
+          en: "Put <name>Foreground on a fill, and <name>Text on its <name>Subtle tint or on a surface. Swapped, they are hard to read.",
+          zh: "填充上用 <name>Foreground；它的淡色底 <name>Subtle 上或表面上用 <name>Text。两者对调就难以辨读。",
+        })}
+      </DocNote>
+      <DocNote>
+        {t({
+          en: "No control uses info, success or warning, so keep them for status.",
+          zh: "没有任何控件使用 info、success 或 warning，请只把它们用于状态。",
+        })}
+      </DocNote>
+    </RuleSection>
+  );
+}
+
+const styles = stylex.create({
+  // The grid queries this wrapper, not the viewport: the page sits beside a
+  // sidebar, so the viewport width does not give the column width.
+  container: {
+    containerType: "inline-size",
+  },
+  grid: {
+    display: "grid",
+    gridTemplateColumns: {
+      default: "repeat(2, minmax(0, 1fr))",
+      "@container (min-width: 24rem)": "repeat(3, minmax(0, 1fr))",
+      "@container (min-width: 44rem)": "repeat(5, minmax(0, 1fr))",
+    },
+    rowGap: rhythm.group,
+    columnGap: rhythm.item,
+    margin: 0,
+    padding: 0,
+    listStyle: "none",
+  },
+  tiles: {
+    display: "grid",
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+    gap: rhythm.inline,
+  },
+  tile: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    blockSize: space._8,
+    fontWeight: font.weight_6,
+  },
+
+  fillAccent: {
+    backgroundColor: color.primary,
+    color: color.primaryForeground,
+  },
+  tintAccent: {
+    backgroundColor: color.primarySubtle,
+    color: color.primaryText,
+  },
+  fillDanger: {
+    backgroundColor: color.destructive,
+    color: color.destructiveForeground,
+  },
+  tintDanger: {
+    backgroundColor: color.destructiveSubtle,
+    color: color.destructiveText,
+  },
+  fillInfo: { backgroundColor: color.info, color: color.infoForeground },
+  tintInfo: { backgroundColor: color.infoSubtle, color: color.infoText },
+  fillSuccess: {
+    backgroundColor: color.success,
+    color: color.successForeground,
+  },
+  tintSuccess: {
+    backgroundColor: color.successSubtle,
+    color: color.successText,
+  },
+  fillWarning: {
+    backgroundColor: color.warning,
+    color: color.warningForeground,
+  },
+  tintWarning: {
+    backgroundColor: color.warningSubtle,
+    color: color.warningText,
+  },
+});

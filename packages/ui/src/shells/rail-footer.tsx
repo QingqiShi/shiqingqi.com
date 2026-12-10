@@ -2,7 +2,7 @@
 
 import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactNode, type RefCallback } from "react";
-import { EffectCarrier } from "../effect-layer/effect-carrier.tsx";
+import { EffectAttachment } from "../effect-layer/effect-attachment.tsx";
 import type { StyleProp } from "../types.ts";
 import { sidebarEdge, tabViewForm } from "./tab-view.stylex.ts";
 
@@ -37,7 +37,7 @@ export function RailFooter({
     <>
       <div aria-hidden css={[styles.room, dynamicStyles.room(blockSize)]} />
       <div ref={measure} data-tab-view-slot="footer" css={[css, styles.footer]}>
-        <EffectCarrier value="viewport-bottom">{children}</EffectCarrier>
+        <EffectAttachment value="viewport-bottom">{children}</EffectAttachment>
       </div>
     </>
   );

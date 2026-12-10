@@ -10,9 +10,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { BASE_URL } from "#src/constants.ts";
+import { BackgroundLines } from "#src/home/background-lines.tsx";
+import { FlowGradient } from "#src/home/flow-gradient/flow-gradient.tsx";
 import { i18nConfig } from "#src/i18n/i18n-config.ts";
-import { BackgroundLines } from "#src/portfolio/background-lines.tsx";
-import { FlowGradient } from "#src/portfolio/flow-gradient/flow-gradient.tsx";
 import { Footer } from "#src/site-shell/footer.tsx";
 import { InlineScript } from "#src/site-shell/inline-script.tsx";
 import { SiteHeaderFooterLayout } from "#src/site-shell/site-header-footer-layout.tsx";
@@ -112,7 +112,7 @@ export default async function Layout({
 }
 
 /**
- * Build the schema.org JSON-LD block for the portfolio home. Returns a
+ * Build the schema.org JSON-LD block for the home page. Returns a
  * `@graph` with a single `Person` identity (anchored by a stable `@id` so
  * the EN and ZH pages reference the same entity) and a `WebSite` node that
  * points back to that Person as its `author`. The string is escaped so a

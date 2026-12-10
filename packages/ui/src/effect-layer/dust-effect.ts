@@ -20,14 +20,17 @@ import {
   DUST_QUAD_VERTICES,
   DUST_WORKGROUP_SIZE,
   dustElementValue,
-  EXTRACTOR_FAN,
+  DUST_ATTRACTOR,
 } from "./dust-element-value.ts";
 import type { DustElement as DustElementSchema } from "./dust-layout.ts";
 import {
   EFFECT_SETTING_DEFAULTS,
   finiteOr,
 } from "./effect-setting-defaults.ts";
-import { type CarrierKey, isViewportCarrier } from "./resolve-carrier.ts";
+import {
+  type AttachmentKey,
+  isViewportAttachment,
+} from "./resolve-attachment.ts";
 import {
   createDustBursts,
   createLiveSlots,
@@ -39,7 +42,7 @@ import {
   isShedding,
   scheduleDustSpawns,
   type DustEmitter,
-  type DustFan,
+  type DustAttractor,
   type LiveSlots,
 } from "./schedule-dust-spawns.ts";
 import { dispatch } from "./set-bind-group.ts";
@@ -62,13 +65,13 @@ interface ScopeEmitter extends DustEmitter {
 
 /** The particle instance bit of the dust that stays on the viewport. */
 const ON_VIEWPORT_INSTANCE = 2;
-const HOLDS_VIEWPORT: readonly CarrierKey[] = ["fixed"];
+const HOLDS_VIEWPORT: readonly AttachmentKey[] = ["fixed"];
 
 /** The elements of one scope that shed dust and the ones that pull it in. */
 interface ScopeDust {
   readonly dark: boolean;
   readonly emitters: ScopeEmitter[];
-  readonly fans: DustFan[];
+  readonly attractors: DustAttractor[];
 }
 
 /**
@@ -84,23 +87,25 @@ const particleInstance = (dark: boolean, onViewport: boolean) =>
  */
 function viewportTargetOf(frame: EffectFrame) {
   const on = (key: string) =>
-    frame.targets.find(({ carrier }) => frame.carriers[carrier] === key);
+    frame.targets.find(
+      ({ attachment }) => frame.attachments[attachment] === key,
+    );
   return on("fixed") ?? on("fixedBottom");
 }
 
 /**
- * Dust and Extractor fan: elements with the dust role shed particles in
+ * Dust and dust attractor: elements with the dust role shed particles in
  * their fill colour that float off their edge, and elements with the
- * extractor fan role pull them in. The particles live once, on the GPU, in
+ * dust attractor role pull them in. The particles live once, on the GPU, in
  * page coordinates, so they cross band edges and draw on whichever scroll
  * `<canvas>` element they are over. The particles of an element on the
  * viewport, or of one whose dust is on the viewport, live in viewport
  * coordinates instead, so they keep their place on the screen while the page
  * scrolls, and draw on the viewport's `<canvas>` element, which the effect
  * holds while they can live, also after the element has gone. A click on an
- * element sheds its burst in one go, fast and short lived, and the fans pull
+ * element sheds its burst in one go, fast and short lived, and the attractors pull
  * those particles at once. Each particle keeps the scope of the
- * element that shed it: only the fans and obstacles of that scope act on it,
+ * element that shed it: only the attractors and obstacles of that scope act on it,
  * it draws only inside its Effect container, and it dies once it leaves the
  * container's box. While no element that sheds dust is near
  * the viewport and the last particle has died, it asks for no frame and
@@ -201,13 +206,13 @@ export const dustEffect: Effect = {
       const scopes = frame.scopes.map(({ dark }): ScopeDust => ({
         dark,
         emitters: [],
-        fans: [],
+        attractors: [],
       }));
       moteDarkness.clear();
       const values: EffectInput<typeof DustElementSchema>[] = [];
       for (const [index, record] of frame.elements.entries()) {
         const { id, x, y, width, height, roles, settings } = record;
-        const { dark, emitters, fans } = scopes[record.scopeIndex];
+        const { dark, emitters, attractors } = scopes[record.scopeIndex];
         let colored = false;
         let onViewport = false;
         if ((roles & DUST) !== 0) {
@@ -229,8 +234,8 @@ export const dustEffect: Effect = {
             moteDarkness.add(dark);
           }
           onViewport =
-            isViewportCarrier(record.carrier) ||
-            settings.dust?.carrier === "viewport";
+            isViewportAttachment(record.attachment) ||
+            settings.dust?.attachment === "viewport";
           emitters.push({
             id,
             index,
@@ -258,8 +263,8 @@ export const dustEffect: Effect = {
         }
         const value = dustElementValue(record, dark, colored, onViewport);
         values.push(value);
-        if ((roles & EXTRACTOR_FAN) !== 0) {
-          fans.push({ id, x, y, width, height, reach: value.reach });
+        if ((roles & DUST_ATTRACTOR) !== 0) {
+          attractors.push({ id, x, y, width, height, reach: value.reach });
         }
       }
       elementBuffer.write(values);
@@ -284,11 +289,11 @@ export const dustEffect: Effect = {
         simulated += frame.delta;
         const shedding: DustEmitter[] = [];
         const rates: number[] = [];
-        for (const { emitters, fans } of scopes) {
+        for (const { emitters, attractors } of scopes) {
           for (const emitter of emitters) {
-            if (isShedding(emitter, fans, frame.viewport)) {
+            if (isShedding(emitter, attractors, frame.viewport)) {
               shedding.push(emitter);
-              rates.push(emissionRate(emitter, fans, frame.pointer));
+              rates.push(emissionRate(emitter, attractors, frame.pointer));
             }
           }
         }

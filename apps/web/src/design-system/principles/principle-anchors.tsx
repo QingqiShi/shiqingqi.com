@@ -5,7 +5,7 @@ import { color } from "@tuja/ui/color.stylex";
 import { cardSurface } from "@tuja/ui/components/card.stylex";
 import { useSplitViewColumn } from "@tuja/ui/components/navigation-split-view";
 import { useDust } from "@tuja/ui/hooks/use-dust";
-import { useExtractorFan } from "@tuja/ui/hooks/use-extractor-fan";
+import { useDustAttractor } from "@tuja/ui/hooks/use-dust-attractor";
 import { useRingLight } from "@tuja/ui/hooks/use-ring-light";
 import { prefersReducedMotion } from "@tuja/ui/motion/prefers-reduced-motion";
 import { corner } from "@tuja/ui/primitives/corner.stylex";
@@ -151,7 +151,7 @@ export function PrincipleLink({
   const dustRef = useDust({
     density: 0,
     burst: CARD_BURST,
-    carrier: "viewport",
+    attachment: "viewport",
   });
 
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -195,16 +195,16 @@ export function PrincipleMark({
     <span css={styles.mark}>
       {children}
       {flight?.id === id ? (
-        <ArrivalFan key={flight.count} reach={flight.reach} />
+        <ArrivalAttractor key={flight.count} reach={flight.reach} />
       ) : null}
       {arrival?.id === id ? <ArrivalLight key={arrival.count} /> : null}
     </span>
   );
 }
 
-function ArrivalFan({ reach }: { reach: number }) {
-  const ref = useExtractorFan({ reach });
-  return <span ref={ref} aria-hidden css={styles.fan} />;
+function ArrivalAttractor({ reach }: { reach: number }) {
+  const ref = useDustAttractor({ reach });
+  return <span ref={ref} aria-hidden css={styles.attractor} />;
 }
 
 function ArrivalLight() {
@@ -238,7 +238,7 @@ const styles = stylex.create({
     flexShrink: 0,
     color: color.foreground,
   },
-  fan: {
+  attractor: {
     position: "absolute",
     inset: 0,
     pointerEvents: "none",

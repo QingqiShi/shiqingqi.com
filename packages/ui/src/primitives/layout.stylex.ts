@@ -139,10 +139,10 @@ export const scrollbar = stylex.create({
 });
 
 /**
- * A list on no surface whose rows show a plate on hover or when selected.
+ * A list on no surface whose rows show a hover fill on hover or when selected.
  * `row` pads the content of a row by `space._2`, and `list` pulls the list
  * out by the same amount. Thus the row content lines up with the text around
- * the list, and the plate reaches into the gutter. Use the two together.
+ * the list, and the hover fill reaches into the gutter. Use the two together.
  */
 export const plainList = stylex.create({
   list: {

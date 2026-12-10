@@ -3,7 +3,7 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { PrimitivesShowcase } from "#src/design-system/sections/primitives/primitives-showcase.tsx";
+import { PrimitivesSections } from "#src/design-system/sections/primitives/primitives-sections.tsx";
 import { designSystemMetadata } from "../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -23,7 +23,7 @@ export default function PrimitivesPage() {
         zh: "自行构建元素时的构建块：当没有组件契合时，你可以直接组合的多属性 StyleX 原语。每个都封装了一组常见属性——flex 布局、定位填充、动效预设、重置与无障碍辅助——让定制表面仍能继承系统默认值，而无需手写 CSS。",
       })}
     >
-      <PrimitivesShowcase />
+      <PrimitivesSections />
     </DocPage>
   );
 }

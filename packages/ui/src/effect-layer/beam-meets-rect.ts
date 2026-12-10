@@ -17,7 +17,7 @@ export interface Beam {
   /** How far from the centre the beam leaves its element. */
   readonly start: number;
   /** How far from the centre the beam has faded out. */
-  readonly reach: number;
+  readonly range: number;
   readonly color: Rgb;
 }
 
@@ -42,11 +42,11 @@ export const BEAM_CUTOFF = 2.5;
  *
  * @internal
  */
-export const BEAM_DUST_REACH = 1.8;
+export const BEAM_DUST_RANGE = 1.8;
 
 /**
  * Whether light from a beam can show in a rectangle that every lens together
- * bends by at most `bend`: the beam, out to its reach and widened by its soft
+ * bends by at most `bend`: the beam, out to its range and widened by its soft
  * edge, meets the rectangle grown by `bend`.
  *
  * @internal
@@ -54,13 +54,13 @@ export const BEAM_DUST_REACH = 1.8;
 export function beamMeetsRect(beam: Beam, rect: PageRect, bend: number) {
   const margin =
     bend +
-    (BEAM_WIDTH + beam.reach * BEAM_DIVERGENCE) * BEAM_DUST_REACH * BEAM_CUTOFF;
+    (BEAM_WIDTH + beam.range * BEAM_DIVERGENCE) * BEAM_DUST_RANGE * BEAM_CUTOFF;
   const left = rect.x - margin;
   const top = rect.y - margin;
   const right = rect.x + rect.width + margin;
   const bottom = rect.y + rect.height + margin;
-  const directionX = Math.cos(beam.angle) * beam.reach;
-  const directionY = Math.sin(beam.angle) * beam.reach;
+  const directionX = Math.cos(beam.angle) * beam.range;
+  const directionY = Math.sin(beam.angle) * beam.range;
   let enter = 0;
   let leave = 1;
   for (const [origin, delta, low, high] of [

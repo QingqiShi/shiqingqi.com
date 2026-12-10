@@ -3,8 +3,8 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { BASE_URL } from "#src/constants.ts";
+import { DetailPageTitle } from "#src/home/detail-page-title.tsx";
 import { Anchor } from "#src/links/anchor.tsx";
-import { DetailPageTitle } from "#src/portfolio/detail-page-title.tsx";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const params = await props.params;

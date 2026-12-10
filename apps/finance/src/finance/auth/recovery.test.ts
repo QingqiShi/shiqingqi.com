@@ -1,5 +1,5 @@
 import { createSoftwareAuthenticator } from "@tuja/server-auth/testing/create-software-authenticator";
-import { readOutbox } from "@tuja/server-email/make-outbox-email-sender";
+import { readMailFolder } from "@tuja/server-email/make-file-email-sender";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { members, passkeys, users } from "#src/finance/db/schema.ts";
@@ -21,7 +21,7 @@ import {
   makeHandlers,
   now,
   otherCode,
-  outboxDir,
+  mailDir,
   recover,
   recoveryTokenIn,
   setUpAuthHandlerTests,
@@ -55,7 +55,7 @@ describe("recovery email", () => {
       status: 200,
       body: { email: "qingqi@example.com", verified: false },
     });
-    const [sent] = await readOutbox(outboxDir);
+    const [sent] = await readMailFolder(mailDir);
     expect(sent).toMatchObject({
       to: "qingqi@example.com",
       subject: "确认家庭账本邮箱",
@@ -77,12 +77,15 @@ describe("recovery email", () => {
   it("needs a new confirmation when the email changes", async () => {
     const { client } = await signedInOwner();
     await client.post("setRecoveryEmail", { email: "old@example.com" });
-    const oldLink = verificationTokenIn((await readOutbox(outboxDir))[0]?.text);
+    const oldLink = verificationTokenIn(
+      (await readMailFolder(mailDir))[0]?.text,
+    );
     await confirmRecoveryEmail(oldLink);
     await client.post("setRecoveryEmail", { email: "first@example.com" });
     const firstLink = verificationTokenIn(
-      (await readOutbox(outboxDir)).find(({ to }) => to === "first@example.com")
-        ?.text,
+      (await readMailFolder(mailDir)).find(
+        ({ to }) => to === "first@example.com",
+      )?.text,
     );
 
     const changed = await client.post("setRecoveryEmail", {
@@ -101,13 +104,13 @@ describe("recovery email", () => {
 
   async function lastLinkTo(email: string) {
     return verificationTokenIn(
-      (await readOutbox(outboxDir)).findLast(({ to }) => to === email)?.text,
+      (await readMailFolder(mailDir)).findLast(({ to }) => to === email)?.text,
     );
   }
 
   async function sentAfterResponse() {
     await Promise.all(afterTasks);
-    return readOutbox(outboxDir);
+    return readMailFolder(mailDir);
   }
 
   it("tells the confirmed email it replaces, once the new one is confirmed", async () => {
@@ -167,7 +170,7 @@ describe("recovery email", () => {
   it("refuses a confirmation link after 1 hour", async () => {
     const { client } = await signedInOwner();
     await client.post("setRecoveryEmail", { email: "qingqi@example.com" });
-    const token = verificationTokenIn((await readOutbox(outboxDir))[0]?.text);
+    const token = verificationTokenIn((await readMailFolder(mailDir))[0]?.text);
     advance(61 * 60 * 1000);
 
     expect(await confirmRecoveryEmail(token)).toBe(false);
@@ -242,9 +245,9 @@ describe("recovery by email", () => {
   /** Asks for recovery in a new browser and returns it with the code that the email gave. */
   async function browserWithCode(email: string) {
     const browser = createAuthTestClient(makeHandlers());
-    const before = (await readOutbox(outboxDir)).length;
+    const before = (await readMailFolder(mailDir)).length;
     await requestRecovery(email, undefined, browser);
-    const sent = (await readOutbox(outboxDir)).at(before);
+    const sent = (await readMailFolder(mailDir)).at(before);
     return { browser, code: sent ? codeIn(sent.text) : "000000", sent };
   }
 
@@ -263,7 +266,7 @@ describe("recovery by email", () => {
     expect(cookieShapes(unknown.setCookies)).toEqual(
       cookieShapes(known.setCookies),
     );
-    const sent = await readOutbox(outboxDir);
+    const sent = await readMailFolder(mailDir);
     expect(sent.map((email) => email.to)).toEqual(["qingqi@example.com"]);
   });
 
@@ -272,7 +275,7 @@ describe("recovery by email", () => {
 
     expect((await requestRecovery("qingqi@example.com")).status).toBe(202);
 
-    expect(await readOutbox(outboxDir)).toEqual([]);
+    expect(await readMailFolder(mailDir)).toEqual([]);
   });
 
   it("replaces the lost passkeys and signs out every other device", async () => {
@@ -280,7 +283,7 @@ describe("recovery by email", () => {
       await ownerWithEmail("qingqi@example.com");
 
     await requestRecovery("qingqi@example.com");
-    const [sent] = await readOutbox(outboxDir);
+    const [sent] = await readMailFolder(mailDir);
     const link = recoveryTokenIn(sent.text);
 
     const newPhone = createSoftwareAuthenticator();
@@ -341,7 +344,7 @@ describe("recovery by email", () => {
     request: () => Promise<{ status: number }>,
   ) {
     await requestRecovery("qingqi@example.com");
-    const [sent] = await readOutbox(outboxDir);
+    const [sent] = await readMailFolder(mailDir);
     const link = recoveryTokenIn(sent.text);
 
     state.transactions = 0;
@@ -396,7 +399,7 @@ describe("recovery by email", () => {
   it("refuses a recovery link after 30 minutes", async () => {
     await ownerWithEmail("qingqi@example.com");
     await requestRecovery("qingqi@example.com");
-    const token = recoveryTokenIn((await readOutbox(outboxDir))[0]?.text);
+    const token = recoveryTokenIn((await readMailFolder(mailDir))[0]?.text);
     advance(31 * 60 * 1000);
 
     const result = await recover(
@@ -414,13 +417,13 @@ describe("recovery by email", () => {
 
     expect((await requestRecovery("qingqi@example.com")).status).toBe(202);
 
-    expect(await readOutbox(outboxDir)).toEqual([]);
+    expect(await readMailFolder(mailDir)).toEqual([]);
   });
 
   it("gives no session when the member is removed after the link was opened", async () => {
     const { result, userId } = await ownerWithEmail("qingqi@example.com");
     await requestRecovery("qingqi@example.com");
-    const token = recoveryTokenIn((await readOutbox(outboxDir))[0]?.text);
+    const token = recoveryTokenIn((await readMailFolder(mailDir))[0]?.text);
     const browser = createAuthTestClient(makeHandlers());
     const options = await browser.post<RegistrationOptionsBody>(
       "recoveryOptions",
@@ -522,6 +525,6 @@ describe("recovery by email", () => {
       expect.stringMatching(/^recovery-email-ip /),
       expect.stringMatching(/^recovery-email-address [0-9a-f]{64}$/),
     ]);
-    expect(await readOutbox(outboxDir)).toEqual([]);
+    expect(await readMailFolder(mailDir)).toEqual([]);
   });
 });

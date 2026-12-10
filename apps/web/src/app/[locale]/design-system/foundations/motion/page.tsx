@@ -3,7 +3,7 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { MotionShowcase } from "#src/design-system/sections/foundations/motion-showcase.tsx";
+import { MotionSections } from "#src/design-system/sections/foundations/motion-sections.tsx";
 import { designSystemMetadata } from "../../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -23,7 +23,7 @@ export default function MotionPage() {
         zh: "组件会自行处理动效。让你自己的元素基于同一个弹簧移动，它就能与组件保持同样的节奏。",
       })}
     >
-      <MotionShowcase />
+      <MotionSections />
     </DocPage>
   );
 }

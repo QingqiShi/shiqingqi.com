@@ -2,10 +2,10 @@
 
 import { use, type ReactNode } from "react";
 import {
-  EffectCarrierContext,
+  EffectAttachmentContext,
   EffectContainedContext,
-} from "../../effect-layer/effect-carrier-context.ts";
-import { VIEWPORT_BOTTOM_CARRIER } from "../../effect-layer/resolve-carrier.ts";
+} from "../../effect-layer/effect-attachment-context.ts";
+import { VIEWPORT_BOTTOM_ATTACHMENT } from "../../effect-layer/resolve-attachment.ts";
 import { pageColumn } from "../../primitives/page-column.stylex.ts";
 import type { TabViewSidebarNav } from "../use-tab-view-sidebar-nav.ts";
 import { cornerStyles } from "./column-corner.stylex.ts";
@@ -108,11 +108,11 @@ export function SidebarColumns({
                       ownsFooter && stackStyles.sidebarGutters,
                     ]}
                   >
-                    <FooterCarrier
+                    <FooterAttachment
                       isFixed={fixesFooter && fitsFullSidebar === true}
                     >
                       {nav.bottom}
-                    </FooterCarrier>
+                    </FooterAttachment>
                   </div>
                 ),
             }
@@ -176,24 +176,24 @@ export function SidebarColumns({
 }
 
 /**
- * The Effect carrier of the footer: the bottom edge of the viewport while the
- * footer is fixed there, or else the carrier around it. The footer stays
+ * The Effect attachment of the footer: the bottom edge of the viewport while the
+ * footer is fixed there, or else the attachment around it. The footer stays
  * mounted when that changes.
  */
-function FooterCarrier({
+function FooterAttachment({
   isFixed,
   children,
 }: {
   isFixed: boolean;
   children: ReactNode;
 }) {
-  const around = use(EffectCarrierContext);
+  const around = use(EffectAttachmentContext);
   const isContained = use(EffectContainedContext);
   return (
-    <EffectCarrierContext
-      value={isFixed && !isContained ? VIEWPORT_BOTTOM_CARRIER : around}
+    <EffectAttachmentContext
+      value={isFixed && !isContained ? VIEWPORT_BOTTOM_ATTACHMENT : around}
     >
       {children}
-    </EffectCarrierContext>
+    </EffectAttachmentContext>
   );
 }

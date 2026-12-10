@@ -52,7 +52,7 @@ export interface TextFieldProps extends Omit<
    */
   error?: string;
   /**
-   * Live text under the control that follows what the visitor types, such as
+   * Live text under the control that follows what the user types, such as
    * a preview of what the input will do. It is a polite live region, so a
    * screen reader reads each change. Pass `""` while there is nothing to say:
    * the region must exist before its first text, and it takes no space while
@@ -119,7 +119,7 @@ export interface TextFieldProps extends Omit<
  * status line, and an error state, all accessibly wired (`htmlFor`, `aria-describedby`,
  * `aria-invalid`, `role="alert"`). Forwards `ref` and native `<input>`
  * attributes to the underlying element. With focus it looks like a selected
- * `OptionCard`, and while the visitor types, a little dust in the colour of
+ * `OptionCard`, and while the user types, a little dust in the colour of
  * its border floats off its frame. A `type="search"` field shows the
  * browser's clear button in the colours of the theme, where the browser draws
  * one (WebKit and Blink).

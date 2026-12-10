@@ -3,7 +3,7 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { EmptyStateShowcase } from "#src/design-system/sections/components/empty-state-showcase.tsx";
+import { EmptyStateSections } from "#src/design-system/sections/components/empty-state-sections.tsx";
 import { designSystemMetadata } from "../../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -23,7 +23,7 @@ export default function EmptyStatePage() {
         zh: "列表或卡片还没有内容时显示的内容：缺少什么、为什么，以及填补它的操作。",
       })}
     >
-      <EmptyStateShowcase />
+      <EmptyStateSections />
     </DocPage>
   );
 }

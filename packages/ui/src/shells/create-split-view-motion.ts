@@ -42,10 +42,10 @@ export interface SplitViewMotion {
    * motion number `motion`. Without a snapshot, the columns and the pages
    * move, but no Shared element flies. The content column slides from
    * where the screen showed it last. Where a detail
-   * column comes or goes, or the visitor collapses or expands the sidebar,
+   * column comes or goes, or the user collapses or expands the sidebar,
    * the content column takes its last width again for a moment, and the
    * boxes of the content page move from their boxes there to their new
-   * places in the content: see `pickBoxes`. The sidebar that the visitor
+   * places in the content: see `pickBoxes`. The sidebar that the user
    * collapses goes out with the inline start of the content column and comes
    * back with it, and its button stays in the view. `viewShift` is how far,
    * in px, the view itself showed from its place of now, where the sidebar

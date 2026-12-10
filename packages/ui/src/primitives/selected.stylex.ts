@@ -41,7 +41,7 @@ export const stateFillTokens = stylex.defineVars({
  * selection needs no state of its own (`aria-selected` is not valid on a
  * `listitem`). The mark selects only the nearest list item or row around it,
  * not a box that holds the whole list. Set the state and the look follows.
- * Use it for a choice that decides what the visitor does next. An
+ * Use it for a choice that decides what the user does next. An
  * item that only has to stand out from its siblings takes
  * `quietSurface.interactive`.
  *

@@ -87,7 +87,7 @@ interface LeavingForm extends ShownForm {
 }
 
 /**
- * The motion of the sidebar of a `TabView` that the visitor collapses to the
+ * The motion of the sidebar of a `TabView` that the user collapses to the
  * rail of icons, or expands. One value moves all of it, so a press in the
  * middle of the motion turns each part from where it is: the value that
  * moves the content of a `NavigationSplitView` in the content, and else a
@@ -440,7 +440,7 @@ export function createSidebarFold(
     open.stop();
   }
 
-  /** The button that the visitor pressed can leave with its form. The button of the other form takes the focus. */
+  /** The button that the user pressed can leave with its form. The button of the other form takes the focus. */
   function keepFocus() {
     if (!hadFocus) return;
     hadFocus = false;

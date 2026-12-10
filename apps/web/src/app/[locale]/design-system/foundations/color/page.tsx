@@ -3,10 +3,10 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { ColorIntentsShowcase } from "#src/design-system/sections/foundations/color-intents-showcase.tsx";
-import { ColorNamesShowcase } from "#src/design-system/sections/foundations/color-names-showcase.tsx";
-import { ColorStartShowcase } from "#src/design-system/sections/foundations/color-start-showcase.tsx";
-import { PaletteShowcase } from "#src/design-system/sections/foundations/palette-showcase.tsx";
+import { ColorIntentsSections } from "#src/design-system/sections/foundations/color-intents-sections.tsx";
+import { ColorNamesSections } from "#src/design-system/sections/foundations/color-names-sections.tsx";
+import { ColorStartSections } from "#src/design-system/sections/foundations/color-start-sections.tsx";
+import { PaletteSections } from "#src/design-system/sections/foundations/palette-sections.tsx";
 import { designSystemMetadata } from "../../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -26,10 +26,10 @@ export default function ColorPage() {
         zh: "@tuja/ui 如何让颜色有含义，以及如何为你自己的元素选对颜色。",
       })}
     >
-      <ColorStartShowcase />
-      <ColorNamesShowcase />
-      <ColorIntentsShowcase />
-      <PaletteShowcase />
+      <ColorStartSections />
+      <ColorNamesSections />
+      <ColorIntentsSections />
+      <PaletteSections />
     </DocPage>
   );
 }

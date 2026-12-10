@@ -43,7 +43,7 @@ interface PageHeaderProps extends Omit<
    * How large the header reads. `"md"`, the default, is for a page that a
    * reader comes to read. `"sm"` makes the title and the description one step
    * smaller, for a screen of an app where the content below is what the
-   * visitor came for. Its description takes the full width, under the title
+   * user came for. Its description takes the full width, under the title
    * and the actions.
    *
    * @default "md"

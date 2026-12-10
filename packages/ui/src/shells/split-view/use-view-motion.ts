@@ -84,7 +84,7 @@ export function useViewMotion({
   opensStackRoot: boolean;
   tabOpening: string | null;
   /**
-   * How far, in px, the view showed from its place of now before the visitor
+   * How far, in px, the view showed from its place of now before the user
    * collapsed or expanded the sidebar of the `TabView` around it.
    */
   viewShift?: () => number;

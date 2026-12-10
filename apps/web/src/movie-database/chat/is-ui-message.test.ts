@@ -64,7 +64,7 @@ describe("isUIMessage", () => {
         id: "msg-1",
         role: "user",
         parts: [{ type: "text", text: "Hello" }],
-        metadata: { sessionId: "abc" },
+        metadata: { conversationId: "abc" },
       }),
     ).toBe(true);
   });

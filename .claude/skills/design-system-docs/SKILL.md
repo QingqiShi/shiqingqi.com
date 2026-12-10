@@ -1,6 +1,6 @@
 ---
 name: design-system-docs
-description: The standard for the public design-system docs on qingqi.dev: who the reader is, how long a page runs, how sections, specimens and code are shaped, and how to review a page. Use it whenever you create, edit, shorten, redesign or review a design-system doc page, a foundation page, a component, hook or primitive page, a specimen, Example, Showcase or UsageSnippet, or Lab copy: anything under `apps/web/src/app/[locale]/design-system/` or `apps/web/src/design-system/`, even a one-line copy change.
+description: The standard for the public design-system docs on qingqi.dev: who the reader is, how long a page runs, how sections, specimens and code are shaped, and how to review a page. Use it whenever you create, edit, shorten, redesign or review a design-system doc page, a foundation page, a component, hook or primitive page, a specimen, Example, SpecimenSection or UsageSnippet, or Lab copy: anything under `apps/web/src/app/[locale]/design-system/` or `apps/web/src/design-system/`, even a one-line copy change.
 ---
 
 # Design-system docs
@@ -23,7 +23,7 @@ Fit a page into a reader's attention span: one to two screens, about 1,000–2,0
 
 - Three to five sections, one idea each. The heading states the idea as a sentence, like "Give colour a meaning.", not a topic label.
 - Under the heading, at most two sentences, then one large specimen that shows the idea, so the picture alone carries it.
-- At most one short code snippet, and only when the reader would copy it. At most three notes per section, one line each, only for what breaks or surprises. Use `GuideNote`, not a page-local list or table.
+- At most one short code snippet, and only when the reader would copy it. At most three notes per section, one line each, only for what breaks or surprises. Use `DocNote`, not a page-local list or table.
 - Cut exhaustive lists (every token, prop, import path, consumer) and link to where the list lives: the code, the Lab, the component page. When a scale is the idea itself, show it as one visual, not rows of text.
 - Cut background a reader does not need to act. Keep every fact about what breaks, shortened to one line. Do not hide content in a disclosure to meet the length; cut it.
 - Do not end a page with hand-picked "where next" links: `DocArticle` already ends every page with a Previous/Next pager in sidebar order.

@@ -87,7 +87,7 @@ export {
  * The screen has one sidebar. In a `TabView`, the sidebar of the view shows
  * the destinations of the `TabView` above the list, and the `TabView` shows
  * no sidebar of its own. Below 48rem the `TabView` keeps its destinations in
- * its rail of icons or its tab bar. While the visitor has the sidebar of the
+ * its rail of icons or its tab bar. While the user has the sidebar of the
  * `TabView` collapsed to that rail, the view is a stack at each width. The
  * content keeps the composition that it has beside the sidebar, and it shows
  * its `back`, also beside a detail. The content of the URL of the list stays

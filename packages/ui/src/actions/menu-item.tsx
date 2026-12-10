@@ -37,7 +37,7 @@ interface MenuItemBaseProps {
    * Marks the item as the value in force, with `aria-current`, and fills it.
    * It stays in the focus order, so a screen reader names it as current. A
    * current link does not go anywhere on a click or on Enter, because it
-   * leads where the visitor already is.
+   * leads where the user already is.
    *
    * @zh 以 `aria-current` 标记当前生效的选项，并为其填充底色。它仍在焦点顺序中，屏幕阅读器会读出它是当前项。当前项若是链接，点击或按 Enter 时都不会跳转，因为它指向访客已在的位置。
    */

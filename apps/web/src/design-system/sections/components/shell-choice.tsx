@@ -1,14 +1,14 @@
 import { t } from "@tuja/i18n";
-import { GuideList } from "#src/design-system/guide/guide-list.tsx";
-import { GuideSection } from "#src/design-system/guide/guide-section.tsx";
 import { getDesignSystemRouteLabels } from "#src/design-system/route-copy/get-design-system-route-labels.ts";
+import { RuleList } from "#src/design-system/rule-list.tsx";
+import { RuleSection } from "#src/design-system/rule-section.tsx";
 
 /** Which of the four page shells a page takes. Each shell's page opens with it. */
 export function ShellChoice() {
   const labels = getDesignSystemRouteLabels();
 
   return (
-    <GuideSection
+    <RuleSection
       title={t({
         en: "Choose the shell by what the page does.",
         zh: "按页面的用途选择骨架。",
@@ -18,7 +18,7 @@ export function ShellChoice() {
         zh: "一个页面只用一种骨架，每种骨架只做一件事。",
       })}
     >
-      <GuideList
+      <RuleList
         items={[
           {
             term: t({
@@ -66,6 +66,6 @@ export function ShellChoice() {
           },
         ]}
       />
-    </GuideSection>
+    </RuleSection>
   );
 }

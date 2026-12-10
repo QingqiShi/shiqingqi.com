@@ -108,7 +108,7 @@ interface TextareaProps extends Omit<
  * Multi-line text input sharing `TextField`'s label / description / error
  * chrome, with an optional {@link TextareaProps.autoGrow} that grows the box
  * to fit its content. With focus it looks like a selected `OptionCard`, and
- * while the visitor types, a little dust in the colour of its border floats
+ * while the user types, a little dust in the colour of its border floats
  * off its frame.
  *
  * Renders on the client because auto-grow measures the element after layout.

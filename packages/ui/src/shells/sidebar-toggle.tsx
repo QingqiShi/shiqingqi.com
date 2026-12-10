@@ -55,7 +55,7 @@ function createMemoryStore(initial: boolean) {
 }
 
 /**
- * The store of the nearest view around that has a sidebar the visitor can
+ * The store of the nearest view around that has a sidebar the user can
  * collapse, or null where there is none.
  *
  * @internal
@@ -64,7 +64,7 @@ export const SidebarCollapseContext =
   createContext<SidebarCollapseStore | null>(null);
 
 /**
- * Whether the visitor collapsed the sidebar of this view, and the `scope` to
+ * Whether the user collapsed the sidebar of this view, and the `scope` to
  * give to `SidebarCollapseContext` around the view. The outermost view that
  * `ownsSidebar` keeps the choice in `SIDEBAR_COLLAPSED_COOKIE`. A view in
  * another such view, such as an example on a page, keeps its choice to itself

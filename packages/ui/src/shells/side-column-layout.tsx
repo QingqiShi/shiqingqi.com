@@ -14,8 +14,8 @@ import {
 import { Button } from "../actions/button.tsx";
 import { color } from "../color.stylex.ts";
 import { Heading } from "../content/heading.tsx";
-import { EffectCarrier } from "../effect-layer/effect-carrier.tsx";
-import { useEffectCover } from "../effect-layer/use-effect-cover.ts";
+import { EffectAttachment } from "../effect-layer/effect-attachment.tsx";
+import { useEffectOccluder } from "../effect-layer/use-effect-occluder.ts";
 import { useScrollRegion } from "../effect-layer/use-scroll-region.ts";
 import { mergeRefs } from "../merge-refs.ts";
 import { bind } from "../motion/bind.ts";
@@ -206,7 +206,7 @@ export function SideColumnLayout({
           css={styles.mainContent}
         >
           {isContained ? (
-            <EffectCarrier value={mainRegion}>{main}</EffectCarrier>
+            <EffectAttachment value={mainRegion}>{main}</EffectAttachment>
           ) : (
             main
           )}
@@ -401,12 +401,12 @@ function SideColumn({
     <>
       {isLeaving ? null : <div ref={setRoom} css={styles.room} />}
       <Portal target={undefined}>
-        <CoveringAside
+        <OccludingAside
           {...aside}
           css={[styles.fixed, roomWidth !== null && styles.width(roomWidth)]}
         >
           {surfaceBox}
-        </CoveringAside>
+        </OccludingAside>
       </Portal>
     </>
   );
@@ -451,19 +451,19 @@ function ColumnAside({
 }
 
 /** The column fixed to the screen, over the effects of the page. */
-function CoveringAside(props: ColumnAsideProps) {
-  const cover = useEffectCover();
-  return <ColumnAside {...props} ref={cover} />;
+function OccludingAside(props: ColumnAsideProps) {
+  const occluder = useEffectOccluder();
+  return <ColumnAside {...props} ref={occluder} />;
 }
 
-/** The scroller of the column, a Scroll region in the carrier of the column. */
+/** The scroller of the column, a Scroll region in the attachment of the column. */
 function ColumnScroller({ children }: { children: ReactNode }) {
   const region = useScrollRegion();
   const { scroller, content } = region;
   return (
     <div ref={scroller} css={[styles.scroller, a11y.focusRingInset]}>
       <div ref={content} css={styles.content}>
-        <EffectCarrier value={region}>{children}</EffectCarrier>
+        <EffectAttachment value={region}>{children}</EffectAttachment>
       </div>
     </div>
   );

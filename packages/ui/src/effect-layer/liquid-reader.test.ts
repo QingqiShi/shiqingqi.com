@@ -16,7 +16,7 @@ import {
 } from "./liquid-reader.ts";
 import { PAGE_SCOPE } from "./plan-scopes.ts";
 import { readFill } from "./read-element-box.ts";
-import { PAGE_CARRIER, VIEWPORT_CARRIER } from "./resolve-carrier.ts";
+import { PAGE_ATTACHMENT, VIEWPORT_ATTACHMENT } from "./resolve-attachment.ts";
 
 describe("readEdge", () => {
   it("reads a ring and two shadows outside, and a ring inside", () => {
@@ -87,12 +87,12 @@ describe("liquidReader", () => {
       });
       return tracker;
     });
-    const carrier = fixed ? VIEWPORT_CARRIER : PAGE_CARRIER;
+    const attachment = fixed ? VIEWPORT_ATTACHMENT : PAGE_ATTACHMENT;
     const registration = registry.register(
       track,
       roles,
       { liquid: AT_REST },
-      { scope: PAGE_SCOPE, holds: null, carrier },
+      { scope: PAGE_SCOPE, holds: null, attachment },
     );
     const measure = () => {
       tracker?.measure(createMeasureContext(() => 0, registry));
@@ -105,7 +105,7 @@ describe("liquidReader", () => {
       ...mounted,
       observers,
       registration,
-      carrier,
+      attachment,
       measure,
       signals,
       record,
@@ -168,7 +168,7 @@ describe("liquidReader", () => {
       observers,
       segments,
       registration,
-      carrier,
+      attachment,
       measure,
       signals,
       read,
@@ -176,26 +176,26 @@ describe("liquidReader", () => {
     expect(read()).toBeUndefined();
     expect(observers.resizeObserversOf(segments[0])).toBe(0);
 
-    registration.update(LIQUID, { liquid: AT_REST }, PAGE_SCOPE, carrier);
+    registration.update(LIQUID, { liquid: AT_REST }, PAGE_SCOPE, attachment);
     expect(signals).toHaveLength(1);
     measure();
     expect(read()?.stops).toHaveLength(2);
     expect(observers.resizeObserversOf(segments[0])).toBe(1);
 
-    registration.update(0, { liquid: AT_REST }, PAGE_SCOPE, carrier);
+    registration.update(0, { liquid: AT_REST }, PAGE_SCOPE, attachment);
     measure();
     expect(read()).toBeUndefined();
     expect(observers.resizeObserversOf(segments[0])).toBe(0);
   });
 
   it("reads nothing again for a new position", () => {
-    const { segmentReads, registration, carrier, signals, read } = setUp();
+    const { segmentReads, registration, attachment, signals, read } = setUp();
     const before = read();
     registration.update(
       LIQUID,
       { liquid: { ...AT_REST, position: 1 } },
       PAGE_SCOPE,
-      carrier,
+      attachment,
     );
     expect(signals).toHaveLength(0);
     expect(read()).toBe(before);

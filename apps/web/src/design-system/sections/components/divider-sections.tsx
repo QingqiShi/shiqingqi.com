@@ -1,0 +1,146 @@
+import * as stylex from "@stylexjs/stylex";
+import { t } from "@tuja/i18n";
+import { Divider } from "@tuja/ui/components/divider";
+import { Text } from "@tuja/ui/components/text";
+import { flex } from "@tuja/ui/primitives/flex.stylex";
+import { fill } from "@tuja/ui/primitives/layout.stylex";
+import { stack } from "@tuja/ui/primitives/stack.stylex";
+import { controlSize, rhythm } from "@tuja/ui/tokens.stylex";
+import { PropsTable } from "#src/design-system/props-table.tsx";
+import { SpecimenSection } from "#src/design-system/specimen-section.tsx";
+import { Specimen } from "#src/design-system/specimen.tsx";
+
+export function DividerSections() {
+  return (
+    <>
+      <SpecimenSection label={t({ en: "Horizontal", zh: "水平" })}>
+        <div css={stack.group}>
+          <Specimen caption="subtle">
+            <div css={[stack.item, fill.inline]}>
+              <Text look="bodySmall" tone="muted">
+                {t({
+                  en: "Subtle dividers separate related content within a flow.",
+                  zh: "柔和分隔线用于分隔流式内容中的相关部分。",
+                })}
+              </Text>
+              <Divider look="subtle" />
+              <Text look="bodySmall" tone="muted">
+                {t({
+                  en: "They keep the rhythm without breaking visual continuity.",
+                  zh: "在不打断视觉连续性的同时保持内容节奏。",
+                })}
+              </Text>
+            </div>
+          </Specimen>
+          <Specimen caption="bold">
+            <div css={[stack.item, fill.inline]}>
+              <Text look="bodySmall" tone="muted">
+                {t({
+                  en: "Bold dividers signal stronger separation between groups.",
+                  zh: "强烈分隔线用于明确划分不同的组别。",
+                })}
+              </Text>
+              <Divider look="bold" />
+              <Text look="bodySmall" tone="muted">
+                {t({
+                  en: "Use them sparingly to mark meaningful transitions.",
+                  zh: "克制使用，用于标记有意义的转换。",
+                })}
+              </Text>
+            </div>
+          </Specimen>
+          <Specimen caption="decorative">
+            <div css={[stack.item, fill.inline]}>
+              <Text look="bodySmall" tone="muted">
+                {t({
+                  en: "Decorative dividers add accent for special moments.",
+                  zh: "装饰分隔线为特殊时刻增添亮点。",
+                })}
+              </Text>
+              <Divider look="decorative" />
+              <Text look="bodySmall" tone="muted">
+                {t({
+                  en: "Reserve them for hero sections or feature highlights.",
+                  zh: "适用于英雄区域或重点特性等场景。",
+                })}
+              </Text>
+            </div>
+          </Specimen>
+        </div>
+      </SpecimenSection>
+
+      <SpecimenSection label={t({ en: "Vertical", zh: "垂直" })}>
+        <div css={stack.group}>
+          <Specimen caption="subtle">
+            <div css={[flex.row, styles.verticalRow]}>
+              <Text look="bodySmall" tone="muted">
+                {t({ en: "Inline", zh: "行内" })}
+              </Text>
+              <Divider orientation="vertical" look="subtle" />
+              <Text look="bodySmall" tone="muted">
+                {t({ en: "Separator", zh: "分隔" })}
+              </Text>
+            </div>
+          </Specimen>
+          <Specimen caption="bold">
+            <div css={[flex.row, styles.verticalRow]}>
+              <Text look="bodySmall" tone="muted">
+                {t({ en: "Inline", zh: "行内" })}
+              </Text>
+              <Divider orientation="vertical" look="bold" />
+              <Text look="bodySmall" tone="muted">
+                {t({ en: "Separator", zh: "分隔" })}
+              </Text>
+            </div>
+          </Specimen>
+          <Specimen caption="decorative">
+            <div css={[flex.row, styles.verticalRow]}>
+              <Text look="bodySmall" tone="muted">
+                {t({ en: "Inline", zh: "行内" })}
+              </Text>
+              <Divider orientation="vertical" look="decorative" />
+              <Text look="bodySmall" tone="muted">
+                {t({ en: "Separator", zh: "分隔" })}
+              </Text>
+            </div>
+          </Specimen>
+        </div>
+      </SpecimenSection>
+
+      <SpecimenSection label={t({ en: "Decorative", zh: "装饰" })}>
+        <Specimen caption="css">
+          <div css={[stack.item, fill.inline]}>
+            <Text look="bodySmall" tone="muted">
+              {t({
+                en: "An accent stroke for marquee moments — wider and bolder for emphasis.",
+                zh: "用于核心时刻的点睛笔触——更宽更明显以突出重点。",
+              })}
+            </Text>
+            <Divider look="decorative" css={styles.decorativeAccent} />
+            <Text look="bodySmall" tone="muted">
+              {t({
+                en: "Pair with hero typography or section transitions for richest effect.",
+                zh: "搭配英雄文字排版或区段转换，可获得最佳效果。",
+              })}
+            </Text>
+          </div>
+        </Specimen>
+      </SpecimenSection>
+
+      <PropsTable component="divider" />
+    </>
+  );
+}
+
+const styles = stylex.create({
+  verticalRow: {
+    gap: rhythm.item,
+    alignItems: "center",
+    blockSize: controlSize._9,
+  },
+  decorativeAccent: {
+    blockSize: "3px",
+    borderRadius: "2px",
+    cornerShape: "squircle",
+  },
+});

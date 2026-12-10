@@ -3,10 +3,10 @@
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  EffectCarrierContext,
+  EffectAttachmentContext,
   EffectContainedContext,
-} from "../effect-layer/effect-carrier-context.ts";
-import { VIEWPORT_CARRIER } from "../effect-layer/resolve-carrier.ts";
+} from "../effect-layer/effect-attachment-context.ts";
+import { VIEWPORT_ATTACHMENT } from "../effect-layer/resolve-attachment.ts";
 import { useIsHydrated } from "../hooks/use-is-hydrated.ts";
 import { viewportAnchor } from "../primitives/layout.stylex.ts";
 
@@ -40,9 +40,9 @@ export function Portal({ children, target, anchored = false }: PortalProps) {
   if (!isHydrated || target === null) return null;
   const onViewport = (
     <EffectContainedContext value={false}>
-      <EffectCarrierContext value={VIEWPORT_CARRIER}>
+      <EffectAttachmentContext value={VIEWPORT_ATTACHMENT}>
         {children}
-      </EffectCarrierContext>
+      </EffectAttachmentContext>
     </EffectContainedContext>
   );
   if (target !== undefined) return createPortal(onViewport, target);

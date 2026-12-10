@@ -4,7 +4,7 @@ import { accounts, machines } from "../db/schema.ts";
 import type { BuddyDb } from "../db/types.ts";
 import { buddyKeys } from "../store/buddy-keys.ts";
 import type { BuddyKv } from "../store/types.ts";
-import { macKeySeal, type MacKey } from "./mac-key-seal.ts";
+import { signedMacKey, type MacKey } from "./signed-mac-key.ts";
 
 /**
  * The Redis copy of the accounts and their Macs, which the upload and the
@@ -33,7 +33,7 @@ export function makeMachineRegistry({
 
   async function connect(key: MacKey) {
     await Promise.all([
-      kv.set(buddyKeys.macKey(key.machineId), macKeySeal.seal(key, secret)),
+      kv.set(buddyKeys.macKey(key.machineId), signedMacKey.sign(key, secret)),
       kv.addToSet(buddyKeys.accountMacs(key.name), [key.machineId]),
     ]);
   }
@@ -90,7 +90,7 @@ export function makeMachineRegistry({
       writes.push(
         kv.set(
           buddyKeys.macKey(row.machineId),
-          macKeySeal.seal(
+          signedMacKey.sign(
             {
               machineId: row.machineId,
               userId: row.userId,

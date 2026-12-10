@@ -69,8 +69,8 @@ function minimapRects(
       );
     }
   }
-  for (const { carrier, band } of frame.targets) {
-    if (frame.carriers[carrier] === "page" && band !== null) {
+  for (const { attachment, band } of frame.targets) {
+    if (frame.attachments[attachment] === "page" && band !== null) {
       add(
         trackLeft + 3,
         band.top + band.drawnTop,
@@ -129,8 +129,8 @@ export const debugEffect: Effect = {
     return {
       followsPointer: true,
       update(_encoder, frame) {
-        for (const { carrier, band, y } of frame.targets) {
-          if (frame.carriers[carrier] === "page" && band !== null) {
+        for (const { attachment, band, y } of frame.targets) {
+          if (frame.attachments[attachment] === "page" && band !== null) {
             placed[band.slot] = band;
             layerTop = y - band.top;
           }
@@ -151,7 +151,7 @@ export const debugEffect: Effect = {
       draw(pass, target, frame) {
         if (target.band !== null) {
           pass.draw(bandPipeline, null, 3, 1, 0, target.band.index);
-        } else if (frame.carriers[target.carrier] === "fixed") {
+        } else if (frame.attachments[target.attachment] === "fixed") {
           const rects = minimapRects(frame, layerTop, placed);
           for (let index = 0; index < MAX_RECTS; index++) {
             rectValues[index] = rects.at(index) ?? NO_RECT;
@@ -168,7 +168,7 @@ export const debugEffect: Effect = {
           target.firstElement,
         );
         if (
-          frame.carriers[target.carrier] === "fixed" &&
+          frame.attachments[target.attachment] === "fixed" &&
           frame.pointer.present
         ) {
           pass.draw(pointerPipeline, null, 4);

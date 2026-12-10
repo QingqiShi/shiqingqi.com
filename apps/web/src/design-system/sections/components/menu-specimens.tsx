@@ -14,9 +14,9 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { controlSize, font, rhythm, space } from "@tuja/ui/tokens.stylex";
 import { useState } from "react";
 import { definitionRows } from "#src/design-system/definition-rows.stylex.ts";
-import { GuideNote } from "#src/design-system/guide/guide-section.tsx";
-import { ShowcaseHelper } from "#src/design-system/showcase-helper.tsx";
-import { Showcase } from "#src/design-system/showcase.tsx";
+import { DocNote } from "#src/design-system/doc-note.tsx";
+import { SectionIntro } from "#src/design-system/section-intro.tsx";
+import { SpecimenSection } from "#src/design-system/specimen-section.tsx";
 import { Specimen } from "#src/design-system/specimen.tsx";
 
 /**
@@ -145,46 +145,46 @@ function MenuDemo() {
           </Text>
         </Text>
         <KeyTable />
-        <ShowcaseHelper>
+        <SectionIntro>
           {t({
             en: "Opening the menu moves focus inside it — onto the item marked data-menu-autofocus=\"true\", otherwise the first menuitem. Activation is the item's own business: the site's real menu items navigate, and the route change ends the popup.",
             zh: '打开菜单会把焦点移入弹层——优先落在标记了 data-menu-autofocus="true" 的项，否则落在第一个 menuitem。激活做什么由该项自己决定：站点里真正的菜单项会跳转，路由切换随之结束弹层。',
           })}
-        </ShowcaseHelper>
-        <ShowcaseHelper>
+        </SectionIntro>
+        <SectionIntro>
           {t({
             en: "While the popup is open, the page blurs around it — a Progressive blur, strongest against the popup's edge and sharp again a short way out. The popup itself keeps a crisp hairline edge.",
             zh: "弹层打开时，页面在它周围渐进虚化：紧贴弹层边缘处最强，稍远即恢复清晰。弹层本身保持一道清晰的细边。",
           })}
-        </ShowcaseHelper>
+        </SectionIntro>
       </div>
     </div>
   );
 }
 
-export function MenuPopupShowcase() {
+export function MenuPopupSections() {
   return (
-    <Showcase label={t({ en: "Menu popup", zh: "菜单弹层" })}>
+    <SpecimenSection label={t({ en: "Menu popup", zh: "菜单弹层" })}>
       <MenuDemo />
-    </Showcase>
+    </SpecimenSection>
   );
 }
 
-export function MenuItemShowcase() {
+export function MenuItemSections() {
   return (
-    <Showcase
+    <SpecimenSection
       label={t({
         en: "Make each command a MenuItem",
         zh: "每条命令都是一个 MenuItem",
       })}
       leadsWithText
     >
-      <ShowcaseHelper>
+      <SectionIntro>
         {t({
           en: 'In a MenuButton menu, a MenuItem takes role="menuitem" and joins the arrow keys; in a Popover it stays a plain button. trailing adds muted text at the end of the row, and intent="destructive" marks a command that destroys something.',
           zh: '在 MenuButton 菜单中，MenuItem 会带上 role="menuitem" 并响应方向键；在 Popover 中它仍是普通按钮。trailing 在行尾加上弱化文字，intent="destructive" 标记会销毁内容的命令。',
         })}
-      </ShowcaseHelper>
+      </SectionIntro>
       <Specimen caption="MenuItem">
         <div css={[flex.col, styles.itemList]}>
           <MenuItem trailing={t({ en: "Wed 12 Nov", zh: "11月12日周三" })}>
@@ -198,13 +198,13 @@ export function MenuItemShowcase() {
           </MenuItem>
         </div>
       </Specimen>
-      <GuideNote>
+      <DocNote>
         {t({
           en: 'size="sm" makes each row shorter, for a long menu of many commands. On touch each row stays at least 44px tall.',
           zh: 'size="sm" 让每行更矮，适用于命令很多的长菜单。在触屏上每行仍至少 44px 高。',
         })}
-      </GuideNote>
-    </Showcase>
+      </DocNote>
+    </SpecimenSection>
   );
 }
 
@@ -253,7 +253,7 @@ const styles = stylex.create({
     minInlineSize: 0,
   },
   // A popup is out of flow, so each stage reserves the height of its own open
-  // popup — and not a pixel more — to keep the popup inside the showcase card.
+  // popup — and not a pixel more — to keep the popup inside the section card.
   // The four values are measured, not derived: open each popup and read its
   // height off the popup element at 1440px and at 390px. Two per stage because
   // `controlSize` is larger on touch, which makes every popup taller below `md`.

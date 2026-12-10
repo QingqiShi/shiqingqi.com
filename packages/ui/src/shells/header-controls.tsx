@@ -2,8 +2,8 @@
 
 import * as stylex from "@stylexjs/stylex";
 import { use, type ReactNode } from "react";
-import { EffectContainedContext } from "../effect-layer/effect-carrier-context.ts";
-import { EffectCarrier } from "../effect-layer/effect-carrier.tsx";
+import { EffectContainedContext } from "../effect-layer/effect-attachment-context.ts";
+import { EffectAttachment } from "../effect-layer/effect-attachment.tsx";
 import { ControlGroupBlur } from "../surfaces/control-group-blur.tsx";
 import { layer, safeArea, space } from "../tokens.stylex.ts";
 import type { StyleProp } from "../types.ts";
@@ -40,7 +40,7 @@ export function HeaderControls({ children, css }: HeaderControlsProps) {
       isShown={isScrolled && !isContained}
       css={[styles.floating, css]}
     >
-      <EffectCarrier value="viewport">{children}</EffectCarrier>
+      <EffectAttachment value="viewport">{children}</EffectAttachment>
     </ControlGroupBlur>
   );
 }

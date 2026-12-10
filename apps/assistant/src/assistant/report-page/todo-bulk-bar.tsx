@@ -7,7 +7,7 @@ import { color } from "@tuja/ui/color.stylex";
 import { Button } from "@tuja/ui/components/button";
 import { cardSurface } from "@tuja/ui/components/card.stylex";
 import { DateField } from "@tuja/ui/components/date-field";
-import { EffectCarrier } from "@tuja/ui/components/effect-carrier";
+import { EffectAttachment } from "@tuja/ui/components/effect-attachment";
 import { MenuItem } from "@tuja/ui/components/menu-item";
 import { Popover } from "@tuja/ui/components/popover";
 import { tabViewTokens } from "@tuja/ui/components/tab-view.stylex";
@@ -119,7 +119,7 @@ export function TodoBulkBar({
       role="group"
       aria-label={t({ en: "Selected to-dos", zh: "选中的待办" })}
     >
-      <EffectCarrier value={sticky}>
+      <EffectAttachment value={sticky}>
         <div role="status" css={styles.count}>
           <Text look="label">{countText}</Text>
         </div>
@@ -177,7 +177,7 @@ export function TodoBulkBar({
             onClick={onStop}
           />
         </div>
-      </EffectCarrier>
+      </EffectAttachment>
     </div>
   );
 }

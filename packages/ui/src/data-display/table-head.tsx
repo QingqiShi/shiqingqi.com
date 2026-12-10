@@ -2,7 +2,7 @@
 
 import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps } from "react";
-import { EffectCarrier } from "../effect-layer/effect-carrier.tsx";
+import { EffectAttachment } from "../effect-layer/effect-attachment.tsx";
 import { useEffectSticky } from "../effect-layer/use-effect-sticky.ts";
 import { mergeRefs } from "../merge-refs.ts";
 import { layer } from "../tokens.stylex.ts";
@@ -37,7 +37,7 @@ export function TableHead({
       ref={mergeRefs(ref, stickyRef)}
       css={[styles.head, css, stickyCss]}
     >
-      <EffectCarrier value={sticky}>{children}</EffectCarrier>
+      <EffectAttachment value={sticky}>{children}</EffectAttachment>
     </thead>
   );
 }

@@ -4,7 +4,7 @@ import { t } from "@tuja/i18n";
 import { Switch, type SwitchState } from "@tuja/ui/components/switch";
 import { cluster } from "@tuja/ui/primitives/stack.stylex";
 import { useState, type ComponentProps } from "react";
-import { StateReadout } from "#src/design-system/showcase.tsx";
+import { StateReadout } from "#src/design-system/specimen-section.tsx";
 
 export function SpecimenSwitch({
   initial = "off",

@@ -1,20 +1,24 @@
 import { overlaps } from "../motion/play-layout.ts";
-import type { CarrierClock, ElementTracker } from "./create-element-tracker.ts";
+import type {
+  AttachmentClock,
+  ElementTracker,
+} from "./create-element-tracker.ts";
 import { NO_SETTINGS } from "./effect-setting-defaults.ts";
 import { PAGE_SCOPE } from "./plan-scopes.ts";
 import type { ElementBox } from "./read-element-box.ts";
 import {
-  PAGE_CARRIER,
-  reachableCarriers,
-  type CarrierKey,
-  type EffectCarrierRef,
-} from "./resolve-carrier.ts";
+  PAGE_ATTACHMENT,
+  reachableAttachments,
+  type AttachmentKey,
+  type EffectAttachmentRef,
+} from "./resolve-attachment.ts";
+import { settingsEqual } from "./settings-equal.ts";
 import type { EffectSettings, MeasuredElement } from "./types.ts";
 
 /**
  * Where a registration puts its element: the scope it is in, the scope it
- * holds as an Effect container, or `null`, whether it is an Effect cover,
- * whether that cover is modal, and the Effect carrier it declares, which is
+ * holds as an Effect container, or `null`, whether it is an occluder,
+ * whether that occluder is modal, and the Effect attachment it declares, which is
  * the page when it declares none.
  *
  * @internal
@@ -22,16 +26,16 @@ import type { EffectSettings, MeasuredElement } from "./types.ts";
 interface EffectPlacement {
   readonly scope: number;
   readonly holds: number | null;
-  readonly covers?: boolean;
+  readonly occludes?: boolean;
   readonly modal?: boolean;
-  readonly carrier?: EffectCarrierRef;
+  readonly attachment?: EffectAttachmentRef;
 }
 
 /**
  * One registered element. An element registered more than once, by several
  * effect hooks for example, is one entry: its roles are every role the
  * registrations add, each effect's settings come from the latest
- * registration that has them, its scope and its carrier from the latest
+ * registration that has them, its scope and its attachment from the latest
  * registration, and the scope it holds from the latest registration that
  * holds one.
  *
@@ -43,15 +47,15 @@ interface RegisteredElement extends EffectPlacement {
   /** One bit per role, as `EFFECT_ROLES` orders them. */
   readonly roles: number;
   readonly settings: EffectSettings;
-  readonly carrier: EffectCarrierRef;
+  readonly attachment: EffectAttachmentRef;
   /**
-   * The carrier that the element is on: its own sticky carrier when it is a
-   * sticky box on `carrier`, the parent of a Scroll region when it is the
-   * scroller of that region, else `carrier`.
+   * The attachment that the element is on: its own sticky attachment when it is a
+   * sticky box on `attachment`, the parent of a Scroll region when it is the
+   * scroller of that region, else `attachment`.
    */
-  readonly ownCarrier: EffectCarrierRef;
-  /** Every carrier that the elements on `ownCarrier` can draw on now. */
-  readonly carriers: readonly CarrierKey[];
+  readonly ownAttachment: EffectAttachmentRef;
+  /** Every attachment that the elements on `ownAttachment` can draw on now. */
+  readonly attachments: readonly AttachmentKey[];
 }
 
 /**
@@ -62,28 +66,28 @@ interface RegisteredElement extends EffectPlacement {
  */
 export interface EffectRegistration {
   /**
-   * Changes the roles, the settings, the scope and the carrier, and keeps
+   * Changes the roles, the settings, the scope and the attachment, and keeps
    * the element's id.
    */
   update: (
     roles: number,
     settings: EffectSettings,
     scope: number,
-    carrier: EffectCarrierRef,
+    attachment: EffectAttachmentRef,
   ) => void;
   remove: () => void;
 }
 
 /**
- * A sticky box that `useEffectSticky` declares as a carrier: its box, the
- * sticky carrier, and whether it is stuck now, from the stuck watch of the
+ * A sticky box that `useEffectSticky` declares as an attachment: its box, the
+ * sticky attachment, and whether it is stuck now, from the stuck watch of the
  * hook.
  *
  * @internal
  */
 export interface RegisteredSticky {
   readonly element: Element;
-  readonly carrier: EffectCarrierRef & { readonly kind: "sticky" };
+  readonly attachment: EffectAttachmentRef & { readonly kind: "sticky" };
   readonly isStuck: () => boolean;
 }
 
@@ -101,7 +105,7 @@ export interface StickyRegistration {
 
 /**
  * A Scroll region that `useScrollRegion` declares, with its scroller and
- * its content box, and the carrier that it is on.
+ * its content box, and the attachment that it is on.
  *
  * @internal
  */
@@ -109,7 +113,7 @@ export interface RegisteredRegion {
   readonly id: number;
   readonly scroller: Element;
   readonly content: Element;
-  readonly parent: EffectCarrierRef;
+  readonly parent: EffectAttachmentRef;
 }
 
 /**
@@ -119,36 +123,6 @@ export interface RegisteredRegion {
  */
 interface RegionWatch {
   destroy: () => void;
-}
-
-function entriesEqual(
-  first: object,
-  second: object,
-  valuesEqual: (first: unknown, second: unknown) => boolean,
-) {
-  const firstEntries: [string, unknown][] = Object.entries(first);
-  const secondValues = new Map<string, unknown>(Object.entries(second));
-  return (
-    firstEntries.length === secondValues.size &&
-    firstEntries.every(
-      ([key, value]) =>
-        secondValues.has(key) && valuesEqual(value, secondValues.get(key)),
-    )
-  );
-}
-
-function settingsEqual(first: EffectSettings, second: EffectSettings) {
-  return entriesEqual(
-    first,
-    second,
-    (firstEffect, secondEffect) =>
-      firstEffect === secondEffect ||
-      (typeof firstEffect === "object" &&
-        firstEffect !== null &&
-        typeof secondEffect === "object" &&
-        secondEffect !== null &&
-        entriesEqual(firstEffect, secondEffect, Object.is)),
-  );
 }
 
 /**
@@ -164,11 +138,11 @@ export function createEffectRegistry() {
     roles: number;
     settings: EffectSettings;
     scope: number;
-    carrier: EffectCarrierRef;
+    attachment: EffectAttachmentRef;
   }
   interface Region {
     readonly id: number;
-    readonly parent: EffectCarrierRef;
+    readonly parent: EffectAttachmentRef;
     scroller: Element | null;
     content: Element | null;
     /** The region while it has both parts. */
@@ -196,14 +170,14 @@ export function createEffectRegistry() {
   let nextId = 1;
 
   /**
-   * The carrier of an element that declares `declared`: the sticky carrier
+   * The attachment of an element that declares `declared`: the sticky attachment
    * of the element when it is a sticky box on `declared`, the parent of a
    * Scroll region when it is the scroller of that region, or `declared`.
    */
-  function ownCarrier(element: Element, declared: EffectCarrierRef) {
+  function ownAttachment(element: Element, declared: EffectAttachmentRef) {
     for (const sticky of stickies.values()) {
-      if (sticky.element === element && sticky.carrier.parent === declared) {
-        return sticky.carrier;
+      if (sticky.element === element && sticky.attachment.parent === declared) {
+        return sticky.attachment;
       }
     }
     if (declared.kind === "region") {
@@ -241,33 +215,33 @@ export function createEffectRegistry() {
       let settings = NO_SETTINGS;
       let scope = PAGE_SCOPE;
       let holds: number | null = null;
-      let covers = false;
+      let occludes = false;
       let modal = false;
-      let carrier = PAGE_CARRIER;
+      let attachment = PAGE_ATTACHMENT;
       for (const registration of registrations) {
         elementRoles |= registration.roles;
         scope = registration.scope;
-        carrier = registration.carrier;
+        attachment = registration.attachment;
         holds = registration.holds ?? holds;
-        covers ||= registration.covers === true;
-        modal ||= registration.covers === true && registration.modal === true;
+        occludes ||= registration.occludes === true;
+        modal ||= registration.occludes === true && registration.modal === true;
         settings =
           registrations.size === 1
             ? registration.settings
             : { ...settings, ...registration.settings };
       }
-      const own = ownCarrier(element, carrier);
+      const own = ownAttachment(element, attachment);
       next.set(element, {
         id,
         roles: elementRoles,
         settings,
         scope,
         holds,
-        covers,
+        occludes,
         modal,
-        carrier,
-        ownCarrier: own,
-        carriers: reachableCarriers(own, hasRegion),
+        attachment,
+        ownAttachment: own,
+        attachments: reachableAttachments(own, hasRegion),
       });
       if (modal) {
         modalElements.push(element);
@@ -321,8 +295,8 @@ export function createEffectRegistry() {
     /**
      * Adds an element and returns the registration that changes or removes
      * it. `placement` gives the scope the element is in, the scope it holds
-     * when it is an Effect container, whether it is an Effect cover, and its
-     * carrier.
+     * when it is an Effect container, whether it is an occluder, and its
+     * attachment.
      */
     register: (
       element: Element,
@@ -336,7 +310,7 @@ export function createEffectRegistry() {
       const { registrations } = use;
       const registration: Registration = {
         ...placement,
-        carrier: placement.carrier ?? PAGE_CARRIER,
+        attachment: placement.attachment ?? PAGE_ATTACHMENT,
         roles: elementRoles,
         settings,
       };
@@ -346,23 +320,23 @@ export function createEffectRegistry() {
         use.tracker?.signal();
       }
       return {
-        update: (nextRoles, nextSettings, nextScope, nextCarrier) => {
+        update: (nextRoles, nextSettings, nextScope, nextAttachment) => {
           if (
             !registrations.has(registration) ||
             (registration.roles === nextRoles &&
               registration.scope === nextScope &&
-              registration.carrier === nextCarrier &&
+              registration.attachment === nextAttachment &&
               settingsEqual(registration.settings, nextSettings))
           ) {
             return;
           }
           const remeasure =
-            registration.carrier !== nextCarrier ||
+            registration.attachment !== nextAttachment ||
             registration.roles !== nextRoles;
           registration.roles = nextRoles;
           registration.settings = nextSettings;
           registration.scope = nextScope;
-          registration.carrier = nextCarrier;
+          registration.attachment = nextAttachment;
           notify();
           if (remeasure) {
             use.tracker?.signal();
@@ -382,19 +356,19 @@ export function createEffectRegistry() {
       };
     },
     /**
-     * Adds the sticky box of the sticky carrier `carrier`, and returns the
+     * Adds the sticky box of the sticky attachment `attachment`, and returns the
      * registration that tells when it sticks or lets go, or removes it.
      * `isStuck` tells whether it is stuck now. The box is not an element of
      * the frame, so it changes no effect. The effect hooks of the box itself
-     * that are on the parent of `carrier` are on `carrier` too.
+     * that are on the parent of `attachment` are on `attachment` too.
      */
     registerSticky: (
       element: Element,
-      carrier: EffectCarrierRef & { readonly kind: "sticky" },
+      attachment: EffectAttachmentRef & { readonly kind: "sticky" },
       isStuck: () => boolean,
     ): StickyRegistration => {
-      const { id } = carrier;
-      const sticky: RegisteredSticky = { element, carrier, isStuck };
+      const { id } = attachment;
+      const sticky: RegisteredSticky = { element, attachment, isStuck };
       stickies.set(id, sticky);
       notify();
       uses.get(element)?.tracker?.signal();
@@ -416,7 +390,7 @@ export function createEffectRegistry() {
       };
     },
     /**
-     * Adds one part of the Scroll region `id`, which is on the carrier
+     * Adds one part of the Scroll region `id`, which is on the attachment
      * `parent`: its scroller or its content box. Returns a function that
      * removes that part. The layer tracks the region while it has both
      * parts. Until then, the elements on it draw on `parent`. The effect
@@ -424,7 +398,7 @@ export function createEffectRegistry() {
      */
     registerRegion: (
       id: number,
-      parent: EffectCarrierRef,
+      parent: EffectAttachmentRef,
       part: "scroller" | "content",
       element: Element,
     ): (() => void) => {
@@ -459,7 +433,7 @@ export function createEffectRegistry() {
         uses.get(element)?.tracker?.signal();
       };
     },
-    /** The sticky box of the sticky carrier `id`, or `undefined`. */
+    /** The sticky box of the sticky attachment `id`, or `undefined`. */
     sticky: (id: number): RegisteredSticky | undefined => stickies.get(id),
     /**
      * The Scroll region `id` when it has its scroller and its content box,
@@ -475,9 +449,9 @@ export function createEffectRegistry() {
       }
       return undefined;
     },
-    /** The carrier of a registered element, or the page. */
-    carrierOf: (element: Element) =>
-      elements.get(element)?.ownCarrier ?? PAGE_CARRIER,
+    /** The attachment of a registered element, or the page. */
+    attachmentOf: (element: Element) =>
+      elements.get(element)?.ownAttachment ?? PAGE_ATTACHMENT,
     /**
      * Whether a running layer has measured `element` with a box, so an
      * effect can draw for it now.
@@ -539,25 +513,25 @@ export function createEffectRegistry() {
       }
     },
     /**
-     * Each modal Effect cover that has a box now, as it was last measured.
+     * Each modal occluder that has a box now, as it was last measured.
      */
-    modalCovers: (): Element[] => modalElements.filter(isMeasured),
-    /** Whether `element` is in a registered modal Effect cover, or is one. */
-    isInModalCover: (element: Element) =>
-      modalElements.some((cover) => cover.contains(element)),
+    modalOccluders: (): Element[] => modalElements.filter(isMeasured),
+    /** Whether `element` is in a registered modal occluder, or is one. */
+    isInModalOccluder: (element: Element) =>
+      modalElements.some((occluder) => occluder.contains(element)),
     /**
      * Every tracked element with a box, as it was last measured, in page
      * coordinates at the time of `clock`, in registration order. Each one
-     * draws on the carrier it was measured on. An Effect cover is not one of
-     * them, and neither is an element that the box of a cover overlaps and
-     * that is not inside that cover.
+     * draws on the attachment it was measured on. An occluder is not one of
+     * them, and neither is an element that the box of an occluder overlaps and
+     * that is not inside that occluder.
      */
-    records: (clock: CarrierClock): MeasuredElement[] => {
+    records: (clock: AttachmentClock): MeasuredElement[] => {
       const records: MeasuredElement[] = [];
-      const covers: { element: Element; box: ElementBox }[] = [];
+      const occluders: { element: Element; box: ElementBox }[] = [];
       for (const [
         element,
-        { id, roles, settings, scope, holds, covers: isCover, carriers },
+        { id, roles, settings, scope, holds, occludes, attachments },
       ] of elements) {
         const use = uses.get(element);
         const box = use?.tracker?.boxAt(clock);
@@ -565,8 +539,8 @@ export function createEffectRegistry() {
         if (use === undefined || box == null || measured == null) {
           continue;
         }
-        if (isCover === true) {
-          covers.push({ element, box });
+        if (occludes === true) {
+          occluders.push({ element, box });
           continue;
         }
         records.push({
@@ -579,14 +553,14 @@ export function createEffectRegistry() {
           clicks: use.clicks,
           scope,
           holds,
-          carrier: measured.carrier.key,
-          carriers: carriers.includes(measured.carrier.key)
-            ? carriers
-            : [...carriers, measured.carrier.key],
+          attachment: measured.attachment.key,
+          attachments: attachments.includes(measured.attachment.key)
+            ? attachments
+            : [...attachments, measured.attachment.key],
         });
       }
       return records.filter((record) =>
-        covers.every(
+        occluders.every(
           ({ element, box }) =>
             element.contains(record.element) || !overlaps(box, record),
         ),

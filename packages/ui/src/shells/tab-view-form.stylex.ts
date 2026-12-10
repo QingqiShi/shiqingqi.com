@@ -98,7 +98,7 @@ export const formStyles = stylex.create({
       [tabViewWidth.sidebarWide]: "flex-start",
     },
   },
-  // The visitor collapsed the sidebar: the rail of icons shows at each width
+  // The user collapsed the sidebar: the rail of icons shows at each width
   // from 34rem. After `form`.
   collapsed: {
     [tabViewForm.icons]: {

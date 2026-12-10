@@ -298,7 +298,7 @@ export function TabViewDemo() {
 
   return (
     <Specimen
-      stage={ReadingAppFrame}
+      decorator={ReadingAppFrame}
       caption={t({
         en: "press a destination, or drag along the sidebar, the rail or the bar",
         zh: "按下目标页，或沿侧边栏、侧轨或标签栏拖动",

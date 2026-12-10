@@ -3,7 +3,7 @@ import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
-import { FormFooterShowcase } from "#src/design-system/sections/components/form-footer-showcase.tsx";
+import { FormFooterSections } from "#src/design-system/sections/components/form-footer-sections.tsx";
 import { designSystemMetadata } from "../../design-system-metadata.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -23,7 +23,7 @@ export default function FormFooterPage() {
         zh: "表单的操作，例如「取消」与「保存」，位于字段下方那一行的末尾，长表单滚动时仍保持可见。",
       })}
     >
-      <FormFooterShowcase />
+      <FormFooterSections />
     </DocPage>
   );
 }

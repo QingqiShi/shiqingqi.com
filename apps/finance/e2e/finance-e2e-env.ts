@@ -15,10 +15,10 @@ process.env.FINANCE_E2E_DB_PORT ??= execFileSync(
 export const FINANCE_E2E_DB_PORT = Number(process.env.FINANCE_E2E_DB_PORT);
 
 /** The folder where the web server writes the emails it would send. */
-export const FINANCE_E2E_EMAIL_OUTBOX: string =
-  (process.env.FINANCE_E2E_EMAIL_OUTBOX ??= path.join(
+export const FINANCE_E2E_EMAIL_DIR: string =
+  (process.env.FINANCE_E2E_EMAIL_DIR ??= path.join(
     tmpdir(),
-    `finance-e2e-outbox-${String(FINANCE_E2E_DB_PORT)}`,
+    `finance-e2e-mail-${String(FINANCE_E2E_DB_PORT)}`,
   ));
 
 /** The Finance settings of the web server that the e2e tests use. */
@@ -28,5 +28,5 @@ export const financeE2eEnv = {
     authSecret: "e2e-finance-auth-secret-for-tests-only",
     credentialKey: "ZTJlLWZpbmFuY2UtY3JlZGVudGlhbC1rZXktMzJieXQ=",
   }),
-  FINANCE_EMAIL_OUTBOX: FINANCE_E2E_EMAIL_OUTBOX,
+  FINANCE_EMAIL_DIR: FINANCE_E2E_EMAIL_DIR,
 };

@@ -187,7 +187,7 @@ export function TabViewLab() {
       config={{
         doc: tabViewDoc,
         component: FollowedTabView,
-        scene: "frame",
+        decorator: "frame",
         variants: [
           {
             id: "destinations",

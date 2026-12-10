@@ -7,8 +7,8 @@ import { flex } from "@tuja/ui/primitives/flex.stylex";
 import { buttonReset } from "@tuja/ui/primitives/reset.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { controlSize, font, space } from "@tuja/ui/tokens.stylex";
-import { ShowcaseHelper } from "#src/design-system/showcase-helper.tsx";
-import { Showcase } from "#src/design-system/showcase.tsx";
+import { SectionIntro } from "#src/design-system/section-intro.tsx";
+import { SpecimenSection } from "#src/design-system/specimen-section.tsx";
 import { Specimen, SpecimenGrid } from "#src/design-system/specimen.tsx";
 import { UsageSnippet } from "#src/design-system/usage-snippet.tsx";
 import { ApiGrid, type ApiEntry } from "./api-grid.tsx";
@@ -45,13 +45,13 @@ export function ResetSection() {
   ];
 
   return (
-    <Showcase label={t({ en: "Reset", zh: "重置" })}>
-      <ShowcaseHelper>
+    <SpecimenSection label={t({ en: "Reset", zh: "重置" })}>
+      <SectionIntro>
         {t({
           en: "Neutralise browser defaults without abandoning semantics. Reach for buttonReset when a distinctive control needs full styling control but must stay a keyboard- and screen-reader-friendly <button>.",
           zh: "在不放弃语义的前提下抹平浏览器默认样式。当某个独特控件需要完全掌控样式、又必须保持对键盘和屏幕阅读器友好的 <button> 时，使用 buttonReset。",
         })}
-      </ShowcaseHelper>
+      </SectionIntro>
       <SpecimenGrid css={primitivesSpecimen.tracks}>
         <Specimen
           caption={t({
@@ -85,7 +85,7 @@ export function ResetSection() {
   {label}
 </button>`}
       />
-    </Showcase>
+    </SpecimenSection>
   );
 }
 
@@ -142,13 +142,13 @@ export function A11ySection() {
   ];
 
   return (
-    <Showcase label={t({ en: "Accessibility", zh: "无障碍" })}>
-      <ShowcaseHelper>
+    <SpecimenSection label={t({ en: "Accessibility", zh: "无障碍" })}>
+      <SectionIntro>
         {t({
           en: "The accessibility primitives that ship in the base of every component — surfaced in this section so a custom control built from primitives can inherit the same guarantees rather than reinventing them.",
           zh: "随每个组件基座一同交付的无障碍原语——在此单独呈现，让由原语搭建的自定义控件能继承同样的保证，而无需重新发明。",
         })}
-      </ShowcaseHelper>
+      </SectionIntro>
       <SpecimenGrid css={primitivesSpecimen.tracks}>
         <Specimen
           caption={t({
@@ -225,7 +225,7 @@ import { buttonReset } from "@tuja/ui/primitives/reset.stylex";
   <span css={a11y.srOnly}>{accessibleName}</span>
 </button>`}
       />
-    </Showcase>
+    </SpecimenSection>
   );
 }
 

@@ -4,7 +4,7 @@ import type {
   EffectRange,
   EffectScope,
 } from "./page-layout.ts";
-import { isViewportCarrier } from "./resolve-carrier.ts";
+import { isViewportAttachment } from "./resolve-attachment.ts";
 import type {
   EffectElementRecord,
   EffectInput,
@@ -55,7 +55,7 @@ export function effectElementValue(
     radii: element.radii,
     fill: element.fill,
     roles: element.roles,
-    flags: isViewportCarrier(element.carrier) ? ELEMENT_FIXED : 0,
+    flags: isViewportAttachment(element.attachment) ? ELEMENT_FIXED : 0,
     cornerExponent: element.cornerExponent,
     id: element.id,
     scope: element.scopeIndex,
@@ -107,7 +107,7 @@ export function effectPageValue(values: {
   delta: number;
   elementCount: number;
   scopeCount: number;
-  carrierCount: number;
+  attachmentCount: number;
 }): EffectInput<typeof EffectPage> {
   const { pointer } = values;
   return {
@@ -122,6 +122,6 @@ export function effectPageValue(values: {
       (pointer.present ? POINTER_PRESENT : 0) |
       (pointer.pressed ? POINTER_PRESSED : 0),
     scopeCount: values.scopeCount,
-    carrierCount: values.carrierCount,
+    attachmentCount: values.attachmentCount,
   };
 }

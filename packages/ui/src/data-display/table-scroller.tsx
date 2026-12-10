@@ -3,7 +3,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { color } from "../color.stylex.ts";
-import { EffectCarrier } from "../effect-layer/effect-carrier.tsx";
+import { EffectAttachment } from "../effect-layer/effect-attachment.tsx";
 import { useScrollRegion } from "../effect-layer/use-scroll-region.ts";
 import { mergeRefs } from "../merge-refs.ts";
 import { corner } from "../primitives/corner.stylex.ts";
@@ -102,7 +102,7 @@ export function TableScroller({
     >
       {scrollsBlock ? (
         <div ref={content} css={styles.regionContent}>
-          <EffectCarrier value={region}>{children}</EffectCarrier>
+          <EffectAttachment value={region}>{children}</EffectAttachment>
         </div>
       ) : (
         children

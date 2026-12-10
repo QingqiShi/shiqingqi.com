@@ -35,7 +35,7 @@ const NO_BEAM: EffectInput<typeof Beam> = {
   origin: [0, 0],
   direction: [0, 0],
   color: [0, 0, 0],
-  reach: 0,
+  range: 0,
   start: 0,
   element: 0,
 };
@@ -82,7 +82,7 @@ export function sceneValue(
       origin: [beam.x, beam.y],
       direction: [Math.cos(beam.angle), Math.sin(beam.angle)],
       color: beam.color,
-      reach: beam.reach,
+      range: beam.range,
       start: beam.start,
       element,
     });

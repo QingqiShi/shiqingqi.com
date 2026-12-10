@@ -7,18 +7,18 @@ import {
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { chat } from "#src/movie-database/chat/chat.ts";
-import { generateSessionId } from "#src/movie-database/chat/session/generate-session-id.ts";
-import { getSessionMessages } from "#src/movie-database/chat/session/get-session-messages.ts";
-import { saveSessionMessages } from "#src/movie-database/chat/session/save-session-messages.ts";
-import { sessionChatInputSchema } from "#src/movie-database/chat/session-chat-input-schema.ts";
+import { generateConversationId } from "#src/movie-database/chat/conversation/generate-conversation-id.ts";
+import { loadConversation } from "#src/movie-database/chat/conversation/load-conversation.ts";
+import { saveConversation } from "#src/movie-database/chat/conversation/save-conversation.ts";
+import { conversationChatInputSchema } from "#src/movie-database/chat/conversation-chat-input-schema.ts";
 import { buildChatMessageMetadata } from "./build-chat-message-metadata";
 
 export async function POST(request: NextRequest) {
   try {
     const body: unknown = await request.json();
-    const input = sessionChatInputSchema.parse(body);
+    const input = conversationChatInputSchema.parse(body);
 
-    let sessionId: string;
+    let conversationId: string;
     let messages: UIMessage[];
 
     if (input.trigger === "submit-message") {
@@ -33,23 +33,29 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (input.sessionId) {
-        const stored = await getSessionMessages(input.sessionId);
+      if (input.conversationId) {
+        const stored = await loadConversation(input.conversationId);
         if (!stored) {
-          return Response.json({ error: "session-not-found" }, { status: 404 });
+          return Response.json(
+            { error: "conversation-not-found" },
+            { status: 404 },
+          );
         }
-        sessionId = input.sessionId;
+        conversationId = input.conversationId;
         messages = [...stored, input.message];
       } else {
-        sessionId = generateSessionId();
+        conversationId = generateConversationId();
         messages = [input.message];
       }
     } else {
-      const stored = await getSessionMessages(input.sessionId);
+      const stored = await loadConversation(input.conversationId);
       if (!stored) {
-        return Response.json({ error: "session-not-found" }, { status: 404 });
+        return Response.json(
+          { error: "conversation-not-found" },
+          { status: 404 },
+        );
       }
-      sessionId = input.sessionId;
+      conversationId = input.conversationId;
       const lastUserIndex = stored.findLastIndex((m) => m.role === "user");
       messages =
         lastUserIndex >= 0 ? stored.slice(0, lastUserIndex + 1) : stored;
@@ -57,7 +63,7 @@ export async function POST(request: NextRequest) {
 
     // Pre-stream checkpoint: save user messages while LLM initializes
     const [, result] = await Promise.all([
-      saveSessionMessages(sessionId, messages),
+      saveConversation(conversationId, messages),
       chat({
         messages,
         locale: input.locale,
@@ -73,7 +79,7 @@ export async function POST(request: NextRequest) {
           stream: result.stream,
           originalMessages: messages,
           messageMetadata: ({ part }) =>
-            buildChatMessageMetadata(part, sessionId),
+            buildChatMessageMetadata(part, conversationId),
           onEnd: ({ messages: updatedMessages }) => {
             finishedMessages = updatedMessages;
           },
@@ -97,12 +103,15 @@ export async function POST(request: NextRequest) {
 
         if (finishedMessages) {
           try {
-            await saveSessionMessages(sessionId, finishedMessages);
+            await saveConversation(conversationId, finishedMessages);
           } catch (error) {
-            console.error("Failed to save session messages on finish:", error);
+            console.error(
+              "Failed to save conversation messages on finish:",
+              error,
+            );
             writer.write({
               type: "error",
-              errorText: "Failed to save session",
+              errorText: "Failed to save conversation",
             });
           }
         }

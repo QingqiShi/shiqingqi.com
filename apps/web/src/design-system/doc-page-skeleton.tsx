@@ -11,7 +11,7 @@ import { readingColumn } from "./reading-column.stylex.ts";
 /**
  * What a doc page shows while it loads: the shape of its first screen. The
  * header of `DocHeader` (breadcrumb, title, opening paragraph) on the reading
- * column, then the first `Showcase` cards of `DocPage`. Each text line is one
+ * column, then the first `SpecimenSection` cards of `DocPage`. Each text line is one
  * line box of its type role, so it takes the height of the real text.
  */
 export function DocPageSkeleton({ css }: { css?: StyleProp }) {

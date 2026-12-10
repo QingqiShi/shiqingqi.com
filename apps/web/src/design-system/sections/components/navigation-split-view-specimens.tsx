@@ -140,7 +140,7 @@ export function NavigationSplitViewLandingDemo() {
   );
   return (
     <Specimen
-      stage={LandingFrame}
+      decorator={LandingFrame}
       caption={t({
         en: "at Phone, go back to the list and pick a project",
         zh: "选择“手机”，返回列表，再选一个项目",
@@ -259,7 +259,7 @@ export function NavigationSplitViewDemo() {
 
   return (
     <Specimen
-      stage={ProjectsFrame}
+      decorator={ProjectsFrame}
       caption={t({
         en: "pick a project, then a task, at each width",
         zh: "在每种宽度下选一个项目，再选一个任务",

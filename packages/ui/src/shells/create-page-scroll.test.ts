@@ -323,7 +323,7 @@ describe("createPageScroll across views", () => {
     });
   });
 
-  it("counts a scroll after the clamp of an arrival only once the visitor scrolls", () => {
+  it("counts a scroll after the clamp of an arrival only once the user scrolls", () => {
     documentBox.place(375);
     const fallback = mountShell(phoneView());
     tap();

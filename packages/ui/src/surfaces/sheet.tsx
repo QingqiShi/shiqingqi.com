@@ -153,7 +153,7 @@ export type SheetProps = SheetBaseProps & SheetLabelProps;
  */
 export function Sheet(props: SheetProps) {
   const { isOpen, onClose, canClose } = props;
-  // The visitor asked to close. The card leaves before `isOpen` turns false.
+  // The user asked to close. The card leaves before `isOpen` turns false.
   const [isDismissed, setIsDismissed] = useState(false);
   const [hasLeft, setHasLeft] = useState(!isOpen);
   const [wasOpen, setWasOpen] = useState(isOpen);
@@ -191,7 +191,7 @@ export function Sheet(props: SheetProps) {
     />
   );
   if (boundary === null) return null;
-  // In a boundary, the sheet keeps the carrier of the boundary, so it moves
+  // In a boundary, the sheet keeps the attachment of the boundary, so it moves
   // with the frame and not with the viewport.
   if (boundary !== undefined) return createPortal(frame, boundary);
 

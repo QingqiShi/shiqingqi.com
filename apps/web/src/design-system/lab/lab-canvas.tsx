@@ -19,10 +19,10 @@ import { buildLabSnippet } from "./build-lab-snippet.ts";
 import { labBar } from "./lab-bar.stylex.ts";
 import { LabBar } from "./lab-bar.tsx";
 import { LabControls } from "./lab-controls.tsx";
+import { LabDecorator } from "./lab-decorator.tsx";
+import { labPreview } from "./lab-preview.stylex.ts";
 import { type LabAction, labReducer } from "./lab-reducer.ts";
-import { LabScene } from "./lab-scene.tsx";
 import { LabSnippet } from "./lab-snippet.tsx";
-import { labStage } from "./lab-stage.stylex.ts";
 import { labWidth } from "./lab-width.stylex.ts";
 import { renderSpecimen } from "./render-specimen.tsx";
 import { resolveLabModel } from "./resolve-lab-model.ts";
@@ -51,10 +51,12 @@ export function LabCanvas<P>({ config }: LabCanvasProps<P>) {
   const locale = useLocale();
   const containerRef = useRef<HTMLDivElement>(null);
   // `false` on the server and through hydration, so the bar mounts only once
-  // the client has measured a Lab too narrow for the panel beside the stage.
+  // the client has measured a Lab too narrow for the panel beside the preview.
   const [isCompact, setIsCompact] = useState(false);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const [stageBlockStart, setStageBlockStart] = useState<number | null>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const [previewBlockStart, setPreviewBlockStart] = useState<number | null>(
+    null,
+  );
   const area = useKeyboardArea();
   const model = resolveLabModel(config, locale);
 
@@ -77,8 +79,8 @@ export function LabCanvas<P>({ config }: LabCanvasProps<P>) {
 
   useLayoutEffect(() => {
     const container = containerRef.current;
-    const stage = stageRef.current;
-    if (!container || !stage || typeof ResizeObserver === "undefined") return;
+    const preview = previewRef.current;
+    if (!container || !preview || typeof ResizeObserver === "undefined") return;
     let isStale = false;
     const measure = () => {
       if (isStale) return;
@@ -89,10 +91,10 @@ export function LabCanvas<P>({ config }: LabCanvasProps<P>) {
       );
       const isNarrow = width < PANEL_BESIDE_MIN_REM * rem;
       setIsCompact(isNarrow);
-      // With the bar, the stage fills what the chrome above it leaves of the
+      // With the bar, the preview fills what the chrome above it leaves of the
       // first screen, and the header's height at this width is known only
       // once the page is laid out.
-      if (isNarrow) setStageBlockStart(pageBlockStartOf(stage));
+      if (isNarrow) setPreviewBlockStart(pageBlockStartOf(preview));
     };
     measure();
     // The header wraps again when the Lab gets a new width, and the sidebar
@@ -110,10 +112,10 @@ export function LabCanvas<P>({ config }: LabCanvasProps<P>) {
 
   // An on-screen keyboard covers the foot of the screen, and the browser
   // scrolls the bar's field above it, which takes the Specimen off the top.
-  // While it shows, the stage starts where the visible area does and takes
+  // While it shows, the preview starts where the visible area does and takes
   // what is left of it above the bar.
   const keyboardArea =
-    isCompact && area !== null && stageBlockStart !== null ? area : null;
+    isCompact && area !== null && previewBlockStart !== null ? area : null;
 
   // A sample-driven prop holds the sample's id, which is what the snippet and
   // the controls read. The Specimen needs the node the id stands for.
@@ -165,15 +167,15 @@ export function LabCanvas<P>({ config }: LabCanvasProps<P>) {
     <div ref={containerRef} css={styles.container}>
       <div css={[texture.dot, styles.canvas]}>
         <div
-          ref={stageRef}
+          ref={previewRef}
           css={[
-            styles.stage,
-            stageBlockStart !== null &&
-              styles.stageBlockStart(`${String(stageBlockStart)}px`),
+            styles.preview,
+            previewBlockStart !== null &&
+              styles.previewBlockStart(`${String(previewBlockStart)}px`),
             keyboardArea !== null &&
-              stageBlockStart !== null &&
-              styles.stageAboveKeyboard(
-                `${String(Math.max(0, keyboardArea.top - stageBlockStart))}px`,
+              previewBlockStart !== null &&
+              styles.previewAboveKeyboard(
+                `${String(Math.max(0, keyboardArea.top - previewBlockStart))}px`,
                 `${String(keyboardArea.height)}px`,
               ),
           ]}
@@ -181,15 +183,18 @@ export function LabCanvas<P>({ config }: LabCanvasProps<P>) {
           <div css={styles.specimenArea}>
             <FlowBlock
               anchor="center"
-              css={[styles.specimen, config.scene !== undefined && fill.inline]}
+              css={[
+                styles.specimen,
+                config.decorator !== undefined && fill.inline,
+              ]}
             >
               {binding?.trigger}
-              {config.scene === undefined ? (
+              {config.decorator === undefined ? (
                 renderSpecimen(config, specimenProps)
               ) : (
-                <LabScene kind={config.scene}>
+                <LabDecorator kind={config.decorator}>
                   {renderSpecimen(config, specimenProps)}
-                </LabScene>
+                </LabDecorator>
               )}
             </FlowBlock>
           </div>
@@ -282,32 +287,32 @@ const styles = stylex.create({
       default: `calc(${labBar.clearance} + ${space._4} - ${space._8} - env(safe-area-inset-bottom))`,
       [breakpoints.md]: space._4,
     },
-    // With the panel beside the stage, the Canvas takes what the header
+    // With the panel beside the preview, the Canvas takes what the header
     // leaves of the viewport, so the page does not scroll. The floor keeps
     // room for the Specimen in a short window, and the page scrolls there.
-    // With the bar, the stage sizes itself to the screen instead.
+    // With the bar, the preview sizes itself to the screen instead.
     flexGrow: { default: 0, [labWidth.panelBeside]: 1 },
     minBlockSize: { default: null, [labWidth.panelBeside]: "20rem" },
   },
-  stage: {
+  preview: {
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
     gap: rhythm.group,
     minInlineSize: 0,
-    // With the bar, the stage takes the first screen, to a step above the
+    // With the bar, the preview takes the first screen, to a step above the
     // bar, so the snippet shows without a scroll and the Specimen centres in
     // the room it leaves.
     minBlockSize: {
-      default: `calc(100dvh - ${labStage.blockStart} - ${labBar.clearance} - ${space._4})`,
+      default: `calc(100dvh - ${labPreview.blockStart} - ${labBar.clearance} - ${space._4})`,
       [labWidth.panelBeside]: "auto",
     },
   },
-  stageBlockStart: (blockStart: string) => ({
-    [labStage.blockStart]: blockStart,
+  previewBlockStart: (blockStart: string) => ({
+    [labPreview.blockStart]: blockStart,
   }),
-  stageAboveKeyboard: (offset: string, visibleHeight: string) => ({
+  previewAboveKeyboard: (offset: string, visibleHeight: string) => ({
     paddingBlockStart: offset,
     minBlockSize: `calc(${offset} + ${visibleHeight} - ${labBar.clearance} - ${space._4})`,
   }),
@@ -319,8 +324,8 @@ const styles = stylex.create({
     minInlineSize: 0,
     flexGrow: 1,
   },
-  // The cap makes a Specimen that is wider than a phone shrink to the stage.
-  // Without it, the Specimen keeps its width and the stage cuts both sides.
+  // The cap makes a Specimen that is wider than a phone shrink to the preview.
+  // Without it, the Specimen keeps its width and the preview cuts both sides.
   specimen: {
     display: "flex",
     alignItems: "center",
@@ -328,8 +333,8 @@ const styles = stylex.create({
     maxInlineSize: "100%",
     minInlineSize: 0,
   },
-  // With the panel beside the stage, the snippet stands at the foot of the
-  // stage and takes the room that the Specimen leaves. Its basis is the least
+  // With the panel beside the preview, the snippet stands at the foot of the
+  // preview and takes the room that the Specimen leaves. Its basis is the least
   // room it keeps, so long code scrolls in its card and does not make the
   // page scroll.
   snippet: {

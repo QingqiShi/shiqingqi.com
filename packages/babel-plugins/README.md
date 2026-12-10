@@ -83,8 +83,8 @@ module.exports = {
 For a `<Specimen>` or an `<Example>`, from its children:
 
 1. The children, printed from the original text.
-2. Documentation chrome dropped: `ApiGrid`, `Example`, `GuideNote`,
-   `PropsTable`, `ShowcaseHelper`, `UsageSnippet`.
+2. Documentation chrome dropped: `ApiGrid`, `Example`, `DocNote`,
+   `PropsTable`, `SectionIntro`, `UsageSnippet`.
 3. `t({ en: "Primary", zh: "主要" })` unwrapped to the English it stands for —
    `Primary` as a JSX child, `"Primary"` anywhere else. In an `<Example>`, the
    text is in the reader's locale instead: the token that holds it gets a

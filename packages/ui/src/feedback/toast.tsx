@@ -5,7 +5,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "../actions/button.tsx";
 import { color } from "../color.stylex.ts";
-import { useEffectCover } from "../effect-layer/use-effect-cover.ts";
+import { useEffectOccluder } from "../effect-layer/use-effect-occluder.ts";
 import { useRingLight } from "../effect-layer/use-ring-light.ts";
 import { mergeRefs } from "../merge-refs.ts";
 import {
@@ -67,7 +67,7 @@ interface ToastBaseProps extends Omit<
 type ToastDismissProps =
   | {
       /**
-       * Called when the visitor activates the close button, or presses
+       * Called when the user activates the close button, or presses
        * Escape inside the toast.
        *
        * @zh 当访客激活关闭按钮，或在提示内按下 Escape 时调用。
@@ -106,8 +106,8 @@ export function Toast({
 }: ToastProps) {
   const [arrived, setArrived] = useState(false);
   const ringLightRef = useRingLight();
-  const coverRef = useEffectCover();
-  const rootRefs = mergeRefs(ref, coverRef);
+  const occluderRef = useEffectOccluder();
+  const rootRefs = mergeRefs(ref, occluderRef);
   const actions = [action, secondAction].filter((item) => item !== undefined);
   const hasButtons = actions.length > 0 || onDismiss !== undefined;
 

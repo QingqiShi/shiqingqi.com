@@ -594,7 +594,7 @@ export default defineConfig([
       // each step of a fluid scale side by side, or a token name that must
       // fit on one line.
       "apps/web/src/design-system/sections/examples/typeset-poster.tsx",
-      "apps/web/src/design-system/sections/foundations/{families-showcase,viewport-scale-specimen,container-scale-specimen,color-names-showcase}.tsx",
+      "apps/web/src/design-system/sections/foundations/{families-sections,viewport-scale-specimen,container-scale-specimen,color-names-sections}.tsx",
       // The calculator sizes its keys and its readout to its container.
       "apps/web/src/calculator/calculator-{button,display}.tsx",
       // The "don't" specimen of `Text` shows a raw pixel size on purpose.
@@ -1140,8 +1140,8 @@ export default defineConfig([
       "apps/*/src/app/**/{sitemap,robots,manifest,opengraph-image,twitter-image,icon,apple-icon}.{ts,tsx,js,jsx}",
       "apps/*/src/{middleware,proxy,instrumentation,instrumentation-client}.ts",
       "apps/*/src/pwa/sw.ts",
-      // A showcase's operable specimens sit beside it, named after the
-      // showcase they serve: the file holds several, so none of them names it.
+      // A section file's operable specimens sit beside it, named after the
+      // section file they serve: the file holds several, so none of them names it.
       "apps/web/src/design-system/sections/**/*-specimens.tsx",
       // A constant-only bag is named for its category.
       "**/constants.ts",

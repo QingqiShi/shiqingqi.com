@@ -8,9 +8,9 @@ import { z } from "zod";
 import { accumulateToolOutputs } from "#src/movie-database/chat/tool-output/accumulate-tool-outputs.ts";
 import { toolOutputsFingerprint } from "#src/movie-database/chat/tool-output/tool-outputs-fingerprint.ts";
 import { savePreferenceInputSchema } from "#src/movie-database/chat/tools/save-preference-tool.ts";
-import { getPreferencesContextReady } from "#src/movie-database/taste/get-preferences-context-ready.ts";
-import { mergePreferences } from "#src/movie-database/taste/merge-preferences.ts";
-import { preferenceCache } from "#src/movie-database/taste/preference-cache.ts";
+import { getPreferencesContextReady } from "#src/movie-database/preferences/get-preferences-context-ready.ts";
+import { mergePreferences } from "#src/movie-database/preferences/merge-preferences.ts";
+import { preferenceCache } from "#src/movie-database/preferences/preference-cache.ts";
 import { captureMessageSend } from "./capture-message-send.ts";
 import { chatMessageMetadataSchema } from "./chat-message-metadata-schema.ts";
 import { findLatestMoodFromMessages } from "./find-latest-mood-from-messages.ts";
@@ -21,64 +21,74 @@ export type { ChatMood, ChatMessageMetadata };
 
 type ChatUIMessage = UIMessage<ChatMessageMetadata>;
 
-function findSessionIdFromMessages(
+function findConversationIdFromMessages(
   messages: ChatUIMessage[],
 ): string | undefined {
   for (let i = messages.length - 1; i >= 0; i--) {
     const metadata = messages[i].metadata;
-    if (metadata?.sessionId) {
-      return metadata.sessionId;
+    const conversationId = metadata?.conversationId ?? metadata?.sessionId;
+    if (conversationId) {
+      return conversationId;
     }
   }
   return undefined;
 }
 
-const STORAGE_KEY_PREFIX = "ai-chat-session:";
+const STORAGE_KEY_PREFIX = "ai-chat-conversation:";
+const LEGACY_STORAGE_KEY_PREFIX = "ai-chat-session:";
 
-function getStoredSessionId(locale: SupportedLocale): string | null {
+function getStoredConversationId(locale: SupportedLocale): string | null {
   try {
-    return localStorage.getItem(`${STORAGE_KEY_PREFIX}${locale}`);
+    return (
+      localStorage.getItem(`${STORAGE_KEY_PREFIX}${locale}`) ??
+      localStorage.getItem(`${LEGACY_STORAGE_KEY_PREFIX}${locale}`)
+    );
   } catch {
     return null;
   }
 }
 
-function setStoredSessionId(locale: SupportedLocale, sessionId: string) {
+function setStoredConversationId(
+  locale: SupportedLocale,
+  conversationId: string,
+) {
   try {
-    localStorage.setItem(`${STORAGE_KEY_PREFIX}${locale}`, sessionId);
+    localStorage.setItem(`${STORAGE_KEY_PREFIX}${locale}`, conversationId);
+    localStorage.removeItem(`${LEGACY_STORAGE_KEY_PREFIX}${locale}`);
   } catch {
     // May throw in SSR or when storage quota is exceeded
   }
 }
 
-function clearStoredSessionId(locale: SupportedLocale) {
+function clearStoredConversationId(locale: SupportedLocale) {
   try {
     localStorage.removeItem(`${STORAGE_KEY_PREFIX}${locale}`);
+    localStorage.removeItem(`${LEGACY_STORAGE_KEY_PREFIX}${locale}`);
   } catch {
     // Intentionally ignored — localStorage may be unavailable
   }
 }
 
-const sessionResponseSchema = z.object({
+const conversationResponseSchema = z.object({
   messages: z.array(z.custom<ChatUIMessage>(isUIMessage)),
-  sessionId: z.string(),
+  conversationId: z.string(),
 });
 
-async function fetchSession(
-  sessionId: string,
-): Promise<{ messages: ChatUIMessage[]; sessionId: string } | null> {
-  const response = await fetch("/api/ai-chat/session", {
+async function fetchConversation(
+  conversationId: string,
+): Promise<{ messages: ChatUIMessage[]; conversationId: string } | null> {
+  const response = await fetch("/api/ai-chat/conversation", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sessionId }),
+    body: JSON.stringify({ conversationId }),
   });
   if (response.ok) {
-    return sessionResponseSchema.parse(await response.json());
+    return conversationResponseSchema.parse(await response.json());
   }
   if (response.status === 404) {
     return null;
   }
-  throw new Error(`Failed to fetch session: ${String(response.status)}`);
+  throw new Error(`Failed to fetch conversation: ${String(response.status)}`);
 }
 
 // localStorage doesn't fire storage events for same-tab changes and we only
@@ -87,18 +97,18 @@ async function fetchSession(
 const noopSubscribe = () => () => {};
 
 export function useAIChat({ locale }: { locale: SupportedLocale }) {
-  // Read the stored session ID from localStorage via useSyncExternalStore.
+  // Read the stored conversation ID from localStorage via useSyncExternalStore.
   // This avoids the hydration mismatch (getServerSnapshot returns null for SSR)
   // without needing a useEffect + setState workaround.
-  const storedSessionId = useSyncExternalStore(
+  const storedConversationId = useSyncExternalStore(
     noopSubscribe,
-    () => getStoredSessionId(locale),
+    () => getStoredConversationId(locale),
     () => null,
   );
 
   // Track whether the banner has been dismissed (user started chatting,
   // continued, or explicitly dismissed). Resets when locale changes so a
-  // stored session for the new locale can surface.
+  // stored conversation for the new locale can surface.
   const [dismissed, setDismissed] = useState(false);
   const [dismissedForLocale, setDismissedForLocale] = useState(locale);
   if (dismissedForLocale !== locale) {
@@ -106,7 +116,7 @@ export function useAIChat({ locale }: { locale: SupportedLocale }) {
     setDismissed(false);
   }
 
-  const [continueSessionStatus, setContinueSessionStatus] = useState<
+  const [continueConversationStatus, setContinueConversationStatus] = useState<
     "idle" | "pending" | "error"
   >("idle");
 
@@ -114,13 +124,13 @@ export function useAIChat({ locale }: { locale: SupportedLocale }) {
     transport: new DefaultChatTransport<ChatUIMessage>({
       api: "/api/ai-chat",
       prepareSendMessagesRequest: ({ messages, trigger }) => {
-        const sessionId = findSessionIdFromMessages(messages);
+        const conversationId = findConversationIdFromMessages(messages);
         if (trigger === "regenerate-message") {
-          return { body: { sessionId, locale, trigger } };
+          return { body: { conversationId, locale, trigger } };
         }
         const lastMessage = messages[messages.length - 1];
 
-        if (!sessionId && messages.length > 0) {
+        if (!conversationId && messages.length > 0) {
           const prefsCtx = preferenceCache.context;
           if (prefsCtx) {
             const enrichedMessage = {
@@ -131,12 +141,19 @@ export function useAIChat({ locale }: { locale: SupportedLocale }) {
               ],
             };
             return {
-              body: { sessionId, message: enrichedMessage, locale, trigger },
+              body: {
+                conversationId,
+                message: enrichedMessage,
+                locale,
+                trigger,
+              },
             };
           }
         }
 
-        return { body: { sessionId, message: lastMessage, locale, trigger } };
+        return {
+          body: { conversationId, message: lastMessage, locale, trigger },
+        };
       },
     }),
     messageMetadataSchema: chatMessageMetadataSchema,
@@ -150,15 +167,15 @@ export function useAIChat({ locale }: { locale: SupportedLocale }) {
       });
     },
     onFinish: ({ messages }) => {
-      const sessionId = findSessionIdFromMessages(messages);
-      if (sessionId) {
-        setStoredSessionId(locale, sessionId);
+      const conversationId = findConversationIdFromMessages(messages);
+      if (conversationId) {
+        setStoredConversationId(locale, conversationId);
       }
     },
   });
 
   // Warm the preferences cache from IndexedDB on mount so it's available
-  // for the transport to inject into the first message of a new session.
+  // for the transport to inject into the first message of a new conversation.
   // Uses the shared ready-promise so the sendMessage wrapper below reuses
   // this in-flight load instead of kicking off a duplicate IDB read.
   useEffect(() => {
@@ -168,7 +185,7 @@ export function useAIChat({ locale }: { locale: SupportedLocale }) {
   // Wrap sendMessage so the first send always waits for the preferences
   // cache to be populated. Without this, a user who hits Enter before the
   // mount-time IDB load resolves would silently lose saved preferences for
-  // the entire session — the transport only injects preferences on the
+  // the entire conversation — the transport only injects preferences on the
   // first message, so a missed first send can never be recovered.
   // Do not use `typeof chatResult` in this type. React Compiler 1.0.0 then
   // compiles this function incorrectly, and `sendMessage` becomes undefined.
@@ -181,42 +198,42 @@ export function useAIChat({ locale }: { locale: SupportedLocale }) {
     return chatResult.sendMessage(...args);
   }
 
-  // Derive previousSessionId: show the stored session only when the user
+  // Derive previousConversationId: show the stored conversation only when the user
   // hasn't dismissed the banner and hasn't started a new conversation.
-  const previousSessionId =
-    dismissed || chatResult.messages.length > 0 ? null : storedSessionId;
+  const previousConversationId =
+    dismissed || chatResult.messages.length > 0 ? null : storedConversationId;
 
-  const continueSession = () => {
-    if (!storedSessionId) return;
+  const continueConversation = () => {
+    if (!storedConversationId) return;
     // De-dupe rapid clicks — the previous in-flight fetch will resolve the
     // banner one way or another.
-    if (continueSessionStatus === "pending") return;
-    setContinueSessionStatus("pending");
-    fetchSession(storedSessionId)
+    if (continueConversationStatus === "pending") return;
+    setContinueConversationStatus("pending");
+    fetchConversation(storedConversationId)
       .then((result) => {
         if (!result) {
-          // 404: session gone server-side. Forget it and start fresh.
-          clearStoredSessionId(locale);
+          // 404: conversation gone server-side. Forget it and start fresh.
+          clearStoredConversationId(locale);
           setDismissed(true);
-          setContinueSessionStatus("idle");
+          setContinueConversationStatus("idle");
           return;
         }
         chatResult.setMessages(result.messages);
         setDismissed(true);
-        setContinueSessionStatus("idle");
+        setContinueConversationStatus("idle");
       })
       .catch((error: unknown) => {
         // Network / 5xx: surface to the user instead of silently freezing
         // the banner. The user can retry or dismiss.
-        console.error("Failed to restore session", error);
-        setContinueSessionStatus("error");
+        console.error("Failed to restore conversation", error);
+        setContinueConversationStatus("error");
       });
   };
 
-  const dismissPreviousSession = () => {
-    clearStoredSessionId(locale);
+  const dismissPreviousConversation = () => {
+    clearStoredConversationId(locale);
     setDismissed(true);
-    setContinueSessionStatus("idle");
+    setContinueConversationStatus("idle");
   };
 
   // `chatResult.messages` changes reference on every streaming chunk, but the
@@ -244,10 +261,10 @@ export function useAIChat({ locale }: { locale: SupportedLocale }) {
     ...chatResult,
     sendMessage,
     toolOutputs: cachedToolOutputs.maps,
-    previousSessionId,
-    continueSession,
-    continueSessionStatus,
-    dismissPreviousSession,
+    previousConversationId,
+    continueConversation,
+    continueConversationStatus,
+    dismissPreviousConversation,
     mood,
   };
 }

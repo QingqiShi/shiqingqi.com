@@ -91,13 +91,13 @@ interface ListRowBaseProps {
    * start on one line. A row with a sized leading item is as tall as a row
    * with a detail line, also when it shows only a name, so a list of both
    * keeps one row height. `sm` fits an icon or a small Avatar, `md` an emoji
-   * on a plate, `lg` a tile.
+   * on a rounded shape, `lg` a tile.
    *
    * @zh 将 `leading` 放入此尺寸的方形框内，使各行名称从同一条线开始。前置项有尺寸的行与有说明行的行同高，即使只显示名称也是如此，因此两种行混排时行高一致。`sm` 适合图标或小号 Avatar，`md` 适合带底板的表情符号，`lg` 适合方块。
    */
   leadingSize?: "sm" | "md" | "lg";
   /**
-   * Draws a sunken plate of this shape behind `leading`. Without a
+   * Draws a sunken fill of this shape behind `leading`. Without a
    * `leadingSize`, the box is `md`.
    *
    * @zh 在 `leading` 后绘制此形状的凹陷底板。未设置 `leadingSize` 时，框为 `md`。
@@ -301,7 +301,7 @@ export function ListRow({
                 listRowMedia[mediaSize],
                 leadingShape === "circle" && corner.radius_round,
                 leadingShape === "square" && corner.radius_2,
-                leadingShape && styles.plate,
+                leadingShape && styles.leadingShape,
               ]}
             >
               {leading}
@@ -572,7 +572,7 @@ const styles = stylex.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  plate: {
+  leadingShape: {
     backgroundColor: color.muted,
   },
   caret: {

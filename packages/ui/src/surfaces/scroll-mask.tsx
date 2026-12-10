@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { OptionalEffectCarrier } from "../effect-layer/effect-carrier.tsx";
+import { OptionalEffectAttachment } from "../effect-layer/effect-attachment.tsx";
 import { useEffectSticky } from "../effect-layer/use-effect-sticky.ts";
 import { useScrollRegion } from "../effect-layer/use-scroll-region.ts";
 import { getScrollBehavior } from "../get-scroll-behavior.ts";
@@ -343,7 +343,7 @@ export function ScrollMask({
               : dynamicStyles.clipMarginInline(clipMargin)),
         ]}
       >
-        <OptionalEffectCarrier value={isRegion ? region : null}>
+        <OptionalEffectAttachment value={isRegion ? region : null}>
           {hasStartChrome && (
             <ChromeSlot
               ref={startChromeRef}
@@ -383,7 +383,7 @@ export function ScrollMask({
               {endChrome}
             </ChromeSlot>
           )}
-        </OptionalEffectCarrier>
+        </OptionalEffectAttachment>
       </div>
       <MaskBand
         css={[
@@ -441,7 +441,7 @@ interface ChromeSlotProps {
 }
 
 /**
- * The slot is in the carrier of the region, so in a Scroll region it sticks
+ * The slot is in the attachment of the region, so in a Scroll region it sticks
  * to the region's scroller and not to the page.
  */
 function ChromeSlot({ ref, isRegion, css, children }: ChromeSlotProps) {
@@ -457,9 +457,9 @@ function ChromeSlot({ ref, isRegion, css, children }: ChromeSlotProps) {
         isRegion && stickyCss,
       ]}
     >
-      <OptionalEffectCarrier value={isRegion ? sticky : null}>
+      <OptionalEffectAttachment value={isRegion ? sticky : null}>
         {children}
-      </OptionalEffectCarrier>
+      </OptionalEffectAttachment>
     </div>
   );
 }

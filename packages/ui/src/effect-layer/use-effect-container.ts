@@ -24,7 +24,7 @@ export type EffectContainerRef = RefCallback<Element> & {
  * container's border box and to each Effect container around it, and only
  * once the container is measured. When the container's `background-color`
  * is less than half opaque, colours read the next container out, or the
- * page. From outside, the container is an Effect boundary; effect hooks of
+ * page. From outside, the container is a registered element; effect hooks of
  * its own, merged with `mergeRefs`, act in the scope around it.
  *
  * The container needs a box of its own, so not `display: contents`. A

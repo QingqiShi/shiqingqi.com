@@ -75,7 +75,7 @@ export interface Offset extends Part {
 
 /**
  * What the content page shows, where it starts higher or lower than before,
- * such as below the button of a sidebar that the visitor collapsed. It
+ * such as below the button of a sidebar that the user collapsed. It
  * springs to its place with the column. `dy` is how far, in px, it is under
  * its place as the motion starts.
  *
@@ -103,7 +103,7 @@ interface Beside {
 }
 
 /**
- * The sidebar that the visitor collapses, at the inline start of the content.
+ * The sidebar that the user collapses, at the inline start of the content.
  * It goes out at the inline start of the view and comes back from there, with
  * its inline end on the inline start of the content.
  *

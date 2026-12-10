@@ -16,7 +16,7 @@ const STUCK_TOLERANCE = 0.5;
  * of an edge from its offset to the same edge of `scrollport`, the box it
  * sticks to, in viewport coordinates. A fixed box counts as a sticky box, so
  * that a box that is fixed at one breakpoint and sticky at another is one
- * sticky carrier. It is `Infinity` for a box that is neither, for a box with
+ * sticky attachment. It is `Infinity` for a box that is neither, for a box with
  * no box, and for a box with no sticky offset.
  *
  * @internal

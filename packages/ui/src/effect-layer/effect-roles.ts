@@ -10,7 +10,7 @@ export const EFFECT_ROLES = [
   "ripple",
   "rippleAmbient",
   "dust",
-  "extractorFan",
+  "dustAttractor",
   "blackHole",
   "lightBeam",
   "liquid",

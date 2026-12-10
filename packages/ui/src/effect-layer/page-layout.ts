@@ -13,7 +13,7 @@ const ALL_STAGES: ("vertex" | "fragment" | "compute")[] = [
  * - `elementCount` is how many entries of `effectElements` are in use; the
  *   buffer can be longer.
  * - `pointerFlags` holds `POINTER_PRESENT` and `POINTER_PRESSED`.
- * - `carrierCount` is how many ranges each scope has in `effectRanges`.
+ * - `attachmentCount` is how many ranges each scope has in `effectRanges`.
  *
  * @internal
  */
@@ -27,7 +27,7 @@ export const EffectPage = d.struct({
   elementCount: d.u32,
   pointerFlags: d.u32,
   scopeCount: d.u32,
-  carrierCount: d.u32,
+  attachmentCount: d.u32,
 });
 
 /**
@@ -87,7 +87,7 @@ export const EffectRange = d.vec2u;
 /**
  * Group 0 of every effect's pipelines, render or compute: the page this
  * frame, every registered element, every scope, the elements of each scope
- * on each carrier, as `effectRange` reads them, and one texture that holds
+ * on each attachment, as `effectRange` reads them, and one texture that holds
  * the snapshot of the content of each element that has one, with its
  * sampler.
  *

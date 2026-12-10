@@ -1,4 +1,4 @@
-import type { CarrierClock } from "../effect-layer/create-element-tracker.ts";
+import type { AttachmentClock } from "../effect-layer/create-element-tracker.ts";
 
 /**
  * A clock at a window scroll, with the viewport's bottom edge at
@@ -11,7 +11,7 @@ export function clockAt(
   scrollY = 0,
   viewportBottom: number | (() => number) = 0,
   regions: ReadonlyMap<number, { x: number; y: number }> = new Map(),
-): CarrierClock {
+): AttachmentClock {
   return {
     scrollX,
     scrollY,

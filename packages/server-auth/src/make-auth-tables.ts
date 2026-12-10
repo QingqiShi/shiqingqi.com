@@ -34,7 +34,7 @@ export function makeAuthTables(userId: () => AnyPgColumn) {
   /**
    * A six-digit code emailed with a link, that continues the flow in the
    * browser that asked for it. Only the code's hash is stored, and the
-   * browser holds the row's id in a sealed cookie.
+   * browser holds the row's id in a signed cookie.
    */
   const emailCodes = pgTable("email_codes", {
     id: uuid("id").primaryKey(),

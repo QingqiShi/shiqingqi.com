@@ -12,7 +12,7 @@ const replyStream = [
   { type: "text-end", id: "0" },
   {
     type: "message-metadata",
-    messageMetadata: { sessionId: "00000000-0000-4000-8000-000000000000" },
+    messageMetadata: { conversationId: "00000000-0000-4000-8000-000000000000" },
   },
   { type: "finish-step" },
   { type: "finish", finishReason: "stop" },

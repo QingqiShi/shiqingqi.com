@@ -22,7 +22,7 @@ interface InlineChatState {
   /** The side that still shows while it leaves, or `null` when the swap is at rest. */
   leaving: InlineChatSide | null;
   openChat: () => void;
-  openChatWithSession: () => void;
+  openChatWithConversation: () => void;
   closeChat: () => void;
   /** Takes the side that leaves off the page. */
   finishSwap: () => void;
@@ -33,7 +33,7 @@ export const InlineChatContext = createContext<InlineChatState | null>(null);
 export function InlineChatProvider({ children }: { children: ReactNode }) {
   const [isChatActive, setIsChatActive] = useState(false);
   const [leaving, setLeaving] = useState<InlineChatSide | null>(null);
-  const { setMessages, stop, continueSession } = useAIChatContext();
+  const { setMessages, stop, continueConversation } = useAIChatContext();
   const { setBackOverride } = useBackOverride();
 
   // When the chat is off the page, drop any in-flight stream and clear
@@ -63,16 +63,16 @@ export function InlineChatProvider({ children }: { children: ReactNode }) {
     swapTo(true);
   };
 
-  const openChatWithSession = () => {
-    continueSession();
+  const openChatWithConversation = () => {
+    continueConversation();
     openChat();
   };
 
-  // Closing chat must NOT erase the saved session id. The user might have
+  // Closing chat must NOT erase the saved conversation id. The user might have
   // just streamed a conversation that `useAIChat`'s onFinish persisted to
   // localStorage; they should be able to reopen and continue via the
   // restore banner. Only the banner's explicit Dismiss button should fire
-  // `dismissPreviousSession` (which clears the storage key).
+  // `dismissPreviousConversation` (which clears the storage key).
   const closeChat = () => {
     swapTo(false);
   };
@@ -80,7 +80,7 @@ export function InlineChatProvider({ children }: { children: ReactNode }) {
   // Register an override on the global Back button while chat is open so the
   // header's Back returns to browse instead of navigating home. Same
   // rationale as `closeChat`: just flip the active flag, don't touch the
-  // stored session id.
+  // stored conversation id.
   const closeFromBack = useEffectEvent(closeChat);
   useEffect(() => {
     if (!isChatActive) return undefined;
@@ -102,7 +102,7 @@ export function InlineChatProvider({ children }: { children: ReactNode }) {
         isChatActive,
         leaving,
         openChat,
-        openChatWithSession,
+        openChatWithConversation,
         closeChat,
         finishSwap,
       }}

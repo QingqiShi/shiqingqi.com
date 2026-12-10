@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
-import { scrollsBlock } from "../../effect-layer/check-declared-carrier.ts";
+import { scrollsBlock } from "../../effect-layer/check-declared-attachment.ts";
 import { findTwinElement } from "../../focus/find-twin-element.ts";
 import { isRendered } from "../../focus/is-rendered.ts";
 import { isTyping } from "../../focus/is-typing.ts";

@@ -52,7 +52,7 @@ function validateReferer(request: NextRequest): NextResponse | null {
 const CRON_PATH_PREFIX = "/api/cron/";
 
 // The browser comes back to an OAuth callback from the provider's site, with
-// its Referer or none. The handler checks the state in the sealed connect
+// its Referer or none. The handler checks the state in the signed connect
 // cookie instead.
 const OAUTH_CALLBACK_PATH = /^\/api\/connect\/[a-z]+\/callback$/;
 
