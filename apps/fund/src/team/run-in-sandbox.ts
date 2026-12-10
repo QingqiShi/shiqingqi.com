@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { isIP } from "node:net";
 import path from "node:path";
 import {
@@ -64,6 +65,9 @@ export function allowHost({ host }: NetworkHostPattern): Promise<boolean> {
   return Promise.resolve(!LOCAL_HOSTS.test(host) && !isLocalAddress(host));
 }
 
+/** This machine's temporary folders, which hold copies of the repository's files. */
+const TEMP_FOLDERS = ["/private/tmp", "/private/var/folders"];
+
 /** What no command in the sandbox may read, including the host's own commands. */
 function deniedReads(folders: TeamFolders): string[] {
   return [
@@ -73,10 +77,21 @@ function deniedReads(folders: TeamFolders): string[] {
     folders.workspace,
     folders.agents,
     folders.agentHome,
-    "/private/tmp",
-    "/private/var/folders",
+    ...TEMP_FOLDERS,
     ...folders.hidden,
   ];
+}
+
+/** Throws when the team's folder is in a temporary folder, where no command in the sandbox could read the team's files. */
+function checkTeamDirReadable(root: string): void {
+  const real = realpathSync(root);
+  if (
+    TEMP_FOLDERS.some((temp) => real === temp || real.startsWith(`${temp}/`))
+  ) {
+    throw new Error(
+      `FUND_TEAM_DIR is in ${real}, a temporary folder that the sandbox cannot read. Unset it to use the default.`,
+    );
+  }
 }
 
 const DENIED_WRITES = ["/tmp/claude", "/private/tmp/claude"];
@@ -174,6 +189,7 @@ function initialize(folders: TeamFolders): Promise<void> {
   // TMPDIR. Remove them so that no host path goes into a command.
   Reflect.deleteProperty(process.env, "CLAUDE_CODE_TMPDIR");
   Reflect.deleteProperty(process.env, "CLAUDE_TMPDIR");
+  checkTeamDirReadable(folders.root);
   ready ??= SandboxManager.initialize(
     {
       network: { allowedDomains: [], deniedDomains: [] },
