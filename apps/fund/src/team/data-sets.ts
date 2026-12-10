@@ -64,6 +64,19 @@ export interface DataSet {
   source?: string;
   fields: readonly DataField[];
   run: (input: DataInput, context: DataContext) => Promise<unknown>;
+  /**
+   * For data to compute on: the answers to inputs that `when` accepts are
+   * saved whole as a file, and the agent gets `summary` of each in its place,
+   * whatever its size. Every other answer is given whole.
+   */
+  saved?: SavedAnswer;
+}
+
+type Answer = Record<string, unknown>;
+
+interface SavedAnswer {
+  when: (input: DataInput) => boolean;
+  summary: (answer: Answer) => Answer;
 }
 
 /** Maps the input names of the research tools to the `get_data` field names that the caller used, for the error messages. */
@@ -123,6 +136,7 @@ function research(
   takes: string,
   fields: readonly DataField[],
   toInput: (input: DataInput) => Record<string, unknown> = (input) => input,
+  saved?: SavedAnswer,
 ): DataSet {
   const researchTool = researchToolNamed(tool);
   return {
@@ -131,6 +145,117 @@ function research(
     fields,
     run: (input, context) =>
       researchTool.run(check(researchTool.input, toInput(input)), context),
+    saved,
+  };
+}
+
+const always = () => true;
+
+const pricesAnswer = z.looseObject({
+  bars: z.record(z.string(), z.array(z.looseObject({ date: z.string() }))),
+  coverage: z
+    .record(z.string(), z.looseObject({ fetchedAt: z.string() }))
+    .optional(),
+  splits: z.record(z.string(), z.array(z.unknown())),
+  dividends: z.array(
+    z.looseObject({
+      symbol: z.string(),
+      exDate: z.string(),
+      amount: z.number(),
+    }),
+  ),
+});
+
+/** One entry for each symbol: its bars and dividends counted, with the last of each, and its splits. */
+function pricesSummary(answer: Answer): Answer {
+  const { bars, coverage, splits, dividends, ...rest } =
+    pricesAnswer.parse(answer);
+  return {
+    ...rest,
+    symbols: Object.fromEntries(
+      Object.entries(bars).map(([symbol, list]) => {
+        const paid = dividends
+          .filter((dividend) => dividend.symbol === symbol)
+          .sort((a, b) => a.exDate.localeCompare(b.exDate));
+        const lastPaid = paid.at(-1);
+        return [
+          symbol,
+          {
+            bars: list.length,
+            firstDate: list.at(0)?.date ?? null,
+            lastBar: list.at(-1) ?? null,
+            fetchedAt: coverage?.[symbol]?.fetchedAt ?? null,
+            splits: splits[symbol] ?? [],
+            dividends: paid.length,
+            lastDividend:
+              lastPaid === undefined
+                ? null
+                : { exDate: lastPaid.exDate, amount: lastPaid.amount },
+          },
+        ];
+      }),
+    ),
+  };
+}
+
+const insiderFilings = z
+  .array(
+    z.looseObject({
+      filedOn: z.string(),
+      transactions: z.array(z.unknown()),
+    }),
+  )
+  .optional();
+
+function filingsCount(filings: z.output<typeof insiderFilings>) {
+  if (filings === undefined) return undefined;
+  return {
+    count: filings.length,
+    transactions: filings.reduce(
+      (sum, filing) => sum + filing.transactions.length,
+      0,
+    ),
+    newestFiledOn: filings.at(0)?.filedOn ?? null,
+  };
+}
+
+/** The insider filings as counts; the rest of the answer as it is. */
+function insiderTradesSummary({
+  filings,
+  filingsAsOwner,
+  ...rest
+}: Answer): Answer {
+  return {
+    ...rest,
+    filings: filingsCount(insiderFilings.parse(filings)),
+    filingsAsOwner: filingsCount(insiderFilings.parse(filingsAsOwner)),
+  };
+}
+
+const factsByConcept = z.array(
+  z.looseObject({
+    taxonomy: z.string(),
+    concept: z.string(),
+    label: z.string().nullable(),
+    units: z.array(z.looseObject({ points: z.array(z.unknown()) })),
+  }),
+);
+
+/** Each concept's units with the number of their points in place of the points; the rest of the answer as it is. */
+function financialFactsSummary({ facts, ...rest }: Answer): Answer {
+  return {
+    ...rest,
+    facts: factsByConcept
+      .parse(facts)
+      .map(({ taxonomy, concept, label, units }) => ({
+        taxonomy,
+        concept,
+        label,
+        units: units.map(({ points, ...unit }) => ({
+          ...unit,
+          pointsSince: points.length,
+        })),
+      })),
   };
 }
 
@@ -165,7 +290,7 @@ const objectBody = z.record(z.string(), z.unknown());
 
 const prices: DataSet = {
   about:
-    "daily price bars with dividends and stock splits, unadjusted (as traded on each date).",
+    "daily price bars with dividends and stock splits, unadjusted (as traded on each date). They are saved as a file, and the result gives for each symbol its number of bars, first date, last bar, splits, number of dividends and last dividend.",
   takes: "symbols; from and to are optional.",
   source: YAHOO_PRICES,
   fields: ["symbols", "from", "to", "refresh"],
@@ -197,6 +322,7 @@ const prices: DataSet = {
       ...(refreshFailures.length === 0 ? {} : { refreshFailures }),
     };
   },
+  saved: { when: always, summary: pricesSummary },
 };
 
 /** The datasets of `get_data`, in the order that the description lists them. */
@@ -269,7 +395,7 @@ export const DATA_SETS: Record<DataSetName, DataSet> = {
   ),
   financial_facts: research(
     "get_financial_facts",
-    "a company's XBRL financial data from the SEC: the concepts it reports, or the values of up to 20 concepts.",
+    "a company's XBRL financial data from the SEC: the concepts it reports, or the values of up to 20 concepts. The values are saved as a file, and the result gives each concept's units with the number of their points.",
     "symbols (one company); concepts (such as us-gaap:NetIncomeLoss), search (to find concepts, such as revenue) and from (default three years back) are optional.",
     ["symbols", "concepts", "search", "from", "refresh"],
     (input) => ({
@@ -279,10 +405,14 @@ export const DATA_SETS: Record<DataSetName, DataSet> = {
       since: input.from,
       refresh: input.refresh,
     }),
+    {
+      when: (input) => input.concepts !== undefined,
+      summary: financialFactsSummary,
+    },
   ),
   insider_trades: research(
     "get_insider_trades",
-    "insider trades in a company's shares, from Form 4 filings made between two dates.",
+    "insider trades in a company's shares, from Form 4 filings made between two dates. They are saved as a file, and the result gives the number of filings and of trades.",
     "symbols (one company); from (default 90 days back) and to are optional. The data is fetched again on every call.",
     ["symbols", "from", "to"],
     (input) => ({
@@ -290,6 +420,7 @@ export const DATA_SETS: Record<DataSetName, DataSet> = {
       from: input.from,
       before: dayAfter(input.to),
     }),
+    { when: always, summary: insiderTradesSummary },
   ),
   institutional_holdings: research(
     "get_institutional_holdings",

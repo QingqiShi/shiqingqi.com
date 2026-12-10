@@ -17,9 +17,6 @@ import {
 } from "./data-sets.ts";
 import { newYorkInstant } from "./new-york-instant.ts";
 
-/** An answer larger than this, in UTF-8 bytes of its JSON, is saved as a file. */
-const MAX_INLINE_BYTES = 20_000;
-const HEAD_CHARS = 1_500;
 const ANSWERS_FOLDER = "answers";
 
 /** The input of the tool: the dataset name, and the fields of all datasets, of which each dataset takes some. */
@@ -36,7 +33,7 @@ export const GET_DATA_DESCRIPTION = [
   }),
   "A dataset with a refresh parameter answers from stored data, most of it fetched once a day. Pass refresh: true to fetch the data again.",
   "In a result, now is the current time and fetchedAt is when that data was fetched, both in New York time.",
-  "A large result is saved as a file in the research folder and the result gives its path; read it with bash.",
+  "A dataset that saves its data as a file in the research folder gives the file's path and a summary every time. Read the file with bash, for example with python3.",
 ].join("\n");
 
 function deny(name: DataSetName, problem: string): ResearchError {
@@ -67,13 +64,14 @@ function answerJson(answer: unknown): string {
 const answerSchema = z.record(z.string(), z.unknown());
 
 /**
- * Saves a large answer under `answers/` in the research folder. Returns the
- * file's path with a short view of the answer, to use in place of the answer.
+ * Saves an answer whole under `answers/` in the research folder. Returns the
+ * file's path with `summary`, to use in place of the answer.
  */
 async function saveAnswer(
   name: DataSetName,
   input: DataInput,
   answer: Record<string, unknown>,
+  summary: Record<string, unknown>,
   { dir, now }: DataContext,
 ) {
   const hash = createHash("sha256")
@@ -83,18 +81,11 @@ async function saveAnswer(
   const file = researchFile([ANSWERS_FOLDER], `${name}-${hash}.json`);
   const body = JSON.stringify(answer, null, 2);
   await writeAtomically(absolutePath(dir, file), body, now);
-  const keys = Object.fromEntries(
-    Object.entries(answer).map(([key, value]) => [
-      key,
-      Buffer.byteLength(JSON.stringify(value)),
-    ]),
-  );
   return {
     file,
     bytes: Buffer.byteLength(body),
-    keys,
-    head: body.slice(0, HEAD_CHARS),
-    note: "The answer is too large to show here, so it is saved as JSON in the research folder at file (relative to that folder). keys gives the size in bytes of each top-level part, and head is the first characters of the file. Read it with bash, for example with python3.",
+    note: "The whole answer is saved as JSON in the research folder at file (relative to that folder), and summary outlines it. Read the file with bash, for example with python3.",
+    summary,
   };
 }
 
@@ -144,11 +135,12 @@ export async function getData(
   try {
     const json = answerJson(await dataset.run(input, context));
     const answer = answerSchema.parse(JSON.parse(json));
+    const { saved } = dataset;
     return {
       now: newYorkInstant(context.now),
-      ...(Buffer.byteLength(json) <= MAX_INLINE_BYTES
-        ? answer
-        : await saveAnswer(name, input, answer, context)),
+      ...(saved?.when(input)
+        ? await saveAnswer(name, input, answer, saved.summary(answer), context)
+        : answer),
     };
   } catch (error) {
     if (error instanceof DataInputError) {

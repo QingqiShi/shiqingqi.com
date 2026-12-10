@@ -99,7 +99,7 @@ afterEach(() => {
 });
 
 describe("get_data", () => {
-  it("answers a small research dataset inline, with the current time and the time of the fetch in New York", async () => {
+  it("answers a list of filings in full, with the current time and the time of the fetch in New York", async () => {
     const answer = await getData(
       { dataset: "filings", symbols: ["nvda"], limit: 2 },
       contextWith({
@@ -160,8 +160,8 @@ describe("get_data", () => {
     }
   });
 
-  it("fetches the latest prices first when asked, reads up to the last day given, and saves a large answer as a file", async () => {
-    const server = fakeServer(400);
+  it("fetches the latest prices first when asked, reads up to the last day given, and saves even a few bars as a file with a summary", async () => {
+    const server = fakeServer(3);
     const answer = await getData(
       {
         dataset: "prices",
@@ -180,19 +180,23 @@ describe("get_data", () => {
       input: { symbols: ["AAPL", "MSFT"], before: "2026-11-25" },
     });
     const saved = z
-      .object({
-        file: z.string(),
-        bytes: z.number(),
-        keys: z.record(z.string(), z.number()),
-      })
+      .object({ file: z.string(), summary: z.record(z.string(), z.unknown()) })
       .parse(answer);
     expect(saved.file).toMatch(/^answers\/prices-[0-9a-f]+\.json$/);
-    expect(Object.keys(saved.keys)).toEqual(
-      expect.arrayContaining(["bars", "dividends"]),
-    );
+    expect(saved.summary).toMatchObject({
+      before: "2026-11-25",
+      symbols: {
+        MSFT: {
+          bars: 3,
+          firstDate: "trading day 0",
+          lastBar: { date: "trading day 2", close: 100.5 },
+          dividends: 0,
+        },
+      },
+    });
     const body = z
       .object({ bars: z.record(z.string(), z.array(z.unknown())) })
       .parse(JSON.parse(readFileSync(join(dir, saved.file), "utf8")));
-    expect(body.bars.MSFT).toHaveLength(400);
+    expect(body.bars.MSFT).toHaveLength(3);
   });
 });
