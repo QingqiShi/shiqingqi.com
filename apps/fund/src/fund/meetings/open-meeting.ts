@@ -6,9 +6,6 @@ import {
   type RestoredFile,
 } from "../files/tell-user-restores.ts";
 import { meetings, runnerRequests } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
-import { journalText } from "../journal/journal-text.ts";
-import type { ReportLanguage } from "../journal/say-in.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { upsertInstruments } from "../market/upsert-instruments.ts";
 import {
@@ -17,6 +14,9 @@ import {
 } from "../record/append-to-record.ts";
 import { loadTeam, type TeamMember } from "../seats/load-team.ts";
 import { upsertRoster, type RosterSeat } from "../seats/upsert-roster.ts";
+import type { ReportLanguage } from "../trade-log/say-in.ts";
+import { tradeLogText } from "../trade-log/trade-log-text.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Meeting } from "../types.ts";
 import { loadSessionKey } from "./session-keys.ts";
 
@@ -88,7 +88,7 @@ export async function openMeeting(
   { roster, language = "zh", dailyStartAt, now = new Date() }: OpenOptions,
 ): Promise<OpenedMeeting | AlreadyBegan> {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
-  const { say } = journalText(language);
+  const { say } = tradeLogText(language);
   await upsertRoster(db, roster, now);
   await upsertInstruments(db);
   await db

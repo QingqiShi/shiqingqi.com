@@ -1,8 +1,8 @@
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { parseDay } from "../ledger/add-days.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import type { LiveQuote, MarketProvider, RawBar } from "../market/types.ts";
 import { UnusablePricesError } from "../market/unusable-prices-error.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Split } from "../types.ts";
 
 const HOUR_MS = 3_600_000;

@@ -4,7 +4,7 @@ import { getFundDb } from "#src/db/get-fund-db.ts";
 import { DeskError } from "#src/fund/desk/desk-error.ts";
 import { deskRefusal } from "#src/fund/desk/desk-refusal.ts";
 import { editFill, NO_SUCH_FILL } from "#src/fund/desk/edit-fill.ts";
-import { reportLanguageFromEnv } from "#src/fund/journal/say-in.ts";
+import { reportLanguageFromEnv } from "#src/fund/trade-log/say-in.ts";
 
 const bodySchema = z.object({
   quantity: z.number().int().positive(),

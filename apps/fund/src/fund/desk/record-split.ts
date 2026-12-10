@@ -4,22 +4,22 @@ import type { FundDb } from "#src/db/types.ts";
 import {
   cashEntries,
   confirmedSplits,
-  journalEntries,
+  tradeLogEntries,
 } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
-import { journalText } from "../journal/journal-text.ts";
-import type { ReportLanguage } from "../journal/say-in.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { checkBook } from "../ledger/check-book.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
-import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
+import { loadUnconfirmedSplits } from "../ledger/load-unconfirmed-splits.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { splitShares } from "../ledger/replay-ledger.ts";
+import type { UnconfirmedSplit } from "../ledger/unconfirmed-splits.ts";
 import { sharesHeldAtOpen } from "../ledger/waiting-dividends.ts";
-import type { WaitingSplit } from "../ledger/waiting-splits.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { getSplits } from "../market/get-splits.ts";
 import { formatUsd } from "../orders/format-price.ts";
+import type { ReportLanguage } from "../trade-log/say-in.ts";
+import { tradeLogText } from "../trade-log/trade-log-text.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Split } from "../types.ts";
 import { DeskError } from "./desk-error.ts";
 import {
@@ -37,7 +37,7 @@ export interface RecordSplitInput {
   date: string;
   /** USD the broker paid for the part of a share left over; zero when none. */
   cashUsd: number;
-  /** True when the broker shows no split: the book keeps its shares, and the split stops waiting. */
+  /** True when the broker shows no split: the book keeps its shares, and the split stops being unconfirmed. */
   notAtBroker?: boolean;
   /**
    * The ratio of a split that the user enters as the broker shows it,
@@ -81,14 +81,14 @@ export function checkSplitCash(cashUsd: number): void {
 
 /**
  * The split of the data that the user answers, as the answer reads it: it
- * must wait, and an earlier split of the stock that waits comes first.
+ * must wait, and an earlier unconfirmed split of the stock comes first.
  */
 export async function splitToAnswer(
   tx: FundDb,
   { symbol, date, today }: { symbol: string; date: string; today: string },
-): Promise<WaitingSplit> {
-  const allWaiting = await loadWaitingSplits(tx, { asOf: today });
-  const earlier = allWaiting.find(
+): Promise<UnconfirmedSplit> {
+  const allUnconfirmed = await loadUnconfirmedSplits(tx, { asOf: today });
+  const earlier = allUnconfirmed.find(
     (split) => split.symbol === symbol && split.date < date,
   );
   if (earlier) {
@@ -102,10 +102,10 @@ export async function splitToAnswer(
       ),
     );
   }
-  const waiting = allWaiting.find(
+  const unconfirmed = allUnconfirmed.find(
     (split) => split.symbol === symbol && split.date === date,
   );
-  if (!waiting) {
+  if (!unconfirmed) {
     throw new DeskError(
       404,
       deskText(({ say, day }) =>
@@ -116,7 +116,7 @@ export async function splitToAnswer(
       ),
     );
   }
-  return waiting;
+  return unconfirmed;
 }
 
 /** What the book did with a split at the open of its date. */
@@ -136,7 +136,7 @@ export interface SplitData {
 }
 
 function splitDataNote(
-  text: ReturnType<typeof journalText>,
+  text: ReturnType<typeof tradeLogText>,
   symbol: string,
   { ratio, otherDates }: SplitData,
 ): string {
@@ -159,7 +159,7 @@ function splitDataNote(
 }
 
 /**
- * What the journal line of a split answer and its cash entry say: the
+ * What the trade log entry of a split answer and its cash entry say: the
  * user's answer and cash, the ratio, and the shares the book held; for a
  * split the user entered with a ratio the data does not show, what the
  * data shows (`data`).
@@ -185,7 +185,7 @@ export function splitLine(
   shares: SplitShares,
   data?: SplitData,
 ): { summary: string; rationale: string; cashNote: string } {
-  const text = journalText(language);
+  const text = tradeLogText(language);
   const ratio = { numerator, denominator };
   const dataNote = data === undefined ? "" : splitDataNote(text, symbol, data);
   const cashNote = `${shares.fraction.toFixed(4)} of a share`;
@@ -211,8 +211,8 @@ export function splitLine(
   };
 }
 
-/** The shares of a split that waits, as `splitLine` takes them. */
-export function waitingShares(split: WaitingSplit): SplitShares {
+/** The shares of an unconfirmed split, as `splitLine` takes them. */
+export function unconfirmedShares(split: UnconfirmedSplit): SplitShares {
   return {
     before: split.sharesBefore,
     after: split.sharesAfter,
@@ -221,13 +221,13 @@ export function waitingShares(split: WaitingSplit): SplitShares {
 }
 
 /**
- * Stores the user's answer to a split that waits: the data's ratio, or 1
+ * Stores the user's answer to an unconfirmed split: the data's ratio, or 1
  * for 1 when the broker shows no split, and the cash for a part of a share.
- * Returns what its journal line says.
+ * Returns what its trade log entry says.
  */
 export async function storeSplitAnswer(
   tx: FundDb,
-  split: WaitingSplit,
+  split: UnconfirmedSplit,
   {
     cashUsd,
     notAtBroker,
@@ -243,7 +243,7 @@ export async function storeSplitAnswer(
   const line = splitLine(
     language,
     { ...split, cashUsd: notAtBroker ? 0 : cashUsd, notAtBroker },
-    waitingShares(split),
+    unconfirmedShares(split),
   );
   const inserted = await tx
     .insert(confirmedSplits)
@@ -273,8 +273,8 @@ export async function storeSplitAnswer(
   return line;
 }
 
-/** Answers the split of the data that waits on `date`: applied at the data's ratio, or not at the broker. */
-async function answerWaitingSplit(
+/** Answers the unconfirmed split of the data on `date`: applied at the data's ratio, or not at the broker. */
+async function answerUnconfirmedSplit(
   tx: FundDb,
   {
     symbol,
@@ -297,8 +297,8 @@ async function answerWaitingSplit(
   line: { summary: string; rationale: string };
   sharesAfter: number;
 }> {
-  const waiting = await splitToAnswer(tx, { symbol, date, today });
-  const { summary, rationale } = await storeSplitAnswer(tx, waiting, {
+  const unconfirmed = await splitToAnswer(tx, { symbol, date, today });
+  const { summary, rationale } = await storeSplitAnswer(tx, unconfirmed, {
     cashUsd,
     notAtBroker,
     language,
@@ -306,7 +306,9 @@ async function answerWaitingSplit(
   });
   return {
     line: { summary, rationale },
-    sharesAfter: notAtBroker ? waiting.sharesBefore : waiting.sharesAfter,
+    sharesAfter: notAtBroker
+      ? unconfirmed.sharesBefore
+      : unconfirmed.sharesAfter,
   };
 }
 
@@ -379,7 +381,7 @@ export function dataOfSplit(
 /**
  * Stores a split that the user entered with its ratio, as the broker shows
  * it: on a stock the fund held at the open of its date, up to today, after
- * any earlier split of the stock that waits. The data may show none, or
+ * any earlier unconfirmed split of the stock. The data may show none, or
  * another ratio; the line says so. Returns the line and the shares after.
  */
 export async function storeOwnSplit(
@@ -417,7 +419,7 @@ export async function storeOwnSplit(
       ),
     );
   }
-  const earlier = (await loadWaitingSplits(tx, { asOf: today })).find(
+  const earlier = (await loadUnconfirmedSplits(tx, { asOf: today })).find(
     (split) => split.symbol === symbol && split.date < date,
   );
   if (earlier) {
@@ -479,7 +481,7 @@ export async function storeOwnSplit(
 }
 
 /**
- * Confirms a split that waits for the user, as the broker shows it, or
+ * Confirms an unconfirmed split, as the broker shows it, or
  * enters one with the user's `ratio`: the book splits the position from
  * the open of the split's date, at the ratio of the data or the user's,
  * and the cash for the part of a share enters on that date. This is the
@@ -512,7 +514,7 @@ export async function recordSplit(
     const today = exchangeDate(now, MARKET_TIME_ZONE);
     const { line, sharesAfter } =
       ratio === undefined
-        ? await answerWaitingSplit(tx, {
+        ? await answerUnconfirmedSplit(tx, {
             symbol,
             date,
             cashUsd,
@@ -530,7 +532,7 @@ export async function recordSplit(
             today,
             now,
           });
-    await tx.insert(journalEntries).values({
+    await tx.insert(tradeLogEntries).values({
       meetingId: null,
       date,
       symbol,

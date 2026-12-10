@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { journalEntries, meetings } from "../fund-schema.ts";
+import { tradeLogEntries, meetings } from "../fund-schema.ts";
 import type { Order } from "../types.ts";
 
 /**
@@ -19,18 +19,18 @@ export async function cancelDates(
   );
   if (withCancel.length === 0) return new Map();
   const lines = await db
-    .select({ orderId: journalEntries.orderId, date: journalEntries.date })
-    .from(journalEntries)
+    .select({ orderId: tradeLogEntries.orderId, date: tradeLogEntries.date })
+    .from(tradeLogEntries)
     .where(
       and(
-        eq(journalEntries.kind, "cancel_order"),
+        eq(tradeLogEntries.kind, "cancel_order"),
         inArray(
-          journalEntries.orderId,
+          tradeLogEntries.orderId,
           withCancel.map((order) => order.id),
         ),
       ),
     )
-    .orderBy(desc(journalEntries.createdAt));
+    .orderBy(desc(tradeLogEntries.createdAt));
   const sessions = await db
     .select({ id: meetings.id, date: meetings.date })
     .from(meetings)

@@ -1,4 +1,4 @@
-import { GUARDRAILS } from "../guardrails.ts";
+import { TRADING_TERMS } from "../trading-terms.ts";
 import type { CashEntry, Dividend } from "../types.ts";
 import {
   replayLedger,
@@ -92,7 +92,7 @@ export function sharesHeldAtOpen(
 
 /** The withholding tax on a gross dividend, and what is left of it. */
 export function dividendAfterTax(gross: number): { tax: number; net: number } {
-  const tax = roundCents(gross * GUARDRAILS.dividendWithholdingTax);
+  const tax = roundCents(gross * TRADING_TERMS.dividendWithholdingTax);
   return { tax, net: roundCents(gross - tax) };
 }
 

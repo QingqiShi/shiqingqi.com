@@ -1,5 +1,5 @@
 import type { SupportedLocale } from "@tuja/i18n/types";
-import { sayIn, type Say } from "../journal/say-in.ts";
+import { sayIn, type Say } from "../trade-log/say-in.ts";
 import type { Order } from "../types.ts";
 import { displayDate } from "../ui/display-date.ts";
 import type { DeskText } from "./desk-error.ts";

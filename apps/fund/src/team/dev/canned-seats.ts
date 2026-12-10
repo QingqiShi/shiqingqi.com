@@ -1,5 +1,5 @@
 import { addDays } from "#src/fund/ledger/add-days.ts";
-import { addSessions } from "#src/fund/market/add-sessions.ts";
+import { addTradingDays } from "#src/fund/market/add-trading-days.ts";
 import { FLOOR_LINE } from "../meeting-rules.ts";
 import type { PlatformClient } from "../platform-client.ts";
 import { playbookLine, wrapUpLine } from "../run-meeting.ts";
@@ -36,9 +36,9 @@ import type { Received } from "./check-record.ts";
 import { namesOrderOf } from "./checks.ts";
 import { signAllOrders } from "./sign-all-orders.ts";
 
-/** The three sessions that end on `lastDate`. */
+/** The three trading days that end on `lastDate`. */
 export function cannedDates(lastDate: string): string[] {
-  return [addSessions(lastDate, -2), addSessions(lastDate, -1), lastDate];
+  return [addTradingDays(lastDate, -2), addTradingDays(lastDate, -1), lastDate];
 }
 
 /** What the canned seats share in a run: its turns, the marks they wait for, and the stop. */

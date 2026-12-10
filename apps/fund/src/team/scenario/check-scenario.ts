@@ -28,7 +28,7 @@ const statusSchema = z.object({
           shares: z.number(),
           cost: z.number(),
           marketValue: z.number().nullable(),
-          sellableFrom: z.string(),
+          sellableOn: z.string(),
         }),
       ),
     }),
@@ -122,7 +122,7 @@ export async function checkScenario({
     );
     for (const lot of position.lots) {
       log(
-        `    lot of ${String(lot.shares)}: cost ${usd(lot.cost)}, value ${usd(lot.marketValue ?? lot.cost)}, sellable from ${lot.sellableFrom}`,
+        `    lot of ${String(lot.shares)}: cost ${usd(lot.cost)}, value ${usd(lot.marketValue ?? lot.cost)}, sellable from ${lot.sellableOn}`,
       );
     }
   }

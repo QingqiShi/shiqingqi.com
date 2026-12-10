@@ -4,7 +4,7 @@ import { fills, orders } from "../fund-schema.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
 import { loadConfirmedSplits } from "../ledger/load-confirmed-splits.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
-import { loadWaitingSplits } from "../ledger/load-waiting-splits.ts";
+import { loadUnconfirmedSplits } from "../ledger/load-unconfirmed-splits.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import type { Order } from "../types.ts";
 import type { OrderBook } from "./check-order.ts";
@@ -46,7 +46,8 @@ export async function loadOrderBook(
     cash: book.cash,
     positions: book.positions,
     instruments: await getInstruments(tx, { symbols: [symbol] }),
-    waitingSplits: side === "sell" ? await loadWaitingSplits(tx, { asOf }) : [],
+    unconfirmedSplits:
+      side === "sell" ? await loadUnconfirmedSplits(tx, { asOf }) : [],
     orders: live.map((order) => {
       const units = orderUnits(
         order,

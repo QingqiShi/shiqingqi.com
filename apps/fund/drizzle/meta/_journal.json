@@ -71,6 +71,13 @@
       "when": 1796817308162,
       "tag": "0009_investor_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796877252217,
+      "tag": "0010_trade_log_entries",
+      "breakpoints": true
     }
   ]
 }

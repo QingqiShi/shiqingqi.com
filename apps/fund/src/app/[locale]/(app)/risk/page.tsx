@@ -15,7 +15,7 @@ import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import { RISK_POLICY_PATH } from "#src/fund/files/check-file-path.ts";
-import { GUARDRAILS } from "#src/fund/guardrails.ts";
+import { TRADING_TERMS } from "#src/fund/trading-terms.ts";
 import { VersionedFile } from "#src/fund/ui/versioned-file.tsx";
 import { loadSeatNames } from "#src/fund/views/load-seat-names.ts";
 import { loadVersionedFile } from "#src/fund/views/load-versioned-file.ts";
@@ -28,8 +28,8 @@ export async function generateMetadata(props: {
   return { title: t({ en: "Risk", zh: "风险" }) };
 }
 
-function HardRules() {
-  const days = String(GUARDRAILS.minHoldDays);
+function TradingTerms() {
+  const days = String(TRADING_TERMS.minHoldDays);
   return (
     <List>
       <ListRow
@@ -89,11 +89,17 @@ function HardRules() {
           en: "{perShare} a share, at least {minimum} an order, at most {maximum} of the trade's value. They are there to hold back frequent trading.",
           zh: "每股 {perShare}，每单最低 {minimum}，最高为成交额的 {maximum}。用来抑制频繁交易。",
         })
-          .replace("{perShare}", `$${String(GUARDRAILS.commissionPerShareUsd)}`)
-          .replace("{minimum}", `$${String(GUARDRAILS.commissionMinimumUsd)}`)
+          .replace(
+            "{perShare}",
+            `$${String(TRADING_TERMS.commissionPerShareUsd)}`,
+          )
+          .replace(
+            "{minimum}",
+            `$${String(TRADING_TERMS.commissionMinimumUsd)}`,
+          )
           .replace(
             "{maximum}",
-            `${String(Math.round(GUARDRAILS.commissionMaximumShare * 100))}%`,
+            `${String(Math.round(TRADING_TERMS.commissionMaximumShare * 100))}%`,
           )}
       >
         {t({ en: "Trading fees", zh: "交易手续费" })}
@@ -105,7 +111,7 @@ function HardRules() {
           zh: "股息在你录入时入账，入账金额已扣除 {rate} 的美国预扣税。",
         }).replace(
           "{rate}",
-          `${String(Math.round(GUARDRAILS.dividendWithholdingTax * 100))}%`,
+          `${String(Math.round(TRADING_TERMS.dividendWithholdingTax * 100))}%`,
         )}
       >
         {t({
@@ -168,8 +174,8 @@ export default async function Page({
         size="sm"
         title={t({ en: "Risk", zh: "风险" })}
         description={t({
-          en: "The risk officer's policy and the platform's fixed rules.",
-          zh: "风控官的风险政策和平台的固定规则。",
+          en: "The risk officer's policy and the trading terms.",
+          zh: "风控官的风险政策和交易条款。",
         })}
       />
       <Section
@@ -201,13 +207,13 @@ export default async function Page({
       <Section
         level={2}
         look="heading"
-        title={t({ en: "Fixed rules", zh: "固定规则" })}
+        title={t({ en: "Trading terms", zh: "交易条款" })}
         description={t({
-          en: "Your rules. The platform enforces them and refuses any order that breaks one; no one on the team can change them.",
-          zh: "你定的规则。平台强制执行，违反规则的订单会被拒绝；团队里任何人都改不了。",
+          en: "Your trading terms. The platform enforces them and refuses any order that breaks one; no one on the team can change them.",
+          zh: "你定的交易条款。平台强制执行，违反规则的订单会被拒绝；团队里任何人都改不了。",
         })}
       >
-        <HardRules />
+        <TradingTerms />
       </Section>
     </NavigationStack>
   );

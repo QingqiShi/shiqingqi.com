@@ -3,7 +3,7 @@ import {
   reportLanguageFromEnv,
   sayIn,
   type ReportLanguage,
-} from "#src/fund/journal/say-in.ts";
+} from "#src/fund/trade-log/say-in.ts";
 import type { SourceProvider } from "#src/research/types.ts";
 import { readClaudeToken } from "./agent-env.ts";
 import { AgentSessions } from "./agent-sessions.ts";

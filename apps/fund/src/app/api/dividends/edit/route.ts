@@ -4,7 +4,7 @@ import { getFundDb } from "#src/db/get-fund-db.ts";
 import { DeskError } from "#src/fund/desk/desk-error.ts";
 import { deskRefusal } from "#src/fund/desk/desk-refusal.ts";
 import { editDividend } from "#src/fund/desk/edit-dividend.ts";
-import { reportLanguageFromEnv } from "#src/fund/journal/say-in.ts";
+import { reportLanguageFromEnv } from "#src/fund/trade-log/say-in.ts";
 
 const bodySchema = z.object({
   symbol: z.string().min(1),

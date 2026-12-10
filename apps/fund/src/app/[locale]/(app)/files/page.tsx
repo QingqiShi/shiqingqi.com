@@ -15,8 +15,8 @@ import {
   THESIS_PATH,
 } from "#src/fund/files/check-file-path.ts";
 import { listFiles } from "#src/fund/files/list-files.ts";
-import { MARKET_TIME_ZONE } from "#src/fund/guardrails.ts";
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
+import { MARKET_TIME_ZONE } from "#src/fund/trading-terms.ts";
 import { FileList } from "#src/fund/ui/file-list.tsx";
 import { loadSeatNames } from "#src/fund/views/load-seat-names.ts";
 

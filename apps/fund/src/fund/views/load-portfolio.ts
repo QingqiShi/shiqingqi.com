@@ -19,10 +19,10 @@ export interface PositionView {
   name: string;
   quantity: number;
   /** Shares that may be sold today. */
-  unlockedQuantity: number;
-  /** The first date a locked share unlocks, and the date the last one does. */
-  nextUnlockOn: string | null;
-  lastUnlockOn: string | null;
+  sellableQuantity: number;
+  /** The first date a share that is not yet sellable becomes sellable, and the date the last one does. */
+  nextSellableOn: string | null;
+  lastSellableOn: string | null;
   averageCostText: string;
   lastText: string;
   value: number;
@@ -30,7 +30,7 @@ export interface PositionView {
   pnl: number;
   pnlPct: number;
   /** A split of the data waits for the user's confirmation; the shares and the cost per share are still the ones before it. */
-  splitWaits: "split" | "reverse" | null;
+  unconfirmedSplit: "split" | "reverse" | null;
   /** Set when a spin-off on shares of `parent` gave shares of this stock. */
   fromSpinOff: { parent: string; date: string } | null;
 }
@@ -55,8 +55,8 @@ export interface LotView {
   quantity: number;
   openedOn: string;
   /** The first date the lot may be sold. */
-  unlockOn: string;
-  locked: boolean;
+  sellableOn: string;
+  sellable: boolean;
   costText: string;
   /** Set when a spin-off on shares of this parent gave the lot; `openedOn` is then the date of the parent's lot. */
   spinOffParent: string | null;
@@ -64,7 +64,7 @@ export interface LotView {
 
 export interface PortfolioView {
   positions: PositionView[];
-  /** Every lot the fund holds, the next to unlock first. */
+  /** Every lot the fund holds, the next to become sellable first. */
   lots: LotView[];
   openOrders: OrderView[];
   /** Newest first. */
@@ -73,13 +73,13 @@ export interface PortfolioView {
   everHeld: { symbol: string; name: string }[];
   /** The dividends of the data that wait, which the dividend form compares an entry with. */
   waitingDividends: DataDividend[];
-  /** The splits of the data that wait, which the split form compares an entry with. */
-  waitingSplits: DataSplit[];
+  /** The unconfirmed splits of the data, which the split form compares an entry with. */
+  unconfirmedSplits: DataSplit[];
 }
 
 function splitKind(
   split: Pick<Split, "numerator" | "denominator"> | undefined,
-): PositionView["splitWaits"] {
+): PositionView["unconfirmedSplit"] {
   if (split === undefined) return null;
   return split.numerator < split.denominator ? "reverse" : "split";
 }
@@ -93,17 +93,17 @@ export async function loadPortfolio(
   const positions = state.portfolio.positions
     .map((position): PositionView => {
       const instrument = instrumentFor(position.symbol);
-      const locked = position.lots
-        .filter((lot) => lot.unlockOn > state.today)
-        .map((lot) => lot.unlockOn)
+      const upcomingSellableOns = position.lots
+        .filter((lot) => lot.sellableOn > state.today)
+        .map((lot) => lot.sellableOn)
         .sort();
       return {
         symbol: position.symbol,
         name: instrument.name,
         quantity: position.quantity,
-        unlockedQuantity: position.unlockedQuantity,
-        nextUnlockOn: locked.at(0) ?? null,
-        lastUnlockOn: locked.at(-1) ?? null,
+        sellableQuantity: position.sellableQuantity,
+        nextSellableOn: upcomingSellableOns.at(0) ?? null,
+        lastSellableOn: upcomingSellableOns.at(-1) ?? null,
         averageCostText: formatPrice(
           position.lots.reduce(
             (sum, lot) => sum + lot.quantity * lot.costPerShare,
@@ -118,7 +118,7 @@ export async function loadPortfolio(
           position.cost === 0
             ? 0
             : (position.unrealisedPnl / position.cost) * 100,
-        splitWaits: splitKind(position.waitingSplits.at(0)),
+        unconfirmedSplit: splitKind(position.unconfirmedSplits.at(0)),
         fromSpinOff: position.lots.find((lot) => lot.spinOff)?.spinOff ?? null,
       };
     })
@@ -137,15 +137,15 @@ export async function loadPortfolio(
         symbol: position.symbol,
         quantity: lot.quantity,
         openedOn: lot.openedOn,
-        unlockOn: lot.unlockOn,
-        locked: lot.unlockOn > state.today,
+        sellableOn: lot.sellableOn,
+        sellable: lot.sellableOn <= state.today,
         costText: formatPrice(lot.costPerShare),
         spinOffParent: lot.spinOff?.parent ?? null,
       })),
     )
     .sort(
       (a, b) =>
-        a.unlockOn.localeCompare(b.unlockOn) ||
+        a.sellableOn.localeCompare(b.sellableOn) ||
         a.symbol.localeCompare(b.symbol),
     );
 
@@ -180,7 +180,7 @@ export async function loadPortfolio(
       shares,
       gross,
     })),
-    waitingSplits: state.waitingSplits.map(
+    unconfirmedSplits: state.unconfirmedSplits.map(
       ({ symbol, date, numerator, denominator }) => ({
         symbol,
         date,

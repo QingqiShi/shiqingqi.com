@@ -150,7 +150,7 @@ const index: SessionIndex = {
   openOrders: 2,
   waitingOrders: 1,
   dueReminders: 2,
-  waitingSplits: 1,
+  unconfirmedSplits: 1,
   deskNotes: 2,
   investorNotes: 1,
 };

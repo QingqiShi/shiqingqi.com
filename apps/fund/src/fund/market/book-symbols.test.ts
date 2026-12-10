@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { fills, instruments, spinOffs } from "../fund-schema.ts";
-import { BENCHMARK_SYMBOL } from "../guardrails.ts";
 import { readyFund } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
+import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import { bookSymbols } from "./book-symbols.ts";
 
 let db: TestDb;

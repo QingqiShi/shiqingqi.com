@@ -11,7 +11,7 @@ function failedValidation(result: unknown): Error {
 }
 
 describe("noPricesOr", () => {
-  it("takes a chart with no currency and no sessions, as Yahoo gives for a symbol that trades under a new one, as no prices", () => {
+  it("takes a chart with no currency and no trading days, as Yahoo gives for a symbol that trades under a new one, as no prices", () => {
     const empty = failedValidation({
       meta: { currency: null, symbol: "OLDCO", regularMarketTime: null },
       indicators: { quote: [{}] },
@@ -20,11 +20,11 @@ describe("noPricesOr", () => {
   });
 
   it("keeps any other failed chart as the failure it is", () => {
-    const withSessions = failedValidation({
+    const withTradingDays = failedValidation({
       meta: { currency: "USD" },
       timestamp: [1796898600],
       indicators: { quote: [{}] },
     });
-    expect(noPricesOr("AAPL", withSessions)).toBe(withSessions);
+    expect(noPricesOr("AAPL", withTradingDays)).toBe(withTradingDays);
   });
 });

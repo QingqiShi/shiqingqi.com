@@ -9,7 +9,7 @@ import { roundCents } from "./round-cents.ts";
 import { sharesHeldAtOpen } from "./waiting-dividends.ts";
 
 /** A split of the data on shares the fund held, which the book does not have until the user confirms it. */
-export interface WaitingSplit extends LedgerSplit {
+export interface UnconfirmedSplit extends LedgerSplit {
   /** Shares held at the open of the split's date, in the book. */
   sharesBefore: number;
   /** The whole shares the split makes of them. */
@@ -20,7 +20,7 @@ export interface WaitingSplit extends LedgerSplit {
   cashUsd: number | null;
 }
 
-export interface WaitingSplitsInput {
+export interface UnconfirmedSplitsInput {
   fills: readonly LedgerFill[];
   /** The splits the user confirmed: the book replays only these. */
   confirmedSplits: readonly LedgerSplit[];
@@ -35,23 +35,23 @@ export interface WaitingSplitsInput {
 }
 
 /**
- * The splits that wait for the user's confirmation: each split of the data
+ * The unconfirmed splits: each split of the data
  * whose date has come, of a symbol the book held at the open of that date,
  * that the user has not confirmed. Its share counts and cash are what the
  * user is likely to see at the broker.
  */
-export function waitingSplits({
+export function unconfirmedSplits({
   fills,
   confirmedSplits,
   spinOffs,
   dataSplits,
   closeOn,
   asOf,
-}: WaitingSplitsInput): WaitingSplit[] {
+}: UnconfirmedSplitsInput): UnconfirmedSplit[] {
   const confirmed = new Set(
     confirmedSplits.map((split) => `${split.symbol}:${split.date}`),
   );
-  const waiting: WaitingSplit[] = [];
+  const unconfirmed: UnconfirmedSplit[] = [];
   for (const split of dataSplits) {
     if (split.date > asOf || confirmed.has(`${split.symbol}:${split.date}`)) {
       continue;
@@ -67,7 +67,7 @@ export function waitingSplits({
       split.numerator / split.denominator,
     );
     const close = fraction === 0 ? 0 : closeOn(split.symbol, split.date);
-    waiting.push({
+    unconfirmed.push({
       symbol: split.symbol,
       date: split.date,
       numerator: split.numerator,
@@ -78,5 +78,5 @@ export function waitingSplits({
       cashUsd: close === undefined ? null : roundCents(fraction * close),
     });
   }
-  return waiting;
+  return unconfirmed;
 }

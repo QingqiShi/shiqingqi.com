@@ -7,7 +7,7 @@ import type { Order } from "../types.ts";
 import { sayIn, type ReportLanguage } from "./say-in.ts";
 
 /** The one-line summaries of the trade log entries the platform writes. */
-export function journalText(language: ReportLanguage) {
+export function tradeLogText(language: ReportLanguage) {
   const say = sayIn(language);
   const side = (s: Order["side"]) =>
     s === "buy" ? say("buy", "买入") : say("sell", "卖出");

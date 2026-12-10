@@ -16,7 +16,7 @@ import {
   type StoreWant,
 } from "./ensure-prices.ts";
 import { fetchHistory, type FetchedPrices } from "./fetch-prices.ts";
-import { lastEndedSession } from "./last-ended-session.ts";
+import { lastEndedTradingDay } from "./last-ended-trading-day.ts";
 import type { MarketProvider } from "./types.ts";
 import type { UnstoredPrices } from "./unstored-rows.ts";
 
@@ -24,7 +24,7 @@ const CONCURRENCY = 4;
 
 /**
  * The prices a reader needs: every date from `from`, up to the day before
- * `before` or the last ended session. With no `from`, a year.
+ * `before` or the last ended trading day. With no `from`, a year.
  */
 export interface PriceWant {
   symbol: string;
@@ -33,7 +33,7 @@ export interface PriceWant {
 }
 
 export interface ReadCoverage {
-  /** By symbol: the dates the source was asked for. A date in it with no bar had no session. */
+  /** By symbol: the dates the source was asked for. A date in it with no bar was not a trading day. */
   coverage: Record<string, Coverage>;
   /** Only when a fetch failed: the data of these symbols may be stale or missing. */
   fetchFailures?: DataFailure[];
@@ -162,7 +162,7 @@ function readRefusal(
 
 /**
  * Fetches every symbol of a read from the source, for that read alone, and
- * stores nothing: what a seat reads of whole sessions comes from the source,
+ * stores nothing: what a seat reads of whole trading days comes from the source,
  * as the database keeps only the closes that value the fund (the user's
  * rule, 2026-12-05). A symbol the source fails for is named in
  * `fetchFailures` and has no data; it refuses only when the source gave
@@ -199,7 +199,7 @@ export async function pricesFromSource(
           symbol,
           {
             fetchedFrom: prices.from,
-            fetchedThrough: lastEndedSession(now),
+            fetchedThrough: lastEndedTradingDay(now),
             fetchedAt: now,
           },
         ]),
@@ -270,7 +270,7 @@ export async function pricesForRead(
   for (const [symbol, prices] of fetched.unstored) {
     coverage.set(symbol, {
       fetchedFrom: prices.from,
-      fetchedThrough: lastEndedSession(now),
+      fetchedThrough: lastEndedTradingDay(now),
       fetchedAt: now,
     });
   }

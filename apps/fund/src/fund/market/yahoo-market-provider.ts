@@ -18,7 +18,7 @@ const NO_DATA = /No data found/;
 
 /**
  * Yahoo's chart of a symbol it lists and has no prices of, as when a
- * company now trades under a new symbol: no currency and no sessions. The
+ * company now trades under a new symbol: no currency and no trading days. The
  * library refuses it as a result that does not match its schema.
  */
 const emptyChartRefusal = z.object({

@@ -2,7 +2,7 @@
  * The user's fixed numbers. The platform enforces the hard rules with them;
  * no seat can change them.
  */
-export const GUARDRAILS = {
+export const TRADING_TERMS = {
   /** Calendar days from the fill date, for each lot, with no exception. */
   minHoldDays: 30,
   /** The broker's fixed rate for US stocks, there to hold back frequent trading: USD for one share. */

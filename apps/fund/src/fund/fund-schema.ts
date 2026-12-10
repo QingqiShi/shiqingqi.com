@@ -32,7 +32,7 @@ function fetchedAt() {
 /**
  * The S&P 500 benchmark and each stock that a row of the fund names: an
  * order, a fill, a spin-off, a confirmed split, a cash entry, a correction
- * or a journal line (`fx` was the GBPUSD rate, which an earlier version
+ * or a trade log entry (`fx` was the GBPUSD rate, which an earlier version
  * fetched to convert the starting deposit). `symbol` is the Yahoo symbol.
  * A stock gets its row, with the name the source gives, with the first row
  * that names it; a read of its prices adds none.
@@ -48,14 +48,14 @@ export const instruments = pgTable("instruments", {
 });
 
 /**
- * The close of one trading session, in USD, as traded on its date, of a
+ * The close of one trading day, in USD, as traded on its date, of a
  * symbol the book reads (`storedPriceStarts`): a cache that values the
- * fund, and nothing reads more of a session. The source restates past
+ * fund, and nothing reads more of a trading day. The source restates past
  * prices after a split, so a fetch is turned back to the price as traded
  * before it is stored (`storePrices`). A final close is the close of a
- * session that had ended when it was read, written once and never changed,
+ * trading day that had ended when it was read, written once and never changed,
  * but today's, which the daily price job may replace (`replacesToday`). A
- * `provisional` one is today's latest price before the session ends
+ * `provisional` one is today's latest price before the regular session ends
  * (`writeLiveCloses`); each later write replaces it, until a final close
  * does, and `getCloses` skips it unless the reader asks for it.
  */
@@ -106,7 +106,7 @@ export const splits = pgTable(
 /**
  * What the source was asked for, for the prices of one symbol: the bars,
  * dividends and splits of every date from `fetchedFrom` through
- * `fetchedThrough`. A date in that range with no bar had no session there.
+ * `fetchedThrough`. A date in that range with no bar was not a trading day.
  * It only grows.
  */
 export const marketCoverage = pgTable("market_coverage", {
@@ -114,7 +114,7 @@ export const marketCoverage = pgTable("market_coverage", {
     .primaryKey()
     .references(() => instruments.symbol, { onDelete: "cascade" }),
   fetchedFrom: day("fetched_from").notNull(),
-  /** The last session that had ended when the source was last asked. */
+  /** The last trading day that had ended when the source was last asked. */
   fetchedThrough: day("fetched_through").notNull(),
   fetchedAt: fetchedAt(),
 });
@@ -414,7 +414,7 @@ export const orders = pgTable(
     limitPrice: doublePrecision("limit_price").notNull(),
     /** The order's first day: the New York date on which the risk officer approved it; until then, the one on which it was proposed. */
     placedFor: day("placed_for").notNull(),
-    /** The last session the order is live in. */
+    /** The last trading day the order is live in. */
     validUntil: day("valid_until").notNull(),
     unfilledPlan: text("unfilled_plan").notNull(),
     rationale: text("rationale").notNull(),
@@ -434,7 +434,7 @@ export const orders = pgTable(
     signedAt: timestamp("signed_at", { withTimezone: true }),
     signoffVerdict: text("signoff_verdict", { enum: ["approve", "veto"] }),
     signoffNote: text("signoff_note"),
-    /** The session in which the PM cancelled this live order. A fill can be on a session up to the date of the cancel, since the order may still have been working at the broker that day. */
+    /** The session in which the PM cancelled this live order. A fill can be on a trading day up to the date of the cancel, since the order may still have been working at the broker that day. */
     cancelInMeetingId: uuid("cancel_in_meeting_id").references(
       () => meetings.id,
     ),
@@ -452,7 +452,7 @@ export const orders = pgTable(
 /**
  * What the user says traded. Fills, confirmed splits, recorded spin-offs
  * and cash entries are the only source of positions: lots, the 30-day
- * lock, cash and profit are derived.
+ * minimum holding period, cash and profit are derived.
  */
 export const fills = pgTable("fills", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -473,8 +473,8 @@ export const fills = pgTable("fills", {
 });
 
 /** The trade log: each order decision and each thing that happened to an order or a holding. */
-export const journalEntries = pgTable(
-  "journal_entries",
+export const tradeLogEntries = pgTable(
+  "trade_log_entries",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     meetingId: uuid("meeting_id").references(() => meetings.id, {
@@ -510,9 +510,9 @@ export const journalEntries = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    index("journal_entries_symbol_idx").on(t.symbol),
-    index("journal_entries_meeting_id_idx").on(t.meetingId),
-    index("journal_entries_entry_key_idx").on(t.entryKey),
+    index("trade_log_entries_symbol_idx").on(t.symbol),
+    index("trade_log_entries_meeting_id_idx").on(t.meetingId),
+    index("trade_log_entries_entry_key_idx").on(t.entryKey),
   ],
 );
 
@@ -590,7 +590,7 @@ export const fundSchema = {
   reminders,
   orders,
   fills,
-  journalEntries,
+  tradeLogEntries,
   runnerRequests,
   orderNotes,
   startReports,

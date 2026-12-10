@@ -2,10 +2,10 @@ import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { reminders } from "../fund-schema.ts";
-import { sayIn, type ReportLanguage } from "../journal/say-in.ts";
 import { lockMeeting } from "../meetings/lock-meeting.ts";
 import { PlatformError, requireText } from "../platform-error.ts";
 import { appendToRecord } from "../record/append-to-record.ts";
+import { sayIn, type ReportLanguage } from "../trade-log/say-in.ts";
 import type { Reminder } from "../types.ts";
 
 /** The kind of the record entry that says which seat cancelled a reminder in a session. */

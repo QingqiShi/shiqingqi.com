@@ -17,8 +17,8 @@ import {
   type PricesRead,
 } from "../market/prices-for-read.ts";
 import { refreshMarketData } from "../market/refresh-market-data.ts";
-import { sessionsStart } from "../market/sessions-start.ts";
 import { sourceBars } from "../market/source-bars.ts";
+import { tradingDaysStart } from "../market/trading-days-start.ts";
 import { closeMeeting } from "../meetings/close-meeting.ts";
 import { interruptMeeting } from "../meetings/interrupt-meeting.ts";
 import { listMeetings } from "../meetings/list-meetings.ts";
@@ -333,9 +333,9 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
       const before = input.before ?? readsBefore(ctx);
       const from =
         input.from ??
-        (input.sessions === undefined
+        (input.tradingDays === undefined
           ? defaultReadStart(before)
-          : sessionsStart(before, input.sessions));
+          : tradingDaysStart(before, input.tradingDays));
       const { read, unstored } = await pricesFromSource(ctx.db, {
         provider: ctx.provider(),
         now: ctx.now,
@@ -344,9 +344,9 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
       const bars = await sourceBars(
         ctx.db,
         input.symbols,
-        input.sessions === undefined
+        input.tradingDays === undefined
           ? { before, from }
-          : { before, from: input.from, sessions: input.sessions },
+          : { before, from: input.from, tradingDays: input.tradingDays },
         unstored,
       );
       const splits = await getSplits(

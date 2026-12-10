@@ -1,15 +1,15 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { journalEntries, orders } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
-import { journalText } from "../journal/journal-text.ts";
-import type { ReportLanguage } from "../journal/say-in.ts";
+import { tradeLogEntries, orders } from "../fund-schema.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { lockOpenMeeting } from "../meetings/lock-meeting.ts";
 import { termsNow } from "../orders/terms-now.ts";
 import { PlatformError, requireText } from "../platform-error.ts";
 import { requireRole } from "../seats/require-role.ts";
+import type { ReportLanguage } from "../trade-log/say-in.ts";
+import { tradeLogText } from "../trade-log/trade-log-text.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Order, Seat } from "../types.ts";
 import { lockOrder, requireWaiting } from "./lock-order.ts";
 import { requireHardRules } from "./propose-order.ts";
@@ -47,7 +47,7 @@ export async function signOff(
     verdict === "veto"
       ? requireText(note, "note that says why the order is vetoed")
       : note.trim();
-  const words = journalText(language);
+  const words = tradeLogText(language);
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   return runTransaction(db, async (tx) => {
     await lockOpenMeeting(tx, meetingId);
@@ -91,7 +91,7 @@ export async function signOff(
       })
       .where(eq(orders.id, orderId))
       .returning();
-    await tx.insert(journalEntries).values(
+    await tx.insert(tradeLogEntries).values(
       verdict === "veto"
         ? {
             meetingId,

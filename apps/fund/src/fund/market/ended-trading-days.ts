@@ -2,25 +2,25 @@ import type { Bar, Dividend, Split } from "../types.ts";
 import { exchangeDate } from "./exchange-date.ts";
 import type { PriceHistory } from "./types.ts";
 
-export interface EndedSessions {
+export interface EndedTradingDays {
   bars: Bar[];
   dividends: Omit<Dividend, "symbol">[];
   splits: Omit<Split, "symbol">[];
 }
 
 /**
- * The bars of sessions that ended by `now`, the dividends and the splits,
+ * The bars of trading days that ended by `now`, the dividends and the splits,
  * keyed by the date at the exchange and with values as the source gave
- * them. The provider's last bar is live while its session runs, so it is
- * left out until the session ends.
+ * them. The provider's last bar is live while the market is open, so it is
+ * left out until the market closes.
  */
-export function endedSessions(
+export function endedTradingDays(
   history: PriceHistory,
   { now }: { now: Date },
-): EndedSessions {
+): EndedTradingDays {
   const { timeZone, regularSession } = history;
-  const sessionDate = exchangeDate(new Date(regularSession.start), timeZone);
-  const sessionEnded = now.getTime() >= Date.parse(regularSession.end);
+  const tradingDay = exchangeDate(new Date(regularSession.start), timeZone);
+  const marketClosed = now.getTime() >= Date.parse(regularSession.end);
   const byDate = new Map<string, Bar>();
   for (const {
     time,
@@ -35,7 +35,7 @@ export function endedSessions(
       continue;
     }
     const date = exchangeDate(new Date(time), timeZone);
-    if (date > sessionDate || (date === sessionDate && !sessionEnded)) {
+    if (date > tradingDay || (date === tradingDay && !marketClosed)) {
       continue;
     }
     byDate.set(date, {

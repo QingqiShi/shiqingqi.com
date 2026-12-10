@@ -69,7 +69,7 @@ export interface SpinOffEdit {
   today: string;
 }
 
-/** How the user changes what a journal line says, with the form of its kind. */
+/** How the user changes what a trade log entry says, with the form of its kind. */
 export type EntryEdit =
   | { kind: "fill"; fill: FillEdit }
   | { kind: "lateFill"; order: FillFormOrder }
@@ -78,7 +78,7 @@ export type EntryEdit =
   | { kind: "ownSplit"; split: OwnSplitEdit }
   | { kind: "spinOff"; spinOff: SpinOffEdit };
 
-/** The edit form of each recorded dividend, split answer and spin-off, by the `entryKey` of its journal line. */
+/** The edit form of each recorded dividend, split answer and spin-off, by the `entryKey` of its trade log entry. */
 export async function loadBookEdits(
   db: FundDb,
   { today, instruments }: { today: string; instruments: Instrument[] },

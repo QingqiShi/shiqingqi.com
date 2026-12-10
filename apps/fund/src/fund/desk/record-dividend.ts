@@ -1,10 +1,7 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { cashEntries, journalEntries } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
-import { journalText } from "../journal/journal-text.ts";
-import type { ReportLanguage } from "../journal/say-in.ts";
+import { cashEntries, tradeLogEntries } from "../fund-schema.ts";
 import {
   loadDividendBasis,
   type DividendBasis,
@@ -18,6 +15,9 @@ import {
 } from "../ledger/waiting-dividends.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { formatPrice, formatUsd } from "../orders/format-price.ts";
+import type { ReportLanguage } from "../trade-log/say-in.ts";
+import { tradeLogText } from "../trade-log/trade-log-text.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { DeskError } from "./desk-error.ts";
 import { deskText } from "./desk-text.ts";
 import { entryKey } from "./entry-key.ts";
@@ -158,7 +158,7 @@ export function dividendData(
 }
 
 /**
- * What a recorded dividend's journal line and cash entry say, from the
+ * What a recorded dividend's trade log entry and cash entry say, from the
  * amounts the user entered and the shares the book held. When the data
  * shows no such dividend, or another amount, the line says so.
  */
@@ -176,7 +176,7 @@ export function dividendLine(
   >,
   { shares, data }: DividendBasisOf,
 ): { summary: string; rationale: string; note: string } {
-  const text = journalText(language);
+  const text = tradeLogText(language);
   const dataGross =
     data.perShare === undefined
       ? undefined
@@ -269,7 +269,7 @@ export async function recordDividend(
       .returning({ id: cashEntries.id });
     const entry = inserted.at(0);
     if (!entry) throw new DeskError(409, ALREADY_RECORDED);
-    await tx.insert(journalEntries).values({
+    await tx.insert(tradeLogEntries).values({
       meetingId: null,
       date: receivedOn,
       symbol,

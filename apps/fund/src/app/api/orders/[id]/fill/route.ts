@@ -5,12 +5,12 @@ import { DeskError } from "#src/fund/desk/desk-error.ts";
 import { deskRefusal } from "#src/fund/desk/desk-refusal.ts";
 import { NO_SUCH_ORDER } from "#src/fund/desk/desk-text.ts";
 import { recordFill } from "#src/fund/desk/record-fill.ts";
-import { reportLanguageFromEnv } from "#src/fund/journal/say-in.ts";
 import {
   devLocalDbDir,
   marketProviderFor,
 } from "#src/fund/market/market-provider-for.ts";
 import { refreshMarketData } from "#src/fund/market/refresh-market-data.ts";
+import { reportLanguageFromEnv } from "#src/fund/trade-log/say-in.ts";
 
 const bodySchema = z.object({
   quantity: z.number().int().positive(),

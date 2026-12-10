@@ -1,17 +1,17 @@
 import { and, desc, eq, gte, inArray, lt, type SQL } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { entryKey, parseEntryKey } from "../desk/entry-key.ts";
-import { fills, journalEntries, orders } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
-import { journalText } from "../journal/journal-text.ts";
-import type { ReportLanguage } from "../journal/say-in.ts";
+import { fills, tradeLogEntries, orders } from "../fund-schema.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { requireDay } from "../platform-error.ts";
-import type { JournalEntry } from "../types.ts";
+import type { ReportLanguage } from "../trade-log/say-in.ts";
+import { tradeLogText } from "../trade-log/trade-log-text.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
+import type { TradeLogEntry } from "../types.ts";
 import { loadOrderExtras, orderInUnitsNow } from "./get-orders.ts";
 
 /** A line of the trade log; a fill's line carries the commission paid, in USD. */
-export type TradeLogEntry = JournalEntry & { fee: number | null };
+export type TradeLogEntryWithFee = TradeLogEntry & { fee: number | null };
 
 /**
  * The line of each live order whose last day has passed by `today`: it
@@ -23,8 +23,8 @@ async function expiredLines(
   today: string,
   language: ReportLanguage,
   conditions: { symbol?: string; from?: string; before?: string },
-): Promise<JournalEntry[]> {
-  const text = journalText(language);
+): Promise<TradeLogEntry[]> {
+  const text = tradeLogText(language);
   const where: SQL[] = [
     eq(orders.status, "open"),
     lt(orders.validUntil, today),
@@ -78,20 +78,22 @@ export async function getTradeLog(
     now = new Date(),
     language = "zh",
   }: { now?: Date; language?: ReportLanguage } = {},
-): Promise<TradeLogEntry[]> {
+): Promise<TradeLogEntryWithFee[]> {
   const conditions: SQL[] = [];
-  if (symbol !== undefined) conditions.push(eq(journalEntries.symbol, symbol));
+  if (symbol !== undefined) conditions.push(eq(tradeLogEntries.symbol, symbol));
   if (from !== undefined) {
-    conditions.push(gte(journalEntries.date, requireDay(from, "from date")));
+    conditions.push(gte(tradeLogEntries.date, requireDay(from, "from date")));
   }
   if (before !== undefined) {
-    conditions.push(lt(journalEntries.date, requireDay(before, "before date")));
+    conditions.push(
+      lt(tradeLogEntries.date, requireDay(before, "before date")),
+    );
   }
   const written = await db
     .select()
-    .from(journalEntries)
+    .from(tradeLogEntries)
     .where(and(...conditions))
-    .orderBy(desc(journalEntries.date), desc(journalEntries.createdAt));
+    .orderBy(desc(tradeLogEntries.date), desc(tradeLogEntries.createdAt));
   const derived = await expiredLines(
     db,
     exchangeDate(now, MARKET_TIME_ZONE),

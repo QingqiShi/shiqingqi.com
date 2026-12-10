@@ -20,8 +20,8 @@ import { cluster } from "@tuja/ui/primitives/stack.stylex";
 import type { Metadata } from "next";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
-import { GUARDRAILS } from "#src/fund/guardrails.ts";
 import { navClose } from "#src/fund/ledger/nav-close.ts";
+import { TRADING_TERMS } from "#src/fund/trading-terms.ts";
 import { CloseCorrections } from "#src/fund/ui/close-corrections.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { RecordDividendButton } from "#src/fund/ui/dividend-form.tsx";
@@ -123,7 +123,7 @@ export default async function Page({ params }: PageProps) {
               <div css={cluster.tight}>
                 <RecordSplitButton
                   held={held}
-                  waiting={view.waitingSplits}
+                  unconfirmed={view.unconfirmedSplits}
                   today={state.today}
                 />
                 <SpinOffButton held={held} today={state.today} />
@@ -135,7 +135,7 @@ export default async function Page({ params }: PageProps) {
               ? t({
                   en: "Each lot must be held {n} days before it can be sold.",
                   zh: "每批股票须持有 {n} 天后才能卖出。",
-                }).replace("{n}", String(GUARDRAILS.minHoldDays))
+                }).replace("{n}", String(TRADING_TERMS.minHoldDays))
               : undefined
           }
         >
@@ -169,13 +169,13 @@ export default async function Page({ params }: PageProps) {
           <Section
             level={3}
             title={t({
-              en: "Lots and when they unlock",
-              zh: "每批股票的解锁日",
+              en: "Lots and when they become sellable",
+              zh: "每批股票的可卖日",
             })}
             description={t({
               en: "Each buy is a lot. A lot can be sold from {n} days after the day it was bought.",
               zh: "每次买入是一批。每批从买入那天起满 {n} 天后才能卖出。",
-            }).replace("{n}", String(GUARDRAILS.minHoldDays))}
+            }).replace("{n}", String(TRADING_TERMS.minHoldDays))}
           >
             <LotList lots={view.lots} />
           </Section>
@@ -264,7 +264,7 @@ export default async function Page({ params }: PageProps) {
                   zh: "每笔股息的 {rate}，由美国预扣",
                 }).replace(
                   "{rate}",
-                  `${String(Math.round(GUARDRAILS.dividendWithholdingTax * 100))}%`,
+                  `${String(Math.round(TRADING_TERMS.dividendWithholdingTax * 100))}%`,
                 )}
               >
                 {t({ en: "Withholding tax", zh: "预扣税" })}

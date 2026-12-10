@@ -1,11 +1,11 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { and, eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { cashEntries, journalEntries, spinOffs } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
+import { cashEntries, tradeLogEntries, spinOffs } from "../fund-schema.ts";
 import { checkBook } from "../ledger/check-book.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { removeNoSplitOfSpinOff } from "./confirm-no-split.ts";
 import { DeskError, type DeskText } from "./desk-error.ts";
 import { deskText } from "./desk-text.ts";
@@ -38,7 +38,7 @@ export function noSuchSpinOff(was: EditSpinOffInput["was"]): DeskText {
  * Replaces a recorded spin-off with new values, the parent too: the old
  * one and its cash leave the book, and the new ones enter it through the
  * record's own checks and its part of the cost, in one transaction. The
- * same journal line then says the new values.
+ * same trade log entry then says the new values.
  */
 export async function editSpinOff(
   db: FundDb,
@@ -97,14 +97,14 @@ export async function editSpinOff(
       now,
     });
     await tx
-      .update(journalEntries)
+      .update(tradeLogEntries)
       .set({
         date,
         symbol: newSymbol,
         entryKey: entryKey.spinOff(parentSymbol, date, newSymbol),
         ...line,
       })
-      .where(eq(journalEntries.entryKey, oldKey));
+      .where(eq(tradeLogEntries.entryKey, oldKey));
     await checkBook(tx);
     await rewriteBookLines(tx, { language, today });
     return recorded;

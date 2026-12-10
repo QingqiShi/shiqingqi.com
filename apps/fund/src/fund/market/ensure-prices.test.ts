@@ -4,7 +4,7 @@ import { marketCoverage } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { seed } from "../testing/seed.ts";
-import { addSessions } from "./add-sessions.ts";
+import { addTradingDays } from "./add-trading-days.ts";
 import { ensurePrices, type StoreWant } from "./ensure-prices.ts";
 import { getCloses } from "./get-closes.ts";
 
@@ -18,7 +18,7 @@ const RECENT = "2026-11-02";
 
 /** As traded: about 800 before the 8-for-1 split and about 100 after it. */
 const CLOSES: [string, number][] = [];
-for (let date = FIRST; date <= "2026-11-24"; date = addSessions(date, 1)) {
+for (let date = FIRST; date <= "2026-11-24"; date = addTradingDays(date, 1)) {
   CLOSES.push([date, (date < SPLIT.date ? 800 : 100) + CLOSES.length / 4]);
 }
 

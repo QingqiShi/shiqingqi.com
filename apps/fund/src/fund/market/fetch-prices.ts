@@ -7,10 +7,13 @@ import {
   marketCoverage,
   splits,
 } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
-import { endedSessions, type EndedSessions } from "./ended-sessions.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
+import {
+  endedTradingDays,
+  type EndedTradingDays,
+} from "./ended-trading-days.ts";
 import { exchangeDate } from "./exchange-date.ts";
-import { lastEndedSession } from "./last-ended-session.ts";
+import { lastEndedTradingDay } from "./last-ended-trading-day.ts";
 import { splitFactor } from "./split-factor.ts";
 import type { MarketProvider } from "./types.ts";
 import { UnusablePricesError } from "./unusable-prices-error.ts";
@@ -22,7 +25,7 @@ export interface PricesAdded {
 }
 
 /** What the source gave for one symbol, from `from` up to `fetchedAt`, as rows that are not stored yet. `from` is where the coverage of the rows starts. */
-export interface FetchedPrices extends EndedSessions {
+export interface FetchedPrices extends EndedTradingDays {
   symbol: string;
   from: string;
   source: string;
@@ -34,7 +37,7 @@ export interface FetchedPrices extends EndedSessions {
 /**
  * Where a fetch starts, whether its coverage replaces the stored one
  * (`fetchStart`), and the first date of what it keeps: a fetch of the
- * recent sessions starts a week before the last bar, but no row before
+ * recent trading days starts a week before the last bar, but no row before
  * `keepFrom` is kept.
  */
 export interface FetchStart {
@@ -68,7 +71,7 @@ export async function fetchHistory(
       `${symbol} is quoted in ${history.quoteCurrency}, and the platform reads only prices quoted in USD.`,
     );
   }
-  const { bars, dividends, splits } = endedSessions(history, { now });
+  const { bars, dividends, splits } = endedTradingDays(history, { now });
   return {
     bars: bars.filter((bar) => bar.date >= keepFrom),
     dividends: dividends.filter((row) => row.exDate >= keepFrom),
@@ -90,8 +93,8 @@ export interface ReplacesToday {
  * Stores what is new of a fetch, and widens the symbol's coverage to the
  * range it asked for. Of each bar it stores the close as traded on its date:
  * the fetch has every split after it, as each fetch runs up to its time.
- * Every close it stores is final, as a fetch gives only sessions that
- * have ended (`endedSessions`): it replaces a provisional one, and a final
+ * Every close it stores is final, as a fetch gives only trading days that
+ * have ended (`endedTradingDays`): it replaces a provisional one, and a final
  * one only of today and when `replacesToday`. A write that changes nothing
  * is not counted.
  */
@@ -150,7 +153,7 @@ export async function storePrices(
     .values({
       symbol,
       fetchedFrom: from,
-      fetchedThrough: lastEndedSession(fetchedAt),
+      fetchedThrough: lastEndedTradingDay(fetchedAt),
       fetchedAt,
     })
     .onConflictDoUpdate({

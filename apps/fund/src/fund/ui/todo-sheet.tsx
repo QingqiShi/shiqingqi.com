@@ -14,7 +14,7 @@ import { orderName } from "./order-name.ts";
 import { NoteForm, useNoteTitle } from "./order-notes.tsx";
 import { OrderTicket } from "./order-ticket.tsx";
 import { SpinOffForm } from "./spin-off-form.tsx";
-import { useSplitTitle, WaitingSplit } from "./split-form.tsx";
+import { useSplitTitle, UnconfirmedSplit } from "./split-form.tsx";
 import type { TodoItem } from "./todo-items.ts";
 import {
   useStepLeads,
@@ -83,7 +83,7 @@ function Detail({ item, today, seatNames, leads, onClose }: DetailProps) {
       );
     case "split":
       return (
-        <WaitingSplit
+        <UnconfirmedSplit
           split={item.split}
           spinOffLead={leads.spinOff}
           onClose={onClose}

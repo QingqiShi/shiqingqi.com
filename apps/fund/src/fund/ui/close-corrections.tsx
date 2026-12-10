@@ -14,8 +14,8 @@ import { TextField } from "@tuja/ui/components/text-field";
 import { Textarea } from "@tuja/ui/components/textarea";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
-import { BENCHMARK_SYMBOL } from "../guardrails.ts";
 import { formatPrice, formatUsd } from "../orders/format-price.ts";
+import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import type {
   CloseCorrectionItem,
   CorrectableSymbol,
@@ -91,7 +91,7 @@ function CorrectionForm({
       />
       <DateField
         readOnly={saving !== null}
-        label={t({ en: "Session", zh: "交易日" })}
+        label={t({ en: "Trading day", zh: "交易日" })}
         description={t({
           en: "A day whose close the fund has stored.",
           zh: "基金存有收盘价的一天。",

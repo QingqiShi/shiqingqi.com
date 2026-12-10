@@ -7,7 +7,7 @@ import type { LiveQuote } from "./types.ts";
 /**
  * Writes what each quote gives today's row (`liveClose`), of a symbol whose
  * prices the database stores (`stored`, from `storedPriceStarts`): a
- * provisional close before the session ends, the final one after. It
+ * provisional close before the regular session ends, the final one after. It
  * replaces a provisional row, never a final one. Returns how many rows it
  * changed, and how many of them it made final.
  */

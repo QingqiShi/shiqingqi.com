@@ -6,7 +6,7 @@ import {
 } from "../corrections/close-corrections-of.ts";
 import { dailyBars, instruments } from "../fund-schema.ts";
 import type { Close } from "../types.ts";
-import { lastSessions, tradedRows, type BarRange } from "./source-bars.ts";
+import { lastTradingDays, tradedRows, type BarRange } from "./source-bars.ts";
 import {
   NOTHING_UNSTORED,
   withUnstored,
@@ -22,20 +22,20 @@ export type MarketClosesBySymbol = ReadonlyMap<string, readonly MarketClose[]>;
 
 type Row = Close & { symbol: string };
 
-/** Of `getCloses`: `provisional` reads today's latest price before the session ends where it is stored (`writeLiveCloses`), as the live valuation does. */
+/** Of `getCloses`: `provisional` reads today's latest price before the regular session ends where it is stored (`writeLiveCloses`), as the live valuation does. */
 export type CloseRange = BarRange & { provisional?: boolean };
 
 async function storedCloses(
   db: FundDb,
   symbols: readonly string[],
-  { before, sessions, from, provisional = false }: CloseRange,
+  { before, tradingDays, from, provisional = false }: CloseRange,
 ): Promise<Row[]> {
   const columns = {
     symbol: dailyBars.symbol,
     date: dailyBars.date,
     close: dailyBars.close,
   };
-  if (sessions === undefined) {
+  if (tradingDays === undefined) {
     const conditions: SQL[] = [
       inArray(dailyBars.symbol, symbols),
       lt(dailyBars.date, before),
@@ -59,7 +59,7 @@ async function storedCloses(
     .from(dailyBars)
     .where(and(...conditions))
     .orderBy(desc(dailyBars.date))
-    .limit(sessions)
+    .limit(tradingDays)
     .as("recent");
   return db
     .select({ symbol: last.symbol, date: last.date, close: last.close })
@@ -71,7 +71,7 @@ async function storedCloses(
 
 /**
  * For the book and the pages: the closes of each symbol before the date
- * `before`, oldest first, the last `sessions` of them or all from `from`;
+ * `before`, oldest first, the last `tradingDays` of them or all from `from`;
  * the stored ones (already as traded), and those of `unstored` of a date
  * with no stored close. Each is as traded on its date; the user's
  * correction of a close stands in for it, whatever the cache holds. Only
@@ -105,5 +105,5 @@ export async function getCloses(
         : null,
     });
   }
-  return lastSessions(bySymbol, range.sessions);
+  return lastTradingDays(bySymbol, range.tradingDays);
 }

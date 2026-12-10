@@ -6,8 +6,8 @@ import { useLocale } from "@tuja/i18n/use-locale";
 import { useRouter } from "next/navigation";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { z } from "zod";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { LiveValuation } from "../views/load-live-valuation.ts";
 import { displayDate } from "./display-date.ts";
 import { formatPercent } from "./format-percent.ts";
@@ -163,7 +163,7 @@ export function useBenchmarkStill(): string | null {
   const locale = useLocale();
   const live = useLiveValuation();
   const still = t({
-    en: "The S&P 500 does not trade before or after the session: it stays at the close of {date}.",
+    en: "The S&P 500 does not trade outside trading hours: it stays at the close of {date}.",
     zh: "标普 500 没有盘前盘后交易，停在 {date} 的收盘价。",
   });
   if (live === null || live.benchmarkClose === null) return null;

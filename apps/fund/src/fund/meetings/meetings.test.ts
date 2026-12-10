@@ -10,11 +10,10 @@ import { removeFill } from "../desk/remove-fill.ts";
 import {
   cashEntries,
   instruments,
-  journalEntries,
+  tradeLogEntries,
   meetings,
   orders,
 } from "../fund-schema.ts";
-import { BENCHMARK_SYMBOL } from "../guardrails.ts";
 import { addToRecord } from "../record/add-to-record.ts";
 import { cancelReminder } from "../reminders/cancel-reminder.ts";
 import { setReminder } from "../reminders/set-reminder.ts";
@@ -35,6 +34,7 @@ import { getOrders } from "../trading/get-orders.ts";
 import { getTradeLog } from "../trading/get-trade-log.ts";
 import { proposeOrder } from "../trading/propose-order.ts";
 import { signOff } from "../trading/sign-off.ts";
+import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import type { Order } from "../types.ts";
 import { loadDesk } from "../views/load-desk.ts";
 import { loadMeeting } from "../views/load-meeting.ts";
@@ -76,9 +76,9 @@ const meetingNow = async (id: string) =>
 const kindsOf = async (orderId: string) =>
   (
     await db
-      .select({ kind: journalEntries.kind })
-      .from(journalEntries)
-      .where(eq(journalEntries.orderId, orderId))
+      .select({ kind: tradeLogEntries.kind })
+      .from(tradeLogEntries)
+      .where(eq(tradeLogEntries.orderId, orderId))
   )
     .map((row) => row.kind)
     .sort();
@@ -256,7 +256,7 @@ describe("openMeeting", () => {
     });
   });
 
-  it("counts no session from before an order made on a day with no session, and reads an order past its last day as expired with nothing written", async () => {
+  it("counts no trading day from before an order made on a day that is not a trading day, and reads an order past its last day as expired with nothing written", async () => {
     // A Saturday.
     const saturday = await start("2026-06-06");
     const live = (validUntil: string) =>
@@ -566,9 +566,9 @@ describe("closeMeeting", () => {
     const kinds = async () =>
       (
         await db
-          .select({ kind: journalEntries.kind })
-          .from(journalEntries)
-          .where(eq(journalEntries.meetingId, meeting.id))
+          .select({ kind: tradeLogEntries.kind })
+          .from(tradeLogEntries)
+          .where(eq(tradeLogEntries.meetingId, meeting.id))
       )
         .map((row) => row.kind)
         .sort();

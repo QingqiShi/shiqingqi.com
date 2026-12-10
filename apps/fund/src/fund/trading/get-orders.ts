@@ -10,14 +10,14 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { fills, journalEntries, orderNotes, orders } from "../fund-schema.ts";
-import { MARKET_TIME_ZONE } from "../guardrails.ts";
+import { fills, tradeLogEntries, orderNotes, orders } from "../fund-schema.ts";
 import { commission } from "../ledger/commission.ts";
 import { loadConfirmedSplits } from "../ledger/load-confirmed-splits.ts";
 import type { LedgerSplit } from "../ledger/replay-ledger.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { inUnitsNow, type UnitsOrder } from "../orders/order-units.ts";
 import { orderNow, statusNowIn } from "../orders/status-now.ts";
+import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Fill, Order } from "../types.ts";
 
 export interface OrderFilter {
@@ -49,12 +49,12 @@ export function ofMeeting(
     inArray(
       orders.id,
       db
-        .select({ id: journalEntries.orderId })
-        .from(journalEntries)
+        .select({ id: tradeLogEntries.orderId })
+        .from(tradeLogEntries)
         .where(
           and(
-            eq(journalEntries.meetingId, meetingId),
-            inArray(journalEntries.kind, ["buy", "sell", "vetoed"]),
+            eq(tradeLogEntries.meetingId, meetingId),
+            inArray(tradeLogEntries.kind, ["buy", "sell", "vetoed"]),
           ),
         ),
     ),

@@ -246,7 +246,7 @@ export const RUNNER_TOOL_INPUTS = {
       symbols,
       from: day.optional(),
       before: day.optional(),
-      sessions: z.number().int().positive().optional(),
+      tradingDays: z.number().int().positive().optional(),
     }),
   },
   get_dividends: {
