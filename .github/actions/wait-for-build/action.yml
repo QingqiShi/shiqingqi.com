@@ -1,8 +1,8 @@
 name: Wait for a build artifact
 description: >-
-  Waits until a job of this run has uploaded an artifact, and fails when that
-  job fails. A job that uses it can start together with the build job, and
-  needs the `actions: read` permission.
+  Waits until a job of this run has uploaded an artifact, for as long as that
+  job runs, and fails when that job fails. A job that uses it can start
+  together with the build job, and needs the `actions: read` permission.
 inputs:
   artifact:
     description: The name of the artifact.
@@ -18,8 +18,11 @@ runs:
     # the artifact's zip. Each can lag behind the other and behind the plain
     # list for a while after the upload, and the download action then fails
     # with "Artifact not found" or "Not Found", so this waits until both
-    # answer. Uses curl + node rather than `gh` because the Playwright
-    # container image does not ship the GitHub CLI.
+    # answer. The build can queue behind other runs for many minutes, so the
+    # wait has no limit of its own while the build job runs: the calling job's
+    # `timeout-minutes` bounds it. Once the build job has succeeded, the
+    # artifact gets five minutes to appear. Uses curl + node rather than `gh`
+    # because the Playwright container image does not ship the GitHub CLI.
     - name: Wait for the artifact
       # The container's default shell is `sh` (dash), which rejects
       # `set -o pipefail`; force bash, which the Playwright image ships.
@@ -34,7 +37,8 @@ runs:
         set -euo pipefail
         auth="Authorization: Bearer $GH_TOKEN"
         accept="Accept: application/vnd.github+json"
-        for _ in $(seq 1 60); do
+        lag_checks=60
+        while true; do
           id=$(curl -sf -G -H "$auth" -H "$accept" --data-urlencode "name=$ARTIFACT" "$RUN_URL/artifacts" \
                | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));const a=(d.artifacts||[]).find((x)=>x.name===process.env.ARTIFACT);process.stdout.write(a?String(a.id):"")' || true)
           if [ -n "$id" ] && [ "$(curl -s -o /dev/null -w '%{http_code}' -H "$auth" -H "$accept" "$REPO_URL/actions/artifacts/$id/zip")" = "302" ]; then
@@ -43,11 +47,19 @@ runs:
           fi
           conclusion=$(curl -sf -H "$auth" -H "$accept" "$RUN_URL/jobs?per_page=100" \
                | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));const b=(d.jobs||[]).find((j)=>j.name===process.env.BUILD_JOB);process.stdout.write((b&&b.conclusion)||"")' || true)
-          if [ "$conclusion" = "failure" ] || [ "$conclusion" = "cancelled" ]; then
-            echo "Job $BUILD_JOB $conclusion — aborting." >&2
-            exit 1
-          fi
+          case "$conclusion" in
+            "" ) ;;
+            success)
+              lag_checks=$((lag_checks - 1))
+              if [ "$lag_checks" -le 0 ]; then
+                echo "Job $BUILD_JOB succeeded, but its artifact did not appear." >&2
+                exit 1
+              fi
+              ;;
+            *)
+              echo "Job $BUILD_JOB $conclusion — aborting." >&2
+              exit 1
+              ;;
+          esac
           sleep 5
         done
-        echo "Timed out waiting for the build artifact." >&2
-        exit 1
