@@ -9,8 +9,9 @@ export function isInstitutionDomain(value: string) {
 }
 
 /**
- * The domain in what a person or a model wrote: a bare domain or a URL,
- * lower-cased, without `www.`. Null when it holds no usable domain.
+ * Extracts the domain from text that a person or a model wrote, either a bare
+ * domain or a URL. Returns it lower-cased and without `www.`, or null when
+ * the text has no usable domain.
  */
 export function parseInstitutionDomain(text: string): string | null {
   const trimmed = text.trim().toLowerCase();

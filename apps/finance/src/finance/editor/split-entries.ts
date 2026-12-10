@@ -12,10 +12,10 @@ interface SplitEntries<Entry extends EntryLike> {
 }
 
 /**
- * How the editor reads the Entries of an expense or income, in their order:
- * the first is the main one, a second one with the other sign pays down a
- * loan or card (or adds to money owed to the Household), and the rest stay
- * untouched.
+ * How the editor reads the Entries of an expense or income, in order. The
+ * first is the main Entry. A second Entry with the opposite sign pays down a
+ * loan or card, or adds to money owed to the Household. The editor leaves
+ * every other Entry as it is.
  */
 export function splitEntries<Entry extends EntryLike>(
   entries: readonly Entry[],

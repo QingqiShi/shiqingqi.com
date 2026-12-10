@@ -37,12 +37,12 @@ const ReorderAccounts = dynamic(() =>
 );
 
 /**
- * `/`: the Household and its accounts in columns. The sidebar lists
+ * `/`: the Household and its accounts, in columns. The sidebar lists
  * today's net worth and every account by Group. The content column shows the
- * Household (`/`) or one account (`?account=`), and the detail column
- * a Transaction of that account's Ledger (`&tx=`). Also the "Update
- * balances" form (`?mode=update`) and the reorder of the accounts
- * (`?mode=reorder`), each on a screen of its own.
+ * Household (`/`) or one account (`?account=`). The detail column shows a
+ * Transaction of that account's Ledger (`&tx=`). The same route also serves
+ * the "Update balances" form (`?mode=update`) and the reorder screen
+ * (`?mode=reorder`), each as a screen of its own.
  */
 export function NetWorthScreen() {
   const bootstrapped = useReplica((snapshot) => snapshot.bootstrapped);
@@ -195,7 +195,7 @@ function NetWorthColumns({
   );
 }
 
-/** `?mode=reorder`: every Group and account with a handle that moves it. */
+/** `?mode=reorder`: every Group and account, each with a handle to drag it. */
 function ReorderScreen({ url }: { url: NetWorthUrl }) {
   const today = useHouseholdToday();
   const sheet: BalanceSheet = useReplica((snapshot) =>

@@ -24,7 +24,7 @@ interface UnmatchedRow {
 
 export interface BalanceCheckView {
   check: BalanceCheck;
-  /** The Entries behind the difference that no bank transaction backs, oldest first: only those whose amount has the sign of our excess. Null while the server reads them. */
+  /** The Entries behind the difference that no bank transaction backs, oldest first. Only Entries whose amount has the sign of our excess are included. Null while the server reads them. */
   unmatched: UnmatchedRow[] | null;
   /** The part of our excess over the bank that the unmatched Entries do not explain. */
   unexplainedMinor: number;
@@ -35,8 +35,8 @@ export interface BalanceCheckView {
 /**
  * The ids of the Entries behind a Bank link's balance difference, read from
  * the server, which holds the bank transactions. It reads them again when
- * `readKey` changes, once the server has every local mutation, and reads
- * nothing while `readKey` is null.
+ * `readKey` changes, after the server has received every local mutation. It
+ * reads nothing while `readKey` is null.
  */
 function useUnmatchedIds(
   linkId: string,
@@ -76,7 +76,7 @@ function useUnmatchedIds(
   return result?.ids ?? null;
 }
 
-/** The server read the list before the last local change: an Entry that left the account's posted Ledger since is no longer behind the difference. */
+/** Whether an Entry from the server's list is still behind the difference. The server read the list before the latest local change, and an Entry that has left the account's posted Ledger since no longer counts. */
 function isUnmatchedStill(
   entry: EntryRow,
   transaction: TransactionRow,
@@ -139,9 +139,10 @@ function useKeepTransaction(
 }
 
 /**
- * The balance check of a Bank link as the Replica has it now: the bank's
- * balance against ours, and the Entries no bank transaction backs. Our balance comes
- * from the Replica, so the check goes once a Member deletes a duplicate.
+ * The balance check of a Bank link from the Replica's current data: the
+ * bank's balance against ours, and the Entries no bank transaction backs. Our
+ * balance comes from the Replica, so the check disappears once a Member
+ * deletes a duplicate.
  * Null when the balances agree, while bank transactions wait, when the bank gave
  * no balance, or in the demo, which cannot keep a Transaction.
  */

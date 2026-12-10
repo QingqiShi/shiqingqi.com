@@ -17,18 +17,19 @@ import type {
 import { upgradeStoredOutboxEntry } from "./upgrade-stored-outbox-entry.ts";
 
 // Older devices keep the unused stores `reports` and `monthTotals`. Do not
-// raise the version to remove them: the upgrade also deletes the Outbox.
+// raise the version to remove them, because the upgrade also deletes the
+// Outbox.
 const DB_VERSION = 1;
 const RETIRED_MONTH_TOTALS_STORE = "monthTotals";
 const META_STORE = "meta";
 const OUTBOX_STORE = "outbox";
 // The global exchange rates use the store of the old synced table
-// "fxRates". Each database that a device has has this store, so a new
-// DB_VERSION is not necessary, and the upgrade does not delete the Outbox.
+// "fxRates". Every database on a device already has this store, so there is
+// no need for a new DB_VERSION, which would delete the Outbox.
 const EXCHANGE_RATE_STORE = "fxRates";
 const META_KEY = "meta";
-// Two synced tables were renamed. A device keeps the stores that it made with
-// the old names, and a new DB_VERSION would delete the Outbox.
+// Two synced tables were renamed. A device keeps the stores it created under
+// the old names, because a new DB_VERSION would delete the Outbox.
 const LEGACY_STORE_NAMES: Partial<Record<SyncTableName, string>> = {
   recurringRules: "rules",
   dailyBalances: "accountBalanceDays",

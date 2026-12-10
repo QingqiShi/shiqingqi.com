@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useReplicaStore } from "../replica/use-replica-store.ts";
 import { requestIdle, runStepsWhenIdle } from "./run-steps-when-idle.ts";
 
-/** Wait for the Replica to stop changing for this long before warming again. */
+/** How long the Replica must stay unchanged before the screens are warmed again. */
 const QUIET_MS = 500;
 
 function loadScreenWarmSteps() {
@@ -12,10 +12,10 @@ function loadScreenWarmSteps() {
 }
 
 /**
- * Fills the memos of the screens' Replica selectors in idle time once the
- * Replica holds data, and again after it changes, so the first switch to
- * a screen does not compute them. The selectors load as a separate chunk,
- * in idle time too.
+ * Once the Replica holds data, and again each time it changes, computes the
+ * screens' Replica selectors during idle time, so that the first switch to a
+ * screen finds them memoised. The selectors load as a separate chunk, also
+ * during idle time.
  */
 export function PrewarmScreens() {
   const store = useReplicaStore();

@@ -28,11 +28,10 @@ interface FinanceTabViewProps {
 }
 
 /**
- * The five Finance destinations: in the rail from 34rem, and in the
- * tab bar that floats above the bottom of the screen below 34rem. A dot on
- * Transactions says that changes wait to sync. A dot on Settings, where the
- * full sync status is, says that sync has a problem, and the link's name says
- * which.
+ * The five Finance destinations: in the rail from 34rem up, and in a tab bar
+ * floating above the bottom of the screen below 34rem. A dot on Transactions
+ * means changes are waiting to sync. A dot on Settings, which holds the full
+ * sync status, means sync has a problem, and the link's name says which.
  */
 export function FinanceTabView({
   header,

@@ -1,4 +1,4 @@
-/** Where a label at `x` sits: within `edge` of a side, it aligns to that side and stays inside it. */
+/** Where a label at `x` sits. Within `edge` of a side, the label aligns to that side and stays inside it. */
 export function placeLabel(
   x: number,
   left: number,

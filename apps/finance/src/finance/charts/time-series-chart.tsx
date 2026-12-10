@@ -60,8 +60,8 @@ interface TimeSeriesChartProps {
    */
   height?: number | "fill";
   /**
-   * Hears each new pick. With it, the parent shows the pick, so the readout
-   * row is kept for assistive technology only.
+   * Called with each new pick. When set, the parent shows the pick, so the
+   * readout row is only for assistive technology.
    */
   onPick?: (pick: ChartPick | null) => void;
   /**
@@ -73,8 +73,8 @@ interface TimeSeriesChartProps {
   accessory?: ReactNode;
   /**
    * In a Navigation split view, the name of the Shared element that the
-   * chart is a form of. Its line and the labels of its highest and lowest
-   * points fly on their own, as `<name>:line`, `<name>:max` and
+   * chart belongs to. The line and the labels of the highest and lowest
+   * points each fly separately, as `<name>:line`, `<name>:max` and
    * `<name>:min`.
    */
   shared?: string;

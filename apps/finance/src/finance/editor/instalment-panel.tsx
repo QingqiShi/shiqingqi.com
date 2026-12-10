@@ -36,8 +36,9 @@ interface InstalmentPanelProps {
 }
 
 /**
- * "Pay in instalments" for a purchase: how many months and an optional fee,
- * a line that says what the plan will post, and the button that makes it.
+ * "Pay in instalments" for a purchase. It has fields for the number of
+ * months and an optional fee, a line that says what the plan will post, and
+ * the button that adds the plan.
  */
 export function InstalmentPanel({
   data,

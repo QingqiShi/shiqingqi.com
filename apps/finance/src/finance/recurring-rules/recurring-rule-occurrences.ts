@@ -22,8 +22,8 @@ import type { RecurringRuleTemplate } from "./recurring-rule-template-schema.ts"
 import { sameEntries } from "./same-template.ts";
 
 /**
- * The fields, Entries and Tags of a Recurring rule's Transaction made from `template`.
- * `entryId` names the Entry at each position.
+ * The fields, Entries and Tags of a Recurring rule's Transaction, made from
+ * `template`. `entryId` gives the id of the Entry at each position.
  */
 export function occurrenceFromTemplate(
   template: RecurringRuleTemplate,
@@ -44,7 +44,7 @@ export function occurrenceFromTemplate(
   };
 }
 
-/** The template with its Member only while that Member is active, as each Transaction of the Recurring rule takes it. */
+/** The template, with its Member kept only while that Member is active. Each Transaction of the Recurring rule takes the template this way. */
 export async function withActiveMember(
   scope: RepositoryScope,
   template: RecurringRuleTemplate,
@@ -83,13 +83,14 @@ function isOccurrence(schedule: RecurringRuleSchedule, day: string) {
 }
 
 /**
- * What a schedule change does to a Recurring rule's Transactions from today on, so
- * that its Expected ones match the new schedule and Materialise adds no
- * second one next to them. A live Expected one off the new schedule is
- * deleted. A deleted Expected one on the new schedule but not the old one is
- * restored, because an earlier schedule change deleted it, unless a live
- * Transaction of the Recurring rule already has its day. A skipped one is on the old
- * schedule, so it stays skipped.
+ * What a schedule change does to a Recurring rule's Transactions from today
+ * on, so that its Expected Transactions match the new schedule and
+ * Materialise adds no second one next to them. It deletes each live Expected
+ * Transaction that is off the new schedule. It restores each deleted
+ * Expected Transaction that is on the new schedule but was not on the old
+ * one, because an earlier schedule change deleted it. It skips the restore
+ * when a live Transaction of the Recurring rule already has that day. A
+ * skipped occurrence was on the old schedule, so it stays skipped.
  */
 function rescheduleExpected<Row extends RecurringRuleTransaction>(
   before: RecurringRuleSchedule,
@@ -154,10 +155,10 @@ function templatePatch(
 
 /**
  * What a template change does to one Expected Transaction, so that it looks
- * as Materialise would make it from the new template. It takes the fields
- * that the change touched, so a field that a Member changed on it stays
- * when the template keeps it. One that a Member gave another kind stays as
- * it is.
+ * as Materialise would make it from the new template. The patch covers only
+ * the fields that the change touched, so a field that a Member edited on the
+ * Transaction stays when the template keeps it. A Transaction whose kind a
+ * Member changed stays as it is.
  */
 function retemplatePatch(
   recurringRuleId: string,
@@ -188,7 +189,7 @@ function retemplatePatch(
   return patch;
 }
 
-/** What changed on a Recurring rule that its Expected Transactions from today on follow. */
+/** What changed on a Recurring rule, which its Expected Transactions from today on must follow. */
 interface RecurringRuleRewrite {
   recurringRuleId: string;
   /** Set when the schedule changed. */
@@ -203,13 +204,13 @@ interface RecurringRuleRewrite {
 }
 
 /**
- * Makes the Recurring rule's Expected Transactions from today on follow a schedule or
- * template change. A schedule change deletes and restores them as
- * `rescheduleExpected` says. Then each one that no bank transaction is matched to
- * takes the template: a restored one takes the whole template, as
- * Materialise would make it, unless the template names a row that a
- * Transaction cannot use; after a template change, a kept one takes what
- * changed.
+ * Makes the Recurring rule's Expected Transactions from today on follow a
+ * schedule or template change. A schedule change deletes and restores them
+ * as `rescheduleExpected` says. Then each Expected Transaction that no bank
+ * transaction is matched to takes the template. A restored one takes the
+ * whole template, as Materialise would make it, unless the template names a
+ * row that a Transaction cannot use. After a template change, a kept one
+ * takes what changed.
  */
 async function rewriteExpected(
   context: WriteContext,

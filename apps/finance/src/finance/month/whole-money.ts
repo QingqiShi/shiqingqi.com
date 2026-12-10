@@ -1,6 +1,6 @@
 import { formatMoney } from "../domain/money/format-money.ts";
 
-/** A figure of the Month screen in whole units: `+£1,234` and `-£56`, or `£1,234` for a total with `"auto"`. */
+/** A figure of the Month screen in whole units, such as `+£1,234` and `-£56`. With `"auto"` a total has no sign, such as `£1,234`. */
 export function wholeMoney(
   minor: number,
   currency: string,

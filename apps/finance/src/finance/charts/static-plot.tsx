@@ -14,7 +14,7 @@ import { toneColor } from "./tone-color.stylex.ts";
 
 const TICK_EDGE = 24;
 
-/** The gridlines, the date labels and the line: the parts a pick leaves as they are. */
+/** The gridlines, the date labels and the line: the parts that do not change when a point is picked. */
 export function StaticPlot({
   geometry,
   width,
@@ -31,7 +31,7 @@ export function StaticPlot({
   textRight: number;
   height: number;
   dimmed: boolean;
-  /** Marks the line and its area as a form of a Shared element. */
+  /** Ref for the line and its area, which fly as part of a Shared element. */
   lineRef: Ref<SVGGElement>;
 }) {
   const locale = useLocale();

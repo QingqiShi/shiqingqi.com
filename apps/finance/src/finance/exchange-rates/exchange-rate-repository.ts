@@ -13,8 +13,9 @@ const WRITE_LOCK = 4_271_903_118;
 const INSERT_CHUNK = 5_000;
 
 /**
- * The ECB does not publish on weekends and TARGET holidays, so its rates are
- * at most five days apart. A longer distance is a gap.
+ * The ECB does not publish on weekends or TARGET holidays, so consecutive
+ * rates are normally at most five days apart. A distance of more than 7 days
+ * counts as a gap.
  */
 const LONGEST_NORMAL_DISTANCE = 7;
 
@@ -109,9 +110,9 @@ export const exchangeRateRepository = {
   },
 
   /**
-   * By pair: the days strictly between two consecutive rates more than
-   * `LONGEST_NORMAL_DISTANCE` days apart, oldest first. Rates dated after
-   * `today` do not count.
+   * Per pair, the days strictly between two consecutive rates that are more
+   * than `LONGEST_NORMAL_DISTANCE` days apart, oldest first. Rates dated
+   * after `today` are ignored.
    */
   async gaps(
     db: FinanceAppDb,
@@ -153,15 +154,15 @@ export const exchangeRateRepository = {
     return gaps;
   },
 
-  /** Call it in its own transaction: the lock it takes holds to the end. */
+  /** Call it in its own transaction: the lock it takes is held until the transaction ends. */
   async insertNew(
     db: FinanceAppDb,
     rows: readonly ExchangeRateRow[],
   ): Promise<number> {
     if (rows.length === 0) return 0;
-    // Writes take turns, so a row with a lower seq never commits after a
-    // reader saw a higher one. Without that, a device that downloads only the
-    // rows after its last seq could lose a row for ever.
+    // Writes take the lock one at a time, so a row with a lower seq never
+    // commits after a reader has seen a higher one. Otherwise a device that
+    // downloads only the rows after its last seq could miss that row for ever.
     await db.execute(sql`select pg_advisory_xact_lock(${WRITE_LOCK})`);
     let added = 0;
     for (let start = 0; start < rows.length; start += INSERT_CHUNK) {

@@ -43,7 +43,7 @@ const instructionChangeRequestSchema = z.object({
   member: namedLabelsSchema,
 });
 
-/** The bank transaction of a Transaction, with what the server knows about it. */
+/** The Transaction's bank transaction, account and the Household's AI instructions, or null when the Transaction or its bank transaction is missing. */
 async function loadCorrection(
   db: FinanceDb,
   householdId: string,

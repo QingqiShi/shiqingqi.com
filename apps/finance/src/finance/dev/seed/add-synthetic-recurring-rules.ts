@@ -38,7 +38,7 @@ export function addSyntheticRecurringRules(
   const occurrenceDays = new Map<string, string[]>();
   const expectedHorizon = addDays(today, EXPECTED_WINDOW_DAYS);
   for (const spec of SYNTHETIC_RECURRING_RULES) {
-    // The seed ids keep their `rule` prefix, so that a reseed finds the rows it made before.
+    // The seed ids keep their `rule` prefix, so that reseeding finds the rows made before.
     const recurringRuleId = id("rule", spec.key);
     const base: RecurringRuleSchedule = {
       unit: "month",
@@ -136,7 +136,7 @@ function recurringRuleEntries(
   const to = spec.toAccount;
   if (!to)
     throw new Error(
-      `Recurring rule ${spec.key} is a transfer without a target`,
+      `Recurring rule ${spec.key} is a transfer with no target account`,
     );
   return [
     { account: spec.account, amountMinor: -amountMinor },

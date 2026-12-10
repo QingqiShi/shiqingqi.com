@@ -1,8 +1,9 @@
 import type { ReplicaSnapshot } from "../replica/types.ts";
 
 /**
- * Whether an Entry, a Valuation or a Bank link still uses the account. The
- * server refuses to delete such an account, so the person closes it.
+ * Whether an Entry, a Valuation or a Bank link still refers to the account.
+ * The server refuses to delete such an account, so the editor offers Close
+ * instead of Delete.
  */
 export function selectAccountInUse(
   snapshot: ReplicaSnapshot,

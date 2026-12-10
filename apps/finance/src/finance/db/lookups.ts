@@ -4,8 +4,8 @@ import type { FinanceAppDb } from "./with-household.ts";
 /**
  * The functions of the `finance_auth` schema: the lookups that run before a
  * Household is known. They run as `finance_auth`, the one role that may read
- * `households`, `members` and `invites` across Households, and the Recovery
- * emails of users. They return only what the caller needs to pick a
+ * `households`, `members` and `invites` across Households, and users'
+ * Recovery emails. They return only what the caller needs to pick a
  * Household.
  */
 export const lookups = {

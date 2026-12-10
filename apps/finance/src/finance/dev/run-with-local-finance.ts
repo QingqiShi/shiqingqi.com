@@ -39,7 +39,7 @@ async function seedWhenEmpty(connectionString: string) {
 /**
  * Runs a command, normally `next dev`. When the developer did not set
  * `FINANCE_DATABASE_URL`, it also serves and seeds the dev database in this
- * process and gives the command the local Finance settings.
+ * process, and passes the local Finance settings to the command.
  */
 function main() {
   const { values, positionals } = parseArgs({

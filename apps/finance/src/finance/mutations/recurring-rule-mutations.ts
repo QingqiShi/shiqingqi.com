@@ -35,9 +35,9 @@ type RecurringRuleFields = Omit<
   "id" | "deleted" | "paused"
 >;
 
-/** What an upsert changes on a Recurring rule that exists. */
+/** What an upsert changes on an existing Recurring rule. */
 interface RecurringRuleChange {
-  /** The stored template; null when it does not parse. */
+  /** The stored template, or null when it does not parse. */
   before: RecurringRuleTemplate | null;
   merged: RecurringRuleRow;
   scheduleChanged: boolean;
@@ -81,8 +81,8 @@ export function recurringRuleChangeOf(
 }
 
 /**
- * The template Entries whose accounts decide if a Recurring rule may post
- * automatically after an upsert: none when it then does not post
+ * The template Entries whose accounts decide whether a Recurring rule may
+ * post automatically after an upsert. Empty when the rule will not post
  * automatically.
  */
 function autoPostEntriesOf(
@@ -110,14 +110,14 @@ function autoPostAfter(
 }
 
 /**
- * Creates or changes a Recurring rule. When its schedule changes or it is resumed, the
- * next occurrence is worked out again from today, so no missed occurrence
- * comes back. A Recurring rule keeps its kind. A Recurring rule on an account with a Bank link
- * does not post automatically, even when the upsert asks for it, so that a
- * Replica that does not know of the link yet loses no other change. Deleting
- * a Recurring rule deletes its Expected Transactions too. What a schedule or template
- * change does to the Expected Transactions is for the server to work out;
- * see `rewriteExpected`.
+ * Creates or changes a Recurring rule. When the schedule changes or the rule
+ * resumes, the next occurrence is recalculated from today, so no missed
+ * occurrence comes back. A Recurring rule cannot change kind. A Recurring
+ * rule on an account with a Bank link does not post automatically, even when
+ * the upsert asks for it, so that a Replica that does not yet know of the
+ * link loses no other change. Deleting a Recurring rule also deletes its
+ * Expected Transactions. The server decides what a schedule or template
+ * change does to the Expected Transactions; see `rewriteExpected`.
  */
 function upsertRecurringRule(
   scope: MutationScope,
@@ -172,7 +172,7 @@ function upsertRecurringRule(
     context.today,
   );
   if (fields.template && before && fields.template.kind !== before.kind) {
-    invalid("A recurring rule keeps its kind");
+    invalid("A recurring rule cannot change kind");
   }
   draft.put("recurringRules", id, {
     ...merged,

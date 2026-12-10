@@ -71,7 +71,7 @@ export const bankTransactionRepository = {
       );
   },
 
-  /** Counts one more failed try to label each row. */
+  /** Counts one more failed attempt to label each row. */
   async addLabelAttempt(scope: WriteScope, ids: readonly string[]) {
     if (ids.length === 0) return;
     await scope.db

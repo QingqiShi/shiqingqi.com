@@ -11,8 +11,8 @@ interface SignedInMemberProps {
 }
 
 /**
- * Who is signed in, to which Household, the sync status, and sign out. The
- * rail shows it from 34rem, and the Settings menu below 34rem.
+ * The signed-in Member's name and Household, the sync status, and sign out.
+ * The rail shows it from 34rem up, and the Settings menu below 34rem.
  */
 export function SignedInMember({
   memberName,

@@ -35,8 +35,8 @@ function firstDayOf(seriesByAccount: ReadonlyMap<string, BalanceSeries>) {
 }
 
 /**
- * Net worth over `range` ending on `today`. Each range is worked out once
- * per change to the Replica, so switching back to a range is a lookup.
+ * Net worth over `range` ending on `today`. Each range is computed once per
+ * change to the Replica, so switching back to a range is a lookup.
  */
 export function selectNetWorthChart(
   snapshot: ReplicaSnapshot,

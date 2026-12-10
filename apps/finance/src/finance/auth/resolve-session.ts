@@ -13,11 +13,11 @@ interface ResolvedSession {
 
 interface ResolveSessionOptions {
   now: Date;
-  /** False where the caller cannot set a cookie, e.g. a server component. */
+  /** False when the caller cannot set a cookie, such as a server component. */
   allowRefresh: boolean;
 }
 
-/** The session of a token and the user's oldest live membership, or null. The demo's session is not renewed. */
+/** The session of a token, with the user's oldest live membership, or null. A demo session is never renewed. */
 export function resolveSession(
   db: FinanceDb,
   token: string,
@@ -46,8 +46,8 @@ export function resolveSession(
 }
 
 /**
- * The user of a token when the user is a Member of no Household, or null.
- * Such a user has only the first-run screen and an invite to accept.
+ * The user of a token if the user is a Member of no Household, or else null.
+ * That user can only use the first-run screen or accept an invite.
  */
 export function resolveNewUser(
   db: FinanceDb,

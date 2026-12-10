@@ -162,9 +162,9 @@ const SCALAR_FIELDS = [
 ] as const;
 
 /**
- * The Entries the Transaction has after the save. An Entry keeps its id. For
- * an expense or income, Entries the editor does not show stay as they are, so
- * a save never drops the loan Entry of a mortgage payment.
+ * The Entries the Transaction has after the save. Each Entry keeps its id.
+ * For an expense or income, Entries that the editor does not show stay as
+ * they are, so a save never drops the loan Entry of a mortgage payment.
  */
 function mergeEntries(
   kind: TransactionKind,
@@ -247,11 +247,11 @@ function reverseOf(
 /**
  * The mutations that save the editor's draft: an `upsertPayee` when the
  * Payee name is new, then a `createTransaction`, or an `updateTransaction`
- * with only the changed fields (a `confirmExpected` for an Expected one).
- * The sign of the amount follows the kind: an expense is negative, a refund
- * and an income positive, and a transfer moves the amount out of one account
- * and into the other. A pays-down Entry moves against the main one. An edit
- * keeps the Entries the editor does not show.
+ * with only the changed fields (a `confirmExpected` for an Expected
+ * Transaction). The kind sets the sign of the amount: an expense is negative,
+ * and a refund and an income are positive. A transfer moves the amount out
+ * of one account and into the other. A pays-down Entry has the opposite sign
+ * of the main Entry. An edit keeps the Entries that the editor does not show.
  */
 export function buildTransactionMutations(
   draft: EditorDraft,

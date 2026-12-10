@@ -16,8 +16,8 @@ function getFormatter(timeZone: string) {
 
 /**
  * The calendar day it is in `timeZone` at `now`, as `YYYY-MM-DD`. The client
- * and the server both call this with the household's time zone, so they agree
- * on "today" whatever zone each one runs in.
+ * and the server both call this with the Household's time zone, so they agree
+ * on "today" whatever time zone each one runs in.
  */
 export function todayInTimeZone(timeZone: string, now = new Date()): string {
   const parts = getFormatter(timeZone).formatToParts(now);

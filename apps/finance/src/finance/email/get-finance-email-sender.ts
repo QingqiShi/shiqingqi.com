@@ -5,10 +5,12 @@ import type { EmailSender } from "@tuja/server-email/types";
 import { DEV } from "esm-env";
 
 /**
- * `FINANCE_EMAIL_DIR` writes each email to that folder and sends nothing
- * (dev and e2e); else `RESEND_API_KEY` with `FINANCE_EMAIL_FROM` sends
- * through Resend; else `next dev` writes to `.finance-mail`; else Finance
- * sends no email.
+ * Picks the first that applies:
+ * 1. `FINANCE_EMAIL_DIR` is set: writes each email to that folder and sends
+ *    nothing (dev and e2e).
+ * 2. `RESEND_API_KEY` and `FINANCE_EMAIL_FROM` are set: sends through Resend.
+ * 3. Under `next dev`: writes to `.finance-mail`.
+ * 4. Otherwise returns null, and Finance sends no email.
  */
 export function getFinanceEmailSender(): EmailSender | null {
   return getEmailSender({

@@ -20,12 +20,12 @@ interface CreateHouseholdInput {
   baseCurrency?: string;
   timezone?: string;
   members: CreateHouseholdMember[];
-  /** In the order they show in. */
+  /** In display order. */
   groups?: readonly { name: string; side: "asset" | "liability" }[];
 }
 
 interface CreatedHousehold {
-  /** In the order of `input.members`. */
+  /** In the same order as `input.members`. */
   memberIds: string[];
   uncategorised: { expense: string; income: string };
 }
@@ -33,9 +33,9 @@ interface CreatedHousehold {
 const INITIAL_CLOCK = 1;
 
 /**
- * Creates the Household of `scope`, its members, its `groups`, and the system
- * "Uncategorised" expense and income categories. Sign-up and the importer
- * both use it, inside `withHousehold` of the new Household's id.
+ * Creates the Household of `scope` with its members, its `groups`, and the
+ * system "Uncategorised" expense and income categories. Sign-up and the
+ * importer both call it, inside `withHousehold` for the new Household's id.
  */
 export async function createHousehold(
   { db, householdId }: RepositoryScope,

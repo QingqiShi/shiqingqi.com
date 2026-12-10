@@ -2,7 +2,7 @@ import type { SyncStatus } from "./types.ts";
 
 export function createSyncStatusStore(initialStatus: SyncStatus) {
   let status = initialStatus;
-  /** This device can not write the Replica; it shows over every other problem. */
+  /** This device cannot write the Replica; it shows over every other problem. */
   let storageFailed = false;
   /** The schema version of a newer tab. This tab then never syncs again. */
   let newerTabSchemaVersion: number | null = null;
@@ -70,7 +70,7 @@ export function createSyncStatusStore(initialStatus: SyncStatus) {
       return initialStatus;
     },
 
-    /** Shows that the Replica can not write to disk, until a write works again. */
+    /** Shows that the Replica cannot write to disk, until a write works again. */
     setStorageFailed: (failed: boolean) => {
       storageFailed = failed;
       setStatus({});

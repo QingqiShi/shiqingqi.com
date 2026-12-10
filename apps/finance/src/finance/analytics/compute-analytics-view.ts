@@ -23,12 +23,12 @@ export interface AnalyticsState {
   /** The custom range's days. */
   from: string | null;
   to: string | null;
-  /** Null picks the range's default. */
+  /** Null means the range's default. */
   grouping: Grouping | null;
   /** A Member id, or null for everyone. */
   member: string | null;
   kind: AnalyticsKind;
-  /** The picked Category: its trend shows, and a parent opens to its children. */
+  /** The picked Category: the screen shows its trend, and opens a parent to its children. */
   category: string | null;
   dimension: TrendDimension;
   excludeOutliers: boolean;
@@ -56,7 +56,7 @@ export interface BreakdownRow {
   hasChildren: boolean;
   value: number;
   previous: number | null;
-  /** Of the breakdown's total, 0–1. */
+  /** The row's share of the breakdown's total, 0–1. */
   share: number;
   tone: SeriesTone;
 }

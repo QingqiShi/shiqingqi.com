@@ -14,7 +14,7 @@ export function isBusinessDay(day: string) {
   );
 }
 
-/** The day itself when it is a business day, else the nearest business day in the direction `nonBusinessDay` gives. */
+/** The day itself when it is a business day; otherwise the nearest business day in the direction that `nonBusinessDay` gives. */
 export function toBusinessDay(day: string, nonBusinessDay: NonBusinessDay) {
   if (nonBusinessDay === "stay") return day;
   const step = nonBusinessDay === "next" ? 1 : -1;

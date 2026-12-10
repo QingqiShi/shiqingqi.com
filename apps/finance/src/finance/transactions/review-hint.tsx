@@ -12,8 +12,9 @@ import { useAiDoubtText } from "./use-ai-doubt-text.ts";
 import { useReviewReasonText } from "./use-review-reason-text.ts";
 
 /**
- * Why a row is in Review, in one short caption: what the AI was unsure of
- * and the answers it weighed, or the sentence of any other reason.
+ * Why a row is in Review, as one short caption: for an AI doubt, what the AI
+ * was unsure of and the answers it weighed; for any other reason, its
+ * sentence.
  */
 export function ReviewHint({ reason }: { reason: ReviewReason }) {
   const reasonText = useReviewReasonText();

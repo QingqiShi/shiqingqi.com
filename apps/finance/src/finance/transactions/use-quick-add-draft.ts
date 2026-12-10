@@ -20,7 +20,7 @@ function isKind(value: string): value is TransactionKind {
   return value === "expense" || value === "income" || value === "transfer";
 }
 
-/** The draft fields that give `field` the value of a mark's runner-up. */
+/** The draft fields that set `field` to the mark's runner-up value. */
 export function fieldsOfRunnerUp(
   data: EditorData,
   field: MarkedField,
@@ -81,9 +81,10 @@ function applied(
 }
 
 /**
- * What quick add on the Transactions screen saves: each new reading of the
- * line fills the fields the Member has not changed by hand. A changed field
- * keeps its value until the line is empty again.
+ * The draft that quick add saves on the Transactions screen. Each new
+ * reading of the line fills the fields that the Member has not changed by
+ * hand. A field changed by hand keeps its value until the line is empty
+ * again.
  */
 export function useQuickAddDraft(
   interpretation: QuickAddInterpretation | null,
@@ -99,7 +100,7 @@ export function useQuickAddDraft(
     setState(current);
   }
 
-  /** Sets `field` by hand. Its kind's reading fills the fields it leaves. */
+  /** Sets `field` by hand. The reading of the draft's kind fills the fields that the Member has not changed. */
   const change = (field: MarkedField, fields: Partial<EditorDraft>) => {
     if (!current || !interpretation) return;
     const touched = new Set([...current.touched, field]);

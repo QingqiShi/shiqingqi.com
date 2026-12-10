@@ -17,20 +17,20 @@ const TIMEOUT_MS = 3000;
 export interface QuickAddInterpretationState {
   /**
    * What the line means, or null for an empty line. While a new reading is
-   * on its way, it is still the reading of the text before.
+   * pending, it is the reading of the earlier text.
    */
   interpretation: QuickAddInterpretation | null;
-  /** The interpretation reads the text as it is now. */
+  /** Whether `interpretation` is the reading of the current text. */
   isCurrent: boolean;
-  /** Asks the AI at once, without the wait for more typing. */
+  /** Asks the AI at once, without waiting for more typing. */
   interpretNow: () => void;
 }
 
 /**
- * Reads a quick-add line: the AI reads it a moment after the typing stops,
- * and the rules read it at once when the AI cannot help. The rules read a
- * line without words, a line typed offline or in the demo, and a line the
- * AI fails on, does not answer in time, or has no model for.
+ * Reads a quick-add line. The AI reads it 400 ms after typing stops. The
+ * rules read it at once when the AI cannot: when the line has no letters,
+ * when it was typed offline or in the demo, or when the AI fails, does not
+ * answer within 3 s, or has no model.
  */
 export function useQuickAddInterpretation(
   text: string,

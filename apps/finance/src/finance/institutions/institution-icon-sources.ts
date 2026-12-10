@@ -8,7 +8,7 @@ import {
   type RefreshInstitutionIconsDependencies,
 } from "./refresh-institution-icons.ts";
 
-/** Below the sync route's `maxDuration` of 180 s, with time left to write the guesses. */
+/** Shorter than the sync route's `maxDuration` of 180 s, leaving time to write the guesses. */
 const AFTER_PUSH_BUDGET_MS = 120_000;
 
 /** The model and the web behind institution icons. Without a model key, names are not guessed. */
@@ -26,7 +26,7 @@ export function institutionIconSources(): Pick<
   };
 }
 
-/** Refreshes one Household's institution icons after a response; a failure is only logged, as the daily cron tries again. */
+/** Refreshes one Household's institution icons after the response is sent. A failure is only logged, because the daily cron tries again. */
 export async function refreshInstitutionIconsAfterPush(householdId: string) {
   try {
     await refreshInstitutionIcons(getFinanceDb(), householdId, {

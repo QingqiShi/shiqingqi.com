@@ -12,7 +12,7 @@ import {
 } from "../schema.ts";
 import type { RepositoryScope } from "./types.ts";
 
-/** The most Payees the labeller sees by name; it finds the others with search. */
+/** The most Payees the labeller sees by name. It finds the others by search. */
 const MAX_PAYEES = 500;
 /** The most Payees the labeller sees as examples of one Category. */
 const MAX_USUAL_PAYEES = 5;

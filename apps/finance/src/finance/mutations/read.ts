@@ -5,9 +5,9 @@ import type {
 import type { ReplicaRow } from "../replica/types.ts";
 
 /**
- * One read of the `MutationDraft` that a mutation makes, named after the
+ * One read that a mutation makes on the `MutationDraft`, named after the
  * draft method it serves. The server loads every Read before the mutation
- * runs, and the strict draft throws on a read that no Read declared.
+ * runs. The strict draft throws on a read that no Read declares.
  */
 export type Read =
   | {
@@ -32,7 +32,7 @@ export type Read =
     };
 
 export const read = {
-  /** The rows with these keys; a null or undefined key reads nothing. */
+  /** The rows with these keys. A null or undefined key reads nothing. */
   get: (
     table: DraftTableName,
     keys: readonly (string | null | undefined)[],
@@ -55,7 +55,7 @@ export const read = {
     accountId,
     day,
   }),
-  /** The cached icon version of each domain; a null or undefined domain reads nothing. */
+  /** The cached icon version of each domain. A null or undefined domain reads nothing. */
   institutionIconVersion: (
     domains: readonly (string | null | undefined)[],
   ): Read => ({ kind: "institutionIconVersion", domains }),

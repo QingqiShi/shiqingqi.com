@@ -70,8 +70,8 @@ export function InstallSheet() {
   useEffect(() => {
     // The app on the Home Screen asks for a passkey. The demo has no passkey.
     if (!bootstrapped || readOnly || offer !== null) return;
-    // A browser that is not on iOS and has the app already does not fire
-    // `beforeinstallprompt`.
+    // A browser outside iOS that already has the app installed never fires
+    // `beforeinstallprompt`, so it gets no offer.
     const next: Offer | null = prompt
       ? "prompt"
       : readInstallPlatform() === "ios"
@@ -89,9 +89,8 @@ export function InstallSheet() {
   }, [bootstrapped, readOnly, prompt, offer]);
 
   const titleId = useId();
-  // The sheet opens without a request from the visitor. Thus focus goes to
-  // the title, and not to the close button. A screen reader then reads the
-  // title first.
+  // The sheet opens without the visitor asking for it. Focus goes to the
+  // title, not the close button, so a screen reader reads the title first.
   const titleRef = useRef<HTMLHeadingElement>(null);
   const close = () => {
     setIsOpen(false);
@@ -247,15 +246,14 @@ const styles = stylex.create({
   header: {
     alignItems: "center",
   },
-  // The title is not a control and Tab does not go to it. Focus goes to it
-  // only when the sheet opens, so a ring there does not help the visitor.
+  // The title is not a control, so Tab never reaches it. It gets focus only
+  // when the sheet opens, and a focus ring there would not help the visitor.
   title: {
     margin: 0,
     textAlign: "center",
     outline: "none",
   },
-  // The radius is the radius of the tile in the mark, so the shadow follows
-  // the tile.
+  // The radius matches the tile in the mark, so the shadow follows the tile.
   appIcon: {
     inlineSize: space._9,
     blockSize: space._9,

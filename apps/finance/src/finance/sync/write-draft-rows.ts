@@ -10,10 +10,10 @@ import type { StrictDraft } from "./create-strict-draft.ts";
 import { MutationError } from "./mutation-error.ts";
 import { SYNC_TABLE_NAMES } from "./row-schemas.ts";
 
-/** In the order of the references between them, so an insert finds the rows it names. */
+/** Ordered by the references between the tables, so an insert finds the rows it refers to. */
 const WRITE_ORDER = SYNC_TABLE_NAMES.filter(isDraftTableName);
 
-/** The fields of `after` that differ from `before`, but the version that every write sets. */
+/** The fields of `after` that differ from `before`, except the version, which every write sets. */
 function changedFields(before: object, after: object) {
   return Object.fromEntries(
     Object.entries(after).filter(
@@ -34,10 +34,11 @@ function withoutStamps(row: object) {
 
 /**
  * Writes the rows a mutation changed in its strict draft, at the write's
- * version: a new row is inserted, and a changed row gets the fields that
- * changed. Rows that change the same fields to the same values share one
- * statement. Then `search_text` follows the Transactions that changed and
- * the Payees and Categories that have a new name.
+ * version. A new row is inserted, and a changed row gets only the fields
+ * that changed. Rows that change the same fields to the same values share
+ * one statement. Then it updates `search_text` of the Transactions that
+ * changed and of the Transactions of each Payee or Category that was
+ * renamed.
  */
 export async function writeDraftRows(scope: WriteScope, strict: StrictDraft) {
   const transactionIds: string[] = [];

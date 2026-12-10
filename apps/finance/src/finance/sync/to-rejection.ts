@@ -14,9 +14,9 @@ const SERVER_ERROR_CLASSES = new Set(["08", "40", "53", "57", "58"]);
  * Migrations run before the new code serves, so for a short time the old
  * code meets a schema it does not know: a column or table it writes is gone
  * (42703, 42P01), or a migration holds a lock past the lock timeout
- * (55P03). The push must try again. The other codes of class 42 and 55 do
- * not go away on their own, so they reject the mutation; if not, it blocks
- * the Outbox.
+ * (55P03). The push must be retried. The other codes of class 42 and 55 do
+ * not go away on their own, so they reject the mutation. Otherwise the
+ * mutation would block the Outbox.
  */
 const SCHEMA_CHANGE_CODES = new Set(["42703", "42P01", "55P03"]);
 
@@ -35,8 +35,9 @@ export function toRejection(id: string, error: unknown): Rejection | undefined {
     return undefined;
   }
   // The database refused the data of this mutation, for example a duplicate
-  // name (class 23) or a number out of range (class 22). The same push fails
-  // each time, so reject it. If not, it blocks the Outbox of the device.
+  // name (class 23) or a number out of range (class 22). The same push would
+  // fail every time, so reject the mutation. Otherwise it would block the
+  // device's Outbox.
   return {
     id,
     reason: "invalid",

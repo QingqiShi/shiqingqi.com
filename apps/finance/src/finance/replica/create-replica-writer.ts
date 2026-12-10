@@ -9,7 +9,7 @@ export function createReplicaWriter(
   persistence: ReplicaPersistence,
   onExchangeRateCursorWritten: (cursor: string) => void,
 ) {
-  /** The rate cursor of the rates on disk: what the meta on disk may claim. */
+  /** The cursor of the rates on disk. The meta on disk never claims a later one. */
   let cursorOnDisk: string | null = null;
   /** The Outbox entry each mutation must have on disk (null: none) where the write has not committed. */
   const unsaved = new Map<string, OutboxEntry | null>();
@@ -46,9 +46,9 @@ export function createReplicaWriter(
   }
 
   /**
-   * Writes server rows and the meta, one batch after another; these can
-   * wait. The meta on disk keeps the rate cursor of the rates on disk, or
-   * `exchangeRateCursor` when the batch writes the rates it reaches.
+   * Writes server rows and the meta, one batch after another. Unlike an
+   * Outbox write, it can wait. The meta keeps the cursor of the rates on disk,
+   * or sets `exchangeRateCursor` when the batch writes the rates up to it.
    */
   function persist(
     batch: ReplicaWrite,

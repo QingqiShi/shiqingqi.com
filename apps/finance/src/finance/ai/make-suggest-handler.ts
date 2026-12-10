@@ -36,9 +36,9 @@ const suggestRequestSchema = z.object({
 const REF = "1";
 
 /**
- * `POST /api/ai/suggest`: the editor's Suggest button. It runs the
- * labeller that labels bank transactions on one row: the Transaction's bank text
- * when it came from the bank, else the text the Member typed.
+ * `POST /api/ai/suggest`: the editor's Suggest button. It runs the bank
+ * transaction labeller on one row: the Transaction's bank text when it came
+ * from the bank, otherwise the text the Member typed.
  */
 export function makeSuggestHandler(dependencies: SuggestHandlerDependencies) {
   return async function POST(request: Request) {

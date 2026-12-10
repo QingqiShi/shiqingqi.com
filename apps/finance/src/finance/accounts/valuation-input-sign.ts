@@ -7,13 +7,13 @@ import { minorUnitsToDecimalString } from "../domain/money/to-minor-units.ts";
 /**
  * A liability's balance is negative, but a person types what they owe as a
  * positive amount (a phone's decimal keypad has no minus key). The field
- * shows and reads the balance times this sign.
+ * shows the balance multiplied by this sign and reads typed input the same way.
  */
 export function valuationInputSign(kind: AccountKind): 1 | -1 {
   return sideOfKind(kind) === "liability" ? -1 : 1;
 }
 
-/** `minor` as a decimal with its thousands grouped by commas, which `parseMoney` reads back. */
+/** `minor` as a decimal with comma-grouped thousands, in a form that `parseMoney` reads back. */
 export function groupedDecimalText(minor: number, currency: string): string {
   const [whole, ...fraction] = minorUnitsToDecimalString(minor, currency).split(
     ".",

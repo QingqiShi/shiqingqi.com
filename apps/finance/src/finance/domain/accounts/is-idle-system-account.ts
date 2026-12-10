@@ -1,4 +1,4 @@
-/** In transit with nothing on its way, which the balance sheet and Reports leave out. */
+/** The In transit account when nothing is in transit. The balance sheet and Reports leave it out. */
 export function isIdleSystemAccount(
   account: { isSystem: boolean },
   balance: number,

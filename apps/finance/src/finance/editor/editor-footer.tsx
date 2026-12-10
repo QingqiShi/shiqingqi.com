@@ -10,8 +10,8 @@ import type { TransactionForm } from "./use-transaction-form.ts";
 
 /**
  * The end padding of the pane and the sheet that hold the editor, without the
- * safe area. The floating actions move down into it, because a sticky box
- * stops at the scroller's padding edge.
+ * safe area. The floating actions move down into this padding, because a
+ * sticky box stops at the scroller's padding edge.
  */
 const PANE_END_GAP = space._7;
 

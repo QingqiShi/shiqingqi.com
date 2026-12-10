@@ -29,7 +29,7 @@ function searchWordsOf(row: SearchText) {
   return [...new Set(words)].slice(0, MAX_WORDS);
 }
 
-/** Past Transactions with the same key repeat each other. */
+/** Past Transactions with the same key are repeats of each other. */
 function repeatKeyOf(transaction: FoundTransaction) {
   return JSON.stringify([
     transaction.bankTexts,
@@ -43,9 +43,9 @@ function repeatKeyOf(transaction: FoundTransaction) {
 
 /**
  * Up to 8 of the Household's past Transactions with bank text like the
- * row's: first those with its first two distinctive words together, then
- * those with any one of them, each group newest first. Of Transactions
- * that repeat each other, only the newest stays.
+ * row's: first those that contain its first two distinctive words together,
+ * then those that contain any one of its distinctive words, each group newest
+ * first. Of Transactions that repeat each other, only the newest is kept.
  */
 export async function findPastTransactions(
   search: SearchTransactions,

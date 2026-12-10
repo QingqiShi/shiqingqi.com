@@ -1,9 +1,9 @@
 import { daysInMonth, formatDay, parseDay } from "./to-epoch-day.ts";
 
 /**
- * The same day of the month `months` months later (or earlier, when
- * negative), moved back to the month's last day when that month is shorter:
- * 2026-01-31 plus one month is 2026-02-28.
+ * The same day of the month, `months` months later (earlier when negative).
+ * When that month is shorter, the result is its last day: 2026-01-31 plus
+ * one month is 2026-02-28.
  */
 export function addMonths(day: string, months: number): string {
   const { year, month, dayOfMonth } = parseDay(day);

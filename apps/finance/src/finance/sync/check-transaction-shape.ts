@@ -13,10 +13,10 @@ export interface TransactionShape {
 }
 
 /**
- * The rules a Transaction keeps that need no other row: it has an Entry; a
- * transfer moves money between two different accounts and has no Category;
+ * Checks the rules of a Transaction that need no other row: it has an Entry;
+ * a transfer moves money between two different accounts and has no Category;
  * an expense or income has a Category; it does not refund itself. The server
- * and the Replica both check them.
+ * and the Replica both run this check.
  */
 export function checkTransactionShape(transaction: TransactionShape) {
   if (transaction.entries.length === 0) invalid("A transaction needs an entry");

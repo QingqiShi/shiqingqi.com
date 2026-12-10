@@ -8,7 +8,7 @@ const MAX_STEPS = 2;
 const MAX_OUTPUT_TOKENS = 2000;
 const REPORT_TOOL = "report_domain";
 
-/** What the model may use besides the name: the account's money tells a UK Chase from a US one. */
+/** What the model may use besides the name: the currencies tell a UK Chase from a US one. */
 export interface InstitutionHints {
   baseCurrency: string;
   accountCurrency: string;

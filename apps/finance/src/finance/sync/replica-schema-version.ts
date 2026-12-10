@@ -9,9 +9,10 @@ export const REPLICA_SCHEMA_VERSION = 11;
 export const SCHEMA_VERSION_HEADER = "X-Finance-Schema-Version";
 
 /**
- * The header that tabs from before the rename read. A response that lacks it
- * reads as schema version 7 to such a tab, which then waits for a server that
- * it thinks is behind, instead of reloading. Drop it once no such tab is open.
+ * The old name of `SCHEMA_VERSION_HEADER`, which tabs from before the rename
+ * still read. Without it in a response, such a tab takes the server to be at
+ * schema version 7, so it waits for a server that it thinks is behind instead
+ * of reloading. Drop it once no such tab is open.
  */
 export const LEGACY_SCHEMA_VERSION_HEADER = "X-Finance-Row-Shape";
 

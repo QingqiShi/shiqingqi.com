@@ -31,9 +31,9 @@ interface AccountGroupListProps {
 }
 
 /**
- * The accounts by Group, each Group a section that folds, with its subtotal.
- * Closed and excluded accounts wait behind "Show hidden". Outside the
- * sidebar, each Group's accounts are one `List`.
+ * The accounts by Group: each Group is a section that folds, with its
+ * subtotal. Closed and excluded accounts are behind "Show hidden". Outside
+ * the sidebar, each Group's accounts form one `List`.
  */
 export function AccountGroupList({
   sheet,
@@ -153,8 +153,8 @@ const styles = stylex.create({
   body: {
     marginBlockStart: rhythm.tight,
   },
-  // When the row is too narrow, the label goes onto two lines. It breaks
-  // only between words, also in Chinese.
+  // When the row is too narrow, the label wraps onto two lines. It breaks
+  // only between words, in Chinese too.
   wholeWords: {
     wordBreak: "keep-all",
   },

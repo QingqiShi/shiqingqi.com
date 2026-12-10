@@ -31,7 +31,7 @@ export const fakeBankRepository = {
       .orderBy(accounts.position, accounts.name);
   },
 
-  /** Posted Entries from `from` on that the bank did not create, with the Payee name. */
+  /** Posted Entries dated `from` or later that the bank did not create, with the Payee name. */
   async postedEntries(scope: RepositoryScope, from: string) {
     return scope.db
       .select({

@@ -368,8 +368,8 @@ export function TransactionFilterBar({
   );
 }
 
-// The column is wide enough to hold the search and the filters on one line.
-// It is the width at which a `ListRow` sets its lines in columns.
+// The container width at which the search and the filters fit on one line.
+// A `ListRow` also switches to columns at this width.
 const WIDE = "@container (width >= 48rem)";
 
 const styles = stylex.create({

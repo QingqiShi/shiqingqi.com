@@ -10,10 +10,10 @@ interface UnconfirmInput {
 }
 
 /**
- * The Undo of a confirm. No mutation sets a Transaction back to Expected,
- * so Undo deletes the confirmed row and adds the Expected one again under a
- * new id. A Recurring rule does not make the occurrence again: the deleted row keeps
- * the occurrence's id.
+ * The Undo of a confirm. No mutation sets a Transaction back to Expected, so
+ * Undo deletes the confirmed row and adds the Expected Transaction again
+ * under a new id. The deleted row keeps the occurrence's id, so the
+ * Recurring rule does not make the occurrence again.
  */
 export function unconfirmMutations({
   transaction,

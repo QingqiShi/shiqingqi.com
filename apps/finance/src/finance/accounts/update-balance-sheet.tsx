@@ -46,7 +46,8 @@ interface UpdateBalanceSheetProps {
 }
 
 /**
- * The one-field balance update: the current value prefilled, a day, Save.
+ * Updates one account's balance: a field prefilled with the current value, a
+ * day, and Save.
  * Saving the value the account already has writes nothing.
  */
 export function UpdateBalanceSheet({

@@ -67,8 +67,9 @@ function routeOf(
 }
 
 /**
- * A local HTTP server that answers as several websites at once, chosen by
- * the Host header. An unknown host or path answers 404 with an HTML page.
+ * A local HTTP server that acts as several websites at once, picking the
+ * site by the Host header. An unknown host or path gets a 404 with an HTML
+ * page.
  */
 export async function serveFakeWebsites(
   sites: Record<string, FakeSite>,

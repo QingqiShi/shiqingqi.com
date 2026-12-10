@@ -1,4 +1,4 @@
-/** The Recurring rule fields that set when it occurs: a change to one of them works out the next occurrence again. */
+/** The Recurring rule fields that decide when it occurs. Changing one of them recomputes the next occurrence. */
 export const SCHEDULE_FIELDS = [
   "unit",
   "interval",

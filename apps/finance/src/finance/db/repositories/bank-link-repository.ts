@@ -39,7 +39,7 @@ export const bankLinkRepository = {
 
   findById: bankLinkRows.findById,
 
-  /** The link of an account, a removed one too: an account has at most one row. */
+  /** The account's link, including a removed one: an account has at most one row. */
   async findByAccountId(scope: RepositoryScope, accountId: string) {
     const rows = await scope.db
       .select()

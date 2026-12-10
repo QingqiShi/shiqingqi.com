@@ -11,9 +11,9 @@ import { MutationError } from "../sync/mutation-error.ts";
 
 /**
  * Applies Settings changes to the Replica, in order. With `toast`, the batch
- * is all or nothing and a toast with Undo says what changed. Without it, the
- * changes before a refused one stay. When one is refused (the server would
- * refuse it too), it says why and returns false.
+ * is all or nothing, and a toast with Undo says what changed. Without `toast`,
+ * the changes before a refused one stay. When a change is refused (the server
+ * would refuse it too), a toast says why and the hook returns false.
  */
 export function useApplyMutations() {
   const store = useReplicaStore();

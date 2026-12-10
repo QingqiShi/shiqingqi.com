@@ -3,9 +3,9 @@ import { accountInitials } from "./account-initials.ts";
 import type { BalanceSheet } from "./build-balance-sheet.ts";
 
 /**
- * The initials of each account of the balance sheet, by account id, which
- * tell the accounts apart. The list and its narrow strip show the same
- * initials, so that an account keeps its mark when the list folds.
+ * The initials of each account on the balance sheet, by account id, chosen to
+ * tell the accounts apart. The list and its narrow strip use the same
+ * initials, so an account keeps its mark when the list folds.
  */
 export function useAccountInitials(sheet: BalanceSheet) {
   const accountName = useAccountDisplayName();

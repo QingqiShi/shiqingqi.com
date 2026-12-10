@@ -36,9 +36,9 @@ export const requestIdle: RequestIdle = (callback) => {
 };
 
 /**
- * Runs `steps` in order in idle time, one or more per idle period. Each
- * step runs in one task, so keep each one short. Returns a function that
- * stops the steps that have not run.
+ * Runs `steps` in order during idle time, one or more per idle period. A
+ * step cannot be split, so keep each one short. Returns a function that
+ * cancels the steps that have not run yet.
  */
 export function runStepsWhenIdle(
   steps: readonly (() => void)[],

@@ -8,12 +8,12 @@ import { selectTransactionsByDateDesc } from "../store/select-transactions-by-da
 import { selectQueueCounts } from "../transactions/select-queue-counts.ts";
 import { selectTransactionLookups } from "../transactions/select-transaction-lookups.ts";
 
-/** About 4 ms of `Intl.DateTimeFormat`s on a laptop; a phone takes a few times longer. */
+/** Creating this many `Intl.DateTimeFormat`s takes about 4 ms on a laptop and a few times longer on a phone. */
 const ZONES_PER_STEP = 30;
 
 let zoneFormatsWarmed = false;
 
-/** Creates the offset formats of every timezone, a few per step, once per page load, for the Household settings. */
+/** Creates the offset formats of every time zone for the Household settings, `ZONES_PER_STEP` per step, once per page load. */
 function timeZoneSteps(): (() => void)[] {
   if (zoneFormatsWarmed) return [];
   zoneFormatsWarmed = true;
@@ -29,9 +29,10 @@ function timeZoneSteps(): (() => void)[] {
 }
 
 /**
- * The work the Transactions, Analytics and Settings screens do first, one
- * short step each: the Replica selectors they read (each step reads the
- * newest snapshot and fills the selector's memo) and the timezone formats.
+ * The work that the Transactions, Analytics and Settings screens would
+ * otherwise do on first open, split into short steps: the Replica selectors
+ * they read (each step reads the newest snapshot, which fills the selector's
+ * memo) and the time zone formats.
  */
 export function screenWarmSteps(store: ReplicaStore): (() => void)[] {
   return [

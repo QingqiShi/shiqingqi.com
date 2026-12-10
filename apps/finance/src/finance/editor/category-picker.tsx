@@ -54,8 +54,8 @@ function CategoryChip({
 }
 
 /**
- * The Category as chips: the most likely ones first, and "More" for the
- * whole tree grouped by parent.
+ * The Category field as chips. The most likely Categories come first, and
+ * "More" opens the whole tree, grouped by parent.
  */
 export function CategoryPicker({
   categories,

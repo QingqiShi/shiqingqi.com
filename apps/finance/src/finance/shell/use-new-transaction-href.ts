@@ -4,9 +4,10 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { financeHref } from "../navigation/finance-href.ts";
 
 /**
- * The href of a blank expense (`?new=expense`) in a sheet over the screen
- * that shows, which keeps its own state, such as the account whose page
- * shows. While a screen still opens, it is that screen, with no state.
+ * The href that opens a blank expense (`?new=expense`) in a sheet over the
+ * current screen. It keeps the screen's query, such as the selected account.
+ * While another screen is still opening, it uses that screen's path with no
+ * query.
  */
 export function useNewTransactionHref() {
   const locale = useLocale();

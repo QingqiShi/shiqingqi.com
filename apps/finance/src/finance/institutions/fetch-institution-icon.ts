@@ -140,7 +140,7 @@ async function fetchCandidate(url: URL, policy: PublicFetchPolicy) {
   return null;
 }
 
-/** The website icon of `domain` as an opaque WebP image, INSTITUTION_ICON_SIZE square, or null when the site has none we can use. */
+/** The website icon of `domain` as an opaque WebP image, `INSTITUTION_ICON_SIZE` px square, or null when the site has no usable icon. */
 export async function fetchInstitutionIcon(
   domain: string,
   options: FetchInstitutionIconOptions = {},

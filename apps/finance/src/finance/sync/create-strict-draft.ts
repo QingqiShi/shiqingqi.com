@@ -4,7 +4,7 @@ import { rowKey } from "../replica/row-key.ts";
 import type { ReplicaRow } from "../replica/types.ts";
 import type { SyncTableName } from "./row-schemas.ts";
 
-/** The server ran a mutation on a row or a set that the mutation did not declare it reads. */
+/** The server ran a mutation that read a row, or the rows matching some fields, that the mutation did not declare. */
 class NotLoadedError extends Error {
   constructor(what: string) {
     super(`The mutation reads ${what}, which was not loaded`);

@@ -26,8 +26,8 @@ export function buildFinanceManifest(
     description: COPY[locale].description,
     lang: locale,
     start_url: getLocalePath("/", locale),
-    // The Language preference moves between `/` and `/zh`.
-    // A narrower scope opens the other language outside the app.
+    // The Language preference switches between `/` and `/zh`. With a narrower
+    // scope, switching would open the other language outside the app.
     scope: "/",
     display: "standalone",
     background_color: CANVAS_COLORS.light,

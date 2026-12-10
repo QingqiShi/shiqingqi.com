@@ -23,8 +23,8 @@ function storedFinancePages(page: Page) {
 }
 
 test.describe("switching tabs", () => {
-  // The service worker answers the data of a screen, so a route in the page
-  // does not see that request.
+  // The service worker would answer the data request of a screen, and then a
+  // route in the page would not see it.
   test.use({ viewport: DESKTOP, serviceWorkers: "block" });
 
   test("a tab whose screen waits on the server is current at once and shows its skeleton", async ({
@@ -57,10 +57,10 @@ test.describe("switching tabs", () => {
 test.describe("the rail", () => {
   test.use({ viewport: DESKTOP });
 
-  // Safari on an iPad collapses its bar while the page scrolls, and it changes
-  // `dvh` only after that motion ends. Until then, the rail is shorter than
-  // the screen, and a member at its bottom edge goes up with it, then jumps
-  // back down.
+  // Safari on an iPad collapses its toolbar while the page scrolls, but it
+  // updates `dvh` only when that motion ends. Until then the rail is shorter
+  // than the screen, so the member at its bottom edge moves up with it, then
+  // jumps back down.
   test("the member stays at the bottom of the screen while the rail is shorter than the screen", async ({
     page,
     session: _session,

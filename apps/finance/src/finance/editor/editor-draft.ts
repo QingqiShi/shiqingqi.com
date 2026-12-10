@@ -1,6 +1,6 @@
 import type { TransactionKind } from "../transactions/transaction-filters.ts";
 
-/** What the editor form holds; amounts are the text the person typed. */
+/** What the editor form holds. Amounts are the text the person typed. */
 export interface EditorDraft {
   kind: TransactionKind;
   /** The amount in major units, without a sign; the kind gives the sign. */
@@ -24,7 +24,7 @@ export interface EditorDraft {
   /**
    * The second Entry of an expense or income on a loan, card or receivable,
    * such as the part of a mortgage payment that pays the loan down. Null
-   * for none.
+   * when there is none.
    */
   paysDownAccountId: string | null;
   /** That Entry's amount, without a sign: it moves against the main Entry. */

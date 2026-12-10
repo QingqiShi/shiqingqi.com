@@ -14,8 +14,8 @@ interface FloatingActionsProps {
 }
 
 /**
- * Form actions that float over the content scrolling behind them at the
- * inline end, instead of a bar across the bottom of the screen. Put the group
+ * Form actions that float at the inline end over the content scrolling
+ * behind them, instead of a bar across the bottom of the screen. Put the group
  * in a `StickyControls` row: while the row holds, the content behind the
  * actions is blurred.
  */

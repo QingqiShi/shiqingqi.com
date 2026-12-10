@@ -144,9 +144,10 @@ function useReorderLabels() {
 }
 
 /**
- * The Net worth list as a list to reorder: a Group moves with its accounts,
- * past Groups of either side, and an account moves inside its Group. Each
- * move saves at once. Hidden accounts are left out and keep their places.
+ * The Net worth list in reorder mode. A Group moves together with its
+ * accounts, up or down past other Groups, and an account moves only inside
+ * its Group. Each move saves at once. Hidden accounts are not shown and keep
+ * their places.
  */
 export function ReorderAccounts({ sheet }: { sheet: BalanceSheet }) {
   const groups = useReplica(liveRowSelectors.accountGroups);

@@ -16,9 +16,9 @@ export const payeeRepository = {
   findById: payeeRows.findById,
 
   /**
-   * The live Payee with the same name as `name` by `payeeNameKey`: case,
-   * spaces, punctuation, accents and "&" for "and" do not count. An exact
-   * match comes first, then the oldest.
+   * The live Payee whose `payeeNameKey` equals that of `name`, so case,
+   * spaces, punctuation, accents and "&" versus "and" do not matter. Among
+   * several, the exact name wins, then the oldest.
    */
   async findLiveByName(scope: RepositoryScope, name: string) {
     const key = payeeNameKey(name);

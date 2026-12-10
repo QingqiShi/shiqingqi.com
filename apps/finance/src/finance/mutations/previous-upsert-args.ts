@@ -8,8 +8,8 @@ const FLAG_FIELDS: Partial<Record<string, string>> = {
 };
 
 /**
- * The args of the upsert that undoes `args`: each field it sets, as `row`
- * held it before. A delete when there was no row.
+ * The args of the upsert that undoes `args`: each field that `args` sets,
+ * with the value `row` had before. A delete when there was no row.
  */
 export function previousUpsertArgs<Args>(
   row: Readonly<Record<string, unknown>> | undefined,

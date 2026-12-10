@@ -8,12 +8,12 @@ import {
 import { bytea } from "./minor.ts";
 
 /**
- * The website domain a model guessed for an institution name, by the
- * normalised name and the currencies the model saw with it, as the same
- * name can be a different institution in another country. `domain` is null
- * when the name is not an institution. Until `guessed_at` is set,
- * `next_attempt_at` is when a worker may ask the model again: a claim
- * pushes it forward, a failure backs it off.
+ * The website domain that a model guessed for an institution name. The key is
+ * the normalised name plus the currencies the model saw with it, because the
+ * same name can be a different institution in another country. `domain` is
+ * null when the name is not an institution. Until `guessed_at` is set,
+ * `next_attempt_at` is when a worker may ask the model again. A worker that
+ * claims the row pushes it forward, and a failure backs it off.
  */
 export const institutionDomainGuesses = pgTable(
   "institution_domain_guesses",
@@ -35,9 +35,9 @@ export const institutionDomainGuesses = pgTable(
 
 /**
  * The website icon of a domain, a small square WebP image. `version` changes
- * with the image, so it is the ETag of the icon. `next_attempt_at` is when a
- * worker may fetch it again: a refresh after a success, a retry after a
- * failure.
+ * with the image, so it serves as the icon's ETag. `next_attempt_at` is when
+ * a worker may fetch the icon again: to refresh it after a success, or to
+ * retry after a failure.
  */
 export const institutionIcons = pgTable("institution_icons", {
   domain: text("domain").primaryKey(),

@@ -10,10 +10,10 @@ import {
   parseDay,
 } from "../domain/dates/to-epoch-day.ts";
 
-/** When a Recurring rule happens. Fields left null take their value from `startsOn`. */
+/** When a Recurring rule happens. A field left null takes its value from `startsOn`. */
 export interface RecurringRuleSchedule {
   unit: "week" | "month" | "year";
-  /** Every how many units. */
+  /** The number of units between occurrences. */
   interval: number;
   /** 1–31; a month without that day uses its last day. */
   dayOfMonth: number | null;
@@ -21,13 +21,13 @@ export interface RecurringRuleSchedule {
   weekday: number | null;
   /** 1–12, for yearly Recurring rules. */
   monthOfYear: number | null;
-  /** Where an occurrence on a weekend or a bank holiday moves. */
+  /** The day an occurrence on a weekend or a bank holiday moves to. */
   nonBusinessDay: NonBusinessDay;
   startsOn: string;
   endsOn: string | null;
 }
 
-/** More days than the longest run of weekends and bank holidays. */
+/** More days than the longest run of consecutive weekend days and bank holidays. */
 const LONGEST_NON_BUSINESS_RUN = 7;
 
 function clampedDay(year: number, month: number, dayOfMonth: number) {
@@ -95,9 +95,9 @@ function scheduledDay(schedule: RecurringRuleSchedule, from: string) {
 }
 
 /**
- * The first day on or after `onOrAfter` (and on or after `startsOn`) on which
- * the Recurring rule happens, after the move off a weekend or a bank holiday. It does
- * not look at `endsOn`: the caller stops there.
+ * The first day on or after both `onOrAfter` and `startsOn` on which the
+ * Recurring rule happens, after any move off a weekend or a bank holiday. It
+ * ignores `endsOn`: the caller stops there.
  */
 export function nextOccurrence(
   schedule: RecurringRuleSchedule,
@@ -118,7 +118,7 @@ export function nextOccurrence(
   }
 }
 
-/** Every day from `from` to `to`, both included, on which the Recurring rule happens, up to `endsOn`. */
+/** Every day from `from` to `to`, both included, on which the Recurring rule happens, and not after `endsOn`. */
 export function occurrencesBetween(
   schedule: RecurringRuleSchedule,
   from: string,

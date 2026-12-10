@@ -23,7 +23,7 @@ export type LimitFinanceRequest = (
   identifier: string,
 ) => Promise<FinanceRateLimitResult>;
 
-/** Gives back one request of `identifier` that `bucket` counted. */
+/** Takes one request back out of the count that `bucket` keeps for `identifier`. */
 export type RefundFinanceRequest = (
   bucket: FinanceRateLimitBucket,
   identifier: string,

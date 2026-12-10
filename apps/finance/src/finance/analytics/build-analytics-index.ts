@@ -41,8 +41,8 @@ function indexOf(ids: Iterable<{ id: string }>) {
 }
 
 /**
- * Builds the columnar index once per change to the Replica. Expected,
- * deleted and transfer Transactions are left out.
+ * Builds the columnar index once per change to the Replica. It leaves out
+ * expected (not yet posted), deleted and transfer Transactions.
  */
 export function buildAnalyticsIndex(
   source: AnalyticsIndexSource,

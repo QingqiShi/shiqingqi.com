@@ -10,12 +10,13 @@ import type {
 import type { shownAmount } from "./shown-amount.ts";
 
 /**
- * What a row of the list adds to its day's totals, when the amount it shows
- * does not say it: the Household's share of a shared bill, the income left
- * after a repayment of money owed, no amount for a whole repayment, the
- * signed amount when money owed changes it in another way, or the amount in
- * the base currency of a foreign account. Null when the shown amount is what
- * counts.
+ * What a row of the list adds to its day's totals, when the amount that the
+ * row shows is not that amount. The type says why: `share` is the
+ * Household's share of a shared bill, `incomeAfterRepayment` is the income
+ * left after a repayment of money owed, `notCounted` is a whole repayment,
+ * `counts` is the signed amount when money owed changes it in another way,
+ * and `converted` is the amount in the base currency of a foreign account.
+ * Null when the shown amount is what counts.
  */
 type CountedLine =
   | { type: "share"; amountMinor: number }

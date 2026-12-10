@@ -18,18 +18,19 @@ interface FinanceShellProps {
   locale: SupportedLocale;
   memberName: string;
   householdName: string;
-  /** The visitor collapsed the sidebar, from the cookie that the `TabView` keeps. */
+  /** Whether the visitor collapsed the sidebar, read from the cookie that the `TabView` keeps. */
   defaultCollapsed: boolean;
   children: ReactNode;
 }
 
 /**
- * The Finance app frame. From 34rem, the rail or the sidebar holds the Add action,
- * the five destinations, the sync status and the signed-in Member. Below
- * 34rem, the tab bar holds the destinations and marks a sync problem on
+ * The Finance app frame. From 34rem up, the rail or the sidebar holds the Add
+ * action, the five destinations, the sync status and the signed-in Member.
+ * Below 34rem, the tab bar holds the destinations and marks a sync problem on
  * Settings, each screen floats the Add action, and the Settings menu shows
- * the signed-in Member and the full sync status. Also the toast and the `n`
- * key, which opens a new Transaction. Render it inside `FinanceProvider`.
+ * the signed-in Member and the full sync status. It also provides the toasts
+ * and the `n` key, which opens a new Transaction. Render it inside
+ * `FinanceProvider`.
  */
 export function FinanceShell({
   locale,

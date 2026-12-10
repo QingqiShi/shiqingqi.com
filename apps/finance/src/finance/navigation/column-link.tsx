@@ -6,18 +6,18 @@ import type { ComponentProps } from "react";
 import { writeInBrowser } from "./finance-navigator.ts";
 
 /**
- * The link of a `NavigationSplitView`: it opens a column, or goes back to
- * one. It keeps the page and the other columns where they are, because it
- * does not scroll to the top. A link that only changes the query of the
- * screen writes the history in the browser, the way `FinanceNavigator`
- * does.
+ * A link inside a `NavigationSplitView`: it opens a column or goes back to
+ * one. It does not scroll to the top, so the page and the other columns stay
+ * where they are. When the link only changes the query of the current
+ * screen, it updates the browser history without the router, as
+ * `FinanceNavigator` does.
  */
 export function ColumnLink({
   opens = false,
   ...props
 }: ComponentProps<"a"> & {
   href: string;
-  /** The entry it adds is one that a close goes back from, as `FinanceNavigator.open` adds. */
+  /** When true, the link adds an entry that a close goes back from, as `FinanceNavigator.open` does. */
   opens?: boolean;
 }) {
   return (
@@ -33,7 +33,7 @@ export function ColumnLink({
   );
 }
 
-/** The `replace` of a `NavigationSplitView`, with no scroll. An entry that a close goes back from stays one. */
+/** `FinanceNavigator.replace` for a `NavigationSplitView`, without scrolling. An entry that `open` added stays one that a close goes back from. */
 export function useColumnReplace() {
   const router = useRouter();
   return (href: string) => {
@@ -43,7 +43,7 @@ export function useColumnReplace() {
   };
 }
 
-/** The `open` of a `NavigationSplitView`, with no scroll. It adds an entry that a close goes back from. */
+/** `FinanceNavigator.open` for a `NavigationSplitView`, without scrolling. */
 export function useColumnOpen() {
   const router = useRouter();
   return (href: string) => {

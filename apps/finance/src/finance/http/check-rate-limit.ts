@@ -4,8 +4,8 @@ import type { FinanceRateLimitBucket, LimitFinanceRequest } from "./types.ts";
 
 /**
  * A 429 `too-many-requests` response when `identifier` is over the limit of
- * `bucket`, else null. A limiter that fails lets the request through: these
- * routes need a session, so the limit only guards cost.
+ * `bucket`, else null. When the limiter itself fails, the request goes
+ * through: these routes need a session, so the limit only guards cost.
  */
 export async function checkRateLimit(
   limit: LimitFinanceRequest | undefined,

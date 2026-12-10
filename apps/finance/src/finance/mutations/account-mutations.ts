@@ -36,7 +36,7 @@ function isLiveAccount(scope: MutationScope, id: string) {
   return account !== undefined && account.deletedAt === null;
 }
 
-/** A live Entry, Valuation or Bank link keeps an account from deletion. */
+/** An account cannot be deleted while a live Entry, Valuation or Bank link uses it. */
 function isAccountInUse(scope: MutationScope, accountId: string) {
   const { draft } = scope;
   return (
@@ -46,7 +46,7 @@ function isAccountInUse(scope: MutationScope, accountId: string) {
   );
 }
 
-/** The new account the fields describe, with the defaults of every field they leave out. */
+/** The new account that `fields` describe, with defaults for the fields they leave out. */
 function newAccount(
   scope: MutationScope,
   id: string,
@@ -83,9 +83,10 @@ function newAccount(
 }
 
 /**
- * The icon version of the domain the account shows after the change. A
- * draft that cannot tell keeps the version while that domain stays, and
- * drops it while the server finds the icon of a new one.
+ * The icon version of the domain the account shows after the change. When
+ * the draft cannot tell, it keeps the old version if the domain is
+ * unchanged, and drops it if the domain is new, until the server finds that
+ * domain's icon.
  */
 function iconVersionAfter(
   scope: MutationScope,
@@ -195,14 +196,14 @@ function upsertGroup(scope: MutationScope, args: MutationArgs<"upsertGroup">) {
   });
 }
 
-/** The Valuation of the account on the day that is not deleted. */
+/** The account's Valuation on that day, if it is not deleted. */
 function liveValuationOn(draft: MutationDraft, accountId: string, on: string) {
   return draft
     .where("valuations", { accountId, on })
     .find((row) => !row.deletedAt);
 }
 
-/** The mutation that puts the Valuation back as `row` holds it. */
+/** The mutation that restores the Valuation to the state in `row`. */
 function restoreValuation(row: ValuationRow): LocalMutationInput {
   return {
     name: "putValuation",
@@ -217,9 +218,9 @@ function restoreValuation(row: ValuationRow): LocalMutationInput {
 }
 
 /**
- * Sets the balance of an account at the end of a day. A Valuation already on
- * that day is replaced. A value equal to the balance the account already has
- * writes nothing, so confirming a balance costs nothing.
+ * Sets the balance of an account at the end of a day. It replaces any
+ * Valuation already on that day. When the value equals the account's current
+ * balance, it writes nothing, so confirming a balance changes nothing.
  */
 function putValuation(
   scope: MutationScope,

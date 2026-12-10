@@ -15,7 +15,7 @@ interface SyntheticGroup {
   side: "asset" | "liability";
 }
 
-/** A Group holds one side only, so each fallback has its own name. */
+/** A Group holds accounts of one side only, so each fallback has its own name. */
 export const SYNTHETIC_GROUPS: readonly SyntheticGroup[] = [
   { key: "liquid", name: "流动资产", side: "asset" },
   { key: "investments", name: "投资", side: "asset" },

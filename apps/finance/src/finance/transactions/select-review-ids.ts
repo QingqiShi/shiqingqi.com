@@ -15,7 +15,7 @@ interface Cached {
 
 const cache = new WeakMap<readonly TransactionRow[], Cached>();
 
-/** The ids of the live Transactions in Review today; the same set until the Transactions, Entries, Accounts or the day change. */
+/** The ids of the live Transactions in Review today. Returns the same set until the Transactions, Entries, Accounts or the day change. */
 export function selectReviewIds(
   snapshot: ReplicaSnapshot,
 ): ReadonlySet<string> {

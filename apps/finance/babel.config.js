@@ -10,8 +10,8 @@ module.exports = {
           runtime: "automatic",
         },
         "preset-env": {
-          // Required to make Server Actions work
-          // Without it server actions compile to non-async functions which breaks the build.
+          // Server Actions need this. Without it, they compile to functions that
+          // are not async, which breaks the build.
           targets: { node: "current" },
         },
       },

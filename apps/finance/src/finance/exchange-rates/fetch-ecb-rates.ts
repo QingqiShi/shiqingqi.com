@@ -14,11 +14,12 @@ const seriesSchema = z.object({
 });
 
 /**
- * The rates the European Central Bank published for `pair` from `start` to
- * `end`, through Frankfurter (no key). A day the bank did not publish has no
- * row; when `start` is such a day, the series starts at the day it last
- * published before it. A pair the bank does not publish, or a range after
- * its last rate, gives no rows. Throws when the request fails.
+ * Fetches, through Frankfurter (no key), the rates that the European Central
+ * Bank published for `pair` from `start` to `end`. A day on which the bank
+ * did not publish has no row. When `start` is such a day, the series starts
+ * at the last day the bank published before it. A pair the bank does not
+ * publish, or a range after its last rate, gives no rows. Throws when the
+ * request fails.
  */
 export async function fetchEcbRates(
   request: typeof fetch,

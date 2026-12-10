@@ -27,9 +27,9 @@ interface RefreshExchangeRatesTotals {
 }
 
 /**
- * The pairs of `householdIds`, each once in either orientation (in the
- * orientation the first Household that uses it has), with the earliest first
- * day any of them needs.
+ * The currency pairs of `householdIds`, each listed once, in the orientation
+ * of the first Household that uses it, with the earliest first day that any
+ * Household needs.
  */
 export async function collectHouseholdPairs(
   db: FinanceDb,
@@ -62,8 +62,8 @@ interface Download {
   start: string;
   end: string;
   /**
-   * When set, only the rows on these days are kept. A day outside them can
-   * already have a rate in the other orientation, and the primary key does
+   * When set, only rows on these days are kept. A day outside them may
+   * already have a rate in the other orientation, and the primary key would
    * not stop a second one.
    */
   keep?: readonly DayRange[];
@@ -112,8 +112,8 @@ function isKept(row: ExchangeRateRow, keep: readonly DayRange[] | undefined) {
 }
 
 /**
- * Each pair keeps one orientation: the one most of its rows have, else the
- * one it came in. Readers invert it.
+ * Each pair keeps one orientation: the one most of its rows already have,
+ * else the one it arrived in. Readers invert the rows as needed.
  */
 export async function refreshExchangeRates(
   db: FinanceDb,

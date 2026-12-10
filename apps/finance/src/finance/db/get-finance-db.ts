@@ -7,10 +7,10 @@ import type { FinanceDb } from "./types.ts";
 
 /**
  * Pool settings for Vercel Fluid compute, where one instance serves many
- * requests and suspends when idle. A few connections per instance are
- * enough behind the Neon pooler. A connect that hangs (for example while
- * Neon wakes from scale to zero) fails after 10 s instead of holding the
- * request; idle clients close soon, and `attachDatabasePool` closes them
+ * requests and suspends when idle. Behind the Neon pooler, a few connections
+ * per instance are enough. A connection attempt that hangs, for example while
+ * Neon wakes from scale to zero, fails after 10 s instead of holding the
+ * request. Idle clients close after 5 s, and `attachDatabasePool` closes them
  * before the instance suspends. Each request transaction also sets its own
  * statement timeout (`setStatementTimeout`).
  */

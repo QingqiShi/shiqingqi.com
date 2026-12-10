@@ -123,7 +123,7 @@ async function expectSameAsFullRebuild(accountIds: readonly string[]) {
 }
 
 describe("recomputeDerived", () => {
-  it("from a day on, ends as a full rebuild would after many edits", async () => {
+  it("recomputing from a day on gives the balances of a full rebuild after many edits", async () => {
     const own = await addAccount();
     const other = await addAccount();
     const days = Array.from({ length: 12 }, (_, i) =>

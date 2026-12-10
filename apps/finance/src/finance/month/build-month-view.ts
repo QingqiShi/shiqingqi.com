@@ -50,8 +50,9 @@ export interface MonthView {
   net: number;
   count: number;
   /**
-   * Every slice in a fixed order, the all-time largest first, so the ring
-   * keeps its order between months. A slice too small to read adds to "other".
+   * Every slice in a fixed order, with the all-time largest first, so the
+   * ring keeps its order between months. A slice too small to read joins
+   * "other".
    */
   categories: readonly MonthCategory[];
   payees: readonly MonthPayee[];
@@ -76,7 +77,7 @@ export function largestFirst(index: AnalyticsIndex) {
     Math.abs(index.amounts[b]) - Math.abs(index.amounts[a]) || a - b;
 }
 
-/** Money in and out per month of `[from, to]`, and spending per bucket and, on request, per Payee. */
+/** Money in and out for each month of `[from, to]`, and spending per bucket and, when requested, per Payee. */
 function totalsOf(
   index: AnalyticsIndex,
   from: string,
@@ -172,8 +173,8 @@ function topPayees(
 
 /**
  * Everything the Month screen shows for `month`: money in and out, each
- * day's everyday spending and notable Transactions, spending by Category
- * in the colours of Analytics, and the top Payees.
+ * day's everyday spending and notable Transactions, spending by Category in
+ * the colours of Analytics, and the top Payees.
  */
 export function buildMonthView(
   index: AnalyticsIndex,
@@ -259,9 +260,10 @@ export function buildMonthBars(
 }
 
 /**
- * The last month of a strip of `count` bars that holds `month`: the
- * current month while `month` is among the latest `count`, so the strip
- * stays put, and else the month that puts `month` in the middle.
+ * The last month of a strip of `count` bars that includes `month`. While
+ * `month` is among the latest `count` months, this is the current month, so
+ * the strip stays put. Otherwise it is the month that puts `month` in the
+ * middle.
  */
 export function barWindowEnd(
   month: MonthKey,

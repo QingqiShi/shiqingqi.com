@@ -40,12 +40,12 @@ const shellOnly: SerwistPlugin = {
 };
 
 /**
- * When a Finance page is neither on the network nor stored: a client-side
- * navigation gets an error marked as offline, so the router falls back to a
- * full page load unless the visitor went on to another screen
- * (`guardOfflineNavigations`); a page load gets the same screen stored
- * under another query, or the stored screen that shows the same thing
- * (`offlineRedirectFor`).
+ * Runs when a Finance page can be loaded from neither the network nor the
+ * cache. A client-side navigation gets an error marked as offline, so the
+ * router falls back to a full page load, unless the visitor has gone on to
+ * another screen (`guardOfflineNavigations`). A page load gets the stored page
+ * of the same path under another query, or else a redirect to the stored
+ * screen that shows the same thing (`offlineRedirectFor`).
  */
 const offlineFallback: SerwistPlugin = {
   handlerDidError: async ({ request }) => {

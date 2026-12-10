@@ -25,10 +25,11 @@ function sameMembers(a: readonly string[], b: readonly string[]) {
 }
 
 /**
- * Who decided a Transaction's labels after a change. A Member who changes
+ * Who decided a Transaction's labels after a change. When a Member changes
  * a label (the kind, Category, Payee, Member, note, Tags or an Entry's
- * account) or clears Review takes the labels over. A change of date or
- * amount alone, or a change the server makes, keeps who it was.
+ * account) or clears Review, the Member now decides the labels. When a
+ * Member changes only the date or amount, or the server makes the change,
+ * the previous decider stays.
  */
 export function labelledByAfter(
   actor: WriteActor,

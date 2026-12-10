@@ -11,15 +11,16 @@ function paramsNow() {
   return new URLSearchParams(window.location.search);
 }
 
-/** The filters in the URL now, which Next's search params give one render late. */
+/** The filters in the URL right now. Next's search params lag one render behind. */
 function filtersNow() {
   return transactionFilters.parse(paramsNow());
 }
 
 /**
  * The Transactions screen's state in the URL: the filters, and `?id=` for
- * the selected Transaction. A new Transaction (`?new=<kind>`) also counts
- * as open. A selection stays in the browser, so it works offline.
+ * the selected Transaction. The screen also counts as open when a new
+ * Transaction (`?new=<kind>`) is open. Selecting a Transaction needs no
+ * request to the server, so it works offline.
  */
 export function useTransactionsUrl() {
   const searchParams = useSearchParams();
@@ -48,7 +49,7 @@ export function useTransactionsUrl() {
       });
     },
 
-    /** Selects a Transaction. A pane already open changes in place, so back still closes it. */
+    /** Selects a Transaction. When a pane is already open, it changes in place, so Back still closes it. */
     open(id: string) {
       openOrReplace({ screen: "transactions", filters: filtersNow(), id });
     },

@@ -14,7 +14,7 @@ const DAY_MS = 24 * HOUR_MS;
 const CLAIM_MS = 5 * 60 * 1000;
 const ICON_REFRESH_MS = 30 * DAY_MS;
 
-/** The wait before the next try after `attempts` failed tries: an hour, growing four times each try, up to a week. */
+/** How long to wait before the next try after `attempts` failed tries: one hour, multiplied by four with each failure, up to one week. */
 function backoffMs(attempts: number) {
   return Math.min(HOUR_MS * 4 ** Math.max(attempts - 1, 0), 7 * DAY_MS);
 }
@@ -39,8 +39,8 @@ const hasIcon = and(
 );
 
 /**
- * The version of the cached icon of the domain that `account` shows, from
- * `versions` by domain; null when that domain has no icon.
+ * The cached icon version for the domain that `account` shows, looked up in
+ * `versions` by domain. Null when that domain has no icon.
  */
 export function institutionIconVersionOf(
   account: InstitutionDomainFields,
@@ -60,14 +60,15 @@ function isGuessFor(key: DomainGuessKey) {
 
 /**
  * The global caches of institution domains and icons. They hold no
- * Household data: the key of a guess is an institution name with two
- * currencies, and only the model writes a guess, never a Member's own domain.
+ * Household data: a guess's key is an institution name with two currencies,
+ * and only the model's guesses are written, never a Member's own domain.
  */
 export const institutionCacheRepository = {
   /**
-   * The guesses among `keys`, by `domainGuessKeyId`: `answers` holds each
-   * answered guess (null when the name is not an institution), and
-   * `waiting` each unanswered key whose next try is not due at `now`.
+   * The cached guesses for `keys`, indexed by `domainGuessKeyId`. `answers`
+   * holds each answered guess (null when the name is not an institution).
+   * `waiting` holds each unanswered key whose next try is not yet due at
+   * `now`.
    */
   async findGuesses(
     db: FinanceAppDb,
@@ -96,7 +97,7 @@ export const institutionCacheRepository = {
     return { answers, waiting };
   },
 
-  /** Claims the key for one guess and returns the count of tries so far. Null when it has an answer, or another worker holds it, or its retry is not due. */
+  /** Claims the key for one guess and returns the number of tries so far. Returns null when the key already has an answer, another worker holds it, or its retry is not due yet. */
   async claimGuess(db: FinanceAppDb, key: DomainGuessKey, now: Date) {
     const claimed = await db
       .insert(institutionDomainGuesses)
@@ -147,8 +148,8 @@ export const institutionCacheRepository = {
 
   /**
    * The domains among `domains` whose first fetch, refresh or retry is due
-   * at `now`, and the icon version of each of `domains`: null when it has no
-   * icon.
+   * at `now`, and the icon version of every one of `domains` (null when it
+   * has no icon).
    */
   async findIconsToRefresh(
     db: FinanceAppDb,
@@ -199,7 +200,7 @@ export const institutionCacheRepository = {
     return rows.at(0)?.image ?? null;
   },
 
-  /** Claims the domain for one fetch and returns the count of tries since the last success. Null when another worker holds it, or its refresh or retry is not due. */
+  /** Claims the domain for one fetch and returns the number of tries since the last success. Returns null when another worker holds it, or its refresh or retry is not due yet. */
   async claimIcon(db: FinanceAppDb, domain: string, now: Date) {
     const claimed = await db
       .insert(institutionIcons)

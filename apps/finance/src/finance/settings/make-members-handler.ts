@@ -29,13 +29,13 @@ const refusalStatus = {
 type Refusal = keyof typeof refusalStatus;
 
 /**
- * `PATCH /api/household/members`: removes a Member, or brings a
- * removed one back. Removal is a soft delete that syncs like any other: past
- * Transactions keep the name, and the Member leaves every picker. It also
- * ends the Member's sessions, deletes their passkeys, cancels their pending
- * invites and unbinds their user, so a Member who is brought back signs in
- * again only through a new invite. Only the owner may do it, never to
- * themselves, and never to the last owner.
+ * `PATCH /api/household/members`: removes a Member, or brings a removed one
+ * back. Only the owner may call it. The owner cannot remove themselves, and
+ * nobody can remove the last owner. Removal is a soft delete that syncs like
+ * any other: past Transactions keep the name, and the Member leaves every
+ * picker. Removal also ends the Member's sessions, deletes their passkeys,
+ * cancels their pending invites and unbinds their user, so a restored Member
+ * can sign in again only through a new invite.
  */
 export function makeMembersHandler(dependencies: MembersHandlerDependencies) {
   return async (request: Request) => {

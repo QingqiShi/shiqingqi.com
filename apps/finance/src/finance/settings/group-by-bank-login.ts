@@ -8,10 +8,11 @@ interface BankLoginGroup {
 }
 
 /**
- * A title for each login at one institution, all different. The provider
- * gives a login no name of its own, so a login takes the first account name,
- * in the provider's order, that no other login there has. A login whose names
- * all appear in another login takes its place in the list instead.
+ * A distinct title for each login at one institution. The provider gives a
+ * login no name, so the title adds the login's first account name (in the
+ * provider's order) that no other login at the institution has. When every
+ * account name of a login also appears in another login, the title adds the
+ * login's position in the list instead.
  */
 function titlesAt(
   institution: string,

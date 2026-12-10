@@ -14,12 +14,13 @@ export function NewTransactionLink(props: LinkSlotProps) {
 }
 
 /**
- * The floating Add action, where the tab bar shows. It opens a blank
- * expense (`?new=expense`) in a sheet over the screen it is on, which hosts
- * the sheet of `useTransactionTask`; where the rail shows, `FinanceRailAdd`
- * holds the action instead. A screen floats it over its content: the
- * `accessory` of a column of a `NavigationSplitView`. In the skeleton of a
- * screen that still opens, it opens that screen.
+ * The floating Add action, shown where the tab bar shows. It opens a blank
+ * expense (`?new=expense`) in a sheet over the current screen, and that
+ * screen hosts the sheet through `useTransactionTask`. Where the rail shows,
+ * `FinanceRailAdd` is the Add action instead. Each screen floats this button
+ * over its content as the `accessory` of a `NavigationSplitView` column. In
+ * the skeleton of a screen that is still opening, the sheet opens over that
+ * screen.
  */
 export function FinanceAddButton() {
   const href = useNewTransactionHref();

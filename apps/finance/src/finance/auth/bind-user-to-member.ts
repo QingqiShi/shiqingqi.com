@@ -3,9 +3,9 @@ import type { RepositoryScope } from "#src/finance/db/repositories/types.ts";
 import { households, members } from "#src/finance/db/schema.ts";
 
 /**
- * Binds a user to a member that has no user yet, and gives the member row a
+ * Binds a user to a member who has no user yet, and gives the member row a
  * new household clock so that sync sends it. Returns false when the member
- * has a user already.
+ * already has a user.
  */
 export async function bindUserToMember(
   { db, householdId }: RepositoryScope,

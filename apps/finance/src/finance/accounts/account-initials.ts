@@ -1,4 +1,4 @@
-/** The ways to shorten one name to two characters, the plainest first. */
+/** Candidate two-character abbreviations of one name, the most natural first. */
 function candidatesOf(name: string): string[] {
   const words = name
     .trim()
@@ -21,11 +21,11 @@ function candidatesOf(name: string): string[] {
 }
 
 /**
- * Up to two characters for each name, which tell the names apart where they
- * can: the first letters of the first and last word, as a monogram has, and
- * other letters of the name where two names would share them. Names that
- * cannot be told apart that way take a number. The result keeps the order
- * of `names`.
+ * Up to two characters for each name, chosen to tell the names apart where
+ * possible: the first letters of the first and last word, as in a monogram,
+ * or other letters of the name where two names would share those. A name
+ * that cannot be told apart that way gets a number. The result is in the
+ * order of `names`.
  */
 export function accountInitials(names: readonly string[]): string[] {
   const taken = new Set<string>();

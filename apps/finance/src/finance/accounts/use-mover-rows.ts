@@ -1,20 +1,20 @@
 import { useLayoutEffect, useState } from "react";
 
-/** How many accounts "What moved this week" shows where it has no room to spare. */
+/** How many accounts "What moved this week" shows when the column does not take its height from the trend. */
 const SHORT_MOVER_LIST = 5;
 
-/** How much taller than its content a row of movers can grow. */
+/** The most that a row of movers may grow, as a multiple of its content height. */
 const MOST_ROW_GROWTH = 1.5;
 
 interface MoverRows {
   /** How many movers show, at most. */
   shown: number;
   /**
-   * The least block size of the column of cards, in pixels, or null where
+   * The minimum block size of the column of cards, in pixels, or null when
    * the column takes the height of its content.
    */
   floor: number | null;
-  /** The block size of each row of movers, in pixels, or null where each row takes the height of its content. */
+  /** The block size of each row of movers, in pixels, or null when each row takes the height of its content. */
   rowHeight: number | null;
 }
 
@@ -30,7 +30,7 @@ function sameRows(a: MoverRows, b: MoverRows) {
   );
 }
 
-/** The block size of a row of movers without its growth: its name and the padding of its link, or the least block size of the link where that is more. */
+/** The block size of a row of movers before it grows: the name plus the padding of its link, or the link's minimum block size when that is larger. */
 function contentHeight(row: Element) {
   const link = row.firstElementChild;
   const name = link?.firstElementChild;
@@ -45,12 +45,13 @@ function contentHeight(row: Element) {
 }
 
 /**
- * How "What moved this week" lays out `moverCount` movers in the column of
- * cards that `setColumn` takes, where `setCard` takes its card, the last in
- * the column. Only where the column has size containment, as beside the
- * trend, does the list take more than the short list, because there its
- * content does not set its height. The card may stretch to the end of the
- * column, so its content ends at its last child.
+ * Works out how many of `moverCount` movers "What moved this week" shows,
+ * and how tall its rows are. Pass `setColumn` as the ref of the column of
+ * cards, and `setCard` as the ref of this card, the last in the column. Only
+ * when the column has size containment, as beside the trend, does the list
+ * show more than the short list, because only then does the list's content
+ * not set the column's height. The card may stretch to the end of the
+ * column, so the card's content is measured to its last child.
  */
 export function useMoverRows(moverCount: number) {
   const [column, setColumn] = useState<HTMLElement | null>(null);

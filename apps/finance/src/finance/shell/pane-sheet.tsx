@@ -16,10 +16,11 @@ interface PaneSheetProps {
 }
 
 /**
- * A task in a `Sheet`, such as a new Transaction or an edit of an account,
- * at every width. Drive `isOpen` from the URL where a reload should open it
- * again. When it closes, focus goes back to the element that opened it, also
- * when a list drew that element again: give a row a stable `id` or `href`.
+ * A task in a `Sheet`, such as a new Transaction or an account edit, at every
+ * width. Drive `isOpen` from the URL when a reload should reopen it. When it
+ * closes, focus returns to the element that opened it, even if a list
+ * rendered that element again. For that, give each row a stable `id` or
+ * `href`.
  */
 export function PaneSheet({
   isOpen,

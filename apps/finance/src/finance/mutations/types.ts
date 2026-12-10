@@ -7,8 +7,8 @@ import type { Read } from "./read.ts";
 
 /**
  * The rows a mutation reads and writes, in the wire shape. The Replica gives
- * every row it holds; the server gives only the rows it loaded for the
- * mutation and throws on a read of any other.
+ * every row it holds. The server gives only the rows it loaded for the
+ * mutation, and throws on a read of any other row.
  */
 export interface MutationDraft {
   get<Table extends SyncTableName>(
@@ -29,7 +29,7 @@ export interface MutationDraft {
   balanceAt(accountId: string, day: string): number;
   /** The version of the cached icon of `domain`, null when it has none, undefined when the draft cannot tell. */
   institutionIconVersion(domain: string): string | null | undefined;
-  /** True when a row of `table` that the draft does not hold can still exist. */
+  /** True when a row of `table` may exist even though the draft does not hold it. */
   mayLack(table: SyncTableName): boolean;
   put<Table extends SyncTableName>(
     table: Table,
@@ -38,7 +38,7 @@ export interface MutationDraft {
   ): void;
 }
 
-/** Who decided the labels of a Transaction the server creates, and why. */
+/** Who decided the labels of a Transaction that the server creates, and why. */
 export interface Provenance {
   labelledBy: LabelledBy;
   aiReason: string | null;
@@ -54,7 +54,7 @@ export interface MutationContext {
   actor: WriteActor;
   /** Undefined when it is not known. */
   baseCurrency: string | undefined;
-  /** The labels of a Transaction that the server creates; a Member's Transaction is always labelled by the Member. */
+  /** The labels of a Transaction that the server creates. A Member's Transaction is always labelled by the Member. */
   provenance?: Provenance;
 }
 
@@ -72,8 +72,8 @@ export type MutationArgs<Name extends MutationName> = Extract<
 >["args"];
 
 /**
- * The reads of one stage. A stage may read through `draft` the rows that
- * the stages before it declared.
+ * The reads of one stage. Through `draft`, a stage may read the rows that
+ * the earlier stages declared.
  */
 type ReadStage<Name extends MutationName> = (
   args: MutationArgs<Name>,
@@ -88,7 +88,7 @@ interface MutationSpec<Name extends MutationName> {
   reads: readonly ReadStage<Name>[];
   apply(scope: MutationScope, args: MutationArgs<Name>): void;
   /**
-   * The mutations that put the Replica back as `snapshot` holds it; read
+   * The mutations that restore the Replica to the state in `snapshot`. Read
    * `snapshot` before the mutation is applied. Null when the change cannot
    * be undone.
    */

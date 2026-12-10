@@ -20,9 +20,9 @@ interface SyncStatusSummary {
   spinning: boolean;
   /**
    * The tone to mark away from the full status, or null. A problem, or
-   * changes held back by one, is marked. Quiet, syncing, and changes that
-   * only wait for the next push are not, so a mark does not flash on each
-   * edit.
+   * changes held back by a problem, is marked. Quiet, syncing, and changes
+   * that only wait for the next push are not, so the mark does not flash on
+   * each edit.
    */
   attention: "waiting" | "problem" | null;
 }

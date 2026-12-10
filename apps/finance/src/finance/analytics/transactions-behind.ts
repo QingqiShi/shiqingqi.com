@@ -8,7 +8,7 @@ const KINDS: Record<AnalyticsKind, readonly TransactionKind[]> = {
   net: ["expense", "income"],
 };
 
-/** The Transactions list filtered to what an analytics figure adds up. */
+/** The Transactions list filtered to the Transactions that an analytics figure adds up. */
 export function transactionsBehind(filter: {
   from: string;
   to: string;

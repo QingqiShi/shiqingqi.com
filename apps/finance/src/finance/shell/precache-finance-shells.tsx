@@ -14,7 +14,7 @@ import { FINANCE_DESTINATION_PATHS } from "./finance-destination-paths.ts";
 
 let requested = false;
 
-/** The locale-free page of every Finance screen that opens from the Replica alone. */
+/** The locale-free path of every Finance screen that needs only the Replica to open. */
 function financeShellPaths(): string[] {
   return [
     ...FINANCE_DESTINATION_PATHS,
@@ -24,9 +24,9 @@ function financeShellPaths(): string[] {
 
 /**
  * Once this device holds the Household's data and has synced, asks the
- * service worker to store every Finance screen, so a screen the visitor
- * never opened still opens offline. Once per page load; the service worker
- * skips pages it stored recently.
+ * service worker to store every Finance screen, so that a screen the visitor
+ * never opened still opens offline. Asks once per page load. The service
+ * worker skips pages it stored recently.
  */
 export function PrecacheFinanceShells() {
   const locale = useLocale();

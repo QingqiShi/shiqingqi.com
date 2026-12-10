@@ -11,8 +11,8 @@ function declinedIds() {
 }
 
 /**
- * The Payees whose "Make it a recurring rule?" offer was declined on this device. It
- * is a convenience: when storage is blocked, the offer shows again.
+ * The Payees whose "Make it a recurring rule?" offer the person declined on
+ * this device. When storage is blocked, the offer shows again.
  */
 export const recurringRuleDeclines = {
   has(payeeId: string) {

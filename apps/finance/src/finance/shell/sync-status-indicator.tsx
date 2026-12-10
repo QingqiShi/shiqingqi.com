@@ -18,11 +18,11 @@ import { ReloadButton } from "./reload-button.tsx";
 import { useSyncStatusSummary } from "./use-sync-status-summary.tsx";
 
 /**
- * Where the Replica stands against the server: synced, syncing, offline
- * with changes waiting, or a problem, with a retry once a retry can help,
- * or a reload when the server or another tab runs newer code.
- * `compact` shows the icon alone, for the rail, and keeps the words for
- * assistive technology and the pointer.
+ * The sync status of the Replica against the server: synced, syncing,
+ * offline with changes waiting, or a problem. A problem shows a retry button
+ * once a retry can help, or a reload button when the server or another tab
+ * runs newer code. `compact` shows only the icon, for the rail, and keeps
+ * the text for assistive technology and as the hover title.
  */
 export function SyncStatusIndicator({
   compact = false,

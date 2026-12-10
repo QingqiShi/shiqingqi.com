@@ -16,7 +16,7 @@ interface DayChipsProps {
 
 type DayChoice = "today" | "yesterday" | "other";
 
-/** Today · Yesterday · a picked day, for the day a balance is true at the end of. */
+/** Today, Yesterday or another day: the day at whose end the balance is true. */
 export function DayChips({ value, today, onChange }: DayChipsProps) {
   const yesterday = addDays(today, -1);
   const [picking, setPicking] = useState(

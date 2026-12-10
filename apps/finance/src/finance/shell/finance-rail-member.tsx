@@ -24,13 +24,14 @@ interface FinanceRailMemberProps {
 
 /**
  * The bottom of the sidebar and of the rail: the sync status as an icon, and
- * the signed-in Member, which opens who is signed in, to which Household, the
- * full sync status, and sign out.
+ * the signed-in Member, which opens a menu with the Member's name, the
+ * Household, the full sync status, and sign out.
  *
- * The `TabView` draws it more than once: in its own sidebar, and under the
- * list of each screen, which mounts again with its screen. So `MemberMenuProvider`
- * holds whether the menu is open, and the copy that shows opens it: a screen that
- * loads under an open menu does not close it.
+ * The `TabView` renders this component more than once: in its own sidebar,
+ * and under the list of each screen, which remounts with its screen. So
+ * `MemberMenuProvider` holds whether the menu is open, and only the visible
+ * copy opens it. A screen that loads while the menu is open does not close
+ * it.
  */
 export function FinanceRailMember({
   memberName,
@@ -39,8 +40,8 @@ export function FinanceRailMember({
   const { isOpen, setIsOpen } = useMemberMenu();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [isShown, setIsShown] = useState(false);
-  // Which copy shows can change under an open menu, when a screen with no
-  // list follows a screen with one.
+  // While the menu is open, the visible copy can change: a screen without a
+  // list can replace one with a list.
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!isOpen || root === null) return;
@@ -64,8 +65,8 @@ export function FinanceRailMember({
         <Popover
           open={isOpen && isShown}
           onOpenChange={(isNextOpen) => {
-            // A copy that left the document still hears the focus go to the
-            // menu of the copy that came, and must not close that menu.
+            // A copy that has left the document still gets the focus-out when
+            // focus moves to the new copy's menu. It must not close that menu.
             if (isNextOpen || rootRef.current?.isConnected === true) {
               setIsOpen(isNextOpen);
             }

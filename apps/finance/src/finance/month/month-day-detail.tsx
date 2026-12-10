@@ -31,13 +31,13 @@ interface MonthDayDetailProps {
 
 const NO_ENTRIES: never[] = [];
 
-/** The most Transactions a day lists here; the rest are in Activity. */
+/** The most Transactions a day lists here. Activity has the rest. */
 const MAX_ROWS = 6;
 
 /**
- * The largest Transactions of the picked day, each a link to itself, and a
- * link to the whole day in Activity when it has more; a hint when no day is
- * picked.
+ * The largest Transactions of the picked day, each a link to that
+ * Transaction. When the day has more Transactions, a link opens the whole
+ * day in Activity. When no day is picked, it shows a hint.
  */
 export function MonthDayDetail({ day, index, currency }: MonthDayDetailProps) {
   const locale = useLocale();

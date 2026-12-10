@@ -1,4 +1,4 @@
-/** A Category and its parents, the top one first. A loop in the parents stops the walk. */
+/** A Category and its ancestors, the topmost first. A cycle in the parent links ends the walk. */
 export function categoryAncestry<
   Category extends { id: string; parentId: string | null },
 >(categoryId: string, byId: ReadonlyMap<string, Category>): Category[] {

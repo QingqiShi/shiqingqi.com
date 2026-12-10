@@ -71,7 +71,7 @@ export function draftOfTransaction(
 
 const TRANSFER_HISTORY = 200;
 
-/** The open account most of the recent transfers came from, such as a current account. */
+/** The open account that most recent transfers came from, such as a current account. */
 export function usualTransferSource(data: EditorData) {
   const counts = new Map<string, number>();
   let seen = 0;
@@ -94,8 +94,9 @@ export function usualTransferSource(data: EditorData) {
 }
 
 /**
- * The draft for a new Transaction: today, the signed-in Member and their
- * usual account, or `accountId` when a new Transaction can use it.
+ * The draft for a new Transaction: today's date, the signed-in Member, and
+ * the Member's usual account. When a new Transaction can use `accountId`,
+ * that account replaces the usual one.
  */
 export function draftOfNew(
   data: EditorData,
@@ -127,7 +128,7 @@ export function draftOfNew(
   });
 }
 
-/** A new refund of `originalId`: its Payee, Category, account and amount, given back. */
+/** A new refund of `originalId`, with the original's Payee, Category, account and amount. */
 export function draftOfRefund(
   data: EditorData,
   originalId: string,

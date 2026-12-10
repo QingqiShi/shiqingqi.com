@@ -1,6 +1,6 @@
 import type { EditorData } from "./use-editor-data.ts";
 
-/** The active Member who owns `accountId`, who a new Transaction on it is for; null for a shared account. */
+/** The active Member who owns `accountId`. A new Transaction on that account is for them. Null for a shared account. */
 export function ownerOfAccount(
   data: Pick<EditorData, "lookups" | "members">,
   accountId: string | null,

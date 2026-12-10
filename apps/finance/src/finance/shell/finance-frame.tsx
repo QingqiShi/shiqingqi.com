@@ -7,7 +7,7 @@ import { space } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
 
 /**
- * The narrow column a page outside the shell sits in, under the Finance name:
+ * A narrow column under the Finance name, for the pages outside the shell:
  * sign-in, invites, and the not-found and error screens.
  */
 export function FinanceFrame({

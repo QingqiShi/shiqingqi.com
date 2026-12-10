@@ -44,7 +44,7 @@ function liveTagIdsOf(scope: MutationScope, transactionId: string) {
     .map((link) => link.tagId);
 }
 
-/** An Entry moves the balance of its account from its own day and from the Transaction's day. */
+/** An Entry changes the balance of its account from the Entry's day and from the Transaction's day. */
 function touchEntries(
   scope: MutationScope,
   entries: readonly { accountId: string; date?: string }[],
@@ -59,7 +59,7 @@ function touchEntries(
   }
 }
 
-/** Marks the balances that the Transaction's Entries, deleted ones included, may change. */
+/** Marks the balances that the Transaction's Entries, including deleted ones, may change. */
 function touchTransaction(
   scope: MutationScope,
   transactionId: string,
@@ -82,11 +82,11 @@ function findLive(scope: MutationScope, id: string) {
 }
 
 /**
- * Checks the rules every Transaction keeps, whoever writes it: those of
- * `checkTransactionShape`, and every row it names exists, a Category, an
- * account, a Tag and a Payee live. With `previous`, a row the Transaction
- * named before is not checked again, so a Transaction whose Category was
- * deleted can still be edited.
+ * Checks the rules that every Transaction must meet, whoever writes it: the
+ * rules of `checkTransactionShape`, and that every row the Transaction names
+ * (a Category, an account, a Tag and a Payee) exists and is live. With
+ * `previous`, a row that the Transaction already named is not checked again,
+ * so a Transaction whose Category was deleted can still be edited.
  */
 export function checkTransactionRows(
   draft: MutationDraft,
@@ -151,7 +151,7 @@ export function checkTransactionRows(
   }
 }
 
-/** Makes `inputs` the Transaction's Entries: a known id keeps its row, a new id adds one, and the rest are deleted. */
+/** Makes `inputs` the Transaction's Entries: a known id keeps its row, a new id adds a row, and any other existing Entry is deleted. */
 function replaceEntries(
   scope: MutationScope,
   transactionId: string,
@@ -190,7 +190,7 @@ function replaceEntries(
   }
 }
 
-/** Makes `tagIds` the Transaction's Tags; a removed Tag is soft-deleted so the removal syncs. */
+/** Makes `tagIds` the Transaction's Tags. A removed Tag is soft-deleted so that the removal syncs. */
 function replaceTags(
   scope: MutationScope,
   transactionId: string,
@@ -220,7 +220,7 @@ function replaceTags(
   }
 }
 
-/** Soft-deletes the Transaction and its live Entries with one timestamp, so a restore can find them. */
+/** Soft-deletes the Transaction and its live Entries with one timestamp, so that a restore can find them. */
 export function softDeleteTransaction(
   scope: MutationScope,
   existing: TransactionRow,
@@ -241,7 +241,7 @@ export function softDeleteTransaction(
   });
 }
 
-/** A Member's Transaction is always labelled by the Member; only the server gives other provenance. */
+/** A Member's Transaction is always labelled by the Member. Only the server sets any other provenance. */
 function createTransaction(scope: MutationScope, input: TransactionInput) {
   const { draft, context } = scope;
   const { labelledBy, aiReason, source } =
@@ -333,7 +333,7 @@ function deleteTransaction(scope: MutationScope, id: string) {
   softDeleteTransaction(scope, existing);
 }
 
-/** Restores the Transaction and the Entries deleted with it. */
+/** Restores the Transaction and the Entries that were deleted with it. */
 function restoreTransaction(scope: MutationScope, id: string) {
   const { draft, context } = scope;
   const existing = findTransaction(scope, id);
@@ -391,7 +391,7 @@ function transactionReads(id: string) {
   ];
 }
 
-/** The rows that `checkTransactionRows` may read for a Transaction of this shape. */
+/** The rows that `checkTransactionRows` may read for a Transaction with these fields. */
 export function namedRowReads(shape: {
   categoryId?: string | null;
   payeeId?: string | null;
@@ -489,7 +489,7 @@ function undoPatch(
   ];
 }
 
-/** Deletes the confirmed row and adds the Expected one again under a new id, because no mutation sets a Transaction back to Expected. */
+/** Deletes the confirmed row and adds the Expected row again under a new id, because no mutation changes a Transaction back to Expected. */
 function unconfirm(
   snapshot: ReplicaSnapshot,
   row: TransactionRow,

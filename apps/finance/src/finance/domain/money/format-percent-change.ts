@@ -3,8 +3,8 @@ import { formatPercent } from "./format-percent.ts";
 const formatters = new Map<string, Intl.NumberFormat>();
 
 /**
- * `+13.56%` for a change of `change` on `from`, or null when `from` is 0.
- * `short` is the same change as `formatPercent` shows it: `-0.2%`, `+27%`.
+ * The change as a percent of `from`, such as `+13.56%`, or null when `from`
+ * is 0. `short` formats it as `formatPercent` does: `-0.2%`, `+27%`.
  */
 export function formatPercentChange(
   change: number,

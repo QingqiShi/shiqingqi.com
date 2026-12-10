@@ -23,7 +23,7 @@ function isPng(bytes: Uint8Array) {
   return startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 }
 
-/** The format the magic bytes say, whatever the URL or Content-Type claim; null for anything else, SVG included. */
+/** The image format that the magic bytes indicate, whatever the URL or Content-Type claims. Null for any other format, SVG included. */
 function sniffImageFormat(
   bytes: Uint8Array,
 ): "png" | "jpeg" | "gif" | "webp" | "ico" | null {
@@ -153,8 +153,8 @@ function decodeIconBitmap(
 }
 
 /**
- * What to hand sharp for these bytes, best first: the image itself, or for an
- * ICO each usable entry from the largest down.
+ * The inputs to try with sharp for these bytes, best first: the image
+ * itself, or for an ICO, each usable entry from the largest down.
  */
 export function decodableImages(bytes: Uint8Array): DecodableImage[] {
   const format = sniffImageFormat(bytes);

@@ -72,9 +72,9 @@ function isMissing(error: unknown) {
 }
 
 /**
- * The data directory of an empty, migrated database. It is cached in
- * `node_modules/.cache`, so only the first run after a migration changes pays
- * for the migrations.
+ * The data directory of an empty, migrated database. The first run after a
+ * migration changes pays for the migrations; later runs read the copy cached
+ * in `node_modules/.cache`.
  */
 export async function loadMigratedDataDir(): Promise<Blob> {
   const file = path.join(CACHE_FOLDER, `${await schemaKey()}.tar`);
@@ -85,9 +85,9 @@ export async function loadMigratedDataDir(): Promise<Blob> {
   }
   const dataDir = await migrateNewDataDir();
   await mkdir(CACHE_FOLDER, { recursive: true });
-  // Other test workers can write the same file at the same time. Write a file
-  // with a unique name and then rename it, because a rename replaces the file
-  // in one step.
+  // Other test workers can write this file at the same time. Write to a
+  // uniquely named file and then rename it, because a rename replaces the
+  // target in one step.
   const temporary = `${file}.${randomUUID()}.tmp`;
   await writeFile(temporary, new Uint8Array(await dataDir.arrayBuffer()));
   await rename(temporary, file);

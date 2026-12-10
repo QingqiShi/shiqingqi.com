@@ -16,9 +16,9 @@ interface WeekMoversInput<TAccount extends NetWorthAccount> {
   accounts: readonly TAccount[];
   seriesByAccount: ReadonlyMap<string, BalanceSeries>;
   fx: FxIndex;
-  /** The day the change starts from, at its end. */
+  /** The day the change starts from, measured at the end of that day. */
   from: string;
-  /** The day the change runs to, at its end. */
+  /** The day the change runs to, measured at the end of that day. */
   to: string;
   /** How many accounts to keep. */
   limit: number;
@@ -27,7 +27,7 @@ interface WeekMoversInput<TAccount extends NetWorthAccount> {
 /**
  * The accounts that moved net worth most between the end of `from` and the
  * end of `to`, biggest move first, gains and losses alike. Each balance is
- * in the base currency at its own day's rate, as in `netWorthAt`, so the
+ * in the base currency at the exchange rate of its own day, as in `netWorthAt`, so the
  * changes add up to the change of net worth. An account that is not counted
  * in net worth, or that did not move, is left out.
  */

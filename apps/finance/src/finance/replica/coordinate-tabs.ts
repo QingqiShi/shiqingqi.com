@@ -21,27 +21,27 @@ interface LegacyEnvelope {
 }
 
 interface TabCoordinatorOptions {
-  /** One name per Household. */
+  /** The BroadcastChannel name, one per Household. */
   name: string;
   /** The schema version of the code in this tab. */
   schemaVersion: number;
   /** This tab now runs the network loop. */
   onLeader: () => void;
-  /** A tab with newer code is open. This tab does not lead now, and never will. */
+  /** A tab with newer code is open. This tab stops leading and never leads again. */
   onNewerTab: (schemaVersion: number) => void;
   onMessage: (message: TabMessage) => void;
 }
 
 /**
- * Elects one tab to run the sync loop through the Web Locks API and lets the
- * tabs talk through a BroadcastChannel. Without Web Locks every tab leads;
- * the server applies each mutation once, so that is only extra traffic.
+ * Elects one tab to run the sync loop with the Web Locks API, and lets the
+ * tabs talk through a BroadcastChannel. Without Web Locks every tab leads.
+ * That only adds traffic, because the server applies each mutation once.
  *
- * Every message says the schema version of its tab, and each tab says hello when
- * it opens, so tabs that run different code find each other. A tab that
- * finds a newer one gives up the lead for good, so the newer one leads. A
- * tab hears only the tabs of its own schema version, except that a newer tab
- * still hears when an older one adds to the Outbox.
+ * Every message carries the schema version of its tab, and each tab says
+ * hello when it opens, so tabs that run different code find each other.
+ * When a tab finds a newer one, it gives up the lead for good and the newer
+ * tab leads. A tab hears only tabs of its own schema version, with one
+ * exception: a newer tab also hears when an older tab adds to the Outbox.
  */
 export function coordinateTabs(options: TabCoordinatorOptions) {
   const channel =

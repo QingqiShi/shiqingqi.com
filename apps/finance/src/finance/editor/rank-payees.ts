@@ -38,9 +38,10 @@ function matchTier(query: string, name: string) {
 }
 
 /**
- * The Payees the combobox offers for `query`. With no query: the most
- * recently used. With a query: prefix matches, then word-prefix, substring
- * and fuzzy matches; inside each tier the most recently used come first.
+ * The Payees the combobox offers for `query`. With no query, these are the
+ * most recently used Payees. With a query, prefix matches come first, then
+ * word-prefix, substring and fuzzy matches. Within each group, the most
+ * recently used come first.
  */
 export function rankPayees<Payee extends RankablePayee>(
   query: string,

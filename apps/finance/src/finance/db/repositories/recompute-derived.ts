@@ -10,7 +10,7 @@ import { dailyBalances, entries, transactions, valuations } from "../schema.ts";
 import { accountRepository } from "./account-repository.ts";
 import type { WriteScope } from "./types.ts";
 
-/** What a write may have changed, so only those derived rows are worked out again. */
+/** What a write may have changed, so that only those derived rows are recomputed. */
 export interface DerivedChanges {
   /** Each account whose balances may have changed, with the first day that may have changed. */
   accounts: ReadonlyMap<string, string> | "all";
@@ -39,9 +39,9 @@ interface Seed {
 }
 
 /**
- * The last live stored balance before each account's first changed day: the
- * stored balances up to it cannot change, so the work starts there. Null
- * means from the account's first row.
+ * The last live stored balance before each account's first changed day.
+ * Stored balances up to it cannot change, so the recompute starts there. Null
+ * means the recompute starts at the account's first row.
  */
 async function seedDays(
   scope: WriteScope,
@@ -258,11 +258,10 @@ async function recomputeDailyBalances(
 }
 
 /**
- * Brings `daily_balances` in step with the Valuations, Entries and
- * Transactions after a write. A derived row is never
- * removed: a stale one is soft-deleted so the removal reaches the Replica, and
- * only rows whose value changes get `version`. The importer passes `"all"` to
- * build every row in one pass.
+ * Updates `daily_balances` from the Valuations, Entries and Transactions
+ * after a write. It never deletes a derived row: a stale row is soft-deleted,
+ * so the deletion reaches the Replica. Only a row whose value changes gets
+ * `version`. The importer passes `"all"` to build every row in one pass.
  */
 export async function recomputeDerived(
   scope: WriteScope,

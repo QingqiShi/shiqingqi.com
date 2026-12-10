@@ -24,7 +24,7 @@ import {
   type RecurringRuleTemplate,
 } from "./recurring-rule-template-schema.ts";
 
-/** How far ahead Expected Transactions appear. */
+/** How many days ahead Expected Transactions are created. */
 const MATERIALISE_DAYS_AHEAD = 7;
 const MAX_OCCURRENCES_PER_RUN = 400;
 
@@ -66,15 +66,19 @@ async function createOccurrence(
 }
 
 /**
- * Inside an open write: creates the Expected Transactions of every live Recurring rule
- * up to a week ahead, moves each Recurring rule's `next_on` past them, and posts the
- * ones of `auto_post` Recurring rules that are due. It creates no Transaction for a
- * day that the Recurring rule has a Transaction for already, so running it twice
- * changes nothing. It also creates none for a day that a bank-backed
- * Transaction stands for, for example one that Bank sync made before the
- * Recurring rule existed: it gives that Transaction the Recurring rule instead and changes
- * nothing else, as when Bank sync confirms an Expected Transaction. Returns
- * how many rows it wrote.
+ * Runs inside an open write. It creates the Expected Transactions of every
+ * live Recurring rule up to a week ahead, moves each Recurring rule's
+ * `next_on` past them, and posts the Transactions of `auto_post` Recurring
+ * rules that are due.
+ *
+ * It creates no Transaction for a day on which the Recurring rule already
+ * has a Transaction, so running it twice changes nothing. It also creates
+ * none for a day that a bank-backed Transaction covers, such as one that
+ * Bank sync made before the Recurring rule existed. Instead it sets the
+ * Recurring rule on that Transaction and changes nothing else, as when Bank
+ * sync confirms an Expected Transaction.
+ *
+ * Returns how many rows it wrote.
  */
 export async function materialiseRecurringRulesInTransaction(
   context: WriteContext,
@@ -146,8 +150,8 @@ export async function materialiseRecurringRulesInTransaction(
 }
 
 /**
- * Materialises the Recurring rules of one Household in a write of its own, as the
- * daily cron does. "Today" is the Household's day at `now`.
+ * Materialises the Recurring rules of one Household in a write of its own,
+ * as the daily cron does. "Today" is the Household's current day at `now`.
  */
 export async function materialiseRecurringRules(
   db: FinanceDb,

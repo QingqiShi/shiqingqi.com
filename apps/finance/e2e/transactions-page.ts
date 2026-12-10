@@ -24,8 +24,9 @@ export function toast(page: Page, text: string | RegExp): Locator {
 }
 
 /**
- * Signs out: from the signed-in Member at the bottom of the rail from 34rem,
- * and from the Settings menu page below 34rem, where the page must be.
+ * Signs out. From 34rem wide the Sign out button is in the menu of the
+ * signed-in Member at the bottom of the rail. Below 34rem it is on the
+ * Settings menu page.
  */
 export async function clickSignOut(page: Page) {
   if ((page.viewportSize()?.width ?? 0) >= 544) {
@@ -41,8 +42,8 @@ export function syncStatus(page: Page, text: string | RegExp): Locator {
 
 /**
  * The Transactions URL for one day. The list is virtualised, so on a short
- * screen a new row of today can be out of the DOM below other rows. A list
- * of today alone keeps it in view.
+ * screen the new row of today can sit below other rows and be out of the DOM.
+ * A list of today alone keeps it in view.
  */
 export function dayListPath(
   day: string,

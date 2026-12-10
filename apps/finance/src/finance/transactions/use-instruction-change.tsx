@@ -32,13 +32,15 @@ type Draft =
   | { status: "ready"; change: InstructionChange };
 
 /**
- * "Update AI instructions": after a Member corrects the labels the AI gave a
- * Transaction, the AI drafts a line for the AI instructions, and the Member
- * edits it and saves it, or dismisses it.
+ * "Update AI instructions". After a Member corrects the labels that the AI
+ * gave a Transaction, the AI drafts a line for the AI instructions. The
+ * Member edits the line and saves it, or dismisses it.
  *
- * `watch(id)` before a save reads the labels; the function it returns, after
- * the save, gives the toast action that opens `sheet`, or nothing when the
- * save did not correct the AI, or in the demo, which cannot reach the AI.
+ * Call `watch(id)` before a save to read the Transaction's labels. It returns
+ * a function: call that after the save to get the toast action that opens
+ * `sheet`. The action is undefined when the AI had not labelled the
+ * Transaction, when the save did not change its labels, and in the demo,
+ * which cannot reach the AI.
  */
 export function useInstructionChange() {
   const store = useReplicaStore();
@@ -185,7 +187,7 @@ function InstructionChangeForm({
         </Heading>
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "A line for the AI instructions, so the AI labels rows like this one the way you did. Edit it before you save.",
+            en: "A line for the AI instructions, so that the AI labels rows like this one the way you did. Edit it before you save.",
             zh: "为 AI 说明拟写的一行，让 AI 以后像你这样标注类似的交易。保存前可以修改。",
           })}
         </Text>

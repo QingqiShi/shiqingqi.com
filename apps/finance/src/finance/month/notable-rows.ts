@@ -6,10 +6,10 @@ const NOTABLE_SHARE = 0.05;
 const MAX_NOTABLE_EXPENSES = 8;
 
 /**
- * The rows of `[start, end)` that the calendar shows by name: every income,
- * and each of the largest expenses that is at least `NOTABLE_SHARE` of
- * `spending`, the month's money out. The rest add up to each day's
- * everyday spending.
+ * The rows of `[start, end)` that the calendar shows by name. These are
+ * every income, and each of the largest expenses that is at least
+ * `NOTABLE_SHARE` of `spending`, the month's money out. The other rows add
+ * up to each day's everyday spending.
  */
 export function notableRows(
   index: AnalyticsIndex,

@@ -7,9 +7,10 @@ export interface FxRateInput {
 }
 
 /**
- * The other currency of `row` and how many units of `baseCurrency` one unit
- * of it is worth. A row counts in either orientation (`X/base` as given,
- * `base/X` inverted); a row between two other currencies gives null.
+ * The currency of `row` other than `baseCurrency`, and how many units of
+ * `baseCurrency` one unit of it is worth. A row works in either orientation
+ * (`X/base` as given, `base/X` inverted). A row between two other currencies
+ * gives null.
  */
 export function rateToBaseOf(
   row: FxRateInput,

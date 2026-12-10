@@ -13,9 +13,9 @@ export const SERIES_TONES = [
 export type SeriesTone = (typeof SERIES_TONES)[number] | "other" | "primary";
 
 /**
- * The colour slot of the entity at `index` in a fixed order, such as a
- * Category's rank over all time. Past the last slot it is "Other": slots are
- * never reused, so two series never share a colour.
+ * The colour slot for the entity at `index` in a fixed order, such as a
+ * Category's rank over all time. Past the last slot the colour is "Other".
+ * Slots are never reused, so two series never share a colour.
  */
 export function seriesToneAt(index: number): SeriesTone {
   return index >= 0 && index < SERIES_TONES.length

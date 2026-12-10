@@ -18,7 +18,7 @@ function set(next: BeforeInstallPromptEvent | null) {
 }
 
 // The browser can fire the event before React renders, and it does not fire
-// it again in the same page load. Thus the module listens as soon as it loads.
+// it again in the same page load. So the module listens as soon as it loads.
 if (typeof window !== "undefined") {
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();

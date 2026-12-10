@@ -21,18 +21,19 @@ function screenOf(url: URL) {
   return `${url.pathname}?${search.toString()}`;
 }
 
-/** The router fetches a screen for a navigation at the default priority, and prefetches at low priority. */
+/** The router fetches a screen's data for a navigation at the default priority, and for a prefetch at low priority. */
 function isNavigationData(headers: Headers, init: RequestInit | undefined) {
   return headers.get(RSC_HEADER) === "1" && init?.priority !== "low";
 }
 
 /**
- * Keeps the offline error for a screen's data from undoing a later
- * navigation. The router answers that error with a full page load of the
- * screen it asked for, also when the visitor has since gone to another
- * screen. When the address changed after the request and no longer shows
- * that screen, the response never arrives, so the router stays where the
- * visitor is. Returns the cleanup.
+ * Stops an offline error for one screen's data from overriding a later
+ * navigation. When the router gets that error, it does a full page load of
+ * the screen it requested, even if the visitor has since gone to another
+ * screen. If the address changed after the request and no longer points to
+ * the requested screen, this wrapper never settles the response, so the
+ * router stays where the visitor is. Returns a function that restores the
+ * original `fetch`.
  */
 export function guardOfflineNavigations(scope: Window = window) {
   const original = scope.fetch.bind(scope);

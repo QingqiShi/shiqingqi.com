@@ -26,15 +26,17 @@ export function isAnalyticsRange(value: unknown): value is AnalyticsRange {
 export interface ResolvedRange {
   from: string;
   to: string;
-  /** The period just before, as long as this one; null for "All". */
+  /** The period to compare with; null for "All". */
   previous: { from: string; to: string } | null;
 }
 
 /**
- * The days a range covers on `today`. Month ranges are whole calendar
- * months (this month runs to today), and the previous period is the same
- * stretch one length earlier: last month's first ten days for the first
- * ten days of this month, last year to date for this year to date.
+ * The days a range covers on `today`, and the period to compare with. Month
+ * ranges are whole calendar months (this month runs to today). Their
+ * comparison period is the same stretch shifted back by the range's length
+ * in months: last month's first ten days for the first ten days of this
+ * month, last year to date for this year to date. A custom range is
+ * compared with the period of equal length right before it.
  */
 export function resolveAnalyticsRange(
   range: AnalyticsRange,

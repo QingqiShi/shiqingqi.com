@@ -131,9 +131,9 @@ function MonthSkeleton() {
 }
 
 /**
- * `/analytics/month`: one month at a glance, worked out on the device from
- * the Replica: money in and out, a calendar of its days, where the money
- * went, and the months around it.
+ * `/analytics/month`: one month at a glance, computed on the device from the
+ * Replica. It shows money in and out, a calendar of the month's days, where
+ * the money went, and the months around it.
  */
 export function MonthScreen() {
   const locale = useLocale();

@@ -12,7 +12,7 @@ interface CreateInviteInput {
   memberId: string;
   /** Null when the operator makes the invite with `finance:invite-link`. */
   createdBy: string | null;
-  /** The owner may make a recovery link for a Member who has a user already, to let them back in after they lost every passkey. */
+  /** The owner may make a recovery link for a Member who already has a user, so that the Member can sign in again after losing every passkey. */
   allowRecovery: boolean;
   now: Date;
 }
@@ -32,9 +32,9 @@ type CreateInviteResult =
     };
 
 /**
- * Makes the link for a Member: an invite, which a signed-in user accepts,
- * for a Member who has no user, and a recovery link, which replaces the
- * passkeys, for a Member who has one.
+ * Makes the link for a Member. A Member with no user gets an invite, which a
+ * signed-in user accepts. A Member who has a user gets a recovery link, which
+ * replaces the passkeys.
  */
 export async function createInvite(
   { db, householdId }: RepositoryScope,

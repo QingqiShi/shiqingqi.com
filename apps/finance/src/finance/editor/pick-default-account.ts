@@ -17,8 +17,8 @@ interface DefaultAccountInput {
 
 /**
  * The account a new expense or income starts on when nothing better is
- * known: the cash or credit account the Member used most in their recent
- * Transactions, else the Member's first cash account, else the first cash
+ * known. In order, it is the cash or credit account the Member used most in
+ * recent Transactions, the Member's first cash account, or the first cash
  * account.
  */
 export function pickDefaultAccount(input: DefaultAccountInput): string | null {

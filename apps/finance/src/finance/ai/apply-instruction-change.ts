@@ -1,6 +1,6 @@
 import type { InstructionChange } from "./types.ts";
 
-/** The index of the line of `instructions` that is `target` once both are trimmed, or -1. */
+/** The index of the line of `instructions` that equals `target` after both are trimmed, or -1. */
 export function findInstructionLine(
   instructions: string,
   target: string | null,
@@ -11,8 +11,8 @@ export function findInstructionLine(
 }
 
 /**
- * The instructions with `change` made: the line it replaces changed, or the
- * new line added at the end when that line is gone.
+ * The instructions after `change`: the line that it replaces is overwritten,
+ * or the new line is added at the end when the instructions have no such line.
  */
 export function applyInstructionChange(
   instructions: string,

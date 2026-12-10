@@ -15,7 +15,8 @@ export function ThemeApplier() {
 
   useLayoutEffect(() => {
     // The hydration pass renders the server snapshot ("system"). The inline
-    // `themeHack` already applied the stored theme, so wait for a client render.
+    // `themeHack` has already applied the stored theme, so wait for a client
+    // render.
     if (!isHydrated) return;
     document.documentElement.className = getDocumentClassName(theme);
     for (const meta of document.querySelectorAll(

@@ -9,13 +9,13 @@ import { runServerWrite } from "../sync/run-server-write.ts";
 const BATCH = 5000;
 
 /**
- * Checks the account days that the triggers queued for one Household, and
- * works out again each account with a wrong day from its first wrong day.
- * The check runs without the Household lock; only a repair takes it. Only
- * ids queued before the run starts are checked, so the rows that a repair
- * queues are checked on the next run. A row queued while a batch is checked
- * has an id the batch did not read, so it stays. Calls `onDrift` once for
- * each wrong account of a batch.
+ * Checks the account days that the triggers queued for one Household. When
+ * an account has a wrong day, recomputes that account from its first wrong
+ * day. The check runs without the Household lock, and only a repair takes
+ * it. A run checks only the ids queued before it starts, so the rows that a
+ * repair queues wait for the next run. A row queued while a batch is being
+ * checked has an id the batch did not read, so it stays in the queue. Calls
+ * `onDrift` once for each wrong account in a batch.
  */
 export async function repairDailyBalances(
   db: FinanceDb,

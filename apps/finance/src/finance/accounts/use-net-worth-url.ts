@@ -19,10 +19,10 @@ interface NetWorthPick {
 export type NetWorthUrl = ReturnType<typeof useNetWorthUrl>;
 
 /**
- * The Net worth screen's state in the URL: `?account=` for the account in
- * the content column, and `&tx=` for a Transaction of its Ledger in the
- * detail column. A reload keeps both. Read it once for a screen, and give
- * each row its link and whether it is picked.
+ * The Net worth screen's state in the URL: `?account=` is the account in the
+ * content column, and `&tx=` is a Transaction of its Ledger, in the detail
+ * column. A reload keeps both. Call it once per screen. It gives each row its
+ * link and whether the row is picked.
  */
 export function useNetWorthUrl() {
   const locale = useLocale();
@@ -33,13 +33,13 @@ export function useNetWorthUrl() {
     tx,
     household,
     mode,
-    /** The URL of the screen with this account and Transaction picked. */
+    /** The URL of the screen with this account and Transaction selected. */
     hrefOf(pick: NetWorthPick) {
       return financeHref({ screen: "netWorth", ...pick }, locale);
     },
     /**
-     * The URL of the screen in a mode, or back in none. "Update balances" is
-     * for every account, so it drops the account.
+     * The URL of the screen in a mode, or without a mode. "Update balances"
+     * covers every account, so its URL has no account.
      */
     modeHref(nextMode: NetWorthMode | null) {
       return financeHref(

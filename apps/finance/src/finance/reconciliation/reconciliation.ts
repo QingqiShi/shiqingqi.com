@@ -60,14 +60,14 @@ type BankTransactionPair =
   | { action: "settle"; transactionId: string; entryId: string };
 
 /**
- * The Transaction that stands for a day of a Recurring rule: a Transaction of the
- * Recurring rule, or a bank-backed one it may take. A Transaction the Recurring rule made holds
- * the day its id names, so one that Bank sync moved to the bank transaction's date
- * still holds its first day. Another Transaction of the Recurring rule, for example an
- * imported one, holds its date. A bank-backed Transaction with no Recurring rule
- * holds a day within `MATCH_DAY_WINDOW` of its date, paired as a bank transaction
- * pairs with an Expected Transaction, and so does one the Recurring rule took that way
- * before.
+ * The Transaction that stands for a day of a Recurring rule: one of the Recurring
+ * rule's own, or a bank-backed one that it may take.
+ * - A Transaction that the Recurring rule made holds the day that its id names. If
+ *   Bank sync moved it to the bank transaction's date, it still holds its first day.
+ * - Another Transaction of the Recurring rule, such as an imported one, holds its date.
+ * - A bank-backed Transaction that has no Recurring rule holds a day within
+ *   `MATCH_DAY_WINDOW` of its date, paired the way a bank transaction pairs with an
+ *   Expected Transaction. So does one that the Recurring rule took this way earlier.
  */
 type OccurrenceHolder =
   | { kind: "recurringRule"; transactionId: string }
@@ -322,8 +322,8 @@ async function bankHolders(
   const candidateById = new Map(
     candidates.map((candidate) => [candidate.transactionId, candidate]),
   );
-  // Each candidate has an amount of the template already. Thus all days and
-  // candidates get the same amount, and the plan pairs them by date only.
+  // Every candidate already has the template's amounts, so giving all days and
+  // candidates the same amount makes the plan pair them by date only.
   const plan = planBankMatches(
     days.map((date) => ({ date, amountMinor: 0 })),
     candidates.map((candidate): MatchCandidate => ({

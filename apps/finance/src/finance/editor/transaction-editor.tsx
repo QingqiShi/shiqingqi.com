@@ -40,7 +40,7 @@ import { useTransactionForm } from "./use-transaction-form.ts";
 
 export type EditorFocusTarget = RequiredField;
 
-/** A new Transaction filled in already, such as from quick add. */
+/** A new Transaction that is already filled in, such as from quick add. */
 export interface EditorSeed {
   draft: EditorDraft;
   /** Where the filled fields came from. */
@@ -52,13 +52,13 @@ export interface EditorSeed {
 }
 
 /**
- * What the host of the editor does for it. `useTransactionTask` gives each
+ * What the host of the editor does for it. `useTransactionTask` builds each
  * one from where the editor shows and where the visitor came from.
  */
 export interface EditorHost {
   /**
-   * Where focus goes when the editor opens; a new `nonce` asks again. Null
-   * leaves focus to the host, such as to a quick add line above the editor.
+   * Where focus goes when the editor opens. A new `nonce` asks again. Null
+   * leaves focus to the host, such as a quick add line above the editor.
    */
   focusRequest?: { target: EditorFocusTarget; nonce: number } | null;
   /** Receives the element that takes focus, for a sheet that moves focus after it opens. */
@@ -71,9 +71,9 @@ export interface EditorHost {
   /** Starts a new refund of the Transaction. */
   refund: (transactionId: string) => void;
   /**
-   * Reads a Transaction's labels before a save. The function it returns
-   * gives the "Update AI instructions" action for the toast after the save, when the
-   * save corrected the AI's labels.
+   * Reads a Transaction's labels before a save. It returns a function that
+   * gives the toast after the save an "Update AI instructions" action, when
+   * the save corrected the AI's labels.
    */
   watchCorrection: (transactionId: string) => () => ToastAction | undefined;
 }
@@ -90,7 +90,7 @@ interface TransactionEditorProps {
    * open. A Payee's last account does not replace it.
    */
   initialAccountId?: string | null;
-  /** A new Transaction filled in already, such as from quick add. */
+  /** A new Transaction that is already filled in, such as from quick add. */
   seed?: EditorSeed | null;
   /**
    * What the quick add line in `lead` means now. Each new reading fills the
@@ -122,11 +122,12 @@ function initialDraft(
 }
 
 /**
- * The Transaction form (design §9.2): every field has a default, so Enter
- * saves at any point; ⌘/Ctrl+Enter saves and starts a new one. Picking a
- * Payee fills in what its last Transaction had. An existing Transaction
- * saves as a patch of the changed fields, an Expected one confirms, one in
- * Review clears its flag.
+ * The Transaction form (design §9.2). Every field has a default, so Enter
+ * saves at any point, and ⌘/Ctrl+Enter saves and starts a new Transaction.
+ * Picking a Payee fills in the values of the Payee's last Transaction. An
+ * existing Transaction saves as a patch of the changed fields. Saving an
+ * Expected Transaction confirms it, and saving one in Review clears its
+ * Review flag.
  */
 export function TransactionEditor(props: TransactionEditorProps) {
   const data = useEditorData();

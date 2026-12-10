@@ -7,7 +7,7 @@ const DEMO_MAX_AGE_SECONDS = 24 * 60 * 60;
 export const financeSessionCookie = {
   name: NAME,
   maxAgeSeconds: MAX_AGE_SECONDS,
-  /** The demo is a shared user, so each visitor's session is short. */
+  /** All demo visitors share one user, so each session is short. */
   demoMaxAgeSeconds: DEMO_MAX_AGE_SECONDS,
   serialize(
     token: string,

@@ -32,7 +32,7 @@ import {
   type QuickAddInterpretationState,
 } from "./use-quick-add-interpretation.ts";
 
-/** Words from the Household's own data, so each placeholder example reads as its own. */
+/** Words from the Household's data for the placeholder examples, so that the examples use its own Payee, income Category and account. */
 function placeholderWords({
   transactions,
   lookups,
@@ -82,25 +82,25 @@ interface QuickAddFieldProps {
   text: string;
   onTextChange: (text: string) => void;
   reading: QuickAddInterpretationState;
-  /** The live line under the field. */
+  /** Text under the field, announced to screen readers as it changes. */
   status?: string;
-  /** The id of a line elsewhere that describes the field. */
+  /** The id of an element elsewhere that describes the field. */
   describedBy?: string;
-  /** Enter, once the reading is of the text as it is now. */
+  /** Called on Enter once the reading matches the current text. */
   onEnter: (input: HTMLInputElement) => void;
   /**
-   * Asks for focus when the line mounts, and receives the field that takes
-   * it, for a sheet that moves focus after it opens.
+   * Focuses the field when it mounts, and receives the input element, for a
+   * sheet that moves focus itself after it opens.
    */
   focusTargetRef?: RefObject<HTMLElement | null>;
 }
 
 /**
- * The quick add field: anything from `tesco 12.5` to a pasted bank text.
- * Enter before the reading is of the text as it is now asks for it at once
- * and saves nothing, so a Member sees what Enter saves first. It is not a
- * form of its own, so it can also go in the editor's form, and Enter in it
- * does not submit that form.
+ * The quick add field: it takes anything from `tesco 12.5` to a pasted bank
+ * text. When Enter is pressed before the reading matches the current text,
+ * the field asks for the reading at once and saves nothing, so the Member
+ * sees what Enter will save first. The field is not a form, so it can go
+ * inside the editor's form, and Enter in it does not submit that form.
  */
 export function QuickAddField({
   text,
@@ -170,12 +170,12 @@ interface QuickAddProps {
 }
 
 /**
- * Quick add over the Transactions list (design §9.1). Under the field, one
- * chip for each field of the reading, which opens that field's picker; a
- * field changed there keeps its value through later readings. The line
- * under the chips says who read the line and what Enter does: save when
- * nothing is missing, or else open the full editor with what the line gave,
- * at the first missing field.
+ * Quick add over the Transactions list (design §9.1). Under the field there
+ * is one chip for each field of the reading. A chip opens that field's
+ * picker, and a field changed there keeps its value through later readings.
+ * The line under the chips says who read the line and what Enter does: it
+ * saves when nothing is missing, otherwise it opens the full editor with
+ * what the line gave, at the first missing field.
  */
 export function QuickAdd({ onNeedsEditor }: QuickAddProps) {
   const locale = useLocale();

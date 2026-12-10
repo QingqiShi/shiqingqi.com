@@ -1,7 +1,7 @@
 /**
- * The share of the ring of each of `values`, in proportion to its value,
- * but at least `minimum` for each value above 0. The shares of a ring with
- * any value add up to 1.
+ * The share of the ring for each of `values`, in proportion to its value,
+ * with a floor of `minimum` for each value above 0. When any value is above
+ * 0, the shares add up to 1.
  */
 export function sweepsOf(values: readonly number[], minimum: number) {
   const positive = values.filter((value) => value > 0).length;

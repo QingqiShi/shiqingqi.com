@@ -9,9 +9,9 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { FinanceFrame } from "./finance-frame.tsx";
 
 /**
- * Finance's 404. A `not-found.tsx` gets no client translation bundle, so this
- * stays a Server Component and every client component in it takes its copy
- * as a prop.
+ * Finance's 404 page. `not-found.tsx` gets no client translation bundle, so
+ * this stays a Server Component, and each client component in it receives
+ * its text as a prop.
  */
 export function FinanceNotFoundScreen() {
   const locale = getLocale();

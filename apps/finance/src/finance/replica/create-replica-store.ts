@@ -54,7 +54,7 @@ interface ReplicaStoreOptions {
   createId?: () => string;
 }
 
-/** Meta whose rows have an old schema version must bootstrap again. */
+/** When the meta on disk has an older schema version, the Replica must bootstrap again. */
 function withCurrentSchemaVersion(meta: ReplicaMeta): ReplicaMeta {
   return meta.schemaVersion === REPLICA_SCHEMA_VERSION
     ? meta

@@ -8,11 +8,11 @@ import type { EditorData } from "../editor/use-editor-data.ts";
 import type { QuickAdd } from "./parse-quick-add.ts";
 
 /**
- * The amount text of `minor`, read from the text in `writtenIn`'s minor
- * units, for an account in `currency`: the number keeps the value the text
- * wrote, so 1200 read as GBP is "1200" for a JPY account. A number with more
- * decimals than `currency` has stays as written, and the editor asks for a
- * readable amount.
+ * The amount text for `minor`, which the quick-add text wrote in the minor
+ * units of `writtenIn`, shown for an account in `currency`. The number keeps
+ * the value the text wrote, so 1200 written as GBP is "1200" for a JPY
+ * account. When that needs more decimals than `currency` has, the amount stays
+ * as written, and the editor asks for a readable amount.
  */
 export function amountTextFor(
   minor: number,

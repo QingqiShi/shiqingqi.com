@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Bump when a stored Report of the old shape still parses but is out of date. A stored Report that does not parse is out of date without a bump. */
+/** Bump when a stored Report in the old shape still parses but is out of date. A stored Report that does not parse is out of date without a bump. */
 export const WEEKLY_REPORT_SCHEMA_VERSION = 3;
 
 /** Weeks in the exponential moving average of the net-worth trend. */
@@ -26,7 +26,7 @@ const reportAccountSchema = z.object({
   baseMinor: minor,
   /** The base-currency balance at the end of the week before; 0 when the Account did not count then. Accounts add up to their Group's previous total. */
   previousBaseMinor: minor,
-  /** In transit, whose stored name is English, so show it through `isSystem`. */
+  /** True for In transit. Its stored name is English: use `isSystem` to show it in the reader's language. */
   isSystem: z.boolean().default(false),
 });
 

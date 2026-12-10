@@ -13,8 +13,8 @@ export const WELCOME_PATH = "/welcome";
 
 /**
  * Returns the session. Redirects a user who is a Member of no Household to
- * the first-run screen, and a visitor to sign-in with `next` set. Check
- * `isFinanceConfigured()` first: without a database every visitor has no
+ * the first-run screen, and a visitor to sign-in with `next` set. Call
+ * `isFinanceConfigured()` first, because without a database no visitor has a
  * session.
  */
 export async function requireFinancePageSession(

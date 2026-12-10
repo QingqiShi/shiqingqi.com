@@ -8,7 +8,7 @@ export function institutionDomainOf(account: InstitutionDomainFields) {
   return account.institutionDomain ?? account.guessedInstitutionDomain;
 }
 
-/** The fields a change of `institution` also changes: a new name drops the old guess until the server guesses again. */
+/** The fields that change along with `institution`: a new name clears the old guess until the server guesses again. */
 export function institutionFieldsAfter(
   existing: { institution: string },
   change: { institution?: string },

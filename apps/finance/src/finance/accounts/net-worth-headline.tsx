@@ -28,9 +28,9 @@ interface NetWorthHeadlineProps {
   /** What is picked on the trend chart, shown in place of today's figure. */
   pick: ChartPick | null;
   /**
-   * `"label"` names the Household in a label over the figure. `"page"`,
-   * under a title that names the page, shows no label and adds the assets
-   * and liabilities under the changes.
+   * `"label"` shows a label over the figure that names the Household.
+   * `"page"` is for use under a title that names the page: it shows no label
+   * and adds the assets and liabilities under the changes.
    */
   form?: NetWorthHeadlineForm;
 }
@@ -38,8 +38,7 @@ interface NetWorthHeadlineProps {
 /**
  * Today's net worth of the Household and its change since a week ago and
  * since 1 January, in whole currency units. While a day or a range is
- * picked on a trend chart, the figure and the line under it show the pick
- * instead.
+ * picked on a trend chart, the figure and the line under it show the pick.
  */
 export function NetWorthHeadline({
   sheet,
@@ -134,9 +133,9 @@ export function NetWorthHeadline({
 }
 
 /**
- * Today's change since a week ago and since 1 January. A component of its
- * own, so that a pick on the chart does not read the two past net worths
- * again.
+ * Today's net worth change since a week ago and since 1 January. It is a
+ * separate component so that a pick on the chart does not read the two past
+ * net worths again.
  */
 function TodayChanges({
   netWorth,
@@ -199,8 +198,8 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const styles = stylex.create({
-  // Today's changes and the pick's day share one cell, so that the block
-  // keeps the height of the taller one and a pick moves nothing.
+  // Today's changes and the pick's day share one grid cell, so the block
+  // keeps the height of the taller one and a pick does not shift the layout.
   layers: {
     display: "grid",
   },

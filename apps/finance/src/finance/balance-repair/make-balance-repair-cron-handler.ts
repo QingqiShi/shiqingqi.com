@@ -6,7 +6,7 @@ import {
 import { repairDailyBalances } from "./repair-daily-balances.ts";
 
 interface BalanceRepairCronDependencies extends HouseholdCronDependencies {
-  /** Defaults to an error log: a drift is a bug in a write that did not work out its balances again. */
+  /** Defaults to logging an error: a drift means a write did not recompute its balances, which is a bug. */
   onDrift?: (householdId: string, drift: BalanceDrift) => void;
 }
 

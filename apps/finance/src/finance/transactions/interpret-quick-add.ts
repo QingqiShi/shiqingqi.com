@@ -84,8 +84,8 @@ function readingFromRules(data: EditorData, parsed: QuickAdd): QuickAddReading {
 }
 
 /**
- * The line read by the rules of quick add. Each field the rules fill is
- * unsure, except the amount, which the text writes.
+ * The line read by the rules of quick add. The rules mark every field they
+ * fill as unsure, except the amount, which the text writes.
  */
 function interpretWithRules(
   data: EditorData,

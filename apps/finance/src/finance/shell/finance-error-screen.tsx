@@ -11,9 +11,8 @@ import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { useEffect } from "react";
 import { FinanceFrame } from "./finance-frame.tsx";
 
-// An error boundary is not an entry that the i18n codegen traces, so it gets
-// no client translation bundle and `t()` throws here. This screen keeps its
-// own copy.
+// The i18n codegen does not trace error boundaries, so they get no client
+// translation bundle and `t()` throws here. This screen keeps its own text.
 const copy = {
   en: {
     brand: "Finance",

@@ -1,7 +1,7 @@
 /**
- * What makes two Payee names the same name: letters and digits only, lower
- * case, without accents, with "&" read as "and". "Marks & Spencer",
- * "MARKS AND SPENCER" and "Marks-and-Spencer." have one key.
+ * The key that makes two Payee names the same: letters and digits only,
+ * lower-cased, accents removed, and "&" replaced by "and". "Marks & Spencer",
+ * "MARKS AND SPENCER" and "Marks-and-Spencer." all give one key.
  */
 export function payeeNameKey(name: string): string {
   return name

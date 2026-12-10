@@ -95,23 +95,25 @@ function inDetail(
 }
 
 /**
- * The host of the Transaction editor on a screen: an existing Transaction
- * in the detail column, and a new one in a sheet. It decides, from
- * `context`, what a save, a save that asks for a new one, a refund, a link
- * to another Transaction and a close do.
+ * The host of the Transaction editor on a screen. It shows an existing
+ * Transaction in the detail column and a new one in a sheet. From
+ * `context`, it decides what each of these does: a save, a save with "add
+ * another", a refund, a link to another Transaction, and a close.
  *
- * A close takes the detail column off. A save goes back from an entry
- * that `open` made, as the list's own close does, and gives focus back to
- * the Transaction's row. A refund, and a save of an existing Transaction
- * that asks for a new one, open a new Transaction over the screen. On Net worth its close comes back
- * to the Transaction. On Transactions the open Transaction and a new one
- * take one place, so a new one replaces what is open, and one close leaves
- * it. Quick add gives its draft through `openNew`, and the editor then
- * moves focus to the seed's field, or the first field the draft leaves
- * empty. In the sheet, a new Transaction that is not a refund has its own
- * quick add line under the heading, which has focus while the form is
- * blank. Each reading of the line fills the fields the Member has not
- * touched, and Enter in the line saves the form.
+ * A close removes the detail column. A save goes back from an entry that
+ * `open` made, as the list's own close does, and gives focus back to the
+ * Transaction's row. A refund, and a save with "add another" on an existing
+ * Transaction, open a new Transaction over the screen. On Net worth, closing
+ * that new Transaction comes back to the Transaction it came from. On
+ * Transactions, the open Transaction and a new one share one place: a new
+ * Transaction replaces the open one, and one close leaves both.
+ *
+ * Quick add passes its draft through `openNew`. The editor then moves focus
+ * to the seed's field, or to the first field the draft leaves empty. In the
+ * sheet, a new Transaction that is not a refund has its own quick add line
+ * under the heading, and that line has focus while the form is blank. Each
+ * reading of the line fills the fields the Member has not touched, and Enter
+ * in the line saves the form.
  */
 export function useTransactionTask(
   context: TransactionTaskContext,
@@ -342,10 +344,10 @@ interface TaskDetailProps {
 }
 
 /**
- * A Transaction in the detail column. In a sheet, the editor's skeleton
- * shows first, and the editor draws after it, in a deferred pass of its
- * own, and fades in. The editor takes the most time to draw, so the sheet
- * then starts to lift out of its row at once.
+ * A Transaction in the detail column. In a sheet, the skeleton shows first.
+ * The editor renders afterwards, in a deferred render of its own, and fades
+ * in. The editor is the slowest part to render, so the skeleton lets the
+ * sheet start lifting out of its row at once.
  */
 function TaskDetail({
   transactionId,

@@ -11,14 +11,15 @@ async function openNetWorth(page: Page) {
 }
 
 /**
- * Waits for the first frame where a page of the content moves, stops the
- * motions of the view where that page is part way in, and tells whether the
- * page shows at its inline-start edge then.
+ * Waits for the first frame in which a page in the content column is moving,
+ * freezes the split view's motions at a point where that page is part way in,
+ * and reports whether the page is visible at its inline-start edge: "shows",
+ * "covered" by another element, or "not part way".
  */
 async function showsMovingPage(page: Page) {
   const shows = await page.waitForFunction(
     () => {
-      // `data-moving` marks each box that a motion moves now.
+      // `data-moving` marks each element that a motion is moving.
       const moving = document.querySelector(
         '[data-split-view-column="content"] [data-moving]',
       );
@@ -39,7 +40,7 @@ async function showsMovingPage(page: Page) {
         return moving.getBoundingClientRect().left - column.left;
       };
       let share = 0.2;
-      // The motion is a spring, so the share of its time is not the share of its way.
+      // The motion is a spring, so a fraction of its duration is not the same fraction of its distance.
       while (share > 0.001 && stopAt(share) < column.width / 4) share /= 2;
       const { left, top, bottom } = moving.getBoundingClientRect();
       const isPartWay =
@@ -95,7 +96,7 @@ test.describe("Net worth at 1440 px", () => {
     ).toBeVisible();
   });
 
-  // The collapsed sidebar took the list of accounts away, with no other way to it.
+  // With the sidebar collapsed, the household screen is the only way back to the list of accounts.
   test("with the sidebar collapsed, the household stays with a back link to the list of accounts, an account opens over the list, and its back link goes back", async ({
     page,
     session: _session,
@@ -113,7 +114,7 @@ test.describe("Net worth at 1440 px", () => {
     await expect(list).toBeVisible();
 
     await list.getByRole("link", { name: /Alex Current/ }).click();
-    // The list covered the account while it came in.
+    // The list must not cover the account while it moves in.
     expect(await showsMovingPage(page)).toBe("shows");
     await expect(page).toHaveURL(/[?&]account=/);
     const account = page.getByRole("region", { name: "Alex Current" });

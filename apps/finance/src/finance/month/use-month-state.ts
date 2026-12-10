@@ -9,7 +9,8 @@ import {
 
 /**
  * The month the Month screen shows and the day picked in it. React state
- * leads, so a new month draws at once, and the URL follows in place.
+ * holds them, so a new month renders at once, and the URL updates in place
+ * afterwards.
  */
 export function useMonthState(bounds: MonthBounds) {
   const searchParams = useSearchParams();

@@ -5,7 +5,7 @@ import { reportApiSchemas } from "../reports/report-api-schemas.ts";
 
 const HOUR = 60 * 60 * 1000;
 
-/** One Report with its data. A Report stored with an older data version is built again first. */
+/** One Report with its data. When the stored Report has an older data version, it is rebuilt first. */
 export const reportQuery = (id: string) =>
   queryOptions({
     queryKey: ["finance", "report", id],
