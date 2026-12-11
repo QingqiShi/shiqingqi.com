@@ -2,9 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import { meetingStateOf } from "../message-log/meeting-state-of.ts";
-import type { LiveActivity } from "../views/load-live-activity.ts";
+import type { LiveEvents } from "../runner-events/load-live-events.ts";
+import type { ReplayEvent } from "../runner-events/load-replay-events.ts";
 import type { ReplayAgent } from "../views/load-live-message-log.ts";
-import type { ReplayEvent } from "../views/load-replay-events.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 import {
   buildReplay,
@@ -37,7 +37,7 @@ interface SessionProps {
   messageLog: MessageLogLine[];
   agents: ReplayAgent[];
   /** Null when the session is over. */
-  live: { orders: string; activity: LiveActivity | null } | null;
+  live: { orders: string; events: LiveEvents | null } | null;
 }
 
 /**

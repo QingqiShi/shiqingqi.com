@@ -27,7 +27,7 @@ import { sessionWork } from "../message-log/session-work.ts";
 import { cancelReminder } from "../reminders/cancel-reminder.ts";
 import { setReminder } from "../reminders/set-reminder.ts";
 import { teamReminders } from "../reminders/team-reminders.ts";
-import { reportRunnerEvents } from "../runner-events/report-runner-events.ts";
+import { writeEventsSegment } from "../runner-events/write-events-segment.ts";
 import { ServerError } from "../server-error.ts";
 import { closeTeamSession } from "../team-sessions/close-team-session.ts";
 import { interruptTeamSession } from "../team-sessions/interrupt-team-session.ts";
@@ -154,10 +154,16 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     { knownAgent: false },
   ),
 
-  report_events: tool(
-    RUNNER_TOOL_INPUTS.report_events.input,
-    (ctx, input) => reportRunnerEvents(ctx.db, teamSessionOf(ctx).id, input),
-    { teamSession: "required", knownAgent: false },
+  write_events_segment: tool(
+    RUNNER_TOOL_INPUTS.write_events_segment.input,
+    (ctx, { processStartedAt, v: _v, ...segment }) =>
+      writeEventsSegment(ctx.blobs(), {
+        teamSessionId: teamSessionOf(ctx).id,
+        processStartedAt,
+        segment,
+      }),
+    // As write_transcript_segment: no row, and a conditional write that is safe to resend.
+    { teamSession: "required", knownAgent: false, reads: true },
   ),
 
   write_transcript_segment: tool(

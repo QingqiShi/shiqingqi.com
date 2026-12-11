@@ -1,64 +1,76 @@
+import {
+  RUNNER_EVENTS_VERSION,
+  type RunnerEventItem,
+} from "#src/fund/runner/runner-event-item.ts";
 import type { RunnerEvent, RunnerEventFields } from "./runner-events.ts";
+import { SegmentWriter, type SegmentRequest } from "./segment-writer.ts";
 import type { ServerAnswer } from "./server-client.ts";
 
 const TICK_MS = 1_000;
+/** The writer sends at most this often. */
+const SEND_MS = 5_000;
 const BEAT_MS = 15_000;
-const BATCH = 500;
-const KEPT = 2_000;
 const FIRST_PAUSE_MS = 5_000;
-const LONGEST_PAUSE_MS = 15_000;
+const LONGEST_PAUSE_MS = 60_000;
 const CLOSE_MS = 3_000;
-/** Answers that mean the server will never accept a report from this runner process: it does not know the tool, or does not know this runner. */
-const NO_REPORTS = new Set([401, 403, 404]);
-/** Answers that mean the same lines should be sent again later. */
-const LATER = new Set([408, 429]);
 
-export interface ReportedLine {
-  line: number;
-  at: string;
-  agent?: string;
-  /** A runner event, or `beat`: the runner process is alive and nothing happened. */
-  event: RunnerEvent | "beat";
-  fields: RunnerEventFields;
-}
-
-export interface RunnerEventsReport {
-  /** The instant at which this runner process started its runner events. */
+/** One write of this runner process's events stream (`write_events_segment`). */
+export type EventsSegment = SegmentRequest<RunnerEventItem> & {
+  v: typeof RUNNER_EVENTS_VERSION;
   processStartedAt: string;
-  lines: ReportedLine[];
-}
+};
 
 export interface RunnerEventsReporterOptions {
-  /** Sends one report with a time limit of its own. It may reject. */
-  send: (report: RunnerEventsReport) => Promise<ServerAnswer>;
+  /** Sends one write with a time limit of its own. It may reject. */
+  send: (segment: EventsSegment) => Promise<ServerAnswer>;
   log: (line: string) => void;
+  segmentBytes?: number;
 }
 
 /**
- * Sends the server the runner events of a runner process about once a
- * second, so that the page of a running team session shows who is busy
- * and how full each agent's context window is.
- * The runner process never waits for it and never fails because of it.
- * When the server cannot take a report now, the reporter sends it again
- * later, and keeps at most 2,000 lines waiting meanwhile. It drops the
- * lines that the server denies, and it stops sending to a server that
- * takes no reports. Its timers do not keep the process alive.
+ * Writes the runner events of a runner process to its events stream on the
+ * server (`streams/segment-name.ts`), at most every 5 seconds, so that the
+ * page of a running team session shows who is busy and how full each
+ * agent's context window is, and a replay shows them later. When nothing
+ * happens for 15 seconds it adds a `beat`, so the page knows that the runner
+ * is alive. The runner process never waits for it and never fails because
+ * of it. While the server cannot take a write, the events wait, in at most
+ * 8 full segments; past that, the oldest go. It stops writing to a server
+ * that takes no events. Its timers do not keep the process alive.
  */
 export class RunnerEventsReporter {
   readonly #options: RunnerEventsReporterOptions;
   readonly #processStartedAt = new Date().toISOString();
+  readonly #writer: SegmentWriter<RunnerEventItem>;
   readonly #timer: NodeJS.Timeout;
-  #waiting: ReportedLine[] = [];
-  #nextLine = 0;
-  #sending: Promise<boolean> | undefined;
+  #sending: Promise<void> | undefined;
+  #changed = false;
   #off = false;
-  #denied = false;
-  #heardAt = Date.now();
+  #sentAt = 0;
+  #addedAt = Date.now();
   #notBefore = 0;
   #pause = FIRST_PAUSE_MS;
 
   constructor(options: RunnerEventsReporterOptions) {
     this.#options = options;
+    this.#writer = new SegmentWriter({
+      send: (request) =>
+        options.send({
+          v: RUNNER_EVENTS_VERSION,
+          processStartedAt: this.#processStartedAt,
+          ...request,
+        }),
+      sizeOf: (item) => JSON.stringify(item).length,
+      denied: (status) => {
+        this.#say(
+          `   (the site denied some runner events, answer ${String(status)}: the page of this team session may show the wrong agents as busy)`,
+        );
+      },
+      ...(options.segmentBytes === undefined
+        ? {}
+        : { segmentBytes: options.segmentBytes }),
+    });
+    this.#writer.start(0);
     this.#timer = setInterval(() => {
       this.#tick();
     }, TICK_MS);
@@ -68,30 +80,32 @@ export class RunnerEventsReporter {
   add(
     at: string,
     agent: string | undefined,
-    event: ReportedLine["event"],
+    event: RunnerEvent | "beat",
     fields: RunnerEventFields,
   ): void {
     if (this.#off) return;
-    this.#waiting.push({
-      line: this.#nextLine++,
-      at,
-      ...(agent === undefined ? {} : { agent }),
-      event,
-      fields,
-    });
-    if (this.#waiting.length > KEPT) {
-      this.#waiting.splice(0, this.#waiting.length - KEPT);
-    }
+    if (this.#writer.full) this.#writer.dropOldest();
+    const line = this.#writer.toLine;
+    this.#writer.add(line + 1, [
+      {
+        at,
+        ...(agent === undefined ? {} : { agent }),
+        event,
+        fields,
+      },
+    ]);
+    this.#addedAt = Date.now();
+    this.#changed = true;
   }
 
-  /** Sends the waiting lines, for `CLOSE_MS` at most, then stops reporting. */
+  /** Sends what waits and seals the last segment, for `CLOSE_MS` at most, then stops reporting. */
   async close(): Promise<void> {
     clearInterval(this.#timer);
     const flush = async () => {
       await this.#sending;
-      while (!this.#off && this.#waiting.length > 0) {
-        if (!(await this.#send())) return;
-      }
+      if (this.#off) return;
+      this.#writer.seal();
+      await this.#send();
     };
     let limit: NodeJS.Timeout | undefined;
     await Promise.race([
@@ -108,23 +122,42 @@ export class RunnerEventsReporter {
   #tick(): void {
     if (this.#off || this.#sending !== undefined) return;
     const now = Date.now();
-    if (now < this.#notBefore) return;
-    if (this.#waiting.length === 0) {
-      if (now - this.#heardAt < BEAT_MS) return;
+    if (now < this.#notBefore || now - this.#sentAt < SEND_MS) return;
+    if (!this.#changed) {
+      if (now - this.#addedAt < BEAT_MS) return;
       this.add(new Date(now).toISOString(), undefined, "beat", {});
     }
     void this.#send();
   }
 
-  /** Sends the oldest waiting lines. Resolves to true when they no longer wait, and never rejects. */
-  #send(): Promise<boolean> {
-    const lines = this.#waiting.slice(0, BATCH);
-    const sending = Promise.resolve()
-      .then(() =>
-        this.#options.send({ processStartedAt: this.#processStartedAt, lines }),
-      )
-      .then((answer) => this.#answered(answer, lines))
-      .catch(() => this.#later())
+  /** Sends what the server does not have yet. Never rejects. */
+  #send(): Promise<void> {
+    this.#changed = false;
+    this.#sentAt = Date.now();
+    const sending = this.#writer
+      .flush()
+      .then((outcome) => {
+        if (outcome === "done") {
+          this.#pause = FIRST_PAUSE_MS;
+          return;
+        }
+        if (outcome === "later") {
+          this.#changed = true;
+          this.#notBefore = Date.now() + this.#pause;
+          this.#pause = Math.min(this.#pause * 2, LONGEST_PAUSE_MS);
+          return;
+        }
+        this.#off = true;
+        clearInterval(this.#timer);
+        this.#say(
+          outcome === "off"
+            ? "   (the site does not take runner events: the page of this team session will not show who is busy)"
+            : "   (another runner process writes this runner process's events: this one stops)",
+        );
+      })
+      .catch(() => {
+        this.#changed = true;
+      })
       .finally(() => {
         this.#sending = undefined;
       });
@@ -132,35 +165,12 @@ export class RunnerEventsReporter {
     return sending;
   }
 
-  #answered(answer: ServerAnswer, lines: readonly ReportedLine[]): boolean {
-    if (!answer.ok && (answer.status >= 500 || LATER.has(answer.status))) {
-      return this.#later();
+  /** Logs a line. A log that fails must not stop the reporting. */
+  #say(line: string): void {
+    try {
+      this.#options.log(line);
+    } catch {
+      // The line is lost, and the events still go to the server.
     }
-    if (!answer.ok && NO_REPORTS.has(answer.status)) {
-      this.#off = true;
-      this.#waiting = [];
-      clearInterval(this.#timer);
-      this.#options.log(
-        `   (the site does not accept runner events, answer ${String(answer.status)}: the page of this team session will not show who is busy)`,
-      );
-      return false;
-    }
-    const last = lines.at(-1)?.line ?? -1;
-    this.#waiting = this.#waiting.filter((line) => line.line > last);
-    this.#heardAt = Date.now();
-    this.#pause = FIRST_PAUSE_MS;
-    if (!answer.ok && !this.#denied) {
-      this.#denied = true;
-      this.#options.log(
-        `   (the site denied some runner event lines, answer ${String(answer.status)}: the page of this team session may show the wrong agents as busy)`,
-      );
-    }
-    return true;
-  }
-
-  #later(): boolean {
-    this.#notBefore = Date.now() + this.#pause;
-    this.#pause = Math.min(this.#pause * 2, LONGEST_PAUSE_MS);
-    return false;
   }
 }

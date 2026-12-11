@@ -20,10 +20,13 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
+import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import {
   devLocalDbDir,
   marketProviderFor,
 } from "#src/fund/market/market-provider-for.ts";
+import { loadLiveEvents } from "#src/fund/runner-events/load-live-events.ts";
+import { loadReplayEvents } from "#src/fund/runner-events/load-replay-events.ts";
 import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
@@ -33,12 +36,10 @@ import { TeamSessionOrderList } from "#src/fund/ui/team-session-order-list.tsx";
 import { TeamSessionStatusBadge } from "#src/fund/ui/team-session-status-badge.tsx";
 import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
 import { loadDeskStamp } from "#src/fund/views/load-desk-stamp.ts";
-import { loadLiveActivity } from "#src/fund/views/load-live-activity.ts";
 import {
   loadOrdersStamp,
   loadReplayAgents,
 } from "#src/fund/views/load-live-message-log.ts";
-import { loadReplayEvents } from "#src/fund/views/load-replay-events.ts";
 import { loadTeamSession } from "#src/fund/views/load-team-session.ts";
 
 const styles = stylex.create({
@@ -79,11 +80,12 @@ export default async function Page({
   const { teamSession } = view;
   const date = displayDate(sessionDate(teamSession), locale, "dayYear");
   const isLive = teamSession.status === "open";
-  const [sessionAgents, events, orders, activity] = await Promise.all([
+  const blobs = fundBlobStore();
+  const [sessionAgents, events, orders, liveEvents] = await Promise.all([
     loadReplayAgents(db),
-    isLive ? [] : loadReplayEvents(db, id.data),
+    isLive ? [] : loadReplayEvents(blobs, id.data),
     isLive ? loadOrdersStamp(db, id.data) : "",
-    isLive ? loadLiveActivity(db, id.data) : null,
+    isLive ? loadLiveEvents(blobs, id.data) : null,
   ]);
   const interruptedStamp =
     teamSession.status === "interrupted" ? deskStamp : null;
@@ -147,7 +149,7 @@ export default async function Page({
           teamSessionId={teamSession.id}
           messageLog={view.messageLog}
           agents={sessionAgents}
-          live={isLive ? { orders, activity } : null}
+          live={isLive ? { orders, events: liveEvents } : null}
           events={events}
         />
       )}

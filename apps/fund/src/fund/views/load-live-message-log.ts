@@ -9,11 +9,6 @@ import {
 } from "../fund-schema.ts";
 import { messageLogEntriesOf } from "../message-log/read-message-log.ts";
 import type { TeamSession, Agent } from "../types.ts";
-import {
-  liveActivityColumns,
-  liveActivityOf,
-  type LiveActivity,
-} from "./load-live-activity.ts";
 import { messageLogLine, type MessageLogLine } from "./load-team-session.ts";
 
 /** An agent as the room of a live team session draws it. */
@@ -28,7 +23,7 @@ export type ReplayAgent = RoomAgent & {
   dismissedAt: string | null;
 };
 
-/** What a live team session page polls for: the team session's status, the entries after a position, the current team, and who is working. */
+/** What a live team session page polls for: the team session's status, the entries after a position, and the current team. */
 export interface LiveMessageLog {
   status: TeamSession["status"];
   messageLog: MessageLogLine[];
@@ -38,8 +33,6 @@ export interface LiveMessageLog {
   agentsStamp: string;
   /** Changes whenever an order of the team session is proposed, signed, cancelled or filled. */
   orders: string;
-  /** Null when the team session's runner reports no runner events. */
-  activity: LiveActivity | null;
 }
 
 /** Every agent, oldest first, with when it joined and when it was dismissed. */
@@ -115,7 +108,6 @@ export async function loadLiveMessageLog(
         )`,
         orders: ordersStampColumn(teamSessionId),
         agents: agentsStampColumn,
-        ...liveActivityColumns(teamSessionId),
       })
       .from(teamSessions)
       .where(eq(teamSessions.id, teamSessionId))
@@ -131,6 +123,5 @@ export async function loadLiveMessageLog(
     agents: roomAgents,
     agentsStamp: now.agents,
     orders: now.orders,
-    activity: liveActivityOf(now),
   };
 }

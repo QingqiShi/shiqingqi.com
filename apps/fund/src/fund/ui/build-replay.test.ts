@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { ReplayEvent } from "../views/load-replay-events.ts";
+import type { ReplayEvent } from "../runner-events/load-replay-events.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 import { buildReplay, workingAt } from "./build-replay.ts";
 
