@@ -11,7 +11,13 @@ import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
 import { getScrollBehavior } from "@tuja/ui/utils/get-scroll-behavior";
-import { useEffect, useRef, useState, type UIEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type UIEvent,
+} from "react";
 import { List, useDynamicRowHeight, useListCallbackRef } from "react-window";
 import type { AgentContext } from "../runner-events/agent-context-of.ts";
 import type { AgentLook } from "./agent-looks.ts";
@@ -26,6 +32,8 @@ import { useTranscript } from "./use-transcript.ts";
 
 /** The average row height, as an estimate for rows that are not rendered yet. */
 const DEFAULT_ROW_HEIGHT = 56;
+/** Earlier rows load once the reader scrolls this close to the top. */
+const EARLIER_PX = 400;
 
 const styles = stylex.create({
   frame: {
@@ -57,10 +65,10 @@ interface Opened {
  * colleagues, each with its sender, and the runner process's own lines),
  * what the agent wrote, thought and called, with the result of each call,
  * and what the agent process added by itself. The sheet follows the newest
- * row unless the reader scrolled up. While the session runs it fetches new
- * entries every few seconds. In a replay it shows the rows up to the
- * playhead (`until`). Above the rows it says how full the agent's context
- * window is.
+ * row unless the reader scrolled up, and loads earlier rows when the reader
+ * scrolls to the top. While the session runs it fetches new entries every
+ * few seconds. In a replay it shows the rows up to the playhead (`until`).
+ * Above the rows it says how full the agent's context window is.
  */
 export function TranscriptSheet({
   teamSessionId,
@@ -85,9 +93,12 @@ export function TranscriptSheet({
   onClose: () => void;
 }) {
   const locale = useLocale();
-  const transcript = useTranscript(teamSessionId, opened?.agent ?? null);
+  const transcript = useTranscript(teamSessionId, opened?.agent ?? null, until);
   const count = countUntil(transcript.entries, until);
-  const rows = transcriptRows(transcript.entries.slice(0, count));
+  const rows = transcriptRows(
+    transcript.entries.slice(0, count),
+    transcript.ids,
+  );
   const title = opened?.name ?? "";
   const tokens = new Intl.NumberFormat(locale, {
     notation: "compact",
@@ -157,6 +168,8 @@ export function TranscriptSheet({
             agent={opened.agent}
             looks={looks}
             nameOf={nameOf}
+            earlier={transcript.earlier}
+            onEarlier={transcript.loadEarlier}
           />
         )}
       </div>
@@ -169,11 +182,16 @@ function TranscriptList({
   agent,
   looks,
   nameOf,
+  earlier,
+  onEarlier,
 }: {
   rows: readonly TranscriptRow[];
   agent: string;
   looks: ReadonlyMap<string, AgentLook>;
   nameOf: (agentId: string) => string;
+  /** True when earlier rows can be loaded with `onEarlier`. */
+  earlier: boolean;
+  onEarlier: () => void;
 }) {
   const [list, setList] = useListCallbackRef(null);
   const rowHeight = useDynamicRowHeight({
@@ -182,7 +200,10 @@ function TranscriptList({
   const isPinnedRef = useRef(true);
   const prevScrollTopRef = useRef(0);
   const scrolledCountRef = useRef(0);
-  const [seen, setSeen] = useState(rows.length);
+  /** The id of the first row in view, and of the first row loaded, to keep the reader's place when earlier rows arrive. */
+  const topRowRef = useRef<string | undefined>(undefined);
+  const firstRowRef = useRef(rows.at(0)?.id);
+  const [seenId, setSeenId] = useState(rows.at(-1)?.id);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const locale = useLocale();
   const kindName = useKindName();
@@ -196,8 +217,19 @@ function TranscriptList({
       isPinnedRef.current = true;
     }
     prevScrollTopRef.current = scrollTop;
-    if (isPinnedRef.current) setSeen(count);
+    if (isPinnedRef.current) setSeenId(rows.at(-1)?.id);
+    if (earlier && scrollTop < EARLIER_PX) onEarlier();
   };
+
+  useLayoutEffect(() => {
+    const first = rows.at(0)?.id;
+    if (first === firstRowRef.current) return;
+    firstRowRef.current = first;
+    const index = rows.findIndex((row) => row.id === topRowRef.current);
+    if (!isPinnedRef.current && index > 0) {
+      list?.scrollToRow({ align: "start", behavior: "instant", index });
+    }
+  }, [list, rows]);
 
   useEffect(() => {
     const added = count - scrolledCountRef.current;
@@ -211,8 +243,16 @@ function TranscriptList({
     }
   }, [list, count]);
   useEffect(() => {
-    if (isPinnedRef.current || count < seen) setSeen(count);
-  }, [count, seen]);
+    const element = list?.element;
+    if (earlier && element && element.scrollHeight <= element.clientHeight) {
+      onEarlier();
+    }
+  }, [list, rows, earlier, onEarlier]);
+
+  const seenIndex = rows.findIndex((row) => row.id === seenId);
+  useEffect(() => {
+    if (isPinnedRef.current || seenIndex === -1) setSeenId(rows.at(-1)?.id);
+  }, [rows, seenIndex]);
 
   const toggle = (id: string) => {
     setOpen((current) => {
@@ -221,7 +261,7 @@ function TranscriptList({
       return next;
     });
   };
-  const unseen = count - seen;
+  const unseen = seenIndex === -1 ? 0 : count - 1 - seenIndex;
 
   return (
     <div css={styles.frame}>
@@ -229,6 +269,9 @@ function TranscriptList({
         {...stylex.props(styles.list)}
         listRef={setList}
         onScroll={onScroll}
+        onRowsRendered={({ startIndex }) => {
+          topRowRef.current = rows[startIndex]?.id;
+        }}
         rowComponent={TranscriptRowView}
         rowCount={count}
         rowHeight={rowHeight}

@@ -42,7 +42,7 @@ import {
   proposeFetchedOrder,
 } from "../trading/propose-order.ts";
 import { signOff } from "../trading/sign-off.ts";
-import { reportTranscript } from "../transcripts/report-transcript.ts";
+import { writeTranscriptSegment } from "../transcripts/write-transcript-segment.ts";
 import {
   RUNNER_TOOL_INPUTS,
   type RunnerToolName,
@@ -160,15 +160,16 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     { teamSession: "required", knownAgent: false },
   ),
 
-  report_transcript: tool(
-    RUNNER_TOOL_INPUTS.report_transcript.input,
-    (ctx, { agentSessionId, fromLine, toLine, entries }) =>
-      reportTranscript(ctx.db, ctx.blobs(), {
+  write_transcript_segment: tool(
+    RUNNER_TOOL_INPUTS.write_transcript_segment.input,
+    (ctx, { agentSessionId, v: _v, ...segment }) =>
+      writeTranscriptSegment(ctx.blobs(), {
         teamSessionId: teamSessionOf(ctx).id,
         agent: agentOf(ctx).id,
-        chunk: { agentSessionId, fromLine, toLine, entries },
+        agentSessionId,
+        segment,
       }),
-    // A resend stores nothing twice by itself. The tool also cannot use the claim, because a blob must not be written inside the claim's transaction: a rollback would leave a blob that no row refers to.
+    // It writes no database row. A resend is safe because each write is conditional on the segment's etag, and a blob must not be written inside the claim's transaction: a rollback would not undo it.
     { teamSession: "required", reads: true, allowsNul: true },
   ),
 

@@ -1,6 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { decodeTranscript, encodeTranscript } from "./encode-transcript.ts";
+import { decodeTranscript } from "./decode-transcript.ts";
 
 describe("decodeTranscript", () => {
   it("reads a blob of the first version, whose private messages were `message` from a `seat`", () => {
@@ -40,8 +40,5 @@ describe("decodeTranscript", () => {
         { kind: "private_message", agent: "pm", body: "look at the banks" },
       ],
     });
-    expect(decodeTranscript(encodeTranscript(entries).gzipped)).toEqual(
-      entries,
-    );
   });
 });
