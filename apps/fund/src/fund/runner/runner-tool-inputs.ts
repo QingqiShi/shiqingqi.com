@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { segmentNameSchema } from "../streams/segment-name.ts";
 import {
   agentSessionId,
   TRANSCRIPT_VERSION,
@@ -133,15 +134,18 @@ export const RUNNER_TOOL_INPUTS = {
         .max(500),
     }),
   },
-  report_transcript: {
+  write_transcript_segment: {
     description:
-      "Sends the site a part of the transcript of one of the calling agent's agent sessions in this team session. The part has the entries from line fromLine up to, but not including, line toLine, and each entry carries its line number. When the site already has the line that fromLine names, the part is not kept again. The answer's toLine is the line up to which the site now has the agent session's transcript, counting from fromLine.",
+      "Writes a segment of the transcript stream of one of the calling agent's agent sessions in this team session. The segment holds the entries of the lines fromLine up to, but not including, toLine of the agent session's transcript file, and each entry carries its line. With no name and no etag it creates the segment; with the name and etag of an earlier answer it replaces the segment, only while it is unchanged. A first call with fromLine 0 and no entries asks for the stream's last segment. When the answer's written is false, its tail is the stored segment in the way, or null.",
     input: z.strictObject({
       v: z.literal(TRANSCRIPT_VERSION),
       agentSessionId,
+      name: segmentNameSchema.nullable(),
+      etag: z.string().min(1).max(200).nullable(),
       fromLine: z.number().int().min(0).max(2_147_483_647),
-      toLine: z.number().int().min(1).max(2_147_483_647),
-      entries: z.array(transcriptEntry).max(100_000),
+      toLine: z.number().int().min(0).max(2_147_483_647),
+      sealed: z.boolean(),
+      items: z.array(transcriptEntry).max(100_000),
     }),
   },
   refresh_data: {

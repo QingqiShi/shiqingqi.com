@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { eq } from "drizzle-orm";
+import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { GET } from "#src/app/api/team-sessions/[teamSessionId]/transcript/route.ts";
@@ -11,25 +11,30 @@ import type { BlobStore } from "../blobs/types.ts";
 import { handleRunnerRequest } from "../runner/handle-runner-request.ts";
 import { RUNNER_HEADERS } from "../runner/runner-headers.ts";
 import type { TranscriptEntry } from "../runner/transcript-entry.ts";
+import { segmentPathname } from "../streams/segment-name.ts";
+import { segmentResponse } from "../streams/segment-response.ts";
+import { decodeSegment, listSegments } from "../streams/write-segment.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { FIRST_DAY, readyFund, ROSTER } from "../testing/ready-fund.ts";
 import { inNewYork } from "../testing/set-new-york-clock.ts";
-import { loadTranscript, parseCursor } from "./load-transcript.ts";
-import { transcriptChunks } from "./transcript-schema.ts";
+import { convertOldTranscripts } from "./convert-old-transcripts.ts";
+import { transcriptFolder, transcriptItems } from "./decode-transcript.ts";
+import { loadTranscriptIndex } from "./load-transcript-index.ts";
 
 const SECRET = "test-runner-secret";
 const FIRST = "11111111-1111-4111-8111-111111111111";
 const SECOND = "22222222-2222-4222-8222-222222222222";
-const RISKS = "33333333-3333-4333-8333-333333333333";
 
 let db: TestDb;
 let dir: string;
 let blobs: BlobStore | null;
+let store: BlobStore;
 
 beforeEach(async () => {
   db = await createTestDb();
   dir = mkdtempSync(path.join(tmpdir(), "fund-blobs-"));
-  blobs = localBlobStore(dir);
+  store = localBlobStore(dir);
+  blobs = store;
 });
 
 afterEach(async () => {
@@ -38,7 +43,6 @@ afterEach(async () => {
 });
 
 async function call(
-  tool: string,
   body: unknown,
   { agent = "pm", teamSession }: { agent?: string; teamSession?: string } = {},
 ) {
@@ -49,12 +53,12 @@ async function call(
   });
   if (teamSession) headers.set(RUNNER_HEADERS.teamSession, teamSession);
   const response = await handleRunnerRequest(
-    new Request(`http://localhost/api/runner/${tool}`, {
+    new Request("http://localhost/api/runner/write_transcript_segment", {
       method: "POST",
       headers,
       body: JSON.stringify(body),
     }),
-    tool,
+    "write_transcript_segment",
     {
       secret: SECRET,
       db: () => db,
@@ -69,249 +73,213 @@ async function call(
 
 async function openSession(): Promise<string> {
   await readyFund(db);
-  const opened = await call("open_team_session", { roster: ROSTER });
+  const response = await handleRunnerRequest(
+    new Request("http://localhost/api/runner/open_team_session", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${SECRET}`,
+        "Content-Type": "application/json",
+        [RUNNER_HEADERS.agent]: "pm",
+      },
+      body: JSON.stringify({ roster: ROSTER }),
+    }),
+    "open_team_session",
+    {
+      secret: SECRET,
+      db: () => db,
+      provider: () => fakeMarketProvider(),
+      blobs: () => blobs,
+      language: "en",
+      now: () => inNewYork(FIRST_DAY),
+    },
+  );
   return z
     .object({ teamSession: z.object({ id: z.string() }) })
-    .parse(opened.body).teamSession.id;
+    .parse(await response.json()).teamSession.id;
 }
 
-function said(line: number, text = `line ${String(line)}`): TranscriptEntry {
-  const at = new Date(Date.UTC(2026, 5, 1, 13, 0, line)).toISOString();
-  return { line, at, kind: "text", text };
+function said(line: number, second = line): TranscriptEntry {
+  const at = new Date(Date.UTC(2026, 5, 1, 13, 0, second)).toISOString();
+  return { line, at, kind: "text", text: `line ${String(line)}` };
 }
 
-function chunk(
+function segment(
   agentSessionId: string,
   fromLine: number,
   toLine: number,
-  lines: number[] = [fromLine],
+  {
+    name = null,
+    etag = null,
+    sealed = false,
+    second = 0,
+  }: {
+    name?: string | null;
+    etag?: string | null;
+    sealed?: boolean;
+    second?: number;
+  } = {},
 ) {
   return {
     v: 3,
     agentSessionId,
+    name,
+    etag,
     fromLine,
     toLine,
-    entries: lines.map((n) => said(n)),
+    sealed,
+    items: Array.from({ length: toLine - fromLine }, (_, index) =>
+      said(fromLine + index, second + fromLine + index),
+    ),
   };
 }
 
-async function rowsOf(teamSessionId: string) {
-  return db
-    .select()
-    .from(transcriptChunks)
-    .where(eq(transcriptChunks.teamSessionId, teamSessionId));
+const written = z.object({
+  written: z.literal(true),
+  name: z.string(),
+  etag: z.string(),
+});
+
+/** Every entry of an agent session's stream, segment by segment, as the store has it. */
+async function streamOf(teamSession: string, agentSession: string) {
+  const folder = transcriptFolder(teamSession, "pm", agentSession);
+  const segments = await listSegments(store, folder);
+  return Promise.all(
+    segments.map(async ({ name }) => {
+      const bytes = await store.get(segmentPathname(folder, name));
+      const body = decodeSegment(bytes ?? new Uint8Array());
+      return {
+        sealed: body.sealed,
+        lines: transcriptItems(body).map(({ line }) => line),
+      };
+    }),
+  );
 }
 
 function blobFiles(): string[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => entry.name);
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .sort();
 }
 
-/** The store as another reader sees it: its reads wait at `opened` until `release`, and `waiting` resolves once the first one does. */
-function heldStore(inner: BlobStore) {
-  let release = () => {};
-  let reached = () => {};
-  const opened = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const waiting = new Promise<void>((resolve) => {
-    reached = resolve;
-  });
-  const store: BlobStore = {
-    put: (pathname, bytes) => inner.put(pathname, bytes),
-    delete: (pathnames) => inner.delete(pathnames),
-    get: async (pathname) => {
-      reached();
-      await opened;
-      return inner.get(pathname);
-    },
-  };
-  return { store, waiting, release };
-}
-
-function linesOf(page: { entries: TranscriptEntry[] } | null) {
-  return page?.entries.map(({ line }) => line);
-}
-
-describe("the transcripts", () => {
-  it("keeps a part once: a resend, or a part that starts at a line the site already has, changes nothing, and the answer says how far the site has the transcript", async () => {
+describe("a transcript stream", () => {
+  it("is written once per line, and never over newer content: a late resend or a second start changes nothing and answers what is stored", async () => {
     const teamSession = await openSession();
+    const first = written.parse(
+      (await call(segment(FIRST, 0, 2), { teamSession })).body,
+    );
+    const grown = written.parse(
+      (
+        await call(
+          segment(FIRST, 0, 3, { name: first.name, etag: first.etag }),
+          { teamSession },
+        )
+      ).body,
+    );
+    const late = await call(
+      segment(FIRST, 0, 2, { name: first.name, etag: first.etag }),
+      { teamSession },
+    );
+    const again = await call(segment(FIRST, 0, 1), { teamSession });
+    const probe = await call(
+      { ...segment(FIRST, 0, 0), items: [] },
+      { teamSession },
+    );
 
-    const first = await call("report_transcript", chunk(FIRST, 0, 3, [0, 2]), {
-      teamSession,
-    });
-    const again = await call("report_transcript", chunk(FIRST, 0, 3, [0, 2]), {
-      teamSession,
-    });
-    const inside = await call("report_transcript", chunk(FIRST, 1, 5, [2, 4]), {
-      teamSession,
-    });
-    const next = await call("report_transcript", chunk(FIRST, 3, 6, [4]), {
-      teamSession,
-    });
-
-    expect(first).toEqual({ status: 200, body: { toLine: 3, kept: true } });
-    expect(again).toEqual({ status: 200, body: { toLine: 3, kept: false } });
-    expect(inside).toEqual({ status: 200, body: { toLine: 3, kept: false } });
-    expect(next).toEqual({ status: 200, body: { toLine: 6, kept: true } });
-    expect(await rowsOf(teamSession)).toHaveLength(2);
-    expect(blobFiles()).toHaveLength(2);
+    const tail = {
+      name: first.name,
+      fromLine: 0,
+      toLine: 3,
+      sealed: false,
+      etag: grown.etag,
+    };
+    expect(late.body).toEqual({ written: false, tail });
+    expect(again.body).toEqual({ written: false, tail });
+    expect(probe.body).toEqual({ written: false, tail });
+    expect(await streamOf(teamSession, FIRST)).toEqual([
+      { sealed: false, lines: [0, 1, 2] },
+    ]);
   });
 
-  it("takes a part only from an agent of the roster, in a session, on a server with a blob store", async () => {
+  it("takes a segment only from an agent of the roster, in a session, on a server with a blob store", async () => {
     const teamSession = await openSession();
 
     expect(
-      await call("report_transcript", chunk(FIRST, 0, 1), {
-        teamSession,
-        agent: "stranger",
-      }),
+      await call(segment(FIRST, 0, 1), { teamSession, agent: "stranger" }),
     ).toMatchObject({
       status: 403,
       body: { error: { code: "unknown_agent" } },
     });
-    expect(await call("report_transcript", chunk(FIRST, 0, 1))).toMatchObject({
+    expect(await call(segment(FIRST, 0, 1))).toMatchObject({
       status: 400,
       body: { error: { code: "no_team_session" } },
     });
     expect(
-      await call("report_transcript", chunk("../../etc", 0, 1), {
-        teamSession,
-      }),
+      await call(segment("../../etc", 0, 1), { teamSession }),
+    ).toMatchObject({
+      status: 400,
+      body: { error: { code: "invalid_input" } },
+    });
+    expect(
+      await call({ ...segment(FIRST, 0, 1), toLine: 0 }, { teamSession }),
     ).toMatchObject({
       status: 400,
       body: { error: { code: "invalid_input" } },
     });
     blobs = null;
-    expect(
-      await call("report_transcript", chunk(FIRST, 0, 1), { teamSession }),
-    ).toMatchObject({
+    expect(await call(segment(FIRST, 0, 1), { teamSession })).toMatchObject({
       status: 503,
       body: { error: { code: "not_configured" } },
     });
   });
 
-  it("reads an agent's entries in order across its agent sessions, from a cursor while the session runs, and joins its parts once it is over", async () => {
+  it("lists an agent's agent sessions in the order they began, and serves a segment from a line on, with its etag", async () => {
     const teamSession = await openSession();
-    const store = localBlobStore(dir);
-    await call("report_transcript", chunk(FIRST, 0, 2, [0, 1]), {
-      teamSession,
-    });
-    await call("report_transcript", chunk(FIRST, 2, 4, [3]), { teamSession });
-    await call("report_transcript", chunk(SECOND, 0, 1, [0]), { teamSession });
-    await call("report_transcript", chunk(RISKS, 0, 1, [0]), {
-      teamSession,
-      agent: "risk",
-    });
+    await call(segment(SECOND, 0, 1, { second: 30 }), { teamSession });
+    const one = written.parse(
+      (await call(segment(FIRST, 0, 2, { sealed: true }), { teamSession }))
+        .body,
+    );
+    const two = written.parse(
+      (await call(segment(FIRST, 2, 4), { teamSession })).body,
+    );
 
-    const all = await loadTranscript(db, store, {
+    const index = await loadTranscriptIndex(db, store, {
       teamSessionId: teamSession,
       agent: "pm",
-      after: null,
     });
     expect(
-      all?.entries.map((entry) => [
-        entry.line,
-        "text" in entry ? entry.text : null,
+      index?.agentSessions.map(({ id, segments }) => [
+        id,
+        segments.map(({ name }) => name),
       ]),
     ).toEqual([
-      [0, "line 0"],
-      [1, "line 1"],
-      [3, "line 3"],
-      [0, "line 0"],
+      [FIRST, [one.name, two.name]],
+      [SECOND, [expect.any(String)]],
     ]);
-    expect(all).toMatchObject({
-      more: false,
-      open: true,
-      cursor: `${SECOND}:1`,
-    });
+    expect(index?.open).toBe(true);
 
-    await call("report_transcript", chunk(SECOND, 1, 3, [2]), { teamSession });
-    const newer = await loadTranscript(db, store, {
-      teamSessionId: teamSession,
-      agent: "pm",
-      after: parseCursor(all?.cursor ?? null) ?? null,
-    });
-    expect(newer?.entries.map(({ line }) => line)).toEqual([2]);
-    expect(newer?.cursor).toBe(`${SECOND}:3`);
-
-    await call("interrupt_team_session", { note: "stopped" }, { teamSession });
-    const over = await loadTranscript(db, store, {
-      teamSessionId: teamSession,
-      agent: "pm",
-      after: null,
-    });
-    expect(over?.entries).toEqual([
-      ...(all?.entries ?? []),
-      ...(newer?.entries ?? []),
-    ]);
-    expect(over?.open).toBe(false);
-    const rows = await rowsOf(teamSession);
+    const folder = transcriptFolder(teamSession, "pm", FIRST);
+    const read = (name: string, after: number, headers?: HeadersInit) =>
+      segmentResponse(
+        new Request("https://fund.test/", { headers }),
+        store,
+        segmentPathname(folder, name),
+        { after, parse: transcriptItems, lineOf: (entry) => entry.line },
+      );
+    const sealed = await read(one.name, 0);
+    expect(sealed.headers.get("Cache-Control")).toContain("immutable");
+    const growing = await read(two.name, 3);
+    expect(growing.headers.get("Cache-Control")).toBe("private, no-cache");
     expect(
-      rows
-        .filter((row) => row.agent === "pm")
-        .map((row) => [row.agentSessionId, row.fromLine, row.toLine]),
-    ).toEqual(
-      expect.arrayContaining([
-        [FIRST, 0, 4],
-        [SECOND, 0, 3],
-      ]),
-    );
-    expect(rows).toHaveLength(3);
-    expect(blobFiles()).toHaveLength(3);
-  });
-
-  it("loses no entry when two reads join the same parts at once", async () => {
-    const teamSession = await openSession();
-    const store = localBlobStore(dir);
-    await call("report_transcript", chunk(FIRST, 0, 2, [0, 1]), {
-      teamSession,
+      ((await growing.json()) as { items: TranscriptEntry[] }).items.map(
+        ({ line }) => line,
+      ),
+    ).toEqual([3]);
+    const unchanged = await read(two.name, 4, {
+      "If-None-Match": growing.headers.get("ETag") ?? "",
     });
-    await call("report_transcript", chunk(FIRST, 2, 3, [2]), { teamSession });
-    await call("report_transcript", chunk(FIRST, 3, 5, [3, 4]), {
-      teamSession,
-    });
-    await call("interrupt_team_session", { note: "stopped" }, { teamSession });
-    const query = { teamSessionId: teamSession, agent: "pm", after: null };
-    const late = heldStore(store);
-
-    const lateRead = loadTranscript(db, late.store, query);
-    await late.waiting;
-    const first = await loadTranscript(db, store, query);
-    late.release();
-    const second = await lateRead;
-    const third = await loadTranscript(db, store, query);
-
-    for (const page of [first, second, third]) {
-      expect(linesOf(page)).toEqual([0, 1, 2, 3, 4]);
-    }
-    expect(await rowsOf(teamSession)).toHaveLength(1);
-    expect(blobFiles()).toHaveLength(1);
-  });
-
-  it("reads the rows again when a join removes the parts that a read was reading", async () => {
-    const teamSession = await openSession();
-    const store = localBlobStore(dir);
-    await call("report_transcript", chunk(FIRST, 0, 2, [0, 1]), {
-      teamSession,
-    });
-    await call("report_transcript", chunk(FIRST, 2, 4, [2, 3]), {
-      teamSession,
-    });
-    const query = { teamSessionId: teamSession, agent: "pm", after: null };
-    const late = heldStore(store);
-
-    const lateRead = loadTranscript(db, late.store, query);
-    await late.waiting;
-    await call("interrupt_team_session", { note: "stopped" }, { teamSession });
-    const first = await loadTranscript(db, store, query);
-    late.release();
-    const second = await lateRead;
-
-    expect(linesOf(first)).toEqual([0, 1, 2, 3]);
-    expect(linesOf(second)).toEqual([0, 1, 2, 3]);
-    expect(await rowsOf(teamSession)).toHaveLength(1);
+    expect(unchanged.status).toBe(304);
   });
 
   it("is read only by a page of this app with a sign-in session", async () => {
@@ -327,5 +295,95 @@ describe("the transcripts", () => {
     );
     expect(elsewhere.status).toBe(403);
     expect(signedOut.status).toBe(401);
+  });
+});
+
+describe("convertOldTranscripts", () => {
+  /** A blob as the server stored transcripts before streams, named `<from>-<to>-<uuid>.json.gz`. */
+  async function putOld(
+    teamSession: string,
+    agentSession: string,
+    lines: number[],
+    [fromLine, toLine]: [number, number],
+  ) {
+    const id = crypto.randomUUID();
+    await store.put(
+      `transcripts/${teamSession}/pm/${agentSession}/${String(fromLine)}-${String(toLine)}-${id}.json.gz`,
+      gzipSync(JSON.stringify({ v: 3, entries: lines.map((n) => said(n)) })),
+    );
+  }
+
+  it("keeps every line of the old blobs once, also where a joined blob overlaps its parts, and a second run writes nothing", async () => {
+    await putOld(FIRST, SECOND, [0, 1], [0, 2]);
+    await putOld(FIRST, SECOND, [2, 4], [2, 5]);
+    await putOld(FIRST, SECOND, [0, 1, 2, 4], [0, 5]);
+    await putOld(FIRST, SECOND, [5, 6], [5, 7]);
+    const quiet = { log: () => {} };
+
+    const dry = await convertOldTranscripts(store, { write: false, ...quiet });
+    const before = blobFiles();
+    const converted = await convertOldTranscripts(store, {
+      write: true,
+      ...quiet,
+    });
+    const after = blobFiles();
+    const again = await convertOldTranscripts(store, { write: true, ...quiet });
+
+    expect(dry).toEqual(converted);
+    expect(converted).toEqual([
+      expect.objectContaining({
+        oldLines: 6,
+        oldEntries: 6,
+        newLines: 6,
+        newEntries: 6,
+        segments: 1,
+      }),
+    ]);
+    expect(await streamOf(FIRST, SECOND)).toEqual([
+      { sealed: true, lines: [0, 1, 2, 4, 5, 6] },
+    ]);
+    expect(after.length).toBe(before.length + 2);
+    expect(again).toEqual([]);
+    expect(blobFiles()).toEqual(after);
+  });
+
+  it("leaves a team session that is still open for a later run", async () => {
+    await putOld(FIRST, SECOND, [0, 1], [0, 2]);
+    const quiet = { log: () => {} };
+    const before = blobFiles();
+
+    const open = await convertOldTranscripts(store, {
+      write: true,
+      open: new Set([FIRST]),
+      ...quiet,
+    });
+    const after = blobFiles();
+    const closed = await convertOldTranscripts(store, {
+      write: true,
+      ...quiet,
+    });
+
+    expect(open).toEqual([]);
+    expect(after).toEqual(before);
+    expect(closed).toHaveLength(1);
+  });
+
+  it("converts the other team sessions when one cannot be read, and never fails a run for it", async () => {
+    const broken = crypto.randomUUID();
+    await store.put(
+      `transcripts/${broken}/pm/${SECOND}/0-2-${crypto.randomUUID()}.json.gz`,
+      new TextEncoder().encode("not gzip"),
+    );
+    await putOld(FIRST, SECOND, [0, 1], [0, 2]);
+    const quiet = { log: () => {} };
+
+    const first = await convertOldTranscripts(store, { write: true, ...quiet });
+
+    expect(first).toEqual([
+      expect.objectContaining({ agentSession: `${FIRST}/pm/${SECOND}` }),
+    ]);
+    expect(
+      await convertOldTranscripts(store, { write: true, ...quiet }),
+    ).toEqual([]);
   });
 });

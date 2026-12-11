@@ -30,10 +30,12 @@ export type TranscriptRow = { id: string; at: string } & (
  * headings, because the rows already show who sent what. Each tool call gets
  * one row with its result, also when the result is in a later entry. A
  * result with no call before it gets a row of its own. A row's `id` comes
- * from its position in `entries`, which only grows, so a row keeps its id.
+ * from its entry's id in `ids`, or else from the entry's position in
+ * `entries`.
  */
 export function transcriptRows(
   entries: readonly TranscriptEntry[],
+  ids?: readonly string[],
 ): TranscriptRow[] {
   const results = new Map<string, Entry<"tool_result">>();
   const used = new Set<string>();
@@ -44,7 +46,7 @@ export function transcriptRows(
     }
   }
   return entries.flatMap((entry, index): TranscriptRow[] => {
-    const id = String(index);
+    const id = ids?.[index] ?? String(index);
     const { at } = entry;
     switch (entry.kind) {
       case "prompt":

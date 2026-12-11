@@ -1,34 +1,31 @@
 import { open } from "node:fs/promises";
-import { z } from "zod";
 import {
-  CHUNK_BYTES,
   TRANSCRIPT_VERSION,
   type PromptPart,
   type TranscriptEntry,
 } from "#src/fund/runner/transcript-entry.ts";
 import { cleanEntry, normalizeLine } from "./normalize-line.ts";
+import {
+  SegmentWriter,
+  type Outcome,
+  type SegmentRequest,
+} from "./segment-writer.ts";
 import type { ServerAnswer } from "./server-client.ts";
 
 const TICK_MS = 15_000;
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 60_000;
 const CLOSE_MS = 5_000;
-/** The statuses that mean the server takes no transcript from this runner process: it does not know the tool, or does not know this runner. */
-const NO_REPORTS = new Set([401, 403, 404]);
-/** The statuses that mean the same part should be sent again later. */
-const LATER = new Set([408, 429]);
 
-export interface TranscriptChunk {
+/** One write of an agent session's transcript stream, as the tool `write_transcript_segment` takes it. */
+export type TranscriptSegment = SegmentRequest<TranscriptEntry> & {
   v: typeof TRANSCRIPT_VERSION;
   agentSessionId: string;
-  fromLine: number;
-  toLine: number;
-  entries: TranscriptEntry[];
-}
+};
 
 export interface TranscriptReporterOptions {
-  /** Sends one part of the agent's transcript, with its own time limit. It may reject. */
-  send: (agentId: string, chunk: TranscriptChunk) => Promise<ServerAnswer>;
+  /** Sends one write of the agent's transcript stream, with its own time limit. It may reject. */
+  send: (agentId: string, segment: TranscriptSegment) => Promise<ServerAnswer>;
   /** The path of the agent session's transcript file, or undefined until the agent process has created it. */
   fileOf: (agentSessionId: string) => string | undefined;
   /** Removes the runner's secrets from a text. */
@@ -40,36 +37,45 @@ export interface TranscriptReporterOptions {
   closeMs?: number;
   /** Transforms each entry after `clean`, for example a dev tool that shifts its times. */
   mapEntry?: (entry: TranscriptEntry) => TranscriptEntry;
+  /** About the most bytes of entries in one segment; defaults to `SEGMENT_BYTES`. */
+  segmentBytes?: number;
 }
 
 interface Watched {
   agentId: string;
   agentSessionId: string;
   file: string | undefined;
-  /** The number of bytes of the file already sent, or read and found to give nothing to send. */
+  /** The number of bytes of the file already given to the writer, or skipped. */
   offset: number;
   /** The number of lines in those bytes. */
   line: number;
-  /** Lines before this number are skipped, because the server already has them. */
+  /** Lines before this one are in segments that an earlier runner process wrote. */
   skipBefore: number;
+  writer: SegmentWriter<TranscriptEntry>;
+  /** True once the server denied this stream to this runner process. */
+  stopped: boolean;
   sending: Promise<void> | undefined;
 }
 
-const answerSchema = z.object({ toLine: z.number().int().min(0) });
-const deniedSchema = z.object({ error: z.object({ code: z.string() }) });
-
 /**
  * Sends the transcripts of a runner process's agent sessions to the server,
- * so that the site can show what each agent read, thought and did. About
- * every 15 s, and when a turn's attempt ends, it reads the new complete
- * lines of each transcript file. It sends them in parts of at most
- * `CHUNK_BYTES`. Each part names its lines, so sending a part twice changes
- * nothing.
+ * so that the site can show what each agent read, thought and did. Each
+ * agent session's transcript is a segmented stream (`streams/segment-name.ts`)
+ * whose lines are the lines of its transcript file. About every 15 s, and
+ * when a turn's attempt ends, the reporter reads the file's new complete
+ * lines and writes the stream's last segment again with them. It seals a
+ * segment once it holds about `SEGMENT_BYTES` of entries, and seals the last
+ * one when it closes.
+ *
+ * Another runner process may have written the start of the stream, so the
+ * reporter first asks the server for the stream's last segment and starts a
+ * new segment after it.
  *
  * The runner process never waits for the reporter and never fails because
- * of it. When the server cannot take a part now, the reporter reads the part
- * from the file again and sends it later. When the server denies a part, the
- * reporter drops it. When the server takes no transcripts, the reporter
+ * of it. When the server cannot take a write now, the reporter sends it
+ * later; the lines stay in the file meanwhile. When the server denies a
+ * write, the reporter drops the entries that it added since the server last
+ * accepted that segment. When the server takes no transcripts, the reporter
  * sends no more. Its timer does not keep the process alive.
  */
 export class TranscriptReporter {
@@ -79,7 +85,6 @@ export class TranscriptReporter {
   /** For each agent, the parts of each message the runner composed, keyed by the message text. */
   readonly #composed = new Map<string, Map<string, readonly PromptPart[]>>();
   #off = false;
-  #denied = false;
   #notBefore = 0;
   #pause = FIRST_PAUSE_MS;
 
@@ -94,6 +99,7 @@ export class TranscriptReporter {
   /** Starts watching the transcript that the agent's agent session `agentSessionId` writes. */
   watch(agentId: string, agentSessionId: string): void {
     if (this.#off || this.#watched.has(agentSessionId)) return;
+    const { send, log, segmentBytes } = this.#options;
     this.#watched.set(agentSessionId, {
       agentId,
       agentSessionId,
@@ -101,6 +107,18 @@ export class TranscriptReporter {
       offset: 0,
       line: 0,
       skipBefore: 0,
+      writer: new SegmentWriter({
+        send: (segment) =>
+          send(agentId, { v: TRANSCRIPT_VERSION, agentSessionId, ...segment }),
+        sizeOf: (entry) => Buffer.byteLength(JSON.stringify(entry)),
+        denied: (status) => {
+          log(
+            `   (the site denied a write of ${agentId}'s transcript, answer ${String(status)}: it will show that transcript with a gap)`,
+          );
+        },
+        segmentBytes,
+      }),
+      stopped: false,
       sending: undefined,
     });
   }
@@ -121,19 +139,17 @@ export class TranscriptReporter {
     void this.#pump(watched);
   }
 
-  /** Sends what is new for at most `CLOSE_MS`, then stops reporting. */
+  /** Sends what is new and seals each transcript's last segment, for at most `CLOSE_MS`, then stops reporting. */
   async close(): Promise<void> {
     clearInterval(this.#timer);
     if (this.#off) return;
-    const flush = async () => {
-      for (const watched of this.#watched.values()) {
-        await watched.sending;
-        await this.#pump(watched);
-      }
+    const flush = async (watched: Watched) => {
+      await watched.sending;
+      await this.#pump(watched, { seal: true });
     };
     let limit: NodeJS.Timeout | undefined;
     await Promise.race([
-      flush(),
+      Promise.all([...this.#watched.values()].map(flush)),
       new Promise<void>((resolve) => {
         limit = setTimeout(resolve, this.#options.closeMs ?? CLOSE_MS);
         limit.unref();
@@ -149,10 +165,10 @@ export class TranscriptReporter {
   }
 
   /** Reads and sends the new lines of one transcript. Never rejects, and never runs twice at once for the same transcript. */
-  #pump(watched: Watched): Promise<void> {
-    if (this.#off) return Promise.resolve();
+  #pump(watched: Watched, { seal = false } = {}): Promise<void> {
+    if (this.#off || watched.stopped) return Promise.resolve();
     if (watched.sending !== undefined) return watched.sending;
-    const sending = this.#send(watched)
+    const sending = this.#send(watched, seal)
       .catch(() => {
         this.#later();
       })
@@ -166,7 +182,6 @@ export class TranscriptReporter {
   async #newLines(
     watched: Watched,
   ): Promise<{ lines: string[]; ends: number[] }> {
-    watched.file ??= this.#options.fileOf(watched.agentSessionId);
     if (watched.file === undefined) return { lines: [], ends: [] };
     const handle = await open(watched.file, "r");
     try {
@@ -194,93 +209,62 @@ export class TranscriptReporter {
     }
   }
 
-  async #send(watched: Watched): Promise<void> {
+  async #send(watched: Watched, seal: boolean): Promise<void> {
+    const { writer } = watched;
+    watched.file ??= this.#options.fileOf(watched.agentSessionId);
+    if (watched.file === undefined) return;
+    if (!writer.known) {
+      const probed = await writer.probe();
+      if (probed === "later" || probed === "off") {
+        this.#settle(watched, probed);
+        return;
+      }
+      watched.skipBefore = probed.tail?.toLine ?? 0;
+      writer.start(watched.skipBefore);
+    }
     const { lines, ends } = await this.#newLines(watched);
     const { clean, mapEntry = (entry: TranscriptEntry) => entry } =
       this.#options;
     const composed = this.#composed.get(watched.agentId);
     const context = { partsOf: (text: string) => composed?.get(text) };
-    let index = 0;
-    while (index < lines.length && !this.#off) {
-      const fromLine = watched.line;
-      const entries: TranscriptEntry[] = [];
-      let bytes = 0;
-      let end = index;
-      while (end < lines.length) {
-        const number = watched.line + (end - index);
-        const more =
-          number < watched.skipBefore
-            ? []
-            : normalizeLine(lines[end], number, context).map((entry) =>
-                mapEntry(cleanEntry(entry, clean)),
-              );
-        const size = more.reduce(
-          (sum, entry) => sum + Buffer.byteLength(JSON.stringify(entry)) + 1,
-          0,
+    for (let index = 0; index < lines.length; index++) {
+      if (writer.full) {
+        const outcome = await writer.flush();
+        if (outcome !== "done") {
+          this.#settle(watched, outcome);
+          return;
+        }
+      }
+      const number = watched.line;
+      if (number >= watched.skipBefore) {
+        writer.add(
+          number + 1,
+          normalizeLine(lines[index], number, context).map((entry) =>
+            mapEntry(cleanEntry(entry, clean)),
+          ),
         );
-        if (entries.length > 0 && bytes + size > CHUNK_BYTES) break;
-        entries.push(...more);
-        bytes += size;
-        end += 1;
       }
-      const toLine = fromLine + (end - index);
-      const advance = (line: number) => {
-        const through = Math.min(line, toLine) - fromLine;
-        watched.line = fromLine + through;
-        watched.offset = ends[index + through - 1] ?? watched.offset;
-        watched.skipBefore = Math.max(watched.skipBefore, line);
-        index += through;
-      };
-      if (entries.length === 0) {
-        advance(toLine);
-        continue;
-      }
-      const answer = await this.#options.send(watched.agentId, {
-        v: TRANSCRIPT_VERSION,
-        agentSessionId: watched.agentSessionId,
-        fromLine,
-        toLine,
-        entries,
-      });
-      if (!this.#answered(answer)) return;
-      const has = answer.ok ? answerSchema.safeParse(answer.body) : undefined;
-      advance(
-        has?.success === true
-          ? Math.max(has.data.toLine, fromLine + 1)
-          : toLine,
-      );
+      watched.line = number + 1;
+      watched.offset = ends[index];
     }
+    if (seal) writer.seal();
+    this.#settle(watched, await writer.flush());
   }
 
-  /** True when the part needs no more sending: the server kept it, or denied it for good. */
-  #answered(answer: ServerAnswer): boolean {
-    if (answer.ok) {
+  #settle(watched: Watched, outcome: Outcome): void {
+    if (outcome === "done") {
       this.#pause = FIRST_PAUSE_MS;
-      return true;
-    }
-    const code = deniedSchema.safeParse(answer.body).data?.error.code;
-    if (
-      NO_REPORTS.has(answer.status) ||
-      (answer.status === 503 && code === "not_configured")
-    ) {
+    } else if (outcome === "later") {
+      this.#later();
+    } else if (outcome === "stopped") {
+      watched.stopped = true;
+    } else if (!this.#off) {
       this.#off = true;
       clearInterval(this.#timer);
       this.#options.log(
-        `   (the site does not take the transcripts, answer ${String(answer.status)}: it will not show what the agents read and did in this runner process)`,
-      );
-      return false;
-    }
-    if (answer.status >= 500 || LATER.has(answer.status)) {
-      this.#later();
-      return false;
-    }
-    if (!this.#denied) {
-      this.#denied = true;
-      this.#options.log(
-        `   (the site denied a part of a transcript, answer ${String(answer.status)}: it will show that agent's transcript with a gap)`,
+        "   (the site does not take the transcripts: it will not show what the agents read and did in this runner process)",
       );
     }
-    return true;
   }
 
   #later(): void {

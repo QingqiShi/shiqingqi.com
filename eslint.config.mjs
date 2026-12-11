@@ -1214,8 +1214,11 @@ export default defineConfig([
   // The runner of Paper Fund (`src/team`) talks to the server only over
   // HTTP, so it reaches no database, no Next and no server code but the
   // tool inputs and a few pure helpers. The server never imports it.
+  // Its tests may call the server's code in process, to check both sides of
+  // a tool's contract against each other.
   {
     files: ["apps/fund/src/team/**/*.ts"],
+    ignores: ["apps/fund/src/team/**/*.test.ts"],
     rules: {
       "restricted/fund-team": [
         "error",
@@ -1223,7 +1226,7 @@ export default defineConfig([
           patterns: [
             {
               regex:
-                "^pg$|^drizzle-orm(/|$)|^drizzle-kit(/|$)|^@electric-sql/|^next(/|$)|^server-only$|^@tuja/server-|^#src/(?!research/|team/|fund/runner/(runner-(tool-inputs|headers)|transcript-entry)\\.ts$|fund/trade-log/say-in\\.ts$|fund/ledger/add-days\\.ts$|fund/market/(exchange-date|add-trading-days|is-trading-day)\\.ts$|fund/files/check-file-path\\.ts$|fund/message-log/empty-body\\.ts$|db/dev/local-(runner-secret|db-dir)\\.ts$|scenario/scenario-marker\\.ts$)",
+                "^pg$|^drizzle-orm(/|$)|^drizzle-kit(/|$)|^@electric-sql/|^next(/|$)|^server-only$|^@tuja/server-|^#src/(?!research/|team/|fund/runner/(runner-(tool-inputs|headers)|transcript-entry)\\.ts$|fund/trade-log/say-in\\.ts$|fund/ledger/add-days\\.ts$|fund/market/(exchange-date|add-trading-days|is-trading-day)\\.ts$|fund/files/check-file-path\\.ts$|fund/streams/segment-name\\.ts$|fund/message-log/empty-body\\.ts$|db/dev/local-(runner-secret|db-dir)\\.ts$|scenario/scenario-marker\\.ts$)",
               message:
                 "The runner talks to the server only over HTTP: it reaches no database, no Next and no server code but the runner's tool inputs, the transcript entries, a scenario's marker and a few pure helpers.",
             },

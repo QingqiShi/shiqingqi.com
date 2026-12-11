@@ -169,8 +169,13 @@ export async function runRunnerProcess({
     );
     writeSkillPlugin(folders.agentHome);
     const transcripts = new TranscriptReporter({
-      send: (agentId, chunk) =>
-        server.once("report_transcript", chunk, agentId, TRANSCRIPT_LIMIT_MS),
+      send: (agentId, segment) =>
+        server.once(
+          "write_transcript_segment",
+          segment,
+          agentId,
+          TRANSCRIPT_LIMIT_MS,
+        ),
       fileOf: (agentSessionId) =>
         findTranscript(folders.agentHome, agentSessionId),
       clean: (text) => withoutSecrets(text, secrets),

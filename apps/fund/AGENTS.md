@@ -22,7 +22,8 @@ The team's own files are the playbook, the risk policy and the minutes. They liv
 - The database's network transfer is capped at 5 GB a month. Code that polls must read only what changed.
 - The listener polls `POST /api/runner/start` every 30 seconds. While Redis holds no waiting start request, that route must not query the database, or the database never scales to zero.
 - Transcripts and file contents are gzipped Vercel Blob objects. Never store them as text in Postgres.
-- Production and preview share one Blob store. Never write over a blob. Delete a blob only when no row in either database names it.
+- Production and preview share one Blob store. Never delete a blob. Write over one only with the same bytes (a file content's name is its hash), or as the writer of its segmented stream, with the etag it last got (`streams/segment-name.ts`). The one exception: a call may delete a blob that it wrote moments before and that nothing names.
+- A transcript is a segmented stream of blobs: writing it writes no rows to the database.
 - A runner tool stores its request-id claim, its change and its answer in one transaction. So the tool must use only the `db` it is given, and must fetch market data before the transaction starts.
 - An agent's tool list must stay the same in every turn. A change misses the prompt cache, so the agent's whole context is written to the cache again.
 - The runner program must never open a path in the team's `files/`, in `private/` or in an agent's workspace. An agent can plant a link there.
