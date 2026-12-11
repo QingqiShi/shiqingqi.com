@@ -8,6 +8,7 @@ import type { ReplayEvent } from "../views/load-replay-events.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 import {
   buildReplay,
+  contextsAt,
   instantAt,
   lastAt,
   workingAt,
@@ -103,6 +104,7 @@ function SessionScreen({
         meetingState={meetingStateOf(now.shown, pm)}
         now={now.now}
         working={now.working}
+        contexts={now.contexts}
         over={now.quietMinutes > 0 ? null : <LiveBadge ended={now.ended} />}
       >
         {now.quietMinutes > 0 ? (
@@ -130,6 +132,7 @@ function SessionScreen({
       meetingState={shown.meetingState}
       now={happensNow ? shown.line : null}
       working={workingAt(replay, player.position)}
+      contexts={contextsAt(replay, player.position)}
       onReading={player.hold}
     >
       <ReplayControls replay={replay} player={player} index={index} />

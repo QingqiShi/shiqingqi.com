@@ -8,7 +8,7 @@ import path from "node:path";
 import { z } from "zod";
 import { RunnerEventsReporter } from "./runner-events-reporter.ts";
 import type { TeamFolders } from "./team-folders.ts";
-import type { TeamOptions } from "./types.ts";
+import type { AgentContext, TeamOptions } from "./types.ts";
 
 /** The names of the runner events of a team session. */
 export type RunnerEvent =
@@ -17,6 +17,7 @@ export type RunnerEvent =
   | "turn_start"
   | "turn_end"
   | "tool"
+  | "context"
   | "entry"
   | "delivered"
   | "called_on"
@@ -128,6 +129,13 @@ export class RunnerEvents {
     };
     appendFileSync(this.#file, `${JSON.stringify(line)}\n`);
     this.#reporter?.add(t, agent, event, fields);
+  }
+
+  /** Records, after each response of the agent, how full its context window is. */
+  contextOf(agent: string): (context: AgentContext) => void {
+    return (context) => {
+      this.event("context", agent, { ...context });
+    };
   }
 
   /** Sends the site the lines it does not have yet, for 3 seconds at most, then stops reporting. */

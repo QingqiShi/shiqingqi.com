@@ -2,6 +2,7 @@
 
 import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
+import { useLocale } from "@tuja/i18n/use-locale";
 import { useReducedMotion } from "@tuja/ui/motion/use-reduced-motion";
 import { a11y } from "@tuja/ui/primitives/a11y.stylex";
 import { motionConstants } from "@tuja/ui/primitives/motion.stylex";
@@ -9,6 +10,7 @@ import { buttonReset } from "@tuja/ui/primitives/reset.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
 import { useEffect, useState, type ReactNode } from "react";
 import type { MeetingState } from "../message-log/meeting-state-of.ts";
+import type { AgentContext } from "../runner-events/agent-context-of.ts";
 import type { RoomAgent } from "../views/load-live-message-log.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 import type { AgentLook } from "./agent-looks.ts";
@@ -23,6 +25,7 @@ import { useToolLabel } from "./use-tool-label.ts";
 
 const FADE_MS = 320;
 const noFlights = () => null;
+const NO_CONTEXTS: Readonly<Partial<Record<string, AgentContext>>> = {};
 
 const fadeIn = stylex.keyframes({
   "0%": { opacity: 0 },
@@ -102,6 +105,7 @@ export function SessionRoom({
   meetingState,
   now,
   working,
+  contexts = NO_CONTEXTS,
   atMost,
   over,
   bleed = false,
@@ -117,6 +121,8 @@ export function SessionRoom({
   now: MessageLogLine | null;
   /** The agents that are in a turn, each with the tool it called last in that turn, or null before its first call. The map is null when this is not known, and every agent is then drawn as neither busy nor idle. */
   working: ReadonlyMap<string, string | null> | null;
+  /** How full each agent's context window is, by agent. */
+  contexts?: Readonly<Partial<Record<string, AgentContext>>>;
   /** The largest team the session reaches. The room keeps the height for that team from the start. */
   atMost?: number;
   /** Shown over the top-start corner of the room, such as whether the session is live. */
@@ -128,6 +134,7 @@ export function SessionRoom({
   /** Called when the reader taps an agent, with the element tapped. */
   onAgent?: (agentId: string, from: HTMLElement) => void;
 }) {
+  const locale = useLocale();
   const reducedMotion = useReducedMotion();
   const agentLabel = useAgentLabel();
   const toolLabel = useToolLabel();
@@ -142,6 +149,14 @@ export function SessionRoom({
   const workingText = t({ en: "Busy: {who}.", zh: "正在工作：{who}。" });
   const doingText = t({ en: "{agent} ({doing})", zh: "{agent}（{doing}）" });
   const separator = t({ en: ", ", zh: "、" });
+  const contextText = t({
+    en: "Context to compaction: {who}.",
+    zh: "上下文到压缩点：{who}。",
+  });
+  const filledText = t({
+    en: "{agent} {tokens} of {compactAt}",
+    zh: "{agent} {tokens} / {compactAt}",
+  });
   const openText = t({
     en: "Open {agent}'s transcript",
     zh: "打开{agent}的完整记录",
@@ -178,6 +193,7 @@ export function SessionRoom({
     meetingState,
     now,
     working,
+    contexts,
     agentLabel,
     toolLabel,
   });
@@ -203,10 +219,30 @@ export function SessionRoom({
             .replace("{doing}", toolLabel(tool)),
         ];
   });
-  const label =
-    busy.length === 0
-      ? teamText
-      : `${teamText} ${workingText.replace("{who}", busy.join(separator))}`;
+  const tokens = new Intl.NumberFormat(locale, {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  });
+  const filled = agents.flatMap((agent) => {
+    const context = contexts[agent.id];
+    return context === undefined
+      ? []
+      : [
+          filledText
+            .replace("{agent}", agentLabel(agent))
+            .replace("{tokens}", tokens.format(context.tokens))
+            .replace("{compactAt}", tokens.format(context.compactAt)),
+        ];
+  });
+  const label = [
+    teamText,
+    ...(busy.length === 0
+      ? []
+      : [workingText.replace("{who}", busy.join(separator))]),
+    ...(filled.length === 0
+      ? []
+      : [contextText.replace("{who}", filled.join(separator))]),
+  ].join(" ");
 
   const flights = (anchors: ReadonlyMap<string, Point>) => {
     if (!isLetter(now) || reducedMotion) return null;

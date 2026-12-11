@@ -15,6 +15,18 @@ export type AgentTool = NonNullable<
   Parameters<typeof createSdkMcpServer>[0]["tools"]
 >[number];
 
+/** How full an agent session's context window is after one of the agent's responses. The site reads it from a `context` runner event. */
+export interface AgentContext {
+  /** The tokens that the response read: the agent's whole context. */
+  tokens: number;
+  /** The window that the agent session measures its context against. */
+  window: number;
+  /** The tokens at which the agent session compacts its context. */
+  compactAt: number;
+  /** How many times the agent session compacted its context in this runner process. */
+  compactions: number;
+}
+
 /** One turn of an agent, as passed to the agent session that runs it. */
 export interface AgentSessionCall {
   agent: TeamAgent;
@@ -30,6 +42,8 @@ export interface AgentSessionCall {
   allowedTools: readonly string[];
   /** The agent session calls this when the agent calls one of the SDK's built-in tools. */
   onBuiltInTool: (name: string) => void;
+  /** The agent session calls this after each of the agent's responses, with how full its context window is. */
+  onContext: (context: AgentContext) => void;
   /** True while the turn has only heard speech and called nothing but the hand tools. */
   hearing: () => boolean;
   /**

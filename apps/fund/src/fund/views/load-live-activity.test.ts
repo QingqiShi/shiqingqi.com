@@ -74,3 +74,38 @@ it("names the agents that are in a turn in the runner process that reported last
     { agent: "pm", tool: null },
   ]);
 });
+
+it("gives each agent's latest context in the runner process that reported last", async () => {
+  const { teamSession } = await openTeamSession(db, {
+    roster: ROSTER,
+    now: new Date(AT),
+  });
+  const context = (tokens: number, compactions = 0) => ({
+    tokens,
+    window: 400_000,
+    compactAt: 367_000,
+    compactions,
+  });
+  const reading = (
+    line: number,
+    agent: string,
+    fields: Record<string, number>,
+  ): ReportedLine => ({ line, at: AT, agent, event: "context", fields });
+
+  await reportRunnerEvents(db, teamSession.id, {
+    processStartedAt: "2026-06-01T12:00:00.000Z",
+    lines: [reading(0, "risk", context(90_000))],
+  });
+  await reportRunnerEvents(db, teamSession.id, {
+    processStartedAt: "2026-06-01T13:00:00.000Z",
+    lines: [
+      reading(0, "pm", context(20_000)),
+      reading(1, "pm", context(350_000)),
+      reading(2, "pm", context(40_000, 1)),
+    ],
+  });
+
+  expect((await loadLiveActivity(db, teamSession.id))?.contexts).toEqual({
+    pm: context(40_000, 1),
+  });
+});

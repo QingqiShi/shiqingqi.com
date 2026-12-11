@@ -36,7 +36,8 @@ export interface RunnerEventsReporterOptions {
 
 /**
  * Sends the server the runner events of a runner process about once a
- * second, so that the page of a running team session shows who is busy.
+ * second, so that the page of a running team session shows who is busy
+ * and how full each agent's context window is.
  * The runner process never waits for it and never fails because of it.
  * When the server cannot take a report now, the reporter sends it again
  * later, and keeps at most 2,000 lines waiting meanwhile. It drops the

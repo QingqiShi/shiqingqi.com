@@ -6,16 +6,18 @@ import type { MessageLogLine } from "../views/load-team-session.ts";
 import { fetchLiveMessageLog } from "./fetch-live-message-log.ts";
 
 const POLL_MS = 2_000;
+const NO_CONTEXTS: LiveActivity["contexts"] = {};
 const STEP_MS = 900;
 const NOW_MS = 5_000;
 const BACKLOG = 6;
 const REFRESH_AGAIN_MS = 10_000;
 const QUIET_S = 60;
 
-/** Who is busy, and for how many whole minutes the runner has reported nothing. */
+/** Who is busy, for how many whole minutes the runner has reported nothing, and how full each agent's context window is. */
 interface Activity {
   quietMinutes: number;
   working: LiveActivity["working"];
+  contexts: LiveActivity["contexts"];
 }
 
 function activityOf(live: LiveActivity | null): Activity | null {
@@ -27,6 +29,7 @@ function activityOf(live: LiveActivity | null): Activity | null {
         working: live.working.toSorted((a, b) =>
           a.agent.localeCompare(b.agent),
         ),
+        contexts: live.contexts,
       };
 }
 
@@ -185,11 +188,14 @@ export function useLiveSession({
         ? null
         : new Map(activity.working.map(({ agent, tool }) => [agent, tool]));
   }
+  const contexts = activity?.contexts ?? NO_CONTEXTS;
   return {
     shown,
     agents,
     now,
     ended,
+    /** How full each agent's context window is, by agent, as the runner last reported it. */
+    contexts,
     /** For how many whole minutes the runner has reported nothing. */
     quietMinutes,
     /** The agents in a turn, each with the tool it called last in the turn; null when it is not known. */

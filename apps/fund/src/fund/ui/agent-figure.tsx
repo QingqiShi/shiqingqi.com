@@ -13,6 +13,7 @@ import {
   HandMark,
   RoomBubble,
 } from "./room-bubble.tsx";
+import { roomPaint } from "./room-paint.stylex.ts";
 
 /** The size of a sprite cell in the room's units. */
 const CELL = 3;
@@ -21,9 +22,14 @@ const BODY_HEIGHT = 12 * CELL;
 const BUBBLE_GAP = 16;
 /** How far above an agent's feet a message arrives. */
 export const HEAD_Y = -44;
-/** How far below an agent's feet its name sits, and how far below the name the line about what it does sits. */
+/** How far below an agent's feet its name sits, and how far below the name the line about what it does sits, under its context gauge. */
 export const NAME_DY = 30;
-export const DOING_DY = 15;
+export const DOING_DY = 22;
+const GAUGE_DY = 4;
+const GAUGE_WIDTH = 36;
+const GAUGE_HEIGHT = 5;
+/** From this share of the way to compaction on, the gauge shows as one to watch. */
+const NEAR_COMPACTION = 0.8;
 
 const styles = stylex.create({
   name: {
@@ -33,6 +39,7 @@ const styles = stylex.create({
     fill: color.successText,
     fontWeight: font.weight_6,
   },
+  crisp: { shapeRendering: "crispEdges" },
 });
 
 /** Where an agent stands in the room: its feet, and the size of its sprite. */
@@ -113,7 +120,60 @@ export function AgentMarks({ agent, x, y, scale = 1, room }: Stand) {
   );
 }
 
-/** An agent's short name, and under it in green what it does while in a turn. */
+/**
+ * How close the agent's context is to the point where its agent session
+ * compacts it: the bar is full at that point, and turns amber near it.
+ * Nothing shows before the agent's first response.
+ */
+function ContextGauge({
+  agent,
+  x,
+  y,
+}: {
+  agent: DrawnAgent;
+  x: number;
+  y: number;
+}) {
+  const { context } = agent;
+  if (context === null) return null;
+  const left = Math.round(x - GAUGE_WIDTH / 2);
+  const inner = GAUGE_WIDTH - 2;
+  const filled = Math.max(
+    1,
+    Math.min(inner, Math.round((context.tokens / context.compactAt) * inner)),
+  );
+  return (
+    <g css={styles.crisp}>
+      <rect
+        x={left}
+        y={y}
+        width={GAUGE_WIDTH}
+        height={GAUGE_HEIGHT}
+        css={roomPaint.gaugeFrame}
+      />
+      <rect
+        x={left + 1}
+        y={y + 1}
+        width={inner}
+        height={GAUGE_HEIGHT - 2}
+        css={roomPaint.gaugeTrack}
+      />
+      <rect
+        x={left + 1}
+        y={y + 1}
+        width={filled}
+        height={GAUGE_HEIGHT - 2}
+        css={
+          context.tokens >= context.compactAt * NEAR_COMPACTION
+            ? roomPaint.gaugeNear
+            : roomPaint.gaugeFill
+        }
+      />
+    </g>
+  );
+}
+
+/** An agent's short name, under it the gauge of its context, and under that in green what it does while in a turn. */
 export function AgentCaption({
   agent,
   x,
@@ -136,6 +196,7 @@ export function AgentCaption({
       >
         {agent.label}
       </FitText>
+      <ContextGauge agent={agent} x={x} y={y + GAUGE_DY} />
       {agent.doing === null ? null : (
         <FitText
           x={x}

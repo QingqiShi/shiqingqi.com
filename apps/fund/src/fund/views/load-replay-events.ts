@@ -1,6 +1,10 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
+import {
+  agentContextOf,
+  type AgentContext,
+} from "../runner-events/agent-context-of.ts";
 import { runnerEvents } from "../runner-events/runner-events-schema.ts";
 
 /** One of the runner events that a replay shows. */
@@ -14,9 +18,11 @@ export interface ReplayEvent {
   tool: string | null;
   /** The position in the message log of an `entry` event. */
   position: number | null;
+  /** The agent's context of a `context` event. */
+  context: AgentContext | null;
 }
 
-/** The turns, tool calls and message log entries of the team session, as its runner reported them, in order. Empty when it reported nothing. */
+/** The turns, tool calls, message log entries and agents' contexts of the team session, as its runner reported them, in order. Empty when it reported nothing. */
 export async function loadReplayEvents(
   db: FundDb,
   teamSessionId: string,
@@ -29,6 +35,7 @@ export async function loadReplayEvents(
       event: runnerEvents.event,
       tool: sql<string | null>`${runnerEvents.fields} ->> 'name'`,
       position: sql<string | null>`${runnerEvents.fields} ->> 'position'`,
+      fields: sql<unknown>`case when ${runnerEvents.event} = 'context' then ${runnerEvents.fields} end`,
     })
     .from(runnerEvents)
     .where(
@@ -39,6 +46,7 @@ export async function loadReplayEvents(
           "turn_end",
           "tool",
           "entry",
+          "context",
         ]),
       ),
     )
@@ -53,5 +61,6 @@ export async function loadReplayEvents(
       row.event === "entry" && row.position !== null
         ? Number(row.position)
         : null,
+    context: agentContextOf(row.fields) ?? null,
   }));
 }

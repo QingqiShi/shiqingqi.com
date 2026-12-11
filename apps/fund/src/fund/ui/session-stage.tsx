@@ -8,6 +8,7 @@ import { pageGutter } from "@tuja/ui/primitives/page-column.stylex";
 import { controlHeight, rhythm, safeArea, space } from "@tuja/ui/tokens.stylex";
 import { useRef, useState, type ReactNode } from "react";
 import type { MeetingState } from "../message-log/meeting-state-of.ts";
+import type { AgentContext } from "../runner-events/agent-context-of.ts";
 import type { RoomAgent } from "../views/load-live-message-log.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 import { agentLooks } from "./agent-looks.ts";
@@ -166,6 +167,7 @@ export function SessionStage({
   meetingState,
   now,
   working,
+  contexts,
   atMost,
   header,
   over,
@@ -187,6 +189,8 @@ export function SessionStage({
   now: MessageLogLine | null;
   /** The agents in a turn, each with the tool it called last; null when it is not known. */
   working: ReadonlyMap<string, string | null> | null;
+  /** How full each agent's context window is, by agent. */
+  contexts: Readonly<Partial<Record<string, AgentContext>>>;
   /** The largest team the session reaches, so that the room keeps one height. */
   atMost?: number;
   /** Shown over the top corner of the room, such as whether the session is live. */
@@ -235,6 +239,7 @@ export function SessionStage({
               meetingState={meetingState}
               now={now}
               working={working}
+              contexts={contexts}
               atMost={atMost}
               over={over}
               bleed
@@ -267,6 +272,7 @@ export function SessionStage({
         looks={looks}
         nameOf={nameOf}
         until={until}
+        context={transcriptOf === null ? undefined : contexts[transcriptOf]}
         liftFrom={() => tappedRef.current}
         onClose={() => {
           setTranscriptOf(null);
