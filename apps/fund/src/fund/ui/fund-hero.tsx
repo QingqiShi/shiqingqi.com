@@ -7,6 +7,7 @@ import { Text } from "@tuja/ui/components/text";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeModifier, typeRole } from "@tuja/ui/primitives/type.stylex";
 import { useState } from "react";
+import { netOfExpenses } from "../team-expenses/net-of-expenses.ts";
 import type { HistoryPoint } from "../views/load-fund-state.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
@@ -19,10 +20,12 @@ import {
 import { NavKey } from "./nav-key.tsx";
 import { NavPlot } from "./nav-plot.tsx";
 import { toneOf } from "./tone-of.ts";
+import { useNetValueSum } from "./use-net-value-sum.ts";
 import { useNotComparableText } from "./use-not-comparable-text.ts";
 
 export interface HeroFund {
   nav: number;
+  teamExpenses: number;
   cash: number;
   cashWeightPct: number;
   returnPct: number | null;
@@ -49,6 +52,7 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
   const live = useLiveValuation();
   const basis = useBasisLabel();
   const benchmarkStill = useBenchmarkStill();
+  const netValueSum = useNetValueSum();
   if (fund === null) {
     return (
       <Card>
@@ -65,6 +69,7 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
       ? fund
       : {
           nav: live.nav,
+          teamExpenses: live.teamExpenses,
           cash: live.cash,
           cashWeightPct: live.cashWeightPct,
           returnPct: live.returnPct,
@@ -74,6 +79,7 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
     read === undefined
       ? now
       : { ...read, benchmarkReturnPct: read.benchmarkPct };
+  const sum = netValueSum(shown.nav, shown.teamExpenses);
   const percent = (value: number | null) =>
     value === null ? "—" : formatPercent(value, { signed: true });
   const when =
@@ -96,7 +102,7 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
         <div css={stack.text} aria-live="polite">
           <div css={cluster.item}>
             <span css={[typeRole.h1, typeModifier.numeric]}>
-              {formatMoney(shown.nav)}
+              {formatMoney(netOfExpenses(shown.nav, shown.teamExpenses))}
             </span>
             <Text
               look="body"
@@ -118,6 +124,11 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
               .replace("{usd}", formatMoney(shown.cash))
               .replace("{pct}", formatPercent(shown.cashWeightPct))}`}
           </Text>
+          {sum === null ? null : (
+            <Text as="p" look="caption" tone="muted" numeric measure="none">
+              {sum}
+            </Text>
+          )}
         </div>
         {points.length < 2 ? (
           <>

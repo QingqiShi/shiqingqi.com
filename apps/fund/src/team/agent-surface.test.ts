@@ -146,6 +146,12 @@ const index: SessionIndex = {
   at: new Date("2026-11-25T13:15:00Z"),
   nav: 25_310.5,
   navAsOfClose: "2026-11-24",
+  net: {
+    teamExpenses: 12.5,
+    value: 25_298,
+    returnPct: 1.19,
+    sp500ReturnPct: 2.4,
+  },
   holdings: 3,
   openOrders: 2,
   waitingOrders: 1,

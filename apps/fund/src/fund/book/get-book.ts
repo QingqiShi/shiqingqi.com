@@ -1,4 +1,5 @@
 import type { FundDb } from "#src/db/types.ts";
+import { benchmarkValueOn } from "../ledger/benchmark-value-on.ts";
 import { DEPOSIT_KEY } from "../ledger/deposit-key.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
@@ -14,7 +15,9 @@ import { valuedSymbols } from "../ledger/valued-symbols.ts";
 import type { WaitingDividend } from "../ledger/waiting-dividends.ts";
 import { getCloses } from "../market/get-closes.ts";
 import { getInstruments } from "../market/get-instruments.ts";
-import { TRADING_TERMS } from "../trading-terms.ts";
+import { loadExpensesThrough } from "../team-expenses/load-expenses-by-date.ts";
+import { netOfExpenses } from "../team-expenses/net-of-expenses.ts";
+import { BENCHMARK_SYMBOL, TRADING_TERMS } from "../trading-terms.ts";
 import type { CashEntry, Lot } from "../types.ts";
 
 export interface BookPosition {
@@ -71,9 +74,12 @@ export interface AgentBook {
   nav: number;
   cashWeightPct: number;
   positions: BookPosition[];
-  /** The fund's return on the money put in, in percent. */
+  /** The team's expenses up to the end of `asOf`, in USD. They are not in `cash`. */
+  teamExpenses: number;
+  netValue: number;
+  /** The return of the net value on the money put in, in percent. */
   returnPct: number | null;
-  /** The return, in percent, of a shadow account that put the same money into the S&P 500 (`shadowAccount`). Set only with `history`, and null when a deposit has no benchmark shares. */
+  /** The return, in percent, of a shadow account that put the same money into the S&P 500 (`shadowAccount`), at its last close before `date`. Null when a deposit has no benchmark shares or no close is stored. */
   benchmarkReturnPct: number | null;
   /** The NAV and the S&P 500 at each close since the start; present only when `history` is set. */
   history?: NavPoint[];
@@ -94,6 +100,7 @@ export async function getBook(
   }: { date: string; asOf?: string; history?: boolean },
 ): Promise<AgentBook> {
   const ledger = await loadLedger(db);
+  const teamExpenses = await loadExpensesThrough(db, asOf);
   const { splits, spinOffs, cashEntries: cashRows } = ledger;
   const unconfirmedSplits = await loadUnconfirmedSplits(db, { asOf });
   const deposit = cashRows.find((entry) => entry.dedupeKey === DEPOSIT_KEY);
@@ -131,8 +138,13 @@ export async function getBook(
           to: date,
         })
       : undefined;
-  const { invested } = shadowAccount(cashRows, asOf);
-  const last = points?.at(-1);
+  const { invested, shares } = shadowAccount(cashRows, asOf);
+  const benchmark = benchmarkValueOn(
+    shares,
+    bars.get(BENCHMARK_SYMBOL) ?? [],
+    date,
+  );
+  const netValue = netOfExpenses(valued.nav, teamExpenses);
   return {
     date,
     startedOn,
@@ -158,6 +170,8 @@ export async function getBook(
     unconfirmedSplits,
     nav: valued.nav,
     cashWeightPct: valued.cashWeightPct,
+    teamExpenses,
+    netValue,
     positions: valued.positions.map((position) => {
       const instrument = bySymbol.get(position.symbol);
       const fromSpinOff = position.lots.find((lot) => lot.spinOff)?.spinOff;
@@ -202,11 +216,11 @@ export async function getBook(
     returnPct:
       deposit === undefined || invested === 0
         ? null
-        : (valued.nav / invested - 1) * 100,
+        : (netValue / invested - 1) * 100,
     benchmarkReturnPct:
-      last === undefined || last.benchmark === null || last.invested === 0
+      deposit === undefined || invested === 0 || benchmark === null
         ? null
-        : (last.benchmark / last.invested - 1) * 100,
+        : (benchmark / invested - 1) * 100,
     ...(points === undefined ? {} : { history: points }),
   };
 }

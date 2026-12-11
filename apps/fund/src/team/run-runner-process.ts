@@ -23,6 +23,7 @@ import {
   runTeamSession,
 } from "./run-team-session.ts";
 import { SdkAgentSessions } from "./sdk-agent-sessions.ts";
+import { sendTeamExpenses } from "./send-team-expenses.ts";
 import {
   localBaseUrl,
   ServerClient,
@@ -81,7 +82,9 @@ export interface RunnerProcessOptions {
  * the Desk shows it. Once a team session is open, a stop signal or an
  * uncaught error interrupts it the way a failure does (`ExitGuard`), so the
  * runner events and the transcripts are sent and sealed before the runner
- * process exits.
+ * process exits. At its start and at its end, the runner process sends the
+ * cost of every agent in `logs/metrics/` (`sendTeamExpenses`), so the costs
+ * that the end of one runner process could not send go with the next one.
  */
 export async function runRunnerProcess({
   values,
@@ -172,6 +175,7 @@ export async function runRunnerProcess({
       FIXED_AGENTS.map((agent) => agent.id),
     );
     writeSkillPlugin(folders.agentHome);
+    if (!dryRun) await sendTeamExpenses(server, folders, pm.id, log);
     const transcripts = new TranscriptReporter({
       send: (agentId, segment) =>
         server.once(
@@ -193,6 +197,11 @@ export async function runRunnerProcess({
     } finally {
       await transcripts.close();
       guard.release();
+      if (!dryRun) {
+        // The runner process is about to end, and a wait for a server that cannot be reached would keep it alive.
+        server.stopWaiting();
+        await sendTeamExpenses(server, folders, pm.id, log);
+      }
     }
   }
 

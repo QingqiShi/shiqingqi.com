@@ -318,6 +318,25 @@ function usd(amount: number): string {
   });
 }
 
+function signedPercent(value: number): string {
+  return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
+}
+
+function netLines(net: NonNullable<SessionIndex["net"]>): string[] {
+  return [
+    ...(net.teamExpenses > 0
+      ? [
+          `Team expenses to date: USD ${usd(net.teamExpenses)}. Net asset value less team expenses: USD ${usd(net.value)} (get_status).`,
+        ]
+      : []),
+    ...(net.returnPct === null
+      ? []
+      : [
+          `Return since the start, net of the team's expenses: ${signedPercent(net.returnPct)}${net.sp500ReturnPct === null ? "" : `; the S&P 500 over the same period: ${signedPercent(net.sp500ReturnPct)}`} (get_status).`,
+        ]),
+  ];
+}
+
 /** The index lines, each naming the tool that has the detail. A count of zero gets no line. */
 export function indexLines(index: SessionIndex): string[] {
   const counted = (n: number, line: string) => (n > 0 ? [line] : []);
@@ -327,6 +346,7 @@ export function indexLines(index: SessionIndex): string[] {
       : index.holdings === 0
         ? `Net asset value: USD ${usd(index.nav)}, all in cash (get_status).`
         : `Net asset value: USD ${usd(index.nav)}, with the holdings at cost: no close of them is stored (get_status).`,
+    ...(index.net === undefined ? [] : netLines(index.net)),
     ...counted(
       index.holdings,
       `Holdings: ${String(index.holdings)} (get_status).`,

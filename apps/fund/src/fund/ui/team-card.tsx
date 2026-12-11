@@ -2,6 +2,7 @@
 
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
 import { NotebookIcon } from "@phosphor-icons/react/dist/ssr/Notebook";
+import { ReceiptIcon } from "@phosphor-icons/react/dist/ssr/Receipt";
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { useLocale } from "@tuja/i18n/use-locale";
@@ -14,13 +15,15 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
 import { meetingStateOf } from "../message-log/meeting-state-of.ts";
 import type { TeamStart } from "../team-start/types.ts";
-import type { LatestTeamSession } from "../views/load-desk.ts";
+import type { AgentNames } from "../views/load-agent-names.ts";
+import type { DeskView, LatestTeamSession } from "../views/load-desk.ts";
 import { agentLooks } from "./agent-looks.ts";
 import { displayDate } from "./display-date.ts";
 import { LiveStatus } from "./live-status.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
 import { displayTime, sessionDate } from "./session-label.ts";
 import { SessionRoom } from "./session-room.tsx";
+import { TeamExpensesList } from "./team-expenses-list.tsx";
 import { TeamStartActions } from "./team-start-actions.tsx";
 import { useLiveSession } from "./use-live-session.ts";
 
@@ -45,14 +48,19 @@ export function TeamCard({
   session,
   today,
   start,
+  expenses,
+  agentNames,
 }: {
   session: Session;
   today: string;
   start?: TeamStart;
+  expenses: DeskView["teamExpenses"];
+  agentNames: AgentNames;
 }) {
   const locale = useLocale();
   // The text itself, so that the sheet keeps showing it when a new session begins while the user reads.
   const [reading, setReading] = useState<string | null>(null);
+  const [readingExpenses, setReadingExpenses] = useState(false);
   const { minutes } = session;
   const isLive = session.status === "open";
 
@@ -94,6 +102,18 @@ export function TeamCard({
                 {t({ en: "Minutes", zh: "会议纪要" })}
               </Button>
             )}
+            {Object.keys(expenses.toDate).length === 0 ? null : (
+              <Button
+                look="ghost"
+                size="sm"
+                icon={<ReceiptIcon weight="bold" />}
+                onClick={() => {
+                  setReadingExpenses(true);
+                }}
+              >
+                {t({ en: "Expenses", zh: "费用" })}
+              </Button>
+            )}
             <Button
               href={getLocalePath(`/journal/${session.id}`, locale)}
               look={isLive ? "outline" : "ghost"}
@@ -116,6 +136,16 @@ export function TeamCard({
         title={t({ en: "Minutes", zh: "会议纪要" })}
       >
         <MarkdownText>{reading ?? ""}</MarkdownText>
+      </Sheet>
+      <Sheet
+        isOpen={readingExpenses}
+        onClose={() => {
+          setReadingExpenses(false);
+        }}
+        closeLabel={t({ en: "Close", zh: "关闭" })}
+        title={t({ en: "Team expenses", zh: "团队费用" })}
+      >
+        <TeamExpensesList expenses={expenses} agentNames={agentNames} />
       </Sheet>
     </Section>
   );

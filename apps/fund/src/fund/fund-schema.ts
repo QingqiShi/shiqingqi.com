@@ -21,7 +21,7 @@ export function createdAt() {
 }
 
 /** A calendar date as `YYYY-MM-DD`, in the exchange's time zone. */
-function day(name: string) {
+export function day(name: string) {
   return date(name, { mode: "string" });
 }
 

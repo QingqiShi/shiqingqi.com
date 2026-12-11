@@ -3,6 +3,7 @@
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Stat, StatGroup } from "@tuja/ui/components/stat";
+import { netOfExpenses } from "../team-expenses/net-of-expenses.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
 import { formatPercent } from "./format-percent.ts";
@@ -12,10 +13,12 @@ import {
   useLiveValuation,
 } from "./live-prices.tsx";
 import { toneOf } from "./tone-of.ts";
+import { useNetValueSum } from "./use-net-value-sum.ts";
 
 /** The fund valued at its closes, for `FundHeadline`. The value passed is null before the fund has cash. */
 export interface HeadlineFund {
   nav: number;
+  teamExpenses: number;
   cash: number;
   cashWeightPct: number;
   returnPct: number | null;
@@ -37,12 +40,14 @@ export function FundHeadline({ fund }: { fund: HeadlineFund | null }) {
   const live = useLiveValuation();
   const basis = useBasisLabel();
   const benchmarkStill = useBenchmarkStill();
+  const netValueSum = useNetValueSum();
   const shown =
     fund === null || live === null
       ? fund
       : {
           ...fund,
           nav: live.nav,
+          teamExpenses: live.teamExpenses,
           cash: live.cash,
           cashWeightPct: live.cashWeightPct,
           returnPct: live.returnPct,
@@ -56,12 +61,18 @@ export function FundHeadline({ fund }: { fund: HeadlineFund | null }) {
           formatPercent(shown.benchmarkReturnPct, { signed: true }),
         );
   const basisText = fund === null ? null : basis(fund.close);
+  const sum =
+    shown === null ? null : netValueSum(shown.nav, shown.teamExpenses);
 
   return (
     <StatGroup>
       <Stat
         label={t({ en: "Fund value", zh: "基金净值" })}
-        value={shown === null ? "—" : formatMoney(shown.nav)}
+        value={
+          shown === null
+            ? "—"
+            : formatMoney(netOfExpenses(shown.nav, shown.teamExpenses))
+        }
         detail={
           shown === null ? (
             t({ en: "The fund has no cash yet.", zh: "基金还没有资金。" })
@@ -70,6 +81,12 @@ export function FundHeadline({ fund }: { fund: HeadlineFund | null }) {
               {basisText !== null && (
                 <>
                   {basisText}
+                  <br />
+                </>
+              )}
+              {sum !== null && (
+                <>
+                  {sum}
                   <br />
                 </>
               )}

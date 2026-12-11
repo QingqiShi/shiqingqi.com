@@ -6,6 +6,7 @@ import { useLocale } from "@tuja/i18n/use-locale";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
+import { netOfExpenses } from "../team-expenses/net-of-expenses.ts";
 import type { HistoryPoint } from "../views/load-fund-state.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
@@ -39,7 +40,7 @@ export function NavChart({
           {displayDate(shown.date, locale, "weekday")}
         </Text>
         <NavKey
-          fund={formatMoney(shown.nav)}
+          fund={formatMoney(netOfExpenses(shown.nav, shown.teamExpenses))}
           benchmark={
             shown.benchmark === null ? "—" : formatMoney(shown.benchmark)
           }
@@ -47,6 +48,10 @@ export function NavChart({
       </div>
       <NavPlot points={points} active={active} onActive={setActive} />
       <Text as="figcaption" look="caption" tone="muted">
+        {t({
+          en: "Fund: the account's value less the team's expenses up to each day.",
+          zh: "基金：账户价值减去截至当天的团队费用。",
+        })}{" "}
         {comparable
           ? t({
               en: "Benchmark: the S&P 500, bought with each deposit on the day it came in, in USD. Percent of the money put in.",

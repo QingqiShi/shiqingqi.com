@@ -23,6 +23,7 @@ const answerSchema = z.object({
       nav: z.number(),
       cash: z.number(),
       cashWeightPct: z.number(),
+      teamExpenses: z.number(),
       returnPct: z.number().nullable(),
       benchmarkPct: z.number().nullable(),
       benchmarkClose: z.string().nullable(),

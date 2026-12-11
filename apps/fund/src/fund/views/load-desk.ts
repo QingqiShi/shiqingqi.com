@@ -24,6 +24,10 @@ import {
   type UnsolvedAgent,
 } from "../message-log/unsolved-at-end.ts";
 import { pastLastDay, statusNowIn } from "../orders/status-now.ts";
+import {
+  agentTotals,
+  loadSessionExpenses,
+} from "../team-expenses/load-session-expenses.ts";
 import { latestStartFailure } from "../team-sessions/latest-start-failure.ts";
 import { loadOrderExtras, orderInUnitsNow } from "../trading/get-orders.ts";
 import type { TeamSession, Order } from "../types.ts";
@@ -112,6 +116,11 @@ export interface DeskView {
   splits: (UnconfirmedSplit & { name: string })[];
   /** Dividends that the data says the fund is owed and that the user has not recorded yet, oldest first. */
   dividends: (WaitingDividend & { name: string })[];
+  /** Each agent's expenses in USD, by agent id: in the latest team session, and in every team session. */
+  teamExpenses: {
+    latestTeamSession: Record<string, number>;
+    toDate: Record<string, number>;
+  };
   /** The runner's latest report of a start that ran no team session. Set only while no team session has begun or resumed after it. */
   startFailure: { reportedAt: Date; reason: string } | null;
 }
@@ -194,6 +203,7 @@ export async function loadDesk(
     dividends,
     startFailure,
     waitingOrders,
+    sessionExpenses,
   ] = await Promise.all([
     loadFundState(db, { today }),
     loadAgentNames(db),
@@ -225,6 +235,7 @@ export async function loadDesk(
       .from(orders)
       .where(statusNowIn(["proposed"], today))
       .orderBy(asc(orders.createdAt)),
+    loadSessionExpenses(db),
   ]);
 
   const instrumentFor = instrumentOf(state.instruments);
@@ -316,6 +327,13 @@ export async function loadDesk(
     state,
     agentNames,
     latestTeamSession,
+    teamExpenses: {
+      latestTeamSession:
+        latestTeamSession === null
+          ? {}
+          : agentTotals(sessionExpenses, latestTeamSession.id),
+      toDate: agentTotals(sessionExpenses),
+    },
     open: openOrders.map(ticket),
     pastLastDay: expiredRows.map(ticket).filter((order) => order.fill !== null),
     cancelled,

@@ -7,6 +7,21 @@ import {
   transcriptEntry,
 } from "./transcript-entry.ts";
 
+/** The cost of one agent in one runner process, as the runner's metrics file records it. */
+const teamExpenseEntry = z.strictObject({
+  /** The team session's key: its name in the runner's files. */
+  teamSession: z.string().min(1).max(100),
+  /** The runner process's position in the team session's metrics file, from 0. */
+  process: z.number().int().min(0).max(10_000),
+  agent: z.string().min(1).max(200),
+  /** USD at list price. */
+  usd: z.number().positive().max(1_000_000),
+});
+export type TeamExpenseEntry = z.infer<typeof teamExpenseEntry>;
+
+/** The most entries that one `record_expenses` call can book. */
+export const EXPENSES_PER_CALL = 1000;
+
 /** The most analysts the team can have at one time. The fixed agents are not counted. */
 export const MAX_ANALYSTS = 6;
 
@@ -108,6 +123,13 @@ export const RUNNER_TOOL_INPUTS = {
       "Tells the site that the runner process started but no team session began, and why, so that the Desk shows the failure until a team session begins or resumes.",
     input: z.strictObject({ reason: z.string().min(1) }),
   },
+  record_expenses: {
+    description:
+      "Books what the team's model usage cost, from the runner's metrics files: one entry for each agent with a cost in one runner process. teamSession is the team session's key, process is the runner process's position in that team session's metrics file, from 0, and usd is the cost at list price. An entry that is already booked stays as it is, so the runner sends every entry each time. Entries of a team session that the server does not know are not booked, and the answer lists those keys.",
+    input: z.strictObject({
+      expenses: z.array(teamExpenseEntry).max(EXPENSES_PER_CALL),
+    }),
+  },
   write_events_segment: {
     description:
       "Writes a segment of the events stream of this runner process: turns, tool calls, whom the portfolio manager called on and how full each agent's context window is, without any text. The page of a team session shows from them who is busy and how full each context window is. processStartedAt is the instant at which this runner process started, and names its stream. The segment holds the events of the lines fromLine up to, but not including, toLine, one line per event. With no name and no etag it creates the segment; with the name and etag of an earlier answer it replaces the segment, only while it is unchanged. When the answer's written is false, its tail is the stored segment in the way, or null.",
@@ -201,7 +223,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_status: {
     description:
-      "Returns the fund's state now: the date in New York; the net asset value (nav) and the close it is as of; cash; each holding with its lots (cost, market value and the date from which each lot can be sold); stock splits not yet applied to the holdings; every order that is open or waits for the risk officer's sign-off, one line each with its id, status and the shares filled so far; the number of notes that the trading desk has left on orders since the previous session began (get_orders returns them); the number of notes that the fund's investor has written to the portfolio manager since the previous session began; and your reminders, each marked when it is due.",
+      "Returns the fund's state now: the date in New York; the net asset value (nav) and the close it is as of; cash; the team's expenses; the net value; the return since the start; each holding with its lots (cost, market value and the date from which each lot can be sold); stock splits not yet applied to the holdings; every order that is open or waits for the risk officer's sign-off, one line each with its id, status and the shares filled so far; the number of notes that the trading desk has left on orders since the previous session began (get_orders returns them); the number of notes that the fund's investor has written to the portfolio manager since the previous session began; and your reminders, each marked when it is due. nav and cash are the broker account's. The team's model usage is charged to the fund at list price: after each runner process, the cost of each agent's usage is added to teamExpenses, a running total kept apart from cash, given to date and by agent, to date and for the latest team session that closed. netValue is nav less teamExpenses. returnSinceStartPct is the return of the net value on the money put in since the fund's start (startedOn), and sp500ReturnSinceStartPct is the return of the same money put into the S&P 500 on the same dates.",
     input: z.strictObject({}),
   },
   get_reminders: {
