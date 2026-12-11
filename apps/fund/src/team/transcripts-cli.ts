@@ -94,8 +94,9 @@ function transcriptsIn(projects: string): Transcript[] {
  * (`--team-session`), rename agents (`--agent from=to`), and shift their
  * times into the span of that team session's message log (`--fit`), to try
  * the site on a local fund. `--after` and `--before` keep only the agent
- * sessions that began between those instants. Sending a part the server
- * already has changes nothing.
+ * sessions that began between those instants. An agent session whose
+ * stream the server already has gets only the lines after its last
+ * segment.
  */
 async function main() {
   const { values, positionals } = parseArgs({
@@ -202,17 +203,18 @@ async function main() {
             const at = window.from + share * (window.to - window.from);
             return { ...entry, at: new Date(at).toISOString() };
           };
-    let parts = 0;
-    let entries = 0;
+    let writes = 0;
     let denied: string | undefined;
     server.teamSessionId = teamSession.id;
     const reporter = new TranscriptReporter({
-      send: async (agentId, chunk) => {
-        const answer = await server.call("report_transcript", chunk, agentId);
-        if (answer.ok) {
-          parts += 1;
-          entries += chunk.entries.length;
-        } else denied = JSON.stringify(answer.body);
+      send: async (agentId, segment) => {
+        const answer = await server.call(
+          "write_transcript_segment",
+          segment,
+          agentId,
+        );
+        if (answer.ok) writes += 1;
+        else denied = JSON.stringify(answer.body);
         return answer;
       },
       fileOf: (id) =>
@@ -226,7 +228,7 @@ async function main() {
     reporter.watch(agent, transcript.agentSessionId);
     await reporter.close();
     log(
-      `${transcript.agentSessionId} (${agent}) to ${teamSession.key}: ${String(parts)} parts, ${String(entries)} entries${denied === undefined ? "" : `; denied: ${denied}`}.`,
+      `${transcript.agentSessionId} (${agent}) to ${teamSession.key}: ${String(writes)} answers${denied === undefined ? "" : `; denied: ${denied}`}.`,
     );
   }
 }
