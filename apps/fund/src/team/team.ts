@@ -179,10 +179,9 @@ export class Team {
     await this.#orderPendingNotices.open(server, this.#delivered);
   }
 
-  /** Records the end of the team session in the runner events, then waits until the record of what was delivered to each agent is saved and the runner events have reached the site or cannot be sent. */
+  /** Records the end of the team session in the runner events, unless an earlier call did, then waits until the record of what was delivered to each agent is saved and the runner events have reached the site or cannot be sent. */
   async closed(ended: "closed" | "interrupted"): Promise<void> {
-    this.#runnerEvents.event("day_close", undefined, { ended });
-    await Promise.all([this.#persist(), this.#runnerEvents.close()]);
+    await Promise.all([this.#persist(), this.#runnerEvents.close(ended)]);
   }
 
   /**

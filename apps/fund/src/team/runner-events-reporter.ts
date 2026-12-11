@@ -46,6 +46,7 @@ export class RunnerEventsReporter {
   #sending: Promise<void> | undefined;
   #changed = false;
   #off = false;
+  #closing: Promise<void> | undefined;
   #sentAt = 0;
   #addedAt = Date.now();
   #notBefore = 0;
@@ -98,8 +99,13 @@ export class RunnerEventsReporter {
     this.#changed = true;
   }
 
-  /** Sends what waits and seals the last segment, for `CLOSE_MS` at most, then stops reporting. */
-  async close(): Promise<void> {
+  /** Sends what waits and seals the last segment, for `CLOSE_MS` at most, then stops reporting. A second call waits for the first. */
+  close(): Promise<void> {
+    this.#closing ??= this.#close();
+    return this.#closing;
+  }
+
+  async #close(): Promise<void> {
     clearInterval(this.#timer);
     const flush = async () => {
       await this.#sending;

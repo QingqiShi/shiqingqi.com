@@ -85,6 +85,7 @@ export class TranscriptReporter {
   /** For each agent, the parts of each message the runner composed, keyed by the message text. */
   readonly #composed = new Map<string, Map<string, readonly PromptPart[]>>();
   #off = false;
+  #closing: Promise<void> | undefined;
   #notBefore = 0;
   #pause = FIRST_PAUSE_MS;
 
@@ -139,8 +140,13 @@ export class TranscriptReporter {
     void this.#pump(watched);
   }
 
-  /** Sends what is new and seals each transcript's last segment, for at most `CLOSE_MS`, then stops reporting. */
-  async close(): Promise<void> {
+  /** Sends what is new and seals each transcript's last segment, for at most `CLOSE_MS`, then stops reporting. A second call waits for the first. */
+  close(): Promise<void> {
+    this.#closing ??= this.#close();
+    return this.#closing;
+  }
+
+  async #close(): Promise<void> {
     clearInterval(this.#timer);
     if (this.#off) return;
     const flush = async (watched: Watched) => {
