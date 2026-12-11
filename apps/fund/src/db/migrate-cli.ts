@@ -7,7 +7,6 @@ import { Client } from "pg";
 import type { BlobStore } from "#src/fund/blobs/types.ts";
 import { vercelBlobStore } from "#src/fund/blobs/vercel-blob-store.ts";
 import { moveFileContents } from "#src/fund/files/move-file-contents.ts";
-import { convertOldTranscripts } from "#src/fund/transcripts/convert-old-transcripts.ts";
 import { FUND_MIGRATIONS_FOLDER } from "./fund-migrations-folder.ts";
 import { schema } from "./schema.ts";
 
@@ -30,16 +29,12 @@ async function checkBlobStore(blobs: BlobStore): Promise<void> {
 
 /**
  * Runs the pending migrations, then moves the file contents that they left
- * in `file_contents_to_move` into the blob store. Then it turns the
- * transcript blobs from before segmented streams into segments
- * (`convertOldTranscripts`). Only a production build writes them, because
- * the store is shared and a preview database may be days old; a preview
- * build only reports what the conversion would write.
+ * in `file_contents_to_move` into the blob store.
  *
- * The builds of several
- * preview deployments run this against the same database at the same time.
- * The session lock makes them run one after the other, and each one reads
- * the applied migrations only after it takes the lock.
+ * The builds of several preview deployments run this against the same
+ * database at the same time. The session lock makes them run one after the
+ * other, and each one reads the applied migrations only after it takes the
+ * lock.
  */
 async function main() {
   // The session lock needs a connection that stays on one server session, and the pooler does not provide one.
@@ -60,22 +55,6 @@ async function main() {
     const moved = await moveFileContents(client, blobs);
     if (moved > 0) {
       console.log(`Moved ${String(moved)} file contents into the blob store.`);
-    }
-    const write = process.env.VERCEL_ENV === "production";
-    const { rows: open } = await client.query<{ id: string }>(
-      "select id from team_sessions where status = 'open'",
-    );
-    const converted = await convertOldTranscripts(blobs, {
-      write,
-      open: new Set(open.map(({ id }) => id)),
-      log: (line) => {
-        console.log(`Transcripts: ${line}`);
-      },
-    });
-    if (converted.length > 0) {
-      console.log(
-        `${write ? "Converted" : "Would convert"} the old transcripts of ${String(converted.length)} agent sessions.`,
-      );
     }
   } finally {
     await client.end();

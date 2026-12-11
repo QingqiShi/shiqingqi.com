@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { agents, messageLogEntries, teamSessions } from "../fund-schema.ts";
 import { runnerRequests } from "../runner/runner-requests-schema.ts";
-import { runnerEvents } from "../runner-events/runner-events-schema.ts";
 
 const BEFORE = "0010_trade_log_entries";
 const SESSION = "00000000-0000-4000-8000-000000000001";
@@ -90,22 +89,6 @@ describe("the migration that renames seats, meetings, the record and the timelin
         body: "Look at the chips.",
       },
       { agent: "pm", kind: "said", toAgents: [], body: "We begin." },
-    ]);
-    expect(
-      await db
-        .select({ event: runnerEvents.event, fields: runnerEvents.fields })
-        .from(runnerEvents)
-        .orderBy(asc(runnerEvents.line)),
-    ).toEqual([
-      { event: "day_open", fields: { teamSession: SESSION, resumed: false } },
-      { event: "hired", fields: { agent: "analyst-tech" } },
-      { event: "tool", fields: { name: "send_private_message" } },
-      {
-        event: "entry",
-        fields: { position: 3, kind: "private_message", to: ["analyst-tech"] },
-      },
-      { event: "called_on", fields: { delivered: true } },
-      { event: "agent_unavailable", fields: { turn: "t1" } },
     ]);
     expect(
       await db.select({ tool: runnerRequests.tool }).from(runnerRequests),

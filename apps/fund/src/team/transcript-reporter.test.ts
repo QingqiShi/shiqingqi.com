@@ -17,7 +17,7 @@ import {
 import {
   transcriptFolder,
   transcriptItems,
-} from "#src/fund/transcripts/decode-transcript.ts";
+} from "#src/fund/transcripts/transcript-folder.ts";
 import { writeTranscriptSegment } from "#src/fund/transcripts/write-transcript-segment.ts";
 import type { ServerAnswer } from "./server-client.ts";
 import {

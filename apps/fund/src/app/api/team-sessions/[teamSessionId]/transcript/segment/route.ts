@@ -14,7 +14,7 @@ import { segmentResponse } from "#src/fund/streams/segment-response.ts";
 import {
   transcriptFolder,
   transcriptItems,
-} from "#src/fund/transcripts/decode-transcript.ts";
+} from "#src/fund/transcripts/transcript-folder.ts";
 
 const querySchema = z.object({
   agent: z.string().regex(/^[0-9A-Za-z][0-9A-Za-z_-]{0,199}$/),

@@ -92,6 +92,13 @@
       "when": 1796928667963,
       "tag": "0012_start_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796982002538,
+      "tag": "0013_drop_old_stream_tables",
+      "breakpoints": true
     }
   ]
 }
