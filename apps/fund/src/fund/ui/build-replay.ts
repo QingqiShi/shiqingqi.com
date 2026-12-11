@@ -3,7 +3,7 @@ import {
   type MeetingState,
 } from "../message-log/meeting-state-of.ts";
 import type { AgentContext } from "../runner-events/agent-context-of.ts";
-import type { ReplayEvent } from "../views/load-replay-events.ts";
+import type { ReplayEvent } from "../runner-events/load-replay-events.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 
 type Working = ReadonlyMap<string, string | null>;

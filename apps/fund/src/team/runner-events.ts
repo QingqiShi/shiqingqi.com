@@ -107,8 +107,13 @@ export class RunnerEvents {
       : "";
     if (!holdsTeamSession(first, teamSessionId)) writeFileSync(file, "");
     const reporter = new RunnerEventsReporter({
-      send: (report) =>
-        server.once("report_events", report, roster.pm().id, REPORT_LIMIT_MS),
+      send: (segment) =>
+        server.once(
+          "write_events_segment",
+          segment,
+          roster.pm().id,
+          REPORT_LIMIT_MS,
+        ),
       log,
     });
     return new RunnerEvents(file, reporter);

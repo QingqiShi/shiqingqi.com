@@ -1,37 +1,19 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { LiveActivity } from "../views/load-live-activity.ts";
+import type { LiveEvents } from "../runner-events/load-live-events.ts";
+import type { ProcessActivity } from "../runner-events/process-activity.ts";
 import type { RoomAgent } from "../views/load-live-message-log.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 import { fetchLiveMessageLog } from "./fetch-live-message-log.ts";
+import { useRunnerEvents } from "./use-runner-events.ts";
 
 const POLL_MS = 2_000;
-const NO_CONTEXTS: LiveActivity["contexts"] = {};
+const NO_CONTEXTS: ProcessActivity["contexts"] = {};
 const STEP_MS = 900;
 const NOW_MS = 5_000;
 const BACKLOG = 6;
 const REFRESH_AGAIN_MS = 10_000;
 const QUIET_S = 60;
-
-/** Who is busy, for how many whole minutes the runner has reported nothing, and how full each agent's context window is. */
-interface Activity {
-  quietMinutes: number;
-  working: LiveActivity["working"];
-  contexts: LiveActivity["contexts"];
-}
-
-function activityOf(live: LiveActivity | null): Activity | null {
-  return live === null
-    ? null
-    : {
-        quietMinutes:
-          live.quietFor < QUIET_S ? 0 : Math.floor(live.quietFor / 60),
-        working: live.working.toSorted((a, b) =>
-          a.agent.localeCompare(b.agent),
-        ),
-        contexts: live.contexts,
-      };
-}
 
 function stateFrom(from: { after: number; orders: string }) {
   return {
@@ -75,17 +57,14 @@ export function useLiveSession({
   /** The position of the last entry that the page was rendered with; 0 when there is none. */
   after: number;
   agents: RoomAgent[];
-  /** What the page was rendered with: the stamp of the session's orders, and who is busy (`activity` is null when the runner reports nothing). Null when the session is over. */
-  live: { orders: string; activity: LiveActivity | null } | null;
+  /** What the page was rendered with: the stamp of the session's orders, and who is busy (`events` is null when no runner process wrote events). Null when the session is over. */
+  live: { orders: string; events: LiveEvents | null } | null;
 }) {
   const router = useRouter();
   const isLive = live !== null;
   const [shown, setShown] = useState(messageLog);
   const [agents, setAgents] = useState(firstAgents);
   const [now, setNow] = useState<MessageLogLine | null>(null);
-  const [activity, setActivity] = useState(() =>
-    activityOf(live?.activity ?? null),
-  );
   const [ended, setEnded] = useState(false);
   const [from, setFrom] = useState({ after, orders: live?.orders ?? "" });
   const [wasLive, setWasLive] = useState(isLive);
@@ -94,7 +73,6 @@ export function useLiveSession({
     setShown(messageLog);
     setAgents(firstAgents);
     setNow(null);
-    setActivity(activityOf(live?.activity ?? null));
     setEnded(false);
     setFrom({ after, orders: live?.orders ?? "" });
   }
@@ -128,10 +106,6 @@ export function useLiveSession({
         state.agents = answer.agentsStamp;
         setAgents((current) => (sameTeam(current, team) ? current : team));
       }
-      const heard = activityOf(answer.activity);
-      setActivity((current) =>
-        JSON.stringify(current) === JSON.stringify(heard) ? current : heard,
-      );
       state.ended = answer.status !== "open";
       setEnded(state.ended);
       if (answer.orders !== state.orders) {
@@ -180,15 +154,22 @@ export function useLiveSession({
     };
   }, [isLive, from, router]);
 
-  const quietMinutes = ended ? 0 : (activity?.quietMinutes ?? 0);
+  const runner = useRunnerEvents(
+    teamSessionId,
+    isLive ? live.events : undefined,
+  );
+  const quietFor =
+    runner === null ? 0 : (runner.serverNow - runner.activity.lastAt) / 1_000;
+  const quietMinutes =
+    ended || quietFor < QUIET_S ? 0 : Math.floor(quietFor / 60);
   let working: ReadonlyMap<string, string | null> | null = new Map();
   if (isLive) {
     working =
-      activity === null || ended || quietMinutes > 0
+      runner === null || ended || quietMinutes > 0
         ? null
-        : new Map(activity.working.map(({ agent, tool }) => [agent, tool]));
+        : new Map(Object.entries(runner.activity.working));
   }
-  const contexts = activity?.contexts ?? NO_CONTEXTS;
+  const contexts = runner?.activity.contexts ?? NO_CONTEXTS;
   return {
     shown,
     agents,

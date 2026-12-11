@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { agentContextSchema } from "../runner-events/agent-context-of.ts";
 
 const liveMessageLogSchema = z.object({
   status: z.string(),
@@ -27,15 +26,6 @@ const liveMessageLogSchema = z.object({
     .nullable(),
   agentsStamp: z.string(),
   orders: z.string(),
-  activity: z
-    .object({
-      quietFor: z.number(),
-      working: z.array(
-        z.object({ agent: z.string(), tool: z.string().nullable() }),
-      ),
-      contexts: z.record(z.string(), agentContextSchema),
-    })
-    .nullable(),
 });
 
 export type FetchedLiveMessageLog = z.infer<typeof liveMessageLogSchema>;
