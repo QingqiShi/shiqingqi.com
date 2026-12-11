@@ -1,7 +1,6 @@
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { GET } from "#src/app/api/team-sessions/[teamSessionId]/transcript/route.ts";
@@ -17,9 +16,8 @@ import { decodeSegment, listSegments } from "../streams/write-segment.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { FIRST_DAY, readyFund, ROSTER } from "../testing/ready-fund.ts";
 import { inNewYork } from "../testing/set-new-york-clock.ts";
-import { convertOldTranscripts } from "./convert-old-transcripts.ts";
-import { transcriptFolder, transcriptItems } from "./decode-transcript.ts";
 import { loadTranscriptIndex } from "./load-transcript-index.ts";
+import { transcriptFolder, transcriptItems } from "./transcript-folder.ts";
 
 const SECRET = "test-runner-secret";
 const FIRST = "11111111-1111-4111-8111-111111111111";
@@ -155,13 +153,6 @@ async function streamOf(teamSession: string, agentSession: string) {
   );
 }
 
-function blobFiles(): string[] {
-  return readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => path.join(entry.parentPath, entry.name))
-    .sort();
-}
-
 describe("a transcript stream", () => {
   it("is written once per line, and never over newer content: a late resend or a second start changes nothing and answers what is stored", async () => {
     const teamSession = await openSession();
@@ -295,95 +286,5 @@ describe("a transcript stream", () => {
     );
     expect(elsewhere.status).toBe(403);
     expect(signedOut.status).toBe(401);
-  });
-});
-
-describe("convertOldTranscripts", () => {
-  /** A blob as the server stored transcripts before streams, named `<from>-<to>-<uuid>.json.gz`. */
-  async function putOld(
-    teamSession: string,
-    agentSession: string,
-    lines: number[],
-    [fromLine, toLine]: [number, number],
-  ) {
-    const id = crypto.randomUUID();
-    await store.put(
-      `transcripts/${teamSession}/pm/${agentSession}/${String(fromLine)}-${String(toLine)}-${id}.json.gz`,
-      gzipSync(JSON.stringify({ v: 3, entries: lines.map((n) => said(n)) })),
-    );
-  }
-
-  it("keeps every line of the old blobs once, also where a joined blob overlaps its parts, and a second run writes nothing", async () => {
-    await putOld(FIRST, SECOND, [0, 1], [0, 2]);
-    await putOld(FIRST, SECOND, [2, 4], [2, 5]);
-    await putOld(FIRST, SECOND, [0, 1, 2, 4], [0, 5]);
-    await putOld(FIRST, SECOND, [5, 6], [5, 7]);
-    const quiet = { log: () => {} };
-
-    const dry = await convertOldTranscripts(store, { write: false, ...quiet });
-    const before = blobFiles();
-    const converted = await convertOldTranscripts(store, {
-      write: true,
-      ...quiet,
-    });
-    const after = blobFiles();
-    const again = await convertOldTranscripts(store, { write: true, ...quiet });
-
-    expect(dry).toEqual(converted);
-    expect(converted).toEqual([
-      expect.objectContaining({
-        oldLines: 6,
-        oldEntries: 6,
-        newLines: 6,
-        newEntries: 6,
-        segments: 1,
-      }),
-    ]);
-    expect(await streamOf(FIRST, SECOND)).toEqual([
-      { sealed: true, lines: [0, 1, 2, 4, 5, 6] },
-    ]);
-    expect(after.length).toBe(before.length + 2);
-    expect(again).toEqual([]);
-    expect(blobFiles()).toEqual(after);
-  });
-
-  it("leaves a team session that is still open for a later run", async () => {
-    await putOld(FIRST, SECOND, [0, 1], [0, 2]);
-    const quiet = { log: () => {} };
-    const before = blobFiles();
-
-    const open = await convertOldTranscripts(store, {
-      write: true,
-      open: new Set([FIRST]),
-      ...quiet,
-    });
-    const after = blobFiles();
-    const closed = await convertOldTranscripts(store, {
-      write: true,
-      ...quiet,
-    });
-
-    expect(open).toEqual([]);
-    expect(after).toEqual(before);
-    expect(closed).toHaveLength(1);
-  });
-
-  it("converts the other team sessions when one cannot be read, and never fails a run for it", async () => {
-    const broken = crypto.randomUUID();
-    await store.put(
-      `transcripts/${broken}/pm/${SECOND}/0-2-${crypto.randomUUID()}.json.gz`,
-      new TextEncoder().encode("not gzip"),
-    );
-    await putOld(FIRST, SECOND, [0, 1], [0, 2]);
-    const quiet = { log: () => {} };
-
-    const first = await convertOldTranscripts(store, { write: true, ...quiet });
-
-    expect(first).toEqual([
-      expect.objectContaining({ agentSession: `${FIRST}/pm/${SECOND}` }),
-    ]);
-    expect(
-      await convertOldTranscripts(store, { write: true, ...quiet }),
-    ).toEqual([]);
   });
 });

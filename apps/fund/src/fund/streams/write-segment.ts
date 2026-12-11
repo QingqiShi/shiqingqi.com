@@ -27,7 +27,7 @@ const envelope = z.object({
   items: z.array(z.unknown()),
 });
 
-export function encodeSegment<T>(body: SegmentBody<T>): Uint8Array {
+function encodeSegment<T>(body: SegmentBody<T>): Uint8Array {
   return gzipSync(Buffer.from(JSON.stringify(body), "utf8"));
 }
 

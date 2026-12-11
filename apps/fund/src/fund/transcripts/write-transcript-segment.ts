@@ -9,7 +9,7 @@ import {
   type SegmentAnswer,
   type SegmentWrite,
 } from "../streams/write-segment.ts";
-import { transcriptFolder } from "./decode-transcript.ts";
+import { transcriptFolder } from "./transcript-folder.ts";
 
 /**
  * Writes a segment of the transcript stream of one of the agent's agent
