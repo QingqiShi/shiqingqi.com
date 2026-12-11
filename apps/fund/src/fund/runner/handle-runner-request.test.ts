@@ -8,6 +8,10 @@ import { POST } from "#src/app/api/runner/[tool]/route.ts";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { localBlobStore } from "../blobs/local-blob-store.ts";
 import type { MarketProvider } from "../market/types.ts";
+import {
+  agentTotals,
+  loadSessionExpenses,
+} from "../team-expenses/load-session-expenses.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import {
   FIRST_DAY,
@@ -285,6 +289,34 @@ describe("the runner interface", () => {
     };
     return { send, countOrders };
   }
+
+  it("books each team expense once, however often the runner sends it", async () => {
+    await readyFund(db);
+    expect((await call("open_team_session", { roster: ROSTER })).status).toBe(
+      200,
+    );
+    const expenses = [
+      { teamSession: FIRST_DAY, process: 0, agent: "pm", usd: 1.2345 },
+      { teamSession: FIRST_DAY, process: 0, agent: "risk", usd: 0.5 },
+      { teamSession: FIRST_DAY, process: 1, agent: "pm", usd: 0.25 },
+      { teamSession: "2026-01-05", process: 0, agent: "pm", usd: 9 },
+    ];
+    for (const booked of [3, 0]) {
+      const answer = await call(
+        "record_expenses",
+        { expenses },
+        { requestId: crypto.randomUUID() },
+      );
+      expect(await answer.json()).toEqual({
+        booked,
+        unknownTeamSessions: ["2026-01-05"],
+      });
+    }
+    expect(agentTotals(await loadSessionExpenses(db))).toEqual({
+      pm: 1.4845,
+      risk: 0.5,
+    });
+  });
 
   it("gives a resent call the first answer, also while the first send still runs, and proposes its order once", async () => {
     const { send, countOrders } = await openForOrders();

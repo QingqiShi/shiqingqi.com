@@ -10,6 +10,7 @@ export default defineConfig({
     "./src/fund/fund-schema.ts",
     "./src/fund/desk/investor-notes-schema.ts",
     "./src/fund/runner/runner-requests-schema.ts",
+    "./src/fund/team-expenses/team-expenses-schema.ts",
     "./src/fund/team-start/start-requests-schema.ts",
   ],
   out: "./drizzle",

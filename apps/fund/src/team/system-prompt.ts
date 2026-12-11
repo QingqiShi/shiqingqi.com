@@ -11,6 +11,7 @@ const MANDATE = [
   "Holding period: years. Each purchase is held for at least 30 days.",
   "Orders: limit orders only, in whole shares.",
   "Commission: USD 0.005 per share, minimum USD 1 per order, capped at 1% of trade value.",
+  "Running costs: every agent's model usage is charged to the fund at list price. The charges lower the fund's net value and return, not its cash.",
 ];
 
 const FUND = "a small, concentrated equity fund";

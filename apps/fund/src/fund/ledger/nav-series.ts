@@ -1,5 +1,6 @@
 import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import type { ClosesBySymbol } from "../types.ts";
+import { benchmarkValueOn } from "./benchmark-value-on.ts";
 import { derivePortfolio } from "./derive-portfolio.ts";
 import { lastOnOrBefore } from "./last-on-or-before.ts";
 import type {
@@ -8,7 +9,6 @@ import type {
   LedgerSpinOff,
   LedgerSplit,
 } from "./replay-ledger.ts";
-import { roundCents } from "./round-cents.ts";
 import { shadowAccount, type DepositShares } from "./shadow-account.ts";
 import { valueAtPrices } from "./value-at-prices.ts";
 
@@ -55,7 +55,8 @@ export function navSeries({
   from,
   to,
 }: NavSeriesInput): NavPoint[] {
-  const indexBars = (bars.get(BENCHMARK_SYMBOL) ?? []).filter(
+  const benchmarkBars = bars.get(BENCHMARK_SYMBOL) ?? [];
+  const indexBars = benchmarkBars.filter(
     (bar) => bar.date >= from && bar.date <= to,
   );
   const closeOn = (symbol: string, date: string) => {
@@ -64,7 +65,7 @@ export function navSeries({
   };
 
   const points: NavPoint[] = [];
-  for (const { date, close } of indexBars) {
+  for (const { date } of indexBars) {
     const valued = valueAtPrices(
       derivePortfolio({ fills, splits, spinOffs, cashEntries, asOf: date }),
       (symbol) => closeOn(symbol, date),
@@ -76,7 +77,7 @@ export function navSeries({
       nav: valued.nav,
       cash: valued.cash,
       invested,
-      benchmark: shares === null ? null : roundCents(shares * close),
+      benchmark: benchmarkValueOn(shares, benchmarkBars, date),
     });
   }
   return points;

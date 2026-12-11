@@ -2,16 +2,29 @@ import { z } from "zod";
 import type { ServerClient } from "./server-client.ts";
 
 const indexSchema = z.object({
-  status: z.object({
-    nav: z.number(),
-    navAsOfClose: z.string().nullable(),
-    positions: z.array(z.unknown()),
-    unconfirmedSplits: z.array(z.unknown()),
-    orders: z.array(z.object({ status: z.string() })),
-    notesFromTheTradingDeskSincePreviousSession: z.number(),
-    // A server deployed before the investor's notes gives no such count.
-    notesFromTheInvestorSincePreviousSession: z.number().default(0),
-  }),
+  status: z
+    .object({
+      nav: z.number(),
+      navAsOfClose: z.string().nullable(),
+      positions: z.array(z.unknown()),
+      unconfirmedSplits: z.array(z.unknown()),
+      orders: z.array(z.object({ status: z.string() })),
+      notesFromTheTradingDeskSincePreviousSession: z.number(),
+      // A server deployed before the investor's notes gives no such count.
+      notesFromTheInvestorSincePreviousSession: z.number().default(0),
+    })
+    .and(
+      z.union([
+        z.object({
+          netValue: z.number(),
+          teamExpenses: z.object({ total: z.number() }),
+          returnSinceStartPct: z.number().nullable(),
+          sp500ReturnSinceStartPct: z.number().nullable(),
+        }),
+        // A server deployed before the team's expenses gives no net value.
+        z.object({ netValue: z.undefined().optional() }),
+      ]),
+    ),
   reminders: z.object({ reminders: z.array(z.unknown()) }),
 });
 
@@ -20,6 +33,13 @@ export interface SessionIndex {
   at: Date;
   nav: number;
   navAsOfClose: string | null;
+  /** The team's expenses to date, the NAV less them, and the returns since the start in percent; undefined from an older server. */
+  net?: {
+    teamExpenses: number;
+    value: number;
+    returnPct: number | null;
+    sp500ReturnPct: number | null;
+  };
   holdings: number;
   openOrders: number;
   waitingOrders: number;
@@ -45,6 +65,15 @@ export async function loadIndex(
     at,
     nav: status.nav,
     navAsOfClose: status.navAsOfClose,
+    net:
+      status.netValue === undefined
+        ? undefined
+        : {
+            teamExpenses: status.teamExpenses.total,
+            value: status.netValue,
+            returnPct: status.returnSinceStartPct,
+            sp500ReturnPct: status.sp500ReturnSinceStartPct,
+          },
     holdings: status.positions.length,
     openOrders: count("open"),
     waitingOrders: count("proposed"),

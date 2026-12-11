@@ -52,6 +52,7 @@ function heroFund(state: FundState): HeroFund | null {
   if (deposit === null) return null;
   return {
     nav: portfolio.nav,
+    teamExpenses: state.teamExpenses,
     cashWeightPct: portfolio.cashWeightPct,
     returnPct: state.returnPct,
     benchmarkReturnPct: state.benchmarkReturnPct,
@@ -251,6 +252,8 @@ export default async function Page({ params }: PageProps) {
                 <TeamCard
                   session={latestTeamSession}
                   today={state.today}
+                  expenses={desk.teamExpenses}
+                  agentNames={agentNames}
                   start={
                     latestTeamSession.status === "open" ? undefined : teamStart
                   }

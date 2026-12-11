@@ -16,6 +16,12 @@ import { valueAtPrices } from "../ledger/value-at-prices.ts";
 import { valuedSymbols } from "../ledger/valued-symbols.ts";
 import { getCloses, type MarketClosesBySymbol } from "../market/get-closes.ts";
 import { getInstruments } from "../market/get-instruments.ts";
+import {
+  expensesThrough,
+  loadExpensesByDate,
+  type DatedExpense,
+} from "../team-expenses/load-expenses-by-date.ts";
+import { netOfExpenses } from "../team-expenses/net-of-expenses.ts";
 import type {
   CashEntry,
   Fill,
@@ -27,7 +33,10 @@ import { marketToday } from "./market-today.ts";
 
 /** The fund at one close, with its return and the benchmark's return on the money put in, in percent. */
 export interface HistoryPoint extends NavPoint {
+  /** The team's expenses up to the date. */
+  teamExpenses: number;
   cashWeightPct: number;
+  /** The return of the net value (`netOfExpenses`). */
   returnPct: number;
   /** Null when the benchmark cannot be compared (`shadowAccount`). */
   benchmarkPct: number | null;
@@ -37,16 +46,20 @@ function percentOf(value: number, whole: number): number {
   return whole === 0 ? 0 : (value / whole) * 100;
 }
 
-/** The closes, plus a point for now when entries recorded after the last close changed the book. */
+/** The closes, plus a point for now when entries recorded after the last close changed the book or the team's expenses. */
 function withToday(
   closes: readonly NavPoint[],
   now: { date: string; nav: number; cash: number; invested: number },
+  expenses: readonly DatedExpense[],
 ): readonly NavPoint[] {
   const last = closes.at(-1);
   if (
     last === undefined ||
     last.date >= now.date ||
-    (last.nav === now.nav && last.cash === now.cash)
+    (last.nav === now.nav &&
+      last.cash === now.cash &&
+      expensesThrough(expenses, last.date) ===
+        expensesThrough(expenses, now.date))
   ) {
     return closes;
   }
@@ -68,17 +81,19 @@ export interface FundState {
   /** The starting deposit; null before the fund has started. */
   deposit: CashEntry | null;
   portfolio: ValuedPortfolio;
+  /** The team's expenses up to today, in USD. They are not in the book's cash. */
+  teamExpenses: number;
   /** The closes that were loaded, as traded on each date, oldest first. */
   bars: MarketClosesBySymbol;
-  /** The NAV and the S&P 500 at each close since the start, plus a point for now when the book changed after the last close. */
+  /** The NAV and the S&P 500 at each close since the start, plus a point for now when the book or the team's expenses changed after the last close. */
   history: HistoryPoint[];
-  /** The fund's return on the money put in, in percent; null before the start. */
+  /** The return of the fund's net value on the money put in, in percent; null before the start. */
   returnPct: number | null;
   /** The return of the S&P 500 shadow account on the same money, in percent. Null when there is no close yet or the fund cannot be compared. */
   benchmarkReturnPct: number | null;
   /** False when a deposit has no benchmark shares recorded, so the fund cannot be compared with the S&P 500. */
   benchmarkComparable: boolean;
-  /** Changes when a record that the figures come from changes: a fill, a cash entry, a split, a spin-off or a close correction. */
+  /** Changes when a record that the figures come from changes: a fill, a cash entry, a split, a spin-off, a close correction or the team's expenses. */
   bookStamp: string;
 }
 
@@ -99,12 +114,13 @@ export async function loadFundState(
   { today = marketToday() }: { today?: string } = {},
 ): Promise<FundState> {
   const tomorrow = addDays(today, 1);
-  const [instruments, ledger, unconfirmedSplits, corrections] =
+  const [instruments, ledger, unconfirmedSplits, corrections, expenses] =
     await Promise.all([
       getInstruments(db),
       loadLedger(db),
       loadUnconfirmedSplits(db, { asOf: today }),
       db.select().from(closeCorrections),
+      loadExpensesByDate(db),
     ]);
   const { fills: fillRows, splits, spinOffs, cashEntries: cashRows } = ledger;
   const deposit = cashRows.find((entry) => entry.dedupeKey === DEPOSIT_KEY);
@@ -138,22 +154,36 @@ export async function loadFundState(
           to: today,
         });
   const account = shadowAccount(cashRows, today);
+  const teamExpenses = expensesThrough(expenses, today);
   const history =
     deposit === undefined
       ? []
-      : withToday(closes, {
-          ...portfolio,
-          date: today,
-          invested: account.invested,
-        }).map((point) => ({
-          ...point,
-          cashWeightPct: percentOf(point.cash, point.nav),
-          returnPct: percentOf(point.nav, point.invested) - 100,
-          benchmarkPct:
-            point.benchmark === null
-              ? null
-              : percentOf(point.benchmark, point.invested) - 100,
-        }));
+      : withToday(
+          closes,
+          {
+            date: today,
+            nav: portfolio.nav,
+            cash: portfolio.cash,
+            invested: account.invested,
+          },
+          expenses,
+        ).map((point) => {
+          const pointExpenses = expensesThrough(expenses, point.date);
+          return {
+            ...point,
+            teamExpenses: pointExpenses,
+            cashWeightPct: percentOf(point.cash, point.nav),
+            returnPct:
+              percentOf(
+                netOfExpenses(point.nav, pointExpenses),
+                point.invested,
+              ) - 100,
+            benchmarkPct:
+              point.benchmark === null
+                ? null
+                : percentOf(point.benchmark, point.invested) - 100,
+          };
+        });
   const last = history.at(-1);
   return {
     today,
@@ -164,12 +194,14 @@ export async function loadFundState(
     unconfirmedSplits,
     deposit: deposit ?? null,
     portfolio,
+    teamExpenses,
     bars,
     history,
     returnPct:
       deposit === undefined || account.invested === 0
         ? null
-        : (portfolio.nav / account.invested - 1) * 100,
+        : (netOfExpenses(portfolio.nav, teamExpenses) / account.invested - 1) *
+          100,
     benchmarkReturnPct: last?.benchmarkPct ?? null,
     benchmarkComparable: account.shares !== null,
     bookStamp: stampOf({
@@ -178,6 +210,7 @@ export async function loadFundState(
       split: splits,
       spinOff: spinOffs,
       correction: corrections,
+      expense: expenses,
     }),
   };
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { addDays } from "../ledger/add-days.ts";
+import { benchmarkValueOn } from "../ledger/benchmark-value-on.ts";
 import { DEPOSIT_KEY } from "../ledger/deposit-key.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
@@ -15,6 +16,8 @@ import { getCloses } from "../market/get-closes.ts";
 import { marketPhase, type MarketPhase } from "../market/market-phase.ts";
 import type { LiveQuote, MarketProvider } from "../market/types.ts";
 import { writeLiveCloses } from "../market/write-live-closes.ts";
+import { loadExpensesThrough } from "../team-expenses/load-expenses-by-date.ts";
+import { netOfExpenses } from "../team-expenses/net-of-expenses.ts";
 import { BENCHMARK_SYMBOL, MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { marketToday } from "./market-today.ts";
 
@@ -37,7 +40,9 @@ export interface LiveValuation {
   nav: number;
   cash: number;
   cashWeightPct: number;
-  /** In percent of the money put in. */
+  /** The team's expenses up to today, in USD. */
+  teamExpenses: number;
+  /** The return of the net value, in percent of the money put in. */
   returnPct: number | null;
   /** The return of the S&P 500 shadow account at the latest price, in percent. Null when the fund cannot be compared. */
   benchmarkPct: number | null;
@@ -113,7 +118,10 @@ export async function loadLiveValuation(
   { provider, now }: { provider: MarketProvider; now: Date },
 ): Promise<LiveValuation | null> {
   const today = marketToday(now);
-  const ledger = await loadLedger(db);
+  const [ledger, teamExpenses] = await Promise.all([
+    loadLedger(db),
+    loadExpensesThrough(db, today),
+  ]);
   if (!ledger.cashEntries.some((entry) => entry.dedupeKey === DEPOSIT_KEY)) {
     return null;
   }
@@ -155,7 +163,8 @@ export async function loadLiveValuation(
     unconfirmed,
   });
   const account = shadowAccount(ledger.cashEntries, today);
-  const benchmark = priceOf(BENCHMARK_SYMBOL);
+  const benchmarkBars = closes.get(BENCHMARK_SYMBOL) ?? [];
+  const benchmark = benchmarkValueOn(account.shares, benchmarkBars, today);
   const percentOf = (value: number) =>
     account.invested === 0 ? null : (value / account.invested - 1) * 100;
   const phase = marketPhase(quotes, now);
@@ -165,13 +174,11 @@ export async function loadLiveValuation(
     nav: portfolio.nav,
     cash: portfolio.cash,
     cashWeightPct: portfolio.cashWeightPct,
-    returnPct: percentOf(portfolio.nav),
-    benchmarkPct:
-      account.shares === null || benchmark === undefined
-        ? null
-        : percentOf(account.shares * benchmark.price),
+    teamExpenses,
+    returnPct: percentOf(netOfExpenses(portfolio.nav, teamExpenses)),
+    benchmarkPct: benchmark === null ? null : percentOf(benchmark),
     benchmarkClose:
-      phase === "regular" || benchmark === undefined ? null : benchmark.date,
+      phase === "regular" ? null : (benchmarkBars.at(-1)?.date ?? null),
     positions: portfolio.positions.map((position) => ({
       symbol: position.symbol,
       price: position.price,

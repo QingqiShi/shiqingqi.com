@@ -74,6 +74,7 @@ export default async function Page({ params }: PageProps) {
               ? null
               : {
                   nav: portfolio.nav,
+                  teamExpenses: state.teamExpenses,
                   cash: portfolio.cash,
                   cashWeightPct: portfolio.cashWeightPct,
                   returnPct: state.returnPct,
@@ -277,6 +278,15 @@ export default async function Page({ params }: PageProps) {
                 })}
               >
                 {t({ en: "Fees paid", zh: "已付手续费" })}
+              </ListRow>
+              <ListRow
+                value={formatMoney(state.teamExpenses)}
+                detail={t({
+                  en: "The team's model usage at list price, not paid from cash",
+                  zh: "团队的模型用量，按标价计算，不从现金支付",
+                })}
+              >
+                {t({ en: "Team expenses", zh: "团队费用" })}
               </ListRow>
             </List>
           </Section>

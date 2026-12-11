@@ -7,6 +7,15 @@ import { navClose } from "../ledger/nav-close.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { listReminders } from "../reminders/list-reminders.ts";
+import {
+  agentTotals,
+  loadSessionExpenses,
+} from "../team-expenses/load-session-expenses.ts";
+import {
+  largestFirst,
+  totalExpenses,
+} from "../team-expenses/total-expenses.ts";
+import { listTeamSessions } from "../team-sessions/list-team-sessions.ts";
 import { agentStatus } from "../trading/agent-status.ts";
 import { getOrders, type AgentOrder } from "../trading/get-orders.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
@@ -79,6 +88,19 @@ async function previousSessionBegan(
   return previous?.openedAt;
 }
 
+/** Each agent's expenses, by agent id, highest first, with their total. */
+function byAgent(expenses: Record<string, number>) {
+  return {
+    total: totalExpenses(expenses),
+    byAgent: Object.fromEntries(
+      largestFirst(expenses).map((agentId) => [
+        agentId,
+        roundCents(expenses[agentId]),
+      ]),
+    ),
+  };
+}
+
 /** How many notes of `table` were left since `since`; all of them when it is undefined. */
 async function notesSince(
   db: FundDb,
@@ -99,7 +121,8 @@ async function notesSince(
  * sign-off; how many notes the trading desk left on orders, and the
  * investor wrote to the portfolio manager, since the previous team session
  * began (the one before `teamSessionId`, or the latest when it is null);
- * and the agent's own reminders, each marked when it is due.
+ * the agent's own reminders, each marked when it is due; and the team's
+ * expenses, with the fund's net value and its return against the S&P 500.
  */
 export async function getStatus(
   db: FundDb,
@@ -111,6 +134,11 @@ export async function getStatus(
 ) {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   const book = await getBook(db, { date: addDays(today, 1), asOf: today });
+  const sessions = await listTeamSessions(db);
+  const expenses = await loadSessionExpenses(db);
+  const latestClosed = sessions.findLast(
+    (session) => session.status === "closed",
+  );
   const orders = await getOrders(db, { status: ["open", "proposed"] }, { now });
   const reminders = await listReminders(db, { agent: agent.id });
   const since = await previousSessionBegan(db, teamSessionId);
@@ -119,6 +147,25 @@ export async function getStatus(
     nav: book.nav,
     navAsOfClose: navClose(book.positions),
     cash: book.cash,
+    teamExpenses: {
+      total: book.teamExpenses,
+      byAgent: byAgent(agentTotals(expenses)).byAgent,
+      latestClosedSession:
+        latestClosed === undefined
+          ? null
+          : {
+              key: latestClosed.key,
+              ...byAgent(agentTotals(expenses, latestClosed.id)),
+            },
+    },
+    netValue: book.netValue,
+    startedOn: book.startedOn,
+    returnSinceStartPct:
+      book.returnPct === null ? null : roundCents(book.returnPct),
+    sp500ReturnSinceStartPct:
+      book.benchmarkReturnPct === null
+        ? null
+        : roundCents(book.benchmarkReturnPct),
     positions: book.positions.map((position) => ({
       symbol: position.symbol,
       shares: position.quantity,

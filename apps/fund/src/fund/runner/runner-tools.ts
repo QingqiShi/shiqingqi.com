@@ -29,6 +29,7 @@ import { setReminder } from "../reminders/set-reminder.ts";
 import { teamReminders } from "../reminders/team-reminders.ts";
 import { writeEventsSegment } from "../runner-events/write-events-segment.ts";
 import { ServerError } from "../server-error.ts";
+import { recordTeamExpenses } from "../team-expenses/record-team-expenses.ts";
 import { closeTeamSession } from "../team-sessions/close-team-session.ts";
 import { interruptTeamSession } from "../team-sessions/interrupt-team-session.ts";
 import { listTeamSessions } from "../team-sessions/list-team-sessions.ts";
@@ -151,6 +152,13 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     RUNNER_TOOL_INPUTS.report_start_failure.input,
     (ctx, input) =>
       reportStartFailure(ctx.db, { reason: input.reason, now: ctx.now }),
+    { knownAgent: false },
+  ),
+
+  record_expenses: tool(
+    RUNNER_TOOL_INPUTS.record_expenses.input,
+    (ctx, input) => recordTeamExpenses(ctx.db, input.expenses),
+    // The runner books expenses at its start, before open_team_session has sent the roster to a new database.
     { knownAgent: false },
   ),
 

@@ -18,6 +18,7 @@ The team's own files are the playbook, the risk policy and the minutes. They liv
 - The repository is public. Never put anything about the user's fund in it: not in code, tests, fixtures, commits or PR text. This covers the playbook, the deposit, the scenario files and anything from the team folders.
 - Code must never write words into the message log or the minutes that an agent did not write.
 - Only the routes that the user operates write to the book: `recordFill`, `recordDividend`, `recordSplit` and `recordSpinOff`. Each of them calls `lockBook` first.
+- The runner books the team's expenses (the cost of the agents' model usage) into `team_expenses` with `record_expenses`. They are not in the book, because the book's cash mirrors the broker account and no one pays them from it. They lower only the fund's net value and its return.
 - Stored closes are prices as traded. They are not adjusted for splits. Read prices only through `getCloses`, `sourceBars`, `getDividends` and `getSplits`.
 - The database's network transfer is capped at 5 GB a month. Code that polls must read only what changed.
 - The listener polls `POST /api/runner/start` every 30 seconds. While Redis holds no waiting start request, that route must not query the database, or the database never scales to zero.
