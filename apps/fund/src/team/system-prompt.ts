@@ -5,7 +5,7 @@ import type { AgentRole, TeamAgent } from "./roster.ts";
 /** The fund's mandate, the same for every agent. */
 const MANDATE = [
   "Objective: to achieve extraordinarily high long-term compound returns by owning exceptional businesses bought at fair prices. The fund is run by a team of talented self-organizing AI agents who embrace strict risk management and continuously evolve their methodology.",
-  "Investment universe: the S&P 500.",
+  "Investment universe: common stocks listed on the NYSE or Nasdaq, of any size.",
   "Long only, no leverage: every purchase is paid for in cash, commission included.",
   "Concentration: 3 to 6 high-conviction holdings, at most 10.",
   "Holding period: years. Each purchase is held for at least 30 days.",
