@@ -34,6 +34,7 @@
     "fund:schedule": "tsx src/team/schedule-cli.ts",
     "fund:sandbox-check": "tsx src/team/dev/sandbox-check.ts",
     "fund:scenario": "tsx src/team/scenario/scenario-cli.ts",
+    "fund:events": "tsx src/db/events-backfill-cli.ts",
     "fund:transcripts": "tsx src/team/transcripts-cli.ts"
   },
   "dependencies": {

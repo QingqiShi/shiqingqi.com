@@ -1,14 +1,18 @@
 import { and, asc, count, eq, gte, inArray, max, or, sql } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
+import { fundBlobStore } from "../blobs/fund-blob-store.ts";
 import { orders, messageLogEntries } from "../fund-schema.ts";
 import {
   meetingStateOf,
   PROCESS_BOUNDARIES,
   type MeetingState,
 } from "../message-log/meeting-state-of.ts";
+import {
+  loadLiveEvents,
+  type LiveEvents,
+} from "../runner-events/load-live-events.ts";
 import type { TeamSession } from "../types.ts";
-import { loadLiveActivity, type LiveActivity } from "./load-live-activity.ts";
 import {
   loadOrdersStamp,
   loadReplayAgents,
@@ -31,7 +35,7 @@ export interface TeamMeetingState {
     after: number;
     /** The stamp of the team session's orders. */
     orders: string;
-    activity: LiveActivity | null;
+    events: LiveEvents | null;
   } | null;
 }
 
@@ -76,7 +80,7 @@ export async function loadTeamMeetingState(
   session: Pick<TeamSession, "id" | "status">,
 ): Promise<TeamMeetingState> {
   const isLive = session.status === "open";
-  const [agents, entries, proposed, stamp, activity] = await Promise.all([
+  const [agents, entries, proposed, stamp, events] = await Promise.all([
     loadReplayAgents(db),
     meetingStateEntries(db, session.id),
     db
@@ -84,7 +88,7 @@ export async function loadTeamMeetingState(
       .from(orders)
       .where(eq(orders.teamSessionId, session.id)),
     isLive ? loadOrdersStamp(db, session.id) : "",
-    isLive ? loadLiveActivity(db, session.id) : null,
+    isLive ? loadLiveEvents(fundBlobStore(), session.id) : null,
   ]);
   return {
     agents,
@@ -95,7 +99,7 @@ export async function loadTeamMeetingState(
     meetings: entries.filter((entry) => entry.kind === "meeting_start").length,
     orders: proposed.at(0)?.n ?? 0,
     live: isLive
-      ? { after: entries.at(-1)?.position ?? 0, orders: stamp, activity }
+      ? { after: entries.at(-1)?.position ?? 0, orders: stamp, events }
       : null,
   };
 }

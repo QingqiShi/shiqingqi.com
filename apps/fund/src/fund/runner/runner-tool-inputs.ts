@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { segmentNameSchema } from "../streams/segment-name.ts";
+import { RUNNER_EVENTS_VERSION, runnerEventItem } from "./runner-event-item.ts";
 import {
   agentSessionId,
   TRANSCRIPT_VERSION,
@@ -107,31 +108,18 @@ export const RUNNER_TOOL_INPUTS = {
       "Tells the site that the runner process started but no team session began, and why, so that the Desk shows the failure until a team session begins or resumes.",
     input: z.strictObject({ reason: z.string().min(1) }),
   },
-  report_events: {
+  write_events_segment: {
     description:
-      "Sends the site the runner events of this team session: turns, tool calls, whom the portfolio manager called on and how full each agent's context window is, without any text. The page of a running team session uses them to show who is busy and how full each context window is. processStartedAt is the instant at which this runner process started. line is the event's number in this runner process, counted from 0. An event that the site already has is kept as it is.",
+      "Writes a segment of the events stream of this runner process: turns, tool calls, whom the portfolio manager called on and how full each agent's context window is, without any text. The page of a team session shows from them who is busy and how full each context window is. processStartedAt is the instant at which this runner process started, and names its stream. The segment holds the events of the lines fromLine up to, but not including, toLine, one line per event. With no name and no etag it creates the segment; with the name and etag of an earlier answer it replaces the segment, only while it is unchanged. When the answer's written is false, its tail is the stored segment in the way, or null.",
     input: z.strictObject({
+      v: z.literal(RUNNER_EVENTS_VERSION),
       processStartedAt: z.iso.datetime({ offset: true }),
-      lines: z
-        .array(
-          z.strictObject({
-            line: z.number().int().min(0).max(2_147_483_647),
-            at: z.iso.datetime({ offset: true }),
-            agent: z.string().min(1).max(200).optional(),
-            event: z.string().min(1).max(64),
-            fields: z.record(
-              z.string().max(64),
-              z.union([
-                z.string().max(200),
-                z.number(),
-                z.boolean(),
-                z.array(z.union([z.string().max(200), z.number()])).max(5_000),
-              ]),
-            ),
-          }),
-        )
-        .min(1)
-        .max(500),
+      name: segmentNameSchema.nullable(),
+      etag: z.string().min(1).max(200).nullable(),
+      fromLine: z.number().int().min(0).max(2_147_483_647),
+      toLine: z.number().int().min(0).max(2_147_483_647),
+      sealed: z.boolean(),
+      items: z.array(runnerEventItem).max(100_000),
     }),
   },
   write_transcript_segment: {

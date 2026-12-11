@@ -36,7 +36,6 @@ it("gives a poll the new entries, the team only when it changed since the poll's
     ROSTER.map((agent) => agent.id).toSorted(),
   );
   expect(first?.orders).toBe(await loadOrdersStamp(db, teamSession.id));
-  expect(first?.activity).toBeNull();
   if (first == null) return;
 
   const quiet = await loadLiveMessageLog(
