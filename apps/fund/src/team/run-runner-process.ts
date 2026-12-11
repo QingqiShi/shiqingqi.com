@@ -6,6 +6,7 @@ import {
 } from "#src/fund/trade-log/say-in.ts";
 import type { SourceProvider } from "#src/research/types.ts";
 import { readClaudeToken } from "./agent-env.ts";
+import { ExitGuard } from "./exit-guard.ts";
 import { findTranscript } from "./find-transcript.ts";
 import { LogsFolder } from "./logs-folder.ts";
 import { modelPreset } from "./model-presets.ts";
@@ -77,7 +78,10 @@ export interface RunnerProcessOptions {
  * started for the user's request. A scenario runs it with its
  * own folders, research source and web tools. When a runner process fails
  * before a team session begins or resumes, it tells the server why, so that
- * the Desk shows it.
+ * the Desk shows it. Once a team session is open, a stop signal or an
+ * uncaught error interrupts it the way a failure does (`ExitGuard`), so the
+ * runner events and the transcripts are sent and sealed before the runner
+ * process exits.
  */
 export async function runRunnerProcess({
   values,
@@ -181,14 +185,21 @@ export async function runRunnerProcess({
       clean: (text) => withoutSecrets(text, secrets),
       log,
     });
+    const guard = new ExitGuard({ log });
     try {
-      await runSession(transcripts);
+      await runSession(transcripts, guard);
+    } catch (error) {
+      if (!guard.stoppedBy(error)) throw error;
     } finally {
       await transcripts.close();
+      guard.release();
     }
   }
 
-  async function runSession(transcripts: TranscriptReporter): Promise<void> {
+  async function runSession(
+    transcripts: TranscriptReporter,
+    guard: ExitGuard,
+  ): Promise<void> {
     const files = new SyncedFolders(folders, server, log);
     const logs = new LogsFolder(server, folders, pm.id, roster.nameOf, log);
     const team = new Team({
@@ -243,28 +254,18 @@ export async function runRunnerProcess({
       dailyStartAt,
     );
     if (opened === null) return;
+    guard.watch({
+      stop: (error) => {
+        void team.stop(error);
+      },
+      close: async () => {
+        await Promise.all([team.closed("interrupted"), transcripts.close()]);
+      },
+    });
 
     log(
       `Models: ${(["pm", "risk", "analyst"] as const).map((role) => `${role} ${preset.models[role]}`).join(", ")}, a subagent ${preset.subagent} unless the call names another${preset.effort === undefined ? "" : `; effort ${preset.effort}`}; sign-in: ${claudeToken === undefined ? "the keychain's login" : "the saved subscription token"}.`,
     );
-
-    const logUsage = () => {
-      log("Usage of this runner process:");
-      for (const line of usage.lines()) log(`  ${line}`);
-    };
-    const stop = () => {
-      log("Stopped by the user: interrupting the team session.");
-      void interruptTeamSession(
-        { server, logs, metrics, log, language },
-        pm.id,
-        new Error("stopped"),
-      ).finally(() => {
-        log("The usage leaves out turns that the stop interrupted.");
-        logUsage();
-        process.exit(130);
-      });
-    };
-    process.once("SIGINT", stop);
 
     try {
       if (solo !== undefined) {
@@ -287,6 +288,7 @@ export async function runRunnerProcess({
           const said = await team.soloTurn(agentId, prompt);
           log(`${agentId} said:\n${said}`);
         } finally {
+          await team.closed("interrupted");
           await interruptTeamSession(
             { server, logs, metrics, log, language },
             pm.id,
@@ -297,8 +299,11 @@ export async function runRunnerProcess({
         await runTeamSession(deps, { opened });
       }
     } finally {
-      process.off("SIGINT", stop);
-      logUsage();
+      if (guard.stopping) {
+        log("The usage leaves out turns that the stop interrupted.");
+      }
+      log("Usage of this runner process:");
+      for (const line of usage.lines()) log(`  ${line}`);
     }
   }
 }

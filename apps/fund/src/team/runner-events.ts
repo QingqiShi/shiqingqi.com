@@ -85,6 +85,7 @@ export function runnerEventLines(folders: TeamFolders, key: string): string[] {
 export class RunnerEvents {
   readonly #file: string | undefined;
   readonly #reporter: RunnerEventsReporter | undefined;
+  #closed = false;
 
   constructor(file: string | undefined, reporter?: RunnerEventsReporter) {
     this.#file = file;
@@ -143,8 +144,12 @@ export class RunnerEvents {
     };
   }
 
-  /** Sends the site the lines it does not have yet, for 3 seconds at most, then stops reporting. */
-  async close(): Promise<void> {
+  /** Records the end of the team session, unless an earlier call did, then sends the site the lines it does not have yet, for 3 seconds at most, and stops reporting. */
+  async close(ended: "closed" | "interrupted"): Promise<void> {
+    if (!this.#closed) {
+      this.#closed = true;
+      this.event("day_close", undefined, { ended });
+    }
     await this.#reporter?.close();
   }
 }
