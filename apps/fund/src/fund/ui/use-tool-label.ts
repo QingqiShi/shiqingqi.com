@@ -25,6 +25,14 @@ export function useToolLabel(): (tool: string | null) => string {
     sign_off: t({ en: "Reviewing an order", zh: "审核订单" }),
     hire_analyst: t({ en: "Hiring", zh: "招分析师" }),
     dismiss_analyst: t({ en: "Dismissing", zh: "辞退分析师" }),
+    write_case: t({ en: "Writing a case", zh: "写投资论点" }),
+    get_cases: t({ en: "Reading the cases", zh: "看投资论点" }),
+    score_case: t({ en: "Scoring a case", zh: "判定论点" }),
+    write_cash_view: t({ en: "Writing a cash view", zh: "写现金判断" }),
+    get_cash_views: t({ en: "Reading cash views", zh: "看现金判断" }),
+    score_cash_view: t({ en: "Scoring a cash view", zh: "判定现金判断" }),
+    write_ideal_portfolio: t({ en: "Building from cash", zh: "从零搭组合" }),
+    resolve_differences: t({ en: "Settling differences", zh: "处理差异" }),
   };
   return (tool) => (tool === null ? thinking : (labels[tool] ?? tool));
 }

@@ -1,0 +1,92 @@
+import { t } from "@tuja/i18n";
+import { getLocalePath } from "@tuja/i18n/get-locale-path";
+import { validateLocale } from "@tuja/i18n/validate-locale";
+import { MetaLine } from "@tuja/ui/components/meta-line";
+import { NavigationStack } from "@tuja/ui/components/navigation-stack";
+import { PageHeader } from "@tuja/ui/components/page-header";
+import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { requirePageSession } from "#src/auth/require-page-session.ts";
+import { getFundDb } from "#src/db/get-fund-db.ts";
+import {
+  devLocalDbDir,
+  marketProviderFor,
+} from "#src/fund/market/market-provider-for.ts";
+import { CaseVersion } from "#src/fund/ui/case-version.tsx";
+import { displayDate } from "#src/fund/ui/display-date.ts";
+import { formatMoney } from "#src/fund/ui/format-money.ts";
+import { formatPercent } from "#src/fund/ui/format-percent.ts";
+import { loadCaseHistoryPage } from "#src/fund/views/load-cases-page.ts";
+
+export async function generateMetadata(props: {
+  params: Promise<{ locale: string; symbol: string }>;
+}): Promise<Metadata> {
+  const { locale, symbol } = await props.params;
+  validateLocale(locale);
+  return { title: decodeURIComponent(symbol).toUpperCase() };
+}
+
+function signedPct(pct: number | null): string {
+  return pct === null ? "—" : formatPercent(pct, { signed: true });
+}
+
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ locale: string; symbol: string }>;
+}) {
+  const { locale: rawLocale, symbol: rawSymbol } = await params;
+  const locale = validateLocale(rawLocale);
+  const symbol = decodeURIComponent(rawSymbol);
+  await requirePageSession(locale, `/cases/${rawSymbol}`);
+  const page = await loadCaseHistoryPage(getFundDb(), symbol, {
+    provider: marketProviderFor(devLocalDbDir()),
+    now: new Date(),
+  });
+  if (page === null) notFound();
+  const current = page.versions[0];
+
+  return (
+    <NavigationStack
+      label={page.symbol}
+      back={{
+        href: getLocalePath("/cases", locale),
+        label: t({ en: "Cases", zh: "投资论点" }),
+      }}
+      css={pageColumn.list}
+    >
+      <PageHeader
+        size="sm"
+        title={page.symbol}
+        description={
+          <MetaLine
+            facts={[
+              page.name,
+              current.latestClose === null
+                ? null
+                : t({
+                    en: "Last close {price} on {date}",
+                    zh: "{date}收盘价 {price}",
+                  })
+                    .replace("{price}", formatMoney(current.latestClose.close))
+                    .replace(
+                      "{date}",
+                      displayDate(current.latestClose.date, locale, "day"),
+                    ),
+              t({
+                en: "{pct} since this version, S&P 500 {sp}",
+                zh: "本版以来 {pct}，同期标普 500 {sp}",
+              })
+                .replace("{pct}", signedPct(current.returnSinceWrittenPct))
+                .replace("{sp}", signedPct(current.sp500ReturnSinceWrittenPct)),
+            ]}
+          />
+        }
+      />
+      {page.versions.map((entry) => (
+        <CaseVersion key={entry.id} entry={entry} />
+      ))}
+    </NavigationStack>
+  );
+}

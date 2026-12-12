@@ -38,6 +38,13 @@ const orderStatus = z.enum([
   "cancelled",
 ]);
 
+const scenario = z.strictObject({
+  /** USD per share. */
+  price: z.number(),
+  by: day,
+});
+const outcome = z.enum(["right", "wrong"]);
+
 /**
  * Given when the runner did not see which agent changed a file. It lists the
  * agents among which one made the change, and is empty when the runner cannot
@@ -316,6 +323,87 @@ export const RUNNER_TOOL_INPUTS = {
     description:
       "Cancels an order at once, even one proposed in an earlier team session. The order can be one that waits for the risk officer's sign-off, or an open one. Give the reason.",
     input: z.strictObject({ orderId: z.uuid(), reason: z.string() }),
+  },
+  write_case: {
+    description:
+      "Writes a new version of your case on one stock. A case is the team's memory of why the fund owns, watches or passed on a stock, so that a later session reads the judgement instead of doing the research again. Write a new version when your judgement changes, not when the price moves. Every version is kept. A stock you pass on keeps its case, and the server tracks its price from then on, so that the team can see what passing cost or saved. marketBelieves says what the market believes, and whyWrong says why the market is wrong. edgeKind is fact when the market has a fact wrong, and price when sellers who must sell, or who look only at the short term, push the price. proof names the event that will show who is right, and proofBy is the date by which it should be visible. wrongIf lists one to three conditions that would show the case is wrong, each with a number or an event to check, and checkBy where it has a date. scenarios gives a downside, a base and an upside price, each with the date you expect it by. confidence is your probability, from 0 to 1, that the base scenario or better happens. mainRisk names the main risk in a few words; use the same words for every stock that shares that risk. passReason says why the fund does not own the stock: give it for a pass and only for a pass. bearCase and bearAnswer are the strongest case against owning the stock and your answer to it. The server records the latest close as the price at writing. The answer is the stored case, with each scenario as a yearly return from that price.",
+    input: z.strictObject({
+      symbol: z.string().min(1),
+      decision: z.enum(["own", "watch", "pass"]),
+      marketBelieves: z.string(),
+      whyWrong: z.string(),
+      edgeKind: z.enum(["fact", "price"]),
+      proof: z.string(),
+      proofBy: day,
+      wrongIf: z
+        .array(
+          z.strictObject({
+            condition: z.string(),
+            checkBy: day.nullable().optional(),
+          }),
+        )
+        .min(1)
+        .max(3),
+      scenarios: z.strictObject({
+        downside: scenario,
+        base: scenario,
+        upside: scenario,
+      }),
+      confidence: z.number(),
+      mainRisk: z.string(),
+      bearCase: z.string().optional(),
+      bearAnswer: z.string().optional(),
+      passReason: z.string().optional(),
+    }),
+  },
+  get_cases: {
+    description:
+      "Returns the team's current case on every stock, grouped by decision: own, watch and pass. A stock's current case is the newest version that the portfolio manager wrote. Each case comes with the stock's latest close, its return since the case was written, the S&P 500's return over the same days, and each scenario as a yearly return from the latest close. Cases on stocks the team passed on are kept, so their returns show what passing cost or saved. Give symbol to get every version of that stock's case instead, newest first, each with its outcome once it is scored.",
+    input: z.strictObject({ symbol: z.string().min(1).optional() }),
+  },
+  score_case: {
+    description:
+      "Records whether one version of a case was right or wrong, with a note on what showed it. A version can be scored from its proofBy date on, and only once. id is the id of the version, from get_cases.",
+    input: z.strictObject({ id: z.uuid(), outcome, note: z.string() }),
+  },
+  write_cash_view: {
+    description:
+      "Writes a cash view: the judgement that keeps cash in the fund. Say what you expect the market to do and why, with a level where you can. checkOn is the date after today on which the view can be checked. Every view is kept. The server records the fund's cash share and the S&P 500's close at writing, so that the view can be judged against what the market did.",
+    input: z.strictObject({ view: z.string(), checkOn: day }),
+  },
+  score_cash_view: {
+    description:
+      "Records whether a cash view was right or wrong, with a note on what the market did. A view can be scored from its checkOn date on, and only once. id is the id of the view, from get_cash_views.",
+    input: z.strictObject({ id: z.uuid(), outcome, note: z.string() }),
+  },
+  get_cash_views: {
+    description:
+      "Returns every cash view, newest first. A cash view is the portfolio manager's judgement that keeps cash in the fund, with the date on which it can be checked. Each comes with the fund's cash share and the S&P 500's close when it was written, the S&P 500's return since, and its outcome once it is scored.",
+    input: z.strictObject({}),
+  },
+  write_ideal_portfolio: {
+    description:
+      "Writes this session's ideal portfolio: the portfolio you would build today if the fund were all cash. Write it from the cases, before you look at the fund's current weights, so that it says what you believe and not what the fund holds. items lists each stock with its weight as a fraction of the net asset value. The weights add up to at most 1, and cash is the rest. Every stock in it needs a current case whose decision is own or watch. marketView is a few sentences on the market as you see it today. A session has one ideal portfolio, so a second call is denied. Then compare it with the fund's weights and settle each difference with resolve_differences.",
+    input: z.strictObject({
+      items: z.array(
+        z.strictObject({ symbol: z.string().min(1), weight: z.number() }),
+      ),
+      marketView: z.string(),
+    }),
+  },
+  resolve_differences: {
+    description:
+      "Settles each difference between this session's ideal portfolio and the fund's weights at the latest close. A stock in the ideal portfolio or in the fund is a difference when its two weights differ by the value of one share or more. A smaller gap is not a difference, because no order can close it. Give one resolution for each: either orderId, or reason and reviewBy. orderId names an order for that stock that you proposed or cancelled in this session. reason says why you do not act now, and reviewBy is the date after today by which you act or look at it again. A call that leaves a difference without a resolution is denied, and the denial lists every difference with its current and ideal weight. The differences are settled once. The answer lists each difference with its current and ideal weight and its resolution.",
+    input: z.strictObject({
+      resolutions: z.array(
+        z.strictObject({
+          symbol: z.string().min(1),
+          orderId: z.uuid().optional(),
+          reason: z.string().optional(),
+          reviewBy: day.optional(),
+        }),
+      ),
+    }),
   },
 } satisfies Record<string, RunnerToolInput>;
 
