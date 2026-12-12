@@ -34,6 +34,7 @@ const EVERY_AGENT: readonly RunnerToolName[] = [
   "cancel_reminder",
   "get_cases",
   "get_cash_views",
+  "get_scoreboard",
 ];
 
 /** The server tools that only one role may use. The server enforces this too. */

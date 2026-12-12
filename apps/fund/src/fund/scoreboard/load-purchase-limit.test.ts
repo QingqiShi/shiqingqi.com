@@ -1,0 +1,116 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
+import { investmentCases } from "../decisions/decisions-schema.ts";
+import { instruments } from "../fund-schema.ts";
+import { seed } from "../testing/seed.ts";
+import { loadPurchaseLimit } from "./load-purchase-limit.ts";
+
+let db: TestDb;
+
+beforeEach(async () => {
+  db = await createTestDb();
+});
+
+afterEach(async () => {
+  await db.close();
+});
+
+async function writeCase(
+  symbol: string,
+  version: number,
+  base: { price: number; by: string },
+  {
+    decision = "own",
+    confidence = 0.7,
+    outcome = null,
+  }: {
+    decision?: "own" | "watch";
+    confidence?: number;
+    outcome?: "right" | "wrong" | null;
+  } = {},
+) {
+  await db.insert(investmentCases).values({
+    symbol,
+    version,
+    decision,
+    writtenBy: "pm",
+    marketBelieves: "Orders peaked.",
+    whyWrong: "Contracts cover next year.",
+    edgeKind: "fact",
+    proof: "The next report.",
+    proofBy: "2026-09-01",
+    wrongIf: [{ condition: "Backlog falls.", checkBy: null }],
+    downsidePrice: 1,
+    downsideBy: base.by,
+    basePrice: base.price,
+    baseBy: base.by,
+    upsidePrice: base.price * 2,
+    upsideBy: base.by,
+    confidence,
+    mainRisk: "demand",
+    priceAtWriting: 50,
+    priceDate: "2026-06-01",
+    ...(outcome === null
+      ? {}
+      : { outcome, outcomeNote: "Scored.", outcomeAt: new Date() }),
+  });
+}
+
+describe("loadPurchaseLimit", () => {
+  it("decides each hit from the close on the base date in the units of the day the case was written, and ignores the portfolio manager's scores", async () => {
+    await db.insert(instruments).values([
+      { symbol: "ACME", kind: "stock", name: "Acme" },
+      { symbol: "GLOBX", kind: "stock", name: "Globex" },
+    ]);
+    await seed.split(db, {
+      symbol: "ACME",
+      date: "2026-08-03",
+      numerator: 2,
+      denominator: 1,
+    });
+    await seed.closes(db, "ACME", [
+      ["2026-09-30", 31],
+      ["2026-10-30", 35],
+      ["2026-12-09", 36],
+    ]);
+    await seed.closes(db, "GLOBX", [
+      ["2026-11-27", 25],
+      ["2026-12-09", 40],
+    ]);
+    // 31 after the 2-for-1 split is 62 before it: a hit.
+    await writeCase("ACME", 1, { price: 60, by: "2026-09-30" });
+    // It replaced version 1, and 35 is 70 before the split: a miss.
+    await writeCase("ACME", 2, { price: 80, by: "2026-10-30" });
+    // The close of the Friday before the Monday base date is 25: a miss that the PM scored right.
+    await writeCase(
+      "GLOBX",
+      1,
+      { price: 30, by: "2026-11-30" },
+      { outcome: "right" },
+    );
+    await writeCase(
+      "GLOBX",
+      2,
+      { price: 30, by: "2026-11-30" },
+      {
+        confidence: 0.5,
+      },
+    );
+    await writeCase(
+      "GLOBX",
+      3,
+      { price: 30, by: "2026-11-30" },
+      {
+        decision: "watch",
+      },
+    );
+    await writeCase("GLOBX", 4, { price: 30, by: "2027-03-31" });
+
+    expect(await loadPurchaseLimit(db, { today: "2026-12-10" })).toEqual({
+      limitPct: 34,
+      hitRate: 0.565,
+      judged: 3,
+      hits: 1,
+    });
+  });
+});
