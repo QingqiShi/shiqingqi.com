@@ -37,7 +37,7 @@
     "fund:transcripts": "tsx src/team/transcripts-cli.ts"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.337",
+    "@anthropic-ai/claude-agent-sdk": "0.3.340",
     "@anthropic-ai/sandbox-runtime": "0.0.83",
     "@phosphor-icons/react": "catalog:",
     "@stylexjs/stylex": "catalog:",
