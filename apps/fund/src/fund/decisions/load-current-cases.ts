@@ -1,0 +1,106 @@
+import { asc, desc, eq, inArray } from "drizzle-orm";
+import type { FundDb } from "#src/db/types.ts";
+import { getSplits, type MarketSplit } from "../market/get-splits.ts";
+import type { MarketProvider } from "../market/types.ts";
+import { splitRatio } from "../orders/order-units.ts";
+import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
+import { changePct } from "./annualised-return-pct.ts";
+import { investmentCases, type InvestmentCase } from "./decisions-schema.ts";
+import { readRecordPrices, type RecordPrices } from "./read-record-prices.ts";
+
+/** A case version with how its stock and the S&P 500 have moved since it was written. */
+export interface TrackedCase {
+  row: InvestmentCase;
+  latest: { close: number; date: string } | null;
+  /** `latest` in the share units of the day the case was written, so that it compares with the case's prices across a split. */
+  latestInUnitsWritten: number | null;
+  returnSinceWrittenPct: number | null;
+  sp500ReturnSinceWrittenPct: number | null;
+}
+
+function tracked(
+  row: InvestmentCase,
+  prices: RecordPrices,
+  splits: readonly MarketSplit[],
+): TrackedCase {
+  const latest = prices.latest(row.symbol);
+  const latestInUnitsWritten =
+    latest === null
+      ? null
+      : latest.close *
+        splitRatio(splits, row.symbol, row.priceDate, latest.date);
+  const benchmarkThen = prices.benchmarkOn(row.priceDate);
+  const benchmarkNow = prices.latest(BENCHMARK_SYMBOL);
+  return {
+    row,
+    latest,
+    latestInUnitsWritten,
+    returnSinceWrittenPct: changePct(row.priceAtWriting, latestInUnitsWritten),
+    sp500ReturnSinceWrittenPct: changePct(
+      benchmarkThen?.close,
+      benchmarkNow?.close,
+    ),
+  };
+}
+
+interface ReadDeps {
+  provider: MarketProvider;
+  now: Date;
+  today: string;
+}
+
+async function trackAll(
+  db: FundDb,
+  rows: readonly InvestmentCase[],
+  deps: ReadDeps,
+): Promise<TrackedCase[]> {
+  if (rows.length === 0) return [];
+  const since = rows.reduce(
+    (earliest, row) => (row.priceDate < earliest ? row.priceDate : earliest),
+    rows[0].priceDate,
+  );
+  const symbols = [...new Set(rows.map((row) => row.symbol))];
+  const prices = await readRecordPrices(db, { symbols, since, ...deps });
+  const splits = await getSplits(db, symbols);
+  return rows.map((row) => tracked(row, prices, splits));
+}
+
+/** The current case of every stock: the newest version of each symbol, ordered by symbol. */
+export async function loadCurrentCases(
+  db: FundDb,
+  deps: ReadDeps,
+): Promise<TrackedCase[]> {
+  const rows = await db
+    .selectDistinctOn([investmentCases.symbol])
+    .from(investmentCases)
+    .orderBy(asc(investmentCases.symbol), desc(investmentCases.version));
+  return trackAll(db, rows, deps);
+}
+
+/** Every version of one stock's case, newest first. */
+export async function loadCaseHistory(
+  db: FundDb,
+  symbol: string,
+  deps: ReadDeps,
+): Promise<TrackedCase[]> {
+  const rows = await db
+    .select()
+    .from(investmentCases)
+    .where(eq(investmentCases.symbol, symbol.trim().toUpperCase()))
+    .orderBy(desc(investmentCases.version));
+  return trackAll(db, rows, deps);
+}
+
+/** The current case of each of `symbols`, by symbol. A transaction can call it. */
+export async function currentCasesOf(
+  db: FundDb,
+  symbols: readonly string[],
+): Promise<Map<string, InvestmentCase>> {
+  if (symbols.length === 0) return new Map();
+  const rows = await db
+    .selectDistinctOn([investmentCases.symbol])
+    .from(investmentCases)
+    .where(inArray(investmentCases.symbol, symbols))
+    .orderBy(asc(investmentCases.symbol), desc(investmentCases.version));
+  return new Map(rows.map((row) => [row.symbol, row]));
+}

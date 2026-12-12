@@ -21,6 +21,7 @@ import { z } from "zod";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
+import { loadIdealPortfolio } from "#src/fund/decisions/write-ideal-portfolio.ts";
 import {
   devLocalDbDir,
   marketProviderFor,
@@ -29,6 +30,7 @@ import { loadLiveEvents } from "#src/fund/runner-events/load-live-events.ts";
 import { loadReplayEvents } from "#src/fund/runner-events/load-replay-events.ts";
 import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
+import { IdealPortfolioView } from "#src/fund/ui/ideal-portfolio-view.tsx";
 import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
 import { displayTime, sessionDate } from "#src/fund/ui/session-label.ts";
 import { SessionView } from "#src/fund/ui/session-view.tsx";
@@ -70,11 +72,12 @@ export default async function Page({
   // Read before the session. When the team resumes between the two reads,
   // the stamp that the interrupted session's page watches still changes.
   const deskStamp = await loadDeskStamp(db);
-  const [view, agentNames] = await Promise.all([
+  const [view, agentNames, ideal] = await Promise.all([
     loadTeamSession(db, id.data, {
       provider: marketProviderFor(devLocalDbDir()),
     }),
     loadAgentNames(db),
+    loadIdealPortfolio(db, id.data),
   ]);
   if (view === null) notFound();
   const { teamSession } = view;
@@ -197,6 +200,15 @@ export default async function Page({
           >
             <MarkdownText>{teamSession.minutes}</MarkdownText>
           </Disclosure>
+        )}
+        {ideal === null ? null : (
+          <IdealPortfolioView
+            ideal={{
+              items: ideal.items,
+              marketView: ideal.marketView,
+              differences: ideal.differences,
+            }}
+          />
         )}
         {isLive && view.orders.length === 0 ? null : (
           <Section

@@ -4,6 +4,7 @@ import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowsLeftRi
 import { ChartPieSliceIcon } from "@phosphor-icons/react/dist/ssr/ChartPieSlice";
 import { LightbulbIcon } from "@phosphor-icons/react/dist/ssr/Lightbulb";
 import { NotebookIcon } from "@phosphor-icons/react/dist/ssr/Notebook";
+import { ScalesIcon } from "@phosphor-icons/react/dist/ssr/Scales";
 import { ShieldWarningIcon } from "@phosphor-icons/react/dist/ssr/ShieldWarning";
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
@@ -37,7 +38,7 @@ function isCurrent(destination: string, path: string) {
 }
 
 /**
- * The frame of every signed-in page. It links to the five destinations of
+ * The frame of every signed-in page. It links to the six destinations of
  * the fund: in the rail or the sidebar from 34rem wide, and in the tab bar
  * below that.
  */
@@ -62,6 +63,11 @@ export function AppFrame({
       path: "/portfolio",
       label: t({ en: "Portfolio", zh: "持仓" }),
       icon: ChartPieSliceIcon,
+    },
+    {
+      path: "/cases",
+      label: t({ en: "Cases", zh: "投资论点" }),
+      icon: ScalesIcon,
     },
     {
       path: "/thesis",

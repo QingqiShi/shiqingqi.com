@@ -44,6 +44,7 @@ import {
 } from "../trading/propose-order.ts";
 import { signOff } from "../trading/sign-off.ts";
 import { writeTranscriptSegment } from "../transcripts/write-transcript-segment.ts";
+import { DECISION_TOOLS } from "./decision-tools.ts";
 import {
   RUNNER_TOOL_INPUTS,
   type RunnerToolName,
@@ -488,4 +489,6 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
       }),
     { teamSession: "required" },
   ),
+
+  ...DECISION_TOOLS,
 };
