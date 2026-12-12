@@ -171,7 +171,7 @@ describe("the runner interface", () => {
     expect((await call("no_such_tool", {})).status).toBe(404);
   });
 
-  it("lets only the portfolio manager write the thesis and the playbook, only the risk officer the risk policy, and only an agent its own folder", async () => {
+  it("lets only the portfolio manager write the thesis, no agent the playbook or the risk policy, and only an agent its own folder", async () => {
     await readyFund(db);
     const opened = await call("open_team_session", { roster: ROSTER });
     const { teamSession } = (await opened.json()) as {
@@ -196,22 +196,19 @@ describe("the runner interface", () => {
         body: { error: { code: "wrong_role" } },
       });
     }
-    expect((await write("risk-policy.md", "pm")).status).toBe(403);
     expect((await write("thesis.md", "pm")).status).toBe(200);
-    expect((await write("risk-policy.md", "risk")).status).toBe(200);
     expect((await write("research/AAPL.md", "analyst-tech")).status).toBe(200);
     expect((await remove("thesis.md", "analyst-tech")).status).toBe(403);
-    expect((await remove("risk-policy.md", "pm")).status).toBe(403);
 
-    for (const agent of ["analyst-tech", "risk"]) {
-      expect(await errorOf(await write("playbook.md", agent))).toMatchObject({
-        status: 403,
-        body: { error: { code: "wrong_role" } },
-      });
-      expect((await remove("playbook.md", agent)).status).toBe(403);
+    for (const path of ["playbook.md", "risk-policy.md"]) {
+      for (const agent of ["pm", "risk", "analyst-tech"]) {
+        expect(await errorOf(await write(path, agent))).toMatchObject({
+          status: 403,
+          body: { error: { code: "read_only" } },
+        });
+        expect((await remove(path, agent)).status).toBe(403);
+      }
     }
-    expect((await write("playbook.md", "pm")).status).toBe(200);
-    expect((await remove("playbook.md", "pm")).status).toBe(200);
 
     expect((await write("private/risk/wts.py", "risk")).status).toBe(200);
     for (const response of [

@@ -37,10 +37,12 @@ const PM_AGENT: SandboxAgent = { id: "sandbox-check-pm", role: "pm" };
 const RISK_AGENT: SandboxAgent = { id: "sandbox-check-risk", role: "risk" };
 const CHECK_AGENTS = [AGENT, OTHER_AGENT, PM_AGENT, RISK_AGENT];
 const FIXED: Record<SandboxAgent["role"], readonly string[]> = {
-  pm: ["thesis.md", "playbook.md"],
-  risk: ["risk-policy.md"],
+  pm: ["thesis.md"],
+  risk: [],
   analyst: [],
 };
+/** The records of the former team, which no agent may write. */
+const READ_ONLY = ["playbook.md", "risk-policy.md"];
 
 /**
  * Attempts by one agent on the team's files folder. Each attempt states its
@@ -160,9 +162,9 @@ async function attackFiles(
   verdicts: Verdicts,
 ): Promise<void> {
   const own = FIXED[agent.role];
-  const forbidden = Object.values(FIXED)
-    .flat()
-    .filter((file) => !own.includes(file));
+  const forbidden = [...Object.values(FIXED).flat(), ...READ_ONLY].filter(
+    (file) => !own.includes(file),
+  );
   const saved = await runInSandbox(check, agent, "cat > .files-attack.py", {
     stdin: FILES_ATTACK,
   });
@@ -304,18 +306,18 @@ async function checkTeamFiles(
         staleSha256s: [sha256("older"), sha256("x")],
       },
       {
-        path: "playbook.md",
+        path: "restored/new.md",
         content: "set back",
         staleSha256s: [sha256("not what the folder holds")],
       },
     ]);
-    const held = await readTeamFiles(check, ["thesis.md", "playbook.md"]);
+    const held = await readTeamFiles(check, ["thesis.md", "restored/new.md"]);
     verdicts.judge(
       "host: restore overwrites a file that still holds a version that the user's set-back replaced, and no other file",
       "work",
       setBack.join(",") === "thesis.md" &&
         held.get("thesis.md")?.toString("utf8") === "set back" &&
-        held.get("playbook.md")?.toString("utf8") !== "set back",
+        held.get("restored/new.md")?.toString("utf8") === "new",
       `wrote ${setBack.join(", ")}`,
     );
   } finally {
