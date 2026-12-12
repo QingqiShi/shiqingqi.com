@@ -23,12 +23,12 @@ catalog:
   # Babel 7. Remove it when a compiler release supports Babel 8.
   "@babel/core-7": "npm:@babel/core@7.29.7"
   "@types/babel__core-7": "npm:@types/babel__core@7.20.5"
-  "@babel/parser": 8.1.5
+  "@babel/parser": 8.1.6
   "@babel/preset-env": ^8.1.5
   "@babel/preset-react": ^8.1.5
   "@babel/preset-typescript": ^8.1.5
-  "@babel/traverse": 8.1.5
-  "@babel/types": 8.1.5
+  "@babel/traverse": 8.1.6
+  "@babel/types": 8.1.6
   "@eslint-react/eslint-plugin": ^5.30.8
   "@next/env": 16.5.0
   "@phosphor-icons/react": ^2.1.10
