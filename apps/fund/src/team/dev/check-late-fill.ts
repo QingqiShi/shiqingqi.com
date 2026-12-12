@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { loadIndex } from "../load-index.ts";
+import { loadOpeningFacts } from "../load-opening-facts.ts";
 import { openingMessage } from "../run-team-session.ts";
 import type { ServerClient } from "../server-client.ts";
 import type { Checks } from "./checks.ts";
@@ -28,8 +28,8 @@ const LATER_NOTE = "[scripted] The rest filled the next morning.";
  * the broker reports them: first part of an open order, with a note; then a
  * note on the order alone; then the rest. The order stays open after the
  * partial fill and is filled after the rest. The PM's `get_orders` returns
- * both fills and both notes, and the index in the PM's next first message
- * counts the notes. Returns that first message.
+ * both fills and both notes, once the ideal portfolio of the last day is
+ * written, and the PM's next first message counts the notes. Returns that first message.
  */
 export async function checkLateFill(
   server: ServerClient,
@@ -81,9 +81,12 @@ export async function checkLateFill(
         `${PARTIAL_NOTE}|${LATER_NOTE}`,
     JSON.stringify({ afterPart, afterAll }),
   );
-  const opening = openingMessage(await loadIndex(server, pmId), undefined);
+  const opening = openingMessage(
+    await loadOpeningFacts(server, pmId),
+    server.now(),
+  );
   checks.check(
-    "L. the index of the PM's next first message counts the notes from the trading desk",
+    "L. the PM's next first message counts the notes from the trading desk",
     opening.includes("\n- Notes from the trading desk: 2 (get_orders)."),
     opening,
   );

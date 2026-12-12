@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { EMPTY_BODY } from "#src/fund/message-log/empty-body.ts";
+import { GOAL } from "../load-opening-facts.ts";
 import { messageLogFile } from "../logs-folder.ts";
 import { longDate, playbookLine } from "../run-team-session.ts";
 import type { ServerClient } from "../server-client.ts";
@@ -78,6 +79,12 @@ export function opensProcess(
   return (
     first.startsWith(`${longDate(date)}, `) && second === playbookLine(files)
   );
+}
+
+/** True when `prompt` starts as the PM's first message in a runner process on `date` does: the date and time, then the fund's goal. */
+export function opensPmProcess(prompt: string, date: string): boolean {
+  const [first = "", second] = prompt.split("\n\n");
+  return first.startsWith(`${longDate(date)}, `) && second === GOAL;
 }
 
 /** How the entry with the marker `mark` is delivered to an agent. */

@@ -4,8 +4,8 @@ import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
 import { RESEARCH_TOOLS } from "#src/research/research-tools.ts";
 import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
 import { noLongerWithFund } from "./address-problem.ts";
-import { pmUnavailableNote } from "./finish-day.ts";
-import type { SessionIndex } from "./load-index.ts";
+import { failedChecks, pmUnavailableNote } from "./finish-day.ts";
+import type { OpeningFacts } from "./load-opening-facts.ts";
 import { LogsFolder } from "./logs-folder.ts";
 import {
   cannotBegin,
@@ -31,14 +31,12 @@ import { analystAgent, Roster } from "./roster.ts";
 import {
   dateTimeLine,
   openingMessage,
-  playbookLine,
   resumeLine,
   agentResumeLine,
   EARLIER_HEADING,
   signOffRequest,
   signOffResult,
   unsignedLine,
-  wrapUpLine,
 } from "./run-team-session.ts";
 import { ServerClient } from "./server-client.ts";
 import { dismissedAnswer, hiredAnswer, joinedLine } from "./staffing.ts";
@@ -142,29 +140,85 @@ function namedTools(text: string, allowed: ReadonlySet<string>): string[] {
   );
 }
 
-const index: SessionIndex = {
-  at: new Date("2026-11-25T13:15:00Z"),
-  nav: 25_310.5,
-  navAsOfClose: "2026-11-24",
-  net: {
-    teamExpenses: 12.5,
-    value: 25_298,
-    returnPct: 1.19,
-    sp500ReturnPct: 2.4,
+const span = { fundPct: 1.2, sp500Pct: 2.4, differencePct: -1.2 };
+const facts: OpeningFacts = {
+  scoreboard: {
+    fund: {
+      startedOn: "2026-10-01",
+      asOfClose: "2026-11-24",
+      netValue: 25_298,
+      sinceStart: { from: "2026-10-01", ...span },
+      last30Days: { from: "2026-10-26", ...span },
+      investedPct: 61.5,
+      cashPct: 38.5,
+      costOfCash: { usd: 120.5, pctOfNetValue: 0.5 },
+    },
+    passed: {
+      stocks: [{ symbol: "GLOBX", beatSp500ByPct: 4.2 }],
+      beatSp500: 1,
+    },
+    spending: {
+      thisMonthUsd: 12.5,
+      last30DaysUsd: 20,
+      yearlyReturnToCoverPct: 1,
+    },
+    judgement: {
+      cases: { right: 1, wrong: 0, overdue: 1 },
+      cashViews: { right: 0, wrong: 0, overdue: 1 },
+    },
+    purchaseLimit: { limitPct: 40, hitRate: 0.6, judged: 0, hits: 0 },
   },
-  holdings: 3,
-  openOrders: 2,
-  waitingOrders: 1,
+  previousSessionBegan: "2026-11-24T13:15:00Z",
+  moves: {
+    fromClose: "2026-11-21",
+    toClose: "2026-11-24",
+    sp500Pct: 0.4,
+    stocks: [{ symbol: "ACME", decision: "own", movePct: -6.2 }],
+  },
+  proofDue: [{ id: "c1", symbol: "ACME", version: 2, proofBy: "2026-11-24" }],
+  wrongIfDue: [
+    { symbol: "ACME", condition: "Backlog falls", checkBy: "2026-11-24" },
+  ],
+  cashViewsDue: [{ id: "v1", writtenOn: "2026-11-01", checkOn: "2026-11-24" }],
+  orders: {
+    filled: [{ symbol: "ACME", side: "buy", status: "filled" }],
+    cancelled: [{ symbol: "GLOBX", side: "buy", status: "cancelled" }],
+    expired: [{ symbol: "INITECH", side: "sell", status: "expired" }],
+  },
+  investorNotes: 1,
+  deskNotes: 2,
   dueReminders: 2,
   unconfirmedSplits: 1,
-  deskNotes: 2,
-  investorNotes: 1,
 };
 
 /** What the runner says to the PM alone. */
-const PM_MESSAGES = openingMessage(index, playbookLine(folders.files), [
-  "playbook.md has been set back to an earlier version.",
-]);
+const PM_MESSAGES = [
+  openingMessage(facts, new Date("2026-11-25T13:15:00Z"), [
+    "playbook.md has been set back to an earlier version.",
+  ]),
+  ...failedChecks({
+    idealPortfolio: false,
+    differencesResolved: false,
+    cash: {
+      pct: 38.5,
+      asOfClose: "2026-11-24",
+      needsView: true,
+      viewCheckOn: null,
+    },
+  }),
+  ...failedChecks({
+    idealPortfolio: true,
+    differencesResolved: false,
+    cash: {
+      pct: 5,
+      asOfClose: "2026-11-24",
+      needsView: false,
+      viewCheckOn: null,
+    },
+  }),
+]
+  .map((part) => (typeof part === "string" ? part : part.line))
+  .join("\n");
 
 /** What the runner says to the agents. The playbook's text is the team's, not the runner's. */
 const MESSAGES = [
@@ -172,7 +226,6 @@ const MESSAGES = [
   resumeLine({ calledOn: AGENTS.at(-1)?.id }, roster),
   agentResumeLine({ calledOn: undefined }),
   EARLIER_HEADING,
-  wrapUpLine(folders.files, "2026-11-25"),
   signOffRequest([{ id: "o3", symbol: "AAPL" }]),
   signOffResult({ orders: [] }),
   RETRY_LINE,

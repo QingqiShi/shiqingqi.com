@@ -1,0 +1,284 @@
+import { and, asc, gte, inArray, isNull, lte } from "drizzle-orm";
+import type { FundDb } from "#src/db/types.ts";
+import { notesSince, previousSessionBegan } from "../book/get-status.ts";
+import { changePct } from "../decisions/annualised-return-pct.ts";
+import { cashViews, investmentCases } from "../decisions/decisions-schema.ts";
+import { investorNotes } from "../desk/investor-notes-schema.ts";
+import { fills, orderNotes, orders } from "../fund-schema.ts";
+import { addDays } from "../ledger/add-days.ts";
+import { priceWindowStart } from "../ledger/price-window-start.ts";
+import { exchangeDate } from "../market/exchange-date.ts";
+import { getCloses } from "../market/get-closes.ts";
+import { getSplits } from "../market/get-splits.ts";
+import type { MarketProvider } from "../market/types.ts";
+import { splitRatio } from "../orders/order-units.ts";
+import { orderNow } from "../orders/status-now.ts";
+import { teamReminders } from "../reminders/team-reminders.ts";
+import {
+  loadScoreboard,
+  type Scoreboard,
+} from "../scoreboard/load-scoreboard.ts";
+import { agentStatus } from "../trading/agent-status.ts";
+import { BENCHMARK_SYMBOL, MARKET_TIME_ZONE } from "../trading-terms.ts";
+import type { Order } from "../types.ts";
+import { loadFundState } from "../views/load-fund-state.ts";
+
+/** How far a stock with a current case moved between two closes, in percent. */
+export interface CaseMove {
+  symbol: string;
+  decision: "own" | "watch" | "pass";
+  movePct: number;
+}
+
+/** An order that changed since the previous session began, with no shares or values. */
+export interface ChangedOrder {
+  id: string;
+  symbol: string;
+  side: Order["side"];
+  /** Its status now, as the agents read it. */
+  status: string;
+}
+
+export interface SessionOpening {
+  scoreboard: Scoreboard;
+  /** When the previous session began; null in the team's first session. */
+  previousSessionBegan: string | null;
+  /** The moves of the stocks with a current case, from the last close before the day the previous session began to the latest close, the largest first. Null in the team's first session. */
+  moves: {
+    fromClose: string;
+    toClose: string;
+    sp500Pct: number | null;
+    stocks: CaseMove[];
+  } | null;
+  /** The case versions with no outcome whose proof date has arrived. */
+  proofDue: { id: string; symbol: string; version: number; proofBy: string }[];
+  /** The conditions of current cases with no outcome whose check date has arrived. */
+  wrongIfDue: { symbol: string; condition: string; checkBy: string }[];
+  /** The cash views with no outcome whose check date has arrived. */
+  cashViewsDue: { id: string; writtenOn: string; checkOn: string }[];
+  orders: {
+    /** Orders with a fill recorded since the previous session began. */
+    filled: ChangedOrder[];
+    /** Orders cancelled or withdrawn since then. */
+    cancelled: ChangedOrder[];
+    /** Orders whose last day passed since then without a full fill. */
+    expired: ChangedOrder[];
+  };
+  investorNotes: number;
+  deskNotes: number;
+  dueReminders: number;
+  unconfirmedSplits: number;
+}
+
+function changed(order: Order, today: string): ChangedOrder {
+  return {
+    id: order.id,
+    symbol: order.symbol,
+    side: order.side,
+    status: agentStatus(orderNow(order, today).status),
+  };
+}
+
+async function changedOrders(
+  db: FundDb,
+  since: Date | undefined,
+  today: string,
+): Promise<SessionOpening["orders"]> {
+  const fillRows = await db
+    .selectDistinct({ orderId: fills.orderId })
+    .from(fills)
+    .where(since === undefined ? undefined : gte(fills.createdAt, since));
+  const filledIds = fillRows.map((row) => row.orderId);
+  const filled =
+    filledIds.length === 0
+      ? []
+      : await db
+          .select()
+          .from(orders)
+          .where(inArray(orders.id, filledIds))
+          .orderBy(asc(orders.symbol));
+  const cancelled = await db
+    .select()
+    .from(orders)
+    .where(
+      and(
+        inArray(orders.status, ["cancelled", "withdrawn"]),
+        since === undefined ? undefined : gte(orders.resolvedAt, since),
+      ),
+    )
+    .orderBy(asc(orders.symbol));
+  const sinceDay =
+    since === undefined ? undefined : exchangeDate(since, MARKET_TIME_ZONE);
+  const lapsed = await db
+    .select()
+    .from(orders)
+    .where(
+      and(
+        inArray(orders.status, ["open", "proposed"]),
+        sinceDay === undefined ? undefined : gte(orders.validUntil, sinceDay),
+      ),
+    )
+    .orderBy(asc(orders.symbol));
+  return {
+    filled: filled.map((order) => changed(order, today)),
+    cancelled: cancelled.map((order) => changed(order, today)),
+    expired: lapsed
+      .filter((order) => orderNow(order, today).status === "expired")
+      .map((order) => changed(order, today)),
+  };
+}
+
+/** The last close dated before `day`, and the latest close. */
+function closesAround(
+  closes: readonly { date: string; close: number }[],
+  day: string,
+) {
+  const before = closes.filter((close) => close.date < day).at(-1);
+  const latest = closes.at(-1);
+  return before === undefined || latest === undefined
+    ? undefined
+    : { before, latest };
+}
+
+async function caseMoves(
+  db: FundDb,
+  current: readonly { symbol: string; decision: CaseMove["decision"] }[],
+  previousDay: string,
+  today: string,
+): Promise<SessionOpening["moves"]> {
+  const closes = await getCloses(
+    db,
+    [...current.map((entry) => entry.symbol), BENCHMARK_SYMBOL],
+    { before: addDays(today, 1), from: priceWindowStart(previousDay) },
+  );
+  const splits = await getSplits(
+    db,
+    current.map((entry) => entry.symbol),
+  );
+  const sp500 = closesAround(closes.get(BENCHMARK_SYMBOL) ?? [], previousDay);
+  const moved = current.flatMap((entry) => {
+    const around = closesAround(closes.get(entry.symbol) ?? [], previousDay);
+    const movePct =
+      around === undefined
+        ? null
+        : changePct(
+            around.before.close,
+            around.latest.close *
+              splitRatio(
+                splits,
+                entry.symbol,
+                around.before.date,
+                around.latest.date,
+              ),
+          );
+    return around === undefined || movePct === null
+      ? []
+      : [{ move: { ...entry, movePct }, around }];
+  });
+  const span = sp500 ?? moved.at(0)?.around;
+  if (span === undefined) return null;
+  const stocks = moved
+    .map(({ move }) => move)
+    .toSorted((a, b) => Math.abs(b.movePct) - Math.abs(a.movePct));
+  return {
+    fromClose: span.before.date,
+    toClose: span.latest.date,
+    sp500Pct:
+      sp500 === undefined
+        ? null
+        : changePct(sp500.before.close, sp500.latest.close),
+    stocks,
+  };
+}
+
+/**
+ * What the portfolio manager's first message in a team session is made of:
+ * the scoreboard, and what changed since the previous session began. It
+ * gives no shares, values or weights of the fund in any stock.
+ */
+export async function loadSessionOpening(
+  db: FundDb,
+  {
+    teamSessionId,
+    provider,
+    now,
+    today,
+  }: {
+    teamSessionId: string;
+    provider: MarketProvider;
+    now: Date;
+    today: string;
+  },
+): Promise<SessionOpening> {
+  const state = await loadFundState(db, { today });
+  const since = await previousSessionBegan(db, teamSessionId);
+  const [scoreboard, versions, views, reminders] = await Promise.all([
+    loadScoreboard(db, { provider, now, today, state }),
+    db
+      .select({
+        id: investmentCases.id,
+        symbol: investmentCases.symbol,
+        version: investmentCases.version,
+        decision: investmentCases.decision,
+        proofBy: investmentCases.proofBy,
+        wrongIf: investmentCases.wrongIf,
+        outcome: investmentCases.outcome,
+      })
+      .from(investmentCases)
+      .orderBy(asc(investmentCases.symbol), asc(investmentCases.version)),
+    db
+      .select({
+        id: cashViews.id,
+        writtenAt: cashViews.writtenAt,
+        checkOn: cashViews.checkOn,
+      })
+      .from(cashViews)
+      .where(and(isNull(cashViews.outcome), lte(cashViews.checkOn, today)))
+      .orderBy(asc(cashViews.checkOn)),
+    teamReminders(db, { today, due: true }),
+  ]);
+  const current = [
+    ...new Map(versions.map((version) => [version.symbol, version])).values(),
+  ];
+  return {
+    scoreboard,
+    previousSessionBegan: since?.toISOString() ?? null,
+    moves:
+      since === undefined
+        ? null
+        : await caseMoves(
+            db,
+            current,
+            exchangeDate(since, MARKET_TIME_ZONE),
+            today,
+          ),
+    proofDue: versions
+      .filter((version) => version.outcome === null)
+      .filter((version) => version.proofBy <= today)
+      .map(({ id, symbol, version, proofBy }) => ({
+        id,
+        symbol,
+        version,
+        proofBy,
+      })),
+    wrongIfDue: current
+      .filter((version) => version.outcome === null)
+      .flatMap((version) =>
+        version.wrongIf.flatMap(({ condition, checkBy }) =>
+          checkBy !== null && checkBy <= today
+            ? [{ symbol: version.symbol, condition, checkBy }]
+            : [],
+        ),
+      ),
+    cashViewsDue: views.map((view) => ({
+      id: view.id,
+      writtenOn: exchangeDate(view.writtenAt, MARKET_TIME_ZONE),
+      checkOn: view.checkOn,
+    })),
+    orders: await changedOrders(db, since, today),
+    investorNotes: await notesSince(db, investorNotes, since),
+    deskNotes: await notesSince(db, orderNotes, since),
+    dueReminders: reminders.length,
+    unconfirmedSplits: state.unconfirmedSplits.length,
+  };
+}

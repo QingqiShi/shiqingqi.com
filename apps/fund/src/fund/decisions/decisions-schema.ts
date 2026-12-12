@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   doublePrecision,
   index,
@@ -190,6 +191,10 @@ export const idealPortfolios = pgTable(
     items: jsonb("items").$type<IdealItem[]>().notNull(),
     marketView: text("market_view").notNull(),
     differences: jsonb("differences").$type<Difference[]>(),
+    /** True when the server left the fund's weights in each stock out of every answer until this portfolio was written. */
+    weightsWithheldUntilWritten: boolean("weights_withheld_until_written")
+      .notNull()
+      .default(false),
   },
   (t) => [
     check(

@@ -1,4 +1,6 @@
-import { playbookLine, RESUME_LINE } from "../run-team-session.ts";
+import { NO_IDEAL_PORTFOLIO } from "../finish-day.ts";
+import { SESSION_WORK } from "../load-opening-facts.ts";
+import { RESUME_LINE } from "../run-team-session.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import type { AgentSessionCall } from "../team.ts";
 import { inOwnFolder, writeCommand } from "./call-tool.ts";
@@ -79,7 +81,7 @@ export function scriptedFirstDay({
     tool: ScriptedTool,
   ): Promise<string | undefined> {
     const { processIndex } = now();
-    const opening = prompt.includes(playbookLine(folders.files));
+    const opening = prompt.includes(SESSION_WORK);
     if (processIndex === PROCESS.day1Cut && opening) {
       answers.set("pm-d1-opening", prompt);
       await scriptedStaffing.hire(tool, answers, BEFORE_CUT);
@@ -160,6 +162,9 @@ export function scriptedFirstDay({
     if (prompt.includes("[msg-cons-pm]")) {
       await tool("bash", { command: writeMinutes(date) });
       return "[note-pm-d1-mail] Noted; the minutes are written.";
+    }
+    if (prompt.includes(NO_IDEAL_PORTFOLIO)) {
+      return "[note-pm-d1-checks] No portfolio yet: the analysts have only started.";
     }
     return undefined;
   }

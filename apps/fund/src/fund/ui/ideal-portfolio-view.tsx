@@ -15,6 +15,7 @@ export interface IdealPortfolioData {
   items: IdealItem[];
   marketView: string;
   differences: Difference[] | null;
+  weightsWithheldUntilWritten: boolean;
 }
 
 function pct(weight: number): string {
@@ -62,10 +63,17 @@ export function IdealPortfolioView({ ideal }: { ideal: IdealPortfolioData }) {
         level={2}
         look="heading"
         title={t({ en: "Ideal portfolio", zh: "理想组合" })}
-        description={t({
-          en: "What the portfolio manager would build if the fund were all cash, written from the cases before comparing with the fund.",
-          zh: "假如基金全是现金，基金经理会怎么搭组合。它根据投资论点写成，写完才与基金当前持仓对比。",
-        })}
+        description={
+          ideal.weightsWithheldUntilWritten
+            ? t({
+                en: "What the portfolio manager would build if the fund were all cash, written from the cases. Until it was written, the team's tools did not show the fund's current weights.",
+                zh: "假如基金全是现金，基金经理会怎么搭组合。它根据投资论点写成；写完之前，团队的工具不显示基金当前各股的仓位。",
+              })
+            : t({
+                en: "What the portfolio manager would build if the fund were all cash, written from the cases before comparing with the fund.",
+                zh: "假如基金全是现金，基金经理会怎么搭组合。它根据投资论点写成，写完才与基金当前持仓对比。",
+              })
+        }
       >
         <Card>
           <Text look="body">{ideal.marketView}</Text>
