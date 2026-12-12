@@ -13,7 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@simplewebauthn/server": "^14.1.0",
+    "@simplewebauthn/server": "^14.2.0",
     "@tuja/i18n": "workspace:*",
     "zod": "catalog:"
   },

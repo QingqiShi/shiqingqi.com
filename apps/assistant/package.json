@@ -30,7 +30,7 @@
     "@ai-sdk/anthropic": "^4.0.115",
     "@phosphor-icons/react": "catalog:",
     "@serwist/next": "catalog:",
-    "@simplewebauthn/server": "^14.1.0",
+    "@simplewebauthn/server": "^14.2.0",
     "@stylexjs/stylex": "catalog:",
     "@tuja/auth-ui": "workspace:*",
     "@tuja/dev-tools": "workspace:*",
