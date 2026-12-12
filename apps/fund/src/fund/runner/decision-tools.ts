@@ -22,6 +22,7 @@ import {
   idealRecord,
   writeIdealPortfolio,
 } from "../decisions/write-ideal-portfolio.ts";
+import { loadScoreboard } from "../scoreboard/load-scoreboard.ts";
 import { ServerError } from "../server-error.ts";
 import {
   RUNNER_TOOL_INPUTS,
@@ -45,9 +46,10 @@ type DecisionToolName = Extract<
   | "get_cash_views"
   | "write_ideal_portfolio"
   | "resolve_differences"
+  | "get_scoreboard"
 >;
 
-/** The tools that write and read the records of the team's decisions: cases, cash views and the ideal portfolio of each session. */
+/** The tools that write and read the records of the team's decisions (cases, cash views and the ideal portfolio of each session) and the scoreboard that judges them. */
 export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
   write_case: fetchingTool(
     RUNNER_TOOL_INPUTS.write_case.input,
@@ -207,5 +209,16 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
       }),
     }),
     { teamSession: "required" },
+  ),
+
+  get_scoreboard: tool(
+    RUNNER_TOOL_INPUTS.get_scoreboard.input,
+    (ctx) =>
+      loadScoreboard(ctx.db, {
+        provider: ctx.provider(),
+        now: ctx.now,
+        today: ctx.today,
+      }),
+    { reads: true },
   ),
 };
