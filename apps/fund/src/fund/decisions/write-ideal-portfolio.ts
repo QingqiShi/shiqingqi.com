@@ -35,6 +35,7 @@ export function idealRecord(row: IdealPortfolio) {
     cashWeight: Math.max(0, Math.round((1 - invested) * 10_000) / 10_000),
     marketView: row.marketView,
     differences: row.differences,
+    weightsWithheldUntilWritten: row.weightsWithheldUntilWritten,
   };
 }
 
@@ -137,6 +138,7 @@ async function storeIdealPortfolio(
       writtenBy: input.writer.id,
       items,
       marketView,
+      weightsWithheldUntilWritten: true,
     })
     .returning();
   return row;

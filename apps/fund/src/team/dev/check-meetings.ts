@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NO_IDEAL_PORTFOLIO } from "../finish-day.ts";
 import {
   cannotBegin,
   cannotEnd,
@@ -17,14 +18,13 @@ import {
   EARLIER_HEADING,
   RESUME_LINE,
   agentResumeLine,
-  wrapUpLine,
 } from "../run-team-session.ts";
 import type { ServerClient } from "../server-client.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import { busyName } from "../turn-messages.ts";
 import { UNDELIVERED_HEADING } from "../undelivered.ts";
 import {
-  opensProcess,
+  opensPmProcess,
   overlap,
   textOf,
   turnsOf,
@@ -55,7 +55,6 @@ export async function checkMeetings({
   resumed,
   date: d3,
   answers,
-  folders,
   server,
   checks,
   minutesOf,
@@ -83,7 +82,7 @@ export async function checkMeetings({
   const pmResume = answers.get("pm-resume") ?? "";
   checks.check(
     "13. a resume delivers what was not delivered: the reply to the PM with the resume line, the private message to the interrupted analyst",
-    opensProcess(pmResume, d3, folders.files) &&
+    opensPmProcess(pmResume, d3) &&
       pmResume.includes(`${ideaAnalyst.name} (to you): [msg-tech-pm]`) &&
       pmResume.includes(`\n\n${RESUME_LINE}\n\n${EARLIER_HEADING}\n\n`) &&
       (answers.get("health-resume") ?? "").includes(
@@ -292,11 +291,31 @@ export async function checkMeetings({
     JSON.stringify(live) === JSON.stringify(["AAPL", "MSFT"]),
     JSON.stringify(live),
   );
+  const before = answers.get("pm-d3-orders-before") ?? "";
+  const after = answers.get("pm-d3-orders-after") ?? "";
   checks.check(
-    "12. the team session ends on the minutes the PM wrote in its last turn, with no reminder",
-    turnsOf(resumed, pm.id).every(
-      (turn) => !turn.prompt.endsWith(wrapUpLine(folders.files, d3)),
-    ) && (await minutesOf(d3)) === `[scripted] minutes of ${d3}`,
-    String(await minutesOf(d3)),
+    "W. before the PM writes the ideal portfolio, get_orders and logs/orders.json give no shares; after it, both do",
+    !before.includes("quantity") &&
+      before.includes("withheld") &&
+      !(answers.get("pm-d3-orders-file-before") ?? "").includes('"quantity"') &&
+      after.includes("quantity") &&
+      (answers.get("pm-d3-orders-file-after") ?? "").includes('"quantity"'),
+    `${before.slice(0, 300)} | ${after.slice(0, 300)}`,
+  );
+  checks.check(
+    "12. with the ideal portfolio written, its differences settled by the two orders and a cash view written, the team session ends on the minutes the PM wrote in its last turn, with no reminder",
+    ["AAPL", "MSFT"].every((symbol) => {
+      const id = /\b[0-9a-f-]{36}\b/.exec(
+        answers.get(`pm-order-${symbol}`) ?? "",
+      )?.[0];
+      return (
+        id !== undefined && (answers.get("pm-d3-resolved") ?? "").includes(id)
+      );
+    }) &&
+      turnsOf(resumed, pm.id).every(
+        (turn) => !turn.prompt.includes(NO_IDEAL_PORTFOLIO),
+      ) &&
+      (await minutesOf(d3)) === `[scripted] minutes of ${d3}`,
+    `${String(await minutesOf(d3))} | ${answers.get("pm-d3-resolved") ?? ""}`,
   );
 }

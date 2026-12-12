@@ -1,3 +1,4 @@
+import { addDays } from "#src/fund/ledger/add-days.ts";
 import { didNotSpeak, handsLine, everyoneHeardLine } from "../meeting-rules.ts";
 import { RESUME_LINE } from "../run-team-session.ts";
 import type { ScriptedProcess } from "./scripted-agents.ts";
@@ -12,6 +13,13 @@ import {
   risk,
   SIGN_OFF_RESULT,
 } from "./scripted-team.ts";
+
+/** The first id in a tool answer, which is the order's own when the answer is an order. */
+function firstId(text: string): string | undefined {
+  return /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/.exec(
+    text,
+  )?.[0];
+}
 
 /**
  * The PM's turns in the second runner process of the third day, in order.
@@ -32,6 +40,8 @@ export function scriptedResumedDay({
   order,
   send,
   writeMinutes,
+  ordersFile,
+  date,
 }: {
   answers: Map<string, string>;
   flags: ScriptedProcess["flags"];
@@ -45,7 +55,67 @@ export function scriptedResumedDay({
   order: (symbol: string, limitPrice: number) => Promise<string>;
   send: (to: string, message: string) => Promise<string>;
   writeMinutes: () => Promise<string>;
+  /** Reads logs/orders.json through the PM's bash tool. */
+  ordersFile: () => Promise<string>;
+  /** The day's date in New York. */
+  date: string;
 }): { on: string; play: () => Promise<string> }[] {
+  const aCase = (symbol: string) =>
+    tool("write_case", {
+      symbol,
+      decision: "own",
+      marketBelieves: `[scripted] The market believes ${symbol}'s growth has peaked.`,
+      whyWrong: "[scripted] Its new products are not in the forecasts yet.",
+      edgeKind: "fact",
+      proof: "[scripted] The next quarterly report shows the new revenue.",
+      proofBy: addDays(date, 90),
+      wrongIf: [
+        { condition: "[scripted] Revenue growth below 5%", checkBy: null },
+      ],
+      scenarios: {
+        downside: { price: 100, by: addDays(date, 365) },
+        base: { price: 600, by: addDays(date, 365) },
+        upside: { price: 900, by: addDays(date, 365) },
+      },
+      confidence: 0.6,
+      mainRisk: "big tech",
+    });
+  /** The PM's ideal portfolio, written from its cases, with each difference settled by this session's order for that stock, and a cash view. */
+  const decide = async () => {
+    await aCase("AAPL");
+    await aCase("MSFT");
+    answers.set(
+      "pm-d3-orders-before",
+      await tool("get_orders", { status: ["open"] }),
+    );
+    answers.set("pm-d3-orders-file-before", await ordersFile());
+    await tool("write_ideal_portfolio", {
+      items: [
+        { symbol: "AAPL", weight: 0.2 },
+        { symbol: "MSFT", weight: 0.2 },
+      ],
+      marketView:
+        "[scripted] Rates are falling and the large companies keep growing.",
+    });
+    answers.set(
+      "pm-d3-orders-after",
+      await tool("get_orders", { status: ["open"] }),
+    );
+    answers.set("pm-d3-orders-file-after", await ordersFile());
+    answers.set(
+      "pm-d3-resolved",
+      await tool("resolve_differences", {
+        resolutions: ["AAPL", "MSFT"].map((symbol) => ({
+          symbol,
+          orderId: firstId(answers.get(`pm-order-${symbol}`) ?? ""),
+        })),
+      }),
+    );
+    await tool("write_cash_view", {
+      view: "[scripted] The two buys fill within a week at their limits; until then the cash waits for them.",
+      checkOn: addDays(date, 7),
+    });
+  };
   const speak = async (key: string, input: Record<string, unknown>) => {
     answers.set(key, await tool("speak", input));
   };
@@ -151,7 +221,7 @@ export function scriptedResumedDay({
           "pm-private",
           await send(ideaAnalyst.id, "[msg-pm-private] Not at a meeting."),
         );
-        await order("AAPL", 100);
+        answers.set("pm-order-AAPL", await order("AAPL", 100));
         await until(() => wrote("note-risk-sign"), "the sign-off");
         return "[note-pm-8] AAPL is signed.";
       },
@@ -179,7 +249,7 @@ export function scriptedResumedDay({
     {
       on: "[msg-tech-pm-2]",
       play: async () => {
-        await order("MSFT", 100);
+        answers.set("pm-order-MSFT", await order("MSFT", 100));
         await until(() => wrote("report-tech-3"), "the technology report");
         return "[note-pm-11] MSFT goes to the risk officer.";
       },
@@ -208,6 +278,7 @@ export function scriptedResumedDay({
     {
       on: everyoneHeardLine([]),
       play: async () => {
+        await decide();
         await writeMinutes();
         return "[note-pm-15] The second meeting is held.";
       },

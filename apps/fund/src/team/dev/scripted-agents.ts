@@ -1,7 +1,8 @@
 import { addDays } from "#src/fund/ledger/add-days.ts";
 import { addTradingDays } from "#src/fund/market/add-trading-days.ts";
+import { NO_IDEAL_PORTFOLIO } from "../finish-day.ts";
+import { SESSION_WORK } from "../load-opening-facts.ts";
 import { CALLED_ON_LINE } from "../meeting-rules.ts";
-import { playbookLine, wrapUpLine } from "../run-team-session.ts";
 import { runnerEventLines } from "../runner-events.ts";
 import type { ServerClient } from "../server-client.ts";
 import type { TeamFolders } from "../team-folders.ts";
@@ -143,8 +144,8 @@ export function scriptedAgents({
         unfilledPlan: "[scripted] try again next week",
         rationale: "[scripted] a small first position",
       });
-    const wrapUp = prompt.endsWith(wrapUpLine(folders.files, date));
-    const opening = prompt.includes(playbookLine(folders.files));
+    const wrapUp = prompt.includes(NO_IDEAL_PORTFOLIO);
+    const opening = prompt.includes(SESSION_WORK);
     const send = (to: string, message: string) =>
       tool("send_private_message", { to: [to], message });
 
@@ -244,6 +245,9 @@ export function scriptedAgents({
         order,
         send,
         writeMinutes: () => tool("bash", { command: writeMinutes(date) }),
+        ordersFile: () =>
+          tool("bash", { command: `cat ${folders.logs}/orders.json` }),
+        date,
       }).at(turns - 1);
       if (step !== undefined && prompt.includes(step.on)) {
         answers.set(`pm-${String(turns)}`, prompt);

@@ -6,9 +6,11 @@ import { filesSchema, type Received } from "./check-message-log.ts";
 import { count, type Checks } from "./checks.ts";
 
 /**
- * Checks that in each runner process, every agent's first message contains
- * the playbook line once, and no later message contains it. When a turn
- * fails, the agent gets its first message again.
+ * Checks that in each runner process, the first message of every agent
+ * other than the PM contains the playbook line once, and no later message
+ * contains it. The PM's messages never contain it: the PM starts from the
+ * goal and the scoreboard. When a turn fails, the agent gets its first
+ * message again.
  */
 export async function checkPlaybook({
   server,
@@ -34,7 +36,7 @@ export async function checkPlaybook({
         .filter((turn) => turn.agent === agent)
         .flatMap((turn, at) => {
           const found = count(turn.prompt, block);
-          const wanted = due ? 1 : 0;
+          const wanted = due && agent !== pmId ? 1 : 0;
           if (turn.failed !== true) due = false;
           return found === wanted
             ? []
@@ -45,7 +47,7 @@ export async function checkPlaybook({
     }),
   );
   checks.check(
-    "B. in each runner process, every agent's first message tells it once to read the playbook, and no later message does",
+    "B. in each runner process, the first message of every agent other than the PM tells it once to read the playbook, and no later message and no message to the PM does",
     text !== undefined && problems.length === 0,
     problems.join("; "),
   );
