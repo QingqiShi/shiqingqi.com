@@ -11,8 +11,8 @@ import { exchangeDate } from "../market/exchange-date.ts";
 import { getCloses } from "../market/get-closes.ts";
 import { getSplits } from "../market/get-splits.ts";
 import type { MarketProvider } from "../market/types.ts";
-import { splitRatio } from "../orders/order-units.ts";
-import { orderNow } from "../orders/status-now.ts";
+import { inUnitsNow, splitRatio } from "../orders/order-units.ts";
+import { orderNow, statusNowIn } from "../orders/status-now.ts";
 import { teamReminders } from "../reminders/team-reminders.ts";
 import {
   loadScoreboard,
@@ -39,8 +39,21 @@ export interface ChangedOrder {
   status: string;
 }
 
+/** An order still stored as proposed, with no shares or values. */
+export interface ProposedOrder {
+  id: string;
+  symbol: string;
+  side: Order["side"];
+  limitPrice: number;
+  validUntil: string;
+}
+
 export interface SessionOpening {
   scoreboard: Scoreboard;
+  /** The stocks the fund holds that have no case, by symbol. */
+  uncasedHoldings: string[];
+  /** The orders proposed before orders went straight to the trading desk, still stored as proposed and not past their last day. No one can sign them, so they never open. */
+  proposedOrders: ProposedOrder[];
   /** When the previous session began; null in the team's first session. */
   previousSessionBegan: string | null;
   /** The moves of the stocks with a current case, from the last close before the day the previous session began to the latest close, the largest first. Null in the team's first session. */
@@ -212,7 +225,7 @@ export async function loadSessionOpening(
 ): Promise<SessionOpening> {
   const state = await loadFundState(db, { today });
   const since = await previousSessionBegan(db, teamSessionId);
-  const [scoreboard, versions, views, reminders] = await Promise.all([
+  const [scoreboard, versions, views, reminders, proposed] = await Promise.all([
     loadScoreboard(db, { provider, now, today, state }),
     db
       .select({
@@ -236,12 +249,30 @@ export async function loadSessionOpening(
       .where(and(isNull(cashViews.outcome), lte(cashViews.checkOn, today)))
       .orderBy(asc(cashViews.checkOn)),
     teamReminders(db, { today, due: true }),
+    db
+      .select()
+      .from(orders)
+      .where(statusNowIn(["proposed"], today))
+      .orderBy(asc(orders.symbol), asc(orders.createdAt)),
   ]);
   const current = [
     ...new Map(versions.map((version) => [version.symbol, version])).values(),
   ];
+  const cased = new Set(current.map((version) => version.symbol));
   return {
     scoreboard,
+    uncasedHoldings: state.portfolio.positions
+      .map((position) => position.symbol)
+      .filter((symbol) => !cased.has(symbol))
+      .toSorted(),
+    proposedOrders: proposed.map((order) => {
+      const { id, symbol, side, limitPrice, validUntil } = inUnitsNow(
+        order,
+        [],
+        state.splits,
+      );
+      return { id, symbol, side, limitPrice, validUntil };
+    }),
     previousSessionBegan: since?.toISOString() ?? null,
     moves:
       since === undefined

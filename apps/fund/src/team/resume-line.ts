@@ -1,11 +1,31 @@
 import { z } from "zod";
-import type { MessageLogLine } from "./on-message-log-file.ts";
-import type { TeamAgent } from "./roster.ts";
+import { SERVER_SPEAKER, type MessageLogLine } from "./on-message-log-file.ts";
+import type { Roster, TeamAgent } from "./roster.ts";
 import type { ServerClient } from "./server-client.ts";
 
 /** Sent on the portfolio manager's first turn in a runner process that resumes a session. */
 export const RESUME_LINE =
   "This session's work was interrupted earlier and is now resuming. The orders and the files show how far it got.";
+
+/** Sent after `RESUME_LINE` when the session began with the former team (`formerTeamWorked`). */
+export const TEAM_CHANGED_LINE =
+  "The team changed while this session was interrupted. You now run the fund alone, and an order goes to the trading desk once the server's checks pass. No colleague, meeting or sign-off from earlier in this session carries on.";
+
+/**
+ * True when an agent's entry in the message log was written by, or
+ * addressed to, an agent that is not on the team now. The session then
+ * began with the former team, which had a risk officer and analysts.
+ */
+export function formerTeamWorked(
+  lines: readonly MessageLogLine[],
+  roster: Pick<Roster, "has">,
+): boolean {
+  return lines.some(
+    (line) =>
+      line.agent !== SERVER_SPEAKER &&
+      [line.agent, ...line.toAgents].some((id) => !roster.has(id)),
+  );
+}
 
 export const EARLIER_HEADING =
   "You do not remember the part of this session before the interruption. Here, in order, is what you wrote at the end of each of your turns:";

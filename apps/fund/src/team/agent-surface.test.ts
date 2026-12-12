@@ -13,6 +13,7 @@ import {
   dateTimeLine,
   openingMessage,
   RESUME_LINE,
+  TEAM_CHANGED_LINE,
   EARLIER_HEADING,
 } from "./run-team-session.ts";
 import { ServerClient } from "./server-client.ts";
@@ -132,6 +133,16 @@ const facts: OpeningFacts = {
     },
     purchaseLimit: { limitPct: 40, hitRate: 0.6, judged: 0, hits: 0 },
   },
+  uncasedHoldings: ["INITECH"],
+  proposedOrders: [
+    {
+      id: "o9",
+      symbol: "GLOBX",
+      side: "buy",
+      limitPrice: 41.5,
+      validUntil: "2026-11-27",
+    },
+  ],
   previousSessionBegan: "2026-11-24T13:15:00Z",
   moves: {
     fromClose: "2026-11-21",
@@ -188,6 +199,7 @@ const PM_MESSAGES = [
 const MESSAGES = [
   dateTimeLine(new Date("2026-11-28T14:00:00Z")),
   RESUME_LINE,
+  TEAM_CHANGED_LINE,
   EARLIER_HEADING,
   WORK_HEADING,
   sessionWorkNote({

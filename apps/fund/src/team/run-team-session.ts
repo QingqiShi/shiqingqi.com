@@ -12,6 +12,7 @@ import {
 import {
   changeLines,
   GOAL,
+  leftOpenLines,
   loadOpeningFacts,
   scoreboardLines,
   SESSION_WORK,
@@ -20,7 +21,13 @@ import {
 import type { LogsFolder } from "./logs-folder.ts";
 import type { MessageLogLine } from "./on-message-log-file.ts";
 import type { ProcessMetricsLog } from "./process-metrics-log.ts";
-import { earlierToday, earlierWork, RESUME_LINE } from "./resume-line.ts";
+import {
+  earlierToday,
+  earlierWork,
+  formerTeamWorked,
+  RESUME_LINE,
+  TEAM_CHANGED_LINE,
+} from "./resume-line.ts";
 import type { Roster, TeamAgent } from "./roster.ts";
 import type { ServerClient } from "./server-client.ts";
 import {
@@ -32,7 +39,11 @@ import { makeAgentFolders, type TeamFolders } from "./team-folders.ts";
 import type { UsageReport } from "./usage-report.ts";
 
 export { finishDay, PmUnavailableError } from "./finish-day.ts";
-export { EARLIER_HEADING, RESUME_LINE } from "./resume-line.ts";
+export {
+  EARLIER_HEADING,
+  RESUME_LINE,
+  TEAM_CHANGED_LINE,
+} from "./resume-line.ts";
 
 /** What a team session needs from the agents (`Team`). */
 export interface AgentRunner {
@@ -274,7 +285,8 @@ function longInstant(at: Date): string {
 /**
  * The PM's first message in a runner process: the date and time, the
  * fund's goal, the scoreboard, what changed since the previous session
- * began, the session's work, and the set-back files. It gives no shares,
+ * began, the holdings with no case and the orders still waiting for a
+ * sign-off, the session's work, and the set-back files. It gives no shares,
  * values or weights of the fund in any stock.
  */
 export function openingMessage(
@@ -294,6 +306,7 @@ export function openingMessage(
         ? "This is the team's first session."
         : `This is the team's first session. What needs you:\n${bullets(changes)}`
       : `What changed since the previous session began (${longInstant(new Date(facts.previousSessionBegan))}):\n${changes.length === 0 ? "- Nothing that needs you." : bullets(changes)}`,
+    ...leftOpenLines(facts),
     SESSION_WORK,
     ...setBack,
   ].join("\n\n");
@@ -312,7 +325,10 @@ export function openingMessage(
  * process.
  *
  * In a resumed team session, the portfolio manager is told what it wrote
- * earlier and what the book shows it did, so that it repeats no work.
+ * earlier and what the book shows it did, so that it repeats no work. When
+ * the session began with the former team, it is also told that the team
+ * changed. Nothing that the former agents were sent is delivered: only the
+ * portfolio manager runs.
  */
 export async function runTeamSession(
   deps: TeamSessionDeps,
@@ -349,7 +365,13 @@ export async function runTeamSession(
           setBackLines(opened, pm),
         ),
         ...(agents.started(pm.id)
-          ? [RESUME_LINE, earlierToday(agents.messageLog(), pm)]
+          ? [
+              RESUME_LINE,
+              formerTeamWorked(agents.messageLog(), roster)
+                ? TEAM_CHANGED_LINE
+                : undefined,
+              earlierToday(agents.messageLog(), pm),
+            ]
           : []),
         opened.resumed
           ? await earlierWork(server, opened.teamSession.id, pm)
