@@ -125,12 +125,6 @@ export class UsageReport {
   readonly agentsUsed = new Set<string>();
   costUsd = 0;
   sessions = 0;
-  /** The turns that only heard speech, also counted separately. */
-  readonly hearing: {
-    sessions: number;
-    costUsd: number;
-    models: Record<string, Totals>;
-  } = { sessions: 0, costUsd: 0, models: {} };
   readonly #cutAnswers = new Map<string, number>();
   readonly #sessionTotals = new Map<string, AgentSessionTotals>();
   readonly #rates = new Map<string, SDKRateLimitInfo>();
@@ -175,7 +169,7 @@ export class UsageReport {
 
   /**
    * Adds the result of one turn of an agent session, and returns what the
-   * turn used. `hearing` is true for a turn that only heard speech. `again`
+   * turn used. `again`
    * is true for a later result of the same turn, for example after a
    * subagent that ran in the background ends.
    */
@@ -184,7 +178,6 @@ export class UsageReport {
     sessionId: string,
     costUsd: number,
     modelUsage: Record<string, ModelUsage>,
-    hearing = false,
     again = false,
   ): TurnUsage {
     const totals = { costUsd, modelUsage };
@@ -194,11 +187,6 @@ export class UsageReport {
     this.agentsUsed.add(agentId);
     this.costUsd += turn.costUsd;
     addUsage(this.models, turn.modelUsage);
-    if (hearing) {
-      if (!again) this.hearing.sessions += 1;
-      this.hearing.costUsd += turn.costUsd;
-      addUsage(this.hearing.models, turn.modelUsage);
-    }
     return turn;
   }
 
@@ -211,11 +199,6 @@ export class UsageReport {
       toolCalls: this.toolCalls,
       modelUsage: this.models,
       costUsd: Number(this.costUsd.toFixed(4)),
-      hearing: {
-        sessions: this.hearing.sessions,
-        modelUsage: this.hearing.models,
-        costUsd: Number(this.hearing.costUsd.toFixed(4)),
-      },
     };
   }
 
@@ -236,7 +219,6 @@ export class UsageReport {
       `tool calls: ${calls || "-"}`,
       `modelUsage: ${JSON.stringify(summary.modelUsage)}`,
       `cost figure of the SDK (list prices, not billed on the subscription): USD ${summary.costUsd.toFixed(4)}`,
-      `of these, turns that only heard speech: ${String(summary.hearing.sessions)}, modelUsage: ${JSON.stringify(summary.hearing.modelUsage)}, cost figure: USD ${summary.hearing.costUsd.toFixed(4)}`,
       this.#subagentLine(),
       this.#transcriptLine(),
       ...this.rates().map((line) => `utilization at the end: ${line}`),

@@ -10,7 +10,7 @@ const processSchema = z.object({
   agents: z.record(
     z.string(),
     z.object({
-      turns: z.object({ all: z.number(), hearing: z.number() }),
+      turns: z.object({ all: z.number() }),
     }),
   ),
 });
@@ -36,8 +36,7 @@ export function metricsProcesses(
  * Checks the entries that the scripted runner processes added to the
  * metrics. There must be one entry for each runner process, all interrupted
  * except the last. Each entry lists every agent that had a turn in that
- * runner process, with its turns and the turns that only heard speech. No
- * entry holds text of the day.
+ * runner process, with its turns. No entry holds text of the day.
  */
 export function checkMetrics({
   folders,
@@ -68,10 +67,7 @@ export function checkMetrics({
     }
     for (const agent of agents) {
       const own = turns.filter((turn) => turn.agent === agent);
-      const counted = {
-        all: own.length,
-        hearing: own.filter((turn) => turn.hearing === true).length,
-      };
+      const counted = { all: own.length };
       if (
         JSON.stringify(entry.agents[agent].turns) !== JSON.stringify(counted)
       ) {
@@ -83,7 +79,7 @@ export function checkMetrics({
     return found;
   });
   checks.check(
-    "O. each runner process adds its entry to the metrics: interrupted, except the last, which is closed; each entry has every agent that had a turn, with its turns and those that only heard speech",
+    "O. each runner process adds its entry to the metrics: interrupted, except the last, which is closed; each entry has every agent that had a turn, with its turns",
     added.length === processes.length && problems.length === 0,
     `${String(added.length)} runner process(es) added; ${problems.join("; ")}`,
   );

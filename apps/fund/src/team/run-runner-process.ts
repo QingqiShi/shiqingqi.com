@@ -248,9 +248,6 @@ export async function runRunnerProcess({
     if (dryRun) {
       log(`Dry run of a team session, in ${folders.root}.`);
       log(`Built-in tools: ${team.builtInTools().join(", ") || "none"}.`);
-      log(
-        "The analysts on the team are known only when a team session opens, and a dry run opens none.",
-      );
       for (const agent of roster.agents) {
         log(`${agent.id}: allowed ${team.allowedTools(agent).join(", ")}`);
       }
@@ -273,7 +270,7 @@ export async function runRunnerProcess({
     });
 
     log(
-      `Models: ${(["pm", "risk", "analyst"] as const).map((role) => `${role} ${preset.models[role]}`).join(", ")}, a subagent ${preset.subagent} unless the call names another${preset.effort === undefined ? "" : `; effort ${preset.effort}`}; sign-in: ${claudeToken === undefined ? "the keychain's login" : "the saved subscription token"}.`,
+      `Models: pm ${preset.pm}, the researcher and bear-case sub-agents ${preset.subagent}, any other sub-agent ${preset.subagent} unless the call names another${preset.effort === undefined ? "" : `; effort ${preset.effort}`}; sign-in: ${claudeToken === undefined ? "the keychain's login" : "the saved subscription token"}.`,
     );
 
     try {

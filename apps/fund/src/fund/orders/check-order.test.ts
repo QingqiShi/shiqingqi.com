@@ -73,7 +73,7 @@ describe("checkOrder", () => {
     expect(codes({ ...buy, symbol: "^GSPC" })).toEqual(["not_a_stock"]);
   });
 
-  it("reserves cash for open buys and buys that wait for a sign-off, from any day, with no tolerance", () => {
+  it("reserves cash for open buys from any day, with no tolerance, and none for a proposal that can no longer open", () => {
     const withOthers: OrderBook = {
       ...book,
       orders: [
@@ -115,15 +115,15 @@ describe("checkOrder", () => {
         },
       ],
     };
-    // 10,000 less 4,001, 3,001 and 1,001, each with its $1 commission, leaves 1,997.
-    expect(codes({ ...buy, quantity: 9 }, withOthers)).toEqual([]);
-    const over = checkOrder({ ...buy, quantity: 10 }, withOthers);
+    // 10,000 less 4,001 for the open buy, with its $1 commission, leaves 5,999.
+    expect(codes({ ...buy, quantity: 29 }, withOthers)).toEqual([]);
+    const over = checkOrder({ ...buy, quantity: 30 }, withOthers);
     const breaches = over.ok ? [] : over.breaches;
     expect(breaches.map((breach) => breach.code)).toEqual([
       "insufficient_cash",
     ]);
-    expect(breaches[0]?.message).toContain("at most 9 shares");
-    expect(codes({ ...buy, id: "o2", quantity: 24 }, withOthers)).toEqual([]);
+    expect(breaches[0]?.message).toContain("at most 29 shares");
+    expect(codes({ ...buy, id: "o1", quantity: 49 }, withOthers)).toEqual([]);
   });
 
   it("reserves cash and shares only for the part of an open order that has not filled", () => {

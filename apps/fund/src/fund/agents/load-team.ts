@@ -7,11 +7,12 @@ export type TeamAgentInfo = Pick<Agent, "id" | "role" | "name" | "brief">;
 
 /**
  * The team now: every agent that is not dismissed, oldest first, plus the
- * dismissed analysts, because the message log still needs their names.
+ * agents that left the team, because the message log still needs their
+ * names.
  */
 export async function loadTeam(db: FundDb): Promise<{
   team: TeamAgentInfo[];
-  formerAnalysts: Pick<Agent, "id" | "name">[];
+  formerAgents: Pick<Agent, "id" | "name">[];
 }> {
   const rows = await db
     .select()
@@ -21,7 +22,7 @@ export async function loadTeam(db: FundDb): Promise<{
     team: rows
       .filter((agent) => agent.dismissedAt === null)
       .map(({ id, role, name, brief }) => ({ id, role, name, brief })),
-    formerAnalysts: rows
+    formerAgents: rows
       .filter((agent) => agent.dismissedAt !== null)
       .map(({ id, name }) => ({ id, name })),
   };

@@ -1,29 +1,17 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, expect } from "vitest";
+import { afterEach, beforeEach } from "vitest";
 import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
 import { LogsFolder } from "../logs-folder.ts";
 import { ProcessMetricsLog } from "../process-metrics-log.ts";
-import { analystAgent, fixedAgent, Roster } from "../roster.ts";
-import { runnerEventLines } from "../runner-events.ts";
+import { pmAgent, Roster } from "../roster.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import { Team, type AgentSessionCall } from "../team.ts";
 import { withRetries } from "../with-retries.ts";
 import { DATE, FakeServer } from "./fake-server.ts";
 
-export const pm = fixedAgent("pm");
-export const risk = fixedAgent("risk");
-export const tech = analystAgent({
-  id: "analyst-tech",
-  name: "Tech Analyst",
-  brief: "Cover the tech names.",
-});
-export const health = analystAgent({
-  id: "analyst-health",
-  name: "Health Care Analyst",
-  brief: "Cover the health care names.",
-});
+export const pm = pmAgent();
 
 export type Use = (
   name: string,
@@ -36,7 +24,7 @@ export const sleep = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-/** Waits until `holds` returns true, which happens when another agent has acted. */
+/** Waits until `holds` returns true. */
 export async function until(holds: () => boolean): Promise<void> {
   for (let i = 0; i < 400; i++) {
     if (holds()) return;
@@ -49,7 +37,7 @@ export async function until(holds: () => boolean): Promise<void> {
 export const inMessageLog = (body: string) =>
   server.entries.some((entry) => entry.body === body);
 
-/** What each test starts with: a fresh team folder, a fake server and a roster with two analysts. */
+/** What each test starts with: a fresh team folder, a fake server and the roster. */
 export let folders: TeamFolders;
 export let server: FakeServer;
 export let roster: Roster;
@@ -74,8 +62,6 @@ export function freshTeamEachTest(): void {
     server = new FakeServer();
     prompts = [];
     roster = new Roster();
-    roster.join(tech);
-    roster.join(health);
   });
 
   afterEach(() => {
@@ -88,26 +74,17 @@ export function clearPrompts(): void {
   prompts = [];
 }
 
-/** Replaces the test's roster with `next`, for the teams opened afterwards. */
-export function replaceRoster(next: Roster): void {
-  roster = next;
-}
-
 /** The prompts that the agent sessions of `agentId` were given, in order. */
 export const promptsOf = (agentId: string) =>
   prompts
     .filter((given) => given.agent === agentId)
     .map((given) => given.prompt);
 
-const meetingOn = () =>
-  runnerEventLines(folders, DATE)
-    .findLast((line) => /"event":"meeting_(start|end)"/.test(line))
-    ?.includes("meeting_start") ?? false;
-
-/** Opens a team on the team session, with each agent playing its script in `scripts` (an agent without a script writes nothing). When the team has settled, no meeting is on. */
+/** Opens a team on the team session, with each agent playing its script in `scripts` (an agent without a script writes nothing). `extra` is the `extra` that each tool call gets. */
 export async function openTeam(
   scripts: Partial<Record<string, Script>>,
   afterTurn: (agentId: string) => Promise<void> = () => Promise.resolve(),
+  extra: object = {},
 ): Promise<Team> {
   const team = new Team({
     folders,
@@ -127,7 +104,7 @@ export async function openTeam(
             ) => {
               const found = call.tools.find((given) => given.name === name);
               if (!found) throw new Error(`No tool ${name}.`);
-              const result = await found.handler(input, {});
+              const result = await found.handler(input, extra);
               return result.content
                 .map((part) => (part.type === "text" ? part.text : ""))
                 .join("");
@@ -150,7 +127,6 @@ export async function openTeam(
       beforeCommand: (_agentId, command) => ({ start: Date.now(), command }),
       afterCommand: () => Promise.resolve(),
       afterTurn,
-      hire: () => Promise.resolve(),
     },
     logs: new LogsFolder(
       { teamSessionId: undefined, must: () => Promise.resolve({}) },
@@ -164,10 +140,5 @@ export async function openTeam(
     log: () => {},
   });
   await team.open();
-  const settle = team.settle.bind(team);
-  team.settle = async () => {
-    await settle();
-    expect(meetingOn()).toBe(false);
-  };
   return team;
 }

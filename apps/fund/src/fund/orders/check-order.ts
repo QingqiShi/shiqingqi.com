@@ -3,7 +3,7 @@ import { TRADING_TERMS } from "../trading-terms.ts";
 import type { Instrument, Order, Position, Split } from "../types.ts";
 import { formatShares, formatUsd } from "./format-price.ts";
 
-/** The terms of an order that the PM proposes. USD. */
+/** The terms of an order that the PM places. USD. */
 export type OrderTerms = Pick<
   Order,
   "symbol" | "side" | "quantity" | "limitPrice" | "placedFor" | "validUntil"
@@ -21,7 +21,7 @@ export interface OrderBook {
   instruments: readonly Pick<Instrument, "symbol" | "kind">[];
   /** Splits in the market data on held shares that the user has not confirmed. The lots are still in the share units from before these splits. */
   unconfirmedSplits?: readonly Split[];
-  /** Orders of any status. Only `open` and `proposed` orders count, from any day, and only for their shares not yet filled. */
+  /** Orders of any status. Only `open` orders count, from any day, and only for their shares not yet filled. A `proposed` order from before orders stopped needing a sign-off can no longer open, so it holds no cash or shares. */
   orders: readonly (Pick<
     Order,
     "id" | "symbol" | "side" | "quantity" | "limitPrice" | "status"
@@ -37,9 +37,13 @@ export type BreachCode =
   | "valid_until_before_placed_for"
   | "not_a_stock"
   | "insufficient_cash"
-  | "shares_not_sellable";
+  | "shares_not_sellable"
+  | "no_own_case"
+  | "no_bear_case"
+  | "above_purchase_limit"
+  | "above_main_risk_limit";
 
-/** A hard rule that the order breaks, with what to change. */
+/** A check that the order fails, with what to change. */
 export interface Breach {
   code: BreachCode;
   message: string;
@@ -92,11 +96,7 @@ export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {
   }
 
   const counted = book.orders
-    .filter(
-      (other) =>
-        other.id !== order.id &&
-        (other.status === "open" || other.status === "proposed"),
-    )
+    .filter((other) => other.id !== order.id && other.status === "open")
     .map((other) => ({
       ...other,
       quantity: other.open,
@@ -129,7 +129,7 @@ export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {
       if (cost > free + 1e-9) {
         breaches.push({
           code: "insufficient_cash",
-          message: `The buy costs ${formatUsd(cost)} at its limit price, including ${formatUsd(fee)} of commission, but only ${formatUsd(free)} of cash is free. The book has ${formatUsd(book.cash)}, and ${formatUsd(reserved)} of it is reserved for the shares not yet filled of other buys that are open or wait for a sign-off, commission included. At this limit the fund can buy at most ${shares(mostShares(free, order.limitPrice))}.`,
+          message: `The buy costs ${formatUsd(cost)} at its limit price, including ${formatUsd(fee)} of commission, but only ${formatUsd(free)} of cash is free. The book has ${formatUsd(book.cash)}, and ${formatUsd(reserved)} of it is reserved for the shares not yet filled of other open buys, commission included. At this limit the fund can buy at most ${shares(mostShares(free, order.limitPrice))}.`,
         });
       }
     }
@@ -159,7 +159,7 @@ export function checkOrder(order: OrderTerms, book: OrderBook): OrderCheck {
         `The fund can sell at most ${shares(free)} of ${order.symbol} on ${order.placedFor}, not ${shares(order.quantity)}.`,
         `It holds ${shares(held)}, and ${shares(sellable)} of them are past the ${String(TRADING_TERMS.minHoldDays)}-day minimum holding period.`,
         reserved > 0
-          ? `${shares(reserved)} of those are already in other sells that are open or wait for a sign-off.`
+          ? `${shares(reserved)} of those are already in other open sells.`
           : "None of those are in other sells.",
         nextSellableOn === undefined
           ? ""

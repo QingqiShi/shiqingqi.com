@@ -19,11 +19,10 @@ import { checkOrder } from "../orders/check-order.ts";
 import { closeTeamSession } from "../team-sessions/close-team-session.ts";
 import { openTeamSession } from "../team-sessions/open-team-session.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
-import { PM, readyFund, RISK, ROSTER } from "../testing/ready-fund.ts";
+import { PM, readyFund, ROSTER } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
 import { setNewYorkClock } from "../testing/set-new-york-clock.ts";
-import { proposeOrder } from "../trading/propose-order.ts";
-import { signOff } from "../trading/sign-off.ts";
+import { placeOrder } from "../trading/place-order.ts";
 import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import { loadDesk } from "../views/load-desk.ts";
 import { loadFundState } from "../views/load-fund-state.ts";
@@ -389,7 +388,7 @@ describe("a spin-off of a stock held in two lots", () => {
       })
     ).teamSession.id;
     const sell = (quantity: number) =>
-      proposeOrder(db, {
+      placeOrder(db, {
         pm: PM,
         teamSessionId: teamSession,
         symbol: "SOLS",
@@ -401,15 +400,8 @@ describe("a spin-off of a stock held in two lots", () => {
         rationale: "No reason to keep the spin-off.",
         provider: fakeMarketProvider(),
       });
-    await expect(sell(2)).rejects.toMatchObject({ code: "hard_rule" });
+    await expect(sell(2)).rejects.toMatchObject({ code: "order_check" });
     const order = await sell(1);
-    await signOff(db, {
-      risk: RISK,
-      teamSessionId: teamSession,
-      orderId: order.id,
-      verdict: "approve",
-      note: "Fine.",
-    });
     await closeTeamSession(db, teamSession, { minutes: "Sell SOLS." });
     await recordFill(db, {
       orderId: order.id,
@@ -477,8 +469,10 @@ it("lets the fund buy more of a new company", async () => {
       roster: ROSTER,
     })
   ).teamSession.id;
+  // The fund holds SNDK from the spin-off, so its case needs no bear case.
+  await seed.investmentCase(db, "SNDK", { bearCase: null, bearAnswer: null });
   await expect(
-    proposeOrder(db, {
+    placeOrder(db, {
       pm: PM,
       teamSessionId: teamSession,
       symbol: "SNDK",
@@ -490,7 +484,7 @@ it("lets the fund buy more of a new company", async () => {
       rationale: "Add to the spin-off.",
       provider: fakeMarketProvider(),
     }),
-  ).resolves.toMatchObject({ status: "proposed" });
+  ).resolves.toMatchObject({ status: "open" });
 });
 
 it("refreshes the new company with the rest of the holdings", async () => {

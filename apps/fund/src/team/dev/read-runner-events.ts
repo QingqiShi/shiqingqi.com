@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
-import { fixedAgent, FIXED_AGENTS } from "../roster.ts";
+import { FIXED_AGENTS, pmAgent } from "../roster.ts";
 import { runnerEventsFile, runnerEventLineSchema } from "../runner-events.ts";
 import {
   appEnv,
@@ -53,8 +53,9 @@ const ordersSchema = z.object({
   ),
 });
 
-/** Who an order waits on after each action in the runner events. */
+/** Who an order waits on after each action in the runner events. Sessions of the former team also have the actions of the sign-off. */
 const WAITS_ON: Record<string, string> = {
+  placed: "no one: it went to the trading desk when it was placed",
   proposed: "risk",
   approved: "no one: it went to the market when it was approved",
   vetoed: "no one",
@@ -64,7 +65,7 @@ const WAITS_ON: Record<string, string> = {
 /**
  * Writes one JSON file for replaying a team session. It holds the lines of
  * the team session's runner events as they were written, its message log
- * entries, the roster, and one line for each order proposed in it. The team
+ * entries, the roster, and one line for each order placed in it. The team
  * session is named as in the runner's files: by its date, or `<date>-2`,
  * `<date>-3` and so on for a later team session on the same date. Usage:
  * `pnpm exec tsx src/team/dev/read-runner-events.ts <session> <output.json>`.
@@ -80,7 +81,7 @@ async function main() {
   }
   const env = appEnv();
   const server = new ServerClient(localBaseUrl(), runnerSecret(env));
-  const pm = fixedAgent("pm");
+  const pm = pmAgent();
   const teamSession = teamSessionsSchema
     .parse(await server.must("list_team_sessions", {}, pm.id))
     .teamSessions.find((candidate) => candidate.key === key);
@@ -119,8 +120,8 @@ async function main() {
           };
         })
     : [];
-  // The fixed agents under the names that the agents see; each analyst under
-  // the name that the PM gave it.
+  // The portfolio manager under the name that it sees; each agent of the
+  // former team under the name that the site shows.
   const roster = [
     ...FIXED_AGENTS.map(({ id, name, role }) => ({ id, name, role })),
     ...messageLog.agents.filter(

@@ -4,6 +4,7 @@ import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getStatus } from "../book/get-status.ts";
 import { recordFill } from "../desk/record-fill.ts";
 import {
+  agents,
   cashEntries,
   tradeLogEntries,
   teamSessions,
@@ -27,8 +28,7 @@ import { inNewYork, setNewYorkClock } from "../testing/set-new-york-clock.ts";
 import { cancelOrder } from "../trading/cancel-order.ts";
 import { getOrders } from "../trading/get-orders.ts";
 import { getTradeLog } from "../trading/get-trade-log.ts";
-import { proposeOrder } from "../trading/propose-order.ts";
-import { signOff } from "../trading/sign-off.ts";
+import { placeOrder } from "../trading/place-order.ts";
 import type { Order } from "../types.ts";
 import { loadDesk } from "../views/load-desk.ts";
 import { loadTeamSession } from "../views/load-team-session.ts";
@@ -87,8 +87,6 @@ const proposal = (teamSessionId: string, patch: Partial<Order> = {}) =>
     placedFor: FIRST_DAY,
     validUntil: "2026-06-05",
     status: "proposed",
-    signedBy: null,
-    signoffVerdict: null,
     ...patch,
   });
 
@@ -105,14 +103,11 @@ const buyAapl = (teamSessionId: string) => ({
   provider: fakeMarketProvider(),
 });
 
-const approve = (teamSessionId: string, orderId: string) =>
-  signOff(db, {
-    risk: RISK,
-    teamSessionId,
-    orderId,
-    verdict: "approve",
-    note: "Within the policy.",
-  });
+/** Places a buy of AAPL, after writing a case on AAPL that says own. */
+const placeAapl = async (teamSessionId: string) => {
+  await seed.investmentCase(db, "AAPL");
+  return placeOrder(db, buyAapl(teamSessionId));
+};
 
 describe("openTeamSession", () => {
   it("dates each new session by the New York date of its start, any number on one date", async () => {
@@ -156,13 +151,12 @@ describe("openTeamSession", () => {
       nav: 0,
       cash: 0,
     });
-    await expect(
-      proposeOrder(db, buyAapl(teamSession.id)),
-    ).rejects.toMatchObject({
-      code: "hard_rule",
-      details: {
-        breaches: [expect.objectContaining({ code: "insufficient_cash" })],
-      },
+    const withCashBreach: unknown = expect.arrayContaining([
+      expect.objectContaining({ code: "insufficient_cash" }),
+    ]);
+    await expect(placeAapl(teamSession.id)).rejects.toMatchObject({
+      code: "order_check",
+      details: { breaches: withCashBreach },
     });
   });
 
@@ -196,11 +190,12 @@ describe("openTeamSession", () => {
     });
 
     // The Desk takes the session resumed today as today's work.
-    await approve(teamSession.id, proposed.id);
+    const placed = await placeAapl(teamSession.id);
     await closeTeamSession(db, teamSession.id, { minutes: null });
     const today = await desk();
     expect(today.latestTeamSession?.workedToday).toBe(true);
-    expect(today.open.map((ticket) => ticket.id)).toEqual([proposed.id]);
+    expect(today.open.map((ticket) => ticket.id)).toEqual([placed.id]);
+    expect(today.waiting.map((order) => order.id)).toEqual([proposed.id]);
   });
 
   it("lets a start of the scheduled job begin one session a day: a new one after an interrupted session, which ends as it stands, and none once a session began after its time", async () => {
@@ -303,8 +298,7 @@ describe("openTeamSession", () => {
 
   it("keeps an order that the PM cancelled after it opened on the Desk in later sessions, until its last day has passed", async () => {
     const first = (await start(FIRST_DAY)).teamSession;
-    const order = await proposeOrder(db, buyAapl(first.id));
-    await approve(first.id, order.id);
+    const order = await placeAapl(first.id);
     await cancelOrder(db, {
       pm: PM,
       teamSessionId: first.id,
@@ -321,9 +315,9 @@ describe("openTeamSession", () => {
     expect((await desk()).cancelled).toEqual([]);
   });
 
-  it("keeps an unsigned proposal waiting in later sessions, so that the risk officer can sign it off or the PM can withdraw it, until its last day passes", async () => {
+  it("keeps a proposal from before orders went straight to the trading desk until the PM withdraws it or its last day passes, and never opens it", async () => {
     const first = (await start(FIRST_DAY)).teamSession;
-    const signedLater = await proposal(first.id);
+    const kept = await proposal(first.id);
     const withdrawnLater = await proposal(first.id);
     const lapses = await proposal(first.id, { validUntil: FIRST_DAY });
     await closeTeamSession(db, first.id, { minutes: null });
@@ -333,9 +327,6 @@ describe("openTeamSession", () => {
       (await getOrders(db, { status: ["expired"] })).map((o) => o.id),
     ).toEqual([lapses.id]);
     expect((await stored(lapses.id)).status).toBe("proposed");
-    await expect(approve(second.id, lapses.id)).rejects.toMatchObject({
-      code: "not_waiting",
-    });
     await expect(
       recordFill(db, {
         orderId: lapses.id,
@@ -347,12 +338,8 @@ describe("openTeamSession", () => {
     ).rejects.toMatchObject({ status: 409 });
     expect(
       (await getOrders(db, { status: ["proposed"] })).map((o) => o.id),
-    ).toEqual(expect.arrayContaining([signedLater.id, withdrawnLater.id]));
+    ).toEqual(expect.arrayContaining([kept.id, withdrawnLater.id]));
 
-    expect(await approve(second.id, signedLater.id)).toMatchObject({
-      status: "open",
-      placedFor: "2026-06-02",
-    });
     expect(
       await cancelOrder(db, {
         pm: PM,
@@ -362,7 +349,33 @@ describe("openTeamSession", () => {
       }),
     ).toMatchObject({ status: "withdrawn" });
     const closed = await closeTeamSession(db, second.id, { minutes: null });
-    expect(closed.live.map((order) => order.id)).toEqual([signedLater.id]);
+    expect(closed.live).toEqual([]);
+    expect((await stored(kept.id)).status).toBe("proposed");
+  });
+
+  it("takes every stored agent that the roster leaves out off the team, and keeps its name", async () => {
+    await start(FIRST_DAY);
+    setNewYorkClock("2026-06-02");
+    const opened = await openTeamSession(db, { roster: [PM] });
+    expect(opened.team.map((agent) => agent.id)).toEqual([PM.id]);
+    const stored = await db
+      .select({
+        id: agents.id,
+        name: agents.name,
+        dismissedAt: agents.dismissedAt,
+      })
+      .from(agents);
+    expect(
+      stored
+        .filter((agent) => agent.dismissedAt !== null)
+        .map((agent) => agent.id)
+        .toSorted(),
+    ).toEqual(
+      ROSTER.filter((agent) => agent.id !== PM.id)
+        .map((agent) => agent.id)
+        .toSorted(),
+    );
+    expect(stored.find((agent) => agent.id === RISK.id)?.name).toBe(RISK.name);
   });
 
   it("keeps a reminder due from its date until an agent cancels it", async () => {
@@ -400,7 +413,7 @@ describe("openTeamSession", () => {
 });
 
 describe("closeTeamSession", () => {
-  it("leaves the unsigned proposals waiting: approvals, vetoes and every cancellation took effect when made", async () => {
+  it("leaves the proposals from before orders went straight to the trading desk as they are: placing and cancelling took effect when made", async () => {
     const earlier = (await start(FIRST_DAY)).teamSession;
     const working = await seed.order(db, {
       teamSessionId: earlier.id,
@@ -413,18 +426,8 @@ describe("closeTeamSession", () => {
     });
     await closeTeamSession(db, earlier.id, { minutes: null });
     const { teamSession } = await start("2026-06-02");
-    const approved = await proposeOrder(db, buyAapl(teamSession.id));
-    await approve(teamSession.id, approved.id);
-    const withdrawnLater = await proposeOrder(db, buyAapl(teamSession.id));
-    await approve(teamSession.id, withdrawnLater.id);
-    const vetoed = await proposeOrder(db, buyAapl(teamSession.id));
-    await signOff(db, {
-      risk: RISK,
-      teamSessionId: teamSession.id,
-      orderId: vetoed.id,
-      verdict: "veto",
-      note: "Too big.",
-    });
+    const approved = await placeAapl(teamSession.id);
+    const withdrawnLater = await placeOrder(db, buyAapl(teamSession.id));
     const unsigned = await proposal(teamSession.id, {
       placedFor: "2026-06-02",
     });
@@ -439,7 +442,6 @@ describe("closeTeamSession", () => {
     await cancel(withdrawnLater.id, "The price ran away.");
 
     expect((await stored(approved.id)).status).toBe("open");
-    expect((await stored(vetoed.id)).status).toBe("vetoed");
     for (const [id, reason] of [
       [working.id, "The thesis changed."],
       [withdrawnLater.id, "The price ran away."],
@@ -459,7 +461,7 @@ describe("closeTeamSession", () => {
       )
         .map((row) => row.kind)
         .sort();
-    const decided = ["buy", "buy", "cancel_order", "cancel_order", "vetoed"];
+    const decided = ["buy", "buy", "cancel_order", "cancel_order"];
     expect(await kinds()).toEqual(decided);
 
     const closed = await closeTeamSession(db, teamSession.id, {

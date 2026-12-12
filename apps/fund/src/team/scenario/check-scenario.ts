@@ -3,7 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import type { SourceProvider } from "#src/research/types.ts";
 import { getData } from "../get-data.ts";
-import { fixedAgent } from "../roster.ts";
+import { pmAgent } from "../roster.ts";
 import type { ServerClient } from "../server-client.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import type { Scenario } from "./load-scenario.ts";
@@ -89,7 +89,7 @@ export async function checkScenario({
       `${ok ? "ok    " : "FAILED"} ${label}${detail === "" ? "" : `: ${detail}`}`,
     );
   };
-  const pm = fixedAgent("pm");
+  const pm = pmAgent();
   const symbols = Object.keys(scenario.prices);
 
   const { teamSessions } = teamSessionsSchema.parse(

@@ -19,6 +19,7 @@ import {
   readyFund,
   ROSTER,
 } from "../testing/ready-fund.ts";
+import { seed } from "../testing/seed.ts";
 import { inNewYork } from "../testing/set-new-york-clock.ts";
 import { handleRunnerRequest } from "./handle-runner-request.ts";
 import { RUNNER_HEADERS } from "./runner-headers.ts";
@@ -153,7 +154,7 @@ describe("the runner interface", () => {
     expect(
       await errorOf(
         await call(
-          "propose_order",
+          "place_order",
           {
             symbol: "AAPL",
             side: "sell",
@@ -257,6 +258,7 @@ describe("the runner interface", () => {
 
   async function openForOrders() {
     await readyFund(db);
+    await seed.investmentCase(db, "AAPL");
     const opened = await call("open_team_session", { roster: ROSTER });
     const { teamSession } = (await opened.json()) as {
       teamSession: { id: string };
@@ -267,7 +269,7 @@ describe("the runner interface", () => {
       provider,
     }: { quantity?: number; provider?: MarketProvider } = {}) =>
       call(
-        "propose_order",
+        "place_order",
         {
           symbol: "AAPL",
           side: "buy",
@@ -318,7 +320,7 @@ describe("the runner interface", () => {
     });
   });
 
-  it("gives a resent call the first answer, also while the first send still runs, and proposes its order once", async () => {
+  it("gives a resent call the first answer, also while the first send still runs, and places its order once", async () => {
     const { send, countOrders } = await openForOrders();
     const sent = [...(await Promise.all([send(), send()])), await send()];
     const answers = await Promise.all(
@@ -330,8 +332,8 @@ describe("the runner interface", () => {
   });
 
   // A regression test: the order was committed before its answer, so a
-  // resend after an answer that could not be stored proposed it again.
-  it("proposes a resent order once when the first send's answer could not be stored", async () => {
+  // resend after an answer that could not be stored placed it again.
+  it("places a resent order once when the first send's answer could not be stored", async () => {
     const { send, countOrders } = await openForOrders();
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     await db.execute(
@@ -354,7 +356,7 @@ describe("the runner interface", () => {
     expect(await countOrders()).toBe(1);
   });
 
-  it("proposes the order once when a resend takes over the claim of a send that still runs", async () => {
+  it("places the order once when a resend takes over the claim of a send that still runs", async () => {
     const { send, countOrders } = await openForOrders();
     await db.execute(sql.raw("delete from daily_bars where symbol = 'AAPL'"));
     const market = fakeMarketProvider({

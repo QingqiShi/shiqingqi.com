@@ -18,7 +18,8 @@ import type { StepLead } from "./use-step-leads.ts";
 
 /**
  * One order, for the user to place with the broker and to record fills on.
- * It shows its figures, the fund after it fills, who signed it and when, the
+ * It shows its figures, the fund after it fills, when it opened and, for an
+ * order from before orders went straight to the desk, who signed it, the
  * reasons one tap away, the fills and notes so far, and the buttons to
  * record a fill and leave a note.
  */
@@ -64,15 +65,10 @@ export function OrderTicket({
                   "{name}",
                   () => agentName(ticket.signedBy ?? ""),
                 ),
-            ticket.approvedAt === null
-              ? null
-              : t({ en: "Approved {when}", zh: "批准于 {when}" }).replace(
-                  "{when}",
-                  sessionLabel(
-                    { openedAt: new Date(ticket.approvedAt) },
-                    locale,
-                  ),
-                ),
+            t({ en: "Opened {when}", zh: "生效于 {when}" }).replace(
+              "{when}",
+              sessionLabel({ openedAt: new Date(ticket.openedAt) }, locale),
+            ),
           ]}
         />
       </Text>

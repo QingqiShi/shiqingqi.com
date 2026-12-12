@@ -23,12 +23,14 @@ function OrderCard({
   const agentName = useAgentName(agentNames);
   const noteTitle = useNoteTitle();
   const signoff =
-    order.signedBy === null
-      ? t({ en: "Not signed by the risk officer", zh: "风控没有签字" })
-      : (order.signoffVerdict === "veto"
+    order.signedBy !== null
+      ? (order.signoffVerdict === "veto"
           ? t({ en: "Vetoed by {name}", zh: "{name} 否决" })
           : t({ en: "Approved by {name}", zh: "{name} 签字批准" })
-        ).replace("{name}", agentName(order.signedBy));
+        ).replace("{name}", agentName(order.signedBy))
+      : order.status === "withdrawn"
+        ? t({ en: "Not signed by the risk officer", zh: "风控没有签字" })
+        : null;
   return (
     <Card>
       <div css={stack.item}>
@@ -38,7 +40,7 @@ function OrderCard({
           status={<OrderStatusBadge status={order.status} />}
           ends={order.status === "proposed" || order.status === "open"}
         />
-        {order.status === "proposed" ? null : (
+        {signoff === null ? null : (
           <Text as="p" look="caption" tone="muted" measure="none">
             {signoff}
           </Text>

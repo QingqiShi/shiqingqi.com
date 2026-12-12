@@ -4,6 +4,7 @@ import type { FundDb } from "#src/db/types.ts";
 import type { BlobStore } from "../blobs/types.ts";
 import { fileVersions } from "../fund-schema.ts";
 import type { FileVersion } from "../types.ts";
+import { privateOwner } from "./check-file-path.ts";
 import { getFileContent } from "./get-file-content.ts";
 import { replacedByUser } from "./replaced-by-user.ts";
 
@@ -55,13 +56,15 @@ async function staleHashes(
  * `held` maps a path to the sha256 of the content that the runner's folders
  * hold. A file with that sha256 comes without its content, and the content is
  * not read from the blob store. A restored file that this team session tells
- * the team of always comes with its content.
+ * the team of always comes with its content. When `owners` is given, the
+ * files in the own folder of any other agent are left out.
  */
 export async function readAllFiles(
   db: FundDb,
   blobs: BlobStore,
   teamSessionId: string | null,
   held: Readonly<Record<string, string>> = {},
+  owners?: readonly string[],
 ): Promise<StoredFile[]> {
   const latest = db
     .selectDistinctOn([fileVersions.path], {
@@ -102,6 +105,9 @@ export async function readAllFiles(
   const unheld = new Set<string>();
   for (const row of rows) {
     const { path, version, sha256 } = row;
+    const owner = privateOwner(path);
+    if (owners !== undefined && owner !== undefined && !owners.includes(owner))
+      continue;
     if (sha256 === null)
       throw new Error(`${path} is not deleted and has no content.`);
     const toldNow =

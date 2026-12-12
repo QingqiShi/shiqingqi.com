@@ -12,7 +12,7 @@ import { OrderReasons } from "./order-reasons.tsx";
 import { OrderFigures } from "./order-summary.tsx";
 import type { StepLead } from "./use-step-leads.ts";
 
-/** An order that waits for the risk officer's sign-off, so the user must not place it yet. Shows its terms and its reasons. */
+/** An order proposed before orders went straight to the trading desk, which can no longer open, so the user must not place it. Shows its terms and its reasons. */
 export function WaitingOrder({
   order,
   noteLead,
@@ -29,8 +29,8 @@ export function WaitingOrder({
       />
       <Text as="p" look="bodySmall" measure="none">
         {t({
-          en: "This order is not open yet, so do not place it. It waits until the risk officer approves or vetoes it, the portfolio manager withdraws it, or its last day passes.",
-          zh: "这笔订单还没有生效，先不要下单。它会一直等着，直到风控批准或否决、基金经理撤回，或者过了最后一天。",
+          en: "The portfolio manager proposed this order while orders still needed the risk officer's sign-off. No one signs orders any more, so it will not open: do not place it. It stays on the Desk until the portfolio manager cancels it or its last day passes.",
+          zh: "这笔订单是在订单还需要风控签字时提议的。现在不再有人签字，所以它不会生效，不要下单。它会留在这里，直到基金经理撤回，或者过了最后一天。",
         })}
       </Text>
       <OrderFigures order={order} outlook={order.outlook} ends />

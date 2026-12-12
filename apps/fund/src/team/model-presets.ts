@@ -1,29 +1,29 @@
 import type { EffortLevel } from "@anthropic-ai/claude-agent-sdk";
-import type { TeamAgent } from "./roster.ts";
 
 /** The model families an agent can run on. */
 export type AgentModel = "haiku" | "sonnet" | "opus" | "fable";
 
-/** The model of each role, the default model of the subagents that the agents start, and the thinking effort of every agent session when the preset sets one. */
+/** The portfolio manager's model, the model of the sub-agents that it starts, and the thinking effort of its agent session when the preset sets one. */
 export interface ModelPreset {
-  models: Record<TeamAgent["role"], AgentModel>;
-  /** The model of a subagent when the agent's call names none. */
+  pm: AgentModel;
+  /** The model of the researcher and bear-case sub-agents, and of any other sub-agent when the call names no model. */
   subagent: AgentModel;
   effort?: EffortLevel;
 }
 
 /**
  * The presets. A runner process uses `development` unless it is asked for
- * `live` by name: the user decides when the stronger models run. An
- * agent's call of a subagent can still name any model for that subagent.
+ * `live` by name: the user decides when the stronger models run. A call of
+ * a sub-agent other than the researcher and the bear case can still name
+ * any model for that sub-agent.
  */
 export const MODEL_PRESETS: Record<"development" | "live", ModelPreset> = {
   development: {
-    models: { pm: "haiku", risk: "haiku", analyst: "haiku" },
+    pm: "haiku",
     subagent: "haiku",
   },
   live: {
-    models: { pm: "fable", risk: "fable", analyst: "opus" },
+    pm: "fable",
     subagent: "sonnet",
     effort: "high",
   },

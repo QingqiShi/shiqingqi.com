@@ -1,4 +1,3 @@
-import { dismissAnalyst, hireAnalyst } from "../agents/hire-analyst.ts";
 import { requireRole } from "../agents/require-role.ts";
 import { getStatus } from "../book/get-status.ts";
 import { getInvestorNotes } from "../desk/get-investor-notes.ts";
@@ -38,13 +37,13 @@ import { loadSessionOpening } from "../team-sessions/load-session-opening.ts";
 import { openTeamSession } from "../team-sessions/open-team-session.ts";
 import { reportStartFailure } from "../team-sessions/report-start-failure.ts";
 import { cancelOrder } from "../trading/cancel-order.ts";
-import { getOrders, withEstimatedCommission } from "../trading/get-orders.ts";
-import { getTradeLog } from "../trading/get-trade-log.ts";
 import {
-  fetchOrderPrice,
-  proposeFetchedOrder,
-} from "../trading/propose-order.ts";
-import { signOff } from "../trading/sign-off.ts";
+  getOrders,
+  withEstimatedCommission,
+  withoutSignOff,
+} from "../trading/get-orders.ts";
+import { getTradeLog } from "../trading/get-trade-log.ts";
+import { fetchOrderPrice, placeFetchedOrder } from "../trading/place-order.ts";
 import { writeTranscriptSegment } from "../transcripts/write-transcript-segment.ts";
 import {
   bookAmountsShown,
@@ -267,6 +266,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         requireFileBlobs(ctx.blobs()),
         ctx.teamSession?.id ?? null,
         input.held,
+        input.owners,
       ),
     }),
     { reads: true },
@@ -460,8 +460,8 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     { reads: true },
   ),
 
-  propose_order: fetchingTool(
-    RUNNER_TOOL_INPUTS.propose_order.input,
+  place_order: fetchingTool(
+    RUNNER_TOOL_INPUTS.place_order.input,
     (ctx, input) =>
       fetchOrderPrice(ctx.db, {
         pm: agentOf(ctx),
@@ -471,60 +471,22 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         ...input,
       }),
     async (ctx, input, instrument) =>
-      withEstimatedCommission(
-        await proposeFetchedOrder(
-          ctx.db,
-          {
-            pm: agentOf(ctx),
-            teamSessionId: teamSessionOf(ctx).id,
-            now: ctx.now,
-            holdingsShown: await bookAmountsShown(ctx.db, ctx.teamSession),
-            ...input,
-          },
-          instrument,
+      withoutSignOff(
+        withEstimatedCommission(
+          await placeFetchedOrder(
+            ctx.db,
+            {
+              pm: agentOf(ctx),
+              teamSessionId: teamSessionOf(ctx).id,
+              language: ctx.language,
+              now: ctx.now,
+              holdingsShown: await bookAmountsShown(ctx.db, ctx.teamSession),
+              ...input,
+            },
+            instrument,
+          ),
         ),
       ),
-    { teamSession: "required" },
-  ),
-
-  sign_off: tool(
-    RUNNER_TOOL_INPUTS.sign_off.input,
-    async (ctx, input) => {
-      const shown = await bookAmountsShown(ctx.db, ctx.teamSession);
-      const order = await signOff(ctx.db, {
-        risk: agentOf(ctx),
-        teamSessionId: teamSessionOf(ctx).id,
-        language: ctx.language,
-        now: ctx.now,
-        holdingsShown: shown,
-        ...input,
-      });
-      return shown ? order : withheldActedOrder(order);
-    },
-    { teamSession: "required" },
-  ),
-
-  hire_analyst: tool(
-    RUNNER_TOOL_INPUTS.hire_analyst.input,
-    (ctx, input) =>
-      hireAnalyst(ctx.db, {
-        pm: agentOf(ctx),
-        teamSessionId: teamSessionOf(ctx).id,
-        now: ctx.now,
-        ...input,
-      }),
-    { teamSession: "required" },
-  ),
-
-  dismiss_analyst: tool(
-    RUNNER_TOOL_INPUTS.dismiss_analyst.input,
-    (ctx, input) =>
-      dismissAnalyst(ctx.db, {
-        pm: agentOf(ctx),
-        teamSessionId: teamSessionOf(ctx).id,
-        now: ctx.now,
-        ...input,
-      }),
     { teamSession: "required" },
   ),
 
@@ -539,7 +501,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         ...input,
       });
       return (await bookAmountsShown(ctx.db, ctx.teamSession))
-        ? order
+        ? withoutSignOff(order)
         : withheldActedOrder(order);
     },
     { teamSession: "required" },

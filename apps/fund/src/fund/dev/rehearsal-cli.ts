@@ -5,13 +5,12 @@ import { z } from "zod";
 import { LOCAL_DB_DIR } from "#src/db/dev/local-db-dir.ts";
 import { localRunnerSecret } from "#src/db/dev/local-runner-secret.ts";
 import { openLocalDb, worktreePort } from "#src/db/dev/open-local-db.ts";
-import { RISK_POLICY_PATH, THESIS_PATH } from "../files/check-file-path.ts";
+import { THESIS_PATH } from "../files/check-file-path.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { benchmarkQuote } from "../market/benchmark-quote.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { marketProviderFor } from "../market/market-provider-for.ts";
 import { RUNNER_HEADERS } from "../runner/runner-headers.ts";
-import { MAX_ANALYSTS } from "../runner/runner-tool-inputs.ts";
 import {
   MADE_UP_DEPOSIT,
   putStartingDeposit,
@@ -27,33 +26,30 @@ const APP_DIR = path.resolve(import.meta.dirname, "../../..");
 const APP_PORT_OFFSET = 500;
 const MARK = "[Rehearsal, no model]";
 
-const ROSTER = [
-  { id: "pm", role: "pm", name: "Portfolio manager" },
-  { id: "risk", role: "risk", name: "Risk officer" },
-];
-
-const waitingSchema = z.object({
-  orders: z.array(z.object({ id: z.string(), symbol: z.string() })),
-});
+const ROSTER = [{ id: "pm", role: "pm", name: "Portfolio manager" }];
 
 const errorSchema = z.object({
-  error: z.object({ code: z.string(), message: z.string() }),
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    breaches: z.array(z.object({ code: z.string() })).optional(),
+  }),
 });
 
 /**
  * Plays a runner against a running server through the real HTTP interface,
  * with scripted text and no model. In order, it:
  * 1. puts a made-up starting deposit into the local fund when it has none;
- * 2. starts a session and hires an analyst for `--symbol` (any symbol that the market data source knows);
- * 3. fills the team with stand-in analysts, shows that one more hire is
- *    denied, and dismisses them (on a full team, it shows only the denial);
- * 4. writes files, proposes buys of `--symbol` (AAPL by default), shows each
- *    denial the server must give, and cancels one proposal;
- * 5. dismisses the analyst and ends the session with an approved buy of
- *    `--quantity` shares (1 by default), an approved buy whose last day is
- *    the session's date, and one unsigned order (an unsigned order of an
- *    earlier session still waits too);
- * 6. reads that buy as expired the next day, then begins, interrupts and
+ * 2. starts a session with the portfolio manager alone;
+ * 3. writes files, and places buys of `--symbol` (AAPL by default; any
+ *    symbol that the market data source knows). It shows each refusal the
+ *    server must give: a buy with no case, a new holding with no bear case,
+ *    a buy above the purchase limit, a buy above cash and a sell of shares
+ *    not held. It cancels one order;
+ * 4. writes the ideal portfolio, and ends the session with two open buys:
+ *    one of `--quantity` shares (1 by default), and one whose last day is
+ *    the session's date;
+ * 5. reads that buy as expired the next day, then begins, interrupts and
  *    resumes a second session later on the same date.
  * A session's date is the server's today; with `--date`, a dev server takes
  * every call as made that morning in New York, with real time running on.
@@ -142,19 +138,27 @@ async function main() {
     return answer.body;
   }
 
-  function denied(label: string, answer: Answer, code: string): void {
+  /** Expects the denial `code`, and for an order the server's check `breach` among the checks it failed. */
+  function denied(
+    label: string,
+    answer: Answer,
+    code: string,
+    breach?: string,
+  ): void {
     const error = errorSchema.safeParse(answer.body);
     if (
       answer.status !== 200 &&
       error.success &&
-      error.data.error.code === code
+      error.data.error.code === code &&
+      (breach === undefined ||
+        (error.data.error.breaches ?? []).some((b) => b.code === breach))
     ) {
       console.log(`denied   ${label}\n         ${describe(answer)}`);
       return;
     }
     failures.push(label);
     console.log(
-      `FAILED   ${label}: expected the denial ${code}, got ${describe(answer)}`,
+      `FAILED   ${label}: expected the denial ${breach ?? code}, got ${describe(answer)}`,
     );
   }
 
@@ -204,77 +208,11 @@ async function main() {
   console.log(
     `ok       open_team_session (${started.teamSession.key}, ${teamSessionId})`,
   );
-  const waitingAtOpen = waitingSchema.parse(
-    (await call("get_orders", { status: ["proposed"] }, "pm")).body,
-  ).orders;
-  for (const order of waitingAtOpen) {
-    console.log(
-      `         still waiting for a sign-off: ${order.symbol} (${order.id})`,
-    );
-  }
-
-  const hire = {
-    name: `${symbol} Analyst`,
-    brief: `${MARK} Cover ${symbol} and its sector, and bring me your best idea.`,
-  };
-  denied(
-    "a hire by an agent that is not the portfolio manager",
-    await call("hire_analyst", hire, "risk"),
-    "wrong_role",
-  );
-  const analystsAtOpen = started.team.filter(
-    (agent) => agent.role === "analyst",
-  ).length;
-  let analyst: string | undefined;
-  if (analystsAtOpen < MAX_ANALYSTS) {
-    const hired = z
-      .object({ agent: z.object({ id: z.string() }) })
-      .safeParse(ok("hire_analyst", await call("hire_analyst", hire, "pm")));
-    if (!hired.success) {
-      process.exitCode = 1;
-      return;
-    }
-    analyst = hired.data.agent.id;
-    console.log(`         ${hire.name}: ${analyst}`);
-  }
-  const standIns: string[] = [];
-  for (let n = analystsAtOpen + 2; n <= MAX_ANALYSTS; n += 1) {
-    const standIn = z.object({ agent: z.object({ id: z.string() }) }).safeParse(
-      ok(
-        `hire_analyst, stand-in ${String(n)} of ${String(MAX_ANALYSTS)}`,
-        await call(
-          "hire_analyst",
-          {
-            name: `Stand-in Analyst ${String(n)}`,
-            brief: `${MARK} Fills the team to its limit.`,
-          },
-          "pm",
-        ),
-      ),
-    );
-    if (standIn.success) standIns.push(standIn.data.agent.id);
-  }
-  denied(
-    `a hire while the team has ${String(MAX_ANALYSTS)} analysts`,
-    await call("hire_analyst", hire, "pm"),
-    "team_full",
-  );
-  for (const standIn of standIns) {
-    ok(
-      `dismiss_analyst ${standIn}`,
-      await call(
-        "dismiss_analyst",
-        { analyst: standIn, reason: `${MARK} The limit is shown.` },
-        "pm",
-      ),
-    );
-  }
 
   ok(
     `refresh_data (${symbol})`,
     await call("refresh_data", { symbols: [symbol] }, "pm"),
   );
-
   ok(
     `write_file ${THESIS_PATH}`,
     await call(
@@ -288,19 +226,6 @@ async function main() {
     ),
   );
   ok(
-    `write_file ${RISK_POLICY_PATH}`,
-    await call(
-      "write_file",
-      {
-        path: RISK_POLICY_PATH,
-        content: `# Risk policy\n\n${MARK} No stock above 10% of NAV. Written on ${date}.`,
-        reason: `${MARK} The first version of the policy.`,
-      },
-      "risk",
-    ),
-  );
-  const researcher = analyst ?? "pm";
-  ok(
     `write_file research/${symbol}.md`,
     await call(
       "write_file",
@@ -309,7 +234,7 @@ async function main() {
         content: `# ${symbol}\n\n${MARK} Notes of ${date}.`,
         reason: `${MARK} Research notes.`,
       },
-      researcher,
+      "pm",
     ),
   );
   ok(
@@ -320,14 +245,14 @@ async function main() {
         dueOn: addDays(date, 1),
         body: `${MARK} Check whether the ${symbol} limit was reached.`,
       },
-      researcher,
+      "pm",
     ),
   );
   ok(
     "add_to_message_log",
     await call(
       "add_to_message_log",
-      { kind: "statement", body: `${MARK} Good morning. One idea today.` },
+      { kind: "note", body: `${MARK} One idea today.` },
       "pm",
     ),
   );
@@ -362,74 +287,122 @@ async function main() {
     unfilledPlan: `${MARK} Let it lapse and look again.`,
     rationale: `${MARK} A small first position.`,
   });
+  const writeCase = (bear: boolean) =>
+    call(
+      "write_case",
+      {
+        symbol,
+        decision: "own",
+        marketBelieves: `${MARK} The market believes ${symbol} has stopped growing.`,
+        whyWrong: `${MARK} Its new products are not in the forecasts yet.`,
+        edgeKind: "fact",
+        proof: `${MARK} The next quarterly report.`,
+        proofBy: addDays(date, 90),
+        wrongIf: [{ condition: `${MARK} Revenue falls`, checkBy: null }],
+        scenarios: {
+          downside: { price: close * 0.7, by: addDays(date, 365) },
+          base: { price: close * 1.2, by: addDays(date, 365) },
+          upside: { price: close * 1.6, by: addDays(date, 365) },
+        },
+        confidence: 0.6,
+        mainRisk: `${MARK} demand`,
+        ...(bear
+          ? {
+              bearCase: `${MARK} Growth slows as the new products replace old ones.`,
+              bearAnswer: `${MARK} The new products reach new buyers.`,
+            }
+          : {}),
+      },
+      "pm",
+    );
 
   denied(
     "a call with a wrong secret",
     await call("get_status", {}, "pm", { withSecret: "not-the-secret" }),
     "unauthorized",
   );
+  denied(
+    `a buy of ${symbol} with no case`,
+    await call("place_order", buy(buyQuantity, limit), "pm"),
+    "order_check",
+    "no_own_case",
+  );
+  ok(`write_case of ${symbol} with no bear case`, await writeCase(false));
+  denied(
+    `a buy of ${symbol}, a new holding whose case has no bear case`,
+    await call("place_order", buy(buyQuantity, limit), "pm"),
+    "order_check",
+    "no_bear_case",
+  );
+  const withBear = await writeCase(true);
+  ok(`write_case of ${symbol} with a bear case and its answer`, withBear);
+  if (withBear.status !== 200) {
+    process.exitCode = 1;
+    return;
+  }
 
+  const scoreboard = z
+    .object({
+      fund: z.object({ netValue: z.number() }),
+      purchaseLimit: z.object({ limitPct: z.number() }),
+    })
+    .safeParse((await call("get_scoreboard", {}, "pm")).body);
   const status = z
     .object({ cash: z.number() })
     .parse((await call("get_status", {}, "pm")).body);
+  if (scoreboard.success) {
+    const { fund, purchaseLimit } = scoreboard.data;
+    // The limit is of the net asset value, which the team's expenses do not lower, so the buy is sized a tenth above it.
+    const aboveLimit = (fund.netValue * purchaseLimit.limitPct * 1.1) / 100;
+    denied(
+      "a buy above the purchase limit",
+      await call(
+        "place_order",
+        buy(Math.ceil(aboveLimit / limit), limit),
+        "pm",
+      ),
+      "order_check",
+      "above_purchase_limit",
+    );
+  } else {
+    failures.push("get_scoreboard");
+    console.log(
+      `FAILED   get_scoreboard gave no net value or purchase limit: ${scoreboard.error.message.slice(0, 300)}`,
+    );
+  }
   denied(
     "a buy above cash",
     await call(
-      "propose_order",
+      "place_order",
       buy(Math.ceil(status.cash / limit) + 10, limit),
       "pm",
     ),
-    "hard_rule",
+    "order_check",
+    "insufficient_cash",
   );
   denied(
     "a sell of shares not held",
-    await call(
-      "propose_order",
-      { ...buy(1_000_000, limit), side: "sell" },
-      "pm",
-    ),
-    "hard_rule",
+    await call("place_order", { ...buy(1_000_000, limit), side: "sell" }, "pm"),
+    "order_check",
+    "shares_not_sellable",
   );
 
-  const proposal = z
-    .object({ id: z.string() })
-    .safeParse(
-      ok(
-        `a buy proposal of ${String(buyQuantity)}`,
-        await call("propose_order", buy(buyQuantity, limit), "pm"),
-      ),
-    );
-  if (proposal.success) {
-    denied(
-      "a sign-off by an agent that is not the risk officer",
-      await call(
-        "sign_off",
-        { orderId: proposal.data.id, verdict: "approve" },
-        "pm",
-      ),
-      "wrong_role",
-    );
+  const placedSchema = z.object({ id: z.string(), status: z.string() });
+  const placed = placedSchema.safeParse(
     ok(
-      "the risk officer's sign-off",
-      await call(
-        "sign_off",
-        {
-          orderId: proposal.data.id,
-          verdict: "approve",
-          note: `${MARK} Within the policy.`,
-        },
-        "risk",
-      ),
+      `a buy of ${String(buyQuantity)}`,
+      await call("place_order", buy(buyQuantity, limit), "pm"),
+    ),
+  );
+  if (placed.success && placed.data.status !== "open") {
+    failures.push("a placed buy is open");
+    console.log(
+      `FAILED   a buy that passes the checks should be open at once, not ${placed.data.status}`,
     );
   }
-  const cancelled = z
-    .object({ id: z.string() })
-    .safeParse(
-      ok(
-        "a buy proposal to cancel",
-        await call("propose_order", buy(1, limit), "pm"),
-      ),
-    );
+  const cancelled = placedSchema.safeParse(
+    ok("a buy to cancel", await call("place_order", buy(1, limit), "pm")),
+  );
   if (cancelled.success) {
     const cancel = () =>
       call(
@@ -437,67 +410,31 @@ async function main() {
         { orderId: cancelled.data.id, reason: `${MARK} Changed my mind.` },
         "pm",
       );
-    ok("cancel_order of today's proposal", await cancel());
+    ok("cancel_order of today's buy", await cancel());
     denied("a second cancel of it", await cancel(), "not_cancellable");
   }
-  const lapsing = z
-    .object({ id: z.string() })
-    .safeParse(
-      ok(
-        "a buy proposal whose last day is today",
-        await call("propose_order", buy(1, limit, date), "pm"),
-      ),
-    );
-  if (lapsing.success) {
+  const lapsing = placedSchema.safeParse(
     ok(
-      "the risk officer's sign-off of it",
-      await call(
-        "sign_off",
-        {
-          orderId: lapsing.data.id,
-          verdict: "approve",
-          note: `${MARK} Within the policy.`,
-        },
-        "risk",
-      ),
-    );
-  }
-  ok("get_status", await call("get_status", {}, "risk"));
+      "a buy whose last day is today",
+      await call("place_order", buy(1, limit, date), "pm"),
+    ),
+  );
+  ok("get_status", await call("get_status", {}, "pm"));
   ok(
-    "a second buy proposal, left unsigned",
+    "write_ideal_portfolio",
     await call(
-      "propose_order",
-      buy(1, Math.round(close * 0.9 * 100) / 100),
+      "write_ideal_portfolio",
+      {
+        items: [{ symbol, weight: 0.05 }],
+        marketView: `${MARK} A calm market.`,
+      },
       "pm",
     ),
   );
-  if (analyst !== undefined) {
-    ok(
-      "dismiss_analyst",
-      await call(
-        "dismiss_analyst",
-        { analyst, reason: `${MARK} The sector is covered elsewhere.` },
-        "pm",
-      ),
-    );
-    denied(
-      "a private message to the analyst who was dismissed",
-      await call(
-        "add_to_message_log",
-        {
-          kind: "private_message",
-          toAgents: [analyst],
-          body: `${MARK} One more thing.`,
-        },
-        "pm",
-      ),
-      "agent_dismissed",
-    );
-  }
   const closed = z
     .object({
       live: z.array(z.object({ id: z.string() })),
-      waiting: z.array(z.object({ id: z.string() })),
+      cancelled: z.array(z.object({ id: z.string() })),
     })
     .safeParse(
       ok(
@@ -518,21 +455,11 @@ async function main() {
       `FAILED   the session should end with exactly two open orders, not ${String(closed.data.live.length)}`,
     );
   }
-  if (closed.success) {
-    const waitingIds = new Set(closed.data.waiting.map((order) => order.id));
-    if (
-      closed.data.waiting.length !== waitingAtOpen.length + 1 ||
-      waitingAtOpen.some((order) => !waitingIds.has(order.id))
-    ) {
-      failures.push("the unsigned orders wait");
-      console.log(
-        `FAILED   the session should end with ${String(waitingAtOpen.length + 1)} order(s) waiting for a sign-off, the earlier ones among them, not ${String(closed.data.waiting.length)}`,
-      );
-    } else {
-      console.log(
-        `ok       ${String(closed.data.waiting.length)} unsigned order(s) still wait for a sign-off`,
-      );
-    }
+  if (closed.success && closed.data.cancelled.length !== 1) {
+    failures.push("one cancelled order");
+    console.log(
+      `FAILED   the session should end with one cancelled order, not ${String(closed.data.cancelled.length)}`,
+    );
   }
 
   const live = z
@@ -544,7 +471,6 @@ async function main() {
           quantity: z.number(),
           limitPrice: z.number(),
           validUntil: z.string(),
-          signedBy: z.string().nullable(),
           estimatedCommission: z.number().nullable(),
         }),
       ),
@@ -556,7 +482,7 @@ async function main() {
   console.log("\nOpen orders of this session:");
   for (const order of live.orders) {
     console.log(
-      `  ${order.side} ${String(order.quantity)} ${order.symbol} at $${order.limitPrice.toFixed(2)}, valid until ${order.validUntil}, signed by ${order.signedBy ?? "-"}, estimated commission $${(order.estimatedCommission ?? 0).toFixed(2)}`,
+      `  ${order.side} ${String(order.quantity)} ${order.symbol} at $${order.limitPrice.toFixed(2)}, valid until ${order.validUntil}, estimated commission $${(order.estimatedCommission ?? 0).toFixed(2)}`,
     );
   }
   console.log("");
