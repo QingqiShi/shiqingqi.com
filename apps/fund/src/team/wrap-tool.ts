@@ -1,4 +1,6 @@
+import { answer } from "./answer.ts";
 import { callerOf } from "./caller-of.ts";
+import { SUBAGENT_DENIED, SUBAGENT_FUND_TOOLS } from "./subagents.ts";
 import type { AgentTool } from "./types.ts";
 
 /** The runner's tool calls that are running now, by agent. */
@@ -35,7 +37,7 @@ export interface WrapDeps {
   fail: (error: unknown) => void;
 }
 
-/** Wraps a runner tool for an agent session. A call throws at once when the runner has stopped. Otherwise the call is reported and tracked, and a throw from the tool fails the runner. */
+/** Wraps a runner tool for an agent session. A call throws at once when the runner has stopped. A sub-agent's call of a tool that is not in `SUBAGENT_FUND_TOOLS` is refused. Otherwise the call is reported and tracked, and a throw from the tool fails the runner. */
 export function wrapTool(
   agentId: string,
   given: AgentTool,
@@ -46,7 +48,11 @@ export function wrapTool(
     handler: async (input, extra) => {
       const stopped = deps.error();
       if (stopped !== undefined) throw stopped;
-      if (callerOf(extra) === "agent") deps.called(given.name);
+      const caller = callerOf(extra);
+      if (caller === "subagent" && !SUBAGENT_FUND_TOOLS.has(given.name)) {
+        return answer(SUBAGENT_DENIED, true);
+      }
+      if (caller === "agent") deps.called(given.name);
       try {
         return await deps.calls.track(agentId, given.handler(input, extra));
       } catch (error) {

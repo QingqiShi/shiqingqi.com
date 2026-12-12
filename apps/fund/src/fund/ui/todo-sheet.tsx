@@ -152,7 +152,7 @@ function useTodoTitle() {
   const fillTitle = useFillTitle();
   const dividendTitle = useDividendTitle();
   const splitTitle = useSplitTitle();
-  const waitTitle = t({ en: "Do not place it yet", zh: "先不要下单" });
+  const waitTitle = t({ en: "Do not place it", zh: "不要下单" });
   return (item: TodoItem, step: TodoStep): string => {
     if (item.kind === "dividend") return dividendTitle(item.dividend);
     if (item.kind === "split") {

@@ -1,4 +1,15 @@
-import type { ScriptedProcess } from "./scripted-agents.ts";
+import type { Received } from "./check-message-log.ts";
+
+/** What the scripted portfolio manager shares across a runner process: its turns, the marks it waits for, and the stop. */
+export interface ScriptedProcess {
+  processIndex: number;
+  day: number;
+  turns: Received[];
+  flags: Set<string>;
+  stoppedAt: number | undefined;
+  /** Each tool call and each closing text takes seconds, as a person's would. */
+  slow: boolean;
+}
 
 /** Stops a scripted runner process on purpose, so that the next runner process resumes it. */
 export class ScriptedStop extends Error {}

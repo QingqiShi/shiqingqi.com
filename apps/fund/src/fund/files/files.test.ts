@@ -115,6 +115,15 @@ describe("the file store", () => {
     ]);
   });
 
+  it("leaves out the own folders of the agents that left the team, so that a start does not send them again", async () => {
+    await write("thesis.md", "Buy quality.");
+    await write("private/pm/notes.md", "Mine.");
+    await write("private/risk/notes.md", "Left with the risk officer.");
+    expect(
+      (await readAllFiles(db, blobs, null, {}, ["pm"])).map((f) => f.path),
+    ).toEqual(["private/pm/notes.md", "thesis.md"]);
+  });
+
   it("denies paths that are not relative and / separated", async () => {
     for (const path of [
       "/etc/passwd",

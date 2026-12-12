@@ -195,10 +195,10 @@ function LiveRoom({ session, today }: { session: Session; today: string }) {
             String(meetings),
           ),
     orders === 0
-      ? t({ en: "no orders proposed", zh: "没有提议订单" })
+      ? t({ en: "no orders", zh: "没有下单" })
       : orders === 1
-        ? t({ en: "1 order proposed", zh: "提议 1 笔订单" })
-        : t({ en: "{n} orders proposed", zh: "提议 {n} 笔订单" }).replace(
+        ? t({ en: "1 order", zh: "下单 1 笔" })
+        : t({ en: "{n} orders", zh: "下单 {n} 笔" }).replace(
             "{n}",
             String(orders),
           ),

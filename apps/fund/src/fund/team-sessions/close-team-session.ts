@@ -31,12 +31,10 @@ type OrderLine = Pick<
 
 export interface ClosedTeamSession {
   teamSession: Pick<TeamSession, "id" | "date" | "status">;
-  /** Orders that the risk officer approved in this session and that are still open. */
+  /** Orders that went to the trading desk in this session and that are still open. */
   live: OrderLine[];
-  /** Orders proposed in this session or an earlier one that the risk officer has not signed off yet. */
+  /** Orders proposed while orders needed the risk officer's sign-off that are still stored as proposed. They can no longer open. */
   waiting: OrderLine[];
-  /** Orders that the risk officer vetoed in this session. */
-  vetoed: OrderLine[];
   /** Orders from this session or an earlier one that the PM cancelled in this session. They were open when cancelled. */
   cancelled: OrderLine[];
 }
@@ -113,7 +111,6 @@ export async function closeTeamSession(
       },
       live: own.filter((order) => order.status === "open").map(line),
       waiting: own.filter((order) => order.status === "proposed").map(line),
-      vetoed: own.filter((order) => order.status === "vetoed").map(line),
       cancelled: cancelled.map(line),
     };
 
@@ -132,8 +129,8 @@ export async function closeTeamSession(
       agent: SERVER_SPEAKER,
       kind: "closed",
       body: say(
-        `The session ended. Open orders: ${String(result.live.length)}. Waiting for the risk officer's sign-off: ${String(result.waiting.length)}. Vetoed: ${String(result.vetoed.length)}. Cancelled: ${String(result.cancelled.length)}.`,
-        `本次工作结束。开着的订单 ${String(result.live.length)} 笔；等风控签字 ${String(result.waiting.length)} 笔；被否决 ${String(result.vetoed.length)} 笔；撤单 ${String(result.cancelled.length)} 笔。`,
+        `The session ended. Open orders: ${String(result.live.length)}. Cancelled: ${String(result.cancelled.length)}.`,
+        `本次工作结束。开着的订单 ${String(result.live.length)} 笔；撤单 ${String(result.cancelled.length)} 笔。`,
       ),
     });
     return result;

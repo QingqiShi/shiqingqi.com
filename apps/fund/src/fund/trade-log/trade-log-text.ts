@@ -66,11 +66,6 @@ export function tradeLogText(language: ReportLanguage) {
         `Left on the order to ${side(o.side)} ${formatShares(o.quantity)} ${o.symbol} at a limit of ${formatPrice(o.limitPrice)}.`,
         `留在这笔订单上：${side(o.side)} ${o.symbol} ${formatShares(o.quantity)} 股，限价 ${formatPrice(o.limitPrice)}。`,
       ),
-    vetoed: (o: Pick<Order, "side" | "symbol" | "quantity" | "limitPrice">) =>
-      say(
-        `Vetoed by the risk officer: ${side(o.side)} ${formatShares(o.quantity)} ${o.symbol} at ${formatPrice(o.limitPrice)}`,
-        `风控否决：${side(o.side)} ${o.symbol} ${formatShares(o.quantity)} 股，限价 ${formatPrice(o.limitPrice)}`,
-      ),
     cancelled: (
       o: Pick<Order, "side" | "symbol" | "quantity" | "limitPrice">,
     ) =>
@@ -83,11 +78,6 @@ export function tradeLogText(language: ReportLanguage) {
         `Expired: its last day, ${validUntil}, has passed.`,
         `到期：最后一天 ${validUntil} 已过。`,
       ),
-    expiredUnsigned: say(
-      "Expired: the risk officer never signed it, and its last day has passed.",
-      "已到期：风控一直没有签字，最后一天已过。",
-    ),
-    signOff: say("The risk officer's sign-off", "风控签字"),
     unfilledPlan: say("The plan for an unfilled order", "未成交时的计划"),
     whyPlaced: say("Why the order was placed", "下单理由"),
     splitConfirmed: (

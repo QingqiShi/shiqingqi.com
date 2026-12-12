@@ -1,8 +1,8 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { describe, expect, it } from "vitest";
-import { MidTurnFeed } from "./mid-turn-feed.ts";
 import { ProcessMetricsLog } from "./process-metrics-log.ts";
 import { readMessage } from "./sdk-agent-sessions.ts";
+import { TurnInput } from "./turn-input.ts";
 import { UsageReport } from "./usage-report.ts";
 
 /** A message as the agent process sends it: a line of JSON. */
@@ -24,12 +24,11 @@ describe("readMessage", () => {
   it("takes what the agent says only from its own agent session's result, never from a subagent it started", () => {
     const builtIn: string[] = [];
     const deps = {
-      agentId: "analyst-a",
+      agentId: "pm",
       usage: new UsageReport(),
       metrics: new ProcessMetricsLog(),
       log: () => {},
       onBuiltInTool: (name: string) => builtIn.push(name),
-      hearing: () => false,
       toolNames: new Map<string, string>(),
       results: { count: 0 },
     };
@@ -42,8 +41,8 @@ describe("readMessage", () => {
         {
           type: "tool_use",
           id: "call-send",
-          name: "mcp__fund__send_private_message",
-          input: { to: ["pm"], message: "From the subagent." },
+          name: "mcp__fund__get_cases",
+          input: {},
         },
         { type: "tool_use", id: "call-fetch", name: "WebFetch", input: {} },
       ]),
@@ -56,11 +55,7 @@ describe("readMessage", () => {
       }),
     ];
 
-    const feed = new MidTurnFeed(
-      "[go]",
-      { listen: () => () => {}, take: () => undefined },
-      () => {},
-    );
+    const feed = new TurnInput("[go]");
     const reads = stream.map((each) => {
       feed.read(each);
       return readMessage(each, deps);

@@ -1,4 +1,9 @@
+import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
+import {
+  investmentCases,
+  type InvestmentCase,
+} from "../decisions/decisions-schema.ts";
 import {
   dailyBars,
   dividends,
@@ -120,9 +125,64 @@ export const seed = {
         status: "open",
         unfilledPlan: "Let it lapse and look again.",
         rationale: "A test order.",
-        signedBy: "risk",
-        signoffVerdict: "approve",
         ...order,
+      })
+      .returning();
+    return row;
+  },
+
+  /**
+   * A new version of a stock's case, which becomes its current case. By
+   * default it says own, with a bear case and an answer to it, and names
+   * the main risk `test-risk`. The stock needs an instrument row.
+   */
+  investmentCase: async (
+    db: FundDb,
+    symbol: string,
+    {
+      decision = "own",
+      mainRisk = "test-risk",
+      bearCase = "[made-up] The product could lose share.",
+      bearAnswer = "[made-up] The contracts run for years.",
+    }: {
+      decision?: InvestmentCase["decision"];
+      mainRisk?: string;
+      bearCase?: string | null;
+      bearAnswer?: string | null;
+    } = {},
+  ): Promise<InvestmentCase> => {
+    const existing = await db
+      .select({ version: investmentCases.version })
+      .from(investmentCases)
+      .where(eq(investmentCases.symbol, symbol));
+    const version =
+      existing.reduce((most, row) => Math.max(most, row.version), 0) + 1;
+    const [row] = await db
+      .insert(investmentCases)
+      .values({
+        symbol,
+        version,
+        decision,
+        writtenBy: "pm",
+        marketBelieves: "[made-up] The market believes sales will fall.",
+        whyWrong: "[made-up] Orders already booked say they will rise.",
+        edgeKind: "fact",
+        proof: "[made-up] The next quarterly report.",
+        proofBy: "2027-06-30",
+        wrongIf: [{ condition: "[made-up] Sales fall 10%.", checkBy: null }],
+        downsidePrice: 100,
+        downsideBy: "2027-06-30",
+        basePrice: 250,
+        baseBy: "2027-06-30",
+        upsidePrice: 400,
+        upsideBy: "2027-06-30",
+        confidence: 0.6,
+        mainRisk,
+        bearCase,
+        bearAnswer,
+        passReason: decision === "pass" ? "[made-up] Too dear." : null,
+        priceAtWriting: 200,
+        priceDate: "2026-05-29",
       })
       .returning();
     return row;

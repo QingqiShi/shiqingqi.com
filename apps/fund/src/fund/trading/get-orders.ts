@@ -24,8 +24,6 @@ export interface OrderFilter {
   /** The statuses as of now: an order past its last day counts as `expired`. */
   status?: readonly Order["status"][];
   teamSessionId?: string;
-  /** The orders of that team session as its agents see them (`ofTeamSession`). */
-  ofTeamSession?: string;
   /** The open orders that the PM cancelled in that team session. */
   cancelledIn?: string;
   /** The proposals withdrawn from `from` until `before`. A withdrawal records only its time, not the team session. */
@@ -34,10 +32,10 @@ export interface OrderFilter {
 }
 
 /**
- * The orders of a team session as its agents see them: the orders proposed
- * in it, the orders from earlier team sessions that the risk officer decided
- * in it, and every proposal from any team session that still waits for a
- * sign-off on `today`.
+ * The orders of a team session: the orders placed in it, the orders from
+ * earlier team sessions that the former risk officer decided in it, and
+ * every order from any team session that is still stored as proposed on
+ * `today`.
  */
 export function ofTeamSession(
   db: FundDb,
@@ -70,7 +68,24 @@ export interface DeskNote {
 }
 
 /** An order as an agent reads it, with its trading costs. USD. */
-export type AgentOrder = Order & {
+/** The fields of the risk officer's sign-off, which only orders of the former team have. The agent never sees them. */
+type SignOffField = "signedBy" | "signedAt" | "signoffVerdict" | "signoffNote";
+
+/** An order without the sign-off fields: the order as the portfolio manager sees it. */
+export function withoutSignOff<T extends Order>(
+  order: T,
+): Omit<T, SignOffField> {
+  const {
+    signedBy: _signedBy,
+    signedAt: _signedAt,
+    signoffVerdict: _signoffVerdict,
+    signoffNote: _signoffNote,
+    ...rest
+  } = order;
+  return rest;
+}
+
+export type AgentOrder = Omit<Order, SignOffField> & {
   /** For a proposed or open order: the commission if all of it fills at the limit. */
   estimatedCommission: number | null;
   /** Every fill recorded, oldest first, each with the commission paid. An order with no fill recorded did not fill. */
@@ -99,7 +114,6 @@ export async function getOrders(
   {
     status,
     teamSessionId,
-    ofTeamSession: of,
     cancelledIn,
     withdrawnBetween,
     symbol,
@@ -113,7 +127,6 @@ export async function getOrders(
   }
   if (teamSessionId !== undefined)
     conditions.push(eq(orders.teamSessionId, teamSessionId));
-  if (of !== undefined) conditions.push(ofTeamSession(db, of, today));
   if (cancelledIn !== undefined) {
     conditions.push(eq(orders.cancelInTeamSessionId, cancelledIn));
   }
@@ -140,7 +153,7 @@ export async function getOrders(
   return rows.map((stored) => {
     const { filledQuantity, ...order } = orderInUnitsNow(stored, extras);
     return {
-      ...withEstimatedCommission(order),
+      ...withoutSignOff(withEstimatedCommission(order)),
       fills: extras.fillsOf.get(order.id) ?? [],
       filledQuantity,
       notesFromTheTradingDesk: extras.notesOf.get(order.id) ?? [],

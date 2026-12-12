@@ -35,10 +35,10 @@ export interface OpenedTeamSession {
   endedInterrupted: string | null;
   /** The files that the user set back to an earlier version since the team was last told. */
   restoredFiles: RestoredFile[];
-  /** The team now: the fixed agents and every analyst who has not been dismissed. */
+  /** The team now: the agents in the runner's roster. */
   team: TeamAgentInfo[];
-  /** The analysts who were dismissed, by id and name. */
-  formerAnalysts: { id: string; name: string }[];
+  /** The agents that left the team, by id and name. */
+  formerAgents: { id: string; name: string }[];
 }
 
 /** The result when the scheduled job starts after a session already began at or after the job's time today. The start does nothing else. */

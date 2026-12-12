@@ -181,3 +181,41 @@ describe("the message log files at a start", () => {
     );
   });
 });
+
+describe("the message log file of a session of the former team", () => {
+  it("holds the server's entries and the speech at meetings, and leaves out private messages, notes, reports and hands", () => {
+    const entries: Entry[] = [
+      ["server", "opened"],
+      ["pm", "private_message"],
+      ["pm", "note"],
+      ["analyst-a", "report"],
+      ["pm", "said"],
+      ["analyst-a", "hand"],
+    ].map(([agent, kind], index) => ({
+      position: index + 1,
+      agent,
+      kind,
+      toAgents: [],
+      toEveryone: kind === "said",
+      body: `entry ${String(index + 1)}`,
+    }));
+    const file = messageLogFile(
+      {
+        teamSession: {
+          id: "m",
+          key: "2026-11-27",
+          date: "2026-11-27",
+          status: "closed",
+          minutes: null,
+        },
+        entries,
+      },
+      (id) => id,
+    );
+    expect(
+      entries
+        .filter((entry) => file.includes(`\n${entry.body}\n`))
+        .map((entry) => entry.kind),
+    ).toEqual(["opened", "said"]);
+  });
+});

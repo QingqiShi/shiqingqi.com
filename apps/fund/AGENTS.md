@@ -30,7 +30,7 @@ The team's own files are the playbook, the risk policy and the minutes. They liv
 - A runner tool stores its request-id claim, its change and its answer in one transaction. So the tool must use only the `db` it is given, and must fetch market data before the transaction starts.
 - An agent's tool list must stay the same in every turn. A change misses the prompt cache, so the agent's whole context is written to the cache again.
 - The runner program must never open a path in the team's `files/`, in `private/` or in an agent's workspace. An agent can plant a link there.
-- Only the PM hires and dismisses analysts. So code must not contain an agent id, an analyst count or a sector list. The server knows only the roles `pm`, `risk` and `analyst`.
+- Only the PM runs. Its sub-agents, `researcher` and `bear-case`, are in `src/team/subagents.ts`, and the runner refuses their calls of any tool of the fund that changes something. The server still keeps the roles `risk` and `analyst`, because sessions of the former team must still read and replay.
 - When the session files in the team folder's `logs/` change, raise `MESSAGE_LOG_FILE_FORMAT` in `logs-folder.ts`.
 - When a transcript entry changes, raise `TRANSCRIPT_VERSION` in `transcript-entry.ts`.
 - When the layout of the team folder changes, move what an earlier runner wrote, in `migrate-team-folder.ts`.

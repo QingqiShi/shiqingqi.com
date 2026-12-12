@@ -1,12 +1,12 @@
 import { BUILT_IN_TOOLS, SERVER, type AgentSessionCall } from "../team.ts";
 
-const ORDER_TOOLS = ["propose_order", "cancel_order", "sign_off"];
-/** The read tools that every agent has. */
+/** The read tools that the portfolio manager has. */
 const READ_TOOLS = [
   "get_status",
   "get_orders",
   "get_trade_log",
   "get_reminders",
+  "get_investor_notes",
   "list_sessions",
   "read_session",
   "get_cases",
@@ -14,11 +14,36 @@ const READ_TOOLS = [
   "get_scoreboard",
 ];
 
+/** The tools that write the fund's records and orders. */
+const WRITE_TOOLS = [
+  "place_order",
+  "cancel_order",
+  "write_case",
+  "score_case",
+  "write_cash_view",
+  "score_cash_view",
+  "write_ideal_portfolio",
+  "resolve_differences",
+];
+
+/** The tools of the former team, which no turn may have. */
+const FORMER_TOOLS = [
+  "propose_order",
+  "sign_off",
+  "send_private_message",
+  "speak",
+  "raise_hand",
+  "lower_hand",
+  "hire_analyst",
+  "dismiss_analyst",
+];
+
 /**
- * What is wrong with the tools of a turn. A turn must have the tools of the
- * agent's role, the read tools that every agent has, an allowed-tools list
- * that matches its tools, and the built-in tools of the Claude Agent SDK. No
- * tool may return the whole message log.
+ * What is wrong with the tools of a turn. The portfolio manager must have
+ * the read tools and the write tools, an allowed-tools list that matches
+ * its tools, and the built-in tools of the Claude Agent SDK. No turn may
+ * have a tool of the former team, or a tool that returns the whole message
+ * log.
  */
 export function toolProblems(call: AgentSessionCall): string[] {
   const problems: string[] = [];
@@ -46,37 +71,11 @@ export function toolProblems(call: AgentSessionCall): string[] {
   ) {
     problem("a tool returns the whole message log");
   }
-  const missing = READ_TOOLS.filter((name) => !names.includes(name));
+  const missing = [...READ_TOOLS, ...WRITE_TOOLS].filter(
+    (name) => !names.includes(name),
+  );
   if (missing.length > 0) problem(`no ${missing.join(", ")}`);
-  const isPm = call.agent.role === "pm";
-  const orderTools = names.filter((name) => ORDER_TOOLS.includes(name));
-  const wantedOrderTools = isPm
-    ? ["propose_order", "cancel_order"]
-    : call.agent.role === "risk"
-      ? ["sign_off"]
-      : [];
-  if (JSON.stringify(orderTools) !== JSON.stringify(wantedOrderTools)) {
-    problem(`order tools ${orderTools.join(", ")}`);
-  }
-  const wanted = {
-    send_private_message: true,
-    speak: true,
-    raise_hand: !isPm,
-    lower_hand: !isPm,
-    hire_analyst: isPm,
-    dismiss_analyst: isPm,
-    get_investor_notes: isPm,
-    write_case: isPm,
-    score_case: isPm,
-    write_cash_view: isPm,
-    score_cash_view: isPm,
-    write_ideal_portfolio: isPm,
-    resolve_differences: isPm,
-  };
-  for (const [name, given] of Object.entries(wanted)) {
-    if (names.includes(name) !== given) {
-      problem(`${given ? "no" : "a"} ${name}`);
-    }
-  }
+  const former = FORMER_TOOLS.filter((name) => names.includes(name));
+  if (former.length > 0) problem(`the former team's ${former.join(", ")}`);
   return problems;
 }

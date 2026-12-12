@@ -42,8 +42,6 @@ export function withheldOrder(
     | "placedFor"
     | "validUntil"
     | "status"
-    | "signedBy"
-    | "signoffVerdict"
     | "createdAt"
     | "resolvedAt"
   >,
@@ -57,8 +55,6 @@ export function withheldOrder(
     placedFor: order.placedFor,
     validUntil: order.validUntil,
     status: order.status,
-    signedBy: order.signedBy,
-    signoffVerdict: order.signoffVerdict,
     createdAt: order.createdAt,
     resolvedAt: order.resolvedAt,
   };
@@ -95,7 +91,6 @@ export function withheldStatus(status: Awaited<ReturnType<typeof getStatus>>) {
       limitPrice: order.limitPrice,
       validUntil: order.validUntil,
       status: order.status,
-      riskOfficer: order.riskOfficer,
     })),
     notesFromTheTradingDeskSincePreviousSession:
       status.notesFromTheTradingDeskSincePreviousSession,
@@ -136,17 +131,13 @@ function withheldWorkOrder(order: WorkOrder) {
 export function withheldWork(work: SessionWork) {
   return {
     ...work,
-    proposed: work.proposed.map(withheldWorkOrder),
+    placed: work.placed.map(withheldWorkOrder),
     cancelled: work.cancelled.map(withheldWorkOrder),
-    signedOff: work.signedOff.map((order) => ({
-      ...withheldWorkOrder(order),
-      verdict: order.verdict,
-    })),
     withheld: WITHHELD_LINE,
   };
 }
 
-/** An order that `cancel_order` or `sign_off` returns, with its status as the agents read it. */
+/** An order that `cancel_order` returns, with its status as the agents read it. */
 export function withheldActedOrder(order: Order) {
   return {
     ...withheldOrder(order),

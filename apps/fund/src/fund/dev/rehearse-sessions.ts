@@ -47,7 +47,7 @@ export async function rehearseSessions({
   date: string;
   /** The first session of the rehearsal. */
   teamSessionId: string;
-  /** The approved buy whose last day is `date`. */
+  /** The buy whose last day is `date`. */
   lapsingId: string | undefined;
   /** An instant on `date` after the first session. Set only when the server takes the rehearsal's clock. */
   laterThatDay: Date | undefined;

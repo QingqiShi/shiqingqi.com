@@ -7,8 +7,7 @@ import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { PM, readyFund, RISK, ROSTER } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
 import { cancelOrder } from "../trading/cancel-order.ts";
-import { proposeOrder } from "../trading/propose-order.ts";
-import { signOff } from "../trading/sign-off.ts";
+import { placeOrder } from "../trading/place-order.ts";
 import { sessionWork } from "./session-work.ts";
 
 let db: TestDb;
@@ -28,7 +27,8 @@ it("gives each agent what the book shows it did in the session, including a remi
     roster: ROSTER,
     now: NOW,
   });
-  const order = await proposeOrder(db, {
+  await seed.investmentCase(db, "AAPL");
+  const order = await placeOrder(db, {
     pm: PM,
     teamSessionId: teamSession.id,
     symbol: "AAPL",
@@ -41,14 +41,6 @@ it("gives each agent what the book shows it did in the session, including a remi
     provider: fakeMarketProvider(),
     now: NOW,
   });
-  await signOff(db, {
-    risk: RISK,
-    teamSessionId: teamSession.id,
-    orderId: order.id,
-    verdict: "approve",
-    note: "Fine.",
-    now: NOW,
-  });
   const earlierTeamSessionId = (await seed.teamSession(db, "2026-05-29")).id;
   const unsigned = await seed.order(db, {
     teamSessionId: earlierTeamSessionId,
@@ -59,8 +51,6 @@ it("gives each agent what the book shows it did in the session, including a remi
     placedFor: "2026-05-29",
     validUntil: "2026-06-05",
     status: "proposed",
-    signedBy: null,
-    signoffVerdict: null,
   });
   const earlier = await seed.order(db, {
     teamSessionId: earlierTeamSessionId,
@@ -98,8 +88,7 @@ it("gives each agent what the book shows it did in the session, including a remi
     sessionWork(db, { teamSessionId: teamSession.id, agentId, now: NOW });
   const pm = await of(PM.id);
   expect(pm).toMatchObject({
-    proposed: [{ id: order.id, status: "open" }],
-    signedOff: [],
+    placed: [{ id: order.id, status: "open" }],
     remindersSet: [],
   });
   expect(pm.cancelled.map((order) => order.id).toSorted()).toEqual(
@@ -109,9 +98,8 @@ it("gives each agent what the book shows it did in the session, including a remi
   expect(pm.remindersCancelled[0]).toContain("Check the fill.");
   expect(pm.remindersCancelled[0]).toContain("No longer needed.");
   expect(await of(RISK.id)).toMatchObject({
-    proposed: [],
+    placed: [],
     cancelled: [],
-    signedOff: [{ id: order.id, verdict: "approve" }],
     remindersSet: [{ id: reminder.id, status: "cancelled" }],
     remindersCancelled: [],
   });

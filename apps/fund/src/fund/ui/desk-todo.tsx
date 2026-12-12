@@ -123,7 +123,7 @@ export function DeskTodo({
         <Section
           level={2}
           look="heading"
-          title={t({ en: "Do not place yet", zh: "还不能下单" })}
+          title={t({ en: "Do not place", zh: "不要下单" })}
         >
           <List>{notYet.map(row)}</List>
         </Section>

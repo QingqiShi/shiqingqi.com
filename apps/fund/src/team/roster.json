@@ -4,11 +4,5 @@
     "role": "pm",
     "name": "Portfolio Manager",
     "displayName": "基金经理"
-  },
-  {
-    "id": "risk",
-    "role": "risk",
-    "name": "Risk Officer",
-    "displayName": "风控官"
   }
 ]

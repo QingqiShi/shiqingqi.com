@@ -1,12 +1,10 @@
 import type { TurnUsage } from "./usage-report.ts";
 
 export interface AgentMetrics {
-  /** All turns, and how many of them only heard speech. */
-  turns: { all: number; hearing: number };
+  turns: { all: number };
   secondsWorked: number;
   toolCalls: Record<string, number>;
   failedToolCalls: Record<string, number>;
-  privateMessagesSent: number;
   tokens: {
     input: number;
     output: number;
@@ -33,8 +31,7 @@ function count(into: Record<string, number>, name: string): void {
 
 /**
  * Counts what each agent of the team did in one runner process: its turns
- * and how long they took, its tool calls, the private messages it sent and
- * its usage. `AgentSessions` and `Team` record into it. It holds no text of
+ * and how long they took, its tool calls and its usage. `AgentSessions` and `Team` record into it. It holds no text of
  * a message, a tool or a prompt.
  */
 export class ProcessMetricsLog {
@@ -52,11 +49,10 @@ export class ProcessMetricsLog {
     let agent = this.#agents.get(agentId);
     if (agent === undefined) {
       agent = {
-        turns: { all: 0, hearing: 0 },
+        turns: { all: 0 },
         msWorked: 0,
         toolCalls: {},
         failedToolCalls: {},
-        privateMessagesSent: 0,
         tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         costUsd: 0,
       };
@@ -65,11 +61,10 @@ export class ProcessMetricsLog {
     return agent;
   }
 
-  /** Records a turn of the agent that took `ms` milliseconds; `hearing` is true when the turn only heard speech. */
-  turn(agentId: string, hearing: boolean, ms: number): void {
+  /** Records a turn of the agent that took `ms` milliseconds. */
+  turn(agentId: string, ms: number): void {
     const agent = this.#agent(agentId);
     agent.turns.all += 1;
-    if (hearing) agent.turns.hearing += 1;
     agent.msWorked += ms;
   }
 
@@ -79,10 +74,6 @@ export class ProcessMetricsLog {
 
   failedToolCall(agentId: string, name: string): void {
     count(this.#agent(agentId).failedToolCalls, name);
-  }
-
-  privateMessageSent(agentId: string): void {
-    this.#agent(agentId).privateMessagesSent += 1;
   }
 
   /** Adds the usage of one turn of the agent; each turn is counted once (`turnUsage`). */
@@ -108,7 +99,6 @@ export class ProcessMetricsLog {
         secondsWorked: Math.round(msWorked / 1000),
         toolCalls: agent.toolCalls,
         failedToolCalls: agent.failedToolCalls,
-        privateMessagesSent: agent.privateMessagesSent,
         tokens: agent.tokens,
         costUsd: Number(costUsd.toFixed(4)),
       };
