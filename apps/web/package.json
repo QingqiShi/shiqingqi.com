@@ -59,7 +59,7 @@
     "posthog-js": "^1.457.11",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-error-boundary": "^6.1.6",
+    "react-error-boundary": "^6.1.7",
     "react-markdown": "^10.1.0",
     "react-remove-scroll": "catalog:",
     "react-window": "^2.5.4",
