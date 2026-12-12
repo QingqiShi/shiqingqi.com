@@ -8,6 +8,8 @@ The runner is the team, in `src/team`. Its agents are Claude Agent SDK agents th
 
 One start of the runner program is a runner process. The work the runner does for one day is a team session. After a merge to the default branch, the live team picks up the change at its next scheduled start.
 
+`docs/redesign-checks.md` lists what the planned redesign of how the team decides assumes, and what to check one day, two days, a week and a month after it ships. When a check fails, trace it to its assumption and derive that part again; do not patch.
+
 The team's own files are the playbook, the risk policy and the minutes. They live outside this repository, and the team changes them. Do not add a rule, limit or role to the agents' prompts, to their tools or to the server when the user did not ask for it.
 
 ## Gotchas
