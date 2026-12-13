@@ -126,8 +126,9 @@ type DisclosureProps = DisclosureBaseProps & DisclosureStateProps;
 /**
  * An expand/collapse section: a header row that toggles a panel beneath it,
  * wired with `aria-expanded` and `aria-controls`. The panel grows from the
- * header on a spring. The content below it follows a moment later, without
- * layout work during the motion. The indicator turns on the same spring. A
+ * header on a spring. Its lower edge and the content below it follow a moment
+ * later, together, without layout work during the motion. The indicator turns
+ * on the same spring. A
  * press during the motion reverses it from where it is. Under reduced motion,
  * the panel fades in place. The panel stays mounted and is `hidden` while it
  * rests closed, so render expensive contents conditionally yourself if you
