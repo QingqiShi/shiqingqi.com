@@ -34,6 +34,7 @@ type Session = Pick<
   | "minutes"
   | "openedAt"
   | "closedAt"
+  | "archived"
   | "pmCouldNotWork"
   | "team"
 >;
@@ -88,7 +89,7 @@ export function TeamCard({
           ) : null}
           <TeamStartActions
             start={start}
-            resume={session.status === "interrupted"}
+            resume={session.status === "interrupted" && !session.archived}
           >
             {minutes === null || isLive ? null : (
               <Button
