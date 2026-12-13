@@ -3,12 +3,10 @@ import type { PageProps, SupportedLocale } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import { Callout } from "@tuja/ui/components/callout";
 import { Columns } from "@tuja/ui/components/columns";
-import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { PageHeader } from "@tuja/ui/components/page-header";
 import { Text } from "@tuja/ui/components/text";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
-import { show } from "@tuja/ui/primitives/show.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type { Metadata } from "next";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
@@ -31,7 +29,6 @@ import { LivePrices } from "#src/fund/ui/live-prices.tsx";
 import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
 import { ScoreboardView } from "#src/fund/ui/scoreboard-view.tsx";
 import { sessionLabel } from "#src/fund/ui/session-label.ts";
-import { SignOutButton } from "#src/fund/ui/sign-out-button.tsx";
 import { TeamCard } from "#src/fund/ui/team-card.tsx";
 import { TeamStartEmptyState } from "#src/fund/ui/team-start-actions.tsx";
 import type { AgentNames } from "#src/fund/views/load-agent-names.ts";
@@ -294,9 +291,6 @@ export default async function Page({ params }: PageProps) {
             </div>
           </Columns>
         </div>
-        <FlowBlock css={show.narrow}>
-          <SignOutButton />
-        </FlowBlock>
       </NavigationStack>
     </LivePrices>
   );

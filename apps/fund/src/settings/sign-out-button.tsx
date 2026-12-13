@@ -10,18 +10,15 @@ import { useState } from "react";
 
 /**
  * Signs out, then loads the sign-in page with a full page load, so that no
- * page that the router cached still shows the fund. `iconOnly` fits the rail of the sidebar.
+ * page that the router cached still shows the fund.
  */
-export function SignOutButton({ iconOnly = false }: { iconOnly?: boolean }) {
+export function SignOutButton() {
   const locale = useLocale();
   const [busy, setBusy] = useState(false);
-  const label = t({ en: "Sign out", zh: "退出登录" });
   return (
     <Button
-      size="sm"
-      look="ghost"
+      look="outline"
       icon={<SignOutIcon weight="bold" />}
-      aria-label={iconOnly ? label : undefined}
       loading={busy}
       onClick={() => {
         setBusy(true);
@@ -32,7 +29,7 @@ export function SignOutButton({ iconOnly = false }: { iconOnly?: boolean }) {
           });
       }}
     >
-      {iconOnly ? undefined : label}
+      {t({ en: "Sign out", zh: "退出登录" })}
     </Button>
   );
 }

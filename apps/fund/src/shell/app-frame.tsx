@@ -2,6 +2,7 @@
 
 import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowsLeftRight";
 import { ChartPieSliceIcon } from "@phosphor-icons/react/dist/ssr/ChartPieSlice";
+import { GearSixIcon } from "@phosphor-icons/react/dist/ssr/GearSix";
 import { LightbulbIcon } from "@phosphor-icons/react/dist/ssr/Lightbulb";
 import { NotebookIcon } from "@phosphor-icons/react/dist/ssr/Notebook";
 import { ScalesIcon } from "@phosphor-icons/react/dist/ssr/Scales";
@@ -18,7 +19,6 @@ import {
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { SignOutButton } from "#src/fund/ui/sign-out-button.tsx";
 import { ScreenSkeleton } from "./screen-skeleton.tsx";
 
 function TabLink(props: TabViewLinkProps) {
@@ -38,7 +38,7 @@ function isCurrent(destination: string, path: string) {
 
 /**
  * The frame of every signed-in page. It links to the five destinations of
- * the fund: in the rail or the sidebar from 34rem wide, and in the tab bar
+ * the fund and to Settings: in the rail or the sidebar from 34rem wide, and in the tab bar
  * below that.
  */
 export function AppFrame({
@@ -78,6 +78,11 @@ export function AppFrame({
       label: t({ en: "Journal", zh: "日志" }),
       icon: NotebookIcon,
     },
+    {
+      path: "/settings",
+      label: t({ en: "Settings", zh: "设置" }),
+      icon: GearSixIcon,
+    },
   ];
 
   return (
@@ -95,7 +100,6 @@ export function AppFrame({
           detail={t({ en: "AI portfolio manager", zh: "AI 投资组合经理" })}
         />
       }
-      footer={<SignOutButton iconOnly />}
       items={destinations.map((destination) => ({
         href: getLocalePath(destination.path, locale),
         label: destination.label,
