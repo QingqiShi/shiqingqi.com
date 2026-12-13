@@ -56,6 +56,11 @@ export function splitForTranslation(text: string): string[] {
 }
 
 const HAN = /\p{Script=Han}/u;
+
+export function containsChinese(text: string): boolean {
+  return HAN.test(text);
+}
+
 /** A word of English prose: two letters or more, not all capitals, so that tickers such as `AAPL` and terms such as `FY26` do not count. */
 const PROSE_WORD = /\b(?![A-Z0-9]+\b)[A-Za-z][a-z]+\b/g;
 
