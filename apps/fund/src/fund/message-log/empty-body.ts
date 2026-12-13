@@ -13,3 +13,10 @@ export const EMPTY_BODY = {
   meeting_start: "Opened the meeting.",
   meeting_end: "Ended the meeting.",
 } as const;
+
+const EMPTY_BODIES = new Set<string>(Object.values(EMPTY_BODY));
+
+/** Whether the body is one that the runner stored because the agent gave no text. */
+export function isEmptyBody(body: string): boolean {
+  return EMPTY_BODIES.has(body);
+}

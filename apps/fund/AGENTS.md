@@ -35,6 +35,7 @@ The team's own records are the thesis, the views, the cases, and the notes, scri
 - When the session files in the team folder's `logs/` change, raise `MESSAGE_LOG_FILE_FORMAT` in `logs-folder.ts`.
 - When a transcript entry changes, raise `TRANSCRIPT_VERSION` in `transcript-entry.ts`.
 - When the layout of the team folder changes, move what an earlier runner wrote, in `migrate-team-folder.ts`.
+- On a Chinese page, the team's words show in Haiku's translation (`src/translation/`), for the investor only. Render agent-written text through `useTeamTexts`, `TeamText` or `TeamMarkdown`, and never the investor's or the server's words. A page that loads such text wraps its content in `TeamTextSeed` with `loadTeamTextSeed`, so that kept translations show from the first paint. No runner tool reads a translation. A long translation's blob is written with `create`, never over another.
 - Never animate inside an SVG in the room (the page that draws the team as a scene). Safari repaints the whole SVG on every frame.
 
 ## Working locally

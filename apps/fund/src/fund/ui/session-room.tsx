@@ -149,7 +149,8 @@ export function SessionRoom({
   const locale = useLocale();
   const reducedMotion = useReducedMotion();
   const agentLabel = useAgentLabel();
-  const subagentLabel = useSubagentLabel();
+  const helpers = Object.values(subagents);
+  const subagentLabel = useSubagentLabel(helpers);
   const toolLabel = useToolLabel();
   const meetingText = t({ en: "Meeting", zh: "开会中" });
   const apartText = t({ en: "Working", zh: "各自工作" });
@@ -210,7 +211,6 @@ export function SessionRoom({
     agentLabel,
     toolLabel,
   });
-  const helpers = Object.values(subagents);
   const atDesks = [
     ...drawn,
     ...drawnSubagents({ subagents: helpers, subagentLabel, toolLabel }),

@@ -1,4 +1,5 @@
 import { t } from "@tuja/i18n";
+import { useTeamTexts } from "#src/translation/use-team-texts.ts";
 import type { Subagent } from "../runner-events/step-subagents.ts";
 import type { RoomAgent } from "../views/load-live-message-log.ts";
 import { shortName } from "./short-name.ts";
@@ -18,15 +19,24 @@ export function useAgentLabel(): (agent: RoomAgent) => string {
 /** Past this length, a sub-agent's task is cut short under its desk. */
 const LONGEST_TASK = 24;
 
-/** The name under a sub-agent in the room: the few words that name its task, or its kind when they are missing. */
-export function useSubagentLabel(): (subagent: Subagent) => string {
+/** The name under each of `subagents` in the room: the few words that name its task, or its kind when they are missing. */
+export function useSubagentLabel(
+  subagents: readonly Subagent[],
+): (subagent: Subagent) => string {
   const kinds: Partial<Record<string, string>> = {
     researcher: t({ en: "Researcher", zh: "研究员" }),
     "bear-case": t({ en: "Bear case", zh: "唱反调" }),
   };
   const helper = t({ en: "Sub-agent", zh: "子代理" });
+  const abouts = subagents
+    .map(({ about }) => about)
+    .filter((about) => about.trim() !== "");
+  const shown = useTeamTexts(abouts);
+  const tasks = new Map(
+    abouts.map((about, index) => [about, shown[index].text]),
+  );
   return ({ about, type }) => {
-    const task = about.trim();
+    const task = (tasks.get(about) ?? about).trim();
     if (task === "") return kinds[type] ?? helper;
     return task.length > LONGEST_TASK
       ? `${task.slice(0, LONGEST_TASK - 1).trimEnd()}…`

@@ -8,6 +8,7 @@ import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
 import { TabViewLink } from "@tuja/ui/components/tab-view";
+import { useTeamText } from "#src/translation/use-team-texts.ts";
 import { privateOwner } from "../files/check-file-path.ts";
 import type { AgentNames } from "../views/load-agent-names.ts";
 import type { FileVersionView } from "../views/load-versioned-file.ts";
@@ -28,6 +29,7 @@ function FileRow({
 }) {
   const locale = useLocale();
   const authorName = useAuthorName(agentNames);
+  const reason = useTeamText(file.reason).text;
   const ownFolder = t({
     en: "An agent's own folder",
     zh: "某个 agent 自己的文件夹",
@@ -37,7 +39,7 @@ function FileRow({
       wrap
       href={getLocalePath(filePagePath(file.path), locale)}
       linkComponent={TabViewLink}
-      detail={file.reason}
+      detail={reason}
       trailing={
         file.archived ? (
           <Badge size="sm" intent="neutral">

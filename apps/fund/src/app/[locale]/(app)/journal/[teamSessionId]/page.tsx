@@ -43,6 +43,9 @@ import {
   loadReplayAgents,
 } from "#src/fund/views/load-live-message-log.ts";
 import { loadTeamSession } from "#src/fund/views/load-team-session.ts";
+import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
+import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
+import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 const styles = stylex.create({
   top: {
@@ -127,122 +130,131 @@ export default async function Page({
     </>
   );
 
+  const seed = await loadTeamTextSeed(locale, {
+    view,
+    ideal,
+    orders,
+    events,
+    liveEvents,
+  });
   return (
-    <NavigationStack
-      label={date}
-      back={{
-        href: getLocalePath("/journal", locale),
-        label: t({ en: "Journal", zh: "日志" }),
-      }}
-      css={pageColumn.list}
-      flush
-      hidesTabBar
-    >
-      {!isLive && view.messageLog.length === 0 ? (
-        <div css={[pageColumn.base, stack.item, styles.top]}>
-          <div>{heading}</div>
-          <EmptyState
-            icon={<ChatsIcon weight="bold" />}
-            title={t({ en: "Nothing said yet", zh: "还没有发言" })}
-          />
-        </div>
-      ) : (
-        <SessionView
-          header={heading}
-          teamSessionId={teamSession.id}
-          messageLog={view.messageLog}
-          agents={sessionAgents}
-          live={isLive ? { orders, events: liveEvents } : null}
-          events={events}
-        />
-      )}
-      <div css={[pageColumn.base, stack.group, styles.rest]}>
-        {interruptedStamp === null ? null : (
-          <DeskWatcher stamp={interruptedStamp} />
-        )}
-        {teamSession.status === "interrupted" ? (
-          <Callout
-            intent="warning"
-            title={t({
-              en: "The session was interrupted",
-              zh: "这次工作中断了",
-            })}
-          >
-            <div css={stack.item}>
-              {view.interruptNote === null ? null : (
-                <MarkdownText>{view.interruptNote}</MarkdownText>
-              )}
-              <Text as="p" look="bodySmall" measure="none">
-                {teamSession.archived
-                  ? t({
-                      en: "This was the former team's session. The next start, by hand or scheduled, ends it and begins a new one.",
-                      zh: "这是前一个团队的工作。下一次开工，不论手动还是定时，都会结束它，开始新的一次。",
-                    })
-                  : t({
-                      en: "The orders placed before the interruption stay open. Starting the team by hand resumes this session; the scheduled start begins a new one.",
-                      zh: "中断前下的订单仍然有效。手动开工会接着这次继续，定时开工则开始新的一次。",
-                    })}
-              </Text>
-            </div>
-          </Callout>
-        ) : teamSession.status === "open" ? null : teamSession.minutes ===
-          null ? (
-          <Callout intent="neutral">
-            {view.pmCouldNotWork
-              ? t({
-                  en: "The portfolio manager could not work in this session, so there are no minutes.",
-                  zh: "基金经理这次没能工作，所以没有会议纪要。",
-                })
-              : t({
-                  en: "The portfolio manager wrote no minutes for this session.",
-                  zh: "这次工作基金经理没有写会议纪要。",
-                })}
-          </Callout>
+    <TeamTextSeed translations={seed}>
+      <NavigationStack
+        label={date}
+        back={{
+          href: getLocalePath("/journal", locale),
+          label: t({ en: "Journal", zh: "日志" }),
+        }}
+        css={pageColumn.list}
+        flush
+        hidesTabBar
+      >
+        {!isLive && view.messageLog.length === 0 ? (
+          <div css={[pageColumn.base, stack.item, styles.top]}>
+            <div>{heading}</div>
+            <EmptyState
+              icon={<ChatsIcon weight="bold" />}
+              title={t({ en: "Nothing said yet", zh: "还没有发言" })}
+            />
+          </div>
         ) : (
-          <Disclosure
-            look="card"
-            summary={t({ en: "Minutes", zh: "会议纪要" })}
-          >
-            <MarkdownText>{teamSession.minutes}</MarkdownText>
-          </Disclosure>
-        )}
-        {ideal === null ? null : (
-          <IdealPortfolioView
-            ideal={{
-              items: ideal.items,
-              rationale: ideal.rationale,
-              viewWeights: ideal.viewWeights,
-              differences: ideal.differences,
-              weightsWithheldUntilWritten: ideal.weightsWithheldUntilWritten,
-            }}
+          <SessionView
+            header={heading}
+            teamSessionId={teamSession.id}
+            messageLog={view.messageLog}
+            agents={sessionAgents}
+            live={isLive ? { orders, events: liveEvents } : null}
+            events={events}
           />
         )}
-        {isLive && view.orders.length === 0 ? null : (
-          <Section
-            level={2}
-            look="heading"
-            title={ordersTitle}
-            description={ordersDescription}
-          >
-            {view.orders.length === 0 ? (
-              <EmptyState
-                icon={<ReceiptIcon weight="bold" />}
-                title={t({ en: "No orders", zh: "没有订单" })}
-                description={t({
-                  en: "No order was placed in this session.",
-                  zh: "这次工作没有下单。",
-                })}
-              />
-            ) : (
-              <TeamSessionOrderList
-                orders={view.orders}
-                agentNames={agentNames}
-              />
-            )}
-          </Section>
-        )}
-        {cancelledOrders}
-      </div>
-    </NavigationStack>
+        <div css={[pageColumn.base, stack.group, styles.rest]}>
+          {interruptedStamp === null ? null : (
+            <DeskWatcher stamp={interruptedStamp} />
+          )}
+          {teamSession.status === "interrupted" ? (
+            <Callout
+              intent="warning"
+              title={t({
+                en: "The session was interrupted",
+                zh: "这次工作中断了",
+              })}
+            >
+              <div css={stack.item}>
+                {view.interruptNote === null ? null : (
+                  <MarkdownText>{view.interruptNote}</MarkdownText>
+                )}
+                <Text as="p" look="bodySmall" measure="none">
+                  {teamSession.archived
+                    ? t({
+                        en: "This was the former team's session. The next start, by hand or scheduled, ends it and begins a new one.",
+                        zh: "这是前一个团队的工作。下一次开工，不论手动还是定时，都会结束它，开始新的一次。",
+                      })
+                    : t({
+                        en: "The orders placed before the interruption stay open. Starting the team by hand resumes this session; the scheduled start begins a new one.",
+                        zh: "中断前下的订单仍然有效。手动开工会接着这次继续，定时开工则开始新的一次。",
+                      })}
+                </Text>
+              </div>
+            </Callout>
+          ) : teamSession.status === "open" ? null : teamSession.minutes ===
+            null ? (
+            <Callout intent="neutral">
+              {view.pmCouldNotWork
+                ? t({
+                    en: "The portfolio manager could not work in this session, so there are no minutes.",
+                    zh: "基金经理这次没能工作，所以没有会议纪要。",
+                  })
+                : t({
+                    en: "The portfolio manager wrote no minutes for this session.",
+                    zh: "这次工作基金经理没有写会议纪要。",
+                  })}
+            </Callout>
+          ) : (
+            <Disclosure
+              look="card"
+              summary={t({ en: "Minutes", zh: "会议纪要" })}
+            >
+              <TeamMarkdown>{teamSession.minutes}</TeamMarkdown>
+            </Disclosure>
+          )}
+          {ideal === null ? null : (
+            <IdealPortfolioView
+              ideal={{
+                items: ideal.items,
+                rationale: ideal.rationale,
+                viewWeights: ideal.viewWeights,
+                differences: ideal.differences,
+                weightsWithheldUntilWritten: ideal.weightsWithheldUntilWritten,
+              }}
+            />
+          )}
+          {isLive && view.orders.length === 0 ? null : (
+            <Section
+              level={2}
+              look="heading"
+              title={ordersTitle}
+              description={ordersDescription}
+            >
+              {view.orders.length === 0 ? (
+                <EmptyState
+                  icon={<ReceiptIcon weight="bold" />}
+                  title={t({ en: "No orders", zh: "没有订单" })}
+                  description={t({
+                    en: "No order was placed in this session.",
+                    zh: "这次工作没有下单。",
+                  })}
+                />
+              ) : (
+                <TeamSessionOrderList
+                  orders={view.orders}
+                  agentNames={agentNames}
+                />
+              )}
+            </Section>
+          )}
+          {cancelledOrders}
+        </div>
+      </NavigationStack>
+    </TeamTextSeed>
   );
 }

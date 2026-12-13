@@ -21,7 +21,9 @@ import {
   useListCallbackRef,
   type RowComponentProps,
 } from "react-window";
-import { EMPTY_BODY } from "../message-log/empty-body.ts";
+import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
+import { useTeamTexts } from "#src/translation/use-team-texts.ts";
+import { isEmptyBody } from "../message-log/empty-body.ts";
 import type { RoomAgent } from "../views/load-live-message-log.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 import type { AgentLook } from "./agent-looks.ts";
@@ -45,7 +47,34 @@ const BUBBLES = new Set([
   "reply",
 ]);
 const BESIDE = "@container (width >= 46rem)";
-const NO_TEXT = new Set<string>(Object.values(EMPTY_BODY));
+/** The kinds whose body an agent wrote. The server writes the others. */
+const TEAM_KINDS = new Set([
+  "said",
+  "private_message",
+  "report",
+  "statement",
+  "reply",
+  "note",
+  "hand",
+  "hand_down",
+  "meeting_start",
+  "meeting_end",
+  "hired",
+  "dismissed",
+  "reminder_cancelled",
+]);
+
+function teamWrote(line: MessageLogLine): boolean {
+  return TEAM_KINDS.has(line.kind) && !isEmptyBody(line.body);
+}
+
+function LineBody({ line }: { line: MessageLogLine }) {
+  return teamWrote(line) ? (
+    <TeamMarkdown>{line.body}</TeamMarkdown>
+  ) : (
+    <MarkdownText>{line.body}</MarkdownText>
+  );
+}
 
 const pop = stylex.keyframes({
   "0%": { opacity: 0, transform: "translateY(0.75rem) scale(0.96)" },
@@ -251,7 +280,7 @@ export function SessionChat({
             <Text as="p" look="bodySmall" tone="muted">
               {`${displayTime(new Date(opened.happenedAt), locale)} · ${kindName(opened.line.kind)}`}
             </Text>
-            <MarkdownText>{opened.line.body}</MarkdownText>
+            <LineBody line={opened.line} />
           </div>
         )}
       </Sheet>
@@ -328,7 +357,9 @@ function ChatEntry({
   const separator = t({ en: ", ", zh: "、" });
   const colon = t({ en: ": ", zh: "：" });
   const fullText = t({ en: "Read all {n} characters", zh: "全文 {n} 字" });
-  const text = plainText(line.body);
+  const body =
+    useTeamTexts(teamWrote(line) ? [line.body] : []).at(0)?.text ?? line.body;
+  const text = plainText(body);
   const isBubble = BUBBLES.has(line.kind) && look !== undefined;
   const to = line.toEveryone
     ? everyone
@@ -336,7 +367,7 @@ function ChatEntry({
 
   if (!isBubble) {
     const who = nameOf(line.agent);
-    const readable = !NO_TEXT.has(line.body);
+    const readable = !isEmptyBody(line.body);
     const label = `${time} · ${who} · ${kindName(line.kind)}${
       line.kind === "hired" || line.kind === "dismissed" ? ` ${to}` : ""
     }`;
@@ -392,12 +423,12 @@ function ChatEntry({
     </button>
   ) : (
     <div css={[cardSurface.base, styles.bubble]}>
-      {NO_TEXT.has(line.body) ? (
+      {isEmptyBody(line.body) ? (
         <Text as="p" look="bodySmall" tone="muted">
           {t({ en: "Wrote nothing.", zh: "没有写内容。" })}
         </Text>
       ) : (
-        <MarkdownText>{line.body}</MarkdownText>
+        <LineBody line={line} />
       )}
     </div>
   );

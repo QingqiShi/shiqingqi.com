@@ -13,6 +13,7 @@ export default defineConfig({
     "./src/fund/runner/runner-requests-schema.ts",
     "./src/fund/team-expenses/team-expenses-schema.ts",
     "./src/fund/team-start/start-requests-schema.ts",
+    "./src/translation/translations-schema.ts",
   ],
   out: "./drizzle",
   dbCredentials: {

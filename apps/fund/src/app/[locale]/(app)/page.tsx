@@ -40,6 +40,8 @@ import {
 } from "#src/fund/views/load-desk.ts";
 import type { FundState } from "#src/fund/views/load-fund-state.ts";
 import { loadInvestorNotes } from "#src/fund/views/load-investor-notes.ts";
+import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
+import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
   validateLocale((await props.params).locale);
@@ -202,96 +204,104 @@ export default async function Page({ params }: PageProps) {
   );
   const { state, latestTeamSession, agentNames } = desk;
 
+  const seed = await loadTeamTextSeed(locale, desk);
   return (
-    <LivePrices book={state.bookStamp}>
-      <NavigationStack
-        label={t({ en: "Desk", zh: "交易台" })}
-        css={pageColumn.report}
-      >
-        <PageHeader
-          size="sm"
-          eyebrow={displayDate(state.today, locale, "long")}
-          title={t({ en: "Desk", zh: "交易台" })}
-        />
-        <DeskWatcher stamp={stamp} />
-        <div css={stack.group}>
-          {desk.startFailure === null ? null : (
-            <StartFailureCallout failure={desk.startFailure} locale={locale} />
-          )}
-          {latestTeamSession === null ? null : (
-            <>
-              <InterruptedCallout
-                teamSession={latestTeamSession}
-                locale={locale}
-              />
-              <UnsolvedAgents
-                teamSession={latestTeamSession}
-                agentNames={agentNames}
-                locale={locale}
-              />
-              {!latestTeamSession.workedToday &&
-              latestTeamSession.status !== "open" &&
-              isTradingDay(state.today) ? (
-                <Callout
-                  intent="neutral"
-                  title={t({
-                    en: "The team has not started today",
-                    zh: "今天团队还没有开工",
-                  })}
-                >
-                  {t({
-                    en: "It does not start while your computer is off or asleep.",
-                    zh: "电脑关着或睡着时不会开工。",
-                  })}
-                </Callout>
-              ) : null}
-            </>
-          )}
-          <ScoreboardView
-            board={scoreboard}
-            heldPct={Object.fromEntries(
-              state.portfolio.positions.map((position) => [
-                position.symbol,
-                position.weightPct,
-              ]),
-            )}
+    <TeamTextSeed translations={seed}>
+      <LivePrices book={state.bookStamp}>
+        <NavigationStack
+          label={t({ en: "Desk", zh: "交易台" })}
+          css={pageColumn.report}
+        >
+          <PageHeader
+            size="sm"
+            eyebrow={displayDate(state.today, locale, "long")}
+            title={t({ en: "Desk", zh: "交易台" })}
           />
-          <Columns ratio="2:1">
-            <div css={stack.group}>
-              <FundHero fund={heroFund(state)} />
-              <DeskTodo
-                open={desk.open}
-                cancelled={desk.cancelled}
-                waiting={desk.waiting}
-                pastLastDay={desk.pastLastDay}
-                dividends={desk.dividends}
-                splits={desk.splits}
-                today={state.today}
-                agentNames={agentNames}
+          <DeskWatcher stamp={stamp} />
+          <div css={stack.group}>
+            {desk.startFailure === null ? null : (
+              <StartFailureCallout
+                failure={desk.startFailure}
+                locale={locale}
               />
-            </div>
-            <div css={stack.group}>
-              {latestTeamSession === null ? (
-                <TeamStartEmptyState start={teamStart} />
-              ) : (
-                <TeamCard
-                  session={latestTeamSession}
-                  today={state.today}
-                  expenses={desk.teamExpenses}
-                  agentNames={agentNames}
-                  start={
-                    latestTeamSession.status === "open" ? undefined : teamStart
-                  }
+            )}
+            {latestTeamSession === null ? null : (
+              <>
+                <InterruptedCallout
+                  teamSession={latestTeamSession}
+                  locale={locale}
                 />
+                <UnsolvedAgents
+                  teamSession={latestTeamSession}
+                  agentNames={agentNames}
+                  locale={locale}
+                />
+                {!latestTeamSession.workedToday &&
+                latestTeamSession.status !== "open" &&
+                isTradingDay(state.today) ? (
+                  <Callout
+                    intent="neutral"
+                    title={t({
+                      en: "The team has not started today",
+                      zh: "今天团队还没有开工",
+                    })}
+                  >
+                    {t({
+                      en: "It does not start while your computer is off or asleep.",
+                      zh: "电脑关着或睡着时不会开工。",
+                    })}
+                  </Callout>
+                ) : null}
+              </>
+            )}
+            <ScoreboardView
+              board={scoreboard}
+              heldPct={Object.fromEntries(
+                state.portfolio.positions.map((position) => [
+                  position.symbol,
+                  position.weightPct,
+                ]),
               )}
-              <InvestorNotesCard
-                notes={investorNotes.notes}
-                formerTeamNotes={investorNotes.formerTeamNotes}
-              />
-            </div>
-          </Columns>
-        </div>
-      </NavigationStack>
-    </LivePrices>
+            />
+            <Columns ratio="2:1">
+              <div css={stack.group}>
+                <FundHero fund={heroFund(state)} />
+                <DeskTodo
+                  open={desk.open}
+                  cancelled={desk.cancelled}
+                  waiting={desk.waiting}
+                  pastLastDay={desk.pastLastDay}
+                  dividends={desk.dividends}
+                  splits={desk.splits}
+                  today={state.today}
+                  agentNames={agentNames}
+                />
+              </div>
+              <div css={stack.group}>
+                {latestTeamSession === null ? (
+                  <TeamStartEmptyState start={teamStart} />
+                ) : (
+                  <TeamCard
+                    session={latestTeamSession}
+                    today={state.today}
+                    expenses={desk.teamExpenses}
+                    agentNames={agentNames}
+                    start={
+                      latestTeamSession.status === "open"
+                        ? undefined
+                        : teamStart
+                    }
+                  />
+                )}
+                <InvestorNotesCard
+                  notes={investorNotes.notes}
+                  formerTeamNotes={investorNotes.formerTeamNotes}
+                />
+              </div>
+            </Columns>
+          </div>
+        </NavigationStack>
+      </LivePrices>
+    </TeamTextSeed>
   );
 }

@@ -8,6 +8,7 @@ import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Section } from "@tuja/ui/components/section";
 import { TabViewLink } from "@tuja/ui/components/tab-view";
+import { TeamText } from "#src/translation/team-text.tsx";
 import type { CaseView } from "../views/load-cases-page.ts";
 import { marketToday } from "../views/market-today.ts";
 import { EdgeKindText, OutcomeBadge } from "./case-facts-line.tsx";
@@ -61,7 +62,7 @@ function WrongIfRow({ item }: { item: CaseView["wrongIf"][number] }) {
   return (
     <ListRow
       wrap
-      detail={item.condition}
+      detail={<TeamText>{item.condition}</TeamText>}
       extra={
         item.checkBy === null
           ? undefined
@@ -123,12 +124,12 @@ export function CaseVersion({ entry }: { entry: CaseView }) {
       }
     >
       <List>
-        <ListRow wrap detail={entry.marketBelieves}>
+        <ListRow wrap detail={<TeamText>{entry.marketBelieves}</TeamText>}>
           {t({ en: "The market believes", zh: "市场认为" })}
         </ListRow>
         <ListRow
           wrap
-          detail={entry.whyWrong}
+          detail={<TeamText>{entry.whyWrong}</TeamText>}
           extra={<EdgeKindText edgeKind={entry.edgeKind} />}
         >
           {t({ en: "Why the market is wrong", zh: "市场错在哪里" })}
@@ -144,7 +145,7 @@ export function CaseVersion({ entry }: { entry: CaseView }) {
             {restsOn}
           </ListRow>
         ))}
-        <ListRow wrap detail={entry.proof}>
+        <ListRow wrap detail={<TeamText>{entry.proof}</TeamText>}>
           {t({
             en: "What will show it, by {date}",
             zh: "{date}前用什么证明",
@@ -154,22 +155,22 @@ export function CaseVersion({ entry }: { entry: CaseView }) {
           <WrongIfRow key={item.condition} item={item} />
         ))}
         {entry.passReason === null ? null : (
-          <ListRow wrap detail={entry.passReason}>
+          <ListRow wrap detail={<TeamText>{entry.passReason}</TeamText>}>
             {t({ en: "Why the fund passed", zh: "为什么放弃" })}
           </ListRow>
         )}
         {entry.bearCase === null ? null : (
-          <ListRow wrap detail={entry.bearCase}>
+          <ListRow wrap detail={<TeamText>{entry.bearCase}</TeamText>}>
             {t({ en: "The case against", zh: "反方观点" })}
           </ListRow>
         )}
         {entry.bearAnswer === null ? null : (
-          <ListRow wrap detail={entry.bearAnswer}>
+          <ListRow wrap detail={<TeamText>{entry.bearAnswer}</TeamText>}>
             {t({ en: "The answer to it", zh: "对反方的回应" })}
           </ListRow>
         )}
         {entry.outcome?.note == null ? null : (
-          <ListRow wrap detail={entry.outcome.note}>
+          <ListRow wrap detail={<TeamText>{entry.outcome.note}</TeamText>}>
             {t({ en: "What showed the outcome", zh: "结果的依据" })}
           </ListRow>
         )}

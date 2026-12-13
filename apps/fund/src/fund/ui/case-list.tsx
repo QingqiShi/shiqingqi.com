@@ -12,6 +12,7 @@ import { TabViewLink } from "@tuja/ui/components/tab-view";
 import { Text } from "@tuja/ui/components/text";
 import { show } from "@tuja/ui/primitives/show.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
+import { TeamText } from "#src/translation/team-text.tsx";
 import type {
   CashViewView,
   CurrentCaseView,
@@ -110,7 +111,7 @@ function CaseRow({ entry }: { entry: CurrentCaseView }) {
       trailing={<OutcomeBadge outcome={entry.outcome} />}
       extra={[
         <Text key="believes" as="span" look="bodySmall" measure="none">
-          {entry.marketBelieves}
+          <TeamText>{entry.marketBelieves}</TeamText>
         </Text>,
         <Text
           key="wrong"
@@ -119,7 +120,7 @@ function CaseRow({ entry }: { entry: CurrentCaseView }) {
           measure="none"
           css={show.wide}
         >
-          {entry.whyWrong}
+          <TeamText>{entry.whyWrong}</TeamText>
         </Text>,
         <Text
           key="proof"
@@ -128,7 +129,7 @@ function CaseRow({ entry }: { entry: CurrentCaseView }) {
           measure="none"
           css={show.wide}
         >
-          {entry.proof}
+          <TeamText>{entry.proof}</TeamText>
         </Text>,
         <ScenarioLine key="scenarios" scenarios={entry.scenarios} />,
         passed ? <PassedLine key="passed" entry={entry} /> : null,
@@ -144,10 +145,10 @@ function CaseRow({ entry }: { entry: CurrentCaseView }) {
           >
             <div css={stack.item}>
               <Text look="bodySmall" measure="none">
-                {entry.whyWrong}
+                <TeamText>{entry.whyWrong}</TeamText>
               </Text>
               <Text look="bodySmall" measure="none">
-                {entry.proof}
+                <TeamText>{entry.proof}</TeamText>
               </Text>
             </div>
           </Disclosure>
@@ -176,7 +177,9 @@ export function CashViewCard({ view }: { view: CashViewView }) {
   return (
     <Card>
       <div css={stack.item}>
-        <Text look="body">{view.view}</Text>
+        <Text look="body">
+          <TeamText>{view.view}</TeamText>
+        </Text>
         <Text as="div" look="bodySmall" tone="muted" measure="none">
           <MetaLine
             facts={[

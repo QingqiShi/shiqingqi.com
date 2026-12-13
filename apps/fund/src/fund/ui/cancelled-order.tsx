@@ -3,11 +3,25 @@
 import { t } from "@tuja/i18n";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
+import { useTeamText } from "#src/translation/use-team-texts.ts";
 import type { CancelledOrderView } from "../views/load-desk.ts";
 import { OrderActionsRow } from "./order-actions-row.tsx";
 import { OrderBadges } from "./order-badges.tsx";
 import { OrderFigures } from "./order-summary.tsx";
 import type { StepLead } from "./use-step-leads.ts";
+
+/** Why the portfolio manager cancelled an order. */
+export function CancelReason({ reason }: { reason: string }) {
+  const { text } = useTeamText(reason);
+  return (
+    <Text as="p" look="bodySmall" tone="muted" verbatim>
+      {t({
+        en: "Why it was cancelled: {reason}",
+        zh: "撤单原因：{reason}",
+      }).replace("{reason}", () => text)}
+    </Text>
+  );
+}
 
 /** An order that the PM cancelled after it opened. It tells the user to cancel it at the broker too, and to record a fill if the order filled first. */
 export function CancelledOrder({
@@ -29,14 +43,7 @@ export function CancelledOrder({
         })}
       </Text>
       <OrderFigures order={order} ends={false} />
-      {order.reason === null ? null : (
-        <Text as="p" look="bodySmall" tone="muted" verbatim>
-          {t({
-            en: "Why it was cancelled: {reason}",
-            zh: "撤单原因：{reason}",
-          }).replace("{reason}", () => order.reason ?? "")}
-        </Text>
-      )}
+      {order.reason === null ? null : <CancelReason reason={order.reason} />}
       <OrderActionsRow order={order} fillLead={fillLead} noteLead={noteLead} />
     </div>
   );
