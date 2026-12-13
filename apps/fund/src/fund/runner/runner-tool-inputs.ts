@@ -208,7 +208,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   write_file: {
     description:
-      "Saves a new version of a team file. Only the portfolio manager can write thesis.md and playbook.md, and only the risk officer could write risk-policy.md. For any other file, choose the name yourself, for example research/AAPL.md. Every version is kept.",
+      "Saves a new version of a team file. Only the portfolio manager can write thesis.md. No one can write playbook.md or risk-policy.md, which are kept as records of the team that ran the fund before. For any other file, choose the name yourself, for example research/ACME.md. Every version is kept.",
     input: z.strictObject({
       path: z.string(),
       content: z.string(),

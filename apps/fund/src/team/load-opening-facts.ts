@@ -58,6 +58,16 @@ const openingSchema = z.object({
       hits: z.number(),
     }),
   }),
+  uncasedHoldings: z.array(z.string()),
+  proposedOrders: z.array(
+    z.object({
+      id: z.string(),
+      symbol: z.string(),
+      side: z.string(),
+      limitPrice: z.number(),
+      validUntil: z.string(),
+    }),
+  ),
   previousSessionBegan: z.string().nullable(),
   moves: z
     .object({
@@ -233,6 +243,26 @@ export function changeLines(facts: OpeningFacts): string[] {
       facts.unconfirmedSplits,
       `Splits to confirm, not yet applied to the holdings: ${String(facts.unconfirmedSplits)} (get_status).`,
     ),
+  ];
+}
+
+/**
+ * What is left from before the current way of working: the holdings with no
+ * case, and the orders still waiting for a sign-off that no one gives now.
+ * Empty when there is neither.
+ */
+export function leftOpenLines(facts: OpeningFacts): string[] {
+  return [
+    ...(facts.uncasedHoldings.length === 0
+      ? []
+      : [
+          `The fund holds stocks that have no case: ${facts.uncasedHoldings.join(", ")}. Before you write the ideal portfolio, write a case for each with write_case. The research on them from earlier sessions is in the team folder and in your private folder.`,
+        ]),
+    ...(facts.proposedOrders.length === 0
+      ? []
+      : [
+          `Orders proposed while orders still needed the risk officer's sign-off: ${listed(facts.proposedOrders, (order) => `${order.side} ${order.symbol} at a limit of $${String(order.limitPrice)}, until ${order.validUntil} (${order.id})`, "get_orders")}. No one signs orders now, so these will never open. Cancel each with cancel_order. To keep one, place it again with place_order.`,
+        ]),
   ];
 }
 

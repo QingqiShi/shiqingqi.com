@@ -1,16 +1,16 @@
 # Paper Fund
 
-Paper Fund (模拟基金) is a paper-trading fund. A team of AI agents runs it for the user.
+Paper Fund (模拟基金) is a paper-trading fund. An AI portfolio manager runs it for the user.
 
 The server is the Next app in `src/fund`. It holds the pages, the book (the fund's ledger), the prices, and the team's files and message logs.
 
-The runner is the team, in `src/team`. Its agents are Claude Agent SDK agents that run on the user's Mac. They reach the server only through `POST /api/runner/<tool>`.
+The runner is the team, in `src/team`. The portfolio manager is a Claude Agent SDK agent that runs on the user's Mac, with sub-agents for research and bear cases. It reaches the server only through `POST /api/runner/<tool>`.
 
 One start of the runner program is a runner process. The work the runner does for one day is a team session. After a merge to the default branch, the live team picks up the change at its next scheduled start.
 
-`docs/redesign-checks.md` lists what the planned redesign of how the team decides assumes, and what to check one day, two days, a week and a month after it ships. When a check fails, trace it to its assumption and derive that part again; do not patch.
+Each session the portfolio manager starts from the fund's goal and the scoreboard, writes the portfolio it would build if the fund were all cash before it sees the current weights, and settles each difference from the fund with an order or a dated reason. The server enforces the limits on each order. `docs/redesign-checks.md` describes this way of deciding, what it assumes, and what to check one day, two days, a week and a month after it shipped. When a check fails, trace it to its assumption and derive that part again; do not patch.
 
-The team's own files are the playbook, the risk policy and the minutes. They live outside this repository, and the team changes them. Do not add a rule, limit or role to the agents' prompts, to their tools or to the server when the user did not ask for it.
+The team's own records are the thesis, the cases, and the notes, scripts and screens in the portfolio manager's private folder. They live outside this repository, and the portfolio manager changes them. The playbook and the risk policy of the former team are read-only records: the server and the sandbox refuse every agent's write to them. Do not add a rule, limit or role to the agents' prompts, to their tools or to the server when the user did not ask for it.
 
 ## Gotchas
 
