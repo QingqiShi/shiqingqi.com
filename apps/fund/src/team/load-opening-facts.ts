@@ -187,7 +187,9 @@ export function scoreboardLines(
   ].filter(Boolean);
   return [
     ...(fund === null
-      ? ["The fund has no starting deposit yet."]
+      ? [
+          "The fund has not started yet: its record starts at the current team's first session, measured from the close before it.",
+        ]
       : [
           returnLine("Return after costs since the start", fund.sinceStart),
           ...(fund.last30Days === null

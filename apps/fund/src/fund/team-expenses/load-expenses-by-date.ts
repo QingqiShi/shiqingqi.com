@@ -1,6 +1,5 @@
-import { and, asc, between, eq, sum } from "drizzle-orm";
+import { and, asc, gte, lte, sum } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { teamSessions } from "../fund-schema.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { teamExpenses } from "./team-expenses-schema.ts";
 
@@ -10,25 +9,22 @@ export interface DatedExpense {
 }
 
 /**
- * The team's expenses by date, oldest first: one row per date, so that a
- * page that polls reads little. The former team's are left out, because
- * they are not the fund's costs. With `range`, only the dates from `from`
- * through `through`.
+ * The team's expenses by date, oldest first, from `from` and through
+ * `through` when it is given: one row per date, so that a page that polls
+ * reads little. Only the expenses dated on or after the fund's start are
+ * the fund's costs, so pass its date or a later one as `from`.
  */
 export async function loadExpensesByDate(
   db: FundDb,
-  range?: { from: string; through: string },
+  { from, through }: { from: string; through?: string },
 ): Promise<DatedExpense[]> {
   const rows = await db
     .select({ date: teamExpenses.date, amountUsd: sum(teamExpenses.amountUsd) })
     .from(teamExpenses)
-    .innerJoin(teamSessions, eq(teamSessions.id, teamExpenses.teamSessionId))
     .where(
       and(
-        eq(teamSessions.archived, false),
-        range === undefined
-          ? undefined
-          : between(teamExpenses.date, range.from, range.through),
+        gte(teamExpenses.date, from),
+        through === undefined ? undefined : lte(teamExpenses.date, through),
       ),
     )
     .groupBy(teamExpenses.date)
@@ -51,9 +47,12 @@ export function expensesThrough(
   );
 }
 
+/** The fund's costs from the team's expenses, from the fund's start (`startedOn`) through `date`; zero before the start. */
 export async function loadExpensesThrough(
   db: FundDb,
-  date: string,
+  { startedOn, date }: { startedOn: string | null; date: string },
 ): Promise<number> {
-  return expensesThrough(await loadExpensesByDate(db), date);
+  return startedOn === null
+    ? 0
+    : expensesThrough(await loadExpensesByDate(db, { from: startedOn }), date);
 }

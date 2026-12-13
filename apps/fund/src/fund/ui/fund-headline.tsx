@@ -27,7 +27,8 @@ export interface HeadlineFund {
   benchmarkComparable: boolean;
   /** The date of the closes that its value is based on; null when it holds no stock. */
   close: string | null;
-  startedOn: string;
+  /** The fund's start (`FundStart`); null before it, when the headline shows the account with no return. */
+  startedOn: string | null;
 }
 
 /**
@@ -90,10 +91,15 @@ export function FundHeadline({ fund }: { fund: HeadlineFund | null }) {
                   <br />
                 </>
               )}
-              {t({ en: "Started {date}", zh: "{date} 起步" }).replace(
-                "{date}",
-                displayDate(shown.startedOn, locale, "dayYear"),
-              )}
+              {shown.startedOn === null
+                ? t({
+                    en: "The fund starts at the team's first session.",
+                    zh: "基金从团队的第一次工作起步。",
+                  })
+                : t({ en: "Started {date}", zh: "{date} 起步" }).replace(
+                    "{date}",
+                    displayDate(shown.startedOn, locale, "dayYear"),
+                  )}
             </>
           )
         }
@@ -118,8 +124,8 @@ export function FundHeadline({ fund }: { fund: HeadlineFund | null }) {
             })
           ) : benchmarkText === null ? (
             t({
-              en: "Counts from the first deposit",
-              zh: "从首笔入金开始计算",
+              en: "Counts from the close before the team's first session",
+              zh: "从团队第一次工作前一个收盘日开始计算",
             })
           ) : (
             <>

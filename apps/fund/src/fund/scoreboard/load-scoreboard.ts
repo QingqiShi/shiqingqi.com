@@ -46,15 +46,16 @@ export interface Tally {
 
 export interface Scoreboard {
   date: string;
-  /** Null before the fund's starting deposit. */
+  /** Null before the fund's start (`FundStart`). */
   fund: {
+    /** The date of the current team's first session. The figures are measured from the close before it. */
     startedOn: string;
     /** The date of the latest close that values the fund. */
     asOfClose: string | null;
     /** NAV less the team's expenses, in USD. */
     netValue: number;
     sinceStart: ReturnSpan;
-    /** The last 30 days. Null until the fund is more than 30 days old, while `sinceStart` covers those days. */
+    /** The last 30 days. Null until the fund is more than 30 days past its start, while `sinceStart` covers those days. */
     last30Days: ReturnSpan | null;
     investedPct: number;
     cashPct: number;
@@ -67,6 +68,7 @@ export interface Scoreboard {
     /** How many of `stocks` beat the S&P 500. */
     beatSp500: number;
   };
+  /** The team's expenses dated from the fund's start: none before it. */
   spending: {
     thisMonthUsd: number;
     last30DaysUsd: number;
@@ -127,7 +129,7 @@ function last30Days(
 }
 
 function fundBlock(state: FundState): Scoreboard["fund"] {
-  if (state.deposit === null) return null;
+  if (state.start === null) return null;
   const sp500 = state.bars.get(BENCHMARK_SYMBOL) ?? [];
   const closeDates = new Set(sp500.map((bar) => bar.date));
   const closes = state.history.filter((point) => closeDates.has(point.date));
@@ -135,11 +137,11 @@ function fundBlock(state: FundState): Scoreboard["fund"] {
   const cost = costOfCash(closes, sp500);
   const cashPct = roundTenth(state.portfolio.cashWeightPct);
   return {
-    startedOn: state.deposit.date,
+    startedOn: state.start.date,
     asOfClose: closes.at(-1)?.date ?? null,
     netValue,
     sinceStart: span(
-      state.deposit.date,
+      state.start.date,
       state.returnPct,
       state.benchmarkReturnPct,
     ),
@@ -232,18 +234,22 @@ export async function loadScoreboard(
 ): Promise<Scoreboard> {
   const monthStart = `${today.slice(0, 7)}-01`;
   const thirtyDaysStart = addDays(today, -29);
-  const [fundState, cases, expenses, caseTally, cashTally, limit] =
-    await Promise.all([
-      state ?? loadFundState(db, { today }),
-      loadCurrentCases(db, { provider, now, today }),
-      loadExpensesByDate(db, {
-        from: monthStart < thirtyDaysStart ? monthStart : thirtyDaysStart,
-        through: today,
-      }),
-      tallyOf(db, investmentCases, lt(investmentCases.proofBy, today)),
-      tallyOf(db, cashViews, lt(cashViews.checkOn, today)),
-      loadPurchaseLimit(db, { today }),
-    ]);
+  const [fundState, cases, caseTally, cashTally, limit] = await Promise.all([
+    state ?? loadFundState(db, { today }),
+    loadCurrentCases(db, { provider, now, today }),
+    tallyOf(db, investmentCases, lt(investmentCases.proofBy, today)),
+    tallyOf(db, cashViews, lt(cashViews.checkOn, today)),
+    loadPurchaseLimit(db, { today }),
+  ]);
+  const startedOn = fundState.start?.date ?? null;
+  const spanStart = monthStart < thirtyDaysStart ? monthStart : thirtyDaysStart;
+  const expenses =
+    startedOn === null
+      ? []
+      : await loadExpensesByDate(db, {
+          from: startedOn > spanStart ? startedOn : spanStart,
+          through: today,
+        });
   const fund = fundBlock(fundState);
   const spentSince = (from: string) =>
     roundCents(

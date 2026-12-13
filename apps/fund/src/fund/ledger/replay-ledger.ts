@@ -312,6 +312,30 @@ function applySpinOff(state: LedgerState, spinOff: LedgerSpinOff): void {
   }
 }
 
+/**
+ * Where the fund's record starts (`fund-record.ts`): the book at the end of
+ * `baseDate` is the fund's initial position. Each lot held then enters the
+ * fund at the cost per share given for its id, and the realised profit,
+ * dividends, tax and fees count from after `baseDate`.
+ */
+export interface LedgerStart {
+  baseDate: string;
+  /** By lot id; a lot not in it keeps its cost. */
+  costPerShare: ReadonlyMap<string, number>;
+}
+
+function enterFund(state: LedgerState, start: LedgerStart): void {
+  state.realisedPnl = 0;
+  state.dividends = 0;
+  state.dividendTaxWithheld = 0;
+  state.fees = 0;
+  for (const lots of state.lots.values()) {
+    for (const lot of lots) {
+      lot.costPerShare = start.costPerShare.get(lot.id) ?? lot.costPerShare;
+    }
+  }
+}
+
 export interface ReplayInput {
   fills: readonly LedgerFill[];
   /** Only the splits that the user confirmed, because the book replays no others. */
@@ -321,6 +345,8 @@ export interface ReplayInput {
   cashEntries: readonly LedgerCashEntry[];
   /** Fills, splits, spin-offs and cash entries dated after this are left out. */
   asOf: string;
+  /** When set and `asOf` is after its base date, the book is the fund's from that base. */
+  start?: LedgerStart | null;
 }
 
 /**
@@ -334,6 +360,7 @@ export function replayLedger({
   spinOffs,
   cashEntries,
   asOf,
+  start = null,
 }: ReplayInput): { state: LedgerState; splitOutcomes: SplitOutcome[] } {
   const state: LedgerState = {
     cash: 0,
@@ -381,7 +408,12 @@ export function replayLedger({
     a.date === b.date ? a.rank - b.rank : a.date < b.date ? -1 : 1,
   );
   const splitOutcomes: SplitOutcome[] = [];
+  let entered = start === null || asOf <= start.baseDate;
   for (const event of events) {
+    if (!entered && start !== null && event.date > start.baseDate) {
+      enterFund(state, start);
+      entered = true;
+    }
     if (event.rank === 0) applyCashEntry(state, event.entry);
     else if (event.rank === 1) {
       const outcome = applySplit(state, event.split);
@@ -389,6 +421,7 @@ export function replayLedger({
     } else if (event.rank === 2) applySpinOff(state, event.spinOff);
     else applyFill(state, event.fill);
   }
+  if (!entered && start !== null) enterFund(state, start);
   return { state, splitOutcomes };
 }
 

@@ -133,7 +133,8 @@ export async function deskNotesSince(
  * investor wrote to the portfolio manager, since the previous team session
  * began (the one before `teamSessionId`, or the latest when it is null);
  * the agent's own reminders, each marked when it is due; and the team's
- * expenses, with the fund's net value and its return against the S&P 500.
+ * expenses since the fund's start, with the fund's net value and its return
+ * against the S&P 500.
  */
 export async function getStatus(
   db: FundDb,
@@ -146,12 +147,10 @@ export async function getStatus(
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   const book = await getBook(db, { date: addDays(today, 1), asOf: today });
   const sessions = await listTeamSessions(db);
-  const sinceFormerTeam = new Set(
-    sessions.filter((session) => !session.archived).map(({ id }) => id),
-  );
-  const expenses = (await loadSessionExpenses(db)).filter((expense) =>
-    sinceFormerTeam.has(expense.teamSessionId),
-  );
+  const expenses =
+    book.startedOn === null
+      ? []
+      : await loadSessionExpenses(db, { from: book.startedOn });
   const latestClosed = sessions.findLast(
     (session) => session.status === "closed" && !session.archived,
   );
