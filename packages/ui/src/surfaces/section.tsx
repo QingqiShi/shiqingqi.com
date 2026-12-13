@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps, ReactNode } from "react";
 import { color } from "../color.stylex.ts";
 import { Text } from "../content/text.tsx";
-import { row, stack } from "../primitives/stack.stylex.ts";
+import { cluster, row, stack } from "../primitives/stack.stylex.ts";
 import { typeRole } from "../primitives/type.stylex.ts";
 import { border, space } from "../tokens.stylex.ts";
 import type { StyleProp } from "../types.ts";
@@ -45,9 +45,10 @@ interface SectionProps extends Omit<
   /**
    * Controls at the end of the heading row, such as a "see all" link or a filter.
    * Unlike `icon` these are real content, so they stay in the accessibility
-   * tree and may be interactive.
+   * tree and may be interactive. When the row is too narrow for the title and
+   * the actions side by side, they move under the title and the description.
    *
-   * @zh 置于标题行末尾的控件——例如「查看全部」链接、筛选器。与 `icon` 不同，这些是真实内容，因此会保留在无障碍树中并可交互。
+   * @zh 置于标题行末尾的控件——例如「查看全部」链接、筛选器。与 `icon` 不同，这些是真实内容，因此会保留在无障碍树中并可交互。标题行宽度不足以让标题与操作并排时，操作移到标题和说明下方。
    */
   actions?: ReactNode;
   /**
@@ -110,26 +111,34 @@ export function Section({
       ref={ref}
       css={[parts.block, divider === true && styles.divided, css]}
     >
-      <div css={[row.tight, description ? styles.described : null]}>
-        {/* Truthiness: `icon={cond && <X/>}` / `actions={cond && <Y/>}` then
-            render no slot. `!= null` would keep an empty box and the gap. */}
-        {icon ? (
-          <span css={[parts.icon, styles.icon]} aria-hidden>
-            {icon}
-          </span>
-        ) : null}
-        <div css={[stack.text, styles.titles]}>
-          <SectionHeading level={level} look={look}>
-            {title}
-          </SectionHeading>
-          {description ? (
-            <Text look="bodySmall" tone="muted">
-              {description}
-            </Text>
+      <div css={[cluster.tight, description ? styles.described : null]}>
+        <div
+          css={[
+            row.tight,
+            styles.heading,
+            description ? [styles.described, styles.headingDescribed] : null,
+          ]}
+        >
+          {/* Truthiness: `icon={cond && <X/>}` / `actions={cond && <Y/>}` then
+              render no slot. `!= null` would keep an empty box and the gap. */}
+          {icon ? (
+            <span css={[parts.icon, styles.icon]} aria-hidden>
+              {icon}
+            </span>
           ) : null}
+          <div css={[stack.text, styles.titles]}>
+            <SectionHeading level={level} look={look}>
+              {title}
+            </SectionHeading>
+            {description ? (
+              <Text look="bodySmall" tone="muted">
+                {description}
+              </Text>
+            ) : null}
+          </div>
         </div>
         {actions ? (
-          <div css={[row.tight, styles.actions]}>{actions}</div>
+          <div css={[cluster.tight, styles.actions]}>{actions}</div>
         ) : null}
       </div>
       {children ? <div css={stack.item}>{children}</div> : null}
@@ -167,10 +176,22 @@ const styles = stylex.create({
   described: {
     alignItems: "flex-start",
   },
+  heading: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minInlineSize: 0,
+  },
+  // A description wraps at any width, so the title and the description keep
+  // room for a few words a line. Where the actions do not fit beside that, they
+  // move under the description instead of squeezing it.
+  headingDescribed: {
+    flexBasis: "14rem",
+  },
   titles: {
     minInlineSize: 0,
   },
   actions: {
-    marginInlineStart: "auto",
+    flexShrink: 0,
+    maxInlineSize: "100%",
   },
 });
