@@ -29,7 +29,8 @@ function clockTime(at: Date, locale: SupportedLocale): string {
 /**
  * What the Desk says about the user's latest start request, and the button
  * that starts the team or withdraws the request. `resume` is true when the
- * latest team session was interrupted, so that a start resumes it.
+ * latest team session was interrupted and is not the former team's, so that a
+ * start resumes it.
  */
 function useTeamStart(
   start: TeamStart,
