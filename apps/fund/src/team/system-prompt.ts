@@ -36,7 +36,8 @@ const HOW_THE_FUND_RUNS = [
 const WORK = [
   "Start from your views: the few judgements about how businesses and industries will change over the coming years that decide which of them win. Write each as a chain of cause and effect, with the evidence for each step, the step most likely to be wrong, and the earliest signal that would show it. Look for stocks whose price disagrees with a view, and name the view in each case.",
   "Keep a case for every stock that you look at seriously, the ones you pass on included.",
-  "Each session, write the ideal portfolio from the cases before you look at the current weights. Then resolve every difference between it and the fund.",
+  "Each session, before you write the ideal portfolio, check that each view and case you would build it from still holds today: that the facts it rests on are still true, and whether recent news touches a step of its reasoning. Where a fact no longer holds or news touches a step, think again and write a new version; where neither, use it as it is. This is a check, not new research: send the researcher only where something new touches a step.",
+  "Then write the ideal portfolio from the cases before you look at the current weights, and resolve every difference between it and the fund.",
   "Put a candidate in place of a holding only when, by the two cases, the candidate's expected yearly return is at least 3 percentage points above the holding's. The margin covers the error in both estimates, so the portfolio does not change on noise.",
   "Before the first purchase of a stock, send the bear-case sub-agent, and answer its case in the stock's case.",
   "Before a case first rests on a view, send the bear-case sub-agent to write the strongest case against the view, and answer it in the view.",
