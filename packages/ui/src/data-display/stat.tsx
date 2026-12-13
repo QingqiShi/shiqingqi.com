@@ -3,7 +3,6 @@ import type { ComponentProps, ReactNode } from "react";
 import { color } from "../color.stylex.ts";
 import { isShown } from "../is-shown.ts";
 import { containerWidth } from "../primitives/size-container.stylex.ts";
-import { stack } from "../primitives/stack.stylex.ts";
 import { textTone } from "../primitives/tone.stylex.ts";
 import { typeModifier, typeRole } from "../primitives/type.stylex.ts";
 import { border, controlSize, rhythm, shadow } from "../tokens.stylex.ts";
@@ -76,10 +75,7 @@ export function Stat({
   ...rest
 }: StatProps) {
   return (
-    <dl
-      {...rest}
-      css={[stack.tight, styles.stat, styles.inGroup, styles.onCard, css]}
-    >
+    <dl {...rest} css={[styles.stat, styles.inGroup, styles.onCard, css]}>
       <dt css={[typeRole.label, styles.labelLine]}>
         <span css={styles.label}>{label}</span>
         {isShown(icon) ? (
@@ -105,12 +101,16 @@ export function Stat({
   );
 }
 
-/** `StatGroup` sets its `look` on the grid that holds the stats. */
+/** `StatGroup` sets its `look` and `size` on the grid that holds the stats. */
 const ON_CARD = ":is([data-stat-look=cards] > *)";
+const IN_SMALL_GROUP = ":is([data-stat-size=sm] > *)";
 const IN_GROUP_LAST_ODD = ":is([data-stat-look] > :last-child:nth-child(odd))";
 
 const styles = stylex.create({
   stat: {
+    display: "flex",
+    flexDirection: "column",
+    gap: { default: rhythm.tight, [IN_SMALL_GROUP]: 0 },
     minInlineSize: 0,
     margin: 0,
   },

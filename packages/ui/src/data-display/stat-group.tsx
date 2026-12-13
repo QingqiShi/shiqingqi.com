@@ -27,6 +27,15 @@ interface StatGroupProps extends Omit<
    */
   look?: "cards" | "plain";
   /**
+   * `sm` sets each figure at body size, right under its label, for stats
+   * that sit under a title of their own, such as in a list row, where the
+   * title must stay the larger text. Defaults to `md`, where the figure is
+   * the largest text of the stat.
+   *
+   * @zh `sm` 把每个数值设为正文字号，紧贴在标签下方，适用于位于自身标题之下的统计项，例如列表行中，标题须保持为较大的文字。默认为 `md`，数值是统计项中最大的文字。
+   */
+  size?: "sm" | "md";
+  /**
    * StyleX styles merged over the group's own — the config-layer escape
    * hatch.
    *
@@ -45,6 +54,7 @@ interface StatGroupProps extends Omit<
 export function StatGroup({
   children,
   look = "cards",
+  size = "md",
   css,
   ...rest
 }: StatGroupProps) {
@@ -52,7 +62,12 @@ export function StatGroup({
     <div {...rest} css={[sizeContainer.inline, css]}>
       <div
         data-stat-look={look}
-        css={[styles.grid, look === "plain" && styles.plain]}
+        data-stat-size={size}
+        css={[
+          styles.grid,
+          look === "plain" && styles.plain,
+          size === "sm" && styles.small,
+        ]}
       >
         {children}
       </div>
@@ -83,5 +98,8 @@ const styles = stylex.create({
   },
   plain: {
     columnGap: rhythm.group,
+  },
+  small: {
+    [statTokens.valueSize]: font.uiBody,
   },
 });

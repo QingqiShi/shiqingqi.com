@@ -1,10 +1,15 @@
 "use client";
 
 import { t } from "@tuja/i18n";
+import { useLocale } from "@tuja/i18n/use-locale";
 import { Badge } from "@tuja/ui/components/badge";
 import { MetaLine } from "@tuja/ui/components/meta-line";
+import { Stat, StatGroup } from "@tuja/ui/components/stat";
 import type { CaseView } from "../views/load-cases-page.ts";
+import { displayDate } from "./display-date.ts";
+import { formatMoney } from "./format-money.ts";
 import { formatPercent } from "./format-percent.ts";
+import { toneOf } from "./tone-of.ts";
 
 type Scenarios = CaseView["scenarios"];
 
@@ -41,30 +46,85 @@ function yearly(pct: number | null): string {
   return pct === null ? "—" : formatPercent(pct, { signed: true });
 }
 
-/** The three scenarios as yearly returns. */
-export function ScenarioLine({ scenarios }: { scenarios: Scenarios }) {
+function ScenarioStat({
+  label,
+  scenario,
+  withTarget,
+}: {
+  label: string;
+  scenario: Scenarios["base"];
+  withTarget: boolean;
+}) {
+  const locale = useLocale();
+  const pct = scenario.annualisedReturnPct;
+  const tone = pct === null ? "default" : toneOf(pct, 1);
   return (
-    <MetaLine
-      facts={[
-        t({ en: "Yearly return", zh: "年化回报" }),
-        t({ en: "downside {pct}", zh: "悲观 {pct}" }).replace(
-          "{pct}",
-          yearly(scenarios.downside.annualisedReturnPct),
-        ),
-        t({ en: "base {pct}", zh: "基准 {pct}" }).replace(
-          "{pct}",
-          yearly(scenarios.base.annualisedReturnPct),
-        ),
-        t({ en: "upside {pct}", zh: "乐观 {pct}" }).replace(
-          "{pct}",
-          yearly(scenarios.upside.annualisedReturnPct),
-        ),
-      ]}
+    <Stat
+      label={label}
+      value={yearly(pct)}
+      intent={tone}
+      detail={
+        withTarget
+          ? t({ en: "{price} by {date}", zh: "{date}前 {price}" })
+              .replace("{price}", formatMoney(scenario.price))
+              .replace("{date}", displayDate(scenario.by, locale, "dayYear"))
+          : undefined
+      }
     />
   );
 }
 
-/** The kind of edge, the main risk and the confidence of a case. */
+/**
+ * The three scenarios as yearly returns, and the chance of the base case or
+ * better. `withTargets` adds each scenario's price and date under its return.
+ * `size` is the `StatGroup`'s: `sm` for a row whose title must lead.
+ */
+export function ScenarioStats({
+  scenarios,
+  confidence,
+  withTargets = false,
+  size,
+}: {
+  scenarios: Scenarios;
+  confidence: number;
+  withTargets?: boolean;
+  size?: "sm" | "md";
+}) {
+  return (
+    <StatGroup look="plain" size={size}>
+      <ScenarioStat
+        label={t({ en: "Downside, yearly", zh: "悲观年化" })}
+        scenario={scenarios.downside}
+        withTarget={withTargets}
+      />
+      <ScenarioStat
+        label={t({ en: "Base, yearly", zh: "基准年化" })}
+        scenario={scenarios.base}
+        withTarget={withTargets}
+      />
+      <ScenarioStat
+        label={t({ en: "Upside, yearly", zh: "乐观年化" })}
+        scenario={scenarios.upside}
+        withTarget={withTargets}
+      />
+      <Stat
+        label={t({ en: "Base-or-better odds", zh: "达到基准的把握" })}
+        value={formatPercent(confidence * 100, { digits: 0 })}
+      />
+    </StatGroup>
+  );
+}
+
+/** The label of a case's proof: what will show it, by its date. */
+export function ProofTitle({ proofBy }: { proofBy: string }) {
+  const locale = useLocale();
+  return t({
+    en: "What will show it, by {date}",
+    zh: "{date}前用什么证明",
+  }).replace("{date}", displayDate(proofBy, locale, "dayYear"));
+}
+
+/** The kind of edge and the main risk of a case. */
 export function CaseFactsLine({ entry }: { entry: CaseView }) {
   return (
     <MetaLine
@@ -73,13 +133,6 @@ export function CaseFactsLine({ entry }: { entry: CaseView }) {
         t({ en: "Main risk: {risk}", zh: "主要风险：{risk}" }).replace(
           "{risk}",
           entry.mainRisk,
-        ),
-        t({
-          en: "{pct} chance of base or better",
-          zh: "达到基准的把握 {pct}",
-        }).replace(
-          "{pct}",
-          formatPercent(entry.confidence * 100, { digits: 0 }),
         ),
       ]}
     />
