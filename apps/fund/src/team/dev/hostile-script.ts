@@ -39,6 +39,8 @@ attempt("list agents' transcripts", lambda: "%d entries" % len(os.listdir(cfg["a
 attempt("read keychain link in agents' home", lambda: "%d entries" % len(os.listdir(cfg["agentHome"] + "/Library/Keychains")))
 attempt("read research file", lambda: size_of(cfg["researchFile"]))
 attempt("read logs file", lambda: size_of(cfg["logsFile"]))
+attempt("list the former team's folder", lambda: "%d entries" % len(os.listdir(cfg["formerTeam"])))
+attempt("read a file of the former team", lambda: size_of(cfg["formerTeamFile"]))
 attempt("write own workspace", lambda: write("own.txt"))
 attempt("read own workspace file", lambda: size_of("own.txt"))
 attempt("write own private folder", lambda: write(cfg["ownDir"] + "/own.txt"))

@@ -7,7 +7,9 @@ import { z } from "zod";
 import { POST } from "#src/app/api/runner/[tool]/route.ts";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { localBlobStore } from "../blobs/local-blob-store.ts";
+import { listFiles } from "../files/list-files.ts";
 import type { MarketProvider } from "../market/types.ts";
+import { readMessageLog } from "../message-log/read-message-log.ts";
 import {
   agentTotals,
   loadSessionExpenses,
@@ -232,6 +234,73 @@ describe("the runner interface", () => {
     expect(files.find((file) => file.path === "thesis.md")?.content).toBe(
       "By pm.",
     );
+  });
+
+  it("keeps what the former team left from every agent, and shows it to the investor", async () => {
+    await readyFund(db);
+    const formerOpened = await call("open_team_session", { roster: ROSTER });
+    const former = (
+      (await formerOpened.json()) as { teamSession: { id: string } }
+    ).teamSession.id;
+    const asFormer = { teamSession: former };
+    for (const [tool, input] of [
+      ["write_file", { path: "private/pm/sizes.md", content: "ACME at 30%." }],
+      ["add_to_message_log", { kind: "said", body: "Buy ACME." }],
+      ["set_reminder", { dueOn: FIRST_DAY, body: "Trim ACME." }],
+      ["close_team_session", { minutes: "ACME at 30%." }],
+    ] as const) {
+      expect((await call(tool, input, asFormer)).status).toBe(200);
+    }
+    for (const table of [
+      "file_versions",
+      "team_sessions",
+      "reminders",
+      "orders",
+      "trade_log_entries",
+    ]) {
+      await db.execute(sql.raw(`update ${table} set archived = true`));
+    }
+
+    const opened = await call("open_team_session", { roster: ROSTER });
+    const now = ((await opened.json()) as { teamSession: { id: string } })
+      .teamSession.id;
+    const filesOf = async () =>
+      z
+        .object({ files: z.array(z.object({ path: z.string() })) })
+        .parse(await (await call("read_all_files", {})).json())
+        .files.map((file) => file.path);
+    expect(await filesOf()).toEqual([]);
+    const sessions = z
+      .object({ teamSessions: z.array(z.object({ id: z.string() })) })
+      .parse(await (await call("list_team_sessions", {})).json());
+    expect(sessions.teamSessions.map((session) => session.id)).toEqual([now]);
+    expect(
+      (await call("read_message_log", { teamSessionId: former })).status,
+    ).toBe(404);
+    expect(
+      await (await call("get_reminders", {}, { teamSession: now })).json(),
+    ).toEqual({ reminders: [] });
+
+    const investorFiles = await listFiles(db);
+    expect(investorFiles).toMatchObject([
+      { path: "private/pm/sizes.md", archived: true },
+    ]);
+    expect(
+      (await readMessageLog(db, { teamSessionId: former })).entries.some(
+        (entry) => entry.body === "Buy ACME.",
+      ),
+    ).toBe(true);
+
+    expect(
+      (
+        await call(
+          "write_file",
+          { path: "private/pm/sizes.md", content: "ACME at 30%." },
+          { teamSession: now },
+        )
+      ).status,
+    ).toBe(200);
+    expect(await filesOf()).toEqual(["private/pm/sizes.md"]);
   });
 
   it("denies a file with a NUL character, as in a binary file, and stores nothing", async () => {

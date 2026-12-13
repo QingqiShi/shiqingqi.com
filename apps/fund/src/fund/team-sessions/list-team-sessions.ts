@@ -6,7 +6,10 @@ import { sessionKeys } from "./session-keys.ts";
 
 /** Every session of the fund in the order they began, each with its name in the runner's files. */
 export async function listTeamSessions(db: FundDb): Promise<
-  (Pick<TeamSession, "id" | "date" | "status" | "minutes" | "openedAt"> & {
+  (Pick<
+    TeamSession,
+    "id" | "date" | "status" | "minutes" | "openedAt" | "archived"
+  > & {
     key: string;
   })[]
 > {
@@ -17,6 +20,7 @@ export async function listTeamSessions(db: FundDb): Promise<
       status: teamSessions.status,
       minutes: teamSessions.minutes,
       openedAt: teamSessions.openedAt,
+      archived: teamSessions.archived,
     })
     .from(teamSessions)
     .orderBy(asc(teamSessions.openedAt), asc(teamSessions.id));

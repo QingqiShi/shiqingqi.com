@@ -39,6 +39,8 @@ export interface OpenedTeamSession {
   team: TeamAgentInfo[];
   /** The agents that left the team, by id and name. */
   formerAgents: { id: string; name: string }[];
+  /** Always true: this server keeps what the former team left from the agents (migration `0017_former_team_archive`). The runner moves its local copies aside only on such a server. */
+  formerTeamArchived: true;
 }
 
 /** The result when the scheduled job starts after a session already began at or after the job's time today. The start does nothing else. */
@@ -62,7 +64,7 @@ async function lockStarts(tx: FundDb): Promise<void> {
 /**
  * Starts the team's work. When the latest session did not close (it was
  * interrupted, or its runner process stopped without saying so), this
- * resumes it. Otherwise it begins a new session, dated the New York date of
+ * resumes it, unless it is the former team's. Otherwise it begins a new session, dated the New York date of
  * `now`. A date can have any number of sessions, and only one runs at a time.
  * It upserts the roster and the instruments, and deletes the kept answers to
  * runner calls that are older than two days. It does nothing else: it books
@@ -75,7 +77,8 @@ async function lockStarts(tx: FundDb): Promise<void> {
  * session began at or after that time, the start does nothing
  * (`AlreadyBegan`). Otherwise it always begins a new session, and when the
  * latest session did not close, that session ends as it stands, with a note
- * in its message log.
+ * in its message log. A session of the former team that did not close ends
+ * in the same way at any start.
  */
 export async function openTeamSession(
   db: FundDb,
@@ -128,7 +131,7 @@ export async function openTeamSession(
         .for("update")
     ).at(0);
     const notClosed = latest !== undefined && latest.status !== "closed";
-    const resume = notClosed && dailyStartAt === undefined;
+    const resume = notClosed && dailyStartAt === undefined && !latest.archived;
     let endedInterrupted: string | null = null;
     if (notClosed && !resume) {
       await tx
@@ -185,6 +188,7 @@ export async function openTeamSession(
       endedInterrupted,
       restoredFiles: await tellUserRestores(tx, teamSession.id),
       ...(await loadTeam(tx)),
+      formerTeamArchived: true,
     };
   });
 }

@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -126,6 +127,50 @@ function convertFiles(
     }
     rmSync(file);
   }
+}
+
+/**
+ * What the former team left where the agents can read it: the team's files,
+ * the agents' own folders (`work/` is their earlier name) and workspaces,
+ * and the copies of its sessions, orders and trade log in `logs/`.
+ */
+const FORMER_TEAM_ENTRIES = [
+  "files",
+  "private",
+  "work",
+  "workspace",
+  "logs/sessions",
+  "logs/orders.json",
+  "logs/trade-log.json",
+];
+
+/** The file in `former-team/` that says the move is done. */
+const MOVED = ".moved";
+
+/**
+ * Moves what the former team left into `former-team/`, which no sandbox can
+ * read, the first time it runs in the folder, and returns whether it moved.
+ * Call it only once the server keeps those files from the agents: a copy
+ * left in place would stay readable, and the sync would save it again as a
+ * new version. It renames each entry whole and opens no path inside it,
+ * because an agent can plant a link there. Nothing is deleted. It creates
+ * again the folders that `makeTeamFolders` creates at the top.
+ */
+export function moveFormerTeamAside(folders: TeamFolders): boolean {
+  const moved = path.join(folders.formerTeam, MOVED);
+  if (existsSync(moved)) return false;
+  for (const entry of FORMER_TEAM_ENTRIES) {
+    const from = path.join(folders.root, entry);
+    const to = path.join(folders.formerTeam, entry);
+    if (!existsSync(from) || existsSync(to)) continue;
+    mkdirSync(path.dirname(to), { recursive: true });
+    renameSync(from, to);
+  }
+  for (const dir of [folders.formerTeam, folders.files, folders.logs]) {
+    mkdirSync(dir, { recursive: true });
+  }
+  writeFileSync(moved, "");
+  return true;
 }
 
 /**

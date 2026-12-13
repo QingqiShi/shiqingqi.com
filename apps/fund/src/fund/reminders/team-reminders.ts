@@ -15,8 +15,8 @@ export interface TeamReminder {
 
 /**
  * The pending reminders of everyone on the team, ordered by due date; with
- * `due`, only those due by `today`. A reminder for a dismissed agent is
- * left out.
+ * `due`, only those due by `today`. A reminder for a dismissed agent, and a
+ * reminder of the former team, are left out.
  */
 export async function teamReminders(
   db: FundDb,
@@ -35,6 +35,7 @@ export async function teamReminders(
     .where(
       and(
         eq(reminders.status, "pending"),
+        eq(reminders.archived, false),
         isNull(agents.dismissedAt),
         due ? lte(reminders.dueOn, today) : undefined,
       ),

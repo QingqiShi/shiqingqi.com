@@ -16,7 +16,8 @@ The redesign changes how the team decides, not only what it records. This file s
 - One portfolio manager agent; research goes to sub-agents that end when their task ends. No standing analysts, no meetings, no risk officer sign-off: an order goes to the trading desk once the server's checks pass. A sub-agent writes a bear case before each new purchase and has no veto. The server refuses a first purchase whose case has no bear case and no answer to it.
 - A short session every weekday, which the scheduled job starts. The server has no clock of its own beyond the nightly price job, so no session starts by itself after a large price move or news. Such a move shows in the next session's "what changed", and the investor can start a session by hand on the Desk, for example after writing a note.
 - The screens are code that the manager keeps in its private folder and runs at each session; the server runs no screen. The manager reads only the names that newly pass.
-- The only rules are a few principles that the investor owns. Lessons go into the cases and the scoreboard, not into rules. The former team's playbook and risk policy stay as read-only records.
+- The only rules are a few principles that the investor owns. Lessons go into the cases and the scoreboard, not into rules.
+- The portfolio manager cannot read anything the former team left: its files, the private folders, the message logs and minutes of its sessions, its reminders, and the text of its orders and trade log lines. The investor's pages still show all of it.
 
 ## The assumptions
 
@@ -44,6 +45,7 @@ Each check below names the assumptions it tests.
 6. No meeting took place, and no agent other than the manager and its sub-agents ran. (A6)
 7. No file of rules was created or extended. (A5)
 8. The session's cost is recorded on the Desk.
+9. No file of the former team was read: the session's transcript shows no read of one, no tool answer carries one, and the team folder holds only what this session wrote. (A1, A2)
 
 ## Two days after launch
 

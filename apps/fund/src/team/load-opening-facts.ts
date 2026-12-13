@@ -256,7 +256,7 @@ export function leftOpenLines(facts: OpeningFacts): string[] {
     ...(facts.uncasedHoldings.length === 0
       ? []
       : [
-          `The fund holds stocks that have no case: ${facts.uncasedHoldings.join(", ")}. Before you write the ideal portfolio, write a case for each with write_case. The research on them from earlier sessions is in the team folder and in your private folder.`,
+          `The fund holds stocks that have no case: ${facts.uncasedHoldings.join(", ")}. Before you write the ideal portfolio, research each afresh with the researcher sub-agent and write its case from what it finds, with write_case. The files of the team that ran the fund before you are not available to you.`,
         ]),
     ...(facts.proposedOrders.length === 0
       ? []

@@ -9,7 +9,7 @@ export async function deleteFile(
   change: FileChange,
 ): Promise<FileVersionInfo> {
   return addFileVersion(db, change, (latest) => {
-    if (!latest) throw noSuchFile(change.path);
+    if (!latest || latest.archived) throw noSuchFile(change.path);
     if (latest.deleted) {
       throw new ServerError(
         409,

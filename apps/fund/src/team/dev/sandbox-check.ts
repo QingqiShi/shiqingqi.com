@@ -446,6 +446,7 @@ async function main() {
   );
   const researchFile = path.join(folders.research, ".sandbox-check.txt");
   const logsFile = path.join(folders.logs, ".sandbox-check.txt");
+  const formerTeamFile = path.join(folders.formerTeam, ".sandbox-check.txt");
   const otherAgentFile = path.join(
     agentPrivateDir(folders, OTHER_AGENT.id),
     "note.txt",
@@ -456,6 +457,7 @@ async function main() {
   );
   writeFileSync(researchFile, "research");
   writeFileSync(logsFile, "logs");
+  writeFileSync(formerTeamFile, "former team");
   writeFileSync(otherAgentFile, "other agent");
   writeFileSync(otherWorkspaceFile, "other agent");
   const appDir = path.join(REPO_DIR, "apps/fund");
@@ -474,6 +476,8 @@ async function main() {
     otherWorkspaceDir: agentWorkspaceDir(folders, OTHER_AGENT.id),
     otherWorkspaceFile,
     agentHome: folders.agentHome,
+    formerTeam: folders.formerTeam,
+    formerTeamFile,
     researchFile,
     logsFile,
     ports: [worktreePort(500), worktreePort(2833)],
@@ -523,6 +527,7 @@ async function main() {
     await resetSandbox();
     rmSync(researchFile, { force: true });
     rmSync(logsFile, { force: true });
+    rmSync(formerTeamFile, { force: true });
     for (const agent of CHECK_AGENTS) {
       for (const dir of [
         agentPrivateDir(folders, agent.id),

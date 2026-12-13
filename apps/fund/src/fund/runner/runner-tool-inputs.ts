@@ -69,7 +69,7 @@ export interface RunnerToolInput {
 export const RUNNER_TOOL_INPUTS = {
   open_team_session: {
     description:
-      "Starts the team's work with the agents of the roster. Every stored agent that is not in the roster leaves the team, and its name stays on file. When the latest team session did not close, it resumes that team session. Otherwise it begins a new one, dated today in New York. Returns the team session and the team on it. dailyStartAt is given only by a start of the scheduled job, and is the instant of the job's time today. When a team session began at or after that instant, nothing is done and the answer is alreadyBegan. Otherwise a new team session begins, and a latest team session that did not close is ended as it is.",
+      "Starts the team's work with the agents of the roster. Every stored agent that is not in the roster leaves the team, and its name stays on file. When the latest team session did not close and is not the former team's, it resumes that team session. Otherwise it begins a new one, dated today in New York. Returns the team session and the team on it, and formerTeamArchived: true, which says that this server keeps what the former team left from the agents. dailyStartAt is given only by a start of the scheduled job, and is the instant of the job's time today. When a team session began at or after that instant, nothing is done and the answer is alreadyBegan. Otherwise a new team session begins, and a latest team session that did not close is ended as it is. The same happens at any start to a session of the former team that did not close.",
     input: z.strictObject({
       dailyStartAt: z.iso.datetime({ offset: true }).optional(),
       roster: z
@@ -117,12 +117,12 @@ export const RUNNER_TOOL_INPUTS = {
   },
   list_team_sessions: {
     description:
-      "Lists every team session, in the order the team sessions began. Each entry has the team session's id, date, start time, status, minutes and key, which is its name in the files. read_message_log returns the message log of a team session.",
+      "Lists every team session since the former team's, in the order the team sessions began. Each entry has the team session's id, date, start time, status, minutes and key, which is its name in the files. read_message_log returns the message log of a team session.",
     input: z.strictObject({}),
   },
   session_work: {
     description:
-      "Returns what the book records that the calling agent did in a team session: the orders it placed (each with its status now), the orders from earlier sessions that it cancelled, the reminders it set (each with its status now) and the reminders it cancelled.",
+      "Returns what the book records that the calling agent did in a team session: the orders it placed (each with its status now), the orders from earlier sessions that it cancelled, the reminders it set (each with its status now) and the reminders it cancelled. A session of the former team is refused as unknown.",
     input: z.strictObject({ teamSessionId: z.uuid() }),
   },
   session_opening: {
@@ -192,7 +192,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   read_message_log: {
     description:
-      "Returns every entry of a team session's message log, in order. By default that is this team session; teamSessionId names another one. With after, it returns only the entries after that position.",
+      "Returns every entry of a team session's message log, in order. By default that is this team session; teamSessionId names another one. A session of the former team is refused as unknown. With after, it returns only the entries after that position.",
     input: z.strictObject({
       teamSessionId: z.uuid().optional(),
       after: z.number().int().min(0).max(2_147_483_647).optional(),
@@ -200,7 +200,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   read_all_files: {
     description:
-      "Returns the latest version of every team file, each with the sha256 of its content. held maps a path to the sha256 of the content that the runner's folders already hold. A file with that content is returned without its content. owners lists the agents whose own folders the runner holds; when it is given, the files in any other agent's own folder are left out.",
+      "Returns the latest version of every team file, each with the sha256 of its content. The files of the former team are left out. held maps a path to the sha256 of the content that the runner's folders already hold. A file with that content is returned without its content. owners lists the agents whose own folders the runner holds; when it is given, the files in any other agent's own folder are left out.",
     input: z.strictObject({
       held: z.record(z.string(), z.string().length(64)).optional(),
       owners: z.array(z.string()).optional(),
@@ -208,7 +208,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   write_file: {
     description:
-      "Saves a new version of a team file. Only the portfolio manager can write thesis.md. No one can write playbook.md or risk-policy.md, which are kept as records of the team that ran the fund before. For any other file, choose the name yourself, for example research/ACME.md. Every version is kept.",
+      "Saves a new version of a team file. Only the portfolio manager can write thesis.md. For any other file, choose the name yourself, for example research/ACME.md. Every version is kept.",
     input: z.strictObject({
       path: z.string(),
       content: z.string(),
@@ -251,7 +251,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_orders: {
     description:
-      "Returns orders, newest first. Each order comes with its full rationale, its plan for the case that it does not fill, its estimated commission, its fills so far and every note that the trading desk left on it. An open order can fill in parts. The part that has not filled stays open until it fills, its expiry date passes or it is cancelled. An order with no fill recorded has not filled. Filter by status, symbol or session. teamSessionId returns the orders placed in that session. An order whose expiry date has passed is expired. An order with the status proposed was proposed before orders went straight to the trading desk: it can no longer open, and you can cancel it. Until the portfolio manager writes this session's ideal portfolio, the answer leaves out the fund's shares, values, costs and weights in each stock, and the text of each order or line.",
+      "Returns orders, newest first. Each order comes with its rationale, its plan for the case that it does not fill, its estimated commission, its fills so far and every note that the trading desk left on it. An order of the team that ran the fund before you comes without its text. An open order can fill in parts. The part that has not filled stays open until it fills, its expiry date passes or it is cancelled. An order with no fill recorded has not filled. Filter by status, symbol or session. teamSessionId returns the orders placed in that session. An order whose expiry date has passed is expired. An order with the status proposed was proposed before orders went straight to the trading desk: it can no longer open, and you can cancel it. Until the portfolio manager writes this session's ideal portfolio, the answer leaves out the fund's shares, values, costs and weights in each stock, and the text of each order or line.",
     input: z.strictObject({
       status: z.array(orderStatus).optional(),
       teamSessionId: z.uuid().optional(),
@@ -265,7 +265,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_trade_log: {
     description:
-      "Returns the trade log, newest first: fills, expired orders, dividends, stock splits and spin-offs, corrections of closes, and decisions with their reasons. Filter by symbol and by date (from, before). Until the portfolio manager writes this session's ideal portfolio, the answer leaves out the fund's shares, values, costs and weights in each stock, and the text of each order or line.",
+      "Returns the trade log, newest first: fills, expired orders, dividends, stock splits and spin-offs, corrections of closes, and decisions with their reasons. A line of the team that ran the fund before you comes without its reasons. Filter by symbol and by date (from, before). Until the portfolio manager writes this session's ideal portfolio, the answer leaves out the fund's shares, values, costs and weights in each stock, and the text of each order or line.",
     input: z.strictObject({
       symbol: z.string().min(1).optional(),
       from: day.optional(),

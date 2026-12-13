@@ -13,7 +13,6 @@ import {
   dateTimeLine,
   openingMessage,
   RESUME_LINE,
-  TEAM_CHANGED_LINE,
   EARLIER_HEADING,
 } from "./run-team-session.ts";
 import { ServerClient } from "./server-client.ts";
@@ -199,7 +198,6 @@ const PM_MESSAGES = [
 const MESSAGES = [
   dateTimeLine(new Date("2026-11-28T14:00:00Z")),
   RESUME_LINE,
-  TEAM_CHANGED_LINE,
   EARLIER_HEADING,
   WORK_HEADING,
   sessionWorkNote({

@@ -5,8 +5,11 @@ import type { FileVersion } from "../types.ts";
 /** A version without its content. */
 export type FileVersionInfo = Omit<
   FileVersion,
-  "id" | "sha256" | "toldInTeamSessionId"
+  "id" | "sha256" | "toldInTeamSessionId" | "archived"
 >;
+
+/** A version without its content, as the investor's pages list it. */
+export type ListedFileVersion = FileVersionInfo & Pick<FileVersion, "archived">;
 
 export const FILE_VERSION_INFO = {
   path: fileVersions.path,
@@ -19,6 +22,7 @@ export const FILE_VERSION_INFO = {
   teamSessionId: fileVersions.teamSessionId,
   createdAt: fileVersions.createdAt,
   size: fileVersions.size,
+  archived: fileVersions.archived,
 };
 
 export function noSuchFile(path: string): ServerError {

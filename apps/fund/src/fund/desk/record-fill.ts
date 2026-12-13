@@ -480,6 +480,8 @@ export async function recordFill(
       kind: "filled",
       orderId,
       entryKey: entryKey.fill(fill.id),
+      // The line quotes the order's rationale, so it is the former team's when the order is.
+      archived: order.archived,
       ...fillLine(language, order, units, values),
     });
     await checkBook(tx);

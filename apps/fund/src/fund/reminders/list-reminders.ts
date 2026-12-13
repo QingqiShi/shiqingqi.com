@@ -3,7 +3,7 @@ import type { FundDb } from "#src/db/types.ts";
 import { reminders } from "../fund-schema.ts";
 import type { Reminder } from "../types.ts";
 
-/** Reminders ordered by due date: only pending ones, unless `status` asks for another status or for `all`. */
+/** Reminders since the former team, ordered by due date: only pending ones, unless `status` asks for another status or for `all`. */
 export async function listReminders(
   db: FundDb,
   {
@@ -11,7 +11,7 @@ export async function listReminders(
     status = "pending",
   }: { agent?: string; status?: Reminder["status"] | "all" } = {},
 ): Promise<Reminder[]> {
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [eq(reminders.archived, false)];
   if (agent !== undefined) conditions.push(eq(reminders.agent, agent));
   if (status !== "all") conditions.push(eq(reminders.status, status));
   return db

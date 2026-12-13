@@ -56,6 +56,7 @@ export function freshTeamEachTest(): void {
       workspace: path.join(root, "workspace"),
       agents: path.join(root, "agents"),
       agentHome: path.join(root, "agent-home"),
+      formerTeam: path.join(root, "former-team"),
       hidden: [],
     };
     mkdirSync(folders.agents, { recursive: true });

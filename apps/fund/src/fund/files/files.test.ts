@@ -268,9 +268,9 @@ describe("the move of the file contents out of the database", () => {
         [2, true, 0],
         [1, false, contentSize(notes)],
       ]);
-      expect(await readAllFiles(moved, blobs, null)).toEqual([
-        { path: "thesis.md", version: 1, sha256: hash(notes), content: notes },
-      ]);
+      expect(
+        (await readFile(moved, blobs, { path: "thesis.md" })).content,
+      ).toBe(notes);
       const parked = await moved.pool.query(
         "select to_regclass('file_contents_to_move') as parked",
       );

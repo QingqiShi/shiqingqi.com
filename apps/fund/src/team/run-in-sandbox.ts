@@ -76,6 +76,7 @@ function deniedReads(folders: TeamFolders): string[] {
     folders.workspace,
     folders.agents,
     folders.agentHome,
+    folders.formerTeam,
     ...TEMP_FOLDERS,
     ...folders.hidden,
   ];

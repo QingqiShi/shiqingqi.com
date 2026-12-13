@@ -39,7 +39,7 @@ export async function cancelReminder(
         .where(eq(reminders.id, id))
         .for("update")
     ).at(0);
-    if (!reminder) {
+    if (!reminder || reminder.archived) {
       throw new ServerError(
         404,
         "no_such_reminder",

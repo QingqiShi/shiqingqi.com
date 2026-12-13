@@ -127,6 +127,7 @@ export async function addFileVersion(
       id: _id,
       sha256: _sha256,
       toldInTeamSessionId: _told,
+      archived: _archived,
       ...info
     } = row;
     return info;
