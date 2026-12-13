@@ -23,6 +23,9 @@ export GIT_TERMINAL_PROMPT=0
 if [ "$VERCEL_ENV" = production ]; then
   base=$VERCEL_GIT_PREVIOUS_SHA
   [ -n "$base" ] || build "no previous production deployment"
+  # A redeploy, such as one that picks up a changed environment variable, has
+  # the commit of the last production deployment, so nothing reaches the app.
+  [ "$base" != "$head" ] || build "a redeploy of $head"
   label="the last production deployment"
   refs=$head
   has_base() { git merge-base --is-ancestor "$base" "$head" 2>/dev/null; }
