@@ -1,4 +1,4 @@
-import { asc, desc, gt } from "drizzle-orm";
+import { and, count, desc, eq, gt, min, sql, type SQL } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { investorNotes } from "../desk/investor-notes-schema.ts";
@@ -11,34 +11,66 @@ const SHOWN = 5;
 export interface InvestorNoteView {
   id: string;
   body: string;
-  /** When the first team session after the note began, as an ISO instant. Null while none has. */
+  /** When the first session of the note's own team began after the note, as an ISO instant. Null while none has. */
   deliveredAt: string | null;
 }
 
-/** The user's latest notes to the portfolio manager, newest first. Each note has the time when the next team session began and told the portfolio manager of it. */
-export async function loadInvestorNotes(
+/**
+ * The notes of one team, newest first. A note was delivered at the first
+ * session of that team that began after it: the current team never read a
+ * note to the former team, and the former team never read one to the current
+ * team.
+ */
+async function notesOfTeam(
   db: FundDb,
+  archived: boolean,
+  limit?: number,
 ): Promise<InvestorNoteView[]> {
-  const notes = await db
-    .select()
-    .from(investorNotes)
-    .orderBy(desc(investorNotes.createdAt), desc(investorNotes.id))
-    .limit(SHOWN);
-  return Promise.all(
-    notes.map(async (note) => {
-      const next = (
-        await db
-          .select({ openedAt: teamSessions.openedAt })
-          .from(teamSessions)
-          .where(gt(teamSessions.openedAt, note.createdAt))
-          .orderBy(asc(teamSessions.openedAt))
-          .limit(1)
-      ).at(0);
-      return {
-        id: note.id,
-        body: note.body,
-        deliveredAt: next === undefined ? null : next.openedAt.toISOString(),
-      };
-    }),
+  const delivery = db
+    .select({ openedAt: min(teamSessions.openedAt) })
+    .from(teamSessions)
+    .where(
+      and(
+        gt(teamSessions.openedAt, investorNotes.createdAt),
+        eq(teamSessions.archived, investorNotes.archived),
+      ),
+    );
+  const deliveredAt: SQL<Date | null> = sql`(${delivery})`.mapWith(
+    teamSessions.openedAt,
   );
+  const query = db
+    .select({
+      id: investorNotes.id,
+      body: investorNotes.body,
+      deliveredAt,
+    })
+    .from(investorNotes)
+    .where(eq(investorNotes.archived, archived))
+    .orderBy(desc(investorNotes.createdAt), desc(investorNotes.id));
+  const rows = await (limit === undefined ? query : query.limit(limit));
+  return rows.map((row) => ({
+    id: row.id,
+    body: row.body,
+    deliveredAt: row.deliveredAt?.toISOString() ?? null,
+  }));
+}
+
+/** The Desk's notes: the latest notes to the current portfolio manager, and how many notes went to the former team. */
+export async function loadInvestorNotes(db: FundDb): Promise<{
+  notes: InvestorNoteView[];
+  formerTeamNotes: number;
+}> {
+  const [notes, [former]] = await Promise.all([
+    notesOfTeam(db, false, SHOWN),
+    db
+      .select({ n: count() })
+      .from(investorNotes)
+      .where(eq(investorNotes.archived, true)),
+  ]);
+  return { notes, formerTeamNotes: former.n };
+}
+
+/** Every note the user wrote to the former team, newest first. */
+export function loadFormerTeamNotes(db: FundDb): Promise<InvestorNoteView[]> {
+  return notesOfTeam(db, true);
 }
