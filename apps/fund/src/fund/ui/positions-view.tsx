@@ -227,14 +227,25 @@ function LotRow({ lot }: { lot: LotView }) {
     <ListRow
       wrap
       detail={(lot.spinOffParent === null
-        ? t({
-            en: "Bought {date} · {cost} a share",
-            zh: "{date} 买入 · 每股成本 {cost}",
-          })
-        : t({
-            en: "Spin-off of {parent} bought {date} · {cost} a share",
-            zh: "{date} 买入的 {parent} 分拆所得 · 每股成本 {cost}",
-          }).replace("{parent}", lot.spinOffParent)
+        ? lot.heldAtStart
+          ? t({
+              en: "Bought {date} · {cost} a share at the fund's start",
+              zh: "{date} 买入 · 基金起步时每股成本 {cost}",
+            })
+          : t({
+              en: "Bought {date} · {cost} a share",
+              zh: "{date} 买入 · 每股成本 {cost}",
+            })
+        : (lot.heldAtStart
+            ? t({
+                en: "Spin-off of {parent} bought {date} · {cost} a share at the fund's start",
+                zh: "{date} 买入的 {parent} 分拆所得 · 基金起步时每股成本 {cost}",
+              })
+            : t({
+                en: "Spin-off of {parent} bought {date} · {cost} a share",
+                zh: "{date} 买入的 {parent} 分拆所得 · 每股成本 {cost}",
+              })
+          ).replace("{parent}", lot.spinOffParent)
       )
         .replace("{date}", displayDate(lot.openedOn, locale, "dayYear"))
         .replace("{cost}", lot.costText)}

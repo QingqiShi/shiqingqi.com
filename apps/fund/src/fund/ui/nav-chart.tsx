@@ -21,7 +21,7 @@ const styles = stylex.create({
   },
 });
 
-/** The fund's value at each close against the benchmark's shadow account, which buys the S&P 500 with the same deposits. */
+/** The fund's value at each close against the benchmark's shadow account, which buys the S&P 500 with the same money: the fund's value at its start, then each deposit. */
 export function NavChart({
   points,
   comparable,
@@ -54,8 +54,8 @@ export function NavChart({
         })}{" "}
         {comparable
           ? t({
-              en: "Benchmark: the S&P 500, bought with each deposit on the day it came in, in USD. Percent of the money put in.",
-              zh: "基准：每笔资金到账时以同样金额买入的标普 500（美元）。纵轴为相对投入资金的百分比。",
+              en: "Benchmark: the S&P 500, bought with the fund's value at the close before its start, and with each later deposit on the day it came in, in USD. Percent of the money put in.",
+              zh: "基准：以基金起步前一个收盘日的价值买入标普 500，之后每笔资金到账时以同样金额加买（美元）。纵轴为相对投入资金的百分比。",
             })
           : notComparable}
       </Text>

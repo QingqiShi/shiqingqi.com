@@ -20,8 +20,9 @@ export interface NavSeriesInput {
   unconfirmedSplits?: readonly LedgerSplit[];
   /** The spin-offs the user recorded. */
   spinOffs: readonly LedgerSpinOff[];
-  /** Each deposit carries the benchmark shares it bought (`shadowAccount`). */
-  cashEntries: readonly (LedgerCashEntry & DepositShares)[];
+  cashEntries: readonly LedgerCashEntry[];
+  /** The money put in, each deposit with the benchmark shares it bought (`shadowAccount`); the fund's record gives them (`fundRecord`). */
+  deposits: readonly (LedgerCashEntry & DepositShares)[];
   /** The closes of the held stocks and the benchmark, as traded on each date, oldest first. */
   bars: ClosesBySymbol;
   from: string;
@@ -32,7 +33,7 @@ export interface NavPoint {
   date: string;
   nav: number;
   cash: number;
-  /** The money put in by the date: the deposits less the withdrawals. */
+  /** The money put in by the date: the sum of `deposits` up to it, a withdrawal counting as negative. */
   invested: number;
   /** The benchmark's shadow account at the date's close (`shadowAccount`); null when a deposit by then has no shares recorded. */
   benchmark: number | null;
@@ -51,6 +52,7 @@ export function navSeries({
   unconfirmedSplits = [],
   spinOffs,
   cashEntries,
+  deposits,
   bars,
   from,
   to,
@@ -71,7 +73,7 @@ export function navSeries({
       (symbol) => closeOn(symbol, date),
       { confirmed: splits, unconfirmed: unconfirmedSplits },
     );
-    const { invested, shares } = shadowAccount(cashEntries, date);
+    const { invested, shares } = shadowAccount(deposits, date);
     points.push({
       date,
       nav: valued.nav,

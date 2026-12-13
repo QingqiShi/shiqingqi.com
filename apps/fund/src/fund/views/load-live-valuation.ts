@@ -4,6 +4,7 @@ import { addDays } from "../ledger/add-days.ts";
 import { benchmarkValueOn } from "../ledger/benchmark-value-on.ts";
 import { DEPOSIT_KEY } from "../ledger/deposit-key.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
+import { loadFundRecord } from "../ledger/load-fund-record.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
 import { loadUnconfirmedSplits } from "../ledger/load-unconfirmed-splits.ts";
 import { shadowAccount } from "../ledger/shadow-account.ts";
@@ -40,11 +41,11 @@ export interface LiveValuation {
   nav: number;
   cash: number;
   cashWeightPct: number;
-  /** The team's expenses up to today, in USD. */
+  /** The team's expenses from the fund's start up to today, in USD. */
   teamExpenses: number;
-  /** The return of the net value, in percent of the money put in. */
+  /** The return of the net value, in percent of the money put in; null before the fund's start. */
   returnPct: number | null;
-  /** The return of the S&P 500 shadow account at the latest price, in percent. Null when the fund cannot be compared. */
+  /** The return of the S&P 500 shadow account at the latest price, in percent. Null before the fund's start, or when the fund cannot be compared. */
   benchmarkPct: number | null;
   /** The date of the close that the S&P 500 is valued at outside its regular session. Null while it trades. */
   benchmarkClose: string | null;
@@ -111,21 +112,30 @@ function latest(
  * close until the regular session ends, and the final close after it. A
  * post-market price values the fund but is never written. The S&P 500 does
  * not trade outside the regular session, so it stays at its last close.
- * Null before the fund has its starting deposit.
+ * Before the fund's start (`FundStart`) it values the account with no
+ * return. Null before the account has its starting deposit.
  */
 export async function loadLiveValuation(
   db: FundDb,
   { provider, now }: { provider: MarketProvider; now: Date },
 ): Promise<LiveValuation | null> {
   const today = marketToday(now);
-  const [ledger, teamExpenses] = await Promise.all([
-    loadLedger(db),
-    loadExpensesThrough(db, today),
-  ]);
+  const ledger = await loadLedger(db);
   if (!ledger.cashEntries.some((entry) => entry.dedupeKey === DEPOSIT_KEY)) {
     return null;
   }
-  const derived = derivePortfolio({ ...ledger, asOf: today });
+  const unconfirmed = await loadUnconfirmedSplits(db, { asOf: today });
+  const valuationSplits = { confirmed: ledger.splits, unconfirmed };
+  const record = await loadFundRecord(db, ledger, valuationSplits);
+  const teamExpenses = await loadExpensesThrough(db, {
+    startedOn: record?.start.date ?? null,
+    date: today,
+  });
+  const derived = derivePortfolio({
+    ...ledger,
+    asOf: today,
+    start: record?.ledgerStart,
+  });
   const stored = await storedPriceStarts(db);
   const symbols = valuedSymbols(ledger);
   const finalised = await finalisePastTradingDays(db, {
@@ -142,14 +152,11 @@ export async function loadLiveValuation(
     now,
   );
   const written = await writeLiveCloses(db, { quotes, now, stored });
-  const [unconfirmed, closes] = await Promise.all([
-    loadUnconfirmedSplits(db, { asOf: today }),
-    getCloses(db, symbols, {
-      before: addDays(today, 1),
-      tradingDays: 1,
-      provisional: true,
-    }),
-  ]);
+  const closes = await getCloses(db, symbols, {
+    before: addDays(today, 1),
+    tradingDays: 1,
+    provisional: true,
+  });
   const posts = new Map(quotes.map((quote) => [quote.symbol, quote.post]));
   const priceOf = (symbol: string) => {
     const close = closes.get(symbol)?.at(-1);
@@ -158,15 +165,14 @@ export async function loadLiveValuation(
       posts.get(symbol),
     );
   };
-  const portfolio = valueAtPrices(derived, priceOf, {
-    confirmed: ledger.splits,
-    unconfirmed,
-  });
-  const account = shadowAccount(ledger.cashEntries, today);
+  const portfolio = valueAtPrices(derived, priceOf, valuationSplits);
+  const account = shadowAccount(record?.deposits ?? [], today);
   const benchmarkBars = closes.get(BENCHMARK_SYMBOL) ?? [];
   const benchmark = benchmarkValueOn(account.shares, benchmarkBars, today);
   const percentOf = (value: number) =>
-    account.invested === 0 ? null : (value / account.invested - 1) * 100;
+    record === null || account.invested === 0
+      ? null
+      : (value / account.invested - 1) * 100;
   const phase = marketPhase(quotes, now);
   return {
     phase,

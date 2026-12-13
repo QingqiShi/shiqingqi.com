@@ -34,7 +34,8 @@ export interface HeroFund {
   benchmarkComparable: boolean;
   /** The date of the closes that value it; null when it holds no stock. */
   close: string | null;
-  startedOn: string;
+  /** The fund's start (`FundStart`); null before it, when the hero shows the account with no return. */
+  startedOn: string | null;
   points: readonly HistoryPoint[];
 }
 
@@ -82,14 +83,17 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
   const sum = netValueSum(shown.nav, shown.teamExpenses);
   const percent = (value: number | null) =>
     value === null ? "—" : formatPercent(value, { signed: true });
+  const { startedOn } = fund;
   const when =
     read !== undefined
       ? displayDate(read.date, locale, "weekday")
       : (basis(fund.close) ??
-        t({ en: "Since {date}", zh: "{date} 起" }).replace(
-          "{date}",
-          displayDate(fund.startedOn, locale, "dayYear"),
-        ));
+        (startedOn === null
+          ? null
+          : t({ en: "Since {date}", zh: "{date} 起" }).replace(
+              "{date}",
+              displayDate(startedOn, locale, "dayYear"),
+            )));
   const still =
     read === undefined && benchmarkStill !== null ? (
       <Text as="p" look="caption" tone="muted" measure="none">
@@ -104,20 +108,24 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
             <span css={[typeRole.h1, typeModifier.numeric]}>
               {formatMoney(netOfExpenses(shown.nav, shown.teamExpenses))}
             </span>
-            <Text
-              look="body"
-              weight="semibold"
-              numeric
-              tone={
-                shown.returnPct === null ? "muted" : toneOf(shown.returnPct, 1)
-              }
-            >
-              {percent(shown.returnPct)}
-            </Text>
+            {startedOn === null ? null : (
+              <Text
+                look="body"
+                weight="semibold"
+                numeric
+                tone={
+                  shown.returnPct === null
+                    ? "muted"
+                    : toneOf(shown.returnPct, 1)
+                }
+              >
+                {percent(shown.returnPct)}
+              </Text>
+            )}
           </div>
           <Text as="p" look="caption" tone="muted" numeric measure="none">
             {when}
-            {` · ${t({
+            {`${when === null ? "" : " · "}${t({
               en: "Cash {usd} ({pct})",
               zh: "现金 {usd}（{pct}）",
             })
@@ -130,7 +138,14 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
             </Text>
           )}
         </div>
-        {points.length < 2 ? (
+        {startedOn === null ? (
+          <Text as="p" look="bodySmall" tone="muted" measure="none">
+            {t({
+              en: "The fund starts at the team's first session. Its return and its line against the S&P 500 count from the close before that session.",
+              zh: "基金从团队的第一次工作起步。收益和与标普 500 对比的走势线，从那次工作前一个收盘日算起。",
+            })}
+          </Text>
+        ) : points.length < 2 ? (
           <>
             {still}
             <Text as="p" look="bodySmall" tone="muted" measure="none">

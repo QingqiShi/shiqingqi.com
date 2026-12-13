@@ -60,7 +60,7 @@ function heroFund(state: FundState): HeroFund | null {
     benchmarkReturnPct: state.benchmarkReturnPct,
     benchmarkComparable: state.benchmarkComparable,
     close: navClose(portfolio.positions),
-    startedOn: deposit.date,
+    startedOn: state.start?.date ?? null,
     cash: portfolio.cash,
     points: state.history,
   };

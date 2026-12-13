@@ -39,7 +39,7 @@ export async function loadSessionChecks(
   ).at(0);
   const state = await loadFundState(db, { today });
   const pct =
-    state.deposit === null ? null : roundTenth(state.portfolio.cashWeightPct);
+    state.start === null ? null : roundTenth(state.portfolio.cashWeightPct);
   const view = (
     await db
       .select({ checkOn: cashViews.checkOn })

@@ -51,8 +51,9 @@ export default async function Page({ params }: PageProps) {
   const view = await loadPortfolio(db, state);
   const corrections = await loadCloseCorrections(db);
   const held = view.positions.map(({ symbol, name }) => ({ symbol, name }));
-  const { portfolio, deposit } = state;
-  const started = deposit !== null;
+  const { portfolio, deposit, start } = state;
+  const hasCash = deposit !== null;
+  const heldAtStart = view.lots.some((lot) => lot.heldAtStart);
 
   return (
     <LivePrices book={state.bookStamp}>
@@ -81,7 +82,7 @@ export default async function Page({ params }: PageProps) {
                   benchmarkReturnPct: state.benchmarkReturnPct,
                   benchmarkComparable: state.benchmarkComparable,
                   close: navClose(portfolio.positions),
-                  startedOn: deposit.date,
+                  startedOn: start?.date ?? null,
                 }
           }
         />
@@ -101,15 +102,20 @@ export default async function Page({ params }: PageProps) {
                 icon={<ChartLineIcon weight="bold" />}
                 title={t({ en: "No history yet", zh: "还没有走势" })}
                 description={
-                  started
+                  start !== null
                     ? t({
                         en: "The line starts after the fund's second close.",
                         zh: "基金有两个收盘价之后，走势线就会出现。",
                       })
-                    : t({
-                        en: "The fund has no cash yet.",
-                        zh: "基金还没有资金。",
-                      })
+                    : hasCash
+                      ? t({
+                          en: "The fund starts at the team's first session, and the line at the close before it.",
+                          zh: "基金从团队的第一次工作起步，走势线从那次工作前一个收盘日开始。",
+                        })
+                      : t({
+                          en: "The fund has no cash yet.",
+                          zh: "基金还没有资金。",
+                        })
                 }
               />
             )}
@@ -133,10 +139,19 @@ export default async function Page({ params }: PageProps) {
           }
           description={
             view.positions.length > 0
-              ? t({
-                  en: "Each lot must be held {n} days before it can be sold.",
-                  zh: "每批股票须持有 {n} 天后才能卖出。",
-                }).replace("{n}", String(TRADING_TERMS.minHoldDays))
+              ? (heldAtStart && start !== null
+                  ? t({
+                      en: "Each lot must be held {n} days before it can be sold. A lot held at the fund's start costs its close of {date}, the close before the start.",
+                      zh: "每批股票须持有 {n} 天后才能卖出。基金起步时已持有的股票，成本按起步前一个收盘日 {date} 的收盘价计。",
+                    }).replace(
+                      "{date}",
+                      displayDate(start.baseDate, locale, "dayYear"),
+                    )
+                  : t({
+                      en: "Each lot must be held {n} days before it can be sold.",
+                      zh: "每批股票须持有 {n} 天后才能卖出。",
+                    })
+                ).replace("{n}", String(TRADING_TERMS.minHoldDays))
               : undefined
           }
         >
@@ -146,7 +161,7 @@ export default async function Page({ params }: PageProps) {
             <EmptyState
               icon={<CoinsIcon weight="bold" />}
               title={
-                started
+                hasCash
                   ? t({ en: "All in cash", zh: "全部为现金" })
                   : t({ en: "No holdings", zh: "还没有持仓" })
               }
@@ -186,6 +201,17 @@ export default async function Page({ params }: PageProps) {
             level={2}
             look="heading"
             title={t({ en: "Cash and income", zh: "现金与收益" })}
+            description={
+              start === null
+                ? undefined
+                : t({
+                    en: "Cash is the account's. The rest counts from the fund's start on {date}.",
+                    zh: "现金是账户的现金，其余各项从基金 {date} 起步时算起。",
+                  }).replace(
+                    "{date}",
+                    displayDate(start.date, locale, "dayYear"),
+                  )
+            }
             actions={
               view.everHeld.length > 0 ? (
                 <RecordDividendButton
@@ -198,44 +224,65 @@ export default async function Page({ params }: PageProps) {
           >
             <List>
               <ListRow
-                value={started ? formatMoney(portfolio.cash) : "—"}
+                value={hasCash ? formatMoney(portfolio.cash) : "—"}
                 detail={
-                  started ? (
+                  hasCash ? (
                     <LiveCashWeight atClose={portfolio.cashWeightPct} />
                   ) : undefined
                 }
               >
                 {t({ en: "Cash", zh: "现金" })}
               </ListRow>
-              {deposit === null ? null : (
+              {start === null ? (
+                deposit === null ? null : (
+                  <ListRow
+                    wrap
+                    value={formatMoney(deposit.amountUsd)}
+                    detail={
+                      deposit.gbpAmount === null || deposit.gbpUsd === null
+                        ? displayDate(deposit.date, locale, "dayYear")
+                        : t({
+                            en: "{gbp} at {rate} USD per GBP, {date}",
+                            zh: "{gbp}，按 1 英镑兑 {rate} 美元换算，{date}",
+                          })
+                            .replace(
+                              "{gbp}",
+                              `£${deposit.gbpAmount.toLocaleString("en-GB")}`,
+                            )
+                            .replace(
+                              "{rate}",
+                              deposit.gbpUsd.toLocaleString("en-US", {
+                                minimumFractionDigits: 4,
+                                maximumFractionDigits: 4,
+                              }),
+                            )
+                            .replace(
+                              "{date}",
+                              displayDate(deposit.date, locale, "dayYear"),
+                            )
+                    }
+                  >
+                    {t({ en: "Starting deposit", zh: "起始资金" })}
+                  </ListRow>
+                )
+              ) : (
                 <ListRow
                   wrap
-                  value={formatMoney(deposit.amountUsd)}
-                  detail={
-                    deposit.gbpAmount === null || deposit.gbpUsd === null
-                      ? displayDate(deposit.date, locale, "dayYear")
-                      : t({
-                          en: "{gbp} at {rate} USD per GBP, {date}",
-                          zh: "{gbp}，按 1 英镑兑 {rate} 美元换算，{date}",
-                        })
-                          .replace(
-                            "{gbp}",
-                            `£${deposit.gbpAmount.toLocaleString("en-GB")}`,
-                          )
-                          .replace(
-                            "{rate}",
-                            deposit.gbpUsd.toLocaleString("en-US", {
-                              minimumFractionDigits: 4,
-                              maximumFractionDigits: 4,
-                            }),
-                          )
-                          .replace(
-                            "{date}",
-                            displayDate(deposit.date, locale, "dayYear"),
-                          )
-                  }
+                  value={formatMoney(start.value)}
+                  detail={t({
+                    en: "Cash and holdings at the close of {base}, before the team's first session on {date}",
+                    zh: "{base} 收盘时的现金和持仓，即团队 {date} 第一次工作之前",
+                  })
+                    .replace(
+                      "{base}",
+                      displayDate(start.baseDate, locale, "dayYear"),
+                    )
+                    .replace(
+                      "{date}",
+                      displayDate(start.date, locale, "dayYear"),
+                    )}
                 >
-                  {t({ en: "Starting deposit", zh: "起始资金" })}
+                  {t({ en: "Value at the start", zh: "起步时的价值" })}
                 </ListRow>
               )}
               <ListRow

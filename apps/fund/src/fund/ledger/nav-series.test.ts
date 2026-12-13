@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { navSeries } from "./nav-series.ts";
+import { navSeries, type NavSeriesInput } from "./nav-series.ts";
 import { TEST_FIXTURES } from "./test-fixtures.ts";
 
 const { fill, bar } = TEST_FIXTURES;
@@ -11,9 +11,42 @@ const INDEX = new Map([
   ],
 ]);
 
+const DEPOSITS: NavSeriesInput["deposits"] = [
+  // Bought at 4000 before the open; 5000 more at 5000 two days later.
+  {
+    date: "2026-01-05",
+    kind: "deposit",
+    amountUsd: 10_000,
+    benchmarkShares: 2.5,
+  },
+  {
+    date: "2026-01-07",
+    kind: "deposit",
+    amountUsd: 5000,
+    benchmarkShares: 1,
+  },
+];
+
+const UNPRICED: NavSeriesInput["deposits"] = [
+  {
+    date: "2026-01-05",
+    kind: "deposit",
+    amountUsd: 10_000,
+    benchmarkShares: 2,
+  },
+  {
+    date: "2026-01-06",
+    kind: "deposit",
+    amountUsd: 5000,
+    benchmarkShares: null,
+  },
+];
+
 describe("navSeries", () => {
   it("values the lots of each date at that date's prices, and the benchmark at the shares each deposit bought times each close", () => {
     const points = navSeries({
+      cashEntries: DEPOSITS,
+      deposits: DEPOSITS,
       fills: [
         fill({
           symbol: "NVDA",
@@ -26,21 +59,6 @@ describe("navSeries", () => {
       spinOffs: [],
       splits: [
         { symbol: "NVDA", date: "2026-01-07", numerator: 10, denominator: 1 },
-      ],
-      cashEntries: [
-        // Bought at 4000 before the open; 5000 more at 5000 two days later.
-        {
-          date: "2026-01-05",
-          kind: "deposit",
-          amountUsd: 10_000,
-          benchmarkShares: 2.5,
-        },
-        {
-          date: "2026-01-07",
-          kind: "deposit",
-          amountUsd: 5000,
-          benchmarkShares: 1,
-        },
       ],
       bars: new Map([
         ...INDEX,
@@ -82,20 +100,8 @@ describe("navSeries", () => {
       fills: [],
       spinOffs: [],
       splits: [],
-      cashEntries: [
-        {
-          date: "2026-01-05",
-          kind: "deposit",
-          amountUsd: 10_000,
-          benchmarkShares: 2,
-        },
-        {
-          date: "2026-01-06",
-          kind: "deposit",
-          amountUsd: 5000,
-          benchmarkShares: null,
-        },
-      ],
+      cashEntries: UNPRICED,
+      deposits: UNPRICED,
       bars: INDEX,
       from: "2026-01-05",
       to: "2026-01-07",

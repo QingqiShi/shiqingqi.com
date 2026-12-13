@@ -1,4 +1,4 @@
-import { sum } from "drizzle-orm";
+import { gte, sum } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { teamExpenses } from "./team-expenses-schema.ts";
 
@@ -8,9 +8,10 @@ export interface SessionExpense {
   amountUsd: number;
 }
 
-/** The team's expenses of each agent in each team session. */
+/** The team's expenses of each agent in each team session; with `from`, only those dated on or after it. */
 export async function loadSessionExpenses(
   db: FundDb,
+  { from }: { from?: string } = {},
 ): Promise<SessionExpense[]> {
   const rows = await db
     .select({
@@ -19,6 +20,7 @@ export async function loadSessionExpenses(
       amountUsd: sum(teamExpenses.amountUsd),
     })
     .from(teamExpenses)
+    .where(from === undefined ? undefined : gte(teamExpenses.date, from))
     .groupBy(teamExpenses.teamSessionId, teamExpenses.agentId);
   return rows.map((row) => ({ ...row, amountUsd: Number(row.amountUsd ?? 0) }));
 }

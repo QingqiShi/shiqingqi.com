@@ -1,7 +1,7 @@
 import type { FundDb } from "#src/db/types.ts";
 import { benchmarkValueOn } from "../ledger/benchmark-value-on.ts";
-import { DEPOSIT_KEY } from "../ledger/deposit-key.ts";
 import { derivePortfolio } from "../ledger/derive-portfolio.ts";
+import { loadFundRecord } from "../ledger/load-fund-record.ts";
 import { loadLedger } from "../ledger/load-ledger.ts";
 import { loadUnconfirmedSplits } from "../ledger/load-unconfirmed-splits.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
@@ -18,7 +18,7 @@ import { getInstruments } from "../market/get-instruments.ts";
 import { loadExpensesThrough } from "../team-expenses/load-expenses-by-date.ts";
 import { netOfExpenses } from "../team-expenses/net-of-expenses.ts";
 import { BENCHMARK_SYMBOL, TRADING_TERMS } from "../trading-terms.ts";
-import type { CashEntry, Lot } from "../types.ts";
+import type { Lot } from "../types.ts";
 
 export interface BookPosition {
   symbol: string;
@@ -27,6 +27,7 @@ export interface BookPosition {
   quantity: number;
   /** Shares whose 30-day minimum holding period has ended by `date`. */
   sellableQuantity: number;
+  /** A lot that the fund held at its start counts at its value at the close before the start, and a lot bought since at its fill. */
   cost: number;
   /** The last close before `date`, as traded then; null when none is stored, and then `marketValue` is the cost. */
   price: number | null;
@@ -47,19 +48,18 @@ export interface BookPosition {
 export interface AgentBook {
   /** The trading day the book is for: positions and cash as at its open, valued at the closes before it. */
   date: string;
+  /** The fund's start (`FundStart`); null before it. */
   startedOn: string | null;
-  deposit: Pick<
-    CashEntry,
-    "date" | "amountUsd" | "gbpAmount" | "gbpUsd"
-  > | null;
+  /** The value of the fund's initial position at the close before `startedOn`. */
+  startValue: number | null;
   /** Cash from fills, the deposit, splits and spin-offs, and the dividends that the user recorded. An expected dividend never counts. */
   cash: number;
-  /** After commissions. */
+  /** Since the start, after commissions. A lot held at the start counts from its close before the start. */
   realisedPnl: number;
-  /** Commissions paid on every fill. */
+  /** Commissions paid on every fill since the start. */
   fees: number;
   dividends: {
-    /** Dividends that the user recorded as received in cash. `net` is `gross` less the US withholding tax. */
+    /** Dividends since the start that the user recorded as received in cash. `net` is `gross` less the US withholding tax. */
     received: { gross: number; taxWithheld: number; net: number };
     /** Dividends that the data says are owed on shares the fund held. They are not in cash until the user records them. */
     expected: WaitingDividend[];
@@ -74,14 +74,14 @@ export interface AgentBook {
   nav: number;
   cashWeightPct: number;
   positions: BookPosition[];
-  /** The team's expenses up to the end of `asOf`, in USD. They are not in `cash`. */
+  /** The team's expenses from the start up to the end of `asOf`, in USD. They are not in `cash`. */
   teamExpenses: number;
   netValue: number;
-  /** The return of the net value on the money put in, in percent. */
+  /** The return of the net value on the money put in (the start value, then the deposits after it), in percent; null before the start. */
   returnPct: number | null;
-  /** The return, in percent, of a shadow account that put the same money into the S&P 500 (`shadowAccount`), at its last close before `date`. Null when a deposit has no benchmark shares or no close is stored. */
+  /** The return, in percent, of a shadow account that put the same money into the S&P 500 (`shadowAccount`), at its last close before `date`. Null before the start, or when a deposit has no benchmark shares or no close is stored. */
   benchmarkReturnPct: number | null;
-  /** The NAV and the S&P 500 at each close since the start; present only when `history` is set. */
+  /** The NAV and the S&P 500 at each close from the close before the start; present only when `history` is set and the fund has started. */
   history?: NavPoint[];
 }
 
@@ -100,20 +100,28 @@ export async function getBook(
   }: { date: string; asOf?: string; history?: boolean },
 ): Promise<AgentBook> {
   const ledger = await loadLedger(db);
-  const teamExpenses = await loadExpensesThrough(db, asOf);
   const { splits, spinOffs, cashEntries: cashRows } = ledger;
   const unconfirmedSplits = await loadUnconfirmedSplits(db, { asOf });
-  const deposit = cashRows.find((entry) => entry.dedupeKey === DEPOSIT_KEY);
-  const startedOn = deposit?.date ?? null;
-  const portfolio = derivePortfolio({ ...ledger, asOf });
+  const valuationSplits = { confirmed: splits, unconfirmed: unconfirmedSplits };
+  const record = await loadFundRecord(db, ledger, valuationSplits);
+  const startedOn = record?.start.date ?? null;
+  const teamExpenses = await loadExpensesThrough(db, {
+    startedOn,
+    date: asOf,
+  });
+  const portfolio = derivePortfolio({
+    ...ledger,
+    asOf,
+    start: record?.ledgerStart,
+  });
   const instruments = await getInstruments(db, {
     symbols: portfolio.positions.map((position) => position.symbol),
   });
   const bars = await getCloses(db, valuedSymbols(ledger), {
     before: date,
-    ...(startedOn === null || !history
+    ...(record === null || !history
       ? { tradingDays: 1 }
-      : { from: priceWindowStart(startedOn) }),
+      : { from: priceWindowStart(record.start.baseDate) }),
   });
   const valued = valueAtPrices(
     portfolio,
@@ -121,24 +129,25 @@ export async function getBook(
       const last = bars.get(symbol)?.at(-1);
       return last && { price: last.close, date: last.date };
     },
-    { confirmed: splits, unconfirmed: unconfirmedSplits },
+    valuationSplits,
   );
   const bySymbol = new Map(instruments.map((i) => [i.symbol, i]));
   const expected = await loadWaitingDividends(db, { asOf });
   const points =
-    history && deposit !== undefined
+    history && record !== null
       ? navSeries({
           fills: ledger.fills,
           splits,
           unconfirmedSplits,
           spinOffs,
           cashEntries: cashRows,
+          deposits: record.deposits,
           bars,
-          from: deposit.date,
+          from: record.start.baseDate,
           to: date,
         })
       : undefined;
-  const { invested, shares } = shadowAccount(cashRows, asOf);
+  const { invested, shares } = shadowAccount(record?.deposits ?? [], asOf);
   const benchmark = benchmarkValueOn(
     shares,
     bars.get(BENCHMARK_SYMBOL) ?? [],
@@ -148,14 +157,7 @@ export async function getBook(
   return {
     date,
     startedOn,
-    deposit: deposit
-      ? {
-          date: deposit.date,
-          amountUsd: deposit.amountUsd,
-          gbpAmount: deposit.gbpAmount,
-          gbpUsd: deposit.gbpUsd,
-        }
-      : null,
+    startValue: record?.start.value ?? null,
     cash: valued.cash,
     realisedPnl: valued.realisedPnl,
     fees: valued.fees,
@@ -214,11 +216,11 @@ export async function getBook(
       };
     }),
     returnPct:
-      deposit === undefined || invested === 0
+      record === null || invested === 0
         ? null
         : (netValue / invested - 1) * 100,
     benchmarkReturnPct:
-      deposit === undefined || invested === 0 || benchmark === null
+      record === null || invested === 0 || benchmark === null
         ? null
         : (benchmark / invested - 1) * 100,
     ...(points === undefined ? {} : { history: points }),

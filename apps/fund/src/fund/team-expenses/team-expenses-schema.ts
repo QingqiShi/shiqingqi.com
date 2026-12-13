@@ -18,8 +18,8 @@ import { createdAt, day, teamSessions } from "../fund-schema.ts";
  * `processIndex` is the runner process's position in that session's
  * metrics file. The rows are not in the book: the book's cash mirrors the
  * broker account, and no one pays these costs from it. They lower only the
- * fund's net value and its return, except the former team's, which
- * lower neither.
+ * fund's net value and its return, and only those dated on or after the
+ * fund's start (`FundStart`).
  */
 export const teamExpenses = pgTable(
   "team_expenses",

@@ -58,6 +58,8 @@ export interface LotView {
   sellableOn: string;
   sellable: boolean;
   costText: string;
+  /** True when the fund held the lot at its start: `costText` is then the lot's close before the start, not its fill. */
+  heldAtStart: boolean;
   /** Set to the parent's symbol when the lot came from a spin-off on shares of that parent. `openedOn` is then the date of the parent's lot. */
   spinOffParent: string | null;
 }
@@ -140,6 +142,8 @@ export async function loadPortfolio(
         sellableOn: lot.sellableOn,
         sellable: lot.sellableOn <= state.today,
         costText: formatPrice(lot.costPerShare),
+        heldAtStart:
+          state.start !== null && lot.openedOn <= state.start.baseDate,
         spinOffParent: lot.spinOff?.parent ?? null,
       })),
     )
