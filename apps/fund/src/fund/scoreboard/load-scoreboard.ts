@@ -230,11 +230,16 @@ export async function loadScoreboard(
     state?: FundState;
   },
 ): Promise<Scoreboard> {
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const thirtyDaysStart = addDays(today, -29);
   const [fundState, cases, expenses, caseTally, cashTally, limit] =
     await Promise.all([
       state ?? loadFundState(db, { today }),
       loadCurrentCases(db, { provider, now, today }),
-      loadExpensesByDate(db),
+      loadExpensesByDate(db, {
+        from: monthStart < thirtyDaysStart ? monthStart : thirtyDaysStart,
+        through: today,
+      }),
       tallyOf(db, investmentCases, lt(investmentCases.proofBy, today)),
       tallyOf(db, cashViews, lt(cashViews.checkOn, today)),
       loadPurchaseLimit(db, { today }),
@@ -243,16 +248,16 @@ export async function loadScoreboard(
   const spentSince = (from: string) =>
     roundCents(
       expenses
-        .filter((expense) => expense.date >= from && expense.date <= today)
+        .filter((expense) => expense.date >= from)
         .reduce((total, expense) => total + expense.amountUsd, 0),
     );
-  const last30DaysUsd = spentSince(addDays(today, -29));
+  const last30DaysUsd = spentSince(thirtyDaysStart);
   return {
     date: today,
     fund,
     passed: passedStocks(cases),
     spending: {
-      thisMonthUsd: spentSince(`${today.slice(0, 7)}-01`),
+      thisMonthUsd: spentSince(monthStart),
       last30DaysUsd,
       yearlyReturnToCoverPct:
         fund === null || fund.netValue <= 0
