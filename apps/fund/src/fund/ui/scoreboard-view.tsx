@@ -67,37 +67,21 @@ function FundStats({
   const againstIndex = useAgainstIndex();
   const toCover = spending.yearlyReturnToCoverPct;
   return (
-    <div css={stack.item}>
+    <StatGroup>
+      {fund === null || fund.last30Days === null ? null : (
+        <Stat
+          label={t({ en: "Last 30 days", zh: "近 30 天" })}
+          value={signedPct(fund.last30Days.fundPct)}
+          intent={
+            fund.last30Days.fundPct === null
+              ? "default"
+              : toneOf(fund.last30Days.fundPct, 1)
+          }
+          detail={againstIndex(fund.last30Days)}
+        />
+      )}
       {fund === null ? null : (
-        <StatGroup>
-          <Stat
-            label={t({
-              en: "Return after costs since {date}",
-              zh: "{date} 起扣除费用后回报",
-            }).replace(
-              "{date}",
-              displayDate(fund.sinceStart.from, locale, "day"),
-            )}
-            value={signedPct(fund.sinceStart.fundPct)}
-            intent={
-              fund.sinceStart.fundPct === null
-                ? "default"
-                : toneOf(fund.sinceStart.fundPct, 1)
-            }
-            detail={againstIndex(fund.sinceStart)}
-          />
-          {fund.last30Days === null ? null : (
-            <Stat
-              label={t({ en: "Last 30 days", zh: "近 30 天" })}
-              value={signedPct(fund.last30Days.fundPct)}
-              intent={
-                fund.last30Days.fundPct === null
-                  ? "default"
-                  : toneOf(fund.last30Days.fundPct, 1)
-              }
-              detail={againstIndex(fund.last30Days)}
-            />
-          )}
+        <>
           <Stat
             label={t({ en: "Invested", zh: "已投资" })}
             value={formatPercent(fund.investedPct)}
@@ -106,10 +90,6 @@ function FundStats({
               formatPercent(fund.cashPct),
             )}
           />
-        </StatGroup>
-      )}
-      <StatGroup>
-        {fund === null ? null : (
           <Stat
             label={
               fund.costOfCash.usd < 0
@@ -132,52 +112,49 @@ function FundStats({
                 : formatPercent(fund.costOfCash.pctOfNetValue),
             )}
           />
-        )}
-        <Stat
-          label={t({ en: "Spent this month", zh: "本月花费" })}
-          value={formatMoney(spending.thisMonthUsd)}
-          detail={
-            toCover === null
-              ? t({ en: "{usd} in 30 days", zh: "30 天 {usd}" }).replace(
-                  "{usd}",
-                  formatMoney(spending.last30DaysUsd),
-                )
-              : t({
-                  en: "{usd} in 30 days, which takes {pct} a year to cover",
-                  zh: "30 天 {usd}，每年要赚 {pct} 才能覆盖",
-                })
-                  .replace("{usd}", formatMoney(spending.last30DaysUsd))
-                  .replace("{pct}", formatPercent(toCover))
-          }
-        />
-        <Stat
-          label={t({ en: "Limit for one stock", zh: "单只股票上限" })}
-          value={formatPercent(limit.limitPct, { digits: 0 })}
-          detail={
-            <>
-              {t({
-                en: "Half the Kelly bet at a {rate} hit rate. The rate starts at 60% and moves with the cases to own a stock written at 60% confidence or more, once their base date has passed: {hits} of {judged} closed at or above the base price.",
-                zh: "按 {rate} 的命中率取凯利仓位的一半。命中率从 60% 起，随把握在 60% 以上、基准日期已过的买入论点变化：{judged} 个里有 {hits} 个在基准日期收盘不低于基准价。",
+        </>
+      )}
+      <Stat
+        label={t({ en: "Spent this month", zh: "本月花费" })}
+        value={formatMoney(spending.thisMonthUsd)}
+        detail={
+          toCover === null
+            ? t({ en: "{usd} in 30 days", zh: "30 天 {usd}" }).replace(
+                "{usd}",
+                formatMoney(spending.last30DaysUsd),
+              )
+            : t({
+                en: "{usd} in 30 days, which takes {pct} a year to cover",
+                zh: "30 天 {usd}，每年要赚 {pct} 才能覆盖",
               })
-                .replace(
-                  "{rate}",
-                  formatPercent(limit.hitRate * 100, { digits: 0 }),
-                )
-                .replace("{hits}", String(limit.hits))
-                .replace("{judged}", String(limit.judged))}{" "}
-              <Anchor
-                href={getLocalePath("/risk", locale)}
-                newTabLabel=""
-                tone="muted"
-                linkComponent={TabViewLink}
-              >
-                {t({ en: "All the limits", zh: "全部限额" })}
-              </Anchor>
-            </>
-          }
-        />
-      </StatGroup>
-    </div>
+                .replace("{usd}", formatMoney(spending.last30DaysUsd))
+                .replace("{pct}", formatPercent(toCover))
+        }
+      />
+      <Stat
+        label={t({ en: "Limit for one stock", zh: "单只股票上限" })}
+        value={formatPercent(limit.limitPct, { digits: 0 })}
+        detail={
+          <>
+            {t({
+              en: "Half the Kelly bet at a {rate} hit rate.",
+              zh: "按 {rate} 的命中率取凯利仓位的一半。",
+            }).replace(
+              "{rate}",
+              formatPercent(limit.hitRate * 100, { digits: 0 }),
+            )}{" "}
+            <Anchor
+              href={getLocalePath("/risk", locale)}
+              newTabLabel=""
+              tone="muted"
+              linkComponent={TabViewLink}
+            >
+              {t({ en: "All the limits", zh: "全部限额" })}
+            </Anchor>
+          </>
+        }
+      />
+    </StatGroup>
   );
 }
 
@@ -226,26 +203,42 @@ function tallyLine(template: string, tally: Tally): string {
 
 function Record({ judgement }: { judgement: Scoreboard["judgement"] }) {
   const overdue = judgement.cases.overdue + judgement.cashViews.overdue;
+  const judged =
+    judgement.cases.right +
+    judgement.cases.wrong +
+    judgement.cashViews.right +
+    judgement.cashViews.wrong;
   return (
     <div css={stack.text}>
-      <Text as="p" look="bodySmall" measure="none">
-        {tallyLine(
-          t({
-            en: "Cases: {right} right, {wrong} wrong",
-            zh: "投资论点：对 {right} 个，错 {wrong} 个",
-          }),
-          judgement.cases,
-        )}
-      </Text>
-      <Text as="p" look="bodySmall" measure="none">
-        {tallyLine(
-          t({
-            en: "Cash views: {right} right, {wrong} wrong",
-            zh: "现金判断：对 {right} 个，错 {wrong} 个",
-          }),
-          judgement.cashViews,
-        )}
-      </Text>
+      {judged === 0 ? (
+        <Text as="p" look="bodySmall" tone="muted" measure="none">
+          {t({
+            en: "No case or cash view has been judged yet.",
+            zh: "投资论点和现金判断都还没有判定过。",
+          })}
+        </Text>
+      ) : (
+        <>
+          <Text as="p" look="bodySmall" measure="none">
+            {tallyLine(
+              t({
+                en: "Cases: {right} right, {wrong} wrong",
+                zh: "投资论点：对 {right} 个，错 {wrong} 个",
+              }),
+              judgement.cases,
+            )}
+          </Text>
+          <Text as="p" look="bodySmall" measure="none">
+            {tallyLine(
+              t({
+                en: "Cash views: {right} right, {wrong} wrong",
+                zh: "现金判断：对 {right} 个，错 {wrong} 个",
+              }),
+              judgement.cashViews,
+            )}
+          </Text>
+        </>
+      )}
       {overdue === 0 ? null : (
         <Text as="p" look="bodySmall" tone="warning" measure="none">
           {t({
@@ -262,9 +255,10 @@ function Record({ judgement }: { judgement: Scoreboard["judgement"] }) {
 const PASSED_SHOWN = 5;
 
 /**
- * The scoreboard at the top of the Desk: the fund against its goal, what
- * its cash cost, its spending, the limit for one stock, the stocks it
- * passed on and the record of its judgements.
+ * The scoreboard on the Desk, below the fund's value and the to-do: the
+ * fund's last 30 days against its goal, what its cash cost, its spending,
+ * the limit for one stock, the stocks it passed on and the record of its
+ * judgements. Its return since the start is the hero's.
  */
 export function ScoreboardView({
   board,
