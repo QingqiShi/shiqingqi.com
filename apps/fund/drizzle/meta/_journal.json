@@ -148,6 +148,13 @@
       "when": 1797162083177,
       "tag": "0020_team_text_translations",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797180114937,
+      "tag": "0021_view_titles",
+      "breakpoints": true
     }
   ]
 }

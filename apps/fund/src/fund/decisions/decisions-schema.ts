@@ -195,6 +195,8 @@ export const investmentViews = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     /** A key such as `grid-storage-demand`: trimmed, lowercase, with hyphens for spaces. */
     name: text("name").notNull(),
+    /** The view's heading for a reader, in a few plain words. Null on versions written before views had titles. */
+    title: text("title"),
     /** 1 for a view's first version, then one more for each new version. */
     version: integer("version").notNull(),
     status: text("status", { enum: ["held", "dropped"] }).notNull(),
@@ -220,6 +222,10 @@ export const investmentViews = pgTable(
     check(
       "investment_views_text_check",
       sql`${t.name} <> '' and btrim(${t.claim}) <> '' and btrim(${t.marketBelieves}) <> ''`,
+    ),
+    check(
+      "investment_views_title_check",
+      sql`${t.title} is null or btrim(${t.title}) <> ''`,
     ),
     check(
       "investment_views_chain_check",

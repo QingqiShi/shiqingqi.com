@@ -8,6 +8,7 @@ import {
   loadCurrentCases,
   type TrackedCase,
 } from "../decisions/load-current-cases.ts";
+import { loadViewTitles } from "../decisions/load-current-views.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import type { MarketProvider } from "../market/types.ts";
@@ -84,6 +85,8 @@ export interface CaseHistoryPage {
   name: string | null;
   /** Newest first. Each version's scenarios are yearly returns from the price it was written at. */
   versions: CaseView[];
+  /** The title of each view that a version rests on, by name, where the view has one. */
+  viewTitles: Record<string, string>;
 }
 
 /** Every version of one stock's case; null when the stock has no case. */
@@ -99,14 +102,20 @@ export async function loadCaseHistoryPage(
   });
   const first = versions.at(0);
   if (first === undefined) return null;
-  const instrument = (
-    await getInstruments(db, { symbols: [first.row.symbol] })
-  ).at(0);
+  const [instruments, viewTitles] = await Promise.all([
+    getInstruments(db, { symbols: [first.row.symbol] }),
+    loadViewTitles(
+      db,
+      versions.flatMap((entry) => entry.row.views),
+    ),
+  ]);
+  const instrument = instruments.at(0);
   return {
     symbol: first.row.symbol,
     name: instrument?.name ?? null,
     versions: versions.map((entry) =>
       caseView(entry, entry.row.priceAtWriting, entry.row.priceDate),
     ),
+    viewTitles,
   };
 }

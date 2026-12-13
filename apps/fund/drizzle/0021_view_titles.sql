@@ -1,0 +1,2 @@
+ALTER TABLE "investment_views" ADD COLUMN "title" text;--> statement-breakpoint
+ALTER TABLE "investment_views" ADD CONSTRAINT "investment_views_title_check" CHECK ("investment_views"."title" is null or btrim("investment_views"."title") <> '');

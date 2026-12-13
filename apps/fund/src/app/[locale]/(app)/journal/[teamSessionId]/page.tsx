@@ -21,6 +21,7 @@ import { z } from "zod";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
+import { loadViewTitles } from "#src/fund/decisions/load-current-views.ts";
 import { loadIdealPortfolio } from "#src/fund/decisions/write-ideal-portfolio.ts";
 import {
   devLocalDbDir,
@@ -87,12 +88,17 @@ export default async function Page({
   const date = displayDate(sessionDate(teamSession), locale, "dayYear");
   const isLive = teamSession.status === "open";
   const blobs = fundBlobStore();
-  const [sessionAgents, events, orders, liveEvents] = await Promise.all([
-    loadReplayAgents(db),
-    isLive ? [] : loadReplayEvents(blobs, id.data),
-    isLive ? loadOrdersStamp(db, id.data) : "",
-    isLive ? loadLiveEvents(blobs, id.data) : null,
-  ]);
+  const [sessionAgents, events, orders, liveEvents, viewTitles] =
+    await Promise.all([
+      loadReplayAgents(db),
+      isLive ? [] : loadReplayEvents(blobs, id.data),
+      isLive ? loadOrdersStamp(db, id.data) : "",
+      isLive ? loadLiveEvents(blobs, id.data) : null,
+      loadViewTitles(
+        db,
+        ideal?.viewWeights?.byView.map((entry) => entry.view) ?? [],
+      ),
+    ]);
   const interruptedStamp =
     teamSession.status === "interrupted" ? deskStamp : null;
   const cancelledOrders =
@@ -135,6 +141,7 @@ export default async function Page({
   const seed = await loadTeamTextSeed(locale, {
     view,
     ideal,
+    viewTitles,
     orders,
     events,
     liveEvents,
@@ -228,6 +235,7 @@ export default async function Page({
                 differences: ideal.differences,
                 weightsWithheldUntilWritten: ideal.weightsWithheldUntilWritten,
               }}
+              viewTitles={viewTitles}
             />
           )}
           {isLive && view.orders.length === 0 ? null : (

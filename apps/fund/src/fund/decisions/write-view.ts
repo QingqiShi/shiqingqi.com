@@ -20,6 +20,7 @@ import { riskKey } from "./risk-key.ts";
 
 export interface ViewInput {
   name: string;
+  title: string;
   status: InvestmentView["status"];
   claim: string;
   marketBelieves: string;
@@ -117,6 +118,7 @@ function readView(input: ViewInput, today: string) {
   }
   return {
     name,
+    title: requireText(input.title, "title"),
     status: input.status,
     claim: requireText(input.claim, "claim"),
     marketBelieves: requireText(input.marketBelieves, "marketBelieves"),

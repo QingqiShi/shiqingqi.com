@@ -14,6 +14,7 @@ import { marketToday } from "../views/market-today.ts";
 import { OutcomeBadge } from "./case-facts-line.tsx";
 import { displayDate } from "./display-date.ts";
 import { formatPercent } from "./format-percent.ts";
+import { ViewTitle } from "./view-title.tsx";
 
 function WeakestLinkWhy({ why }: { why: string }) {
   const { text } = useTeamText(why);
@@ -73,10 +74,11 @@ export function HeldView({ view }: { view: ViewView }) {
     <Section
       level={2}
       look="heading"
-      title={view.name}
+      title={<ViewTitle name={view.name} title={view.title} />}
       description={
         <MetaLine
           facts={[
+            view.title === null ? null : view.name,
             t({ en: "Written {date}", zh: "{date}写" }).replace(
               "{date}",
               displayDate(

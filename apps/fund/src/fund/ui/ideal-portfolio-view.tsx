@@ -16,6 +16,7 @@ import type {
 } from "../decisions/decisions-schema.ts";
 import { displayDate } from "./display-date.ts";
 import { formatPercent } from "./format-percent.ts";
+import { ViewTitle } from "./view-title.tsx";
 
 export interface IdealPortfolioData {
   items: IdealItem[];
@@ -63,7 +64,13 @@ function DifferenceRow({ difference }: { difference: Difference }) {
   );
 }
 
-function ViewWeightsSection({ weights }: { weights: ViewWeights }) {
+function ViewWeightsSection({
+  weights,
+  viewTitles,
+}: {
+  weights: ViewWeights;
+  viewTitles: Readonly<Record<string, string>>;
+}) {
   const dropped = t({ en: "Dropped", zh: "已放弃" });
   return (
     <Section
@@ -79,6 +86,7 @@ function ViewWeightsSection({ weights }: { weights: ViewWeights }) {
         {weights.byView.map((entry) => (
           <ListRow
             key={entry.view}
+            wrap
             value={pct(entry.weight)}
             trailing={
               entry.held ? undefined : (
@@ -88,7 +96,7 @@ function ViewWeightsSection({ weights }: { weights: ViewWeights }) {
               )
             }
           >
-            {entry.view}
+            <ViewTitle name={entry.view} title={viewTitles[entry.view]} />
           </ListRow>
         ))}
         <ListRow value={pct(weights.onNoView)}>
@@ -100,7 +108,13 @@ function ViewWeightsSection({ weights }: { weights: ViewWeights }) {
 }
 
 /** A session's ideal portfolio, why it follows from the views, the weight on each view, and how each difference from the fund was settled. */
-export function IdealPortfolioView({ ideal }: { ideal: IdealPortfolioData }) {
+export function IdealPortfolioView({
+  ideal,
+  viewTitles,
+}: {
+  ideal: IdealPortfolioData;
+  viewTitles: Readonly<Record<string, string>>;
+}) {
   const invested = ideal.items.reduce((sum, item) => sum + item.weight, 0);
   return (
     <>
@@ -137,7 +151,10 @@ export function IdealPortfolioView({ ideal }: { ideal: IdealPortfolioData }) {
         </List>
       </Section>
       {ideal.viewWeights === null ? null : (
-        <ViewWeightsSection weights={ideal.viewWeights} />
+        <ViewWeightsSection
+          weights={ideal.viewWeights}
+          viewTitles={viewTitles}
+        />
       )}
       {ideal.differences === null ? null : (
         <Section
