@@ -9,6 +9,8 @@ const READ_TOOLS = [
   "get_reminders",
   "list_sessions",
   "read_session",
+  "get_cases",
+  "get_cash_views",
 ];
 
 /**
@@ -63,6 +65,12 @@ export function toolProblems(call: AgentSessionCall): string[] {
     hire_analyst: isPm,
     dismiss_analyst: isPm,
     get_investor_notes: isPm,
+    write_case: isPm,
+    score_case: isPm,
+    write_cash_view: isPm,
+    score_cash_view: isPm,
+    write_ideal_portfolio: isPm,
+    resolve_differences: isPm,
   };
   for (const [name, given] of Object.entries(wanted)) {
     if (names.includes(name) !== given) {

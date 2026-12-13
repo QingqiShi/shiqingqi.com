@@ -32,11 +32,23 @@ const EVERY_AGENT: readonly RunnerToolName[] = [
   "get_reminders",
   "set_reminder",
   "cancel_reminder",
+  "get_cases",
+  "get_cash_views",
 ];
 
 /** The server tools that only one role may use. The server enforces this too. */
 const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
-  pm: ["get_investor_notes", "propose_order", "cancel_order"],
+  pm: [
+    "get_investor_notes",
+    "propose_order",
+    "cancel_order",
+    "write_case",
+    "score_case",
+    "write_cash_view",
+    "score_cash_view",
+    "write_ideal_portfolio",
+    "resolve_differences",
+  ],
   risk: ["sign_off"],
   analyst: [],
 };

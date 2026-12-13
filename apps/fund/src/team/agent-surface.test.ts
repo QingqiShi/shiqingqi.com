@@ -221,6 +221,14 @@ const MESSAGES = [
 ].join("\n");
 
 const ORDER_TOOLS = ["propose_order", "cancel_order", "sign_off"];
+const PM_RECORD_TOOLS = [
+  "write_case",
+  "score_case",
+  "write_cash_view",
+  "score_cash_view",
+  "write_ideal_portfolio",
+  "resolve_differences",
+];
 const namesOf = (agentId: string) =>
   team.toolsOf(agentId).map((agentTool) => agentTool.name);
 
@@ -270,6 +278,9 @@ describe.each(AGENTS.map((agent) => agent.id))("what %s sees", (agentId) => {
       "set_reminder",
       "cancel_reminder",
       "get_investor_notes",
+      "get_cases",
+      "get_cash_views",
+      ...PM_RECORD_TOOLS,
       ...ORDER_TOOLS,
       "send_private_message",
       "speak",

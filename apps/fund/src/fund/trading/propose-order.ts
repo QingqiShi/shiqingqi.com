@@ -1,15 +1,10 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
-import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { requireRole } from "../agents/require-role.ts";
 import { instruments, orders } from "../fund-schema.ts";
-import { addDays } from "../ledger/add-days.ts";
-import { priceWindowStart } from "../ledger/price-window-start.ts";
-import { unknownSymbols } from "../market/ensure-prices.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import { getCloses } from "../market/get-closes.ts";
 import { instrumentFor } from "../market/instrument-for.ts";
-import { livePricesOf } from "../market/live-prices-of.ts";
+import { latestClose } from "../market/latest-close.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { checkOrder, type OrderTerms } from "../orders/check-order.ts";
 import { loadOrderBook } from "../orders/load-order-book.ts";
@@ -58,71 +53,6 @@ export async function requireHardRules(
   }
 }
 
-function sourceUnavailable(symbol: string, error: unknown): ServerError {
-  return new ServerError(
-    502,
-    "source_unavailable",
-    `The market data source did not answer for ${symbol} (${error instanceof Error ? error.message : String(error)}), and no data for ${symbol} is stored. Try again in a moment.`,
-  );
-}
-
-/**
- * Denies a buy of a symbol that the market data source has no price for.
- * When the fund has no instrument for the symbol yet, it returns the
- * instrument to store with the order. When the database has no close of the
- * stock (the fund does not hold it, or first bought it today), it takes the
- * price from the source (`livePricesOf`) and does not store it.
- */
-async function requirePrice(
-  db: FundDb,
-  {
-    symbol,
-    provider,
-    now,
-  }: { symbol: string; provider: MarketProvider; now: Date },
-): Promise<Instrument | null> {
-  const today = exchangeDate(now, MARKET_TIME_ZONE);
-  const known = (
-    await db
-      .select({ symbol: instruments.symbol })
-      .from(instruments)
-      .where(eq(instruments.symbol, symbol))
-  ).at(0);
-  let instrument: Instrument | null = null;
-  if (!known) {
-    const profile = await provider.profile(symbol).catch((error: unknown) => {
-      throw sourceUnavailable(symbol, error);
-    });
-    if (profile === null) throw unknownSymbols([symbol]);
-    instrument = { symbol, kind: "stock", ...profile };
-  }
-  const range = { before: addDays(today, 1), tradingDays: 1 };
-  let bars = (await getCloses(db, [symbol], range)).get(symbol) ?? [];
-  if (bars.length === 0) {
-    const fetched = await livePricesOf(provider)({
-      symbol,
-      from: priceWindowStart(today),
-      now,
-    }).catch((error: unknown) => {
-      throw sourceUnavailable(symbol, error);
-    });
-    if (fetched !== null) {
-      bars =
-        (
-          await getCloses(db, [symbol], range, new Map([[symbol, fetched]]))
-        ).get(symbol) ?? [];
-    }
-  }
-  if (bars.length === 0) {
-    throw new ServerError(
-      409,
-      "no_price",
-      `The market data source gives no price for ${symbol}, so the fund cannot buy it. Check the symbol: use the Yahoo form, such as BRK-B.`,
-    );
-  }
-  return instrument;
-}
-
 /** The checks of a proposal that need no data. */
 function readProposal(input: Omit<ProposeOrderInput, "provider">) {
   requireRole(input.pm, "pm", "propose an order");
@@ -137,7 +67,7 @@ function readProposal(input: Omit<ProposeOrderInput, "provider">) {
 
 /**
  * The part of `proposeOrder` that fetches data, and runs outside a
- * transaction. For a buy it checks the price (`requirePrice`) and returns
+ * transaction. For a buy it checks the price (`latestClose`) and returns
  * the instrument to store with the order when the fund has none for the
  * symbol. Before it fetches, it denies a proposal that fails a check that
  * needs no data.
@@ -148,11 +78,12 @@ export async function fetchOrderPrice(
 ): Promise<Instrument | null> {
   const { now } = readProposal(input);
   if (input.side !== "buy") return null;
-  return requirePrice(db, {
+  const latest = await latestClose(db, {
     symbol: input.symbol,
     provider: input.provider,
     now,
   });
+  return latest.instrument;
 }
 
 /**

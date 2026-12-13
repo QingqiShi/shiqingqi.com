@@ -1,3 +1,4 @@
+import { decisionsSchema } from "#src/fund/decisions/decisions-schema.ts";
 import { investorNotesSchema } from "#src/fund/desk/investor-notes-schema.ts";
 import { fundSchema } from "#src/fund/fund-schema.ts";
 import { runnerRequestsSchema } from "#src/fund/runner/runner-requests-schema.ts";
@@ -11,6 +12,7 @@ export * from "./auth-schema.ts";
 export const schema = {
   ...authSchema,
   ...fundSchema,
+  ...decisionsSchema,
   ...investorNotesSchema,
   ...runnerRequestsSchema,
   ...startRequestsSchema,
