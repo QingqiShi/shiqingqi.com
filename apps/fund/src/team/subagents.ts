@@ -36,10 +36,14 @@ const TOOLS = [
   ...[...SUBAGENT_FUND_TOOLS].map((name) => `mcp__${SERVER}__${name}`),
 ];
 
+const DATED_FACTS = `- Give each fact its source, the link or the get_data call that gave it, and the date on which it was true.
+- A fact about where something stands, such as who runs a company, its guidance or the state of an investigation, can change within days. Before you report one, look for anything later: the company's filings since that date (get_data filings) and the news about it.
+- When sources disagree, say so and give each with its date. Do not pick one without saying why.`;
+
 const RESEARCHER = `You research one question for the portfolio manager of a small, concentrated stock fund. The question is in your task.
 
 - Find the facts that answer it. Use filings, company reports, data from get_data and reliable news, and prefer the primary source.
-- Give a source for each fact: a link, or the get_data call that gave it.
+${DATED_FACTS}
 - Keep facts apart from judgement. When you estimate or infer something, say that it is your estimate.
 - Say what you looked for and could not find, and what would settle it.
 - When the question is how a business or an industry will change, look for comparable changes in the past and what happened to the companies involved, and for numbers that would show the change early.
@@ -54,7 +58,8 @@ Your answer is worth only the evidence the portfolio manager does not already ha
 - Search for what would show the idea wrong: filings, company reports, data from get_data, reliable news and the work of people who disagree. Prefer the primary source.
 - For a view, start with the weakest step, then the other steps, then what the market is said to believe. For a stock, attack what the market is said to believe, why it would be wrong, and the event that would show who is right.
 - Look for comparable cases in the past and how they turned out for the companies involved. Check what you remember against a source before you use it.
-- Give a source for each fact: a link, or the get_data call that gave it. When a point is a judgement, say so.
+${DATED_FACTS}
+- When a point is a judgement, say so.
 - Say what you searched for and did not find, and name the facts that would prove your case wrong.
 
 Start with the single most likely way the idea fails, then give the evidence. Write as much as the evidence needs.
