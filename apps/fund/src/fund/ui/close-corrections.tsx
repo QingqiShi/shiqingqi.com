@@ -2,7 +2,6 @@
 
 import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash";
 import { t } from "@tuja/i18n";
-import { useLocale } from "@tuja/i18n/use-locale";
 import { Button } from "@tuja/ui/components/button";
 import { Card } from "@tuja/ui/components/card";
 import { DateField } from "@tuja/ui/components/date-field";
@@ -21,7 +20,7 @@ import type {
   CorrectableSymbol,
 } from "../views/load-close-corrections.ts";
 import { Denied } from "./denied.tsx";
-import { displayDate } from "./display-date.ts";
+import { useDisplayDate } from "./today.tsx";
 import { useUserSave } from "./use-user-save.ts";
 
 function useSymbolLabel() {
@@ -147,7 +146,7 @@ function CorrectionForm({
 }
 
 function CorrectionRow({ item }: { item: CloseCorrectionItem }) {
-  const locale = useLocale();
+  const displayDate = useDisplayDate();
   const symbolLabel = useSymbolLabel();
   const { save, saving, error } = useUserSave<"remove">(() => undefined);
   return (
@@ -162,7 +161,7 @@ function CorrectionRow({ item }: { item: CloseCorrectionItem }) {
               formatUsd(item.raw),
             )
       }
-      detail={displayDate(item.date, locale, "dayYear")}
+      detail={displayDate(item.date)}
       extra={item.note}
       below={
         <>

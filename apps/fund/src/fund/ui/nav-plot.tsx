@@ -14,6 +14,42 @@ import { formatPercent } from "./format-percent.ts";
 import { niceTicks } from "./nice-ticks.ts";
 import { useElementWidth } from "./use-element-width.ts";
 
+/** A point of the value chart: a close, or the fund now. */
+export type ChartPoint = Pick<
+  HistoryPoint,
+  | "date"
+  | "nav"
+  | "teamExpenses"
+  | "benchmark"
+  | "returnPct"
+  | "benchmarkPct"
+  | "now"
+>;
+
+/**
+ * Names a point of the value chart: a close by its date in `style`, and the
+ * point for now (`HistoryPoint.now`) as "Now", with the date of the closes
+ * that value it when `close` is given.
+ */
+export function usePointLabel(): (
+  point: Pick<ChartPoint, "date" | "now">,
+  style: "day" | "weekday",
+  close?: string | null,
+) => string {
+  const locale = useLocale();
+  const now = t({ en: "Now", zh: "现在" });
+  const nowAtClose = t({
+    en: "Now, at the close of {date}",
+    zh: "现在，按 {date} 收盘价",
+  });
+  return (point, style, close = null) => {
+    if (!point.now) return displayDate(point.date, locale, style);
+    return close === null
+      ? now
+      : nowAtClose.replace("{date}", displayDate(close, locale, "day"));
+  };
+}
+
 const HEIGHT = 200;
 const TOP = 16;
 const AXIS = 22;
@@ -113,11 +149,11 @@ export function NavPlot({
   active,
   onActive,
 }: {
-  points: readonly HistoryPoint[];
+  points: readonly ChartPoint[];
   active: number | null;
   onActive: (index: number | null) => void;
 }) {
-  const locale = useLocale();
+  const pointLabel = usePointLabel();
   const titleId = useId();
   const { ref, width } = useElementWidth<HTMLDivElement>();
 
@@ -278,7 +314,7 @@ export function NavPlot({
                   textAnchor={label.anchor}
                   css={[typeRole.caption, styles.axisLabel]}
                 >
-                  {displayDate(points[label.index].date, locale, "day")}
+                  {pointLabel(points[label.index], "day")}
                 </text>
               ))}
             </>
@@ -299,8 +335,10 @@ export function NavPlot({
           </thead>
           <tbody>
             {tableRows.map((point) => (
-              <tr key={point.date}>
-                <th scope="row">{point.date}</th>
+              <tr key={point.now ? "now" : point.date}>
+                <th scope="row">
+                  {point.now ? pointLabel(point, "day") : point.date}
+                </th>
                 <td>{formatPercent(point.returnPct, { signed: true })}</td>
                 <td>
                   {point.benchmarkPct === null

@@ -45,6 +45,8 @@ export interface LiveValuation {
   teamExpenses: number;
   /** The return of the net value, in percent of the money put in; null before the fund's start. */
   returnPct: number | null;
+  /** The S&P 500 shadow account at the latest price, in USD. Null before the fund's start, or when the fund cannot be compared. */
+  benchmark: number | null;
   /** The return of the S&P 500 shadow account at the latest price, in percent. Null before the fund's start, or when the fund cannot be compared. */
   benchmarkPct: number | null;
   /** The date of the close that the S&P 500 is valued at outside its regular session. Null while it trades. */
@@ -173,6 +175,7 @@ export async function loadLiveValuation(
     record === null || account.invested === 0
       ? null
       : (value / account.invested - 1) * 100;
+  const benchmarkPct = benchmark === null ? null : percentOf(benchmark);
   const phase = marketPhase(quotes, now);
   return {
     phase,
@@ -182,7 +185,8 @@ export async function loadLiveValuation(
     cashWeightPct: portfolio.cashWeightPct,
     teamExpenses,
     returnPct: percentOf(netOfExpenses(portfolio.nav, teamExpenses)),
-    benchmarkPct: benchmark === null ? null : percentOf(benchmark),
+    benchmark: benchmarkPct === null ? null : benchmark,
+    benchmarkPct,
     benchmarkClose:
       phase === "regular" ? null : (benchmarkBars.at(-1)?.date ?? null),
     positions: portfolio.positions.map((position) => ({

@@ -42,6 +42,8 @@ export interface HistoryPoint extends NavPoint {
   returnPct: number;
   /** Null when the benchmark cannot be compared (`shadowAccount`). */
   benchmarkPct: number | null;
+  /** True for the point for now that `withToday` adds after the last close: the book at the last closes, with the entries and the team's expenses recorded after them. */
+  now: boolean;
 }
 
 function percentOf(value: number, whole: number): number {
@@ -55,10 +57,11 @@ function returnOn(value: number, invested: number): number {
 
 /** The closes, plus a point for now when entries recorded after the last close changed the book or the team's expenses. */
 function withToday(
-  closes: readonly NavPoint[],
+  series: readonly NavPoint[],
   now: { date: string; nav: number; cash: number; invested: number },
   expenses: readonly DatedExpense[],
-): readonly NavPoint[] {
+): readonly (NavPoint & { now: boolean })[] {
+  const closes = series.map((point) => ({ ...point, now: false }));
   const last = closes.at(-1);
   if (
     last === undefined ||
@@ -71,7 +74,10 @@ function withToday(
     return closes;
   }
   const { date, nav, cash, invested } = now;
-  return [...closes, { date, nav, cash, invested, benchmark: last.benchmark }];
+  return [
+    ...closes,
+    { date, nav, cash, invested, benchmark: last.benchmark, now: true },
+  ];
 }
 
 export interface FundState {

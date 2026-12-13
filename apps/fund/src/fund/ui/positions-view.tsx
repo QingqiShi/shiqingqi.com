@@ -2,10 +2,7 @@
 
 import { ArrowsSplitIcon } from "@phosphor-icons/react/dist/ssr/ArrowsSplit";
 import { GitForkIcon } from "@phosphor-icons/react/dist/ssr/GitFork";
-import { LockSimpleIcon } from "@phosphor-icons/react/dist/ssr/LockSimple";
-import { LockSimpleOpenIcon } from "@phosphor-icons/react/dist/ssr/LockSimpleOpen";
 import { t } from "@tuja/i18n";
-import { useLocale } from "@tuja/i18n/use-locale";
 import { Badge } from "@tuja/ui/components/badge";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
@@ -21,14 +18,13 @@ import { show } from "@tuja/ui/primitives/show.stylex";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { formatPrice } from "../orders/format-price.ts";
 import { TRADING_TERMS } from "../trading-terms.ts";
-import type { LotView, PositionView } from "../views/load-portfolio.ts";
-import { displayDate } from "./display-date.ts";
+import type { PositionView } from "../views/load-portfolio.ts";
 import { formatMoney } from "./format-money.ts";
 import { formatPercent } from "./format-percent.ts";
 import { useLiveValuation } from "./live-prices.tsx";
-import { orderName } from "./order-name.ts";
-import { SellableBadge } from "./sellable-badge.tsx";
+import { SellableBadges } from "./sellable-badges.tsx";
 import { SignedMoney } from "./signed-money.tsx";
+import { useDisplayDate } from "./today.tsx";
 
 /** Marks a position whose split is unconfirmed, so the shares shown are the shares before the split. */
 function UnconfirmedSplitBadge({
@@ -51,7 +47,7 @@ function UnconfirmedSplitBadge({
 
 /** Marks shares that came from a spin-off. */
 function SpinOffBadges({ position }: { position: PositionView }) {
-  const locale = useLocale();
+  const displayDate = useDisplayDate();
   return (
     <>
       {position.fromSpinOff === null ? null : (
@@ -61,10 +57,7 @@ function SpinOffBadges({ position }: { position: PositionView }) {
             zh: "{parent} 分拆所得，{date}",
           })
             .replace("{parent}", position.fromSpinOff.parent)
-            .replace(
-              "{date}",
-              displayDate(position.fromSpinOff.date, locale, "dayYear"),
-            )}
+            .replace("{date}", displayDate(position.fromSpinOff.date))}
         </Badge>
       )}
     </>
@@ -98,7 +91,7 @@ function PositionRow({ position }: { position: PositionView }) {
             {facts}
           </Text>
           <span css={cluster.tight}>
-            <SellableBadge {...position} />
+            <SellableBadges sellable={position.sellable} />
             <UnconfirmedSplitBadge kind={position.unconfirmedSplit} />
             <SpinOffBadges position={position} />
           </span>
@@ -133,7 +126,7 @@ function PositionTableRow({ position }: { position: PositionView }) {
       </TableCell>
       <TableCell>
         <span css={[stack.tight, align.start]}>
-          <SellableBadge {...position} />
+          <SellableBadges sellable={position.sellable} />
           <UnconfirmedSplitBadge kind={position.unconfirmedSplit} />
           <SpinOffBadges position={position} />
         </span>
@@ -218,72 +211,5 @@ export function PositionsView({
         </List>
       </div>
     </>
-  );
-}
-
-function LotRow({ lot }: { lot: LotView }) {
-  const locale = useLocale();
-  return (
-    <ListRow
-      wrap
-      detail={(lot.spinOffParent === null
-        ? lot.heldAtStart
-          ? t({
-              en: "Bought {date} · {cost} a share at the fund's start",
-              zh: "{date} 买入 · 基金起步时每股成本 {cost}",
-            })
-          : t({
-              en: "Bought {date} · {cost} a share",
-              zh: "{date} 买入 · 每股成本 {cost}",
-            })
-        : (lot.heldAtStart
-            ? t({
-                en: "Spin-off of {parent} bought {date} · {cost} a share at the fund's start",
-                zh: "{date} 买入的 {parent} 分拆所得 · 基金起步时每股成本 {cost}",
-              })
-            : t({
-                en: "Spin-off of {parent} bought {date} · {cost} a share",
-                zh: "{date} 买入的 {parent} 分拆所得 · 每股成本 {cost}",
-              })
-          ).replace("{parent}", lot.spinOffParent)
-      )
-        .replace("{date}", displayDate(lot.openedOn, locale, "dayYear"))
-        .replace("{cost}", lot.costText)}
-      trailing={
-        lot.sellable ? (
-          <Badge
-            size="sm"
-            intent="success"
-            icon={<LockSimpleOpenIcon weight="bold" />}
-          >
-            {t({ en: "Can be sold", zh: "可卖出" })}
-          </Badge>
-        ) : (
-          <Badge
-            size="sm"
-            intent="neutral"
-            icon={<LockSimpleIcon weight="bold" />}
-          >
-            {t({ en: "Sellable from {date}", zh: "{date} 起可卖" }).replace(
-              "{date}",
-              displayDate(lot.sellableOn, locale, "dayYear"),
-            )}
-          </Badge>
-        )
-      }
-    >
-      {orderName(lot)}
-    </ListRow>
-  );
-}
-
-/** Each lot the fund holds, with the first date it may be sold. */
-export function LotList({ lots }: { lots: readonly LotView[] }) {
-  return (
-    <List aria-label={t({ en: "Lots", zh: "批次" })}>
-      {lots.map((lot) => (
-        <LotRow key={lot.key} lot={lot} />
-      ))}
-    </List>
   );
 }

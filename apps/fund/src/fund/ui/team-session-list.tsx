@@ -37,7 +37,11 @@ function TeamSessionRow({ teamSession }: { teamSession: TeamSessionListItem }) {
       href={getLocalePath(`/journal/${teamSession.id}`, locale)}
       linkComponent={TabViewLink}
       detail={minutes === null ? orders : firstLine(shownMinutes[0].text)}
-      trailing={<TeamSessionStatusBadge status={teamSession.status} />}
+      trailing={
+        teamSession.status === "closed" ? undefined : (
+          <TeamSessionStatusBadge status={teamSession.status} />
+        )
+      }
     >
       {sessionLabel(teamSession, locale, "dayYear")}
     </ListRow>

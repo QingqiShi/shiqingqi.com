@@ -120,7 +120,9 @@ export default async function Page({
       </Heading>
       <MetaLine
         facts={[
-          <TeamSessionStatusBadge key="status" status={teamSession.status} />,
+          teamSession.status === "closed" ? null : (
+            <TeamSessionStatusBadge key="status" status={teamSession.status} />
+          ),
           t({ en: "{when} ET", zh: "美东 {when}" }).replace(
             "{when}",
             displayTime(teamSession.openedAt, locale),

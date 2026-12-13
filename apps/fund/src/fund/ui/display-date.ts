@@ -61,3 +61,21 @@ export function displayDate(
   const at = new Date(`${date}T00:00:00Z`);
   return (locale === "zh" ? zhTexts(at) : enTexts(at))[style];
 }
+
+/**
+ * A calendar date written as `day`, with its year only when that is not the
+ * year of `today`. The caller passes `today` (a New York date from the
+ * server) rather than this reading the clock, so that the server and the
+ * browser write the same text.
+ */
+export function displayDateInYear(
+  date: string,
+  locale: SupportedLocale,
+  today: string,
+): string {
+  return displayDate(
+    date,
+    locale,
+    date.slice(0, 4) === today.slice(0, 4) ? "day" : "dayYear",
+  );
+}

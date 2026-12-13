@@ -4,11 +4,11 @@ import { t } from "@tuja/i18n";
 import { Badge } from "@tuja/ui/components/badge";
 import type { TeamSession } from "../types.ts";
 
-/** The status of a session. */
+/** The status of a session that has not finished. A finished session shows no status. */
 export function TeamSessionStatusBadge({
   status,
 }: {
-  status: TeamSession["status"];
+  status: Exclude<TeamSession["status"], "closed">;
 }) {
   switch (status) {
     case "open":
@@ -21,12 +21,6 @@ export function TeamSessionStatusBadge({
       return (
         <Badge size="sm" intent="warning">
           {t({ en: "Interrupted", zh: "已中断" })}
-        </Badge>
-      );
-    case "closed":
-      return (
-        <Badge size="sm" intent="success">
-          {t({ en: "Closed", zh: "已结束" })}
         </Badge>
       );
   }

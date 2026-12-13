@@ -1,10 +1,8 @@
 "use client";
 
 import { t } from "@tuja/i18n";
-import { useLocale } from "@tuja/i18n/use-locale";
 import { Stat, StatGroup } from "@tuja/ui/components/stat";
 import { netOfExpenses } from "../team-expenses/net-of-expenses.ts";
-import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
 import { formatPercent } from "./format-percent.ts";
 import {
@@ -12,6 +10,7 @@ import {
   useBenchmarkStill,
   useLiveValuation,
 } from "./live-prices.tsx";
+import { useDisplayDate } from "./today.tsx";
 import { toneOf } from "./tone-of.ts";
 import { useNetValueSum } from "./use-net-value-sum.ts";
 
@@ -37,7 +36,7 @@ export interface HeadlineFund {
  * (`LivePrices`), and then those.
  */
 export function FundHeadline({ fund }: { fund: HeadlineFund | null }) {
-  const locale = useLocale();
+  const displayDate = useDisplayDate();
   const live = useLiveValuation();
   const basis = useBasisLabel();
   const benchmarkStill = useBenchmarkStill();
@@ -98,7 +97,7 @@ export function FundHeadline({ fund }: { fund: HeadlineFund | null }) {
                   })
                 : t({ en: "Started {date}", zh: "{date} 起步" }).replace(
                     "{date}",
-                    displayDate(shown.startedOn, locale, "dayYear"),
+                    displayDate(shown.startedOn),
                   )}
             </>
           )

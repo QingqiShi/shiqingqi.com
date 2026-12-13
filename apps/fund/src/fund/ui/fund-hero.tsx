@@ -18,7 +18,7 @@ import {
   useLiveValuation,
 } from "./live-prices.tsx";
 import { NavKey } from "./nav-key.tsx";
-import { NavPlot } from "./nav-plot.tsx";
+import { NavPlot, usePointLabel } from "./nav-plot.tsx";
 import { toneOf } from "./tone-of.ts";
 import { useNetValueSum } from "./use-net-value-sum.ts";
 import { useNotComparableText } from "./use-not-comparable-text.ts";
@@ -54,6 +54,7 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
   const basis = useBasisLabel();
   const benchmarkStill = useBenchmarkStill();
   const netValueSum = useNetValueSum();
+  const pointLabel = usePointLabel();
   if (fund === null) {
     return (
       <Card>
@@ -86,7 +87,7 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
   const { startedOn } = fund;
   const when =
     read !== undefined
-      ? displayDate(read.date, locale, "weekday")
+      ? pointLabel(read, "weekday", fund.close)
       : (basis(fund.close) ??
         (startedOn === null
           ? null
