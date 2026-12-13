@@ -36,6 +36,7 @@ const HOW_THE_FUND_RUNS = [
 const WORK = [
   "Keep a case for every stock that you look at seriously, the ones you pass on included.",
   "Each session, write the ideal portfolio from the cases before you look at the current weights. Then resolve every difference between it and the fund.",
+  "Put a candidate in place of a holding only when, by the two cases, the candidate's expected yearly return is at least 3 percentage points above the holding's. The margin covers the error in both estimates, so the portfolio does not change on noise.",
   "Before the first purchase of a stock, send the bear-case sub-agent, and answer its case in the stock's case.",
   "Keep your screens as code in your private folder. Run them each session, and read only the names that newly pass.",
   "When the check date of a case or a cash view arrives, score it.",
