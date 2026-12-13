@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { RunnerToolName } from "#src/fund/runner/runner-tool-inputs.ts";
+import type { SessionChecks } from "../finish-day.ts";
 import { ServerClient, type ServerAnswer } from "../server-client.ts";
 import type { MessageLogLine } from "../undelivered.ts";
 
@@ -47,6 +48,12 @@ export class FakeServer extends ServerClient {
   status: "deny" | "throw" = "throw";
   closed: z.infer<typeof closeSchema> | undefined;
   interruptNote: string | undefined;
+  /** The answer of `session_checks`; by default every check passes. */
+  checks: SessionChecks = {
+    idealPortfolio: true,
+    differencesResolved: true,
+    cash: { pct: 5, asOfClose: null, needsView: false, viewCheckOn: null },
+  };
 
   constructor() {
     super("http://server.invalid", "not-a-secret");
@@ -122,6 +129,7 @@ export class FakeServer extends ServerClient {
       if (order !== undefined) order.status = "withdrawn";
       return ok({ id: orderId });
     }
+    if (tool === "session_checks") return ok(this.checks);
     if (tool === "close_team_session") {
       this.closed = closeSchema.parse(input);
       return ok({ live: [], waiting: [], vetoed: [], cancelled: [] });

@@ -1,10 +1,11 @@
 import { existsSync } from "node:fs";
 import { z } from "zod";
+import { NO_IDEAL_PORTFOLIO } from "../finish-day.ts";
+import { SESSION_WORK } from "../load-opening-facts.ts";
 import {
   EARLIER_HEADING,
   RESUME_LINE,
   agentResumeLine,
-  wrapUpLine,
 } from "../run-team-session.ts";
 import { readOwnFiles } from "../sandboxed-folder.ts";
 import type { ServerClient } from "../server-client.ts";
@@ -18,6 +19,7 @@ import {
 import { ADDRESSED_HEADING } from "../undelivered.ts";
 import {
   filesSchema,
+  opensPmProcess,
   opensProcess,
   textOf,
   turnsOf,
@@ -76,23 +78,29 @@ export async function checkFirstDay({
   const day = [...cut, ...resumed];
   const opening = answers.get("pm-d1-opening") ?? "";
   checks.check(
-    "5. the PM's first message is the date and time, the playbook line and the index, in counts only, with no heading of a meeting",
-    opensProcess(opening, date, folders.files) &&
+    "5. the PM's first message is the date and time, the goal, the scoreboard, that this is the first session, and the session's work, with no playbook line and no heading of a meeting",
+    opensPmProcess(opening, date) &&
       (opening.split("\n\n", 1)[0] ?? "").endsWith(
         " Today is a trading day.",
       ) &&
-      /\n\nWhere things stand:\n- Net asset value: USD [\d,.]+, all in cash \(get_status\)\.$/.test(
-        opening,
+      opening.includes(
+        "\n\nThe scoreboard (get_scoreboard):\n- Return after costs since the start",
       ) &&
+      opening.includes("\n\nThis is the team's first session.\n\n") &&
+      opening.endsWith(SESSION_WORK) &&
+      !opening.includes("playbook") &&
       !/meeting/i.test(opening),
     opening,
   );
   const minutes = await minutesOf(date);
+  const told = turnsOf(day, pm.id).filter((turn) =>
+    turn.prompt.includes(NO_IDEAL_PORTFOLIO),
+  );
   checks.check(
-    "12. the team session ends on the minutes the PM wrote, with no reminder",
-    turnsOf(day, pm.id).every(
-      (turn) => !turn.prompt.endsWith(wrapUpLine(folders.files, date)),
-    ) && minutes === `[scripted] minutes of ${date}`,
+    "12. with no ideal portfolio and all of the fund in cash, the PM is told once of each; the team session then ends, with the minutes the PM wrote stored",
+    told.length === 1 &&
+      (told[0]?.prompt.includes("write_cash_view") ?? false) &&
+      minutes === `[scripted] minutes of ${date}`,
     String(minutes),
   );
 
@@ -117,12 +125,12 @@ export async function checkFirstDay({
   );
   const pmResume = answers.get("pm-d1-resume") ?? "";
   checks.check(
-    "13. the PM starts again when the team session resumes, with the date and time, the playbook line, the same index, the resume line and whom it hired",
+    "13. the PM starts again when the team session resumes, with the same opening, the resume line and whom it hired",
     pmCut.length === 1 &&
       pmCut[0]?.failed === true &&
       pmBack?.prompt === pmResume &&
-      opensProcess(pmResume, date, folders.files) &&
-      pmResume.includes("\n\nWhere things stand:\n- Net asset value: USD ") &&
+      opensPmProcess(pmResume, date) &&
+      pmResume.includes(`${SESSION_WORK}\n\n`) &&
       pmResume.includes(`${RESUME_LINE}\n\n${EARLIER_HEADING}\n\n`) &&
       BEFORE_CUT.every((agent) =>
         pmResume.includes(`You hired the ${agent.name} (${agent.id}).`),

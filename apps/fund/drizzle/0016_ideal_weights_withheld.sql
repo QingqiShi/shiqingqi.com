@@ -1,0 +1,1 @@
+ALTER TABLE "ideal_portfolios" ADD COLUMN "weights_withheld_until_written" boolean DEFAULT false NOT NULL;

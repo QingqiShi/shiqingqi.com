@@ -6,8 +6,14 @@ import { exchangeDate } from "../market/exchange-date.ts";
 import { instrumentFor } from "../market/instrument-for.ts";
 import { latestClose } from "../market/latest-close.ts";
 import type { MarketProvider } from "../market/types.ts";
-import { checkOrder, type OrderTerms } from "../orders/check-order.ts";
+import {
+  checkOrder,
+  type Breach,
+  type OrderTerms,
+} from "../orders/check-order.ts";
+import { formatShares } from "../orders/format-price.ts";
 import { loadOrderBook } from "../orders/load-order-book.ts";
+import { WITHHELD_LINE } from "../runner/book-amounts-shown.ts";
 import { ServerError, requireDay, requireText } from "../server-error.ts";
 import { lockOpenTeamSession } from "../team-sessions/lock-team-session.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
@@ -24,16 +30,33 @@ export interface ProposeOrderInput {
   validUntil: string;
   unfilledPlan: string;
   rationale: string;
+  /** False until this session's ideal portfolio is written: a denial then gives no number of shares the fund holds. */
+  holdingsShown?: boolean;
   /** Where a buy's price comes from. */
   provider: MarketProvider;
   now?: Date;
 }
 
-/** Denies an order that breaks the user's hard rules on its first day. The message says the order was not `done`, such as proposed or approved. */
+/** A breach that gives no number of shares the fund holds. */
+function withheldBreach(breach: Breach, terms: OrderTerms): Breach {
+  return breach.code === "shares_not_sellable"
+    ? {
+        code: breach.code,
+        message: `The fund cannot sell ${formatShares(terms.quantity)} shares of ${terms.symbol} on ${terms.placedFor}: fewer of its shares can be sold that day, after the minimum holding period and the other sells that are open or wait for a sign-off. ${WITHHELD_LINE}`,
+      }
+    : breach;
+}
+
+/**
+ * Denies an order that breaks the user's hard rules on its first day. The
+ * message says the order was not `done`, such as proposed or approved. When
+ * `holdingsShown` is false, it gives no number of shares the fund holds.
+ */
 export async function requireHardRules(
   tx: FundDb,
   terms: OrderTerms,
   done: string,
+  holdingsShown = true,
 ): Promise<void> {
   const check = checkOrder(
     terms,
@@ -44,11 +67,14 @@ export async function requireHardRules(
     }),
   );
   if (!check.ok) {
+    const breaches = holdingsShown
+      ? check.breaches
+      : check.breaches.map((breach) => withheldBreach(breach, terms));
     throw new ServerError(
       409,
       "hard_rule",
-      `The order breaks the fund's rules, so it was not ${done}. ${check.breaches.map((b) => b.message).join(" ")}`,
-      { breaches: check.breaches },
+      `The order breaks the fund's rules, so it was not ${done}. ${breaches.map((b) => b.message).join(" ")}`,
+      { breaches },
     );
   }
 }
@@ -123,7 +149,7 @@ export async function proposeFetchedOrder(
       placedFor: exchangeDate(now, MARKET_TIME_ZONE),
       validUntil: input.validUntil,
     };
-    await requireHardRules(tx, terms, "proposed");
+    await requireHardRules(tx, terms, "proposed", input.holdingsShown);
     await instrumentFor(tx, input.symbol);
     const [row] = await tx
       .insert(orders)

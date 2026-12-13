@@ -13,7 +13,14 @@ import {
   pmUnavailableNote,
 } from "./finish-day.ts";
 import { interruptedMeeting } from "./interrupted-meeting.ts";
-import { loadIndex, type SessionIndex } from "./load-index.ts";
+import {
+  changeLines,
+  GOAL,
+  loadOpeningFacts,
+  scoreboardLines,
+  SESSION_WORK,
+  type OpeningFacts,
+} from "./load-opening-facts.ts";
 import type { LogsFolder } from "./logs-folder.ts";
 import type { ProcessMetricsLog } from "./process-metrics-log.ts";
 import {
@@ -39,7 +46,7 @@ export {
   signOffResult,
   unsignedLine,
 } from "./sign-off-request.ts";
-export { finishDay, PmUnavailableError, wrapUpLine } from "./finish-day.ts";
+export { finishDay, PmUnavailableError } from "./finish-day.ts";
 export {
   EARLIER_HEADING,
   RESUME_LINE,
@@ -311,93 +318,37 @@ function agentNote(
   ].join("\n\n");
 }
 
-function usd(amount: number): string {
-  return amount.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
-function signedPercent(value: number): string {
-  return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
-}
-
-function netLines(net: NonNullable<SessionIndex["net"]>): string[] {
-  return [
-    ...(net.teamExpenses > 0
-      ? [
-          `Team expenses to date: USD ${usd(net.teamExpenses)}. Net asset value less team expenses: USD ${usd(net.value)} (get_status).`,
-        ]
-      : []),
-    ...(net.returnPct === null
-      ? []
-      : [
-          `Return since the start, net of the team's expenses: ${signedPercent(net.returnPct)}${net.sp500ReturnPct === null ? "" : `; the S&P 500 over the same period: ${signedPercent(net.sp500ReturnPct)}`} (get_status).`,
-        ]),
-  ];
-}
-
-/** The index lines, each naming the tool that has the detail. A count of zero gets no line. */
-export function indexLines(index: SessionIndex): string[] {
-  const counted = (n: number, line: string) => (n > 0 ? [line] : []);
-  return [
-    index.navAsOfClose !== null
-      ? `Net asset value: USD ${usd(index.nav)}, at the close of ${longDate(index.navAsOfClose)} (get_status).`
-      : index.holdings === 0
-        ? `Net asset value: USD ${usd(index.nav)}, all in cash (get_status).`
-        : `Net asset value: USD ${usd(index.nav)}, with the holdings at cost: no close of them is stored (get_status).`,
-    ...(index.net === undefined ? [] : netLines(index.net)),
-    ...counted(
-      index.holdings,
-      `Holdings: ${String(index.holdings)} (get_status).`,
-    ),
-    ...counted(
-      index.openOrders,
-      `Open orders: ${String(index.openOrders)} (get_orders).`,
-    ),
-    ...counted(
-      index.waitingOrders,
-      `Orders waiting for the risk officer's sign-off: ${String(index.waitingOrders)} (get_orders).`,
-    ),
-    ...counted(
-      index.dueReminders,
-      `Reminders due: ${String(index.dueReminders)} (get_reminders).`,
-    ),
-    ...counted(
-      index.unconfirmedSplits,
-      `Splits not yet applied to the holdings: ${String(index.unconfirmedSplits)} (get_status).`,
-    ),
-    ...counted(
-      index.deskNotes,
-      `Notes from the trading desk: ${String(index.deskNotes)} (get_orders).`,
-    ),
-    ...counted(
-      index.investorNotes,
-      `Notes from the investor: ${String(index.investorNotes)} (get_investor_notes).`,
-    ),
-  ];
+/** `Thursday, 10 December 2026, 08:15 New York time`. */
+function longInstant(at: Date): string {
+  return `${longDate(newYorkDate(at))}, ${newYorkTime(at)} New York time`;
 }
 
 /**
- * The PM's first message in a runner process. It has the date and time, the
- * playbook line when the fund has a playbook, the index of where the fund
- * stands (counts only), and the set-back files.
+ * The PM's first message in a runner process: the date and time, the
+ * fund's goal, the scoreboard, what changed since the previous session
+ * began, the session's work, and the set-back files. It gives no shares,
+ * values or weights of the fund in any stock.
  */
 export function openingMessage(
-  index: SessionIndex,
-  playbook: string | undefined,
+  facts: OpeningFacts,
+  at: Date,
   setBack: readonly string[] = [],
 ): string {
+  const changes = changeLines(facts);
+  const bullets = (lines: readonly string[]) =>
+    lines.map((line) => `- ${line}`).join("\n");
   return [
-    dateTimeLine(index.at),
-    playbook,
-    `Where things stand:\n${indexLines(index)
-      .map((line) => `- ${line}`)
-      .join("\n")}`,
+    dateTimeLine(at),
+    GOAL,
+    `The scoreboard (get_scoreboard):\n${bullets(scoreboardLines(facts.scoreboard))}`,
+    facts.previousSessionBegan === null
+      ? changes.length === 0
+        ? "This is the team's first session."
+        : `This is the team's first session. What needs you:\n${bullets(changes)}`
+      : `What changed since the previous session began (${longInstant(new Date(facts.previousSessionBegan))}):\n${changes.length === 0 ? "- Nothing that needs you." : bullets(changes)}`,
+    SESSION_WORK,
     ...setBack,
-  ]
-    .filter((part) => part !== undefined)
-    .join("\n\n");
+  ].join("\n\n");
 }
 
 /**
@@ -405,9 +356,8 @@ export function openingMessage(
  * session: the server resumes the latest one when it did not close, and
  * otherwise begins a new one. The server also returns the team.
  *
- * Only the PM starts on its own. Its first message has the date and time,
- * the playbook line and the index of where the fund stands, also when the
- * team session is resumed. Every other agent starts when something arrives
+ * Only the PM starts on its own. Its first message is `openingMessage`,
+ * also when the team session is resumed. Every other agent starts when something arrives
  * for it, an analyst hired during the team session too. Its first message
  * in the runner process has the date and time and the playbook line,
  * followed by what arrived.
@@ -497,8 +447,8 @@ export async function runTeamSession(
       pm.id,
       paragraphs(
         openingMessage(
-          await loadIndex(server, pm.id),
-          playbook,
+          await loadOpeningFacts(server, pm.id),
+          server.now(),
           setBackLines(opened, pm),
         ),
         ...(agents.started(pm.id)

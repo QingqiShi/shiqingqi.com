@@ -33,6 +33,8 @@ import { recordTeamExpenses } from "../team-expenses/record-team-expenses.ts";
 import { closeTeamSession } from "../team-sessions/close-team-session.ts";
 import { interruptTeamSession } from "../team-sessions/interrupt-team-session.ts";
 import { listTeamSessions } from "../team-sessions/list-team-sessions.ts";
+import { loadSessionChecks } from "../team-sessions/load-session-checks.ts";
+import { loadSessionOpening } from "../team-sessions/load-session-opening.ts";
 import { openTeamSession } from "../team-sessions/open-team-session.ts";
 import { reportStartFailure } from "../team-sessions/report-start-failure.ts";
 import { cancelOrder } from "../trading/cancel-order.ts";
@@ -44,6 +46,14 @@ import {
 } from "../trading/propose-order.ts";
 import { signOff } from "../trading/sign-off.ts";
 import { writeTranscriptSegment } from "../transcripts/write-transcript-segment.ts";
+import {
+  bookAmountsShown,
+  withheldActedOrder,
+  withheldOrders,
+  withheldStatus,
+  withheldTradeLog,
+  withheldWork,
+} from "./book-amounts-shown.ts";
 import { DECISION_TOOLS } from "./decision-tools.ts";
 import {
   RUNNER_TOOL_INPUTS,
@@ -140,13 +150,39 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
 
   session_work: tool(
     RUNNER_TOOL_INPUTS.session_work.input,
-    (ctx, input) =>
-      sessionWork(ctx.db, {
+    async (ctx, input) => {
+      const work = await sessionWork(ctx.db, {
         teamSessionId: input.teamSessionId,
         agentId: agentOf(ctx).id,
         now: ctx.now,
-      }),
+      });
+      return (await bookAmountsShown(ctx.db, ctx.teamSession))
+        ? work
+        : withheldWork(work);
+    },
     { reads: true },
+  ),
+
+  session_opening: tool(
+    RUNNER_TOOL_INPUTS.session_opening.input,
+    (ctx) =>
+      loadSessionOpening(ctx.db, {
+        teamSessionId: teamSessionOf(ctx).id,
+        provider: ctx.provider(),
+        now: ctx.now,
+        today: ctx.today,
+      }),
+    { teamSession: "required", reads: true },
+  ),
+
+  session_checks: tool(
+    RUNNER_TOOL_INPUTS.session_checks.input,
+    (ctx) =>
+      loadSessionChecks(ctx.db, {
+        teamSessionId: teamSessionOf(ctx).id,
+        today: ctx.today,
+      }),
+    { teamSession: "required", reads: true },
   ),
 
   report_start_failure: tool(
@@ -295,12 +331,16 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
 
   get_status: tool(
     RUNNER_TOOL_INPUTS.get_status.input,
-    (ctx) =>
-      getStatus(ctx.db, {
+    async (ctx) => {
+      const status = await getStatus(ctx.db, {
         agent: agentOf(ctx),
         teamSessionId: ctx.teamSession?.id ?? null,
         now: ctx.now,
-      }),
+      });
+      return (await bookAmountsShown(ctx.db, ctx.teamSession))
+        ? status
+        : withheldStatus(status);
+    },
     { reads: true },
   ),
 
@@ -317,9 +357,12 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
 
   get_orders: tool(
     RUNNER_TOOL_INPUTS.get_orders.input,
-    async (ctx, input) => ({
-      orders: await getOrders(ctx.db, input, { now: ctx.now }),
-    }),
+    async (ctx, input) => {
+      const orders = await getOrders(ctx.db, input, { now: ctx.now });
+      return (await bookAmountsShown(ctx.db, ctx.teamSession))
+        ? { orders }
+        : withheldOrders(orders);
+    },
     { reads: true },
   ),
 
@@ -334,12 +377,15 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
 
   get_trade_log: tool(
     RUNNER_TOOL_INPUTS.get_trade_log.input,
-    async (ctx, input) => ({
-      entries: await getTradeLog(ctx.db, input, {
+    async (ctx, input) => {
+      const entries = await getTradeLog(ctx.db, input, {
         now: ctx.now,
         language: ctx.language,
-      }),
-    }),
+      });
+      return (await bookAmountsShown(ctx.db, ctx.teamSession))
+        ? { entries }
+        : withheldTradeLog(entries);
+    },
     { reads: true },
   ),
 
@@ -432,6 +478,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
             pm: agentOf(ctx),
             teamSessionId: teamSessionOf(ctx).id,
             now: ctx.now,
+            holdingsShown: await bookAmountsShown(ctx.db, ctx.teamSession),
             ...input,
           },
           instrument,
@@ -442,14 +489,18 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
 
   sign_off: tool(
     RUNNER_TOOL_INPUTS.sign_off.input,
-    (ctx, input) =>
-      signOff(ctx.db, {
+    async (ctx, input) => {
+      const shown = await bookAmountsShown(ctx.db, ctx.teamSession);
+      const order = await signOff(ctx.db, {
         risk: agentOf(ctx),
         teamSessionId: teamSessionOf(ctx).id,
         language: ctx.language,
         now: ctx.now,
+        holdingsShown: shown,
         ...input,
-      }),
+      });
+      return shown ? order : withheldActedOrder(order);
+    },
     { teamSession: "required" },
   ),
 
@@ -479,14 +530,18 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
 
   cancel_order: tool(
     RUNNER_TOOL_INPUTS.cancel_order.input,
-    (ctx, input) =>
-      cancelOrder(ctx.db, {
+    async (ctx, input) => {
+      const order = await cancelOrder(ctx.db, {
         pm: agentOf(ctx),
         teamSessionId: teamSessionOf(ctx).id,
         language: ctx.language,
         now: ctx.now,
         ...input,
-      }),
+      });
+      return (await bookAmountsShown(ctx.db, ctx.teamSession))
+        ? order
+        : withheldActedOrder(order);
+    },
     { teamSession: "required" },
   ),
 

@@ -393,6 +393,20 @@ export class LogsFolder {
     return append;
   }
 
+  /** Writes the orders and the trade log again, as the server now gives them. It never throws. */
+  async bookChanged(): Promise<void> {
+    await this.#latest("orders", () =>
+      this.#keep("orders.json", () =>
+        this.#json("orders.json", "get_orders", {}),
+      ),
+    );
+    await this.#latest("tradeLog", () =>
+      this.#keep("trade-log.json", () =>
+        this.#json("trade-log.json", "get_trade_log", {}),
+      ),
+    );
+  }
+
   /** Writes the orders and this session's file again. It never throws. */
   async ordersChanged(): Promise<void> {
     await this.#latest("orders", () =>

@@ -133,7 +133,8 @@ const unsignedSchema = z.object({
         id: z.string(),
         symbol: z.string(),
         side: z.string(),
-        quantity: z.number(),
+        // Left out until this session's ideal portfolio is written.
+        quantity: z.number().optional(),
         limitPrice: z.number(),
         signedBy: z.string().nullable(),
       })
@@ -145,7 +146,7 @@ export interface UnsignedOrder {
   id: string;
   symbol: string;
   side: string;
-  quantity: number;
+  quantity?: number;
   limitPrice: number;
 }
 
@@ -172,7 +173,7 @@ export async function unsignedOrders(
 export function unsignedLine(orders: readonly UnsignedOrder[]): string {
   const lines = orders.map(
     (order) =>
-      `- ${order.symbol} ${order.side} ${String(order.quantity)} shares, limit ${String(order.limitPrice)} (${order.id})`,
+      `- ${order.symbol} ${order.side}${order.quantity === undefined ? "" : ` ${String(order.quantity)} shares`}, limit ${String(order.limitPrice)} (${order.id})`,
   );
   return [
     `The risk officer hasn't signed off on ${orders.length === 1 ? "this order" : "these orders"} yet:`,

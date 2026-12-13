@@ -9,7 +9,6 @@ import {
   finishDay,
   interruptTeamSession,
   PmUnavailableError,
-  wrapUpLine,
 } from "./run-team-session.ts";
 import { runnerEventLines } from "./runner-events.ts";
 import {
@@ -402,32 +401,27 @@ describe("Team", () => {
     expect(server.closed?.minutes).toBe("Nothing to do today.");
   });
 
-  it("reminds the portfolio manager once of the minutes, then ends the team session without them", async () => {
+  it("tells the portfolio manager once about each check that fails, then ends the team session whether or not it passes", async () => {
+    server.checks = {
+      idealPortfolio: false,
+      differencesResolved: false,
+      cash: { pct: 80, asOfClose: DATE, needsView: true, viewCheckOn: null },
+    };
     const team = await openTeam({
-      [pm.id]: async (call, use) => {
-        if (call.prompt.includes(wrapUpLine(folders.files, DATE))) {
-          await use("send_private_message", {
-            to: [tech.id],
-            message: "[one more]",
-          });
+      [pm.id]: (call) => {
+        if (call.prompt.includes("write_ideal_portfolio")) {
+          server.checks = { ...server.checks, idealPortfolio: true };
         }
-        return "";
-      },
-      [tech.id]: async (call, use) => {
-        if (call.prompt.includes("[one more]")) {
-          await use("send_private_message", { to: [pm.id], message: "[done]" });
-        }
-        return "";
+        return Promise.resolve("");
       },
     });
     team.begin(pm.id, "[opening]");
     await finish(team);
-    expect(
-      promptsOf(pm.id).filter((prompt) =>
-        prompt.includes(wrapUpLine(folders.files, DATE)),
-      ),
-    ).toHaveLength(1);
-    expect(promptsOf(tech.id).at(-1)).toContain("[one more]");
+    const told = (tool: string) =>
+      promptsOf(pm.id).filter((prompt) => prompt.includes(tool));
+    expect(told("write_ideal_portfolio")).toHaveLength(1);
+    expect(told("write_cash_view")).toHaveLength(1);
+    expect(told("resolve_differences")).toHaveLength(1);
     expect(server.closed?.minutes).toBeNull();
   });
 

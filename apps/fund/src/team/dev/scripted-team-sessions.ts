@@ -6,15 +6,12 @@ import { addTradingDays } from "#src/fund/market/add-trading-days.ts";
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
 import { EMPTY_BODY } from "#src/fund/message-log/empty-body.ts";
 import { liveSourceProvider } from "#src/research/live-source-provider.ts";
+import { NO_IDEAL_PORTFOLIO } from "../finish-day.ts";
 import { LogsFolder } from "../logs-folder.ts";
 import { ProcessMetricsLog } from "../process-metrics-log.ts";
 import { FIXED_AGENTS, Roster } from "../roster.ts";
 import { resetSandbox, runInSandbox } from "../run-in-sandbox.ts";
-import {
-  runTeamSession,
-  setBackLine,
-  wrapUpLine,
-} from "../run-team-session.ts";
+import { runTeamSession, setBackLine } from "../run-team-session.ts";
 import { readOwnFiles } from "../sandboxed-folder.ts";
 import {
   appEnv,
@@ -101,12 +98,14 @@ const minutesListSchema = z.object({
  *
  * Day 1 takes two runner processes. A scripted stop interrupts the first
  * after the PM has hired three analysts. The second resumes the team
- * session in a new process, hires the rest and ends on the PM's minutes.
- * Day 2 ends with no minutes, after the PM is reminded once.
+ * session in a new process and hires the rest. The PM writes no ideal
+ * portfolio, is told so once, and the day ends on the PM's minutes.
+ * Day 2 ends with no ideal portfolio and no minutes; the PM is told once.
  * Day 3 takes two runner processes. An error interrupts the first while the
  * agents work by private message. The second resumes the team session and
- * holds two meetings, with the sign-off by both routes. It ends on the
- * minutes the PM wrote in its last turn.
+ * holds two meetings, with the sign-off by both routes. In its last turn the
+ * PM writes the cases, the ideal portfolio, the settled differences, a cash
+ * view and the minutes, so the day ends with no reminder.
  * The server treats each runner process as working on the morning of its
  * date in New York. `--slow` gives every tool call and closing text a pause
  * of seconds, as a person would take, so that the runner events can be
@@ -311,6 +310,7 @@ async function main() {
       note(pm.id, "note-pm-d1-1"),
       note(pm.id, "note-pm-d1-2"),
       note(pm.id, "note-pm-d1-mail"),
+      note(pm.id, "note-pm-d1-checks"),
       message(consumer.id, pm.id, "msg-cons-pm"),
       report(consumer.id, "report-cons-d1"),
       report(reminded.id, "report-energy-d1"),
@@ -332,8 +332,8 @@ async function main() {
     checks,
   });
 
-  // Day 2: a reminder is due. The PM writes no minutes, is reminded once and
-  // still writes none, so the team session ends with no minutes. Before the
+  // Day 2: a reminder is due. The PM writes no ideal portfolio, is told once
+  // and still writes none, so the team session ends without it. Before the
   // day starts, the user sets the first day's minutes file back to its
   // version 1.
   const minutes1 = `minutes/${d1}.md`;
@@ -366,10 +366,9 @@ async function main() {
   );
   const pmDay2 = turnsOf(day2, pm.id);
   checks.check(
-    "12. with no minutes, the PM is reminded once; when it still writes none, the team session ends with no minutes, and what the PM wrote at the end of that turn is only its note",
-    pmDay2
-      .map((turn) => turn.prompt.endsWith(wrapUpLine(folders.files, d2)))
-      .join() === "false,false,false,true" && (await minutesOf(d2)) === null,
+    "12. with no ideal portfolio, the PM is told once; when it still writes none, the team session ends anyway, with no minutes, and what the PM wrote at the end of that turn is only its note",
+    pmDay2.map((turn) => turn.prompt.includes(NO_IDEAL_PORTFOLIO)).join() ===
+      "false,false,false,true" && (await minutesOf(d2)) === null,
     String(await minutesOf(d2)),
   );
   checkStaffing.dismissal({ day2, answers, checks });

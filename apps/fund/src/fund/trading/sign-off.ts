@@ -33,6 +33,7 @@ export async function signOff(
     note,
     language = "zh",
     now = new Date(),
+    holdingsShown = true,
   }: {
     risk: Pick<Agent, "id" | "role">;
     teamSessionId: string;
@@ -41,6 +42,8 @@ export async function signOff(
     note: string;
     language?: ReportLanguage;
     now?: Date;
+    /** False until this session's ideal portfolio is written: a denial then gives no number of shares the fund holds. */
+    holdingsShown?: boolean;
   },
 ): Promise<Order> {
   requireRole(risk, "risk", "sign off an order");
@@ -76,6 +79,7 @@ export async function signOff(
           validUntil: order.validUntil,
         },
         "approved: it still waits, and the portfolio manager can withdraw it and propose a new one",
+        holdingsShown,
       );
     }
     const signoffNote = text === "" ? null : text;

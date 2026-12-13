@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CASH_VIEW_ABOVE_PCT } from "#src/fund/runner/runner-tool-inputs.ts";
 import { type ReportLanguage, sayIn } from "#src/fund/trade-log/say-in.ts";
 import type { TeamSessionDeps } from "./run-team-session.ts";
 import { readTeamFiles } from "./sandboxed-folder.ts";
@@ -40,12 +41,60 @@ export function pmUnavailableNote(
   );
 }
 
+const checksSchema = z.object({
+  idealPortfolio: z.boolean(),
+  differencesResolved: z.boolean(),
+  cash: z.object({
+    pct: z.number().nullable(),
+    asOfClose: z.string().nullable(),
+    needsView: z.boolean(),
+    viewCheckOn: z.string().nullable(),
+  }),
+});
+export type SessionChecks = z.infer<typeof checksSchema>;
+
+/** The line that tells the portfolio manager, when no one has work left, that the session has no ideal portfolio. */
+export const NO_IDEAL_PORTFOLIO =
+  "This session has no ideal portfolio yet: the portfolio you would build if the fund were all cash today. Write it from the cases with write_ideal_portfolio.";
+
+/** What a team session must have before it ends. */
+export type SessionCheck = "idealPortfolio" | "differences" | "cashView";
+
 /**
- * The reminder to the portfolio manager, sent once per team session when no
- * one has work left and there are no minutes. `files` is the team's folder.
+ * The checks that fail, each with the line that tells the portfolio manager
+ * what is missing. The differences are checked once there is an ideal
+ * portfolio.
  */
-export function wrapUpLine(files: string, key: string): string {
-  return `No one has work left. If this session's work is done, file its minutes at ${files}/minutes/${key}.md.`;
+export function failedChecks(
+  checks: SessionChecks,
+): { check: SessionCheck; line: string }[] {
+  const { cash } = checks;
+  return [
+    ...(checks.idealPortfolio
+      ? []
+      : [
+          {
+            check: "idealPortfolio" as const,
+            line: NO_IDEAL_PORTFOLIO,
+          },
+        ]),
+    ...(checks.idealPortfolio && !checks.differencesResolved
+      ? [
+          {
+            check: "differences" as const,
+            line: "The differences between this session's ideal portfolio and the fund's are not settled yet. Settle each with an order, or with a reason and a date, in resolve_differences.",
+          },
+        ]
+      : []),
+    ...(cash.needsView && cash.viewCheckOn === null
+      ? [
+          {
+            check: "cashView" as const,
+            line: `Cash was ${String(cash.pct)}% of the net asset value${cash.asOfClose === null ? "" : ` at the close of ${cash.asOfClose}`}, above ${String(CASH_VIEW_ABOVE_PCT)}%, and no cash view has a check date from today on. Write one with write_cash_view: what you expect the market to do, and the date to check it.`,
+          },
+        ]
+      : []),
+  ];
 }
 
 /**
@@ -69,14 +118,17 @@ export async function writtenMinutes(
  * Runs from the portfolio manager's start to the end of the team session.
  * Until no one has work left, the runner only reacts. Then it tells the
  * portfolio manager, once for each order that the risk officer has neither
- * approved nor vetoed. Otherwise the team session ends with the minutes in
- * `files/minutes/<key>.md`. When there are no minutes, the runner reminds the
- * portfolio manager once. The next time no one has work left, the team
- * session ends with the minutes file, or with no minutes: the runner writes
- * no minutes itself. When the portfolio manager is unavailable, it throws
- * `PmUnavailableError` as soon as no agent is busy, and the team session is
- * interrupted, not ended. `unsolved` names each agent that is unavailable at
- * the end. Returns what the server answered.
+ * approved nor vetoed. Then it checks what the session must have: an ideal
+ * portfolio, its differences settled, and a current cash view when cash at
+ * the latest close is above 10% of the net asset value (`failedChecks`). It
+ * tells the portfolio manager once about each check that fails, and the
+ * team session ends the next time no one has work left with nothing new to
+ * tell, whether or not the checks pass. The minutes in
+ * `files/minutes/<key>.md` are stored when the portfolio manager wrote
+ * them; the runner writes no minutes itself. When the portfolio manager is
+ * unavailable, it throws `PmUnavailableError` as soon as no agent is busy,
+ * and the team session is interrupted, not ended. `unsolved` names each
+ * agent that is unavailable at the end. Returns what the server answered.
  */
 export async function finishDay(
   deps: Pick<
@@ -94,8 +146,7 @@ export async function finishDay(
   const pmUnavailable = () =>
     agents.unsolved().find(({ agentId }) => agentId === pm.id);
   const told = new Set<string>();
-  let reminded = false;
-  let minutes: string | null;
+  const reminded = new Set<SessionCheck>();
   for (;;) {
     await agents.settle();
     const unavailable = pmUnavailable();
@@ -113,20 +164,24 @@ export async function finishDay(
       agents.give(pm.id, unsignedLine(unsigned));
       continue;
     }
-    const written = await readMinutes();
-    if (written !== undefined || reminded) {
-      if (written === undefined) {
-        log(
-          `files/minutes/${key}.md is absent, empty or not text: the team session ends with no minutes.`,
-        );
+    const failed = failedChecks(
+      checksSchema.parse(await server.must("session_checks", {}, pm.id)),
+    );
+    const untold = failed.filter(({ check }) => !reminded.has(check));
+    if (untold.length === 0) {
+      for (const { check } of failed) {
+        log(`The team session ends without its ${check} check passing.`);
       }
-      minutes = written ?? null;
       break;
     }
-    log("No one has work left and there are no minutes yet.");
-    reminded = true;
-    agents.give(pm.id, wrapUpLine(folders.files, key));
+    for (const { check } of untold) reminded.add(check);
+    log(
+      `No one has work left; telling the portfolio manager: ${untold.map(({ check }) => check).join(", ")}.`,
+    );
+    agents.give(pm.id, untold.map(({ line }) => line).join("\n"));
   }
+  const written = await readMinutes();
+  const minutes = written ?? null;
   log(
     `Turns that only heard speech in this runner process: ${String(agents.hearingTurns)}.`,
   );

@@ -64,8 +64,8 @@ function usd(amount: number): string {
 }
 
 /**
- * Dry-runs a built scenario with no model. It checks the book as the
- * agents' `get_status` returns it at the last team session, the scenario's
+ * Dry-runs a built scenario with no model. It checks the book as
+ * `get_status` returns it after the last team session, the scenario's
  * bars through a refresh of `get_data prices`, and the stand-in search and
  * fetch. Returns the number of checks that failed.
  */
@@ -110,11 +110,10 @@ export async function checkScenario({
     `Team sessions: ${teamSessions.map((teamSession) => `${teamSession.date} ${teamSession.status}`).join(", ")}`,
   );
 
-  server.teamSessionId = last.id;
+  // Outside a team session get_status gives the shares and values in each stock, which a team session withholds until its ideal portfolio is written.
   const status = statusSchema.parse(await server.must("get_status", {}, pm.id));
-  server.teamSessionId = undefined;
   log(
-    `get_status at the team session of ${last.date} (book of ${status.date}):`,
+    `get_status after the team session of ${last.date} (book of ${status.date}):`,
   );
   log(`  cash ${usd(status.cash)}`);
   for (const position of status.positions) {

@@ -207,6 +207,7 @@ export default async function Page({
               items: ideal.items,
               marketView: ideal.marketView,
               differences: ideal.differences,
+              weightsWithheldUntilWritten: ideal.weightsWithheldUntilWritten,
             }}
           />
         )}

@@ -22,6 +22,9 @@ export type TeamExpenseEntry = z.infer<typeof teamExpenseEntry>;
 /** The most entries that one `record_expenses` call can book. */
 export const EXPENSES_PER_CALL = 1000;
 
+/** Above this share of the net asset value in cash, in percent, holding the cash needs a cash view with a date to check it. */
+export const CASH_VIEW_ABOVE_PCT = 10;
+
 /** The most analysts the team can have at one time. The fixed agents are not counted. */
 export const MAX_ANALYSTS = 6;
 
@@ -124,6 +127,16 @@ export const RUNNER_TOOL_INPUTS = {
     description:
       "Returns what the book records that the calling agent did in a team session: the orders it proposed (each with its status now), the orders it signed off, the reminders it set (each with its status now) and the reminders it cancelled.",
     input: z.strictObject({ teamSessionId: z.uuid() }),
+  },
+  session_opening: {
+    description:
+      "Returns what the portfolio manager's first message in this team session is made of: the scoreboard (as get_scoreboard gives it), and what changed since the previous session began. That is the move of each stock with a current case, the case versions and cash views whose dates have arrived, the orders filled, cancelled or expired, and the counts of the investor's notes, the trading desk's notes, the reminders due and the splits to confirm. It gives no shares, values or weights of the fund in any stock.",
+    input: z.strictObject({}),
+  },
+  session_checks: {
+    description:
+      "Returns what this team session must have before it ends: whether its ideal portfolio is written, whether its differences are resolved, and the cash share at the latest close, whether it is above 10% of the net asset value, and the latest check date of a cash view that is today or later.",
+    input: z.strictObject({}),
   },
   report_start_failure: {
     description:
@@ -230,7 +243,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_status: {
     description:
-      "Returns the fund's state now: the date in New York; the net asset value (nav) and the close it is as of; cash; the team's expenses; the net value; the return since the start; each holding with its lots (cost, market value and the date from which each lot can be sold); stock splits not yet applied to the holdings; every order that is open or waits for the risk officer's sign-off, one line each with its id, status and the shares filled so far; the number of notes that the trading desk has left on orders since the previous session began (get_orders returns them); the number of notes that the fund's investor has written to the portfolio manager since the previous session began; and your reminders, each marked when it is due. nav and cash are the broker account's. The team's model usage is charged to the fund at list price: after each runner process, the cost of each agent's usage is added to teamExpenses, a running total kept apart from cash, given to date and by agent, to date and for the latest team session that closed. netValue is nav less teamExpenses. returnSinceStartPct is the return of the net value on the money put in since the fund's start (startedOn), and sp500ReturnSinceStartPct is the return of the same money put into the S&P 500 on the same dates.",
+      "Returns the fund's state now: the date in New York; the net asset value (nav) and the close it is as of; cash; the team's expenses; the net value; the return since the start; each holding with its lots (cost, market value and the date from which each lot can be sold); stock splits not yet applied to the holdings; every order that is open or waits for the risk officer's sign-off, one line each with its id, status and the shares filled so far; the number of notes that the trading desk has left on orders since the previous session began (get_orders returns them); the number of notes that the fund's investor has written to the portfolio manager since the previous session began; and your reminders, each marked when it is due. nav and cash are the broker account's. The team's model usage is charged to the fund at list price: after each runner process, the cost of each agent's usage is added to teamExpenses, a running total kept apart from cash, given to date and by agent, to date and for the latest team session that closed. netValue is nav less teamExpenses. returnSinceStartPct is the return of the net value on the money put in since the fund's start (startedOn), and sp500ReturnSinceStartPct is the return of the same money put into the S&P 500 on the same dates. Until the portfolio manager writes this session's ideal portfolio, the answer leaves out the fund's shares, values, costs and weights in each stock, and the text of each order or line.",
     input: z.strictObject({}),
   },
   get_reminders: {
@@ -240,7 +253,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_orders: {
     description:
-      "Returns orders, newest first. Each order comes with its full rationale, its plan for the case that it does not fill, the risk officer's decision, its estimated commission, its fills so far and every note that the trading desk left on it. An open order can fill in parts. The part that has not filled stays open until it fills, its expiry date passes or it is cancelled. An order with no fill recorded has not filled. Filter by status, symbol or session. teamSessionId returns the orders proposed in that session. ofTeamSession returns those orders, plus the orders of earlier sessions that the risk officer decided in that session, plus every order that waits for a sign-off. An order whose expiry date has passed is expired.",
+      "Returns orders, newest first. Each order comes with its full rationale, its plan for the case that it does not fill, the risk officer's decision, its estimated commission, its fills so far and every note that the trading desk left on it. An open order can fill in parts. The part that has not filled stays open until it fills, its expiry date passes or it is cancelled. An order with no fill recorded has not filled. Filter by status, symbol or session. teamSessionId returns the orders proposed in that session. ofTeamSession returns those orders, plus the orders of earlier sessions that the risk officer decided in that session, plus every order that waits for a sign-off. An order whose expiry date has passed is expired. Until the portfolio manager writes this session's ideal portfolio, the answer leaves out the fund's shares, values, costs and weights in each stock, and the text of each order or line.",
     input: z.strictObject({
       status: z.array(orderStatus).optional(),
       teamSessionId: z.uuid().optional(),
@@ -255,7 +268,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_trade_log: {
     description:
-      "Returns the trade log, newest first: fills, expired orders, dividends, stock splits and spin-offs, corrections of closes, and decisions with their reasons. Filter by symbol and by date (from, before).",
+      "Returns the trade log, newest first: fills, expired orders, dividends, stock splits and spin-offs, corrections of closes, and decisions with their reasons. Filter by symbol and by date (from, before). Until the portfolio manager writes this session's ideal portfolio, the answer leaves out the fund's shares, values, costs and weights in each stock, and the text of each order or line.",
     input: z.strictObject({
       symbol: z.string().min(1).optional(),
       from: day.optional(),
@@ -388,7 +401,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   write_ideal_portfolio: {
     description:
-      "Writes this session's ideal portfolio: the portfolio you would build today if the fund were all cash. Write it from the cases, before you look at the fund's current weights, so that it says what you believe and not what the fund holds. items lists each stock with its weight as a fraction of the net asset value. The weights add up to at most 1, and cash is the rest. Every stock in it needs a current case whose decision is own or watch. marketView is a few sentences on the market as you see it today. A session has one ideal portfolio, so a second call is denied. Then compare it with the fund's weights and settle each difference with resolve_differences.",
+      "Writes this session's ideal portfolio: the portfolio you would build today if the fund were all cash. Write it from the cases, so that it says what you believe and not what the fund holds. Until you write it, the other tools leave out the fund's current shares, values and weights in each stock. items lists each stock with its weight as a fraction of the net asset value. The weights add up to at most 1, and cash is the rest. Every stock in it needs a current case whose decision is own or watch. marketView is a few sentences on the market as you see it today. A session has one ideal portfolio, so a second call is denied. Then compare it with the fund's weights and settle each difference with resolve_differences.",
     input: z.strictObject({
       items: z.array(
         z.strictObject({ symbol: z.string().min(1), weight: z.number() }),

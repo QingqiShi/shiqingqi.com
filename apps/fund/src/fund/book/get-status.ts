@@ -60,7 +60,7 @@ function statusOrder(order: AgentOrder): StatusOrder {
  * team session began if `teamSessionId` is null; undefined when there is no
  * such team session.
  */
-async function previousSessionBegan(
+export async function previousSessionBegan(
   db: FundDb,
   teamSessionId: string | null,
 ): Promise<Date | undefined> {
@@ -102,7 +102,7 @@ function byAgent(expenses: Record<string, number>) {
 }
 
 /** How many notes of `table` were left since `since`; all of them when it is undefined. */
-async function notesSince(
+export async function notesSince(
   db: FundDb,
   table: typeof orderNotes | typeof investorNotes,
   since: Date | undefined,

@@ -1,5 +1,7 @@
 import path from "node:path";
 import { z } from "zod";
+import { NO_IDEAL_PORTFOLIO } from "../finish-day.ts";
+import { SESSION_WORK } from "../load-opening-facts.ts";
 import {
   CANNOT_BEGIN,
   CALLED_ON_LINE,
@@ -7,12 +9,7 @@ import {
   NO_PRIVATE_MESSAGES,
 } from "../meeting-rules.ts";
 import type { Roster } from "../roster.ts";
-import {
-  playbookLine,
-  signOffRequest,
-  signOffResult,
-  wrapUpLine,
-} from "../run-team-session.ts";
+import { signOffRequest, signOffResult } from "../run-team-session.ts";
 import type { ServerClient } from "../server-client.ts";
 import { agentPrivateDir, type TeamFolders } from "../team-folders.ts";
 import type { AgentSessions, AgentSessionCall } from "../team.ts";
@@ -55,15 +52,15 @@ interface Step {
 
 /**
  * The triggers in the text of a turn's message: the things it asks the agent
- * to answer. `wrapUp` is the reminder that no one has work left and there
- * are no minutes. It plays the script's `agenda` turn. `playbook` is the
- * line that tells the agent to read the playbook, which marks the opening
- * turn.
+ * to answer. `wrapUp` is the line that tells the PM, when no one has work
+ * left, that the session has no ideal portfolio. It plays the script's
+ * `agenda` turn. `opening` is the paragraph on the session's work, which
+ * marks the PM's opening turn.
  */
 function triggersIn(
   text: string,
   role: string,
-  { wrapUp, playbook }: { wrapUp: string; playbook: string },
+  { wrapUp, opening }: { wrapUp: string; opening: string },
 ): Trigger[] {
   const found: Trigger[] = [];
   if (role === "risk" && text.includes(SIGN_OFF)) {
@@ -74,8 +71,8 @@ function triggersIn(
     return found;
   }
   if (text.includes(SIGN_OFF_RESULT)) found.push({ on: "afterSignOff", text });
-  if (text.endsWith(wrapUp)) found.push({ on: "wrapUp", text });
-  else if (text.includes(playbook)) found.push({ on: "opening", text });
+  if (text.includes(wrapUp)) found.push({ on: "wrapUp", text });
+  else if (text.includes(opening)) found.push({ on: "opening", text });
   return found;
 }
 
@@ -219,10 +216,7 @@ export class ScriptedSessions implements AgentSessions {
     if (teamSession === undefined) {
       throw new Error("No script is set: call play first.");
     }
-    const marks = {
-      wrapUp: wrapUpLine(this.#folders.files, teamSession.date),
-      playbook: playbookLine(this.#folders.files),
-    };
+    const marks = { wrapUp: NO_IDEAL_PORTFOLIO, opening: SESSION_WORK };
     const pm = call.agent.role === "pm";
     const preset = pm ? this.#pm : { steps: [], say: "" };
     for (const trigger of triggersIn(call.prompt, call.agent.role, marks)) {
