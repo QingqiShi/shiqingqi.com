@@ -19,6 +19,7 @@ import {
   devLocalDbDir,
   marketProviderFor,
 } from "#src/fund/market/market-provider-for.ts";
+import { loadScoreboard } from "#src/fund/scoreboard/load-scoreboard.ts";
 import { loadTeamStart } from "#src/fund/team-start/load-team-start.ts";
 import { latestStartRequest } from "#src/fund/team-start/request-start.ts";
 import { DeskTodo } from "#src/fund/ui/desk-todo.tsx";
@@ -28,6 +29,7 @@ import { FundHero, type HeroFund } from "#src/fund/ui/fund-hero.tsx";
 import { InvestorNotesCard } from "#src/fund/ui/investor-notes-card.tsx";
 import { LivePrices } from "#src/fund/ui/live-prices.tsx";
 import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
+import { ScoreboardView } from "#src/fund/ui/scoreboard-view.tsx";
 import { sessionLabel } from "#src/fund/ui/session-label.ts";
 import { SignOutButton } from "#src/fund/ui/sign-out-button.tsx";
 import { TeamCard } from "#src/fund/ui/team-card.tsx";
@@ -178,12 +180,24 @@ export default async function Page({ params }: PageProps) {
   await requirePageSession(locale, "/");
   const db = getFundDb();
   const startRequest = latestStartRequest(db);
-  const [desk, stamp, investorNotes, teamStart] = await Promise.all([
-    loadDesk(db, { provider: marketProviderFor(devLocalDbDir()) }),
-    loadDeskStamp(db, startRequest),
-    loadInvestorNotes(db),
-    startRequest.then((request) => loadTeamStart(db, request)),
-  ]);
+  const provider = marketProviderFor(devLocalDbDir());
+  const deskLoad = loadDesk(db, { provider });
+  const [desk, scoreboard, stamp, investorNotes, teamStart] = await Promise.all(
+    [
+      deskLoad,
+      deskLoad.then(({ state }) =>
+        loadScoreboard(db, {
+          provider,
+          now: new Date(),
+          today: state.today,
+          state,
+        }),
+      ),
+      loadDeskStamp(db, startRequest),
+      loadInvestorNotes(db),
+      startRequest.then((request) => loadTeamStart(db, request)),
+    ],
+  );
   const { state, latestTeamSession, agentNames } = desk;
 
   return (
@@ -231,6 +245,15 @@ export default async function Page({ params }: PageProps) {
               ) : null}
             </>
           )}
+          <ScoreboardView
+            board={scoreboard}
+            heldPct={Object.fromEntries(
+              state.portfolio.positions.map((position) => [
+                position.symbol,
+                position.weightPct,
+              ]),
+            )}
+          />
           <Columns ratio="2:1">
             <div css={stack.group}>
               <FundHero fund={heroFund(state)} />

@@ -31,6 +31,7 @@ export function useToolLabel(): (tool: string | null) => string {
     write_cash_view: t({ en: "Writing a cash view", zh: "写现金判断" }),
     get_cash_views: t({ en: "Reading cash views", zh: "看现金判断" }),
     score_cash_view: t({ en: "Scoring a cash view", zh: "判定现金判断" }),
+    get_scoreboard: t({ en: "Reading the scoreboard", zh: "看记分牌" }),
     write_ideal_portfolio: t({ en: "Building from cash", zh: "从零搭组合" }),
     resolve_differences: t({ en: "Settling differences", zh: "处理差异" }),
   };

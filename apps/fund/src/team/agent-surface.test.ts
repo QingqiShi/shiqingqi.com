@@ -280,6 +280,7 @@ describe.each(AGENTS.map((agent) => agent.id))("what %s sees", (agentId) => {
       "get_investor_notes",
       "get_cases",
       "get_cash_views",
+      "get_scoreboard",
       ...PM_RECORD_TOOLS,
       ...ORDER_TOOLS,
       "send_private_message",

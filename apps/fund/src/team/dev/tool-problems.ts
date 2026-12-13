@@ -11,6 +11,7 @@ const READ_TOOLS = [
   "read_session",
   "get_cases",
   "get_cash_views",
+  "get_scoreboard",
 ];
 
 /**
