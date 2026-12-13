@@ -59,6 +59,7 @@ async function expiredLines(
       orderId: order.id,
       entryKey: null,
       createdAt: order.createdAt,
+      archived: order.archived,
     };
   });
 }

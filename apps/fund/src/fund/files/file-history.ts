@@ -5,14 +5,14 @@ import { checkFilePath } from "./check-file-path.ts";
 import {
   FILE_VERSION_INFO,
   noSuchFile,
-  type FileVersionInfo,
+  type ListedFileVersion,
 } from "./file-version-info.ts";
 
 /** Every version of a file, newest first, without the content. */
 export async function fileHistory(
   db: FundDb,
   { path }: { path: string },
-): Promise<FileVersionInfo[]> {
+): Promise<ListedFileVersion[]> {
   checkFilePath(path);
   const rows = await db
     .select(FILE_VERSION_INFO)

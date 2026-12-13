@@ -16,7 +16,12 @@ export async function writeStoredFile(
   change: FileChange & StoredContent,
 ): Promise<FileVersionInfo> {
   return addFileVersion(db, change, (latest) => {
-    if (latest && !latest.deleted && latest.sha256 === change.sha256) {
+    if (
+      latest &&
+      !latest.deleted &&
+      !latest.archived &&
+      latest.sha256 === change.sha256
+    ) {
       throw new ServerError(
         409,
         "same_content",

@@ -6,7 +6,7 @@ import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getStatus } from "../book/get-status.ts";
 import { editFill } from "../desk/edit-fill.ts";
 import { removeFill } from "../desk/remove-fill.ts";
-import { instruments, orders } from "../fund-schema.ts";
+import { instruments, orders, reminders } from "../fund-schema.ts";
 import { teamReminders } from "../reminders/team-reminders.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { PM, ROSTER } from "../testing/ready-fund.ts";
@@ -127,10 +127,13 @@ describe("a fund that worked when a day could have only one team session", () =>
       ).toEqual(["AAPL", BENCHMARK_SYMBOL].sort());
 
       expect(
-        (await teamReminders(db, { today: "2026-06-04", due: true })).map(
-          (reminder) => reminder.body,
-        ),
-      ).toEqual(["Check the earnings date."]);
+        await db
+          .select({ body: reminders.body, archived: reminders.archived })
+          .from(reminders),
+      ).toEqual([{ body: "Check the earnings date.", archived: true }]);
+      expect(
+        await teamReminders(db, { today: "2026-06-04", due: true }),
+      ).toEqual([]);
 
       // The order that program ended after a partial fill stays ended when
       // the user edits or removes that fill.

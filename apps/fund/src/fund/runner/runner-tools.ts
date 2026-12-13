@@ -66,6 +66,12 @@ import {
   type RunnerTool,
   type ToolContext,
 } from "./tool.ts";
+import {
+  lineWithoutFormerTeamText,
+  requireSinceFormerTeam,
+  teamSessionsSinceFormerTeam,
+  withoutFormerTeamText,
+} from "./without-former-team-text.ts";
 
 /** The default `before` date of a read: tomorrow, so that the read runs up to the latest close. */
 function readsBefore(ctx: ToolContext): string {
@@ -143,13 +149,16 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
 
   list_team_sessions: tool(
     RUNNER_TOOL_INPUTS.list_team_sessions.input,
-    async (ctx) => ({ teamSessions: await listTeamSessions(ctx.db) }),
+    async (ctx) => ({
+      teamSessions: teamSessionsSinceFormerTeam(await listTeamSessions(ctx.db)),
+    }),
     { reads: true },
   ),
 
   session_work: tool(
     RUNNER_TOOL_INPUTS.session_work.input,
     async (ctx, input) => {
+      await requireSinceFormerTeam(ctx.db, input.teamSessionId);
       const work = await sessionWork(ctx.db, {
         teamSessionId: input.teamSessionId,
         agentId: agentOf(ctx).id,
@@ -250,11 +259,11 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
 
   read_message_log: tool(
     RUNNER_TOOL_INPUTS.read_message_log.input,
-    (ctx, input) =>
-      readMessageLog(ctx.db, {
-        teamSessionId: input.teamSessionId ?? teamSessionOf(ctx).id,
-        after: input.after,
-      }),
+    async (ctx, input) => {
+      const teamSessionId = input.teamSessionId ?? teamSessionOf(ctx).id;
+      await requireSinceFormerTeam(ctx.db, teamSessionId);
+      return readMessageLog(ctx.db, { teamSessionId, after: input.after });
+    },
     { reads: true },
   ),
 
@@ -360,7 +369,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     async (ctx, input) => {
       const orders = await getOrders(ctx.db, input, { now: ctx.now });
       return (await bookAmountsShown(ctx.db, ctx.teamSession))
-        ? { orders }
+        ? { orders: orders.map(withoutFormerTeamText) }
         : withheldOrders(orders);
     },
     { reads: true },
@@ -383,7 +392,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         language: ctx.language,
       });
       return (await bookAmountsShown(ctx.db, ctx.teamSession))
-        ? { entries }
+        ? { entries: entries.map(lineWithoutFormerTeamText) }
         : withheldTradeLog(entries);
     },
     { reads: true },
@@ -471,19 +480,21 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         ...input,
       }),
     async (ctx, input, instrument) =>
-      withoutSignOff(
-        withEstimatedCommission(
-          await placeFetchedOrder(
-            ctx.db,
-            {
-              pm: agentOf(ctx),
-              teamSessionId: teamSessionOf(ctx).id,
-              language: ctx.language,
-              now: ctx.now,
-              holdingsShown: await bookAmountsShown(ctx.db, ctx.teamSession),
-              ...input,
-            },
-            instrument,
+      withoutFormerTeamText(
+        withoutSignOff(
+          withEstimatedCommission(
+            await placeFetchedOrder(
+              ctx.db,
+              {
+                pm: agentOf(ctx),
+                teamSessionId: teamSessionOf(ctx).id,
+                language: ctx.language,
+                now: ctx.now,
+                holdingsShown: await bookAmountsShown(ctx.db, ctx.teamSession),
+                ...input,
+              },
+              instrument,
+            ),
           ),
         ),
       ),
@@ -501,7 +512,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         ...input,
       });
       return (await bookAmountsShown(ctx.db, ctx.teamSession))
-        ? withoutSignOff(order)
+        ? withoutFormerTeamText(withoutSignOff(order))
         : withheldActedOrder(order);
     },
     { teamSession: "required" },

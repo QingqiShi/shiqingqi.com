@@ -15,6 +15,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import { formerTeamMark } from "./former-team-mark.ts";
 
 export function createdAt() {
   return timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -298,6 +299,7 @@ export const teamSessions = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    archived: formerTeamMark(),
   },
   (t) => [index("team_sessions_opened_at_idx").on(t.openedAt)],
 );
@@ -369,6 +371,8 @@ export const fileVersions = pgTable(
     sha256: text("sha256"),
     /** The length of the content in characters; 0 for a delete. */
     size: integer("size").notNull(),
+    /** A file whose newest version is archived is the former team's. A later version starts the path again. */
+    archived: formerTeamMark(),
   },
   (t) => [
     unique("file_versions_path_version_key").on(t.path, t.version),
@@ -397,6 +401,7 @@ export const reminders = pgTable(
     }).notNull(),
     closeNote: text("close_note"),
     createdAt: createdAt(),
+    archived: formerTeamMark(),
   },
   (t) => [index("reminders_status_due_idx").on(t.status, t.dueOn)],
 );
@@ -456,6 +461,7 @@ export const orders = pgTable(
     statusNote: text("status_note"),
     createdAt: createdAt(),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    archived: formerTeamMark(),
   },
   (t) => [
     index("orders_status_idx").on(t.status),
@@ -523,6 +529,8 @@ export const tradeLogEntries = pgTable(
      */
     entryKey: text("entry_key"),
     createdAt: createdAt(),
+    /** Its rationale is the former team's, or quotes an archived order's. */
+    archived: formerTeamMark(),
   },
   (t) => [
     index("trade_log_entries_symbol_idx").on(t.symbol),

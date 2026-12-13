@@ -3,6 +3,7 @@
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { useLocale } from "@tuja/i18n/use-locale";
+import { Badge } from "@tuja/ui/components/badge";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
@@ -37,6 +38,13 @@ function FileRow({
       href={getLocalePath(filePagePath(file.path), locale)}
       linkComponent={TabViewLink}
       detail={file.reason}
+      trailing={
+        file.archived ? (
+          <Badge size="sm" intent="neutral">
+            {t({ en: "Former team", zh: "前一个团队" })}
+          </Badge>
+        ) : undefined
+      }
       extra={
         <MetaLine
           facts={[

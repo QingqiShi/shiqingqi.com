@@ -20,6 +20,8 @@ export interface FileVersionView {
   restoredFrom: number | null;
   /** The New York date when the version was written. */
   writtenOn: string;
+  /** True for a version of the former team, which no agent reads. */
+  archived: boolean;
 }
 
 export interface VersionedFileView {
@@ -41,6 +43,7 @@ function view(row: {
   authorAmong: string[] | null;
   restoredFrom: number | null;
   createdAt: Date;
+  archived: boolean;
 }): FileVersionView {
   return {
     version: row.version,
@@ -50,6 +53,7 @@ function view(row: {
     authorAmong: row.authorAmong ?? [],
     restoredFrom: row.restoredFrom,
     writtenOn: exchangeDate(row.createdAt, MARKET_TIME_ZONE),
+    archived: row.archived,
   };
 }
 

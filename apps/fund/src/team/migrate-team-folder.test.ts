@@ -10,7 +10,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DeliveryFile } from "./delivery-file.ts";
-import { migrateTeamFolder } from "./migrate-team-folder.ts";
+import {
+  migrateTeamFolder,
+  moveFormerTeamAside,
+} from "./migrate-team-folder.ts";
 import { runnerEventLines } from "./runner-events.ts";
 import type { TeamFolders } from "./team-folders.ts";
 
@@ -35,12 +38,52 @@ beforeEach(() => {
     workspace: path.join(root, "workspace"),
     agents: path.join(root, "agents"),
     agentHome: path.join(root, "agent-home"),
+    formerTeam: path.join(root, "former-team"),
     hidden: [],
   };
 });
 
 afterEach(() => {
   rmSync(folders.root, { recursive: true, force: true });
+});
+
+describe("moveFormerTeamAside", () => {
+  it("moves the former team's copies out of the agents' folders once, and keeps the metrics in place", () => {
+    for (const file of [
+      path.join(folders.files, "playbook.md"),
+      path.join(folders.private, "pm", "notes.md"),
+      path.join(folders.workspace, "pm", "sizes.txt"),
+      path.join(folders.logs, "sessions", `${KEY}.md`),
+      path.join(folders.logs, "trade-log.json"),
+      path.join(folders.logs, "metrics", `${KEY}.json`),
+    ]) {
+      put(file, "former");
+    }
+
+    migrateTeamFolder(folders);
+    expect(existsSync(path.join(folders.files, "playbook.md"))).toBe(true);
+
+    expect(moveFormerTeamAside(folders)).toBe(true);
+    put(path.join(folders.files, "thesis.md"), "new");
+    expect(moveFormerTeamAside(folders)).toBe(false);
+
+    for (const file of [
+      "files/playbook.md",
+      "private/pm/notes.md",
+      "workspace/pm/sizes.txt",
+      "logs/sessions/2026-12-04.md",
+      "logs/trade-log.json",
+    ]) {
+      expect(existsSync(path.join(folders.root, file))).toBe(false);
+      expect(readFileSync(path.join(folders.formerTeam, file), "utf8")).toBe(
+        "former",
+      );
+    }
+    expect(existsSync(path.join(folders.files, "thesis.md"))).toBe(true);
+    expect(existsSync(path.join(folders.logs, "metrics", `${KEY}.json`))).toBe(
+      true,
+    );
+  });
 });
 
 describe("migrateTeamFolder", () => {

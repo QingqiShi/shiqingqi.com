@@ -19,15 +19,10 @@ import {
   type OpeningFacts,
 } from "./load-opening-facts.ts";
 import type { LogsFolder } from "./logs-folder.ts";
+import { moveFormerTeamAside } from "./migrate-team-folder.ts";
 import type { MessageLogLine } from "./on-message-log-file.ts";
 import type { ProcessMetricsLog } from "./process-metrics-log.ts";
-import {
-  earlierToday,
-  earlierWork,
-  formerTeamWorked,
-  RESUME_LINE,
-  TEAM_CHANGED_LINE,
-} from "./resume-line.ts";
+import { earlierToday, earlierWork, RESUME_LINE } from "./resume-line.ts";
 import type { Roster, TeamAgent } from "./roster.ts";
 import type { ServerClient } from "./server-client.ts";
 import {
@@ -39,11 +34,7 @@ import { makeAgentFolders, type TeamFolders } from "./team-folders.ts";
 import type { UsageReport } from "./usage-report.ts";
 
 export { finishDay, PmUnavailableError } from "./finish-day.ts";
-export {
-  EARLIER_HEADING,
-  RESUME_LINE,
-  TEAM_CHANGED_LINE,
-} from "./resume-line.ts";
+export { EARLIER_HEADING, RESUME_LINE } from "./resume-line.ts";
 
 /** What a team session needs from the agents (`Team`). */
 export interface AgentRunner {
@@ -115,6 +106,7 @@ const openedSchema = z.object({
     }),
   ),
   formerAgents: z.array(z.object({ id: z.string(), name: z.string() })),
+  formerTeamArchived: z.boolean().default(false),
 });
 export type Opened = z.infer<typeof openedSchema>;
 const alreadyBeganSchema = z.object({
@@ -171,8 +163,11 @@ export async function openTeamSession(
 }
 
 /**
- * Prepares the folders for the agents after `openTeamSession`. Creates the
- * folders of each agent on the team. Writes the server's files into `files/`
+ * Prepares the folders for the agents after `openTeamSession`. When the
+ * server keeps what the former team left from the agents, first moves the
+ * former team's copies aside, once (`moveFormerTeamAside`). An older server
+ * still sends those files, so the move waits for a start on a server that
+ * has the archive. Creates the folders of each agent on the team. Writes the server's files into `files/`
  * and into each agent's own folder, when a file is missing there or the user
  * set it back to an earlier version (`SyncedFolders.open`). Starts the sync
  * of versions from the server's files, and rewrites `logs/`. Returns the
@@ -183,9 +178,13 @@ export async function prepareFolders(
     TeamSessionDeps,
     "server" | "folders" | "files" | "logs" | "roster" | "log"
   >,
+  opened: Pick<Opened, "formerTeamArchived">,
 ): Promise<ServerFile[]> {
   const { server, folders, files, logs, roster, log } = deps;
   const pm = roster.pm();
+  if (opened.formerTeamArchived && moveFormerTeamAside(folders)) {
+    log(`Moved the former team's copies to ${folders.formerTeam}.`);
+  }
   for (const agent of roster.agents) {
     makeAgentFolders(folders, agent.id);
     files.join(agent);
@@ -325,10 +324,8 @@ export function openingMessage(
  * process.
  *
  * In a resumed team session, the portfolio manager is told what it wrote
- * earlier and what the book shows it did, so that it repeats no work. When
- * the session began with the former team, it is also told that the team
- * changed. Nothing that the former agents were sent is delivered: only the
- * portfolio manager runs.
+ * earlier and what the book shows it did, so that it repeats no work. A
+ * session of the former team never resumes (`openTeamSession`).
  */
 export async function runTeamSession(
   deps: TeamSessionDeps,
@@ -347,7 +344,7 @@ export async function runTeamSession(
   if (atOpen === null) return;
   const { key } = atOpen.teamSession;
   try {
-    await prepareFolders(deps);
+    await prepareFolders(deps, atOpen);
     // The portfolio manager hears only about set-back files that are now in a folder.
     const opened = {
       ...atOpen,
@@ -365,13 +362,7 @@ export async function runTeamSession(
           setBackLines(opened, pm),
         ),
         ...(agents.started(pm.id)
-          ? [
-              RESUME_LINE,
-              formerTeamWorked(agents.messageLog(), roster)
-                ? TEAM_CHANGED_LINE
-                : undefined,
-              earlierToday(agents.messageLog(), pm),
-            ]
+          ? [RESUME_LINE, earlierToday(agents.messageLog(), pm)]
           : []),
         opened.resumed
           ? await earlierWork(server, opened.teamSession.id, pm)

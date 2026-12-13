@@ -49,10 +49,11 @@ async function staleHashes(
 }
 
 /**
- * Every file that is not deleted, in the version that the runner's team
- * folders must hold in the team session `teamSessionId`. A version that the
- * user restored counts only from the team session that tells the team of it
- * (`openTeamSession`). Until then the runner gets the version below it.
+ * Every file that is neither deleted nor the former team's, in the version
+ * that the runner's team folders must hold in the team session
+ * `teamSessionId`. A version that the user restored counts only from the
+ * team session that tells the team of it (`openTeamSession`). Until then the
+ * runner gets the version below it.
  * `held` maps a path to the sha256 of the content that the runner's folders
  * hold. A file with that sha256 comes without its content, and the content is
  * not read from the blob store. A restored file that this team session tells
@@ -71,6 +72,7 @@ export async function readAllFiles(
       path: fileVersions.path,
       version: fileVersions.version,
       deleted: fileVersions.deleted,
+      archived: fileVersions.archived,
       restoredFrom: fileVersions.restoredFrom,
       toldInTeamSessionId: fileVersions.toldInTeamSessionId,
     })
@@ -99,7 +101,7 @@ export async function readAllFiles(
         eq(fileVersions.version, latest.version),
       ),
     )
-    .where(eq(latest.deleted, false))
+    .where(and(eq(latest.deleted, false), eq(latest.archived, false)))
     .orderBy(latest.path);
   const stored: StoredFile[] = [];
   const unheld = new Set<string>();

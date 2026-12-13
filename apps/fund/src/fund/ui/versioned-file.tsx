@@ -72,6 +72,10 @@ function VersionRow({
           <Badge size="sm" intent="neutral">
             {t({ en: "Deleted", zh: "删除" })}
           </Badge>
+        ) : version.archived ? (
+          <Badge size="sm" intent="neutral">
+            {t({ en: "Former team", zh: "前一个团队" })}
+          </Badge>
         ) : undefined
       }
       extra={
@@ -150,6 +154,9 @@ export function VersionedFile({
                 ),
                 authorName(shown),
                 displayDate(shown.writtenOn, locale, "dayYear"),
+                ...(shown.archived
+                  ? [t({ en: "Former team", zh: "前一个团队" })]
+                  : []),
               ]}
             />
           </Text>

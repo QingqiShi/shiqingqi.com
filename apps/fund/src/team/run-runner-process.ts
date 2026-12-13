@@ -282,14 +282,17 @@ export async function runRunnerProcess({
               `There is no agent ${agentId} on the team. The agents are: ${roster.agents.map((agent) => agent.id).join(", ")}.`,
             );
           }
-          await prepareFolders({
-            server,
-            folders,
-            files,
-            logs,
-            roster,
-            log,
-          });
+          await prepareFolders(
+            {
+              server,
+              folders,
+              files,
+              logs,
+              roster,
+              log,
+            },
+            opened,
+          );
           await team.open();
           const said = await team.soloTurn(agentId, prompt);
           log(`${agentId} said:\n${said}`);
