@@ -32,6 +32,8 @@ import { VersionedFile } from "#src/fund/ui/versioned-file.tsx";
 import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
 import { loadVersionedFile } from "#src/fund/views/load-versioned-file.ts";
 import { versionParam } from "#src/fund/views/version-param.ts";
+import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
+import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 export async function generateMetadata(props: {
   params: Promise<{ locale: string }>;
@@ -240,86 +242,92 @@ export default async function Page({
   if (policy === null && version !== undefined) notFound();
   const exposures = mainRiskExposures(book);
 
+  const seed = await loadTeamTextSeed(locale, policy);
   return (
-    <NavigationStack
-      label={t({ en: "Limits", zh: "限额" })}
-      back={{
-        href: getLocalePath("/", locale),
-        label: t({ en: "Desk", zh: "交易台" }),
-      }}
-      css={pageColumn.list}
-    >
-      <PageHeader
-        size="sm"
-        title={t({ en: "Limits", zh: "限额" })}
-        description={t({
-          en: "What the system checks before an order goes to the trading desk. The limits apply only when the fund buys, so a rise in price never forces a sale.",
-          zh: "订单送到交易台之前，系统检查的内容。限额只在买入时适用，所以股价上涨不会逼着卖出。",
-        })}
-      />
-      <Section
-        level={2}
-        look="heading"
-        title={t({ en: "Position limits", zh: "仓位上限" })}
-        description={t({
-          en: "Each limit is a percent of the net asset value at the latest close. For a buy, the system counts the shares the fund holds and its open buys too.",
-          zh: "每个上限都是最近收盘时净资产的百分比。检查一笔买单时，系统把已持有的股票和挂着的买单也算进去。",
-        })}
+    <TeamTextSeed translations={seed}>
+      <NavigationStack
+        label={t({ en: "Limits", zh: "限额" })}
+        back={{
+          href: getLocalePath("/", locale),
+          label: t({ en: "Desk", zh: "交易台" }),
+        }}
+        css={pageColumn.list}
       >
-        <LimitStats limit={limit} />
-      </Section>
-      <Section
-        level={2}
-        look="heading"
-        title={t({ en: "Exposure by main risk", zh: "按主要风险的敞口" })}
-        description={
-          exposures.length === 0
-            ? t({
-                en: "The fund holds no stocks and has no open buys.",
-                zh: "基金没有持股，也没有挂着的买单。",
-              })
-            : t({
-                en: "Holdings at the latest close and open buys at their limit prices, grouped by the main risk in each stock's current case.",
-                zh: "持股按最近收盘价、挂着的买单按限价计，按每只股票当前论点里的主要风险分组。",
-              })
-        }
-      >
-        {exposures.length === 0 ? null : (
-          <List>
-            {exposures.map((exposure) => (
-              <ExposureRow key={exposure.mainRisk ?? ""} exposure={exposure} />
-            ))}
-          </List>
-        )}
-      </Section>
-      <Section
-        level={2}
-        look="heading"
-        title={t({ en: "Trading terms", zh: "交易条款" })}
-        description={t({
-          en: "Your trading terms. The system enforces them and denies any order that breaks one; no one on the team can change them.",
-          zh: "你定的交易条款。系统强制执行，违反规则的订单会被拒绝；团队里任何人都改不了。",
-        })}
-      >
-        <TradingTerms />
-      </Section>
-      {policy === null ? null : (
+        <PageHeader
+          size="sm"
+          title={t({ en: "Limits", zh: "限额" })}
+          description={t({
+            en: "What the system checks before an order goes to the trading desk. The limits apply only when the fund buys, so a rise in price never forces a sale.",
+            zh: "订单送到交易台之前，系统检查的内容。限额只在买入时适用，所以股价上涨不会逼着卖出。",
+          })}
+        />
         <Section
           level={2}
           look="heading"
-          title={t({ en: "Former risk policy", zh: "以前的风险政策" })}
+          title={t({ en: "Position limits", zh: "仓位上限" })}
           description={t({
-            en: "The risk officer wrote it while every order needed their sign-off. The team no longer has a risk officer, and no one keeps this policy up to date: the limits above replace it.",
-            zh: "这是风控官在每笔订单都要签字时写的。团队现在没有风控官，也没有人再更新这份政策：上面的限额取代了它。",
+            en: "Each limit is a percent of the net asset value at the latest close. For a buy, the system counts the shares the fund holds and its open buys too.",
+            zh: "每个上限都是最近收盘时净资产的百分比。检查一笔买单时，系统把已持有的股票和挂着的买单也算进去。",
           })}
         >
-          <VersionedFile
-            file={policy}
-            href={getLocalePath("/risk", locale)}
-            agentNames={agentNames}
-          />
+          <LimitStats limit={limit} />
         </Section>
-      )}
-    </NavigationStack>
+        <Section
+          level={2}
+          look="heading"
+          title={t({ en: "Exposure by main risk", zh: "按主要风险的敞口" })}
+          description={
+            exposures.length === 0
+              ? t({
+                  en: "The fund holds no stocks and has no open buys.",
+                  zh: "基金没有持股，也没有挂着的买单。",
+                })
+              : t({
+                  en: "Holdings at the latest close and open buys at their limit prices, grouped by the main risk in each stock's current case.",
+                  zh: "持股按最近收盘价、挂着的买单按限价计，按每只股票当前论点里的主要风险分组。",
+                })
+          }
+        >
+          {exposures.length === 0 ? null : (
+            <List>
+              {exposures.map((exposure) => (
+                <ExposureRow
+                  key={exposure.mainRisk ?? ""}
+                  exposure={exposure}
+                />
+              ))}
+            </List>
+          )}
+        </Section>
+        <Section
+          level={2}
+          look="heading"
+          title={t({ en: "Trading terms", zh: "交易条款" })}
+          description={t({
+            en: "Your trading terms. The system enforces them and denies any order that breaks one; no one on the team can change them.",
+            zh: "你定的交易条款。系统强制执行，违反规则的订单会被拒绝；团队里任何人都改不了。",
+          })}
+        >
+          <TradingTerms />
+        </Section>
+        {policy === null ? null : (
+          <Section
+            level={2}
+            look="heading"
+            title={t({ en: "Former risk policy", zh: "以前的风险政策" })}
+            description={t({
+              en: "The risk officer wrote it while every order needed their sign-off. The team no longer has a risk officer, and no one keeps this policy up to date: the limits above replace it.",
+              zh: "这是风控官在每笔订单都要签字时写的。团队现在没有风控官，也没有人再更新这份政策：上面的限额取代了它。",
+            })}
+          >
+            <VersionedFile
+              file={policy}
+              href={getLocalePath("/risk", locale)}
+              agentNames={agentNames}
+            />
+          </Section>
+        )}
+      </NavigationStack>
+    </TeamTextSeed>
   );
 }

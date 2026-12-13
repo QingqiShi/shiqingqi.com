@@ -8,6 +8,7 @@ import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { Section } from "@tuja/ui/components/section";
 import { Text } from "@tuja/ui/components/text";
+import { TeamText } from "#src/translation/team-text.tsx";
 import type {
   Difference,
   IdealItem,
@@ -35,9 +36,11 @@ function DifferenceRow({ difference }: { difference: Difference }) {
     <ListRow
       wrap
       detail={
-        resolution.kind === "order"
-          ? t({ en: "Acted on with an order", zh: "已下单处理" })
-          : resolution.reason
+        resolution.kind === "order" ? (
+          t({ en: "Acted on with an order", zh: "已下单处理" })
+        ) : (
+          <TeamText>{resolution.reason}</TeamText>
+        )
       }
       extra={
         resolution.kind === "order"
@@ -118,7 +121,9 @@ export function IdealPortfolioView({ ideal }: { ideal: IdealPortfolioData }) {
         }
       >
         <Card>
-          <Text look="body">{ideal.rationale}</Text>
+          <Text look="body">
+            <TeamText>{ideal.rationale}</TeamText>
+          </Text>
         </Card>
         <List>
           {ideal.items.map((item) => (

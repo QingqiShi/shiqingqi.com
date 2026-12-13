@@ -7,11 +7,21 @@ import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Section } from "@tuja/ui/components/section";
+import { TeamText } from "#src/translation/team-text.tsx";
+import { useTeamText } from "#src/translation/use-team-texts.ts";
 import type { ViewView } from "../views/load-views-page.ts";
 import { marketToday } from "../views/market-today.ts";
 import { OutcomeBadge } from "./case-facts-line.tsx";
 import { displayDate } from "./display-date.ts";
 import { formatPercent } from "./format-percent.ts";
+
+function WeakestLinkWhy({ why }: { why: string }) {
+  const { text } = useTeamText(why);
+  return t({
+    en: "Why it may be wrong: {why}",
+    zh: "可能出错的原因：{why}",
+  }).replace("{why}", () => text);
+}
 
 function ChainStep({
   link,
@@ -28,7 +38,7 @@ function ChainStep({
       leading={String(position)}
       leadingSize="sm"
       leadingShape="circle"
-      detail={link.evidence}
+      detail={<TeamText>{link.evidence}</TeamText>}
       extra={[
         <MetaLine
           key="kind"
@@ -45,15 +55,12 @@ function ChainStep({
             ),
           ]}
         />,
-        weakest === null
-          ? null
-          : t({
-              en: "Why it may be wrong: {why}",
-              zh: "可能出错的原因：{why}",
-            }).replace("{why}", weakest.why),
+        weakest === null ? null : (
+          <WeakestLinkWhy key="why" why={weakest.why} />
+        ),
       ]}
     >
-      {link.step}
+      <TeamText>{link.step}</TeamText>
     </ListRow>
   );
 }
@@ -96,7 +103,7 @@ export function HeldView({ view }: { view: ViewView }) {
       <List>
         <ListRow
           wrap
-          detail={view.claim}
+          detail={<TeamText>{view.claim}</TeamText>}
           extra={t({
             en: "Judged from {date}",
             zh: "{date}起判定",
@@ -104,7 +111,7 @@ export function HeldView({ view }: { view: ViewView }) {
         >
           {t({ en: "What will happen", zh: "会发生什么" })}
         </ListRow>
-        <ListRow wrap detail={view.marketBelieves}>
+        <ListRow wrap detail={<TeamText>{view.marketBelieves}</TeamText>}>
           {t({ en: "What prices imply", zh: "当前价格隐含的看法" })}
         </ListRow>
         {view.cases.length === 0 ? null : (
@@ -113,7 +120,7 @@ export function HeldView({ view }: { view: ViewView }) {
           </ListRow>
         )}
         {view.outcome?.note == null ? null : (
-          <ListRow wrap detail={view.outcome.note}>
+          <ListRow wrap detail={<TeamText>{view.outcome.note}</TeamText>}>
             {t({ en: "What showed the outcome", zh: "结果的依据" })}
           </ListRow>
         )}
@@ -148,7 +155,7 @@ export function HeldView({ view }: { view: ViewView }) {
                 displayDate(signal.checkBy, locale, "dayYear"),
               )}
             >
-              {signal.signal}
+              <TeamText>{signal.signal}</TeamText>
             </ListRow>
           ))}
         </List>
@@ -161,10 +168,10 @@ export function HeldView({ view }: { view: ViewView }) {
           })}
         >
           <List>
-            <ListRow wrap detail={view.counterCase}>
+            <ListRow wrap detail={<TeamText>{view.counterCase}</TeamText>}>
               {t({ en: "What it says", zh: "反方怎么说" })}
             </ListRow>
-            <ListRow wrap detail={view.counterAnswer}>
+            <ListRow wrap detail={<TeamText>{view.counterAnswer}</TeamText>}>
               {t({ en: "The answer to it", zh: "对反方的回应" })}
             </ListRow>
           </List>

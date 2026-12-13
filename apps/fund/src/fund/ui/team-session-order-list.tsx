@@ -5,8 +5,10 @@ import { Card } from "@tuja/ui/components/card";
 import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
+import { TeamText } from "#src/translation/team-text.tsx";
 import type { AgentNames } from "../views/load-agent-names.ts";
 import type { TeamSessionOrder } from "../views/load-team-session.ts";
+import { CancelReason } from "./cancelled-order.tsx";
 import { NoteButton, OrderNotes, useNoteTitle } from "./order-notes.tsx";
 import { OrderReasons } from "./order-reasons.tsx";
 import { OrderStatusBadge } from "./order-status-badge.tsx";
@@ -48,16 +50,15 @@ function OrderCard({
         {order.statusNote === null ||
         order.statusNote === order.cancelReason ? null : (
           <Text as="p" look="bodySmall" tone="muted" verbatim>
-            {order.statusNote}
+            {order.status === "withdrawn" ? (
+              <TeamText>{order.statusNote}</TeamText>
+            ) : (
+              order.statusNote
+            )}
           </Text>
         )}
         {order.cancelReason === null ? null : (
-          <Text as="p" look="bodySmall" tone="muted" verbatim>
-            {t({
-              en: "Why it was cancelled: {reason}",
-              zh: "撤单原因：{reason}",
-            }).replace("{reason}", () => order.cancelReason ?? "")}
-          </Text>
+          <CancelReason reason={order.cancelReason} />
         )}
         <OrderReasons order={order} />
         <FlowBlock css={stack.item}>

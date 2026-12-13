@@ -5,6 +5,7 @@ import { useLocale } from "@tuja/i18n/use-locale";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { Section } from "@tuja/ui/components/section";
+import { TeamText } from "#src/translation/team-text.tsx";
 import type { ViewView } from "../views/load-views-page.ts";
 import { marketToday } from "../views/market-today.ts";
 import { OutcomeBadge } from "./case-facts-line.tsx";
@@ -29,7 +30,11 @@ export function DroppedViews({ views }: { views: readonly ViewView[] }) {
           <ListRow
             key={view.id}
             wrap
-            detail={view.dropReason}
+            detail={
+              view.dropReason === null ? null : (
+                <TeamText>{view.dropReason}</TeamText>
+              )
+            }
             extra={droppedOn.replace(
               "{date}",
               displayDate(

@@ -18,6 +18,8 @@ import { displayDate } from "#src/fund/ui/display-date.ts";
 import { formatMoney } from "#src/fund/ui/format-money.ts";
 import { formatPercent } from "#src/fund/ui/format-percent.ts";
 import { loadCaseHistoryPage } from "#src/fund/views/load-cases-page.ts";
+import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
+import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 export async function generateMetadata(props: {
   params: Promise<{ locale: string; symbol: string }>;
@@ -47,46 +49,55 @@ export default async function Page({
   if (page === null) notFound();
   const current = page.versions[0];
 
+  const seed = await loadTeamTextSeed(locale, page);
   return (
-    <NavigationStack
-      label={page.symbol}
-      back={{
-        href: getLocalePath("/cases", locale),
-        label: t({ en: "Cases", zh: "投资论点" }),
-      }}
-      css={pageColumn.list}
-    >
-      <PageHeader
-        size="sm"
-        title={page.symbol}
-        description={
-          <MetaLine
-            facts={[
-              page.name,
-              current.latestClose === null
-                ? null
-                : t({
-                    en: "Last close {price} on {date}",
-                    zh: "{date}收盘价 {price}",
-                  })
-                    .replace("{price}", formatMoney(current.latestClose.close))
-                    .replace(
-                      "{date}",
-                      displayDate(current.latestClose.date, locale, "day"),
-                    ),
-              t({
-                en: "{pct} since this version, S&P 500 {sp}",
-                zh: "本版以来 {pct}，同期标普 500 {sp}",
-              })
-                .replace("{pct}", signedPct(current.returnSinceWrittenPct))
-                .replace("{sp}", signedPct(current.sp500ReturnSinceWrittenPct)),
-            ]}
-          />
-        }
-      />
-      {page.versions.map((entry) => (
-        <CaseVersion key={entry.id} entry={entry} />
-      ))}
-    </NavigationStack>
+    <TeamTextSeed translations={seed}>
+      <NavigationStack
+        label={page.symbol}
+        back={{
+          href: getLocalePath("/cases", locale),
+          label: t({ en: "Cases", zh: "投资论点" }),
+        }}
+        css={pageColumn.list}
+      >
+        <PageHeader
+          size="sm"
+          title={page.symbol}
+          description={
+            <MetaLine
+              facts={[
+                page.name,
+                current.latestClose === null
+                  ? null
+                  : t({
+                      en: "Last close {price} on {date}",
+                      zh: "{date}收盘价 {price}",
+                    })
+                      .replace(
+                        "{price}",
+                        formatMoney(current.latestClose.close),
+                      )
+                      .replace(
+                        "{date}",
+                        displayDate(current.latestClose.date, locale, "day"),
+                      ),
+                t({
+                  en: "{pct} since this version, S&P 500 {sp}",
+                  zh: "本版以来 {pct}，同期标普 500 {sp}",
+                })
+                  .replace("{pct}", signedPct(current.returnSinceWrittenPct))
+                  .replace(
+                    "{sp}",
+                    signedPct(current.sp500ReturnSinceWrittenPct),
+                  ),
+              ]}
+            />
+          }
+        />
+        {page.versions.map((entry) => (
+          <CaseVersion key={entry.id} entry={entry} />
+        ))}
+      </NavigationStack>
+    </TeamTextSeed>
   );
 }

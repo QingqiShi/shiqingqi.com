@@ -141,6 +141,13 @@
       "when": 1797150616380,
       "tag": "0019_investment_views",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797162083177,
+      "tag": "0020_team_text_translations",
+      "breakpoints": true
     }
   ]
 }

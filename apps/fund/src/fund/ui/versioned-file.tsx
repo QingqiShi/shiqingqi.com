@@ -13,6 +13,8 @@ import { Section } from "@tuja/ui/components/section";
 import { TabViewLink } from "@tuja/ui/components/tab-view";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
+import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
+import { useTeamText } from "#src/translation/use-team-texts.ts";
 import type { AgentNames } from "../views/load-agent-names.ts";
 import type {
   FileVersionView,
@@ -40,6 +42,26 @@ function asMarkdown(path: string, content: string): string {
   return `${fence}text\n${content}\n${fence}`;
 }
 
+/**
+ * Whether an agent wrote the content of the version. A version that the user
+ * set back has the content of the version it restored, so the author of that
+ * one counts.
+ */
+function teamWroteContent(
+  file: VersionedFileView,
+  version: FileVersionView,
+): boolean {
+  if (version.author !== "owner") return true;
+  const restored = file.versions.find(
+    (candidate) => candidate.version === version.restoredFrom,
+  );
+  return (
+    restored !== undefined &&
+    restored.version < version.version &&
+    teamWroteContent(file, restored)
+  );
+}
+
 function VersionRow({
   version,
   href,
@@ -53,6 +75,7 @@ function VersionRow({
 }) {
   const locale = useLocale();
   const authorName = useAuthorName(agentNames);
+  const reason = useTeamText(version.reason).text;
   return (
     <ListRow
       wrap
@@ -61,7 +84,7 @@ function VersionRow({
       aria-current={current ? "page" : undefined}
       detail={
         version.restoredFrom === null
-          ? version.reason
+          ? reason
           : t({
               en: "Set back to version {n}",
               zh: "恢复成第 {n} 版",
@@ -160,7 +183,11 @@ export function VersionedFile({
               ]}
             />
           </Text>
-          <MarkdownText>{asMarkdown(file.path, shown.content)}</MarkdownText>
+          {MARKDOWN_PATH.test(file.path) && teamWroteContent(file, shown) ? (
+            <TeamMarkdown>{shown.content}</TeamMarkdown>
+          ) : (
+            <MarkdownText>{asMarkdown(file.path, shown.content)}</MarkdownText>
+          )}
         </div>
       </Card>
       {isLatest && !file.deletedNow ? null : (

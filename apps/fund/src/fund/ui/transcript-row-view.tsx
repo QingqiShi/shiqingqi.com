@@ -18,6 +18,9 @@ import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { font, rhythm, space } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
 import type { RowComponentProps } from "react-window";
+import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
+import { useTeamTexts } from "#src/translation/use-team-texts.ts";
+import { isEmptyBody } from "../message-log/empty-body.ts";
 import type { PromptPart } from "../runner/transcript-entry.ts";
 import type { AgentLook } from "./agent-looks.ts";
 import { AgentPortrait } from "./agent-sprite.tsx";
@@ -173,7 +176,7 @@ function RowBody({
       return (
         <div css={styles.own}>
           <div css={[corner.radius_3, styles.ownBubble]}>
-            <MarkdownText>{row.text}</MarkdownText>
+            <TeamMarkdown>{row.text}</TeamMarkdown>
           </div>
         </div>
       );
@@ -283,33 +286,21 @@ function PartRow({
   isOpen: boolean;
   flip: () => void;
 }) {
-  const everyone = t({ en: "everyone", zh: "全体 agent" });
-  const separator = t({ en: ", ", zh: "、" });
   const fromProgram = t({ en: "From the system", zh: "系统发来" });
   if (
     part.kind === "private_message" ||
     part.kind === "report" ||
     part.kind === "said"
   ) {
-    const to = part.toEveryone ? everyone : part.to.map(nameOf).join(separator);
     return (
-      <div css={styles.row}>
-        <div css={styles.avatar} aria-hidden>
-          {look === undefined ? null : (
-            <svg viewBox="-1 -18 18 19" width="100%" height="100%">
-              <AgentPortrait look={look} />
-            </svg>
-          )}
-        </div>
-        <div css={[stack.tight, styles.body]}>
-          <Text as="span" look="caption" tone="muted">
-            {`${nameOf(part.agent)} → ${to} · ${kindName(part.kind)}`}
-          </Text>
-          <div css={[cardSurface.base, styles.bubble]}>
-            <FoldedText text={part.body} isOpen={isOpen} flip={flip} />
-          </div>
-        </div>
-      </div>
+      <ColleaguePart
+        part={part}
+        look={look}
+        nameOf={nameOf}
+        kindName={kindName}
+        isOpen={isOpen}
+        flip={flip}
+      />
     );
   }
   return (
@@ -326,6 +317,49 @@ function PartRow({
   );
 }
 
+/** What a colleague wrote to the agent. */
+function ColleaguePart({
+  part,
+  look,
+  nameOf,
+  kindName,
+  isOpen,
+  flip,
+}: {
+  part: Extract<PromptPart, { kind: "private_message" | "report" | "said" }>;
+  look: AgentLook | undefined;
+  nameOf: (agentId: string) => string;
+  kindName: (kind: string) => string;
+  isOpen: boolean;
+  flip: () => void;
+}) {
+  const everyone = t({ en: "everyone", zh: "全体 agent" });
+  const separator = t({ en: ", ", zh: "、" });
+  const text =
+    useTeamTexts(isEmptyBody(part.body) ? [] : [part.body]).at(0)?.text ??
+    part.body;
+  const to = part.toEveryone ? everyone : part.to.map(nameOf).join(separator);
+  return (
+    <div css={styles.row}>
+      <div css={styles.avatar} aria-hidden>
+        {look === undefined ? null : (
+          <svg viewBox="-1 -18 18 19" width="100%" height="100%">
+            <AgentPortrait look={look} />
+          </svg>
+        )}
+      </div>
+      <div css={[stack.tight, styles.body]}>
+        <Text as="span" look="caption" tone="muted">
+          {`${nameOf(part.agent)} → ${to} · ${kindName(part.kind)}`}
+        </Text>
+        <div css={[cardSurface.base, styles.bubble]}>
+          <FoldedText text={text} isOpen={isOpen} flip={flip} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ThinkingRow({
   text,
   isOpen,
@@ -335,6 +369,7 @@ function ThinkingRow({
   isOpen: boolean;
   flip: () => void;
 }) {
+  const shown = useTeamTexts(text === "" ? [] : [text]).at(0)?.text ?? text;
   if (text === "") {
     return (
       <Text as="p" look="caption" tone="muted">
@@ -348,13 +383,13 @@ function ThinkingRow({
         <Text as="span" look="caption" tone="muted" lines={1} css={styles.grow}>
           {isOpen
             ? t({ en: "Thought", zh: "思考" })
-            : `${t({ en: "Thought", zh: "思考" })} · ${text}`}
+            : `${t({ en: "Thought", zh: "思考" })} · ${shown}`}
         </Text>
       </Toggle>
       {isOpen ? (
         <div css={styles.quiet}>
           <Text as="div" look="bodySmall" tone="muted" measure="none">
-            <MarkdownText>{text}</MarkdownText>
+            <MarkdownText>{shown}</MarkdownText>
           </Text>
         </div>
       ) : null}

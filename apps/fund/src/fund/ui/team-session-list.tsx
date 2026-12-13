@@ -6,6 +6,7 @@ import { useLocale } from "@tuja/i18n/use-locale";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { TabViewLink } from "@tuja/ui/components/tab-view";
+import { useTeamTexts } from "#src/translation/use-team-texts.ts";
 import type { TeamSessionListItem } from "../views/load-journal.ts";
 import { sessionLabel } from "./session-label.ts";
 import { TeamSessionStatusBadge } from "./team-session-status-badge.tsx";
@@ -22,6 +23,8 @@ function firstLine(markdown: string): string {
 
 function TeamSessionRow({ teamSession }: { teamSession: TeamSessionListItem }) {
   const locale = useLocale();
+  const { minutes } = teamSession;
+  const shownMinutes = useTeamTexts(minutes === null ? [] : [minutes]);
   const orders =
     teamSession.orders === 0
       ? t({ en: "No orders", zh: "没有订单" })
@@ -33,9 +36,7 @@ function TeamSessionRow({ teamSession }: { teamSession: TeamSessionListItem }) {
     <ListRow
       href={getLocalePath(`/journal/${teamSession.id}`, locale)}
       linkComponent={TabViewLink}
-      detail={
-        teamSession.minutes === null ? orders : firstLine(teamSession.minutes)
-      }
+      detail={minutes === null ? orders : firstLine(shownMinutes[0].text)}
       trailing={<TeamSessionStatusBadge status={teamSession.status} />}
     >
       {sessionLabel(teamSession, locale, "dayYear")}

@@ -13,6 +13,7 @@ import { Sheet } from "@tuja/ui/components/sheet";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
+import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
 import { meetingStateOf } from "../message-log/meeting-state-of.ts";
 import type { TeamStart } from "../team-start/types.ts";
 import type { AgentNames } from "../views/load-agent-names.ts";
@@ -20,7 +21,6 @@ import type { DeskView, LatestTeamSession } from "../views/load-desk.ts";
 import { agentLooks } from "./agent-looks.ts";
 import { displayDate } from "./display-date.ts";
 import { LiveStatus } from "./live-status.tsx";
-import { MarkdownText } from "./markdown-text.tsx";
 import { displayTime, sessionDate } from "./session-label.ts";
 import { SessionRoom } from "./session-room.tsx";
 import { TeamExpensesList } from "./team-expenses-list.tsx";
@@ -136,7 +136,7 @@ export function TeamCard({
         closeLabel={t({ en: "Close", zh: "关闭" })}
         title={t({ en: "Minutes", zh: "会议纪要" })}
       >
-        <MarkdownText>{reading ?? ""}</MarkdownText>
+        <TeamMarkdown>{reading ?? ""}</TeamMarkdown>
       </Sheet>
       <Sheet
         isOpen={readingExpenses}

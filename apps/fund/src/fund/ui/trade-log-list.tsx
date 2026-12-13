@@ -5,11 +5,22 @@ import { useLocale } from "@tuja/i18n/use-locale";
 import { Disclosure } from "@tuja/ui/components/disclosure";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
+import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
 import type { TradeLogItem } from "../views/load-journal.ts";
 import { displayDate } from "./display-date.ts";
 import { EditButton } from "./edit-button.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
 import { TradeLogKindBadge } from "./trade-log-kind-badge.tsx";
+
+/** The kinds whose details quote what the team wrote. */
+const TEAM_KINDS = new Set<TradeLogItem["kind"]>([
+  "buy",
+  "sell",
+  "cancel_order",
+  "vetoed",
+  "filled",
+  "expired",
+]);
 
 function TradeLogRow({ entry }: { entry: TradeLogItem }) {
   const locale = useLocale();
@@ -24,7 +35,11 @@ function TradeLogRow({ entry }: { entry: TradeLogItem }) {
       below={
         entry.rationale.trim() === "" ? undefined : (
           <Disclosure summary={t({ en: "Details", zh: "详情" })}>
-            <MarkdownText>{entry.rationale}</MarkdownText>
+            {TEAM_KINDS.has(entry.kind) ? (
+              <TeamMarkdown>{entry.rationale}</TeamMarkdown>
+            ) : (
+              <MarkdownText>{entry.rationale}</MarkdownText>
+            )}
           </Disclosure>
         )
       }
