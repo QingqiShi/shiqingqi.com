@@ -7,6 +7,7 @@ import {
   tellUserRestores,
   type RestoredFile,
 } from "../files/tell-user-restores.ts";
+import { FORMER_TEAM_CUTOVER } from "../former-team-mark.ts";
 import { teamSessions } from "../fund-schema.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { upsertInstruments } from "../market/upsert-instruments.ts";
@@ -39,8 +40,8 @@ export interface OpenedTeamSession {
   team: TeamAgentInfo[];
   /** The agents that left the team, by id and name. */
   formerAgents: { id: string; name: string }[];
-  /** Always true: this server keeps what the former team left from the agents (migration `0017_former_team_archive`). The runner moves its local copies aside only on such a server. */
-  formerTeamArchived: true;
+  /** The migration that last marked everything as the former team's. The runner moves its local copies aside once for each. */
+  formerTeamCutover: string;
 }
 
 /** The result when the scheduled job starts after a session already began at or after the job's time today. The start does nothing else. */
@@ -188,7 +189,7 @@ export async function openTeamSession(
       endedInterrupted,
       restoredFiles: await tellUserRestores(tx, teamSession.id),
       ...(await loadTeam(tx)),
-      formerTeamArchived: true,
+      formerTeamCutover: FORMER_TEAM_CUTOVER,
     };
   });
 }

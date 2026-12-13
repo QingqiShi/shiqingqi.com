@@ -1,7 +1,8 @@
-import { count, desc, eq, gte, lt } from "drizzle-orm";
+import { and, count, desc, eq, gte, lt } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { investorNotes } from "../desk/investor-notes-schema.ts";
-import { teamSessions, orderNotes } from "../fund-schema.ts";
+import { loadTeam } from "../agents/load-team.ts";
+import { investorNotesSince } from "../desk/get-investor-notes.ts";
+import { orderNotes, orders, teamSessions } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { navClose } from "../ledger/nav-close.ts";
 import { roundCents } from "../ledger/round-cents.ts";
@@ -81,29 +82,46 @@ export async function previousSessionBegan(
   return previous?.openedAt;
 }
 
-/** Each agent's expenses, by agent id, highest first, with their total. */
-function byAgent(expenses: Record<string, number>) {
+/**
+ * The expenses with their total: of each agent on the team, by agent id,
+ * highest first, and of the agents that left the team, in one sum.
+ */
+function byAgent(
+  expenses: Record<string, number>,
+  onTeam: ReadonlySet<string>,
+) {
+  const former = Object.entries(expenses)
+    .filter(([agentId]) => !onTeam.has(agentId))
+    .map(([, usd]) => usd);
   return {
     total: totalExpenses(expenses),
     byAgent: Object.fromEntries(
-      largestFirst(expenses).map((agentId) => [
-        agentId,
-        roundCents(expenses[agentId]),
-      ]),
+      largestFirst(expenses)
+        .filter((agentId) => onTeam.has(agentId))
+        .map((agentId) => [agentId, roundCents(expenses[agentId])]),
     ),
+    ...(former.length === 0
+      ? {}
+      : { formerTeam: roundCents(former.reduce((a, b) => a + b, 0)) }),
   };
 }
 
-/** How many notes of `table` were left since `since`; all of them when it is undefined. */
-export async function notesSince(
+/** How many notes the trading desk left on orders since `since`, all of them when it is undefined, except those of the former team and on its orders. */
+export async function deskNotesSince(
   db: FundDb,
-  table: typeof orderNotes | typeof investorNotes,
   since: Date | undefined,
 ): Promise<number> {
   const [row] = await db
     .select({ n: count() })
-    .from(table)
-    .where(since === undefined ? undefined : gte(table.createdAt, since));
+    .from(orderNotes)
+    .innerJoin(orders, eq(orders.id, orderNotes.orderId))
+    .where(
+      and(
+        eq(orderNotes.archived, false),
+        eq(orders.archived, false),
+        since === undefined ? undefined : gte(orderNotes.createdAt, since),
+      ),
+    );
   return row.n;
 }
 
@@ -130,9 +148,18 @@ export async function getStatus(
   const sessions = await listTeamSessions(db);
   const expenses = await loadSessionExpenses(db);
   const latestClosed = sessions.findLast(
-    (session) => session.status === "closed",
+    (session) => session.status === "closed" && !session.archived,
   );
-  const orders = await getOrders(db, { status: ["open", "proposed"] }, { now });
+  const onTeam = new Set((await loadTeam(db)).team.map(({ id }) => id));
+  const openOrders = await getOrders(
+    db,
+    { status: ["open", "proposed"] },
+    { now },
+  );
+  const { total: _total, ...allSessions } = byAgent(
+    agentTotals(expenses),
+    onTeam,
+  );
   const reminders = await listReminders(db, { agent: agent.id });
   const since = await previousSessionBegan(db, teamSessionId);
   return {
@@ -142,13 +169,13 @@ export async function getStatus(
     cash: book.cash,
     teamExpenses: {
       total: book.teamExpenses,
-      byAgent: byAgent(agentTotals(expenses)).byAgent,
+      ...allSessions,
       latestClosedSession:
         latestClosed === undefined
           ? null
           : {
               key: latestClosed.key,
-              ...byAgent(agentTotals(expenses, latestClosed.id)),
+              ...byAgent(agentTotals(expenses, latestClosed.id), onTeam),
             },
     },
     netValue: book.netValue,
@@ -183,15 +210,13 @@ export async function getStatus(
       sharesAfter: split.sharesAfter,
       cashForFraction: split.cashUsd,
     })),
-    orders: orders.toReversed().map(statusOrder),
-    notesFromTheTradingDeskSincePreviousSession: await notesSince(
+    orders: openOrders.toReversed().map(statusOrder),
+    notesFromTheTradingDeskSincePreviousSession: await deskNotesSince(
       db,
-      orderNotes,
       since,
     ),
-    notesFromTheInvestorSincePreviousSession: await notesSince(
+    notesFromTheInvestorSincePreviousSession: await investorNotesSince(
       db,
-      investorNotes,
       since,
     ),
     reminders: reminders.map((reminder) => ({

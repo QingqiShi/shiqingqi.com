@@ -371,7 +371,7 @@ export const fileVersions = pgTable(
     sha256: text("sha256"),
     /** The length of the content in characters; 0 for a delete. */
     size: integer("size").notNull(),
-    /** A file whose newest version is archived is the former team's. A later version starts the path again. */
+    /** The former team's when the newest version is. A later version starts the path again. */
     archived: formerTeamMark(),
   },
   (t) => [
@@ -529,7 +529,6 @@ export const tradeLogEntries = pgTable(
      */
     entryKey: text("entry_key"),
     createdAt: createdAt(),
-    /** Its rationale is the former team's, or quotes an archived order's. */
     archived: formerTeamMark(),
   },
   (t) => [
@@ -554,6 +553,7 @@ export const orderNotes = pgTable(
       .references(() => orders.id),
     body: text("body").notNull(),
     createdAt: createdAt(),
+    archived: formerTeamMark(),
   },
   (t) => [
     index("order_notes_order_id_idx").on(t.orderId),

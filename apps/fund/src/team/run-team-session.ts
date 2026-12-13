@@ -1,3 +1,4 @@
+import path from "node:path";
 import { z } from "zod";
 import { privateOwner } from "#src/fund/files/check-file-path.ts";
 import { addTradingDays } from "#src/fund/market/add-trading-days.ts";
@@ -106,7 +107,10 @@ const openedSchema = z.object({
     }),
   ),
   formerAgents: z.array(z.object({ id: z.string(), name: z.string() })),
-  formerTeamArchived: z.boolean().default(false),
+  formerTeamCutover: z
+    .string()
+    .regex(/^[0-9a-z_]+$/)
+    .optional(),
 });
 export type Opened = z.infer<typeof openedSchema>;
 const alreadyBeganSchema = z.object({
@@ -163,11 +167,11 @@ export async function openTeamSession(
 }
 
 /**
- * Prepares the folders for the agents after `openTeamSession`. When the
- * server keeps what the former team left from the agents, first moves the
- * former team's copies aside, once (`moveFormerTeamAside`). An older server
- * still sends those files, so the move waits for a start on a server that
- * has the archive. Creates the folders of each agent on the team. Writes the server's files into `files/`
+ * Prepares the folders for the agents after `openTeamSession`. First moves
+ * the former team's copies aside, once for each cutover that the server
+ * names (`moveFormerTeamAside`). A server that names no cutover, or an
+ * earlier one, may still send those files, so the move waits for a start on
+ * a server that has archived them. Creates the folders of each agent on the team. Writes the server's files into `files/`
  * and into each agent's own folder, when a file is missing there or the user
  * set it back to an earlier version (`SyncedFolders.open`). Starts the sync
  * of versions from the server's files, and rewrites `logs/`. Returns the
@@ -178,12 +182,15 @@ export async function prepareFolders(
     TeamSessionDeps,
     "server" | "folders" | "files" | "logs" | "roster" | "log"
   >,
-  opened: Pick<Opened, "formerTeamArchived">,
+  opened: Pick<Opened, "formerTeamCutover">,
 ): Promise<ServerFile[]> {
   const { server, folders, files, logs, roster, log } = deps;
   const pm = roster.pm();
-  if (opened.formerTeamArchived && moveFormerTeamAside(folders)) {
-    log(`Moved the former team's copies to ${folders.formerTeam}.`);
+  const cutover = opened.formerTeamCutover;
+  if (cutover !== undefined && moveFormerTeamAside(folders, cutover)) {
+    log(
+      `Moved the former team's copies to ${path.join(folders.formerTeam, cutover)}.`,
+    );
   }
   for (const agent of roster.agents) {
     makeAgentFolders(folders, agent.id);

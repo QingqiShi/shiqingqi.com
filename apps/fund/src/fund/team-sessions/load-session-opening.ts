@@ -1,10 +1,10 @@
 import { and, asc, gte, inArray, isNull, lte } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { notesSince, previousSessionBegan } from "../book/get-status.ts";
+import { deskNotesSince, previousSessionBegan } from "../book/get-status.ts";
 import { changePct } from "../decisions/annualised-return-pct.ts";
 import { cashViews, investmentCases } from "../decisions/decisions-schema.ts";
-import { investorNotes } from "../desk/investor-notes-schema.ts";
-import { fills, orderNotes, orders } from "../fund-schema.ts";
+import { investorNotesSince } from "../desk/get-investor-notes.ts";
+import { fills, orders } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { priceWindowStart } from "../ledger/price-window-start.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
@@ -307,8 +307,8 @@ export async function loadSessionOpening(
       checkOn: view.checkOn,
     })),
     orders: await changedOrders(db, since, today),
-    investorNotes: await notesSince(db, investorNotes, since),
-    deskNotes: await notesSince(db, orderNotes, since),
+    investorNotes: await investorNotesSince(db, since),
+    deskNotes: await deskNotesSince(db, since),
     dueReminders: reminders.length,
     unconfirmedSplits: state.unconfirmedSplits.length,
   };

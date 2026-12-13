@@ -48,41 +48,47 @@ afterEach(() => {
 });
 
 describe("moveFormerTeamAside", () => {
-  it("moves the former team's copies out of the agents' folders once, and keeps the metrics in place", () => {
-    for (const file of [
-      path.join(folders.files, "playbook.md"),
-      path.join(folders.private, "pm", "notes.md"),
-      path.join(folders.workspace, "pm", "sizes.txt"),
-      path.join(folders.logs, "sessions", `${KEY}.md`),
-      path.join(folders.logs, "trade-log.json"),
-      path.join(folders.logs, "metrics", `${KEY}.json`),
-    ]) {
-      put(file, "former");
-    }
+  it("moves the former team's copies out of the agents' folders once for each cutover", () => {
+    const former = [
+      "files/playbook.md",
+      "private/pm/notes.md",
+      "workspace/pm/sizes.txt",
+      `logs/sessions/${KEY}.md`,
+      "logs/trade-log.json",
+      `logs/metrics/${KEY}.json`,
+    ];
+    for (const file of former) put(path.join(folders.root, file), "former");
 
     migrateTeamFolder(folders);
     expect(existsSync(path.join(folders.files, "playbook.md"))).toBe(true);
 
-    expect(moveFormerTeamAside(folders)).toBe(true);
-    put(path.join(folders.files, "thesis.md"), "new");
-    expect(moveFormerTeamAside(folders)).toBe(false);
-
-    for (const file of [
-      "files/playbook.md",
-      "private/pm/notes.md",
-      "workspace/pm/sizes.txt",
-      "logs/sessions/2026-12-04.md",
-      "logs/trade-log.json",
-    ]) {
-      expect(existsSync(path.join(folders.root, file))).toBe(false);
-      expect(readFileSync(path.join(folders.formerTeam, file), "utf8")).toBe(
-        "former",
-      );
-    }
-    expect(existsSync(path.join(folders.files, "thesis.md"))).toBe(true);
-    expect(existsSync(path.join(folders.logs, "metrics", `${KEY}.json`))).toBe(
+    expect(moveFormerTeamAside(folders, "0017_first")).toBe(true);
+    put(path.join(folders.private, "pm", "screen.py"), "between");
+    expect(moveFormerTeamAside(folders, "0017_first")).toBe(false);
+    expect(existsSync(path.join(folders.private, "pm", "screen.py"))).toBe(
       true,
     );
+
+    expect(moveFormerTeamAside(folders, "0018_second")).toBe(true);
+    put(path.join(folders.files, "thesis.md"), "new");
+    expect(moveFormerTeamAside(folders, "0018_second")).toBe(false);
+
+    for (const file of former) {
+      expect(existsSync(path.join(folders.root, file))).toBe(false);
+      expect(
+        readFileSync(path.join(folders.formerTeam, "0017_first", file), "utf8"),
+      ).toBe("former");
+    }
+    expect(
+      readFileSync(
+        path.join(folders.formerTeam, "0018_second", "private/pm/screen.py"),
+        "utf8",
+      ),
+    ).toBe("between");
+    expect(existsSync(path.join(folders.private, "pm", "screen.py"))).toBe(
+      false,
+    );
+    expect(existsSync(path.join(folders.files, "thesis.md"))).toBe(true);
   });
 });
 
