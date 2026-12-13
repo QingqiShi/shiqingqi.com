@@ -3,14 +3,11 @@ import { CASH_VIEW_ABOVE_PCT } from "#src/fund/runner/runner-tool-inputs.ts";
 import { type ReportLanguage, sayIn } from "#src/fund/trade-log/say-in.ts";
 import type { TeamSessionDeps } from "./run-team-session.ts";
 import { readTeamFiles } from "./sandboxed-folder.ts";
-import { unsignedLine, unsignedOrders } from "./sign-off-request.ts";
 import type { TeamFolders } from "./team-folders.ts";
 
 const closedSchema = z
   .object({
     live: z.array(z.object({ symbol: z.string() }).loose()),
-    waiting: z.array(z.object({ symbol: z.string() }).loose()),
-    vetoed: z.array(z.object({ symbol: z.string() }).loose()),
     cancelled: z.array(z.object({ symbol: z.string() }).loose()),
   })
   .loose();
@@ -116,11 +113,10 @@ export async function writtenMinutes(
 
 /**
  * Runs from the portfolio manager's start to the end of the team session.
- * Until no one has work left, the runner only reacts. Then it tells the
- * portfolio manager, once for each order that the risk officer has neither
- * approved nor vetoed. Then it checks what the session must have: an ideal
- * portfolio, its differences settled, and a current cash view when cash at
- * the latest close is above 10% of the net asset value (`failedChecks`). It
+ * Until no one has work left, the runner only reacts. Then it checks what
+ * the session must have: an ideal portfolio, its differences settled, and a
+ * current cash view when cash at the latest close is above 10% of the net
+ * asset value (`failedChecks`). It
  * tells the portfolio manager once about each check that fails, and the
  * team session ends the next time no one has work left with nothing new to
  * tell, whether or not the checks pass. The minutes in
@@ -145,7 +141,6 @@ export async function finishDay(
   const pm = roster.pm();
   const pmUnavailable = () =>
     agents.unsolved().find(({ agentId }) => agentId === pm.id);
-  const told = new Set<string>();
   const reminded = new Set<SessionCheck>();
   for (;;) {
     await agents.settle();
@@ -155,14 +150,6 @@ export async function finishDay(
         "The portfolio manager is unavailable: the team session is interrupted.",
       );
       throw new PmUnavailableError(unavailable.reason);
-    }
-    const unsigned = (await unsignedOrders(server, pm.id)).filter(
-      (order) => !told.has(order.id),
-    );
-    if (unsigned.length > 0) {
-      for (const order of unsigned) told.add(order.id);
-      agents.give(pm.id, unsignedLine(unsigned));
-      continue;
     }
     const failed = failedChecks(
       checksSchema.parse(await server.must("session_checks", {}, pm.id)),
@@ -182,9 +169,6 @@ export async function finishDay(
   }
   const written = await readMinutes();
   const minutes = written ?? null;
-  log(
-    `Turns that only heard speech in this runner process: ${String(agents.hearingTurns)}.`,
-  );
   const unsolved = agents.unsolved().map(({ agentId, reason }) => ({
     agentId,
     reason,

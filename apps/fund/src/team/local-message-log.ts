@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { EMPTY_BODY } from "#src/fund/message-log/empty-body.ts";
+import type { MessageLogLine, SpokenKind } from "./on-message-log-file.ts";
 import type { ServerClient } from "./server-client.ts";
-import type { MessageLogLine, SpokenKind } from "./undelivered.ts";
 
 const messageLogSchema = z.object({
   teamSession: z.object({ id: z.string(), key: z.string() }),

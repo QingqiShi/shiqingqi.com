@@ -1,4 +1,4 @@
-import { inArray, sql } from "drizzle-orm";
+import { and, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { agents } from "../fund-schema.ts";
 import { ServerError } from "../server-error.ts";
@@ -17,8 +17,9 @@ const RESERVED_IDS = new Set(["server", "owner"]);
  * different role for an existing id is an error. An analyst, which only a
  * made-up team has in its roster, is only added: this never changes an
  * analyst's name or brief, and never brings back a dismissed analyst. An
- * agent that is not in the roster stays, because the message log, files and
- * orders still name it.
+ * agent that is not in the roster leaves the team: it gets `dismissedAt`,
+ * so that a session from then on draws no seat for it. Its row stays,
+ * because the message log, files and orders still name it.
  */
 export async function upsertRoster(
   db: FundDb,
@@ -93,4 +94,8 @@ export async function upsertRoster(
   if (analysts.length > 0) {
     await db.insert(agents).values(analysts).onConflictDoNothing();
   }
+  await db
+    .update(agents)
+    .set({ dismissedAt: now, updatedAt: now })
+    .where(and(isNull(agents.dismissedAt), notInArray(agents.id, [...ids])));
 }

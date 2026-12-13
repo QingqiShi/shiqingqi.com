@@ -23,6 +23,7 @@ import {
   unsolvedBesidesInterruptedNote,
   type UnsolvedAgent,
 } from "../message-log/unsolved-at-end.ts";
+import { reachedDeskWhere } from "../orders/reached-desk.ts";
 import { pastLastDay, statusNowIn } from "../orders/status-now.ts";
 import {
   agentTotals,
@@ -68,8 +69,8 @@ export interface OrderActions {
 }
 
 export interface TicketView extends OrderView, OrderActions {
-  /** When the risk officer approved it, as an ISO instant. Null when no approval time was stored. */
-  approvedAt: string | null;
+  /** When it went to the trading desk, as an ISO instant: when the PM placed it, or when the risk officer approved an order from before orders went straight to the desk. */
+  openedAt: string;
   unfilledPlan: string;
   rationale: string;
   signedBy: string | null;
@@ -104,13 +105,13 @@ export interface DeskView {
   state: FundState;
   agentNames: AgentNames;
   latestTeamSession: LatestTeamSession | null;
-  /** Every open order, newest approval first. */
+  /** Every open order, the newest to reach the trading desk first. */
   open: TicketView[];
-  /** Approved orders whose last day has passed and that have shares not recorded as filled, the latest last day first. The user can still record a fill that happened before the order ended. */
+  /** Orders that reached the trading desk, whose last day has passed and that have shares not recorded as filled, the latest last day first. The user can still record a fill that happened before the order ended. */
   pastLastDay: TicketView[];
   /** Every order that was open when the PM cancelled it, in any team session, and whose last day has not passed, in the order they were cancelled. */
   cancelled: CancelledOrderView[];
-  /** The proposals from any team session that still wait for the risk officer's sign-off, oldest first. */
+  /** The proposals from before orders went straight to the trading desk that are still stored as proposed and whose last day has not passed, oldest first. They can no longer open, and the PM can cancel them. */
   waiting: TeamSessionOrder[];
   /** Splits in the price data that the user has not confirmed, on shares the fund held, oldest first. */
   splits: (UnconfirmedSplit & { name: string })[];
@@ -212,7 +213,7 @@ export async function loadDesk(
       .from(orders)
       .where(statusNowIn(["open"], today))
       .orderBy(
-        sql`${orders.signedAt} desc nulls last`,
+        sql`coalesce(${orders.signedAt}, ${orders.createdAt}) desc`,
         desc(orders.placedFor),
         asc(orders.symbol),
       ),
@@ -222,7 +223,7 @@ export async function loadDesk(
       .where(
         and(
           inArray(orders.status, ["open", "expired"]),
-          eq(orders.signoffVerdict, "approve"),
+          reachedDeskWhere(),
           lt(orders.validUntil, today),
         ),
       )
@@ -305,7 +306,7 @@ export async function loadDesk(
     return {
       ...orderView(order, instrumentFor(order.symbol)),
       ...actions,
-      approvedAt: order.signedAt?.toISOString() ?? null,
+      openedAt: (order.signedAt ?? order.createdAt).toISOString(),
       unfilledPlan: order.unfilledPlan,
       rationale: order.rationale,
       signedBy: order.signedBy,

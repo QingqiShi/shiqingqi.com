@@ -113,7 +113,7 @@ it("shows no tool answer the fund's shares, cost or value in a stock until the i
     await call("get_scoreboard"),
     await call("get_cases"),
     await call("session_opening"),
-    await call("propose_order", {
+    await call("place_order", {
       symbol: "ACME",
       side: "sell",
       quantity: 500,
@@ -143,6 +143,19 @@ it("shows no tool answer the fund's shares, cost or value in a stock until the i
     confidence: 0.6,
     mainRisk: "orders",
   });
+  // NAV is about $26,200, so 100 more ACME at $60 takes the stock past the purchase limit of 40%.
+  const refusedBuy = await call("place_order", {
+    symbol: "ACME",
+    side: "buy",
+    quantity: 100,
+    limitPrice: 60,
+    validUntil: "2026-06-12",
+    unfilledPlan: "Let it lapse.",
+    rationale: "Add to the case.",
+  });
+  expect(refusedBuy).toContain("above_purchase_limit");
+  expect(showsHolding(refusedBuy)).toBe(false);
+  expect(refusedBuy).not.toMatch(/8,?220/);
   const written = await call("write_ideal_portfolio", {
     items: [{ symbol: "ACME", weight: 0.3 }],
     marketView: "Rates are falling and orders are broad.",

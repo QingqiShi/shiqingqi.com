@@ -5,7 +5,6 @@ import { ChartPieSliceIcon } from "@phosphor-icons/react/dist/ssr/ChartPieSlice"
 import { LightbulbIcon } from "@phosphor-icons/react/dist/ssr/Lightbulb";
 import { NotebookIcon } from "@phosphor-icons/react/dist/ssr/Notebook";
 import { ScalesIcon } from "@phosphor-icons/react/dist/ssr/Scales";
-import { ShieldWarningIcon } from "@phosphor-icons/react/dist/ssr/ShieldWarning";
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { normalizePath } from "@tuja/i18n/normalize-path";
@@ -30,15 +29,15 @@ function isUnder(destination: string, path: string) {
   return path === destination || path.startsWith(`${destination}/`);
 }
 
-/** The team's files open from the Market tab, so that tab is current on their pages. */
+/** The team's files open from the Market tab, and the limits from the Desk's scoreboard, so those tabs are current on their pages. */
 function isCurrent(destination: string, path: string) {
-  if (destination === "/") return path === "/";
+  if (destination === "/") return path === "/" || isUnder("/risk", path);
   if (destination === "/thesis" && isUnder("/files", path)) return true;
   return isUnder(destination, path);
 }
 
 /**
- * The frame of every signed-in page. It links to the six destinations of
+ * The frame of every signed-in page. It links to the five destinations of
  * the fund: in the rail or the sidebar from 34rem wide, and in the tab bar
  * below that.
  */
@@ -73,11 +72,6 @@ export function AppFrame({
       path: "/thesis",
       label: t({ en: "Market", zh: "市场观点" }),
       icon: LightbulbIcon,
-    },
-    {
-      path: "/risk",
-      label: t({ en: "Risk", zh: "风险" }),
-      icon: ShieldWarningIcon,
     },
     {
       path: "/journal",

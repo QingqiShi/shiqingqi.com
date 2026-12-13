@@ -33,7 +33,6 @@ export interface StatusOrder {
   limitPrice: number;
   validUntil: string;
   status: string;
-  riskOfficer: "approved" | "vetoed" | "none";
 }
 
 function statusOrder(order: AgentOrder): StatusOrder {
@@ -46,12 +45,6 @@ function statusOrder(order: AgentOrder): StatusOrder {
     limitPrice: order.limitPrice,
     validUntil: order.validUntil,
     status: agentStatus(order.status),
-    riskOfficer:
-      order.signoffVerdict === "approve"
-        ? "approved"
-        : order.signoffVerdict === "veto"
-          ? "vetoed"
-          : "none",
   };
 }
 
@@ -117,8 +110,8 @@ export async function notesSince(
 /**
  * A short summary of where the fund stands now, for one agent: the book as
  * of now (the closes up to today), with its NAV and the close that NAV is
- * as of; every order that is open or waits for the risk officer's
- * sign-off; how many notes the trading desk left on orders, and the
+ * as of; every order that is open, or proposed before orders stopped
+ * needing a sign-off; how many notes the trading desk left on orders, and the
  * investor wrote to the portfolio manager, since the previous team session
  * began (the one before `teamSessionId`, or the latest when it is null);
  * the agent's own reminders, each marked when it is due; and the team's

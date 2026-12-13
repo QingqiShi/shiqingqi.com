@@ -144,9 +144,15 @@ describe("editFill", () => {
 
 describe("a late fill", () => {
   it("fills an order that an earlier version stored as expired, and deletes its `expired` trade log entry", async () => {
+    // Only orders that the risk officer approved were stored as expired.
     await db
       .update(orders)
-      .set({ status: "expired", resolvedAt: NOW })
+      .set({
+        status: "expired",
+        resolvedAt: NOW,
+        signedBy: "risk",
+        signoffVerdict: "approve",
+      })
       .where(eq(orders.id, buy.id));
     await db.insert(tradeLogEntries).values({
       date: "2026-06-05",

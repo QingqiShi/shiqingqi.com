@@ -9,6 +9,7 @@ import type { SourceProvider } from "#src/research/types.ts";
 import { answer } from "./answer.ts";
 import { GET_DATA_DESCRIPTION, GET_DATA_INPUT, getData } from "./get-data.ts";
 import type { LogsFolder } from "./logs-folder.ts";
+import { onMessageLogFile } from "./on-message-log-file.ts";
 import type { TeamAgent } from "./roster.ts";
 import { runInSandbox } from "./run-in-sandbox.ts";
 import { MAX_VERSIONED_BYTES } from "./sandboxed-folder.ts";
@@ -20,7 +21,6 @@ import {
   type TeamFolders,
 } from "./team-folders.ts";
 import type { AgentTool } from "./team.ts";
-import { onMessageLogFile } from "./undelivered.ts";
 
 /** How long a bash command may run when the agent gives no timeout. */
 const DEFAULT_COMMAND_SECONDS = 900;
@@ -41,7 +41,7 @@ const EVERY_AGENT: readonly RunnerToolName[] = [
 const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
   pm: [
     "get_investor_notes",
-    "propose_order",
+    "place_order",
     "cancel_order",
     "write_case",
     "score_case",
@@ -50,16 +50,12 @@ const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
     "write_ideal_portfolio",
     "resolve_differences",
   ],
-  risk: ["sign_off"],
+  risk: [],
   analyst: [],
 };
 
 /** After one of these, the runner rewrites the orders and today's message log file. */
-const ORDER_ACTIONS = new Set<RunnerToolName>([
-  "propose_order",
-  "cancel_order",
-  "sign_off",
-]);
+const ORDER_ACTIONS = new Set<RunnerToolName>(["place_order", "cancel_order"]);
 
 const STATUS_NOTE = " get_orders gives the full text of each order.";
 
@@ -75,31 +71,23 @@ function shapeOf(schema: z.ZodType): z.ZodRawShape {
   return schema.shape;
 }
 
-/** The description of the bash tool: the folders the agent sees and the layout of the team folder. `key` names this session's files. */
-function bashDescription(
-  agent: TeamAgent,
-  folders: TeamFolders,
-  key: string,
-): string {
+/** The description of the bash tool: the folders the agent sees and the layout of the team folder. */
+function bashDescription(agent: TeamAgent, folders: TeamFolders): string {
   return `Runs a shell command (bash; python3 is installed) and returns the exit code and output. Commands have internet access. The folders:
 - ${agentWorkspaceDir(folders, agent.id)}: your workspace, the working directory where every command starts, and your home folder (~). Put here what you can make again: Python virtual environments and installed packages, caches, downloads and intermediate output. Only you can read or write it. It stays on this machine from one session to the next, but the fund keeps no copy of it, so anything in it can be lost.
-- ${agentPrivateDir(folders, agent.id)}: your private folder, for your memory and anything you want to keep. Only you can read or write it. You remember nothing from earlier sessions except what is on file, so keep your notes, scripts and working files here, by this full path. The fund saves every version of each document and script in it; a data file (.json, .csv, .parquet and the like) or a file over ${String(MAX_VERSIONED_BYTES / 1024)} kB stays in this folder only, with no saved copy.
-- ${folders.files}: the shared team folder, which everyone can read and write. These paths are fixed: thesis.md is the investment thesis and playbook.md is the playbook (only the portfolio manager can write them), risk-policy.md is the risk policy (only the risk officer can write it), and minutes/ holds the minutes of each session, one file per session (this session's is ${folders.files}/minutes/${key}.md). Everyone reads the playbook when they start work. The team organises the rest of the folder. A suggested layout: company-research/ for the analysts' research files, one per company (${folders.files}/company-research/MSFT.md), and investment-memos/ for the investment memos, one per buy recommendation (${folders.files}/investment-memos/${key.slice(0, 10)}-MSFT.md).
-- ${folders.logs} (read-only): sessions/ holds one file per session, with a transcript of what was said at that session's meetings, named by the session's date (a second session on a date adds -2, a third -3). This session's file is updated live, so you need not take notes at a meeting. metrics/ holds one file per session, with the metrics of that session: how long each agent worked, which tool calls failed, and token usage. orders.json holds every order with its full rationale and the risk officer's decision. trade-log.json is the trade log, with the corrections of closes. Until the portfolio manager writes this session's ideal portfolio, both leave out the shares, values and text of each order and line, as get_orders and get_trade_log do.
+- ${agentPrivateDir(folders, agent.id)}: your private folder, for your memory and anything you want to keep. Only you can read or write it. You remember nothing from earlier sessions except what is on file, so keep your notes, scripts and screens here, by this full path. The fund saves every version of each document and script in it; a data file (.json, .csv, .parquet and the like) or a file over ${String(MAX_VERSIONED_BYTES / 1024)} kB stays in this folder only, with no saved copy.
+- ${folders.files}: the team folder. thesis.md is the fund's investment thesis, which the investor reads on the site. It also holds the files of the team that ran the fund before you. The fund saves every version of each file in it.
+- ${folders.logs} (read-only): sessions/ holds one file per session, with the session's own entries (when work began, was interrupted, resumed and ended), named by the session's date (a second session on a date adds -2, a third -3). metrics/ holds one file per session, with how long you worked, which tool calls failed, and token usage. orders.json holds every order with its full rationale. trade-log.json is the trade log, with the corrections of closes. Until you write this session's ideal portfolio, both leave out the shares, values and text of each order and line, as get_orders and get_trade_log do.
 - ${folders.research} (read-only): where get_data saves the data it gives as files.`;
 }
 
 function bashTool(
   agent: TeamAgent,
-  {
-    folders,
-    files,
-    sessionKey,
-  }: { folders: TeamFolders; files: FolderSync; sessionKey: string },
+  { folders, files }: { folders: TeamFolders; files: FolderSync },
 ): AgentTool {
   return tool(
     "bash",
-    bashDescription(agent, folders, sessionKey),
+    bashDescription(agent, folders),
     {
       command: z.string().min(1),
       stdin: z.string().optional(),
@@ -281,8 +269,7 @@ const messageLogSchema = z.object({
 
 /**
  * The tools that let an agent read team sessions. They show only what the
- * message log files in the logs folder hold, never a colleague's private
- * messages or working notes.
+ * message log files in the logs folder hold.
  */
 function sessionTools(
   agent: TeamAgent,
@@ -314,7 +301,7 @@ function sessionTools(
     ),
     tool(
       "read_session",
-      "Returns one session, this one by default. It has the session's minutes, then in order what was said at its meetings and the session's own entries (when work began, was interrupted, resumed and ended). Private messages and working notes are not in it. Give sessionId to read another session; list_sessions lists them.",
+      "Returns one session, this one by default. It has the session's minutes, then in order the session's own entries (when work began, was interrupted, resumed and ended). A session of the team that ran the fund before you also has what was said at its meetings. Give sessionId to read another session; list_sessions lists them.",
       { sessionId: z.uuid().optional() },
       async ({ sessionId }) => {
         const result = forAgent(
@@ -349,8 +336,7 @@ function sessionTools(
 
 /**
  * The tools an agent uses for its own work: bash, get_data, the session
- * tools, and the server tools for its role. `sessionKey` names this
- * session's files in the folder layout.
+ * tools, and the server tools for its role.
  */
 export function workTools(
   agent: TeamAgent,
@@ -360,7 +346,6 @@ export function workTools(
     research: SourceProvider;
     server: ServerClient;
     logs: LogsFolder;
-    sessionKey: string;
     afterCall?: AfterCall;
   },
 ): AgentTool[] {

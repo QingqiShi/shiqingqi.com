@@ -8,6 +8,7 @@ import { loadConfirmedSplits } from "../ledger/load-confirmed-splits.ts";
 import type { LedgerSplit } from "../ledger/replay-ledger.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import { orderUnits } from "../orders/order-units.ts";
+import { reachedDesk } from "../orders/reached-desk.ts";
 import type { Fill, Instrument, Order } from "../types.ts";
 import { fillForm, type FillFormOrder } from "./fill-form.ts";
 
@@ -135,7 +136,7 @@ export async function loadLateFills(
   for (const found of (await ordersWithFills(db, orderIds)).values()) {
     if (
       !["open", "expired", "cancelled"].includes(found.order.status) ||
-      found.order.signoffVerdict !== "approve"
+      !reachedDesk(found.order)
     ) {
       continue;
     }

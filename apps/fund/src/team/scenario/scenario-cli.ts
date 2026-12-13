@@ -21,7 +21,7 @@ import { putLocalPlaybook } from "../dev/put-local-playbook.ts";
 import { putMadeUpDeposit } from "../dev/put-made-up-deposit.ts";
 import { LogsFolder } from "../logs-folder.ts";
 import { ProcessMetricsLog } from "../process-metrics-log.ts";
-import { analystAgent, FIXED_AGENTS, fixedAgent, Roster } from "../roster.ts";
+import { FIXED_AGENTS, pmAgent, Roster } from "../roster.ts";
 import { resetSandbox } from "../run-in-sandbox.ts";
 import { runRunnerProcess } from "../run-runner-process.ts";
 import { runTeamSession } from "../run-team-session.ts";
@@ -170,11 +170,8 @@ async function build(file: string, playbookFile: string): Promise<void> {
   const server = new ServerClient(baseUrl, runnerSecret(env), {
     clock: () => new Date(clock.base + Date.now() - clock.from),
   });
-  const pm = fixedAgent("pm");
-  // The scenario's analysts are sent each time a team session opens. The
-  // server adds them only once, and the team it returns is the roster from
-  // then on.
-  const roster = new Roster({ seeded: scenario.analysts.map(analystAgent) });
+  const pm = pmAgent();
+  const roster = new Roster();
 
   // A fund that has never opened a team session has no roster, so the server answers unknown_agent.
   const listed = await server.call("list_team_sessions", {}, pm.id);
@@ -219,7 +216,7 @@ async function build(file: string, playbookFile: string): Promise<void> {
     FIXED_AGENTS.map((agent) => agent.id),
   );
 
-  const sessions = new ScriptedSessions(folders, roster, server);
+  const sessions = new ScriptedSessions(folders);
   const research = scenarioResearch(scenario, env);
   const cookie = userCookie();
   for (const [index, teamSession] of scenario.history.entries()) {
@@ -285,7 +282,7 @@ async function checkBars(
   scenario: Scenario,
   through: string,
 ): Promise<void> {
-  const pm = fixedAgent("pm");
+  const pm = pmAgent();
   for (const [symbol, prices] of Object.entries(scenario.prices)) {
     const { bars } = barsSchema.parse(
       await server.must(

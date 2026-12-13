@@ -19,6 +19,7 @@ export function useToolLabel(): (tool: string | null) => string {
     cancel_reminder: t({ en: "Cancelling a reminder", zh: "取消提醒" }),
     list_sessions: t({ en: "Past sessions", zh: "翻看往期" }),
     read_session: t({ en: "Past sessions", zh: "翻看往期" }),
+    place_order: t({ en: "Placing an order", zh: "下单" }),
     propose_order: t({ en: "Proposing an order", zh: "提议订单" }),
     withdraw_order: t({ en: "Withdrawing an order", zh: "撤回订单" }),
     cancel_order: t({ en: "Cancelling an order", zh: "撤销订单" }),

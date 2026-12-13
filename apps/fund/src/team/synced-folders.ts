@@ -34,17 +34,18 @@ export interface FolderSync {
   afterCommand: (agentId: string, window: CommandWindow) => Promise<void>;
   /** Syncs the team's folder and the agent's own folder at the end of the agent's turn. */
   afterTurn: (agentId: string) => Promise<void>;
-  /** Called when an agent is hired during the day. Its own folder is synced from then on. */
-  hire: (agent: SandboxAgent) => Promise<void>;
 }
 
 /**
  * Reads the server's files for the runner's folders. `held` maps the
  * server's path of each file that the folders hold to its sha256, so that
- * the server sends no content for those files.
+ * the server sends no content for those files. `owners` lists the agents
+ * whose own folders the runner holds, so that the server leaves out the
+ * own folders of the agents that left the team.
  */
 export type ReadServerFiles = (
   held: Record<string, string>,
+  owners: string[],
 ) => Promise<ServerFile[]>;
 
 /** The prefix of the server's paths for the files in an agent's own folder. */
@@ -169,12 +170,6 @@ export class SyncedFolders implements FolderSync {
     });
   }
 
-  /** Called when an agent is hired during the day. Its own folder is new, so the server has no files for it. */
-  async hire(agent: SandboxAgent): Promise<void> {
-    this.join(agent);
-    await this.#own.get(agent.id)?.sync.start([]);
-  }
-
   /**
    * Runs when a team session opens. Reads the server's files and writes
    * two kinds of file into the folders: files that are missing there, and
@@ -194,7 +189,7 @@ export class SyncedFolders implements FolderSync {
   async open(
     read: ReadServerFiles,
   ): Promise<{ files: ServerFile[]; team: number; own: number }> {
-    let files = await read(await this.#held());
+    let files = await read(await this.#held(), [...this.#own.keys()]);
     let wrote = await this.#restore(files);
     const unsaved = files.filter(
       (file) => file.staleSha256s !== undefined && !this.holds(file.path),
@@ -204,7 +199,7 @@ export class SyncedFolders implements FolderSync {
       for (const { agent, sync } of this.#own.values()) {
         await sync.sync(agent.id);
       }
-      files = await read(await this.#held());
+      files = await read(await this.#held(), [...this.#own.keys()]);
       const again = await this.#restore(files);
       wrote = { team: wrote.team + again.team, own: wrote.own + again.own };
     }

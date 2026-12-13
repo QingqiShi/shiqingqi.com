@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { RunnerToolName } from "#src/fund/runner/runner-tool-inputs.ts";
 import type { SessionChecks } from "../finish-day.ts";
+import type { MessageLogLine } from "../on-message-log-file.ts";
 import { ServerClient, type ServerAnswer } from "../server-client.ts";
-import type { MessageLogLine } from "../undelivered.ts";
 
 export const DATE = "2026-11-27";
 export const TEAM_SESSION = "team-session-1";
@@ -20,17 +20,16 @@ const ordersInputSchema = z.object({
 
 interface Order {
   id: string;
-  /** The team session that proposed the order. Defaults to this one. */
+  /** The team session that placed the order. Defaults to this one. */
   teamSessionId?: string;
   status: string;
-  signedBy: string | null;
   symbol?: string;
   side?: string;
   quantity?: number;
   limitPrice?: number;
 }
 
-const proposeSchema = z.object({
+const placeSchema = z.object({
   symbol: z.string(),
   side: z.string(),
   quantity: z.number(),
@@ -98,30 +97,10 @@ export class FakeServer extends ServerClient {
           ),
       });
     }
-    if (tool === "propose_order") {
+    if (tool === "place_order") {
       const id = `o${String(this.orders.length + 1)}`;
-      this.orders.push({
-        id,
-        status: "proposed",
-        signedBy: null,
-        ...proposeSchema.parse(input),
-      });
+      this.orders.push({ id, status: "open", ...placeSchema.parse(input) });
       return ok({ id });
-    }
-    if (tool === "sign_off") {
-      const { orderId, verdict } = z
-        .object({ orderId: z.string(), verdict: z.string() })
-        .parse(input);
-      const order = this.orders.find(({ id }) => id === orderId);
-      if (order !== undefined) {
-        order.status = verdict === "veto" ? "vetoed" : "open";
-        order.signedBy = agentId;
-      }
-      return ok({ id: orderId });
-    }
-    if (tool === "dismiss_analyst") {
-      const { analyst } = z.object({ analyst: z.string() }).parse(input);
-      return ok({ agent: { id: analyst, name: analyst } });
     }
     if (tool === "cancel_order") {
       const { orderId } = z.object({ orderId: z.string() }).parse(input);
@@ -132,7 +111,7 @@ export class FakeServer extends ServerClient {
     if (tool === "session_checks") return ok(this.checks);
     if (tool === "close_team_session") {
       this.closed = closeSchema.parse(input);
-      return ok({ live: [], waiting: [], vetoed: [], cancelled: [] });
+      return ok({ live: [], waiting: [], cancelled: [] });
     }
     if (tool === "interrupt_team_session") {
       this.interruptNote = z.object({ note: z.string() }).parse(input).note;

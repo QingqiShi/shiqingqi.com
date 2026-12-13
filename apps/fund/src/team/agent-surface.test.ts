@@ -3,48 +3,26 @@ import { z } from "zod";
 import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
 import { RESEARCH_TOOLS } from "#src/research/research-tools.ts";
 import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
-import { noLongerWithFund } from "./address-problem.ts";
 import { failedChecks, pmUnavailableNote } from "./finish-day.ts";
 import type { OpeningFacts } from "./load-opening-facts.ts";
 import { LogsFolder } from "./logs-folder.ts";
-import {
-  cannotBegin,
-  cannotEnd,
-  PM_NO_PRIVATE_MESSAGES,
-  couldNotSpeak,
-  didNotSpeak,
-  END_ALONE,
-  CALLED_ON_LINE,
-  handsLine,
-  everyoneHeardLine,
-  MEETING_ENDED,
-  MEETING_RULES,
-  NO_HANDS,
-  NO_MEETING,
-  NO_PRIVATE_MESSAGES,
-  NOT_CALLED_ON,
-  notSpokenYet,
-  NOTHING_TO_SAY,
-} from "./meeting-rules.ts";
 import { ProcessMetricsLog } from "./process-metrics-log.ts";
-import { analystAgent, Roster } from "./roster.ts";
+import { sessionWorkNote, WORK_HEADING } from "./resume-line.ts";
+import { Roster } from "./roster.ts";
 import {
   dateTimeLine,
   openingMessage,
-  resumeLine,
-  agentResumeLine,
+  RESUME_LINE,
   EARLIER_HEADING,
-  signOffRequest,
-  signOffResult,
-  unsignedLine,
 } from "./run-team-session.ts";
 import { ServerClient } from "./server-client.ts";
-import { dismissedAnswer, hiredAnswer, joinedLine } from "./staffing.ts";
+import {
+  SUBAGENT_DENIED,
+  SUBAGENT_FUND_TOOLS,
+  subagents,
+} from "./subagents.ts";
 import { teamFolders } from "./team-folders.ts";
 import { Team } from "./team.ts";
-import { busyName } from "./turn-messages.ts";
-import { agentUnavailableLine } from "./unavailable-agents.ts";
-import { reportLine } from "./undelivered.ts";
 import { failureReason, RETRY_LINE } from "./with-retries.ts";
 
 /** The SDK takes zod 3 or zod 4 shapes; the agents' tools use zod 4 only. */
@@ -63,23 +41,8 @@ function zodShape(shape: unknown): z.ZodRawShape {
   return Object.fromEntries(entries);
 }
 
-const hire = analystAgent({
-  id: "analyst-semiconductors",
-  name: "Semiconductors Analyst",
-  brief:
-    "Cover the chip makers and their suppliers. Bring me the two or three ideas you would put money behind.",
-});
 const roster = new Roster();
-roster.join(hire);
-roster.join(
-  analystAgent({
-    id: "analyst-banks",
-    name: "Banks Analyst",
-    brief: "Cover the banks.",
-  }),
-);
-const AGENTS = roster.agents;
-
+const pm = roster.pm();
 const folders = teamFolders({});
 const server = new ServerClient("http://server.invalid", "not-a-secret");
 const team = new Team({
@@ -95,9 +58,8 @@ const team = new Team({
     beforeCommand: (_agentId, command) => ({ start: Date.now(), command }),
     afterCommand: () => Promise.resolve(),
     afterTurn: () => Promise.resolve(),
-    hire: () => Promise.resolve(),
   },
-  logs: new LogsFolder(server, folders, "pm", roster.nameOf, () => {}),
+  logs: new LogsFolder(server, folders, pm.id, roster.nameOf, () => {}),
   language: "zh",
   metrics: new ProcessMetricsLog("2026-11-25-2"),
   log: () => {},
@@ -113,6 +75,8 @@ const TOOL_NAMES = [
   ...RESEARCH_TOOLS.map((researchTool) => researchTool.name),
   "run_code",
   "withdraw_order",
+  "propose_order",
+  "sign_off",
   "add_minutes",
   "read_minutes",
   "list_files",
@@ -194,7 +158,7 @@ const facts: OpeningFacts = {
 /** What the runner says to the PM alone. */
 const PM_MESSAGES = [
   openingMessage(facts, new Date("2026-11-25T13:15:00Z"), [
-    "playbook.md has been set back to an earlier version.",
+    "thesis.md has been set back to an earlier version.",
   ]),
   ...failedChecks({
     idealPortfolio: false,
@@ -220,79 +184,43 @@ const PM_MESSAGES = [
   .map((part) => (typeof part === "string" ? part : part.line))
   .join("\n");
 
-/** What the runner says to the agents. The playbook's text is the team's, not the runner's. */
+/** What the runner says to the PM in any session. */
 const MESSAGES = [
   dateTimeLine(new Date("2026-11-28T14:00:00Z")),
-  resumeLine({ calledOn: AGENTS.at(-1)?.id }, roster),
-  agentResumeLine({ calledOn: undefined }),
+  RESUME_LINE,
   EARLIER_HEADING,
-  signOffRequest([{ id: "o3", symbol: "AAPL" }]),
-  signOffResult({ orders: [] }),
+  WORK_HEADING,
+  sessionWorkNote({
+    placed: [
+      {
+        id: "o1",
+        symbol: "ACME",
+        side: "buy",
+        quantity: 3,
+        limitPrice: 21,
+        status: "open",
+      },
+    ],
+    cancelled: [],
+    remindersSet: [],
+    remindersCancelled: [],
+  }),
   RETRY_LINE,
-  joinedLine(hire),
-  hiredAnswer(hire),
-  dismissedAnswer(hire),
-  noLongerWithFund(hire),
-  ...AGENTS.map((agent) =>
-    agentUnavailableLine(
-      agent,
-      failureReason("error_during_execution: spawn failed"),
-      3,
-    ),
-  ),
+  failureReason("error_during_execution: spawn failed"),
   pmUnavailableNote("error_during_execution: no answer", "en"),
   pmUnavailableNote("error_during_execution: no answer", "zh"),
-  unsignedLine([
-    { id: "o4", symbol: "AAPL", side: "buy", quantity: 3, limitPrice: 210 },
-  ]),
-  CALLED_ON_LINE,
-  reportLine(hire.name, "Done."),
-  busyName({ name: hire.name, sent: false, reported: true }),
-  MEETING_ENDED,
-  handsLine(AGENTS.map((agent) => agent.name)),
-  everyoneHeardLine(AGENTS.map((agent) => agent.name)),
-  everyoneHeardLine([]),
-  MEETING_RULES,
-  NO_PRIVATE_MESSAGES,
-  PM_NO_PRIVATE_MESSAGES,
-  END_ALONE,
-  NOTHING_TO_SAY,
-  cannotBegin(
-    AGENTS.map((agent) => agent.name),
-    AGENTS.map((agent) => agent.name),
-  ),
-  cannotEnd(
-    AGENTS.map((agent) => agent.name),
-    true,
-  ),
-  ...AGENTS.map(couldNotSpeak),
-  ...AGENTS.map(didNotSpeak),
-  ...AGENTS.map((agent) => notSpokenYet(agent.name)),
-  NO_HANDS,
-  NO_MEETING,
-  NOT_CALLED_ON,
 ].join("\n");
 
-const ORDER_TOOLS = ["propose_order", "cancel_order", "sign_off"];
-const PM_RECORD_TOOLS = [
-  "write_case",
-  "score_case",
-  "write_cash_view",
-  "score_cash_view",
-  "write_ideal_portfolio",
-  "resolve_differences",
-];
-const namesOf = (agentId: string) =>
-  team.toolsOf(agentId).map((agentTool) => agentTool.name);
+const tools = team.toolsOf(pm.id);
+const own = new Set(tools.map((agentTool) => agentTool.name));
 
-describe.each(AGENTS.map((agent) => agent.id))("what %s sees", (agentId) => {
-  const tools = team.toolsOf(agentId);
-  const own = new Set(tools.map((agentTool) => agentTool.name));
-
-  it("names no tool that the agent does not have", () => {
+describe("what the portfolio manager sees", () => {
+  it("names no tool that the portfolio manager does not have", () => {
     const read = [
-      team.promptOf(agentId),
+      team.promptOf(),
       ...tools.map((agentTool) => agentTool.description),
+      PM_MESSAGES,
+      MESSAGES,
     ].join("\n");
     expect(namedTools(read, own)).toEqual([]);
   });
@@ -307,99 +235,104 @@ describe.each(AGENTS.map((agent) => agent.id))("what %s sees", (agentId) => {
     }
   });
 
-  it("lets the agent session call exactly its tools and the built-in tools of the Claude Agent SDK", () => {
-    const agent = AGENTS.find((candidate) => candidate.id === agentId);
-    if (agent === undefined) throw new Error(agentId);
-    expect(team.allowedTools(agent).toSorted()).toEqual(
+  it("lets the agent session call exactly its tools and the built-in tools of the Claude Agent SDK, the Agent tool for sub-agents included", () => {
+    expect(team.allowedTools(pm).toSorted()).toEqual(
       [
         ...[...own].map((name) => `mcp__fund__${name}`),
         ...team.builtInTools(),
       ].toSorted(),
     );
+    expect(team.builtInTools()).toContain("Agent");
   });
 
-  it("gives no tool that returns a colleague's private messages or working notes", () => {
-    const allowed = new Set([
-      "bash",
-      "get_data",
-      "list_sessions",
-      "read_session",
-      "get_status",
-      "get_orders",
-      "get_trade_log",
-      "get_reminders",
-      "set_reminder",
-      "cancel_reminder",
-      "get_investor_notes",
-      "get_cases",
-      "get_cash_views",
-      "get_scoreboard",
-      ...PM_RECORD_TOOLS,
-      ...ORDER_TOOLS,
-      "send_private_message",
-      "speak",
-      "raise_hand",
-      "lower_hand",
-      "hire_analyst",
-      "dismiss_analyst",
-    ]);
-    expect([...own].filter((name) => !allowed.has(name))).toEqual([]);
+  it("gives the portfolio manager its work tools and no tool for meetings, messages, hiring or sign-offs", () => {
+    expect([...own].toSorted()).toEqual(
+      [
+        "bash",
+        "get_data",
+        "list_sessions",
+        "read_session",
+        "get_status",
+        "get_orders",
+        "get_trade_log",
+        "get_reminders",
+        "set_reminder",
+        "cancel_reminder",
+        "get_investor_notes",
+        "get_cases",
+        "get_cash_views",
+        "get_scoreboard",
+        "place_order",
+        "cancel_order",
+        "write_case",
+        "score_case",
+        "write_cash_view",
+        "score_cash_view",
+        "write_ideal_portfolio",
+        "resolve_differences",
+      ].toSorted(),
+    );
   });
 });
 
-describe("the messages of the runner", () => {
-  it("name only tools that every agent has", () => {
-    const everyAgent = new Set(
-      AGENTS.map((agent) => namesOf(agent.id)).reduce((common, names) =>
-        common.filter((name) => names.includes(name)),
-      ),
-    );
-    expect(namedTools(MESSAGES, everyAgent)).toEqual([]);
+describe("the sub-agents", () => {
+  const defined = subagents("haiku");
+
+  it("are the researcher and the bear case, on the preset's sub-agent model", () => {
+    expect(Object.keys(defined).toSorted()).toEqual([
+      "bear-case",
+      "researcher",
+    ]);
+    for (const subagent of Object.values(defined)) {
+      expect(subagent.model).toBe("haiku");
+    }
   });
 
-  it("name to the PM only tools that the PM has", () => {
-    expect(namedTools(PM_MESSAGES, new Set(namesOf(roster.pm().id)))).toEqual(
+  it("may call only the web tools and the fund's tools that change nothing, and each of those is a tool of the portfolio manager", () => {
+    const writes = new Set([
+      "bash",
+      "place_order",
+      "cancel_order",
+      "write_case",
+      "score_case",
+      "write_cash_view",
+      "score_cash_view",
+      "write_ideal_portfolio",
+      "resolve_differences",
+      "set_reminder",
+      "cancel_reminder",
+    ]);
+    for (const subagent of Object.values(defined)) {
+      const fundTools = (subagent.tools ?? [])
+        .filter((name) => name.startsWith("mcp__fund__"))
+        .map((name) => name.replace("mcp__fund__", ""));
+      expect(fundTools.filter((name) => writes.has(name))).toEqual([]);
+      expect(
+        fundTools.filter(
+          (name) =>
+            !own.has(name) && name !== "WebSearch" && name !== "WebFetch",
+        ),
+      ).toEqual([]);
+      expect(
+        (subagent.tools ?? []).filter(
+          (name) => !name.startsWith("mcp__fund__"),
+        ),
+      ).toEqual(["WebSearch", "WebFetch"]);
+    }
+    expect([...SUBAGENT_FUND_TOOLS].filter((name) => writes.has(name))).toEqual(
       [],
     );
   });
-});
 
-describe("the tools of each agent", () => {
-  it("the PM: private messages, speak, its order tools, hiring and dismissing, and no hands", () => {
-    const names = namesOf(roster.pm().id);
-    expect(names).toEqual(
-      expect.arrayContaining([
-        "send_private_message",
-        "speak",
-        "hire_analyst",
-        "dismiss_analyst",
+  it("name in their prompts and in the refusal no tool that they cannot call", () => {
+    const allowed = new Set(SUBAGENT_FUND_TOOLS);
+    const read = [
+      ...Object.values(defined).flatMap((subagent) => [
+        subagent.prompt,
+        subagent.description,
       ]),
-    );
-    expect(names).not.toContain("raise_hand");
-    expect(names).not.toContain("lower_hand");
-    expect(names.filter((name) => ORDER_TOOLS.includes(name))).toEqual([
-      "propose_order",
-      "cancel_order",
-    ]);
-  });
-
-  it("another agent: private messages, speak, both hands and its role's order tools, and no hiring or dismissing", () => {
-    for (const agent of AGENTS.filter((candidate) => candidate.role !== "pm")) {
-      const names = namesOf(agent.id);
-      expect(names).toEqual(
-        expect.arrayContaining([
-          "send_private_message",
-          "speak",
-          "raise_hand",
-          "lower_hand",
-        ]),
-      );
-      expect(names.filter((name) => ORDER_TOOLS.includes(name))).toEqual(
-        agent.role === "risk" ? ["sign_off"] : [],
-      );
-      expect(names).not.toContain("hire_analyst");
-      expect(names).not.toContain("dismiss_analyst");
-    }
-    expect(team.builtInTools().length).toBeGreaterThan(0);
+      SUBAGENT_DENIED,
+    ].join("\n");
+    expect(namedTools(read, allowed)).toEqual([]);
   });
 });

@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
-import { dismissAnalyst } from "../agents/hire-analyst.ts";
+import { upsertRoster } from "../agents/upsert-roster.ts";
 import { addToMessageLog } from "../message-log/add-to-message-log.ts";
 import { openTeamSession } from "../team-sessions/open-team-session.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
-import { PM, readyFund, RISK, ROSTER, TECH } from "../testing/ready-fund.ts";
-import { proposeOrder } from "../trading/propose-order.ts";
-import { signOff } from "../trading/sign-off.ts";
+import { PM, readyFund, ROSTER, TECH } from "../testing/ready-fund.ts";
+import { seed } from "../testing/seed.ts";
+import { cancelOrder } from "../trading/cancel-order.ts";
+import { placeOrder } from "../trading/place-order.ts";
 import {
   loadLiveMessageLog,
   loadOrdersStamp,
@@ -58,13 +59,8 @@ it("gives a poll the new entries, the team only when it changed since the poll's
     toEveryone: true,
     body: "Let us begin.",
   });
-  await dismissAnalyst(db, {
-    pm: PM,
-    teamSessionId: teamSession.id,
-    analyst: TECH.id,
-    reason: "Done.",
-    now: NOW,
-  });
+  // The next start sends a roster without the analysts.
+  await upsertRoster(db, [PM], NOW);
   const changed = await loadLiveMessageLog(
     db,
     teamSession.id,
@@ -73,14 +69,14 @@ it("gives a poll the new entries, the team only when it changed since the poll's
   );
   expect(changed?.messageLog.map((line) => line.body)).toEqual([
     "Let us begin.",
-    "Done.",
   ]);
   expect(
     changed?.agents?.find((agent) => agent.id === TECH.id)?.dismissed,
   ).toBe(true);
   expect(changed?.agentsStamp).not.toBe(first.agentsStamp);
 
-  const order = await proposeOrder(db, {
+  await seed.investmentCase(db, "AAPL");
+  const order = await placeOrder(db, {
     pm: PM,
     teamSessionId: teamSession.id,
     symbol: "AAPL",
@@ -93,22 +89,21 @@ it("gives a poll the new entries, the team only when it changed since the poll's
     provider: fakeMarketProvider(),
     now: NOW,
   });
-  const proposed = await loadOrdersStamp(db, teamSession.id);
-  expect(proposed).not.toBe(first.orders);
-  await signOff(db, {
-    risk: RISK,
+  const placed = await loadOrdersStamp(db, teamSession.id);
+  expect(placed).not.toBe(first.orders);
+  await cancelOrder(db, {
+    pm: PM,
     teamSessionId: teamSession.id,
     orderId: order.id,
-    verdict: "approve",
-    note: "Fine.",
+    reason: "Changed view.",
     now: NOW,
   });
-  const signed = await loadLiveMessageLog(
+  const cancelled = await loadLiveMessageLog(
     db,
     teamSession.id,
     3,
     changed?.agentsStamp,
   );
-  expect(signed?.orders).not.toBe(proposed);
-  expect(signed?.agents).toBeNull();
+  expect(cancelled?.orders).not.toBe(placed);
+  expect(cancelled?.agents).toBeNull();
 });

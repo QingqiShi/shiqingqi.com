@@ -98,8 +98,8 @@ function WaitingRow({
       wrap
       leading={<SideBadge side={order.side} />}
       detail={t({
-        en: "Waiting for the risk officer · {from} to {to}",
-        zh: "等风控签字 · {from} 至 {to}",
+        en: "Will not open · {from} to {to}",
+        zh: "不会生效 · {from} 至 {to}",
       })
         .replace("{from}", displayDate(order.placedFor, locale, "day"))
         .replace("{to}", displayDate(order.validUntil, locale, "day"))}

@@ -6,11 +6,7 @@ import { scenarioPricesSchema } from "#src/scenario/scenario-marker.ts";
 const day = z.iso.date();
 
 const actionSchema = z.union([
-  /**
-   * The PM speaks to the meeting and calls on `next`. `to` is the older
-   * form in scenario files: the PM calls on each agent it names, in turn,
-   * with the same words.
-   */
+  /** A speech at a meeting of the former team. The team has no meetings now, so it is skipped. */
   z.strictObject({
     speak: z.strictObject({
       message: z.string().min(1),
@@ -26,7 +22,11 @@ const actionSchema = z.union([
   z.strictObject({
     writeOwn: z.strictObject({ path: z.string().min(1), text: z.string() }),
   }),
-  z.strictObject({ propose: RUNNER_TOOL_INPUTS.propose_order.input }),
+  z.strictObject({ case: RUNNER_TOOL_INPUTS.write_case.input }),
+  /** An order the PM places. `propose` is the older name, from when an order waited for the risk officer's sign-off. */
+  z.strictObject({ place: RUNNER_TOOL_INPUTS.place_order.input }),
+  z.strictObject({ propose: RUNNER_TOOL_INPUTS.place_order.input }),
+  /** The risk officer's sign-off of the former team. A veto cancels the order; an approval leaves it open. */
   z.strictObject({
     signOff: z.strictObject({
       symbol: z.string().min(1),
@@ -42,7 +42,9 @@ const actionSchema = z.union([
  * with its tools, then what it writes at the end. `on` says what the turn
  * answers: the PM's message that starts the day, the agenda, a call from
  * the PM, the sign-off request, the sign-off result, or the request for
- * minutes. A script may leave out the turn that starts the day.
+ * minutes. Only `opening` and `minutes` remain in a team of one PM; the
+ * other kinds come from scripts of the former team. A script may leave out
+ * the turn that starts the day.
  */
 const turnSchema = z.strictObject({
   agent: z.string().min(1),
@@ -86,47 +88,10 @@ const articleSchema = z.strictObject({
   keywords: z.array(z.string().min(1)).min(1),
 });
 
-/** An analyst of a made-up team, with the id that the scenario script gives. */
-const analystSchema = z.strictObject({
-  id: z.string().regex(/^analyst-[a-z0-9-]+$/),
-  name: z.string().min(1),
-  brief: z.string().min(1),
-});
-
-/** The six sector analysts, which scenario files written before hiring refer to by these ids. */
-const SECTOR_ANALYSTS: readonly z.infer<typeof analystSchema>[] = [
-  [
-    "analyst-tech",
-    "Technology and Communications Analyst",
-    "Information Technology and Communication Services",
-  ],
-  ["analyst-health", "Health Care Analyst", "Health Care"],
-  [
-    "analyst-financials",
-    "Financials and Real Estate Analyst",
-    "Financials and Real Estate",
-  ],
-  [
-    "analyst-consumer",
-    "Consumer Analyst",
-    "Consumer Discretionary and Consumer Staples",
-  ],
-  [
-    "analyst-industrials",
-    "Industrials and Materials Analyst",
-    "Industrials and Materials",
-  ],
-  ["analyst-energy", "Energy and Utilities Analyst", "Energy and Utilities"],
-].map(([id, name, sectors]) => ({
-  id,
-  name,
-  brief: `Cover the ${sectors} names in the S&P 500. Screen them, work the best ideas up into memos, and keep me posted on anything that moves what we hold.`,
-}));
-
 const scenarioSchema = z.strictObject({
   name: z.string().min(1),
-  /** The analysts the made-up past starts with; the six sector analysts when the file names none. */
-  analysts: z.array(analystSchema).default(() => [...SECTOR_ANALYSTS]),
+  /** The analysts of a scenario written for the former team. The team is one PM now, so they are ignored. */
+  analysts: z.array(z.unknown()).optional(),
   /** The team's folder for this scenario, in place of the real one. */
   teamDir: z.string().startsWith("/"),
   /**

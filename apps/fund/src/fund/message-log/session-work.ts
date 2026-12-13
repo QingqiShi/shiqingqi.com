@@ -23,12 +23,10 @@ export interface WorkOrder {
 
 /** What the book shows one agent did in one session. */
 export interface SessionWork {
-  /** The orders the agent proposed in the session, with their current status. */
-  proposed: WorkOrder[];
+  /** The orders the agent placed in the session, with their current status. */
+  placed: WorkOrder[];
   /** Orders from earlier sessions that the agent cancelled or withdrew in the session, with their current status. */
   cancelled: WorkOrder[];
-  /** The orders the agent signed off in the session, with the decision. */
-  signedOff: (WorkOrder & { verdict: "approve" | "veto" })[];
   /** The reminders the agent set in the session, with their current status. */
   remindersSet: {
     id: string;
@@ -102,7 +100,7 @@ async function cancelledFromEarlier(
 /**
  * What the book shows `agentId` did in the session `teamSessionId`, for an
  * agent whose agent session is resumed and who does not remember it. Only the
- * portfolio manager proposes orders. Each order's quantity and price are in
+ * portfolio manager places orders. Each order's quantity and price are in
  * the share units of `now` (`getOrders`).
  */
 export async function sessionWork(
@@ -119,22 +117,12 @@ export async function sessionWork(
       .from(agents)
       .where(eq(agents.id, agentId))
   ).at(0)?.role;
-  const proposed =
+  const placed =
     role === "pm"
       ? (await getOrders(db, { teamSessionId }, { now })).map(workOrder)
       : [];
   const cancelled =
     role === "pm" ? await cancelledFromEarlier(db, teamSessionId, now) : [];
-  const signedOff = (
-    await getOrders(db, { ofTeamSession: teamSessionId }, { now })
-  )
-    .filter(
-      (order) => order.signedBy === agentId && order.signoffVerdict !== null,
-    )
-    .map((order) => ({
-      ...workOrder(order),
-      verdict: order.signoffVerdict ?? "approve",
-    }));
   const remindersSet = await db
     .select({
       id: reminders.id,
@@ -164,5 +152,5 @@ export async function sessionWork(
       )
       .orderBy(messageLogEntries.position)
   ).map((entry) => entry.body);
-  return { proposed, cancelled, signedOff, remindersSet, remindersCancelled };
+  return { placed, cancelled, remindersSet, remindersCancelled };
 }

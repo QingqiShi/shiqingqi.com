@@ -4,6 +4,7 @@ import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { useLocale } from "@tuja/i18n/use-locale";
+import { Anchor } from "@tuja/ui/components/anchor";
 import { Button } from "@tuja/ui/components/button";
 import { Card } from "@tuja/ui/components/card";
 import { Columns } from "@tuja/ui/components/columns";
@@ -152,16 +153,28 @@ function FundStats({
         <Stat
           label={t({ en: "Limit for one stock", zh: "单只股票上限" })}
           value={formatPercent(limit.limitPct, { digits: 0 })}
-          detail={t({
-            en: "Half the Kelly bet at a {rate} hit rate. The rate starts at 60% and moves with the cases to own a stock written at 60% confidence or more, once their base date has passed: {hits} of {judged} closed at or above the base price.",
-            zh: "按 {rate} 的命中率取凯利仓位的一半。命中率从 60% 起，随把握在 60% 以上、基准日期已过的买入论点变化：{judged} 个里有 {hits} 个在基准日期收盘不低于基准价。",
-          })
-            .replace(
-              "{rate}",
-              formatPercent(limit.hitRate * 100, { digits: 0 }),
-            )
-            .replace("{hits}", String(limit.hits))
-            .replace("{judged}", String(limit.judged))}
+          detail={
+            <>
+              {t({
+                en: "Half the Kelly bet at a {rate} hit rate. The rate starts at 60% and moves with the cases to own a stock written at 60% confidence or more, once their base date has passed: {hits} of {judged} closed at or above the base price.",
+                zh: "按 {rate} 的命中率取凯利仓位的一半。命中率从 60% 起，随把握在 60% 以上、基准日期已过的买入论点变化：{judged} 个里有 {hits} 个在基准日期收盘不低于基准价。",
+              })
+                .replace(
+                  "{rate}",
+                  formatPercent(limit.hitRate * 100, { digits: 0 }),
+                )
+                .replace("{hits}", String(limit.hits))
+                .replace("{judged}", String(limit.judged))}{" "}
+              <Anchor
+                href={getLocalePath("/risk", locale)}
+                newTabLabel=""
+                tone="muted"
+                linkComponent={TabViewLink}
+              >
+                {t({ en: "All the limits", zh: "全部限额" })}
+              </Anchor>
+            </>
+          }
         />
       </StatGroup>
     </div>

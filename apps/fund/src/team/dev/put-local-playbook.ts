@@ -1,7 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { APP_DIR } from "#src/research/research-dir.ts";
 import { appEnv } from "../server-client.ts";
 
@@ -35,17 +32,4 @@ export function putLocalPlaybook(file: string): boolean {
       { cause: error },
     );
   }
-}
-
-/** Puts a made-up playbook into the local fund, for the scripted agents. The real one is the user's and is not in the repository. */
-export function putScriptedPlaybook(): void {
-  const file = path.join(
-    mkdtempSync(path.join(tmpdir(), "scripted-playbook-")),
-    "playbook.md",
-  );
-  writeFileSync(
-    file,
-    "# Playbook\n\nA made-up playbook for the scripted agents.\n",
-  );
-  putLocalPlaybook(file);
 }

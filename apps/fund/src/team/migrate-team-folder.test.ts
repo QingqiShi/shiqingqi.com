@@ -10,7 +10,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DeliveryFile } from "./delivery-file.ts";
-import { interruptedMeeting } from "./interrupted-meeting.ts";
 import { migrateTeamFolder } from "./migrate-team-folder.ts";
 import { runnerEventLines } from "./runner-events.ts";
 import type { TeamFolders } from "./team-folders.ts";
@@ -127,11 +126,15 @@ describe("migrateTeamFolder", () => {
       ],
     });
 
-    const saved = new DeliveryFile(folders, KEY, SESSION).load();
-    expect(saved.started).toEqual(new Set(["pm"]));
-    expect(saved.delivered.get("pm")?.positions).toEqual(new Set([1, 2]));
-    expect(interruptedMeeting(runnerEventLines(folders, KEY), SESSION)).toEqual(
-      { calledOn: "analyst-tech" },
+    expect(new DeliveryFile(folders, KEY, SESSION).load()).toEqual(
+      new Set(["pm"]),
+    );
+    expect(
+      runnerEventLines(folders, KEY)
+        .filter((line) => line !== "")
+        .map((line): unknown => JSON.parse(line)),
+    ).toContainEqual(
+      expect.objectContaining({ agent: "analyst-tech", event: "called_on" }),
     );
   });
 });

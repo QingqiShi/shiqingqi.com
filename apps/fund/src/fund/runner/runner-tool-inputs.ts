@@ -25,9 +25,6 @@ export const EXPENSES_PER_CALL = 1000;
 /** Above this share of the net asset value in cash, in percent, holding the cash needs a cash view with a date to check it. */
 export const CASH_VIEW_ABOVE_PCT = 10;
 
-/** The most analysts the team can have at one time. The fixed agents are not counted. */
-export const MAX_ANALYSTS = 6;
-
 const day = z.iso.date();
 const symbols = z.array(z.string().min(1)).min(1);
 const orderStatus = z.enum([
@@ -72,7 +69,7 @@ export interface RunnerToolInput {
 export const RUNNER_TOOL_INPUTS = {
   open_team_session: {
     description:
-      "Starts the team's work with the fixed agents of the roster. When the latest team session did not close, it resumes that team session. Otherwise it begins a new one, dated today in New York. Returns the team session and the team on it. An analyst in the roster is added once and never changed, because analysts join when the portfolio manager hires them. dailyStartAt is given only by a start of the scheduled job, and is the instant of the job's time today. When a team session began at or after that instant, nothing is done and the answer is alreadyBegan. Otherwise a new team session begins, and a latest team session that did not close is ended as it is.",
+      "Starts the team's work with the agents of the roster. Every stored agent that is not in the roster leaves the team, and its name stays on file. When the latest team session did not close, it resumes that team session. Otherwise it begins a new one, dated today in New York. Returns the team session and the team on it. dailyStartAt is given only by a start of the scheduled job, and is the instant of the job's time today. When a team session began at or after that instant, nothing is done and the answer is alreadyBegan. Otherwise a new team session begins, and a latest team session that did not close is ended as it is.",
     input: z.strictObject({
       dailyStartAt: z.iso.datetime({ offset: true }).optional(),
       roster: z
@@ -104,7 +101,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   close_team_session: {
     description:
-      "Ends the team session. Approvals, vetoes and cancellations already took effect when they were made. A proposal that the risk officer has not signed keeps waiting. minutes is the portfolio manager's minutes file, or null when the portfolio manager wrote none. unsolved lists the agents that could not work and were still unavailable at the end, with a reason for each.",
+      "Ends the team session. Placed and cancelled orders already took effect when the portfolio manager placed or cancelled them. minutes is the portfolio manager's minutes file, or null when the portfolio manager wrote none. unsolved lists the agents that could not work and were still unavailable at the end, with a reason for each.",
     input: z.strictObject({
       minutes: z.string().nullable(),
       usage: z.json().optional(),
@@ -125,7 +122,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   session_work: {
     description:
-      "Returns what the book records that the calling agent did in a team session: the orders it proposed (each with its status now), the orders it signed off, the reminders it set (each with its status now) and the reminders it cancelled.",
+      "Returns what the book records that the calling agent did in a team session: the orders it placed (each with its status now), the orders from earlier sessions that it cancelled, the reminders it set (each with its status now) and the reminders it cancelled.",
     input: z.strictObject({ teamSessionId: z.uuid() }),
   },
   session_opening: {
@@ -203,14 +200,15 @@ export const RUNNER_TOOL_INPUTS = {
   },
   read_all_files: {
     description:
-      "Returns the latest version of every team file, each with the sha256 of its content. held maps a path to the sha256 of the content that the runner's folders already hold. A file with that content is returned without its content.",
+      "Returns the latest version of every team file, each with the sha256 of its content. held maps a path to the sha256 of the content that the runner's folders already hold. A file with that content is returned without its content. owners lists the agents whose own folders the runner holds; when it is given, the files in any other agent's own folder are left out.",
     input: z.strictObject({
       held: z.record(z.string(), z.string().length(64)).optional(),
+      owners: z.array(z.string()).optional(),
     }),
   },
   write_file: {
     description:
-      "Saves a new version of a team file. thesis.md is the fund's investment thesis and playbook.md is its playbook, and only the portfolio manager can write them. risk-policy.md is the risk policy, and only the risk officer can write it. For any other file, choose the name yourself, for example research/AAPL.md. Every version is kept.",
+      "Saves a new version of a team file. Only the portfolio manager can write thesis.md and playbook.md, and only the risk officer could write risk-policy.md. For any other file, choose the name yourself, for example research/AAPL.md. Every version is kept.",
     input: z.strictObject({
       path: z.string(),
       content: z.string(),
@@ -230,7 +228,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   set_reminder: {
     description:
-      "Sets a reminder for a date, for yourself or a colleague. The reminder is due from that date, and it stays due until someone cancels it with cancel_reminder. get_reminders lists reminders. When the team starts work, the portfolio manager is told how many reminders are due.",
+      "Sets a reminder for yourself for a date. The reminder is due from that date, and it stays due until someone cancels it with cancel_reminder. get_reminders lists reminders. When the team starts work, the portfolio manager is told how many reminders are due.",
     input: z.strictObject({
       agent: z.string().min(1).optional(),
       dueOn: day,
@@ -243,27 +241,26 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_status: {
     description:
-      "Returns the fund's state now: the date in New York; the net asset value (nav) and the close it is as of; cash; the team's expenses; the net value; the return since the start; each holding with its lots (cost, market value and the date from which each lot can be sold); stock splits not yet applied to the holdings; every order that is open or waits for the risk officer's sign-off, one line each with its id, status and the shares filled so far; the number of notes that the trading desk has left on orders since the previous session began (get_orders returns them); the number of notes that the fund's investor has written to the portfolio manager since the previous session began; and your reminders, each marked when it is due. nav and cash are the broker account's. The team's model usage is charged to the fund at list price: after each runner process, the cost of each agent's usage is added to teamExpenses, a running total kept apart from cash, given to date and by agent, to date and for the latest team session that closed. netValue is nav less teamExpenses. returnSinceStartPct is the return of the net value on the money put in since the fund's start (startedOn), and sp500ReturnSinceStartPct is the return of the same money put into the S&P 500 on the same dates. Until the portfolio manager writes this session's ideal portfolio, the answer leaves out the fund's shares, values, costs and weights in each stock, and the text of each order or line.",
+      "Returns the fund's state now: the date in New York; the net asset value (nav) and the close it is as of; cash; the team's expenses; the net value; the return since the start; each holding with its lots (cost, market value and the date from which each lot can be sold); stock splits not yet applied to the holdings; every open order, one line each with its id, status and the shares filled so far; the number of notes that the trading desk has left on orders since the previous session began (get_orders returns them); the number of notes that the fund's investor has written to you since the previous session began; and your reminders, each marked when it is due. nav and cash are the broker account's. The team's model usage is charged to the fund at list price: after each runner process, the cost of the usage is added to teamExpenses, a running total kept apart from cash, given to date and by agent, to date and for the latest team session that closed. netValue is nav less teamExpenses. returnSinceStartPct is the return of the net value on the money put in since the fund's start (startedOn), and sp500ReturnSinceStartPct is the return of the same money put into the S&P 500 on the same dates. Until the portfolio manager writes this session's ideal portfolio, the answer leaves out the fund's shares, values, costs and weights in each stock, and the text of each order or line.",
     input: z.strictObject({}),
   },
   get_reminders: {
     description:
-      "Lists the reminders of everyone on the team that no one has cancelled, ordered by due date. Each entry says whom the reminder is for, who set it and whether it is due. Give due: true to list only the reminders that are due.",
+      "Lists the reminders that no one has cancelled, ordered by due date. Each entry says whom the reminder is for, who set it and whether it is due. Give due: true to list only the reminders that are due.",
     input: z.strictObject({ due: z.boolean().optional() }),
   },
   get_orders: {
     description:
-      "Returns orders, newest first. Each order comes with its full rationale, its plan for the case that it does not fill, the risk officer's decision, its estimated commission, its fills so far and every note that the trading desk left on it. An open order can fill in parts. The part that has not filled stays open until it fills, its expiry date passes or it is cancelled. An order with no fill recorded has not filled. Filter by status, symbol or session. teamSessionId returns the orders proposed in that session. ofTeamSession returns those orders, plus the orders of earlier sessions that the risk officer decided in that session, plus every order that waits for a sign-off. An order whose expiry date has passed is expired. Until the portfolio manager writes this session's ideal portfolio, the answer leaves out the fund's shares, values, costs and weights in each stock, and the text of each order or line.",
+      "Returns orders, newest first. Each order comes with its full rationale, its plan for the case that it does not fill, its estimated commission, its fills so far and every note that the trading desk left on it. An open order can fill in parts. The part that has not filled stays open until it fills, its expiry date passes or it is cancelled. An order with no fill recorded has not filled. Filter by status, symbol or session. teamSessionId returns the orders placed in that session. An order whose expiry date has passed is expired. An order with the status proposed was proposed before orders went straight to the trading desk: it can no longer open, and you can cancel it. Until the portfolio manager writes this session's ideal portfolio, the answer leaves out the fund's shares, values, costs and weights in each stock, and the text of each order or line.",
     input: z.strictObject({
       status: z.array(orderStatus).optional(),
       teamSessionId: z.uuid().optional(),
-      ofTeamSession: z.uuid().optional(),
       symbol: z.string().min(1).optional(),
     }),
   },
   get_investor_notes: {
     description:
-      "Returns every note that the fund's investor has written to the portfolio manager, newest first, each with the time it was written.",
+      "Returns every note that the fund's investor has written to you, newest first, each with the time it was written.",
     input: z.strictObject({}),
   },
   get_trade_log: {
@@ -294,9 +291,9 @@ export const RUNNER_TOOL_INPUTS = {
       before: day.optional(),
     }),
   },
-  propose_order: {
+  place_order: {
     description:
-      "Proposes a limit order. Give the side, the number of whole shares, the limit price, the expiry date, your plan for the case that it does not fill, and your rationale. A buy needs the market data source to have a price for the symbol. A proposed order cannot be amended, only cancelled. It goes to the risk officer and opens as soon as they approve it. Until then it waits for their sign-off, unless you cancel it or its expiry date passes first.",
+      "Places a limit order, which goes to the trading desk at once when it passes the server's checks. Give the side, the number of whole shares, the limit price, the expiry date, your plan for the case that it does not fill, and your rationale. The checks: the cash covers a buy and its commission after the other open buys, and a sell sells only shares held past the 30-day minimum holding period. A buy needs the market data source to have a price for the symbol and a current case on it that says own. A buy of a stock that the fund neither holds nor has an open buy for needs that case to have a bear case and your answer to it. After a buy, the stock may be at most the purchase limit of the net asset value (get_scoreboard gives it), with its shares valued at the limit price and its open buys counted. The stocks whose cases share its main risk may be at most 60%, with the holdings at the latest close and the open buys counted. The limits apply only when buying, so a rise in price never forces a sale. A denial says which check failed and by how much. A placed order cannot be amended, only cancelled. You learn of a fill once it is recorded in the book.",
     input: z.strictObject({
       symbol: z.string().min(1),
       side: z.enum(["buy", "sell"]),
@@ -307,34 +304,9 @@ export const RUNNER_TOOL_INPUTS = {
       rationale: z.string(),
     }),
   },
-  sign_off: {
-    description:
-      "Approves or vetoes an order that waits for your sign-off, even one proposed in an earlier team session. Give your reasons. An order you approve opens at once, so the approval is checked against the fund's rules again, using today's cash and holdings. An order waits for your sign-off until you sign it, the portfolio manager cancels it or its expiry date passes.",
-    input: z.strictObject({
-      orderId: z.uuid(),
-      verdict: z.enum(["approve", "veto"]),
-      note: z.string().default(""),
-    }),
-  },
-  hire_analyst: {
-    description:
-      "Hires an analyst onto the team. The analyst starts work when you send them their first assignment. name is what the team will call the analyst, usually a job title. brief is the analyst's job description, which you write to them in your own words: what they cover, what you want from them and how they work with you. The analyst receives it word for word, together with the fund's mandate and the standards that every analyst here works to.",
-    input: z.strictObject({
-      name: z.string().min(1).max(100),
-      brief: z.string().min(1),
-    }),
-  },
-  dismiss_analyst: {
-    description:
-      "Dismisses an analyst at once. The analyst takes on no more work and cannot be sent private messages. Their files and everything they wrote stay on file. Give the analyst's id and the reason.",
-    input: z.strictObject({
-      analyst: z.string().min(1),
-      reason: z.string().min(1),
-    }),
-  },
   cancel_order: {
     description:
-      "Cancels an order at once, even one proposed in an earlier team session. The order can be one that waits for the risk officer's sign-off, or an open one. Give the reason.",
+      "Cancels an order at once, even one placed in an earlier team session. The order can be an open one, or one with the status proposed from before orders went straight to the trading desk. Give the reason.",
     input: z.strictObject({ orderId: z.uuid(), reason: z.string() }),
   },
   write_case: {
@@ -411,7 +383,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   resolve_differences: {
     description:
-      "Settles each difference between this session's ideal portfolio and the fund's weights at the latest close. A stock in the ideal portfolio or in the fund is a difference when its two weights differ by the value of one share or more. A smaller gap is not a difference, because no order can close it. Give one resolution for each: either orderId, or reason and reviewBy. orderId names an order for that stock that you proposed or cancelled in this session. reason says why you do not act now, and reviewBy is the date after today by which you act or look at it again. A call that leaves a difference without a resolution is denied, and the denial lists every difference with its current and ideal weight. The differences are settled once. The answer lists each difference with its current and ideal weight and its resolution.",
+      "Settles each difference between this session's ideal portfolio and the fund's weights at the latest close. A stock in the ideal portfolio or in the fund is a difference when its two weights differ by the value of one share or more. A smaller gap is not a difference, because no order can close it. Give one resolution for each: either orderId, or reason and reviewBy. orderId names an order for that stock that you placed or cancelled in this session. reason says why you do not act now, and reviewBy is the date after today by which you act or look at it again. A call that leaves a difference without a resolution is denied, and the denial lists every difference with its current and ideal weight. The differences are settled once. The answer lists each difference with its current and ideal weight and its resolution.",
     input: z.strictObject({
       resolutions: z.array(
         z.strictObject({

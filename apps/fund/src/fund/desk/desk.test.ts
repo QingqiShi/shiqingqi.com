@@ -62,6 +62,40 @@ const sellOrder = (placedFor: string, quantity: number) =>
   });
 
 describe("recordFill", () => {
+  it("fills an order that the PM placed with no sign-off, and never a proposal that no one approved", async () => {
+    expect(buy).toMatchObject({ status: "open", signedBy: null });
+    await recordFill(db, {
+      orderId: buy.id,
+      quantity: 10,
+      price: 198,
+      fee: 1,
+      filledOn: "2026-11-02",
+      now: AFTER_SELLS,
+    });
+    expect(await orderNow(buy.id)).toMatchObject({ status: "filled" });
+
+    const proposed = await seed.order(db, {
+      teamSessionId,
+      symbol: "AAPL",
+      side: "buy",
+      quantity: 1,
+      limitPrice: 199,
+      placedFor: "2026-11-02",
+      validUntil: "2026-11-04",
+      status: "proposed",
+    });
+    await expect(
+      recordFill(db, {
+        orderId: proposed.id,
+        quantity: 1,
+        price: 198,
+        fee: 1,
+        filledOn: "2026-11-03",
+        now: AFTER_SELLS,
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
   it("denies a fill that the order could not have had", async () => {
     const fill = (patch: Partial<Parameters<typeof recordFill>[1]>) =>
       recordFill(db, {

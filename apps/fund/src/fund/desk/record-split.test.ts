@@ -11,7 +11,7 @@ import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { PM, readyFund, ROSTER } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
 import { getOrders } from "../trading/get-orders.ts";
-import { proposeOrder } from "../trading/propose-order.ts";
+import { placeOrder } from "../trading/place-order.ts";
 import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import { editSplit } from "./edit-split.ts";
 import { recordFill } from "./record-fill.ts";
@@ -204,7 +204,7 @@ describe("a forward split", () => {
       (await getStatus(db, { agent: PM, now: NOW })).unconfirmedSplits,
     ).toEqual([expect.objectContaining({ symbol: "NVDA", date: SPLIT_DAY })]);
     await expect(
-      proposeOrder(db, {
+      placeOrder(db, {
         pm: PM,
         teamSessionId: opened.teamSession.id,
         symbol: "NVDA",

@@ -106,8 +106,8 @@ export default async function Page({
     );
   const ordersTitle = t({ en: "Orders", zh: "订单" });
   const ordersDescription = t({
-    en: "What the portfolio manager proposed, and what came of it.",
-    zh: "基金经理提议的订单，以及它们的结果。",
+    en: "The orders the portfolio manager placed, and what came of them.",
+    zh: "基金经理下的订单，以及它们的结果。",
   });
 
   const heading = (
@@ -174,8 +174,8 @@ export default async function Page({
               )}
               <Text as="p" look="bodySmall" measure="none">
                 {t({
-                  en: "The orders that the risk officer approved are open; the proposals with no sign-off wait for the risk officer. Starting the team by hand resumes this session; the scheduled start begins a new one.",
-                  zh: "风控已批准的订单已经生效；没有签字的提议继续等风控签字。手动开工会接着这次继续，定时开工则开始新的一次。",
+                  en: "The orders placed before the interruption stay open. Starting the team by hand resumes this session; the scheduled start begins a new one.",
+                  zh: "中断前下的订单仍然有效。手动开工会接着这次继续，定时开工则开始新的一次。",
                 })}
               </Text>
             </div>
@@ -223,8 +223,8 @@ export default async function Page({
                 icon={<ReceiptIcon weight="bold" />}
                 title={t({ en: "No orders", zh: "没有订单" })}
                 description={t({
-                  en: "No order was proposed in this session.",
-                  zh: "这次工作没有提议订单。",
+                  en: "No order was placed in this session.",
+                  zh: "这次工作没有下单。",
                 })}
               />
             ) : (

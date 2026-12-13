@@ -1,8 +1,5 @@
 import { z } from "zod";
-import {
-  PLAYBOOK_PATH,
-  privateOwner,
-} from "#src/fund/files/check-file-path.ts";
+import { privateOwner } from "#src/fund/files/check-file-path.ts";
 import { addTradingDays } from "#src/fund/market/add-trading-days.ts";
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
 import { isTradingDay } from "#src/fund/market/is-trading-day.ts";
@@ -12,7 +9,6 @@ import {
   PmUnavailableError,
   pmUnavailableNote,
 } from "./finish-day.ts";
-import { interruptedMeeting } from "./interrupted-meeting.ts";
 import {
   changeLines,
   GOAL,
@@ -22,15 +18,10 @@ import {
   type OpeningFacts,
 } from "./load-opening-facts.ts";
 import type { LogsFolder } from "./logs-folder.ts";
+import type { MessageLogLine } from "./on-message-log-file.ts";
 import type { ProcessMetricsLog } from "./process-metrics-log.ts";
-import {
-  earlierToday,
-  resumeLine,
-  agentResumeLine,
-  earlierWork,
-} from "./resume-line.ts";
+import { earlierToday, earlierWork, RESUME_LINE } from "./resume-line.ts";
 import type { Roster, TeamAgent } from "./roster.ts";
-import { runnerEventLines } from "./runner-events.ts";
 import type { ServerClient } from "./server-client.ts";
 import {
   ownPrefix,
@@ -38,52 +29,36 @@ import {
   type ServerFile,
 } from "./synced-folders.ts";
 import { makeAgentFolders, type TeamFolders } from "./team-folders.ts";
-import type { MessageLogLine } from "./undelivered.ts";
 import type { UsageReport } from "./usage-report.ts";
 
-export {
-  signOffRequest,
-  signOffResult,
-  unsignedLine,
-} from "./sign-off-request.ts";
 export { finishDay, PmUnavailableError } from "./finish-day.ts";
-export {
-  EARLIER_HEADING,
-  RESUME_LINE,
-  resumeLine,
-  agentResumeLine,
-} from "./resume-line.ts";
+export { EARLIER_HEADING, RESUME_LINE } from "./resume-line.ts";
 
 /** What a team session needs from the agents (`Team`). */
 export interface AgentRunner {
-  /** After the start, reads the team session's message log and the lines already delivered to each agent. */
+  /** After the start, reads the team session's message log and which agents have started. */
   open: () => Promise<void>;
   /** True when the agent's first turn of the team session succeeded, in this runner process or an earlier one. */
   started: (agentId: string) => boolean;
   /** The team session's message log, as this runner process knows it. */
   messageLog: () => readonly MessageLogLine[];
-  /** The message log positions already delivered to the agent in this team session, by this runner process or an earlier one. */
-  deliveredBefore: (agentId: string) => ReadonlySet<number>;
   /** Sets the note that opens the agent's first turn in this runner process. */
   noteFor: (agentId: string, first: string) => void;
   /** Runs `hook` before each turn of the agent starts. */
   beforeTurn: (agentId: string, hook: () => Promise<void>) => void;
   /** Starts a turn for the agent, with `message` as its first message. */
   begin: (agentId: string, message?: string) => void;
-  /** Calls `hired` for each analyst hired during the team session. */
-  onHire: (hired: (agent: TeamAgent) => void) => void;
   /** Gives the agent a message, which starts its next turn. */
   give: (agentId: string, message: string) => void;
   /** Waits until every agent is idle and nothing is pending that would start a turn. */
   settle: () => Promise<void>;
   /** Stops every agent session and waits for the turns to end. */
   stop: (error: Error) => Promise<void>;
-  /** Records the end of the team session in the runner events and saves which lines were delivered to each agent. */
+  /** Records the end of the team session in the runner events and saves which agents have started. */
   closed: (ended: "closed" | "interrupted") => Promise<void>;
   /** The agents whose turn failed in every attempt and that have not worked since. */
   unsolved: () => readonly { agentId: string; reason: string }[];
   readonly turnsStarted: number;
-  readonly hearingTurns: number;
 }
 
 export interface TeamSessionDeps {
@@ -92,7 +67,7 @@ export interface TeamSessionDeps {
   folders: TeamFolders;
   files: SyncedFolders;
   logs: LogsFolder;
-  /** The team. `openTeamSession` loads it, and a hire or a dismissal changes it. */
+  /** The team. `openTeamSession` loads the names of the agents that left it. */
   roster: Roster;
   usage: UsageReport;
   /** What this runner process did, for `logs/metrics/<key>.json`. */
@@ -128,7 +103,7 @@ const openedSchema = z.object({
       brief: z.string(),
     }),
   ),
-  formerAnalysts: z.array(z.object({ id: z.string(), name: z.string() })),
+  formerAgents: z.array(z.object({ id: z.string(), name: z.string() })),
 });
 export type Opened = z.infer<typeof openedSchema>;
 const alreadyBeganSchema = z.object({
@@ -142,8 +117,8 @@ const alreadyBeganSchema = z.object({
  * today. The server then begins a new team session and ends an interrupted
  * one as it stands. When a team session already began at or after that
  * instant, the server does nothing and this returns null. Sets the team
- * session id on the client, and loads the team that the server returns into
- * the roster.
+ * session id on the client, and loads into the roster the names of the
+ * agents that left the team.
  */
 export async function openTeamSession(
   deps: Pick<TeamSessionDeps, "server" | "roster" | "log"> &
@@ -174,7 +149,7 @@ export async function openTeamSession(
   const result = openedSchema.parse(body);
   server.teamSessionId = result.teamSession.id;
   if (metrics !== undefined) metrics.key = result.teamSession.key;
-  roster.load(result.team, result.formerAnalysts);
+  roster.load(result.formerAgents);
   if (result.endedInterrupted !== null) {
     log(`Ended the session ${result.endedInterrupted}, which was interrupted.`);
   }
@@ -204,15 +179,12 @@ export async function prepareFolders(
     makeAgentFolders(folders, agent.id);
     files.join(agent);
   }
-  const restored = await files.open(async (held) => {
-    // The playbook line depends on the playbook's text, so the server always sends its content.
-    const others = Object.fromEntries(
-      Object.entries(held).filter(([path]) => path !== PLAYBOOK_PATH),
-    );
-    return filesSchema.parse(
-      await server.must("read_all_files", { held: others }, pm.id),
-    ).files;
-  });
+  const restored = await files.open(
+    async (held, owners) =>
+      filesSchema.parse(
+        await server.must("read_all_files", { held, owners }, pm.id),
+      ).files,
+  );
   const serverFiles = restored.files;
   const teamSessions = await logs.rebuild();
   const sent = serverFiles.filter(({ content }) => content !== undefined);
@@ -266,11 +238,6 @@ export function dateTimeLine(at: Date): string {
     : `${when} The market is closed today. The next trading day is ${longDate(addTradingDays(date, 1))}.`;
 }
 
-/** The line about the playbook in every agent's first message of a runner process. `files` is the team's `files/` folder. */
-export function playbookLine(files: string): string {
-  return `The fund's playbook is at ${files}/playbook.md. Read it before you start.`;
-}
-
 /** Joins the parts that are not undefined, with a blank line between them. */
 function paragraphs(...parts: (string | undefined)[]): string {
   return parts.filter((part) => part !== undefined).join("\n\n");
@@ -289,33 +256,14 @@ export function setBackLine(path: string): string {
     : `${path.slice(ownPrefix(own).length)} in your private folder has been set back to an earlier version.`;
 }
 
-/**
- * The set-back files an agent is told about: the files in its own folder,
- * and the files in the team's folder whose version it wrote. The PM is told
- * about every set-back file in the team's folder.
- */
+/** The set-back files the agent is told about: every set-back file in the team's folder, and those in its own folder. */
 function setBackLines(opened: Opened, agent: TeamAgent): string[] {
   return opened.restoredFiles
-    .filter(({ path, agent: writer }) =>
-      privateOwner(path) === undefined
-        ? agent.role === "pm" || writer === agent.id
-        : privateOwner(path) === agent.id,
-    )
+    .filter(({ path }) => {
+      const owner = privateOwner(path);
+      return owner === undefined || owner === agent.id;
+    })
     .map(({ path }) => setBackLine(path));
-}
-
-/** The note that opens the first turn of an agent other than the PM in a runner process. It has the date and time, the playbook line when the fund has a playbook, and the agent's set-back files. */
-function agentNote(
-  opened: Opened,
-  playbook: string | undefined,
-  agent: TeamAgent,
-  at: Date,
-): string {
-  return [
-    dateTimeLine(at),
-    ...(playbook === undefined ? [] : [playbook]),
-    ...setBackLines(opened, agent),
-  ].join("\n\n");
 }
 
 /** `Thursday, 10 December 2026, 08:15 New York time`. */
@@ -354,23 +302,17 @@ export function openingMessage(
 /**
  * Runs one team session in one runner process. First it opens the team
  * session: the server resumes the latest one when it did not close, and
- * otherwise begins a new one. The server also returns the team.
+ * otherwise begins a new one.
  *
- * Only the PM starts on its own. Its first message is `openingMessage`,
- * also when the team session is resumed. Every other agent starts when something arrives
- * for it, an analyst hired during the team session too. Its first message
- * in the runner process has the date and time and the playbook line,
- * followed by what arrived.
+ * The portfolio manager's first message is `openingMessage`, also when the
+ * team session is resumed. After that the runner only reacts: it gives the
+ * portfolio manager the end-of-session checks that fail, until the session
+ * ends (`finishDay`). When the team session ends, or the runner interrupts
+ * it because the runner failed, the runner adds the metrics of this runner
+ * process.
  *
- * After that the runner only reacts. A private message or speech starts a
- * turn for an idle colleague. An order goes to the risk officer, and the
- * risk officer's decision goes to the PM. This goes on until no one has
- * work left (`finishDay`). When the team session ends, or the runner
- * interrupts it because the runner failed, the runner adds the metrics of
- * this runner process.
- *
- * A resumed team session delivers to each agent the lines not yet delivered
- * to it, tells it what it wrote earlier, and repeats no work.
+ * In a resumed team session, the portfolio manager is told what it wrote
+ * earlier and what the book shows it did, so that it repeats no work.
  */
 export async function runTeamSession(
   deps: TeamSessionDeps,
@@ -383,66 +325,21 @@ export async function runTeamSession(
     opened?: Opened;
   } = {},
 ): Promise<void> {
-  const { agents, folders, roster, metrics, server, log } = deps;
+  const { agents, roster, metrics, server, log } = deps;
   const pm = roster.pm();
   const atOpen = openedBefore ?? (await openTeamSession(deps, dailyStartAt));
   if (atOpen === null) return;
   const { key } = atOpen.teamSession;
   try {
-    const playbookText = (await prepareFolders(deps)).find(
-      (file) => file.path === PLAYBOOK_PATH,
-    )?.content;
-    // An agent hears only about set-back files that are now in its folder.
+    await prepareFolders(deps);
+    // The portfolio manager hears only about set-back files that are now in a folder.
     const opened = {
       ...atOpen,
       restoredFiles: atOpen.restoredFiles.filter(({ path }) =>
         deps.files.holds(path),
       ),
     };
-    const playbook =
-      playbookText === undefined || playbookText.trim() === ""
-        ? undefined
-        : playbookLine(folders.files);
-    // Read before `agents.open()`, which starts this runner process's part of the runner events.
-    const interrupted = interruptedMeeting(
-      runnerEventLines(folders, key),
-      opened.teamSession.id,
-    );
     await agents.open();
-    const workOf = (agent: TeamAgent) =>
-      opened.resumed
-        ? earlierWork(server, opened.teamSession.id, agent, roster)
-        : Promise.resolve(undefined);
-    const noteOnFirstTurn = (agent: TeamAgent) => {
-      let noted = false;
-      agents.beforeTurn(agent.id, async () => {
-        if (noted) return;
-        const work = await workOf(agent);
-        agents.noteFor(
-          agent.id,
-          paragraphs(
-            agentNote(opened, playbook, agent, server.now()),
-            ...(agents.started(agent.id)
-              ? [
-                  agentResumeLine(interrupted),
-                  earlierToday(
-                    agents.messageLog(),
-                    agent,
-                    roster,
-                    agents.deliveredBefore(agent.id),
-                  ),
-                ]
-              : []),
-            work,
-          ),
-        );
-        noted = true;
-      });
-    };
-    agents.onHire(noteOnFirstTurn);
-    for (const agent of roster.agents) {
-      if (agent.id !== pm.id) noteOnFirstTurn(agent);
-    }
     agents.noteFor(
       pm.id,
       paragraphs(
@@ -452,17 +349,11 @@ export async function runTeamSession(
           setBackLines(opened, pm),
         ),
         ...(agents.started(pm.id)
-          ? [
-              resumeLine(interrupted, roster),
-              earlierToday(
-                agents.messageLog(),
-                pm,
-                roster,
-                agents.deliveredBefore(pm.id),
-              ),
-            ]
+          ? [RESUME_LINE, earlierToday(agents.messageLog(), pm)]
           : []),
-        await workOf(pm),
+        opened.resumed
+          ? await earlierWork(server, opened.teamSession.id, pm)
+          : undefined,
       ),
     );
     agents.begin(pm.id);
@@ -473,7 +364,7 @@ export async function runTeamSession(
     if (run) await deps.logs.addProcessMetrics(key, run);
     await deps.logs.teamSessionEnded();
     log(
-      `Ended. Open orders: ${String(closed.live.length)}, waiting for a sign-off: ${String(closed.waiting.length)}, vetoed: ${String(closed.vetoed.length)}, cancelled: ${String(closed.cancelled.length)}.`,
+      `Ended. Open orders: ${String(closed.live.length)}, cancelled: ${String(closed.cancelled.length)}.`,
     );
     for (const order of closed.live) log(`  open: ${json(order)}`);
   } catch (error) {

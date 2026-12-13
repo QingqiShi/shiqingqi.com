@@ -1,21 +1,33 @@
-import { ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { validateLocale } from "@tuja/i18n/validate-locale";
-import { EmptyState } from "@tuja/ui/components/empty-state";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { PageHeader } from "@tuja/ui/components/page-header";
 import { Section } from "@tuja/ui/components/section";
+import { Stat, StatGroup } from "@tuja/ui/components/stat";
+import { Text } from "@tuja/ui/components/text";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
+import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import { RISK_POLICY_PATH } from "#src/fund/files/check-file-path.ts";
-import { TRADING_TERMS } from "#src/fund/trading-terms.ts";
+import { exchangeDate } from "#src/fund/market/exchange-date.ts";
+import { MAIN_RISK_LIMIT_PCT } from "#src/fund/orders/check-purchase.ts";
+import { loadPurchaseBook } from "#src/fund/orders/load-purchase-book.ts";
+import {
+  mainRiskExposures,
+  type MainRiskExposure,
+} from "#src/fund/orders/main-risk-exposures.ts";
+import { loadPurchaseLimit } from "#src/fund/scoreboard/load-purchase-limit.ts";
+import type { PurchaseLimit } from "#src/fund/scoreboard/purchase-limit.ts";
+import { MARKET_TIME_ZONE, TRADING_TERMS } from "#src/fund/trading-terms.ts";
+import { formatMoney } from "#src/fund/ui/format-money.ts";
+import { formatPercent } from "#src/fund/ui/format-percent.ts";
 import { VersionedFile } from "#src/fund/ui/versioned-file.tsx";
 import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
 import { loadVersionedFile } from "#src/fund/views/load-versioned-file.ts";
@@ -25,7 +37,7 @@ export async function generateMetadata(props: {
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   validateLocale((await props.params).locale);
-  return { title: t({ en: "Risk", zh: "风险" }) };
+  return { title: t({ en: "Limits", zh: "限额" }) };
 }
 
 function TradingTerms() {
@@ -77,8 +89,8 @@ function TradingTerms() {
       <ListRow
         wrap
         detail={t({
-          en: "The system denies a buy when the cash cannot pay for it, its commission and the unfilled part of every other proposed or open buy. It checks when the buy is proposed and again when the risk officer approves it.",
-          zh: "现金不够支付这笔买单及其手续费（连同其他已提议或挂着的买单中尚未成交的部分）时，买单会被拒绝；提议时检查一次，风控批准时再检查一次。",
+          en: "The system denies a buy when the cash cannot pay for it, its commission and the unfilled part of every other open buy. It checks when the portfolio manager places the buy.",
+          zh: "现金不够支付这笔买单及其手续费（连同其他挂着的买单中尚未成交的部分）时，买单会被拒绝。基金经理下单时检查。",
         })}
       >
         {t({ en: "No leverage", zh: "不加杠杆" })}
@@ -135,16 +147,75 @@ function TradingTerms() {
       <ListRow
         wrap
         detail={t({
-          en: "No order goes out without the risk officer's sign-off.",
-          zh: "没有风控官签字，任何订单都不会发出。",
+          en: "An order goes to the trading desk as soon as it passes the system's checks: these terms and the limits above. No one signs it.",
+          zh: "订单一通过系统的检查（这些条款和上面的限额）就送到交易台，不需要谁签字。",
         })}
       >
         {t({
-          en: "Risk officer signs every order",
-          zh: "每笔订单都要风控签字",
+          en: "Orders go out once the checks pass",
+          zh: "通过检查就下单",
         })}
       </ListRow>
     </List>
+  );
+}
+
+function LimitStats({ limit }: { limit: PurchaseLimit }) {
+  const rate = formatPercent(limit.hitRate * 100, { digits: 0 });
+  return (
+    <div css={stack.item}>
+      <StatGroup>
+        <Stat
+          label={t({ en: "One stock, at purchase", zh: "单只股票（买入时）" })}
+          value={formatPercent(limit.limitPct, { digits: 0 })}
+          detail={t({
+            en: "Half the Kelly bet at a {rate} hit rate",
+            zh: "按 {rate} 的命中率取凯利仓位的一半",
+          }).replace("{rate}", rate)}
+        />
+        <Stat
+          label={t({ en: "One main risk", zh: "同一主要风险" })}
+          value={formatPercent(MAIN_RISK_LIMIT_PCT, { digits: 0 })}
+          detail={t({
+            en: "All the stocks whose cases name it",
+            zh: "论点里写了它的所有股票合计",
+          })}
+        />
+      </StatGroup>
+      <Text as="p" look="bodySmall" tone="muted">
+        {t({
+          en: "The limit for one stock is half the Kelly bet on a stock that gains 100% when its case is right and loses 50% when it is wrong. The hit rate is (hits + 12) / (judged + 20). It judges each version of a case to own a stock written at 60% confidence or more, once its base date has passed: it is a hit when the last close on or before that date, adjusted for splits, is at or above the base price. The portfolio manager's own scores do not count. {hits} of {judged} are hits, so the rate is {rate}. The limit stays between 20% and 60%.",
+          zh: "单只股票的上限，是对一只论点对了涨 100%、错了跌 50% 的股票所下凯利仓位的一半。命中率 =（命中个数 + 12）/（判定个数 + 20）。把握在 60% 以上的买入论点，每个版本在基准日期过后都要判定：基准日期当天或之前最后一个收盘价（按拆股调整）不低于基准价，就算命中。基金经理自己的评判不算。{judged} 个里命中 {hits} 个，所以命中率是 {rate}。上限保持在 20% 到 60% 之间。",
+        })
+          .replace("{rate}", rate)
+          .replace("{hits}", String(limit.hits))
+          .replace("{judged}", String(limit.judged))}
+      </Text>
+    </div>
+  );
+}
+
+function ExposureRow({ exposure }: { exposure: MainRiskExposure }) {
+  const over =
+    exposure.mainRisk !== null &&
+    exposure.pct !== null &&
+    exposure.pct > MAIN_RISK_LIMIT_PCT;
+  return (
+    <ListRow
+      wrap
+      detail={`${exposure.symbols.join(", ")} · ${formatMoney(exposure.value)}`}
+      value={exposure.pct === null ? "—" : formatPercent(exposure.pct)}
+      valueDetail={
+        over
+          ? t({
+              en: "Above the limit: no buys",
+              zh: "超过上限：不能再买",
+            })
+          : undefined
+      }
+    >
+      {exposure.mainRisk ?? t({ en: "No case", zh: "没有投资论点" })}
+    </ListRow>
   );
 }
 
@@ -159,49 +230,66 @@ export default async function Page({
   await requirePageSession(locale, "/risk");
   const version = versionParam((await searchParams).version);
   const db = getFundDb();
-  const [policy, agentNames] = await Promise.all([
+  const today = exchangeDate(new Date(), MARKET_TIME_ZONE);
+  const [policy, agentNames, limit, book] = await Promise.all([
     loadVersionedFile(db, fundBlobStore(), RISK_POLICY_PATH, version),
     loadAgentNames(db),
+    loadPurchaseLimit(db, { today }),
+    loadPurchaseBook(db, { today }),
   ]);
   if (policy === null && version !== undefined) notFound();
+  const exposures = mainRiskExposures(book);
 
   return (
     <NavigationStack
-      label={t({ en: "Risk", zh: "风险" })}
+      label={t({ en: "Limits", zh: "限额" })}
+      back={{
+        href: getLocalePath("/", locale),
+        label: t({ en: "Desk", zh: "交易台" }),
+      }}
       css={pageColumn.list}
     >
       <PageHeader
         size="sm"
-        title={t({ en: "Risk", zh: "风险" })}
+        title={t({ en: "Limits", zh: "限额" })}
         description={t({
-          en: "The risk officer's policy and the trading terms.",
-          zh: "风控官的风险政策和交易条款。",
+          en: "What the system checks before an order goes to the trading desk. The limits apply only when the fund buys, so a rise in price never forces a sale.",
+          zh: "订单送到交易台之前，系统检查的内容。限额只在买入时适用，所以股价上涨不会逼着卖出。",
         })}
       />
       <Section
         level={2}
         look="heading"
-        title={t({ en: "Risk policy", zh: "风险政策" })}
+        title={t({ en: "Position limits", zh: "仓位上限" })}
         description={t({
-          en: "Written by the risk officer, who is independent of the portfolio manager: limits such as how much one stock or one sector may take.",
-          zh: "由独立于基金经理的风控官制定，例如单只股票、单个行业最多占多少。",
+          en: "Each limit is a percent of the net asset value at the latest close. For a buy, the system counts the shares the fund holds and its open buys too.",
+          zh: "每个上限都是最近收盘时净资产的百分比。检查一笔买单时，系统把已持有的股票和挂着的买单也算进去。",
         })}
       >
-        {policy === null ? (
-          <EmptyState
-            icon={<ShieldCheckIcon weight="bold" />}
-            title={t({ en: "No risk policy yet", zh: "还没有风险政策" })}
-            description={t({
-              en: "The risk officer writes it. Every version is kept.",
-              zh: "由风控官撰写。每一版都会留在这里。",
-            })}
-          />
-        ) : (
-          <VersionedFile
-            file={policy}
-            href={getLocalePath("/risk", locale)}
-            agentNames={agentNames}
-          />
+        <LimitStats limit={limit} />
+      </Section>
+      <Section
+        level={2}
+        look="heading"
+        title={t({ en: "Exposure by main risk", zh: "按主要风险的敞口" })}
+        description={
+          exposures.length === 0
+            ? t({
+                en: "The fund holds no stocks and has no open buys.",
+                zh: "基金没有持股，也没有挂着的买单。",
+              })
+            : t({
+                en: "Holdings at the latest close and open buys at their limit prices, grouped by the main risk in each stock's current case.",
+                zh: "持股按最近收盘价、挂着的买单按限价计，按每只股票当前论点里的主要风险分组。",
+              })
+        }
+      >
+        {exposures.length === 0 ? null : (
+          <List>
+            {exposures.map((exposure) => (
+              <ExposureRow key={exposure.mainRisk ?? ""} exposure={exposure} />
+            ))}
+          </List>
         )}
       </Section>
       <Section
@@ -215,6 +303,23 @@ export default async function Page({
       >
         <TradingTerms />
       </Section>
+      {policy === null ? null : (
+        <Section
+          level={2}
+          look="heading"
+          title={t({ en: "Former risk policy", zh: "以前的风险政策" })}
+          description={t({
+            en: "The risk officer wrote it while every order needed their sign-off. The team no longer has a risk officer, and no one keeps this policy up to date: the limits above replace it.",
+            zh: "这是风控官在每笔订单都要签字时写的。团队现在没有风控官，也没有人再更新这份政策：上面的限额取代了它。",
+          })}
+        >
+          <VersionedFile
+            file={policy}
+            href={getLocalePath("/risk", locale)}
+            agentNames={agentNames}
+          />
+        </Section>
+      )}
     </NavigationStack>
   );
 }

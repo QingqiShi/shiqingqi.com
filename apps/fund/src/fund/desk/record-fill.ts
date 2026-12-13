@@ -20,6 +20,7 @@ import {
   type OrderUnits,
   type UnitsFill,
 } from "../orders/order-units.ts";
+import { reachedDesk } from "../orders/reached-desk.ts";
 import { statusNow } from "../orders/status-now.ts";
 import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { tradeLogText } from "../trade-log/trade-log-text.ts";
@@ -59,8 +60,8 @@ export type FillValues = Pick<
  * The statuses of an order that was open at the broker and can still take a
  * fill: open, expired or cancelled. An expired or cancelled order can still
  * take a fill, because the user may record late a fill that happened before
- * the order ended. An order that the risk officer never approved never
- * reached the broker.
+ * the order ended. An order that never reached the trading desk
+ * (`reachedDesk`) never reached the broker.
  */
 const LIVED: readonly Order["status"][] = ["open", "expired", "cancelled"];
 
@@ -96,7 +97,7 @@ export async function checkFill(
 ): Promise<OrderUnits> {
   if (
     editing === undefined &&
-    (!LIVED.includes(order.status) || order.signoffVerdict !== "approve")
+    (!LIVED.includes(order.status) || !reachedDesk(order))
   ) {
     throw new DeskError(409, orderNotOpen(order));
   }

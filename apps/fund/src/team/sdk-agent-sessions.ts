@@ -8,13 +8,14 @@ import { agentEnv } from "./agent-env.ts";
 import { bySubagent, toolUseIdOf } from "./caller-of.ts";
 import { contextTokens } from "./context-tokens.ts";
 import { readCutAnswers } from "./find-transcript.ts";
-import { MidTurnFeed } from "./mid-turn-feed.ts";
 import type { ModelPreset } from "./model-presets.ts";
 import type { ProcessMetricsLog } from "./process-metrics-log.ts";
+import { subagents } from "./subagents.ts";
 import { agentProcessDir, type TeamFolders } from "./team-folders.ts";
 import { skillPluginDir, TEAM_SKILLS } from "./team-skills.ts";
 import { SERVER, type AgentSessions, type AgentSessionCall } from "./team.ts";
 import type { TranscriptReporter } from "./transcript-reporter.ts";
+import { TurnInput } from "./turn-input.ts";
 import type { UsageReport } from "./usage-report.ts";
 import {
   RETRY_PAUSES_MS,
@@ -22,17 +23,9 @@ import {
   withRetries,
 } from "./with-retries.ts";
 
-/** The tools whose calls `Team` logs itself. */
-const LOGGED_BY_TEAM = new Set([
-  "speak",
-  "send_private_message",
-  "raise_hand",
-  "lower_hand",
-]);
-
 export interface SdkAgentSessionsOptions {
   folders: TeamFolders;
-  /** The model of each role and of a subagent in this runner process, and the effort of every agent session. */
+  /** The models of the portfolio manager and its sub-agents in this runner process, and the effort of the agent session. */
   preset: ModelPreset;
   usage: UsageReport;
   metrics: ProcessMetricsLog;
@@ -48,8 +41,7 @@ export interface SdkAgentSessionsOptions {
 /**
  * Runs the agents' turns as Claude Agent SDK sessions. Each agent has one
  * agent session, kept for the whole runner process, and an agent session
- * never runs two turns at once. A private message that arrives during a
- * turn reaches the agent when one of its tool calls ends. When the agent session fails during a turn,
+ * never runs two turns at once. When the agent session fails during a turn,
  * the turn runs again (`withRetries`). `Team` does not see a failure that a
  * retry fixes.
  */
@@ -116,7 +108,7 @@ export class SdkAgentSessions implements AgentSessions {
   async #attempt(call: AgentSessionCall, prompt: string): Promise<string> {
     const { agent, systemPrompt, tools, builtInTools, allowedTools } = call;
     const { folders, preset, transcripts, claudeToken } = this.#options;
-    const model = preset.models[agent.role];
+    const model = preset.pm;
     const bySubagents = new Set<string>();
     const noteCaller: HookCallback = (input) => {
       if (
@@ -142,10 +134,7 @@ export class SdkAgentSessions implements AgentSessions {
         { kind: "program", text: prompt },
       ]);
     }
-    const feed = new MidTurnFeed(prompt, call.midTurn, (message) => {
-      this.#options.log(`   ${agent.id} <- a private message during its turn`);
-      transcripts?.composed(agent.id, message.text, message.parts);
-    });
+    const feed = new TurnInput(prompt);
     let run: ReturnType<typeof query>;
     try {
       run = query({
@@ -181,6 +170,7 @@ export class SdkAgentSessions implements AgentSessions {
           },
           // `disableAllHooks` turns off the hooks of settings files and plugins, not these.
           hooks: { PreToolUse: [{ hooks: [noteCaller] }] },
+          agents: subagents(preset.subagent),
           allowedTools: [...allowedTools],
           permissionMode: "dontAsk",
           cwd: agentProcessDir(folders, agent.id),
@@ -197,9 +187,6 @@ export class SdkAgentSessions implements AgentSessions {
       feed.close();
       throw failure(error instanceof Error ? error.message : String(error));
     }
-    const stopListening = call.midTurn.listen(() => {
-      feed.offer();
-    });
     let failed: string | undefined;
     const toolNames = new Map<string, string>();
     const results = { count: 0 };
@@ -243,7 +230,6 @@ export class SdkAgentSessions implements AgentSessions {
           metrics: this.#options.metrics,
           log: this.#options.log,
           onBuiltInTool: call.onBuiltInTool,
-          hearing: call.hearing,
           toolNames,
           results,
         });
@@ -254,7 +240,6 @@ export class SdkAgentSessions implements AgentSessions {
       if (this.#fatal) throw this.#fatal;
       throw failure(error instanceof Error ? error.message : String(error));
     } finally {
-      stopListening();
       feed.close();
       this.#running.delete(run);
       run.close();
@@ -299,7 +284,6 @@ export interface ReadDeps {
   metrics: ProcessMetricsLog;
   log: (line: string) => void;
   onBuiltInTool: AgentSessionCall["onBuiltInTool"];
-  hearing: AgentSessionCall["hearing"];
   /** The name of each tool call by its id, as it was counted. */
   toolNames: Map<string, string>;
   /** The results that this attempt of the turn gave so far. */
@@ -318,20 +302,11 @@ export interface ReadDeps {
  * the session failed, or no reason when the result is a success. A session
  * can give more than one result, for example after a subagent that ran in
  * the background ends. Then the last result counts. What the agent says
- * comes from `MidTurnFeed`, which never takes a subagent's text.
+ * comes from `TurnInput`, which never takes a subagent's text.
  */
 export function readMessage(
   message: SDKMessage,
-  {
-    agentId,
-    usage,
-    metrics,
-    log,
-    onBuiltInTool,
-    hearing,
-    toolNames,
-    results,
-  }: ReadDeps,
+  { agentId, usage, metrics, log, onBuiltInTool, toolNames, results }: ReadDeps,
 ): { failed: string | undefined } | undefined {
   switch (message.type) {
     case "assistant": {
@@ -347,7 +322,7 @@ export function readMessage(
           usage.toolCall(name);
           metrics.toolCall(agentId, name);
           toolNames.set(block.id, name);
-          if (!LOGGED_BY_TEAM.has(name)) log(`   ${agentId} -> ${name}`);
+          log(`   ${agentId} -> ${name}`);
         }
       }
       return undefined;
@@ -377,7 +352,6 @@ export function readMessage(
           message.session_id,
           message.total_cost_usd,
           message.modelUsage,
-          hearing(),
           results.count > 1,
         ),
       );
