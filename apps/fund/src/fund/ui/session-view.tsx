@@ -11,6 +11,8 @@ import {
   contextsAt,
   instantAt,
   lastAt,
+  mostSubagents,
+  subagentsAt,
   workingAt,
   type Replay,
 } from "./build-replay.ts";
@@ -52,10 +54,14 @@ export function SessionView({
   const pm = session.agents.find((agent) => agent.role === "pm")?.id;
   const replay =
     session.live === null ? buildReplay(session.messageLog, events, pm) : null;
-  const atMost = replay?.lines.reduce(
-    (most, { line }) => Math.max(most, teamAt(session.agents, line.at).length),
-    0,
-  );
+  const atMost =
+    replay === null
+      ? undefined
+      : replay.lines.reduce(
+          (most, { line }) =>
+            Math.max(most, teamAt(session.agents, line.at).length),
+          0,
+        ) + mostSubagents(replay);
   return <SessionScreen {...session} pm={pm} replay={replay} atMost={atMost} />;
 }
 
@@ -105,6 +111,7 @@ function SessionScreen({
         now={now.now}
         working={now.working}
         contexts={now.contexts}
+        subagents={now.subagents}
         over={now.quietMinutes > 0 ? null : <LiveBadge ended={now.ended} />}
       >
         {now.quietMinutes > 0 ? (
@@ -133,6 +140,7 @@ function SessionScreen({
       now={happensNow ? shown.line : null}
       working={workingAt(replay, player.position)}
       contexts={contextsAt(replay, player.position)}
+      subagents={subagentsAt(replay, player.position)}
       onReading={player.hold}
     >
       <ReplayControls replay={replay} player={player} index={index} />

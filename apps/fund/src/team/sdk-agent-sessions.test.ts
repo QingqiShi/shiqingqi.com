@@ -1,8 +1,9 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { describe, expect, it } from "vitest";
 import { ProcessMetricsLog } from "./process-metrics-log.ts";
-import { readMessage } from "./sdk-agent-sessions.ts";
+import { readMessage, type ReadDeps } from "./sdk-agent-sessions.ts";
 import { TurnInput } from "./turn-input.ts";
+import type { SubagentEvent } from "./types.ts";
 import { UsageReport } from "./usage-report.ts";
 
 /** A message as the agent process sends it: a line of JSON. */
@@ -20,18 +21,27 @@ function assistant(parent: string | null, content: unknown[]): SDKMessage {
   });
 }
 
+function depsFor(
+  builtIn: string[],
+  subagentEvents: SubagentEvent[] = [],
+): ReadDeps {
+  return {
+    agentId: "pm",
+    usage: new UsageReport(),
+    metrics: new ProcessMetricsLog(),
+    log: () => {},
+    onBuiltInTool: (name) => builtIn.push(name),
+    onSubagent: (event) => subagentEvents.push(event),
+    subagents: new Set(),
+    toolNames: new Map(),
+    results: { count: 0 },
+  };
+}
+
 describe("readMessage", () => {
   it("takes what the agent says only from its own agent session's result, never from a subagent it started", () => {
     const builtIn: string[] = [];
-    const deps = {
-      agentId: "pm",
-      usage: new UsageReport(),
-      metrics: new ProcessMetricsLog(),
-      log: () => {},
-      onBuiltInTool: (name: string) => builtIn.push(name),
-      toolNames: new Map<string, string>(),
-      results: { count: 0 },
-    };
+    const deps = depsFor(builtIn);
     const stream = [
       assistant(null, [
         { type: "tool_use", id: "call-agent", name: "Agent", input: {} },
@@ -66,5 +76,71 @@ describe("readMessage", () => {
     ]);
     expect(feed.said()).toBe("The agent's own words.");
     expect(builtIn).toEqual(["Agent"]);
+  });
+
+  it("follows each subagent from its task's start to its end, and no other task", () => {
+    const builtIn: string[] = [];
+    const events: SubagentEvent[] = [];
+    const deps = depsFor(builtIn, events);
+    const stream = [
+      message({
+        type: "system",
+        subtype: "task_started",
+        task_id: "task-shell",
+        tool_use_id: "call-bash",
+        description: "a command",
+        task_type: "local_bash",
+      }),
+      message({
+        type: "system",
+        subtype: "task_started",
+        task_id: "task-research",
+        tool_use_id: "call-agent",
+        description: "Rates research",
+        subagent_type: "researcher",
+        task_type: "local_agent",
+      }),
+      assistant("call-agent", [
+        {
+          type: "tool_use",
+          id: "call-data",
+          name: "mcp__fund__get_data",
+          input: {},
+        },
+      ]),
+      message({
+        type: "system",
+        subtype: "task_notification",
+        task_id: "task-shell",
+        tool_use_id: "call-bash",
+        status: "completed",
+        output_file: "",
+        summary: "",
+      }),
+      message({
+        type: "system",
+        subtype: "task_notification",
+        task_id: "task-research",
+        tool_use_id: "call-agent",
+        status: "completed",
+        output_file: "",
+        summary: "",
+      }),
+    ];
+
+    for (const each of stream) readMessage(each, deps);
+
+    expect(events).toEqual([
+      {
+        kind: "start",
+        id: "call-agent",
+        type: "researcher",
+        about: "Rates research",
+      },
+      { kind: "tool", id: "call-agent", name: "get_data" },
+      { kind: "end", id: "call-agent" },
+    ]);
+    expect(builtIn).toEqual([]);
+    expect(deps.subagents.size).toBe(0);
   });
 });

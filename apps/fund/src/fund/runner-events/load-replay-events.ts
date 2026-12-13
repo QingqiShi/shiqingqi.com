@@ -20,6 +20,8 @@ export interface ReplayEvent {
   position: number | null;
   /** The agent's context of a `context` event. */
   context: AgentContext | null;
+  /** The string fields of a sub-agent's event: which sub-agent, its kind, its task, and the tool it called. Empty for other events. */
+  fields: Readonly<Record<string, string>>;
 }
 
 const REPLAYED = new Set([
@@ -28,9 +30,14 @@ const REPLAYED = new Set([
   "tool",
   "entry",
   "context",
+  "subagent_start",
+  "subagent_tool",
+  "subagent_end",
 ]);
 
-/** The turns, tool calls, message log entries and agents' contexts of the team session, as its runner processes wrote them, in order. Empty when they wrote none. */
+const SUBAGENT_FIELDS = ["subagent", "type", "about", "name"];
+
+/** The turns, tool calls, sub-agents, message log entries and agents' contexts of the team session, as its runner processes wrote them, in order. Empty when they wrote none. */
 export async function loadReplayEvents(
   blobs: BlobStore | null,
   teamSessionId: string,
@@ -60,6 +67,14 @@ export async function loadReplayEvents(
               : null,
           context:
             event === "context" ? (agentContextOf(fields) ?? null) : null,
+          fields: event.startsWith("subagent_")
+            ? Object.fromEntries(
+                SUBAGENT_FIELDS.flatMap((key) => {
+                  const value = fields[key];
+                  return typeof value === "string" ? [[key, value]] : [];
+                }),
+              )
+            : {},
         }));
     });
   }, []);

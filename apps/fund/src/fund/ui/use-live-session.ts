@@ -9,6 +9,7 @@ import { useRunnerEvents } from "./use-runner-events.ts";
 
 const POLL_MS = 2_000;
 const NO_CONTEXTS: ProcessActivity["contexts"] = {};
+const NO_SUBAGENTS: ProcessActivity["subagents"] = {};
 const STEP_MS = 900;
 const NOW_MS = 5_000;
 const BACKLOG = 6;
@@ -170,6 +171,10 @@ export function useLiveSession({
         : new Map(Object.entries(runner.activity.working));
   }
   const contexts = runner?.activity.contexts ?? NO_CONTEXTS;
+  const subagents =
+    working === null || runner === null
+      ? NO_SUBAGENTS
+      : runner.activity.subagents;
   return {
     shown,
     agents,
@@ -181,5 +186,7 @@ export function useLiveSession({
     quietMinutes,
     /** The agents in a turn, each with the tool it called last in the turn; null when it is not known. */
     working,
+    /** The sub-agents at work; none when it is not known who is in a turn. */
+    subagents,
   };
 }

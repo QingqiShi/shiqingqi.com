@@ -161,14 +161,22 @@ function LiveRoom({ session, today }: { session: Session; today: string }) {
   const locale = useLocale();
   const [first] = useState(session.team);
   const { live } = first;
-  const { agents, shown, now, working, contexts, ended, quietMinutes } =
-    useLiveSession({
-      teamSessionId: session.id,
-      messageLog: [],
-      after: live?.after ?? 0,
-      agents: first.agents,
-      live,
-    });
+  const {
+    agents,
+    shown,
+    now,
+    working,
+    contexts,
+    subagents,
+    ended,
+    quietMinutes,
+  } = useLiveSession({
+    teamSessionId: session.id,
+    messageLog: [],
+    after: live?.after ?? 0,
+    agents: first.agents,
+    live,
+  });
   const pm = agents.find((agent) => agent.role === "pm")?.id;
 
   const day = sessionDate(session);
@@ -214,6 +222,7 @@ function LiveRoom({ session, today }: { session: Session; today: string }) {
         now={now}
         working={working}
         contexts={contexts}
+        subagents={subagents}
       />
       {live === null ? null : (
         <LiveStatus ended={ended} quietMinutes={quietMinutes} />

@@ -61,3 +61,29 @@ it("gives each agent's latest context", () => {
     ]).contexts,
   ).toEqual({ pm: context(400, 1) });
 });
+
+it("shows each sub-agent from its start to its end, and none after its agent's turn ends", () => {
+  const event = (
+    name: string,
+    fields: RunnerEventItem["fields"] = {},
+  ): RunnerEventItem => ({ at: AT, agent: "pm", event: name, fields });
+  const working = processActivity([
+    event("turn_start"),
+    event("subagent_start", { subagent: "a", type: "researcher", about: "A" }),
+    event("subagent_start", { subagent: "b", type: "bear-case", about: "B" }),
+    event("subagent_tool", { subagent: "a", name: "WebSearch" }),
+    event("subagent_end", { subagent: "b" }),
+  ]);
+  const after = processActivity([event("turn_end")], working);
+
+  expect(Object.values(working.subagents)).toEqual([
+    {
+      id: "a",
+      agent: "pm",
+      type: "researcher",
+      about: "A",
+      tool: "WebSearch",
+    },
+  ]);
+  expect(after.subagents).toEqual({});
+});

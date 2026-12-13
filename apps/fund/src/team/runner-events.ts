@@ -6,9 +6,10 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { EVENT_FIELD_LENGTH } from "#src/fund/runner/runner-event-item.ts";
 import { RunnerEventsReporter } from "./runner-events-reporter.ts";
 import type { TeamFolders } from "./team-folders.ts";
-import type { AgentContext, TeamOptions } from "./types.ts";
+import type { AgentContext, SubagentEvent, TeamOptions } from "./types.ts";
 
 /** The names of the runner events of a team session. */
 export type RunnerEvent =
@@ -18,6 +19,9 @@ export type RunnerEvent =
   | "turn_end"
   | "tool"
   | "context"
+  | "subagent_start"
+  | "subagent_tool"
+  | "subagent_end"
   | "entry"
   | "delivered"
   | "called_on"
@@ -29,7 +33,7 @@ export type RunnerEvent =
   | "hired"
   | "dismissed";
 
-/** Small fields of an event: ids, names, numbers. Never the text of what was said or written. */
+/** Small fields of an event: ids, names, numbers, and the few words that name a sub-agent's task. Never the text of what was said or written. */
 export type RunnerEventFields = Record<
   string,
   string | number | boolean | readonly (string | number)[]
@@ -141,6 +145,24 @@ export class RunnerEvents {
   contextOf(agent: string): (context: AgentContext) => void {
     return (context) => {
       this.event("context", agent, { ...context });
+    };
+  }
+
+  /** Records what the agent's sub-agents do. The few words that name a sub-agent's task are cut to the length that the site takes. */
+  subagentOf(agent: string): (event: SubagentEvent) => void {
+    return (subagent) => {
+      if (subagent.kind === "start") {
+        this.event("subagent_start", agent, {
+          subagent: subagent.id,
+          type: subagent.type.slice(0, EVENT_FIELD_LENGTH),
+          about: subagent.about.slice(0, EVENT_FIELD_LENGTH),
+        });
+      } else if (subagent.kind === "tool") {
+        this.event("subagent_tool", agent, {
+          subagent: subagent.id,
+          name: subagent.name.slice(0, EVENT_FIELD_LENGTH),
+        });
+      } else this.event("subagent_end", agent, { subagent: subagent.id });
     };
   }
 

@@ -4,6 +4,10 @@ import {
 } from "../message-log/meeting-state-of.ts";
 import type { AgentContext } from "../runner-events/agent-context-of.ts";
 import type { ReplayEvent } from "../runner-events/load-replay-events.ts";
+import {
+  stepSubagents,
+  type Subagents,
+} from "../runner-events/step-subagents.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 
 type Working = ReadonlyMap<string, string | null>;
@@ -31,10 +35,11 @@ export interface ReplayChapter {
 export interface Replay {
   lines: readonly ReplayLine[];
   chapters: readonly ReplayChapter[];
-  /** Who is in a turn, and how full each agent's context window is, sorted by time: each item holds from its `at` on. `working` is null from when it is not known. */
+  /** Who is in a turn, the sub-agents at work, and how full each agent's context window is, sorted by time: each item holds from its `at` on. `working` is null from when it is not known. */
   activity: readonly {
     at: number;
     working: Working | null;
+    subagents: Subagents;
     contexts: Contexts;
   }[];
   duration: number;
@@ -139,22 +144,25 @@ function activityOf(
     })),
   ].sort((a, b) => a.when - b.when);
   let working: Working | null = null;
+  let subagents: Subagents = {};
   let contexts: Contexts = {};
   let processStartedAt: string | null = null;
   for (const { when, event, kind } of moments) {
     if (event === null) {
       if (!PROCESS_ENDS.has(kind) || working === null) continue;
       working = null;
+      subagents = {};
     } else {
       const sameProcess = event.processStartedAt === processStartedAt;
       working = stepWorking(sameProcess ? working : null, event);
+      subagents = stepSubagents(sameProcess ? subagents : {}, event);
       if (!sameProcess) contexts = {};
       if (event.agent !== null && event.context !== null) {
         contexts = { ...contexts, [event.agent]: event.context };
       }
       processStartedAt = event.processStartedAt;
     }
-    activity.push({ at: playedAt(lines, when), working, contexts });
+    activity.push({ at: playedAt(lines, when), working, subagents, contexts });
   }
   return activity;
 }
@@ -206,6 +214,20 @@ export function lastAt(moments: readonly { at: number }[], at: number): number {
 export function contextsAt(replay: Replay, at: number): Contexts {
   const index = lastAt(replay.activity, at);
   return index === -1 ? {} : replay.activity[index].contexts;
+}
+
+/** The sub-agents at work at `at`. */
+export function subagentsAt(replay: Replay, at: number): Subagents {
+  const index = lastAt(replay.activity, at);
+  return index === -1 ? {} : replay.activity[index].subagents;
+}
+
+/** The most sub-agents at work at one time. */
+export function mostSubagents(replay: Replay): number {
+  return replay.activity.reduce(
+    (most, { subagents }) => Math.max(most, Object.keys(subagents).length),
+    0,
+  );
 }
 
 /** Who is in a turn at `at`; null when it is not known. */
