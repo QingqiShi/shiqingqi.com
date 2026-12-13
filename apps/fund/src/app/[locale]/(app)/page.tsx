@@ -287,7 +287,10 @@ export default async function Page({ params }: PageProps) {
                   }
                 />
               )}
-              <InvestorNotesCard notes={investorNotes} />
+              <InvestorNotesCard
+                notes={investorNotes.notes}
+                formerTeamNotes={investorNotes.formerTeamNotes}
+              />
             </div>
           </Columns>
         </div>
