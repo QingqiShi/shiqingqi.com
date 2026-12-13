@@ -5,6 +5,7 @@ import {
   EXPENSES_PER_CALL,
   type TeamExpenseEntry,
 } from "#src/fund/runner/runner-tool-inputs.ts";
+import { movedCutover } from "./migrate-team-folder.ts";
 import type { ServerClient } from "./server-client.ts";
 import type { TeamFolders } from "./team-folders.ts";
 
@@ -17,12 +18,34 @@ const answerSchema = z.object({
   unknownTeamSessions: z.array(z.string()),
 });
 
-/** The cost of each agent in each runner process, from every file in `logs/metrics/`. A file or a process that cannot be read is skipped with a warning. */
+/**
+ * The cost of each agent in each runner process, from every file in
+ * `logs/metrics/`, and in the metrics that the latest move of the former
+ * team's copies took aside (`moveFormerTeamAside`), so that a cost not yet
+ * booked at that move is still sent. A file or a process that cannot be read
+ * is skipped with a warning.
+ */
 export async function readTeamExpenses(
-  folders: Pick<TeamFolders, "logs">,
+  folders: Pick<TeamFolders, "logs" | "formerTeam">,
   log: (line: string) => void,
 ): Promise<TeamExpenseEntry[]> {
-  const folder = path.join(folders.logs, "metrics");
+  const cutover = movedCutover(folders);
+  const entries: TeamExpenseEntry[] = [];
+  for (const folder of [
+    ...(cutover === undefined
+      ? []
+      : [path.join(folders.formerTeam, cutover, "logs", "metrics")]),
+    path.join(folders.logs, "metrics"),
+  ]) {
+    entries.push(...(await readMetricsFolder(folder, log)));
+  }
+  return entries;
+}
+
+async function readMetricsFolder(
+  folder: string,
+  log: (line: string) => void,
+): Promise<TeamExpenseEntry[]> {
   let names: string[];
   try {
     names = (await readdir(folder)).filter((name) => name.endsWith(".json"));
@@ -42,7 +65,7 @@ export async function readTeamExpenses(
       ).processes;
     } catch (error) {
       log(
-        `Team expenses: logs/metrics/${name} could not be read, so its costs were not sent (${error instanceof Error ? error.message : String(error)}).`,
+        `Team expenses: ${path.join(folder, name)} could not be read, so its costs were not sent (${error instanceof Error ? error.message : String(error)}).`,
       );
       continue;
     }
@@ -50,7 +73,7 @@ export async function readTeamExpenses(
       const parsed = processSchema.safeParse(run);
       if (!parsed.success) {
         log(
-          `Team expenses: runner process ${String(index)} in logs/metrics/${name} has no costs in the expected form, so they were not sent.`,
+          `Team expenses: runner process ${String(index)} in ${path.join(folder, name)} has no costs in the expected form, so they were not sent.`,
         );
         return;
       }
@@ -72,7 +95,7 @@ export async function readTeamExpenses(
  */
 export async function sendTeamExpenses(
   server: Pick<ServerClient, "call">,
-  folders: Pick<TeamFolders, "logs">,
+  folders: Pick<TeamFolders, "logs" | "formerTeam">,
   agentId: string,
   log: (line: string) => void,
 ): Promise<void> {

@@ -132,7 +132,7 @@ function convertFiles(
 /**
  * What the former team left where the agents can read it: the team's files,
  * the agents' own folders (`work/` is their earlier name) and workspaces,
- * and the copies of its sessions, orders and trade log in `logs/`.
+ * and the copies of its sessions, orders, trade log and metrics in `logs/`.
  */
 const FORMER_TEAM_ENTRIES = [
   "files",
@@ -142,26 +142,42 @@ const FORMER_TEAM_ENTRIES = [
   "logs/sessions",
   "logs/orders.json",
   "logs/trade-log.json",
+  "logs/metrics",
 ];
 
-/** The file in `former-team/` that says the move is done. */
+/** The file in `former-team/` that names the cutover of the latest move. */
 const MOVED = ".moved";
 
+/** The cutover of the latest move; undefined before the first, or after the move of `0017_former_team_archive`, which wrote no name. */
+export function movedCutover(
+  folders: Pick<TeamFolders, "formerTeam">,
+): string | undefined {
+  try {
+    const name = readFileSync(path.join(folders.formerTeam, MOVED), "utf8");
+    return /^[0-9a-z_]+$/.test(name) ? name : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * Moves what the former team left into `former-team/`, which no sandbox can
- * read, the first time it runs in the folder, and returns whether it moved.
- * Call it only once the server keeps those files from the agents: a copy
- * left in place would stay readable, and the sync would save it again as a
- * new version. It renames each entry whole and opens no path inside it,
- * because an agent can plant a link there. Nothing is deleted. It creates
- * again the folders that `makeTeamFolders` creates at the top.
+ * Moves what the former team left into `former-team/<cutover>/`, which no
+ * sandbox can read, and returns whether it moved. It moves once for each
+ * cutover, the migration that marked every row on the server as the former
+ * team's. Call it only once the server keeps those rows from the agents: a
+ * copy left in place would stay readable, and the sync would save it again
+ * as a new version. It renames each entry whole and opens no path inside
+ * it, because an agent can plant a link there. Nothing is deleted. It
+ * creates again the folders that `makeTeamFolders` creates at the top.
  */
-export function moveFormerTeamAside(folders: TeamFolders): boolean {
-  const moved = path.join(folders.formerTeam, MOVED);
-  if (existsSync(moved)) return false;
+export function moveFormerTeamAside(
+  folders: TeamFolders,
+  cutover: string,
+): boolean {
+  if (movedCutover(folders) === cutover) return false;
   for (const entry of FORMER_TEAM_ENTRIES) {
     const from = path.join(folders.root, entry);
-    const to = path.join(folders.formerTeam, entry);
+    const to = path.join(folders.formerTeam, cutover, entry);
     if (!existsSync(from) || existsSync(to)) continue;
     mkdirSync(path.dirname(to), { recursive: true });
     renameSync(from, to);
@@ -169,7 +185,7 @@ export function moveFormerTeamAside(folders: TeamFolders): boolean {
   for (const dir of [folders.formerTeam, folders.files, folders.logs]) {
     mkdirSync(dir, { recursive: true });
   }
-  writeFileSync(moved, "");
+  writeFileSync(path.join(folders.formerTeam, MOVED), cutover);
   return true;
 }
 

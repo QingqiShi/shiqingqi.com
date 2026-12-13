@@ -15,9 +15,12 @@ import { RUNNER_TOOL_INPUTS } from "../runner/runner-tool-inputs.ts";
 import { seed } from "../testing/seed.ts";
 import { getOrders } from "../trading/get-orders.ts";
 import type { Order } from "../types.ts";
+import { loadInvestorNotes } from "../views/load-investor-notes.ts";
 import { addInvestorNote } from "./add-investor-note.ts";
 import { addOrderNote } from "./add-order-note.ts";
 import { editFill } from "./edit-fill.ts";
+import { getInvestorNotes } from "./get-investor-notes.ts";
+import { investorNotes } from "./investor-notes-schema.ts";
 import { recordFill } from "./record-fill.ts";
 import { removeFill } from "./remove-fill.ts";
 
@@ -373,6 +376,40 @@ describe("order notes", () => {
       ]);
     expect(await counted(current.id)).toEqual([2, 1]);
     expect(await counted(previous.id)).toEqual([3, 2]);
+  });
+
+  it("keeps the notes to the former team, and every note on its orders, from the agents, and shows them to the investor", async () => {
+    await addInvestorNote(db, { body: "Ask the analysts first." });
+    await addOrderNote(db, { orderId: buy.id, body: "Mind the hurdle." });
+    await db.update(investorNotes).set({ archived: true });
+    await db.update(orderNotes).set({ archived: true });
+    await addInvestorNote(db, { body: "Hold more cash." });
+    await addOrderNote(db, { orderId: buy.id, body: "Leave it working." });
+
+    const deskNotes = async () =>
+      (
+        await getOrders(db, {}, { now: AFTER_SELLS })
+      )[0].notesFromTheTradingDesk.map((n) => n.note);
+    const counted = () =>
+      getStatus(db, { agent: { id: "pm" }, now: AFTER_SELLS }).then(
+        (status) => [
+          status.notesFromTheTradingDeskSincePreviousSession,
+          status.notesFromTheInvestorSincePreviousSession,
+        ],
+      );
+    expect((await getInvestorNotes(db)).map((n) => n.body)).toEqual([
+      "Hold more cash.",
+    ]);
+    expect(await deskNotes()).toEqual(["Leave it working."]);
+    expect(await counted()).toEqual([1, 1]);
+
+    await db.update(orders).set({ archived: true });
+    expect(await deskNotes()).toEqual([]);
+    expect(await counted()).toEqual([0, 1]);
+    expect((await loadInvestorNotes(db)).map((n) => n.body)).toEqual([
+      "Hold more cash.",
+      "Ask the analysts first.",
+    ]);
   });
 
   it("shows, through get_orders with no filter, every note that the index counts, on a filled order and on an order past its last day", async () => {

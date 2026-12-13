@@ -127,6 +127,13 @@
       "when": 1797130926543,
       "tag": "0017_former_team_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797136067853,
+      "tag": "0018_former_team_notes",
+      "breakpoints": true
     }
   ]
 }

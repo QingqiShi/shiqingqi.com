@@ -108,7 +108,7 @@ export function withEstimatedCommission<T extends Order>(
   };
 }
 
-/** Orders, newest first, each with its status as it stands now. */
+/** Orders, newest first, each with its status as it stands now, for an agent: without the trading desk's notes of the former team or on its orders. */
 export async function getOrders(
   db: FundDb,
   {
@@ -149,6 +149,7 @@ export async function getOrders(
   const extras = await loadOrderExtras(
     db,
     rows.map((order) => order.id),
+    { withoutFormerTeamNotes: true },
   );
   return rows.map((stored) => {
     const { filledQuantity, ...order } = orderInUnitsNow(stored, extras);
@@ -156,7 +157,9 @@ export async function getOrders(
       ...withoutSignOff(withEstimatedCommission(order)),
       fills: extras.fillsOf.get(order.id) ?? [],
       filledQuantity,
-      notesFromTheTradingDesk: extras.notesOf.get(order.id) ?? [],
+      notesFromTheTradingDesk: stored.archived
+        ? []
+        : (extras.notesOf.get(order.id) ?? []),
     };
   });
 }
@@ -188,6 +191,7 @@ export function orderInUnitsNow<T extends UnitsOrder & { id: string }>(
 export async function loadOrderExtras(
   db: FundDb,
   ids: readonly string[],
+  { withoutFormerTeamNotes = false } = {},
 ): Promise<OrderExtras> {
   const fillsOf = new Map<string, AgentOrder["fills"]>();
   const fillIdsOf = new Map<string, string[]>();
@@ -202,7 +206,12 @@ export async function loadOrderExtras(
     db
       .select()
       .from(orderNotes)
-      .where(inArray(orderNotes.orderId, [...ids]))
+      .where(
+        and(
+          inArray(orderNotes.orderId, [...ids]),
+          withoutFormerTeamNotes ? eq(orderNotes.archived, false) : undefined,
+        ),
+      )
       .orderBy(asc(orderNotes.createdAt)),
     loadConfirmedSplits(db),
   ]);
