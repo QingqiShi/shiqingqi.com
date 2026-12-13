@@ -9,7 +9,6 @@ import type { BlobStore } from "../blobs/types.ts";
 import { seed } from "../testing/seed.ts";
 import { deleteFile } from "./delete-file.ts";
 import { fileHistory } from "./file-history.ts";
-import { listFiles } from "./list-files.ts";
 import { contentSize } from "./put-file-content.ts";
 import { readAllFiles } from "./read-all-files.ts";
 import { readFile } from "./read-file.ts";
@@ -78,8 +77,6 @@ describe("the file store", () => {
       [2, false, "analyst-tech"],
       [1, false, "analyst-tech"],
     ]);
-    expect((await listFiles(db)).map((f) => f.path)).toEqual(["thesis.md"]);
-    expect(await listFiles(db, { prefix: "research/" })).toEqual([]);
     expect(await readAllFiles(db, blobs, null)).toEqual([
       {
         path: "thesis.md",

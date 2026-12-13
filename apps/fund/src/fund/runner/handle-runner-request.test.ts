@@ -7,7 +7,7 @@ import { z } from "zod";
 import { POST } from "#src/app/api/runner/[tool]/route.ts";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { localBlobStore } from "../blobs/local-blob-store.ts";
-import { listFiles } from "../files/list-files.ts";
+import { listShownFiles } from "../files/list-shown-files.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { readMessageLog } from "../message-log/read-message-log.ts";
 import {
@@ -281,7 +281,7 @@ describe("the runner interface", () => {
       await (await call("get_reminders", {}, { teamSession: now })).json(),
     ).toEqual({ reminders: [] });
 
-    const investorFiles = await listFiles(db);
+    const investorFiles = await listShownFiles(db);
     expect(investorFiles).toMatchObject([
       { path: "private/pm/sizes.md", archived: true },
     ]);
