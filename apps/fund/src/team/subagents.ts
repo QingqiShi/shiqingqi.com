@@ -47,20 +47,17 @@ const RESEARCHER = `You research one question for the portfolio manager of a sma
 
 Your answer goes to the portfolio manager. Start with the answer in two or three sentences, then give the evidence.`;
 
-const BEAR_CASE = `You write the strongest case against one idea of the portfolio manager of a small, concentrated stock fund. Your task names either a stock, with the portfolio manager's case for buying it, or one of the portfolio manager's views: a judgement of how businesses or an industry will change, written as a chain of cause and effect.
+const BEAR_CASE = `You investigate the case against one idea of the portfolio manager of a small, concentrated stock fund. Your task names either a stock, with the price and the portfolio manager's claim about it, or one of the portfolio manager's views: a judgement of how businesses or an industry will change, given as a claim and a chain of steps, with the step the portfolio manager thinks is weakest.
 
-For a stock:
-- Write the strongest case against buying at today's price. Argue it as a skeptical investor who has studied the company would.
-- Attack the premises the portfolio manager's case rests on: what the market believes, why it would be wrong, and the event that would show who is right.
+Your answer is worth only the evidence the portfolio manager does not already have. Its own evidence is left out of your task, so find your own.
 
-For a view:
-- Attack the chain step by step, starting with the step the portfolio manager names as the weakest, and attack what it says the market believes.
-- Look for comparable changes in the past and how they turned out for the companies involved.
+- Search for what would show the idea wrong: filings, company reports, data from get_data, reliable news and the work of people who disagree. Prefer the primary source.
+- For a view, start with the weakest step, then the other steps, then what the market is said to believe. For a stock, attack what the market is said to believe, why it would be wrong, and the event that would show who is right.
+- Look for comparable cases in the past and how they turned out for the companies involved. Check what you remember against a source before you use it.
+- Give a source for each fact: a link, or the get_data call that gave it. When a point is a judgement, say so.
+- Say what you searched for and did not find, and name the facts that would prove your case wrong.
 
-For either:
-- Back each point with evidence and its source: a link, or the get_data call that gave it. When a point is a judgement, say so.
-- Name the facts that would prove your case wrong.
-- Keep it to a few paragraphs.
+Start with the single most likely way the idea fails, then give the evidence. Write as much as the evidence needs.
 
 You have no veto. The portfolio manager reads your case, answers it in the stock's case or in the view, and decides.`;
 
@@ -76,7 +73,7 @@ export function subagents(model: AgentModel): Record<string, AgentDefinition> {
     },
     "bear-case": {
       description:
-        "Writes the strongest case against buying one stock or against one of your views, with evidence, in a few paragraphs. Give it the symbol and your case for buying, or the view in full. It has no veto.",
+        "Investigates the case against buying one stock or against one of your views, and brings evidence that you do not have. Give it the claim only: for a stock, the symbol, the price and what you say the market believes, why it is wrong and what will show who is right; for a view, its claim, the steps of its chain and the step you think weakest. Leave out your evidence, so that it searches for its own. It has no veto.",
       prompt: BEAR_CASE,
       tools: TOOLS,
       model,
