@@ -290,6 +290,7 @@ export class Team {
             this.#runnerEvents.event("tool", agent.id, { name });
           },
           onContext: this.#runnerEvents.contextOf(agent.id),
+          onSubagent: this.#runnerEvents.subagentOf(agent.id),
           afterFailedAttempt: () => this.#toolCalls.ended(agent.id),
         });
       }

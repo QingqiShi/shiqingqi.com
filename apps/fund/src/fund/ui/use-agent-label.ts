@@ -1,4 +1,5 @@
 import { t } from "@tuja/i18n";
+import type { Subagent } from "../runner-events/step-subagents.ts";
 import type { RoomAgent } from "../views/load-live-message-log.ts";
 import { shortName } from "./short-name.ts";
 
@@ -12,4 +13,23 @@ export function useAgentLabel(): (agent: RoomAgent) => string {
       : agent.role === "risk"
         ? risk
         : shortName(agent.name);
+}
+
+/** Past this length, a sub-agent's task is cut short under its desk. */
+const LONGEST_TASK = 24;
+
+/** The name under a sub-agent in the room: the few words that name its task, or its kind when they are missing. */
+export function useSubagentLabel(): (subagent: Subagent) => string {
+  const kinds: Partial<Record<string, string>> = {
+    researcher: t({ en: "Researcher", zh: "研究员" }),
+    "bear-case": t({ en: "Bear case", zh: "唱反调" }),
+  };
+  const helper = t({ en: "Sub-agent", zh: "子代理" });
+  return ({ about, type }) => {
+    const task = about.trim();
+    if (task === "") return kinds[type] ?? helper;
+    return task.length > LONGEST_TASK
+      ? `${task.slice(0, LONGEST_TASK - 1).trimEnd()}…`
+      : task;
+  };
 }

@@ -189,6 +189,7 @@ export class SdkAgentSessions implements AgentSessions {
     }
     let failed: string | undefined;
     const toolNames = new Map<string, string>();
+    const begun = new Set<string>();
     const results = { count: 0 };
     let lastResponse: string | undefined;
     this.#running.add(run);
@@ -230,6 +231,8 @@ export class SdkAgentSessions implements AgentSessions {
           metrics: this.#options.metrics,
           log: this.#options.log,
           onBuiltInTool: call.onBuiltInTool,
+          onSubagent: call.onSubagent,
+          subagents: begun,
           toolNames,
           results,
         });
@@ -241,6 +244,7 @@ export class SdkAgentSessions implements AgentSessions {
       throw failure(error instanceof Error ? error.message : String(error));
     } finally {
       feed.close();
+      for (const id of begun) call.onSubagent({ kind: "end", id });
       this.#running.delete(run);
       run.close();
       if (startedId !== undefined) transcripts?.nudge(startedId);
@@ -284,6 +288,9 @@ export interface ReadDeps {
   metrics: ProcessMetricsLog;
   log: (line: string) => void;
   onBuiltInTool: AgentSessionCall["onBuiltInTool"];
+  onSubagent: AgentSessionCall["onSubagent"];
+  /** The sub-agents of this attempt that began and have not ended, by the id of the call that started each. */
+  subagents: Set<string>;
   /** The name of each tool call by its id, as it was counted. */
   toolNames: Map<string, string>;
   /** The results that this attempt of the turn gave so far. */
@@ -295,8 +302,10 @@ export interface ReadDeps {
  * results, rate limits and usage.
  *
  * A message from a subagent names the agent's call that started it. Its tool
- * calls count as `subagent:<tool>`, and its calls are not shown as the
- * agent's in the runner events.
+ * calls count as `subagent:<tool>`, and go to `onSubagent`, never to
+ * `onBuiltInTool`. A subagent begins and ends with a task of the agent
+ * session; other tasks, such as a command run in the background, are not
+ * subagents.
  *
  * Only the agent's own session gives a result. At a result, it returns why
  * the session failed, or no reason when the result is a success. A session
@@ -306,7 +315,17 @@ export interface ReadDeps {
  */
 export function readMessage(
   message: SDKMessage,
-  { agentId, usage, metrics, log, onBuiltInTool, toolNames, results }: ReadDeps,
+  {
+    agentId,
+    usage,
+    metrics,
+    log,
+    onBuiltInTool,
+    onSubagent,
+    subagents,
+    toolNames,
+    results,
+  }: ReadDeps,
 ): { failed: string | undefined } | undefined {
   switch (message.type) {
     case "assistant": {
@@ -318,7 +337,9 @@ export function readMessage(
           const ours = block.name.startsWith(`mcp__${SERVER}__`);
           const tool = block.name.replace(`mcp__${SERVER}__`, "");
           const name = bySubagent ? `subagent:${tool}` : tool;
-          if (!ours && !bySubagent) onBuiltInTool(name);
+          if (bySubagent)
+            onSubagent({ kind: "tool", id: startedBy, name: tool });
+          else if (!ours) onBuiltInTool(name);
           usage.toolCall(name);
           metrics.toolCall(agentId, name);
           toolNames.set(block.id, name);
@@ -337,6 +358,29 @@ export function readMessage(
             toolNames.get(block.tool_use_id) ?? "unknown",
           );
         }
+      }
+      return undefined;
+    }
+    case "system": {
+      if (
+        message.subtype === "task_started" &&
+        message.task_type === "local_agent" &&
+        message.ambient !== true &&
+        message.tool_use_id !== undefined
+      ) {
+        subagents.add(message.tool_use_id);
+        onSubagent({
+          kind: "start",
+          id: message.tool_use_id,
+          type: message.subagent_type ?? "",
+          about: message.description,
+        });
+      } else if (
+        message.subtype === "task_notification" &&
+        message.tool_use_id !== undefined &&
+        subagents.delete(message.tool_use_id)
+      ) {
+        onSubagent({ kind: "end", id: message.tool_use_id });
       }
       return undefined;
     }

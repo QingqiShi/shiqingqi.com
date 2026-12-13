@@ -25,6 +25,12 @@ export interface AgentContext {
   compactions: number;
 }
 
+/** What a sub-agent did, by the id of the agent's call of the Agent tool that started it. */
+export type SubagentEvent =
+  | { kind: "start"; id: string; type: string; about: string }
+  | { kind: "tool"; id: string; name: string }
+  | { kind: "end"; id: string };
+
 /** One turn of an agent, as passed to the agent session that runs it. */
 export interface AgentSessionCall {
   agent: TeamAgent;
@@ -42,6 +48,8 @@ export interface AgentSessionCall {
   onBuiltInTool: (name: string) => void;
   /** The agent session calls this after each of the agent's responses, with how full its context window is. */
   onContext: (context: AgentContext) => void;
+  /** The agent session calls this when a sub-agent that the agent started begins, calls a tool, or ends. */
+  onSubagent: (event: SubagentEvent) => void;
   /**
    * The agent session calls this after an attempt of the turn fails and
    * before the next attempt. It resolves once no tool call of the failed

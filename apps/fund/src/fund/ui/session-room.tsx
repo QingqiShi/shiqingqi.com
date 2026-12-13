@@ -11,21 +11,28 @@ import { space } from "@tuja/ui/tokens.stylex";
 import { useEffect, useState, type ReactNode } from "react";
 import type { MeetingState } from "../message-log/meeting-state-of.ts";
 import type { AgentContext } from "../runner-events/agent-context-of.ts";
+import type { Subagents } from "../runner-events/step-subagents.ts";
 import type { RoomAgent } from "../views/load-live-message-log.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 import type { AgentLook } from "./agent-looks.ts";
-import { isLetter, drawnAgents, type DrawnAgent } from "./drawn-agents.ts";
+import {
+  drawnAgents,
+  drawnSubagents,
+  isLetter,
+  type DrawnAgent,
+} from "./drawn-agents.ts";
 import { meetingHits, meetingLayout, MeetingScene } from "./meeting-scene.tsx";
 import { MessageFlight, type Point } from "./message-flight.tsx";
 import { officeHits, officeLayout, OfficeScene } from "./office-scene.tsx";
 import { overBox, type Box } from "./over-box.ts";
 import { ROOM_WIDTH, RoomBackdrop } from "./room-wall.tsx";
-import { useAgentLabel } from "./use-agent-label.ts";
+import { useAgentLabel, useSubagentLabel } from "./use-agent-label.ts";
 import { useToolLabel } from "./use-tool-label.ts";
 
 const FADE_MS = 320;
 const noFlights = () => null;
 const NO_CONTEXTS: Readonly<Partial<Record<string, AgentContext>>> = {};
+const NO_SUBAGENTS: Subagents = {};
 
 const fadeIn = stylex.keyframes({
   "0%": { opacity: 0 },
@@ -93,11 +100,13 @@ function sizesTo(
  * The team of a session as pixel scenes, drawn the way Buddy is drawn. While
  * the agents work apart, the scene is the office: each agent sits at a desk
  * with a laptop that is lit while the agent is in a turn, and a bubble shows
- * the tool the agent uses. While the portfolio manager holds a meeting, the
- * scene is the meeting room, with the agents around a long table. The room
- * shows who speaks, who sent a private message to whom, and whose hand is up.
- * The scenes cross-fade when a meeting starts or ends. The office board says
- * when the session is over.
+ * the tool the agent uses. Each sub-agent at work sits at a desk of its own
+ * after the team's, named by its task, and leaves when it ends. The room
+ * keeps the height of the most desks it has shown. While the portfolio
+ * manager holds a meeting, the scene is the meeting room, with the agents
+ * around a long table. The room shows who speaks, who sent a private message
+ * to whom, and whose hand is up. The scenes cross-fade when a meeting starts
+ * or ends. The office board says when the session is over.
  */
 export function SessionRoom({
   agents: team,
@@ -106,6 +115,7 @@ export function SessionRoom({
   now,
   working,
   contexts = NO_CONTEXTS,
+  subagents = NO_SUBAGENTS,
   atMost,
   over,
   bleed = false,
@@ -123,7 +133,9 @@ export function SessionRoom({
   working: ReadonlyMap<string, string | null> | null;
   /** How full each agent's context window is, by agent. */
   contexts?: Readonly<Partial<Record<string, AgentContext>>>;
-  /** The largest team the session reaches. The room keeps the height for that team from the start. */
+  /** The sub-agents at work. */
+  subagents?: Subagents;
+  /** The most desks the session needs at once, for its team and its sub-agents. The room keeps the height for them from the start. */
   atMost?: number;
   /** Shown over the top-start corner of the room, such as whether the session is live. */
   over?: ReactNode;
@@ -137,6 +149,7 @@ export function SessionRoom({
   const locale = useLocale();
   const reducedMotion = useReducedMotion();
   const agentLabel = useAgentLabel();
+  const subagentLabel = useSubagentLabel();
   const toolLabel = useToolLabel();
   const meetingText = t({ en: "Meeting", zh: "开会中" });
   const apartText = t({ en: "Working", zh: "各自工作" });
@@ -197,28 +210,36 @@ export function SessionRoom({
     agentLabel,
     toolLabel,
   });
-  const officeHeight = officeLayout(drawn).height;
+  const helpers = Object.values(subagents);
+  const atDesks = [
+    ...drawn,
+    ...drawnSubagents({ subagents: helpers, subagentLabel, toolLabel }),
+  ];
+  const [most, setMost] = useState(atDesks.length);
+  if (atDesks.length > most) setMost(atDesks.length);
+  const officeHeight = officeLayout(atDesks).height;
   const meetingHeight = meetingLayout(drawn).height;
   const height = Math.max(
     officeHeight,
     meetingHeight,
-    ...sizesTo(drawn, atMost).map((team) => officeLayout(team).height),
+    ...sizesTo(atDesks, Math.max(atMost ?? 0, most)).map(
+      (desks) => officeLayout(desks).height,
+    ),
   );
-  const office = officeLayout(drawn, (height - officeHeight) / 2);
+  const office = officeLayout(atDesks, (height - officeHeight) / 2);
   const meeting = meetingLayout(drawn, (height - meetingHeight) / 2);
   const box: Box = { x: 0, y: 0, width: ROOM_WIDTH, height };
   const nowKey = now?.id ?? "";
 
-  const busy = agents.flatMap((agent) => {
-    const tool = working?.get(agent.id);
-    return tool === undefined
-      ? []
-      : [
-          doingText
-            .replace("{agent}", agentLabel(agent))
-            .replace("{doing}", toolLabel(tool)),
-        ];
-  });
+  const doing = (who: string, tool: string | null) =>
+    doingText.replace("{agent}", who).replace("{doing}", toolLabel(tool));
+  const busy = [
+    ...agents.flatMap((agent) => {
+      const tool = working?.get(agent.id);
+      return tool === undefined ? [] : [doing(agentLabel(agent), tool)];
+    }),
+    ...helpers.map((helper) => doing(subagentLabel(helper), helper.tool)),
+  ];
   const tokens = new Intl.NumberFormat(locale, {
     notation: "compact",
     maximumFractionDigits: 1,
@@ -328,25 +349,24 @@ export function SessionRoom({
       {drawing}
       {onAgent === undefined ? null : (
         <div css={styles.hits}>
-          {(scene === "meeting"
-            ? meetingHits(meeting)
-            : officeHits(office)
-          ).map(({ agent, box: hit }) => (
-            <button
-              key={agent.id}
-              type="button"
-              aria-label={openText.replace("{agent}", agent.label)}
-              css={[
-                buttonReset.base,
-                a11y.focusRing,
-                styles.hit,
-                overBox(hit, box),
-              ]}
-              onClick={({ currentTarget }) => {
-                onAgent(agent.id, currentTarget);
-              }}
-            />
-          ))}
+          {(scene === "meeting" ? meetingHits(meeting) : officeHits(office))
+            .filter(({ agent }) => !agent.subagent)
+            .map(({ agent, box: hit }) => (
+              <button
+                key={agent.id}
+                type="button"
+                aria-label={openText.replace("{agent}", agent.label)}
+                css={[
+                  buttonReset.base,
+                  a11y.focusRing,
+                  styles.hit,
+                  overBox(hit, box),
+                ]}
+                onClick={({ currentTarget }) => {
+                  onAgent(agent.id, currentTarget);
+                }}
+              />
+            ))}
         </div>
       )}
       {over == null ? null : <div css={styles.over}>{over}</div>}

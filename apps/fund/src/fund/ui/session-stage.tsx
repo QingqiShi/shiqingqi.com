@@ -9,6 +9,7 @@ import { controlHeight, rhythm, safeArea, space } from "@tuja/ui/tokens.stylex";
 import { useRef, useState, type ReactNode } from "react";
 import type { MeetingState } from "../message-log/meeting-state-of.ts";
 import type { AgentContext } from "../runner-events/agent-context-of.ts";
+import type { Subagents } from "../runner-events/step-subagents.ts";
 import type { RoomAgent } from "../views/load-live-message-log.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 import { agentLooks } from "./agent-looks.ts";
@@ -168,6 +169,7 @@ export function SessionStage({
   now,
   working,
   contexts,
+  subagents,
   atMost,
   header,
   over,
@@ -191,7 +193,9 @@ export function SessionStage({
   working: ReadonlyMap<string, string | null> | null;
   /** How full each agent's context window is, by agent. */
   contexts: Readonly<Partial<Record<string, AgentContext>>>;
-  /** The largest team the session reaches, so that the room keeps one height. */
+  /** The sub-agents at work. */
+  subagents: Subagents;
+  /** The most desks the session needs at once, so that the room keeps one height. */
   atMost?: number;
   /** Shown over the top corner of the room, such as whether the session is live. */
   over?: ReactNode;
@@ -240,6 +244,7 @@ export function SessionStage({
               now={now}
               working={working}
               contexts={contexts}
+              subagents={subagents}
               atMost={atMost}
               over={over}
               bleed

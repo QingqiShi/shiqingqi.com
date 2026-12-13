@@ -1,14 +1,17 @@
 import type { MeetingState } from "../message-log/meeting-state-of.ts";
 import type { AgentContext } from "../runner-events/agent-context-of.ts";
+import type { Subagent } from "../runner-events/step-subagents.ts";
 import type { RoomAgent } from "../views/load-live-message-log.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
-import type { AgentLook } from "./agent-looks.ts";
+import { placeOf, subagentLook, type AgentLook } from "./agent-looks.ts";
 import type { AgentPose } from "./agent-sprite.tsx";
 import type { BubbleKind } from "./room-bubble.tsx";
 
 /** An agent in the room as the scenes draw it. */
 export interface DrawnAgent {
   id: string;
+  /** Whether it is a sub-agent, which has no transcript of its own on the site and never sits in a meeting. */
+  subagent: boolean;
   look: AgentLook;
   label: string;
   /** What it does now, under its name, while it is in a turn. */
@@ -48,6 +51,39 @@ export function isLetter(
   return entry?.kind === "private_message" || entry?.kind === "report";
 }
 
+function busyBubble(tool: string | null): BubbleKind {
+  return tool === null ? "think" : (TOOL_POSES[tool] ?? "other");
+}
+
+/** Each sub-agent at work, at a desk of its own, named by its task. */
+export function drawnSubagents({
+  subagents,
+  subagentLabel,
+  toolLabel,
+}: {
+  subagents: readonly Subagent[];
+  subagentLabel: (subagent: Subagent) => string;
+  toolLabel: (tool: string | null) => string;
+}): DrawnAgent[] {
+  return subagents.map((subagent) => {
+    const bubble = busyBubble(subagent.tool);
+    return {
+      id: subagent.id,
+      subagent: true,
+      look: subagentLook(subagent),
+      label: subagentLabel(subagent),
+      doing: toolLabel(subagent.tool),
+      pose: bubble,
+      bubble,
+      laptop: "lit",
+      hand: false,
+      hop: null,
+      phase: PHASES[placeOf(subagent.id, PHASES.length)],
+      context: null,
+    };
+  });
+}
+
 /** What each agent of the team shows at this moment. */
 export function drawnAgents({
   team,
@@ -75,11 +111,7 @@ export function drawnAgents({
   return team.map((agent, index) => {
     const tool = working?.get(agent.id);
     const inTurn = tool !== undefined;
-    const busy: BubbleKind | null = inTurn
-      ? tool === null
-        ? "think"
-        : (TOOL_POSES[tool] ?? "other")
-      : null;
+    const busy: BubbleKind | null = inTurn ? busyBubble(tool) : null;
     const hand = hands.has(agent.id);
     const speaking = agent.id === speaker;
     const bubble = hand ? null : speaking ? "speak" : busy;
@@ -88,6 +120,7 @@ export function drawnAgents({
       : (bubble ?? (working === null ? "neutral" : "idle"));
     return {
       id: agent.id,
+      subagent: false,
       look: looks.get(agent.id) ?? FALLBACK_LOOK,
       label: agentLabel(agent),
       doing: inTurn ? toolLabel(tool) : null,

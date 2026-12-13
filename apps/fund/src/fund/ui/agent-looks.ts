@@ -1,3 +1,4 @@
+import type { Subagent } from "../runner-events/step-subagents.ts";
 import type { RoomAgent } from "../views/load-live-message-log.ts";
 
 export type Tint =
@@ -60,4 +61,27 @@ export function agentLooks(
       ];
     }),
   );
+}
+
+/** The hat of each kind of sub-agent; any other kind wears a sprout. */
+const SUBAGENT_HATS: Partial<Record<string, Hat>> = {
+  researcher: "phones",
+  "bear-case": "beanie",
+};
+
+/** A place among `count` that `id` always gets. */
+export function placeOf(id: string, count: number): number {
+  let hash = 0;
+  for (let index = 0; index < id.length; index += 1) {
+    hash = (hash * 31 + id.charCodeAt(index)) >>> 0;
+  }
+  return hash % count;
+}
+
+/** How a sub-agent looks: a hat for its kind, and a tint of its own that stays while others come and go. */
+export function subagentLook(subagent: Subagent): AgentLook {
+  return {
+    tint: ANALYST_TINTS[placeOf(subagent.id, ANALYST_TINTS.length)],
+    hat: SUBAGENT_HATS[subagent.type] ?? "sprout",
+  };
 }

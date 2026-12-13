@@ -29,6 +29,7 @@ const event = (
   tool,
   position: null,
   context: null,
+  fields: {},
 });
 
 it("knows who is in a turn and with which tool, and forgets it when the runner process is interrupted", () => {
