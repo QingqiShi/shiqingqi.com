@@ -88,7 +88,7 @@ export interface CancelledOrderView extends OrderView, OrderActions {
 /** The team session that began last, whatever its status. */
 export interface LatestTeamSession extends Pick<
   TeamSession,
-  "id" | "status" | "minutes" | "openedAt" | "closedAt"
+  "id" | "status" | "minutes" | "openedAt" | "closedAt" | "archived"
 > {
   /** It began, resumed or ended today, by the New York date. */
   workedToday: boolean;
@@ -138,6 +138,7 @@ async function loadLatestTeamSession(
         minutes: teamSessions.minutes,
         openedAt: teamSessions.openedAt,
         closedAt: teamSessions.closedAt,
+        archived: teamSessions.archived,
         updatedAt: teamSessions.updatedAt,
       })
       .from(teamSessions)

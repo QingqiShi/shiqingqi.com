@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
-import { orders, agents } from "../fund-schema.ts";
+import { orders, agents, teamSessions } from "../fund-schema.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import type { MarketProvider } from "../market/types.ts";
@@ -94,7 +94,7 @@ export function messageLogLine(entry: MessageLogEntry): MessageLogLine {
 export interface TeamSessionView {
   teamSession: Pick<
     TeamSession,
-    "id" | "date" | "status" | "minutes" | "openedAt"
+    "id" | "date" | "status" | "minutes" | "openedAt" | "archived"
   >;
   /** Why the team session stopped. Set only while it is interrupted. */
   interruptNote: string | null;
@@ -158,7 +158,7 @@ export async function loadTeamSession(
     const { teamSession, entries } = await readMessageLog(db, {
       teamSessionId,
     });
-    const [own, cancelled, instruments] = await Promise.all([
+    const [own, cancelled, instruments, [{ archived }]] = await Promise.all([
       db
         .select()
         .from(orders)
@@ -175,6 +175,10 @@ export async function loadTeamSession(
         )
         .orderBy(asc(orders.createdAt)),
       getInstruments(db),
+      db
+        .select({ archived: teamSessions.archived })
+        .from(teamSessions)
+        .where(eq(teamSessions.id, teamSessionId)),
     ]);
     const extras = await loadOrderExtras(
       db,
@@ -205,7 +209,7 @@ export async function loadTeamSession(
           .limit(1)
       ).length > 0;
     return {
-      teamSession,
+      teamSession: { ...teamSession, archived },
       pmCouldNotWork,
       interruptNote:
         teamSession.status === "interrupted"
