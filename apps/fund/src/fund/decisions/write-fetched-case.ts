@@ -5,13 +5,19 @@ import { requireRole } from "../agents/require-role.ts";
 import { instruments } from "../fund-schema.ts";
 import { latestClose, type LatestClose } from "../market/latest-close.ts";
 import type { MarketProvider } from "../market/types.ts";
-import { ServerError, requireDay, requireText } from "../server-error.ts";
+import {
+  ServerError,
+  optionalText,
+  requireDay,
+  requireText,
+} from "../server-error.ts";
 import type { Agent } from "../types.ts";
 import {
   investmentCases,
   type InvestmentCase,
   type WrongIf,
 } from "./decisions-schema.ts";
+import { currentViewsOf } from "./load-current-views.ts";
 import { requireAfter } from "./require-after.ts";
 import { riskKey } from "./risk-key.ts";
 
@@ -31,6 +37,7 @@ export interface CaseInput {
   marketBelieves: string;
   whyWrong: string;
   edgeKind: InvestmentCase["edgeKind"];
+  views?: string[];
   proof: string;
   proofBy: string;
   wrongIf: { condition: string; checkBy?: string | null }[];
@@ -40,11 +47,6 @@ export interface CaseInput {
   bearCase?: string;
   bearAnswer?: string;
   passReason?: string;
-}
-
-function optionalText(value: string | undefined): string | null {
-  const text = value?.trim() ?? "";
-  return text === "" ? null : text;
 }
 
 /** The checks of a case that need no data. Returns the case as it is stored, without its price. */
@@ -104,6 +106,28 @@ function readCase(input: CaseInput, today: string) {
   if (mainRisk === "") {
     throw new ServerError(400, "empty_text", "Give a main risk: it is empty.");
   }
+  const views = [...new Set((input.views ?? []).map(riskKey))];
+  if (views.includes("")) {
+    throw new ServerError(
+      400,
+      "empty_text",
+      "Give the name of each view in views: one is empty.",
+    );
+  }
+  if (views.length > 3) {
+    throw new ServerError(
+      400,
+      "views_count",
+      "A case rests on at most three views.",
+    );
+  }
+  if (input.edgeKind === "view" && views.length === 0) {
+    throw new ServerError(
+      400,
+      "view_edge_without_view",
+      "A case whose edgeKind is view names the view that the market prices wrong in views.",
+    );
+  }
   const passReason = optionalText(input.passReason);
   if (input.decision === "pass" && passReason === null) {
     throw new ServerError(
@@ -125,6 +149,7 @@ function readCase(input: CaseInput, today: string) {
     marketBelieves: requireText(input.marketBelieves, "marketBelieves"),
     whyWrong: requireText(input.whyWrong, "whyWrong"),
     edgeKind: input.edgeKind,
+    views,
     proof: requireText(input.proof, "proof"),
     proofBy: requireAfter(input.proofBy, today, "proofBy date"),
     wrongIf,
@@ -179,6 +204,21 @@ export async function writeFetchedCase(
   requireRole(writer, "pm", "write a case");
   const record = readCase(input, today);
   return runTransaction(db, async (tx) => {
+    const current = await currentViewsOf(tx, record.views);
+    const notHeld = record.views.filter((name) => current.get(name) !== "held");
+    if (notHeld.length > 0) {
+      throw new ServerError(
+        409,
+        "view_not_held",
+        `A case rests only on views that you hold now. ${notHeld
+          .map((name) =>
+            current.has(name)
+              ? `The view ${name} is dropped.`
+              : `There is no view named ${name}.`,
+          )
+          .join(" ")} get_views lists the views; write_view writes one.`,
+      );
+    }
     if (price.instrument !== null) {
       await tx
         .insert(instruments)

@@ -2,7 +2,12 @@ import { and, asc, gte, inArray, isNull, lte } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { deskNotesSince, previousSessionBegan } from "../book/get-status.ts";
 import { changePct } from "../decisions/annualised-return-pct.ts";
-import { cashViews, investmentCases } from "../decisions/decisions-schema.ts";
+import {
+  cashViews,
+  investmentCases,
+  investmentViews,
+} from "../decisions/decisions-schema.ts";
+import { loadCurrentViews } from "../decisions/load-current-views.ts";
 import { investorNotesSince } from "../desk/get-investor-notes.ts";
 import { fills, orders } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
@@ -63,6 +68,12 @@ export interface SessionOpening {
     sp500Pct: number | null;
     stocks: CaseMove[];
   } | null;
+  /** The views held now, by name, each with its confidence. */
+  heldViews: { name: string; confidence: number }[];
+  /** The view versions with no outcome whose check date has arrived. */
+  viewsDue: { id: string; name: string; version: number; checkOn: string }[];
+  /** The signals of current held views with no outcome whose check date has arrived. */
+  signalsDue: { name: string; signal: string; checkBy: string }[];
   /** The case versions with no outcome whose proof date has arrived. */
   proofDue: { id: string; symbol: string; version: number; proofBy: string }[];
   /** The conditions of current cases with no outcome whose check date has arrived. */
@@ -225,7 +236,15 @@ export async function loadSessionOpening(
 ): Promise<SessionOpening> {
   const state = await loadFundState(db, { today });
   const since = await previousSessionBegan(db, teamSessionId);
-  const [scoreboard, versions, views, reminders, proposed] = await Promise.all([
+  const [
+    scoreboard,
+    versions,
+    views,
+    reminders,
+    proposed,
+    currentViews,
+    viewVersionsDue,
+  ] = await Promise.all([
     loadScoreboard(db, { provider, now, today, state }),
     db
       .select({
@@ -254,7 +273,24 @@ export async function loadSessionOpening(
       .from(orders)
       .where(statusNowIn(["proposed"], today))
       .orderBy(asc(orders.symbol), asc(orders.createdAt)),
+    loadCurrentViews(db),
+    db
+      .select({
+        id: investmentViews.id,
+        name: investmentViews.name,
+        version: investmentViews.version,
+        checkOn: investmentViews.checkOn,
+      })
+      .from(investmentViews)
+      .where(
+        and(
+          isNull(investmentViews.outcome),
+          lte(investmentViews.checkOn, today),
+        ),
+      )
+      .orderBy(asc(investmentViews.name), asc(investmentViews.version)),
   ]);
+  const heldViews = currentViews.filter((view) => view.status === "held");
   const current = [
     ...new Map(versions.map((version) => [version.symbol, version])).values(),
   ];
@@ -283,6 +319,15 @@ export async function loadSessionOpening(
             exchangeDate(since, MARKET_TIME_ZONE),
             today,
           ),
+    heldViews: heldViews.map(({ name, confidence }) => ({ name, confidence })),
+    viewsDue: viewVersionsDue,
+    signalsDue: heldViews
+      .filter((view) => view.outcome === null)
+      .flatMap((view) =>
+        view.signals
+          .filter((signal) => signal.checkBy <= today)
+          .map(({ signal, checkBy }) => ({ name: view.name, signal, checkBy })),
+      ),
     proofDue: versions
       .filter((version) => version.outcome === null)
       .filter((version) => version.proofBy <= today)

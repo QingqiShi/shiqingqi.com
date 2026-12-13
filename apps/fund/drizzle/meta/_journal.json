@@ -134,6 +134,13 @@
       "when": 1797136067853,
       "tag": "0018_former_team_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797150616380,
+      "tag": "0019_investment_views",
+      "breakpoints": true
     }
   ]
 }

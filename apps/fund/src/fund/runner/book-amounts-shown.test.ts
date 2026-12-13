@@ -158,7 +158,7 @@ it("shows no tool answer the fund's shares, cost or value in a stock until the i
   expect(refusedBuy).not.toMatch(/8,?220/);
   const written = await call("write_ideal_portfolio", {
     items: [{ symbol: "ACME", weight: 0.3 }],
-    marketView: "Rates are falling and orders are broad.",
+    rationale: "The stock rests on the case for its orders.",
   });
   expect(written).toContain('"weightsWithheldUntilWritten":true');
   const [status, orders, tradeLog] = await reads();

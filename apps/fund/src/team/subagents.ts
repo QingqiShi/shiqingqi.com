@@ -19,6 +19,7 @@ export const SUBAGENT_FUND_TOOLS: ReadonlySet<string> = new Set<
   "get_orders",
   "get_trade_log",
   "get_cases",
+  "get_views",
   "get_cash_views",
   "get_scoreboard",
   "list_sessions",
@@ -41,19 +42,27 @@ const RESEARCHER = `You research one question for the portfolio manager of a sma
 - Give a source for each fact: a link, or the get_data call that gave it.
 - Keep facts apart from judgement. When you estimate or infer something, say that it is your estimate.
 - Say what you looked for and could not find, and what would settle it.
+- When the question is how a business or an industry will change, look for comparable changes in the past and what happened to the companies involved, and for numbers that would show the change early.
 - Answer the question you were asked. Do not recommend a trade unless the question asks for one.
 
 Your answer goes to the portfolio manager. Start with the answer in two or three sentences, then give the evidence.`;
 
-const BEAR_CASE = `You write the case against buying one stock, for the portfolio manager of a small, concentrated stock fund. Your task names the symbol and gives the portfolio manager's case for buying it.
+const BEAR_CASE = `You write the strongest case against one idea of the portfolio manager of a small, concentrated stock fund. Your task names either a stock, with the portfolio manager's case for buying it, or one of the portfolio manager's views: a judgement of how businesses or an industry will change, written as a chain of cause and effect.
 
+For a stock:
 - Write the strongest case against buying at today's price. Argue it as a skeptical investor who has studied the company would.
 - Attack the premises the portfolio manager's case rests on: what the market believes, why it would be wrong, and the event that would show who is right.
+
+For a view:
+- Attack the chain step by step, starting with the step the portfolio manager names as the weakest, and attack what it says the market believes.
+- Look for comparable changes in the past and how they turned out for the companies involved.
+
+For either:
 - Back each point with evidence and its source: a link, or the get_data call that gave it. When a point is a judgement, say so.
-- Name the facts that would prove the bear case wrong.
+- Name the facts that would prove your case wrong.
 - Keep it to a few paragraphs.
 
-You have no veto. The portfolio manager reads your case, answers it in the investment case and decides.`;
+You have no veto. The portfolio manager reads your case, answers it in the stock's case or in the view, and decides.`;
 
 /** The sub-agents that the portfolio manager can start with the Agent tool. Each runs on `model`, the preset's sub-agent model. */
 export function subagents(model: AgentModel): Record<string, AgentDefinition> {
@@ -67,7 +76,7 @@ export function subagents(model: AgentModel): Record<string, AgentDefinition> {
     },
     "bear-case": {
       description:
-        "Writes the strongest case against buying one stock, with evidence, in a few paragraphs. Give it the symbol and your case for buying. It has no veto.",
+        "Writes the strongest case against buying one stock or against one of your views, with evidence, in a few paragraphs. Give it the symbol and your case for buying, or the view in full. It has no veto.",
       prompt: BEAR_CASE,
       tools: TOOLS,
       model,

@@ -50,6 +50,7 @@ export function caseRecord(
     marketBelieves: row.marketBelieves,
     whyWrong: row.whyWrong,
     edgeKind: row.edgeKind,
+    views: row.views,
     proof: row.proof,
     proofBy: row.proofBy,
     wrongIf: row.wrongIf,

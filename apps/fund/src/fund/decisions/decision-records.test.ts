@@ -88,6 +88,41 @@ function aCase(
   };
 }
 
+function aView(name: string, extra: Record<string, unknown> = {}) {
+  return {
+    name,
+    status: "held",
+    claim: "Ferry operators replace diesel boats with electric ones by 2030.",
+    marketBelieves:
+      "Boat builders trade at ten times earnings, as if orders stay flat.",
+    chain: [
+      {
+        step: "Battery packs for boats get cheaper each year.",
+        evidence: "A made-up price survey of marine packs.",
+        kind: "fact",
+      },
+      {
+        step: "Operators replace boats once the running costs cross.",
+        evidence: "Running costs cross by 2028 on the survey's prices.",
+        kind: "judgement",
+      },
+    ],
+    weakestLink: { step: 2, why: "Ports may not have the chargers." },
+    signals: [
+      {
+        signal: "Fewer than ten electric ferries ordered",
+        checkBy: "2027-03-31",
+      },
+    ],
+    checkOn: "2027-12-31",
+    confidence: 0.55,
+    counterCase:
+      "Diesel boats last thirty years, so no one replaces them early.",
+    counterAnswer: "Fuel is half of a ferry's running cost.",
+    ...extra,
+  };
+}
+
 const errorCode = (body: unknown) =>
   z.object({ error: z.object({ code: z.string() }) }).parse(body).error.code;
 
@@ -235,7 +270,7 @@ describe("the ideal portfolio", () => {
     const write = (symbol: string) =>
       call("write_ideal_portfolio", {
         items: [{ symbol, weight: 0.3 }],
-        marketView: "Rates are falling and chip demand is broad.",
+        rationale: "Every stock rests on the case for its own orders.",
       });
     expect(errorCode((await write("GLOBX")).body)).toBe("no_case");
     expect((await write("ACME")).status).toBe(200);
@@ -253,7 +288,7 @@ describe("the ideal portfolio", () => {
         { symbol: "ACME", weight: 0.3 },
         { symbol: "WIDGETCO", weight: 0.042 },
       ],
-      marketView: "Rates are falling and chip demand is broad.",
+      rationale: "Every stock rests on the case for its own orders.",
     });
     const acme = { symbol: "ACME", orderId: acmeOrder.id };
     const partial = await call("resolve_differences", { resolutions: [acme] });
@@ -281,5 +316,75 @@ describe("the ideal portfolio", () => {
         (await call("resolve_differences", { resolutions: [acme, nova] })).body,
       ),
     ).toBe("already_resolved");
+  });
+});
+
+describe("views", () => {
+  it("lets a case rest only on views that are held now", async () => {
+    await call("write_view", aView("Electric Ferries"));
+    await seed.view(db, "port-chargers", { status: "dropped" });
+    const restingOn = (views: string[]) =>
+      call("write_case", aCase("ACME", "own", { views }));
+    expect(errorCode((await restingOn(["harbour-tolls"])).body)).toBe(
+      "view_not_held",
+    );
+    expect(errorCode((await restingOn(["port-chargers"])).body)).toBe(
+      "view_not_held",
+    );
+    const written = await restingOn([" Electric  Ferries "]);
+    expect(written.status).toBe(200);
+    expect(written.body).toMatchObject({ views: ["electric-ferries"] });
+  });
+
+  it("denies a case whose edge is a view when it names no view", async () => {
+    const denied = await call(
+      "write_case",
+      aCase("ACME", "own", { edgeKind: "view" }),
+    );
+    expect(errorCode(denied.body)).toBe("view_edge_without_view");
+  });
+
+  it("counts the weight of a stock whose case names two views in each of them", async () => {
+    await call("write_view", aView("electric-ferries"));
+    await call("write_view", aView("port-chargers"));
+    await call(
+      "write_case",
+      aCase("ACME", "own", {
+        edgeKind: "view",
+        views: ["electric-ferries", "port-chargers"],
+      }),
+    );
+    await call(
+      "write_case",
+      aCase("GLOBX", "own", { views: ["port-chargers"] }),
+    );
+    const written = await call("write_ideal_portfolio", {
+      items: [
+        { symbol: "ACME", weight: 0.3 },
+        { symbol: "GLOBX", weight: 0.2 },
+      ],
+      rationale: "Both stocks follow from the ferry views.",
+    });
+    expect(written.status).toBe(200);
+    expect(written.body).toMatchObject({
+      viewWeights: {
+        byView: [
+          { view: "port-chargers", weight: 0.5, held: true },
+          { view: "electric-ferries", weight: 0.3, held: true },
+        ],
+        onNoView: 0,
+      },
+    });
+  });
+
+  it("scores a view version once, and not before its check date", async () => {
+    const written = await call("write_view", aView("electric-ferries"));
+    const { id } = z.object({ id: z.string() }).parse(written.body);
+    const score = () =>
+      call("score_view", { id, outcome: "wrong", note: "Orders stayed flat." });
+    expect(errorCode((await score()).body)).toBe("not_due");
+    clock = new Date("2027-12-31T15:00:00Z");
+    expect((await score()).status).toBe(200);
+    expect(errorCode((await score()).body)).toBe("already_scored");
   });
 });

@@ -6,17 +6,18 @@ The redesign changes how the team decides, not only what it records. This file s
 
 - The fund's goal is a return far above the market's after its running costs. A portfolio that earns about the market's return loses to its costs.
 - Each session starts from the goal and a scoreboard: return after costs against the S&P 500 and against the goal, the share invested, what the cash has cost against the index, how passed-on candidates have done, and this month's spending.
-- Each session the portfolio manager answers one question: "If the fund were all cash today, what portfolio would I build?" It writes the answer before it sees the current weights, then compares the two. It acts on each difference in the same session or writes a reason with a date.
+- The portfolio manager works top-down. It first forms a few views: judgements of how businesses and industries will change over the coming years, which decide which of them win. Each view is a chain of cause and effect, with the evidence for each step, the step most likely to be wrong, one to three dated signals that would show it wrong, what today's prices imply, and the strongest case against it with the answer. It then looks for stocks whose price disagrees with a view. Top-down does not mean forecasting the index or timing the market. Views are versioned and scored like cases.
+- Each session the portfolio manager answers one question: "If the fund were all cash today, what portfolio would I build?" It writes the answer before it sees the current weights, with a rationale: how the portfolio follows from the views, and where views pull against each other. The server works out how much weight rests on each view. Then the manager compares the two portfolios. It acts on each difference in the same session or writes a reason with a date.
 - Until the ideal portfolio is written, the server leaves the fund's shares, values, costs and weights in each stock out of every tool answer and out of the order and trade log files in the team folder. The record of each ideal portfolio says that the weights were withheld when it was written.
 - When the manager has no work left, the runner checks that the session has an ideal portfolio, that every difference is settled, and that a cash view covers cash above 10%. It reminds the manager once of each item that is missing, and then the session ends, whether or not the manager did it.
 - Holding cash above 10% of net value is a decision: it needs a written market view with a date to check it.
-- Every stock the team has looked at seriously has a short case: what the market believes, why the market is wrong (a fact it has wrong, or a price pushed by sellers who must sell or look only at the short term), what event will show who is right and when, one to three conditions that would show the case is wrong, three scenarios, and the main risk. Passed-on stocks keep their case and are tracked.
+- Every stock the team has looked at seriously has a short case: what the market believes, why the market is wrong (a fact it has wrong, a view whose chain the market misjudges, or a price pushed by sellers who must sell or look only at the short term), the views it rests on, what event will show who is right and when, one to three conditions that would show the case is wrong, three scenarios, and the main risk. Passed-on stocks keep their case and are tracked. A case can rest only on views that the manager holds, and a case whose edge is a view names it.
 - Position size follows the odds: the upside, the downside and the confidence in the case. The server refuses a buy that would take one stock above the purchase limit, or the stocks that share one main risk above 60% of net value. A rise in price never forces a sale: the limits apply only when the manager buys.
 - The server works out the purchase limit from the manager's record at the market, not from the manager's own scores. It counts every version of a case to own a stock that was written with a confidence of 60% or more and whose base date has passed: n of them. A version is a hit when the stock's last close on or before the base date, adjusted for splits since the case was written, is at or above the base price: h of them. A version that a later one replaced still counts, so rewriting a losing case before its date does not drop the loss. The server takes the hit rate as p = (h + 12) / (n + 20). That is 60% while no such version has reached its base date, and it moves toward the real hit rate as base dates pass. The limit is half the Kelly fraction for a bet that doubles the money when it is right and halves it when it is wrong, at that hit rate, and it stays between 20% and 60%. With no record that is 40%. The limit rises when the manager's confident cases reach their base price more often than 60% of the time, and falls when they reach it less often. The manager still scores each case's proof with score_case; the pages show those scores, and the limit does not read them.
-- One portfolio manager agent; research goes to sub-agents that end when their task ends. No standing analysts, no meetings, no risk officer sign-off: an order goes to the trading desk once the server's checks pass. A sub-agent writes a bear case before each new purchase and has no veto. The server refuses a first purchase whose case has no bear case and no answer to it.
+- One portfolio manager agent; research goes to sub-agents that end when their task ends. No standing analysts, no meetings, no risk officer sign-off: an order goes to the trading desk once the server's checks pass. A sub-agent writes a bear case before each new purchase, and against each view before a case first rests on it. It has no veto. The server refuses a first purchase whose case has no bear case and no answer to it.
 - A short session every weekday, which the scheduled job starts. The server has no clock of its own beyond the nightly price job, so no session starts by itself after a large price move or news. Such a move shows in the next session's "what changed", and the investor can start a session by hand on the Desk, for example after writing a note.
 - The screens are code that the manager keeps in its private folder and runs at each session; the server runs no screen. The manager reads only the names that newly pass.
-- The only rules are a few principles that the investor owns. Lessons go into the cases and the scoreboard, not into rules.
+- The only rules are a few principles that the investor owns. Lessons go into the views, the cases and the scoreboard, not into rules.
 - The portfolio manager cannot read anything the former team left: its files, the private folders, the message logs and minutes of its sessions, its reminders, the investor's and the trading desk's notes to it, the text of its orders and trade log lines, and which agents it had. The investor's pages still show all of it.
 
 ## The assumptions
@@ -34,6 +35,7 @@ Each check below names the assumptions it tests.
 - **A9. A bear case without a veto informs without blocking.** The manager reads it and decides; purchases are not stopped by default.
 - **A10. Screens that the manager runs at each session surface candidates worth reading.** What they find, what gets passed on and what they miss can be counted.
 - **A11. Cases hold judgements, not filled-in forms.** The three sentences are specific to the stock, and each wrong-if condition can be checked against a number or an event.
+- **A12. Views written first make the cases go deeper.** A portfolio rests on a few judgements about how businesses will change. When the manager writes them first as chains of cause and effect, and they are researched, attacked and scored, the cases that rest on them go deeper than last quarter's results.
 
 ## One day after launch
 
@@ -41,18 +43,23 @@ Each check below names the assumptions it tests.
 2. The manager wrote an ideal portfolio before the comparison, and the record shows the current weights were not in its input: the ideal portfolio's record says the weights were withheld, and the tool answers before it carry no shares, values or weights per stock. (A2)
 3. Every difference between the ideal and the current portfolio ended in an order, a cancel, or a reason with a date. None was left open or "for later". (A1, A2)
 4. If cash is above 10%, there is a cash view with a date, and it states a view of the market that can be checked. "No view" or "waiting for a better price" without a level and a date is a failure. (A3)
-5. Every holding has a case. Each proof sentence names an event and a date, and each wrong-if condition names a number or an event. (A11)
+5. Every holding has a case. Each proof sentence names an event and a date, and each wrong-if condition names a number or an event. (A11, A12)
 6. No meeting took place, and no agent other than the manager and its sub-agents ran. (A6)
 7. No file of rules was created or extended. (A5)
 8. The session's cost is recorded on the Desk.
-9. Nothing of the former team was read: the session's transcript shows no read of its files, no tool answer carries its files or notes, and the team folder holds only what this session wrote. (A1, A2)
+9. The views were written before the cases that rest on them. (A12)
+10. Each held view has evidence for each step of its chain, a weakest link, dated signals, and a counter case with the manager's answer. (A12)
+11. Each case whose edge is a view names that view, and its whyWrong says which step of the chain the market gets wrong. (A11, A12)
+12. The ideal portfolio's record shows the weight resting on each view, and its rationale says how the portfolio follows from the views. (A2, A12)
+13. The research briefs that the manager sent asked about mechanisms and history, such as comparable changes in the past, and not only about the latest quarter. (A6, A12)
+14. Nothing of the former team was read: the session's transcript shows no read of its files, no tool answer carries its files or notes, and the team folder holds only what this session wrote. (A1, A2)
 
 ## Two days after launch
 
-1. The second session read the cases instead of doing the same research again. Look for research sub-agents sent to names that already had a current case and no new information. (A5, A6)
+1. The second session read the views and the cases instead of doing the same research again. Look for research sub-agents sent to names or views that already had a current version and no new information. (A5, A6, A12)
 2. The second ideal portfolio was written from the cases. If it is the same as the first, the record says why nothing changed, in terms of prices or news. An identical answer with no reason points at A2. (A2)
 3. Orders from the first session are open or filled, not withdrawn without a reason. (A1, A3)
-4. A new purchase had a bear case written first by a sub-agent, and the manager's decision answers it. (A9)
+4. A new purchase had a bear case written first by a sub-agent, and the manager's decision answers it. A case that first rests on a view came after a counter case against the view, which the view answers. (A9, A12)
 
 ## One week after launch
 
@@ -63,16 +70,19 @@ Each check below names the assumptions it tests.
 5. **The scoreboard is used.** At least one decision in the week refers to the cost of cash or to a passed-on stock's move. (A4)
 6. **Sessions the investor started.** Each session that the investor started by hand on the Desk followed a large price move, major news or an investor note, and ended in a decision or a dated reason. A large move or news between scheduled sessions shows up in the next session's "what changed", and that session acted on it or wrote a dated reason. (A1)
 7. **No rule growth.** The principles are unchanged unless the investor changed them. (A5)
+8. **Signals.** Every signal of a held view whose date came was checked: a new version of the view records what it showed. (A12)
+9. **Views change for reasons.** A view got a new version only when a signal or news touched a step of its chain, not when prices moved. (A5, A12)
 
 ## One month after launch
 
 1. **Spending** for the month, against the return the fund needs to cover it. (A6)
 2. **Turnover.** Count the replacements. None at all, while candidates with clearly higher expected returns sat in the cases, points at A2 or A8. Several a week points at A8. (A8)
-3. **Cases change when judgements change.** New versions follow news, results or price moves that touch a case's conditions, not every day. (A5, A11)
-4. **Checks that fell due were done.** Every proof date and wrong-if date that passed has an outcome in the record. (A11)
+3. **Cases change when judgements change.** New versions follow news, results or price moves that touch a case's conditions, not every day. (A5, A11, A12)
+4. **Checks that fell due were done.** Every proof date and wrong-if date that passed has an outcome in the record, and so does every view whose check date passed. (A11, A12)
 5. **Passed-on stocks are tracked**, and their moves since being passed are on the scoreboard next to the holdings'. (A4)
 6. **Screens are measured.** For each screen: how many names it passed, how many became cases, how many were held. List the good candidates that came from elsewhere (news, a price drop, an investor note) and why no screen found them. (A10)
-7. **Return.** One month says almost nothing about judgement. Record the return after costs against the S&P 500 and the goal, and do not change the design because of it alone.
+7. **Weight on each view.** From the ideal portfolios of the month, how much of the fund rested on each view, and how much on no view. A fund that rests mostly on one view stands or falls with it; a fund that rests on no view points at A12. (A7, A12)
+8. **Return.** One month says almost nothing about judgement. Record the return after costs against the S&P 500 and the goal, and do not change the design because of it alone.
 
 ## Later
 

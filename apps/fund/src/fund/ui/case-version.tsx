@@ -1,11 +1,13 @@
 "use client";
 
 import { t } from "@tuja/i18n";
+import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Section } from "@tuja/ui/components/section";
+import { TabViewLink } from "@tuja/ui/components/tab-view";
 import type { CaseView } from "../views/load-cases-page.ts";
 import { marketToday } from "../views/market-today.ts";
 import { EdgeKindText, OutcomeBadge } from "./case-facts-line.tsx";
@@ -77,6 +79,7 @@ function WrongIfRow({ item }: { item: CaseView["wrongIf"][number] }) {
 /** One version of a stock's case, in full. Its scenarios are yearly returns from the price it was written at. */
 export function CaseVersion({ entry }: { entry: CaseView }) {
   const locale = useLocale();
+  const restsOn = t({ en: "Rests on the view", zh: "依据的结构性判断" });
   return (
     <Section
       level={2}
@@ -130,6 +133,17 @@ export function CaseVersion({ entry }: { entry: CaseView }) {
         >
           {t({ en: "Why the market is wrong", zh: "市场错在哪里" })}
         </ListRow>
+        {entry.views.map((view) => (
+          <ListRow
+            key={view}
+            wrap
+            href={getLocalePath("/thesis", locale)}
+            linkComponent={TabViewLink}
+            detail={view}
+          >
+            {restsOn}
+          </ListRow>
+        ))}
         <ListRow wrap detail={entry.proof}>
           {t({
             en: "What will show it, by {date}",

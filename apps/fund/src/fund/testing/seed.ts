@@ -2,7 +2,9 @@ import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import {
   investmentCases,
+  investmentViews,
   type InvestmentCase,
+  type InvestmentView,
 } from "../decisions/decisions-schema.ts";
 import {
   dailyBars,
@@ -142,11 +144,13 @@ export const seed = {
     {
       decision = "own",
       mainRisk = "test-risk",
+      views = [],
       bearCase = "[made-up] The product could lose share.",
       bearAnswer = "[made-up] The contracts run for years.",
     }: {
       decision?: InvestmentCase["decision"];
       mainRisk?: string;
+      views?: string[];
       bearCase?: string | null;
       bearAnswer?: string | null;
     } = {},
@@ -178,11 +182,71 @@ export const seed = {
         upsideBy: "2027-06-30",
         confidence: 0.6,
         mainRisk,
+        views,
         bearCase,
         bearAnswer,
         passReason: decision === "pass" ? "[made-up] Too dear." : null,
         priceAtWriting: 200,
         priceDate: "2026-05-29",
+      })
+      .returning();
+    return row;
+  },
+
+  /**
+   * A new version of a made-up view, which becomes its current version. By
+   * default it is held, with a counter case and an answer to it.
+   */
+  view: async (
+    db: FundDb,
+    name: string,
+    {
+      status = "held",
+      confidence = 0.6,
+    }: { status?: InvestmentView["status"]; confidence?: number } = {},
+  ): Promise<InvestmentView> => {
+    const existing = await db
+      .select({ version: investmentViews.version })
+      .from(investmentViews)
+      .where(eq(investmentViews.name, name));
+    const version =
+      existing.reduce((most, row) => Math.max(most, row.version), 0) + 1;
+    const [row] = await db
+      .insert(investmentViews)
+      .values({
+        name,
+        version,
+        status,
+        writtenBy: "pm",
+        claim: "[made-up] Bakeries switch to electric ovens by 2030.",
+        marketBelieves:
+          "[made-up] Oven makers trade as if orders stay flat for years.",
+        chain: [
+          {
+            step: "[made-up] Electric ovens cost less to run.",
+            evidence: "[made-up] A survey of bakery power bills.",
+            kind: "fact",
+          },
+          {
+            step: "[made-up] Bakeries replace ovens once running costs cross.",
+            evidence: "[made-up] The survey's payback times.",
+            kind: "judgement",
+          },
+        ],
+        weakestLink: { step: 2, why: "[made-up] Ovens last a long time." },
+        signals: [
+          {
+            signal: "[made-up] Oven orders fall two quarters running.",
+            checkBy: "2027-03-31",
+          },
+        ],
+        checkOn: "2027-12-31",
+        confidence,
+        counterCase:
+          status === "held" ? "[made-up] Bakers keep old ovens." : null,
+        counterAnswer:
+          status === "held" ? "[made-up] Power is their largest cost." : null,
+        dropReason: status === "dropped" ? "[made-up] Power got dearer." : null,
       })
       .returning();
     return row;

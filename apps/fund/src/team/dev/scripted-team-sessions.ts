@@ -46,6 +46,7 @@ import {
   draftMinutes,
   finalMinutes,
   firstId,
+  heldView,
   ownFile,
   ownText,
   pm,
@@ -302,6 +303,11 @@ async function main() {
     );
   }
   checks.check(
+    "V. the server refuses a case that rests on a view the PM dropped",
+    answer("refused-dropped-view").includes("The view old-markets is dropped."),
+    answer("refused-dropped-view"),
+  );
+  checks.check(
     "12. with no ideal portfolio, the PM is told so",
     answer("d1-told").includes(NO_IDEAL_PORTFOLIO),
     answer("d1-told").slice(0, 300),
@@ -338,6 +344,11 @@ async function main() {
     "O. the PM cancels an order it placed",
     answer("cancelled") !== "" && !answer("cancelled").includes("error"),
     answer("cancelled"),
+  );
+  checks.check(
+    "V. the ideal portfolio's answer gives the weight on each view: both stocks rest on the one held view",
+    /view: new-markets\n\s*weight: 0\.4\b/.test(answer("ideal-d1")),
+    answer("ideal-d1"),
   );
   checks.check(
     "W. get_orders leaves out the quantities until the ideal portfolio is written, and gives them after",
@@ -385,6 +396,13 @@ async function main() {
         .get(ownFile)
         ?.toString("utf8") === `${ownText}\n`,
     answer("d2-own-file"),
+  );
+  checks.check(
+    "V. the PM's opening lists the views it holds, with their confidence",
+    answer("d2-opening").includes(
+      `\n\nViews held (get_views): ${heldView} (confidence 60%).\n\n`,
+    ),
+    answer("d2-opening").slice(0, 1200),
   );
   checks.check(
     "R. a due reminder is counted in the PM's opening without its text, and get_reminders lists it",

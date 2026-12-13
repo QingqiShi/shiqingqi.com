@@ -1,0 +1,85 @@
+import { asc, desc, eq, inArray } from "drizzle-orm";
+import type { FundDb } from "#src/db/types.ts";
+import { investmentViews, type InvestmentView } from "./decisions-schema.ts";
+import { riskKey } from "./risk-key.ts";
+
+/** The earliest date among the signals of a held view; null for a dropped view, whose signals no one watches. */
+export function nextSignalBy(row: InvestmentView): string | null {
+  if (row.status !== "held") return null;
+  return row.signals.reduce<string | null>(
+    (earliest, { checkBy }) =>
+      earliest === null || checkBy < earliest ? checkBy : earliest,
+    null,
+  );
+}
+
+/** A view version as the agents and the pages read it. */
+export function viewRecord(row: InvestmentView) {
+  return {
+    id: row.id,
+    name: row.name,
+    version: row.version,
+    status: row.status,
+    writtenAt: row.writtenAt.toISOString(),
+    writtenBy: row.writtenBy,
+    teamSessionId: row.teamSessionId,
+    claim: row.claim,
+    marketBelieves: row.marketBelieves,
+    chain: row.chain,
+    weakestLink: row.weakestLink,
+    signals: row.signals,
+    nextSignalBy: nextSignalBy(row),
+    checkOn: row.checkOn,
+    confidence: row.confidence,
+    counterCase: row.counterCase,
+    counterAnswer: row.counterAnswer,
+    dropReason: row.dropReason,
+    outcome:
+      row.outcome === null
+        ? null
+        : {
+            result: row.outcome,
+            note: row.outcomeNote,
+            at: row.outcomeAt?.toISOString() ?? null,
+          },
+  };
+}
+
+export type ViewRecord = ReturnType<typeof viewRecord>;
+
+/** The current version of every view, by name. */
+export async function loadCurrentViews(db: FundDb): Promise<InvestmentView[]> {
+  return db
+    .selectDistinctOn([investmentViews.name])
+    .from(investmentViews)
+    .orderBy(asc(investmentViews.name), desc(investmentViews.version));
+}
+
+/** Every version of one view, newest first. */
+export async function loadViewHistory(
+  db: FundDb,
+  name: string,
+): Promise<InvestmentView[]> {
+  return db
+    .select()
+    .from(investmentViews)
+    .where(eq(investmentViews.name, riskKey(name)))
+    .orderBy(desc(investmentViews.version));
+}
+
+/** The status of the current version of each of `names`, by name. A name with no view is missing. A transaction can call it. */
+export async function currentViewsOf(
+  db: FundDb,
+  names: readonly string[],
+): Promise<Map<string, InvestmentView["status"]>> {
+  if (names.length === 0) return new Map();
+  const rows = await db
+    .selectDistinctOn([investmentViews.name], {
+      name: investmentViews.name,
+      status: investmentViews.status,
+    })
+    .from(investmentViews)
+    .where(inArray(investmentViews.name, [...names]))
+    .orderBy(asc(investmentViews.name), desc(investmentViews.version));
+  return new Map(rows.map((row) => [row.name, row.status]));
+}

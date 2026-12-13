@@ -21,6 +21,8 @@ export const PROCESS = { day1Cut: 0, day1Resume: 1, day2: 2 } as const;
 export const ownFile = "notes/kept.md";
 export const ownText = "[scripted] a note kept in my own folder";
 export const reminder = "[scripted] check the quarterly filings";
+/** The view that the scripted cases rest on. */
+export const heldView = "new-markets";
 export const draftMinutes = (date: string) =>
   `[scripted] draft minutes of ${date}`;
 export const finalMinutes = (date: string) => `[scripted] minutes of ${date}`;
@@ -47,7 +49,9 @@ type Tool = (name: string, input: Record<string, unknown>) => Promise<string>;
  * answers that the checks read.
  *
  * Day 1, runner process 1: the PM writes a draft of the minutes and a file
- * in its own folder, writes a case with a bear case and places a buy that
+ * in its own folder. It writes a view, and a second one that it drops, and
+ * has a case refused that rests on a view it does not hold. It writes a
+ * case that rests on the held view, with a bear case, and places a buy that
  * opens at once. It then tries three buys that the server refuses: one with
  * no case, one of a new stock whose case has no bear case, and one above
  * the purchase limit. It sets a reminder for the next day. Told that the
@@ -77,13 +81,68 @@ export function scriptedPm({
 }): (call: AgentSessionCall, turn: Received) => Promise<string> {
   const { pause } = scriptedWaits(now);
 
-  const aCase = (tool: Tool, symbol: string, date: string, bear: boolean) =>
+  const aView = (tool: Tool, name: string, date: string, dropReason?: string) =>
+    tool("write_view", {
+      name,
+      status: dropReason === undefined ? "held" : "dropped",
+      claim:
+        "[scripted] Within three years, the large companies earn a quarter of their revenue from products they do not sell today.",
+      marketBelieves:
+        "[scripted] Prices imply growth at the rate of the economy: the consensus estimates show no new revenue.",
+      chain: [
+        {
+          step: "[scripted] The companies spend more on research each year.",
+          evidence: "[scripted] Their annual reports, research spending line.",
+          kind: "fact",
+        },
+        {
+          step: "[scripted] The new products reach buyers that the old ones never did.",
+          evidence: "[scripted] Early orders from new kinds of customers.",
+          kind: "judgement",
+        },
+        {
+          step: "[scripted] The new revenue comes at the old margins.",
+          evidence: "[scripted] Past launches kept their margins.",
+          kind: "judgement",
+        },
+      ],
+      weakestLink: {
+        step: 3,
+        why: "[scripted] New markets often start at lower prices.",
+      },
+      signals: [
+        {
+          signal:
+            "[scripted] New product revenue below 5% of the total in the next annual report",
+          checkBy: addDays(date, 120),
+        },
+      ],
+      checkOn: addDays(date, 3 * 365),
+      confidence: 0.6,
+      ...(dropReason === undefined
+        ? {
+            counterCase:
+              "[scripted] Large companies rarely win new markets; most launches fail.",
+            counterAnswer:
+              "[scripted] These launches sell to customers the companies already serve.",
+          }
+        : { dropReason }),
+    });
+  const aCase = (
+    tool: Tool,
+    symbol: string,
+    date: string,
+    bear: boolean,
+    views: string[] = [heldView],
+  ) =>
     tool("write_case", {
       symbol,
       decision: "own",
       marketBelieves: `[scripted] The market believes ${symbol}'s growth has peaked.`,
-      whyWrong: "[scripted] Its new products are not in the forecasts yet.",
-      edgeKind: "fact",
+      whyWrong:
+        "[scripted] The market gets step 2 of the view wrong: its new products are not in the forecasts yet.",
+      edgeKind: "view",
+      views,
       proof: "[scripted] The next quarterly report shows the new revenue.",
       proofBy: addDays(date, 90),
       wrongIf: [
@@ -122,8 +181,8 @@ export function scriptedPm({
         { symbol: "AAPL", weight: 0.2 },
         { symbol: "MSFT", weight: 0.2 },
       ],
-      marketView:
-        "[scripted] Rates are falling and the large companies keep growing.",
+      rationale:
+        "[scripted] Both stocks follow from the one view that new products open new markets.",
     });
 
   async function playPm(prompt: string, tool: Tool): Promise<string> {
@@ -145,6 +204,18 @@ export function scriptedPm({
         command: inOwnFolder(folders, pm.id, writeCommand(ownFile, ownText)),
       });
       await tool("get_status", {});
+      await aView(tool, heldView, date);
+      await aView(tool, "old-markets", date);
+      await aView(
+        tool,
+        "old-markets",
+        date,
+        "[scripted] The old products sell less each year.",
+      );
+      answers.set(
+        "refused-dropped-view",
+        await aCase(tool, "AAPL", date, true, ["old-markets"]),
+      );
       await aCase(tool, "AAPL", date, true);
       answers.set("order-aapl", await buy(tool, "AAPL", 2, date));
       answers.set("refused-no-case", await buy(tool, "NVDA", 2, date));
@@ -175,7 +246,7 @@ export function scriptedPm({
         "orders-before",
         await tool("get_orders", { status: ["open"] }),
       );
-      await writeIdeal(tool);
+      answers.set("ideal-d1", await writeIdeal(tool));
       answers.set(
         "orders-after",
         await tool("get_orders", { status: ["open"] }),

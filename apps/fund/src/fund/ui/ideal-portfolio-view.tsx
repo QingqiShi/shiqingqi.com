@@ -2,18 +2,24 @@
 
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
+import { Badge } from "@tuja/ui/components/badge";
 import { Card } from "@tuja/ui/components/card";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { Section } from "@tuja/ui/components/section";
 import { Text } from "@tuja/ui/components/text";
-import type { Difference, IdealItem } from "../decisions/decisions-schema.ts";
+import type {
+  Difference,
+  IdealItem,
+  ViewWeights,
+} from "../decisions/decisions-schema.ts";
 import { displayDate } from "./display-date.ts";
 import { formatPercent } from "./format-percent.ts";
 
 export interface IdealPortfolioData {
   items: IdealItem[];
-  marketView: string;
+  rationale: string;
+  viewWeights: ViewWeights | null;
   differences: Difference[] | null;
   weightsWithheldUntilWritten: boolean;
 }
@@ -54,7 +60,43 @@ function DifferenceRow({ difference }: { difference: Difference }) {
   );
 }
 
-/** A session's ideal portfolio, the market view it was written with, and how each difference from the fund was settled. */
+function ViewWeightsSection({ weights }: { weights: ViewWeights }) {
+  const dropped = t({ en: "Dropped", zh: "已放弃" });
+  return (
+    <Section
+      level={2}
+      look="heading"
+      title={t({ en: "Weight on each view", zh: "各判断承载的仓位" })}
+      description={t({
+        en: "The weight of the stocks whose cases rest on each view. A stock whose case names two views counts in both.",
+        zh: "依据每条结构性判断的股票合计占多少仓位。一只股票依据两条判断时，两条都计入。",
+      })}
+    >
+      <List>
+        {weights.byView.map((entry) => (
+          <ListRow
+            key={entry.view}
+            value={pct(entry.weight)}
+            trailing={
+              entry.held ? undefined : (
+                <Badge size="sm" intent="neutral">
+                  {dropped}
+                </Badge>
+              )
+            }
+          >
+            {entry.view}
+          </ListRow>
+        ))}
+        <ListRow value={pct(weights.onNoView)}>
+          {t({ en: "On no view", zh: "不依据任何判断" })}
+        </ListRow>
+      </List>
+    </Section>
+  );
+}
+
+/** A session's ideal portfolio, why it follows from the views, the weight on each view, and how each difference from the fund was settled. */
 export function IdealPortfolioView({ ideal }: { ideal: IdealPortfolioData }) {
   const invested = ideal.items.reduce((sum, item) => sum + item.weight, 0);
   return (
@@ -76,7 +118,7 @@ export function IdealPortfolioView({ ideal }: { ideal: IdealPortfolioData }) {
         }
       >
         <Card>
-          <Text look="body">{ideal.marketView}</Text>
+          <Text look="body">{ideal.rationale}</Text>
         </Card>
         <List>
           {ideal.items.map((item) => (
@@ -89,6 +131,9 @@ export function IdealPortfolioView({ ideal }: { ideal: IdealPortfolioData }) {
           </ListRow>
         </List>
       </Section>
+      {ideal.viewWeights === null ? null : (
+        <ViewWeightsSection weights={ideal.viewWeights} />
+      )}
       {ideal.differences === null ? null : (
         <Section
           level={2}

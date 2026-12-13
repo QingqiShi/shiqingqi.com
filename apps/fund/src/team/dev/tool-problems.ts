@@ -10,6 +10,7 @@ const READ_TOOLS = [
   "list_sessions",
   "read_session",
   "get_cases",
+  "get_views",
   "get_cash_views",
   "get_scoreboard",
 ];
@@ -20,6 +21,8 @@ const WRITE_TOOLS = [
   "cancel_order",
   "write_case",
   "score_case",
+  "write_view",
+  "score_view",
   "write_cash_view",
   "score_cash_view",
   "write_ideal_portfolio",
