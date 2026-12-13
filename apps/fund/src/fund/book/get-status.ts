@@ -146,7 +146,12 @@ export async function getStatus(
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   const book = await getBook(db, { date: addDays(today, 1), asOf: today });
   const sessions = await listTeamSessions(db);
-  const expenses = await loadSessionExpenses(db);
+  const sinceFormerTeam = new Set(
+    sessions.filter((session) => !session.archived).map(({ id }) => id),
+  );
+  const expenses = (await loadSessionExpenses(db)).filter((expense) =>
+    sinceFormerTeam.has(expense.teamSessionId),
+  );
   const latestClosed = sessions.findLast(
     (session) => session.status === "closed" && !session.archived,
   );

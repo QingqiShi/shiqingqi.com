@@ -386,6 +386,42 @@ describe("the runner interface", () => {
     });
   });
 
+  it("leaves the former team's expenses out of the fund's costs, and keeps their rows", async () => {
+    await readyFund(db);
+    const opened = async () =>
+      z
+        .object({ teamSession: z.object({ id: z.string(), key: z.string() }) })
+        .parse(
+          await (await call("open_team_session", { roster: ROSTER })).json(),
+        ).teamSession;
+    const book = (key: string, usd: number) =>
+      call(
+        "record_expenses",
+        { expenses: [{ teamSession: key, process: 0, agent: "pm", usd }] },
+        { requestId: crypto.randomUUID() },
+      );
+    const former = await opened();
+    await book(former.key, 40);
+    // The test's clock stands still: the former session must begin first, or the new one takes its key.
+    await db.execute(
+      sql`update team_sessions set archived = true, opened_at = opened_at - interval '1 hour'`,
+    );
+    const now = await opened();
+    await book(now.key, 2.5);
+
+    const asNow = { teamSession: now.id };
+    expect(
+      await (await call("get_scoreboard", {}, asNow)).json(),
+    ).toMatchObject({
+      spending: { thisMonthUsd: 2.5, last30DaysUsd: 2.5 },
+    });
+    const status = z
+      .object({ nav: z.number(), netValue: z.number() })
+      .parse(await (await call("get_status", {}, asNow)).json());
+    expect(status.netValue).toBe(status.nav - 2.5);
+    expect(agentTotals(await loadSessionExpenses(db))).toEqual({ pm: 42.5 });
+  });
+
   it("gives a resent call the first answer, also while the first send still runs, and places its order once", async () => {
     const { send, countOrders } = await openForOrders();
     const sent = [...(await Promise.all([send(), send()])), await send()];

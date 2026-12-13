@@ -33,8 +33,8 @@ export function TeamExpensesList({
     <div css={stack.item}>
       <Text as="p" look="bodySmall" tone="muted">
         {t({
-          en: "What each agent's model usage has cost since the start, at list price, and under it what the latest session cost. Expenses are charged when the team stops work. They lower the fund's value and return, not its cash.",
-          zh: "各 agent 起步以来的模型用量费用，按标价计算，下方是最近一次的费用。团队收工时记账，降低基金的净值和收益，不动现金。",
+          en: "What each agent's model usage has cost since the start, at list price, and under it what the latest session cost. Expenses are charged when the team stops work. They lower the fund's value and return, not its cash. The list includes the former team's expenses, which no longer lower either.",
+          zh: "各 agent 起步以来的模型用量费用，按标价计算，下方是最近一次的费用。团队收工时记账，降低基金的净值和收益，不动现金。列表含前一个团队的费用，它们不再计入净值和收益。",
         })}
       </Text>
       <List aria-label={t({ en: "Team expenses", zh: "团队费用" })}>

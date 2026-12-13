@@ -1,5 +1,6 @@
-import { asc, sum } from "drizzle-orm";
+import { and, asc, between, eq, sum } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
+import { teamSessions } from "../fund-schema.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { teamExpenses } from "./team-expenses-schema.ts";
 
@@ -8,11 +9,28 @@ export interface DatedExpense {
   amountUsd: number;
 }
 
-/** The team's expenses by date, oldest first: one row per date, so that a page that polls reads little. */
-export async function loadExpensesByDate(db: FundDb): Promise<DatedExpense[]> {
+/**
+ * The team's expenses by date, oldest first: one row per date, so that a
+ * page that polls reads little. The former team's are left out, because
+ * they are not the fund's costs. With `range`, only the dates from `from`
+ * through `through`.
+ */
+export async function loadExpensesByDate(
+  db: FundDb,
+  range?: { from: string; through: string },
+): Promise<DatedExpense[]> {
   const rows = await db
     .select({ date: teamExpenses.date, amountUsd: sum(teamExpenses.amountUsd) })
     .from(teamExpenses)
+    .innerJoin(teamSessions, eq(teamSessions.id, teamExpenses.teamSessionId))
+    .where(
+      and(
+        eq(teamSessions.archived, false),
+        range === undefined
+          ? undefined
+          : between(teamExpenses.date, range.from, range.through),
+      ),
+    )
     .groupBy(teamExpenses.date)
     .orderBy(asc(teamExpenses.date));
   return rows.map((row) => ({
