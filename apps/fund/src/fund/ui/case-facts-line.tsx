@@ -10,9 +10,17 @@ type Scenarios = CaseView["scenarios"];
 
 /** What kind of edge a case claims, in a few words. */
 export function EdgeKindText({ edgeKind }: { edgeKind: CaseView["edgeKind"] }) {
-  return edgeKind === "fact"
-    ? t({ en: "The market has a fact wrong", zh: "市场看错了事实" })
-    : t({ en: "Sellers push the price", zh: "抛售压低了价格" });
+  switch (edgeKind) {
+    case "fact":
+      return t({ en: "The market has a fact wrong", zh: "市场看错了事实" });
+    case "price":
+      return t({ en: "Sellers push the price", zh: "抛售压低了价格" });
+    case "view":
+      return t({
+        en: "The market misjudges a change",
+        zh: "市场误判了行业变化",
+      });
+  }
 }
 
 /** Whether a scored case or cash view was right; nothing while it has no outcome. */

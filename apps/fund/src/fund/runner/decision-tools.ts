@@ -5,11 +5,17 @@ import {
   loadCurrentCases,
 } from "../decisions/load-current-cases.ts";
 import {
+  loadCurrentViews,
+  loadViewHistory,
+  viewRecord,
+} from "../decisions/load-current-views.ts";
+import {
   fetchIdealPrices,
   resolveDifferences,
 } from "../decisions/resolve-differences.ts";
 import { scoreCase } from "../decisions/score-case.ts";
 import { scoreCashView } from "../decisions/score-cash-view.ts";
+import { scoreView } from "../decisions/score-view.ts";
 import {
   fetchCasePrice,
   writeFetchedCase,
@@ -22,6 +28,7 @@ import {
   idealRecord,
   writeIdealPortfolio,
 } from "../decisions/write-ideal-portfolio.ts";
+import { writeView } from "../decisions/write-view.ts";
 import { loadScoreboard } from "../scoreboard/load-scoreboard.ts";
 import { ServerError } from "../server-error.ts";
 import {
@@ -41,6 +48,9 @@ type DecisionToolName = Extract<
   | "write_case"
   | "get_cases"
   | "score_case"
+  | "write_view"
+  | "get_views"
+  | "score_view"
   | "write_cash_view"
   | "score_cash_view"
   | "get_cash_views"
@@ -49,7 +59,7 @@ type DecisionToolName = Extract<
   | "get_scoreboard"
 >;
 
-/** The tools that write and read the records of the team's decisions (cases, cash views and the ideal portfolio of each session) and the scoreboard that judges them. */
+/** The tools that write and read the records of the team's decisions (cases, views, cash views and the ideal portfolio of each session) and the scoreboard that judges them. */
 export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
   write_case: fetchingTool(
     RUNNER_TOOL_INPUTS.write_case.input,
@@ -112,6 +122,57 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
   score_case: tool(RUNNER_TOOL_INPUTS.score_case.input, async (ctx, input) =>
     writtenCase(
       await scoreCase(ctx.db, {
+        scorer: agentOf(ctx),
+        ...input,
+        today: ctx.today,
+        now: ctx.now,
+      }),
+    ),
+  ),
+
+  write_view: tool(RUNNER_TOOL_INPUTS.write_view.input, async (ctx, input) =>
+    viewRecord(
+      await writeView(ctx.db, {
+        writer: agentOf(ctx),
+        teamSessionId: ctx.teamSession?.id ?? null,
+        input,
+        today: ctx.today,
+        now: ctx.now,
+      }),
+    ),
+  ),
+
+  get_views: tool(
+    RUNNER_TOOL_INPUTS.get_views.input,
+    async (ctx, input) => {
+      if (input.name !== undefined) {
+        const versions = await loadViewHistory(ctx.db, input.name);
+        if (versions.length === 0) {
+          throw new ServerError(
+            404,
+            "no_view",
+            `There is no view named ${input.name.trim()}.`,
+          );
+        }
+        return {
+          date: ctx.today,
+          name: versions[0].name,
+          versions: versions.map(viewRecord),
+        };
+      }
+      const views = (await loadCurrentViews(ctx.db)).map(viewRecord);
+      return {
+        date: ctx.today,
+        held: views.filter((view) => view.status === "held"),
+        dropped: views.filter((view) => view.status === "dropped"),
+      };
+    },
+    { reads: true },
+  ),
+
+  score_view: tool(RUNNER_TOOL_INPUTS.score_view.input, async (ctx, input) =>
+    viewRecord(
+      await scoreView(ctx.db, {
         scorer: agentOf(ctx),
         ...input,
         today: ctx.today,

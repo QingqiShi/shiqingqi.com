@@ -33,6 +33,12 @@ export function requireText(value: string, name: string): string {
   return text;
 }
 
+/** The text without its surrounding blanks, or null when nothing is left. */
+export function optionalText(value: string | undefined): string | null {
+  const text = value?.trim() ?? "";
+  return text === "" ? null : text;
+}
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function requireDay(value: string, name: string): string {

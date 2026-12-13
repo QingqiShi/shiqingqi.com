@@ -19,9 +19,12 @@ import {
   THESIS_PATH,
 } from "#src/fund/files/check-file-path.ts";
 import { listFiles } from "#src/fund/files/list-files.ts";
+import { DroppedViews } from "#src/fund/ui/dropped-views.tsx";
+import { HeldView } from "#src/fund/ui/held-view.tsx";
 import { VersionedFile } from "#src/fund/ui/versioned-file.tsx";
 import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
 import { loadVersionedFile } from "#src/fund/views/load-versioned-file.ts";
+import { loadViewsPage } from "#src/fund/views/load-views-page.ts";
 import { versionParam } from "#src/fund/views/version-param.ts";
 
 export async function generateMetadata(props: {
@@ -42,10 +45,11 @@ export default async function Page({
   await requirePageSession(locale, "/thesis");
   const version = versionParam((await searchParams).version);
   const db = getFundDb();
-  const [thesis, agentNames, files] = await Promise.all([
+  const [thesis, agentNames, files, views] = await Promise.all([
     loadVersionedFile(db, fundBlobStore(), THESIS_PATH, version),
     loadAgentNames(db),
     listFiles(db),
+    loadViewsPage(db),
   ]);
   if (thesis === null && version !== undefined) notFound();
   const otherFiles = files.filter(
@@ -61,26 +65,52 @@ export default async function Page({
         size="sm"
         title={t({ en: "Market view", zh: "市场观点" })}
         description={t({
-          en: "The portfolio manager's own view of the market: the evidence behind it, the strategy that follows from it, and what would change it. It does not argue for any one stock: each stock's case is on the Cases page. The portfolio manager writes a new version when the evidence changes.",
-          zh: "基金经理自己对市场的判断：依据是什么、由此定下什么策略、什么情况会让它改变看法。这里不是某只股票的买入理由：每只股票的理由在“投资论点”页。证据变了，基金经理会写新版本。",
+          en: "The portfolio manager's views: how businesses and industries will change over the coming years, and so which of them win. Each is a chain of cause and effect, with what would show it wrong. Below them is the investment thesis that follows from the views. Each stock's case is on the Cases page.",
+          zh: "基金经理的结构性判断：未来几年业务和行业会怎样变化、谁会因此胜出。每条判断都是一条因果链，并写明什么会证明它错了。下面是由这些判断得出的投资主线。每只股票的理由在“投资论点”页。",
         })}
       />
-      {thesis === null ? (
+      {views.held.length === 0 && views.dropped.length === 0 ? (
         <EmptyState
           icon={<LightbulbIcon weight="bold" />}
-          title={t({ en: "No market view yet", zh: "还没有市场观点" })}
+          title={t({ en: "No views yet", zh: "还没有结构性判断" })}
           description={t({
-            en: "The portfolio manager writes it. Every version is kept.",
-            zh: "由基金经理撰写。每一版都会留在这里。",
+            en: "The portfolio manager writes them. Every version is kept.",
+            zh: "由基金经理撰写。每一版都会保留。",
           })}
         />
-      ) : (
-        <VersionedFile
-          file={thesis}
-          href={getLocalePath("/thesis", locale)}
-          agentNames={agentNames}
-        />
+      ) : null}
+      {views.held.map((view) => (
+        <HeldView key={view.id} view={view} />
+      ))}
+      {views.dropped.length === 0 ? null : (
+        <DroppedViews views={views.dropped} />
       )}
+      <Section
+        level={2}
+        look="heading"
+        title={t({ en: "Investment thesis", zh: "投资主线" })}
+        description={t({
+          en: "How the portfolio follows from the views. The portfolio manager writes a new version when the views change.",
+          zh: "组合如何从这些判断中得出。判断变了，基金经理会写新版本。",
+        })}
+      >
+        {thesis === null ? (
+          <EmptyState
+            icon={<FilesIcon weight="bold" />}
+            title={t({ en: "No thesis yet", zh: "还没有投资主线" })}
+            description={t({
+              en: "The portfolio manager writes it. Every version is kept.",
+              zh: "由基金经理撰写。每一版都会留在这里。",
+            })}
+          />
+        ) : (
+          <VersionedFile
+            file={thesis}
+            href={getLocalePath("/thesis", locale)}
+            agentNames={agentNames}
+          />
+        )}
+      </Section>
       <Section
         level={2}
         look="heading"

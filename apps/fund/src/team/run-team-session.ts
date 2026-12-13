@@ -16,6 +16,7 @@ import {
   leftOpenLines,
   loadOpeningFacts,
   scoreboardLines,
+  viewsLine,
   SESSION_WORK,
   type OpeningFacts,
 } from "./load-opening-facts.ts";
@@ -290,7 +291,7 @@ function longInstant(at: Date): string {
 
 /**
  * The PM's first message in a runner process: the date and time, the
- * fund's goal, the scoreboard, what changed since the previous session
+ * fund's goal, the scoreboard, the views held, what changed since the previous session
  * began, the holdings with no case and the orders still waiting for a
  * sign-off, the session's work, and the set-back files. It gives no shares,
  * values or weights of the fund in any stock.
@@ -307,6 +308,7 @@ export function openingMessage(
     dateTimeLine(at),
     GOAL,
     `The scoreboard (get_scoreboard):\n${bullets(scoreboardLines(facts.scoreboard))}`,
+    viewsLine(facts),
     facts.previousSessionBegan === null
       ? changes.length === 0
         ? "This is the team's first session."

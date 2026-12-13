@@ -9,8 +9,13 @@ import {
   idealPortfolios,
   type IdealItem,
   type IdealPortfolio,
+  type InvestmentCase,
+  type InvestmentView,
+  type ViewWeights,
 } from "./decisions-schema.ts";
 import { currentCasesOf } from "./load-current-cases.ts";
+import { currentViewsOf } from "./load-current-views.ts";
+import { roundWeight } from "./weight-gaps.ts";
 
 /** How much a sum of weights may pass 1 by rounding alone. */
 const ROUNDING = 1e-9;
@@ -19,8 +24,40 @@ interface WriteIdealInput {
   writer: Pick<Agent, "id" | "role">;
   teamSessionId: string;
   items: { symbol: string; weight: number }[];
-  marketView: string;
+  rationale: string;
   now: Date;
+}
+
+/**
+ * How the weights of `items` rest on the views that their current cases
+ * name. A stock whose case names two views counts in both, so the weights
+ * by view can add up to more than the invested weight. The views with the
+ * most weight come first.
+ */
+export function weightsByView(
+  items: readonly IdealItem[],
+  cases: ReadonlyMap<string, Pick<InvestmentCase, "views">>,
+  statuses: ReadonlyMap<string, InvestmentView["status"]>,
+): ViewWeights {
+  const byView = new Map<string, number>();
+  let onNoView = 0;
+  for (const item of items) {
+    const views = cases.get(item.symbol)?.views ?? [];
+    if (views.length === 0) onNoView += item.weight;
+    for (const view of views) {
+      byView.set(view, (byView.get(view) ?? 0) + item.weight);
+    }
+  }
+  return {
+    byView: [...byView]
+      .map(([view, weight]) => ({
+        view,
+        weight: roundWeight(weight),
+        held: statuses.get(view) === "held",
+      }))
+      .toSorted((a, b) => b.weight - a.weight || a.view.localeCompare(b.view)),
+    onNoView: roundWeight(onNoView),
+  };
 }
 
 /** The ideal portfolio as the agents read it: its weights and its cash, with no weight of the book. */
@@ -32,8 +69,9 @@ export function idealRecord(row: IdealPortfolio) {
     writtenAt: row.writtenAt.toISOString(),
     writtenBy: row.writtenBy,
     items: row.items,
-    cashWeight: Math.max(0, Math.round((1 - invested) * 10_000) / 10_000),
-    marketView: row.marketView,
+    cashWeight: Math.max(0, roundWeight(1 - invested)),
+    rationale: row.rationale,
+    viewWeights: row.viewWeights,
     differences: row.differences,
     weightsWithheldUntilWritten: row.weightsWithheldUntilWritten,
   };
@@ -85,17 +123,17 @@ export async function writeIdealPortfolio(
 ): Promise<IdealPortfolio> {
   requireRole(input.writer, "pm", "write the ideal portfolio");
   const items = readItems(input.items);
-  const marketView = requireText(input.marketView, "marketView");
+  const rationale = requireText(input.rationale, "rationale");
   return runTransaction(db, (tx) =>
-    storeIdealPortfolio(tx, { ...input, items, marketView }),
+    storeIdealPortfolio(tx, { ...input, items, rationale }),
   );
 }
 
 async function storeIdealPortfolio(
   db: FundDb,
-  input: WriteIdealInput & { items: IdealItem[]; marketView: string },
+  input: WriteIdealInput & { items: IdealItem[] },
 ): Promise<IdealPortfolio> {
-  const { items, marketView } = input;
+  const { items, rationale } = input;
   await lockOpenTeamSession(db, input.teamSessionId);
   const existing = (
     await db
@@ -130,6 +168,9 @@ async function storeIdealPortfolio(
         .join(" ")} Write the case first with write_case.`,
     );
   }
+  const statuses = await currentViewsOf(db, [
+    ...new Set([...cases.values()].flatMap((row) => row.views)),
+  ]);
   const [row] = await db
     .insert(idealPortfolios)
     .values({
@@ -137,7 +178,8 @@ async function storeIdealPortfolio(
       writtenAt: input.now,
       writtenBy: input.writer.id,
       items,
-      marketView,
+      rationale,
+      viewWeights: weightsByView(items, cases, statuses),
       weightsWithheldUntilWritten: true,
     })
     .returning();

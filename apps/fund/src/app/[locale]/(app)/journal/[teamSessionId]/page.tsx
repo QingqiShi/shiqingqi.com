@@ -210,7 +210,8 @@ export default async function Page({
           <IdealPortfolioView
             ideal={{
               items: ideal.items,
-              marketView: ideal.marketView,
+              rationale: ideal.rationale,
+              viewWeights: ideal.viewWeights,
               differences: ideal.differences,
               weightsWithheldUntilWritten: ideal.weightsWithheldUntilWritten,
             }}

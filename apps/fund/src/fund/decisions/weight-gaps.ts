@@ -7,7 +7,8 @@ export interface WeightGap {
   idealWeight: number;
 }
 
-function roundWeight(weight: number): number {
+/** A weight rounded to the fourth decimal, a hundredth of a percent. */
+export function roundWeight(weight: number): number {
   return Math.round(weight * 10_000) / 10_000;
 }
 

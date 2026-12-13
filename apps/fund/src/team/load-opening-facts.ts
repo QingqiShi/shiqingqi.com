@@ -83,6 +83,18 @@ const openingSchema = z.object({
       ),
     })
     .nullable(),
+  heldViews: z.array(z.object({ name: z.string(), confidence: z.number() })),
+  viewsDue: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      version: z.number(),
+      checkOn: z.string(),
+    }),
+  ),
+  signalsDue: z.array(
+    z.object({ name: z.string(), signal: z.string(), checkBy: z.string() }),
+  ),
   proofDue: z.array(
     z.object({
       id: z.string(),
@@ -193,6 +205,13 @@ export function scoreboardLines(
   ];
 }
 
+/** The views held now, by name, each with its confidence. */
+export function viewsLine(facts: OpeningFacts): string {
+  return facts.heldViews.length === 0
+    ? "Views held (get_views): none yet."
+    : `Views held (get_views): ${facts.heldViews.map((view) => `${view.name} (confidence ${(view.confidence * 100).toFixed(0)}%)`).join(", ")}.`;
+}
+
 /** What changed since the previous session began, with no shares, values or weights. */
 export function changeLines(facts: OpeningFacts): string[] {
   const { moves, orders } = facts;
@@ -208,6 +227,16 @@ export function changeLines(facts: OpeningFacts): string[] {
       ? []
       : [
           `Moves of the stocks with a case, from the close of ${moves.fromClose} to the close of ${moves.toClose} (the S&P 500 ${pct(moves.sp500Pct)}): ${moves.stocks.map((stock) => `${stock.symbol} ${pct(stock.movePct)} (${stock.decision})`).join(", ")}.`,
+        ]),
+    ...(facts.viewsDue.length === 0
+      ? []
+      : [
+          `View check dates arrived, to score with score_view: ${listed(facts.viewsDue, (due) => `${due.name} version ${String(due.version)}, check on ${due.checkOn} (${due.id})`, "get_views")}.`,
+        ]),
+    ...(facts.signalsDue.length === 0
+      ? []
+      : [
+          `Signals of views due to check: ${listed(facts.signalsDue, (due) => `${due.name}, "${due.signal}" by ${due.checkBy}`, "get_views")}.`,
         ]),
     ...(facts.proofDue.length === 0
       ? []
@@ -266,4 +295,4 @@ export function leftOpenLines(facts: OpeningFacts): string[] {
   ];
 }
 
-export const SESSION_WORK = `This session's work is to answer one question: if the fund were all cash today, what portfolio would you build? Where your judgement of a stock has changed, first write a new version of its case with write_case. Then write the answer from the cases with write_ideal_portfolio. Until you do, the tools leave out the fund's current shares, values and weights in each stock. Then call resolve_differences, and settle each difference between that portfolio and the fund's, either with an order or with a reason and a date. If cash will be above ${String(CASH_VIEW_ABOVE_PCT)}% of the net asset value, write a cash view with the date to check it (write_cash_view). Score each case and cash view whose date has arrived (score_case, score_cash_view).`;
+export const SESSION_WORK = `This session's work is to answer one question: if the fund were all cash today, what portfolio would you build? Start from your views: form them first if you hold none, and where your judgement of how a business or an industry will change has changed, or a view's signal has come due, write a new version of the view with write_view. Where your judgement of a stock has changed, write a new version of its case with write_case. Then write the answer from the cases with write_ideal_portfolio. Until you do, the tools leave out the fund's current shares, values and weights in each stock. Then call resolve_differences, and settle each difference between that portfolio and the fund's, either with an order or with a reason and a date. If cash will be above ${String(CASH_VIEW_ABOVE_PCT)}% of the net asset value, write a cash view with the date to check it (write_cash_view). Score each case, view and cash view whose date has arrived (score_case, score_view, score_cash_view).`;

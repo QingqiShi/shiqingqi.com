@@ -127,7 +127,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   session_opening: {
     description:
-      "Returns what the portfolio manager's first message in this team session is made of: the scoreboard (as get_scoreboard gives it), and what changed since the previous session began. That is the move of each stock with a current case, the case versions and cash views whose dates have arrived, the orders filled, cancelled or expired, and the counts of the investor's notes, the trading desk's notes, the reminders due and the splits to confirm. It gives no shares, values or weights of the fund in any stock.",
+      "Returns what the portfolio manager's first message in this team session is made of: the scoreboard (as get_scoreboard gives it), and what changed since the previous session began. It lists the views held now, each with its confidence. What changed is the move of each stock with a current case, the case versions, view versions and cash views whose dates have arrived, the signals of held views whose dates have arrived, the orders filled, cancelled or expired, and the counts of the investor's notes, the trading desk's notes, the reminders due and the splits to confirm. It gives no shares, values or weights of the fund in any stock.",
     input: z.strictObject({}),
   },
   session_checks: {
@@ -311,13 +311,14 @@ export const RUNNER_TOOL_INPUTS = {
   },
   write_case: {
     description:
-      "Writes a new version of your case on one stock. A case is the team's memory of why the fund owns, watches or passed on a stock, so that a later session reads the judgement instead of doing the research again. Write a new version when your judgement changes, not when the price moves. Every version is kept. A stock you pass on keeps its case, and the server tracks its price from then on, so that the team can see what passing cost or saved. marketBelieves says what the market believes, and whyWrong says why the market is wrong. edgeKind is fact when the market has a fact wrong, and price when sellers who must sell, or who look only at the short term, push the price. proof names the event that will show who is right, and proofBy is the date by which it should be visible. wrongIf lists one to three conditions that would show the case is wrong, each with a number or an event to check, and checkBy where it has a date. scenarios gives a downside, a base and an upside price, each with the date you expect it by. confidence is your probability, from 0 to 1, that the base scenario or better happens. mainRisk names the main risk in a few words; use the same words for every stock that shares that risk. passReason says why the fund does not own the stock: give it for a pass and only for a pass. bearCase and bearAnswer are the strongest case against owning the stock and your answer to it. The server records the latest close as the price at writing. The answer is the stored case, with each scenario as a yearly return from that price.",
+      "Writes a new version of your case on one stock. A case is the team's memory of why the fund owns, watches or passed on a stock, so that a later session reads the judgement instead of doing the research again. Write a new version when your judgement changes, not when the price moves. Every version is kept. A stock you pass on keeps its case, and the server tracks its price from then on, so that the team can see what passing cost or saved. views names zero to three of your views that the case rests on; each must be a view you hold now (get_views). marketBelieves says what the market believes, and whyWrong says why the market is wrong. edgeKind is fact when the market has a fact wrong, price when sellers who must sell, or who look only at the short term, push the price, and view when the market misjudges how a business or an industry will change, as one of the case's views says: then views names that view, and whyWrong says which step of its chain the market gets wrong. proof names the event that will show who is right, and proofBy is the date by which it should be visible. wrongIf lists one to three conditions that would show the case is wrong, each with a number or an event to check, and checkBy where it has a date. scenarios gives a downside, a base and an upside price, each with the date you expect it by. confidence is your probability, from 0 to 1, that the base scenario or better happens. mainRisk names the main risk in a few words; use the same words for every stock that shares that risk. passReason says why the fund does not own the stock: give it for a pass and only for a pass. bearCase and bearAnswer are the strongest case against owning the stock and your answer to it. The server records the latest close as the price at writing. The answer is the stored case, with each scenario as a yearly return from that price.",
     input: z.strictObject({
       symbol: z.string().min(1),
       decision: z.enum(["own", "watch", "pass"]),
       marketBelieves: z.string(),
       whyWrong: z.string(),
-      edgeKind: z.enum(["fact", "price"]),
+      edgeKind: z.enum(["fact", "price", "view"]),
+      views: z.array(z.string()).max(3).optional(),
       proof: z.string(),
       proofBy: day,
       wrongIf: z
@@ -351,6 +352,46 @@ export const RUNNER_TOOL_INPUTS = {
       "Records whether one version of a case was right or wrong, with a note on what showed it. A version can be scored from its proofBy date on, and only once. id is the id of the version, from get_cases.",
     input: z.strictObject({ id: z.uuid(), outcome, note: z.string() }),
   },
+  write_view: {
+    description:
+      "Writes a new version of one of your views: a judgement of how businesses or an industry will change over the coming years, which decides which of them win. A view is the team's memory of why the fund looks for some stocks and not others, and cases rest on it (write_case's views). Write a new version when a signal or news touches the chain, not when prices move. Every version is kept. name is the view's key, such as grid-storage-demand; the server makes it lowercase with hyphens for spaces, and the newest version of a name is the current view. status is held, or dropped when you no longer hold the view: give dropReason for a dropped view and only for one. claim says what will happen, and by when. marketBelieves says what today's prices imply about it, and the evidence for that reading, such as valuations and consensus estimates. chain lists two to eight steps of cause and effect, in order, each with its evidence and its kind: fact when the evidence shows it, with the sources, or judgement when it is your reading. weakestLink names the step most likely to be wrong, by its position in the chain from 1, and why. signals lists one to three of the earliest things to watch, each with the reading that would show the view wrong and checkBy, the date to check it. When a signal's date arrives, check it and write a new version with what it showed. checkOn is the date from which the claim itself can be judged. confidence is your probability, from 0 to 1, that the claim comes true. counterCase and counterAnswer are the strongest case against the view and your answer to it; a held view needs both. A held view's dates must be after today. The answer is the stored version.",
+    input: z.strictObject({
+      name: z.string().min(1),
+      status: z.enum(["held", "dropped"]),
+      claim: z.string(),
+      marketBelieves: z.string(),
+      chain: z
+        .array(
+          z.strictObject({
+            step: z.string(),
+            evidence: z.string(),
+            kind: z.enum(["fact", "judgement"]),
+          }),
+        )
+        .min(2)
+        .max(8),
+      weakestLink: z.strictObject({ step: z.number().int(), why: z.string() }),
+      signals: z
+        .array(z.strictObject({ signal: z.string(), checkBy: day }))
+        .min(1)
+        .max(3),
+      checkOn: day,
+      confidence: z.number(),
+      counterCase: z.string().optional(),
+      counterAnswer: z.string().optional(),
+      dropReason: z.string().optional(),
+    }),
+  },
+  get_views: {
+    description:
+      "Returns the current version of every view, in two groups: held, then dropped. A view is the portfolio manager's judgement of how businesses or an industry will change, as a chain of cause and effect; cases rest on views. Each comes with its outcome once it is scored, and nextSignalBy, the earliest check date among a held view's signals. Give name to get every version of that view instead, newest first.",
+    input: z.strictObject({ name: z.string().min(1).optional() }),
+  },
+  score_view: {
+    description:
+      "Records whether one version of a view was right or wrong, with a note on what showed it. A version can be scored from its checkOn date on, and only once. id is the id of the version, from get_views.",
+    input: z.strictObject({ id: z.uuid(), outcome, note: z.string() }),
+  },
   write_cash_view: {
     description:
       "Writes a cash view: the judgement that keeps cash in the fund. Say what you expect the market to do and why, with a level where you can. checkOn is the date after today on which the view can be checked. Every view is kept. The server records the fund's cash share and the S&P 500's close at writing, so that the view can be judged against what the market did.",
@@ -373,12 +414,12 @@ export const RUNNER_TOOL_INPUTS = {
   },
   write_ideal_portfolio: {
     description:
-      "Writes this session's ideal portfolio: the portfolio you would build today if the fund were all cash. Write it from the cases, so that it says what you believe and not what the fund holds. Until you write it, the other tools leave out the fund's current shares, values and weights in each stock. items lists each stock with its weight as a fraction of the net asset value. The weights add up to at most 1, and cash is the rest. Every stock in it needs a current case whose decision is own or watch. marketView is a few sentences on the market as you see it today. A session has one ideal portfolio, so a second call is denied. Then compare it with the fund's weights and settle each difference with resolve_differences.",
+      "Writes this session's ideal portfolio: the portfolio you would build today if the fund were all cash. Write it from the cases, so that it says what you believe and not what the fund holds. Until you write it, the other tools leave out the fund's current shares, values and weights in each stock. items lists each stock with its weight as a fraction of the net asset value. The weights add up to at most 1, and cash is the rest. Every stock in it needs a current case whose decision is own or watch. rationale says how this portfolio follows from your views, and where views pull against each other. The server works out how much weight rests on each view: the sum of the weights of the stocks whose current case names it, so a stock whose case names two views counts in both. The answer gives it in viewWeights, with the weight of the stocks whose case names no view. A session has one ideal portfolio, so a second call is denied. Then compare it with the fund's weights and settle each difference with resolve_differences.",
     input: z.strictObject({
       items: z.array(
         z.strictObject({ symbol: z.string().min(1), weight: z.number() }),
       ),
-      marketView: z.string(),
+      rationale: z.string(),
     }),
   },
   resolve_differences: {

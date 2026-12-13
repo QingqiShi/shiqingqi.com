@@ -41,9 +41,10 @@ const errorSchema = z.object({
  * with scripted text and no model. In order, it:
  * 1. puts a made-up starting deposit into the local fund when it has none;
  * 2. starts a session with the portfolio manager alone;
- * 3. writes files, and places buys of `--symbol` (AAPL by default; any
- *    symbol that the market data source knows). It shows each refusal the
- *    server must give: a buy with no case, a new holding with no bear case,
+ * 3. writes files and a view, and places buys of `--symbol` (AAPL by
+ *    default; any symbol that the market data source knows), whose case
+ *    rests on the view. It shows each refusal the server must give: a case
+ *    that rests on a view not held, a buy with no case, a new holding with no bear case,
  *    a buy above the purchase limit, a buy above cash and a sell of shares
  *    not held. It cancels one order;
  * 4. writes the ideal portfolio, and ends the session with two open buys:
@@ -287,6 +288,43 @@ async function main() {
     unfilledPlan: `${MARK} Let it lapse and look again.`,
     rationale: `${MARK} A small first position.`,
   });
+  const view = "new-markets";
+  ok(
+    `write_view ${view}`,
+    await call(
+      "write_view",
+      {
+        name: view,
+        status: "held",
+        claim: `${MARK} New products bring a quarter of revenue within three years.`,
+        marketBelieves: `${MARK} Prices imply growth at the rate of the economy.`,
+        chain: [
+          {
+            step: `${MARK} Research spending rises each year.`,
+            evidence: `${MARK} The annual reports.`,
+            kind: "fact",
+          },
+          {
+            step: `${MARK} The new products reach new buyers.`,
+            evidence: `${MARK} Early orders.`,
+            kind: "judgement",
+          },
+        ],
+        weakestLink: { step: 2, why: `${MARK} New buyers may not come.` },
+        signals: [
+          {
+            signal: `${MARK} New product revenue below 5% next year`,
+            checkBy: addDays(date, 120),
+          },
+        ],
+        checkOn: addDays(date, 3 * 365),
+        confidence: 0.6,
+        counterCase: `${MARK} Most launches fail.`,
+        counterAnswer: `${MARK} These sell to existing customers.`,
+      },
+      "pm",
+    ),
+  );
   const writeCase = (bear: boolean) =>
     call(
       "write_case",
@@ -295,7 +333,8 @@ async function main() {
         decision: "own",
         marketBelieves: `${MARK} The market believes ${symbol} has stopped growing.`,
         whyWrong: `${MARK} Its new products are not in the forecasts yet.`,
-        edgeKind: "fact",
+        edgeKind: "view",
+        views: [view],
         proof: `${MARK} The next quarterly report.`,
         proofBy: addDays(date, 90),
         wrongIf: [{ condition: `${MARK} Revenue falls`, checkBy: null }],
@@ -320,6 +359,32 @@ async function main() {
     "a call with a wrong secret",
     await call("get_status", {}, "pm", { withSecret: "not-the-secret" }),
     "unauthorized",
+  );
+  denied(
+    `a case of ${symbol} that rests on a view not held`,
+    await call(
+      "write_case",
+      {
+        symbol,
+        decision: "watch",
+        marketBelieves: `${MARK} The market believes ${symbol} has stopped growing.`,
+        whyWrong: `${MARK} A view that no one wrote.`,
+        edgeKind: "view",
+        views: ["no-such-view"],
+        proof: `${MARK} The next quarterly report.`,
+        proofBy: addDays(date, 90),
+        wrongIf: [{ condition: `${MARK} Revenue falls`, checkBy: null }],
+        scenarios: {
+          downside: { price: close * 0.7, by: addDays(date, 365) },
+          base: { price: close * 1.2, by: addDays(date, 365) },
+          upside: { price: close * 1.6, by: addDays(date, 365) },
+        },
+        confidence: 0.6,
+        mainRisk: `${MARK} demand`,
+      },
+      "pm",
+    ),
+    "view_not_held",
   );
   denied(
     `a buy of ${symbol} with no case`,
@@ -426,7 +491,7 @@ async function main() {
       "write_ideal_portfolio",
       {
         items: [{ symbol, weight: 0.05 }],
-        marketView: `${MARK} A calm market.`,
+        rationale: `${MARK} The one stock follows from the one view.`,
       },
       "pm",
     ),
