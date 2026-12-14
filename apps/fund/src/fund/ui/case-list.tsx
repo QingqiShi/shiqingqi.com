@@ -21,7 +21,12 @@ import type {
 import { marketToday } from "../views/market-today.ts";
 import { displayDate } from "./display-date.ts";
 import { formatPercent } from "./format-percent.ts";
+import { LabelledFigure } from "./labelled-figure.tsx";
 import { OutcomeBadge } from "./scenario-stats.tsx";
+import {
+  type WeightAgainstTarget,
+  weightAgainstTarget,
+} from "./weight-against-target.ts";
 
 function signedPct(pct: number | null): string {
   return pct === null ? "—" : formatPercent(pct, { signed: true });
@@ -58,33 +63,50 @@ function CaseLine({ entry }: { entry: CurrentCaseView }) {
   );
 }
 
-/** A figure with its muted label, both on one line: `template` holds `{figure}`. */
-function LabelledFigure({
-  template,
-  figure,
-}: {
-  template: string;
-  figure: string;
-}) {
-  const [before = "", after = ""] = template.split("{figure}");
-  return (
-    <>
-      <Text as="span" look="bodySmall" tone="muted" measure="none">
-        {before}
-      </Text>
-      <Text as="span" weight="semibold">
-        {figure}
-      </Text>
-      <Text as="span" look="bodySmall" tone="muted" measure="none">
-        {after}
-      </Text>
-    </>
+/** The figure of an own or watch case: the latest ideal portfolio's target for the stock beside the fund's weight in it. */
+function WeightFigure({ figure }: { figure: WeightAgainstTarget }) {
+  return figure.kind === "weight" || figure.kind === "notInIdeal" ? (
+    <LabelledFigure
+      template={t({ en: "{figure} of the fund", zh: "仓位 {figure}" })}
+      figure={figure.weight}
+    />
+  ) : (
+    <LabelledFigure
+      template={t({ en: "{figure} target", zh: "目标 {figure}" })}
+      figure={figure.target}
+    />
   );
 }
 
-function CaseRow({ entry }: { entry: CurrentCaseView }) {
+/** What stands under the figure: how the weight compares with the target. */
+function WeightDetail({
+  figure,
+}: {
+  figure: Exclude<WeightAgainstTarget, { kind: "weight" }>;
+}) {
+  switch (figure.kind) {
+    case "notInIdeal":
+      return t({ en: "not in the ideal portfolio", zh: "不在理想组合中" });
+    case "reached":
+      return t({ en: "reached", zh: "已达到" });
+    case "toTarget":
+      return t({ en: "now {pct}", zh: "现在 {pct}" }).replace(
+        "{pct}",
+        figure.weight,
+      );
+  }
+}
+
+function CaseRow({
+  entry,
+  hasIdeal,
+}: {
+  entry: CurrentCaseView;
+  hasIdeal: boolean;
+}) {
   const locale = useLocale();
-  const passed = entry.decision === "pass";
+  const figure =
+    entry.decision === "pass" ? null : weightAgainstTarget(entry, hasIdeal);
   return (
     <ListRow
       wrap
@@ -92,21 +114,20 @@ function CaseRow({ entry }: { entry: CurrentCaseView }) {
       linkComponent={TabViewLink}
       detail={<CaseLine entry={entry} />}
       value={
-        <LabelledFigure
-          template={
-            passed
-              ? t({ en: "{figure} since passed", zh: "放弃以来 {figure}" })
-              : t({ en: "{figure} of the fund", zh: "仓位 {figure}" })
-          }
-          figure={
-            passed
-              ? signedPct(entry.returnSinceWrittenPct)
-              : formatPercent(entry.weightPct)
-          }
-        />
+        figure === null ? (
+          <LabelledFigure
+            template={t({
+              en: "{figure} since passed",
+              zh: "放弃以来 {figure}",
+            })}
+            figure={signedPct(entry.returnSinceWrittenPct)}
+          />
+        ) : (
+          <WeightFigure figure={figure} />
+        )
       }
       valueDetail={
-        passed ? (
+        figure === null ? (
           <MetaLine
             facts={[
               t({ en: "S&P 500 {pct}", zh: "标普 500 {pct}" }).replace(
@@ -121,7 +142,9 @@ function CaseRow({ entry }: { entry: CurrentCaseView }) {
                 : null,
             ]}
           />
-        ) : undefined
+        ) : figure.kind === "weight" ? undefined : (
+          <WeightDetail figure={figure} />
+        )
       }
       trailing={<OutcomeBadge outcome={entry.outcome} />}
     >
@@ -132,12 +155,18 @@ function CaseRow({ entry }: { entry: CurrentCaseView }) {
   );
 }
 
-/** The current cases of one decision, each a link to its versions. */
-export function CaseList({ cases }: { cases: readonly CurrentCaseView[] }) {
+/** The current cases of one decision, each a link to its versions. `hasIdeal` is whether the targets come from an ideal portfolio. */
+export function CaseList({
+  cases,
+  hasIdeal,
+}: {
+  cases: readonly CurrentCaseView[];
+  hasIdeal: boolean;
+}) {
   return (
     <List>
       {cases.map((entry) => (
-        <CaseRow key={entry.id} entry={entry} />
+        <CaseRow key={entry.id} entry={entry} hasIdeal={hasIdeal} />
       ))}
     </List>
   );

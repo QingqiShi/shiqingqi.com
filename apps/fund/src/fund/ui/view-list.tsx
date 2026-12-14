@@ -8,10 +8,12 @@ import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
 import { TabViewLink } from "@tuja/ui/components/tab-view";
+import { Text } from "@tuja/ui/components/text";
 import type { ViewView } from "../views/load-views-page.ts";
 import { marketToday } from "../views/market-today.ts";
 import { displayDate } from "./display-date.ts";
 import { formatPercent } from "./format-percent.ts";
+import { LabelledFigure } from "./labelled-figure.tsx";
 import { OutcomeBadge } from "./scenario-stats.tsx";
 import { ViewTitle } from "./view-title.tsx";
 
@@ -63,6 +65,18 @@ function ViewRow({ view }: { view: ViewView }) {
               zh: "依据它的股票：{symbols}",
             }).replace("{symbols}", view.cases.join(", "))
       }
+      value={
+        view.targetPct !== null ? (
+          <LabelledFigure
+            template={t({ en: "{figure} target", zh: "目标 {figure}" })}
+            figure={formatPercent(view.targetPct)}
+          />
+        ) : view.notInIdeal ? (
+          <Text as="span" look="bodySmall" tone="muted">
+            {t({ en: "not in the ideal portfolio", zh: "不在理想组合中" })}
+          </Text>
+        ) : undefined
+      }
       trailing={<OutcomeBadge outcome={view.outcome} />}
     >
       <Heading level={3} look="h4">
@@ -72,7 +86,7 @@ function ViewRow({ view }: { view: ViewView }) {
   );
 }
 
-/** Views as rows, each a link to its page: its title, how sure the portfolio manager is, and the cases that rest on it. */
+/** Views as rows, each a link to its page: its title, how sure the portfolio manager is, the cases that rest on it, and the weight that the latest ideal portfolio rests on it. */
 export function ViewList({ views }: { views: readonly ViewView[] }) {
   return (
     <List>

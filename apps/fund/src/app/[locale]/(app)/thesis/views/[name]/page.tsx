@@ -66,6 +66,17 @@ export default async function Page({
                       formatPercent(view.confidence * 100, { digits: 0 }),
                     )
                   : t({ en: "Dropped", zh: "已放弃" }),
+                view.targetPct !== null
+                  ? t({
+                      en: "{pct} of the ideal portfolio rests on it",
+                      zh: "理想组合中 {pct} 的仓位依据它",
+                    }).replace("{pct}", formatPercent(view.targetPct))
+                  : view.notInIdeal
+                    ? t({
+                        en: "not in the ideal portfolio",
+                        zh: "不在理想组合中",
+                      })
+                    : null,
                 t({ en: "Written {date}", zh: "{date}写" }).replace(
                   "{date}",
                   displayDate(
@@ -85,7 +96,7 @@ export default async function Page({
             />
           }
         />
-        <ViewDetail view={view} />
+        <ViewDetail view={view} ideal={views.ideal} />
       </NavigationStack>
     </TeamTextSeed>
   );
