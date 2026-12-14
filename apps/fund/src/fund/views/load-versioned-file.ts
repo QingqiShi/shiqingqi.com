@@ -58,6 +58,24 @@ function view(row: {
 }
 
 /**
+ * The newest version of a file that is not a delete, without its content.
+ * Null when there is no such file or every version deletes it.
+ */
+export async function loadLatestFileVersion(
+  db: FundDb,
+  path: string,
+): Promise<FileVersionView | null> {
+  try {
+    const history = await fileHistory(db, { path });
+    const latest = history.find((row) => !row.deleted);
+    return latest === undefined ? null : view(latest);
+  } catch (error) {
+    if (error instanceof ServerError) return null;
+    throw error;
+  }
+}
+
+/**
  * A file of the team with its history. Null when there is no such file,
  * version or path. A version that deletes the file has no content, so the
  * page shows the version before it.

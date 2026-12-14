@@ -20,7 +20,10 @@ import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { navClose } from "#src/fund/ledger/nav-close.ts";
 import { TRADING_TERMS } from "#src/fund/trading-terms.ts";
-import { CloseCorrections } from "#src/fund/ui/close-corrections.tsx";
+import {
+  CloseCorrections,
+  CorrectCloseButton,
+} from "#src/fund/ui/close-corrections.tsx";
 import { displayDateInYear } from "#src/fund/ui/display-date.ts";
 import { RecordDividendButton } from "#src/fund/ui/dividend-form.tsx";
 import { FillRows } from "#src/fund/ui/fill-rows.tsx";
@@ -50,6 +53,7 @@ export default async function Page({ params }: PageProps) {
   const state = await loadFundState(db);
   const view = await loadPortfolio(db, state);
   const corrections = await loadCloseCorrections(db);
+  const noCorrections = corrections.items.length === 0;
   const held = view.positions.map(({ symbol, name }) => ({ symbol, name }));
   const { portfolio, deposit, start } = state;
   const hasCash = deposit !== null;
@@ -349,17 +353,28 @@ export default async function Page({ params }: PageProps) {
             <Section
               level={2}
               look="heading"
-              title={t({ en: "Correct a close", zh: "修正收盘价" })}
-              description={t({
-                en: "The fund is valued at the data source's closes. When one is wrong, enter the right one. Every page and the team's figures then use your value until you delete it. Delete it once the source has the right close.",
-                zh: "基金按数据源的收盘价估值。某个收盘价有误时，填上正确的：在你删除之前，所有页面和团队看到的数字都按它算；等数据源改正了，再删除。",
-              })}
+              title={t({ en: "Close corrections", zh: "收盘价修正" })}
+              description={
+                noCorrections
+                  ? t({
+                      en: "For when the data source has a wrong close.",
+                      zh: "数据源的收盘价有误时用。",
+                    })
+                  : t({
+                      en: "Every page and the team's figures use these closes until you delete them.",
+                      zh: "在你删除之前，所有页面和团队看到的数字都按这些收盘价算。",
+                    })
+              }
+              actions={
+                <CorrectCloseButton
+                  symbols={corrections.symbols}
+                  today={state.today}
+                />
+              }
             >
-              <CloseCorrections
-                symbols={corrections.symbols}
-                items={corrections.items}
-                today={state.today}
-              />
+              {noCorrections ? null : (
+                <CloseCorrections items={corrections.items} />
+              )}
             </Section>
           )}
         </NavigationStack>

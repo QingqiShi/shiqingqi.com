@@ -8,17 +8,15 @@ import { ListRow } from "@tuja/ui/components/list-row";
 import { TabViewLink } from "@tuja/ui/components/tab-view";
 import { useTeamTexts } from "#src/translation/use-team-texts.ts";
 import type { TeamSessionListItem } from "../views/load-journal.ts";
+import { firstLine } from "./first-line.ts";
 import { sessionLabel } from "./session-label.ts";
 import { TeamSessionStatusBadge } from "./team-session-status-badge.tsx";
 
 /** The first line of a markdown text, without the marks of a heading, a list item or emphasis. */
-function firstLine(markdown: string): string {
-  const line =
-    markdown
-      .split("\n")
-      .map((text) => text.trim())
-      .find((text) => text !== "") ?? "";
-  return line.replace(/^(#+|[-*+]|\d+\.)\s+/, "").replaceAll(/[*_`]/g, "");
+function firstPlainLine(markdown: string): string {
+  return firstLine(markdown)
+    .replace(/^(#+|[-*+]|\d+\.)\s+/, "")
+    .replaceAll(/[*_`]/g, "");
 }
 
 function TeamSessionRow({ teamSession }: { teamSession: TeamSessionListItem }) {
@@ -36,7 +34,7 @@ function TeamSessionRow({ teamSession }: { teamSession: TeamSessionListItem }) {
     <ListRow
       href={getLocalePath(`/journal/${teamSession.id}`, locale)}
       linkComponent={TabViewLink}
-      detail={minutes === null ? orders : firstLine(shownMinutes[0].text)}
+      detail={minutes === null ? orders : firstPlainLine(shownMinutes[0].text)}
       trailing={
         teamSession.status === "closed" ? undefined : (
           <TeamSessionStatusBadge status={teamSession.status} />

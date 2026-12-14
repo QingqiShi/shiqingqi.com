@@ -1,14 +1,15 @@
 "use client";
 
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr/PencilSimple";
 import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash";
 import { t } from "@tuja/i18n";
 import { Button } from "@tuja/ui/components/button";
-import { Card } from "@tuja/ui/components/card";
 import { DateField } from "@tuja/ui/components/date-field";
 import { FormFooter } from "@tuja/ui/components/form-footer";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { Select } from "@tuja/ui/components/select";
+import { Text } from "@tuja/ui/components/text";
 import { TextField } from "@tuja/ui/components/text-field";
 import { Textarea } from "@tuja/ui/components/textarea";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
@@ -20,6 +21,7 @@ import type {
   CorrectableSymbol,
 } from "../views/load-close-corrections.ts";
 import { Denied } from "./denied.tsx";
+import { FormSheet, useFormSheet } from "./form-sheet.tsx";
 import { useDisplayDate } from "./today.tsx";
 import { useUserSave } from "./use-user-save.ts";
 
@@ -42,23 +44,19 @@ function parsePrice(text: string): number | null {
 
 function CorrectionForm({
   symbols,
-  initialSymbol,
   today,
   onSaved,
 }: {
   symbols: readonly CorrectableSymbol[];
-  initialSymbol: string;
   today: string;
-  onSaved: (symbol: string) => void;
+  onSaved: () => void;
 }) {
   const symbolLabel = useSymbolLabel();
-  const [symbol, setSymbol] = useState(initialSymbol);
+  const [symbol, setSymbol] = useState(symbols.at(0)?.symbol ?? "");
   const [date, setDate] = useState("");
   const [closeText, setCloseText] = useState("");
   const [note, setNote] = useState("");
-  const { save, saving, error } = useUserSave<"save">(() => {
-    onSaved(symbol);
-  });
+  const { save, saving, error } = useUserSave<"save">(onSaved);
   const since = symbols.find((option) => option.symbol === symbol)?.since;
   const close = parsePrice(closeText);
   const canSave =
@@ -185,45 +183,56 @@ function CorrectionRow({ item }: { item: CloseCorrectionItem }) {
   );
 }
 
-/**
- * The user's corrections of stored closes: a form to add one, and the
- * corrections in force. The user deletes a correction once the source has the
- * right close.
- */
-export function CloseCorrections({
+/** Opens the form where the user corrects a stored close, in a sheet. */
+export function CorrectCloseButton({
   symbols,
-  items,
   today,
 }: {
   symbols: readonly CorrectableSymbol[];
-  items: readonly CloseCorrectionItem[];
   today: string;
 }) {
-  const [saved, setSaved] = useState({
-    count: 0,
-    symbol: symbols.at(0)?.symbol ?? "",
-  });
+  const form = useFormSheet();
+  const title = t({ en: "Correct a close", zh: "修正收盘价" });
   return (
-    <div css={stack.group}>
-      <Card>
-        {/* `useUserSave` keeps `saving` after a save, for forms that leave; this one stays, so a new one takes the next correction. */}
-        <CorrectionForm
-          key={saved.count}
-          symbols={symbols}
-          initialSymbol={saved.symbol}
-          today={today}
-          onSaved={(symbol) => {
-            setSaved((last) => ({ count: last.count + 1, symbol }));
-          }}
-        />
-      </Card>
-      {items.length === 0 ? null : (
-        <List>
-          {items.map((item) => (
-            <CorrectionRow key={item.id} item={item} />
-          ))}
-        </List>
-      )}
-    </div>
+    <>
+      <Button
+        look="ghost"
+        size="sm"
+        icon={<PencilSimpleIcon weight="bold" />}
+        onClick={form.open}
+      >
+        {title}
+      </Button>
+      <FormSheet form={form} title={title}>
+        <div css={stack.group}>
+          <Text as="p" look="bodySmall" tone="muted">
+            {t({
+              en: "The fund is valued at the data source's closes. When one is wrong, enter the right one. Every page and the team's figures then use your value until you delete it. Delete it once the source has the right close.",
+              zh: "基金按数据源的收盘价估值。某个收盘价有误时，填上正确的：在你删除之前，所有页面和团队看到的数字都按它算；等数据源改正了，再删除。",
+            })}
+          </Text>
+          <CorrectionForm
+            symbols={symbols}
+            today={today}
+            onSaved={form.close}
+          />
+        </div>
+      </FormSheet>
+    </>
+  );
+}
+
+/** The corrections in force. The user deletes one once the source has the right close. */
+export function CloseCorrections({
+  items,
+}: {
+  items: readonly CloseCorrectionItem[];
+}) {
+  return (
+    <List>
+      {items.map((item) => (
+        <CorrectionRow key={item.id} item={item} />
+      ))}
+    </List>
   );
 }

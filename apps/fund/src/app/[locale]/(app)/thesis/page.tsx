@@ -12,14 +12,13 @@ import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import type { Metadata } from "next";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
-import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import { THESIS_PATH } from "#src/fund/files/check-file-path.ts";
 import { countListedFiles } from "#src/fund/files/list-shown-files.ts";
+import { FileLinkRow } from "#src/fund/ui/file-link-row.tsx";
 import { keyWords } from "#src/fund/ui/key-words.ts";
-import { VersionedFileLink } from "#src/fund/ui/versioned-file.tsx";
 import { ViewList } from "#src/fund/ui/view-list.tsx";
 import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
-import { loadVersionedFile } from "#src/fund/views/load-versioned-file.ts";
+import { loadLatestFileVersion } from "#src/fund/views/load-versioned-file.ts";
 import { loadViewsPage } from "#src/fund/views/load-views-page.ts";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
@@ -40,14 +39,14 @@ export default async function Page({
   await requirePageSession(locale, "/thesis");
   const db = getFundDb();
   const [thesis, agentNames, otherFiles, views] = await Promise.all([
-    loadVersionedFile(db, fundBlobStore(), THESIS_PATH),
+    loadLatestFileVersion(db, THESIS_PATH),
     loadAgentNames(db),
     countListedFiles(db),
     loadViewsPage(db),
   ]);
 
   const seed = await loadTeamTextSeed(locale, {
-    reason: thesis?.shown.reason,
+    reason: thesis?.reason,
     views,
     keys: [...views.held, ...views.dropped].map((view) => keyWords(view.name)),
   });
@@ -120,8 +119,8 @@ export default async function Page({
               })}
             />
           ) : (
-            <VersionedFileLink
-              file={thesis}
+            <FileLinkRow
+              version={thesis}
               href={getLocalePath("/thesis/file", locale)}
               agentNames={agentNames}
             />

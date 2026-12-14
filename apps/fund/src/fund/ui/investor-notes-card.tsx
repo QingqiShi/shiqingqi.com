@@ -5,8 +5,9 @@ import { NotePencilIcon } from "@phosphor-icons/react/dist/ssr/NotePencil";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Button } from "@tuja/ui/components/button";
-import { Card } from "@tuja/ui/components/card";
+import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { FormFooter } from "@tuja/ui/components/form-footer";
+import { List } from "@tuja/ui/components/list";
 import { Section } from "@tuja/ui/components/section";
 import { Sheet } from "@tuja/ui/components/sheet";
 import { Spinner } from "@tuja/ui/components/spinner";
@@ -19,6 +20,7 @@ import { z } from "zod";
 import type { InvestorNoteView } from "../views/load-investor-notes.ts";
 import { Denied } from "./denied.tsx";
 import { FormSheet, useFormSheet } from "./form-sheet.tsx";
+import { NoteRow } from "./note-row.tsx";
 import { sessionLabel } from "./session-label.ts";
 import { useUserSave } from "./use-user-save.ts";
 
@@ -74,6 +76,7 @@ export function InvestorNotesCard({
     en: "Notes to the portfolio manager",
     zh: "给基金经理的留言",
   });
+  const fullNote = t({ en: "Full note", zh: "全文" });
   const formerTitle = t({
     en: "Notes to the former team",
     zh: "写给前团队的留言",
@@ -89,13 +92,14 @@ export function InvestorNotesCard({
 
   return (
     <Section level={2} look="heading" title={title}>
-      <Card padding="sm">
-        <div css={stack.item}>
+      {notes.length === 0 ? null : (
+        <List>
           {notes.map((note) => (
-            <NoteItem
+            <NoteRow
               key={note.id}
               body={note.body}
-              caption={
+              summary={fullNote}
+              detail={
                 note.deliveredAt === null
                   ? waiting
                   : delivered.replace(
@@ -108,31 +112,31 @@ export function InvestorNotesCard({
               }
             />
           ))}
-          <div css={cluster.tight}>
-            <Button
-              look="outline"
-              size="sm"
-              icon={<NotePencilIcon weight="bold" />}
-              onClick={form.open}
-            >
-              {t({ en: "Write a note", zh: "写留言" })}
-            </Button>
-            {formerTeamNotes === 0 ? null : (
-              <Button
-                look="ghost"
-                size="sm"
-                icon={<ArchiveIcon weight="bold" />}
-                onClick={openFormer}
-              >
-                {t({
-                  en: "Notes to the former team ({n})",
-                  zh: "写给前团队的留言（{n} 条）",
-                }).replace("{n}", String(formerTeamNotes))}
-              </Button>
-            )}
-          </div>
-        </div>
-      </Card>
+        </List>
+      )}
+      <FlowBlock css={cluster.tight}>
+        <Button
+          look="outline"
+          size="sm"
+          icon={<NotePencilIcon weight="bold" />}
+          onClick={form.open}
+        >
+          {t({ en: "Write a note", zh: "写留言" })}
+        </Button>
+        {formerTeamNotes === 0 ? null : (
+          <Button
+            look="ghost"
+            size="sm"
+            icon={<ArchiveIcon weight="bold" />}
+            onClick={openFormer}
+          >
+            {t({
+              en: "Notes to the former team ({n})",
+              zh: "写给前团队的留言（{n} 条）",
+            }).replace("{n}", String(formerTeamNotes))}
+          </Button>
+        )}
+      </FlowBlock>
       <FormSheet form={form} title={title}>
         <InvestorNoteForm
           draft={draft}
