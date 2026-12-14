@@ -56,7 +56,7 @@
     "drizzle-orm": "^0.45.4",
     "esm-env": "catalog:",
     "fast-xml-parser": "^5.12.1",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "next": "catalog:",
     "pg": "^8.23.1",
     "react": "catalog:",
