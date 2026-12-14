@@ -80,7 +80,7 @@
     "@babel/preset-env": "catalog:",
     "@babel/preset-react": "catalog:",
     "@babel/preset-typescript": "catalog:",
-    "@electric-sql/pglite": "0.6.1",
+    "@electric-sql/pglite": "0.6.3",
     "@next/env": "catalog:",
     "@playwright/test": "^1.65.2",
     "@serwist/cli": "catalog:",
