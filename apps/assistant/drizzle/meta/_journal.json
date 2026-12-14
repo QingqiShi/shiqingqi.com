@@ -162,6 +162,13 @@
       "when": 1796890840551,
       "tag": "0022_rename_glossary_names",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797249370974,
+      "tag": "0023_rename_unread_mail_accounts",
+      "breakpoints": true
     }
   ]
 }

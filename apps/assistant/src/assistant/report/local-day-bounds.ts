@@ -87,20 +87,31 @@ export function localDayBounds(
   };
 }
 
+/** After days without a report, the next report reaches back over at most this many days of mail. */
+const MAX_CATCH_UP_DAYS = 7;
+
 /**
  * The mail that the report of `localDate` covers: from `reportHour` on the
- * day before up to `reportHour` on `localDate`, on the wall clock of
- * `timeZone`. It never depends on when the report is built, so the reports
- * of two days in a row meet exactly. A report is never due before its end
- * (see `dueReportDate`).
+ * day of the newest earlier report, or on the day before when there is none,
+ * up to `reportHour` on `localDate`, on the wall clock of `timeZone`. So days
+ * without a report, such as an outage, leave no mail out, and the reports of
+ * two days in a row meet exactly. It never depends on when the report is
+ * built. A report is never due before its end (see `dueReportDate`).
  */
 export function reportMailWindow(
   localDate: string,
   reportHour: number,
   timeZone: string,
+  latestReportDate: string | null,
 ): TimeBounds {
+  const dayBefore = addDays(localDate, -1);
+  let startDate = dayBefore;
+  if (latestReportDate !== null && latestReportDate < dayBefore) {
+    const furthest = addDays(localDate, -MAX_CATCH_UP_DAYS);
+    startDate = latestReportDate < furthest ? furthest : latestReportDate;
+  }
   return {
-    start: new Date(zonedHour(addDays(localDate, -1), reportHour, timeZone)),
+    start: new Date(zonedHour(startDate, reportHour, timeZone)),
     end: new Date(zonedHour(localDate, reportHour, timeZone)),
   };
 }

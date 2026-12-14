@@ -25,7 +25,6 @@ import type { UserScope } from "#src/assistant/db/types.ts";
 import type { MailAccountDeps } from "#src/assistant/mail/accounts/open-imap-session.ts";
 import { dueReportDate, LAST_TRY_HOUR, localClock } from "./due-report-date.ts";
 import {
-  addDays,
   localDayBounds,
   reportMailWindow,
   type TimeBounds,
@@ -296,6 +295,7 @@ export async function buildMorningReport(
     localDate,
     settings.reportHour,
     settings.timeZone,
+    recentReports.at(0)?.localDate ?? null,
   );
   const mailAccounts = await openReportMailAccounts(scope, deps);
   try {
@@ -328,7 +328,7 @@ export async function buildMorningReport(
 
     const changes = report ? agent?.todoChanges : undefined;
     const content = reportContent({
-      mailDate: addDays(localDate, -1),
+      mailDate: localClock(mailWindow.start, settings.timeZone).date,
       status,
       agent,
       accounts: plan.accounts,

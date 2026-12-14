@@ -42,7 +42,7 @@ describe("localDayBounds", () => {
 
 describe("reportMailWindow", () => {
   it("runs from the report hour yesterday to the report hour today on the local clock", () => {
-    expect(reportMailWindow("2026-11-01", 8, "Asia/Shanghai")).toEqual({
+    expect(reportMailWindow("2026-11-01", 8, "Asia/Shanghai", null)).toEqual({
       start: new Date("2026-10-31T00:00:00Z"),
       end: new Date("2026-11-01T00:00:00Z"),
     });
@@ -50,28 +50,47 @@ describe("reportMailWindow", () => {
 
   it("is 25 hours long when the clocks go back and 23 when they go forward, and each window starts where the one before ended", () => {
     const zone = "Europe/London";
-    const back = reportMailWindow("2026-10-25", 8, zone);
+    const back = reportMailWindow("2026-10-25", 8, zone, null);
     expect(back).toEqual({
       start: new Date("2026-10-24T07:00:00Z"),
       end: new Date("2026-10-25T08:00:00Z"),
     });
-    expect(reportMailWindow("2026-10-26", 8, zone).start).toEqual(back.end);
+    expect(reportMailWindow("2026-10-26", 8, zone, null).start).toEqual(
+      back.end,
+    );
 
-    const forward = reportMailWindow("2027-03-28", 8, zone);
+    const forward = reportMailWindow("2027-03-28", 8, zone, null);
     expect(forward).toEqual({
       start: new Date("2027-03-27T08:00:00Z"),
       end: new Date("2027-03-28T07:00:00Z"),
     });
-    expect(reportMailWindow("2027-03-29", 8, zone).start).toEqual(forward.end);
+    expect(reportMailWindow("2027-03-29", 8, zone, null).start).toEqual(
+      forward.end,
+    );
   });
 
   it("ends when the report first falls due, on an hour the clocks repeat or skip", () => {
     const zone = "Europe/London";
-    expect(reportMailWindow("2026-10-25", 1, zone).end).toEqual(
+    expect(reportMailWindow("2026-10-25", 1, zone, null).end).toEqual(
       new Date("2026-10-25T00:00:00Z"),
     );
-    expect(reportMailWindow("2027-03-28", 1, zone).end).toEqual(
+    expect(reportMailWindow("2027-03-28", 1, zone, null).end).toEqual(
       new Date("2027-03-28T01:00:00Z"),
+    );
+  });
+
+  it("starts where the newest report ended when days without a report lie between, up to a week back", () => {
+    const zone = "Europe/London";
+    const afterOutage = reportMailWindow("2026-12-14", 8, zone, "2026-12-10");
+    expect(afterOutage.start).toEqual(new Date("2026-12-10T08:00:00Z"));
+    expect(afterOutage.start).toEqual(
+      reportMailWindow("2026-12-10", 8, zone, null).end,
+    );
+    expect(reportMailWindow("2026-12-14", 8, zone, "2026-12-13").start).toEqual(
+      new Date("2026-12-13T08:00:00Z"),
+    );
+    expect(reportMailWindow("2026-12-14", 8, zone, "2026-11-01").start).toEqual(
+      new Date("2026-12-07T08:00:00Z"),
     );
   });
 });
