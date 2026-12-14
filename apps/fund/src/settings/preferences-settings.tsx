@@ -10,13 +10,13 @@ import { setLocaleCookie } from "@tuja/i18n/set-locale-cookie";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { fieldStyles } from "@tuja/ui/components/field-shared.stylex";
 import { OptionCardGroup } from "@tuja/ui/components/option-card-group";
+import { Section } from "@tuja/ui/components/section";
 import { useTheme } from "@tuja/ui/hooks/use-theme";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { font, measure } from "@tuja/ui/tokens.stylex";
 import { usePathname } from "next/navigation";
 import { useId } from "react";
-import { SettingsSection } from "./settings-section.tsx";
 
 /** The Language and Theme settings, which apply to this device only. */
 export function PreferencesSettings() {
@@ -27,9 +27,10 @@ export function PreferencesSettings() {
   const themeId = useId();
 
   return (
-    <SettingsSection
+    <Section
       level={2}
-      title={t({ en: "Settings", zh: "设置" })}
+      look="heading"
+      title={t({ en: "Preferences", zh: "偏好设置" })}
       description={t({
         en: "These apply to this device only.",
         zh: "这些设置只对本设备生效。",
@@ -92,7 +93,7 @@ export function PreferencesSettings() {
           onChange={setTheme}
         />
       </div>
-    </SettingsSection>
+    </Section>
   );
 }
 
