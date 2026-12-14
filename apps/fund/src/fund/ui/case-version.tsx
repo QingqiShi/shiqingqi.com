@@ -8,13 +8,20 @@ import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Section } from "@tuja/ui/components/section";
 import { TabViewLink } from "@tuja/ui/components/tab-view";
+import { Text } from "@tuja/ui/components/text";
+import { stack } from "@tuja/ui/primitives/stack.stylex";
+import type { ReactNode } from "react";
 import { TeamText } from "#src/translation/team-text.tsx";
 import type { CaseView } from "../views/load-cases-page.ts";
 import { marketToday } from "../views/market-today.ts";
-import { EdgeKindText, OutcomeBadge } from "./case-facts-line.tsx";
+import {
+  EdgeKindText,
+  OutcomeBadge,
+  ProofTitle,
+  ScenarioStats,
+} from "./case-facts-line.tsx";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
-import { formatPercent } from "./format-percent.ts";
 
 function DecisionText({ decision }: { decision: CaseView["decision"] }) {
   switch (decision) {
@@ -27,43 +34,12 @@ function DecisionText({ decision }: { decision: CaseView["decision"] }) {
   }
 }
 
-function ScenarioRow({
-  name,
-  scenario,
-}: {
-  name: string;
-  scenario: CaseView["scenarios"]["base"];
-}) {
-  const locale = useLocale();
-  return (
-    <ListRow
-      wrap
-      detail={t({ en: "by {date}", zh: "{date}前" }).replace(
-        "{date}",
-        displayDate(scenario.by, locale, "dayYear"),
-      )}
-      value={formatMoney(scenario.price)}
-      valueDetail={
-        scenario.annualisedReturnPct === null
-          ? undefined
-          : t({ en: "{pct} a year", zh: "年化 {pct}" }).replace(
-              "{pct}",
-              formatPercent(scenario.annualisedReturnPct, { signed: true }),
-            )
-      }
-    >
-      {name}
-    </ListRow>
-  );
-}
-
 function WrongIfRow({ item }: { item: CaseView["wrongIf"][number] }) {
   const locale = useLocale();
   return (
     <ListRow
       wrap
-      detail={<TeamText>{item.condition}</TeamText>}
-      extra={
+      detail={
         item.checkBy === null
           ? undefined
           : t({ en: "Check by {date}", zh: "{date}前检验" }).replace(
@@ -72,12 +48,28 @@ function WrongIfRow({ item }: { item: CaseView["wrongIf"][number] }) {
             )
       }
     >
-      {t({ en: "Wrong if", zh: "看错的信号" })}
+      <TeamText>{item.condition}</TeamText>
     </ListRow>
   );
 }
 
-/** One version of a stock's case, in full. Its scenarios are yearly returns from the price it was written at. */
+function Part({
+  title,
+  description,
+  children,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Section title={title} description={description}>
+      <Text>{children}</Text>
+    </Section>
+  );
+}
+
+/** One version of a stock's case, in full, its figures first. Its scenarios are yearly returns from the price it was written at. */
 export function CaseVersion({ entry }: { entry: CaseView }) {
   const locale = useLocale();
   const restsOn = t({ en: "Rests on the view", zh: "依据的结构性判断" });
@@ -123,84 +115,72 @@ export function CaseVersion({ entry }: { entry: CaseView }) {
         />
       }
     >
-      <List>
-        <ListRow wrap detail={<TeamText>{entry.marketBelieves}</TeamText>}>
-          {t({ en: "The market believes", zh: "市场认为" })}
-        </ListRow>
-        <ListRow
-          wrap
-          detail={<TeamText>{entry.whyWrong}</TeamText>}
-          extra={<EdgeKindText edgeKind={entry.edgeKind} />}
+      <div css={stack.group}>
+        <ScenarioStats
+          scenarios={entry.scenarios}
+          confidence={entry.confidence}
+          withTargets
+        />
+        <Part title={t({ en: "The market believes", zh: "市场认为" })}>
+          <TeamText>{entry.marketBelieves}</TeamText>
+        </Part>
+        <Part
+          title={t({ en: "Why the market is wrong", zh: "市场错在哪里" })}
+          description={<EdgeKindText edgeKind={entry.edgeKind} />}
         >
-          {t({ en: "Why the market is wrong", zh: "市场错在哪里" })}
-        </ListRow>
-        {entry.views.map((view) => (
-          <ListRow
-            key={view}
-            wrap
-            href={getLocalePath("/thesis", locale)}
-            linkComponent={TabViewLink}
-            detail={view}
-          >
-            {restsOn}
-          </ListRow>
-        ))}
-        <ListRow wrap detail={<TeamText>{entry.proof}</TeamText>}>
-          {t({
-            en: "What will show it, by {date}",
-            zh: "{date}前用什么证明",
-          }).replace("{date}", displayDate(entry.proofBy, locale, "dayYear"))}
-        </ListRow>
-        {entry.wrongIf.map((item) => (
-          <WrongIfRow key={item.condition} item={item} />
-        ))}
-        {entry.passReason === null ? null : (
-          <ListRow wrap detail={<TeamText>{entry.passReason}</TeamText>}>
-            {t({ en: "Why the fund passed", zh: "为什么放弃" })}
-          </ListRow>
+          <TeamText>{entry.whyWrong}</TeamText>
+        </Part>
+        {entry.views.length === 0 ? null : (
+          <List>
+            {entry.views.map((view) => (
+              <ListRow
+                key={view}
+                wrap
+                href={getLocalePath("/thesis", locale)}
+                linkComponent={TabViewLink}
+                detail={view}
+              >
+                {restsOn}
+              </ListRow>
+            ))}
+          </List>
         )}
+        <Part title={<ProofTitle proofBy={entry.proofBy} />}>
+          <TeamText>{entry.proof}</TeamText>
+        </Part>
+        {entry.wrongIf.length === 0 ? null : (
+          <Section title={t({ en: "Wrong if", zh: "看错的信号" })}>
+            <List>
+              {entry.wrongIf.map((item) => (
+                <WrongIfRow key={item.condition} item={item} />
+              ))}
+            </List>
+          </Section>
+        )}
+        {entry.passReason === null ? null : (
+          <Part title={t({ en: "Why the fund passed", zh: "为什么放弃" })}>
+            <TeamText>{entry.passReason}</TeamText>
+          </Part>
+        )}
+        <Part title={t({ en: "Main risk", zh: "主要风险" })}>
+          {entry.mainRisk}
+        </Part>
         {entry.bearCase === null ? null : (
-          <ListRow wrap detail={<TeamText>{entry.bearCase}</TeamText>}>
-            {t({ en: "The case against", zh: "反方观点" })}
-          </ListRow>
+          <Part title={t({ en: "The case against", zh: "反方观点" })}>
+            <TeamText>{entry.bearCase}</TeamText>
+          </Part>
         )}
         {entry.bearAnswer === null ? null : (
-          <ListRow wrap detail={<TeamText>{entry.bearAnswer}</TeamText>}>
-            {t({ en: "The answer to it", zh: "对反方的回应" })}
-          </ListRow>
+          <Part title={t({ en: "The answer to it", zh: "对反方的回应" })}>
+            <TeamText>{entry.bearAnswer}</TeamText>
+          </Part>
         )}
         {entry.outcome?.note == null ? null : (
-          <ListRow wrap detail={<TeamText>{entry.outcome.note}</TeamText>}>
-            {t({ en: "What showed the outcome", zh: "结果的依据" })}
-          </ListRow>
+          <Part title={t({ en: "What showed the outcome", zh: "结果的依据" })}>
+            <TeamText>{entry.outcome.note}</TeamText>
+          </Part>
         )}
-        <ListRow wrap detail={entry.mainRisk}>
-          {t({ en: "Main risk", zh: "主要风险" })}
-        </ListRow>
-        <ListRow
-          wrap
-          value={formatPercent(entry.confidence * 100, { digits: 0 })}
-        >
-          {t({
-            en: "Chance of the base case or better",
-            zh: "达到基准情形的把握",
-          })}
-        </ListRow>
-      </List>
-      <List>
-        <ScenarioRow
-          name={t({ en: "Downside", zh: "悲观" })}
-          scenario={entry.scenarios.downside}
-        />
-        <ScenarioRow
-          name={t({ en: "Base", zh: "基准" })}
-          scenario={entry.scenarios.base}
-        />
-        <ScenarioRow
-          name={t({ en: "Upside", zh: "乐观" })}
-          scenario={entry.scenarios.upside}
-        />
-      </List>
+      </div>
     </Section>
   );
 }

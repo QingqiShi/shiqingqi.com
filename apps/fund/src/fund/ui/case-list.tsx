@@ -5,12 +5,15 @@ import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Card } from "@tuja/ui/components/card";
 import { Disclosure } from "@tuja/ui/components/disclosure";
+import { Heading } from "@tuja/ui/components/heading";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
+import { Section } from "@tuja/ui/components/section";
+import { Stat, StatGroup } from "@tuja/ui/components/stat";
 import { TabViewLink } from "@tuja/ui/components/tab-view";
 import { Text } from "@tuja/ui/components/text";
-import { show } from "@tuja/ui/primitives/show.stylex";
+import { fill } from "@tuja/ui/primitives/layout.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { TeamText } from "#src/translation/team-text.tsx";
 import type {
@@ -21,7 +24,8 @@ import { marketToday } from "../views/market-today.ts";
 import {
   CaseFactsLine,
   OutcomeBadge,
-  ScenarioLine,
+  ProofTitle,
+  ScenarioStats,
 } from "./case-facts-line.tsx";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
@@ -69,7 +73,9 @@ function LabelledFigure({
       <Text as="span" look="bodySmall" tone="muted" measure="none">
         {before}
       </Text>
-      {figure}
+      <Text as="span" weight="semibold">
+        {figure}
+      </Text>
       <Text as="span" look="bodySmall" tone="muted" measure="none">
         {after}
       </Text>
@@ -109,53 +115,51 @@ function CaseRow({ entry }: { entry: CurrentCaseView }) {
           : undefined
       }
       trailing={<OutcomeBadge outcome={entry.outcome} />}
-      extra={[
-        <Text key="believes" as="span" look="bodySmall" measure="none">
-          <TeamText>{entry.marketBelieves}</TeamText>
-        </Text>,
-        <Text
-          key="wrong"
-          as="span"
-          look="bodySmall"
-          measure="none"
-          css={show.wide}
-        >
-          <TeamText>{entry.whyWrong}</TeamText>
-        </Text>,
-        <Text
-          key="proof"
-          as="span"
-          look="bodySmall"
-          measure="none"
-          css={show.wide}
-        >
-          <TeamText>{entry.proof}</TeamText>
-        </Text>,
-        <ScenarioLine key="scenarios" scenarios={entry.scenarios} />,
-        passed ? <PassedLine key="passed" entry={entry} /> : null,
-      ]}
+      extra={passed ? <PassedLine entry={entry} /> : undefined}
       below={
-        <div css={show.narrow}>
+        <div css={[fill.inline, stack.item]}>
+          <ScenarioStats
+            scenarios={entry.scenarios}
+            confidence={entry.confidence}
+            size="sm"
+          />
+          <Section
+            level={4}
+            title={t({ en: "The market believes", zh: "市场认为" })}
+          >
+            <Text>
+              <TeamText>{entry.marketBelieves}</TeamText>
+            </Text>
+          </Section>
           <Disclosure
             look="inline"
             summary={t({
-              en: "Why the market is wrong",
-              zh: "市场错在哪里",
+              en: "Why the market is wrong, and what will show it",
+              zh: "市场错在哪里，用什么证明",
             })}
           >
             <div css={stack.item}>
-              <Text look="bodySmall" measure="none">
-                <TeamText>{entry.whyWrong}</TeamText>
-              </Text>
-              <Text look="bodySmall" measure="none">
-                <TeamText>{entry.proof}</TeamText>
-              </Text>
+              <Section
+                level={4}
+                title={t({ en: "Why the market is wrong", zh: "市场错在哪里" })}
+              >
+                <Text>
+                  <TeamText>{entry.whyWrong}</TeamText>
+                </Text>
+              </Section>
+              <Section level={4} title={<ProofTitle proofBy={entry.proofBy} />}>
+                <Text>
+                  <TeamText>{entry.proof}</TeamText>
+                </Text>
+              </Section>
             </div>
           </Disclosure>
         </div>
       }
     >
-      {entry.symbol}
+      <Heading level={3} look="h3">
+        {entry.symbol}
+      </Heading>
     </ListRow>
   );
 }
@@ -171,48 +175,48 @@ export function CaseList({ cases }: { cases: readonly CurrentCaseView[] }) {
   );
 }
 
-/** The newest cash view: the judgement that keeps cash, and when it will be checked. */
+/** The newest cash view: its figures, then the judgement that keeps cash. */
 export function CashViewCard({ view }: { view: CashViewView }) {
   const locale = useLocale();
+  const sp500 = view.sp500ReturnSinceWrittenPct;
   return (
     <Card>
       <div css={stack.item}>
-        <Text look="body">
-          <TeamText>{view.view}</TeamText>
-        </Text>
-        <Text as="div" look="bodySmall" tone="muted" measure="none">
-          <MetaLine
-            facts={[
-              t({ en: "Written {date}", zh: "{date}写" }).replace(
-                "{date}",
-                displayDate(
-                  marketToday(new Date(view.writtenAt)),
-                  locale,
-                  "day",
-                ),
-              ),
-              t({ en: "cash then {pct}", zh: "当时现金 {pct}" }).replace(
-                "{pct}",
-                formatPercent(view.cashSharePctAtWriting),
-              ),
-              t({ en: "check on {date}", zh: "{date}检验" }).replace(
-                "{date}",
-                displayDate(view.checkOn, locale, "dayYear"),
-              ),
-              view.sp500ReturnSinceWrittenPct === undefined
-                ? null
-                : t({
-                    en: "S&P 500 since {pct}",
-                    zh: "此后标普 500 {pct}",
-                  }).replace(
-                    "{pct}",
-                    signedPct(view.sp500ReturnSinceWrittenPct),
+        <StatGroup look="plain">
+          <Stat
+            label={t({ en: "Cash then", zh: "当时现金" })}
+            value={formatPercent(view.cashSharePctAtWriting)}
+            detail={
+              <MetaLine
+                facts={[
+                  t({ en: "Written {date}", zh: "{date}写" }).replace(
+                    "{date}",
+                    displayDate(
+                      marketToday(new Date(view.writtenAt)),
+                      locale,
+                      "day",
+                    ),
                   ),
-              view.outcome === null ? null : (
-                <OutcomeBadge key="outcome" outcome={view.outcome} />
-              ),
-            ]}
+                  t({ en: "check on {date}", zh: "{date}检验" }).replace(
+                    "{date}",
+                    displayDate(view.checkOn, locale, "dayYear"),
+                  ),
+                  view.outcome === null ? null : (
+                    <OutcomeBadge key="outcome" outcome={view.outcome} />
+                  ),
+                ]}
+              />
+            }
           />
+          {sp500 === undefined ? null : (
+            <Stat
+              label={t({ en: "S&P 500 since", zh: "此后标普 500" })}
+              value={signedPct(sp500)}
+            />
+          )}
+        </StatGroup>
+        <Text>
+          <TeamText>{view.view}</TeamText>
         </Text>
       </div>
     </Card>
