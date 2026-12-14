@@ -257,8 +257,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@vercel/functions':
-        specifier: ^3.12.2
-        version: 3.12.2
+        specifier: ^3.13.0
+        version: 3.13.0
       ai:
         specifier: ^7.1.3
         version: 7.1.3(zod@4.6.7)
@@ -459,8 +459,8 @@ importers:
         specifier: ^1.41.1
         version: 1.41.1
       '@vercel/functions':
-        specifier: ^3.12.2
-        version: 3.12.2
+        specifier: ^3.13.0
+        version: 3.13.0
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(@upstash/redis@1.41.1)(pg@8.23.1)
@@ -652,8 +652,8 @@ importers:
         specifier: ^1.41.1
         version: 1.41.1
       '@vercel/functions':
-        specifier: ^3.12.2
-        version: 3.12.2
+        specifier: ^3.13.0
+        version: 3.13.0
       ai:
         specifier: ^7.1.3
         version: 7.1.3(zod@4.6.7)
@@ -875,8 +875,8 @@ importers:
         specifier: ^2.9.0
         version: 2.9.0
       '@vercel/functions':
-        specifier: ^3.12.2
-        version: 3.12.2
+        specifier: ^3.13.0
+        version: 3.13.0
       ai:
         specifier: ^7.1.3
         version: 7.1.3(zod@4.6.7)
@@ -1068,8 +1068,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@vercel/functions':
-        specifier: ^3.12.2
-        version: 3.12.2
+        specifier: ^3.13.0
+        version: 3.13.0
       ai:
         specifier: ^7.1.3
         version: 7.1.3(zod@4.6.7)
@@ -5232,8 +5232,8 @@ packages:
     resolution: {integrity: sha512-g7i9LUiBddzrXTi26DzMMbqcFGsKT++2f4ju+JjCVdpMFzVQz/K2eoossmvq0Ca7KryE4hpHcSAE2vY8fWct5Q==}
     engines: {node: '>= 18'}
 
-  '@vercel/functions@3.12.2':
-    resolution: {integrity: sha512-EW6Q6aHVwrZt5bdxAuuGObNnOzU6x+4bJ1rMcTnXVZgbnkqYpKOjXCA4AR2yyz3T0t0HBCVf0nCUnBdRX2kuWw==}
+  '@vercel/functions@3.13.0':
+    resolution: {integrity: sha512-Hp0vWFhFGyOPQxtbXFeFIaE1YfY3VBgUD8M5rANGlNF6+E1JuED3nzir56mSWccyTbI8xXOSkp78WTHd3Ds3gg==}
     engines: {node: '>= 20'}
     peerDependencies:
       '@aws-sdk/credential-provider-web-identity': '*'
@@ -5252,8 +5252,8 @@ packages:
     resolution: {integrity: sha512-sPw1kIfQEA6/2dB+zlAJHnhhNBRJ8t/t4HfFvKO+g0EPBA7NbCKyGovuhgAV6Mnl865ka7HqCEguIy596czdAw==}
     engines: {node: '>= 20'}
 
-  '@vercel/oidc@5.0.2':
-    resolution: {integrity: sha512-ZCwJ923DzaGq+j5B0LB1cTacQ+kCp9q6QbHkEeRvaDmrYKSBHouzHTEzwjEajpfB/+hw9qKSAD4cQUBTBzSbaw==}
+  '@vercel/oidc@5.1.0':
+    resolution: {integrity: sha512-u7jSyOM33gBbBtkEqJ5zt3Nwgzb9g1tupcHiWCYO4D9UugJKS/H6y2xnZoeWJAS5kWMXy6cwOJlfi0bvTgwLtA==}
     engines: {node: '>= 20'}
 
   '@vercel/speed-insights@2.1.1':
@@ -12571,9 +12571,9 @@ snapshots:
     dependencies:
       execa: 5.1.1
 
-  '@vercel/functions@3.12.2':
+  '@vercel/functions@3.13.0':
     dependencies:
-      '@vercel/oidc': 5.0.2
+      '@vercel/oidc': 5.1.0
 
   '@vercel/oidc@3.2.0': {}
 
@@ -12583,7 +12583,7 @@ snapshots:
       '@vercel/cli-exec': 1.0.1
       jose: 5.10.0
 
-  '@vercel/oidc@5.0.2':
+  '@vercel/oidc@5.1.0':
     dependencies:
       '@vercel/cli-config': 0.5.0
       '@vercel/cli-exec': 1.1.0
