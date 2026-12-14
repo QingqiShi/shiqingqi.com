@@ -15,6 +15,7 @@ import { marketToday } from "../views/market-today.ts";
 import { costOfCash } from "./cost-of-cash.ts";
 import { loadPurchaseLimit } from "./load-purchase-limit.ts";
 import type { PurchaseLimit } from "./purchase-limit.ts";
+import { spendingRate } from "./spending-rate.ts";
 
 /** The fund's return after the team's expenses and the S&P 500's over the same days, in percent. Each is null when it cannot be computed. */
 export interface ReturnSpan {
@@ -72,7 +73,9 @@ export interface Scoreboard {
   spending: {
     thisMonthUsd: number;
     last30DaysUsd: number;
-    /** The yearly return that pays for the last 30 days' expenses at that rate, as a share of the net value; null before the start. */
+    /** The days that `last30DaysUsd` covers: 30, or fewer while the fund's start is less than 30 days ago, counting its first day and today. 0 before the start. */
+    daysCounted: number;
+    /** The yearly return that pays for `last30DaysUsd` spread over `daysCounted` days, as a share of the net value; null before the start. */
     yearlyReturnToCoverPct: number | null;
   };
   judgement: { cases: Tally; cashViews: Tally };
@@ -258,6 +261,12 @@ export async function loadScoreboard(
         .reduce((total, expense) => total + expense.amountUsd, 0),
     );
   const last30DaysUsd = spentSince(thirtyDaysStart);
+  const rate = spendingRate({
+    spentUsd: last30DaysUsd,
+    startedOn: fund?.startedOn ?? null,
+    today,
+    netValue: fund?.netValue ?? 0,
+  });
   return {
     date: today,
     fund,
@@ -265,10 +274,8 @@ export async function loadScoreboard(
     spending: {
       thisMonthUsd: spentSince(monthStart),
       last30DaysUsd,
-      yearlyReturnToCoverPct:
-        fund === null || fund.netValue <= 0
-          ? null
-          : roundTenth(((last30DaysUsd * 365) / 30 / fund.netValue) * 100),
+      daysCounted: rate.days,
+      yearlyReturnToCoverPct: rate.yearlyReturnToCoverPct,
     },
     judgement: { cases: caseTally, cashViews: cashTally },
     purchaseLimit: limit,

@@ -66,6 +66,16 @@ function FundStats({
   const locale = useLocale();
   const againstIndex = useAgainstIndex();
   const toCover = spending.yearlyReturnToCoverPct;
+  const spent = (
+    spending.daysCounted === 1
+      ? t({ en: "{usd} on the fund's first day", zh: "开始当天 {usd}" })
+      : spending.daysCounted > 1 && spending.daysCounted < 30
+        ? t({
+            en: "{usd} in the fund's first {n} days",
+            zh: "开始至今 {n} 天 {usd}",
+          }).replace("{n}", String(spending.daysCounted))
+        : t({ en: "{usd} in 30 days", zh: "30 天 {usd}" })
+  ).replace("{usd}", formatMoney(spending.last30DaysUsd));
   return (
     <StatGroup>
       {fund === null || fund.last30Days === null ? null : (
@@ -119,15 +129,12 @@ function FundStats({
         value={formatMoney(spending.thisMonthUsd)}
         detail={
           toCover === null
-            ? t({ en: "{usd} in 30 days", zh: "30 天 {usd}" }).replace(
-                "{usd}",
-                formatMoney(spending.last30DaysUsd),
-              )
+            ? spent
             : t({
-                en: "{usd} in 30 days, which takes {pct} a year to cover",
-                zh: "30 天 {usd}，每年要赚 {pct} 才能覆盖",
+                en: "{spent}, which takes {pct} a year to cover",
+                zh: "{spent}，每年要赚 {pct} 才能覆盖",
               })
-                .replace("{usd}", formatMoney(spending.last30DaysUsd))
+                .replace("{spent}", spent)
                 .replace("{pct}", formatPercent(toCover))
         }
       />
