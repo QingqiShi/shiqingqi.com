@@ -32,6 +32,7 @@ import { loadReplayEvents } from "#src/fund/runner-events/load-replay-events.ts"
 import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { IdealPortfolioView } from "#src/fund/ui/ideal-portfolio-view.tsx";
+import { keyWords } from "#src/fund/ui/key-words.ts";
 import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
 import { displayTime, sessionDate } from "#src/fund/ui/session-label.ts";
 import { SessionView } from "#src/fund/ui/session-view.tsx";
@@ -142,6 +143,7 @@ export default async function Page({
     view,
     ideal,
     viewTitles,
+    viewKeys: ideal?.viewWeights?.byView.map((entry) => keyWords(entry.view)),
     orders,
     events,
     liveEvents,

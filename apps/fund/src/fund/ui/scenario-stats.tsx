@@ -3,7 +3,6 @@
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Badge } from "@tuja/ui/components/badge";
-import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Stat, StatGroup } from "@tuja/ui/components/stat";
 import type { CaseView } from "../views/load-cases-page.ts";
 import { displayDate } from "./display-date.ts";
@@ -122,19 +121,4 @@ export function ProofTitle({ proofBy }: { proofBy: string }) {
     en: "What will show it, by {date}",
     zh: "{date}前用什么证明",
   }).replace("{date}", displayDate(proofBy, locale, "dayYear"));
-}
-
-/** The kind of edge and the main risk of a case. */
-export function CaseFactsLine({ entry }: { entry: CaseView }) {
-  return (
-    <MetaLine
-      facts={[
-        <EdgeKindText key="edge" edgeKind={entry.edgeKind} />,
-        t({ en: "Main risk: {risk}", zh: "主要风险：{risk}" }).replace(
-          "{risk}",
-          entry.mainRisk,
-        ),
-      ]}
-    />
-  );
 }

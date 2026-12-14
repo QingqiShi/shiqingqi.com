@@ -9,11 +9,9 @@ import { Heading } from "@tuja/ui/components/heading";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
-import { Section } from "@tuja/ui/components/section";
 import { Stat, StatGroup } from "@tuja/ui/components/stat";
 import { TabViewLink } from "@tuja/ui/components/tab-view";
 import { Text } from "@tuja/ui/components/text";
-import { fill } from "@tuja/ui/primitives/layout.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { TeamText } from "#src/translation/team-text.tsx";
 import type {
@@ -21,40 +19,48 @@ import type {
   CurrentCaseView,
 } from "../views/load-cases-page.ts";
 import { marketToday } from "../views/market-today.ts";
-import {
-  CaseFactsLine,
-  OutcomeBadge,
-  ProofTitle,
-  ScenarioStats,
-} from "./case-facts-line.tsx";
 import { displayDate } from "./display-date.ts";
-import { formatMoney } from "./format-money.ts";
 import { formatPercent } from "./format-percent.ts";
+import { OutcomeBadge } from "./scenario-stats.tsx";
 
 function signedPct(pct: number | null): string {
   return pct === null ? "—" : formatPercent(pct, { signed: true });
 }
 
-function PassedLine({ entry }: { entry: CurrentCaseView }) {
+/** The figures of a case in one line: for a pass, when it was passed and the S&P 500 since; otherwise the base case and its odds. */
+function CaseLine({ entry }: { entry: CurrentCaseView }) {
   const locale = useLocale();
   return (
     <MetaLine
-      facts={[
-        t({
-          en: "Passed {date}, at the {closeDate} close of {price}",
-          zh: "{date}放弃，按{closeDate}收盘价 {price}",
-        })
-          .replace(
-            "{date}",
-            displayDate(marketToday(new Date(entry.writtenAt)), locale, "day"),
-          )
-          .replace("{closeDate}", displayDate(entry.priceDate, locale, "day"))
-          .replace("{price}", formatMoney(entry.priceAtWriting)),
-        t({ en: "S&P 500 since {pct}", zh: "同期标普 500 {pct}" }).replace(
-          "{pct}",
-          signedPct(entry.sp500ReturnSinceWrittenPct),
-        ),
-      ]}
+      facts={
+        entry.decision === "pass"
+          ? [
+              t({ en: "Passed {date}", zh: "{date}放弃" }).replace(
+                "{date}",
+                displayDate(
+                  marketToday(new Date(entry.writtenAt)),
+                  locale,
+                  "day",
+                ),
+              ),
+              t({
+                en: "S&P 500 since {pct}",
+                zh: "同期标普 500 {pct}",
+              }).replace("{pct}", signedPct(entry.sp500ReturnSinceWrittenPct)),
+            ]
+          : [
+              entry.scenarios.base.annualisedReturnPct === null
+                ? null
+                : t({ en: "Base {pct} a year", zh: "基准年化 {pct}" }).replace(
+                    "{pct}",
+                    signedPct(entry.scenarios.base.annualisedReturnPct),
+                  ),
+              t({ en: "{pct} confident", zh: "把握 {pct}" }).replace(
+                "{pct}",
+                formatPercent(entry.confidence * 100, { digits: 0 }),
+              ),
+            ]
+      }
     />
   );
 }
@@ -91,7 +97,7 @@ function CaseRow({ entry }: { entry: CurrentCaseView }) {
       wrap
       href={getLocalePath(`/cases/${encodeURIComponent(entry.symbol)}`, locale)}
       linkComponent={TabViewLink}
-      detail={<CaseFactsLine entry={entry} />}
+      detail={<CaseLine entry={entry} />}
       value={
         <LabelledFigure
           template={
@@ -115,47 +121,6 @@ function CaseRow({ entry }: { entry: CurrentCaseView }) {
           : undefined
       }
       trailing={<OutcomeBadge outcome={entry.outcome} />}
-      extra={passed ? <PassedLine entry={entry} /> : undefined}
-      below={
-        <div css={[fill.inline, stack.item]}>
-          <ScenarioStats
-            scenarios={entry.scenarios}
-            confidence={entry.confidence}
-            size="sm"
-          />
-          <Section
-            level={4}
-            title={t({ en: "The market believes", zh: "市场认为" })}
-          >
-            <Text>
-              <TeamText>{entry.marketBelieves}</TeamText>
-            </Text>
-          </Section>
-          <Disclosure
-            look="inline"
-            summary={t({
-              en: "Why the market is wrong, and what will show it",
-              zh: "市场错在哪里，用什么证明",
-            })}
-          >
-            <div css={stack.item}>
-              <Section
-                level={4}
-                title={t({ en: "Why the market is wrong", zh: "市场错在哪里" })}
-              >
-                <Text>
-                  <TeamText>{entry.whyWrong}</TeamText>
-                </Text>
-              </Section>
-              <Section level={4} title={<ProofTitle proofBy={entry.proofBy} />}>
-                <Text>
-                  <TeamText>{entry.proof}</TeamText>
-                </Text>
-              </Section>
-            </div>
-          </Disclosure>
-        </div>
-      }
     >
       <Heading level={3} look="h3">
         {entry.symbol}
@@ -215,9 +180,17 @@ export function CashViewCard({ view }: { view: CashViewView }) {
             />
           )}
         </StatGroup>
-        <Text>
-          <TeamText>{view.view}</TeamText>
-        </Text>
+        <Disclosure
+          look="inline"
+          summary={t({
+            en: "The portfolio manager's reasons",
+            zh: "基金经理的理由",
+          })}
+        >
+          <Text>
+            <TeamText>{view.view}</TeamText>
+          </Text>
+        </Disclosure>
       </div>
     </Card>
   );

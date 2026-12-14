@@ -222,3 +222,41 @@ export function VersionedFile({
     </div>
   );
 }
+
+/** A link to the page of a file: its latest version, why it was written, and who wrote it and when. */
+export function VersionedFileLink({
+  file,
+  href,
+  agentNames,
+}: {
+  file: VersionedFileView;
+  href: string;
+  agentNames: AgentNames;
+}) {
+  const locale = useLocale();
+  const authorName = useAuthorName(agentNames);
+  const reason = useTeamText(file.shown.reason).text;
+  return (
+    <List>
+      <ListRow
+        wrap
+        href={href}
+        linkComponent={TabViewLink}
+        detail={reason === "" ? undefined : reason}
+        extra={
+          <MetaLine
+            facts={[
+              authorName(file.shown),
+              displayDate(file.shown.writtenOn, locale, "dayYear"),
+            ]}
+          />
+        }
+      >
+        {t({ en: "Version {n}", zh: "第 {n} 版" }).replace(
+          "{n}",
+          String(file.shown.version),
+        )}
+      </ListRow>
+    </List>
+  );
+}

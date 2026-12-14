@@ -45,8 +45,8 @@ export default async function Page({ params }: PageProps) {
           size="sm"
           title={t({ en: "Cases", zh: "投资论点" })}
           description={t({
-            en: "The portfolio manager's case on each stock it has looked at seriously: what the market believes, why the market is wrong, and what will show who is right. Stocks the fund passed on keep their case, and their prices are tracked.",
-            zh: "基金经理认真研究过的每只股票的投资论点：市场怎么看、市场错在哪里、什么事件会证明谁对。放弃的股票也保留论点，并继续跟踪价格。",
+            en: "The portfolio manager's case on each stock it has looked at seriously. Open a stock for the whole case.",
+            zh: "基金经理认真研究过的每只股票的投资论点。点开一只股票可看完整论点。",
           })}
         />
         {page.cashView === null ? null : (
