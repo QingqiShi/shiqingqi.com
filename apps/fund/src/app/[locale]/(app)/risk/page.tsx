@@ -1,6 +1,7 @@
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { validateLocale } from "@tuja/i18n/validate-locale";
+import { Disclosure } from "@tuja/ui/components/disclosure";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { NavigationStack } from "@tuja/ui/components/navigation-stack";
@@ -11,10 +12,8 @@ import { Text } from "@tuja/ui/components/text";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
-import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import { RISK_POLICY_PATH } from "#src/fund/files/check-file-path.ts";
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
 import { MAIN_RISK_LIMIT_PCT } from "#src/fund/orders/check-purchase.ts";
@@ -26,14 +25,15 @@ import {
 import { loadPurchaseLimit } from "#src/fund/scoreboard/load-purchase-limit.ts";
 import type { PurchaseLimit } from "#src/fund/scoreboard/purchase-limit.ts";
 import { MARKET_TIME_ZONE, TRADING_TERMS } from "#src/fund/trading-terms.ts";
+import { FileLinkRow } from "#src/fund/ui/file-link-row.tsx";
 import { formatMoney } from "#src/fund/ui/format-money.ts";
 import { formatPercent } from "#src/fund/ui/format-percent.ts";
-import { VersionedFile } from "#src/fund/ui/versioned-file.tsx";
+import { keyWords } from "#src/fund/ui/key-words.ts";
 import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
-import { loadVersionedFile } from "#src/fund/views/load-versioned-file.ts";
-import { versionParam } from "#src/fund/views/version-param.ts";
+import { loadLatestFileVersion } from "#src/fund/views/load-versioned-file.ts";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
+import { TeamText } from "#src/translation/team-text.tsx";
 
 export async function generateMetadata(props: {
   params: Promise<{ locale: string }>;
@@ -184,15 +184,17 @@ function LimitStats({ limit }: { limit: PurchaseLimit }) {
           })}
         />
       </StatGroup>
-      <Text as="p" look="bodySmall" tone="muted">
-        {t({
-          en: "The limit for one stock is half the Kelly bet on a stock that gains 100% when its case is right and loses 50% when it is wrong. The hit rate is (hits + 12) / (judged + 20). It judges each version of a case to own a stock written at 60% confidence or more, once its base date has passed: it is a hit when the last close on or before that date, adjusted for splits, is at or above the base price. The portfolio manager's own scores do not count. {hits} of {judged} are hits, so the rate is {rate}. The limit stays between 20% and 60%.",
-          zh: "单只股票的上限，是对一只论点对了涨 100%、错了跌 50% 的股票所下凯利仓位的一半。命中率 =（命中个数 + 12）/（判定个数 + 20）。把握在 60% 以上的买入论点，每个版本在基准日期过后都要判定：基准日期当天或之前最后一个收盘价（按拆股调整）不低于基准价，就算命中。基金经理自己的评判不算。{judged} 个里命中 {hits} 个，所以命中率是 {rate}。上限保持在 20% 到 60% 之间。",
-        })
-          .replace("{rate}", rate)
-          .replace("{hits}", String(limit.hits))
-          .replace("{judged}", String(limit.judged))}
-      </Text>
+      <Disclosure summary={t({ en: "How it is worked out", zh: "怎么算的" })}>
+        <Text as="p" look="bodySmall">
+          {t({
+            en: "The limit for one stock is half the Kelly bet on a stock that gains 100% when its case is right and loses 50% when it is wrong. The hit rate is (hits + 12) / (judged + 20). It judges each version of a case to own a stock written at 60% confidence or more, once its base date has passed: it is a hit when the last close on or before that date, adjusted for splits, is at or above the base price. The portfolio manager's own scores do not count. {hits} of {judged} are hits, so the rate is {rate}. The limit stays between 20% and 60%.",
+            zh: "单只股票的上限，是对一只论点对了涨 100%、错了跌 50% 的股票所下凯利仓位的一半。命中率 =（命中个数 + 12）/（判定个数 + 20）。把握在 60% 以上的买入论点，每个版本在基准日期过后都要判定：基准日期当天或之前最后一个收盘价（按拆股调整）不低于基准价，就算命中。基金经理自己的评判不算。{judged} 个里命中 {hits} 个，所以命中率是 {rate}。上限保持在 20% 到 60% 之间。",
+          })
+            .replace("{rate}", rate)
+            .replace("{hits}", String(limit.hits))
+            .replace("{judged}", String(limit.judged))}
+        </Text>
+      </Disclosure>
     </div>
   );
 }
@@ -216,33 +218,38 @@ function ExposureRow({ exposure }: { exposure: MainRiskExposure }) {
           : undefined
       }
     >
-      {exposure.mainRisk ?? t({ en: "No case", zh: "没有投资论点" })}
+      {exposure.mainRisk === null ? (
+        t({ en: "No case", zh: "没有投资论点" })
+      ) : (
+        <TeamText>{keyWords(exposure.mainRisk)}</TeamText>
+      )}
     </ListRow>
   );
 }
 
 export default async function Page({
   params,
-  searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ version?: string | string[] }>;
 }) {
   const locale = validateLocale((await params).locale);
   await requirePageSession(locale, "/risk");
-  const version = versionParam((await searchParams).version);
   const db = getFundDb();
   const today = exchangeDate(new Date(), MARKET_TIME_ZONE);
   const [policy, agentNames, limit, book] = await Promise.all([
-    loadVersionedFile(db, fundBlobStore(), RISK_POLICY_PATH, version),
+    loadLatestFileVersion(db, RISK_POLICY_PATH),
     loadAgentNames(db),
     loadPurchaseLimit(db, { today }),
     loadPurchaseBook(db, { today }),
   ]);
-  if (policy === null && version !== undefined) notFound();
   const exposures = mainRiskExposures(book);
+  const seed = await loadTeamTextSeed(locale, {
+    reason: policy?.reason,
+    risks: exposures.flatMap((exposure) =>
+      exposure.mainRisk === null ? [] : [keyWords(exposure.mainRisk)],
+    ),
+  });
 
-  const seed = await loadTeamTextSeed(locale, policy);
   return (
     <TeamTextSeed translations={seed}>
       <NavigationStack
@@ -316,13 +323,13 @@ export default async function Page({
             look="heading"
             title={t({ en: "Former risk policy", zh: "以前的风险政策" })}
             description={t({
-              en: "The risk officer wrote it while every order needed their sign-off. The team no longer has a risk officer, and no one keeps this policy up to date: the limits above replace it.",
-              zh: "这是风控官在每笔订单都要签字时写的。团队现在没有风控官，也没有人再更新这份政策：上面的限额取代了它。",
+              en: "The former team's risk officer wrote it. The limits above replace it.",
+              zh: "前团队的风控官写的。上面的限额取代了它。",
             })}
           >
-            <VersionedFile
-              file={policy}
-              href={getLocalePath("/risk", locale)}
+            <FileLinkRow
+              version={policy}
+              href={getLocalePath("/risk/policy", locale)}
               agentNames={agentNames}
             />
           </Section>

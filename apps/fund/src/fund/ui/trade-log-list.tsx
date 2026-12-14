@@ -5,11 +5,13 @@ import { useLocale } from "@tuja/i18n/use-locale";
 import { Disclosure } from "@tuja/ui/components/disclosure";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
+import { Text } from "@tuja/ui/components/text";
 import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
 import type { TradeLogItem } from "../views/load-journal.ts";
 import { displayDate } from "./display-date.ts";
 import { EditButton } from "./edit-button.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
+import { NoteRow } from "./note-row.tsx";
 import { TradeLogKindBadge } from "./trade-log-kind-badge.tsx";
 
 /** The kinds whose details quote what the team wrote. */
@@ -21,6 +23,24 @@ const TEAM_KINDS = new Set<TradeLogItem["kind"]>([
   "filled",
   "expired",
 ]);
+
+/** A note the user left on an order, with the order it is on under Details. */
+function OrderNoteRow({ entry }: { entry: TradeLogItem }) {
+  const locale = useLocale();
+  return (
+    <NoteRow
+      body={entry.summary}
+      summary={t({ en: "Details", zh: "详情" })}
+      detail={displayDate(entry.date, locale, "dayYear")}
+      trailing={<TradeLogKindBadge kind={entry.kind} />}
+      more={
+        <Text as="p" look="caption" tone="muted" measure="none">
+          {entry.rationale}
+        </Text>
+      }
+    />
+  );
+}
 
 function TradeLogRow({ entry }: { entry: TradeLogItem }) {
   const locale = useLocale();
@@ -57,9 +77,13 @@ export function TradeLogList({
 }) {
   return (
     <List>
-      {entries.map((entry) => (
-        <TradeLogRow key={entry.id} entry={entry} />
-      ))}
+      {entries.map((entry) =>
+        entry.kind === "note" ? (
+          <OrderNoteRow key={entry.id} entry={entry} />
+        ) : (
+          <TradeLogRow key={entry.id} entry={entry} />
+        ),
+      )}
     </List>
   );
 }
