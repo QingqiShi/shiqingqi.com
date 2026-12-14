@@ -1,5 +1,5 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { requireRole } from "../agents/require-role.ts";
 import { ServerError, requireText } from "../server-error.ts";
@@ -197,6 +197,29 @@ export async function loadIdealPortfolio(
         .select()
         .from(idealPortfolios)
         .where(eq(idealPortfolios.teamSessionId, teamSessionId))
+    ).at(0) ?? null
+  );
+}
+
+/** The newest ideal portfolio's weights, by view too, for the investor's pages; null before the first. */
+export async function loadLatestIdealPortfolio(
+  db: FundDb,
+): Promise<Pick<
+  IdealPortfolio,
+  "teamSessionId" | "writtenAt" | "items" | "viewWeights"
+> | null> {
+  return (
+    (
+      await db
+        .select({
+          teamSessionId: idealPortfolios.teamSessionId,
+          writtenAt: idealPortfolios.writtenAt,
+          items: idealPortfolios.items,
+          viewWeights: idealPortfolios.viewWeights,
+        })
+        .from(idealPortfolios)
+        .orderBy(desc(idealPortfolios.writtenAt))
+        .limit(1)
     ).at(0) ?? null
   );
 }

@@ -15,6 +15,7 @@ import { getFundDb } from "#src/db/get-fund-db.ts";
 import { THESIS_PATH } from "#src/fund/files/check-file-path.ts";
 import { countListedFiles } from "#src/fund/files/list-shown-files.ts";
 import { FileLinkRow } from "#src/fund/ui/file-link-row.tsx";
+import { IdealPortfolioSource } from "#src/fund/ui/ideal-portfolio-source.tsx";
 import { keyWords } from "#src/fund/ui/key-words.ts";
 import { ViewList } from "#src/fund/ui/view-list.tsx";
 import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
@@ -79,10 +80,22 @@ export default async function Page({
             level={2}
             look="heading"
             title={t({ en: "Views held", zh: "坚持的判断" })}
-            description={t({
-              en: "Each is a chain of cause and effect, with what would show it wrong.",
-              zh: "每条判断都是一条因果链，并写明什么会证明它错了。",
-            })}
+            description={
+              views.ideal === null ? (
+                t({
+                  en: "Each is a chain of cause and effect, with what would show it wrong.",
+                  zh: "每条判断都是一条因果链，并写明什么会证明它错了。",
+                })
+              ) : (
+                <IdealPortfolioSource
+                  ideal={views.ideal}
+                  template={t({
+                    en: "Each is a chain of cause and effect, with what would show it wrong. Its target is the share of the fund that the ideal portfolio of {date} puts in the stocks resting on it. A stock that rests on two views counts in both.",
+                    zh: "每条判断都是一条因果链，并写明什么会证明它错了。目标是{date}理想组合放在依据它的股票上的合计仓位。一只股票依据两条判断时，两条都计入。",
+                  })}
+                />
+              )
+            }
           >
             <ViewList views={views.held} />
           </Section>

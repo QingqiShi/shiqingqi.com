@@ -12,6 +12,7 @@ import { loadViewTitles } from "../decisions/load-current-views.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import type { MarketProvider } from "../market/types.ts";
+import { type IdealSource, loadLatestIdeal } from "./load-latest-ideal.ts";
 import { marketToday } from "./market-today.ts";
 
 /** A case version as a page shows it. */
@@ -21,8 +22,16 @@ export type CaseView = ReturnType<typeof caseRecord> & {
   sp500ReturnSinceWrittenPct: number | null;
 };
 
-/** A current case on the Cases page, with the fund's weight in the stock, in percent of the net asset value. */
-export type CurrentCaseView = CaseView & { weightPct: number };
+/**
+ * A current case on the Cases page, with the fund's weight in the stock and
+ * the latest ideal portfolio's, in percent of the net asset value.
+ * `targetPct` is null when the stock is not in that portfolio, or there is
+ * none.
+ */
+export type CurrentCaseView = CaseView & {
+  weightPct: number;
+  targetPct: number | null;
+};
 
 export type CashViewView = ReturnType<typeof cashViewRecord>;
 
@@ -30,6 +39,8 @@ export interface CasesPage {
   today: string;
   /** The newest cash view, or null when there is none. */
   cashView: CashViewView | null;
+  /** Where the targets come from; null before the first ideal portfolio. */
+  ideal: IdealSource | null;
   own: CurrentCaseView[];
   watch: CurrentCaseView[];
   pass: CurrentCaseView[];
@@ -55,10 +66,11 @@ export async function loadCasesPage(
 ): Promise<CasesPage> {
   const today = marketToday(now);
   const deps = { provider, now, today };
-  const [cases, cashViews, book] = await Promise.all([
+  const [cases, cashViews, book, ideal] = await Promise.all([
     loadCurrentCases(db, deps),
     loadCashViews(db, deps),
     getBook(db, { date: addDays(today, 1), asOf: today }),
+    loadLatestIdeal(db),
   ]);
   const weights = new Map(
     book.positions.map((position) => [position.symbol, position.weightPct]),
@@ -66,6 +78,7 @@ export async function loadCasesPage(
   const views = cases.map((entry): CurrentCaseView => ({
     ...caseView(entry, entry.latestInUnitsWritten, today),
     weightPct: weights.get(entry.row.symbol) ?? 0,
+    targetPct: ideal?.targetPctBySymbol.get(entry.row.symbol) ?? null,
   }));
   const newest = cashViews.views.at(0);
   return {
@@ -74,6 +87,7 @@ export async function loadCasesPage(
       newest === undefined
         ? null
         : cashViewRecord(newest, cashViews.benchmarkNow),
+    ideal: ideal?.source ?? null,
     own: views.filter((view) => view.decision === "own"),
     watch: views.filter((view) => view.decision === "watch"),
     pass: views.filter((view) => view.decision === "pass"),

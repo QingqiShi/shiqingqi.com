@@ -14,8 +14,11 @@ import { Text } from "@tuja/ui/components/text";
 import { fill } from "@tuja/ui/primitives/layout.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { TeamText } from "#src/translation/team-text.tsx";
-import type { ViewView } from "../views/load-views-page.ts";
+import type { ViewsPage, ViewView } from "../views/load-views-page.ts";
 import { displayDate } from "./display-date.ts";
+import { formatPercent } from "./format-percent.ts";
+import { IdealPortfolioSource } from "./ideal-portfolio-source.tsx";
+import { LabelledFigure } from "./labelled-figure.tsx";
 import { LabelledText } from "./labelled-text.tsx";
 
 function ChainStep({
@@ -86,10 +89,21 @@ function ChainStep({
   );
 }
 
-/** A view in full: what it says will happen, what prices imply, its chain, its signals and the case against it. */
-export function ViewDetail({ view }: { view: ViewView }) {
+/** A view in full: what it says will happen, what prices imply, the cases on it with their targets, its chain, its signals and the case against it. */
+export function ViewDetail({
+  view,
+  ideal,
+}: {
+  view: ViewView;
+  ideal: ViewsPage["ideal"];
+}) {
   const locale = useLocale();
   const checkBy = t({ en: "Check by {date}", zh: "{date}前检验" });
+  const target = t({ en: "{figure} target", zh: "目标 {figure}" });
+  const notInIdeal = t({
+    en: "not in the ideal portfolio",
+    zh: "不在理想组合中",
+  });
   return (
     <>
       <div css={stack.group}>
@@ -127,20 +141,46 @@ export function ViewDetail({ view }: { view: ViewView }) {
           level={2}
           look="heading"
           title={t({ en: "Cases that rest on it", zh: "以此为依据的股票" })}
+          description={
+            ideal === null ? undefined : (
+              <IdealPortfolioSource
+                ideal={ideal}
+                template={t({
+                  en: "Each target is the stock's share of the fund in the ideal portfolio of {date}.",
+                  zh: "目标是{date}理想组合给每只股票的仓位。",
+                })}
+              />
+            )
+          }
         >
           <List>
-            {view.cases.map((symbol) => (
-              <ListRow
-                key={symbol}
-                href={getLocalePath(
-                  `/cases/${encodeURIComponent(symbol)}`,
-                  locale,
-                )}
-                linkComponent={TabViewLink}
-              >
-                {symbol}
-              </ListRow>
-            ))}
+            {view.cases.map((symbol) => {
+              const targetPct = ideal?.targetPctBySymbol[symbol];
+              return (
+                <ListRow
+                  key={symbol}
+                  href={getLocalePath(
+                    `/cases/${encodeURIComponent(symbol)}`,
+                    locale,
+                  )}
+                  linkComponent={TabViewLink}
+                  value={
+                    ideal === null ? undefined : targetPct === undefined ? (
+                      <Text as="span" look="bodySmall" tone="muted">
+                        {notInIdeal}
+                      </Text>
+                    ) : (
+                      <LabelledFigure
+                        template={target}
+                        figure={formatPercent(targetPct)}
+                      />
+                    )
+                  }
+                >
+                  {symbol}
+                </ListRow>
+              );
+            })}
           </List>
         </Section>
       )}

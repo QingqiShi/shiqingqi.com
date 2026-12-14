@@ -16,6 +16,7 @@ import {
 } from "#src/fund/market/market-provider-for.ts";
 import { CaseList, CashViewCard } from "#src/fund/ui/case-list.tsx";
 import { formatPercent } from "#src/fund/ui/format-percent.ts";
+import { IdealPortfolioSource } from "#src/fund/ui/ideal-portfolio-source.tsx";
 import {
   type CurrentCaseView,
   loadCasesPage,
@@ -109,10 +110,22 @@ export default async function Page({ params }: PageProps) {
               level={2}
               look="heading"
               title={t({ en: "Own", zh: "持有" })}
-              description={t({
-                en: "Stocks the fund owns or means to own, with the share of the fund in each.",
-                zh: "基金持有或打算持有的股票，以及各自的仓位。",
-              })}
+              description={
+                page.ideal === null ? (
+                  t({
+                    en: "Stocks the fund owns or means to own, with the share of the fund in each.",
+                    zh: "基金持有或打算持有的股票，以及各自的仓位。",
+                  })
+                ) : (
+                  <IdealPortfolioSource
+                    ideal={page.ideal}
+                    template={t({
+                      en: "Stocks the fund owns or means to own. Each target is the stock's share of the fund in the ideal portfolio of {date}.",
+                      zh: "基金持有或打算持有的股票。目标是{date}理想组合给每只股票的仓位。",
+                    })}
+                  />
+                )
+              }
             >
               {page.own.length === 0 ? (
                 <EmptyState
@@ -123,7 +136,7 @@ export default async function Page({ params }: PageProps) {
                   })}
                 />
               ) : (
-                <CaseList cases={page.own} />
+                <CaseList cases={page.own} hasIdeal={page.ideal !== null} />
               )}
             </Section>
             <Section
@@ -144,7 +157,7 @@ export default async function Page({ params }: PageProps) {
                   })}
                 />
               ) : (
-                <CaseList cases={page.watch} />
+                <CaseList cases={page.watch} hasIdeal={page.ideal !== null} />
               )}
             </Section>
             <Section
@@ -162,7 +175,7 @@ export default async function Page({ params }: PageProps) {
                   })}
                 />
               ) : (
-                <CaseList cases={page.pass} />
+                <CaseList cases={page.pass} hasIdeal={page.ideal !== null} />
               )}
             </Section>
           </>
