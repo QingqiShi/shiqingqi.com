@@ -8,6 +8,7 @@ import { breakpoints, pointer } from "@tuja/ui/breakpoints.stylex";
 import { color } from "@tuja/ui/color.stylex";
 import { Button } from "@tuja/ui/components/button";
 import { Divider } from "@tuja/ui/components/divider";
+import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { Heading } from "@tuja/ui/components/heading";
 import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { Text } from "@tuja/ui/components/text";
@@ -191,13 +192,13 @@ export default async function HomePage({ params }: PageProps) {
       </div>
       <footer css={pageColumn.base}>
         <Divider />
-        <div css={petPageColumn.content}>
+        <FlowBlock css={petPageColumn.content}>
           <Text as="span" look="caption" tone="muted">
             <Anchor href={MOD_URL} target="_blank" tone="muted">
               {t({ en: "Source on GitHub", zh: "源码在 GitHub" })}
             </Anchor>
           </Text>
-        </div>
+        </FlowBlock>
       </footer>
     </NavigationStack>
   );
