@@ -21,7 +21,13 @@ export function withoutFormerTeamText<
   } = order;
   return archived
     ? rest
-    : { ...rest, rationale, unfilledPlan, cancelReason, statusNote };
+    : {
+        ...rest,
+        ...(rationale === null ? {} : { rationale }),
+        unfilledPlan,
+        cancelReason,
+        statusNote,
+      };
 }
 
 /** A trade log line as an agent reads it: without a rationale of the former team, and without the mark. */

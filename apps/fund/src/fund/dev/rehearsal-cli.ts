@@ -5,7 +5,6 @@ import { z } from "zod";
 import { LOCAL_DB_DIR } from "#src/db/dev/local-db-dir.ts";
 import { localRunnerSecret } from "#src/db/dev/local-runner-secret.ts";
 import { openLocalDb, worktreePort } from "#src/db/dev/open-local-db.ts";
-import { THESIS_PATH } from "../files/check-file-path.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { benchmarkQuote } from "../market/benchmark-quote.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
@@ -47,9 +46,8 @@ const errorSchema = z.object({
  *    that rests on a view not held, a buy with no case, a new holding with no bear case,
  *    a buy above the purchase limit, a buy above cash and a sell of shares
  *    not held. It cancels one order;
- * 4. writes the ideal portfolio, and ends the session with two open buys:
- *    one of `--quantity` shares (1 by default), and one whose last day is
- *    the session's date;
+ * 4. ends the session with two open buys: one of `--quantity` shares (1
+ *    by default), and one whose last day is the session's date;
  * 5. reads that buy as expired the next day, then begins, interrupts and
  *    resumes a second session later on the same date.
  * A session's date is the server's today; with `--date`, a dev server takes
@@ -215,18 +213,6 @@ async function main() {
     await call("refresh_data", { symbols: [symbol] }, "pm"),
   );
   ok(
-    `write_file ${THESIS_PATH}`,
-    await call(
-      "write_file",
-      {
-        path: THESIS_PATH,
-        content: `# Investment thesis\n\n${MARK} Own a few durable businesses bought below their worth. Written on ${date}.`,
-        reason: `${MARK} The first version of the thesis.`,
-      },
-      "pm",
-    ),
-  );
-  ok(
     `write_file research/${symbol}.md`,
     await call(
       "write_file",
@@ -286,7 +272,6 @@ async function main() {
     limitPrice,
     validUntil,
     unfilledPlan: `${MARK} Let it lapse and look again.`,
-    rationale: `${MARK} A small first position.`,
   });
   const view = "new-markets";
   ok(
@@ -486,17 +471,6 @@ async function main() {
     ),
   );
   ok("get_status", await call("get_status", {}, "pm"));
-  ok(
-    "write_ideal_portfolio",
-    await call(
-      "write_ideal_portfolio",
-      {
-        items: [{ symbol, weight: 0.05 }],
-        rationale: `${MARK} The one stock follows from the one view.`,
-      },
-      "pm",
-    ),
-  );
   const closed = z
     .object({
       live: z.array(z.object({ id: z.string() })),

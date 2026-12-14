@@ -63,7 +63,7 @@ it("lists one level of a team's files, folds a folder that only holds a folder, 
   await write("a/b/c/two.md");
   await write("a/b/d/three.md");
   await write("research/x.md");
-  await write("thesis.md");
+  await write("risk-policy.md");
   await db.update(fileVersions).set({ archived: true });
   await write("research/x.md", "rewritten by the current team");
   await write("research/new.md");

@@ -281,7 +281,9 @@ export function fillLine(
         `限价 ${formatPrice(order.limitPrice)}，成交价 ${formatPrice(price)}，手续费 ${formatUsd(fee)}。`,
       ),
       partialNote(language, order, quantity) ?? "",
-      `**${text.whyPlaced}**\n\n${order.rationale}`,
+      order.rationale === null
+        ? ""
+        : `**${text.whyPlaced}**\n\n${order.rationale}`,
     ]
       .filter(Boolean)
       .join("\n\n"),

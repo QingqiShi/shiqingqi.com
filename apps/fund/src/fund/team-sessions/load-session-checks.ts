@@ -1,15 +1,13 @@
-import { desc, eq, gte } from "drizzle-orm";
+import { desc, gte } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { roundTenth } from "../decisions/annualised-return-pct.ts";
-import { cashViews, idealPortfolios } from "../decisions/decisions-schema.ts";
+import { cashViews } from "../decisions/decisions-schema.ts";
 import { navClose } from "../ledger/nav-close.ts";
 import { CASH_VIEW_ABOVE_PCT } from "../runner/runner-tool-inputs.ts";
 import { loadFundState } from "../views/load-fund-state.ts";
 
 /** What a team session must have before it ends. */
 export interface SessionChecks {
-  idealPortfolio: boolean;
-  differencesResolved: boolean;
   cash: {
     /** Cash as a percent of the net asset value at the latest close; null before the fund's start. */
     pct: number | null;
@@ -23,20 +21,13 @@ export interface SessionChecks {
 }
 
 /**
- * Whether the team session has its ideal portfolio, whether its differences
- * are resolved, and, when cash at the latest close is above 10% of the net
- * asset value, whether a cash view has a check date that has not passed.
+ * When cash at the latest close is above 10% of the net asset value,
+ * whether a cash view has a check date that has not passed.
  */
 export async function loadSessionChecks(
   db: FundDb,
-  { teamSessionId, today }: { teamSessionId: string; today: string },
+  { today }: { today: string },
 ): Promise<SessionChecks> {
-  const ideal = (
-    await db
-      .select({ differences: idealPortfolios.differences })
-      .from(idealPortfolios)
-      .where(eq(idealPortfolios.teamSessionId, teamSessionId))
-  ).at(0);
   const state = await loadFundState(db, { today });
   const pct =
     state.start === null ? null : roundTenth(state.portfolio.cashWeightPct);
@@ -49,8 +40,6 @@ export async function loadSessionChecks(
       .limit(1)
   ).at(0);
   return {
-    idealPortfolio: ideal !== undefined,
-    differencesResolved: ideal?.differences != null,
     cash: {
       pct,
       asOfClose: navClose(state.portfolio.positions),

@@ -74,6 +74,26 @@ for item in json.loads(sys.stdin.read()):
     full = os.path.normpath(os.path.join(root, item["path"]))
     if not full.startswith(root + os.sep):
         continue
+    if item.get("deleted"):
+        try:
+            fd = os.open(full, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except OSError:
+            continue
+        with os.fdopen(fd, "rb") as f:
+            info = os.fstat(f.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                continue
+            if hashlib.sha256(f.read()).hexdigest() not in item["staleSha256s"]:
+                continue
+            try:
+                now = os.lstat(full)
+                if (now.st_dev, now.st_ino) != (info.st_dev, info.st_ino):
+                    continue
+                os.unlink(full)
+            except OSError:
+                continue
+        written.append(item["path"])
+        continue
     if os.path.lexists(full):
         stale = item.get("staleSha256s")
         if not stale:
@@ -114,23 +134,35 @@ const listSchema = z.array(
 const readSchema = z.record(z.string(), z.string());
 const restoredSchema = z.array(z.string());
 
+/** Runs a script of this module on a folder: `runHostScript`, which runs it in the sandbox, or a test's stand-in. */
+export type HostScriptRunner = typeof runHostScript;
+
 /** A folder that the host reaches only through the sandbox: the team's, or one agent's own. */
 interface Place {
   dir: string;
   name: string;
   /** The agent whose own folder it is; the scripts then run with that agent's read access. */
   as?: SandboxAgent;
+  runScript: HostScriptRunner;
 }
 
-function teamPlace(folders: TeamFolders): Place {
-  return { dir: folders.files, name: "the team's files" };
+function teamPlace(
+  folders: TeamFolders,
+  runScript: HostScriptRunner = runHostScript,
+): Place {
+  return { dir: folders.files, name: "the team's files", runScript };
 }
 
-function ownPlace(folders: TeamFolders, agent: SandboxAgent): Place {
+function ownPlace(
+  folders: TeamFolders,
+  agent: SandboxAgent,
+  runScript: HostScriptRunner = runHostScript,
+): Place {
   return {
     dir: agentPrivateDir(folders, agent.id),
     name: `${agent.id}'s own folder`,
     as: agent,
+    runScript,
   };
 }
 
@@ -142,7 +174,7 @@ async function run<T>(
   schema: z.ZodType<T>,
   options: { stdin?: string; write?: boolean } = {},
 ): Promise<T> {
-  const result = await runHostScript(folders, script, {
+  const result = await place.runScript(folders, script, {
     ...options,
     as: place.as,
     args: [place.dir, String(MAX_VERSIONED_BYTES)],
@@ -190,10 +222,21 @@ export interface RestoredFile {
   staleSha256s?: readonly string[];
 }
 
+/**
+ * A file that the user deleted on the server. A folder whose copy has the
+ * content of one of its earlier versions (`staleSha256s`) loses the copy.
+ */
+export interface DeletedFile {
+  path: string;
+  deleted: true;
+  version?: number;
+  staleSha256s: readonly string[];
+}
+
 function restore(
   folders: TeamFolders,
   place: Place,
-  files: readonly RestoredFile[],
+  files: readonly (RestoredFile | DeletedFile)[],
 ): Promise<string[]> {
   if (files.length === 0) return Promise.resolve([]);
   return run(folders, place, "restore", RESTORE, restoredSchema, {
@@ -226,12 +269,14 @@ export function readTeamFiles(
 /**
  * Writes files into the team's folder from inside the sandbox: each file
  * that is not there yet, and each file with `staleSha256s` whose copy in
- * the folder still has one of those hashes. It overwrites nothing else and
- * deletes nothing. Returns the paths it wrote.
+ * the folder still has one of those hashes. It removes a `DeletedFile`
+ * whose copy is a regular file with one of its `staleSha256s`. It
+ * overwrites and removes nothing else. Returns the paths it wrote or
+ * removed.
  */
 export function restoreTeamFiles(
   folders: TeamFolders,
-  files: readonly RestoredFile[],
+  files: readonly (RestoredFile | DeletedFile)[],
 ): Promise<string[]> {
   return restore(folders, teamPlace(folders), files);
 }
@@ -257,26 +302,39 @@ export function readOwnFiles(
 export function restoreOwnFiles(
   folders: TeamFolders,
   agent: SandboxAgent,
-  files: readonly RestoredFile[],
+  files: readonly (RestoredFile | DeletedFile)[],
 ): Promise<string[]> {
   return restore(folders, ownPlace(folders, agent), files);
 }
 
-/** The team's folder as the sync of versions reads it: through the sandbox. */
-export function sandboxedFolder(folders: TeamFolders): FolderReader {
+/** A folder as the sync of versions reads it, and the restore of the server's files into it (`restoreTeamFiles`). */
+export interface SandboxedFolder extends FolderReader {
+  restore: (
+    files: readonly (RestoredFile | DeletedFile)[],
+  ) => Promise<string[]>;
+}
+
+function sandboxed(folders: TeamFolders, place: Place): SandboxedFolder {
   return {
-    list: () => listTeamFiles(folders),
-    read: (paths) => readTeamFiles(folders, paths),
+    list: () => list(folders, place),
+    read: (paths) => read(folders, place, paths),
+    restore: (files) => restore(folders, place, files),
   };
 }
 
-/** The own folder of `agent` as the sync of versions reads it: through the sandbox, as that agent. */
+/** The team's folder, reached through the sandbox. */
+export function sandboxedFolder(
+  folders: TeamFolders,
+  runScript?: HostScriptRunner,
+): SandboxedFolder {
+  return sandboxed(folders, teamPlace(folders, runScript));
+}
+
+/** The own folder of `agent`, reached through the sandbox as that agent. */
 export function sandboxedOwnFolder(
   folders: TeamFolders,
   agent: SandboxAgent,
-): FolderReader {
-  return {
-    list: () => listOwnFiles(folders, agent),
-    read: (paths) => readOwnFiles(folders, agent, paths),
-  };
+  runScript?: HostScriptRunner,
+): SandboxedFolder {
+  return sandboxed(folders, ownPlace(folders, agent, runScript));
 }

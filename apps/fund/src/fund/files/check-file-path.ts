@@ -2,8 +2,6 @@ import { ServerError } from "../server-error.ts";
 
 export const MAX_PATH_LENGTH = 255;
 
-/** The fund's investment thesis. It, `PLAYBOOK_PATH` and `RISK_POLICY_PATH` are the only fixed paths in the file store. */
-export const THESIS_PATH = "thesis.md";
 /** How the former team worked, as its portfolio manager wrote it. */
 export const PLAYBOOK_PATH = "playbook.md";
 /** The former risk officer's rules. */

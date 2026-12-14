@@ -29,6 +29,7 @@ import type { Roster, TeamAgent } from "./roster.ts";
 import type { ServerClient } from "./server-client.ts";
 import {
   ownPrefix,
+  type ReadServerFiles,
   type SyncedFolders,
   type ServerFile,
 } from "./synced-folders.ts";
@@ -83,13 +84,21 @@ export interface TeamSessionDeps {
 
 const filesSchema = z.object({
   files: z.array(
-    z.object({
-      path: z.string(),
-      sha256: z.string(),
-      content: z.string().optional(),
-      version: z.number().optional(),
-      staleSha256s: z.array(z.string()).optional(),
-    }),
+    z.union([
+      z.object({
+        path: z.string(),
+        deleted: z.literal(true),
+        version: z.number().optional(),
+        staleSha256s: z.array(z.string()),
+      }),
+      z.object({
+        path: z.string(),
+        sha256: z.string(),
+        content: z.string().optional(),
+        version: z.number().optional(),
+        staleSha256s: z.array(z.string()).optional(),
+      }),
+    ]),
   ),
 });
 const openedSchema = z.object({
@@ -167,6 +176,17 @@ export async function openTeamSession(
   return result;
 }
 
+/** Reads the server's files for `SyncedFolders.open`, as the agent `agentId`. */
+export function readServerFiles(
+  server: ServerClient,
+  agentId: string,
+): ReadServerFiles {
+  return async (held, owners) =>
+    filesSchema.parse(
+      await server.must("read_all_files", { held, owners }, agentId),
+    ).files;
+}
+
 /**
  * Prepares the folders for the agents after `openTeamSession`. First moves
  * the former team's copies aside, once for each cutover that the server
@@ -174,7 +194,8 @@ export async function openTeamSession(
  * earlier one, may still send those files, so the move waits for a start on
  * a server that has archived them. Creates the folders of each agent on the team. Writes the server's files into `files/`
  * and into each agent's own folder, when a file is missing there or the user
- * set it back to an earlier version (`SyncedFolders.open`). Starts the sync
+ * set it back to an earlier version, and removes a copy of a file that the
+ * user deleted (`SyncedFolders.open`). Starts the sync
  * of versions from the server's files, and rewrites `logs/`. Returns the
  * server's files.
  */
@@ -197,17 +218,12 @@ export async function prepareFolders(
     makeAgentFolders(folders, agent.id);
     files.join(agent);
   }
-  const restored = await files.open(
-    async (held, owners) =>
-      filesSchema.parse(
-        await server.must("read_all_files", { held, owners }, pm.id),
-      ).files,
-  );
+  const restored = await files.open(readServerFiles(server, pm.id));
   const serverFiles = restored.files;
   const teamSessions = await logs.rebuild();
   const sent = serverFiles.filter(({ content }) => content !== undefined);
   log(
-    `${String(serverFiles.length)} file(s) on the server, ${String(sent.length)} sent with their content; written back: ${String(restored.team)} to files/, ${String(restored.own)} to the agents' own folders; logs/: ${String(teamSessions)} session(s).`,
+    `${String(serverFiles.length)} file(s) on the server, ${String(sent.length)} sent with their content; written back: ${String(restored.team)} to files/, ${String(restored.own)} to the agents' own folders; removed as the investor deleted them: ${String(restored.removed)}; logs/: ${String(teamSessions)} session(s).`,
   );
   return serverFiles;
 }

@@ -1,5 +1,15 @@
 import { mapLimited } from "@tuja/concurrency/map-limited";
-import { and, desc, eq, gte, isNotNull, isNull, lt, or } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+} from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import type { BlobStore } from "../blobs/types.ts";
 import { fileVersions } from "../fund-schema.ts";
@@ -7,6 +17,7 @@ import type { FileVersion } from "../types.ts";
 import { privateOwner } from "./check-file-path.ts";
 import { getFileContent } from "./get-file-content.ts";
 import { replacedByUser } from "./replaced-by-user.ts";
+import { USER_AUTHOR } from "./restore-file-version.ts";
 
 const CONTENT_READS_AT_ONCE = 16;
 
@@ -23,6 +34,17 @@ export type StoredFile = Pick<FileVersion, "path" | "version"> & {
    */
   staleSha256s?: string[];
 };
+
+/**
+ * A file that the user deleted. A team folder whose copy still has the
+ * content of one of its earlier versions (`staleSha256s`) loses the copy.
+ */
+export interface DeletedFile {
+  path: string;
+  version: number;
+  deleted: true;
+  staleSha256s: string[];
+}
 
 /** The sha256 of each version from the team's newest up to the user's. A team folder that has not taken the user's version holds one of them. */
 async function staleHashes(
@@ -58,7 +80,8 @@ async function staleHashes(
  * hold. A file with that sha256 comes without its content, and the content is
  * not read from the blob store. A restored file that this team session tells
  * the team of always comes with its content. When `owners` is given, the
- * files in the own folder of any other agent are left out.
+ * files in the own folder of any other agent are left out. A file that the
+ * user deleted, and that no one wrote again since, comes as a `DeletedFile`.
  */
 export async function readAllFiles(
   db: FundDb,
@@ -66,13 +89,14 @@ export async function readAllFiles(
   teamSessionId: string | null,
   held: Readonly<Record<string, string>> = {},
   owners?: readonly string[],
-): Promise<StoredFile[]> {
+): Promise<(StoredFile | DeletedFile)[]> {
   const latest = db
     .selectDistinctOn([fileVersions.path], {
       path: fileVersions.path,
       version: fileVersions.version,
       deleted: fileVersions.deleted,
       archived: fileVersions.archived,
+      author: fileVersions.author,
       restoredFrom: fileVersions.restoredFrom,
       toldInTeamSessionId: fileVersions.toldInTeamSessionId,
     })
@@ -91,6 +115,7 @@ export async function readAllFiles(
       version: latest.version,
       restoredFrom: latest.restoredFrom,
       toldInTeamSessionId: latest.toldInTeamSessionId,
+      deleted: latest.deleted,
       sha256: fileVersions.sha256,
     })
     .from(latest)
@@ -101,15 +126,33 @@ export async function readAllFiles(
         eq(fileVersions.version, latest.version),
       ),
     )
-    .where(and(eq(latest.deleted, false), eq(latest.archived, false)))
+    .where(
+      and(
+        eq(latest.archived, false),
+        or(eq(latest.deleted, false), eq(latest.author, USER_AUTHOR)),
+      ),
+    )
     .orderBy(latest.path);
-  const stored: StoredFile[] = [];
+  const earlier = await earlierHashes(
+    db,
+    rows.flatMap(({ path, deleted }) => (deleted ? [path] : [])),
+  );
+  const files: (StoredFile | DeletedFile)[] = [];
   const unheld = new Set<string>();
   for (const row of rows) {
     const { path, version, sha256 } = row;
     const owner = privateOwner(path);
     if (owners !== undefined && owner !== undefined && !owners.includes(owner))
       continue;
+    if (row.deleted) {
+      files.push({
+        path,
+        version,
+        deleted: true,
+        staleSha256s: earlier.get(path) ?? [],
+      });
+      continue;
+    }
     if (sha256 === null)
       throw new Error(`${path} is not deleted and has no content.`);
     const toldNow =
@@ -127,11 +170,31 @@ export async function readAllFiles(
     if (toldNow || !Object.hasOwn(held, path) || held[path] !== sha256) {
       unheld.add(path);
     }
-    stored.push(file);
+    files.push(file);
   }
-  return mapLimited(stored, CONTENT_READS_AT_ONCE, async (file) =>
-    unheld.has(file.path)
-      ? { ...file, content: await getFileContent(blobs, file.sha256) }
-      : file,
+  return mapLimited(files, CONTENT_READS_AT_ONCE, async (file) =>
+    "deleted" in file || !unheld.has(file.path)
+      ? file
+      : { ...file, content: await getFileContent(blobs, file.sha256) },
   );
+}
+
+/** The sha256 of every version of each path that has content. */
+async function earlierHashes(
+  db: FundDb,
+  paths: string[],
+): Promise<Map<string, string[]>> {
+  const hashes = new Map<string, string[]>();
+  if (paths.length === 0) return hashes;
+  const rows = await db
+    .selectDistinct({ path: fileVersions.path, sha256: fileVersions.sha256 })
+    .from(fileVersions)
+    .where(
+      and(inArray(fileVersions.path, paths), isNotNull(fileVersions.sha256)),
+    );
+  for (const { path, sha256 } of rows) {
+    if (sha256 !== null)
+      hashes.set(path, [...(hashes.get(path) ?? []), sha256]);
+  }
+  return hashes;
 }

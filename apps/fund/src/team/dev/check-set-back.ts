@@ -7,7 +7,11 @@ import type { Checks } from "./checks.ts";
 
 const filesSchema = z.object({
   files: z.array(
-    z.object({ path: z.string(), version: z.number(), content: z.string() }),
+    z.object({
+      path: z.string(),
+      version: z.number(),
+      content: z.string().optional(),
+    }),
   ),
 });
 

@@ -292,9 +292,9 @@ export const cashViews = pgTable(
 
 /**
  * The portfolio that the portfolio manager would build if the fund were all
- * cash, written once in a team session from the cases. `differences` stays
- * null until the portfolio manager settles each difference between it and
- * the book (`resolveDifferences`).
+ * cash, written once in a team session from the cases, with how it settled
+ * each difference between it and the book. Sessions no longer write one;
+ * the rows stay for the journal of the sessions that did.
  */
 export const idealPortfolios = pgTable(
   "ideal_portfolios",

@@ -193,7 +193,6 @@ describe("FileSync", () => {
     };
     write("notes/named.md", 150);
     write("notes/unnamed.md", 160);
-    write("thesis.md", 500);
     write("coverage/AAPL.md", 700);
     const written = () =>
       Object.fromEntries(
@@ -208,7 +207,6 @@ describe("FileSync", () => {
       "old.md": [],
       "notes/named.md": "pm",
       "notes/unnamed.md": ["pm", "risk"],
-      "thesis.md": "pm",
     });
     running.end = 750;
     await sync.sync("analyst-tech", authorOf(commands));

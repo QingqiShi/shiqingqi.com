@@ -28,8 +28,8 @@ const LATER_NOTE = "[scripted] The rest filled the next morning.";
  * the broker reports them: first part of an open order, with a note; then a
  * note on the order alone; then the rest. The order stays open after the
  * partial fill and is filled after the rest. The PM's `get_orders` returns
- * both fills and both notes, once the ideal portfolio of the last day is
- * written, and the PM's next first message counts the notes. Returns that first message.
+ * both fills and both notes, and the PM's next first message counts the
+ * notes. Returns that first message.
  */
 export async function checkLateFill(
   server: ServerClient,

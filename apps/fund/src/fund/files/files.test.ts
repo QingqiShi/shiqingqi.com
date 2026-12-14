@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile as readText, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FUND_MIGRATIONS_FOLDER } from "#src/db/fund-migrations-folder.ts";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { localBlobStore } from "../blobs/local-blob-store.ts";
 import type { BlobStore } from "../blobs/types.ts";
@@ -12,7 +13,7 @@ import { fileHistory } from "./file-history.ts";
 import { contentSize } from "./put-file-content.ts";
 import { readAllFiles } from "./read-all-files.ts";
 import { readFile } from "./read-file.ts";
-import { restoreFileVersion } from "./restore-file-version.ts";
+import { restoreFileVersion, USER_AUTHOR } from "./restore-file-version.ts";
 import { tellUserRestores } from "./tell-user-restores.ts";
 import { writeFile } from "./write-file.ts";
 
@@ -90,6 +91,32 @@ describe("the file store", () => {
     expect(
       (await readFile(db, blobs, { path: "research/AAPL.md" })).version,
     ).toBe(4);
+  });
+
+  it("tells the runner of a file that the user deleted, with the hash of each of its versions, and not of a file that an agent deleted", async () => {
+    await write("thesis.md", "First.");
+    await write("thesis.md", "Second.");
+    await write("research/AAPL.md", "Notes.");
+    await deleteFile(db, {
+      path: "thesis.md",
+      reason: "",
+      author: USER_AUTHOR,
+    });
+    await deleteFile(db, {
+      path: "research/AAPL.md",
+      reason: "",
+      author: "pm",
+    });
+    const [thesis, ...others] = await readAllFiles(db, blobs, null);
+    expect(others).toEqual([]);
+    expect(thesis).toMatchObject({
+      path: "thesis.md",
+      version: 3,
+      deleted: true,
+    });
+    expect(new Set(thesis.staleSha256s)).toEqual(
+      new Set([hash("First."), hash("Second.")]),
+    );
   });
 
   it("leaves out the content of each file that the runner's team folder already holds, matched by a hash that the runner computes the same way as the server", async () => {
@@ -274,6 +301,50 @@ describe("the move of the file contents out of the database", () => {
       expect(parked.rows).toEqual([{ parked: null }]);
     } finally {
       await moved.close();
+    }
+  });
+});
+
+describe("the migration that deletes the thesis", () => {
+  it("adds the investor's delete after the thesis's latest version, once", async () => {
+    const migrated = await createTestDb({
+      before: {
+        through: "0022_pass_without_edge",
+        seed: async (client) => {
+          await client.exec(`
+            insert into files (path) values ('thesis.md');
+            insert into file_versions (path, version, reason, author, sha256, size) values
+              ('thesis.md', 1, '', 'pm', '${hash("First.")}', 6),
+              ('thesis.md', 2, '', 'pm', '${hash("Second.")}', 7);
+          `);
+        },
+      },
+    });
+    try {
+      const sql = await readText(
+        path.join(FUND_MIGRATIONS_FOLDER, "0023_order_reasons_from_cases.sql"),
+        "utf8",
+      );
+      for (const statement of sql.split("--> statement-breakpoint")) {
+        await migrated.pool.query(statement);
+      }
+      expect(
+        (await fileHistory(migrated, { path: "thesis.md" })).map(
+          ({ version, deleted, author, reason, size }) => [
+            version,
+            deleted,
+            author,
+            reason,
+            size,
+          ],
+        ),
+      ).toEqual([
+        [3, true, USER_AUTHOR, "", 0],
+        [2, false, "pm", "", 7],
+        [1, false, "pm", "", 6],
+      ]);
+    } finally {
+      await migrated.close();
     }
   });
 });

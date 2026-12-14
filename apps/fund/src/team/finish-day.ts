@@ -39,8 +39,6 @@ export function pmUnavailableNote(
 }
 
 const checksSchema = z.object({
-  idealPortfolio: z.boolean(),
-  differencesResolved: z.boolean(),
   cash: z.object({
     pct: z.number().nullable(),
     asOfClose: z.string().nullable(),
@@ -50,39 +48,15 @@ const checksSchema = z.object({
 });
 export type SessionChecks = z.infer<typeof checksSchema>;
 
-/** The line that tells the portfolio manager, when no one has work left, that the session has no ideal portfolio. */
-export const NO_IDEAL_PORTFOLIO =
-  "This session has no ideal portfolio yet: the portfolio you would build if the fund were all cash today. Write it from the cases with write_ideal_portfolio.";
-
 /** What a team session must have before it ends. */
-export type SessionCheck = "idealPortfolio" | "differences" | "cashView";
+export type SessionCheck = "cashView";
 
-/**
- * The checks that fail, each with the line that tells the portfolio manager
- * what is missing. The differences are checked once there is an ideal
- * portfolio.
- */
+/** The checks that fail, each with the line that tells the portfolio manager what is missing. */
 export function failedChecks(
   checks: SessionChecks,
 ): { check: SessionCheck; line: string }[] {
   const { cash } = checks;
   return [
-    ...(checks.idealPortfolio
-      ? []
-      : [
-          {
-            check: "idealPortfolio" as const,
-            line: NO_IDEAL_PORTFOLIO,
-          },
-        ]),
-    ...(checks.idealPortfolio && !checks.differencesResolved
-      ? [
-          {
-            check: "differences" as const,
-            line: "The differences between this session's ideal portfolio and the fund's are not settled yet. Settle each with an order, or with a reason and a date, in resolve_differences.",
-          },
-        ]
-      : []),
     ...(cash.needsView && cash.viewCheckOn === null
       ? [
           {
@@ -114,9 +88,8 @@ export async function writtenMinutes(
 /**
  * Runs from the portfolio manager's start to the end of the team session.
  * Until no one has work left, the runner only reacts. Then it checks what
- * the session must have: an ideal portfolio, its differences settled, and a
- * current cash view when cash at the latest close is above 10% of the net
- * asset value (`failedChecks`). It
+ * the session must have: a current cash view when cash at the latest close
+ * is above 10% of the net asset value (`failedChecks`). It
  * tells the portfolio manager once about each check that fails, and the
  * team session ends the next time no one has work left with nothing new to
  * tell, whether or not the checks pass. The minutes in

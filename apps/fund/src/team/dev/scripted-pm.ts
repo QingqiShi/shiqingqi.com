@@ -1,6 +1,5 @@
 import { addDays } from "#src/fund/ledger/add-days.ts";
 import { addTradingDays } from "#src/fund/market/add-trading-days.ts";
-import { NO_IDEAL_PORTFOLIO } from "../finish-day.ts";
 import { pmAgent } from "../roster.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import type { AgentSessionCall } from "../team.ts";
@@ -26,6 +25,10 @@ export const heldView = "new-markets";
 export const draftMinutes = (date: string) =>
   `[scripted] draft minutes of ${date}`;
 export const finalMinutes = (date: string) => `[scripted] minutes of ${date}`;
+
+/** True when `prompt` is the runner's reminder that cash above 10% has no current cash view. */
+export const toldCashView = (prompt: string) =>
+  prompt.includes("Write one with write_cash_view");
 
 /** The two trading days that end on `lastDate`. */
 export function scriptedDates(lastDate: string): string[] {
@@ -54,19 +57,17 @@ type Tool = (name: string, input: Record<string, unknown>) => Promise<string>;
  * case that rests on the held view, with a bear case, and places a buy that
  * opens at once. It then tries three buys that the server refuses: one with
  * no case, one of a new stock whose case has no bear case, and one above
- * the purchase limit. It sets a reminder for the next day. Told that the
- * session has no ideal portfolio, it stops on a scripted stop.
+ * the purchase limit. It sets a reminder for the next day. Told that cash
+ * has no current cash view, it stops on a scripted stop.
  *
  * Day 1, runner process 2: the session resumes. The PM answers the bear
  * case, buys the second stock, and tries a buy that the server refuses for
- * the limit on one main risk. It cancels one order, writes the ideal
- * portfolio, settles each difference with an order, writes a cash view and
- * the minutes, so the day ends with no reminder.
+ * the limit on one main risk. It cancels one order, reads the open orders
+ * and writes the minutes, but no cash view. Told again that cash has no
+ * cash view, it does nothing, so the day ends without one.
  *
- * Day 2: the PM reads its reminder and the file it kept, and writes no
- * ideal portfolio. Told so, it writes one and stops there. Told then that
- * the differences are not settled, it does nothing, so the day ends with
- * them unsettled and without minutes.
+ * Day 2: the PM reads its reminder and the file it kept, and writes a cash
+ * view, so the day ends with no reminder, and without minutes.
  */
 export function scriptedPm({
   folders,
@@ -173,17 +174,6 @@ export function scriptedPm({
       limitPrice: 100,
       validUntil: addDays(date, 14),
       unfilledPlan: "[scripted] try again next week",
-      rationale: "[scripted] a first position",
-    });
-
-  const writeIdeal = (tool: Tool) =>
-    tool("write_ideal_portfolio", {
-      items: [
-        { symbol: "AAPL", weight: 0.2 },
-        { symbol: "MSFT", weight: 0.2 },
-      ],
-      rationale:
-        "[scripted] Both stocks follow from the one view that new products open new markets.",
     });
 
   async function playPm(prompt: string, tool: Tool): Promise<string> {
@@ -228,7 +218,7 @@ export function scriptedPm({
     }
     if (processIndex === PROCESS.day1Cut && turn === 2) {
       answers.set("d1-told", prompt);
-      throw new ScriptedStop("stopped before the ideal portfolio");
+      throw new ScriptedStop("stopped before the cash view");
     }
     if (processIndex === PROCESS.day1Resume && turn === 1) {
       answers.set("d1-resume", prompt);
@@ -243,36 +233,12 @@ export function scriptedPm({
           reason: "[scripted] too large for now",
         }),
       );
-      answers.set(
-        "orders-before",
-        await tool("get_orders", { status: ["open"] }),
-      );
-      answers.set("ideal-d1", await writeIdeal(tool));
-      answers.set(
-        "orders-after",
-        await tool("get_orders", { status: ["open"] }),
-      );
-      answers.set(
-        "resolved",
-        await tool("resolve_differences", {
-          resolutions: [
-            {
-              symbol: "AAPL",
-              orderId: firstId(answers.get("order-aapl") ?? ""),
-            },
-            {
-              symbol: "MSFT",
-              orderId: firstId(answers.get("order-msft") ?? ""),
-            },
-          ],
-        }),
-      );
-      await tool("write_cash_view", {
-        view: "[scripted] The two buys fill within a week at their limits; until then the cash waits for them.",
-        checkOn: addDays(date, 7),
-      });
+      answers.set("orders", await tool("get_orders", { status: ["open"] }));
       await writeMinutes(finalMinutes(date));
-      return "[note-pm-d1-2] The ideal portfolio is written and settled.";
+      return "[note-pm-d1-2] MSFT is bought as well.";
+    }
+    if (processIndex === PROCESS.day1Resume && turn === 2) {
+      return "[note-pm-d1-3] The cash view waits for tomorrow.";
     }
     if (processIndex === PROCESS.day2 && turn === 1) {
       answers.set("d2-opening", prompt);
@@ -283,16 +249,11 @@ export function scriptedPm({
           command: inOwnFolder(folders, pm.id, `cat ${ownFile}`),
         }),
       );
+      await tool("write_cash_view", {
+        view: "[scripted] The two buys fill within a week at their limits; until then the cash waits for them.",
+        checkOn: addDays(date, 7),
+      });
       return "[note-pm-d2-1] A quiet day.";
-    }
-    if (processIndex === PROCESS.day2 && prompt.includes(NO_IDEAL_PORTFOLIO)) {
-      answers.set("d2-told", prompt);
-      await writeIdeal(tool);
-      return "[note-pm-d2-2] Nothing changes today.";
-    }
-    if (processIndex === PROCESS.day2 && turn === 3) {
-      answers.set("d2-differences", prompt);
-      return "[note-pm-d2-3] The differences wait for tomorrow.";
     }
     throw new Error(
       `No scripted turn of the PM in runner process ${String(processIndex + 1)}, turn ${String(turn)}: ${prompt.slice(-200)}`,

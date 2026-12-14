@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
+import { currentCasesOf } from "../decisions/load-current-cases.ts";
 import { orders, agents, teamSessions } from "../fund-schema.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
 import { getInstruments } from "../market/get-instruments.ts";
@@ -53,6 +54,8 @@ export type TeamSessionOrder = Pick<
   fillsFee: number;
   /** The user's notes on the order, oldest first. */
   notes: OrderNoteView[];
+  /** True when the stock has a case, which says why the fund trades it. */
+  hasCase: boolean;
   /** Set while the order can still fill. */
   outlook?: OrderOutlook;
 };
@@ -112,6 +115,7 @@ export function teamSessionOrder(
   stored: Order,
   extras: OrderExtras,
   instruments: readonly Instrument[],
+  cased: ReadonlySet<string>,
 ): TeamSessionOrder {
   const order = orderInUnitsNow(stored, extras);
   const orderFills = extras.fillsOf.get(stored.id) ?? [];
@@ -124,6 +128,7 @@ export function teamSessionOrder(
     ),
     fillsFee: orderFills.reduce((sum, fill) => sum + fill.fee, 0),
     notes: noteViews(extras.notesOf.get(order.id)),
+    hasCase: cased.has(order.symbol),
     id: order.id,
     side: order.side,
     quantity: order.quantity,
@@ -184,9 +189,21 @@ export async function loadTeamSession(
       db,
       [...own, ...cancelled].map((order) => order.id),
     );
+    const cased = new Set(
+      (
+        await currentCasesOf(db, [
+          ...new Set([...own, ...cancelled].map((order) => order.symbol)),
+        ])
+      ).keys(),
+    );
     const ownOrders = own.map((order) => ({
       stored: order,
-      view: teamSessionOrder(orderNow(order, today), extras, instruments),
+      view: teamSessionOrder(
+        orderNow(order, today),
+        extras,
+        instruments,
+        cased,
+      ),
     }));
     const fillable = ownOrders.filter(({ view }) => canFill(view));
     const outlookOf =
@@ -229,7 +246,7 @@ export async function loadTeamSession(
           : view,
       ),
       cancelled: cancelled.map((order) =>
-        teamSessionOrder(order, extras, instruments),
+        teamSessionOrder(order, extras, instruments, cased),
       ),
     };
   } catch (error) {

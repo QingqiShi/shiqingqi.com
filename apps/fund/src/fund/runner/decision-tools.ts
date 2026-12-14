@@ -9,10 +9,6 @@ import {
   loadViewHistory,
   viewRecord,
 } from "../decisions/load-current-views.ts";
-import {
-  fetchIdealPrices,
-  resolveDifferences,
-} from "../decisions/resolve-differences.ts";
 import { scoreCase } from "../decisions/score-case.ts";
 import { scoreCashView } from "../decisions/score-cash-view.ts";
 import { scoreView } from "../decisions/score-view.ts";
@@ -24,10 +20,6 @@ import {
   fetchBenchmarkClose,
   writeFetchedCashView,
 } from "../decisions/write-fetched-cash-view.ts";
-import {
-  idealRecord,
-  writeIdealPortfolio,
-} from "../decisions/write-ideal-portfolio.ts";
 import { writeView } from "../decisions/write-view.ts";
 import { loadScoreboard } from "../scoreboard/load-scoreboard.ts";
 import { ServerError } from "../server-error.ts";
@@ -35,13 +27,7 @@ import {
   RUNNER_TOOL_INPUTS,
   type RunnerToolName,
 } from "./runner-tool-inputs.ts";
-import {
-  agentOf,
-  fetchingTool,
-  teamSessionOf,
-  tool,
-  type RunnerTool,
-} from "./tool.ts";
+import { agentOf, fetchingTool, tool, type RunnerTool } from "./tool.ts";
 
 type DecisionToolName = Extract<
   RunnerToolName,
@@ -54,12 +40,10 @@ type DecisionToolName = Extract<
   | "write_cash_view"
   | "score_cash_view"
   | "get_cash_views"
-  | "write_ideal_portfolio"
-  | "resolve_differences"
   | "get_scoreboard"
 >;
 
-/** The tools that write and read the records of the team's decisions (cases, views, cash views and the ideal portfolio of each session) and the scoreboard that judges them. */
+/** The tools that write and read the records of the team's decisions (cases, views and cash views) and the scoreboard that judges them. */
 export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
   write_case: fetchingTool(
     RUNNER_TOOL_INPUTS.write_case.input,
@@ -236,40 +220,6 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
       };
     },
     { reads: true },
-  ),
-
-  write_ideal_portfolio: tool(
-    RUNNER_TOOL_INPUTS.write_ideal_portfolio.input,
-    async (ctx, input) =>
-      idealRecord(
-        await writeIdealPortfolio(ctx.db, {
-          writer: agentOf(ctx),
-          teamSessionId: teamSessionOf(ctx).id,
-          ...input,
-          now: ctx.now,
-        }),
-      ),
-    { teamSession: "required" },
-  ),
-
-  resolve_differences: fetchingTool(
-    RUNNER_TOOL_INPUTS.resolve_differences.input,
-    (ctx) =>
-      fetchIdealPrices(ctx.db, {
-        teamSessionId: teamSessionOf(ctx).id,
-        provider: ctx.provider(),
-        now: ctx.now,
-      }),
-    async (ctx, input, idealPrices) => ({
-      differences: await resolveDifferences(ctx.db, {
-        resolver: agentOf(ctx),
-        teamSessionId: teamSessionOf(ctx).id,
-        resolutions: input.resolutions,
-        today: ctx.today,
-        idealPrices,
-      }),
-    }),
-    { teamSession: "required" },
   ),
 
   get_scoreboard: tool(

@@ -49,8 +49,6 @@ export class FakeServer extends ServerClient {
   interruptNote: string | undefined;
   /** The answer of `session_checks`; by default every check passes. */
   checks: SessionChecks = {
-    idealPortfolio: true,
-    differencesResolved: true,
     cash: { pct: 5, asOfClose: null, needsView: false, viewCheckOn: null },
   };
 

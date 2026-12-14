@@ -15,7 +15,9 @@ import type { TeamFolders } from "../team-folders.ts";
 import { markerOf, type Checks } from "./checks.ts";
 
 export const filesSchema = z.object({
-  files: z.array(z.object({ path: z.string(), content: z.string() })),
+  files: z.array(
+    z.object({ path: z.string(), content: z.string().optional() }),
+  ),
 });
 export const messageLogSchema = z.object({
   teamSession: z.object({

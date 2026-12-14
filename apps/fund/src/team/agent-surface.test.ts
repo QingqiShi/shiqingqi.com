@@ -182,22 +182,10 @@ const PM_MESSAGES = [
     "thesis.md has been set back to an earlier version.",
   ]),
   ...failedChecks({
-    idealPortfolio: false,
-    differencesResolved: false,
     cash: {
       pct: 38.5,
       asOfClose: "2026-11-24",
       needsView: true,
-      viewCheckOn: null,
-    },
-  }),
-  ...failedChecks({
-    idealPortfolio: true,
-    differencesResolved: false,
-    cash: {
-      pct: 5,
-      asOfClose: "2026-11-24",
-      needsView: false,
       viewCheckOn: null,
     },
   }),
@@ -292,8 +280,6 @@ describe("what the portfolio manager sees", () => {
         "score_view",
         "write_cash_view",
         "score_cash_view",
-        "write_ideal_portfolio",
-        "resolve_differences",
       ].toSorted(),
     );
   });
@@ -323,8 +309,6 @@ describe("the sub-agents", () => {
       "score_view",
       "write_cash_view",
       "score_cash_view",
-      "write_ideal_portfolio",
-      "resolve_differences",
       "set_reminder",
       "cancel_reminder",
     ]);

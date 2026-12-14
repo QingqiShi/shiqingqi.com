@@ -25,8 +25,6 @@ const WRITE_TOOLS = [
   "score_view",
   "write_cash_view",
   "score_cash_view",
-  "write_ideal_portfolio",
-  "resolve_differences",
 ];
 
 /** The tools of the former team, which no turn may have. */

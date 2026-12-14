@@ -10,19 +10,18 @@ import {
 } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { fileVersions } from "../fund-schema.ts";
-import { RISK_POLICY_PATH, THESIS_PATH } from "./check-file-path.ts";
+import { RISK_POLICY_PATH } from "./check-file-path.ts";
 import type { ListedFolder } from "./file-folder-schema.ts";
 import { listedFolder } from "./folder-level.ts";
 
 /** The files with pages of their own, which the list of files leaves out. */
-const OWN_PAGE_PATHS = [THESIS_PATH, RISK_POLICY_PATH];
+const OWN_PAGE_PATHS = [RISK_POLICY_PATH];
 
 /**
  * The newest version of each file that the files page lists, of the files
  * whose path starts with `prefix`. It takes the newest version first and
  * then leaves out a deleted file, so that no older version of a deleted file
- * shows. It also leaves out the thesis and the risk policy, which have pages
- * of their own.
+ * shows. It also leaves out the risk policy, which has a page of its own.
  */
 function shownFiles(db: FundDb, prefix: string) {
   const newest = db
