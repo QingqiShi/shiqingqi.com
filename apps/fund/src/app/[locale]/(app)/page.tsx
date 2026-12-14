@@ -254,15 +254,6 @@ export default async function Page({ params }: PageProps) {
                 ) : null}
               </>
             )}
-            <ScoreboardView
-              board={scoreboard}
-              heldPct={Object.fromEntries(
-                state.portfolio.positions.map((position) => [
-                  position.symbol,
-                  position.weightPct,
-                ]),
-              )}
-            />
             <Columns ratio="2:1">
               <div css={stack.group}>
                 <FundHero fund={heroFund(state)} />
@@ -299,6 +290,15 @@ export default async function Page({ params }: PageProps) {
                 />
               </div>
             </Columns>
+            <ScoreboardView
+              board={scoreboard}
+              heldPct={Object.fromEntries(
+                state.portfolio.positions.map((position) => [
+                  position.symbol,
+                  position.weightPct,
+                ]),
+              )}
+            />
           </div>
         </NavigationStack>
       </LivePrices>
