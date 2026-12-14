@@ -79,7 +79,7 @@ Before you say that a component follows or breaks a principle, read that princip
 
 - A component takes `useFlowBlock` from `@tuja/ui/hooks/use-flow-block`.
 - Other content goes in `FlowBlock` from `@tuja/ui/components/flow-block`. This includes a paragraph of `Text` or `Heading`.
-- Register at the coarsest level that moves as one. `Card`, `List`, `Section`, `Divider`, `Disclosure`, `Pager` and sticky boxes are blocks already.
+- Register at the coarsest level that moves as one. `Card`, `List`, each `ListRow`, `Section`, `Divider`, `Disclosure`, `Pager` and sticky boxes are blocks already.
 - A block that paints a surface and can hold a `Disclosure` takes `surface`, so that its lower edge moves with the panel.
 - A motion writes styles only on the element that it owns, and production code does not walk the DOM to find what moves. Each block writes only its own element, so it stays clear which code owns each style. Walking the document at every press costs more as the page grows. Only the development check walks it, and that check does not ship.
 

@@ -13,6 +13,7 @@ import { useShownCurrent } from "../actions/nav-list-context.tsx";
 import { color } from "../color.stylex.ts";
 import { isShown } from "../is-shown.ts";
 import { mergeRefs } from "../merge-refs.ts";
+import { useFlowBlock } from "../motion/use-flow-block.tsx";
 import { corner } from "../primitives/corner.stylex.ts";
 import { truncate } from "../primitives/layout.stylex.ts";
 import { quietSurface } from "../primitives/quiet-surface.stylex.ts";
@@ -224,7 +225,7 @@ type ListRowProps = ListRowBaseProps &
  * and centres the leading item on the first two lines. `wrap` lets the name
  * and the detail line wrap, for a name that must show in full. A row with neither
  * `href` nor `onClick` opens nothing and shows no caret, for an item among
- * rows that do, such as a ledger line that only reads.
+ * rows that do, such as a ledger line that only reads. A row is a flow block.
  */
 export function ListRow({
   children,
@@ -381,6 +382,7 @@ export function ListRow({
     </>
   );
   const setRef = mergeRefs(ref);
+  const { ref: flowRef } = useFlowBlock();
   const hasBelow = isShown(below);
   const look = [
     listSurface.row,
@@ -395,6 +397,7 @@ export function ListRow({
 
   return (
     <li
+      ref={flowRef}
       css={[listSurface.item, hasBelow && [listRowBelow.item, cols?.belowItem]]}
     >
       {target.href !== undefined ? (

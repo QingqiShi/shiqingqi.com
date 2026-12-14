@@ -108,7 +108,7 @@ export interface ReorderListProps {
  * It renders no element of its own: render the list in it, and give each
  * row the `ref`, `css` and `handle` of `useReorderItem`. The rows move on
  * their own `translate`, so a row must not be a box that another motion
- * moves the same way, such as a `FlowBlock` or a `Card`.
+ * moves the same way, such as a `FlowBlock`, a `ListRow` or a `Card`.
  */
 export function ReorderList({
   ids,

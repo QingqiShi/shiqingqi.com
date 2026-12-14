@@ -277,13 +277,17 @@ export function createFlowMotion(
         lastDoor === undefined || -lastDoor.dy < flow.contentHeight
           ? clippedChanges
           : null;
+      // The panel's edge rides on the trail, as what lies below it does, so
+      // the panel never shows behind a box below that has no fill.
       door.forEach((mover, index) => {
         const dy = index === 0 ? -flow.contentHeight : flow.contentHeight;
         plan(mover, { dx: 0, dy }, doorChanges);
-        releases.push(mover.add({ value, dx: 0, dy, shareAt: clippedShare }));
+        releases.push(
+          mover.add({ value: trail.value, dx: 0, dy, shareAt: clippedShare }),
+        );
       });
       addCatchUp(closedChanges, trail.value, closedShare, TRAIL_SPRING);
-      addCatchUp(clippedChanges, value, clippedShare);
+      addCatchUp(clippedChanges, trail.value, clippedShare, TRAIL_SPRING);
       planned = nextPlan;
       // A surface with a new stretch keeps its hold and its paint.
       for (const release of replaced) release();

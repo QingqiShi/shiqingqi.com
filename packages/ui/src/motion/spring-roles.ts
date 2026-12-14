@@ -52,8 +52,8 @@ const systemSpring: SystemSpring = {
  */
 export const springRoles = {
   /**
-   * The spring that makes what lies below a panel trail the panel by a moment
-   * as it opens or closes.
+   * The spring that makes the lower edge of a panel, and what lies below it,
+   * trail the panel by a moment as it opens or closes.
    */
   trail: { mass: 0.05 },
   /** A popover, a menu, a toast, a Sheet's card, a screen that rises, a control. */

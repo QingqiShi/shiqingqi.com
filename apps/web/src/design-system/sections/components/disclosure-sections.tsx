@@ -125,8 +125,8 @@ const { open, triggerProps, panelProps } = useDisclosure();
         />
         <Text look="bodySmall" tone="muted">
           {t({
-            en: "What sits below the panel moves with it only as a block. Card, List, Section, Divider and each Disclosure are blocks. Put anything else in a FlowBlock, at the coarsest level that moves as one, or it jumps at the press.",
-            zh: "面板下方的内容只有作为区块才会随面板移动。Card、List、Section、Divider 和每个 Disclosure 都是区块。其他内容请放进 FlowBlock，并选择能整体移动的最外一层，否则按下时它会跳动。",
+            en: "What sits below the panel moves with it only as a block. Card, List, each ListRow, Section, Divider and each Disclosure are blocks. Put anything else in a FlowBlock, at the coarsest level that moves as one, or it jumps at the press.",
+            zh: "面板下方的内容只有作为区块才会随面板移动。Card、List、每个 ListRow、Section、Divider 和每个 Disclosure 都是区块。其他内容请放进 FlowBlock，并选择能整体移动的最外一层，否则按下时它会跳动。",
           })}
         </Text>
         <UsageSnippet
