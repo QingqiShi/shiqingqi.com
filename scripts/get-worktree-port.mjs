@@ -43,12 +43,20 @@ export function getWorktreePort(offset = 0) {
   return portForName(basename(root), offset);
 }
 
+// The ports from 3000 up that Next refuses to listen on, because browsers
+// block them (`next/dist/lib/helpers/get-reserved-port.js`).
+const RESERVED_PORTS = new Set([
+  3659, 4045, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080,
+]);
+
 function portForName(name, offset) {
   let hash = 5381;
   for (const char of name) {
     hash = ((hash * 33) ^ char.charCodeAt(0)) >>> 0;
   }
-  return 3001 + (hash % 999) + offset; // 3001–3999 (+offset), stable per worktree
+  let port = 3001 + (hash % 999) + offset; // 3001–3999 (+offset), stable per worktree
+  while (RESERVED_PORTS.has(port)) port += 1;
+  return port;
 }
 
 // CLI mode: print the port when run directly. Resolve the entry path's symlinks
