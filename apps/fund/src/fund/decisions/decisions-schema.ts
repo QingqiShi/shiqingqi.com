@@ -121,9 +121,10 @@ export const investmentCases = pgTable(
     teamSessionId: uuid("team_session_id").references(() => teamSessions.id),
     writtenBy: text("written_by").notNull(),
     marketBelieves: text("market_believes").notNull(),
-    whyWrong: text("why_wrong").notNull(),
+    /** Why the market is wrong. A pass has it only when the writer thinks the market is wrong and still passes, and then it has `edgeKind` too. */
+    whyWrong: text("why_wrong"),
     /** `fact`: the market has a fact wrong. `price`: sellers who must sell, or who look only at the short term, push the price. `view`: the market misjudges how a business or an industry will change, as one of the views in `views` says. */
-    edgeKind: text("edge_kind", { enum: ["fact", "price", "view"] }).notNull(),
+    edgeKind: text("edge_kind", { enum: ["fact", "price", "view"] }),
     /** The names of the views that the case rests on. Each was a current view that was held when the case was written. */
     views: jsonb("views").$type<string[]>().notNull().default([]),
     proof: text("proof").notNull(),
@@ -165,6 +166,10 @@ export const investmentCases = pgTable(
     check(
       "investment_cases_confidence_check",
       sql`${t.confidence} >= 0 and ${t.confidence} <= 1`,
+    ),
+    check(
+      "investment_cases_edge_check",
+      sql`(${t.decision} = 'pass' or ${t.whyWrong} is not null) and (${t.whyWrong} is null) = (${t.edgeKind} is null)`,
     ),
     check(
       "investment_cases_pass_reason_check",

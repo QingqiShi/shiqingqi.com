@@ -13,7 +13,11 @@ import { toneOf } from "./tone-of.ts";
 type Scenarios = CaseView["scenarios"];
 
 /** What kind of edge a case claims, in a few words. */
-export function EdgeKindText({ edgeKind }: { edgeKind: CaseView["edgeKind"] }) {
+export function EdgeKindText({
+  edgeKind,
+}: {
+  edgeKind: NonNullable<CaseView["edgeKind"]>;
+}) {
   switch (edgeKind) {
     case "fact":
       return t({ en: "The market has a fact wrong", zh: "市场看错了事实" });

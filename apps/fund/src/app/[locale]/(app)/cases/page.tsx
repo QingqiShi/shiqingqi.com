@@ -15,13 +15,45 @@ import {
   marketProviderFor,
 } from "#src/fund/market/market-provider-for.ts";
 import { CaseList, CashViewCard } from "#src/fund/ui/case-list.tsx";
-import { loadCasesPage } from "#src/fund/views/load-cases-page.ts";
+import { formatPercent } from "#src/fund/ui/format-percent.ts";
+import {
+  type CurrentCaseView,
+  loadCasesPage,
+} from "#src/fund/views/load-cases-page.ts";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
   validateLocale((await props.params).locale);
   return { title: t({ en: "Cases", zh: "投资论点" }) };
+}
+
+/** What the passed-on stocks are, with the base yearly returns of the owned stocks to compare them with. */
+function PassedDescription({ own }: { own: readonly CurrentCaseView[] }) {
+  const bases = own.flatMap((entry) =>
+    entry.scenarios.base.annualisedReturnPct === null
+      ? []
+      : [entry.scenarios.base.annualisedReturnPct],
+  );
+  if (bases.length === 0) {
+    return t({
+      en: "Stocks the fund passed on, each with its base case as a yearly return, and how it has moved since against the S&P 500.",
+      zh: "基金放弃的股票：各自基准情形的年化回报，以及放弃以来的涨跌与标普 500 的对比。",
+    });
+  }
+  const [low, high] = [Math.min(...bases), Math.max(...bases)].map((pct) =>
+    formatPercent(pct, { signed: true }),
+  );
+  const range =
+    low === high
+      ? low
+      : t({ en: "{low} to {high}", zh: "{low} 到 {high}" })
+          .replace("{low}", low)
+          .replace("{high}", high);
+  return t({
+    en: "Stocks the fund passed on, each with its base case as a yearly return. The stocks the fund owns offer {range} a year.",
+    zh: "基金放弃的股票，以及各自基准情形的年化回报。作为对比，持有的股票是年化 {range}。",
+  }).replace("{range}", range);
 }
 
 export default async function Page({ params }: PageProps) {
@@ -119,10 +151,7 @@ export default async function Page({ params }: PageProps) {
               level={2}
               look="heading"
               title={t({ en: "Passed", zh: "已放弃" })}
-              description={t({
-                en: "Stocks the fund passed on, with how each has moved since against the S&P 500.",
-                zh: "基金放弃的股票，以及放弃以来各自的涨跌与标普 500 的对比。",
-              })}
+              description={<PassedDescription own={page.own} />}
             >
               {page.pass.length === 0 ? (
                 <EmptyState

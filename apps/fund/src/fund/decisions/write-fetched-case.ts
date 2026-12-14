@@ -35,8 +35,8 @@ export interface CaseInput {
   symbol: string;
   decision: Decision;
   marketBelieves: string;
-  whyWrong: string;
-  edgeKind: InvestmentCase["edgeKind"];
+  whyWrong?: string;
+  edgeKind?: NonNullable<InvestmentCase["edgeKind"]>;
   views?: string[];
   proof: string;
   proofBy: string;
@@ -121,7 +121,23 @@ function readCase(input: CaseInput, today: string) {
       "A case rests on at most three views.",
     );
   }
-  if (input.edgeKind === "view" && views.length === 0) {
+  const whyWrong = optionalText(input.whyWrong);
+  const edgeKind = input.edgeKind ?? null;
+  if (input.decision !== "pass" && (whyWrong === null || edgeKind === null)) {
+    throw new ServerError(
+      400,
+      "no_edge",
+      `A case whose decision is ${input.decision} says why the market is wrong: give whyWrong and edgeKind.`,
+    );
+  }
+  if ((whyWrong === null) !== (edgeKind === null)) {
+    throw new ServerError(
+      400,
+      "edge_half_given",
+      "Give whyWrong and edgeKind together, or for a pass where you do not think the market is wrong, neither.",
+    );
+  }
+  if (edgeKind === "view" && views.length === 0) {
     throw new ServerError(
       400,
       "view_edge_without_view",
@@ -147,8 +163,8 @@ function readCase(input: CaseInput, today: string) {
     symbol,
     decision: input.decision,
     marketBelieves: requireText(input.marketBelieves, "marketBelieves"),
-    whyWrong: requireText(input.whyWrong, "whyWrong"),
-    edgeKind: input.edgeKind,
+    whyWrong,
+    edgeKind,
     views,
     proof: requireText(input.proof, "proof"),
     proofBy: requireAfter(input.proofBy, today, "proofBy date"),

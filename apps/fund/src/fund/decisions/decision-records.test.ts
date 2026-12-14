@@ -162,6 +162,20 @@ describe("cases", () => {
     });
   });
 
+  it("lets a pass, and only a pass, leave out why the market is wrong", async () => {
+    const noEdge = { whyWrong: undefined, edgeKind: undefined };
+    const pass = await call("write_case", aCase("GLOBX", "pass", noEdge));
+    expect(pass.status).toBe(200);
+    expect(pass.body).toMatchObject({ whyWrong: null, edgeKind: null });
+    const own = await call("write_case", aCase("ACME", "own", noEdge));
+    expect(errorCode(own.body)).toBe("no_edge");
+    const half = await call(
+      "write_case",
+      aCase("ACME", "pass", { edgeKind: undefined }),
+    );
+    expect(errorCode(half.body)).toBe("edge_half_given");
+  });
+
   it("lets only the portfolio manager write a case", async () => {
     const denied = await call(
       "write_case",

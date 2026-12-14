@@ -1,0 +1,3 @@
+ALTER TABLE "investment_cases" ALTER COLUMN "why_wrong" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "investment_cases" ALTER COLUMN "edge_kind" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "investment_cases" ADD CONSTRAINT "investment_cases_edge_check" CHECK (("investment_cases"."decision" = 'pass' or "investment_cases"."why_wrong" is not null) and ("investment_cases"."why_wrong" is null) = ("investment_cases"."edge_kind" is null));
