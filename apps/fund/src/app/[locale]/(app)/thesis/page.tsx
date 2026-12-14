@@ -14,11 +14,8 @@ import { notFound } from "next/navigation";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
-import {
-  RISK_POLICY_PATH,
-  THESIS_PATH,
-} from "#src/fund/files/check-file-path.ts";
-import { listFiles } from "#src/fund/files/list-files.ts";
+import { THESIS_PATH } from "#src/fund/files/check-file-path.ts";
+import { countListedFiles } from "#src/fund/files/list-shown-files.ts";
 import { DroppedViews } from "#src/fund/ui/dropped-views.tsx";
 import { HeldView } from "#src/fund/ui/held-view.tsx";
 import { VersionedFile } from "#src/fund/ui/versioned-file.tsx";
@@ -47,18 +44,15 @@ export default async function Page({
   await requirePageSession(locale, "/thesis");
   const version = versionParam((await searchParams).version);
   const db = getFundDb();
-  const [thesis, agentNames, files, views] = await Promise.all([
+  const [thesis, agentNames, otherFiles, views] = await Promise.all([
     loadVersionedFile(db, fundBlobStore(), THESIS_PATH, version),
     loadAgentNames(db),
-    listFiles(db),
+    countListedFiles(db),
     loadViewsPage(db),
   ]);
   if (thesis === null && version !== undefined) notFound();
-  const otherFiles = files.filter(
-    (file) => file.path !== THESIS_PATH && file.path !== RISK_POLICY_PATH,
-  ).length;
 
-  const seed = await loadTeamTextSeed(locale, { thesis, files, views });
+  const seed = await loadTeamTextSeed(locale, { thesis, views });
   return (
     <TeamTextSeed translations={seed}>
       <NavigationStack

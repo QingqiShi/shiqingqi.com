@@ -3,6 +3,7 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type ComponentProps, type ReactNode } from "react";
+import { breakpoints } from "../breakpoints.stylex.ts";
 import { color } from "../color.stylex.ts";
 import { useDisclosure } from "../hooks/use-disclosure.ts";
 import { mergeRefs } from "../merge-refs.ts";
@@ -68,6 +69,15 @@ interface DisclosureBaseProps extends Omit<
    * @zh `"plain"`（默认）不带外框，适用于内部已有其他表面承载的折叠面板；`"card"` 将两部分一并包进共享的描边卡片表面，并用分隔线把面板与标题分开。这两种外观都让标题占满整行，箭头位于行尾。`"inline"` 与 plain 一样不带外框，但触发器只与标签同宽，箭头紧跟标签之后，适用于行内的小型展开控件，而该行的末端另有他用；面板仍占满整个宽度。
    */
   look?: "plain" | "card" | "inline";
+  /**
+   * Steps the panel in to line up with the summary, past the `icon`, for a
+   * tree such as folders in folders, where each level steps in. On a narrow
+   * screen it steps in by the icon alone, so that a deep tree keeps its width.
+   * It changes nothing without an `icon`.
+   *
+   * @zh 让面板内缩，越过 `icon` 与摘要对齐，适用于文件夹套文件夹这类逐级内缩的树。在窄屏上只内缩一个图标的宽度，使深层的树仍有足够宽度。没有 `icon` 时不起作用。
+   */
+  indent?: boolean;
   /**
    * StyleX overrides merged over the root — composed last so a caller wins.
    * The trigger inherits the root's `font-size`, so one override resizes the
@@ -144,6 +154,7 @@ export function Disclosure({
   trailing,
   indicator,
   look = "plain",
+  indent = false,
   css,
   ref,
   ...restProps
@@ -204,7 +215,14 @@ export function Disclosure({
         ) : null}
       </button>
       <div {...panelProps} {...panel}>
-        <div ref={contentRef} css={[styles.content, panelLooks[look]]}>
+        <div
+          ref={contentRef}
+          css={[
+            styles.content,
+            panelLooks[look],
+            indent && icon ? indentLooks[look] : null,
+          ]}
+        >
           {children}
         </div>
       </div>
@@ -287,5 +305,27 @@ const panelLooks = stylex.create({
   },
   inline: {
     paddingBlockEnd: space._1,
+  },
+});
+
+// The icon's slot is 1em wide, and the trigger's gap follows it.
+const indentLooks = stylex.create({
+  plain: {
+    paddingInlineStart: {
+      default: "1em",
+      [breakpoints.md]: `calc(1em + ${controlSize._2})`,
+    },
+  },
+  card: {
+    paddingInlineStart: {
+      default: `calc(${space._3} + 1em)`,
+      [breakpoints.md]: `calc(${space._3} + 1em + ${controlSize._2})`,
+    },
+  },
+  inline: {
+    paddingInlineStart: {
+      default: "1em",
+      [breakpoints.md]: `calc(1em + ${controlSize._2})`,
+    },
   },
 });

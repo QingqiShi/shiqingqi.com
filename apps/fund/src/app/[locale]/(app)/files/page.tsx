@@ -6,19 +6,14 @@ import { validateLocale } from "@tuja/i18n/validate-locale";
 import { EmptyState } from "@tuja/ui/components/empty-state";
 import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { PageHeader } from "@tuja/ui/components/page-header";
+import { Section } from "@tuja/ui/components/section";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import type { Metadata } from "next";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
-import {
-  RISK_POLICY_PATH,
-  THESIS_PATH,
-} from "#src/fund/files/check-file-path.ts";
-import { listFiles } from "#src/fund/files/list-files.ts";
-import { exchangeDate } from "#src/fund/market/exchange-date.ts";
-import { MARKET_TIME_ZONE } from "#src/fund/trading-terms.ts";
-import { FileList } from "#src/fund/ui/file-list.tsx";
+import { FileTree } from "#src/fund/ui/file-tree.tsx";
 import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
+import { loadFilesPage } from "#src/fund/views/load-file-folder.ts";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
@@ -31,27 +26,18 @@ export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
   await requirePageSession(locale, "/files");
   const db = getFundDb();
-  const [files, agentNames] = await Promise.all([
-    listFiles(db),
+  const [{ current, former, reasons }, agentNames] = await Promise.all([
+    loadFilesPage(db),
     loadAgentNames(db),
   ]);
-  const others = files
-    .filter(
-      (file) => file.path !== THESIS_PATH && file.path !== RISK_POLICY_PATH,
-    )
-    .map((file) => ({
-      path: file.path,
-      version: file.version,
-      deleted: file.deleted,
-      reason: file.reason,
-      author: file.author,
-      authorAmong: file.authorAmong ?? [],
-      restoredFrom: file.restoredFrom,
-      writtenOn: exchangeDate(file.createdAt, MARKET_TIME_ZONE),
-      archived: file.archived,
-    }));
+  const oneFile = t({ en: "1 file", zh: "1 个文件" });
+  const manyFiles = t({ en: "{n} files", zh: "{n} 个文件" });
+  const countText = (n: number) =>
+    n === 1
+      ? oneFile
+      : manyFiles.replace("{n}", new Intl.NumberFormat(locale).format(n));
 
-  const seed = await loadTeamTextSeed(locale, files);
+  const seed = await loadTeamTextSeed(locale, reasons);
   return (
     <TeamTextSeed translations={seed}>
       <NavigationStack
@@ -70,7 +56,7 @@ export default async function Page({ params }: PageProps) {
             zh: "团队在每次工作之间的记忆：研究档案、笔记，以及它选择保存的任何东西。每一版都会保留，并注明是谁、在什么时候写的。前一个团队的文件为你保留着，基金经理读不到它们。市场观点和风险政策各有自己的页面。",
           })}
         />
-        {others.length === 0 ? (
+        {current.count + former.count === 0 ? (
           <EmptyState
             icon={<FilesIcon weight="bold" />}
             title={t({ en: "No files yet", zh: "还没有文件" })}
@@ -80,7 +66,39 @@ export default async function Page({ params }: PageProps) {
             })}
           />
         ) : (
-          <FileList files={others} agentNames={agentNames} />
+          <>
+            <Section
+              title={t({ en: "Current team", zh: "当前团队" })}
+              description={
+                current.count === 0
+                  ? t({
+                      en: "No files yet. The team writes files as it works.",
+                      zh: "还没有文件。团队会在工作时写文件。",
+                    })
+                  : countText(current.count)
+              }
+            >
+              {current.count === 0 ? null : (
+                <FileTree
+                  team="current"
+                  root={current.root}
+                  agentNames={agentNames}
+                />
+              )}
+            </Section>
+            {former.count === 0 ? null : (
+              <Section
+                title={t({ en: "Former team", zh: "前一个团队" })}
+                description={countText(former.count)}
+              >
+                <FileTree
+                  team="former"
+                  root={former.root}
+                  agentNames={agentNames}
+                />
+              </Section>
+            )}
+          </>
         )}
       </NavigationStack>
     </TeamTextSeed>
