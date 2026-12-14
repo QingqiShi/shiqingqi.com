@@ -136,10 +136,15 @@ export default async function Page({
                   en: "Research and notes the team keeps between sessions. There are none yet.",
                   zh: "团队在每次工作之间保存的研究档案和笔记。目前还没有。",
                 })
-              : t({
-                  en: "Research and notes the team keeps between sessions: {n} files.",
-                  zh: "团队在每次工作之间保存的研究档案和笔记，共 {n} 个文件。",
-                }).replace("{n}", String(otherFiles))
+              : otherFiles === 1
+                ? t({
+                    en: "Research and notes the team keeps between sessions: 1 file.",
+                    zh: "团队在每次工作之间保存的研究档案和笔记，共 1 个文件。",
+                  })
+                : t({
+                    en: "Research and notes the team keeps between sessions: {n} files.",
+                    zh: "团队在每次工作之间保存的研究档案和笔记，共 {n} 个文件。",
+                  }).replace("{n}", String(otherFiles))
           }
         >
           <div>
