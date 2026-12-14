@@ -10,19 +10,17 @@ import { PageHeader } from "@tuja/ui/components/page-header";
 import { Section } from "@tuja/ui/components/section";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import { THESIS_PATH } from "#src/fund/files/check-file-path.ts";
 import { countListedFiles } from "#src/fund/files/list-shown-files.ts";
-import { DroppedViews } from "#src/fund/ui/dropped-views.tsx";
-import { HeldView } from "#src/fund/ui/held-view.tsx";
-import { VersionedFile } from "#src/fund/ui/versioned-file.tsx";
+import { keyWords } from "#src/fund/ui/key-words.ts";
+import { VersionedFileLink } from "#src/fund/ui/versioned-file.tsx";
+import { ViewList } from "#src/fund/ui/view-list.tsx";
 import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
 import { loadVersionedFile } from "#src/fund/views/load-versioned-file.ts";
 import { loadViewsPage } from "#src/fund/views/load-views-page.ts";
-import { versionParam } from "#src/fund/views/version-param.ts";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
@@ -35,24 +33,24 @@ export async function generateMetadata(props: {
 
 export default async function Page({
   params,
-  searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ version?: string | string[] }>;
 }) {
   const locale = validateLocale((await params).locale);
   await requirePageSession(locale, "/thesis");
-  const version = versionParam((await searchParams).version);
   const db = getFundDb();
   const [thesis, agentNames, otherFiles, views] = await Promise.all([
-    loadVersionedFile(db, fundBlobStore(), THESIS_PATH, version),
+    loadVersionedFile(db, fundBlobStore(), THESIS_PATH),
     loadAgentNames(db),
     countListedFiles(db),
     loadViewsPage(db),
   ]);
-  if (thesis === null && version !== undefined) notFound();
 
-  const seed = await loadTeamTextSeed(locale, { thesis, views });
+  const seed = await loadTeamTextSeed(locale, {
+    reason: thesis?.shown.reason,
+    views,
+    keys: [...views.held, ...views.dropped].map((view) => keyWords(view.name)),
+  });
   return (
     <TeamTextSeed translations={seed}>
       <NavigationStack
@@ -63,8 +61,8 @@ export default async function Page({
           size="sm"
           title={t({ en: "Market view", zh: "市场观点" })}
           description={t({
-            en: "The portfolio manager's views: how businesses and industries will change over the coming years, and so which of them win. Each is a chain of cause and effect, with what would show it wrong. Below them is the investment thesis that follows from the views. Each stock's case is on the Cases page.",
-            zh: "基金经理的结构性判断：未来几年业务和行业会怎样变化、谁会因此胜出。每条判断都是一条因果链，并写明什么会证明它错了。下面是由这些判断得出的投资主线。每只股票的理由在“投资论点”页。",
+            en: "How the portfolio manager expects businesses and industries to change over the coming years, and the investment thesis that follows.",
+            zh: "基金经理对未来几年业务和行业变化的判断，以及由此得出的投资主线。",
           })}
         />
         {views.held.length === 0 && views.dropped.length === 0 ? (
@@ -77,11 +75,31 @@ export default async function Page({
             })}
           />
         ) : null}
-        {views.held.map((view) => (
-          <HeldView key={view.id} view={view} />
-        ))}
+        {views.held.length === 0 ? null : (
+          <Section
+            level={2}
+            look="heading"
+            title={t({ en: "Views held", zh: "坚持的判断" })}
+            description={t({
+              en: "Each is a chain of cause and effect, with what would show it wrong.",
+              zh: "每条判断都是一条因果链，并写明什么会证明它错了。",
+            })}
+          >
+            <ViewList views={views.held} />
+          </Section>
+        )}
         {views.dropped.length === 0 ? null : (
-          <DroppedViews views={views.dropped} />
+          <Section
+            level={2}
+            look="heading"
+            title={t({ en: "Views dropped", zh: "已放弃的判断" })}
+            description={t({
+              en: "Views the portfolio manager no longer holds, and why.",
+              zh: "基金经理不再坚持的判断，以及原因。",
+            })}
+          >
+            <ViewList views={views.dropped} />
+          </Section>
         )}
         <Section
           level={2}
@@ -102,9 +120,9 @@ export default async function Page({
               })}
             />
           ) : (
-            <VersionedFile
+            <VersionedFileLink
               file={thesis}
-              href={getLocalePath("/thesis", locale)}
+              href={getLocalePath("/thesis/file", locale)}
               agentNames={agentNames}
             />
           )}
