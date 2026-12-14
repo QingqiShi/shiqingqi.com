@@ -122,7 +122,7 @@ export function CaseVersion({
       <LabelledText title={t({ en: "The market believes", zh: "市场认为" })}>
         <TeamText>{entry.marketBelieves}</TeamText>
       </LabelledText>
-      {passed ? (
+      {entry.whyWrong === null ? null : passed ? (
         <LabelledText
           title={t({
             en: "The portfolio manager's take",
@@ -134,7 +134,11 @@ export function CaseVersion({
       ) : (
         <LabelledText
           title={t({ en: "Why the market is wrong", zh: "市场错在哪里" })}
-          description={<EdgeKindText edgeKind={entry.edgeKind} />}
+          description={
+            entry.edgeKind === null ? undefined : (
+              <EdgeKindText edgeKind={entry.edgeKind} />
+            )
+          }
         >
           <TeamText>{entry.whyWrong}</TeamText>
         </LabelledText>

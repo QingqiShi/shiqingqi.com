@@ -27,40 +27,33 @@ function signedPct(pct: number | null): string {
   return pct === null ? "—" : formatPercent(pct, { signed: true });
 }
 
-/** The figures of a case in one line: for a pass, when it was passed and the S&P 500 since; otherwise the base case and its odds. */
+/** The figures of a case in one line: the base case as a yearly return, then when it was passed or the odds. */
 function CaseLine({ entry }: { entry: CurrentCaseView }) {
   const locale = useLocale();
+  const base = entry.scenarios.base.annualisedReturnPct;
   return (
     <MetaLine
-      facts={
+      facts={[
+        base === null
+          ? null
+          : t({ en: "Base {pct} a year", zh: "基准年化 {pct}" }).replace(
+              "{pct}",
+              signedPct(base),
+            ),
         entry.decision === "pass"
-          ? [
-              t({ en: "Passed {date}", zh: "{date}放弃" }).replace(
-                "{date}",
-                displayDate(
-                  marketToday(new Date(entry.writtenAt)),
-                  locale,
-                  "day",
-                ),
+          ? t({ en: "Passed {date}", zh: "{date}放弃" }).replace(
+              "{date}",
+              displayDate(
+                marketToday(new Date(entry.writtenAt)),
+                locale,
+                "day",
               ),
-              t({
-                en: "S&P 500 since {pct}",
-                zh: "同期标普 500 {pct}",
-              }).replace("{pct}", signedPct(entry.sp500ReturnSinceWrittenPct)),
-            ]
-          : [
-              entry.scenarios.base.annualisedReturnPct === null
-                ? null
-                : t({ en: "Base {pct} a year", zh: "基准年化 {pct}" }).replace(
-                    "{pct}",
-                    signedPct(entry.scenarios.base.annualisedReturnPct),
-                  ),
-              t({ en: "{pct} confident", zh: "把握 {pct}" }).replace(
-                "{pct}",
-                formatPercent(entry.confidence * 100, { digits: 0 }),
-              ),
-            ]
-      }
+            )
+          : t({ en: "{pct} confident", zh: "把握 {pct}" }).replace(
+              "{pct}",
+              formatPercent(entry.confidence * 100, { digits: 0 }),
+            ),
+      ]}
     />
   );
 }
@@ -113,12 +106,22 @@ function CaseRow({ entry }: { entry: CurrentCaseView }) {
         />
       }
       valueDetail={
-        passed && entry.weightPct > 0
-          ? t({
-              en: "Held: {pct} of the fund",
-              zh: "仍持有，仓位 {pct}",
-            }).replace("{pct}", formatPercent(entry.weightPct))
-          : undefined
+        passed ? (
+          <MetaLine
+            facts={[
+              t({ en: "S&P 500 {pct}", zh: "标普 500 {pct}" }).replace(
+                "{pct}",
+                signedPct(entry.sp500ReturnSinceWrittenPct),
+              ),
+              entry.weightPct > 0
+                ? t({ en: "held: {pct}", zh: "仍持有 {pct}" }).replace(
+                    "{pct}",
+                    formatPercent(entry.weightPct),
+                  )
+                : null,
+            ]}
+          />
+        ) : undefined
       }
       trailing={<OutcomeBadge outcome={entry.outcome} />}
     >
