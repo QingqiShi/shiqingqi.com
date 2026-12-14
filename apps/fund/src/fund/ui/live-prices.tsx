@@ -25,6 +25,7 @@ const answerSchema = z.object({
       cashWeightPct: z.number(),
       teamExpenses: z.number(),
       returnPct: z.number().nullable(),
+      benchmark: z.number().nullable(),
       benchmarkPct: z.number().nullable(),
       benchmarkClose: z.string().nullable(),
       positions: z.array(
@@ -112,11 +113,19 @@ export function LivePrices({
   );
 }
 
+/** Names a close as the basis of a figure: "At the close of 11 Dec". */
+export function useCloseLabel(): (close: string) => ReactNode {
+  const locale = useLocale();
+  const atClose = t({ en: "At the close of {date}", zh: "按 {date} 收盘价" });
+  return (close) =>
+    unbroken(atClose, "{date}", displayDate(close, locale, "day"));
+}
+
 /** The basis of the figures: the close of `close` until the latest prices come, then the phase and the New York time of the newest trade, with its date when that is not today. */
 export function useBasisLabel(): (close: string | null) => ReactNode {
   const locale = useLocale();
   const live = useLiveValuation();
-  const atClose = t({ en: "At the close of {date}", zh: "按 {date} 收盘价" });
+  const closeLabel = useCloseLabel();
   const phases = {
     pre: t({ en: "Pre-market · {time} ET", zh: "盘前 · 美东时间 {time}" }),
     regular: t({ en: "Intraday · {time} ET", zh: "盘中 · 美东时间 {time}" }),
@@ -138,9 +147,7 @@ export function useBasisLabel(): (close: string | null) => ReactNode {
               .replace("{time}", time),
       );
     }
-    return close === null
-      ? null
-      : unbroken(atClose, "{date}", displayDate(close, locale, "day"));
+    return close === null ? null : closeLabel(close);
   };
 }
 

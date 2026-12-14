@@ -1,4 +1,4 @@
-import { asc } from "drizzle-orm";
+import { count } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { orders } from "../fund-schema.ts";
@@ -6,23 +6,18 @@ import { instrumentOf } from "../ledger/instrument-of.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
 import { formatPrice } from "../orders/format-price.ts";
 import { statusNowIn } from "../orders/status-now.ts";
-import { loadOrderExtras, orderInUnitsNow } from "../trading/get-orders.ts";
 import type { Split } from "../types.ts";
 import type { DataDividend } from "../ui/dividend-form.tsx";
 import type { DataSplit } from "../ui/own-split-form.tsx";
 import { loadFillEdits, type FillEdit } from "./load-fill-edits.ts";
 import type { FundState } from "./load-fund-state.ts";
-import { orderView, type OrderView } from "./order-view.ts";
 
 export interface PositionView {
   symbol: string;
   name: string;
   quantity: number;
-  /** Shares that are sellable today. */
-  sellableQuantity: number;
-  /** The date the first not-yet-sellable lot becomes sellable, and the date the last one does. */
-  nextSellableOn: string | null;
-  lastSellableOn: string | null;
+  /** The shares by the first date they can be sold, the soonest first; `from` is null for the shares that can be sold today. Lots that share a date are one entry. */
+  sellable: SellableShares[];
   averageCostText: string;
   lastText: string;
   value: number;
@@ -33,6 +28,11 @@ export interface PositionView {
   unconfirmedSplit: "split" | "reverse" | null;
   /** Set when this stock's shares came from a spin-off on shares of `parent`. */
   fromSpinOff: { parent: string; date: string } | null;
+}
+
+export interface SellableShares {
+  quantity: number;
+  from: string | null;
 }
 
 export interface FillView {
@@ -49,26 +49,12 @@ export interface FillView {
   edit: FillEdit | null;
 }
 
-export interface LotView {
-  key: string;
-  symbol: string;
-  quantity: number;
-  openedOn: string;
-  /** The first date the lot can be sold. */
-  sellableOn: string;
-  sellable: boolean;
-  costText: string;
-  /** True when the fund held the lot at its start: `costText` is then the lot's close before the start, not its fill. */
-  heldAtStart: boolean;
-  /** Set to the parent's symbol when the lot came from a spin-off on shares of that parent. `openedOn` is then the date of the parent's lot. */
-  spinOffParent: string | null;
-}
-
 export interface PortfolioView {
   positions: PositionView[];
-  /** Every lot the fund holds, the earliest sellable date first. */
-  lots: LotView[];
-  openOrders: OrderView[];
+  /** True when the fund still holds shares that it held at its start: their cost is their close before the start (`FundStart`). */
+  heldAtStart: boolean;
+  /** How many orders are open, as the Desk lists them. */
+  openOrders: number;
   /** Newest first. */
   fills: FillView[];
   /** Every stock the fund has held, for the user to choose when entering a dividend. */
@@ -86,7 +72,21 @@ function splitKind(
   return split.numerator < split.denominator ? "reverse" : "split";
 }
 
-/** The positions, the open orders and the fills, ready for the Portfolio tab. */
+function sellableByDate(
+  lots: readonly { quantity: number; sellableOn: string }[],
+  today: string,
+): SellableShares[] {
+  const byDate = new Map<string | null, number>();
+  for (const lot of lots.toSorted((a, b) =>
+    a.sellableOn.localeCompare(b.sellableOn),
+  )) {
+    const from = lot.sellableOn <= today ? null : lot.sellableOn;
+    byDate.set(from, (byDate.get(from) ?? 0) + lot.quantity);
+  }
+  return [...byDate].map(([from, quantity]) => ({ quantity, from }));
+}
+
+/** The positions, the number of open orders and the fills, ready for the Portfolio tab. */
 export async function loadPortfolio(
   db: FundDb,
   state: FundState,
@@ -95,17 +95,11 @@ export async function loadPortfolio(
   const positions = state.portfolio.positions
     .map((position): PositionView => {
       const instrument = instrumentFor(position.symbol);
-      const upcomingSellableOns = position.lots
-        .filter((lot) => lot.sellableOn > state.today)
-        .map((lot) => lot.sellableOn)
-        .sort();
       return {
         symbol: position.symbol,
         name: instrument.name,
         quantity: position.quantity,
-        sellableQuantity: position.sellableQuantity,
-        nextSellableOn: upcomingSellableOns.at(0) ?? null,
-        lastSellableOn: upcomingSellableOns.at(-1) ?? null,
+        sellable: sellableByDate(position.lots, state.today),
         averageCostText: formatPrice(
           position.lots.reduce(
             (sum, lot) => sum + lot.quantity * lot.costPerShare,
@@ -126,42 +120,15 @@ export async function loadPortfolio(
     })
     .sort((a, b) => b.value - a.value);
 
-  const openRows = await db
-    .select()
+  const [{ openOrders }] = await db
+    .select({ openOrders: count() })
     .from(orders)
-    .where(statusNowIn(["open"], state.today))
-    .orderBy(asc(orders.validUntil), asc(orders.symbol));
-
-  const lots = state.portfolio.positions
-    .flatMap((position) =>
-      position.lots.map((lot): LotView => ({
-        key: `${position.symbol}:${lot.id}`,
-        symbol: position.symbol,
-        quantity: lot.quantity,
-        openedOn: lot.openedOn,
-        sellableOn: lot.sellableOn,
-        sellable: lot.sellableOn <= state.today,
-        costText: formatPrice(lot.costPerShare),
-        heldAtStart:
-          state.start !== null && lot.openedOn <= state.start.baseDate,
-        spinOffParent: lot.spinOff?.parent ?? null,
-      })),
-    )
-    .sort(
-      (a, b) =>
-        a.sellableOn.localeCompare(b.sellableOn) ||
-        a.symbol.localeCompare(b.symbol),
-    );
+    .where(statusNowIn(["open"], state.today));
 
   const fillEdits = await loadFillEdits(db, {
     today: state.today,
     instruments: state.instruments,
   });
-
-  const openExtras = await loadOrderExtras(
-    db,
-    openRows.map((order) => order.id),
-  );
 
   const everHeld = [
     ...new Set([
@@ -172,9 +139,14 @@ export async function loadPortfolio(
     .sort()
     .map((symbol) => ({ symbol, name: instrumentFor(symbol).name }));
 
+  const { start } = state;
   return {
     positions,
-    lots,
+    heldAtStart:
+      start !== null &&
+      state.portfolio.positions.some((position) =>
+        position.lots.some((lot) => lot.openedOn <= start.baseDate),
+      ),
     everHeld,
     waitingDividends: (
       await loadWaitingDividends(db, { asOf: state.today })
@@ -192,12 +164,7 @@ export async function loadPortfolio(
         denominator,
       }),
     ),
-    openOrders: openRows.map((order) =>
-      orderView(
-        orderInUnitsNow(order, openExtras),
-        instrumentFor(order.symbol),
-      ),
-    ),
+    openOrders,
     fills: state.fills
       .map((fill) => ({
         id: fill.id,

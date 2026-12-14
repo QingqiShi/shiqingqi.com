@@ -1,20 +1,17 @@
 "use client";
 
 import { t } from "@tuja/i18n";
-import { useLocale } from "@tuja/i18n/use-locale";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import type { FillView } from "../views/load-portfolio.ts";
-import type { OrderView } from "../views/order-view.ts";
-import { displayDate } from "./display-date.ts";
 import { EditButton } from "./edit-button.tsx";
 import { formatMoney } from "./format-money.ts";
 import { orderName } from "./order-name.ts";
-import { OrderRow } from "./order-row.tsx";
 import { SideBadge } from "./side-badge.tsx";
+import { useDisplayDate } from "./today.tsx";
 
 function FillRow({ fill }: { fill: FillView }) {
-  const locale = useLocale();
+  const displayDate = useDisplayDate();
   return (
     <ListRow
       wrap
@@ -23,7 +20,7 @@ function FillRow({ fill }: { fill: FillView }) {
         en: "{date} · {name} · commission {fee}",
         zh: "{date} · {name} · 手续费 {fee}",
       })
-        .replace("{date}", displayDate(fill.filledOn, locale, "dayYear"))
+        .replace("{date}", displayDate(fill.filledOn))
         .replace("{name}", fill.name)
         .replace("{fee}", formatMoney(fill.fee))}
       value={fill.priceText}
@@ -38,17 +35,13 @@ function FillRow({ fill }: { fill: FillView }) {
   );
 }
 
-/** Rows for orders that are open at the broker, or for past fills. */
-export function OrderRows(
-  props:
-    | { kind: "open"; orders: readonly OrderView[] }
-    | { kind: "fills"; fills: readonly FillView[] },
-) {
+/** The fills the user recorded, each with its commission and a way to change it. */
+export function FillRows({ fills }: { fills: readonly FillView[] }) {
   return (
     <List>
-      {props.kind === "open"
-        ? props.orders.map((order) => <OrderRow key={order.id} order={order} />)
-        : props.fills.map((fill) => <FillRow key={fill.id} fill={fill} />)}
+      {fills.map((fill) => (
+        <FillRow key={fill.id} fill={fill} />
+      ))}
     </List>
   );
 }
