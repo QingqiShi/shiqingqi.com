@@ -95,7 +95,11 @@ export default async function Page({
           }
         />
         {page.versions.map((entry) => (
-          <CaseVersion key={entry.id} entry={entry} />
+          <CaseVersion
+            key={entry.id}
+            entry={entry}
+            viewTitles={page.viewTitles}
+          />
         ))}
       </NavigationStack>
     </TeamTextSeed>

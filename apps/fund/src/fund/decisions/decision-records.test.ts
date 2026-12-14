@@ -91,6 +91,7 @@ function aCase(
 function aView(name: string, extra: Record<string, unknown> = {}) {
   return {
     name,
+    title: "Ferries go electric",
     status: "held",
     claim: "Ferry operators replace diesel boats with electric ones by 2030.",
     marketBelieves:
@@ -334,6 +335,24 @@ describe("views", () => {
     const written = await restingOn([" Electric  Ferries "]);
     expect(written.status).toBe(200);
     expect(written.body).toMatchObject({ views: ["electric-ferries"] });
+  });
+
+  it("needs a title on a view and gives it back with the view", async () => {
+    const { title: _, ...untitled } = aView("electric-ferries");
+    expect(errorCode((await call("write_view", untitled)).body)).toBe(
+      "invalid_input",
+    );
+    expect(
+      errorCode(
+        (await call("write_view", aView("electric-ferries", { title: "  " })))
+          .body,
+      ),
+    ).toBe("empty_text");
+    await call("write_view", aView("electric-ferries"));
+    const read = await call("get_views", {});
+    expect(read.body).toMatchObject({
+      held: [{ name: "electric-ferries", title: "Ferries go electric" }],
+    });
   });
 
   it("denies a case whose edge is a view when it names no view", async () => {

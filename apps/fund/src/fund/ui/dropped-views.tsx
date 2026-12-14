@@ -10,6 +10,7 @@ import type { ViewView } from "../views/load-views-page.ts";
 import { marketToday } from "../views/market-today.ts";
 import { OutcomeBadge } from "./case-facts-line.tsx";
 import { displayDate } from "./display-date.ts";
+import { ViewTitle } from "./view-title.tsx";
 
 /** The views the portfolio manager dropped, each with why and when. */
 export function DroppedViews({ views }: { views: readonly ViewView[] }) {
@@ -45,7 +46,7 @@ export function DroppedViews({ views }: { views: readonly ViewView[] }) {
             )}
             trailing={<OutcomeBadge outcome={view.outcome} />}
           >
-            {view.name}
+            <ViewTitle name={view.name} title={view.title} />
           </ListRow>
         ))}
       </List>

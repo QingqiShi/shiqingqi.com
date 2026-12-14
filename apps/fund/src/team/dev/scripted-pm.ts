@@ -84,6 +84,7 @@ export function scriptedPm({
   const aView = (tool: Tool, name: string, date: string, dropReason?: string) =>
     tool("write_view", {
       name,
+      title: "[scripted] Big companies win new markets",
       status: dropReason === undefined ? "held" : "dropped",
       claim:
         "[scripted] Within three years, the large companies earn a quarter of their revenue from products they do not sell today.",

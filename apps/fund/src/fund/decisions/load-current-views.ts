@@ -18,6 +18,7 @@ export function viewRecord(row: InvestmentView) {
   return {
     id: row.id,
     name: row.name,
+    title: row.title,
     version: row.version,
     status: row.status,
     writtenAt: row.writtenAt.toISOString(),
@@ -67,19 +68,36 @@ export async function loadViewHistory(
     .orderBy(desc(investmentViews.version));
 }
 
+/** The name, status and title of the current version of each of `names` that has a view. A transaction can call it. */
+async function currentVersionsOf(db: FundDb, names: readonly string[]) {
+  if (names.length === 0) return [];
+  return db
+    .selectDistinctOn([investmentViews.name], {
+      name: investmentViews.name,
+      status: investmentViews.status,
+      title: investmentViews.title,
+    })
+    .from(investmentViews)
+    .where(inArray(investmentViews.name, [...new Set(names)]))
+    .orderBy(asc(investmentViews.name), desc(investmentViews.version));
+}
+
 /** The status of the current version of each of `names`, by name. A name with no view is missing. A transaction can call it. */
 export async function currentViewsOf(
   db: FundDb,
   names: readonly string[],
 ): Promise<Map<string, InvestmentView["status"]>> {
-  if (names.length === 0) return new Map();
-  const rows = await db
-    .selectDistinctOn([investmentViews.name], {
-      name: investmentViews.name,
-      status: investmentViews.status,
-    })
-    .from(investmentViews)
-    .where(inArray(investmentViews.name, [...names]))
-    .orderBy(asc(investmentViews.name), desc(investmentViews.version));
+  const rows = await currentVersionsOf(db, names);
   return new Map(rows.map((row) => [row.name, row.status]));
+}
+
+/** The title of the current version of each of `names`, by name, for each view whose current version has one. */
+export async function loadViewTitles(
+  db: FundDb,
+  names: readonly string[],
+): Promise<Record<string, string>> {
+  const rows = await currentVersionsOf(db, names);
+  return Object.fromEntries(
+    rows.flatMap(({ name, title }) => (title === null ? [] : [[name, title]])),
+  );
 }

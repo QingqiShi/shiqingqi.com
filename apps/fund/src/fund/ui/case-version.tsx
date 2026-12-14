@@ -22,6 +22,7 @@ import {
 } from "./case-facts-line.tsx";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
+import { ViewTitle } from "./view-title.tsx";
 
 function DecisionText({ decision }: { decision: CaseView["decision"] }) {
   switch (decision) {
@@ -70,7 +71,13 @@ function Part({
 }
 
 /** One version of a stock's case, in full, its figures first. Its scenarios are yearly returns from the price it was written at. */
-export function CaseVersion({ entry }: { entry: CaseView }) {
+export function CaseVersion({
+  entry,
+  viewTitles,
+}: {
+  entry: CaseView;
+  viewTitles: Readonly<Record<string, string>>;
+}) {
   const locale = useLocale();
   const restsOn = t({ en: "Rests on the view", zh: "依据的结构性判断" });
   return (
@@ -138,7 +145,7 @@ export function CaseVersion({ entry }: { entry: CaseView }) {
                 wrap
                 href={getLocalePath("/thesis", locale)}
                 linkComponent={TabViewLink}
-                detail={view}
+                detail={<ViewTitle name={view} title={viewTitles[view]} />}
               >
                 {restsOn}
               </ListRow>

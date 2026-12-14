@@ -295,6 +295,7 @@ async function main() {
       "write_view",
       {
         name: view,
+        title: `${MARK} New products bring new revenue`,
         status: "held",
         claim: `${MARK} New products bring a quarter of revenue within three years.`,
         marketBelieves: `${MARK} Prices imply growth at the rate of the economy.`,
