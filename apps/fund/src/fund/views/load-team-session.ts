@@ -7,6 +7,10 @@ import { instrumentOf } from "../ledger/instrument-of.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { readMessageLog } from "../message-log/read-message-log.ts";
+import {
+  sessionClosing,
+  type SessionClosing,
+} from "../message-log/session-closing.ts";
 import { unsolvedAtEnd } from "../message-log/unsolved-at-end.ts";
 import { orderNow } from "../orders/status-now.ts";
 import { ServerError } from "../server-error.ts";
@@ -101,8 +105,7 @@ export interface TeamSessionView {
   >;
   /** Why the team session stopped. Set only while it is interrupted. */
   interruptNote: string | null;
-  /** True when the portfolio manager's turns kept failing until the end of the team session's last runner process. */
-  pmCouldNotWork: boolean;
+  closing: SessionClosing;
   messageLog: MessageLogLine[];
   /** The orders proposed in the team session, oldest first, each with its current status. */
   orders: TeamSessionOrder[];
@@ -160,7 +163,11 @@ export async function loadTeamSession(
   const now = new Date();
   const today = marketToday(now);
   try {
-    const { teamSession, entries } = await readMessageLog(db, {
+    const {
+      teamSession,
+      entries,
+      agents: named,
+    } = await readMessageLog(db, {
       teamSessionId,
     });
     const [own, cancelled, instruments, [{ archived }]] = await Promise.all([
@@ -227,7 +234,11 @@ export async function loadTeamSession(
       ).length > 0;
     return {
       teamSession: { ...teamSession, archived },
-      pmCouldNotWork,
+      closing: sessionClosing(teamSession, {
+        entries,
+        pm: named.find((agent) => agent.role === "pm")?.id,
+        pmCouldNotWork,
+      }),
       interruptNote:
         teamSession.status === "interrupted"
           ? (entries.findLast((entry) => entry.kind === "interrupted")?.body ??

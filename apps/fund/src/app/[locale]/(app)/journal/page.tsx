@@ -37,8 +37,8 @@ export default async function Page({ params }: PageProps) {
           size="sm"
           title={t({ en: "Journal", zh: "日志" })}
           description={t({
-            en: "Each team session and what was said in it, and the trade log: every order and what happened to it.",
-            zh: "团队的每次工作和其中说的话，以及每笔订单和它的结果。",
+            en: "Each team session and what came of it, and the trade log: every order and what happened to it.",
+            zh: "团队每次工作做了什么，以及每笔订单和它的结果。",
           })}
         />
         <Section
@@ -55,8 +55,8 @@ export default async function Page({ params }: PageProps) {
               icon={<NotebookIcon weight="bold" />}
               title={t({ en: "No sessions yet", zh: "还没有开过工" })}
               description={t({
-                en: "The team works on your computer. This tab keeps the minutes of each session and everything said in it.",
-                zh: "团队在你的电脑上工作。每次工作的会议纪要和完整的发言记录都会留在这里。",
+                en: "The team works on your computer. This tab keeps a record of each session: what the portfolio manager wrote and the orders it placed.",
+                zh: "团队在你的电脑上工作。每次工作的记录都会留在这里：基金经理写了什么、下了哪些订单。",
               })}
             />
           ) : (

@@ -15,10 +15,12 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
 import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
 import { meetingStateOf } from "../message-log/meeting-state-of.ts";
+import type { SessionClosing } from "../message-log/session-closing.ts";
 import type { TeamStart } from "../team-start/types.ts";
 import type { AgentNames } from "../views/load-agent-names.ts";
 import type { DeskView, LatestTeamSession } from "../views/load-desk.ts";
 import { agentLooks } from "./agent-looks.ts";
+import { ClosingTitle, CouldNotWorkText } from "./closing-title.tsx";
 import { displayDate } from "./display-date.ts";
 import { LiveStatus } from "./live-status.tsx";
 import { displayTime, sessionDate } from "./session-label.ts";
@@ -31,19 +33,25 @@ type Session = Pick<
   LatestTeamSession,
   | "id"
   | "status"
-  | "minutes"
   | "openedAt"
   | "closedAt"
   | "archived"
-  | "pmCouldNotWork"
+  | "closing"
+  | "wrote"
   | "team"
+>;
+
+type Readable = Extract<
+  NonNullable<SessionClosing>,
+  { kind: "minutes" | "summary" }
 >;
 
 /**
  * The team in its office: live while a session runs, and still once it is
  * over. Under the room are a line on what came of the session and links to
- * its minutes and its replay. While no session runs, `start` gives the
- * control that starts the team.
+ * its minutes, or else the portfolio manager's closing summary, and its
+ * replay. While no session runs, `start` gives the control that starts the
+ * team.
  */
 export function TeamCard({
   session,
@@ -60,9 +68,9 @@ export function TeamCard({
 }) {
   const locale = useLocale();
   // The text itself, so that the sheet keeps showing it when a new session begins while the user reads.
-  const [reading, setReading] = useState<string | null>(null);
+  const [reading, setReading] = useState<Readable | null>(null);
   const [readingExpenses, setReadingExpenses] = useState(false);
-  const { minutes } = session;
+  const { closing } = session;
   const isLive = session.status === "open";
 
   return (
@@ -74,33 +82,25 @@ export function TeamCard({
             session={session}
             today={today}
           />
-          {session.status === "closed" && minutes === null ? (
+          {closing?.kind === "couldNotWork" ? (
             <Text as="p" look="bodySmall" tone="muted" measure="none">
-              {session.pmCouldNotWork
-                ? t({
-                    en: "The portfolio manager could not work in this session, so there are no minutes.",
-                    zh: "基金经理这次没能工作，所以没有会议纪要。",
-                  })
-                : t({
-                    en: "The portfolio manager wrote no minutes for this session.",
-                    zh: "这次工作基金经理没有写会议纪要。",
-                  })}
+              <CouldNotWorkText />
             </Text>
           ) : null}
           <TeamStartActions
             start={start}
             resume={session.status === "interrupted" && !session.archived}
           >
-            {minutes === null || isLive ? null : (
+            {closing === null || closing.kind === "couldNotWork" ? null : (
               <Button
                 look="outline"
                 size="sm"
                 icon={<NotebookIcon weight="bold" />}
                 onClick={() => {
-                  setReading(minutes);
+                  setReading(closing);
                 }}
               >
-                {t({ en: "Minutes", zh: "会议纪要" })}
+                <ClosingTitle kind={closing.kind} />
               </Button>
             )}
             {Object.keys(expenses.toDate).length === 0 ? null : (
@@ -134,9 +134,9 @@ export function TeamCard({
           setReading(null);
         }}
         closeLabel={t({ en: "Close", zh: "关闭" })}
-        title={t({ en: "Minutes", zh: "会议纪要" })}
+        title={reading === null ? "" : <ClosingTitle kind={reading.kind} />}
       >
-        <TeamMarkdown>{reading ?? ""}</TeamMarkdown>
+        <TeamMarkdown>{reading?.text ?? ""}</TeamMarkdown>
       </Sheet>
       <Sheet
         isOpen={readingExpenses}
@@ -150,6 +150,11 @@ export function TeamCard({
       </Sheet>
     </Section>
   );
+}
+
+function countText(n: number, one: string, many: string): string | null {
+  if (n === 0) return null;
+  return n === 1 ? one : many.replace("{n}", String(n));
 }
 
 /**
@@ -193,8 +198,37 @@ function LiveRoom({ session, today }: { session: Session; today: string }) {
     first.meetings +
     shown.filter(({ kind }) => kind === "meeting_start").length;
   const { orders } = session.team;
+  const wrote = [
+    countText(
+      session.wrote.views.length,
+      t({ en: "1 view", zh: "1 条结构性判断" }),
+      t({ en: "{n} views", zh: "{n} 条结构性判断" }),
+    ),
+    countText(
+      session.wrote.cases.length,
+      t({ en: "1 case", zh: "1 个投资论点" }),
+      t({ en: "{n} cases", zh: "{n} 个投资论点" }),
+    ),
+    countText(
+      session.wrote.cashViews.length,
+      t({ en: "1 cash view", zh: "1 条现金判断" }),
+      t({ en: "{n} cash views", zh: "{n} 条现金判断" }),
+    ),
+  ].filter((part) => part !== null);
+  const wroteFact =
+    wrote.length === 0
+      ? null
+      : t({ en: "wrote {what}", zh: "写了 {what}" }).replace(
+          "{what}",
+          // Chinese "narrow" joins every item with "、"; the default puts "和" right against the next number.
+          new Intl.ListFormat(locale, {
+            type: "conjunction",
+            style: locale === "zh" ? "narrow" : "long",
+          }).format(wrote),
+        );
   const facts = [
     `${dayText} ${span}${t({ en: " ET", zh: "（美东）" })}`,
+    wroteFact,
     meetings === 0
       ? null
       : meetings === 1

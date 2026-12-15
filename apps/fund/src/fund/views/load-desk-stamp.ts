@@ -1,7 +1,11 @@
-import { count, desc } from "drizzle-orm";
+import { desc, sql } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
-import { cashViews, investmentCases } from "../decisions/decisions-schema.ts";
+import {
+  cashViews,
+  investmentCases,
+  investmentViews,
+} from "../decisions/decisions-schema.ts";
 import { teamSessions } from "../fund-schema.ts";
 import { countExpenses } from "../team-expenses/count-expenses.ts";
 import {
@@ -12,15 +16,23 @@ import {
 import { startReports } from "../team-start/start-reports-schema.ts";
 import { loadOrdersStamp } from "./load-live-message-log.ts";
 
-/** How many rows `table` has and how many of them are scored. Rows are only added, and a score is set once, so the pair changes with every write. */
-async function recordCounts(
-  db: FundDb,
-  table: typeof investmentCases | typeof cashViews,
-): Promise<string> {
+/** How many rows `table` has and how many of them are scored, as `rows:scored`. Rows are only added, and a score is set once, so the pair changes with every write. */
+function recordCount(
+  table: typeof investmentViews | typeof investmentCases | typeof cashViews,
+) {
+  return sql<string>`(select count(*) || ':' || count(${table.outcome}) from ${table})`;
+}
+
+/** `recordCount` of the views, the cases and the cash views, in one statement. */
+async function recordCounts(db: FundDb): Promise<string> {
   const [row] = await db
-    .select({ rows: count(), scored: count(table.outcome) })
-    .from(table);
-  return `${String(row.rows)}:${String(row.scored)}`;
+    .select({
+      views: recordCount(investmentViews),
+      cases: recordCount(investmentCases),
+      cash: recordCount(cashViews),
+    })
+    .from(sql`(select 1) as one`);
+  return `${row.views}|${row.cases}|${row.cash}`;
 }
 
 /**
@@ -28,14 +40,14 @@ async function recordCounts(
  * session begins, resumes or ends, one of the latest team session's orders
  * changes, a runner start fails, or the state of the user's latest start
  * request changes, also when the request only expires, the runner books
- * the team's expenses, or a case or a cash view is written or scored. A page that reads the latest start request itself
+ * the team's expenses, or a view, a case or a cash view is written or scored. A page that reads the latest start request itself
  * passes that read as `startRequest`.
  */
 export async function loadDeskStamp(
   db: FundDb,
   startRequest: Promise<StartRequestRow | null> = latestStartRequest(db),
 ): Promise<string> {
-  const [latest, report, request, expenses, cases, views] = await Promise.all([
+  const [latest, report, request, expenses, records] = await Promise.all([
     db
       .select({ id: teamSessions.id, status: teamSessions.status })
       .from(teamSessions)
@@ -50,8 +62,7 @@ export async function loadDeskStamp(
       .then((rows) => rows.at(0)),
     startRequest,
     countExpenses(db),
-    recordCounts(db, investmentCases),
-    recordCounts(db, cashViews),
+    recordCounts(db),
   ]);
   return [
     latest?.id ?? "",
@@ -62,7 +73,6 @@ export async function loadDeskStamp(
     // A session that begins or resumes already changes the latest session's id or status above, so the phase here is computed without the time of the last session start.
     request === null ? "" : startRequestPhase(request, new Date(), null),
     String(expenses),
-    cases,
-    views,
+    records,
   ].join("|");
 }
