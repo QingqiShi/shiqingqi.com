@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { upsertRoster } from "../agents/upsert-roster.ts";
-import { fills, instruments } from "../fund-schema.ts";
 import { bookSymbols } from "../market/book-symbols.ts";
 import { handleRunnerRequest } from "../runner/handle-runner-request.ts";
 import { RUNNER_HEADERS } from "../runner/runner-headers.ts";
@@ -250,90 +249,6 @@ describe("cases", () => {
   });
 });
 
-describe("the ideal portfolio", () => {
-  async function hold(symbol: string, quantity: number, price: number) {
-    await db
-      .insert(instruments)
-      .values({ symbol, kind: "stock", name: symbol })
-      .onConflictDoNothing();
-    await seed.closes(db, symbol, [["2026-06-10", price]]);
-    const order = await seed.order(db, {
-      teamSessionId: session.id,
-      symbol,
-      side: "buy",
-      quantity,
-      limitPrice: price,
-      placedFor: "2026-06-02",
-      validUntil: "2026-06-02",
-      status: "filled",
-    });
-    await db.insert(fills).values({
-      orderId: order.id,
-      symbol,
-      side: "buy",
-      quantity,
-      price,
-      fee: 0,
-      filledOn: "2026-06-02",
-    });
-    return order;
-  }
-
-  it("takes only stocks whose current case is not a pass, once a session", async () => {
-    await call("write_case", aCase("GLOBX", "pass"));
-    await call("write_case", aCase("ACME", "own"));
-    const write = (symbol: string) =>
-      call("write_ideal_portfolio", {
-        items: [{ symbol, weight: 0.3 }],
-        rationale: "Every stock rests on the case for its own orders.",
-      });
-    expect(errorCode((await write("GLOBX")).body)).toBe("no_case");
-    expect((await write("ACME")).status).toBe(200);
-    expect(errorCode((await write("ACME")).body)).toBe("already_written");
-  });
-
-  it("needs a resolution for every gap of a share or more between the ideal portfolio and the book", async () => {
-    const acmeOrder = await hold("ACME", 100, 50);
-    await hold("INITECH", 50, 10);
-    await hold("WIDGETCO", 10, 100);
-    await call("write_case", aCase("ACME", "own"));
-    await call("write_case", aCase("WIDGETCO", "own"));
-    await call("write_ideal_portfolio", {
-      items: [
-        { symbol: "ACME", weight: 0.3 },
-        { symbol: "WIDGETCO", weight: 0.042 },
-      ],
-      rationale: "Every stock rests on the case for its own orders.",
-    });
-    const acme = { symbol: "ACME", orderId: acmeOrder.id };
-    const partial = await call("resolve_differences", { resolutions: [acme] });
-    expect(partial.status).toBe(409);
-    expect(partial.body).toMatchObject({
-      error: {
-        code: "differences_unresolved",
-        differences: [
-          { symbol: "ACME", currentWeight: 0.2, idealWeight: 0.3 },
-          { symbol: "INITECH", currentWeight: 0.02, idealWeight: 0 },
-        ],
-      },
-    });
-    const nova = {
-      symbol: "INITECH",
-      reason: "Sell once the lots can be sold.",
-      reviewBy: "2026-07-03",
-    };
-    const resolved = await call("resolve_differences", {
-      resolutions: [acme, nova],
-    });
-    expect(resolved.status).toBe(200);
-    expect(
-      errorCode(
-        (await call("resolve_differences", { resolutions: [acme, nova] })).body,
-      ),
-    ).toBe("already_resolved");
-  });
-});
-
 describe("views", () => {
   it("lets a case rest only on views that are held now", async () => {
     await call("write_view", aView("Electric Ferries"));
@@ -375,39 +290,6 @@ describe("views", () => {
       aCase("ACME", "own", { edgeKind: "view" }),
     );
     expect(errorCode(denied.body)).toBe("view_edge_without_view");
-  });
-
-  it("counts the weight of a stock whose case names two views in each of them", async () => {
-    await call("write_view", aView("electric-ferries"));
-    await call("write_view", aView("port-chargers"));
-    await call(
-      "write_case",
-      aCase("ACME", "own", {
-        edgeKind: "view",
-        views: ["electric-ferries", "port-chargers"],
-      }),
-    );
-    await call(
-      "write_case",
-      aCase("GLOBX", "own", { views: ["port-chargers"] }),
-    );
-    const written = await call("write_ideal_portfolio", {
-      items: [
-        { symbol: "ACME", weight: 0.3 },
-        { symbol: "GLOBX", weight: 0.2 },
-      ],
-      rationale: "Both stocks follow from the ferry views.",
-    });
-    expect(written.status).toBe(200);
-    expect(written.body).toMatchObject({
-      viewWeights: {
-        byView: [
-          { view: "port-chargers", weight: 0.5, held: true },
-          { view: "electric-ferries", weight: 0.3, held: true },
-        ],
-        onNoView: 0,
-      },
-    });
   });
 
   it("scores a view version once, and not before its check date", async () => {

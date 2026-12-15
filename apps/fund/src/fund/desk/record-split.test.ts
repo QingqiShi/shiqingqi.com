@@ -213,7 +213,6 @@ describe("a forward split", () => {
         limitPrice: 55,
         validUntil: "2026-06-15",
         unfilledPlan: "Try again tomorrow.",
-        rationale: "Take profit.",
         provider: fakeMarketProvider(),
         now: NOW,
       }),

@@ -110,7 +110,6 @@ export async function checkScenario({
     `Team sessions: ${teamSessions.map((teamSession) => `${teamSession.date} ${teamSession.status}`).join(", ")}`,
   );
 
-  // Outside a team session get_status gives the shares and values in each stock, which a team session withholds until its ideal portfolio is written.
   const status = statusSchema.parse(await server.must("get_status", {}, pm.id));
   log(
     `get_status after the team session of ${last.date} (book of ${status.date}):`,

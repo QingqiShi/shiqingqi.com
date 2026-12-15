@@ -85,7 +85,6 @@ it("gives a poll the new entries, the team only when it changed since the poll's
     limitPrice: 200,
     validUntil: "2026-06-05",
     unfilledPlan: "Look again.",
-    rationale: "A start.",
     provider: fakeMarketProvider(),
     now: NOW,
   });

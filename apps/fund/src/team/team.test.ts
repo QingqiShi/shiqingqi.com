@@ -53,7 +53,6 @@ const ORDER = {
   limitPrice: 21,
   validUntil: DATE,
   unfilledPlan: "",
-  rationale: "",
 };
 
 describe("Team", () => {
@@ -172,25 +171,14 @@ describe("Team", () => {
 
   it("tells the portfolio manager once about each check that fails, then ends the team session whether or not it passes", async () => {
     server.checks = {
-      idealPortfolio: false,
-      differencesResolved: false,
       cash: { pct: 80, asOfClose: DATE, needsView: true, viewCheckOn: null },
     };
-    const team = await openTeam({
-      [pm.id]: (call) => {
-        if (call.prompt.includes("write_ideal_portfolio")) {
-          server.checks = { ...server.checks, idealPortfolio: true };
-        }
-        return Promise.resolve("");
-      },
-    });
+    const team = await openTeam({});
     team.begin(pm.id, "[opening]");
     await finish(team);
     const told = (tool: string) =>
       promptsOf(pm.id).filter((prompt) => prompt.includes(tool));
-    expect(told("write_ideal_portfolio")).toHaveLength(1);
     expect(told("write_cash_view")).toHaveLength(1);
-    expect(told("resolve_differences")).toHaveLength(1);
     expect(server.closed?.minutes).toBeNull();
   });
 });

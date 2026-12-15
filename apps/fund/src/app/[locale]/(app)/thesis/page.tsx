@@ -12,13 +12,9 @@ import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import type { Metadata } from "next";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
-import { THESIS_PATH } from "#src/fund/files/check-file-path.ts";
 import { countListedFiles } from "#src/fund/files/list-shown-files.ts";
-import { FileLinkRow } from "#src/fund/ui/file-link-row.tsx";
 import { keyWords } from "#src/fund/ui/key-words.ts";
 import { ViewList } from "#src/fund/ui/view-list.tsx";
-import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
-import { loadLatestFileVersion } from "#src/fund/views/load-versioned-file.ts";
 import { loadViewsPage } from "#src/fund/views/load-views-page.ts";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
@@ -38,15 +34,12 @@ export default async function Page({
   const locale = validateLocale((await params).locale);
   await requirePageSession(locale, "/thesis");
   const db = getFundDb();
-  const [thesis, agentNames, otherFiles, views] = await Promise.all([
-    loadLatestFileVersion(db, THESIS_PATH),
-    loadAgentNames(db),
+  const [otherFiles, views] = await Promise.all([
     countListedFiles(db),
     loadViewsPage(db),
   ]);
 
   const seed = await loadTeamTextSeed(locale, {
-    reason: thesis?.reason,
     views,
     keys: [...views.held, ...views.dropped].map((view) => keyWords(view.name)),
   });
@@ -60,8 +53,8 @@ export default async function Page({
           size="sm"
           title={t({ en: "Market view", zh: "市场观点" })}
           description={t({
-            en: "How the portfolio manager expects businesses and industries to change over the coming years, and the investment thesis that follows.",
-            zh: "基金经理对未来几年业务和行业变化的判断，以及由此得出的投资主线。",
+            en: "How the portfolio manager expects businesses and industries to change over the coming years.",
+            zh: "基金经理对未来几年业务和行业变化的判断。",
           })}
         />
         {views.held.length === 0 && views.dropped.length === 0 ? (
@@ -100,32 +93,6 @@ export default async function Page({
             <ViewList views={views.dropped} />
           </Section>
         )}
-        <Section
-          level={2}
-          look="heading"
-          title={t({ en: "Investment thesis", zh: "投资主线" })}
-          description={t({
-            en: "How the portfolio follows from the views. The portfolio manager writes a new version when the views change.",
-            zh: "组合如何从这些判断中得出。判断变了，基金经理会写新版本。",
-          })}
-        >
-          {thesis === null ? (
-            <EmptyState
-              icon={<FilesIcon weight="bold" />}
-              title={t({ en: "No thesis yet", zh: "还没有投资主线" })}
-              description={t({
-                en: "The portfolio manager writes it. Every version is kept.",
-                zh: "由基金经理撰写。每一版都会留在这里。",
-              })}
-            />
-          ) : (
-            <FileLinkRow
-              version={thesis}
-              href={getLocalePath("/thesis/file", locale)}
-              agentNames={agentNames}
-            />
-          )}
-        </Section>
         <Section
           level={2}
           look="heading"

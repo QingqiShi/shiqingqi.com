@@ -99,7 +99,6 @@ const buyAapl = (teamSessionId: string) => ({
   limitPrice: 190,
   validUntil: "2026-06-05",
   unfilledPlan: "Look again on Thursday.",
-  rationale: "A test buy.",
   provider: fakeMarketProvider(),
 });
 

@@ -69,13 +69,11 @@ function sharesIn(room: number, limitPrice: number): number {
  * symbol may take at most the purchase limit of the net asset value, and
  * the stocks whose cases share its main risk at most 60%. Holdings and open
  * buys count, so the limits apply only when buying: a rise in price never
- * forces a sale. When `shown` is false, a message gives no shares or value
- * that the fund holds in a stock.
+ * forces a sale.
  */
 export function checkPurchase(
   order: PurchaseTerms,
   book: PurchaseBook,
-  { shown, withheldLine }: { shown: boolean; withheldLine: string },
 ): Breach[] {
   const { symbol } = order;
   const current = book.cases.get(symbol);
@@ -113,9 +111,7 @@ export function checkPurchase(
   if (before + cost > limit + 1e-9) {
     breaches.push({
       code: "above_purchase_limit",
-      message: shown
-        ? `After this buy ${symbol} would be ${formatUsd(before + cost)}, ${pct(before + cost, nav)} of ${ofNav}, counting its shares at the limit price and its open buys. The purchase limit for one stock is ${String(book.limitPct)}% (${formatUsd(limit)}), so at this limit price the fund can buy at most ${String(sharesIn(limit - before, order.limitPrice))} shares of it.`
-        : `After this buy ${symbol} would be above the purchase limit for one stock, ${String(book.limitPct)}% of ${ofNav} (${formatUsd(limit)}), counting its shares at the limit price and its open buys. ${withheldLine}`,
+      message: `After this buy ${symbol} would be ${formatUsd(before + cost)}, ${pct(before + cost, nav)} of ${ofNav}, counting its shares at the limit price and its open buys. The purchase limit for one stock is ${String(book.limitPct)}% (${formatUsd(limit)}), so at this limit price the fund can buy at most ${String(sharesIn(limit - before, order.limitPrice))} shares of it.`,
     });
   }
 
@@ -138,9 +134,7 @@ export function checkPurchase(
     const names = sharing.join(", ");
     breaches.push({
       code: "above_main_risk_limit",
-      message: shown
-        ? `After this buy the stocks whose current case names the main risk ${risk} (${names}) would be ${formatUsd(riskBefore + cost)}, ${pct(riskBefore + cost, nav)} of ${ofNav}, counting holdings and open buys. The limit for one main risk is ${String(MAIN_RISK_LIMIT_PCT)}% (${formatUsd(riskLimit)}), so at this limit price the fund can buy at most ${String(sharesIn(riskLimit - riskBefore, order.limitPrice))} shares of ${symbol}.`
-        : `After this buy the stocks whose current case names the main risk ${risk} (${names}) would be above the limit for one main risk, ${String(MAIN_RISK_LIMIT_PCT)}% of ${ofNav} (${formatUsd(riskLimit)}), counting holdings and open buys. ${withheldLine}`,
+      message: `After this buy the stocks whose current case names the main risk ${risk} (${names}) would be ${formatUsd(riskBefore + cost)}, ${pct(riskBefore + cost, nav)} of ${ofNav}, counting holdings and open buys. The limit for one main risk is ${String(MAIN_RISK_LIMIT_PCT)}% (${formatUsd(riskLimit)}), so at this limit price the fund can buy at most ${String(sharesIn(riskLimit - riskBefore, order.limitPrice))} shares of ${symbol}.`,
     });
   }
   return breaches;

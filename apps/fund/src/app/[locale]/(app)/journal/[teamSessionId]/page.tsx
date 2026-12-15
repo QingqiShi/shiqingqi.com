@@ -22,7 +22,7 @@ import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import { loadViewTitles } from "#src/fund/decisions/load-current-views.ts";
-import { loadIdealPortfolio } from "#src/fund/decisions/write-ideal-portfolio.ts";
+import { loadIdealPortfolio } from "#src/fund/decisions/load-ideal-portfolio.ts";
 import {
   devLocalDbDir,
   marketProviderFor,

@@ -47,7 +47,6 @@ const buyAapl = (quantity = 10) => ({
   limitPrice: 195,
   validUntil: "2026-06-03",
   unfilledPlan: "Look again on Thursday.",
-  rationale: "A test buy.",
   provider: fakeMarketProvider(),
 });
 
@@ -65,6 +64,9 @@ describe("placing an order", () => {
     await expect(
       placeOrder(db, { ...buyAapl(), pm: RISK }),
     ).rejects.toMatchObject({ status: 403, code: "wrong_role" });
+    await expect(
+      placeOrder(db, { ...buyAapl(), reason: "[made-up] It is cheap." }),
+    ).rejects.toMatchObject({ status: 400, code: "reason_on_buy" });
 
     const order = await placeOrder(db, buyAapl());
     expect(order).toMatchObject({
@@ -74,7 +76,6 @@ describe("placing an order", () => {
     });
     const [entry] = await getTradeLog(db, { symbol: "AAPL" });
     expect(entry).toMatchObject({ kind: "buy", orderId: order.id });
-    expect(entry.rationale).toContain("A test buy.");
     expect(entry.rationale).toContain("Look again on Thursday.");
 
     const status = await getStatus(db, { agent: PM });

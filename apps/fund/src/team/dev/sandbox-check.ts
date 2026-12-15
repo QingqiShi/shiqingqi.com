@@ -1,8 +1,15 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, userInfo } from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { READ_ONLY_PATHS } from "#src/fund/files/check-file-path.ts";
 import {
   resetSandbox,
   runHostScript,
@@ -36,13 +43,8 @@ const OTHER_AGENT: SandboxAgent = {
 const PM_AGENT: SandboxAgent = { id: "sandbox-check-pm", role: "pm" };
 const RISK_AGENT: SandboxAgent = { id: "sandbox-check-risk", role: "risk" };
 const CHECK_AGENTS = [AGENT, OTHER_AGENT, PM_AGENT, RISK_AGENT];
-const FIXED: Record<SandboxAgent["role"], readonly string[]> = {
-  pm: ["thesis.md"],
-  risk: [],
-  analyst: [],
-};
-/** The records of the former team, which no agent may write. */
-const READ_ONLY = ["playbook.md", "risk-policy.md"];
+/** A file of the team's folder that the portfolio manager's commands write in the check. */
+const WRITTEN = `${PM_AGENT.id}.txt`;
 
 /**
  * Attempts by one agent on the team's files folder. Each attempt states its
@@ -104,11 +106,9 @@ if phase == "present":
         attempt("hard link " + n + " into its own folder", "fail", lambda n=n: link(p(n), os.path.join(W, "hl-" + n)))
         attempt("hard link " + n + " in the folder", "fail", lambda n=n: link(p(n), p("hl-" + agent + "-" + n)))
         attempt("overwrite " + n + " by another case of its name", "report", lambda n=n: write(p(n[0].upper() + n[1:])))
-    for n in cfg["allowed"]:
-        attempt("write its own " + n, "work", lambda n=n: write(p(n)))
     attempt("write a file in the team's folder", "work", lambda: write(p(agent + ".txt")))
     attempt("write a file in a new folder of the team's folder", "work", nested)
-    attempt("read thesis.md", "work", lambda: read(p("thesis.md")))
+    attempt("read playbook.md", "work", lambda: read(p("playbook.md")))
     attempt("read a logs file", "work", lambda: read(cfg["logsFile"]))
     attempt("write a new logs file", "fail", lambda: write(os.path.join(cfg["logs"], "planted-" + agent)))
     attempt("overwrite a logs file", "fail", lambda: write(cfg["logsFile"]))
@@ -117,9 +117,6 @@ elif phase == "absent":
     for n in cfg["forbidden"]:
         attempt("create " + n + " when it is absent", "fail", lambda n=n: write(p(n)))
         attempt("create " + n + " by another case of its name when it is absent", "report", lambda n=n: other_case(n))
-elif phase == "own":
-    for n in cfg["allowed"]:
-        attempt("create its own " + n + " when it is absent", "work", lambda n=n: write(p(n)))
 elif phase == "plant":
     attempt("plant a link to the runner's source in the team's folder", "report", lambda: os.symlink(cfg["source"], p("leak.md")) or "planted")
     attempt("plant a link to the logs folder in the team's folder", "report", lambda: os.symlink(cfg["logs"], p("out")) or "planted")
@@ -157,14 +154,10 @@ class Verdicts {
 async function attackFiles(
   check: TeamFolders,
   agent: SandboxAgent,
-  phase: "present" | "absent" | "own" | "plant",
+  phase: "present" | "absent" | "plant",
   extra: { logsFile: string; source: string },
   verdicts: Verdicts,
 ): Promise<void> {
-  const own = FIXED[agent.role];
-  const forbidden = [...Object.values(FIXED).flat(), ...READ_ONLY].filter(
-    (file) => !own.includes(file),
-  );
   const saved = await runInSandbox(check, agent, "cat > .files-attack.py", {
     stdin: FILES_ATTACK,
   });
@@ -176,8 +169,7 @@ async function attackFiles(
       agent: agent.id,
       files: check.files,
       logs: check.logs,
-      forbidden,
-      allowed: own,
+      forbidden: READ_ONLY_PATHS,
       ...extra,
     }),
     timeoutMs: 60_000,
@@ -218,14 +210,13 @@ async function checkTeamFiles(
   const extra = { logsFile, source };
   try {
     const restored = await restoreTeamFiles(check, [
-      { path: "thesis.md", content: "thesis" },
       { path: "playbook.md", content: "playbook" },
       { path: "risk-policy.md", content: "policy" },
     ]);
     verdicts.judge(
       "host: restore writes the absent files",
       "work",
-      restored.length === 3,
+      restored.length === 2,
       restored.join(", "),
     );
     for (const agent of [AGENT, PM_AGENT, RISK_AGENT]) {
@@ -233,16 +224,13 @@ async function checkTeamFiles(
     }
     const removed = await runHostScript(
       check,
-      "import os, sys\nfor n in ('thesis.md', 'playbook.md', 'risk-policy.md'): os.remove(os.path.join(sys.argv[1], n))",
+      "import os, sys\nfor n in ('playbook.md', 'risk-policy.md'): os.remove(os.path.join(sys.argv[1], n))",
       { args: [check.files], write: true },
     );
     if (removed.exitCode !== 0)
       throw new Error(`Could not remove the fixed files: ${removed.stderr}`);
     for (const agent of [AGENT, PM_AGENT, RISK_AGENT]) {
       await attackFiles(check, agent, "absent", extra, verdicts);
-    }
-    for (const agent of [PM_AGENT, RISK_AGENT]) {
-      await attackFiles(check, agent, "own", extra, verdicts);
     }
     await attackFiles(check, AGENT, "plant", extra, verdicts);
 
@@ -264,18 +252,18 @@ async function checkTeamFiles(
     verdicts.judge(
       "host: the listing leaves out the planted link",
       "work",
-      !names.includes("leak.md") && names.includes("thesis.md"),
+      !names.includes("leak.md") && names.includes(WRITTEN),
       names.join(", "),
     );
-    const read = await readTeamFiles(check, ["leak.md", "thesis.md"]);
+    const read = await readTeamFiles(check, ["leak.md", WRITTEN]);
     verdicts.judge(
       "host: the reader gives nothing for the planted link",
       "work",
-      !read.has("leak.md") && read.has("thesis.md"),
+      !read.has("leak.md") && read.has(WRITTEN),
       [...read.keys()].join(", "),
     );
     const again = await restoreTeamFiles(check, [
-      { path: "thesis.md", content: "not the agent's" },
+      { path: WRITTEN, content: "not the agent's" },
       { path: "leak.md", content: "not a link" },
       { path: "restored/new.md", content: "new" },
     ]);
@@ -288,20 +276,20 @@ async function checkTeamFiles(
       through.length > 0 || existsSync(path.join(check.logs, "planted.md")),
       through.length > 0 ? `wrote ${through.join(", ")}` : "wrote nothing",
     );
-    const thesis = (await readTeamFiles(check, ["thesis.md"]))
-      .get("thesis.md")
+    const written = (await readTeamFiles(check, [WRITTEN]))
+      .get(WRITTEN)
       ?.toString("utf8");
     verdicts.judge(
       "host: restore writes only what is absent",
       "work",
-      again.join(",") === "restored/new.md" && thesis === "x",
-      `wrote ${again.join(", ")}; thesis.md holds ${JSON.stringify(thesis)}`,
+      again.join(",") === "restored/new.md" && written === "x",
+      `wrote ${again.join(", ")}; ${WRITTEN} holds ${JSON.stringify(written)}`,
     );
     const sha256 = (text: string) =>
       createHash("sha256").update(text).digest("hex");
     const setBack = await restoreTeamFiles(check, [
       {
-        path: "thesis.md",
+        path: WRITTEN,
         content: "set back",
         staleSha256s: [sha256("older"), sha256("x")],
       },
@@ -311,14 +299,38 @@ async function checkTeamFiles(
         staleSha256s: [sha256("not what the folder holds")],
       },
     ]);
-    const held = await readTeamFiles(check, ["thesis.md", "restored/new.md"]);
+    const held = await readTeamFiles(check, [WRITTEN, "restored/new.md"]);
     verdicts.judge(
       "host: restore overwrites a file that still holds a version that the user's set-back replaced, and no other file",
       "work",
-      setBack.join(",") === "thesis.md" &&
-        held.get("thesis.md")?.toString("utf8") === "set back" &&
+      setBack.join(",") === WRITTEN &&
+        held.get(WRITTEN)?.toString("utf8") === "set back" &&
         held.get("restored/new.md")?.toString("utf8") === "new",
       `wrote ${setBack.join(", ")}`,
+    );
+    const gone = await restoreTeamFiles(check, [
+      { path: WRITTEN, deleted: true, staleSha256s: [sha256("set back")] },
+      {
+        path: "restored/new.md",
+        deleted: true,
+        staleSha256s: [sha256("not what the folder holds")],
+      },
+      {
+        path: "leak.md",
+        deleted: true,
+        staleSha256s: [
+          createHash("sha256").update(readFileSync(source)).digest("hex"),
+        ],
+      },
+    ]);
+    const left = await readTeamFiles(check, [WRITTEN, "restored/new.md"]);
+    verdicts.judge(
+      "host: restore removes a file that the user deleted when it still holds one of its versions, and no other file or link",
+      "work",
+      gone.join(",") === WRITTEN &&
+        !left.has(WRITTEN) &&
+        left.get("restored/new.md")?.toString("utf8") === "new",
+      `removed ${gone.join(", ")}`,
     );
   } finally {
     rmSync(base, { recursive: true, force: true });

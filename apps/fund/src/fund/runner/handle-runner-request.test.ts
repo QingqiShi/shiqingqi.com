@@ -164,7 +164,6 @@ describe("the runner interface", () => {
             limitPrice: 210,
             validUntil: FIRST_DAY,
             unfilledPlan: "Wait.",
-            rationale: "Trim.",
           },
           { agent: "analyst-tech", teamSession: teamSession.id },
         ),
@@ -173,7 +172,7 @@ describe("the runner interface", () => {
     expect((await call("no_such_tool", {})).status).toBe(404);
   });
 
-  it("lets only the portfolio manager write the thesis, no agent the playbook or the risk policy, and only an agent its own folder", async () => {
+  it("lets no agent write the playbook or the risk policy, and only an agent its own folder", async () => {
     await readyFund(db);
     const opened = await call("open_team_session", { roster: ROSTER });
     const { teamSession } = (await opened.json()) as {
@@ -192,15 +191,7 @@ describe("the runner interface", () => {
         { agent, teamSession: teamSession.id },
       );
 
-    for (const agent of ["analyst-tech", "risk"]) {
-      expect(await errorOf(await write("thesis.md", agent))).toMatchObject({
-        status: 403,
-        body: { error: { code: "wrong_role" } },
-      });
-    }
-    expect((await write("thesis.md", "pm")).status).toBe(200);
     expect((await write("research/AAPL.md", "analyst-tech")).status).toBe(200);
-    expect((await remove("thesis.md", "analyst-tech")).status).toBe(403);
 
     for (const path of ["playbook.md", "risk-policy.md"]) {
       for (const agent of ["pm", "risk", "analyst-tech"]) {
@@ -231,9 +222,9 @@ describe("the runner interface", () => {
         files: z.array(z.object({ path: z.string(), content: z.string() })),
       })
       .parse(await read.json());
-    expect(files.find((file) => file.path === "thesis.md")?.content).toBe(
-      "By pm.",
-    );
+    expect(
+      files.find((file) => file.path === "research/AAPL.md")?.content,
+    ).toBe("By analyst-tech.");
   });
 
   it("keeps what the former team left from every agent, and shows it to the investor", async () => {
@@ -343,7 +334,6 @@ describe("the runner interface", () => {
           limitPrice: 190,
           validUntil: FIRST_DAY,
           unfilledPlan: "Wait.",
-          rationale: "A start.",
         },
         { teamSession: teamSession.id, requestId, provider },
       );

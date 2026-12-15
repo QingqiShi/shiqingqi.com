@@ -36,8 +36,7 @@ const workOrderSchema = z.object({
   id: z.string(),
   symbol: z.string(),
   side: z.enum(["buy", "sell"]),
-  // Left out until this session's ideal portfolio is written.
-  quantity: z.number().optional(),
+  quantity: z.number(),
   limitPrice: z.number(),
   status: z.string(),
 });
@@ -71,7 +70,7 @@ export function sessionWorkNote(
   work: z.infer<typeof sessionWorkSchema>,
 ): string | undefined {
   const terms = (order: z.infer<typeof workOrderSchema>) =>
-    `${order.side}${order.quantity === undefined ? "" : ` ${String(order.quantity)}`} ${order.symbol} at a limit of $${String(order.limitPrice)} (${order.id})`;
+    `${order.side} ${String(order.quantity)} ${order.symbol} at a limit of $${String(order.limitPrice)} (${order.id})`;
   const lines = [
     ...work.placed.map(
       (order) => `- You placed: ${terms(order)}; status now: ${order.status}.`,

@@ -287,7 +287,7 @@ export function leftOpenLines(facts: OpeningFacts): string[] {
     ...(facts.uncasedHoldings.length === 0
       ? []
       : [
-          `The fund holds stocks that have no case: ${facts.uncasedHoldings.join(", ")}. Before you write the ideal portfolio, research each afresh with the researcher sub-agent and write its case from what it finds, with write_case. The files of the team that ran the fund before you are not available to you.`,
+          `The fund holds stocks that have no case: ${facts.uncasedHoldings.join(", ")}. Before you decide on them, research each afresh with the researcher sub-agent and write its case from what it finds, with write_case. The files of the team that ran the fund before you are not available to you.`,
         ]),
     ...(facts.proposedOrders.length === 0
       ? []
@@ -297,4 +297,4 @@ export function leftOpenLines(facts: OpeningFacts): string[] {
   ];
 }
 
-export const SESSION_WORK = `This session's work is to answer one question: if the fund were all cash today, what portfolio would you build? Start from your views and cases: form views first if you hold none. Check that each view and case you would build the answer from still holds today: that the facts it rests on are still true, and whether recent news touches a step of its reasoning. Where one no longer holds as written, or a view's signal has come due, write a new version with write_view or write_case. Then write the answer from the cases with write_ideal_portfolio. Until you do, the tools leave out the fund's current shares, values and weights in each stock. Then call resolve_differences, and settle each difference between that portfolio and the fund's, either with an order or with a reason and a date. If cash will be above ${String(CASH_VIEW_ABOVE_PCT)}% of the net asset value, write a cash view with the date to check it (write_cash_view). Score each case, view and cash view whose date has arrived (score_case, score_view, score_cash_view).`;
+export const SESSION_WORK = `Start from your views and cases: form views first if you hold none. Check that each view you hold, and the case on each holding and on the best candidates, still holds today: that the facts it rests on are still true, and whether recent news touches a step of its reasoning. Where one no longer holds as written, or a view's signal has come due, write a new version with write_view or write_case. Then compare each holding with the best candidates by their cases, and place or cancel orders where a judgement has changed or a gap is large enough. If cash will be above ${String(CASH_VIEW_ABOVE_PCT)}% of the net asset value and no cash view has a check date from today on, write one with the date to check it (write_cash_view). Score each case, view and cash view whose date has arrived (score_case, score_view, score_cash_view).`;

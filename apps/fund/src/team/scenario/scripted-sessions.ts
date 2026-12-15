@@ -1,5 +1,4 @@
 import path from "node:path";
-import { NO_IDEAL_PORTFOLIO } from "../finish-day.ts";
 import { SESSION_WORK } from "../load-opening-facts.ts";
 import { agentPrivateDir, type TeamFolders } from "../team-folders.ts";
 import type { AgentSessions, AgentSessionCall } from "../team.ts";
@@ -19,10 +18,10 @@ const firstId = (text: string) =>
 /**
  * Plays the portfolio manager of a past team session from a script, with
  * no model. Its turn on the session's opening plays the script's `opening`
- * turns. Its turn on the line that says the session has no ideal portfolio
- * plays every other turn of the script, in order. The PM writes, at the end
- * of each turn, the text of the turns it played. When no action writes the
- * minutes file, the `minutes` turn writes its text there.
+ * turns, then every other turn of the script, in order; a later turn plays
+ * nothing. The PM writes, at the end of each turn, the text of the turns it
+ * played. When no action writes the minutes file, the `minutes` turn writes
+ * its text there.
  *
  * Scripts of the former team also hold turns of the risk officer and the
  * analysts. Of those, only the actions on the team's files, the reminders
@@ -70,14 +69,15 @@ export class ScriptedSessions implements AgentSessions {
     }
     const pmId = call.agent.id;
     let turns: ScenarioTurn[] = [];
-    if (call.prompt.includes(NO_IDEAL_PORTFOLIO)) {
-      turns = this.#turns;
-      this.#turns = [];
-    } else if (call.prompt.includes(SESSION_WORK)) {
-      turns = this.#turns.filter(
+    if (call.prompt.includes(SESSION_WORK)) {
+      const opening = this.#turns.filter(
         (turn) => turn.agent === pmId && turn.on === "opening",
       );
-      this.#turns = this.#turns.filter((turn) => !turns.includes(turn));
+      turns = [
+        ...opening,
+        ...this.#turns.filter((turn) => !opening.includes(turn)),
+      ];
+      this.#turns = [];
     }
     const said: string[] = [];
     for (const turn of turns) {

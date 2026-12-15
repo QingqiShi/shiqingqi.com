@@ -8,13 +8,14 @@ import {
   type FileServer,
   type ServerFile as SyncedFile,
 } from "./file-sync.ts";
-import { roleWrites, type SandboxAgent } from "./run-in-sandbox.ts";
+import { agentWrites, type SandboxAgent } from "./run-in-sandbox.ts";
 import {
-  restoreOwnFiles,
-  restoreTeamFiles,
   sandboxedFolder,
   sandboxedOwnFolder,
+  type DeletedFile,
+  type HostScriptRunner,
   type RestoredFile,
+  type SandboxedFolder,
 } from "./sandboxed-folder.ts";
 import type { TeamFolders } from "./team-folders.ts";
 
@@ -46,7 +47,7 @@ export interface FolderSync {
 export type ReadServerFiles = (
   held: Record<string, string>,
   owners: string[],
-) => Promise<ServerFile[]>;
+) => Promise<(ServerFile | DeletedFile)[]>;
 
 /** The prefix of the server's paths for the files in an agent's own folder. */
 export function ownPrefix(agentId: string): string {
@@ -63,6 +64,10 @@ function isScratch(path: string): boolean {
 }
 
 export type ServerFile = SyncedFile & Pick<RestoredFile, "staleSha256s">;
+
+function isLive(file: ServerFile | DeletedFile): file is ServerFile {
+  return !("deleted" in file);
+}
 
 /** An agent and the time spans of its commands. */
 export interface AgentCommands {
@@ -90,9 +95,7 @@ export interface AgentCommands {
  */
 export function authorOf(commands: readonly AgentCommands[]): AuthorOf {
   return (file, { mtimeMs, since, until }) => {
-    const writers = commands.filter(({ agent }) =>
-      roleWrites(agent.role, file),
-    );
+    const writers = agentWrites(file) ? commands : [];
     if (writers.length === 1) return [writers[0].agent.id];
     if (since === undefined) return [];
     const during = (from: number, to: number) =>
@@ -130,24 +133,32 @@ export function authorOf(commands: readonly AgentCommands[]): AuthorOf {
  */
 export class SyncedFolders implements FolderSync {
   readonly #folders: TeamFolders;
+  readonly #teamFolder: SandboxedFolder;
   readonly #team: FileSync;
-  readonly #own = new Map<string, { agent: SandboxAgent; sync: FileSync }>();
+  readonly #own = new Map<
+    string,
+    { agent: SandboxAgent; folder: SandboxedFolder; sync: FileSync }
+  >();
   readonly #windows = new Map<string, CommandWindow[]>();
 
   readonly #server: FileServer;
   readonly #log: (line: string) => void;
+  readonly #runScript: HostScriptRunner | undefined;
 
   constructor(
     folders: TeamFolders,
     server: FileServer,
     log: (line: string) => void,
+    runScript?: HostScriptRunner,
   ) {
     this.#folders = folders;
     this.#server = server;
     this.#log = log;
+    this.#runScript = runScript;
+    this.#teamFolder = sandboxedFolder(folders, runScript);
     // A folder named private/ in the team's folder would have the same
     // server paths as the agents' own folders, so the sync leaves it out.
-    this.#team = new FileSync(sandboxedFolder(folders), server, log, {
+    this.#team = new FileSync(this.#teamFolder, server, log, {
       ignore: (path) => privateOwner(path) !== undefined,
     });
   }
@@ -159,14 +170,14 @@ export class SyncedFolders implements FolderSync {
    */
   join(agent: SandboxAgent): void {
     if (this.#own.has(agent.id)) return;
+    const folder = sandboxedOwnFolder(this.#folders, agent, this.#runScript);
     this.#own.set(agent.id, {
       agent,
-      sync: new FileSync(
-        sandboxedOwnFolder(this.#folders, agent),
-        this.#server,
-        this.#log,
-        { prefix: ownPrefix(agent.id), ignore: isScratch },
-      ),
+      folder,
+      sync: new FileSync(folder, this.#server, this.#log, {
+        prefix: ownPrefix(agent.id),
+        ignore: isScratch,
+      }),
     });
   }
 
@@ -174,9 +185,10 @@ export class SyncedFolders implements FolderSync {
    * Runs when a team session opens. Reads the server's files and writes
    * two kinds of file into the folders: files that are missing there, and
    * files that the user reverted to an earlier version, when the folder's
-   * copy still has the content of an older version. It overwrites nothing
-   * else and deletes nothing. Then it starts the sync from the server's
-   * files.
+   * copy still has the content of an older version. It removes a file that
+   * the user deleted, when the folder's copy has the content of one of its
+   * versions. It overwrites and removes nothing else. Then it starts the
+   * sync from the server's files that are not deleted.
    *
    * The folder's copy of a reverted file may hold content that the server
    * has no version of. `open` then first saves that content, which the
@@ -184,15 +196,22 @@ export class SyncedFolders implements FolderSync {
    * write once.
    *
    * The server sends no content for a file that a folder already holds as
-   * the server does. Returns the server's files and how many files it wrote.
+   * the server does. Returns the server's files that are not deleted, how
+   * many files it wrote and how many it removed.
    */
-  async open(
-    read: ReadServerFiles,
-  ): Promise<{ files: ServerFile[]; team: number; own: number }> {
+  async open(read: ReadServerFiles): Promise<{
+    files: ServerFile[];
+    team: number;
+    own: number;
+    removed: number;
+  }> {
     let files = await read(await this.#held(), [...this.#own.keys()]);
     let wrote = await this.#restore(files);
     const unsaved = files.filter(
-      (file) => file.staleSha256s !== undefined && !this.holds(file.path),
+      (file) =>
+        isLive(file) &&
+        file.staleSha256s !== undefined &&
+        !this.holds(file.path),
     );
     if (unsaved.length > 0) {
       await this.#team.sync(this.#syncer(), this.#authorOf);
@@ -201,9 +220,13 @@ export class SyncedFolders implements FolderSync {
       }
       files = await read(await this.#held(), [...this.#own.keys()]);
       const again = await this.#restore(files);
-      wrote = { team: wrote.team + again.team, own: wrote.own + again.own };
+      wrote = {
+        team: wrote.team + again.team,
+        own: wrote.own + again.own,
+        removed: wrote.removed + again.removed,
+      };
     }
-    return { files, ...wrote };
+    return { files: files.filter(isLive), ...wrote };
   }
 
   /** After `open`, true when the folder has the file as the server holds it. */
@@ -231,29 +254,44 @@ export class SyncedFolders implements FolderSync {
   }
 
   async #restore(
-    serverFiles: readonly ServerFile[],
-  ): Promise<{ team: number; own: number }> {
+    serverFiles: readonly (ServerFile | DeletedFile)[],
+  ): Promise<{ team: number; own: number; removed: number }> {
+    const live = serverFiles.filter(isLive);
+    const deleted = new Set(
+      serverFiles.flatMap((file) => (isLive(file) ? [] : [file.path])),
+    );
     // The server sends no content for a file that its folder already holds as the server does.
-    const toWrite = serverFiles.flatMap(({ content, ...file }) =>
-      content === undefined ? [] : [{ ...file, content }],
+    const changes = serverFiles.flatMap(
+      (file): (RestoredFile | DeletedFile)[] => {
+        if (!isLive(file)) return [file];
+        const { content, ...rest } = file;
+        return content === undefined ? [] : [{ ...rest, content }];
+      },
     );
-    const team = await restoreTeamFiles(
-      this.#folders,
-      toWrite.filter((file) => privateOwner(file.path) === undefined),
+    let removed = 0;
+    const count = (changed: readonly string[], prefix = "") => {
+      const gone = changed.filter((path) => deleted.has(`${prefix}${path}`));
+      removed += gone.length;
+      return changed.length - gone.length;
+    };
+    const team = count(
+      await this.#teamFolder.restore(
+        changes.filter((file) => privateOwner(file.path) === undefined),
+      ),
     );
-    await this.#team.start(serverFiles);
+    await this.#team.start(live);
     let own = 0;
-    for (const { agent, sync } of this.#own.values()) {
+    for (const { agent, folder, sync } of this.#own.values()) {
       const prefix = ownPrefix(agent.id);
-      const mine = toWrite.flatMap((file) => {
+      const mine = changes.flatMap((file) => {
         if (!file.path.startsWith(prefix)) return [];
         const path = file.path.slice(prefix.length);
         return isScratch(path) ? [] : [{ ...file, path }];
       });
-      own += (await restoreOwnFiles(this.#folders, agent, mine)).length;
-      await sync.start(serverFiles);
+      own += count(await folder.restore(mine), prefix);
+      await sync.start(live);
     }
-    return { team: team.length, own };
+    return { team, own, removed };
   }
 
   beforeCommand(agentId: string, command: string): CommandWindow {

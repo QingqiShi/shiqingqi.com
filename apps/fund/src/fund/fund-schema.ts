@@ -436,7 +436,7 @@ export const orders = pgTable(
     /** The last trading day on which the order is open. */
     validUntil: day("valid_until").notNull(),
     unfilledPlan: text("unfilled_plan").notNull(),
-    rationale: text("rationale").notNull(),
+    rationale: text("rationale"),
     status: text("status", {
       enum: [
         "proposed",

@@ -5,7 +5,6 @@ import { addDays } from "#src/fund/ledger/add-days.ts";
 import { addTradingDays } from "#src/fund/market/add-trading-days.ts";
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
 import { liveSourceProvider } from "#src/research/live-source-provider.ts";
-import { NO_IDEAL_PORTFOLIO } from "../finish-day.ts";
 import { SESSION_WORK } from "../load-opening-facts.ts";
 import { LogsFolder } from "../logs-folder.ts";
 import { ProcessMetricsLog } from "../process-metrics-log.ts";
@@ -54,6 +53,7 @@ import {
   reminder,
   scriptedDates,
   scriptedPm,
+  toldCashView,
 } from "./scripted-pm.ts";
 import { ScriptedStop, type ScriptedProcess } from "./scripted-waits.ts";
 import { timeLimit } from "./time-limit.ts";
@@ -85,12 +85,12 @@ const ordersSchema = z.object({
  *
  * Day 1 takes two runner processes. A scripted stop interrupts the first
  * after the PM has placed one buy and had three refused. The second resumes
- * the team session in a new process, and the day ends on the PM's minutes
- * with no reminder. Before day 2 the user sets the first day's minutes back
- * to the draft, and the PM's file in its own folder is deleted on disk.
- * On day 2 the PM is told once that it has no ideal portfolio, then once
- * that the differences are not settled. It writes the ideal portfolio and
- * nothing else, and the day ends without minutes.
+ * the team session in a new process. There the PM is told once that cash
+ * has no current cash view, writes none, and the day ends anyway, on its
+ * minutes. Before day 2 the user sets the first day's minutes back to the
+ * draft, and the PM's file in its own folder is deleted on disk. On day 2
+ * the PM writes a cash view, so the day ends after its first turn with no
+ * reminder, and without minutes.
  * Then the user records fills of an open order.
  * The server treats each runner process as working on the morning of its
  * date in New York. `--slow` gives every tool call and closing text a pause
@@ -291,8 +291,8 @@ async function main() {
     ],
     [
       "refused-purchase-limit",
-      "above the purchase limit, without the holdings before the ideal portfolio",
-      "above the purchase limit for one stock",
+      "above the purchase limit",
+      "The purchase limit for one stock is",
     ],
   ];
   for (const [key, what, reason] of refusals) {
@@ -308,8 +308,8 @@ async function main() {
     answer("refused-dropped-view"),
   );
   checks.check(
-    "12. with no ideal portfolio, the PM is told so",
-    answer("d1-told").includes(NO_IDEAL_PORTFOLIO),
+    "12. with cash above 10% and no current cash view, the PM is told to write one",
+    toldCashView(answer("d1-told")),
     answer("d1-told").slice(0, 300),
   );
   const kept = filesSchema
@@ -323,7 +323,7 @@ async function main() {
   await playProcess(PROCESS.day1Resume, 0, false);
   const resume = answer("d1-resume");
   checks.check(
-    "13. the PM starts again when the team session resumes, with the same opening, the resume line, what it wrote earlier and what the book shows it did, with no amounts before the ideal portfolio",
+    "13. the PM starts again when the team session resumes, with the same opening, the resume line, what it wrote earlier and what the book shows it did",
     opensPmProcess(resume, d1) &&
       resume.includes(
         `${SESSION_WORK}\n\n${RESUME_LINE}\n\n${EARLIER_HEADING}`,
@@ -331,13 +331,13 @@ async function main() {
       resume.includes("[note-pm-d1-1]") &&
       resume.includes(WORK_HEADING) &&
       resume.includes(
-        `- You placed: buy AAPL at a limit of $100 (${aapl ?? "?"})`,
+        `- You placed: buy 2 AAPL at a limit of $100 (${aapl ?? "?"})`,
       ),
     resume.slice(-600),
   );
   checks.check(
     "O. the server refuses a buy above the limit for one main risk, and the PM gets the refusal as its tool answer",
-    refused("refused-main-risk", "would be above the limit for one main risk"),
+    refused("refused-main-risk", "The limit for one main risk is"),
     answer("refused-main-risk"),
   );
   checks.check(
@@ -346,26 +346,25 @@ async function main() {
     answer("cancelled"),
   );
   checks.check(
-    "V. the ideal portfolio's answer gives the weight on each view: both stocks rest on the one held view",
-    /view: new-markets\n\s*weight: 0\.4\b/.test(answer("ideal-d1")),
-    answer("ideal-d1"),
+    "W. get_orders gives the quantity of each open order",
+    /quantity: 2\b/.test(answer("orders")),
+    answer("orders").slice(0, 300),
   );
   checks.check(
-    "W. get_orders leaves out the quantities until the ideal portfolio is written, and gives them after",
-    !/quantity: 2\b/.test(answer("orders-before")) &&
-      /quantity: 2\b/.test(answer("orders-after")),
-    `${answer("orders-before").slice(0, 300)} | ${answer("orders-after").slice(0, 300)}`,
-  );
-  checks.check(
-    "12. when the PM settles every check, the day ends with the minutes it wrote and no reminder",
-    (await minutesOf(d1)) === finalMinutes(d1) &&
-      turnsOf(processes[PROCESS.day1Resume], pm.id).length === 1,
+    "12. the PM is told once of each check that fails; when it leaves the cash view unwritten, the team session ends anyway, with the minutes it wrote",
+    turnsOf(processes[PROCESS.day1Resume], pm.id)
+      .map((turn) => toldCashView(turn.prompt))
+      .join() === "false,true" && (await minutesOf(d1)) === finalMinutes(d1),
     String(await minutesOf(d1)),
   );
   await finishDay(
     0,
     [processes[PROCESS.day1Cut], processes[PROCESS.day1Resume]],
-    [note(pm.id, "note-pm-d1-1"), note(pm.id, "note-pm-d1-2")],
+    [
+      note(pm.id, "note-pm-d1-1"),
+      note(pm.id, "note-pm-d1-2"),
+      note(pm.id, "note-pm-d1-3"),
+    ],
   );
 
   // Day 2: the user set the minutes back, and the PM's own file is gone from the disk.
@@ -412,27 +411,15 @@ async function main() {
     answer("d2-opening").slice(0, 600),
   );
   checks.check(
-    "12. the PM is told once of each check that fails; when it leaves the differences unsettled, the team session ends anyway, with no minutes",
-    turnsOf(day2, pm.id)
-      .map((turn) => turn.prompt.includes(NO_IDEAL_PORTFOLIO))
-      .join() === "false,true,false" &&
-      answer("d2-differences").includes("resolve_differences") &&
-      (await minutesOf(d2)) === null,
+    "12. when every check passes, the day ends after the PM's first turn with no reminder; with no minutes written, it ends without minutes",
+    turnsOf(day2, pm.id).length === 1 && (await minutesOf(d2)) === null,
     String(await minutesOf(d2)),
   );
   checks.check(
     "S. the opening of the second day tells the PM that the file was set back",
     answer("d2-opening").includes(setBackLine(minutes1)),
   );
-  await finishDay(
-    1,
-    [day2],
-    [
-      note(pm.id, "note-pm-d2-1"),
-      note(pm.id, "note-pm-d2-2"),
-      note(pm.id, "note-pm-d2-3"),
-    ],
-  );
+  await finishDay(1, [day2], [note(pm.id, "note-pm-d2-1")]);
 
   checks.check(
     "T. every turn has the PM's tools and the built-in tools of the Claude Agent SDK, no tool of the former team, and no tool that returns the whole message log",

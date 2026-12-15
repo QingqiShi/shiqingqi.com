@@ -126,7 +126,6 @@ export const seed = {
       .values({
         status: "open",
         unfilledPlan: "Let it lapse and look again.",
-        rationale: "A test order.",
         ...order,
       })
       .returning();

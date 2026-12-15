@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
+import { currentCasesOf } from "../decisions/load-current-cases.ts";
 import { cancelDates } from "../desk/cancel-dates.ts";
 import { teamSessions, orders, messageLogEntries } from "../fund-schema.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
@@ -72,7 +73,9 @@ export interface TicketView extends OrderView, OrderActions {
   /** When it went to the trading desk, as an ISO instant: when the PM placed it, or when the risk officer approved an order from before orders went straight to the desk. */
   openedAt: string;
   unfilledPlan: string;
-  rationale: string;
+  rationale: string | null;
+  /** True when the stock has a case, which says why the fund trades it. */
+  hasCase: boolean;
   signedBy: string | null;
   signoffNote: string | null;
   outlook: OrderOutlook;
@@ -259,6 +262,17 @@ export async function loadDesk(
     ),
   );
   const cancelledOn = await cancelDates(db, cancelledRows);
+  const cased = new Set(
+    (
+      await currentCasesOf(db, [
+        ...new Set(
+          [...openOrders, ...expiredRows, ...waitingOrders].map(
+            (order) => order.symbol,
+          ),
+        ),
+      ])
+    ).keys(),
+  );
   const outlookOf = await loadOutlooks(
     db,
     state,
@@ -310,6 +324,7 @@ export async function loadDesk(
       openedAt: (order.signedAt ?? order.createdAt).toISOString(),
       unfilledPlan: order.unfilledPlan,
       rationale: order.rationale,
+      hasCase: cased.has(order.symbol),
       signedBy: order.signedBy,
       signoffNote: order.signoffNote,
       outlook: expired ? { last: null, after: null } : outlookOf(order, open),
@@ -340,7 +355,7 @@ export async function loadDesk(
     pastLastDay: expiredRows.map(ticket).filter((order) => order.fill !== null),
     cancelled,
     waiting: waitingOrders.map((stored) => {
-      const order = teamSessionOrder(stored, extras, state.instruments);
+      const order = teamSessionOrder(stored, extras, state.instruments, cased);
       return {
         ...order,
         outlook: outlookOf(

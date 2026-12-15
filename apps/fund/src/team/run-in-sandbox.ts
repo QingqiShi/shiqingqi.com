@@ -8,10 +8,7 @@ import {
   type NetworkHostPattern,
   type SandboxRuntimeConfig,
 } from "@anthropic-ai/sandbox-runtime";
-import {
-  READ_ONLY_PATHS,
-  THESIS_PATH,
-} from "#src/fund/files/check-file-path.ts";
+import { READ_ONLY_PATHS } from "#src/fund/files/check-file-path.ts";
 import type { TeamAgent } from "./roster.ts";
 import {
   REPO_DIR,
@@ -105,17 +102,9 @@ export interface SandboxAgent {
   role: TeamAgent["role"];
 }
 
-/** The fixed files of the team's folder and the one role that writes each; null for a record of the former team, which no role writes. */
-const FIXED_FILES: readonly [string, TeamAgent["role"] | null][] = [
-  [THESIS_PATH, "pm"],
-  ...READ_ONLY_PATHS.map((file): [string, null] => [file, null]),
-];
-
-/** False when `file` is a fixed file of the team's folder that the role may not write. */
-export function roleWrites(role: TeamAgent["role"], file: string): boolean {
-  return FIXED_FILES.every(
-    ([fixed, writer]) => fixed !== file || writer === role,
-  );
+/** False when `file` is a record of the former team in the team's folder, which no agent writes. */
+export function agentWrites(file: string): boolean {
+  return !READ_ONLY_PATHS.includes(file);
 }
 
 /**
@@ -123,7 +112,7 @@ export function roleWrites(role: TeamAgent["role"], file: string): boolean {
  * the home folder, the repository, this machine's temporary folders (which
  * hold copies of the repository's files) and the other agents' folders.
  * They write the agent's own folder, its workspace and the team's files,
- * but never a fixed file that the agent's role may not write.
+ * but never a record of the former team.
  */
 export function agentFilesystem(
   folders: TeamFolders,
@@ -137,9 +126,7 @@ export function agentFilesystem(
     allowWrite: [own, workspace, folders.files],
     denyWrite: [
       ...DENIED_WRITES,
-      ...FIXED_FILES.filter(([, role]) => role !== agent.role).map(([file]) =>
-        path.join(folders.files, file),
-      ),
+      ...READ_ONLY_PATHS.map((file) => path.join(folders.files, file)),
     ],
   };
 }

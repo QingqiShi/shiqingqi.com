@@ -37,7 +37,6 @@ it("gives each agent what the book shows it did in the session, including a remi
     limitPrice: 200,
     validUntil: "2026-06-05",
     unfilledPlan: "Look again.",
-    rationale: "A start.",
     provider: fakeMarketProvider(),
     now: NOW,
   });

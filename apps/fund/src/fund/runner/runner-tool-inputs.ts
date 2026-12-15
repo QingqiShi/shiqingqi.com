@@ -132,7 +132,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   session_checks: {
     description:
-      "Returns what this team session must have before it ends: whether its ideal portfolio is written, whether its differences are resolved, and the cash share at the latest close, whether it is above 10% of the net asset value, and the latest check date of a cash view that is today or later.",
+      "Returns what this team session must have before it ends: the cash share at the latest close, whether it is above 10% of the net asset value, and the latest check date of a cash view that is today or later.",
     input: z.strictObject({}),
   },
   report_start_failure: {
@@ -200,7 +200,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   read_all_files: {
     description:
-      "Returns the latest version of every team file, each with the sha256 of its content. The files of the former team are left out. held maps a path to the sha256 of the content that the runner's folders already hold. A file with that content is returned without its content. owners lists the agents whose own folders the runner holds; when it is given, the files in any other agent's own folder are left out.",
+      "Returns the latest version of every team file, each with the sha256 of its content. A file whose latest version is the investor's delete comes with deleted: true, its version and staleSha256s, the sha256 of each of its versions that has content, and with no sha256 or content. The files of the former team are left out. held maps a path to the sha256 of the content that the runner's folders already hold. A file with that content is returned without its content. owners lists the agents whose own folders the runner holds; when it is given, the files in any other agent's own folder are left out.",
     input: z.strictObject({
       held: z.record(z.string(), z.string().length(64)).optional(),
       owners: z.array(z.string()).optional(),
@@ -208,7 +208,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   write_file: {
     description:
-      "Saves a new version of a team file. Only the portfolio manager can write thesis.md. For any other file, choose the name yourself, for example research/ACME.md. Every version is kept.",
+      "Saves a new version of a team file. Choose the name yourself, for example research/ACME.md. Every version is kept.",
     input: z.strictObject({
       path: z.string(),
       content: z.string(),
@@ -241,7 +241,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_status: {
     description:
-      "Returns the fund's state now: the date in New York; the net asset value (nav) and the close it is as of; cash; the team's expenses; the net value; the return since the start; each holding with its lots (cost, market value and the date from which each lot can be sold); stock splits not yet applied to the holdings; every open order, one line each with its id, status and the shares filled so far; the number of notes that the trading desk has left on orders since the previous session began (get_orders returns them); the number of notes that the fund's investor has written to you since the previous session began; and your reminders, each marked when it is due. nav and cash are the broker account's. The team's model usage is charged to the fund at list price: after each runner process, the cost of the usage is added to teamExpenses, a running total from the fund's start kept apart from cash, given to date and for the latest team session that closed, each by agent on the team, with the agents that left the team in one sum, formerTeam. netValue is nav less teamExpenses. The fund's start (startedOn) is the date of the current team's first session. Its figures are measured from the close before it, with what the fund held then as its initial position, so a lot held then costs its value at that close. returnSinceStartPct is the return of the net value on the money put in, that value first, and sp500ReturnSinceStartPct is the return of the same money put into the S&P 500 on the same dates. Until the portfolio manager writes this session's ideal portfolio, the answer leaves out the fund's shares, values, costs and weights in each stock, and the text of each order or line.",
+      "Returns the fund's state now: the date in New York; the net asset value (nav) and the close it is as of; cash; the team's expenses; the net value; the return since the start; each holding with its lots (cost, market value and the date from which each lot can be sold); stock splits not yet applied to the holdings; every open order, one line each with its id, status and the shares filled so far; the number of notes that the trading desk has left on orders since the previous session began (get_orders returns them); the number of notes that the fund's investor has written to you since the previous session began; and your reminders, each marked when it is due. nav and cash are the broker account's. The team's model usage is charged to the fund at list price: after each runner process, the cost of the usage is added to teamExpenses, a running total from the fund's start kept apart from cash, given to date and for the latest team session that closed, each by agent on the team, with the agents that left the team in one sum, formerTeam. netValue is nav less teamExpenses. The fund's start (startedOn) is the date of the current team's first session. Its figures are measured from the close before it, with what the fund held then as its initial position, so a lot held then costs its value at that close. returnSinceStartPct is the return of the net value on the money put in, that value first, and sp500ReturnSinceStartPct is the return of the same money put into the S&P 500 on the same dates.",
     input: z.strictObject({}),
   },
   get_reminders: {
@@ -251,7 +251,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_orders: {
     description:
-      "Returns orders, newest first. Each order comes with its rationale, its plan for the case that it does not fill, its estimated commission, its fills so far and every note that the trading desk left on it. An order of the team that ran the fund before you comes without its text. An open order can fill in parts. The part that has not filled stays open until it fills, its expiry date passes or it is cancelled. An order with no fill recorded has not filled. Filter by status, symbol or session. teamSessionId returns the orders placed in that session. An order whose expiry date has passed is expired. An order with the status proposed was proposed before orders went straight to the trading desk: it can no longer open, and you can cancel it. Until the portfolio manager writes this session's ideal portfolio, the answer leaves out the fund's shares, values, costs and weights in each stock, and the text of each order or line.",
+      "Returns orders, newest first. Each order comes with its plan for the case that it does not fill, the reason of a sell that gave one or the rationale of an order placed before its stock's case held the reasons, its estimated commission, its fills so far and every note that the trading desk left on it. An order of the team that ran the fund before you comes without its text. An open order can fill in parts. The part that has not filled stays open until it fills, its expiry date passes or it is cancelled. An order with no fill recorded has not filled. Filter by status, symbol or session. teamSessionId returns the orders placed in that session. An order whose expiry date has passed is expired. An order with the status proposed was proposed before orders went straight to the trading desk: it can no longer open, and you can cancel it.",
     input: z.strictObject({
       status: z.array(orderStatus).optional(),
       teamSessionId: z.uuid().optional(),
@@ -265,7 +265,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_trade_log: {
     description:
-      "Returns the trade log, newest first: fills, expired orders, dividends, stock splits and spin-offs, corrections of closes, and decisions with their reasons. A line of the team that ran the fund before you comes without its reasons. Filter by symbol and by date (from, before). Until the portfolio manager writes this session's ideal portfolio, the answer leaves out the fund's shares, values, costs and weights in each stock, and the text of each order or line.",
+      "Returns the trade log, newest first: fills, expired orders, dividends, stock splits and spin-offs, corrections of closes, and decisions: each order placed, with a sell's reason where it gave one and its plan for the case that it does not fill, and each order cancelled, with its reason. A line of the team that ran the fund before you comes without its reasons. Filter by symbol and by date (from, before).",
     input: z.strictObject({
       symbol: z.string().min(1).optional(),
       from: day.optional(),
@@ -293,7 +293,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   place_order: {
     description:
-      "Places a limit order, which goes to the trading desk at once when it passes the server's checks. Give the side, the number of whole shares, the limit price, the expiry date, your plan for the case that it does not fill, and your rationale. The checks: the cash covers a buy and its commission after the other open buys, and a sell sells only shares held past the 30-day minimum holding period. A buy needs the market data source to have a price for the symbol and a current case on it that says own. A buy of a stock that the fund neither holds nor has an open buy for needs that case to have a bear case and your answer to it. After a buy, the stock may be at most the purchase limit of the net asset value (get_scoreboard gives it), with its shares valued at the limit price and its open buys counted. The stocks whose cases share its main risk may be at most 60%, with the holdings at the latest close and the open buys counted. The limits apply only when buying, so a rise in price never forces a sale. A denial says which check failed and by how much. A placed order cannot be amended, only cancelled. You learn of a fill once it is recorded in the book.",
+      "Places a limit order, which goes to the trading desk at once when it passes the server's checks. Give the side, the number of whole shares, the limit price, the expiry date, and your plan for the case that it does not fill. Why the fund buys is in the stock's case, so a buy takes no reason. A sell may give reason: one sentence on what the stock's case does not say, such as the stock that the sale makes room for. The checks: the cash covers a buy and its commission after the other open buys, and a sell sells only shares held past the 30-day minimum holding period. A buy needs the market data source to have a price for the symbol and a current case on it that says own. A buy of a stock that the fund neither holds nor has an open buy for needs that case to have a bear case and your answer to it. After a buy, the stock may be at most the purchase limit of the net asset value (get_scoreboard gives it), with its shares valued at the limit price and its open buys counted. The stocks whose cases share its main risk may be at most 60%, with the holdings at the latest close and the open buys counted. The limits apply only when buying, so a rise in price never forces a sale. A denial says which check failed and by how much. A placed order cannot be amended, only cancelled. You learn of a fill once it is recorded in the book.",
     input: z.strictObject({
       symbol: z.string().min(1),
       side: z.enum(["buy", "sell"]),
@@ -301,7 +301,7 @@ export const RUNNER_TOOL_INPUTS = {
       limitPrice: z.number(),
       validUntil: day,
       unfilledPlan: z.string(),
-      rationale: z.string(),
+      reason: z.string().optional(),
     }),
   },
   cancel_order: {
@@ -412,30 +412,6 @@ export const RUNNER_TOOL_INPUTS = {
     description:
       "Returns the scoreboard: how the fund stands against its goal, a return after the team's costs far above the S&P 500's. Each session starts from it. It puts what inaction cost next to what mistakes cost. fund is null before the fund's start, the date of the current team's first session. Its figures are measured from the close before that date, with what the fund held then as its initial position, and the team's expenses count from the start. fund.sinceStart and fund.last30Days give the fund's return after the team's expenses (fundPct), the S&P 500's return over the same days (sp500Pct) and the difference in percentage points. fund.last30Days is null until the fund is more than 30 days past its start. fund.investedPct and fund.cashPct are the shares of the net value in stocks and in cash at the latest close. fund.costOfCash is what holding cash cost against the S&P 500 since the start: for each trading day, the cash at the previous close times the index's return that day, added up, in USD and as a percent of the net value. It is negative when the index fell, because the cash then saved money. passed.stocks lists each stock whose current case is pass, with its return since the case was written and the S&P 500's over the same days, the one that beat the index by most first. passed.beatSp500 counts the stocks that beat it. spending gives the team's expenses this calendar month and over the last 30 days. yearlyReturnToCoverPct is the yearly return that the fund needs just to pay for spending at the last 30 days' rate. judgement counts the case versions and the cash views that were scored right and wrong, and those whose proof date or check date has passed without a score (overdue). purchaseLimit.limitPct is the largest share of the net value that the record supports for one stock at purchase. It is half the Kelly fraction of a bet that gains 100% when the case is right and loses 50% when it is wrong, kept between 20% and 60%. Its hitRate is (hits + 12) / (judged + 20). judged counts the versions of cases that say own, written with a confidence of 0.6 or more, whose base date has passed, also the versions that a later one replaced. hits counts those whose stock closed at or above the base price on the base date, or on the last trading day before it. The server decides each hit from the closes, adjusted for splits; the portfolio manager's own scores of cases do not change it. With no record the hit rate is 0.6 and the limit is 40%.",
     input: z.strictObject({}),
-  },
-  write_ideal_portfolio: {
-    description:
-      "Writes this session's ideal portfolio: the portfolio you would build today if the fund were all cash. Write it from the cases, so that it says what you believe and not what the fund holds. Until you write it, the other tools leave out the fund's current shares, values and weights in each stock. items lists each stock with its weight as a fraction of the net asset value. The weights add up to at most 1, and cash is the rest. Every stock in it needs a current case whose decision is own or watch. rationale says how this portfolio follows from your views, and where views pull against each other. The server works out how much weight rests on each view: the sum of the weights of the stocks whose current case names it, so a stock whose case names two views counts in both. The answer gives it in viewWeights, with the weight of the stocks whose case names no view. A session has one ideal portfolio, so a second call is denied. Then compare it with the fund's weights and settle each difference with resolve_differences.",
-    input: z.strictObject({
-      items: z.array(
-        z.strictObject({ symbol: z.string().min(1), weight: z.number() }),
-      ),
-      rationale: z.string(),
-    }),
-  },
-  resolve_differences: {
-    description:
-      "Settles each difference between this session's ideal portfolio and the fund's weights at the latest close. A stock in the ideal portfolio or in the fund is a difference when its two weights differ by the value of one share or more. A smaller gap is not a difference, because no order can close it. Give one resolution for each: either orderId, or reason and reviewBy. orderId names an order for that stock that you placed or cancelled in this session. reason says why you do not act now, and reviewBy is the date after today by which you act or look at it again. A call that leaves a difference without a resolution is denied, and the denial lists every difference with its current and ideal weight. The differences are settled once. The answer lists each difference with its current and ideal weight and its resolution.",
-    input: z.strictObject({
-      resolutions: z.array(
-        z.strictObject({
-          symbol: z.string().min(1),
-          orderId: z.uuid().optional(),
-          reason: z.string().optional(),
-          reviewBy: day.optional(),
-        }),
-      ),
-    }),
   },
 } satisfies Record<string, RunnerToolInput>;
 

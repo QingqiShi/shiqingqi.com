@@ -27,12 +27,8 @@ const book: PurchaseBook = {
 
 const buy: PurchaseTerms = { symbol: "ACME", quantity: 100, limitPrice: 100 };
 
-const WITHHELD = "[withheld]";
-const check = (
-  terms: PurchaseTerms,
-  against: PurchaseBook = book,
-  shown = true,
-) => checkPurchase(terms, against, { shown, withheldLine: WITHHELD });
+const check = (terms: PurchaseTerms, against: PurchaseBook = book) =>
+  checkPurchase(terms, against);
 const codes = (terms: PurchaseTerms, against: PurchaseBook = book) =>
   check(terms, against).map((breach) => breach.code);
 
@@ -86,16 +82,5 @@ describe("checkPurchase", () => {
     expect(
       codes({ symbol: "INITECH", quantity: 400, limitPrice: 100 }, rates),
     ).toEqual([]);
-  });
-
-  it("gives no held amount while the holdings are withheld", () => {
-    const [withheld] = check(
-      { symbol: "GLOBX", quantity: 24, limitPrice: 300 },
-      book,
-      false,
-    );
-    expect(withheld.code).toBe("above_purchase_limit");
-    expect(withheld.message).toContain(WITHHELD);
-    expect(withheld.message).not.toMatch(/32,900|40,100|23 shares/);
   });
 });

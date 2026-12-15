@@ -397,7 +397,6 @@ describe("a spin-off of a stock held in two lots", () => {
         limitPrice: 52,
         validUntil: "2026-07-06",
         unfilledPlan: "Try again tomorrow.",
-        rationale: "No reason to keep the spin-off.",
         provider: fakeMarketProvider(),
       });
     await expect(sell(2)).rejects.toMatchObject({ code: "order_check" });
@@ -481,7 +480,6 @@ it("lets the fund buy more of a new company", async () => {
       limitPrice: 40,
       validUntil: "2026-06-29",
       unfilledPlan: "Look again.",
-      rationale: "Add to the spin-off.",
       provider: fakeMarketProvider(),
     }),
   ).resolves.toMatchObject({ status: "open" });
