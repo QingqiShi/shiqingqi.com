@@ -8,7 +8,7 @@ import {
   type FileServer,
   type ServerFile as SyncedFile,
 } from "./file-sync.ts";
-import { agentWrites, type SandboxAgent } from "./run-in-sandbox.ts";
+import type { SandboxAgent } from "./run-in-sandbox.ts";
 import {
   sandboxedFolder,
   sandboxedOwnFolder,
@@ -79,7 +79,7 @@ export interface AgentCommands {
  * Finds who wrote a file of the team's folder. The agents write the folder
  * at the same time and as the same user of this machine, so the runner can
  * only infer the author from what it saw. It checks in this order:
- * - When only one agent may write the file, that agent is the author.
+ * - When there is only one agent, that agent is the author.
  * - Otherwise the author is the agent whose command ran when the file
  *   changed. When such a command is still running, the answer waits for
  *   that command's sync.
@@ -95,11 +95,10 @@ export interface AgentCommands {
  */
 export function authorOf(commands: readonly AgentCommands[]): AuthorOf {
   return (file, { mtimeMs, since, until }) => {
-    const writers = agentWrites(file) ? commands : [];
-    if (writers.length === 1) return [writers[0].agent.id];
+    if (commands.length === 1) return [commands[0].agent.id];
     if (since === undefined) return [];
     const during = (from: number, to: number) =>
-      writers.flatMap(({ agent, windows }) =>
+      commands.flatMap(({ agent, windows }) =>
         windows
           .filter(
             (window) =>
@@ -238,10 +237,11 @@ export class SyncedFolders implements FolderSync {
   }
 
   // Each sync is made as one agent. At `open` no agent has a turn, so the
-  // sync is made as the PM. The version still gets its author from `authorOf`.
+  // sync is made as the PM, the only agent that joins. The version still
+  // gets its author from `authorOf`.
   #syncer(): string {
-    const agents = [...this.#own.values()].map(({ agent }) => agent);
-    return (agents.find(({ role }) => role === "pm") ?? agents[0]).id;
+    const [pm] = this.#own.values();
+    return pm.agent.id;
   }
 
   /** The sha256 of every file that the folders hold now, by the server's path. */

@@ -118,9 +118,9 @@ export async function loadFillEdits(
 }
 
 /**
- * The fill form for each order in `orderIds` that the risk officer approved
- * (status `open`, `expired` or `cancelled`) and that has shares not recorded
- * as filled. This lets the user record late a fill that happened before the
+ * The fill form for each order in `orderIds` that went to the trading desk
+ * (`reachedDesk`), is `open`, `expired` or `cancelled`, and has shares not
+ * recorded as filled. This lets the user record late a fill that happened before the
  * order ended.
  */
 export async function loadLateFills(

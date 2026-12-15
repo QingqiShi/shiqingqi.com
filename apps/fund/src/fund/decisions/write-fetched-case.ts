@@ -1,7 +1,7 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq, max } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { requireRole } from "../agents/require-role.ts";
+import { requirePm } from "../agents/require-pm.ts";
 import { instruments } from "../fund-schema.ts";
 import { latestClose, type LatestClose } from "../market/latest-close.ts";
 import type { MarketProvider } from "../market/types.ts";
@@ -206,7 +206,7 @@ export function fetchCasePrice(
     now,
   }: Omit<WriteCaseInput, "teamSessionId"> & { provider: MarketProvider },
 ): Promise<LatestClose> {
-  requireRole(writer, "pm", "write a case");
+  requirePm(writer, "write a case");
   const { symbol } = readCase(input, today);
   return latestClose(db, { symbol, provider, now });
 }
@@ -217,7 +217,7 @@ export async function writeFetchedCase(
   { writer, teamSessionId, input, today, now }: WriteCaseInput,
   price: LatestClose,
 ): Promise<InvestmentCase> {
-  requireRole(writer, "pm", "write a case");
+  requirePm(writer, "write a case");
   const record = readCase(input, today);
   return runTransaction(db, async (tx) => {
     const current = await currentViewsOf(tx, record.views);

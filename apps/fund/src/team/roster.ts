@@ -1,13 +1,10 @@
 import { z } from "zod";
 import rosterData from "./roster.json";
 
-/** The roles that the server stores. Only the portfolio manager runs now; the risk officer and the analysts are kept so that old sessions still read. */
-export type AgentRole = "pm" | "risk" | "analyst";
-
-/** An agent of the team, as the runner knows it. */
+/** An agent of the team, as the runner knows it. Only the portfolio manager runs; the server still stores the roles of the former team's agents. */
 export interface TeamAgent {
   id: string;
-  role: AgentRole;
+  role: "pm";
   /** The name the agents see, in the team's working language. */
   name: string;
   /** The name the server stores and the site shows. */

@@ -42,8 +42,7 @@ import { checkSetBack } from "./check-set-back.ts";
 import { Checks } from "./checks.ts";
 import { putMadeUpDeposit } from "./put-made-up-deposit.ts";
 import {
-  draftMinutes,
-  finalMinutes,
+  draftPlan,
   firstId,
   heldView,
   ownFile,
@@ -53,6 +52,7 @@ import {
   reminder,
   scriptedDates,
   scriptedPm,
+  teamFile,
   toldCashView,
 } from "./scripted-pm.ts";
 import { ScriptedStop, type ScriptedProcess } from "./scripted-waits.ts";
@@ -60,10 +60,8 @@ import { timeLimit } from "./time-limit.ts";
 import { toolProblems } from "./tool-problems.ts";
 import { userSetsBack } from "./user-sets-back.ts";
 
-const minutesListSchema = z.object({
-  teamSessions: z.array(
-    z.object({ date: z.string(), minutes: z.string().nullable() }),
-  ),
+const teamSessionsSchema = z.object({
+  teamSessions: z.array(z.object({ date: z.string(), status: z.string() })),
 });
 const ordersSchema = z.object({
   orders: z.array(
@@ -86,11 +84,11 @@ const ordersSchema = z.object({
  * Day 1 takes two runner processes. A scripted stop interrupts the first
  * after the PM has placed one buy and had three refused. The second resumes
  * the team session in a new process. There the PM is told once that cash
- * has no current cash view, writes none, and the day ends anyway, on its
- * minutes. Before day 2 the user sets the first day's minutes back to the
- * draft, and the PM's file in its own folder is deleted on disk. On day 2
- * the PM writes a cash view, so the day ends after its first turn with no
- * reminder, and without minutes.
+ * has no current cash view, writes none, and the day ends anyway. Before
+ * day 2 the user sets the PM's plan in the team's folder back to the draft,
+ * and the PM's file in its own folder is deleted on disk. On day 2 the PM
+ * writes a cash view, so the day ends after its first turn with no
+ * reminder.
  * Then the user records fills of an open order.
  * The server treats each runner process as working on the morning of its
  * date in New York. `--slow` gives every tool call and closing text a pause
@@ -230,10 +228,10 @@ async function main() {
       );
     }
   };
-  const minutesOf = async (date: string) =>
-    minutesListSchema
+  const statusOf = async (date: string) =>
+    teamSessionsSchema
       .parse(await server.must("list_team_sessions", {}, pm.id))
-      .teamSessions.find((teamSession) => teamSession.date === date)?.minutes;
+      .teamSessions.find((teamSession) => teamSession.date === date)?.status;
   const finishDay = (
     dayIndex: number,
     dayProcesses: readonly Received[][],
@@ -351,11 +349,11 @@ async function main() {
     answer("orders").slice(0, 300),
   );
   checks.check(
-    "12. the PM is told once of each check that fails; when it leaves the cash view unwritten, the team session ends anyway, with the minutes it wrote",
+    "12. the PM is told once of each check that fails; when it leaves the cash view unwritten, the team session ends anyway",
     turnsOf(processes[PROCESS.day1Resume], pm.id)
       .map((turn) => toldCashView(turn.prompt))
-      .join() === "false,true" && (await minutesOf(d1)) === finalMinutes(d1),
-    String(await minutesOf(d1)),
+      .join() === "false,true" && (await statusOf(d1)) === "closed",
+    String(await statusOf(d1)),
   );
   await finishDay(
     0,
@@ -367,9 +365,8 @@ async function main() {
     ],
   );
 
-  // Day 2: the user set the minutes back, and the PM's own file is gone from the disk.
-  const minutes1 = `minutes/${d1}.md`;
-  await userSetsBack()(minutes1, 1);
+  // Day 2: the user set the PM's plan back, and the PM's own file is gone from the disk.
+  await userSetsBack()(teamFile, 1);
   const removed = await runInOwnFolder(folders, pm, `rm ${ownFile}`);
   checks.check(
     "F. the PM's own file is deleted on disk",
@@ -383,9 +380,9 @@ async function main() {
     pmId: pm.id,
     checks,
     name: "F. when the user sets a file back between two days, the folder has the user's version before the first turn, and the PM is told",
-    path: minutes1,
+    path: teamFile,
     version: 3,
-    content: `${draftMinutes(d1)}\n`,
+    content: `${draftPlan}\n`,
     told: answer("d2-opening"),
   });
   checks.check(
@@ -411,13 +408,13 @@ async function main() {
     answer("d2-opening").slice(0, 600),
   );
   checks.check(
-    "12. when every check passes, the day ends after the PM's first turn with no reminder; with no minutes written, it ends without minutes",
-    turnsOf(day2, pm.id).length === 1 && (await minutesOf(d2)) === null,
-    String(await minutesOf(d2)),
+    "12. when every check passes, the day ends after the PM's first turn with no reminder",
+    turnsOf(day2, pm.id).length === 1 && (await statusOf(d2)) === "closed",
+    String(await statusOf(d2)),
   );
   checks.check(
     "S. the opening of the second day tells the PM that the file was set back",
-    answer("d2-opening").includes(setBackLine(minutes1)),
+    answer("d2-opening").includes(setBackLine(teamFile)),
   );
   await finishDay(1, [day2], [note(pm.id, "note-pm-d2-1")]);
 

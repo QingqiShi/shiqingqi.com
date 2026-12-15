@@ -1,6 +1,6 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import type { FundDb } from "#src/db/types.ts";
-import { requireRole } from "../agents/require-role.ts";
+import { requirePm } from "../agents/require-pm.ts";
 import { instruments, orders, tradeLogEntries } from "../fund-schema.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { instrumentFor } from "../market/instrument-for.ts";
@@ -76,7 +76,7 @@ async function requireChecks(tx: FundDb, terms: OrderTerms): Promise<void> {
 
 /** The checks of an order that need no data. */
 function readOrder(input: Omit<PlaceOrderInput, "provider">) {
-  requireRole(input.pm, "pm", "place an order");
+  requirePm(input.pm, "place an order");
   const unfilledPlan = requireText(
     input.unfilledPlan,
     "plan for the case that the price is not reached",

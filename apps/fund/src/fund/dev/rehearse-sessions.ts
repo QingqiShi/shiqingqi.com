@@ -96,7 +96,7 @@ export async function rehearseSessions({
     return answer.data;
   };
   const end = async (label: string) =>
-    ok(label, await call("close_team_session", { minutes: null }, "pm"));
+    ok(label, await call("close_team_session", {}, "pm"));
 
   const second = await start("a second session on the same date", laterThatDay);
   expect(
@@ -122,5 +122,5 @@ export async function rehearseSessions({
       carried.teamSession.date === date,
     JSON.stringify(carried?.teamSession),
   );
-  await end("close_team_session with no minutes");
+  await end("close_team_session");
 }

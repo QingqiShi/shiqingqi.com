@@ -20,8 +20,7 @@ const firstId = (text: string) =>
  * no model. Its turn on the session's opening plays the script's `opening`
  * turns, then every other turn of the script, in order; a later turn plays
  * nothing. The PM writes, at the end of each turn, the text of the turns it
- * played. When no action writes the minutes file, the `minutes` turn writes
- * its text there.
+ * played.
  *
  * Scripts of the former team also hold turns of the risk officer and the
  * analysts. Of those, only the actions on the team's files, the reminders
@@ -60,12 +59,8 @@ export class ScriptedSessions implements AgentSessions {
   }
 
   async run(call: AgentSessionCall): Promise<string> {
-    const teamSession = this.#teamSession;
-    if (teamSession === undefined) {
+    if (this.#teamSession === undefined) {
       throw new Error("No script is set: call play first.");
-    }
-    if (call.agent.role !== "pm") {
-      throw new Error(`The script has no turn for ${call.agent.id}.`);
     }
     const pmId = call.agent.id;
     let turns: ScenarioTurn[] = [];
@@ -82,7 +77,7 @@ export class ScriptedSessions implements AgentSessions {
     const said: string[] = [];
     for (const turn of turns) {
       const own = turn.agent === pmId;
-      for (const action of withMinutes(turn, teamSession.date)) {
+      for (const action of turn.actions) {
         if (own || playedForOthers(action)) await this.#act(call, action);
       }
       if (own) said.push(turn.say);
@@ -121,20 +116,6 @@ export class ScriptedSessions implements AgentSessions {
       await callNamed("set_reminder", remind);
     }
   }
-}
-
-/** The turn's actions, with the write of the minutes file that a `minutes` turn with none of its own adds. */
-function withMinutes(turn: ScenarioTurn, date: string): ScenarioAction[] {
-  const minutesFile = `minutes/${date}.md`;
-  if (
-    turn.on !== "minutes" ||
-    turn.actions.some(
-      (action) => "write" in action && action.write.path === minutesFile,
-    )
-  ) {
-    return turn.actions;
-  }
-  return [...turn.actions, { write: { path: minutesFile, text: turn.say } }];
 }
 
 /** True for an action of another agent of the former team that the PM plays. */

@@ -4,22 +4,18 @@ import { agents } from "../fund-schema.ts";
 import { ServerError } from "../server-error.ts";
 import type { Agent } from "../types.ts";
 
-export type RosterAgent = Pick<Agent, "id" | "role" | "name"> & {
-  brief?: string;
-};
+export type RosterAgent = Pick<Agent, "id" | "role" | "name">;
 
 /** Names the server writes as a speaker or an author, so no agent may take them. */
 const RESERVED_IDS = new Set(["server", "owner"]);
 
 /**
- * Writes the agents that the runner sends when it opens a team session. A
- * fixed agent is added, and when it already exists its name is updated; a
- * different role for an existing id is an error. An analyst, which only a
- * made-up team has in its roster, is only added: this never changes an
- * analyst's name or brief, and never brings back a dismissed analyst. An
- * agent that is not in the roster leaves the team: it gets `dismissedAt`,
- * so that a session from then on draws no seat for it. Its row stays,
- * because the message log, files and orders still name it.
+ * Writes the agents that the runner sends when it opens a team session. An
+ * agent is added, and when it already exists its name is updated; a
+ * different role for an existing id is an error. An agent that is not in
+ * the roster leaves the team: it gets `dismissedAt`, so that a session from
+ * then on draws no seat for it. Its row stays, because the message log,
+ * files and orders still name it.
  */
 export async function upsertRoster(
   db: FundDb,
@@ -33,7 +29,6 @@ export async function upsertRoster(
     id: agent.id.trim(),
     role: agent.role.trim(),
     name: agent.name.trim(),
-    brief: agent.brief?.trim() ?? "",
   }));
   const ids = new Set<string>();
   for (const agent of cleaned) {
@@ -73,27 +68,18 @@ export async function upsertRoster(
       );
     }
   }
-  const values = (role: "analyst" | "fixed") =>
-    cleaned
-      .filter((agent) => (agent.role === "analyst") === (role === "analyst"))
-      .map((agent) => ({ ...agent, createdAt: now, updatedAt: now }));
-  const fixed = values("fixed");
-  if (fixed.length > 0) {
-    await db
-      .insert(agents)
-      .values(fixed)
-      .onConflictDoUpdate({
-        target: agents.id,
-        set: {
-          name: sql`excluded.name`,
-          updatedAt: sql`excluded.updated_at`,
-        },
-      });
-  }
-  const analysts = values("analyst");
-  if (analysts.length > 0) {
-    await db.insert(agents).values(analysts).onConflictDoNothing();
-  }
+  await db
+    .insert(agents)
+    .values(
+      cleaned.map((agent) => ({ ...agent, createdAt: now, updatedAt: now })),
+    )
+    .onConflictDoUpdate({
+      target: agents.id,
+      set: {
+        name: sql`excluded.name`,
+        updatedAt: sql`excluded.updated_at`,
+      },
+    });
   await db
     .update(agents)
     .set({ dismissedAt: now, updatedAt: now })

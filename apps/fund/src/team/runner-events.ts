@@ -23,15 +23,8 @@ export type RunnerEvent =
   | "subagent_tool"
   | "subagent_end"
   | "entry"
-  | "delivered"
-  | "called_on"
-  | "called_on_unused"
-  | "meeting_start"
-  | "meeting_end"
   | "order"
-  | "agent_unavailable"
-  | "hired"
-  | "dismissed";
+  | "agent_unavailable";
 
 /** Small fields of an event: ids, names, numbers, and the few words that name a sub-agent's task. Never the text of what was said or written. */
 export type RunnerEventFields = Record<

@@ -20,7 +20,6 @@ const messageLogSchema = z.object({
     id: z.string(),
     date: z.string(),
     status: z.string(),
-    minutes: z.string().nullable(),
   }),
   entries: z.array(
     z.object({
@@ -137,7 +136,6 @@ async function main() {
         teamSession: {
           id: messageLog.teamSession.id,
           status: messageLog.teamSession.status,
-          minutes: messageLog.teamSession.minutes,
         },
         roster,
         entries: messageLog.entries.map((entry) => ({

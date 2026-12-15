@@ -17,7 +17,6 @@ import {
   readScenarioMarker,
   writeScenarioMarker,
 } from "#src/scenario/scenario-marker.ts";
-import { putLocalPlaybook } from "../dev/put-local-playbook.ts";
 import { putMadeUpDeposit } from "../dev/put-made-up-deposit.ts";
 import { LogsFolder } from "../logs-folder.ts";
 import { ProcessMetricsLog } from "../process-metrics-log.ts";
@@ -46,7 +45,7 @@ import { ScriptedSessions } from "./scripted-sessions.ts";
 import { standInWeb } from "./stand-in-web.ts";
 
 const USAGE = `Usage:
-  pnpm fund:scenario build --file <scenario.json> --playbook <playbook.md>   plays the scenario's past team sessions on an empty local fund, after putting the playbook and a made-up deposit into it
+  pnpm fund:scenario build --file <scenario.json>   plays the scenario's past team sessions on an empty local fund, after putting a made-up deposit into it
   pnpm fund:scenario check                          the dry run, with no model
   pnpm fund:scenario runner [--date YYYY-MM-DD] [--dry-run] [--agent <id> --prompt <text>]`;
 
@@ -157,7 +156,7 @@ async function recordFill(
   }
 }
 
-async function build(file: string, playbookFile: string): Promise<void> {
+async function build(file: string): Promise<void> {
   const env = appEnv();
   requireLocalFund(env);
   const scenarioFile = path.resolve(file);
@@ -188,12 +187,6 @@ async function build(file: string, playbookFile: string): Promise<void> {
       `The local fund has ${String(teamSessions.length)} team session(s). Build a scenario on an empty local fund: stop \`pnpm dev\`, delete apps/fund/.fund-db and start it again.`,
     );
   }
-  const put = putLocalPlaybook(path.resolve(playbookFile));
-  log(
-    put
-      ? "Put the playbook into the local fund."
-      : "The local fund has a playbook already: left as it is.",
-  );
   // Marked first, so that the deposit buys the benchmark at the scenario's price.
   writeScenarioMarker(LOCAL_DB_DIR, {
     file: scenarioFile,
@@ -312,7 +305,6 @@ async function main() {
     allowPositionals: true,
     options: {
       file: { type: "string" },
-      playbook: { type: "string" },
       date: { type: "string" },
       "dry-run": { type: "boolean" },
       agent: { type: "string" },
@@ -321,10 +313,8 @@ async function main() {
   });
   const [command] = positionals;
   if (command === "build") {
-    if (values.file === undefined || values.playbook === undefined) {
-      throw new Error(USAGE);
-    }
-    await build(values.file, values.playbook);
+    if (values.file === undefined) throw new Error(USAGE);
+    await build(values.file);
     return;
   }
   if (command !== "check" && command !== "runner") throw new Error(USAGE);

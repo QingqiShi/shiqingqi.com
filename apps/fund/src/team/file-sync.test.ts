@@ -167,9 +167,9 @@ describe("FileSync", () => {
       ["old.md", Buffer.from("left by an earlier runner process")],
     ]);
     const changedAt = new Map<string, number>();
-    const pm = { id: "pm", role: "pm" } as const;
-    const risk = { id: "risk", role: "risk" } as const;
-    const tech = { id: "analyst-tech", role: "analyst" } as const;
+    const pm = { id: "pm" };
+    const risk = { id: "risk" };
+    const tech = { id: "analyst-tech" };
     const running: CommandWindow = { start: 600, command: "python3 run.py" };
     const commands = [
       {

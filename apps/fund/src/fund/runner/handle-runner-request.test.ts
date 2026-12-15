@@ -172,7 +172,7 @@ describe("the runner interface", () => {
     expect((await call("no_such_tool", {})).status).toBe(404);
   });
 
-  it("lets no agent write the playbook or the risk policy, and only an agent its own folder", async () => {
+  it("lets only an agent change the files of its own folder", async () => {
     await readyFund(db);
     const opened = await call("open_team_session", { roster: ROSTER });
     const { teamSession } = (await opened.json()) as {
@@ -192,16 +192,6 @@ describe("the runner interface", () => {
       );
 
     expect((await write("research/AAPL.md", "analyst-tech")).status).toBe(200);
-
-    for (const path of ["playbook.md", "risk-policy.md"]) {
-      for (const agent of ["pm", "risk", "analyst-tech"]) {
-        expect(await errorOf(await write(path, agent))).toMatchObject({
-          status: 403,
-          body: { error: { code: "read_only" } },
-        });
-        expect((await remove(path, agent)).status).toBe(403);
-      }
-    }
 
     expect((await write("private/risk/wts.py", "risk")).status).toBe(200);
     for (const response of [
@@ -292,6 +282,29 @@ describe("the runner interface", () => {
       ).status,
     ).toBe(200);
     expect(await filesOf()).toEqual(["private/pm/sizes.md"]);
+  });
+
+  it("stores the minutes that an older runner sends at the close, and none when the runner sends none", async () => {
+    await readyFund(db);
+    const minutesAtClose = async (input: object) => {
+      const opened = await call("open_team_session", { roster: ROSTER });
+      const { teamSession } = (await opened.json()) as {
+        teamSession: { id: string };
+      };
+      expect(
+        (
+          await call("close_team_session", input, {
+            teamSession: teamSession.id,
+          })
+        ).status,
+      ).toBe(200);
+      return (await readMessageLog(db, { teamSessionId: teamSession.id }))
+        .teamSession.minutes;
+    };
+    expect(await minutesAtClose({ minutes: "Nothing to do." })).toBe(
+      "Nothing to do.",
+    );
+    expect(await minutesAtClose({})).toBeNull();
   });
 
   it("denies a file with a NUL character, as in a binary file, and stores nothing", async () => {

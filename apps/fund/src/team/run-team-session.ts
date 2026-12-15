@@ -108,14 +108,6 @@ const openedSchema = z.object({
   restoredFiles: z
     .array(z.object({ path: z.string(), agent: z.string().nullable() }))
     .default([]),
-  team: z.array(
-    z.object({
-      id: z.string(),
-      role: z.string(),
-      name: z.string(),
-      brief: z.string(),
-    }),
-  ),
   formerAgents: z.array(z.object({ id: z.string(), name: z.string() })),
   formerTeamCutover: z
     .string()
@@ -396,7 +388,7 @@ export async function runTeamSession(
     );
     agents.begin(pm.id);
 
-    const closed = await finishDay(deps, key);
+    const closed = await finishDay(deps);
     await agents.closed("closed");
     const run = metrics.finish("closed");
     if (run) await deps.logs.addProcessMetrics(key, run);

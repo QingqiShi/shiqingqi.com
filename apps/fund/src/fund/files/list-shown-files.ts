@@ -4,6 +4,7 @@ import {
   desc,
   eq,
   notInArray,
+  or,
   sql,
   type AnyColumn,
   type SQL,
@@ -14,14 +15,15 @@ import { RISK_POLICY_PATH } from "./check-file-path.ts";
 import type { ListedFolder } from "./file-folder-schema.ts";
 import { listedFolder } from "./folder-level.ts";
 
-/** The files with pages of their own, which the list of files leaves out. */
+/** The former team's files with pages of their own, which the list of files leaves out. */
 const OWN_PAGE_PATHS = [RISK_POLICY_PATH];
 
 /**
  * The newest version of each file that the files page lists, of the files
  * whose path starts with `prefix`. It takes the newest version first and
  * then leaves out a deleted file, so that no older version of a deleted file
- * shows. It also leaves out the risk policy, which has a page of its own.
+ * shows. It also leaves out the former risk policy, which has a page of its
+ * own. A file that the current team writes at that path is listed.
  */
 function shownFiles(db: FundDb, prefix: string) {
   const newest = db
@@ -49,7 +51,13 @@ function shownFiles(db: FundDb, prefix: string) {
       .select()
       .from(newest)
       .where(
-        and(eq(newest.deleted, false), notInArray(newest.path, OWN_PAGE_PATHS)),
+        and(
+          eq(newest.deleted, false),
+          or(
+            eq(newest.archived, false),
+            notInArray(newest.path, OWN_PAGE_PATHS),
+          ),
+        ),
       ),
   );
 }

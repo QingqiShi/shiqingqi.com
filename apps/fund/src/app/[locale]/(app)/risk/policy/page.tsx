@@ -38,7 +38,9 @@ export default async function Page({
   const version = versionParam((await searchParams).version);
   const db = getFundDb();
   const [policy, agentNames] = await Promise.all([
-    loadVersionedFile(db, fundBlobStore(), RISK_POLICY_PATH, version),
+    loadVersionedFile(db, fundBlobStore(), RISK_POLICY_PATH, version, {
+      archivedOnly: true,
+    }),
     loadAgentNames(db),
   ]);
   if (policy === null) notFound();

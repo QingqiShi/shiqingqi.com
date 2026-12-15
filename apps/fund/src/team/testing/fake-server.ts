@@ -36,7 +36,6 @@ const placeSchema = z.object({
   limitPrice: z.number(),
 });
 const closeSchema = z.object({
-  minutes: z.string().nullable(),
   unsolved: z.array(z.object({ agentId: z.string(), reason: z.string() })),
 });
 

@@ -14,10 +14,9 @@ import type { TeamSession } from "../types.ts";
 import { lockOpenTeamSession } from "./lock-team-session.ts";
 
 /**
- * Interrupts an open session. Orders that the risk officer approved stay
- * open, and proposals without a sign-off stay proposed. A start by hand
- * resumes the session. Adds `note` to the message log, then each agent in
- * `unsolved`, the way a close does.
+ * Interrupts an open session. The orders it placed stay open. A start by
+ * hand resumes the session. Adds `note` to the message log, then each
+ * agent in `unsolved`, the way a close does.
  */
 export async function interruptTeamSession(
   db: FundDb,

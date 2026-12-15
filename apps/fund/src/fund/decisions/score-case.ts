@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { requireRole } from "../agents/require-role.ts";
+import { requirePm } from "../agents/require-pm.ts";
 import { ServerError, requireText } from "../server-error.ts";
 import type { Agent } from "../types.ts";
 import { investmentCases, type InvestmentCase } from "./decisions-schema.ts";
@@ -22,7 +22,7 @@ export async function scoreCase(
   db: FundDb,
   { scorer, id, outcome, note, today, now }: ScoreInput,
 ): Promise<InvestmentCase> {
-  requireRole(scorer, "pm", "score a case");
+  requirePm(scorer, "score a case");
   const text = requireText(note, "note on the outcome");
   const row = (
     await db.select().from(investmentCases).where(eq(investmentCases.id, id))

@@ -237,7 +237,7 @@ export default async function Page({
   const db = getFundDb();
   const today = exchangeDate(new Date(), MARKET_TIME_ZONE);
   const [policy, agentNames, limit, book] = await Promise.all([
-    loadLatestFileVersion(db, RISK_POLICY_PATH),
+    loadLatestFileVersion(db, RISK_POLICY_PATH, { archivedOnly: true }),
     loadAgentNames(db),
     loadPurchaseLimit(db, { today }),
     loadPurchaseBook(db, { today }),

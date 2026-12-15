@@ -2,15 +2,8 @@ import { ServerError } from "../server-error.ts";
 
 export const MAX_PATH_LENGTH = 255;
 
-/** How the former team worked, as its portfolio manager wrote it. */
-export const PLAYBOOK_PATH = "playbook.md";
-/** The former risk officer's rules. */
+/** The former risk officer's rules. The investor's risk pages show its archived versions. */
 export const RISK_POLICY_PATH = "risk-policy.md";
-/** The files that the server keeps as records of the former team. No agent writes or deletes them. */
-export const READ_ONLY_PATHS: readonly string[] = [
-  PLAYBOOK_PATH,
-  RISK_POLICY_PATH,
-];
 
 /** Each agent's own folder is `private/<agent id>/`. */
 export const PRIVATE_FOLDER = "private";

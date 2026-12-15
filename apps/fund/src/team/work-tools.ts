@@ -37,7 +37,7 @@ const EVERY_AGENT: readonly RunnerToolName[] = [
   "get_scoreboard",
 ];
 
-/** The server tools that only one role may use. The server enforces this too. */
+/** The server tools that only the portfolio manager may use. The server enforces this too. */
 const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
   pm: [
     "get_investor_notes",
@@ -50,8 +50,6 @@ const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
     "write_cash_view",
     "score_cash_view",
   ],
-  risk: [],
-  analyst: [],
 };
 
 /** After one of these, the runner rewrites the orders and today's message log file. */

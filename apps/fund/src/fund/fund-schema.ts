@@ -407,15 +407,19 @@ export const reminders = pgTable(
 );
 
 /**
- * A limit order. Its terms cannot change after it is proposed. It waits for
- * the risk officer's sign-off, in any team session, until the risk officer
- * signs it, the PM withdraws it, or its last day passes. When the risk
- * officer approves it, it becomes `open`. It stays open, also after a part
- * of it has filled, until the user's fills add up to its quantity
- * (`filled`), its last day passes, or the PM cancels it. An order stored as
- * `open` or `proposed` whose last day has passed reads as `expired`
- * (`status-now.ts`); nothing writes that status. An order with no recorded
- * fill did not fill.
+ * A limit order. Its terms cannot change after the PM places it. When it
+ * passes the server's checks, it is `open` at once and goes to the trading
+ * desk. It stays open, also after a part of it has filled, until the
+ * user's fills add up to its quantity (`filled`), its last day passes, or
+ * the PM cancels it. An order stored as `open` whose last day has passed
+ * reads as `expired` (`status-now.ts`); nothing writes that status. An
+ * order with no recorded fill did not fill.
+ *
+ * The former team's orders needed the risk officer's sign-off. Such an
+ * order was `proposed` until the risk officer approved or vetoed it, or
+ * the PM withdrew it, so old orders may be `proposed`, `withdrawn`,
+ * `vetoed` or `dropped`, and carry a sign-off. A `proposed` order whose
+ * last day has passed also reads as `expired`.
  */
 export const orders = pgTable(
   "orders",
@@ -431,7 +435,7 @@ export const orders = pgTable(
     quantity: integer("quantity").notNull(),
     /** USD per share. */
     limitPrice: doublePrecision("limit_price").notNull(),
-    /** The order's first day. Once the risk officer approves the order, it is the New York date of the approval; until then, the date it was proposed. */
+    /** The order's first day: the New York date when the PM placed it. For an order that needed a sign-off, it is the date of the risk officer's approval, and before an approval, the date of the proposal. */
     placedFor: day("placed_for").notNull(),
     /** The last trading day on which the order is open. */
     validUntil: day("valid_until").notNull(),
