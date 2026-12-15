@@ -6,6 +6,7 @@ import {
   gte,
   inArray,
   isNotNull,
+  isNull,
   lt,
   sql,
 } from "drizzle-orm";
@@ -83,7 +84,7 @@ export interface TicketView extends OrderView, OrderActions {
   expired: boolean;
 }
 
-/** An order that was open, that the PM cancelled, and whose last day has not passed. The user may still have to cancel it at the broker. */
+/** An order that was open, that the PM cancelled, whose last day has not passed, and that the user has not handled at the broker yet. The user may still have to cancel it there. */
 export interface CancelledOrderView extends OrderView, OrderActions {
   reason: string | null;
 }
@@ -112,7 +113,7 @@ export interface DeskView {
   open: TicketView[];
   /** Orders that reached the trading desk, whose last day has passed and that have shares not recorded as filled, the latest last day first. The user can still record a fill that happened before the order ended. */
   pastLastDay: TicketView[];
-  /** Every order that was open when the PM cancelled it, in any team session, and whose last day has not passed, in the order they were cancelled. */
+  /** Every order that was open when the PM cancelled it, in any team session, whose last day has not passed and that the user has not handled, in the order they were cancelled. */
   cancelled: CancelledOrderView[];
   /** The proposals from before orders went straight to the trading desk that are still stored as proposed and whose last day has not passed, oldest first. They can no longer open, and the PM can cancel them. */
   waiting: TeamSessionOrder[];
@@ -251,6 +252,7 @@ export async function loadDesk(
       and(
         eq(orders.status, "cancelled"),
         isNotNull(orders.cancelInTeamSessionId),
+        isNull(orders.cancelHandledAt),
         gte(orders.validUntil, today),
       ),
     )

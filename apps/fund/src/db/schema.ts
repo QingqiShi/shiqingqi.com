@@ -3,6 +3,7 @@ import { investorNotesSchema } from "#src/fund/desk/investor-notes-schema.ts";
 import { fundSchema } from "#src/fund/fund-schema.ts";
 import { runnerRequestsSchema } from "#src/fund/runner/runner-requests-schema.ts";
 import { teamExpensesSchema } from "#src/fund/team-expenses/team-expenses-schema.ts";
+import { startReportsSchema } from "#src/fund/team-start/start-reports-schema.ts";
 import { startRequestsSchema } from "#src/fund/team-start/start-requests-schema.ts";
 import { translationsSchema } from "#src/translation/translations-schema.ts";
 import { authSchema } from "./auth-schema.ts";
@@ -16,6 +17,7 @@ export const schema = {
   ...decisionsSchema,
   ...investorNotesSchema,
   ...runnerRequestsSchema,
+  ...startReportsSchema,
   ...startRequestsSchema,
   ...teamExpensesSchema,
   ...translationsSchema,

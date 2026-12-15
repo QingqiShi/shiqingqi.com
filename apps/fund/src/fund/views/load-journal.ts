@@ -87,12 +87,12 @@ export async function loadJournal(db: FundDb): Promise<JournalView> {
         .from(orderNotes)
         .innerJoin(orders, eq(orders.id, orderNotes.orderId)),
     ]);
-  // The user records a late fill from an order's latest line that says it expired.
+  // The user records a late fill from an order's latest line that says it expired or was cancelled.
   const lastAnswer = new Map<string, string>();
   for (const entry of log) {
     if (
       entry.orderId !== null &&
-      entry.kind === "expired" &&
+      (entry.kind === "expired" || entry.kind === "cancel_order") &&
       !lastAnswer.has(entry.orderId)
     ) {
       lastAnswer.set(entry.orderId, entry.id);

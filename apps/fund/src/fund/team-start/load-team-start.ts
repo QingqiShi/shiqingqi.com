@@ -1,8 +1,8 @@
 import { max } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { startReports } from "../fund-schema.ts";
 import { lastSessionStart } from "../team-sessions/last-session-start.ts";
 import { startRequestPhase, type StartRequestRow } from "./request-start.ts";
+import { startReports } from "./start-reports-schema.ts";
 import type { TeamStart } from "./types.ts";
 
 /**

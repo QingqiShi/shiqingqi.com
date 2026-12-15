@@ -40,7 +40,7 @@ import { cancelOrder } from "../trading/cancel-order.ts";
 import {
   getOrders,
   withEstimatedCommission,
-  withoutSignOff,
+  withoutHiddenFields,
 } from "../trading/get-orders.ts";
 import { getTradeLog } from "../trading/get-trade-log.ts";
 import { fetchOrderPrice, placeFetchedOrder } from "../trading/place-order.ts";
@@ -461,7 +461,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
       }),
     async (ctx, input, instrument) =>
       withoutFormerTeamText(
-        withoutSignOff(
+        withoutHiddenFields(
           withEstimatedCommission(
             await placeFetchedOrder(
               ctx.db,
@@ -490,7 +490,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         now: ctx.now,
         ...input,
       });
-      return withoutFormerTeamText(withoutSignOff(order));
+      return withoutFormerTeamText(withoutHiddenFields(order));
     },
     { teamSession: "required" },
   ),

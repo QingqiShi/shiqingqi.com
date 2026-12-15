@@ -458,6 +458,8 @@ export const orders = pgTable(
       () => teamSessions.id,
     ),
     cancelReason: text("cancel_reason"),
+    /** When the user said that the PM's cancel needs nothing more at the broker: they cancelled the order there, or never placed it. From then on the Desk no longer asks the user to cancel it. */
+    cancelHandledAt: timestamp("cancel_handled_at", { withTimezone: true }),
     statusNote: text("status_note"),
     createdAt: createdAt(),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
@@ -561,21 +563,6 @@ export const orderNotes = pgTable(
   ],
 );
 
-/**
- * The runner's report that it started but did not run a team session, with
- * the reason. The Desk shows the latest report until a team session begins
- * or resumes after it.
- */
-export const startReports = pgTable(
-  "start_reports",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    reportedAt: timestamp("reported_at", { withTimezone: true }).notNull(),
-    reason: text("reason").notNull(),
-  },
-  (t) => [index("start_reports_reported_at_idx").on(t.reportedAt)],
-);
-
 export const fundSchema = {
   instruments,
   dailyBars,
@@ -596,5 +583,4 @@ export const fundSchema = {
   fills,
   tradeLogEntries,
   orderNotes,
-  startReports,
 };
