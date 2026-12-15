@@ -33,8 +33,6 @@ export interface ClosedTeamSession {
   teamSession: Pick<TeamSession, "id" | "date" | "status">;
   /** Orders that went to the trading desk in this session and that are still open. */
   live: OrderLine[];
-  /** Orders proposed while orders needed the risk officer's sign-off that are still stored as proposed. They can no longer open. */
-  waiting: OrderLine[];
   /** Orders from this session or an earlier one that the PM cancelled in this session. They were open when cancelled. */
   cancelled: OrderLine[];
 }
@@ -51,11 +49,8 @@ function orderLine(order: Order): OrderLine {
 }
 
 /**
- * Ends the team session in one transaction. Decisions took effect when they
- * were made: an approval opened its order, and a veto or a cancellation
- * ended its order, each with its line in the trade log. A proposal without a
- * sign-off stays as it is and waits for the risk officer in a later session,
- * until it is signed off, withdrawn or past its last day. Each agent in
+ * Ends the team session in one transaction. Each order took effect when the
+ * PM placed or cancelled it, with its line in the trade log. Each agent in
  * `unsolved` is added to the message log as an entry of kind `unsolved`,
  * addressed to that agent, with the runner's reason.
  */
@@ -89,7 +84,7 @@ export async function closeTeamSession(
       await tx
         .select()
         .from(orders)
-        .where(ofTeamSession(tx, teamSessionId, today))
+        .where(ofTeamSession(tx, teamSessionId))
         .orderBy(asc(orders.createdAt))
     ).map((order) => orderNow(order, today));
     const cancelled = await tx
@@ -110,7 +105,6 @@ export async function closeTeamSession(
         status: "closed",
       },
       live: own.filter((order) => order.status === "open").map(line),
-      waiting: own.filter((order) => order.status === "proposed").map(line),
       cancelled: cancelled.map(line),
     };
 

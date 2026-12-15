@@ -128,10 +128,9 @@ export async function deskNotesSince(
 /**
  * A short summary of where the fund stands now, for one agent: the book as
  * of now (the closes up to today), with its NAV and the close that NAV is
- * as of; every order that is open, or proposed before orders stopped
- * needing a sign-off; how many notes the trading desk left on orders, and the
- * investor wrote to the portfolio manager, since the previous team session
- * began (the one before `teamSessionId`, or the latest when it is null);
+ * as of; every open order; how many notes the trading desk left on orders,
+ * and the investor wrote to the portfolio manager, since the previous team
+ * session began (the one before `teamSessionId`, or the latest when it is null);
  * the agent's own reminders, each marked when it is due; and the team's
  * expenses since the fund's start, with the fund's net value and its return
  * against the S&P 500.
@@ -155,11 +154,7 @@ export async function getStatus(
     (session) => session.status === "closed" && !session.archived,
   );
   const onTeam = new Set((await loadTeam(db)).team.map(({ id }) => id));
-  const openOrders = await getOrders(
-    db,
-    { status: ["open", "proposed"] },
-    { now },
-  );
+  const openOrders = await getOrders(db, { status: ["open"] }, { now });
   const { total: _total, ...allSessions } = byAgent(
     agentTotals(expenses),
     onTeam,
@@ -228,7 +223,6 @@ export async function getStatus(
       dueOn: reminder.dueOn,
       due: reminder.dueOn <= today,
       body: reminder.body,
-      setBy: reminder.createdBy,
     })),
   };
 }

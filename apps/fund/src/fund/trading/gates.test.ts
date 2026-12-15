@@ -15,7 +15,6 @@ import {
 } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
 import { setNewYorkClock } from "../testing/set-new-york-clock.ts";
-import { cancelOrder } from "./cancel-order.ts";
 import { getTradeLog } from "./get-trade-log.ts";
 import { placeOrder } from "./place-order.ts";
 
@@ -149,9 +148,9 @@ describe("placing an order", () => {
     ).toEqual([]);
   });
 
-  it("lets the PM cancel a proposal from before orders went straight to the trading desk, which reserves no cash", async () => {
+  it("reserves no cash for a proposal from before orders went straight to the trading desk", async () => {
     // The deposit is $25,000. The proposal would take all of it, but it can no longer open.
-    const proposed = await seed.order(db, {
+    await seed.order(db, {
       teamSessionId,
       symbol: "AAPL",
       side: "buy",
@@ -163,21 +162,5 @@ describe("placing an order", () => {
     });
     await seed.investmentCase(db, "AAPL");
     expect(await placeOrder(db, buyAapl())).toMatchObject({ status: "open" });
-
-    const cancel = () =>
-      cancelOrder(db, {
-        pm: PM,
-        teamSessionId,
-        orderId: proposed.id,
-        reason: "It can no longer open.",
-      });
-    expect(await cancel()).toMatchObject({
-      status: "withdrawn",
-      statusNote: "It can no longer open.",
-    });
-    await expect(cancel()).rejects.toMatchObject({
-      status: 409,
-      code: "not_cancellable",
-    });
   });
 });

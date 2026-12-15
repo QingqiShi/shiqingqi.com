@@ -108,26 +108,32 @@ describe("Team", () => {
     expect(team.unsolved()).toEqual([]);
   });
 
-  it("refuses a sub-agent's call of a tool that writes, and passes on its call of a tool that reads", async () => {
+  it("refuses a sub-agent's call of a fund tool that writes, and of one that reads the fund's records, and passes on its call of get_data", async () => {
     let placed = "";
     let checked = "";
+    let data = "";
     const team = await openTeam(
       {
         [pm.id]: async (_, use) => {
           placed = await use("place_order", ORDER);
-          checked = await use("get_status").catch(() => "");
+          checked = await use("get_status");
+          data = await use("get_data", {
+            dataset: "filings",
+            symbols: ["ACME"],
+            limit: 1,
+          });
           return "";
         },
       },
       undefined,
       bySubagent({}),
     );
-    server.status = "deny";
     team.begin(pm.id, "[opening]");
     await team.settle();
     expect(placed).toBe(SUBAGENT_DENIED);
+    expect(checked).toBe(SUBAGENT_DENIED);
     expect(server.orders).toEqual([]);
-    expect(checked).toContain("busy");
+    expect(data).not.toBe(SUBAGENT_DENIED);
   });
 
   it("interrupts the team session, and does not close it, when the portfolio manager fails every attempt", async () => {

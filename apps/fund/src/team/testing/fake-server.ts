@@ -103,13 +103,13 @@ export class FakeServer extends ServerClient {
     if (tool === "cancel_order") {
       const { orderId } = z.object({ orderId: z.string() }).parse(input);
       const order = this.orders.find(({ id }) => id === orderId);
-      if (order !== undefined) order.status = "withdrawn";
+      if (order !== undefined) order.status = "cancelled";
       return ok({ id: orderId });
     }
     if (tool === "session_checks") return ok(this.checks);
     if (tool === "close_team_session") {
       this.closed = closeSchema.parse(input);
-      return ok({ live: [], waiting: [], cancelled: [] });
+      return ok({ live: [], cancelled: [] });
     }
     if (tool === "interrupt_team_session") {
       this.interruptNote = z.object({ note: z.string() }).parse(input).note;

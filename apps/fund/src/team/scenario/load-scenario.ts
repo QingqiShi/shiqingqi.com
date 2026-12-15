@@ -34,7 +34,12 @@ const actionSchema = z.union([
       note: z.string(),
     }),
   }),
-  z.strictObject({ remind: RUNNER_TOOL_INPUTS.set_reminder.input }),
+  /** A reminder. `agent`, whom a reminder of the former team was for, is ignored: an agent now sets reminders only for itself. */
+  z.strictObject({
+    remind: RUNNER_TOOL_INPUTS.set_reminder.input.extend({
+      agent: z.string().min(1).optional(),
+    }),
+  }),
 ]);
 
 /**

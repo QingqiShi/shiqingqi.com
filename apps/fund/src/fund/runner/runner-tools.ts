@@ -300,7 +300,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
 
   set_reminder: tool(RUNNER_TOOL_INPUTS.set_reminder.input, (ctx, input) =>
     setReminder(ctx.db, {
-      agent: input.agent ?? agentOf(ctx).id,
+      agent: agentOf(ctx).id,
       dueOn: input.dueOn,
       body: input.body,
       createdBy: agentOf(ctx).id,

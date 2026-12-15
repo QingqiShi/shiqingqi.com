@@ -9,7 +9,6 @@ import type { SourceProvider } from "#src/research/types.ts";
 import { answer } from "./answer.ts";
 import { GET_DATA_DESCRIPTION, GET_DATA_INPUT, getData } from "./get-data.ts";
 import type { LogsFolder } from "./logs-folder.ts";
-import { onMessageLogFile } from "./on-message-log-file.ts";
 import type { TeamAgent } from "./roster.ts";
 import { runInSandbox } from "./run-in-sandbox.ts";
 import { MAX_VERSIONED_BYTES } from "./sandboxed-folder.ts";
@@ -230,112 +229,9 @@ function serverTool(
   });
 }
 
-const sessionsSchema = z.object({
-  teamSessions: z.array(
-    z
-      .object({
-        id: z.string(),
-        key: z.string(),
-        date: z.string(),
-        openedAt: z.string(),
-        status: z.string(),
-      })
-      .loose(),
-  ),
-});
-const messageLogSchema = z.object({
-  teamSession: z
-    .object({
-      id: z.string(),
-      key: z.string(),
-      date: z.string(),
-      openedAt: z.string(),
-      status: z.string(),
-      minutes: z.string().nullable(),
-    })
-    .loose(),
-  entries: z.array(
-    z
-      .object({
-        agent: z.string(),
-        kind: z.string(),
-        toEveryone: z.boolean(),
-        body: z.string(),
-      })
-      .loose(),
-  ),
-});
-
 /**
- * The tools that let an agent read team sessions. They show only what the
- * message log files in the logs folder hold.
- */
-function sessionTools(
-  agent: TeamAgent,
-  { server }: { server: ServerClient },
-): AgentTool[] {
-  return [
-    tool(
-      "list_sessions",
-      "Lists the team's sessions, oldest first. Each has its id, its date, its name in the logs folder, when it began, and whether it is open, was interrupted or has ended.",
-      {},
-      async () => {
-        const result = forAgent(
-          "list_team_sessions",
-          await server.call("list_team_sessions", {}, agent.id),
-        );
-        if (!result.ok) return answer(result.body, true);
-        return answer({
-          sessions: sessionsSchema
-            .parse(result.body)
-            .teamSessions.map(({ id, key, date, openedAt, status }) => ({
-              id,
-              name: key,
-              date,
-              began: openedAt,
-              status,
-            })),
-        });
-      },
-    ),
-    tool(
-      "read_session",
-      "Returns one session, this one by default. It has the session's minutes, then in order the session's own entries (when work began, was interrupted, resumed and ended). Give sessionId to read another session; list_sessions lists them.",
-      { sessionId: z.uuid().optional() },
-      async ({ sessionId }) => {
-        const result = forAgent(
-          "read_message_log",
-          await server.call(
-            "read_message_log",
-            sessionId === undefined ? {} : { teamSessionId: sessionId },
-            agent.id,
-          ),
-        );
-        if (!result.ok) return answer(result.body, true);
-        const { teamSession, entries } = messageLogSchema.parse(result.body);
-        return answer({
-          session: {
-            id: teamSession.id,
-            name: teamSession.key,
-            date: teamSession.date,
-            began: teamSession.openedAt,
-            status: teamSession.status,
-            minutes: teamSession.minutes,
-          },
-          entries: entries.filter(onMessageLogFile).map((entry) => ({
-            from: entry.agent,
-            kind: entry.kind,
-            body: entry.body,
-          })),
-        });
-      },
-    ),
-  ];
-}
-
-/**
- * The tools an agent uses for its own work: bash, get_data, the session
- * tools, and the server tools for its role.
+ * The tools an agent uses for its own work: bash, get_data, and the server
+ * tools for its role.
  */
 export function workTools(
   agent: TeamAgent,
@@ -351,7 +247,6 @@ export function workTools(
   return [
     bashTool(agent, deps),
     getDataTool(agent, deps),
-    ...sessionTools(agent, deps),
     ...serverToolsFor(agent.role).map((name) => serverTool(agent, name, deps)),
   ];
 }

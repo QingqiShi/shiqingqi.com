@@ -133,15 +133,6 @@ const facts: OpeningFacts = {
     purchaseLimit: { limitPct: 40, hitRate: 0.6, judged: 0, hits: 0 },
   },
   uncasedHoldings: ["INITECH"],
-  proposedOrders: [
-    {
-      id: "o9",
-      symbol: "GLOBX",
-      side: "buy",
-      limitPrice: 41.5,
-      validUntil: "2026-11-27",
-    },
-  ],
   previousSessionBegan: "2026-11-24T13:15:00Z",
   moves: {
     fromClose: "2026-11-21",
@@ -259,8 +250,6 @@ describe("what the portfolio manager sees", () => {
       [
         "bash",
         "get_data",
-        "list_sessions",
-        "read_session",
         "get_status",
         "get_orders",
         "get_trade_log",
@@ -298,39 +287,20 @@ describe("the sub-agents", () => {
     }
   });
 
-  it("may call only the web tools and the fund's tools that change nothing, and each of those is a tool of the portfolio manager", () => {
-    const writes = new Set([
-      "bash",
-      "place_order",
-      "cancel_order",
-      "write_case",
-      "score_case",
-      "write_view",
-      "score_view",
-      "write_cash_view",
-      "score_cash_view",
-      "set_reminder",
-      "cancel_reminder",
-    ]);
+  it("may call only the web tools and get_data, so that they read none of the portfolio manager's records and find their own evidence", () => {
     for (const subagent of Object.values(defined)) {
-      const fundTools = (subagent.tools ?? [])
-        .filter((name) => name.startsWith("mcp__fund__"))
-        .map((name) => name.replace("mcp__fund__", ""));
-      expect(fundTools.filter((name) => writes.has(name))).toEqual([]);
-      expect(
-        fundTools.filter(
-          (name) =>
-            !own.has(name) && name !== "WebSearch" && name !== "WebFetch",
-        ),
-      ).toEqual([]);
-      expect(
-        (subagent.tools ?? []).filter(
-          (name) => !name.startsWith("mcp__fund__"),
-        ),
-      ).toEqual(["WebSearch", "WebFetch"]);
+      expect((subagent.tools ?? []).toSorted()).toEqual(
+        [
+          "WebSearch",
+          "WebFetch",
+          ...["WebSearch", "WebFetch", "get_data"].map(
+            (name) => `mcp__fund__${name}`,
+          ),
+        ].toSorted(),
+      );
     }
-    expect([...SUBAGENT_FUND_TOOLS].filter((name) => writes.has(name))).toEqual(
-      [],
+    expect([...SUBAGENT_FUND_TOOLS].toSorted()).toEqual(
+      ["WebSearch", "WebFetch", "get_data"].toSorted(),
     );
   });
 
