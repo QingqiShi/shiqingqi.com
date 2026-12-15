@@ -2,13 +2,14 @@ import { count, desc } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { cashViews, investmentCases } from "../decisions/decisions-schema.ts";
-import { teamSessions, startReports } from "../fund-schema.ts";
+import { teamSessions } from "../fund-schema.ts";
 import { countExpenses } from "../team-expenses/count-expenses.ts";
 import {
   latestStartRequest,
   startRequestPhase,
   type StartRequestRow,
 } from "../team-start/request-start.ts";
+import { startReports } from "../team-start/start-reports-schema.ts";
 import { loadOrdersStamp } from "./load-live-message-log.ts";
 
 /** How many rows `table` has and how many of them are scored. Rows are only added, and a score is set once, so the pair changes with every write. */

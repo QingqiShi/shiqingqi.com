@@ -69,6 +69,7 @@ function Detail({ item, today, agentNames, leads, onClose }: DetailProps) {
           order={item.order}
           fillLead={leads.fill}
           noteLead={leads.note}
+          onClose={onClose}
         />
       );
     case "waiting":

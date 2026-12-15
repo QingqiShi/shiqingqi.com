@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getStatus } from "../book/get-status.ts";
+import { markCancelHandled } from "../desk/mark-cancel-handled.ts";
 import { recordFill } from "../desk/record-fill.ts";
 import {
   agents,
@@ -312,6 +313,24 @@ describe("openTeamSession", () => {
 
     setNewYorkClock("2026-06-06");
     expect((await desk()).cancelled).toEqual([]);
+  });
+
+  it("takes a cancelled order off the Desk once the user says it is handled at the broker", async () => {
+    const first = (await start(FIRST_DAY)).teamSession;
+    const handled = await placeAapl(first.id);
+    const left = await placeOrder(db, buyAapl(first.id));
+    for (const order of [handled, left]) {
+      await cancelOrder(db, {
+        pm: PM,
+        teamSessionId: first.id,
+        orderId: order.id,
+        reason: "The thesis changed.",
+      });
+    }
+
+    await markCancelHandled(db, { orderId: handled.id });
+
+    expect((await desk()).cancelled.map((o) => o.id)).toEqual([left.id]);
   });
 
   it("keeps a proposal from before orders went straight to the trading desk until the PM withdraws it or its last day passes, and never opens it", async () => {

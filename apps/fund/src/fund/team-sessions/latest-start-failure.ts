@@ -1,6 +1,6 @@
 import { desc } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { startReports } from "../fund-schema.ts";
+import { startReports } from "../team-start/start-reports-schema.ts";
 import { lastSessionStart } from "./last-session-start.ts";
 
 /**

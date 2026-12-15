@@ -7,6 +7,7 @@ import { Button } from "@tuja/ui/components/button";
 import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { Text } from "@tuja/ui/components/text";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
+import type { ReactNode } from "react";
 import { formatPrice, formatShares } from "../orders/format-price.ts";
 import type { OrderActions } from "../views/load-desk.ts";
 import { displayDate } from "./display-date.ts";
@@ -16,16 +17,20 @@ import type { StepLead } from "./use-step-leads.ts";
 /**
  * What the user has recorded on an order, and what the user can still do
  * there: the fills and notes so far, a button to record a fill of the shares
- * still open, and a button to leave a note for the team.
+ * still open, and a button to leave a note for the team. `main` is a button
+ * for the order's main action, which then comes first and takes the primary
+ * look from the fill button.
  */
 export function OrderActionsRow({
   order,
   fillLead,
   noteLead,
+  main,
 }: {
   order: OrderActions & { quantity: number };
   fillLead: StepLead;
   noteLead: StepLead;
+  main?: ReactNode;
 }) {
   const locale = useLocale();
   const { fill } = order;
@@ -67,9 +72,10 @@ export function OrderActionsRow({
       )}
       <OrderNotes notes={order.notes} />
       <div css={cluster.tight}>
+        {main}
         {fill === null ? null : (
           <Button
-            look="primary"
+            look={main === undefined ? "primary" : "outline"}
             size="sm"
             icon={<CheckIcon weight="bold" />}
             {...fillLead}

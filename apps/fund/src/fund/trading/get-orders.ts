@@ -68,24 +68,30 @@ export interface DeskNote {
 }
 
 /** An order as an agent reads it, with its trading costs. USD. */
-/** The fields of the risk officer's sign-off, which only orders of the former team have. The agent never sees them. */
-type SignOffField = "signedBy" | "signedAt" | "signoffVerdict" | "signoffNote";
+/** The fields that the agent never sees: the risk officer's sign-off, which only orders of the former team have, and when the user handled a cancel at the broker. */
+type HiddenField =
+  | "signedBy"
+  | "signedAt"
+  | "signoffVerdict"
+  | "signoffNote"
+  | "cancelHandledAt";
 
-/** An order without the sign-off fields: the order as the portfolio manager sees it. */
-export function withoutSignOff<T extends Order>(
+/** An order without the hidden fields: the order as the portfolio manager sees it. */
+export function withoutHiddenFields<T extends Order>(
   order: T,
-): Omit<T, SignOffField> {
+): Omit<T, HiddenField> {
   const {
     signedBy: _signedBy,
     signedAt: _signedAt,
     signoffVerdict: _signoffVerdict,
     signoffNote: _signoffNote,
+    cancelHandledAt: _cancelHandledAt,
     ...rest
   } = order;
   return rest;
 }
 
-export type AgentOrder = Omit<Order, SignOffField> & {
+export type AgentOrder = Omit<Order, HiddenField> & {
   /** For a proposed or open order: the commission if all of it fills at the limit. */
   estimatedCommission: number | null;
   /** Every fill recorded, oldest first, each with the commission paid. An order with no fill recorded did not fill. */
@@ -154,7 +160,7 @@ export async function getOrders(
   return rows.map((stored) => {
     const { filledQuantity, ...order } = orderInUnitsNow(stored, extras);
     return {
-      ...withoutSignOff(withEstimatedCommission(order)),
+      ...withoutHiddenFields(withEstimatedCommission(order)),
       fills: extras.fillsOf.get(order.id) ?? [],
       filledQuantity,
       notesFromTheTradingDesk: stored.archived

@@ -61,9 +61,9 @@ function EditSheet({
 
 /**
  * A button for the user to change an entry recorded on the site. It opens the
- * form for that kind of entry, with the recorded values. For an expired order
- * it opens the order's fill form, so that the user can record a fill made
- * before the order ended.
+ * form for that kind of entry, with the recorded values. For an expired or
+ * cancelled order it opens the order's fill form, so that the user can record
+ * a fill made before the order ended.
  */
 export function EditButton({ edit }: { edit: EntryEdit }) {
   const form = useFormSheet();
