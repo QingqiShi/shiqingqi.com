@@ -22,7 +22,7 @@ afterEach(async () => {
   await db.close();
 });
 
-it("gives each agent what the book shows it did in the session, including a reminder it cancelled and the earlier orders that the PM cancelled or withdrew", async () => {
+it("gives each agent what the book shows it did in the session, including a reminder it cancelled and the earlier order that the PM cancelled", async () => {
   const { teamSession } = await openTeamSession(db, {
     roster: ROSTER,
     now: NOW,
@@ -41,16 +41,6 @@ it("gives each agent what the book shows it did in the session, including a remi
     now: NOW,
   });
   const earlierTeamSessionId = (await seed.teamSession(db, "2026-05-29")).id;
-  const unsigned = await seed.order(db, {
-    teamSessionId: earlierTeamSessionId,
-    symbol: "MSFT",
-    side: "buy",
-    quantity: 1,
-    limitPrice: 390,
-    placedFor: "2026-05-29",
-    validUntil: "2026-06-05",
-    status: "proposed",
-  });
   const earlier = await seed.order(db, {
     teamSessionId: earlierTeamSessionId,
     symbol: "MSFT",
@@ -73,26 +63,22 @@ it("gives each agent what the book shows it did in the session, including a remi
     by: { agentId: PM.id, teamSessionId: teamSession.id, language: "en" },
   });
 
-  for (const orderId of [earlier.id, unsigned.id]) {
-    await cancelOrder(db, {
-      pm: PM,
-      teamSessionId: teamSession.id,
-      orderId,
-      reason: "Changed view.",
-      now: NOW,
-    });
-  }
+  await cancelOrder(db, {
+    pm: PM,
+    teamSessionId: teamSession.id,
+    orderId: earlier.id,
+    reason: "Changed view.",
+    now: NOW,
+  });
 
   const of = (agentId: string) =>
     sessionWork(db, { teamSessionId: teamSession.id, agentId, now: NOW });
   const pm = await of(PM.id);
   expect(pm).toMatchObject({
     placed: [{ id: order.id, status: "open" }],
+    cancelled: [{ id: earlier.id, status: "cancelled" }],
     remindersSet: [],
   });
-  expect(pm.cancelled.map((order) => order.id).toSorted()).toEqual(
-    [earlier.id, unsigned.id].toSorted(),
-  );
   expect(pm.remindersCancelled).toHaveLength(1);
   expect(pm.remindersCancelled[0]).toContain("Check the fill.");
   expect(pm.remindersCancelled[0]).toContain("No longer needed.");

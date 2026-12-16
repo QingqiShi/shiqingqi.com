@@ -24,11 +24,10 @@ function nothingToCancel(status: Order["status"]): ServerError {
 }
 
 /**
- * The PM cancels an order, and it takes effect at once. The order can come
- * from this team session or an earlier one. A proposal without a sign-off
- * is withdrawn. An open order ends as cancelled in this team session, and
- * the trade log gets a line for it, dated today. An order past its last day
- * has expired, so it is not cancelled.
+ * The PM cancels an open order, and it takes effect at once. The order can
+ * come from this team session or an earlier one. It ends as cancelled in
+ * this team session, and the trade log gets a line for it, dated today. An
+ * order past its last day has expired, so it is not cancelled.
  */
 export async function cancelOrder(
   db: FundDb,
@@ -57,14 +56,6 @@ export async function cancelOrder(
     const terms = await termsNow(tx, stored);
     const order = { ...stored, ...terms };
     const status = statusNow(order, today);
-    if (status === "proposed") {
-      const [row] = await tx
-        .update(orders)
-        .set({ status: "withdrawn", resolvedAt: now, statusNote: why })
-        .where(eq(orders.id, orderId))
-        .returning();
-      return { ...row, ...terms };
-    }
     if (status !== "open") throw nothingToCancel(status);
     const [row] = await tx
       .update(orders)

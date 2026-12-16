@@ -59,15 +59,6 @@ const openingSchema = z.object({
     }),
   }),
   uncasedHoldings: z.array(z.string()),
-  proposedOrders: z.array(
-    z.object({
-      id: z.string(),
-      symbol: z.string(),
-      side: z.string(),
-      limitPrice: z.number(),
-      validUntil: z.string(),
-    }),
-  ),
   previousSessionBegan: z.string().nullable(),
   moves: z
     .object({
@@ -256,7 +247,7 @@ export function changeLines(facts: OpeningFacts): string[] {
           `Cash views to score with score_cash_view: ${listed(facts.cashViewsDue, (due) => `written on ${due.writtenOn}, check on ${due.checkOn} (${due.id})`, "get_cash_views")}.`,
         ]),
     ...orderLine("Orders with a fill recorded", orders.filled),
-    ...orderLine("Orders cancelled or withdrawn", orders.cancelled),
+    ...orderLine("Orders cancelled", orders.cancelled),
     ...orderLine("Orders expired", orders.expired),
     ...counted(
       facts.investorNotes,
@@ -279,22 +270,14 @@ export function changeLines(facts: OpeningFacts): string[] {
 
 /**
  * What is left from before the current way of working: the holdings with no
- * case, and the orders still waiting for a sign-off that no one gives now.
- * Empty when there is neither.
+ * case. Empty when every holding has one.
  */
 export function leftOpenLines(facts: OpeningFacts): string[] {
-  return [
-    ...(facts.uncasedHoldings.length === 0
-      ? []
-      : [
-          `The fund holds stocks that have no case: ${facts.uncasedHoldings.join(", ")}. Before you decide on them, research each afresh with the researcher sub-agent and write its case from what it finds, with write_case. The files of the team that ran the fund before you are not available to you.`,
-        ]),
-    ...(facts.proposedOrders.length === 0
-      ? []
-      : [
-          `Orders proposed while orders still needed the risk officer's sign-off: ${listed(facts.proposedOrders, (order) => `${order.side} ${order.symbol} at a limit of $${String(order.limitPrice)}, until ${order.validUntil} (${order.id})`, "get_orders")}. No one signs orders now, so these will never open. Cancel each with cancel_order. To keep one, place it again with place_order.`,
-        ]),
-  ];
+  return facts.uncasedHoldings.length === 0
+    ? []
+    : [
+        `The fund holds stocks that have no case: ${facts.uncasedHoldings.join(", ")}. Before you decide on them, research each afresh with the researcher sub-agent and write its case from what it finds, with write_case. The files of the team that ran the fund before you are not available to you.`,
+      ];
 }
 
 export const SESSION_WORK = `Start from your views and cases: form views first if you hold none. Check that each view you hold, and the case on each holding and on the best candidates, still holds today: that the facts it rests on are still true, and whether recent news touches a step of its reasoning. Where one no longer holds as written, or a view's signal has come due, write a new version with write_view or write_case. Then compare each holding with the best candidates by their cases, and place or cancel orders where a judgement has changed or a gap is large enough. If cash will be above ${String(CASH_VIEW_ABOVE_PCT)}% of the net asset value and no cash view has a check date from today on, write one with the date to check it (write_cash_view). Score each case, view and cash view whose date has arrived (score_case, score_view, score_cash_view).`;

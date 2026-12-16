@@ -333,10 +333,9 @@ describe("openTeamSession", () => {
     expect((await desk()).cancelled.map((o) => o.id)).toEqual([left.id]);
   });
 
-  it("keeps a proposal from before orders went straight to the trading desk until the PM withdraws it or its last day passes, and never opens it", async () => {
+  it("keeps a proposal from before orders went straight to the trading desk until its last day passes, and never opens it", async () => {
     const first = (await start(FIRST_DAY)).teamSession;
     const kept = await proposal(first.id);
-    const withdrawnLater = await proposal(first.id);
     const lapses = await proposal(first.id, { validUntil: FIRST_DAY });
     await closeTeamSession(db, first.id, { minutes: null });
 
@@ -354,18 +353,7 @@ describe("openTeamSession", () => {
         filledOn: FIRST_DAY,
       }),
     ).rejects.toMatchObject({ status: 409 });
-    expect(
-      (await getOrders(db, { status: ["proposed"] })).map((o) => o.id),
-    ).toEqual(expect.arrayContaining([kept.id, withdrawnLater.id]));
 
-    expect(
-      await cancelOrder(db, {
-        pm: PM,
-        teamSessionId: second.id,
-        orderId: withdrawnLater.id,
-        reason: "The idea is stale.",
-      }),
-    ).toMatchObject({ status: "withdrawn" });
     const closed = await closeTeamSession(db, second.id, { minutes: null });
     expect(closed.live).toEqual([]);
     expect((await stored(kept.id)).status).toBe("proposed");
@@ -446,9 +434,6 @@ describe("closeTeamSession", () => {
     const { teamSession } = await start("2026-06-02");
     const approved = await placeAapl(teamSession.id);
     const withdrawnLater = await placeOrder(db, buyAapl(teamSession.id));
-    const unsigned = await proposal(teamSession.id, {
-      placedFor: "2026-06-02",
-    });
     const cancel = (orderId: string, reason: string) =>
       cancelOrder(db, {
         pm: PM,
@@ -487,11 +472,9 @@ describe("closeTeamSession", () => {
       usage: { tokens: 1 },
     });
     expect(closed.live.map((o) => o.id)).toEqual([approved.id]);
-    expect(closed.waiting.map((o) => o.id)).toEqual([unsigned.id]);
     expect(closed.cancelled.map((o) => o.id).sort()).toEqual(
       [working.id, withdrawnLater.id].sort(),
     );
-    expect((await stored(unsigned.id)).status).toBe("proposed");
     expect(await teamSessionNow(teamSession.id)).toMatchObject({
       status: "closed",
       minutes: "One buy goes out.",

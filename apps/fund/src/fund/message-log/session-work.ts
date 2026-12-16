@@ -1,11 +1,6 @@
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import {
-  teamSessions,
-  messageLogEntries,
-  reminders,
-  agents,
-} from "../fund-schema.ts";
+import { messageLogEntries, reminders, agents } from "../fund-schema.ts";
 import { REMINDER_CANCELLED } from "../reminders/cancel-reminder.ts";
 import { agentStatus } from "../trading/agent-status.ts";
 import { getOrders } from "../trading/get-orders.ts";
@@ -25,7 +20,7 @@ export interface WorkOrder {
 export interface SessionWork {
   /** The orders the agent placed in the session, with their current status. */
   placed: WorkOrder[];
-  /** Orders from earlier sessions that the agent cancelled or withdrew in the session, with their current status. */
+  /** Orders from earlier sessions that the agent cancelled in the session, with their current status. */
   cancelled: WorkOrder[];
   /** The reminders the agent set in the session, with their current status. */
   remindersSet: {
@@ -55,44 +50,13 @@ const workOrder = ({
   status: agentStatus(status),
 });
 
-/**
- * Orders from earlier sessions that the PM cancelled in the session
- * `teamSessionId`, and proposals from earlier sessions that it withdrew in
- * it. Only one session runs at a time, so a proposal counts as withdrawn in
- * this session when it was withdrawn between this session's start and the
- * next session's start.
- */
+/** Orders from earlier sessions that the PM cancelled in the session `teamSessionId`. */
 async function cancelledFromEarlier(
   db: FundDb,
   teamSessionId: string,
   now: Date,
 ): Promise<WorkOrder[]> {
-  const [teamSession] = await db
-    .select({ openedAt: teamSessions.openedAt })
-    .from(teamSessions)
-    .where(eq(teamSessions.id, teamSessionId));
-  const next = (
-    await db
-      .select({ openedAt: teamSessions.openedAt })
-      .from(teamSessions)
-      .where(gt(teamSessions.openedAt, teamSession.openedAt))
-      .orderBy(asc(teamSessions.openedAt))
-      .limit(1)
-  ).at(0);
-  const orders = [
-    ...(await getOrders(db, { cancelledIn: teamSessionId }, { now })),
-    ...(await getOrders(
-      db,
-      {
-        withdrawnBetween: {
-          from: teamSession.openedAt,
-          before: next?.openedAt,
-        },
-      },
-      { now },
-    )),
-  ];
-  return orders
+  return (await getOrders(db, { cancelledIn: teamSessionId }, { now }))
     .filter((order) => order.teamSessionId !== teamSessionId)
     .map(workOrder);
 }

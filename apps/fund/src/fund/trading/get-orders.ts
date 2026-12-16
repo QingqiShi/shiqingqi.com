@@ -1,14 +1,4 @@
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  gte,
-  inArray,
-  lt,
-  or,
-  type SQL,
-} from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, type SQL } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { fills, tradeLogEntries, orderNotes, orders } from "../fund-schema.ts";
 import { commission } from "../ledger/commission.ts";
@@ -26,25 +16,19 @@ export interface OrderFilter {
   teamSessionId?: string;
   /** The open orders that the PM cancelled in that team session. */
   cancelledIn?: string;
-  /** The proposals withdrawn from `from` until `before`. A withdrawal records only its time, not the team session. */
-  withdrawnBetween?: { from: Date; before?: Date };
   symbol?: string;
 }
 
 /**
- * The orders of a team session: the orders placed in it, the orders from
- * earlier team sessions that the former risk officer decided in it, and
- * every order from any team session that is still stored as proposed on
- * `today`.
+ * The orders of a team session: the orders placed in it, and the orders from
+ * earlier team sessions that the former risk officer decided in it.
  */
 export function ofTeamSession(
   db: FundDb,
   teamSessionId: string,
-  today: string,
 ): SQL | undefined {
   return or(
     eq(orders.teamSessionId, teamSessionId),
-    statusNowIn(["proposed"], today),
     inArray(
       orders.id,
       db
@@ -117,13 +101,7 @@ export function withEstimatedCommission<T extends Order>(
 /** Orders, newest first, each with its status as it stands now, for an agent: without the trading desk's notes of the former team or on its orders. */
 export async function getOrders(
   db: FundDb,
-  {
-    status,
-    teamSessionId,
-    cancelledIn,
-    withdrawnBetween,
-    symbol,
-  }: OrderFilter = {},
+  { status, teamSessionId, cancelledIn, symbol }: OrderFilter = {},
   { now = new Date() }: { now?: Date } = {},
 ): Promise<AgentOrder[]> {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
@@ -135,14 +113,6 @@ export async function getOrders(
     conditions.push(eq(orders.teamSessionId, teamSessionId));
   if (cancelledIn !== undefined) {
     conditions.push(eq(orders.cancelInTeamSessionId, cancelledIn));
-  }
-  if (withdrawnBetween !== undefined) {
-    const { from, before } = withdrawnBetween;
-    conditions.push(
-      eq(orders.status, "withdrawn"),
-      gte(orders.resolvedAt, from),
-      before === undefined ? undefined : lt(orders.resolvedAt, before),
-    );
   }
   if (symbol !== undefined) conditions.push(eq(orders.symbol, symbol));
   const rows = (

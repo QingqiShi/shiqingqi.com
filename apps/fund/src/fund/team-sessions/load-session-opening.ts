@@ -1,4 +1,4 @@
-import { and, asc, gte, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { deskNotesSince, previousSessionBegan } from "../book/get-status.ts";
 import { changePct } from "../decisions/annualised-return-pct.ts";
@@ -16,8 +16,8 @@ import { exchangeDate } from "../market/exchange-date.ts";
 import { getCloses } from "../market/get-closes.ts";
 import { getSplits } from "../market/get-splits.ts";
 import type { MarketProvider } from "../market/types.ts";
-import { inUnitsNow, splitRatio } from "../orders/order-units.ts";
-import { orderNow, statusNowIn } from "../orders/status-now.ts";
+import { splitRatio } from "../orders/order-units.ts";
+import { orderNow } from "../orders/status-now.ts";
 import { teamReminders } from "../reminders/team-reminders.ts";
 import {
   loadScoreboard,
@@ -44,21 +44,10 @@ export interface ChangedOrder {
   status: string;
 }
 
-/** An order still stored as proposed, with no shares or values. */
-export interface ProposedOrder {
-  id: string;
-  symbol: string;
-  side: Order["side"];
-  limitPrice: number;
-  validUntil: string;
-}
-
 export interface SessionOpening {
   scoreboard: Scoreboard;
   /** The stocks the fund holds that have no case, by symbol. */
   uncasedHoldings: string[];
-  /** The orders proposed before orders went straight to the trading desk, still stored as proposed and not past their last day. No one can sign them, so they never open. */
-  proposedOrders: ProposedOrder[];
   /** When the previous session began; null in the team's first session. */
   previousSessionBegan: string | null;
   /** The moves of the stocks with a current case, from the last close before the day the previous session began to the latest close, the largest first. Null in the team's first session. */
@@ -83,7 +72,7 @@ export interface SessionOpening {
   orders: {
     /** Orders with a fill recorded since the previous session began. */
     filled: ChangedOrder[];
-    /** Orders cancelled or withdrawn since then. */
+    /** Orders cancelled since then. */
     cancelled: ChangedOrder[];
     /** Orders whose last day passed since then without a full fill. */
     expired: ChangedOrder[];
@@ -126,7 +115,7 @@ async function changedOrders(
     .from(orders)
     .where(
       and(
-        inArray(orders.status, ["cancelled", "withdrawn"]),
+        eq(orders.status, "cancelled"),
         since === undefined ? undefined : gte(orders.resolvedAt, since),
       ),
     )
@@ -138,7 +127,7 @@ async function changedOrders(
     .from(orders)
     .where(
       and(
-        inArray(orders.status, ["open", "proposed"]),
+        eq(orders.status, "open"),
         sinceDay === undefined ? undefined : gte(orders.validUntil, sinceDay),
       ),
     )
@@ -241,7 +230,6 @@ export async function loadSessionOpening(
     versions,
     views,
     reminders,
-    proposed,
     currentViews,
     viewVersionsDue,
   ] = await Promise.all([
@@ -268,11 +256,6 @@ export async function loadSessionOpening(
       .where(and(isNull(cashViews.outcome), lte(cashViews.checkOn, today)))
       .orderBy(asc(cashViews.checkOn)),
     teamReminders(db, { today, due: true }),
-    db
-      .select()
-      .from(orders)
-      .where(statusNowIn(["proposed"], today))
-      .orderBy(asc(orders.symbol), asc(orders.createdAt)),
     loadCurrentViews(db),
     db
       .select({
@@ -301,14 +284,6 @@ export async function loadSessionOpening(
       .map((position) => position.symbol)
       .filter((symbol) => !cased.has(symbol))
       .toSorted(),
-    proposedOrders: proposed.map((order) => {
-      const { id, symbol, side, limitPrice, validUntil } = inUnitsNow(
-        order,
-        [],
-        state.splits,
-      );
-      return { id, symbol, side, limitPrice, validUntil };
-    }),
     previousSessionBegan: since?.toISOString() ?? null,
     moves:
       since === undefined

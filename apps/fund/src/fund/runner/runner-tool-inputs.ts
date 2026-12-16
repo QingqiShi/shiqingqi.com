@@ -28,7 +28,6 @@ export const CASH_VIEW_ABOVE_PCT = 10;
 const day = z.iso.date();
 const symbols = z.array(z.string().min(1)).min(1);
 const orderStatus = z.enum([
-  "proposed",
   "withdrawn",
   "vetoed",
   "dropped",
@@ -228,9 +227,8 @@ export const RUNNER_TOOL_INPUTS = {
   },
   set_reminder: {
     description:
-      "Sets a reminder for yourself for a date. The reminder is due from that date, and it stays due until someone cancels it with cancel_reminder. get_reminders lists reminders. When the team starts work, the portfolio manager is told how many reminders are due.",
+      "Sets a reminder for yourself for a date. The reminder is due from that date, and it stays due until you cancel it with cancel_reminder. get_reminders lists your reminders. At the start of each session, you are told how many of them are due.",
     input: z.strictObject({
-      agent: z.string().min(1).optional(),
       dueOn: day,
       body: z.string(),
     }),
@@ -246,12 +244,12 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_reminders: {
     description:
-      "Lists the reminders that no one has cancelled, ordered by due date. Each entry says whom the reminder is for, who set it and whether it is due. Give due: true to list only the reminders that are due.",
+      "Lists your reminders that are not cancelled, ordered by due date. Each entry says whether it is due. Give due: true to list only the reminders that are due.",
     input: z.strictObject({ due: z.boolean().optional() }),
   },
   get_orders: {
     description:
-      "Returns orders, newest first. Each order comes with its plan for the case that it does not fill, the reason of a sell that gave one or the rationale of an order placed before its stock's case held the reasons, its estimated commission, its fills so far and every note that the trading desk left on it. An order of the team that ran the fund before you comes without its text. An open order can fill in parts. The part that has not filled stays open until it fills, its expiry date passes or it is cancelled. An order with no fill recorded has not filled. Filter by status, symbol or session. teamSessionId returns the orders placed in that session. An order whose expiry date has passed is expired. An order with the status proposed was proposed before orders went straight to the trading desk: it can no longer open, and you can cancel it.",
+      "Returns orders, newest first. Each order comes with its plan for the case that it does not fill, the reason of a sell that gave one or the rationale of an order placed before its stock's case held the reasons, its estimated commission, its fills so far and every note that the trading desk left on it. An order of the team that ran the fund before you comes without its text. An open order can fill in parts. The part that has not filled stays open until it fills, its expiry date passes or it is cancelled. An order with no fill recorded has not filled. Filter by status, symbol or session. teamSessionId returns the orders placed in that session. An order whose expiry date has passed is expired.",
     input: z.strictObject({
       status: z.array(orderStatus).optional(),
       teamSessionId: z.uuid().optional(),
@@ -306,7 +304,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   cancel_order: {
     description:
-      "Cancels an order at once, even one placed in an earlier team session. The order can be an open one, or one with the status proposed from before orders went straight to the trading desk. Give the reason.",
+      "Cancels an open order at once, even one placed in an earlier team session. Give the reason.",
     input: z.strictObject({ orderId: z.uuid(), reason: z.string() }),
   },
   write_case: {

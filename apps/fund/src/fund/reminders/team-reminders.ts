@@ -4,13 +4,10 @@ import { reminders, agents } from "../fund-schema.ts";
 
 export interface TeamReminder {
   id: string;
-  /** The agent it is for. */
-  agent: string;
   dueOn: string;
-  /** True from its date on, until an agent cancels it. */
+  /** True from its date on, until it is cancelled. */
   due: boolean;
   body: string;
-  setBy: string;
 }
 
 /**
@@ -25,10 +22,8 @@ export async function teamReminders(
   const rows = await db
     .select({
       id: reminders.id,
-      agent: reminders.agent,
       dueOn: reminders.dueOn,
       body: reminders.body,
-      createdBy: reminders.createdBy,
     })
     .from(reminders)
     .innerJoin(agents, eq(agents.id, reminders.agent))
@@ -43,10 +38,8 @@ export async function teamReminders(
     .orderBy(asc(reminders.dueOn), asc(reminders.createdAt));
   return rows.map((row) => ({
     id: row.id,
-    agent: row.agent,
     dueOn: row.dueOn,
     due: row.dueOn <= today,
     body: row.body,
-    setBy: row.createdBy,
   }));
 }
