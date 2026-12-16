@@ -77,7 +77,6 @@ export const RUNNER_TOOL_INPUTS = {
             id: z.string().min(1),
             role: z.string().min(1),
             name: z.string().optional(),
-            brief: z.string().optional(),
           }),
         )
         .min(1),
@@ -100,9 +99,9 @@ export const RUNNER_TOOL_INPUTS = {
   },
   close_team_session: {
     description:
-      "Ends the team session. Placed and cancelled orders already took effect when the portfolio manager placed or cancelled them. minutes is the portfolio manager's minutes file, or null when the portfolio manager wrote none. unsolved lists the agents that could not work and were still unavailable at the end, with a reason for each.",
+      "Ends the team session. Placed and cancelled orders already took effect when the portfolio manager placed or cancelled them. minutes is stored with the team session when given; the current runner sends none. unsolved lists the agents that could not work and were still unavailable at the end, with a reason for each.",
     input: z.strictObject({
-      minutes: z.string().nullable(),
+      minutes: z.string().nullable().default(null),
       usage: z.json().optional(),
       unsolved: z
         .array(

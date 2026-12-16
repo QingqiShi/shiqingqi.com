@@ -47,9 +47,9 @@ const actionSchema = z.union([
  * with its tools, then what it writes at the end. `on` says what the turn
  * answers: the PM's message that starts the day, the agenda, a call from
  * the PM, the sign-off request, the sign-off result, or the request for
- * minutes. Only `opening` and `minutes` remain in a team of one PM; the
- * other kinds come from scripts of the former team. A script may leave out
- * the turn that starts the day.
+ * minutes. Only `opening` remains in a team of one PM; the other kinds come
+ * from scripts of the former team, and the PM plays them on its opening
+ * turn. A script may leave out the turn that starts the day.
  */
 const turnSchema = z.strictObject({
   agent: z.string().min(1),

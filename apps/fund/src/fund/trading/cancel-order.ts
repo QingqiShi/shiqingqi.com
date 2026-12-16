@@ -1,7 +1,7 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { requireRole } from "../agents/require-role.ts";
+import { requirePm } from "../agents/require-pm.ts";
 import { tradeLogEntries, orders } from "../fund-schema.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { statusNow } from "../orders/status-now.ts";
@@ -47,7 +47,7 @@ export async function cancelOrder(
     now?: Date;
   },
 ): Promise<Order> {
-  requireRole(pm, "pm", "cancel an order");
+  requirePm(pm, "cancel an order");
   const why = requireText(reason, "reason for the cancellation");
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   return runTransaction(db, async (tx) => {

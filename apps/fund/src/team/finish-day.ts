@@ -2,8 +2,6 @@ import { z } from "zod";
 import { CASH_VIEW_ABOVE_PCT } from "#src/fund/runner/runner-tool-inputs.ts";
 import { type ReportLanguage, sayIn } from "#src/fund/trade-log/say-in.ts";
 import type { TeamSessionDeps } from "./run-team-session.ts";
-import { readTeamFiles } from "./sandboxed-folder.ts";
-import type { TeamFolders } from "./team-folders.ts";
 
 const closedSchema = z
   .object({
@@ -69,48 +67,21 @@ export function failedChecks(
 }
 
 /**
- * The minutes the PM wrote in `files/minutes/<key>.md`, read through the
- * sandbox. Undefined when the file is missing or blank, or has a NUL
- * character, which the server denies.
- */
-export async function writtenMinutes(
-  folders: TeamFolders,
-  key: string,
-): Promise<string | undefined> {
-  const file = `minutes/${key}.md`;
-  const bytes = (await readTeamFiles(folders, [file])).get(file);
-  const text = bytes?.toString("utf8").trim();
-  return text === undefined || text === "" || text.includes("\u0000")
-    ? undefined
-    : text;
-}
-
-/**
  * Runs from the portfolio manager's start to the end of the team session.
  * Until no one has work left, the runner only reacts. Then it checks what
  * the session must have: a current cash view when cash at the latest close
  * is above 10% of the net asset value (`failedChecks`). It
  * tells the portfolio manager once about each check that fails, and the
  * team session ends the next time no one has work left with nothing new to
- * tell, whether or not the checks pass. The minutes in
- * `files/minutes/<key>.md` are stored when the portfolio manager wrote
- * them; the runner writes no minutes itself. When the portfolio manager is
+ * tell, whether or not the checks pass. When the portfolio manager is
  * unavailable, it throws `PmUnavailableError` as soon as no agent is busy,
  * and the team session is interrupted, not ended. `unsolved` names each
  * agent that is unavailable at the end. Returns what the server answered.
  */
 export async function finishDay(
-  deps: Pick<
-    TeamSessionDeps,
-    "agents" | "server" | "folders" | "roster" | "usage" | "log"
-  > & {
-    /** The team session's minutes, undefined when the file is missing, blank or not text. When not given, the minutes are read through the sandbox. */
-    readMinutes?: () => Promise<string | undefined>;
-  },
-  key: string,
+  deps: Pick<TeamSessionDeps, "agents" | "server" | "roster" | "usage" | "log">,
 ): Promise<z.infer<typeof closedSchema>> {
-  const { agents, server, folders, roster, usage, log } = deps;
-  const readMinutes = deps.readMinutes ?? (() => writtenMinutes(folders, key));
+  const { agents, server, roster, usage, log } = deps;
   const pm = roster.pm();
   const pmUnavailable = () =>
     agents.unsolved().find(({ agentId }) => agentId === pm.id);
@@ -140,8 +111,6 @@ export async function finishDay(
     );
     agents.give(pm.id, untold.map(({ line }) => line).join("\n"));
   }
-  const written = await readMinutes();
-  const minutes = written ?? null;
   const unsolved = agents.unsolved().map(({ agentId, reason }) => ({
     agentId,
     reason,
@@ -152,7 +121,7 @@ export async function finishDay(
   return closedSchema.parse(
     await server.must(
       "close_team_session",
-      { minutes, usage: usage.summary(), unsolved },
+      { usage: usage.summary(), unsolved },
       pm.id,
     ),
   );

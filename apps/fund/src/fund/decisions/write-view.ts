@@ -1,7 +1,7 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { eq, max } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { requireRole } from "../agents/require-role.ts";
+import { requirePm } from "../agents/require-pm.ts";
 import {
   ServerError,
   optionalText,
@@ -153,7 +153,7 @@ export async function writeView(
     now: Date;
   },
 ): Promise<InvestmentView> {
-  requireRole(writer, "pm", "write a view");
+  requirePm(writer, "write a view");
   const record = readView(input, today);
   return runTransaction(db, async (tx) => {
     const last = (

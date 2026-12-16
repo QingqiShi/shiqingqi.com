@@ -21,11 +21,7 @@ export function earlierToday(
   agent: TeamAgent,
 ): string | undefined {
   const parts = lines
-    .filter(
-      (line) =>
-        line.agent === agent.id &&
-        (line.kind === "note" || line.kind === "report"),
-    )
+    .filter((line) => line.agent === agent.id && line.kind === "note")
     .map((line) => `- ${line.body}`);
   return parts.length === 0
     ? undefined

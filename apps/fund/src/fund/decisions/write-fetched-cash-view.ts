@@ -1,5 +1,5 @@
 import type { FundDb } from "#src/db/types.ts";
-import { requireRole } from "../agents/require-role.ts";
+import { requirePm } from "../agents/require-pm.ts";
 import { getBook } from "../book/get-book.ts";
 import { addDays } from "../ledger/add-days.ts";
 import type { MarketProvider } from "../market/types.ts";
@@ -18,7 +18,7 @@ interface CashViewInput {
 }
 
 function readCashView({ writer, view, checkOn, today }: CashViewInput) {
-  requireRole(writer, "pm", "write a cash view");
+  requirePm(writer, "write a cash view");
   return {
     view: requireText(view, "view"),
     checkOn: requireAfter(checkOn, today, "checkOn date"),

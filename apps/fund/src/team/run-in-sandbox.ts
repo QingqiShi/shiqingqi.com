@@ -8,8 +8,6 @@ import {
   type NetworkHostPattern,
   type SandboxRuntimeConfig,
 } from "@anthropic-ai/sandbox-runtime";
-import { READ_ONLY_PATHS } from "#src/fund/files/check-file-path.ts";
-import type { TeamAgent } from "./roster.ts";
 import {
   REPO_DIR,
   agentPrivateDir,
@@ -99,20 +97,13 @@ const AGENT_TMP = ".tmp";
 /** The agent whose commands run, with the fields that the sandbox needs. */
 export interface SandboxAgent {
   id: string;
-  role: TeamAgent["role"];
-}
-
-/** False when `file` is a record of the former team in the team's folder, which no agent writes. */
-export function agentWrites(file: string): boolean {
-  return !READ_ONLY_PATHS.includes(file);
 }
 
 /**
  * The filesystem rules for one agent's commands. They read anything except
  * the home folder, the repository, this machine's temporary folders (which
  * hold copies of the repository's files) and the other agents' folders.
- * They write the agent's own folder, its workspace and the team's files,
- * but never a record of the former team.
+ * They write the agent's own folder, its workspace and the team's files.
  */
 export function agentFilesystem(
   folders: TeamFolders,
@@ -124,10 +115,7 @@ export function agentFilesystem(
     denyRead: deniedReads(folders),
     allowRead: [own, workspace],
     allowWrite: [own, workspace, folders.files],
-    denyWrite: [
-      ...DENIED_WRITES,
-      ...READ_ONLY_PATHS.map((file) => path.join(folders.files, file)),
-    ],
+    denyWrite: DENIED_WRITES,
   };
 }
 

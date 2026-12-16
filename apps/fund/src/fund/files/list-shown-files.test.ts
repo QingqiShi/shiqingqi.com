@@ -100,3 +100,13 @@ it("lists one level of a team's files, folds a folder that only holds a folder, 
   });
   expect(await countListedFiles(db)).toBe(8);
 });
+
+it("leaves out the former team's risk policy, which has a page of its own, and lists one that the current team writes", async () => {
+  await write("risk-policy.md");
+  await db.update(fileVersions).set({ archived: true });
+  expect(await listShownFiles(db)).toEqual([]);
+  await write("risk-policy.md", "The current team's policy.");
+  expect(await listShownFiles(db)).toMatchObject([
+    { path: "risk-policy.md", version: 2, archived: false },
+  ]);
+});

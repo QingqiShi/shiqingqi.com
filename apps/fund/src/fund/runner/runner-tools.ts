@@ -1,4 +1,4 @@
-import { requireRole } from "../agents/require-role.ts";
+import { requirePm } from "../agents/require-pm.ts";
 import { getStatus } from "../book/get-status.ts";
 import { getInvestorNotes } from "../desk/get-investor-notes.ts";
 import { checkFilePath } from "../files/check-file-path.ts";
@@ -103,7 +103,6 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
           id: agent.id,
           role: agent.role,
           name: agent.name ?? agent.id,
-          brief: agent.brief,
         })),
         language: ctx.language,
         dailyStartAt:
@@ -360,7 +359,7 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
   get_investor_notes: tool(
     RUNNER_TOOL_INPUTS.get_investor_notes.input,
     async (ctx) => {
-      requireRole(agentOf(ctx), "pm", "read the investor's notes");
+      requirePm(agentOf(ctx), "read the investor's notes");
       return { notes: await getInvestorNotes(ctx.db) };
     },
     { reads: true },

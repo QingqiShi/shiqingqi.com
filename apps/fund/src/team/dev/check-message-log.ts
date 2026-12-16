@@ -102,8 +102,8 @@ function byAgent(entries: readonly Expected[]): Map<string, string[]> {
 /**
  * Checks the message log of a scripted day, on the server and in `logs/`.
  * The server must hold every entry, with each agent's entries in the order
- * it made them. The message log file must hold only the minutes and the
- * server's entries, and no note. Neither what the scripted agent got nor any
+ * it made them. The message log file must hold only the server's entries,
+ * and no note. Neither what the scripted agent got nor any
  * file in `logs/` may name a trader.
  */
 export async function checkMessageLog({
@@ -134,11 +134,6 @@ export async function checkMessageLog({
   const spoken = messageLog.entries.filter(
     (entry) => entry.agent !== SERVER_SPEAKER,
   );
-  // The minutes head the message log file.
-  const minutesMark =
-    messageLog.teamSession.minutes === null
-      ? undefined
-      : markerOf(messageLog.teamSession.minutes);
   const asStored = spoken.map((entry): Expected => [
     entry.agent,
     entry.kind,
@@ -204,7 +199,7 @@ export async function checkMessageLog({
       ].includes(kind),
     )
     .map(([, , , mark]) => mark)
-    .filter((mark) => mark !== minutesMark && file.includes(`[${mark}]`));
+    .filter((mark) => file.includes(`[${mark}]`));
   const numbered = file.match(/^## \d+\. /gm)?.length ?? 0;
   const onFile = messageLog.entries.filter(onMessageLogFile).length;
   checks.check(

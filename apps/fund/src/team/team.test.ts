@@ -28,23 +28,14 @@ freshTeamEachTest();
 
 const startedSaved = () => new DeliveryFile(folders, DATE, TEAM_SESSION).load();
 
-/** The end of the team session, with the minutes file that `minutes` gives, by default none. */
-const finish = (
-  team: Team,
-  minutes: () => string | undefined = () => undefined,
-) =>
-  finishDay(
-    {
-      agents: team,
-      server,
-      folders,
-      roster,
-      usage: new UsageReport(),
-      log: () => {},
-      readMinutes: () => Promise.resolve(minutes()),
-    },
-    DATE,
-  );
+const finish = (team: Team) =>
+  finishDay({
+    agents: team,
+    server,
+    roster,
+    usage: new UsageReport(),
+    log: () => {},
+  });
 
 const ORDER = {
   symbol: "ACME",
@@ -164,15 +155,12 @@ describe("Team", () => {
     );
   });
 
-  it("ends a team session with minutes as soon as no one has work left", async () => {
+  it("ends a team session as soon as no one has work left", async () => {
     const team = await openTeam({});
     team.begin(pm.id, "[opening]");
-    await finish(team, () => "Nothing to do today.");
+    await finish(team);
     expect(promptsOf(pm.id)).toEqual(["[opening]"]);
-    expect(server.closed).toEqual({
-      minutes: "Nothing to do today.",
-      unsolved: [],
-    });
+    expect(server.closed).toEqual({ unsolved: [] });
   });
 
   it("tells the portfolio manager once about each check that fails, then ends the team session whether or not it passes", async () => {
@@ -185,6 +173,6 @@ describe("Team", () => {
     const told = (tool: string) =>
       promptsOf(pm.id).filter((prompt) => prompt.includes(tool));
     expect(told("write_cash_view")).toHaveLength(1);
-    expect(server.closed?.minutes).toBeNull();
+    expect(server.closed).toEqual({ unsolved: [] });
   });
 });

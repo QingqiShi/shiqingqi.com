@@ -22,9 +22,10 @@ export const ownText = "[scripted] a note kept in my own folder";
 export const reminder = "[scripted] check the quarterly filings";
 /** The view that the scripted cases rest on. */
 export const heldView = "new-markets";
-export const draftMinutes = (date: string) =>
-  `[scripted] draft minutes of ${date}`;
-export const finalMinutes = (date: string) => `[scripted] minutes of ${date}`;
+/** A file that the portfolio manager writes in the team's folder: a draft in the first runner process of day 1, and the final text in the second. */
+export const teamFile = "plans/next-steps.md";
+export const draftPlan = "[scripted] draft of the next steps";
+const finalPlan = "[scripted] the next steps";
 
 /** True when `prompt` is the runner's reminder that cash above 10% has no current cash view. */
 export const toldCashView = (prompt: string) =>
@@ -51,8 +52,8 @@ type Tool = (name: string, input: Record<string, unknown>) => Promise<string>;
  * local market data source knows. `answers` keeps the messages and tool
  * answers that the checks read.
  *
- * Day 1, runner process 1: the PM writes a draft of the minutes and a file
- * in its own folder. It writes a view, and a second one that it drops, and
+ * Day 1, runner process 1: the PM writes a draft of a plan in the team's
+ * folder and a file in its own folder. It writes a view, and a second one that it drops, and
  * has a case refused that rests on a view it does not hold. It writes a
  * case that rests on the held view, with a bear case, and places a buy that
  * opens at once. It then tries three buys that the server refuses: one with
@@ -63,11 +64,11 @@ type Tool = (name: string, input: Record<string, unknown>) => Promise<string>;
  * Day 1, runner process 2: the session resumes. The PM answers the bear
  * case, buys the second stock, and tries a buy that the server refuses for
  * the limit on one main risk. It cancels one order, reads the open orders
- * and writes the minutes, but no cash view. Told again that cash has no
+ * and writes the final plan, but no cash view. Told again that cash has no
  * cash view, it does nothing, so the day ends without one.
  *
  * Day 2: the PM reads its reminder and the file it kept, and writes a cash
- * view, so the day ends with no reminder, and without minutes.
+ * view, so the day ends with no reminder.
  */
 export function scriptedPm({
   folders,
@@ -180,17 +181,14 @@ export function scriptedPm({
     const { processIndex, day, turns } = now();
     const date = dates[day];
     const turn = turns.length;
-    const writeMinutes = (text: string) =>
+    const writePlan = (text: string) =>
       tool("bash", {
-        command: bashIn(
-          folders.files,
-          writeCommand(`minutes/${dates[0]}.md`, text),
-        ),
+        command: bashIn(folders.files, writeCommand(teamFile, text)),
       });
 
     if (processIndex === PROCESS.day1Cut && turn === 1) {
       answers.set("d1-opening", prompt);
-      await writeMinutes(draftMinutes(date));
+      await writePlan(draftPlan);
       await tool("bash", {
         command: inOwnFolder(folders, pm.id, writeCommand(ownFile, ownText)),
       });
@@ -234,7 +232,7 @@ export function scriptedPm({
         }),
       );
       answers.set("orders", await tool("get_orders", { status: ["open"] }));
-      await writeMinutes(finalMinutes(date));
+      await writePlan(finalPlan);
       return "[note-pm-d1-2] MSFT is bought as well.";
     }
     if (processIndex === PROCESS.day1Resume && turn === 2) {

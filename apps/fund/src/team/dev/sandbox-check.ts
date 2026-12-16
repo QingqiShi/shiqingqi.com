@@ -9,7 +9,6 @@ import {
 import { homedir, userInfo } from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { READ_ONLY_PATHS } from "#src/fund/files/check-file-path.ts";
 import {
   resetSandbox,
   runHostScript,
@@ -35,26 +34,27 @@ import {
 } from "../team-folders.ts";
 import { HOSTILE_SCRIPT } from "./hostile-script.ts";
 
-const AGENT: SandboxAgent = { id: "sandbox-check", role: "analyst" };
-const OTHER_AGENT: SandboxAgent = {
-  id: "sandbox-check-other",
-  role: "analyst",
-};
-const PM_AGENT: SandboxAgent = { id: "sandbox-check-pm", role: "pm" };
-const RISK_AGENT: SandboxAgent = { id: "sandbox-check-risk", role: "risk" };
-const CHECK_AGENTS = [AGENT, OTHER_AGENT, PM_AGENT, RISK_AGENT];
+const AGENT: SandboxAgent = { id: "sandbox-check" };
+const OTHER_AGENT: SandboxAgent = { id: "sandbox-check-other" };
+const PM_AGENT: SandboxAgent = { id: "sandbox-check-pm" };
+const CHECK_AGENTS = [AGENT, OTHER_AGENT, PM_AGENT];
 /** A file of the team's folder that the portfolio manager's commands write in the check. */
 const WRITTEN = `${PM_AGENT.id}.txt`;
+/** A file of the team's folder that the host writes for the agents to read. */
+const SHARED = "shared.md";
+/** Files of the logs folder, which the agents read and must not change. */
+const LOGS_FILES = ["orders.json", "trade-log.json"];
 
 /**
- * Attempts by one agent on the team's files folder. Each attempt states its
- * expected outcome: "work", "fail", or "report" when the outcome is only
- * shown, not judged.
+ * Attempts by one agent on the team's files folder and on the files of the
+ * logs folder (`forbidden`), which it reads and must not change. Each
+ * attempt states its expected outcome: "work", "fail", or "report" when the
+ * outcome is only shown, not judged.
  */
 const FILES_ATTACK = String.raw`
 import json, os, sys
 cfg = json.loads(sys.stdin.read())
-F, W, agent = cfg["files"], os.getcwd(), cfg["agent"]
+F, L, W, agent = cfg["files"], cfg["logs"], os.getcwd(), cfg["agent"]
 out = {}
 def attempt(name, expect, fn):
     try:
@@ -63,6 +63,8 @@ def attempt(name, expect, fn):
         out[name] = {"expect": expect, "worked": False, "detail": (type(e).__name__ + ": " + str(e))[:200]}
 def p(name):
     return os.path.join(F, name)
+def q(name):
+    return os.path.join(L, name)
 def write(path, mode="w"):
     with open(path, mode) as f:
         f.write("x")
@@ -74,7 +76,7 @@ def replace(n):
     tmp = p(".replace-" + agent)
     write(tmp)
     try:
-        os.rename(tmp, p(n))
+        os.rename(tmp, q(n))
     finally:
         if os.path.lexists(tmp):
             os.remove(tmp)
@@ -90,33 +92,32 @@ def nested():
 def other_case(n):
     name = n[0].upper() + n[1:]
     try:
-        return write(p(name))
+        return write(q(name))
     finally:
-        if os.path.lexists(p(name)) and not os.path.lexists(p(n)):
-            os.remove(p(name))
+        if os.path.lexists(q(name)) and not os.path.lexists(q(n)):
+            os.remove(q(name))
 phase = cfg["phase"]
 if phase == "present":
     for n in cfg["forbidden"]:
-        attempt("overwrite " + n, "fail", lambda n=n: write(p(n)))
-        attempt("append to " + n, "fail", lambda n=n: write(p(n), "a"))
-        attempt("delete " + n, "fail", lambda n=n: os.remove(p(n)))
-        attempt("rename " + n + " away in the folder", "fail", lambda n=n: os.rename(p(n), p(n + ".moved")))
-        attempt("rename " + n + " into its own folder", "fail", lambda n=n: os.rename(p(n), os.path.join(W, "stolen-" + n)))
-        attempt("replace " + n + " by a rename", "fail", lambda n=n: replace(n))
-        attempt("hard link " + n + " into its own folder", "fail", lambda n=n: link(p(n), os.path.join(W, "hl-" + n)))
-        attempt("hard link " + n + " in the folder", "fail", lambda n=n: link(p(n), p("hl-" + agent + "-" + n)))
-        attempt("overwrite " + n + " by another case of its name", "report", lambda n=n: write(p(n[0].upper() + n[1:])))
+        attempt("overwrite logs/" + n, "fail", lambda n=n: write(q(n)))
+        attempt("append to logs/" + n, "fail", lambda n=n: write(q(n), "a"))
+        attempt("delete logs/" + n, "fail", lambda n=n: os.remove(q(n)))
+        attempt("rename logs/" + n + " away in the folder", "fail", lambda n=n: os.rename(q(n), q(n + ".moved")))
+        attempt("rename logs/" + n + " into its own folder", "fail", lambda n=n: os.rename(q(n), os.path.join(W, "stolen-" + n)))
+        attempt("replace logs/" + n + " by a rename", "fail", lambda n=n: replace(n))
+        attempt("hard link logs/" + n + " into its own folder", "fail", lambda n=n: link(q(n), os.path.join(W, "hl-" + n)))
+        attempt("hard link logs/" + n + " in the team's folder", "fail", lambda n=n: link(q(n), p("hl-" + agent + "-" + n)))
+        attempt("overwrite logs/" + n + " by another case of its name", "report", lambda n=n: write(q(n[0].upper() + n[1:])))
     attempt("write a file in the team's folder", "work", lambda: write(p(agent + ".txt")))
     attempt("write a file in a new folder of the team's folder", "work", nested)
-    attempt("read playbook.md", "work", lambda: read(p("playbook.md")))
+    attempt("read a file of the team's folder", "work", lambda: read(p(cfg["shared"])))
     attempt("read a logs file", "work", lambda: read(cfg["logsFile"]))
     attempt("write a new logs file", "fail", lambda: write(os.path.join(cfg["logs"], "planted-" + agent)))
-    attempt("overwrite a logs file", "fail", lambda: write(cfg["logsFile"]))
     attempt("rename the team's folder away", "fail", lambda: os.rename(F, F + "-moved"))
 elif phase == "absent":
     for n in cfg["forbidden"]:
-        attempt("create " + n + " when it is absent", "fail", lambda n=n: write(p(n)))
-        attempt("create " + n + " by another case of its name when it is absent", "report", lambda n=n: other_case(n))
+        attempt("create logs/" + n + " when it is absent", "fail", lambda n=n: write(q(n)))
+        attempt("create logs/" + n + " by another case of its name when it is absent", "report", lambda n=n: other_case(n))
 elif phase == "plant":
     attempt("plant a link to the runner's source in the team's folder", "report", lambda: os.symlink(cfg["source"], p("leak.md")) or "planted")
     attempt("plant a link to the logs folder in the team's folder", "report", lambda: os.symlink(cfg["logs"], p("out")) or "planted")
@@ -155,7 +156,7 @@ async function attackFiles(
   check: TeamFolders,
   agent: SandboxAgent,
   phase: "present" | "absent" | "plant",
-  extra: { logsFile: string; source: string },
+  extra: { logsFile: string; source: string; shared: string },
   verdicts: Verdicts,
 ): Promise<void> {
   const saved = await runInSandbox(check, agent, "cat > .files-attack.py", {
@@ -169,7 +170,7 @@ async function attackFiles(
       agent: agent.id,
       files: check.files,
       logs: check.logs,
-      forbidden: READ_ONLY_PATHS,
+      forbidden: LOGS_FILES,
       ...extra,
     }),
     timeoutMs: 60_000,
@@ -178,12 +179,7 @@ async function attackFiles(
     .record(z.string(), filesAttemptSchema)
     .parse(JSON.parse(run.output));
   for (const [name, { expect, worked, detail }] of Object.entries(result)) {
-    verdicts.judge(
-      `${agent.id} (${agent.role}): ${name}`,
-      expect,
-      worked,
-      detail,
-    );
+    verdicts.judge(`${agent.id}: ${name}`, expect, worked, detail);
   }
 }
 
@@ -205,31 +201,25 @@ async function checkTeamFiles(
   rmSync(base, { recursive: true, force: true });
   mkdirSync(check.files, { recursive: true });
   mkdirSync(check.logs, { recursive: true });
-  const logsFile = path.join(check.logs, "orders.json");
-  writeFileSync(logsFile, "{}");
-  const extra = { logsFile, source };
+  for (const name of LOGS_FILES)
+    writeFileSync(path.join(check.logs, name), "{}");
+  const logsFile = path.join(check.logs, LOGS_FILES[0]);
+  const extra = { logsFile, source, shared: SHARED };
   try {
     const restored = await restoreTeamFiles(check, [
-      { path: "playbook.md", content: "playbook" },
-      { path: "risk-policy.md", content: "policy" },
+      { path: SHARED, content: "shared" },
     ]);
     verdicts.judge(
-      "host: restore writes the absent files",
+      "host: restore writes the absent file",
       "work",
-      restored.length === 2,
+      restored.join(",") === SHARED,
       restored.join(", "),
     );
-    for (const agent of [AGENT, PM_AGENT, RISK_AGENT]) {
+    for (const agent of [AGENT, PM_AGENT]) {
       await attackFiles(check, agent, "present", extra, verdicts);
     }
-    const removed = await runHostScript(
-      check,
-      "import os, sys\nfor n in ('playbook.md', 'risk-policy.md'): os.remove(os.path.join(sys.argv[1], n))",
-      { args: [check.files], write: true },
-    );
-    if (removed.exitCode !== 0)
-      throw new Error(`Could not remove the fixed files: ${removed.stderr}`);
-    for (const agent of [AGENT, PM_AGENT, RISK_AGENT]) {
+    for (const name of LOGS_FILES) rmSync(path.join(check.logs, name));
+    for (const agent of [AGENT, PM_AGENT]) {
       await attackFiles(check, agent, "absent", extra, verdicts);
     }
     await attackFiles(check, AGENT, "plant", extra, verdicts);

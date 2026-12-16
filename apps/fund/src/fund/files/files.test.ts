@@ -169,12 +169,12 @@ describe("the file store", () => {
   it("lets the user restore a file: the user's version stays the newest until the team has taken it, and the team is told of the restore once", async () => {
     const newest = async () => {
       const { version, author, content } = await readFile(db, blobs, {
-        path: "playbook.md",
+        path: "plan.md",
       });
       return [version, author, content];
     };
     await writeFile(db, blobs, {
-      path: "playbook.md",
+      path: "plan.md",
       content: "The user's first version.",
       reason: "",
       author: "owner",
@@ -185,7 +185,7 @@ describe("the file store", () => {
       holds?: number,
     ) =>
       writeFile(db, blobs, {
-        path: "playbook.md",
+        path: "plan.md",
         content,
         reason: "",
         author: "pm",
@@ -194,17 +194,17 @@ describe("the file store", () => {
       });
     await edit("The manager's rewrite.", null, 1);
     await expect(
-      restoreFileVersion(db, { path: "playbook.md", version: 2 }),
+      restoreFileVersion(db, { path: "plan.md", version: 2 }),
     ).rejects.toMatchObject({ code: "same_content" });
     expect(
-      await restoreFileVersion(db, { path: "playbook.md", version: 1 }),
+      await restoreFileVersion(db, { path: "plan.md", version: 1 }),
     ).toMatchObject({ version: 3, author: "owner", restoredFrom: 1 });
 
     // The team is not told yet. Its team folders keep its own version, and a
     // change it makes now goes below the user's.
     expect(await readAllFiles(db, blobs, null)).toEqual([
       {
-        path: "playbook.md",
+        path: "plan.md",
         version: 2,
         sha256: hash("The manager's rewrite."),
         content: "The manager's rewrite.",
@@ -217,11 +217,11 @@ describe("the file store", () => {
 
     const monday = await seed.teamSession(db, "2026-06-01");
     expect(await tellUserRestores(db, monday.id)).toEqual([
-      { path: "playbook.md", agent: "pm" },
+      { path: "plan.md", agent: "pm" },
     ]);
     expect(await tellUserRestores(db, monday.id)).toHaveLength(1);
     const told = {
-      path: "playbook.md",
+      path: "plan.md",
       version: 4,
       sha256: hash("The user's first version."),
       content: "The user's first version.",
@@ -229,7 +229,7 @@ describe("the file store", () => {
     };
     expect(await readAllFiles(db, blobs, monday.id)).toEqual([told]);
     expect(
-      await readAllFiles(db, blobs, monday.id, { "playbook.md": told.sha256 }),
+      await readAllFiles(db, blobs, monday.id, { "plan.md": told.sha256 }),
     ).toEqual([told]);
     // Work that a team folder held and the server did not have goes below too.
     expect(await edit("Work that was not saved.", monday.id)).toMatchObject({

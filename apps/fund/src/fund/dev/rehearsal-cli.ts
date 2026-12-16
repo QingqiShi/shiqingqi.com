@@ -479,14 +479,7 @@ async function main() {
     .safeParse(
       ok(
         "close_team_session",
-        await call(
-          "close_team_session",
-          {
-            minutes: `${MARK} One buy of ${symbol} goes out.`,
-            usage: { rehearsal: true },
-          },
-          "pm",
-        ),
+        await call("close_team_session", { usage: { rehearsal: true } }, "pm"),
       ),
     );
   if (closed.success && closed.data.live.length !== 2) {

@@ -57,6 +57,20 @@ function view(row: {
   };
 }
 
+/** What a page reads of a file's history: every version, or with `archivedOnly` the former team's versions alone. */
+interface HistoryOptions {
+  archivedOnly?: boolean;
+}
+
+async function historyOf(
+  db: FundDb,
+  path: string,
+  { archivedOnly = false }: HistoryOptions,
+) {
+  const history = await fileHistory(db, { path });
+  return archivedOnly ? history.filter((row) => row.archived) : history;
+}
+
 /**
  * The newest version of a file that is not a delete, without its content.
  * Null when there is no such file or every version deletes it.
@@ -64,9 +78,10 @@ function view(row: {
 export async function loadLatestFileVersion(
   db: FundDb,
   path: string,
+  options: HistoryOptions = {},
 ): Promise<FileVersionView | null> {
   try {
-    const history = await fileHistory(db, { path });
+    const history = await historyOf(db, path, options);
     const latest = history.find((row) => !row.deleted);
     return latest === undefined ? null : view(latest);
   } catch (error) {
@@ -85,11 +100,19 @@ export async function loadVersionedFile(
   blobs: BlobStore | null,
   path: string,
   version?: number,
+  options: HistoryOptions = {},
 ): Promise<VersionedFileView | null> {
   const store = requireFileBlobs(blobs);
   try {
-    const history = await fileHistory(db, { path });
-    const latest = history[0];
+    const history = await historyOf(db, path, options);
+    const latest = history.at(0);
+    if (latest === undefined) return null;
+    if (
+      version !== undefined &&
+      !history.some((row) => row.version === version)
+    ) {
+      return null;
+    }
     const wanted =
       version ?? history.find((row) => !row.deleted)?.version ?? null;
     if (wanted === null) return null;
