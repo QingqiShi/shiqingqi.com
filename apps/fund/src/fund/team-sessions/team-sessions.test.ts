@@ -243,7 +243,7 @@ describe("openTeamSession", () => {
     const ended = await loadTeamSession(db, first.teamSession.id, {
       provider: fakeMarketProvider(),
     });
-    expect(ended?.pmCouldNotWork).toBe(true);
+    expect(ended?.closing).toEqual({ kind: "couldNotWork" });
     expect(ended?.messageLog.at(-1)?.kind).toBe("closed");
 
     // A start by hand resumes an interrupted session, as it always did.

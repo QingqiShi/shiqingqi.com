@@ -227,7 +227,7 @@ export function SessionChat({
       <div
         css={styles.log}
         role="log"
-        aria-label={t({ en: "What was said", zh: "发言记录" })}
+        aria-label={t({ en: "Session log", zh: "工作日志" })}
       >
         <List
           {...stylex.props(styles.list)}

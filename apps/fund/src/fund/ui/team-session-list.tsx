@@ -46,7 +46,7 @@ function TeamSessionRow({ teamSession }: { teamSession: TeamSessionListItem }) {
   );
 }
 
-/** The sessions, each a link to its minutes and message log. */
+/** The sessions, each a link to its page. */
 export function TeamSessionList({
   teamSessions,
 }: {

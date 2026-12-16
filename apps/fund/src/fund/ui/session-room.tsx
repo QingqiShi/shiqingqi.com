@@ -153,13 +153,16 @@ export function SessionRoom({
   const subagentLabel = useSubagentLabel(helpers);
   const toolLabel = useToolLabel();
   const meetingText = t({ en: "Meeting", zh: "开会中" });
-  const apartText = t({ en: "Working", zh: "各自工作" });
+  const apartText = t({ en: "Working", zh: "工作中" });
   const closedText = t({ en: "Done for now", zh: "已收工" });
   const interruptedText = t({ en: "Interrupted", zh: "中断了" });
-  const teamText = t({
-    en: "The team: {count} agents.",
-    zh: "团队共 {count} 人。",
-  }).replace("{count}", String(team.length));
+  const teamText =
+    team.length === 1
+      ? t({ en: "The team: 1 agent.", zh: "团队共 1 人。" })
+      : t({
+          en: "The team: {count} agents.",
+          zh: "团队共 {count} 人。",
+        }).replace("{count}", String(team.length));
   const workingText = t({ en: "Busy: {who}.", zh: "正在工作：{who}。" });
   const doingText = t({ en: "{agent} ({doing})", zh: "{agent}（{doing}）" });
   const separator = t({ en: ", ", zh: "、" });

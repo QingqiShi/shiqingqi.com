@@ -29,6 +29,7 @@ import {
 } from "#src/fund/market/market-provider-for.ts";
 import { loadLiveEvents } from "#src/fund/runner-events/load-live-events.ts";
 import { loadReplayEvents } from "#src/fund/runner-events/load-replay-events.ts";
+import { ClosingTitle, CouldNotWorkText } from "#src/fund/ui/closing-title.tsx";
 import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { IdealPortfolioView } from "#src/fund/ui/ideal-portfolio-view.tsx";
@@ -36,6 +37,7 @@ import { keyWords } from "#src/fund/ui/key-words.ts";
 import { MarkdownText } from "#src/fund/ui/markdown-text.tsx";
 import { displayTime, sessionDate } from "#src/fund/ui/session-label.ts";
 import { SessionView } from "#src/fund/ui/session-view.tsx";
+import { SessionWritesList } from "#src/fund/ui/session-writes-list.tsx";
 import { TeamSessionOrderList } from "#src/fund/ui/team-session-order-list.tsx";
 import { TeamSessionStatusBadge } from "#src/fund/ui/team-session-status-badge.tsx";
 import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
@@ -44,6 +46,10 @@ import {
   loadOrdersStamp,
   loadReplayAgents,
 } from "#src/fund/views/load-live-message-log.ts";
+import {
+  hasWrites,
+  loadSessionWrites,
+} from "#src/fund/views/load-session-writes.ts";
 import { loadTeamSession } from "#src/fund/views/load-team-session.ts";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
 import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
@@ -89,7 +95,7 @@ export default async function Page({
   const date = displayDate(sessionDate(teamSession), locale, "dayYear");
   const isLive = teamSession.status === "open";
   const blobs = fundBlobStore();
-  const [sessionAgents, events, orders, liveEvents, viewTitles] =
+  const [sessionAgents, events, orders, liveEvents, viewTitles, writes] =
     await Promise.all([
       loadReplayAgents(db),
       isLive ? [] : loadReplayEvents(blobs, id.data),
@@ -99,6 +105,7 @@ export default async function Page({
         db,
         ideal?.viewWeights?.byView.map((entry) => entry.view) ?? [],
       ),
+      loadSessionWrites(db, id.data),
     ]);
   const interruptedStamp =
     teamSession.status === "interrupted" ? deskStamp : null;
@@ -147,6 +154,8 @@ export default async function Page({
     orders,
     events,
     liveEvents,
+    writes,
+    writtenViewKeys: writes.views.map((entry) => keyWords(entry.name)),
   });
   return (
     <TeamTextSeed translations={seed}>
@@ -165,7 +174,7 @@ export default async function Page({
             <div>{heading}</div>
             <EmptyState
               icon={<ChatsIcon weight="bold" />}
-              title={t({ en: "Nothing said yet", zh: "还没有发言" })}
+              title={t({ en: "Nothing logged yet", zh: "还没有记录" })}
             />
           </div>
         ) : (
@@ -207,26 +216,30 @@ export default async function Page({
                 </Text>
               </div>
             </Callout>
-          ) : teamSession.status === "open" ? null : teamSession.minutes ===
-            null ? (
+          ) : view.closing === null ? null : view.closing.kind ===
+            "couldNotWork" ? (
             <Callout intent="neutral">
-              {view.pmCouldNotWork
-                ? t({
-                    en: "The portfolio manager could not work in this session, so there are no minutes.",
-                    zh: "基金经理这次没能工作，所以没有会议纪要。",
-                  })
-                : t({
-                    en: "The portfolio manager wrote no minutes for this session.",
-                    zh: "这次工作基金经理没有写会议纪要。",
-                  })}
+              <CouldNotWorkText />
             </Callout>
           ) : (
             <Disclosure
               look="card"
-              summary={t({ en: "Minutes", zh: "会议纪要" })}
+              summary={<ClosingTitle kind={view.closing.kind} />}
             >
-              <TeamMarkdown>{teamSession.minutes}</TeamMarkdown>
+              <TeamMarkdown>{view.closing.text}</TeamMarkdown>
             </Disclosure>
+          )}
+          {!hasWrites(writes) ? null : (
+            <Section
+              level={2}
+              look="heading"
+              title={t({
+                en: "Written in this session",
+                zh: "这次写的",
+              })}
+            >
+              <SessionWritesList writes={writes} />
+            </Section>
           )}
           {ideal === null ? null : (
             <IdealPortfolioView

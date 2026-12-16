@@ -37,7 +37,7 @@ export function ReplayControls({
 }) {
   const locale = useLocale();
   const meetingText = t({ en: "Meeting", zh: "开会" });
-  const apartText = t({ en: "Working apart", zh: "各自工作" });
+  const apartText = t({ en: "Working", zh: "工作" });
   const [menuOpen, setMenuOpen] = useState(false);
   const time = (at: number) => displayTime(new Date(at), locale);
   const chapter = replay.chapters.findIndex((part) => index < part.to);

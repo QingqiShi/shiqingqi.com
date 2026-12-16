@@ -21,6 +21,10 @@ import type { UnconfirmedSplit } from "../ledger/unconfirmed-splits.ts";
 import type { WaitingDividend } from "../ledger/waiting-dividends.ts";
 import type { MarketProvider } from "../market/types.ts";
 import {
+  sessionClosing,
+  type SessionClosing,
+} from "../message-log/session-closing.ts";
+import {
   unsolvedAtEnd,
   unsolvedBesidesInterruptedNote,
   type UnsolvedAgent,
@@ -38,6 +42,10 @@ import { fillForm, type FillFormOrder } from "./fill-form.ts";
 import { loadAgentNames, type AgentNames } from "./load-agent-names.ts";
 import { loadFundState, type FundState } from "./load-fund-state.ts";
 import { loadOutlooks } from "./load-outlooks.ts";
+import {
+  loadSessionWrites,
+  type SessionWrites,
+} from "./load-session-writes.ts";
 import {
   loadTeamMeetingState,
   type TeamMeetingState,
@@ -92,7 +100,7 @@ export interface CancelledOrderView extends OrderView, OrderActions {
 /** The team session that began last, whatever its status. */
 export interface LatestTeamSession extends Pick<
   TeamSession,
-  "id" | "status" | "minutes" | "openedAt" | "closedAt" | "archived"
+  "id" | "status" | "openedAt" | "closedAt" | "archived"
 > {
   /** It began, resumed or ended today, by the New York date. */
   workedToday: boolean;
@@ -100,8 +108,8 @@ export interface LatestTeamSession extends Pick<
   interruptNote: string | null;
   /** The agents that could not work in the team session's last runner process (`unsolved`), except the portfolio manager when `interruptNote` already gives the reason. */
   unsolvedBesidesNote: UnsolvedAgent[];
-  /** The portfolio manager is among the agents that could not work. */
-  pmCouldNotWork: boolean;
+  closing: SessionClosing;
+  wrote: SessionWrites;
   team: TeamMeetingState;
 }
 
@@ -150,10 +158,11 @@ async function loadLatestTeamSession(
       .limit(1)
   ).at(0);
   if (latest === undefined) return null;
-  const { updatedAt, ...session } = latest;
-  const [entries, team] = await Promise.all([
+  const { updatedAt, minutes, ...session } = latest;
+  const [entries, team, wrote] = await Promise.all([
     db
       .select({
+        agent: messageLogEntries.agent,
         kind: messageLogEntries.kind,
         toAgents: messageLogEntries.toAgents,
         body: messageLogEntries.body,
@@ -166,11 +175,13 @@ async function loadLatestTeamSession(
             "unsolved",
             "resumed",
             "interrupted",
+            "note",
           ]),
         ),
       )
       .orderBy(asc(messageLogEntries.position)),
     loadTeamMeetingState(db, session),
+    loadSessionWrites(db, session.id),
   ]);
   const unsolved = unsolvedAtEnd(entries);
   const pm = team.agents.find((agent) => agent.role === "pm")?.id;
@@ -188,7 +199,15 @@ async function loadLatestTeamSession(
       pm,
       interruptNote,
     ),
-    pmCouldNotWork: unsolved.some((agent) => agent.agentId === pm),
+    closing: sessionClosing(
+      { status: session.status, minutes },
+      {
+        entries,
+        pm,
+        pmCouldNotWork: unsolved.some((agent) => agent.agentId === pm),
+      },
+    ),
+    wrote,
     team,
   };
 }
