@@ -5,7 +5,8 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MD_QUERY } from "../md-query.ts";
 import { fakeMotionClock } from "../test-support/fake-motion-clock.ts";
 import { Sheet } from "./sheet.tsx";
 
@@ -57,6 +58,7 @@ function drag(
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("Sheet", () => {
@@ -117,6 +119,15 @@ describe("Sheet", () => {
   });
 
   describe("drag to dismiss", () => {
+    // A sheet drags to dismiss only below `md`, and jsdom's window is 1024px
+    // wide.
+    beforeEach(() => {
+      const matchMedia = window.matchMedia.bind(window);
+      vi.spyOn(window, "matchMedia").mockImplementation((query) =>
+        matchMedia(query === MD_QUERY ? "not all" : query),
+      );
+    });
+
     async function openAndSettle(onClose: () => void) {
       const clock = fakeMotionClock();
       render(<SheetHarness isOpen onClose={onClose} />);

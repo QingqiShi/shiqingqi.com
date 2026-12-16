@@ -41,30 +41,6 @@ function isEditingHostOrEditable(element: HTMLElement): boolean {
   return false;
 }
 
-// jsdom defines no `matchMedia` at all, so a component that reads a media
-// query (reduced motion, a breakpoint) throws without this. Always
-// non-matching, since jsdom has no layout to evaluate a real query against.
-function createMediaQueryList(query: string): MediaQueryList {
-  return {
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: () => {
-      // No listeners to notify: the query never changes.
-    },
-    removeListener: () => {
-      // No listeners to notify: the query never changes.
-    },
-    addEventListener: () => {
-      // No listeners to notify: the query never changes.
-    },
-    removeEventListener: () => {
-      // No listeners to notify: the query never changes.
-    },
-    dispatchEvent: () => false,
-  };
-}
-
 /**
  * Adds the DOM members jsdom leaves out but the components under test read.
  * Call it once from a Vitest setup file.
@@ -73,18 +49,14 @@ function createMediaQueryList(query: string): MediaQueryList {
  *   because jsdom has no layout.
  * - `HTMLElement.prototype.isContentEditable`, which jsdom does not define at
  *   all, answered from the HTML spec's editing-host rules.
- * - `window.matchMedia`, defined only when missing so a test can still stub
- *   its own, returning a minimal, always non-matching `MediaQueryList`.
  * - `Element.prototype.getAnimations`, which lists no animation, because
  *   jsdom runs none. A test defines it on an element to run one there.
- * - `DOMMatrix`, defined only when missing, as the identity for any
- *   transform, because jsdom has no layout that a transform could move.
  * - `Element.prototype.scrollIntoView`, defined only when missing, which
  *   scrolls nothing, because jsdom has no layout to scroll.
  */
 export function installJsdomShims() {
-  // jsdom does not implement the Pointer Capture API, which a press on a
-  // Button calls.
+  // A press on a Button captures its pointer, and jsdom's Pointer Capture API
+  // throws for every pointer id but 1, while `fireEvent` sends 0 by default.
   HTMLElement.prototype.setPointerCapture = () => {};
   HTMLElement.prototype.releasePointerCapture = () => {};
   HTMLElement.prototype.hasPointerCapture = () => false;
@@ -108,24 +80,5 @@ export function installJsdomShims() {
 
   if (typeof Element.prototype.scrollIntoView === "undefined") {
     Element.prototype.scrollIntoView = () => {};
-  }
-
-  if (typeof window.matchMedia === "undefined") {
-    window.matchMedia = createMediaQueryList;
-  }
-
-  if (typeof globalThis.DOMMatrix === "undefined") {
-    Object.defineProperty(globalThis, "DOMMatrix", {
-      configurable: true,
-      writable: true,
-      value: class IdentityMatrix {
-        a = 1;
-        b = 0;
-        c = 0;
-        d = 1;
-        e = 0;
-        f = 0;
-      },
-    });
   }
 }
