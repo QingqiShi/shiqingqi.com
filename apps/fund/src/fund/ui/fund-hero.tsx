@@ -20,6 +20,7 @@ import {
 import { NavKey } from "./nav-key.tsx";
 import { NavPlot, usePointLabel } from "./nav-plot.tsx";
 import { toneOf } from "./tone-of.ts";
+import { useChartPoints } from "./use-chart-points.ts";
 import { useNetValueSum } from "./use-net-value-sum.ts";
 import { useNotComparableText } from "./use-not-comparable-text.ts";
 
@@ -42,9 +43,9 @@ export interface HeroFund {
 /**
  * The fund at a glance: its value, its return, and its line against the
  * S&P 500. The figures use the closes until `LivePrices` has the latest
- * prices, and the line always uses the closes. While the user reads one day
- * of the line, the figures are that day's. `fund` is null while the fund has
- * no cash.
+ * prices. The line runs through the closes and ends at the figures, as the
+ * Portfolio's chart does. While the user reads one day of the line, the
+ * figures are that day's. `fund` is null while the fund has no cash.
  */
 export function FundHero({ fund }: { fund: HeroFund | null }) {
   const locale = useLocale();
@@ -55,6 +56,7 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
   const benchmarkStill = useBenchmarkStill();
   const netValueSum = useNetValueSum();
   const pointLabel = usePointLabel();
+  const { points, live: livePoint } = useChartPoints(fund?.points ?? []);
   if (fund === null) {
     return (
       <Card>
@@ -64,8 +66,10 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
       </Card>
     );
   }
-  const { points } = fund;
-  const read = active === null ? undefined : points[active];
+  const read =
+    active === null || points[active] === livePoint
+      ? undefined
+      : points[active];
   const now =
     live === null
       ? fund
@@ -146,7 +150,7 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
               zh: "基金从团队的第一次工作起步。收益和与标普 500 对比的走势线，从那次工作前一个收盘日算起。",
             })}
           </Text>
-        ) : points.length < 2 ? (
+        ) : fund.points.length < 2 ? (
           <>
             {still}
             <Text as="p" look="bodySmall" tone="muted" measure="none">
