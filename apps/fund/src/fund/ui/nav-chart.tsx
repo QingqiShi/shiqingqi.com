@@ -5,19 +5,13 @@ import { t } from "@tuja/i18n";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
-import { exchangeDate } from "../market/exchange-date.ts";
 import { netOfExpenses } from "../team-expenses/net-of-expenses.ts";
-import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { HistoryPoint } from "../views/load-fund-state.ts";
-import type { LiveValuation } from "../views/load-live-valuation.ts";
 import { formatMoney } from "./format-money.ts";
-import {
-  useBasisLabel,
-  useCloseLabel,
-  useLiveValuation,
-} from "./live-prices.tsx";
+import { useBasisLabel, useCloseLabel } from "./live-prices.tsx";
 import { NavKey } from "./nav-key.tsx";
-import { NavPlot, usePointLabel, type ChartPoint } from "./nav-plot.tsx";
+import { NavPlot, usePointLabel } from "./nav-plot.tsx";
+import { useChartPoints } from "./use-chart-points.ts";
 import { useNotComparableText } from "./use-not-comparable-text.ts";
 
 const styles = stylex.create({
@@ -26,20 +20,6 @@ const styles = stylex.create({
     minInlineSize: 0,
   },
 });
-
-/** The fund at the latest prices, as the point for now; null until the latest prices come. */
-function livePoint(live: LiveValuation | null): ChartPoint | null {
-  if (live?.returnPct == null) return null;
-  return {
-    date: exchangeDate(new Date(live.at), MARKET_TIME_ZONE),
-    nav: live.nav,
-    teamExpenses: live.teamExpenses,
-    benchmark: live.benchmark,
-    returnPct: live.returnPct,
-    benchmarkPct: live.benchmarkPct,
-    now: true,
-  };
-}
 
 /** The fund's value at each close against the benchmark's shadow account, which buys the S&P 500 with the same money: the fund's value at its start, then each deposit. The last point is the fund now, as the headline values it: at the latest prices once `LivePrices` has them, at the closes of `close` until then. */
 export function NavChart({
@@ -54,19 +34,14 @@ export function NavChart({
 }) {
   const [active, setActive] = useState<number | null>(null);
   const notComparable = useNotComparableText();
-  const live = useLiveValuation();
+  const { points, live } = useChartPoints(history);
   const basis = useBasisLabel();
   const closeLabel = useCloseLabel();
   const pointLabel = usePointLabel();
-  const latest = livePoint(live);
-  const points =
-    latest === null
-      ? history
-      : [...history.filter((point) => !point.now), latest];
   const shown = points[active ?? points.length - 1];
   const label = !shown.now
     ? closeLabel(shown.date)
-    : latest === null
+    : live === null
       ? pointLabel(shown, "day", close)
       : basis(close);
   return (
