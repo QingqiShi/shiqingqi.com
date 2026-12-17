@@ -1,6 +1,4 @@
-import { parseDay } from "../ledger/add-days.ts";
-
-const DAY_MS = 86_400_000;
+import { daysBetween } from "../ledger/add-days.ts";
 
 /**
  * The yearly rate, in percent, that takes `from` to `to` over the calendar
@@ -13,7 +11,7 @@ export function annualisedReturnPct(
   fromDate: string,
   toDate: string,
 ): number | null {
-  const days = (parseDay(toDate) - parseDay(fromDate)) / DAY_MS;
+  const days = daysBetween(fromDate, toDate);
   if (days <= 0 || from <= 0) return null;
   return roundTenth(((to / from) ** (365 / days) - 1) * 100);
 }
