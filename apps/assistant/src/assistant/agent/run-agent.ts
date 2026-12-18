@@ -22,8 +22,8 @@ import type { AgentStepRecord, AgentUsage, ModelTokens } from "./types.ts";
 /** How long a model call that started before `endsAt` may go on after it. */
 const OVERRUN_MS = 45_000;
 const MAX_OUTPUT_TOKENS = 8000;
-const MAX_TEXT_CHARS = 4000;
-const MAX_VALUE_CHARS = 1500;
+const MAX_TEXT_CHARS = 20_000;
+const MAX_VALUE_CHARS = 20_000;
 const MAX_ERROR_CHARS = 300;
 
 export type NewAgentAction = Omit<
