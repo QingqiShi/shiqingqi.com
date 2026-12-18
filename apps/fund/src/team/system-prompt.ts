@@ -41,7 +41,7 @@ const WORK = [
   "Put a candidate in place of a holding only when, by the two cases, the candidate's expected yearly return is at least 3 percentage points above the holding's. The margin covers the error in both estimates, so the portfolio does not change on noise.",
   "Before the first purchase of a stock, send the bear-case sub-agent, and answer its case in the stock's case.",
   "Before a case first rests on a view, send the bear-case sub-agent to write the strongest case against the view, and answer it in the view.",
-  "Keep your screens as code in your private folder. Run them each session, and read only the names that newly pass.",
+  "Keep your screens as code in your private folder. Run them each session.",
   "When the check date of a case, a view or a cash view arrives, score it. When the date of a view's signal arrives, check the signal and write what it showed in a new version of the view.",
 ];
 
