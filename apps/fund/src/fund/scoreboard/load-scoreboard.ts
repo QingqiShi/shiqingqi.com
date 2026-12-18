@@ -5,7 +5,6 @@ import { cashViews, investmentCases } from "../decisions/decisions-schema.ts";
 import { loadCurrentCases } from "../decisions/load-current-cases.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { lastOnOrBefore } from "../ledger/last-on-or-before.ts";
-import { roundCents } from "../ledger/round-cents.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { loadExpensesByDate } from "../team-expenses/load-expenses-by-date.ts";
 import { netOfExpenses } from "../team-expenses/net-of-expenses.ts";
@@ -15,6 +14,7 @@ import { marketToday } from "../views/market-today.ts";
 import { costOfCash } from "./cost-of-cash.ts";
 import { loadPurchaseLimit } from "./load-purchase-limit.ts";
 import type { PurchaseLimit } from "./purchase-limit.ts";
+import { spendingFrom, spendingOf, type Spending } from "./spending-of.ts";
 
 /** The fund's return after the team's expenses and the S&P 500's over the same days, in percent. Each is null when it cannot be computed. */
 export interface ReturnSpan {
@@ -68,13 +68,7 @@ export interface Scoreboard {
     /** How many of `stocks` beat the S&P 500. */
     beatSp500: number;
   };
-  /** The team's expenses dated from the fund's start: none before it. */
-  spending: {
-    thisMonthUsd: number;
-    last30DaysUsd: number;
-    /** The yearly return that pays for the last 30 days' expenses at that rate, as a share of the net value; null before the start. */
-    yearlyReturnToCoverPct: number | null;
-  };
+  spending: Spending;
   judgement: { cases: Tally; cashViews: Tally };
   purchaseLimit: PurchaseLimit;
 }
@@ -232,8 +226,6 @@ export async function loadScoreboard(
     state?: FundState;
   },
 ): Promise<Scoreboard> {
-  const monthStart = `${today.slice(0, 7)}-01`;
-  const thirtyDaysStart = addDays(today, -29);
   const [fundState, cases, caseTally, cashTally, limit] = await Promise.all([
     state ?? loadFundState(db, { today }),
     loadCurrentCases(db, { provider, now, today }),
@@ -242,7 +234,7 @@ export async function loadScoreboard(
     loadPurchaseLimit(db, { today }),
   ]);
   const startedOn = fundState.start?.date ?? null;
-  const spanStart = monthStart < thirtyDaysStart ? monthStart : thirtyDaysStart;
+  const spanStart = spendingFrom(today);
   const expenses =
     startedOn === null
       ? []
@@ -251,25 +243,15 @@ export async function loadScoreboard(
           through: today,
         });
   const fund = fundBlock(fundState);
-  const spentSince = (from: string) =>
-    roundCents(
-      expenses
-        .filter((expense) => expense.date >= from)
-        .reduce((total, expense) => total + expense.amountUsd, 0),
-    );
-  const last30DaysUsd = spentSince(thirtyDaysStart);
   return {
     date: today,
     fund,
     passed: passedStocks(cases),
-    spending: {
-      thisMonthUsd: spentSince(monthStart),
-      last30DaysUsd,
-      yearlyReturnToCoverPct:
-        fund === null || fund.netValue <= 0
-          ? null
-          : roundTenth(((last30DaysUsd * 365) / 30 / fund.netValue) * 100),
-    },
+    spending: spendingOf(expenses, {
+      startedOn,
+      today,
+      netValue: fund?.netValue ?? null,
+    }),
     judgement: { cases: caseTally, cashViews: cashTally },
     purchaseLimit: limit,
   };

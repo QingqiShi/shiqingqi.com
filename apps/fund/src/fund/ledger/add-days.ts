@@ -13,3 +13,7 @@ export function formatDay(time: number): string {
 export function addDays(date: string, days: number): string {
   return formatDay(parseDay(date) + days * DAY_MS);
 }
+
+export function daysBetween(from: string, to: string): number {
+  return (parseDay(to) - parseDay(from)) / DAY_MS;
+}
