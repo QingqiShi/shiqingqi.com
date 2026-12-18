@@ -25,6 +25,46 @@ export const EXPENSES_PER_CALL = 1000;
 /** Above this share of the net asset value in cash, in percent, holding the cash needs a cash view with a date to check it. */
 export const CASH_VIEW_ABOVE_PCT = 10;
 
+/** The figures that a condition of the fund's screen can name. Each name carries its unit. */
+export const SCREEN_MEASURES = [
+  "market_value_usd",
+  "return_on_capital_pct",
+  "return_on_equity_pct",
+  "gross_margin_pct",
+  "ebitda_margin_pct",
+  "net_margin_pct",
+  "revenue_growth_pct",
+  "quarterly_revenue_growth_pct",
+  "eps_growth_pct",
+  "ev_to_ebit",
+  "ev_to_ebitda",
+  "ev_to_revenue",
+  "price_to_earnings",
+  "price_to_book",
+  "net_debt_to_ebitda",
+  "year_change_pct",
+] as const;
+export type ScreenMeasure = (typeof SCREEN_MEASURES)[number];
+
+const screenCondition = z
+  .strictObject({
+    measure: z.enum(SCREEN_MEASURES),
+    above: z.number().optional(),
+    below: z.number().optional(),
+  })
+  .refine(
+    (condition) =>
+      condition.above !== undefined || condition.below !== undefined,
+    "A condition needs above, below or both.",
+  )
+  .refine(
+    (condition) =>
+      condition.above === undefined ||
+      condition.below === undefined ||
+      condition.above < condition.below,
+    "above must be less than below.",
+  );
+
 const day = z.iso.date();
 const symbols = z.array(z.string().min(1)).min(1);
 const orderStatus = z.enum([
@@ -41,6 +81,11 @@ const scenario = z.strictObject({
   /** USD per share. */
   price: z.number(),
   by: day,
+});
+const scenarios = z.strictObject({
+  downside: scenario,
+  base: scenario,
+  upside: scenario,
 });
 const outcome = z.enum(["right", "wrong"]);
 
@@ -125,12 +170,12 @@ export const RUNNER_TOOL_INPUTS = {
   },
   session_opening: {
     description:
-      "Returns what the portfolio manager's first message in this team session is made of: the scoreboard (as get_scoreboard gives it), and what changed since the previous session began. It lists the views held now, each with its confidence. What changed is the move of each stock with a current case, the case versions, view versions and cash views whose dates have arrived, the signals of held views whose dates have arrived, the orders filled, cancelled or expired, and the counts of the investor's notes, the trading desk's notes, the reminders due and the splits to confirm. It gives no shares, values or weights of the fund in any stock.",
+      "Returns what the portfolio manager's first message in this team session is made of, but for the fund's screen (get_screen): the scoreboard (as get_scoreboard gives it) and what changed since the previous session began. It lists the views held now, each with its confidence. What changed is the move of each holding and of each stock whose current case is own or watch, the versions of cases to own, the view versions and the cash views whose dates have arrived, the wrong-if conditions of current cases to own and the waiting-for conditions of current watch cases whose dates have arrived, the signals of held views whose dates have arrived, the orders filled, cancelled or expired, and the counts of the investor's notes, the trading desk's notes, the reminders due and the splits to confirm. It gives no shares, values or weights of the fund in any stock.",
     input: z.strictObject({}),
   },
   session_checks: {
     description:
-      "Returns what this team session must have before it ends: the cash share at the latest close, whether it is above 10% of the net asset value, and the latest check date of a cash view that is today or later.",
+      "Returns what this team session must have before it ends: the cash share at the latest close, whether it is above 10% of the net asset value, the latest check date of a cash view that is today or later, and whether the fund's screen has conditions.",
     input: z.strictObject({}),
   },
   report_start_failure: {
@@ -306,15 +351,14 @@ export const RUNNER_TOOL_INPUTS = {
       "Cancels an open order at once, even one placed in an earlier team session. Give the reason.",
     input: z.strictObject({ orderId: z.uuid(), reason: z.string() }),
   },
-  write_case: {
+  write_own_case: {
     description:
-      "Writes a new version of your case on one stock. A case is the team's memory of why the fund owns, watches or passed on a stock, so that a later session reads the judgement instead of doing the research again. Write a new version when your judgement changes, not when the price moves. Every version is kept. A stock you pass on keeps its case, and the server tracks its price from then on, so that the team can see what passing cost or saved. views names zero to three of your views that the case rests on; each must be a view you hold now (get_views). marketBelieves says what the market believes, and whyWrong says why the market is wrong. For a pass, give whyWrong and edgeKind only when you think the market is wrong and still pass; passReason then says why. edgeKind is fact when the market has a fact wrong, price when sellers who must sell, or who look only at the short term, push the price, and view when the market misjudges how a business or an industry will change, as one of the case's views says: then views names that view, and whyWrong says which step of its chain the market gets wrong. proof names the event that will show who is right, and proofBy is the date by which it should be visible. wrongIf lists one to three conditions that would show the case is wrong, each with a number or an event to check, and checkBy where it has a date. scenarios gives a downside, a base and an upside price, each with the date you expect it by. confidence is your probability, from 0 to 1, that the base scenario or better happens. mainRisk names the main risk in a few words; use the same words for every stock that shares that risk. passReason says why the fund does not own the stock: give it for a pass and only for a pass. bearCase and bearAnswer are the strongest case against owning the stock and your answer to it. The server records the latest close as the price at writing. The answer is the stored case, with each scenario as a yearly return from that price.",
+      "Writes a new version of your case to own one stock: why the fund owns it, or should buy it, and how sure you are. A buy needs the stock's current case to be a case to own. Write a new version when your judgement changes, not when the price moves. Every version is kept, and a stock's newest version, of any kind, is its current case. views names zero to three of your views that the case rests on; each must be a view you hold now (get_views). marketBelieves says what the market believes, and whyWrong says why the market is wrong. edgeKind is fact when the market has a fact wrong, price when sellers who must sell, or who look only at the short term, push the price, and view when the market misjudges how a business or an industry will change, as one of the case's views says: then views names that view, and whyWrong says which step of its chain the market gets wrong. proof names the event that will show who is right, and proofBy is the date after today by which it should be visible. wrongIf lists one to three conditions that would show the case is wrong, each with a number or an event to check, and checkBy where it has a date. scenarios gives a downside, a base and an upside price, each with the date after today that you expect it by. confidence is your probability, from 0 to 1, that the base scenario or better happens. mainRisk names the main risk in a few words; use the same words for every stock that shares that risk. bearCase and bearAnswer are the strongest case against owning the stock and your answer to it. The server records the latest close as the price at writing. The answer is the stored case, with each scenario as a yearly return from that price.",
     input: z.strictObject({
       symbol: z.string().min(1),
-      decision: z.enum(["own", "watch", "pass"]),
       marketBelieves: z.string(),
-      whyWrong: z.string().optional(),
-      edgeKind: z.enum(["fact", "price", "view"]).optional(),
+      whyWrong: z.string(),
+      edgeKind: z.enum(["fact", "price", "view"]),
       views: z.array(z.string()).max(3).optional(),
       proof: z.string(),
       proofBy: day,
@@ -327,31 +371,55 @@ export const RUNNER_TOOL_INPUTS = {
         )
         .min(1)
         .max(3),
-      scenarios: z.strictObject({
-        downside: scenario,
-        base: scenario,
-        upside: scenario,
-      }),
+      scenarios,
       confidence: z.number(),
       mainRisk: z.string(),
       bearCase: z.string().optional(),
       bearAnswer: z.string().optional(),
-      passReason: z.string().optional(),
+    }),
+  },
+  write_watch_case: {
+    description:
+      "Writes a new version of your watch case on one stock: a stock that you follow in every session without owning it, as you follow the holdings. The first message of each session gives its move since the previous session. Every version is kept, and a stock's newest version, of any kind, is its current case. whyWatch says why the stock could earn a place in the fund: what the market may have wrong. waitingFor lists one to three things that would make you buy the stock or drop it, each a price, an event or a fact that can be checked, with checkBy, a date after today, where it has a date; the first message of the session on or after that date lists it. views names zero to three of your views that the case rests on; each must be a view you hold now (get_views). scenarios and confidence are optional, and given together or not at all: a downside, a base and an upside price, each with the date after today that you expect it by, and your probability, from 0 to 1, that the base scenario or better happens. With them, get_cases gives each scenario as a yearly return, as it does for the holdings. The server records the latest close as the price at writing. The answer is the stored case.",
+    input: z.strictObject({
+      symbol: z.string().min(1),
+      whyWatch: z.string(),
+      waitingFor: z
+        .array(
+          z.strictObject({
+            condition: z.string(),
+            checkBy: day.nullable().optional(),
+          }),
+        )
+        .min(1)
+        .max(3),
+      views: z.array(z.string()).max(3).optional(),
+      scenarios: scenarios.optional(),
+      confidence: z.number().optional(),
+    }),
+  },
+  write_pass_case: {
+    description:
+      "Writes a new version of your pass case on one stock: why the fund does not own it. It keeps the reason so that, when the fund's screen lists the stock again, the reason can be checked against what is true then. You do not follow a stock that you passed on. Every version is kept, and a stock's newest version, of any kind, is its current case. passReason says why the fund does not own the stock. lookAgainIf lists one to three things that would end that reason, each a number or an event that can be checked. The server records the latest close as the price at writing and tracks the stock's price from then on, so that the scoreboard shows what passing cost or saved. The answer is the stored case.",
+    input: z.strictObject({
+      symbol: z.string().min(1),
+      passReason: z.string(),
+      lookAgainIf: z.array(z.string()).min(1).max(3),
     }),
   },
   get_cases: {
     description:
-      "Returns the team's current case on every stock, grouped by decision: own, watch and pass. A stock's current case is the newest version that the portfolio manager wrote. Each case comes with the stock's latest close, its return since the case was written, the S&P 500's return over the same days, and each scenario as a yearly return from the latest close. Cases on stocks the team passed on are kept, so their returns show what passing cost or saved. Give symbol to get every version of that stock's case instead, newest first, each with its outcome once it is scored.",
+      "Returns your current case on every stock, grouped by decision: own, watch and pass, each in the fields of its kind. A stock's current case is its newest version, of any kind. Each case comes with the stock's latest close, its return since the case was written and the S&P 500's return over the same days, and a case with scenarios gives each scenario as a yearly return from the latest close. Pass cases are kept, so their returns show what passing cost or saved. A watch or pass version written before each kind had its own fields also gives the fields of a case to own that it has. Give symbol to get every version of that stock's case instead, newest first, each in the fields of its decision; a version of a case to own comes with its outcome once it is scored.",
     input: z.strictObject({ symbol: z.string().min(1).optional() }),
   },
   score_case: {
     description:
-      "Records whether one version of a case was right or wrong, with a note on what showed it. A version can be scored from its proofBy date on, and only once. id is the id of the version, from get_cases.",
+      "Records whether one version of a case to own was right or wrong, with a note on what showed it. Only a case to own has a proof, so only its versions are scored. A version can be scored from its proofBy date on, and only once. id is the id of the version, from get_cases.",
     input: z.strictObject({ id: z.uuid(), outcome, note: z.string() }),
   },
   write_view: {
     description:
-      "Writes a new version of one of your views: a judgement of how businesses or an industry will change over the coming years, which decides which of them win. A view is the team's memory of why the fund looks for some stocks and not others, and cases rest on it (write_case's views). Write a new version when a signal or news touches the chain, not when prices move. Every version is kept. name is the view's key, such as grid-storage-demand; the server makes it lowercase with hyphens for spaces, and the newest version of a name is the current view. title is the view's title for the investor, who reads your views on the site: a few plain words, like a headline. status is held, or dropped when you no longer hold the view: give dropReason for a dropped view and only for one. claim says what will happen, and by when. marketBelieves says what today's prices imply about it, and the evidence for that reading, such as valuations and consensus estimates. chain lists two to eight steps of cause and effect, in order, each with its evidence and its kind: fact when the evidence shows it, with the sources, or judgement when it is your reading. weakestLink names the step most likely to be wrong, by its position in the chain from 1, and why. signals lists one to three of the earliest things to watch, each with the reading that would show the view wrong and checkBy, the date to check it. When a signal's date arrives, check it and write a new version with what it showed. checkOn is the date from which the claim itself can be judged. confidence is your probability, from 0 to 1, that the claim comes true. counterCase and counterAnswer are the strongest case against the view and your answer to it; a held view needs both. A held view's dates must be after today. The answer is the stored version.",
+      "Writes a new version of one of your views: a judgement of how businesses or an industry will change over the coming years, which decides which of them win. A view is the team's memory of why the fund looks for some stocks and not others, and cases rest on it (the views of write_own_case and write_watch_case). Write a new version when a signal or news touches the chain, not when prices move. Every version is kept. name is the view's key, such as grid-storage-demand; the server makes it lowercase with hyphens for spaces, and the newest version of a name is the current view. title is the view's title for the investor, who reads your views on the site: a few plain words, like a headline. status is held, or dropped when you no longer hold the view: give dropReason for a dropped view and only for one. claim says what will happen, and by when. marketBelieves says what today's prices imply about it, and the evidence for that reading, such as valuations and consensus estimates. chain lists two to eight steps of cause and effect, in order, each with its evidence and its kind: fact when the evidence shows it, with the sources, or judgement when it is your reading. weakestLink names the step most likely to be wrong, by its position in the chain from 1, and why. signals lists one to three of the earliest things to watch, each with the reading that would show the view wrong and checkBy, the date to check it. When a signal's date arrives, check it and write a new version with what it showed. checkOn is the date from which the claim itself can be judged. confidence is your probability, from 0 to 1, that the claim comes true. counterCase and counterAnswer are the strongest case against the view and your answer to it; a held view needs both. A held view's dates must be after today. The answer is the stored version.",
     input: z.strictObject({
       name: z.string().min(1),
       title: z.string(),
@@ -405,9 +473,26 @@ export const RUNNER_TOOL_INPUTS = {
       "Returns every cash view, newest first. A cash view is the portfolio manager's judgement that keeps cash in the fund, with the date on which it can be checked. Each comes with the fund's cash share and the S&P 500's close when it was written, the S&P 500's return since, and its outcome once it is scored.",
     input: z.strictObject({}),
   },
+  write_screen: {
+    description:
+      "Sets the conditions of the fund's screen, which the fund runs before every session. conditions say what a stock must show to be on the first list: each names a measure with above, below or both, and a stock must pass all of them. movers sets the second list: the stocks that moved movePct percent or more, up or down, in the latest trading session, with a market value above minMarketValueUsd, the largest moves first. reason says what you are looking for and why these conditions find it. The screen covers the equities listed on the NYSE and Nasdaq, warrants and units included, of any size unless a condition says otherwise. Both lists are saved whole as a file in the research folder, the first list largest first (the 1,000 largest of a longer list); your first message gives their sizes and the file's path. Every version is kept, and the investor reads them. The answer is the stored version. The measures come from the market data source's figures, of the last twelve months unless the name says otherwise, and are not checked: market_value_usd, the market value of the shares now, in USD; return_on_capital_pct, the return on total capital, in percent; return_on_equity_pct, net income over shareholders' equity, in percent; gross_margin_pct, ebitda_margin_pct and net_margin_pct, gross profit, EBITDA and net income as a percent of revenue; revenue_growth_pct, the growth of revenue over the twelve months before, in percent; quarterly_revenue_growth_pct, the growth of the latest quarter's revenue over the same quarter a year before, in percent; eps_growth_pct, the growth of diluted earnings per share over the twelve months before, in percent; ev_to_ebit, ev_to_ebitda and ev_to_revenue, the enterprise value at the last close divided by EBIT, EBITDA and revenue; price_to_earnings, the price divided by earnings per share; price_to_book, the price at the last close divided by book value per share; net_debt_to_ebitda, debt less cash divided by EBITDA; year_change_pct, the move of the price over the last 52 weeks, in percent. ev_to_ebit, ev_to_ebitda and price_to_earnings are negative when the business loses money, so above: 0 leaves those out. ev_to_revenue is negative when the company holds more cash than its market value and its debt, price_to_book when its book value is negative, and net_debt_to_ebitda when it holds more cash than debt or its EBITDA is negative. Call get_screen to run the screen with the new conditions now.",
+    input: z.strictObject({
+      conditions: z.array(screenCondition).min(1).max(8),
+      movers: z.strictObject({
+        movePct: z.number().positive(),
+        minMarketValueUsd: z.number().min(0),
+      }),
+      reason: z.string(),
+    }),
+  },
+  get_screen: {
+    description:
+      "Runs the fund's screen now with your conditions. Saves both lists whole as a file in the research folder and returns the summary that your first message gives.",
+    input: z.strictObject({}),
+  },
   get_scoreboard: {
     description:
-      "Returns the scoreboard: how the fund stands against its goal, a return after the team's costs far above the S&P 500's. Each session starts from it. It puts what inaction cost next to what mistakes cost. fund is null before the fund's start, the date of the current team's first session. Its figures are measured from the close before that date, with what the fund held then as its initial position, and the team's expenses count from the start. fund.sinceStart and fund.last30Days give the fund's return after the team's expenses (fundPct), the S&P 500's return over the same days (sp500Pct) and the difference in percentage points. fund.last30Days is null until the fund is more than 30 days past its start. fund.investedPct and fund.cashPct are the shares of the net value in stocks and in cash at the latest close. fund.costOfCash is what holding cash cost against the S&P 500 since the start: for each trading day, the cash at the previous close times the index's return that day, added up, in USD and as a percent of the net value. It is negative when the index fell, because the cash then saved money. passed.stocks lists each stock whose current case is pass, with its return since the case was written and the S&P 500's over the same days, the one that beat the index by most first. passed.beatSp500 counts the stocks that beat it. spending gives the team's expenses this calendar month and over the last 30 days. yearlyReturnToCoverPct is the yearly return that the fund needs just to pay for spending at the last 30 days' rate. judgement counts the case versions and the cash views that were scored right and wrong, and those whose proof date or check date has passed without a score (overdue). purchaseLimit.limitPct is the largest share of the net value that the record supports for one stock at purchase. It is half the Kelly fraction of a bet that gains 100% when the case is right and loses 50% when it is wrong, kept between 20% and 60%. Its hitRate is (hits + 12) / (judged + 20). judged counts the versions of cases that say own, written with a confidence of 0.6 or more, whose base date has passed, also the versions that a later one replaced. hits counts those whose stock closed at or above the base price on the base date, or on the last trading day before it. The server decides each hit from the closes, adjusted for splits; the portfolio manager's own scores of cases do not change it. With no record the hit rate is 0.6 and the limit is 40%.",
+      "Returns the scoreboard: how the fund stands against its goal, a return after the team's costs far above the S&P 500's. Each session starts from it. It puts what inaction cost next to what mistakes cost. fund is null before the fund's start, the date of the current team's first session. Its figures are measured from the close before that date, with what the fund held then as its initial position, and the team's expenses count from the start. fund.sinceStart and fund.last30Days give the fund's return after the team's expenses (fundPct), the S&P 500's return over the same days (sp500Pct) and the difference in percentage points. fund.last30Days is null until the fund is more than 30 days past its start. fund.investedPct and fund.cashPct are the shares of the net value in stocks and in cash at the latest close. fund.costOfCash is what holding cash cost against the S&P 500 since the start: for each trading day, the cash at the previous close times the index's return that day, added up, in USD and as a percent of the net value. It is negative when the index fell, because the cash then saved money. passed.stocks lists each stock whose current case is pass, with its return since the case was written and the S&P 500's over the same days, the one that beat the index by most first. passed.beatSp500 counts the stocks that beat it. spending gives the team's expenses this calendar month and over the last 30 days. yearlyReturnToCoverPct is the yearly return that the fund needs just to pay for spending at the last 30 days' rate. judgement counts the versions of cases to own and the cash views that were scored right and wrong, and those whose proof date or check date has passed without a score (overdue). purchaseLimit.limitPct is the largest share of the net value that the record supports for one stock at purchase. It is half the Kelly fraction of a bet that gains 100% when the case is right and loses 50% when it is wrong, kept between 20% and 60%. Its hitRate is (hits + 12) / (judged + 20). judged counts the versions of cases that say own, written with a confidence of 0.6 or more, whose base date has passed, also the versions that a later one replaced. hits counts those whose stock closed at or above the base price on the base date, or on the last trading day before it. The server decides each hit from the closes, adjusted for splits; the portfolio manager's own scores of cases do not change it. With no record the hit rate is 0.6 and the limit is 40%.",
     input: z.strictObject({}),
   },
 } satisfies Record<string, RunnerToolInput>;

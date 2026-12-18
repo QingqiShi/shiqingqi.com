@@ -6,6 +6,7 @@ import {
   cashViews,
   investmentCases,
   investmentViews,
+  type CaseCondition,
 } from "../decisions/decisions-schema.ts";
 import { loadCurrentViews } from "../decisions/load-current-views.ts";
 import { investorNotesSince } from "../desk/get-investor-notes.ts";
@@ -28,10 +29,11 @@ import { BENCHMARK_SYMBOL, MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Order } from "../types.ts";
 import { loadFundState } from "../views/load-fund-state.ts";
 
-/** How far a stock with a current case moved between two closes, in percent. */
+/** How far a holding or a stock on watch moved between two closes, in percent, with whether the fund holds it and the decision of its current case; null when it has no case. */
 export interface CaseMove {
   symbol: string;
-  decision: "own" | "watch" | "pass";
+  held: boolean;
+  decision: "own" | "watch" | "pass" | null;
   movePct: number;
 }
 
@@ -50,7 +52,7 @@ export interface SessionOpening {
   uncasedHoldings: string[];
   /** When the previous session began; null in the team's first session. */
   previousSessionBegan: string | null;
-  /** The moves of the stocks with a current case, from the last close before the day the previous session began to the latest close, the largest first. Null in the team's first session. */
+  /** The moves of the holdings and of the stocks whose current case is own or watch, from the last close before the day the previous session began to the latest close, the largest first. Null in the team's first session. */
   moves: {
     fromClose: string;
     toClose: string;
@@ -63,10 +65,12 @@ export interface SessionOpening {
   viewsDue: { id: string; name: string; version: number; checkOn: string }[];
   /** The signals of current held views with no outcome whose check date has arrived. */
   signalsDue: { name: string; signal: string; checkBy: string }[];
-  /** The case versions with no outcome whose proof date has arrived. */
+  /** The versions of cases to own with no outcome whose proof date has arrived. */
   proofDue: { id: string; symbol: string; version: number; proofBy: string }[];
-  /** The conditions of current cases with no outcome whose check date has arrived. */
+  /** The wrong-if conditions of current cases to own with no outcome whose check date has arrived. */
   wrongIfDue: { symbol: string; condition: string; checkBy: string }[];
+  /** The waiting-for conditions of current watch cases whose check date has arrived. */
+  waitingForDue: { symbol: string; condition: string; checkBy: string }[];
   /** The cash views with no outcome whose check date has arrived. */
   cashViewsDue: { id: string; writtenOn: string; checkOn: string }[];
   orders: {
@@ -153,9 +157,9 @@ function closesAround(
     : { before, latest };
 }
 
-async function caseMoves(
+async function stockMoves(
   db: FundDb,
-  current: readonly { symbol: string; decision: CaseMove["decision"] }[],
+  current: readonly Omit<CaseMove, "movePct">[],
   previousDay: string,
   today: string,
 ): Promise<SessionOpening["moves"]> {
@@ -206,8 +210,9 @@ async function caseMoves(
 
 /**
  * What the portfolio manager's first message in a team session is made of:
- * the scoreboard, and what changed since the previous session began. It
- * gives no shares, values or weights of the fund in any stock.
+ * the scoreboard and what changed since the previous
+ * session began. It gives no shares, values or weights of the fund in any
+ * stock.
  */
 export async function loadSessionOpening(
   db: FundDb,
@@ -242,7 +247,12 @@ export async function loadSessionOpening(
         decision: investmentCases.decision,
         proofBy: investmentCases.proofBy,
         wrongIf: investmentCases.wrongIf,
+        waitingFor: investmentCases.waitingFor,
         outcome: investmentCases.outcome,
+        writtenAt: investmentCases.writtenAt,
+        priceAtWriting: investmentCases.priceAtWriting,
+        passReason: investmentCases.passReason,
+        lookAgainIf: investmentCases.lookAgainIf,
       })
       .from(investmentCases)
       .orderBy(asc(investmentCases.symbol), asc(investmentCases.version)),
@@ -274,26 +284,47 @@ export async function loadSessionOpening(
       .orderBy(asc(investmentViews.name), asc(investmentViews.version)),
   ]);
   const heldViews = currentViews.filter((view) => view.status === "held");
-  const current = [
-    ...new Map(versions.map((version) => [version.symbol, version])).values(),
-  ];
-  const cased = new Set(current.map((version) => version.symbol));
+  const currentBySymbol = new Map(
+    versions.map((version) => [version.symbol, version]),
+  );
+  const current = [...currentBySymbol.values()];
+  const held = new Set(
+    state.portfolio.positions.map((position) => position.symbol),
+  );
+  const followed = [
+    ...new Set([
+      ...held,
+      ...current
+        .filter((version) => version.decision !== "pass")
+        .map((version) => version.symbol),
+    ]),
+  ].map((symbol) => ({
+    symbol,
+    held: held.has(symbol),
+    decision: currentBySymbol.get(symbol)?.decision ?? null,
+  }));
+  const due = (symbol: string, conditions: CaseCondition[] | null) =>
+    (conditions ?? []).flatMap(({ condition, checkBy }) =>
+      checkBy !== null && checkBy <= today
+        ? [{ symbol, condition, checkBy }]
+        : [],
+    );
+  const moves =
+    since === undefined
+      ? null
+      : await stockMoves(
+          db,
+          followed,
+          exchangeDate(since, MARKET_TIME_ZONE),
+          today,
+        );
   return {
     scoreboard,
-    uncasedHoldings: state.portfolio.positions
-      .map((position) => position.symbol)
-      .filter((symbol) => !cased.has(symbol))
+    uncasedHoldings: [...held]
+      .filter((symbol) => !currentBySymbol.has(symbol))
       .toSorted(),
     previousSessionBegan: since?.toISOString() ?? null,
-    moves:
-      since === undefined
-        ? null
-        : await caseMoves(
-            db,
-            current,
-            exchangeDate(since, MARKET_TIME_ZONE),
-            today,
-          ),
+    moves,
     heldViews: heldViews.map(({ name, confidence }) => ({ name, confidence })),
     viewsDue: viewVersionsDue,
     signalsDue: heldViews
@@ -303,24 +334,25 @@ export async function loadSessionOpening(
           .filter((signal) => signal.checkBy <= today)
           .map(({ signal, checkBy }) => ({ name: view.name, signal, checkBy })),
       ),
-    proofDue: versions
-      .filter((version) => version.outcome === null)
-      .filter((version) => version.proofBy <= today)
-      .map(({ id, symbol, version, proofBy }) => ({
-        id,
-        symbol,
-        version,
-        proofBy,
-      })),
-    wrongIfDue: current
-      .filter((version) => version.outcome === null)
-      .flatMap((version) =>
-        version.wrongIf.flatMap(({ condition, checkBy }) =>
-          checkBy !== null && checkBy <= today
-            ? [{ symbol: version.symbol, condition, checkBy }]
-            : [],
-        ),
-      ),
+    proofDue: versions.flatMap(
+      ({ id, symbol, version, decision, proofBy, outcome }) =>
+        decision === "own" &&
+        outcome === null &&
+        proofBy !== null &&
+        proofBy <= today
+          ? [{ id, symbol, version, proofBy }]
+          : [],
+    ),
+    wrongIfDue: current.flatMap((version) =>
+      version.decision === "own" && version.outcome === null
+        ? due(version.symbol, version.wrongIf)
+        : [],
+    ),
+    waitingForDue: current.flatMap((version) =>
+      version.decision === "watch"
+        ? due(version.symbol, version.waitingFor)
+        : [],
+    ),
     cashViewsDue: views.map((view) => ({
       id: view.id,
       writtenOn: exchangeDate(view.writtenAt, MARKET_TIME_ZONE),

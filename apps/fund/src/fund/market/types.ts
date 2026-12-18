@@ -1,3 +1,5 @@
+import type { ScreenMeasure } from "../runner/runner-tool-inputs.ts";
+
 /**
  * Where the market data comes from. Every value is as the provider gave it,
  * and is plain JSON, so that a test can replay a recorded answer.
@@ -14,6 +16,64 @@ export interface MarketProvider {
   profile: (symbol: string) => Promise<InstrumentProfile | null>;
   /** The latest prices of each of `symbols` that the provider knows. */
   quotes: (symbols: readonly string[]) => Promise<LiveQuote[]>;
+  /** The stocks listed on the NYSE or Nasdaq that pass `criteria.conditions` now, the largest first, and those that moved by `criteria.moverMovePct` or more in the latest trading session. */
+  screen: (criteria: ScreenCriteria) => Promise<MarketScreen>;
+}
+
+/** What a stock must show on one measure: above `above`, below `below`, or between the two. At least one is set. */
+export interface ScreenCondition {
+  measure: ScreenMeasure;
+  above: number | null;
+  below: number | null;
+}
+
+/** The portfolio manager's conditions for the fund's screen. */
+export interface ScreenCriteria {
+  /** For the standing list: a stock must pass every one. */
+  conditions: ScreenCondition[];
+  /** For the movers: the least move in the latest trading session, up or down, in percent. */
+  moverMovePct: number;
+  /** For the movers: the market value that a stock must be above, in USD; 0 for any. */
+  moverMinMarketValueUsd: number;
+}
+
+/** A stock on the screen, with the figures that the source gives; null where it gives none. */
+export interface ScreenedStock {
+  symbol: string;
+  name: string;
+  marketValueUsd: number | null;
+  /** USD per share, at the last trade of the regular session. */
+  price: number;
+  /** The move in the latest trading session, in percent. */
+  movePct: number;
+  /** The move over the last 52 weeks, in percent. */
+  yearMovePct: number | null;
+  trailingPe: number | null;
+  forwardPe: number | null;
+  /** USD per share. */
+  fiftyTwoWeekHigh: number | null;
+  /** USD per share. */
+  fiftyTwoWeekLow: number | null;
+  /** Shares a day. */
+  averageDailyVolume3Month: number | null;
+  priceToBook: number | null;
+  /** USD per share. */
+  epsTrailingTwelveMonths: number | null;
+}
+
+export interface ScreenList {
+  stocks: ScreenedStock[];
+  /** How many stocks qualify. It is above `stocks.length` when the provider gave only the first of them. */
+  total: number;
+}
+
+export interface MarketScreen {
+  /** The date of the trading session that the moves are from; null when no stock is listed. */
+  sessionDate: string | null;
+  /** The stocks that pass the conditions, the largest first. */
+  standing: ScreenList;
+  /** The stocks that moved by the least move or more, the largest move first. */
+  movers: ScreenList;
 }
 
 /** A price and the ISO time of the trade it comes from. */

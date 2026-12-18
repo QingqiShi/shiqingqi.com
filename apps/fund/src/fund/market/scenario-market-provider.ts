@@ -11,7 +11,8 @@ import type { MarketProvider, RawBar } from "./types.ts";
  * from the scenario's first date on, and the source's bars from that date
  * are dropped. The scenario's quotes replace the source's quotes for the
  * symbols they name. Dividends, splits, profiles and every other symbol
- * come unchanged from the source.
+ * come unchanged from the source. The screen is empty, because the source's
+ * screen is of today's market and not of the scenario's days.
  */
 export function scenarioMarketProvider(
   real: MarketProvider,
@@ -21,6 +22,12 @@ export function scenarioMarketProvider(
   return {
     source: real.source,
     profile: (symbol) => real.profile(symbol),
+    screen: () =>
+      Promise.resolve({
+        sessionDate: null,
+        standing: { stocks: [], total: 0 },
+        movers: { stocks: [], total: 0 },
+      }),
     async quotes(symbols) {
       const own = symbols.filter((symbol) => Object.hasOwn(quotes, symbol));
       const fetched = await real.quotes(

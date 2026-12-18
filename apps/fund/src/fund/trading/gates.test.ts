@@ -2,19 +2,21 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { getStatus } from "../book/get-status.ts";
+import { recordFill } from "../desk/record-fill.ts";
 import { dailyBars, instruments } from "../fund-schema.ts";
 import { closeTeamSession } from "../team-sessions/close-team-session.ts";
 import { openTeamSession } from "../team-sessions/open-team-session.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import {
   FIRST_DAY,
+  FRIDAY_BEFORE,
   PM,
   readyFund,
   RISK,
   ROSTER,
 } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
-import { setNewYorkClock } from "../testing/set-new-york-clock.ts";
+import { inNewYork, setNewYorkClock } from "../testing/set-new-york-clock.ts";
 import { getTradeLog } from "./get-trade-log.ts";
 import { placeOrder } from "./place-order.ts";
 
@@ -116,6 +118,34 @@ describe("placing an order", () => {
     await expect(
       placeOrder(db, { ...buyAapl(), side: "sell", quantity: 5 }),
     ).rejects.toMatchObject(breachCodes(["shares_not_sellable"]));
+  });
+
+  it("counts a holding whose current case no longer says own under the main risk of its last case to own", async () => {
+    // MSFT: 60 held at the $200 close is $12,000. Another $3,900 of AAPL under the same main risk passes 60% of the $25,000 net value.
+    await seed.closes(db, "MSFT", [[FRIDAY_BEFORE, 200]]);
+    await seed.investmentCase(db, "MSFT");
+    const msft = await seed.order(db, {
+      teamSessionId,
+      symbol: "MSFT",
+      side: "buy",
+      quantity: 60,
+      limitPrice: 200,
+      placedFor: FIRST_DAY,
+      validUntil: FIRST_DAY,
+    });
+    await recordFill(db, {
+      orderId: msft.id,
+      quantity: 60,
+      price: 200,
+      fee: 1,
+      filledOn: FIRST_DAY,
+      now: inNewYork(FIRST_DAY),
+    });
+    await seed.investmentCase(db, "MSFT", { decision: "pass" });
+    await seed.investmentCase(db, "AAPL");
+    await expect(placeOrder(db, buyAapl(20))).rejects.toMatchObject(
+      breachCodes(["above_main_risk_limit"]),
+    );
   });
 
   it("denies a buy of a symbol that the market data source does not know, and stores nothing of a priced symbol when it denies the buy", async () => {

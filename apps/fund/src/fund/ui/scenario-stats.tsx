@@ -4,19 +4,20 @@ import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Badge } from "@tuja/ui/components/badge";
 import { Stat, StatGroup } from "@tuja/ui/components/stat";
-import type { CaseView } from "../views/load-cases-page.ts";
+import type {
+  OwnCaseRecord,
+  ScenariosRecord,
+} from "../decisions/case-record.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
 import { formatPercent } from "./format-percent.ts";
 import { toneOf } from "./tone-of.ts";
 
-type Scenarios = CaseView["scenarios"];
-
 /** What kind of edge a case claims, in a few words. */
 export function EdgeKindText({
   edgeKind,
 }: {
-  edgeKind: NonNullable<CaseView["edgeKind"]>;
+  edgeKind: OwnCaseRecord["edgeKind"];
 }) {
   switch (edgeKind) {
     case "fact":
@@ -35,9 +36,9 @@ export function EdgeKindText({
 export function OutcomeBadge({
   outcome,
 }: {
-  outcome: { result: "right" | "wrong" } | null;
+  outcome: { result: "right" | "wrong" } | null | undefined;
 }) {
-  if (outcome === null) return null;
+  if (outcome === null || outcome === undefined) return null;
   return outcome.result === "right" ? (
     <Badge intent="success">{t({ en: "Right", zh: "判断正确" })}</Badge>
   ) : (
@@ -55,7 +56,7 @@ function ScenarioStat({
   withTarget,
 }: {
   label: string;
-  scenario: Scenarios["base"];
+  scenario: ScenariosRecord["base"];
   withTarget: boolean;
 }) {
   const locale = useLocale();
@@ -79,7 +80,7 @@ function ScenarioStat({
 
 /**
  * The three scenarios as yearly returns, and the chance of the base case or
- * better. `withTargets` adds each scenario's price and date under its return.
+ * better; each only where the case has it. `withTargets` adds each scenario's price and date under its return.
  * `size` is the `StatGroup`'s: `sm` for a row whose title must lead.
  */
 export function ScenarioStats({
@@ -88,32 +89,40 @@ export function ScenarioStats({
   withTargets = false,
   size,
 }: {
-  scenarios: Scenarios;
-  confidence: number;
+  scenarios: ScenariosRecord | null | undefined;
+  confidence: number | null | undefined;
   withTargets?: boolean;
   size?: "sm" | "md";
 }) {
+  const hasConfidence = confidence !== null && confidence !== undefined;
+  if (!scenarios && !hasConfidence) return null;
   return (
     <StatGroup look="plain" size={size}>
-      <ScenarioStat
-        label={t({ en: "Downside, yearly", zh: "悲观年化" })}
-        scenario={scenarios.downside}
-        withTarget={withTargets}
-      />
-      <ScenarioStat
-        label={t({ en: "Base, yearly", zh: "基准年化" })}
-        scenario={scenarios.base}
-        withTarget={withTargets}
-      />
-      <ScenarioStat
-        label={t({ en: "Upside, yearly", zh: "乐观年化" })}
-        scenario={scenarios.upside}
-        withTarget={withTargets}
-      />
-      <Stat
-        label={t({ en: "Base-or-better odds", zh: "达到基准的把握" })}
-        value={formatPercent(confidence * 100, { digits: 0 })}
-      />
+      {scenarios ? (
+        <>
+          <ScenarioStat
+            label={t({ en: "Downside, yearly", zh: "悲观年化" })}
+            scenario={scenarios.downside}
+            withTarget={withTargets}
+          />
+          <ScenarioStat
+            label={t({ en: "Base, yearly", zh: "基准年化" })}
+            scenario={scenarios.base}
+            withTarget={withTargets}
+          />
+          <ScenarioStat
+            label={t({ en: "Upside, yearly", zh: "乐观年化" })}
+            scenario={scenarios.upside}
+            withTarget={withTargets}
+          />
+        </>
+      ) : null}
+      {hasConfidence ? (
+        <Stat
+          label={t({ en: "Base-or-better odds", zh: "达到基准的把握" })}
+          value={formatPercent(confidence * 100, { digits: 0 })}
+        />
+      ) : null}
     </StatGroup>
   );
 }

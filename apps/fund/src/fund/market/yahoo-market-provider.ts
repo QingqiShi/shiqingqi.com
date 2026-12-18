@@ -11,6 +11,7 @@ import type {
 } from "./types.ts";
 import { UnusablePricesError } from "./unusable-prices-error.ts";
 import { withRetries } from "./with-retries.ts";
+import { yahooScreen } from "./yahoo-screen.ts";
 
 const PROFILE_MODULES = ["assetProfile"] as const;
 /** Yahoo's error for a symbol it does not know. Retrying does not change it. */
@@ -167,5 +168,7 @@ export function yahooMarketProvider(
           post: quotePrice(quote.postMarketPrice, quote.postMarketTime),
         }));
     },
+
+    screen: (criteria) => yahooScreen(yf, criteria),
   };
 }

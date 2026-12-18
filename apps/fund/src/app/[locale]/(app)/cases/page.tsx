@@ -15,45 +15,13 @@ import {
   marketProviderFor,
 } from "#src/fund/market/market-provider-for.ts";
 import { CaseList, CashViewCard } from "#src/fund/ui/case-list.tsx";
-import { formatPercent } from "#src/fund/ui/format-percent.ts";
-import {
-  type CurrentCaseView,
-  loadCasesPage,
-} from "#src/fund/views/load-cases-page.ts";
+import { loadCasesPage } from "#src/fund/views/load-cases-page.ts";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
   validateLocale((await props.params).locale);
   return { title: t({ en: "Cases", zh: "投资论点" }) };
-}
-
-/** What the passed-on stocks are, with the base yearly returns of the owned stocks to compare them with. */
-function PassedDescription({ own }: { own: readonly CurrentCaseView[] }) {
-  const bases = own.flatMap((entry) =>
-    entry.scenarios.base.annualisedReturnPct === null
-      ? []
-      : [entry.scenarios.base.annualisedReturnPct],
-  );
-  if (bases.length === 0) {
-    return t({
-      en: "Stocks the fund passed on, each with its base case as a yearly return, and how it has moved since against the S&P 500.",
-      zh: "基金放弃的股票：各自基准情形的年化回报，以及放弃以来的涨跌与标普 500 的对比。",
-    });
-  }
-  const [low, high] = [Math.min(...bases), Math.max(...bases)].map((pct) =>
-    formatPercent(pct, { signed: true }),
-  );
-  const range =
-    low === high
-      ? low
-      : t({ en: "{low} to {high}", zh: "{low} 到 {high}" })
-          .replace("{low}", low)
-          .replace("{high}", high);
-  return t({
-    en: "Stocks the fund passed on, each with its base case as a yearly return. The stocks the fund owns offer {range} a year.",
-    zh: "基金放弃的股票，以及各自基准情形的年化回报。作为对比，持有的股票是年化 {range}。",
-  }).replace("{range}", range);
 }
 
 export default async function Page({ params }: PageProps) {
@@ -77,8 +45,8 @@ export default async function Page({ params }: PageProps) {
           size="sm"
           title={t({ en: "Cases", zh: "投资论点" })}
           description={t({
-            en: "The portfolio manager's case on each stock it has looked at seriously. Open a stock for the whole case.",
-            zh: "基金经理认真研究过的每只股票的投资论点。点开一只股票可看完整论点。",
+            en: "The portfolio manager's judgements, one stock each: why the fund owns it, watches it or passed on it. Open a stock for the whole case.",
+            zh: "基金经理对每只股票写下的判断：为什么持有、关注或放弃。点开一只股票可看完整论点。",
           })}
         />
         {page.cashView === null ? null : (
@@ -99,8 +67,8 @@ export default async function Page({ params }: PageProps) {
             icon={<ScalesIcon weight="bold" />}
             title={t({ en: "No cases yet", zh: "还没有投资论点" })}
             description={t({
-              en: "The portfolio manager writes a case for each stock it looks at seriously. Every version is kept.",
-              zh: "基金经理每认真研究一只股票，就写一份论点。每一版都会留下。",
+              en: "The portfolio manager writes a case when it decides to own a stock, to watch it or to pass on it. Every version is kept.",
+              zh: "基金经理决定持有、关注或放弃一只股票时，会写一份论点。每一版都会留下。",
             })}
           />
         ) : (
@@ -131,8 +99,8 @@ export default async function Page({ params }: PageProps) {
               look="heading"
               title={t({ en: "Watch", zh: "关注" })}
               description={t({
-                en: "Stocks the portfolio manager would buy at a better price or after the next piece of evidence.",
-                zh: "价格更好或有新证据时，基金经理会考虑买入的股票。",
+                en: "Stocks the portfolio manager follows in every session without owning them, each with what it is waiting for.",
+                zh: "基金经理每次都会追踪、但还没有买入的股票，以及各自在等什么。",
               })}
             >
               {page.watch.length === 0 ? (
@@ -151,7 +119,10 @@ export default async function Page({ params }: PageProps) {
               level={2}
               look="heading"
               title={t({ en: "Passed", zh: "已放弃" })}
-              description={<PassedDescription own={page.own} />}
+              description={t({
+                en: "Stocks the fund passed on, each with why and what would make the portfolio manager look again, and how it has moved since against the S&P 500.",
+                zh: "基金放弃的股票：为什么放弃，什么情况下重新看，以及放弃以来的涨跌与标普 500 的对比。",
+              })}
             >
               {page.pass.length === 0 ? (
                 <EmptyState

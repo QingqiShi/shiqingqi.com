@@ -1,4 +1,4 @@
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { getSplits, type MarketSplit } from "../market/get-splits.ts";
 import type { MarketProvider } from "../market/types.ts";
@@ -103,4 +103,36 @@ export async function currentCasesOf(
     .where(inArray(investmentCases.symbol, symbols))
     .orderBy(asc(investmentCases.symbol), desc(investmentCases.version));
   return new Map(rows.map((row) => [row.symbol, row]));
+}
+
+/**
+ * The main risk of each of `symbols` that has one, by symbol: that of its
+ * newest version that names a main risk, which is its newest case to own
+ * unless older versions of other kinds name one too. A stock whose current
+ * case no longer says own keeps the main risk it was bought under. A
+ * transaction can call it.
+ */
+export async function mainRisksOf(
+  db: FundDb,
+  symbols: readonly string[],
+): Promise<Map<string, string>> {
+  if (symbols.length === 0) return new Map();
+  const rows = await db
+    .selectDistinctOn([investmentCases.symbol], {
+      symbol: investmentCases.symbol,
+      mainRisk: investmentCases.mainRisk,
+    })
+    .from(investmentCases)
+    .where(
+      and(
+        inArray(investmentCases.symbol, symbols),
+        isNotNull(investmentCases.mainRisk),
+      ),
+    )
+    .orderBy(asc(investmentCases.symbol), desc(investmentCases.version));
+  return new Map(
+    rows.flatMap(({ symbol, mainRisk }) =>
+      mainRisk === null ? [] : [[symbol, mainRisk] as const],
+    ),
+  );
 }

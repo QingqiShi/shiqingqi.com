@@ -22,7 +22,15 @@ const actionSchema = z.union([
   z.strictObject({
     writeOwn: z.strictObject({ path: z.string().min(1), text: z.string() }),
   }),
-  z.strictObject({ case: RUNNER_TOOL_INPUTS.write_case.input }),
+  z.strictObject({ ownCase: RUNNER_TOOL_INPUTS.write_own_case.input }),
+  z.strictObject({ watchCase: RUNNER_TOOL_INPUTS.write_watch_case.input }),
+  z.strictObject({ passCase: RUNNER_TOOL_INPUTS.write_pass_case.input }),
+  /** A case to own in the form of the time when one tool wrote every kind of case. A watch or pass case of that form has no fields of its kind, so it must be written again as `watchCase` or `passCase`. */
+  z.strictObject({
+    case: RUNNER_TOOL_INPUTS.write_own_case.input.extend({
+      decision: z.literal("own"),
+    }),
+  }),
   /** An order the PM places. `propose` is the older name, from when an order waited for the risk officer's sign-off. */
   z.strictObject({ place: RUNNER_TOOL_INPUTS.place_order.input }),
   z.strictObject({ propose: RUNNER_TOOL_INPUTS.place_order.input }),

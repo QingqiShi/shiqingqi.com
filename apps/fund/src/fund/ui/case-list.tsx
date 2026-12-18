@@ -27,10 +27,21 @@ function signedPct(pct: number | null): string {
   return pct === null ? "—" : formatPercent(pct, { signed: true });
 }
 
-/** The figures of a case in one line: the base case as a yearly return, then when it was passed or the odds. */
+/** The earliest date on which a watched stock's conditions can be checked. */
+function nextCheckBy(entry: CurrentCaseView): string | null {
+  if (entry.decision !== "watch") return null;
+  const dates = (entry.waitingFor ?? []).flatMap((item) =>
+    item.checkBy === null ? [] : [item.checkBy],
+  );
+  return dates.length === 0 ? null : dates.sort()[0];
+}
+
+/** The figures of a case in one line: the base case as a yearly return where it has one, then when it was passed, the odds, or the next check. */
 function CaseLine({ entry }: { entry: CurrentCaseView }) {
   const locale = useLocale();
-  const base = entry.scenarios.base.annualisedReturnPct;
+  const base = entry.scenarios?.base.annualisedReturnPct ?? null;
+  const checkBy = nextCheckBy(entry);
+  const confidence = entry.confidence ?? null;
   return (
     <MetaLine
       facts={[
@@ -49,9 +60,18 @@ function CaseLine({ entry }: { entry: CurrentCaseView }) {
                 "day",
               ),
             )
+          : null,
+        confidence === null
+          ? null
           : t({ en: "{pct} confident", zh: "把握 {pct}" }).replace(
               "{pct}",
-              formatPercent(entry.confidence * 100, { digits: 0 }),
+              formatPercent(confidence * 100, { digits: 0 }),
+            ),
+        checkBy === null
+          ? null
+          : t({ en: "Next check {date}", zh: "下次检验 {date}" }).replace(
+              "{date}",
+              displayDate(checkBy, locale, "dayYear"),
             ),
       ]}
     />
@@ -92,18 +112,20 @@ function CaseRow({ entry }: { entry: CurrentCaseView }) {
       linkComponent={TabViewLink}
       detail={<CaseLine entry={entry} />}
       value={
-        <LabelledFigure
-          template={
-            passed
-              ? t({ en: "{figure} since passed", zh: "放弃以来 {figure}" })
-              : t({ en: "{figure} of the fund", zh: "仓位 {figure}" })
-          }
-          figure={
-            passed
-              ? signedPct(entry.returnSinceWrittenPct)
-              : formatPercent(entry.weightPct)
-          }
-        />
+        entry.decision === "watch" && entry.weightPct === 0 ? undefined : (
+          <LabelledFigure
+            template={
+              passed
+                ? t({ en: "{figure} since passed", zh: "放弃以来 {figure}" })
+                : t({ en: "{figure} of the fund", zh: "仓位 {figure}" })
+            }
+            figure={
+              passed
+                ? signedPct(entry.returnSinceWrittenPct)
+                : formatPercent(entry.weightPct)
+            }
+          />
+        )
       }
       valueDetail={
         passed ? (

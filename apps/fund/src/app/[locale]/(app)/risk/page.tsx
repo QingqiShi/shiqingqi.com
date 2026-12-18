@@ -219,7 +219,7 @@ function ExposureRow({ exposure }: { exposure: MainRiskExposure }) {
       }
     >
       {exposure.mainRisk === null ? (
-        t({ en: "No case", zh: "没有投资论点" })
+        t({ en: "No main risk named", zh: "没有写明主要风险" })
       ) : (
         <TeamText>{keyWords(exposure.mainRisk)}</TeamText>
       )}

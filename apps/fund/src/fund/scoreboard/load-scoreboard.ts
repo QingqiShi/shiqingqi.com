@@ -1,4 +1,4 @@
-import { and, count, isNotNull, isNull, lt, type SQL } from "drizzle-orm";
+import { and, count, eq, isNotNull, isNull, lt, type SQL } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { changePct, roundTenth } from "../decisions/annualised-return-pct.ts";
 import { cashViews, investmentCases } from "../decisions/decisions-schema.ts";
@@ -75,6 +75,7 @@ export interface Scoreboard {
     /** The yearly return that pays for the last 30 days' expenses at that rate, as a share of the net value; null before the start. */
     yearlyReturnToCoverPct: number | null;
   };
+  /** The versions of cases to own and the cash views, by outcome, and those overdue a score. */
   judgement: { cases: Tally; cashViews: Tally };
   purchaseLimit: PurchaseLimit;
 }
@@ -166,18 +167,18 @@ function fundBlock(state: FundState): Scoreboard["fund"] {
 async function tallyOf(
   db: FundDb,
   table: typeof investmentCases | typeof cashViews,
-  dueBefore: SQL,
+  { dueBefore, among }: { dueBefore: SQL; among?: SQL },
 ): Promise<Tally> {
   const [outcomes, [late]] = await Promise.all([
     db
       .select({ outcome: table.outcome, n: count() })
       .from(table)
-      .where(isNotNull(table.outcome))
+      .where(and(among, isNotNull(table.outcome)))
       .groupBy(table.outcome),
     db
       .select({ n: count() })
       .from(table)
-      .where(and(isNull(table.outcome), dueBefore)),
+      .where(and(among, isNull(table.outcome), dueBefore)),
   ]);
   const of = (outcome: "right" | "wrong") =>
     outcomes.find((row) => row.outcome === outcome)?.n ?? 0;
@@ -237,8 +238,11 @@ export async function loadScoreboard(
   const [fundState, cases, caseTally, cashTally, limit] = await Promise.all([
     state ?? loadFundState(db, { today }),
     loadCurrentCases(db, { provider, now, today }),
-    tallyOf(db, investmentCases, lt(investmentCases.proofBy, today)),
-    tallyOf(db, cashViews, lt(cashViews.checkOn, today)),
+    tallyOf(db, investmentCases, {
+      dueBefore: lt(investmentCases.proofBy, today),
+      among: eq(investmentCases.decision, "own"),
+    }),
+    tallyOf(db, cashViews, { dueBefore: lt(cashViews.checkOn, today) }),
     loadPurchaseLimit(db, { today }),
   ]);
   const startedOn = fundState.start?.date ?? null;

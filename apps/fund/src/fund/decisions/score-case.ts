@@ -15,8 +15,9 @@ export interface ScoreInput {
 }
 
 /**
- * Sets the outcome of one case version, once its proof date has come. A
- * version is scored once: a second score is denied.
+ * Sets the outcome of one version of a case to own, once its proof date
+ * has come. Only a case to own has a proof, so a watch or pass version is
+ * denied. A version is scored once: a second score is denied.
  */
 export async function scoreCase(
   db: FundDb,
@@ -32,6 +33,13 @@ export async function scoreCase(
       404,
       "unknown_case",
       `There is no case version with the id ${id}. get_cases gives the id of each version.`,
+    );
+  }
+  if (row.decision !== "own" || row.proofBy === null) {
+    throw new ServerError(
+      409,
+      "not_own_case",
+      `Version ${String(row.version)} of the ${row.symbol} case is a ${row.decision} case. Only a case to own has a proof, so only its versions are scored.`,
     );
   }
   if (today < row.proofBy) {

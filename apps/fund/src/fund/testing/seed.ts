@@ -133,9 +133,10 @@ export const seed = {
   },
 
   /**
-   * A new version of a stock's case, which becomes its current case. By
-   * default it says own, with a bear case and an answer to it, and names
-   * the main risk `test-risk`. The stock needs an instrument row.
+   * A new version of a stock's case, which becomes its current case, in the
+   * fields of its decision. By default it says own, with a bear case and an
+   * answer to it, and names the main risk `test-risk`. The stock needs an
+   * instrument row.
    */
   investmentCase: async (
     db: FundDb,
@@ -160,6 +161,44 @@ export const seed = {
       .where(eq(investmentCases.symbol, symbol));
     const version =
       existing.reduce((most, row) => Math.max(most, row.version), 0) + 1;
+    const fields =
+      decision === "own"
+        ? {
+            marketBelieves: "[made-up] The market believes sales will fall.",
+            whyWrong: "[made-up] Orders already booked say they will rise.",
+            edgeKind: "fact" as const,
+            proof: "[made-up] The next quarterly report.",
+            proofBy: "2027-06-30",
+            wrongIf: [
+              { condition: "[made-up] Sales fall 10%.", checkBy: null },
+            ],
+            downsidePrice: 100,
+            downsideBy: "2027-06-30",
+            basePrice: 250,
+            baseBy: "2027-06-30",
+            upsidePrice: 400,
+            upsideBy: "2027-06-30",
+            confidence: 0.6,
+            mainRisk,
+            views,
+            bearCase,
+            bearAnswer,
+          }
+        : decision === "watch"
+          ? {
+              watchReason: "[made-up] Its new line could double its sales.",
+              waitingFor: [
+                {
+                  condition: "[made-up] The price falls below 150.",
+                  checkBy: null,
+                },
+              ],
+              views,
+            }
+          : {
+              passReason: "[made-up] Too dear.",
+              lookAgainIf: ["[made-up] The price falls below 120."],
+            };
     const [row] = await db
       .insert(investmentCases)
       .values({
@@ -167,24 +206,7 @@ export const seed = {
         version,
         decision,
         writtenBy: "pm",
-        marketBelieves: "[made-up] The market believes sales will fall.",
-        whyWrong: "[made-up] Orders already booked say they will rise.",
-        edgeKind: "fact",
-        proof: "[made-up] The next quarterly report.",
-        proofBy: "2027-06-30",
-        wrongIf: [{ condition: "[made-up] Sales fall 10%.", checkBy: null }],
-        downsidePrice: 100,
-        downsideBy: "2027-06-30",
-        basePrice: 250,
-        baseBy: "2027-06-30",
-        upsidePrice: 400,
-        upsideBy: "2027-06-30",
-        confidence: 0.6,
-        mainRisk,
-        views,
-        bearCase,
-        bearAnswer,
-        passReason: decision === "pass" ? "[made-up] Too dear." : null,
+        ...fields,
         priceAtWriting: 200,
         priceDate: "2026-05-29",
       })

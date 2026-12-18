@@ -99,8 +99,15 @@ export class ScriptedSessions implements AgentSessions {
           action.writeOwn,
         ),
       );
+    } else if ("ownCase" in action) {
+      await callNamed("write_own_case", action.ownCase);
+    } else if ("watchCase" in action) {
+      await callNamed("write_watch_case", action.watchCase);
+    } else if ("passCase" in action) {
+      await callNamed("write_pass_case", action.passCase);
     } else if ("case" in action) {
-      await callNamed("write_case", action.case);
+      const { decision: _decision, ...ownCase } = action.case;
+      await callNamed("write_own_case", ownCase);
     } else if ("place" in action || "propose" in action) {
       const order = "place" in action ? action.place : action.propose;
       const id = firstId(await callNamed("place_order", order));

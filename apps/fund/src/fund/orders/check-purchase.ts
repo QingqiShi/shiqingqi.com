@@ -21,8 +21,10 @@ export interface PurchaseBook {
   /** The current case of the order's symbol and of every symbol held or in an open buy. */
   cases: ReadonlyMap<
     string,
-    Pick<InvestmentCase, "decision" | "bearCase" | "bearAnswer" | "mainRisk">
+    Pick<InvestmentCase, "decision" | "bearCase" | "bearAnswer">
   >;
+  /** The main risk of the order's symbol and of every symbol held or in an open buy that has one (`mainRisksOf`). */
+  mainRisks: ReadonlyMap<string, string>;
   /** Each holding, with its value at the latest close. */
   holdings: readonly { symbol: string; quantity: number; value: number }[];
   /** The open buys other than this one: the shares not yet filled and their limit price. */
@@ -67,7 +69,8 @@ function sharesIn(room: number, limitPrice: number): number {
  * needs a current case that says own. A buy that opens a new position also
  * needs the case's bear case and the answer to it. After the buy, the
  * symbol may take at most the purchase limit of the net asset value, and
- * the stocks whose cases share its main risk at most 60%. Holdings and open
+ * the stocks that share its main risk at most 60%, each under the main
+ * risk of its newest version that names one. Holdings and open
  * buys count, so the limits apply only when buying: a rise in price never
  * forces a sale.
  */
@@ -83,8 +86,8 @@ export function checkPurchase(
         code: "no_own_case",
         message:
           current === undefined
-            ? `The fund buys only a stock whose current case says own, and ${symbol} has no case. Write one with write_case first.`
-            : `The fund buys only a stock whose current case says own, and the current case on ${symbol} says ${current.decision}. Write a new version with write_case if your judgement has changed.`,
+            ? `The fund buys only a stock whose current case says own, and ${symbol} has no case. Write one with write_own_case first.`
+            : `The fund buys only a stock whose current case says own, and the current case on ${symbol} says ${current.decision}. Write a case to own with write_own_case if your judgement has changed.`,
       },
     ];
   }
@@ -115,7 +118,12 @@ export function checkPurchase(
     });
   }
 
-  const risk = current.mainRisk;
+  const risk = book.mainRisks.get(symbol);
+  if (risk === undefined) {
+    throw new Error(
+      `The current case on ${symbol} says own and names no main risk.`,
+    );
+  }
   const sharing = [
     ...new Set([
       symbol,
@@ -123,7 +131,7 @@ export function checkPurchase(
       ...book.openBuys.map((buy) => buy.symbol),
     ]),
   ]
-    .filter((other) => book.cases.get(other)?.mainRisk === risk)
+    .filter((other) => book.mainRisks.get(other) === risk)
     .sort();
   const riskLimit = (MAIN_RISK_LIMIT_PCT / 100) * nav;
   const riskBefore = sharing.reduce(
@@ -134,7 +142,7 @@ export function checkPurchase(
     const names = sharing.join(", ");
     breaches.push({
       code: "above_main_risk_limit",
-      message: `After this buy the stocks whose current case names the main risk ${risk} (${names}) would be ${formatUsd(riskBefore + cost)}, ${pct(riskBefore + cost, nav)} of ${ofNav}, counting holdings and open buys. The limit for one main risk is ${String(MAIN_RISK_LIMIT_PCT)}% (${formatUsd(riskLimit)}), so at this limit price the fund can buy at most ${String(sharesIn(riskLimit - riskBefore, order.limitPrice))} shares of ${symbol}.`,
+      message: `After this buy the stocks whose case names the main risk ${risk} (${names}) would be ${formatUsd(riskBefore + cost)}, ${pct(riskBefore + cost, nav)} of ${ofNav}, counting holdings and open buys. The limit for one main risk is ${String(MAIN_RISK_LIMIT_PCT)}% (${formatUsd(riskLimit)}), so at this limit price the fund can buy at most ${String(sharesIn(riskLimit - riskBefore, order.limitPrice))} shares of ${symbol}.`,
     });
   }
   return breaches;

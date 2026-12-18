@@ -10,6 +10,7 @@ const READ_TOOLS = [
   "get_cases",
   "get_views",
   "get_cash_views",
+  "get_screen",
   "get_scoreboard",
 ];
 
@@ -17,12 +18,15 @@ const READ_TOOLS = [
 const WRITE_TOOLS = [
   "place_order",
   "cancel_order",
-  "write_case",
+  "write_own_case",
+  "write_watch_case",
+  "write_pass_case",
   "score_case",
   "write_view",
   "score_view",
   "write_cash_view",
   "score_cash_view",
+  "write_screen",
 ];
 
 /** The tools of the former team, which no turn may have. */

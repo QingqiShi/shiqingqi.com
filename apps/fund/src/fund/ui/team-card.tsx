@@ -214,6 +214,9 @@ function LiveRoom({ session, today }: { session: Session; today: string }) {
       t({ en: "1 cash view", zh: "1 条现金判断" }),
       t({ en: "{n} cash views", zh: "{n} 条现金判断" }),
     ),
+    session.wrote.screenCriteria.length === 0
+      ? null
+      : t({ en: "the screen's conditions", zh: "筛选条件" }),
   ].filter((part) => part !== null);
   const wroteFact =
     wrote.length === 0

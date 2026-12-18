@@ -21,7 +21,7 @@ interface Row {
   path: string | null;
 }
 
-/** The views, cases and cash views that a team session wrote, each a link to the page that shows it. */
+/** The views, cases, cash views and screen conditions that a team session wrote, each a link to the page that shows it. */
 export function SessionWritesList({ writes }: { writes: SessionWrites }) {
   const locale = useLocale();
   const versionText = t({ en: "Version {n}", zh: "第 {n} 版" });
@@ -40,6 +40,11 @@ export function SessionWritesList({ writes }: { writes: SessionWrites }) {
   });
   const cashViewText = t({ en: "Cash view", zh: "现金判断" });
   const judgedFrom = t({ en: "Judged from {date}", zh: "{date}起判定" });
+  const screenTitle = t({
+    en: "Set the screen's conditions",
+    zh: "设定了筛选条件",
+  });
+  const replacedText = t({ en: "Since replaced", zh: "已被新版取代" });
 
   const rows: Row[] = [
     ...writes.views.map((view) => ({
@@ -70,13 +75,30 @@ export function SessionWritesList({ writes }: { writes: SessionWrites }) {
       ],
       path: view.newest ? "/cases" : null,
     })),
+    ...(writes.screenCriteria.length === 0
+      ? []
+      : [
+          {
+            key: "screen",
+            title: screenTitle,
+            facts: [
+              writes.screenCriteria.some((version) => version.newest)
+                ? null
+                : replacedText,
+            ],
+            path: "/thesis#screen",
+          },
+        ]),
   ];
 
   return (
     <List>
-      {rows.map(({ key, title, facts, path }) =>
-        path === null ? (
-          <ListRow key={key} wrap detail={<MetaLine facts={facts} />}>
+      {rows.map(({ key, title, facts, path }) => {
+        const detail = facts.some((fact) => fact !== null) ? (
+          <MetaLine facts={facts} />
+        ) : undefined;
+        return path === null ? (
+          <ListRow key={key} wrap detail={detail}>
             {title}
           </ListRow>
         ) : (
@@ -85,12 +107,12 @@ export function SessionWritesList({ writes }: { writes: SessionWrites }) {
             wrap
             href={getLocalePath(path, locale)}
             linkComponent={TabViewLink}
-            detail={<MetaLine facts={facts} />}
+            detail={detail}
           >
             {title}
           </ListRow>
-        ),
-      )}
+        );
+      })}
     </List>
   );
 }

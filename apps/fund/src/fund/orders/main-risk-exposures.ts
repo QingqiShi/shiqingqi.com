@@ -2,7 +2,7 @@ import type { PurchaseBook } from "./check-purchase.ts";
 
 /** What the fund has in the stocks that share one main risk. USD. */
 export interface MainRiskExposure {
-  /** The main risk that the stocks' current cases name; null for stocks with no case. */
+  /** The main risk that the stocks' cases name; null for stocks whose cases name none. */
   mainRisk: string | null;
   symbols: string[];
   /** The holdings at the latest close plus the open buys at their limit prices. */
@@ -14,9 +14,9 @@ export interface MainRiskExposure {
 /**
  * The fund's exposure to each main risk, largest first, as the purchase
  * checks count it: each holding at the latest close and each open buy at
- * its limit price, grouped by the main risk of the stock's current case.
- * Stocks with no case form one group, with a null main risk, which no limit
- * applies to.
+ * its limit price, grouped by the main risk of the stock's newest version
+ * that names one. Stocks whose cases name none form one group, with a null
+ * main risk, which no limit applies to.
  */
 export function mainRiskExposures(book: PurchaseBook): MainRiskExposure[] {
   const valueOf = new Map<string, number>();
@@ -31,7 +31,7 @@ export function mainRiskExposures(book: PurchaseBook): MainRiskExposure[] {
   }
   const groups = new Map<string | null, MainRiskExposure>();
   for (const [symbol, value] of valueOf) {
-    const mainRisk = book.cases.get(symbol)?.mainRisk ?? null;
+    const mainRisk = book.mainRisks.get(symbol) ?? null;
     const group = groups.get(mainRisk) ?? {
       mainRisk,
       symbols: [],

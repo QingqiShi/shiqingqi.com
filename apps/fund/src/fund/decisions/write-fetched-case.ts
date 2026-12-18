@@ -15,13 +15,12 @@ import type { Agent } from "../types.ts";
 import {
   investmentCases,
   type InvestmentCase,
-  type WrongIf,
+  type CaseCondition,
 } from "./decisions-schema.ts";
 import { currentViewsOf } from "./load-current-views.ts";
 import { requireAfter } from "./require-after.ts";
 import { riskKey } from "./risk-key.ts";
 
-type Decision = InvestmentCase["decision"];
 type ScenarioName = "downside" | "base" | "upside";
 
 const SCENARIOS: readonly ScenarioName[] = ["downside", "base", "upside"];
@@ -31,82 +30,80 @@ interface Scenario {
   by: string;
 }
 
-export interface CaseInput {
+interface ConditionInput {
+  condition: string;
+  checkBy?: string | null;
+}
+
+/** A case to own: why the fund owns the stock, or should buy it, and how sure the portfolio manager is. */
+export interface OwnCaseInput {
   symbol: string;
-  decision: Decision;
   marketBelieves: string;
-  whyWrong?: string;
-  edgeKind?: NonNullable<InvestmentCase["edgeKind"]>;
+  whyWrong: string;
+  edgeKind: NonNullable<InvestmentCase["edgeKind"]>;
   views?: string[];
   proof: string;
   proofBy: string;
-  wrongIf: { condition: string; checkBy?: string | null }[];
+  wrongIf: ConditionInput[];
   scenarios: Record<ScenarioName, Scenario>;
   confidence: number;
   mainRisk: string;
   bearCase?: string;
   bearAnswer?: string;
-  passReason?: string;
 }
 
-/** The checks of a case that need no data. Returns the case as it is stored, without its price. */
-function readCase(input: CaseInput, today: string) {
-  const symbol = requireText(input.symbol, "symbol").toUpperCase();
-  const wrongIf: WrongIf[] = input.wrongIf.map((item, index) => ({
-    condition: requireText(
-      item.condition,
-      `condition of wrongIf item ${String(index + 1)}`,
-    ),
-    checkBy:
-      item.checkBy == null
-        ? null
-        : requireDay(
-            item.checkBy,
-            `checkBy date of wrongIf item ${String(index + 1)}`,
-          ),
-  }));
-  if (wrongIf.length < 1 || wrongIf.length > 3) {
-    throw new ServerError(
-      400,
-      "wrong_if_count",
-      "Give one to three conditions that would show the case is wrong.",
-    );
+/** A watch case: why a stock the fund does not own could earn a place in it, and what would make the portfolio manager buy it or drop it. */
+export interface WatchCaseInput {
+  symbol: string;
+  whyWatch: string;
+  waitingFor: ConditionInput[];
+  views?: string[];
+  scenarios?: Record<ScenarioName, Scenario>;
+  confidence?: number;
+}
+
+/** A pass case: why the fund does not own a stock, and what would end that reason. */
+export interface PassCaseInput {
+  symbol: string;
+  passReason: string;
+  lookAgainIf: string[];
+}
+
+/** A case of any kind, with its kind as its decision. */
+export type CaseInput =
+  | ({ decision: "own" } & OwnCaseInput)
+  | ({ decision: "watch" } & WatchCaseInput)
+  | ({ decision: "pass" } & PassCaseInput);
+
+function countOf(
+  items: readonly unknown[],
+  code: string,
+  message: string,
+): void {
+  if (items.length < 1 || items.length > 3) {
+    throw new ServerError(400, code, message);
   }
-  for (const name of SCENARIOS) {
-    const scenario = input.scenarios[name];
-    if (!Number.isFinite(scenario.price) || scenario.price <= 0) {
-      throw new ServerError(
-        400,
-        "invalid_price",
-        `The ${name} price must be a positive number of USD per share.`,
-      );
-    }
-    requireAfter(scenario.by, today, `date of the ${name} scenario`);
-  }
-  const { downside, base, upside } = input.scenarios;
-  if (downside.price > base.price || base.price > upside.price) {
-    throw new ServerError(
-      400,
-      "scenario_order",
-      `The prices must rise from downside to base to upside: they are ${String(downside.price)}, ${String(base.price)} and ${String(upside.price)}.`,
-    );
-  }
-  if (
-    !Number.isFinite(input.confidence) ||
-    input.confidence < 0 ||
-    input.confidence > 1
-  ) {
-    throw new ServerError(
-      400,
-      "invalid_confidence",
-      "confidence is the probability that the base scenario or better happens: a number from 0 to 1.",
-    );
-  }
-  const mainRisk = riskKey(input.mainRisk);
-  if (mainRisk === "") {
-    throw new ServerError(400, "empty_text", "Give a main risk: it is empty.");
-  }
-  const views = [...new Set((input.views ?? []).map(riskKey))];
+}
+
+function readConditions(
+  items: readonly ConditionInput[],
+  label: string,
+  checkBy: (date: string, name: string) => string,
+) {
+  return items.map((item, index) => {
+    const at = `${label} item ${String(index + 1)}`;
+    return {
+      condition: requireText(item.condition, `condition of ${at}`),
+      checkBy:
+        item.checkBy == null
+          ? null
+          : checkBy(item.checkBy, `checkBy date of ${at}`),
+    };
+  });
+}
+
+function readViews(names: readonly string[] | undefined): string[] {
+  const views = [...new Set((names ?? []).map(riskKey))];
   if (views.includes("")) {
     throw new ServerError(
       400,
@@ -121,66 +118,143 @@ function readCase(input: CaseInput, today: string) {
       "A case rests on at most three views.",
     );
   }
-  const whyWrong = optionalText(input.whyWrong);
-  const edgeKind = input.edgeKind ?? null;
-  if (input.decision !== "pass" && (whyWrong === null || edgeKind === null)) {
+  return views;
+}
+
+function readScenarios(
+  scenarios: Record<ScenarioName, Scenario>,
+  confidence: number,
+  today: string,
+) {
+  for (const name of SCENARIOS) {
+    const scenario = scenarios[name];
+    if (!Number.isFinite(scenario.price) || scenario.price <= 0) {
+      throw new ServerError(
+        400,
+        "invalid_price",
+        `The ${name} price must be a positive number of USD per share.`,
+      );
+    }
+    requireAfter(scenario.by, today, `date of the ${name} scenario`);
+  }
+  const { downside, base, upside } = scenarios;
+  if (downside.price > base.price || base.price > upside.price) {
     throw new ServerError(
       400,
-      "no_edge",
-      `A case whose decision is ${input.decision} says why the market is wrong: give whyWrong and edgeKind.`,
+      "scenario_order",
+      `The prices must rise from downside to base to upside: they are ${String(downside.price)}, ${String(base.price)} and ${String(upside.price)}.`,
     );
   }
-  if ((whyWrong === null) !== (edgeKind === null)) {
+  if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
     throw new ServerError(
       400,
-      "edge_half_given",
-      "Give whyWrong and edgeKind together, or for a pass where you do not think the market is wrong, neither.",
-    );
-  }
-  if (edgeKind === "view" && views.length === 0) {
-    throw new ServerError(
-      400,
-      "view_edge_without_view",
-      "A case whose edgeKind is view names the view that the market prices wrong in views.",
-    );
-  }
-  const passReason = optionalText(input.passReason);
-  if (input.decision === "pass" && passReason === null) {
-    throw new ServerError(
-      400,
-      "no_pass_reason",
-      "A case whose decision is pass needs a passReason: why the fund does not own the stock.",
-    );
-  }
-  if (input.decision !== "pass" && passReason !== null) {
-    throw new ServerError(
-      400,
-      "pass_reason_without_pass",
-      `Only a case whose decision is pass has a passReason. This case's decision is ${input.decision}.`,
+      "invalid_confidence",
+      "confidence is the probability that the base scenario or better happens: a number from 0 to 1.",
     );
   }
   return {
-    symbol,
-    decision: input.decision,
-    marketBelieves: requireText(input.marketBelieves, "marketBelieves"),
-    whyWrong,
-    edgeKind,
-    views,
-    proof: requireText(input.proof, "proof"),
-    proofBy: requireAfter(input.proofBy, today, "proofBy date"),
-    wrongIf,
     downsidePrice: downside.price,
     downsideBy: downside.by,
     basePrice: base.price,
     baseBy: base.by,
     upsidePrice: upside.price,
     upsideBy: upside.by,
-    confidence: input.confidence,
+    confidence,
+  };
+}
+
+function readOwnCase(input: OwnCaseInput, today: string) {
+  const wrongIf: CaseCondition[] = readConditions(
+    input.wrongIf,
+    "wrongIf",
+    requireDay,
+  );
+  countOf(
+    wrongIf,
+    "wrong_if_count",
+    "Give one to three conditions that would show the case is wrong.",
+  );
+  const scenarios = readScenarios(input.scenarios, input.confidence, today);
+  const mainRisk = riskKey(input.mainRisk);
+  if (mainRisk === "") {
+    throw new ServerError(400, "empty_text", "Give a main risk: it is empty.");
+  }
+  const views = readViews(input.views);
+  if (input.edgeKind === "view" && views.length === 0) {
+    throw new ServerError(
+      400,
+      "view_edge_without_view",
+      "A case whose edgeKind is view names the view that the market prices wrong in views.",
+    );
+  }
+  return {
+    marketBelieves: requireText(input.marketBelieves, "marketBelieves"),
+    whyWrong: requireText(input.whyWrong, "whyWrong"),
+    edgeKind: input.edgeKind,
+    views,
+    proof: requireText(input.proof, "proof"),
+    proofBy: requireAfter(input.proofBy, today, "proofBy date"),
+    wrongIf,
+    ...scenarios,
     mainRisk,
     bearCase: optionalText(input.bearCase),
     bearAnswer: optionalText(input.bearAnswer),
-    passReason,
   };
+}
+
+function readWatchCase(input: WatchCaseInput, today: string) {
+  const waitingFor: CaseCondition[] = readConditions(
+    input.waitingFor,
+    "waitingFor",
+    (date, name) => requireAfter(date, today, name),
+  );
+  countOf(
+    waitingFor,
+    "waiting_for_count",
+    "Give one to three things that would make you buy the stock or drop it from watch.",
+  );
+  if ((input.scenarios === undefined) !== (input.confidence === undefined)) {
+    throw new ServerError(
+      400,
+      "scenarios_half_given",
+      "Give scenarios and confidence together, or neither.",
+    );
+  }
+  return {
+    watchReason: requireText(input.whyWatch, "whyWatch"),
+    waitingFor,
+    views: readViews(input.views),
+    ...(input.scenarios === undefined || input.confidence === undefined
+      ? {}
+      : readScenarios(input.scenarios, input.confidence, today)),
+  };
+}
+
+function readPassCase(input: PassCaseInput) {
+  const lookAgainIf = input.lookAgainIf.map((item, index) =>
+    requireText(item, `lookAgainIf item ${String(index + 1)}`),
+  );
+  countOf(
+    lookAgainIf,
+    "look_again_if_count",
+    "Give one to three things that would end the reason to pass.",
+  );
+  return {
+    passReason: requireText(input.passReason, "passReason"),
+    lookAgainIf,
+  };
+}
+
+/** The checks of a case that need no data. Returns the case as it is stored, without its price. */
+function readCase(input: CaseInput, today: string) {
+  const symbol = requireText(input.symbol, "symbol").toUpperCase();
+  const fields =
+    input.decision === "own"
+      ? readOwnCase(input, today)
+      : input.decision === "watch"
+        ? readWatchCase(input, today)
+        : readPassCase(input);
+  return { views: [], ...fields, symbol, decision: input.decision };
 }
 
 interface WriteCaseInput {
@@ -192,7 +266,7 @@ interface WriteCaseInput {
 }
 
 /**
- * The part of `write_case` that fetches data, outside a transaction. It
+ * The part of `write_own_case`, `write_watch_case` and `write_pass_case` that fetches data, outside a transaction. It
  * denies a case that fails a check that needs no data, then reads the
  * latest close of the stock (`latestClose`, as a proposed buy does).
  */
