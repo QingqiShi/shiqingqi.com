@@ -48,6 +48,7 @@ const openingSchema = z.object({
     spending: z.object({
       thisMonthUsd: z.number(),
       last30DaysUsd: z.number(),
+      daysCounted: z.number(),
       yearlyReturnToCoverPct: z.number().nullable(),
     }),
     judgement: z.object({ cases: tally, cashViews: tally }),
@@ -156,6 +157,13 @@ function listed<T>(
 export const GOAL =
   "The fund's goal is a return after its running costs far above the S&P 500's. A return close to the index's is not enough: once the costs are paid, it falls behind the index.";
 
+function spendingSpan(daysCounted: number): string {
+  if (daysCounted === 1) return "on the fund's first day";
+  if (daysCounted > 1 && daysCounted < 30)
+    return `over the fund's first ${String(daysCounted)} days`;
+  return "over the last 30 days";
+}
+
 function returnLine(label: string, period: z.infer<typeof span>): string {
   return `${label} (from ${period.from}): the fund ${pct(period.fundPct)}, the S&P 500 ${pct(period.sp500Pct)}${period.differencePct === null ? "" : `, a difference of ${signed(period.differencePct)} points`}.`;
 }
@@ -189,7 +197,7 @@ export function scoreboardLines(
           `${fund.asOfClose === null ? "Now" : `At the close of ${fund.asOfClose}`}: ${fund.investedPct.toFixed(1)}% invested and ${fund.cashPct.toFixed(1)}% in cash, of a net value of USD ${usd(fund.netValue)}.`,
           `What cash cost against the S&P 500 since the start: USD ${usd(fund.costOfCash.usd)}${fund.costOfCash.pctOfNetValue === null ? "" : `, ${fund.costOfCash.pctOfNetValue.toFixed(1)}% of the net value`}.${fund.costOfCash.usd < 0 ? " It is negative because the index fell while the fund held cash, so the cash saved money." : ""}`,
         ]),
-    `Spending: USD ${usd(spending.thisMonthUsd)} this month and USD ${usd(spending.last30DaysUsd)} over the last 30 days.${spending.yearlyReturnToCoverPct === null ? "" : ` Paying for it at that rate takes a yearly return of ${spending.yearlyReturnToCoverPct.toFixed(1)}%.`}`,
+    `Spending: USD ${usd(spending.thisMonthUsd)} this month and USD ${usd(spending.last30DaysUsd)} ${spendingSpan(spending.daysCounted)}.${spending.yearlyReturnToCoverPct === null ? "" : ` Paying for it at that rate takes a yearly return of ${spending.yearlyReturnToCoverPct.toFixed(1)}%.`}`,
     passed.stocks.length === 0
       ? "Passed-on stocks: none yet."
       : `Passed-on stocks: ${String(passed.beatSp500)} of ${String(passed.stocks.length)} beat the S&P 500 since the team passed on them${beaters.length === 0 ? "." : `: ${listed(beaters, (stock) => `${stock.symbol} by ${(stock.beatSp500ByPct ?? 0).toFixed(1)} points`, "get_scoreboard")}.`}`,
