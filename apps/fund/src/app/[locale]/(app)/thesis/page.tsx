@@ -14,7 +14,9 @@ import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { countListedFiles } from "#src/fund/files/list-shown-files.ts";
 import { keyWords } from "#src/fund/ui/key-words.ts";
+import { ScreenCriteriaView } from "#src/fund/ui/screen-criteria-view.tsx";
 import { ViewList } from "#src/fund/ui/view-list.tsx";
+import { loadScreenCriteria } from "#src/fund/views/load-screen-criteria.ts";
 import { loadViewsPage } from "#src/fund/views/load-views-page.ts";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
@@ -34,13 +36,15 @@ export default async function Page({
   const locale = validateLocale((await params).locale);
   await requirePageSession(locale, "/thesis");
   const db = getFundDb();
-  const [otherFiles, views] = await Promise.all([
+  const [otherFiles, views, screenVersions] = await Promise.all([
     countListedFiles(db),
     loadViewsPage(db),
+    loadScreenCriteria(db),
   ]);
 
   const seed = await loadTeamTextSeed(locale, {
     views,
+    screenReasons: screenVersions.map((version) => version.reason),
     keys: [...views.held, ...views.dropped].map((view) => keyWords(view.name)),
   });
   return (
@@ -93,6 +97,18 @@ export default async function Page({
             <ViewList views={views.dropped} />
           </Section>
         )}
+        <Section
+          id="screen"
+          level={2}
+          look="heading"
+          title={t({ en: "Screen", zh: "筛选条件" })}
+          description={t({
+            en: "What the portfolio manager's daily screen looks for. The portfolio manager sets the conditions and can change them.",
+            zh: "基金经理每天筛选股票用的条件，由基金经理自己设定和修改。",
+          })}
+        >
+          <ScreenCriteriaView versions={screenVersions} />
+        </Section>
         <Section
           level={2}
           look="heading"

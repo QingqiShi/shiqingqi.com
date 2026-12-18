@@ -10,6 +10,7 @@ import { ROSTER, readyFund } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
 import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import type { TeamSession } from "../types.ts";
+import { loadScreenCriteria } from "../views/load-screen-criteria.ts";
 
 const SECRET = "test-runner-secret";
 /** Wednesday 10 June 2026, after the close in New York. */
@@ -61,14 +62,9 @@ async function call(
   return { status: response.status, body };
 }
 
-function aCase(
-  symbol: string,
-  decision: "own" | "watch" | "pass",
-  extra: Record<string, unknown> = {},
-) {
+function ownCase(symbol: string, extra: Record<string, unknown> = {}) {
   return {
     symbol,
-    decision,
     marketBelieves: `The market believes ${symbol}'s orders peaked this year.`,
     whyWrong: "Signed contracts already cover next year's output.",
     edgeKind: "fact",
@@ -82,7 +78,24 @@ function aCase(
     },
     confidence: 0.6,
     mainRisk: "  Chip   Demand ",
-    ...(decision === "pass" ? { passReason: "The price already has it." } : {}),
+    ...extra,
+  };
+}
+
+function watchCase(symbol: string, extra: Record<string, unknown> = {}) {
+  return {
+    symbol,
+    whyWatch: `The market prices ${symbol} as if its new line will fail.`,
+    waitingFor: [{ condition: "The price falls below 45", checkBy: null }],
+    ...extra,
+  };
+}
+
+function passCase(symbol: string, extra: Record<string, unknown> = {}) {
+  return {
+    symbol,
+    passReason: "The price already has the new contracts in it.",
+    lookAgainIf: ["The price falls below 15"],
     ...extra,
   };
 }
@@ -144,50 +157,108 @@ afterEach(async () => {
 
 describe("cases", () => {
   it("stores a case at the latest close and keeps the stock's prices from that date, also after a pass", async () => {
-    const written = await call("write_case", aCase("GLOBX", "pass"));
+    const written = await call("write_pass_case", passCase("GLOBX"));
     expect(written.status).toBe(200);
     expect(written.body).toMatchObject({
       symbol: "GLOBX",
       version: 1,
       decision: "pass",
-      mainRisk: "chip-demand",
+      passReason: "The price already has the new contracts in it.",
+      lookAgainIf: ["The price falls below 15"],
       priceAtWriting: 20,
       priceDate: "2026-06-10",
-      scenarios: { base: { price: 60, annualisedReturnPct: 200 } },
     });
+    expect(written.body).not.toHaveProperty("marketBelieves");
     expect(await bookSymbols(db)).toContainEqual({
       symbol: "GLOBX",
       since: "2026-06-10",
     });
   });
 
-  it("lets a pass, and only a pass, leave out why the market is wrong", async () => {
-    const noEdge = { whyWrong: undefined, edgeKind: undefined };
-    const pass = await call("write_case", aCase("GLOBX", "pass", noEdge));
-    expect(pass.status).toBe(200);
-    expect(pass.body).toMatchObject({ whyWrong: null, edgeKind: null });
-    const own = await call("write_case", aCase("ACME", "own", noEdge));
-    expect(errorCode(own.body)).toBe("no_edge");
+  it("writes a watch case with scenarios and confidence together or with neither", async () => {
+    const bare = await call("write_watch_case", watchCase("ACME"));
+    expect(bare.body).toMatchObject({
+      decision: "watch",
+      scenarios: null,
+      confidence: null,
+    });
+    const scenarios = ownCase("ACME").scenarios;
     const half = await call(
-      "write_case",
-      aCase("ACME", "pass", { edgeKind: undefined }),
+      "write_watch_case",
+      watchCase("ACME", { scenarios }),
     );
-    expect(errorCode(half.body)).toBe("edge_half_given");
+    expect(errorCode(half.body)).toBe("scenarios_half_given");
+    const full = await call(
+      "write_watch_case",
+      watchCase("ACME", { scenarios, confidence: 0.5 }),
+    );
+    expect(full.body).toMatchObject({
+      version: 2,
+      scenarios: { base: { price: 60, annualisedReturnPct: 20 } },
+    });
   });
 
   it("lets only the portfolio manager write a case", async () => {
     const denied = await call(
-      "write_case",
-      aCase("ACME", "own"),
+      "write_own_case",
+      ownCase("ACME"),
       "analyst-tech",
     );
     expect(denied.status).toBe(403);
   });
 
+  it("keeps every version of the screen's conditions, runs the newest, and takes them only from the portfolio manager with a bound on each", async () => {
+    const screen = (reason: string, condition: Record<string, unknown>) => ({
+      conditions: [{ measure: "return_on_capital_pct", ...condition }],
+      movers: { movePct: 7, minMarketValueUsd: 0 },
+      reason,
+    });
+    expect((await call("get_screen", {})).body).toEqual({
+      criteria: null,
+      lists: null,
+    });
+    expect(
+      (await call("write_screen", screen("[made-up] First.", { above: 20 })))
+        .status,
+    ).toBe(200);
+    clock = new Date(clock.getTime() + 60_000);
+    expect(
+      (await call("write_screen", screen("[made-up] Second.", { above: 30 })))
+        .status,
+    ).toBe(200);
+
+    expect((await loadScreenCriteria(db)).map(({ reason }) => reason)).toEqual([
+      "[made-up] Second.",
+      "[made-up] First.",
+    ]);
+    expect((await call("get_screen", {})).body).toMatchObject({
+      criteria: {
+        conditions: [
+          { measure: "return_on_capital_pct", above: 30, below: null },
+        ],
+        reason: "[made-up] Second.",
+      },
+      lists: { standing: { total: 0 } },
+    });
+    expect(
+      (
+        await call(
+          "write_screen",
+          screen("[made-up] Third.", { above: 40 }),
+          "analyst-tech",
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (await call("write_screen", screen("[made-up] Fourth.", {}))).status,
+    ).toBe(400);
+    expect(await loadScreenCriteria(db)).toHaveLength(2);
+  });
+
   it("denies scenarios whose prices do not rise from downside to upside", async () => {
     const denied = await call(
-      "write_case",
-      aCase("ACME", "own", {
+      "write_own_case",
+      ownCase("ACME", {
         scenarios: {
           downside: { price: 70, by: "2027-06-10" },
           base: { price: 60, by: "2027-06-10" },
@@ -199,15 +270,15 @@ describe("cases", () => {
   });
 
   it("gives every agent the current case of each stock by decision, with no weight or quantity of the fund", async () => {
-    await call("write_case", aCase("ACME", "watch"));
-    await call("write_case", aCase("ACME", "own"));
-    await call("write_case", aCase("GLOBX", "pass"));
+    await call("write_watch_case", watchCase("ACME"));
+    await call("write_own_case", ownCase("ACME"));
+    await call("write_pass_case", passCase("GLOBX"));
     clock = new Date("2026-06-11T22:00:00Z");
     await seed.closes(db, BENCHMARK_SYMBOL, [["2026-06-11", 5202]]);
     const read = await call("get_cases", {}, "analyst-tech");
     expect(read.status).toBe(200);
     expect(read.body).toMatchObject({
-      own: [{ symbol: "ACME", version: 2 }],
+      own: [{ symbol: "ACME", version: 2, mainRisk: "chip-demand" }],
       watch: [],
       pass: [
         {
@@ -221,7 +292,7 @@ describe("cases", () => {
   });
 
   it("compares a stock's latest close with the case across a split", async () => {
-    await call("write_case", aCase("GLOBX", "pass"));
+    await call("write_pass_case", passCase("GLOBX"));
     clock = new Date("2026-06-11T22:00:00Z");
     await seed.split(db, {
       symbol: "GLOBX",
@@ -237,15 +308,21 @@ describe("cases", () => {
     });
   });
 
-  it("scores a version once, and not before its proof date", async () => {
-    const written = await call("write_case", aCase("ACME", "own"));
-    const { id } = z.object({ id: z.string() }).parse(written.body);
-    const score = () =>
+  it("scores a version of a case to own once, and not before its proof date, and no other kind", async () => {
+    const written = await call("write_own_case", ownCase("ACME"));
+    const watched = await call("write_watch_case", watchCase("GLOBX"));
+    const idOf = (body: unknown) => z.object({ id: z.string() }).parse(body).id;
+    const score = (id: string) =>
       call("score_case", { id, outcome: "right", note: "The backlog grew." });
-    expect(errorCode((await score()).body)).toBe("not_due");
+    expect(errorCode((await score(idOf(written.body))).body)).toBe("not_due");
     clock = new Date("2026-11-16T15:00:00Z");
-    expect((await score()).status).toBe(200);
-    expect(errorCode((await score()).body)).toBe("already_scored");
+    expect((await score(idOf(written.body))).status).toBe(200);
+    expect(errorCode((await score(idOf(written.body))).body)).toBe(
+      "already_scored",
+    );
+    expect(errorCode((await score(idOf(watched.body))).body)).toBe(
+      "not_own_case",
+    );
   });
 });
 
@@ -254,7 +331,7 @@ describe("views", () => {
     await call("write_view", aView("Electric Ferries"));
     await seed.view(db, "port-chargers", { status: "dropped" });
     const restingOn = (views: string[]) =>
-      call("write_case", aCase("ACME", "own", { views }));
+      call("write_own_case", ownCase("ACME", { views }));
     expect(errorCode((await restingOn(["harbour-tolls"])).body)).toBe(
       "view_not_held",
     );
@@ -286,8 +363,8 @@ describe("views", () => {
 
   it("denies a case whose edge is a view when it names no view", async () => {
     const denied = await call(
-      "write_case",
-      aCase("ACME", "own", { edgeKind: "view" }),
+      "write_own_case",
+      ownCase("ACME", { edgeKind: "view" }),
     );
     expect(errorCode(denied.body)).toBe("view_edge_without_view");
   });

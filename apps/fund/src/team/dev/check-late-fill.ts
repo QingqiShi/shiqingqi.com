@@ -83,6 +83,7 @@ export async function checkLateFill(
   );
   const opening = openingMessage(
     await loadOpeningFacts(server, pmId),
+    [],
     server.now(),
   );
   checks.check(

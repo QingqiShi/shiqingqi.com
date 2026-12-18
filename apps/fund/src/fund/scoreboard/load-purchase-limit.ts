@@ -24,7 +24,7 @@ export async function loadPurchaseLimit(
   db: FundDb,
   { today }: { today: string },
 ): Promise<PurchaseLimit> {
-  const versions = await db
+  const rows = await db
     .select({
       symbol: investmentCases.symbol,
       priceDate: investmentCases.priceDate,
@@ -38,6 +38,11 @@ export async function loadPurchaseLimit(
         gte(investmentCases.confidence, CONFIDENT),
       ),
     );
+  const versions = rows.flatMap(({ symbol, priceDate, basePrice, baseBy }) =>
+    basePrice === null || baseBy === null
+      ? []
+      : [{ symbol, priceDate, basePrice, baseBy }],
+  );
   if (versions.length === 0) return purchaseLimit({ judged: 0, hits: 0 });
   const symbols = [...new Set(versions.map((version) => version.symbol))];
   const latest = await getCloses(db, symbols, {

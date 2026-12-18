@@ -12,6 +12,7 @@ import type { LogsFolder } from "./logs-folder.ts";
 import type { TeamAgent } from "./roster.ts";
 import { runInSandbox } from "./run-in-sandbox.ts";
 import { MAX_VERSIONED_BYTES } from "./sandboxed-folder.ts";
+import { screenParagraphs } from "./screen-paragraphs.ts";
 import type { ServerAnswer, ServerClient } from "./server-client.ts";
 import type { FolderSync } from "./synced-folders.ts";
 import {
@@ -43,12 +44,16 @@ const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
     "get_investor_notes",
     "place_order",
     "cancel_order",
-    "write_case",
+    "write_own_case",
+    "write_watch_case",
+    "write_pass_case",
     "score_case",
     "write_view",
     "score_view",
     "write_cash_view",
     "score_cash_view",
+    "write_screen",
+    "get_screen",
   ],
 };
 
@@ -73,10 +78,10 @@ function shapeOf(schema: z.ZodType): z.ZodRawShape {
 function bashDescription(agent: TeamAgent, folders: TeamFolders): string {
   return `Runs a shell command (bash; python3 is installed) and returns the exit code and output. Commands have internet access. The folders:
 - ${agentWorkspaceDir(folders, agent.id)}: your workspace, the working directory where every command starts, and your home folder (~). Put here what you can make again: Python virtual environments and installed packages, caches, downloads and intermediate output. Only you can read or write it. It stays on this machine from one session to the next, but the fund keeps no copy of it, so anything in it can be lost.
-- ${agentPrivateDir(folders, agent.id)}: your private folder, for your memory and anything you want to keep. Only you can read or write it. You remember nothing from earlier sessions except what is on file, so keep your notes, scripts and screens here, by this full path. The fund saves every version of each document and script in it; a data file (.json, .csv, .parquet and the like) or a file over ${String(MAX_VERSIONED_BYTES / 1024)} kB stays in this folder only, with no saved copy.
+- ${agentPrivateDir(folders, agent.id)}: your private folder, for your memory and anything you want to keep. Only you can read or write it. You remember nothing from earlier sessions except what is on file, so keep your notes and scripts here, by this full path. The fund saves every version of each document and script in it; a data file (.json, .csv, .parquet and the like) or a file over ${String(MAX_VERSIONED_BYTES / 1024)} kB stays in this folder only, with no saved copy.
 - ${folders.files}: the team folder. The fund saves every version of each file in it.
 - ${folders.logs} (read-only): sessions/ holds one file per session, with the session's own entries (when work began, was interrupted, resumed and ended), named by the session's date (a second session on a date adds -2, a third -3). metrics/ holds one file per session, with how long you worked, which tool calls failed, and token usage. orders.json holds every order, as get_orders gives it. trade-log.json is the trade log, with the corrections of closes.
-- ${folders.research} (read-only): where get_data saves the data it gives as files.`;
+- ${folders.research} (read-only): where get_data saves the data it gives as files, and where the fund saves each run of its screen (screen/).`;
 }
 
 function bashTool(
@@ -210,8 +215,14 @@ function serverTool(
   {
     server,
     logs,
+    folders,
     afterCall,
-  }: { server: ServerClient; logs: LogsFolder; afterCall?: AfterCall },
+  }: {
+    server: ServerClient;
+    logs: LogsFolder;
+    folders: TeamFolders;
+    afterCall?: AfterCall;
+  },
 ): AgentTool {
   const spec = RUNNER_TOOL_INPUTS[name];
   const description =
@@ -222,8 +233,18 @@ function serverTool(
     const result = await server.call(name, input, agent.id);
     if (ORDER_ACTIONS.has(name)) await logs.ordersChanged();
     const checked = forAgent(name, result);
-    if (checked.ok) afterCall?.(name, input, checked.body);
-    return answer(checked.body, !checked.ok);
+    if (!checked.ok) return answer(checked.body, true);
+    afterCall?.(name, input, checked.body);
+    return name === "get_screen"
+      ? answer(
+          (
+            await screenParagraphs(checked.body, {
+              dir: folders.research,
+              ranAt: server.now(),
+            })
+          ).join("\n\n"),
+        )
+      : answer(checked.body);
   });
 }
 

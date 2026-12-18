@@ -13,9 +13,10 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { day, instruments, teamSessions } from "../fund-schema.ts";
+import type { ScreenCondition } from "../market/types.ts";
 
-/** A condition that would show a case is wrong, and the date by which it can be checked (null when it has none). */
-export interface WrongIf {
+/** A condition that a case names, and the date by which it can be checked (null when it has none): what would show a case to own wrong, or what a watch case waits for. */
+export interface CaseCondition {
   condition: string;
   checkBy: string | null;
 }
@@ -98,14 +99,20 @@ function outcomeCheck(
 }
 
 /**
- * One version of the team's case on one stock: what the market believes,
- * why the market is wrong, what will show who is right and by when, what
- * would show the case is wrong, three price scenarios and the main risk.
- * Rows are only added: the newest version of a symbol is its current case.
- * A case whose decision is `pass` is kept, and its stock's prices are stored
- * from `priceDate` on (`bookSymbols`), so that the stock can be tracked
- * after the team passed on it. The outcome is set later, on the version it
- * judges, once `proofBy` has come (`scoreCase`).
+ * One version of the portfolio manager's case on one stock: a judgement,
+ * whose kind is its decision. A case to own says why the fund owns the
+ * stock or should buy it, what will show who is right and by when, what
+ * would show the case wrong, three price scenarios and the main risk. A
+ * watch case says why the stock could earn a place in the fund and what
+ * would make the portfolio manager buy it or drop it. A pass case says why
+ * the fund does not own the stock and what would end that reason. A watch
+ * or pass version written before the kinds had their own fields has every
+ * field of a case to own instead, and the checks accept a version in
+ * either form and in no mix of the two. Rows are only added: the newest version
+ * of a symbol is its current case. The server stores the prices of every
+ * stock with a case from `priceDate` on (`bookSymbols`), so that a stock
+ * is tracked after the fund passed on it. The outcome is set later, on a
+ * version to own, once `proofBy` has come (`scoreCase`).
  */
 export const investmentCases = pgTable(
   "investment_cases",
@@ -120,29 +127,37 @@ export const investmentCases = pgTable(
     writtenAt: writtenAt(),
     teamSessionId: uuid("team_session_id").references(() => teamSessions.id),
     writtenBy: text("written_by").notNull(),
-    marketBelieves: text("market_believes").notNull(),
-    /** Why the market is wrong. A pass has it only when the writer thinks the market is wrong and still passes, and then it has `edgeKind` too. */
+    marketBelieves: text("market_believes"),
+    /** Why the market is wrong. A case to own has it, with `edgeKind`. */
     whyWrong: text("why_wrong"),
     /** `fact`: the market has a fact wrong. `price`: sellers who must sell, or who look only at the short term, push the price. `view`: the market misjudges how a business or an industry will change, as one of the views in `views` says. */
     edgeKind: text("edge_kind", { enum: ["fact", "price", "view"] }),
-    /** The names of the views that the case rests on. Each was a current view that was held when the case was written. */
+    /** The names of the views that a case to own or a watch case rests on. Each was a current view that was held when the case was written. */
     views: jsonb("views").$type<string[]>().notNull().default([]),
-    proof: text("proof").notNull(),
-    proofBy: day("proof_by").notNull(),
-    wrongIf: jsonb("wrong_if").$type<WrongIf[]>().notNull(),
-    downsidePrice: doublePrecision("downside_price").notNull(),
-    downsideBy: day("downside_by").notNull(),
-    basePrice: doublePrecision("base_price").notNull(),
-    baseBy: day("base_by").notNull(),
-    upsidePrice: doublePrecision("upside_price").notNull(),
-    upsideBy: day("upside_by").notNull(),
-    /** The writer's probability that the base scenario or better happens. */
-    confidence: doublePrecision("confidence").notNull(),
+    proof: text("proof"),
+    proofBy: day("proof_by"),
+    wrongIf: jsonb("wrong_if").$type<CaseCondition[]>(),
+    /** The three price scenarios: all given or none. A case to own has them; a watch case may. */
+    downsidePrice: doublePrecision("downside_price"),
+    downsideBy: day("downside_by"),
+    basePrice: doublePrecision("base_price"),
+    baseBy: day("base_by"),
+    upsidePrice: doublePrecision("upside_price"),
+    upsideBy: day("upside_by"),
+    /** The writer's probability that the base scenario or better happens. Given with the scenarios. */
+    confidence: doublePrecision("confidence"),
     /** A key such as `china-demand`: trimmed, lowercase, with hyphens for spaces. */
-    mainRisk: text("main_risk").notNull(),
+    mainRisk: text("main_risk"),
     bearCase: text("bear_case"),
     bearAnswer: text("bear_answer"),
+    /** Why the stock could earn a place in the fund. Only a watch case has it. */
+    watchReason: text("watch_reason"),
+    /** Only a watch case has it. */
+    waitingFor: jsonb("waiting_for").$type<CaseCondition[]>(),
+    /** Why the fund does not own the stock. A pass case has it, and only a pass case. */
     passReason: text("pass_reason"),
+    /** What would end the pass reason, each a number or an event to check. Only a pass case has it. */
+    lookAgainIf: jsonb("look_again_if").$type<string[]>(),
     /** The latest close that the server had when the case was written, and its date. */
     priceAtWriting: doublePrecision("price_at_writing").notNull(),
     priceDate: day("price_date").notNull(),
@@ -153,15 +168,39 @@ export const investmentCases = pgTable(
     index("investment_cases_team_session_id_idx").on(t.teamSessionId),
     check(
       "investment_cases_text_check",
-      sql`btrim(${t.marketBelieves}) <> '' and btrim(${t.whyWrong}) <> '' and btrim(${t.proof}) <> '' and ${t.mainRisk} <> ''`,
+      sql`btrim(${t.marketBelieves}) <> '' and btrim(${t.whyWrong}) <> '' and btrim(${t.proof}) <> '' and ${t.mainRisk} <> '' and btrim(${t.watchReason}) <> ''`,
+    ),
+    check(
+      "investment_cases_own_check",
+      sql`${t.decision} <> 'own' or (${t.marketBelieves} is not null and ${t.whyWrong} is not null and ${t.edgeKind} is not null and ${t.proof} is not null and ${t.proofBy} is not null and ${t.wrongIf} is not null and ${t.downsidePrice} is not null and ${t.confidence} is not null and ${t.mainRisk} is not null)`,
+    ),
+    check(
+      "investment_cases_kind_check",
+      sql`(${t.decision} = 'watch' or (${t.watchReason} is null and ${t.waitingFor} is null)) and (${t.decision} = 'pass' or ${t.lookAgainIf} is null)`,
+    ),
+    check(
+      "investment_cases_watch_check",
+      sql`${t.decision} <> 'watch' or (${t.watchReason} is not null and ${t.waitingFor} is not null and num_nonnulls(${t.marketBelieves}, ${t.whyWrong}, ${t.proof}, ${t.proofBy}, ${t.wrongIf}, ${t.mainRisk}) = 0) or (${t.watchReason} is null and ${t.waitingFor} is null and num_nonnulls(${t.marketBelieves}, ${t.whyWrong}, ${t.proof}, ${t.proofBy}, ${t.wrongIf}, ${t.mainRisk}, ${t.downsidePrice}) = 7)`,
+    ),
+    check(
+      "investment_cases_pass_check",
+      sql`${t.decision} <> 'pass' or (${t.lookAgainIf} is not null and num_nonnulls(${t.marketBelieves}, ${t.whyWrong}, ${t.proof}, ${t.proofBy}, ${t.wrongIf}, ${t.mainRisk}, ${t.downsidePrice}) = 0) or (${t.lookAgainIf} is null and num_nonnulls(${t.marketBelieves}, ${t.proof}, ${t.proofBy}, ${t.wrongIf}, ${t.mainRisk}, ${t.downsidePrice}) = 6)`,
     ),
     check(
       "investment_cases_wrong_if_check",
-      sql`jsonb_typeof(${t.wrongIf}) = 'array' and jsonb_array_length(${t.wrongIf}) between 1 and 3`,
+      sql`${t.wrongIf} is null or (jsonb_typeof(${t.wrongIf}) = 'array' and jsonb_array_length(${t.wrongIf}) between 1 and 3)`,
+    ),
+    check(
+      "investment_cases_waiting_for_check",
+      sql`${t.waitingFor} is null or (jsonb_typeof(${t.waitingFor}) = 'array' and jsonb_array_length(${t.waitingFor}) between 1 and 3)`,
+    ),
+    check(
+      "investment_cases_look_again_if_check",
+      sql`${t.lookAgainIf} is null or (jsonb_typeof(${t.lookAgainIf}) = 'array' and jsonb_array_length(${t.lookAgainIf}) between 1 and 3)`,
     ),
     check(
       "investment_cases_scenarios_check",
-      sql`${t.downsidePrice} > 0 and ${t.downsidePrice} <= ${t.basePrice} and ${t.basePrice} <= ${t.upsidePrice}`,
+      sql`num_nonnulls(${t.downsidePrice}, ${t.downsideBy}, ${t.basePrice}, ${t.baseBy}, ${t.upsidePrice}, ${t.upsideBy}, ${t.confidence}) in (0, 7) and (${t.downsidePrice} is null or (${t.downsidePrice} > 0 and ${t.downsidePrice} <= ${t.basePrice} and ${t.basePrice} <= ${t.upsidePrice}))`,
     ),
     check(
       "investment_cases_confidence_check",
@@ -169,7 +208,7 @@ export const investmentCases = pgTable(
     ),
     check(
       "investment_cases_edge_check",
-      sql`(${t.decision} = 'pass' or ${t.whyWrong} is not null) and (${t.whyWrong} is null) = (${t.edgeKind} is null)`,
+      sql`(${t.whyWrong} is null) = (${t.edgeKind} is null)`,
     ),
     check(
       "investment_cases_pass_reason_check",
@@ -291,6 +330,39 @@ export const cashViews = pgTable(
 );
 
 /**
+ * The conditions of the fund's screen, which the portfolio manager writes.
+ * The newest version is the current one; with no version, the fund runs no
+ * screen.
+ */
+export const screenCriteria = pgTable(
+  "screen_criteria",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    writtenAt: writtenAt(),
+    teamSessionId: uuid("team_session_id").references(() => teamSessions.id),
+    writtenBy: text("written_by").notNull(),
+    conditions: jsonb("conditions").$type<ScreenCondition[]>().notNull(),
+    moverMovePct: doublePrecision("mover_move_pct").notNull(),
+    moverMinMarketValueUsd: doublePrecision(
+      "mover_min_market_value_usd",
+    ).notNull(),
+    reason: text("reason").notNull(),
+  },
+  (t) => [
+    index("screen_criteria_written_at_idx").on(t.writtenAt),
+    check(
+      "screen_criteria_conditions_check",
+      sql`jsonb_typeof(${t.conditions}) = 'array' and jsonb_array_length(${t.conditions}) between 1 and 8`,
+    ),
+    check(
+      "screen_criteria_movers_check",
+      sql`${t.moverMovePct} > 0 and ${t.moverMinMarketValueUsd} >= 0`,
+    ),
+    check("screen_criteria_reason_check", sql`btrim(${t.reason}) <> ''`),
+  ],
+);
+
+/**
  * The portfolio that the portfolio manager would build if the fund were all
  * cash, written once in a team session from the cases, with how it settled
  * each difference between it and the book. Sessions no longer write one;
@@ -326,11 +398,13 @@ export const idealPortfolios = pgTable(
 export type InvestmentCase = typeof investmentCases.$inferSelect;
 export type InvestmentView = typeof investmentViews.$inferSelect;
 export type CashView = typeof cashViews.$inferSelect;
+export type ScreenCriteriaVersion = typeof screenCriteria.$inferSelect;
 export type IdealPortfolio = typeof idealPortfolios.$inferSelect;
 
 export const decisionsSchema = {
   investmentCases,
   investmentViews,
   cashViews,
+  screenCriteria,
   idealPortfolios,
 };

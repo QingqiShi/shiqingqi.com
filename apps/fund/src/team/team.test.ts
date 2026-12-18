@@ -166,6 +166,7 @@ describe("Team", () => {
   it("tells the portfolio manager once about each check that fails, then ends the team session whether or not it passes", async () => {
     server.checks = {
       cash: { pct: 80, asOfClose: DATE, needsView: true, viewCheckOn: null },
+      screenHasConditions: false,
     };
     const team = await openTeam({});
     team.begin(pm.id, "[opening]");
@@ -173,6 +174,7 @@ describe("Team", () => {
     const told = (tool: string) =>
       promptsOf(pm.id).filter((prompt) => prompt.includes(tool));
     expect(told("write_cash_view")).toHaveLength(1);
+    expect(told("write_screen")).toHaveLength(1);
     expect(server.closed).toEqual({ unsolved: [] });
   });
 });

@@ -5,21 +5,25 @@ import {
   type PurchaseTerms,
 } from "./check-purchase.ts";
 
-const ownCase = (mainRisk: string) => ({
+const ownCase = {
   decision: "own" as const,
   bearCase: "[made-up] Demand could fall.",
   bearAnswer: "[made-up] The orders are booked.",
-  mainRisk,
-});
+};
 
 // NAV $100,000, so the purchase limit of 40% is $40,000 and one main risk may take $60,000.
 const book: PurchaseBook = {
   nav: 100_000,
   limitPct: 40,
   cases: new Map([
-    ["ACME", ownCase("rates")],
-    ["GLOBX", ownCase("rates")],
-    ["INITECH", ownCase("china-demand")],
+    ["ACME", ownCase],
+    ["GLOBX", ownCase],
+    ["INITECH", ownCase],
+  ]),
+  mainRisks: new Map([
+    ["ACME", "rates"],
+    ["GLOBX", "rates"],
+    ["INITECH", "china-demand"],
   ]),
   holdings: [{ symbol: "GLOBX", quantity: 100, value: 30_000 }],
   openBuys: [{ symbol: "GLOBX", open: 10, limitPrice: 290 }],
@@ -40,7 +44,7 @@ describe("checkPurchase", () => {
   it("buys only a stock whose current case says own", () => {
     expect(codes({ ...buy, symbol: "NOCASE" })).toEqual(["no_own_case"]);
     const watched = new Map(book.cases).set("ACME", {
-      ...ownCase("rates"),
+      ...ownCase,
       decision: "watch",
     });
     expect(codes(buy, { ...book, cases: watched })).toEqual(["no_own_case"]);
@@ -48,8 +52,8 @@ describe("checkPurchase", () => {
 
   it("needs a bear case and its answer for a new holding, not for one the fund holds", () => {
     const noBear = new Map(book.cases)
-      .set("ACME", { ...ownCase("rates"), bearAnswer: null })
-      .set("GLOBX", { ...ownCase("rates"), bearCase: "" });
+      .set("ACME", { ...ownCase, bearAnswer: null })
+      .set("GLOBX", { ...ownCase, bearCase: "" });
     expect(codes(buy, { ...book, cases: noBear })).toEqual(["no_bear_case"]);
     expect(
       codes(

@@ -1,4 +1,10 @@
-import { trackedRecord, writtenCase } from "../decisions/case-record.ts";
+import type { z } from "zod";
+import { requirePm } from "../agents/require-pm.ts";
+import {
+  byDecision,
+  trackedRecord,
+  writtenCase,
+} from "../decisions/case-record.ts";
 import { cashViewRecord, loadCashViews } from "../decisions/load-cash-views.ts";
 import {
   loadCaseHistory,
@@ -15,6 +21,7 @@ import { scoreView } from "../decisions/score-view.ts";
 import {
   fetchCasePrice,
   writeFetchedCase,
+  type CaseInput,
 } from "../decisions/write-fetched-case.ts";
 import {
   fetchBenchmarkClose,
@@ -22,7 +29,10 @@ import {
 } from "../decisions/write-fetched-cash-view.ts";
 import { writeView } from "../decisions/write-view.ts";
 import { loadScoreboard } from "../scoreboard/load-scoreboard.ts";
+import { loadCurrentScreen } from "../screen/load-current-screen.ts";
+import { writeScreenCriteria } from "../screen/write-screen-criteria.ts";
 import { ServerError } from "../server-error.ts";
+import { screenCriteriaRecord } from "../views/load-screen-criteria.ts";
 import {
   RUNNER_TOOL_INPUTS,
   type RunnerToolName,
@@ -31,7 +41,9 @@ import { agentOf, fetchingTool, tool, type RunnerTool } from "./tool.ts";
 
 type DecisionToolName = Extract<
   RunnerToolName,
-  | "write_case"
+  | "write_own_case"
+  | "write_watch_case"
+  | "write_pass_case"
   | "get_cases"
   | "score_case"
   | "write_view"
@@ -40,35 +52,56 @@ type DecisionToolName = Extract<
   | "write_cash_view"
   | "score_cash_view"
   | "get_cash_views"
+  | "write_screen"
+  | "get_screen"
   | "get_scoreboard"
 >;
 
-/** The tools that write and read the records of the team's decisions (cases, views and cash views) and the scoreboard that judges them. */
-export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
-  write_case: fetchingTool(
-    RUNNER_TOOL_INPUTS.write_case.input,
-    (ctx, input) =>
+/** A tool that writes a case of one kind, with `toCase` adding its decision to the input. */
+function caseWriter<S extends z.ZodType>(
+  input: S,
+  toCase: (input: z.output<S>) => CaseInput,
+): RunnerTool {
+  return fetchingTool(
+    input,
+    (ctx, given) =>
       fetchCasePrice(ctx.db, {
         writer: agentOf(ctx),
-        input,
+        input: toCase(given),
         today: ctx.today,
         provider: ctx.provider(),
         now: ctx.now,
       }),
-    async (ctx, input, price) =>
+    async (ctx, given, price) =>
       writtenCase(
         await writeFetchedCase(
           ctx.db,
           {
             writer: agentOf(ctx),
             teamSessionId: ctx.teamSession?.id ?? null,
-            input,
+            input: toCase(given),
             today: ctx.today,
             now: ctx.now,
           },
           price,
         ),
       ),
+  );
+}
+
+/** The tools that write and read the records of the team's decisions (cases, views, cash views and the screen's conditions), the screen, and the scoreboard that judges them. */
+export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
+  write_own_case: caseWriter(
+    RUNNER_TOOL_INPUTS.write_own_case.input,
+    (input) => ({ ...input, decision: "own" }),
+  ),
+  write_watch_case: caseWriter(
+    RUNNER_TOOL_INPUTS.write_watch_case.input,
+    (input) => ({ ...input, decision: "watch" }),
+  ),
+  write_pass_case: caseWriter(
+    RUNNER_TOOL_INPUTS.write_pass_case.input,
+    (input) => ({ ...input, decision: "pass" }),
   ),
 
   get_cases: tool(
@@ -93,12 +126,7 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
       const cases = (await loadCurrentCases(ctx.db, deps)).map((entry) =>
         trackedRecord(entry, ctx.today),
       );
-      return {
-        date: ctx.today,
-        own: cases.filter((entry) => entry.decision === "own"),
-        watch: cases.filter((entry) => entry.decision === "watch"),
-        pass: cases.filter((entry) => entry.decision === "pass"),
-      };
+      return { date: ctx.today, ...byDecision(cases) };
     },
     { reads: true },
   ),
@@ -218,6 +246,31 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
         date: ctx.today,
         views: views.map((view) => cashViewRecord(view, benchmarkNow)),
       };
+    },
+    { reads: true },
+  ),
+
+  write_screen: tool(
+    RUNNER_TOOL_INPUTS.write_screen.input,
+    async (ctx, input) =>
+      screenCriteriaRecord(
+        await writeScreenCriteria(ctx.db, {
+          writer: agentOf(ctx),
+          teamSessionId: ctx.teamSession?.id ?? null,
+          input,
+          now: ctx.now,
+        }),
+      ),
+  ),
+
+  get_screen: tool(
+    RUNNER_TOOL_INPUTS.get_screen.input,
+    (ctx) => {
+      requirePm(agentOf(ctx), "run the fund's screen");
+      return loadCurrentScreen(ctx.db, {
+        provider: ctx.provider(),
+        today: ctx.today,
+      });
     },
     { reads: true },
   ),

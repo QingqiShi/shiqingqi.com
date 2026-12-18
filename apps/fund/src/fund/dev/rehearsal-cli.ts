@@ -313,10 +313,9 @@ async function main() {
   );
   const writeCase = (bear: boolean) =>
     call(
-      "write_case",
+      "write_own_case",
       {
         symbol,
-        decision: "own",
         marketBelieves: `${MARK} The market believes ${symbol} has stopped growing.`,
         whyWrong: `${MARK} Its new products are not in the forecasts yet.`,
         edgeKind: "view",
@@ -349,24 +348,14 @@ async function main() {
   denied(
     `a case of ${symbol} that rests on a view not held`,
     await call(
-      "write_case",
+      "write_watch_case",
       {
         symbol,
-        decision: "watch",
-        marketBelieves: `${MARK} The market believes ${symbol} has stopped growing.`,
-        whyWrong: `${MARK} A view that no one wrote.`,
-        edgeKind: "view",
+        whyWatch: `${MARK} A view that no one wrote.`,
+        waitingFor: [
+          { condition: `${MARK} The price falls 20%`, checkBy: null },
+        ],
         views: ["no-such-view"],
-        proof: `${MARK} The next quarterly report.`,
-        proofBy: addDays(date, 90),
-        wrongIf: [{ condition: `${MARK} Revenue falls`, checkBy: null }],
-        scenarios: {
-          downside: { price: close * 0.7, by: addDays(date, 365) },
-          base: { price: close * 1.2, by: addDays(date, 365) },
-          upside: { price: close * 1.6, by: addDays(date, 365) },
-        },
-        confidence: 0.6,
-        mainRisk: `${MARK} demand`,
       },
       "pm",
     ),
@@ -378,7 +367,7 @@ async function main() {
     "order_check",
     "no_own_case",
   );
-  ok(`write_case of ${symbol} with no bear case`, await writeCase(false));
+  ok(`write_own_case of ${symbol} with no bear case`, await writeCase(false));
   denied(
     `a buy of ${symbol}, a new holding whose case has no bear case`,
     await call("place_order", buy(buyQuantity, limit), "pm"),
@@ -386,7 +375,7 @@ async function main() {
     "no_bear_case",
   );
   const withBear = await writeCase(true);
-  ok(`write_case of ${symbol} with a bear case and its answer`, withBear);
+  ok(`write_own_case of ${symbol} with a bear case and its answer`, withBear);
   if (withBear.status !== 200) {
     process.exitCode = 1;
     return;

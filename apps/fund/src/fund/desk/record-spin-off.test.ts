@@ -90,6 +90,7 @@ function fakeProvider({
           : null,
       ),
     quotes: () => Promise.resolve([]),
+    screen: fakeMarketProvider().screen,
   };
 }
 

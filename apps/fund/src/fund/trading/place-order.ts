@@ -88,7 +88,7 @@ function readOrder(input: Omit<PlaceOrderInput, "provider">) {
     throw new ServerError(
       400,
       "reason_on_buy",
-      "Why the fund buys is in the stock's case, so a buy takes no reason. Leave reason out, or write a new version of the case with write_case.",
+      "Why the fund buys is in the stock's case, so a buy takes no reason. Leave reason out, or write a new version of the case with write_own_case.",
     );
   }
   return { unfilledPlan, reason, now: input.now ?? new Date() };

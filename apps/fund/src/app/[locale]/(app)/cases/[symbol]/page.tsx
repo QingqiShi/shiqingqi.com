@@ -55,8 +55,10 @@ export default async function Page({
   const seed = await loadTeamTextSeed(locale, {
     page,
     keys: [
-      ...page.versions.map((entry) => keyWords(entry.mainRisk)),
-      ...page.versions.flatMap((entry) => entry.views.map(keyWords)),
+      ...page.versions.flatMap((entry) =>
+        entry.mainRisk === undefined ? [] : [keyWords(entry.mainRisk)],
+      ),
+      ...page.versions.flatMap((entry) => (entry.views ?? []).map(keyWords)),
     ],
   });
   return (

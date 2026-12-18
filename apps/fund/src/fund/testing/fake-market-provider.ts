@@ -1,6 +1,11 @@
 import { parseDay } from "../ledger/add-days.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import type { LiveQuote, MarketProvider, RawBar } from "../market/types.ts";
+import type {
+  LiveQuote,
+  MarketProvider,
+  MarketScreen,
+  RawBar,
+} from "../market/types.ts";
 import { UnusablePricesError } from "../market/unusable-prices-error.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Split } from "../types.ts";
@@ -19,7 +24,15 @@ export interface FakeMarket {
   noPrices?: readonly string[];
   /** The latest prices, by symbol. */
   quotes?: Record<string, Omit<LiveQuote, "symbol">>;
+  /** What the screen answers; empty when not given. `failing` makes the screen fail when it names `screen`. */
+  screen?: MarketScreen;
 }
+
+const EMPTY_SCREEN: MarketScreen = {
+  sessionDate: null,
+  standing: { stocks: [], total: 0 },
+  movers: { stocks: [], total: 0 },
+};
 
 export interface ProviderCall {
   kind: "prices";
@@ -128,6 +141,10 @@ export function fakeMarketProvider(
           return quote === undefined ? [] : [{ symbol, ...quote }];
         }),
       );
+    },
+    screen: () => {
+      fail("screen");
+      return Promise.resolve(market.screen ?? EMPTY_SCREEN);
     },
   };
 }

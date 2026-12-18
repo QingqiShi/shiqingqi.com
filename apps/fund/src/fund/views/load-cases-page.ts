@@ -1,7 +1,12 @@
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { getBook } from "../book/get-book.ts";
-import { caseRecord } from "../decisions/case-record.ts";
+import {
+  byDecision,
+  caseRecord,
+  trackedRecord,
+  type TrackedCaseRecord,
+} from "../decisions/case-record.ts";
 import { cashViewRecord, loadCashViews } from "../decisions/load-cash-views.ts";
 import {
   loadCaseHistory,
@@ -15,11 +20,7 @@ import type { MarketProvider } from "../market/types.ts";
 import { marketToday } from "./market-today.ts";
 
 /** A case version as a page shows it. */
-export type CaseView = ReturnType<typeof caseRecord> & {
-  latestClose: { close: number; date: string } | null;
-  returnSinceWrittenPct: number | null;
-  sp500ReturnSinceWrittenPct: number | null;
-};
+export type CaseView = TrackedCaseRecord;
 
 /** A current case on the Cases page, with the fund's weight in the stock, in percent of the net asset value. */
 export type CurrentCaseView = CaseView & { weightPct: number };
@@ -64,7 +65,7 @@ export async function loadCasesPage(
     book.positions.map((position) => [position.symbol, position.weightPct]),
   );
   const views = cases.map((entry): CurrentCaseView => ({
-    ...caseView(entry, entry.latestInUnitsWritten, today),
+    ...trackedRecord(entry, today),
     weightPct: weights.get(entry.row.symbol) ?? 0,
   }));
   const newest = cashViews.views.at(0);
@@ -74,9 +75,7 @@ export async function loadCasesPage(
       newest === undefined
         ? null
         : cashViewRecord(newest, cashViews.benchmarkNow),
-    own: views.filter((view) => view.decision === "own"),
-    watch: views.filter((view) => view.decision === "watch"),
-    pass: views.filter((view) => view.decision === "pass"),
+    ...byDecision(views),
   };
 }
 

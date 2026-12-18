@@ -57,6 +57,7 @@ function providerWith(history: PriceHistory): MarketProvider {
           : null,
       ),
     quotes: () => Promise.resolve([]),
+    screen: fakeMarketProvider().screen,
   };
 }
 

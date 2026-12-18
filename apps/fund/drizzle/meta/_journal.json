@@ -176,6 +176,13 @@
       "when": 1797299195608,
       "tag": "0024_cancel_handled",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797583861291,
+      "tag": "0025_case_shapes_and_screen_criteria",
+      "breakpoints": true
     }
   ]
 }

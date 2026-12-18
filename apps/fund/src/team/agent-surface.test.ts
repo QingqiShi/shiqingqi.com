@@ -15,6 +15,7 @@ import {
   RESUME_LINE,
   EARLIER_HEADING,
 } from "./run-team-session.ts";
+import { screenParagraphs } from "./screen-paragraphs.ts";
 import { ServerClient } from "./server-client.ts";
 import {
   SUBAGENT_DENIED,
@@ -138,7 +139,7 @@ const facts: OpeningFacts = {
     fromClose: "2026-11-21",
     toClose: "2026-11-24",
     sp500Pct: 0.4,
-    stocks: [{ symbol: "ACME", decision: "own", movePct: -6.2 }],
+    stocks: [{ symbol: "ACME", held: true, decision: "own", movePct: -6.2 }],
   },
   heldViews: [{ name: "kiosk-demand", confidence: 0.6 }],
   viewsDue: [
@@ -155,6 +156,9 @@ const facts: OpeningFacts = {
   wrongIfDue: [
     { symbol: "ACME", condition: "Backlog falls", checkBy: "2026-11-24" },
   ],
+  waitingForDue: [
+    { symbol: "GLOBX", condition: "Price below 40", checkBy: "2026-11-24" },
+  ],
   cashViewsDue: [{ id: "v1", writtenOn: "2026-11-01", checkOn: "2026-11-24" }],
   orders: {
     filled: [{ symbol: "ACME", side: "buy", status: "filled" }],
@@ -169,9 +173,15 @@ const facts: OpeningFacts = {
 
 /** What the runner says to the PM alone. */
 const PM_MESSAGES = [
-  openingMessage(facts, new Date("2026-11-25T13:15:00Z"), [
-    "thesis.md has been set back to an earlier version.",
-  ]),
+  openingMessage(
+    facts,
+    await screenParagraphs(
+      { criteria: null, lists: null },
+      { dir: "/nonexistent", ranAt: new Date("2026-11-25T13:15:00Z") },
+    ),
+    new Date("2026-11-25T13:15:00Z"),
+    ["thesis.md has been set back to an earlier version."],
+  ),
   ...failedChecks({
     cash: {
       pct: 38.5,
@@ -179,6 +189,7 @@ const PM_MESSAGES = [
       needsView: true,
       viewCheckOn: null,
     },
+    screenHasConditions: false,
   }),
 ]
   .map((part) => (typeof part === "string" ? part : part.line))
@@ -263,12 +274,16 @@ describe("what the portfolio manager sees", () => {
         "get_scoreboard",
         "place_order",
         "cancel_order",
-        "write_case",
+        "write_own_case",
+        "write_watch_case",
+        "write_pass_case",
         "score_case",
         "write_view",
         "score_view",
         "write_cash_view",
         "score_cash_view",
+        "write_screen",
+        "get_screen",
       ].toSorted(),
     );
   });

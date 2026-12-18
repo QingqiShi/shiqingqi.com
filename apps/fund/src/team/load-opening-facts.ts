@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { CASH_VIEW_ABOVE_PCT } from "#src/fund/runner/runner-tool-inputs.ts";
 import type { ServerClient } from "./server-client.ts";
+import { signed } from "./signed.ts";
+import { usd } from "./usd.ts";
 
 const span = z.object({
   from: z.string(),
@@ -68,7 +70,8 @@ const openingSchema = z.object({
       stocks: z.array(
         z.object({
           symbol: z.string(),
-          decision: z.string(),
+          held: z.boolean(),
+          decision: z.string().nullable(),
           movePct: z.number(),
         }),
       ),
@@ -101,6 +104,13 @@ const openingSchema = z.object({
       checkBy: z.string(),
     }),
   ),
+  waitingForDue: z.array(
+    z.object({
+      symbol: z.string(),
+      condition: z.string(),
+      checkBy: z.string(),
+    }),
+  ),
   cashViewsDue: z.array(
     z.object({ id: z.string(), writtenOn: z.string(), checkOn: z.string() }),
   ),
@@ -126,17 +136,6 @@ export async function loadOpeningFacts(
 
 /** The most items of one kind that the message lists; the rest are counted. */
 const LISTED = 10;
-
-function usd(amount: number): string {
-  return amount.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
-function signed(value: number): string {
-  return `${value > 0 ? "+" : ""}${value.toFixed(1)}`;
-}
 
 function pct(value: number | null): string {
   return value === null ? "not known yet" : `${signed(value)}%`;
@@ -219,7 +218,7 @@ export function changeLines(facts: OpeningFacts): string[] {
     ...(moves === null || moves.stocks.length === 0
       ? []
       : [
-          `Moves of the stocks with a case, from the close of ${moves.fromClose} to the close of ${moves.toClose} (the S&P 500 ${pct(moves.sp500Pct)}): ${moves.stocks.map((stock) => `${stock.symbol} ${pct(stock.movePct)} (${stock.decision})`).join(", ")}.`,
+          `Moves of the holdings and the stocks on watch, from the close of ${moves.fromClose} to the close of ${moves.toClose} (the S&P 500 ${pct(moves.sp500Pct)}): ${moves.stocks.map((stock) => `${stock.symbol} ${pct(stock.movePct)} (${stock.held ? "held, " : ""}${stock.decision ?? "no case"})`).join(", ")}.`,
         ]),
     ...(facts.viewsDue.length === 0
       ? []
@@ -240,6 +239,11 @@ export function changeLines(facts: OpeningFacts): string[] {
       ? []
       : [
           `Wrong-if conditions due to check: ${listed(facts.wrongIfDue, (due) => `${due.symbol}, "${due.condition}" by ${due.checkBy}`, "get_cases")}.`,
+        ]),
+    ...(facts.waitingForDue.length === 0
+      ? []
+      : [
+          `Waiting-for conditions of stocks on watch due to check: ${listed(facts.waitingForDue, (due) => `${due.symbol}, "${due.condition}" by ${due.checkBy}`, "get_cases")}.`,
         ]),
     ...(facts.cashViewsDue.length === 0
       ? []
@@ -276,8 +280,8 @@ export function leftOpenLines(facts: OpeningFacts): string[] {
   return facts.uncasedHoldings.length === 0
     ? []
     : [
-        `The fund holds stocks that have no case: ${facts.uncasedHoldings.join(", ")}. Before you decide on them, research each afresh with the researcher sub-agent and write its case from what it finds, with write_case. The files of the team that ran the fund before you are not available to you.`,
+        `The fund holds stocks that have no case: ${facts.uncasedHoldings.join(", ")}. Before you decide on them, research each afresh with the researcher sub-agent and write its case from what it finds. The files of the team that ran the fund before you are not available to you.`,
       ];
 }
 
-export const SESSION_WORK = `Start from your views and cases: form views first if you hold none. Check that each view you hold, and the case on each holding and on the best candidates, still holds today: that the facts it rests on are still true, and whether recent news touches a step of its reasoning. Where one no longer holds as written, or a view's signal has come due, write a new version with write_view or write_case. Then compare each holding with the best candidates by their cases, and place or cancel orders where a judgement has changed or a gap is large enough. If cash will be above ${String(CASH_VIEW_ABOVE_PCT)}% of the net asset value and no cash view has a check date from today on, write one with the date to check it (write_cash_view). Score each case, view and cash view whose date has arrived (score_case, score_view, score_cash_view).`;
+export const SESSION_WORK = `Start from your views and cases: form views first if you hold none. Read what is new on each holding and on each stock on watch, and check that its case and each view you hold still hold today: that the facts they rest on are still true, and whether recent news touches a step of the reasoning. Where one no longer holds as written, or a view's signal has come due, write a new version with write_view, write_own_case, write_watch_case or write_pass_case. Go through both lists of the fund's screen in its file, and research the stocks that look worth it today. For a stock on it that you passed on, check whether your reason still holds, and research the stock only when it does not. Then compare each holding with the best candidates by their cases, and place or cancel orders where a judgement has changed or a gap is large enough. If cash will be above ${String(CASH_VIEW_ABOVE_PCT)}% of the net asset value and no cash view has a check date from today on, write one with the date to check it (write_cash_view). Score each case to own, view and cash view whose date has arrived (score_case, score_view, score_cash_view).`;
