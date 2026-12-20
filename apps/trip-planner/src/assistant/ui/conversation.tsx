@@ -18,7 +18,7 @@ import { border, rhythm, space } from "@tuja/ui/tokens.stylex";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { TranscriptItem } from "#src/assistant/assistant-api.ts";
 import { AssistantText } from "./assistant-text.tsx";
-import { AttachmentChips } from "./attachment-chips.tsx";
+import { AttachmentChips, ReadingLine } from "./attachment-chips.tsx";
 import { ResearchCards, SearchingLine } from "./research-cards.tsx";
 import { useConversationDate } from "./use-conversation-date.ts";
 import type { TripAssistantModel } from "./use-trip-assistant.ts";
@@ -298,6 +298,7 @@ function Item({
       return <ResearchCards item={item} model={model} />;
     case "tool":
       if (item.tool === "research" && item.running) return <SearchingLine />;
+      if (item.tool === "reading_agent" && item.running) return <ReadingLine />;
       if (!CHANGE_TOOLS.has(item.tool) || item.key.startsWith("live:")) {
         return null;
       }

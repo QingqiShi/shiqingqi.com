@@ -1,3 +1,4 @@
+import type { ToolResultPart } from "ai";
 import { z } from "zod";
 import { describeError } from "#src/assistant/describe-error.ts";
 
@@ -24,16 +25,20 @@ export interface AgentTool {
   inputSchema: z.ZodType;
   /** Checks the input again with `inputSchema`, so that no caller can skip the check. */
   execute: (input: unknown, call: ToolCall) => Promise<unknown>;
+  /** What the model reads of a result that is not plain JSON, such as one with an image. */
+  toModelOutput?: (output: unknown) => ToolResultPart["output"];
 }
 
 export function agentTool<Schema extends z.ZodType>(definition: {
   description: string;
   inputSchema: Schema;
   execute: (input: z.output<Schema>, call: ToolCall) => Promise<unknown>;
+  toModelOutput?: AgentTool["toModelOutput"];
 }): AgentTool {
   return {
     description: definition.description,
     inputSchema: definition.inputSchema,
+    toModelOutput: definition.toModelOutput,
     execute: (input, call) =>
       definition.execute(definition.inputSchema.parse(input), call),
   };

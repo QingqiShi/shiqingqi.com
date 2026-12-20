@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { TripSkill } from "#src/assistant/skills/get-trip-skills.ts";
 import { agentTool, ToolDenied, type AgentTool } from "./agent-tool.ts";
-import type { TurnContext } from "./turn-trust.ts";
+import type { TurnContext } from "./turn-context.ts";
 
 export const LOAD_SKILL = "load_skill";
 

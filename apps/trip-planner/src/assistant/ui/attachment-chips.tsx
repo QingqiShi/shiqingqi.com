@@ -8,10 +8,10 @@ import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { color } from "@tuja/ui/color.stylex";
 import { Button } from "@tuja/ui/components/button";
+import { Spinner } from "@tuja/ui/components/spinner";
 import { Text } from "@tuja/ui/components/text";
 import { row } from "@tuja/ui/primitives/stack.stylex";
 import { border, controlHeight, rhythm, space } from "@tuja/ui/tokens.stylex";
-import type { AttachmentChip } from "#src/assistant/assistant-api.ts";
 import type { AttachmentKind } from "#src/assistant/check-attachments.ts";
 
 const ICONS = {
@@ -28,17 +28,30 @@ function useKindWords(): Record<AttachmentKind, string> {
   };
 }
 
+/** The line while the reading sub-agent reads a long file. */
+export function ReadingLine() {
+  return (
+    <div css={row.tight}>
+      <Spinner size="inline" aria-hidden />
+      <Text as="p" look="caption" tone="muted">
+        {t({
+          en: "Reading the file… this can take a few minutes.",
+          zh: "正在读取文件……可能要几分钟。",
+        })}
+      </Text>
+    </div>
+  );
+}
+
 interface ChipEntry {
   key: string;
   name: string;
   kind: AttachmentKind;
-  state?: AttachmentChip["state"];
 }
 
 /**
  * The files of a message, one chip each: its kind and its name. In the
- * prompt field a chip has a button that takes it out; in the conversation
- * it says when the file could not be read.
+ * prompt field a chip has a button that takes it out.
  */
 export function AttachmentChips({
   chips,
@@ -48,7 +61,6 @@ export function AttachmentChips({
   onRemove?: (key: string) => void;
 }) {
   const kindWords = useKindWords();
-  const failed = t({ en: "Could not be read", zh: "没能读取" });
   const removeLabel = t({ en: "Remove {name}", zh: "移除 {name}" });
   return (
     <ul css={styles.list}>
@@ -57,22 +69,12 @@ export function AttachmentChips({
         return (
           <li
             key={chip.key}
-            css={[
-              row.tight,
-              styles.chip,
-              onRemove && styles.removable,
-              chip.state === "failed" && styles.failed,
-            ]}
+            css={[row.tight, styles.chip, onRemove && styles.removable]}
           >
             <Icon weight="bold" aria-label={kindWords[chip.kind]} role="img" />
             <Text as="span" look="caption" verbatim css={styles.name}>
               {chip.name}
             </Text>
-            {chip.state === "failed" ? (
-              <Text as="span" look="caption" tone="destructive">
-                {failed}
-              </Text>
-            ) : null}
             {onRemove ? (
               <Button
                 size="xs"
@@ -115,9 +117,6 @@ const styles = stylex.create({
   },
   removable: {
     paddingInlineEnd: 0,
-  },
-  failed: {
-    borderColor: color.destructive,
   },
   name: {
     minInlineSize: 0,

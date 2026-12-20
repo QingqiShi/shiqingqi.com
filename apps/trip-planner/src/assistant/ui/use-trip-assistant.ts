@@ -20,7 +20,7 @@ import {
 } from "./draft-attachments.ts";
 import { liveTurn, type LiveTurn } from "./live-turn.ts";
 
-const { draftOf, draftsFit, pastedDraft } = draftAttachments;
+const { draftOf, fitDrafts, pastedDraft } = draftAttachments;
 
 /** Why the last tap on a change card did not go through. */
 export type DecideFailure = "conflict" | "busy" | "request_failed";
@@ -210,13 +210,18 @@ export function useTripAssistant(
   }, [isStreaming, state, isUnsettled]);
 
   /** Adds drafts to the field when all of them fit together; otherwise says why not. */
-  const addDrafts = (drafts: readonly (DraftAttachment | AttachFailure)[]) => {
+  const addDrafts = async (
+    drafts: readonly (DraftAttachment | AttachFailure)[],
+  ) => {
     const failed = drafts.find((each) => typeof each === "string");
     const ready = drafts.filter((each) => typeof each !== "string");
-    const next = [...attachmentsRef.current, ...ready];
-    const unfit = draftsFit(next);
-    setAttachFailure(failed ?? unfit);
-    if (!unfit) putAttachments(next);
+    const fitted = await fitDrafts([...attachmentsRef.current, ...ready]);
+    if (typeof fitted === "string") {
+      setAttachFailure(failed ?? fitted);
+      return;
+    }
+    setAttachFailure(failed ?? null);
+    putAttachments(fitted);
   };
 
   /** Puts photos and files that the user picked or pasted in the field. */
@@ -224,16 +229,16 @@ export function useTripAssistant(
     if (files.length === 0) return;
     setIsPreparing(true);
     const drafts = await Promise.all(files.map(draftOf));
+    await addDrafts(drafts);
     setIsPreparing(false);
-    addDrafts(drafts);
   };
 
-  /** Puts a long pasted text in the field as a file, because only the attachment reader reads its text. */
+  /** Puts a long pasted text in the field as a text file. */
   const addPastedText = (text: string) => {
     const used = new Set(attachmentsRef.current.map((each) => each.name));
     let name = pastedName;
     for (let n = 2; used.has(name); n += 1) name = `${pastedName} ${String(n)}`;
-    addDrafts([pastedDraft(text, name)]);
+    void addDrafts([pastedDraft(text, name)]);
   };
 
   const removeAttachment = (id: string) => {
@@ -302,11 +307,7 @@ export function useTripAssistant(
     setConversationFailure(null);
     setLive({
       member: message,
-      attachments: files.map(({ name, kind }) => ({
-        name,
-        kind,
-        state: "reading",
-      })),
+      attachments: files.map(({ name, kind }) => ({ name, kind })),
       items: [],
       conversation: null,
       links: [],
@@ -359,7 +360,9 @@ export function useTripAssistant(
                 code === "attachment_too_large" ||
                 code === "attachment_type"
               ? "attachments"
-              : "request_failed";
+              : code === "attachment_unreadable"
+                ? "attachment_unreadable"
+                : "request_failed";
     }
     // A stream that broke after the start has not failed: the turn continues
     // on the server, and the state shows it.
@@ -509,9 +512,6 @@ export function useTripAssistant(
     attachFailure,
     /** An image is being scaled down for the field. */
     isPreparing,
-    /** The attachment reader works on the files of the message that streams now. */
-    isReading:
-      live?.attachments.some((chip) => chip.state === "reading") ?? false,
     addFiles,
     addPastedText,
     removeAttachment,

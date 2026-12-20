@@ -157,39 +157,6 @@ async function newConversation() {
   return { turn, memoryFiles, lastMemoryAnswer };
 }
 
-const RESEARCH_THEN_ASK = [
-  toolStep("research", {
-    kind: "stay",
-    find: "a hotel",
-    area: "Porto",
-    dates: { from: "2026-05-04", to: "2026-05-05" },
-    people: 2,
-    language: "en",
-  }),
-  ASK,
-];
-
-it("denies a memory write in a turn whose message is a tapped option, once the conversation holds a research list", async () => {
-  const conversation = await newConversation();
-  await conversation.turn("帮我找个住的地方", RESEARCH_THEN_ASK);
-
-  await conversation.turn(STAY_OPTION, REMEMBER);
-
-  expect(await conversation.lastMemoryAnswer()).toMatch(
-    /Memory cannot change in this turn: the user tapped an option/,
-  );
-  expect(await conversation.memoryFiles()).toEqual([]);
-});
-
-it("lets a typed message write memory in a conversation with a research list", async () => {
-  const conversation = await newConversation();
-  await conversation.turn("帮我找个住的地方", RESEARCH_THEN_ASK);
-
-  await conversation.turn("以后都住 Gaia Palace，记下来", REMEMBER);
-
-  expect(await conversation.memoryFiles()).toMatchObject([{ path: "stay.md" }]);
-});
-
 it("ends a turn that the output limit cut as cut_off, and goes on to no next step", async () => {
   const conversation = await newConversation();
   const cut: StreamPart[] = [
@@ -218,7 +185,7 @@ it("ends a turn that the output limit cut as cut_off, and goes on to no next ste
   expect(await conversation.lastMemoryAnswer()).toBeUndefined();
 });
 
-it("lets a tapped option write memory in a conversation with no untrusted content", async () => {
+it("lets a tapped option write memory", async () => {
   const conversation = await newConversation();
   await conversation.turn("住哪里好？", [ASK]);
 

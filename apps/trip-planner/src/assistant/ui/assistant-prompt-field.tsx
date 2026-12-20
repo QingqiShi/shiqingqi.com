@@ -52,6 +52,10 @@ function useNotices() {
         en: "The attachments were not accepted: a message can have at most 4, a PDF can be up to 3 MB, and all together up to 4 MB. Only images, PDFs and text are accepted.",
         zh: "附件没有被接收：一条消息最多 4 个，PDF 最大 3 MB，合计不超过 4 MB，只收图片、PDF 和文字。",
       }),
+      attachment_unreadable: t({
+        en: "One of the files could not be opened, such as a PDF with a password.",
+        zh: "有一个文件打不开，比如带密码的 PDF。",
+      }),
       request_failed: t({
         en: "The message did not go through. Check the connection and try again.",
         zh: "消息没有发送成功，请检查网络后再试。",
@@ -140,9 +144,6 @@ function useStatusLine(
   if (model.isStopping) {
     return working(t({ en: "Stopping…", zh: "正在停止…" }));
   }
-  if (model.isReading) {
-    return working(t({ en: "Reading the attachment…", zh: "正在读取附件…" }));
-  }
   if (model.isRunning) {
     return working(t({ en: "Answering…", zh: "正在回答…" }));
   }
@@ -169,8 +170,7 @@ function useStatusLine(
 /**
  * The field where the user writes to the assistant, with the files that
  * go with the message: "+" adds photos and PDFs, a pasted image becomes a
- * file, and a pasted text over the limit becomes a file too, because only the
- * attachment reader may see it.
+ * file, and a long pasted text becomes a text file too.
  */
 export function AssistantPromptField({
   model,

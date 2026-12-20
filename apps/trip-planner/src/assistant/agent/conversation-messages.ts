@@ -1,12 +1,7 @@
-import type { ModelMessage, TextPart } from "ai";
+import type { FilePart, ModelMessage, TextPart } from "ai";
 import "server-only";
 import { z } from "zod";
-import {
-  READ_ITEM_KINDS,
-  READ_STATUSES,
-  type StoredAttachments,
-} from "#src/assistant/check-attachments.ts";
-import { changes } from "#src/assistant/store/changes.ts";
+import type { StoredAttachments } from "#src/assistant/check-attachments.ts";
 import { messages, type NewMessage } from "#src/assistant/store/messages.ts";
 import type { DenialReason } from "#src/assistant/types.ts";
 import type { Transaction } from "#src/trips/as-viewer.ts";
@@ -53,7 +48,7 @@ export type ConversationEntry =
       kind: "model";
       seq: number;
       message: ModelMessage;
-      /** The files of a user's message, with what the attachment reader found in them. */
+      /** What a user's message keeps of its files. */
       attachments: StoredAttachments | null;
     }
   | { kind: "event"; seq: number; event: ConversationEvent };
@@ -101,30 +96,19 @@ function modelEntry(
   };
 }
 
-const nullableText = z.string().nullable();
-
+/** A row from before the app stored files has only the name and kind of each, with a `size`, a `status` and `items` that nothing reads now. */
 const storedAttachments: z.ZodType<StoredAttachments> = z.object({
-  status: z.enum(READ_STATUSES),
   files: z.array(
     z.object({
       name: z.string(),
       kind: z.enum(["image", "pdf", "text"]),
-      size: z.number(),
-    }),
-  ),
-  items: z.array(
-    z.object({
-      kind: z.enum(READ_ITEM_KINDS),
-      title: z.string(),
-      date: nullableText,
-      time: nullableText,
-      endDate: nullableText,
-      endTime: nullableText,
-      place: nullableText,
-      reference: nullableText,
-      note: nullableText,
-      quote: nullableText,
-      file: z.string(),
+      id: z.string().optional(),
+      shownId: z.string().optional(),
+      inMessage: z.boolean().optional(),
+      pages: z.number().optional(),
+      chars: z.number().optional(),
+      width: z.number().optional(),
+      height: z.number().optional(),
     }),
   ),
 });
@@ -316,11 +300,28 @@ function isCompaction(part: Pick<TextPart, "providerOptions">): boolean {
 const WORDS = { trips: { part: "words" } };
 const BLOCK = { trips: { part: "block" } };
 
-/** A user's message: their own words, then what the app adds from their files and their earlier conversations. */
-function userMessage(words: string, blocks: readonly string[]): ModelMessage {
+/**
+ * A user's message: their files, their own words, then what the app adds
+ * from their earlier conversations. A file that the message does not hold is
+ * here by its name, so that a message of only such files is not empty.
+ */
+function userMessage(
+  words: string,
+  files: readonly (FilePart | { notHeld: string })[],
+  blocks: readonly string[],
+): ModelMessage {
   return {
     role: "user",
     content: [
+      ...files.map((file) =>
+        "notHeld" in file
+          ? {
+              type: "text" as const,
+              text: `(The user attached the file "${file.notHeld}" here. This message does not hold it.)`,
+              providerOptions: BLOCK,
+            }
+          : file,
+      ),
       ...(words === ""
         ? []
         : [{ type: "text" as const, text: words, providerOptions: WORDS }]),
@@ -390,23 +391,6 @@ function isOptionTap(
   return false;
 }
 
-/** Whether the conversation holds content that no member wrote: the files of a message, or a research list. */
-async function holdsUntrusted(
-  tx: Transaction,
-  conversationId: string,
-  entries: readonly ConversationEntry[],
-): Promise<boolean> {
-  const attached = entries.some(
-    (entry) =>
-      entry.kind === "model" && (entry.attachments?.files.length ?? 0) > 0,
-  );
-  if (attached) return true;
-  const rows = await changes.list(tx, conversationId);
-  return rows.some(
-    (row) => row.conversationId === conversationId && row.kind === "research",
-  );
-}
-
 /** A conversation as the assistant stores and reads it. */
 export const conversationMessages = {
   modelEntry,
@@ -418,5 +402,4 @@ export const conversationMessages = {
   isCompaction,
   spokenTexts,
   isOptionTap,
-  holdsUntrusted,
 };

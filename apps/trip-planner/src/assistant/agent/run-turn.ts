@@ -5,11 +5,9 @@ import { getAnthropicProvider } from "@tuja/server-clients/get-anthropic-provide
 import {
   hasToolCall,
   streamText,
-  tool,
   type LanguageModel,
   type ModelMessage,
   type SystemModelMessage,
-  type ToolSet,
 } from "ai";
 import "server-only";
 import { addStepUse } from "#src/ai/add-step-use.ts";
@@ -21,6 +19,7 @@ import {
   PASTED_TEXT_NAMES,
   uniqueNames,
   type AttachmentDenied,
+  type AttachmentFileInfo,
 } from "#src/assistant/check-attachments.ts";
 import { describeError } from "#src/assistant/describe-error.ts";
 import {
@@ -28,43 +27,34 @@ import {
   type TripSkill,
 } from "#src/assistant/skills/get-trip-skills.ts";
 import { conversations } from "#src/assistant/store/conversations.ts";
+import {
+  files as storedFiles,
+  type FileBytes,
+} from "#src/assistant/store/files.ts";
 import { messages, type NewMessage } from "#src/assistant/store/messages.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
-import { callAgentTool, ToolDenied, type AgentTool } from "./agent-tool.ts";
-import {
-  assistantPrompt,
-  ATTACHMENT,
-  MEMBER_LINK,
-} from "./assistant-prompt.ts";
-import {
-  attachmentReaderAgent,
-  type AttachmentReader,
-  type AttachmentReaderFile,
-} from "./attachment-reader/attachment-reader-agent.ts";
+import { assistantPrompt } from "./assistant-prompt.ts";
 import { contextManagement } from "./context-management.ts";
 import {
   conversationMessages,
   type ConversationEvent,
 } from "./conversation-messages.ts";
-import { LOAD_SKILL, loadSkill } from "./load-skill.ts";
-import { memoryTool } from "./memory-tool.ts";
-import { readFiles } from "./read-files.ts";
+import { attachedFiles, type AttachedFile } from "./files/attached-files.ts";
+import { fileAgent, type FileReader } from "./files/file-agent.ts";
+import { fileParts } from "./files/file-parts.ts";
 import { researchAgent, type Researcher } from "./research/research-agent.ts";
 import { memberLinks } from "./research/research-brief.ts";
-import { researchTools } from "./research/research-tools.ts";
-import { tripTools } from "./trip-tools.ts";
 import { tripView } from "./trip-view.ts";
+import type { TurnContext } from "./turn-context.ts";
 import { TurnEvents, type TurnEvent, type TurnStatus } from "./turn-events.ts";
-import { hasStopped, TURN_STOPPED, TurnStop } from "./turn-stop.ts";
-import { TurnTrust, type TurnContext } from "./turn-trust.ts";
+import { TurnStop } from "./turn-stop.ts";
+import { turnTools } from "./turn-tools.ts";
 
 export const ASSISTANT_MODEL_ID = claudeModelId("claude-sonnet-5-6");
 
 /** The longest message, in characters, that a turn accepts. */
 export const MAX_MESSAGE_CHARS = 20_000;
-/** How long the attachment reader may take, so that the turn keeps time to answer. */
-const ATTACHMENT_READER_MS = 60_000;
 
 /** How long a turn holds the lock, in seconds. The model's deadline is earlier, so the lock expires on its own only after a crash. */
 const TURN_LOCK_SECONDS = 330;
@@ -113,45 +103,6 @@ const REFUSED_TURN: ConversationEvent = {
   text: "The user sent a message that got no answer, because a safety check stopped it. It is not shown here, and neither are the steps that followed it. Changes that those steps saved are in the trip.",
 };
 
-/** The same tools in the same order for every turn, so that the cached prefix stays the same. */
-function aiTools(context: TurnContext, skills: readonly TripSkill[]): ToolSet {
-  const unlessStopped = (agentTool: AgentTool): AgentTool => ({
-    ...agentTool,
-    execute: async (input, call) => {
-      const stopped = await asViewer(context.db, context.userId, (tx) =>
-        hasStopped(tx, context),
-      );
-      if (stopped) throw new ToolDenied(TURN_STOPPED);
-      return agentTool.execute(input, call);
-    },
-  });
-  const wrap = (name: string, agentTool: AgentTool) =>
-    tool({
-      description: agentTool.description,
-      inputSchema: agentTool.inputSchema,
-      execute: async (input: unknown, { toolCallId }) => {
-        context.emit({ type: "tool", toolCallId, tool: name, state: "start" });
-        try {
-          return await callAgentTool(unlessStopped(agentTool), input, {
-            toolCallId,
-          });
-        } finally {
-          context.emit({ type: "tool", toolCallId, tool: name, state: "end" });
-        }
-      },
-    });
-  return {
-    ...Object.fromEntries(
-      Object.entries({
-        ...tripTools(context),
-        ...researchTools(context),
-        ...(skills.length > 0 && { [LOAD_SKILL]: loadSkill(context, skills) }),
-      }).map(([name, each]) => [name, wrap(name, each)]),
-    ),
-    memory: memoryTool(context),
-  };
-}
-
 export interface TurnRequest {
   db: TripsDb;
   /** The user, a member who can change the trip. */
@@ -170,15 +121,15 @@ export interface TurnRequest {
   researcher?: Researcher;
   /**
    * The files of the message, each with the kind that the server found from
-   * its bytes. Only the attachment reader sees the files. A turn with files
-   * can only propose changes, and it writes no memory.
+   * its bytes. They are stored with the conversation. The model gets a small
+   * one in the message and reads a large one a part at a time.
    */
-  attachments?: readonly AttachmentReaderFile[];
-  /** For a test or a script. Default: the attachment reader sub-agent on `claude-haiku-5-5`. */
-  attachmentReader?: AttachmentReader;
+  attachments?: readonly AttachedFile[];
+  /** For a test or a script. Default: the reading sub-agent on `claude-haiku-5-5`. */
+  fileReader?: FileReader;
   /** For a test or a script. Default: the trip skills of the app. */
   skills?: () => Promise<readonly TripSkill[]>;
-  /** The user's language. It sets the name of a long text that becomes an attachment. */
+  /** The language of the user's screen, for a message with no words that the user typed. */
   locale?: SupportedLocale;
 }
 
@@ -200,7 +151,7 @@ export type TurnStart =
   | { status: "busy" }
   /** The text is longer than `MAX_MESSAGE_CHARS`, or the message has neither text nor a file. */
   | { status: "too_long" }
-  /** The message has more files, or larger files, than the limits allow. */
+  /** The message has more files, or larger files, than the limits allow, or a file that cannot be opened. */
   | { status: AttachmentDenied }
   /** The message could not be stored. The lock is free again, and the log has the error without its message. */
   | { status: "failed" };
@@ -227,17 +178,12 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
     text = "";
   }
   if (text.length === 0 && sent.length === 0) return { status: "too_long" };
-  const decoder = new TextDecoder();
   const denial = checkAttachments(
-    sent.map((file) => ({
-      kind: file.kind,
-      size: file.data.byteLength,
-      chars: file.kind === "text" ? decoder.decode(file.data).length : 0,
-    })),
+    sent.map((file) => ({ kind: file.kind, size: file.data.byteLength })),
   );
   if (denial) return { status: denial };
-  const names = uniqueNames(sent.map((file) => file.name));
-  const files = sent.map((file, index) => ({ ...file, name: names[index] }));
+  const opened = await Promise.all(sent.map((file) => fileParts.open(file)));
+  if (opened.includes(null)) return { status: "attachment_unreadable" };
   const now = request.now ?? new Date();
 
   const taken = await asViewer(db, userId, async (tx) => {
@@ -254,12 +200,6 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
   if (taken === "busy") return { status: "busy" };
   const { turnId, tripId } = taken;
 
-  const trust = new TurnTrust();
-  if (files.length > 0) trust.taint(ATTACHMENT);
-  // The model can call research and change_trip in one step, and then the
-  // change runs before the page text comes in. A link can bring page text,
-  // so it taints the turn at the start.
-  if (memberLinks(text).length > 0) trust.taint(MEMBER_LINK);
   const events = new TurnEvents();
   const stop = new TurnStop({ db, userId, conversationId, turnId });
   const deadlineMs = Math.max(
@@ -270,41 +210,27 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
   );
   const deadline = AbortSignal.timeout(deadlineMs);
   const wrapUpAt = performance.now() + deadlineMs - WRAP_UP_MS;
-  const attachmentNames = new Set(names);
+  const files = new Map<string, AttachmentFileInfo>();
+  const fileData = new Map<string, string>();
   const context: TurnContext = {
     db,
     userId,
     tripId,
     conversationId,
     turnId,
-    trust,
     emit: (event) => {
       events.push(event);
     },
     memberText: text,
     researcher: request.researcher ?? researchAgent(),
-    attachmentNames,
+    files,
+    fileData,
+    fileReader: request.fileReader ?? fileAgent(),
     signal: AbortSignal.any([deadline, stop.signal]),
   };
 
   let history: ModelMessage[];
   try {
-    const stored =
-      files.length > 0
-        ? await readFiles({
-            db,
-            userId,
-            tripId,
-            files,
-            attachmentReader:
-              request.attachmentReader ?? attachmentReaderAgent(),
-            events,
-            signal: AbortSignal.any([
-              context.signal,
-              AbortSignal.timeout(ATTACHMENT_READER_MS),
-            ]),
-          })
-        : undefined;
     history = await asViewer(db, userId, async (tx) => {
       const trip = tripId === null ? null : await tripView.read(tx, tripId);
       if (tripId !== null && !trip) {
@@ -314,20 +240,49 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
       for (const entry of conversation) {
         if (entry.kind !== "model") continue;
         for (const file of entry.attachments?.files ?? []) {
-          attachmentNames.add(file.name);
+          files.set(file.name, file);
         }
       }
-      const tapped = conversationMessages.isOptionTap(conversation, text);
-      if (
-        tapped &&
-        (await conversationMessages.holdsUntrusted(
-          tx,
-          conversationId,
-          conversation,
-        ))
-      ) {
-        trust.holdMemory();
+      const names = uniqueNames(
+        sent.map((file) => file.name),
+        files.keys(),
+      );
+      const add = async (file: FileBytes) => {
+        const id = await storedFiles.add(tx, conversationId, turnId, file);
+        if (id === null) throw new Error("The turn lost its lock.");
+        return id;
+      };
+      const stored: AttachmentFileInfo[] = [];
+      const parts = [];
+      for (const [index, file] of sent.entries()) {
+        const found = opened[index];
+        if (!found) continue;
+        const id = await add(file);
+        const shownId = found.shown ? await add(found.shown) : undefined;
+        const info: AttachmentFileInfo = {
+          name: names[index],
+          kind: file.kind,
+          id,
+          ...(shownId !== undefined && { shownId }),
+          inMessage: found.inMessage,
+          ...found.facts,
+        };
+        stored.push(info);
+        files.set(info.name, info);
+        if (!found.inMessage) {
+          parts.push({ notHeld: info.name });
+          continue;
+        }
+        const shown = found.shown ?? file;
+        fileData.set(shownId ?? id, attachedFiles.base64(shown));
+        parts.push(
+          attachedFiles.part(shownId ?? id, {
+            name: info.name,
+            mediaType: shown.mediaType,
+          }),
+        );
       }
+      const tapped = conversationMessages.isOptionTap(conversation, text);
       const ownWords = memberLinks(text).reduce(
         (rest, link) => rest.replaceAll(link, ""),
         text,
@@ -347,10 +302,11 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
               )
               .slice(0, EARLIER_SUMMARIES)
           : [];
-      const userMessage = conversationMessages.userMessage(text, [
-        ...(stored ? [assistantPrompt.attachmentBlock(stored)] : []),
-        ...(earlier.length > 0 ? [assistantPrompt.earlierBlock(earlier)] : []),
-      ]);
+      const userMessage = conversationMessages.userMessage(
+        text,
+        parts,
+        earlier.length > 0 ? [assistantPrompt.earlierBlock(earlier)] : [],
+      );
       const appMessage: ModelMessage = {
         role: "system",
         content: assistantPrompt.appMessage({
@@ -358,35 +314,44 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
           trip,
           version: trip && tripView.version(trip),
           now,
-          untrusted: trust.reason,
-          hasAttachments: stored !== undefined,
+          hasLink: memberLinks(text).length > 0,
+          files: stored,
           hasEarlier: earlier.length > 0,
           appLanguage,
         }),
       };
       const seq = await messages.append(tx, conversationId, turnId, [
-        conversationMessages.modelEntry(userMessage, stored),
+        conversationMessages.modelEntry(
+          userMessage,
+          stored.length > 0 ? { files: stored } : undefined,
+        ),
         conversationMessages.modelEntry(appMessage),
       ]);
       if (seq === null) throw new Error("The turn lost its lock.");
-      return conversationMessages.forModel([
+      const said = conversationMessages.forModel([
         ...conversation,
         {
           kind: "model",
           seq,
           message: userMessage,
-          attachments: stored ?? null,
+          attachments: stored.length > 0 ? { files: stored } : null,
         },
-        { kind: "model", seq: seq + 1, message: appMessage, attachments: null },
+        {
+          kind: "model",
+          seq: seq + 1,
+          message: appMessage,
+          attachments: null,
+        },
       ]);
+      return said;
     });
+    history = await attachedFiles.filled(context, history);
   } catch (error) {
     console.error("The assistant turn could not start:", describeError(error));
     stop.endWatch();
     await release(db, userId, conversationId, turnId);
     return { status: "failed" };
   }
-
   const finished = drive({
     request,
     context,
@@ -464,7 +429,7 @@ async function drive({
   const signal = AbortSignal.any([deadline, stop.modelSignal]);
   let status: TurnStatus;
   try {
-    const tools = aiTools(context, await (request.skills ?? getTripSkills)());
+    const tools = turnTools(context, await (request.skills ?? getTripSkills)());
     const result = streamText({
       model: request.model ?? getAnthropicProvider().chat(ASSISTANT_MODEL_ID),
       instructions: INSTRUCTIONS,
@@ -501,7 +466,10 @@ async function drive({
         await store(responseMessages);
         stop.modelStarts(stepNumber);
         const isLast = stepNumber > 0 && performance.now() > wrapUpAt;
-        const prompt = [...initialMessages, ...responseMessages];
+        const prompt = [
+          ...initialMessages,
+          ...(await attachedFiles.filled(context, responseMessages)),
+        ];
         return {
           messages: withCacheBreakpoint(isLast ? [...prompt, WRAP_UP] : prompt),
           ...(isLast && { toolChoice: "none" as const }),

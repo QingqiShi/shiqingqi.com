@@ -8,6 +8,7 @@ import {
   assistantChanges,
   assistantConversations,
   assistantMemories,
+  assistantFiles,
   assistantMessages,
   schema,
   tripMembers,
@@ -18,6 +19,7 @@ import { asViewer, type Transaction } from "#src/trips/as-viewer.ts";
 import { writeTrips } from "#src/trips/write-trips.ts";
 import { changes } from "./changes.ts";
 import { conversations } from "./conversations.ts";
+import { files } from "./files.ts";
 import { memories } from "./memories.ts";
 import { messages } from "./messages.ts";
 
@@ -167,6 +169,39 @@ it("shows a conversation, its messages, its changes and a personal memory only t
       { content: "No early flights." },
     );
   });
+});
+
+it("keeps a conversation's files for its user alone, adds one only for the turn that holds the conversation, and deletes them with the trip", async () => {
+  const { owner, editor, tripId } = await tripWithEditor();
+  const file = { mediaType: "text/plain", data: new TextEncoder().encode("A") };
+  const { conversationId, id } = await as(owner, async (tx) => {
+    const conversation = await conversations.current(tx, tripId);
+    if (!conversation) throw new Error("No conversation.");
+    expect(
+      await files.add(tx, conversation.id, crypto.randomUUID(), file),
+    ).toBeNull();
+    const turn = await conversations.takeTurn(tx, conversation.id, 60);
+    if (!turn) throw new Error("No turn.");
+    const added = await files.add(tx, conversation.id, turn, file);
+    if (!added) throw new Error("No file.");
+    return { conversationId: conversation.id, id: added };
+  });
+
+  expect(await as(owner, (tx) => files.read(tx, conversationId, [id]))).toEqual(
+    new Map([[id, file]]),
+  );
+  await as(editor, async (tx) => {
+    expect(await files.read(tx, conversationId, [id])).toEqual(new Map());
+    expect(await tx.$count(assistantFiles)).toBe(0);
+  });
+  await expect(
+    as(owner, (tx) => tx.execute(sql`delete from assistant_files`)),
+  ).rejects.toThrow();
+
+  await as(owner, (tx) =>
+    tx.execute(sql`select public.trips_delete(${tripId})`),
+  );
+  expect(await db.$count(assistantFiles)).toBe(0);
 });
 
 it("shows a trip's memory to its members only, and lets only them write it", async () => {

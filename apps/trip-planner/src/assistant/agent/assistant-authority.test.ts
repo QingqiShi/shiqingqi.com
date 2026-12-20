@@ -22,13 +22,13 @@ import { writeTrips } from "#src/trips/write-trips.ts";
 import { callAgentTool } from "./agent-tool.ts";
 import { changeService } from "./change-service.ts";
 import { conversationMessages } from "./conversation-messages.ts";
-import { runMemoryCommand } from "./memory-tool.ts";
+import type { FileReader } from "./files/file-agent.ts";
 import { cardActions } from "./research/card-actions.ts";
 import type { ResearchRequest, Researcher } from "./research/research-agent.ts";
 import { researchTools } from "./research/research-tools.ts";
 import { tripTools } from "./trip-tools.ts";
 import { tripView } from "./trip-view.ts";
-import { TurnTrust, type TurnContext } from "./turn-trust.ts";
+import type { TurnContext } from "./turn-context.ts";
 
 let client: PGlite;
 let db: TripsDb;
@@ -44,6 +44,9 @@ beforeAll(async () => {
 afterAll(() => client.close());
 
 const CAFE_URL = "https://cafe.example.com/menu";
+
+const unexpectedFileReader: FileReader = () =>
+  Promise.reject(new Error("unexpected"));
 
 /** A researcher that finds one made-up café, and keeps what it was asked. */
 function stubResearcher() {
@@ -87,18 +90,18 @@ async function turnInSampleTrip(
     if (!conversation) throw new Error("No conversation.");
     return { tripId: id, conversationId: conversation.id };
   });
-  const trust = new TurnTrust();
   const research = stubResearcher();
   const context: TurnContext = {
     db,
     userId,
     tripId,
     conversationId,
-    trust,
     emit: () => undefined,
     memberText: options.memberText ?? "Find us a lunch place.",
     researcher: research.researcher,
-    attachmentNames: new Set(),
+    files: new Map(),
+    fileData: new Map(),
+    fileReader: unexpectedFileReader,
     signal: new AbortController().signal,
     turnId: crypto.randomUUID(),
   };
@@ -111,7 +114,6 @@ async function turnInSampleTrip(
     userId,
     tripId,
     conversationId,
-    trust,
     context,
     researchRequests: research.requests,
     tools: { ...tripTools(context), ...researchTools(context) },
@@ -132,30 +134,8 @@ function dinnerOf(trip: Trip) {
   return trip.days[0].events.find((event) => event.id === "m0dinner");
 }
 
-it("asks the user before a change in a tainted turn, and saves nothing", async () => {
-  const { trust, tools, readTrip, listChanges } = await turnInSampleTrip();
-  const before = await readTrip();
-  trust.taint("long_paste");
-
-  const result = await tools.change_trip.execute(
-    {
-      version: tripView.version(before),
-      summary: "Later dinner",
-      ops: DINNER_AT_21,
-      askFirst: false,
-    },
-    call(),
-  );
-
-  expect(result).toMatchObject({ saved: false });
-  expect(await readTrip()).toEqual(before);
-  expect(await listChanges()).toMatchObject([
-    { kind: "proposal", status: "pending" },
-  ]);
-});
-
-it("asks the user before a change that names a file, and denies a file that nobody attached", async () => {
-  const { context, tools, readTrip, listChanges } = await turnInSampleTrip();
+it("denies a change that names a file nobody attached, and saves one that names a file of the conversation", async () => {
+  const { context, tools, readTrip } = await turnInSampleTrip();
   const before = await readTrip();
   const input = {
     version: tripView.version(before),
@@ -168,14 +148,15 @@ it("asks the user before a change that names a file, and denies a file that nobo
   await expect(tools.change_trip.execute(input, call())).rejects.toThrow(
     /No file named/,
   );
+  expect(await readTrip()).toEqual(before);
+
   const withFile = tripTools({
     ...context,
-    attachmentNames: new Set(["table.pdf"]),
+    files: new Map([["table.pdf", { name: "table.pdf", kind: "pdf" }]]),
   });
   await withFile.change_trip.execute(input, call());
 
-  expect(await readTrip()).toEqual(before);
-  expect(await listChanges()).toMatchObject([{ kind: "proposal" }]);
+  expect(dinnerOf(await readTrip())?.time).toBe("21:00");
 });
 
 it("denies a summary that could close the app's event block, and saves nothing", async () => {
@@ -379,37 +360,6 @@ it("denies a research brief that carries a web address, and gives the sub-agent 
   expect(turn.researchRequests).toEqual([
     { brief: LUNCH_BRIEF, links: ["https://menu.example.org/porto"] },
   ]);
-});
-
-it("asks before a change and denies a memory write once research entered the turn", async () => {
-  const turn = await turnInSampleTrip();
-  const before = await turn.readTrip();
-  await researchCafe(turn);
-
-  const result = await turn.tools.change_trip.execute(
-    {
-      version: tripView.version(before),
-      summary: "Later dinner",
-      ops: DINNER_AT_21,
-      askFirst: false,
-    },
-    call(),
-  );
-  expect(result).toMatchObject({ saved: false });
-  await expect(
-    runMemoryCommand(turn.context, {
-      command: "create",
-      path: "/memories/me/food.md",
-      file_text: "Likes the café by the river.",
-    }),
-  ).rejects.toThrow(/^Memory cannot change/);
-
-  expect(await turn.readTrip()).toEqual(before);
-  const memory = await runMemoryCommand(turn.context, {
-    command: "view",
-    path: "/memories/me",
-  });
-  expect(memory).toMatch(/is empty/);
 });
 
 it("shows a card only for an item of this conversation's own research lists", async () => {

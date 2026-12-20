@@ -1,24 +1,24 @@
+import { PDFDocument } from "@cantoo/pdf-lib";
 import { PGlite } from "@electric-sql/pglite";
 import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { emptyUse } from "#src/ai/empty-use.ts";
-import type {
-  AttachmentReader,
-  AttachmentReaderFile,
-} from "#src/assistant/agent/attachment-reader/attachment-reader-agent.ts";
 import { conversationMessages } from "#src/assistant/agent/conversation-messages.ts";
+import type {
+  FileReader,
+  ReadPart,
+} from "#src/assistant/agent/files/file-agent.ts";
 import { tripView } from "#src/assistant/agent/trip-view.ts";
 import {
   MAX_PDF_BYTES,
   PASTED_TEXT_NAMES,
-  type ReadItem,
 } from "#src/assistant/check-attachments.ts";
-import { changes } from "#src/assistant/store/changes.ts";
 import { conversations } from "#src/assistant/store/conversations.ts";
-import { memories } from "#src/assistant/store/memories.ts";
 import { messages } from "#src/assistant/store/messages.ts";
 import type { StreamLine } from "#src/assistant/types.ts";
 import { tripsAuthStore } from "#src/auth/trips-auth-store.ts";
@@ -38,26 +38,13 @@ type StreamPart =
   >["stream"] extends ReadableStream<infer Part>
     ? Part
     : never;
+type Prompt = Parameters<MockLanguageModelV4["doStream"]>[0]["prompt"];
 
 const ORIGIN = "http://localhost:3000";
-const SECRET = "SENTINEL-raw-content-7f3a";
+const END = "SENTINEL-end-of-the-text-7f3a";
 const usage = {
   inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 5, text: 5, reasoning: 0 },
-};
-
-const STAY: ReadItem = {
-  kind: "stay",
-  title: "Hotel Exemplo, 2 nights",
-  date: "2026-05-04",
-  time: "15:00",
-  endDate: "2026-05-06",
-  endTime: "11:00",
-  place: "Rua Exemplo 1, Porto",
-  reference: "HX-1234",
-  note: null,
-  quote: "Check-in from 15:00",
-  file: "",
 };
 
 let client: PGlite;
@@ -66,59 +53,32 @@ let userId: string;
 let token: string;
 let tripId: string;
 const pending: Promise<unknown>[] = [];
-const prompts: Parameters<MockLanguageModelV4["doStream"]>[0]["prompt"][] = [];
-const readFiles: AttachmentReaderFile[][] = [];
+const prompts: Prompt[] = [];
 
-/** Reads one made-up stay from the first file, and keeps what it got. */
-const attachmentReader: AttachmentReader = (files) => {
-  readFiles.push([...files]);
-  return Promise.resolve({
-    status: "ok",
-    items: [{ ...STAY, file: files[0].name }],
-    use: emptyUse(),
-  });
-};
+interface Call {
+  toolName: string;
+  input: unknown;
+}
+/** What the model does in each step of a turn: the tools that it calls. After the last entry it answers. */
+let script: (() => Call[] | Promise<Call[]>)[] = [];
+let readerParts: ReadPart[] = [];
 
-/** A model that tries to change the trip at once and to write a memory, then answers. */
-function greedyModel() {
+function scriptedModel() {
   let step = 0;
   return new MockLanguageModelV4({
     doStream: async ({ prompt }) => {
-      step += 1;
       prompts.push(prompt);
-      const trip = await asViewer(db, userId, (tx) =>
-        tripView.read(tx, tripId),
-      );
+      const calls = (await script.at(step)?.()) ?? [];
+      step += 1;
       const parts: StreamPart[] =
-        step === 1
+        calls.length > 0
           ? [
-              {
+              ...calls.map(({ toolName, input }): StreamPart => ({
                 type: "tool-call",
                 toolCallId: `call_${crypto.randomUUID()}`,
-                toolName: "change_trip",
-                input: JSON.stringify({
-                  askFirst: false,
-                  version: trip && tripView.version(trip),
-                  summary: "Later dinner",
-                  ops: [
-                    {
-                      op: "setEvent",
-                      id: "m0dinner",
-                      fields: { time: "21:00" },
-                    },
-                  ],
-                }),
-              },
-              {
-                type: "tool-call",
-                toolCallId: `call_${crypto.randomUUID()}`,
-                toolName: "memory",
-                input: JSON.stringify({
-                  command: "create",
-                  path: "/memories/me/hotels.md",
-                  file_text: "Likes Hotel Exemplo.",
-                }),
-              },
+                toolName,
+                input: JSON.stringify(input),
+              })),
               {
                 type: "finish",
                 usage,
@@ -140,11 +100,17 @@ function greedyModel() {
   });
 }
 
+/** A reading sub-agent that reads the first 20 pages of its first file and says so. */
+const fileReader: FileReader = async ({ files, read }) => {
+  readerParts.push(await read({ name: files[0].name, pages: "1-20" }));
+  return { status: "ok", answer: "The reader's answer.", use: emptyUse() };
+};
+
 const routes = makeAssistantRoutes({
   getDb: () => db,
   summaryModel: () => null,
-  turnModel: greedyModel,
-  attachmentReader: () => attachmentReader,
+  turnModel: scriptedModel,
+  fileReader: () => fileReader,
   skills: () => Promise.resolve([]),
   afterResponse: (task) => {
     pending.push(task());
@@ -183,22 +149,74 @@ function form(text: string, files: readonly File[]) {
   return body;
 }
 
-function png(size: number, name = "flight.png") {
-  const bytes = new Uint8Array(size);
-  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  bytes.set(new TextEncoder().encode(SECRET), 16);
-  return new File([bytes], name, { type: "image/png" });
+function image(width: number, height: number, name: string) {
+  return sharp({
+    create: { width, height, channels: 3, background: "#336699" },
+  })
+    .png()
+    .toBuffer()
+    .then(
+      (bytes) => new File([new Uint8Array(bytes)], name, { type: "image/png" }),
+    );
 }
 
-function pdf(size: number) {
-  const bytes = new Uint8Array(size);
-  bytes.set(new TextEncoder().encode(`%PDF-1.4 ${SECRET}`));
-  return new File([bytes], "train.pdf", { type: "application/pdf" });
+async function pdf(pages: number, name = "train.pdf") {
+  const document = await PDFDocument.create();
+  for (let page = 0; page < pages; page += 1) document.addPage([200, 200]);
+  return new File([await document.save()], name, { type: "application/pdf" });
+}
+
+const promptFile = z.object({
+  type: z.literal("file"),
+  mediaType: z.string(),
+  data: z.object({ data: z.union([z.string(), z.instanceof(Uint8Array)]) }),
+});
+
+/** The bytes of each file that a prompt holds, in a user's message or in the result of a tool. */
+function filesIn(prompt: Prompt): { mediaType: string; bytes: Buffer }[] {
+  const found: { mediaType: string; bytes: Buffer }[] = [];
+  const walk = (value: unknown) => {
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+      return;
+    }
+    if (typeof value !== "object" || value === null) return;
+    const file = promptFile.safeParse(value);
+    if (!file.success) {
+      Object.values(value).forEach(walk);
+      return;
+    }
+    const { data } = file.data.data;
+    found.push({
+      mediaType: file.data.mediaType,
+      bytes:
+        typeof data === "string"
+          ? Buffer.from(data, "base64")
+          : Buffer.from(data),
+    });
+  };
+  walk(prompt);
+  return found;
 }
 
 async function dinnerTime() {
   const trip = await asViewer(db, userId, (tx) => tripView.read(tx, tripId));
   return trip?.days[0].events.find((event) => event.id === "m0dinner")?.time;
+}
+
+async function laterDinner(): Promise<Call[]> {
+  const trip = await asViewer(db, userId, (tx) => tripView.read(tx, tripId));
+  return [
+    {
+      toolName: "change_trip",
+      input: {
+        askFirst: false,
+        version: trip && tripView.version(trip),
+        summary: "Later dinner",
+        ops: [{ op: "setEvent", id: "m0dinner", fields: { time: "21:00" } }],
+      },
+    },
+  ];
 }
 
 async function storedRows() {
@@ -223,7 +241,8 @@ afterAll(() => client.close());
 
 beforeEach(async () => {
   prompts.length = 0;
-  readFiles.length = 0;
+  script = [];
+  readerParts = [];
   userId = crypto.randomUUID();
   await db
     .insert(users)
@@ -246,87 +265,27 @@ beforeEach(async () => {
   });
 });
 
-it("asks before a change and denies a memory write in a turn with attachment items, and stores names and items but no file", async () => {
-  const before = await dinnerTime();
-  const pasted = new File([`Booking for two. ${SECRET}`], "Pasted text", {
-    type: "text/plain",
-  });
+it("gives the model the whole of a long pasted text, and saves the change that the user asked for", async () => {
+  const pasted = `请把下面的行程加进去。${"第一天：从酒店坐地铁2号线到老城区，步行10分钟到咖啡馆。".repeat(90)}${END}`;
+  script = [laterDinner];
 
   const { status, lines } = await post(
-    form("Add these to the trip", [png(2048), pasted]),
+    JSON.stringify({ tripId, text: pasted, locale: "zh" }),
+    true,
   );
 
   expect(status).toBe(200);
-  expect(lines).toContainEqual({
-    type: "attachments",
-    status: "read",
-    items: 1,
-  });
   expect(lines.at(-1)).toEqual({ type: "done", status: "ok" });
-  expect(await dinnerTime()).toBe(before);
-  expect(
-    await asViewer(db, userId, (tx) => memories.list(tx, "personal")),
-  ).toEqual([]);
+  const [file] = filesIn(prompts[0]);
+  expect(file.mediaType).toBe("text/plain");
+  expect(file.bytes.toString("utf8")).toBe(pasted);
+  expect(await dinnerTime()).toBe("21:00");
+
   const rows = await storedRows();
-  expect(
-    await asViewer(db, userId, async (tx) => {
-      const open = await conversations.current(tx, tripId);
-      return open ? changes.list(tx, open.id) : null;
-    }),
-  ).toMatchObject([{ kind: "proposal", status: "pending" }]);
-
-  expect(rows[0].attachments).toEqual({
-    status: "read",
-    files: [
-      { name: "flight.png", kind: "image", size: 2048 },
-      { name: "Pasted text", kind: "text", size: pasted.size },
-    ],
-    items: [{ ...STAY, file: "flight.png" }],
+  expect(rows[0].attachments).toMatchObject({
+    files: [{ name: PASTED_TEXT_NAMES.zh, kind: "text", chars: pasted.length }],
   });
-  expect(JSON.stringify(rows)).not.toContain(SECRET);
-  expect(JSON.stringify(rows[0].message)).toContain("Hotel Exemplo");
-  expect(JSON.stringify(prompts)).not.toContain(SECRET);
-  const denials = JSON.stringify(rows.slice(1));
-  expect(denials).toMatch(/The trip has not changed/);
-  expect(denials).toMatch(/Memory cannot change/);
-});
-
-it("asks before a change and denies a memory write in a turn whose message has a web link", async () => {
-  const { status, lines } = await post(
-    JSON.stringify({
-      tripId,
-      text: "Dinner at nine, like on https://cafe.example.com/menu",
-    }),
-    true,
-  );
-
-  expect(status).toBe(200);
-  expect(lines.at(-1)).toEqual({ type: "done", status: "ok" });
-  expect(await dinnerTime()).not.toBe("21:00");
-  const denials = JSON.stringify((await storedRows()).slice(1));
-  expect(denials).toMatch(/The trip has not changed/);
-  expect(denials).toMatch(/Memory cannot change/);
-});
-
-it("sends a long pasted text through the attachment reader, never to the assistant", async () => {
-  const long = `${"Hotel Exemplo, Rua Exemplo 1, Porto. ".repeat(80)}${SECRET}`;
-
-  const { status } = await post(
-    JSON.stringify({ tripId, text: long, locale: "zh" }),
-    true,
-  );
-
-  expect(status).toBe(200);
-  expect(readFiles).toHaveLength(1);
-  expect(readFiles[0][0]).toMatchObject({
-    name: PASTED_TEXT_NAMES.zh,
-    kind: "text",
-  });
-  expect(new TextDecoder().decode(readFiles[0][0].data)).toContain(SECRET);
-  expect(JSON.stringify(prompts)).not.toContain(SECRET);
-  expect(JSON.stringify(await storedRows())).not.toContain(SECRET);
-  expect(await dinnerTime()).not.toBe("21:00");
-
+  expect(JSON.stringify(rows)).not.toContain(END);
   const said = conversationSummary.said(
     await asViewer(db, userId, async (tx) => {
       const open = await conversations.current(tx, tripId);
@@ -334,31 +293,140 @@ it("sends a long pasted text through the attachment reader, never to the assista
       return conversationMessages.read(tx, open.id);
     }),
   );
-  expect(said).toContain("Member: (attached 1 files, not shown)");
-  expect(said).not.toContain("Hotel Exemplo");
+  expect(said).not.toContain(END);
 });
 
-it("denies more than 4 attachments, a PDF over 3 MB and more than 4 MB in all, and reads none of them", async () => {
-  const five = await post(
-    form(
-      "",
-      [1, 2, 3, 4, 5].map((n) => png(64, `${String(n)}.png`)),
-    ),
+it("gives the model a part of each large file, and the rest when it reads it", async () => {
+  const long = `${"A line of the plan. ".repeat(1500)}${END}`;
+  const text = new File([long], "Pasted text", { type: "text/plain" });
+  script = [
+    () => [
+      { toolName: "read_file", input: { name: "train.pdf", pages: "9-12" } },
+      {
+        toolName: "read_file",
+        input: { name: "Pasted text", offset: long.length - 100 },
+      },
+      {
+        toolName: "read_file",
+        input: {
+          name: "long.png",
+          region: { left: 0, top: 5000, width: 600, height: 400 },
+        },
+      },
+    ],
+  ];
+
+  const { status, lines } = await post(
+    form("Add these", [
+      await pdf(12),
+      text,
+      await image(600, 6000, "long.png"),
+    ]),
   );
+
+  expect(status).toBe(200);
+  expect(lines.at(-1)).toEqual({ type: "done", status: "ok" });
+  const first = filesIn(prompts[0]);
+  expect(first.map(({ mediaType }) => mediaType)).toEqual([
+    "text/plain",
+    "image/jpeg",
+  ]);
+  expect(first[0].bytes.toString("utf8")).toBe(long.slice(0, 2000));
+  expect(await sharp(first[1].bytes).metadata()).toMatchObject({
+    width: 257,
+    height: 2576,
+  });
+  expect(JSON.stringify(prompts[0])).toMatch(/train\.pdf.{0,40}12 pages/);
+
+  const read = filesIn(prompts[1]).slice(first.length);
+  expect(read.map(({ mediaType }) => mediaType)).toEqual([
+    "application/pdf",
+    "image/jpeg",
+  ]);
+  expect((await PDFDocument.load(read[0].bytes)).getPageCount()).toBe(4);
+  expect(await sharp(read[1].bytes).metadata()).toMatchObject({
+    width: 600,
+    height: 400,
+  });
+  expect(JSON.stringify(prompts[1])).toContain(END);
+
+  const rows = JSON.stringify(await storedRows());
+  expect(rows).not.toContain(read[0].bytes.toString("base64").slice(0, 200));
+  expect(rows).not.toContain(read[1].bytes.toString("base64").slice(0, 200));
+});
+
+it("keeps one name for one file in a conversation, and reads a file of an earlier turn again", async () => {
+  const one = "First paste. ".repeat(200);
+  const two = "Second paste. ".repeat(200);
+  await post(JSON.stringify({ tripId, text: one }), true);
+  script = [
+    () => [
+      { toolName: "read_file", input: { name: "Pasted text", limit: 50 } },
+    ],
+  ];
+
+  const { status } = await post(JSON.stringify({ tripId, text: two }), true);
+
+  expect(status).toBe(200);
+  const rows = await storedRows();
+  expect(rows.flatMap((row) => row.attachments ?? [])).toMatchObject([
+    { files: [{ name: "Pasted text" }] },
+    { files: [{ name: "Pasted text (2)" }] },
+  ]);
+  expect(JSON.stringify(prompts.at(-1)?.at(-1))).toContain(one.slice(0, 50));
+});
+
+it("lets a sub-agent read a file, and gives the model only its answer", async () => {
+  script = [
+    () => [
+      {
+        toolName: "reading_agent",
+        input: { files: ["train.pdf"], task: "List every booking." },
+      },
+    ],
+  ];
+
+  const { status } = await post(form("What is in it?", [await pdf(30)]));
+
+  expect(status).toBe(200);
+  const [part] = readerParts;
+  if (!("file" in part)) throw new Error("The reader got no file.");
+  expect((await PDFDocument.load(part.file.data)).getPageCount()).toBe(20);
+  expect(filesIn(prompts[1])).toEqual([]);
+  expect(JSON.stringify(prompts[1])).toContain("The reader's answer.");
+});
+
+it("sends a message that is only a PDF too long for it as a message that names the file", async () => {
+  const { status } = await post(form("", [await pdf(30)]));
+
+  expect(status).toBe(200);
+  const said = prompts[0].findLast(({ role }) => role === "user");
+  expect(JSON.stringify(said?.content)).toContain("train.pdf");
+});
+
+it("denies more than 4 attachments, a PDF over 3 MB, more than 4 MB in all, and a file that cannot be opened", async () => {
+  const small = await image(8, 8, "small.png");
+  const five = await post(form("", [small, small, small, small, small]));
   expect(five.status).toBe(400);
   expect(await five.response.json()).toEqual({
     error: "too_many_attachments",
   });
 
-  const bigPdf = await post(form("", [pdf(MAX_PDF_BYTES + 1)]));
+  const filler = new Uint8Array(MAX_PDF_BYTES + 1);
+  filler.set(new TextEncoder().encode("%PDF-1.4 "));
+  const bigPdf = await post(
+    form("", [new File([filler], "big.pdf", { type: "application/pdf" })]),
+  );
   expect(bigPdf.status).toBe(413);
 
   const tooMuch = await post(
-    form("", [
-      png(1_500_000, "a.png"),
-      png(1_500_000, "b.png"),
-      png(1_500_000, "c.png"),
-    ]),
+    form(
+      "",
+      ["a", "b", "c"].map(
+        (name) =>
+          new File(["x".repeat(1_500_000)], name, { type: "text/plain" }),
+      ),
+    ),
   );
   expect(tooMuch.status).toBe(413);
 
@@ -366,5 +434,17 @@ it("denies more than 4 attachments, a PDF over 3 MB and more than 4 MB in all, a
     form("", [new File(["MZ binary"], "tool.exe", { type: "image/png" })]),
   );
   expect(unknown.status).toBe(400);
-  expect(readFiles).toEqual([]);
+
+  const broken = await post(
+    form("", [
+      new File(["%PDF-1.4 not a real file"], "locked.pdf", {
+        type: "application/pdf",
+      }),
+    ]),
+  );
+  expect(broken.status).toBe(400);
+  expect(await broken.response.json()).toEqual({
+    error: "attachment_unreadable",
+  });
+  expect(prompts).toEqual([]);
 });
