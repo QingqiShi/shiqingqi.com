@@ -29,7 +29,7 @@
     "time-zones:generate": "node --experimental-strip-types --no-warnings src/time-zones/generate-time-zone-table.ts"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.120",
+    "@ai-sdk/anthropic": "^4.0.122",
     "@phosphor-icons/react": "catalog:",
     "@serwist/next": "catalog:",
     "@stylexjs/stylex": "catalog:",
@@ -45,7 +45,7 @@
     "@tuja/server-email": "workspace:*",
     "@tuja/ui": "workspace:*",
     "@vercel/functions": "^4.0.0",
-    "ai": "^7.1.5",
+    "ai": "^7.1.9",
     "drizzle-orm": "^0.45.4",
     "esm-env": "catalog:",
     "next": "catalog:",
