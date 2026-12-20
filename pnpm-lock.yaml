@@ -34,8 +34,8 @@ catalogs:
       specifier: ^5.30.9
       version: 5.30.9
     '@next/env':
-      specifier: 16.5.1
-      version: 16.5.1
+      specifier: 16.5.2
+      version: 16.5.2
     '@phosphor-icons/react':
       specifier: ^2.1.10
       version: 2.1.10
@@ -322,7 +322,7 @@ importers:
         version: 0.6.3
       '@next/env':
         specifier: 'catalog:'
-        version: 16.5.1
+        version: 16.5.2
       '@serwist/cli':
         specifier: 'catalog:'
         version: 9.6.0(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(browserslist@4.29.6)(esbuild@0.28.2)
@@ -500,7 +500,7 @@ importers:
         version: 0.6.3
       '@next/env':
         specifier: 'catalog:'
-        version: 16.5.1
+        version: 16.5.2
       '@stylexjs/postcss-plugin':
         specifier: ^0.19.2
         version: 0.19.2
@@ -720,7 +720,7 @@ importers:
         version: 0.6.3
       '@next/env':
         specifier: 'catalog:'
-        version: 16.5.1
+        version: 16.5.2
       '@playwright/test':
         specifier: ^1.66.0
         version: 1.66.0
@@ -1575,7 +1575,7 @@ importers:
         version: 0.6.3
       '@next/env':
         specifier: 'catalog:'
-        version: 16.5.1
+        version: 16.5.2
       '@tuja/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
@@ -4147,6 +4147,9 @@ packages:
 
   '@next/env@16.5.1':
     resolution: {integrity: sha512-D1m3eyvnEKz7i2HtYrcghprEvR5WGLI1AfVaWRmJzdWy2glqibp9r03UGhdqyR5XVKmLVvn7eABIvDDe622CgA==}
+
+  '@next/env@16.5.2':
+    resolution: {integrity: sha512-Di6JBuWuRgtuQhgECewctcqCKEu3YaPm1zXvLP62ngUPmBYRWYk9zju430k9GHcNmy9PMiWxDfUVvw33ciH42A==}
 
   '@next/eslint-plugin-next@16.5.1':
     resolution: {integrity: sha512-3OZEjHBzhqx7EdtYsF0H+u4uDoebQoCsZvnMudKtLV03CYk8dCf2RO+JrvneQHjjlSckQT8QAY7dDE9JRraqrg==}
@@ -11414,6 +11417,8 @@ snapshots:
       - supports-color
 
   '@next/env@16.5.1': {}
+
+  '@next/env@16.5.2': {}
 
   '@next/eslint-plugin-next@16.5.1(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))':
     dependencies:
