@@ -82,7 +82,7 @@
     "@babel/preset-typescript": "catalog:",
     "@electric-sql/pglite": "0.6.3",
     "@next/env": "catalog:",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@serwist/cli": "catalog:",
     "@stylexjs/postcss-plugin": "^0.19.2",
     "@testing-library/jest-dom": "catalog:",
