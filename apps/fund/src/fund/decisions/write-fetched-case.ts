@@ -296,6 +296,15 @@ export function fetchCasePrice(
   return latestClose(db, { symbol, provider, now });
 }
 
+/** Stores the instrument that `fetchCasePrice` read, when the fund has none for the symbol yet. */
+export async function storeInstrument(
+  db: FundDb,
+  { instrument }: LatestClose,
+): Promise<void> {
+  if (instrument === null) return;
+  await db.insert(instruments).values(instrument).onConflictDoNothing();
+}
+
 /** Stores a new version of a stock's case, at the price that `fetchCasePrice` read. */
 export async function writeFetchedCase(
   db: FundDb,
@@ -320,12 +329,7 @@ export async function writeFetchedCase(
           .join(" ")} get_views lists the views; write_view writes one.`,
       );
     }
-    if (price.instrument !== null) {
-      await tx
-        .insert(instruments)
-        .values(price.instrument)
-        .onConflictDoNothing();
-    }
+    await storeInstrument(tx, price);
     const last = (
       await tx
         .select({ version: max(investmentCases.version) })

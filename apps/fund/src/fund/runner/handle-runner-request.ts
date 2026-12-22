@@ -118,6 +118,7 @@ async function prepareCall(
   request: Request,
   name: string,
   runnerTool: RunnerTool,
+  requestId: string | null,
   deps: RunnerDeps,
 ): Promise<ToolChange> {
   const agentId = request.headers.get(RUNNER_HEADERS.agent)?.trim() ?? "";
@@ -155,6 +156,7 @@ async function prepareCall(
   return run({
     db,
     agentId,
+    requestId,
     agent: agent ?? null,
     teamSession,
     provider: deps.provider,
@@ -355,11 +357,11 @@ export async function handleRunnerRequest(
   }
   const runnerTool = RUNNER_TOOLS[name];
   const header = request.headers.get(RUNNER_HEADERS.request)?.trim() ?? "";
-  const requestId = header === "" ? null : header;
-  const prepare = () => prepareCall(request, name, runnerTool, deps);
+  const requestId = header === "" || runnerTool.reads ? null : header;
+  const prepare = () => prepareCall(request, name, runnerTool, requestId, deps);
   try {
     return respond(
-      requestId === null || runnerTool.reads
+      requestId === null
         ? await answerOf(async () => (await prepare())(deps.db()))
         : await runOnce(deps.db(), requestId, name, prepare),
     );

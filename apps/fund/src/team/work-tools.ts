@@ -14,6 +14,7 @@ import { runInSandbox } from "./run-in-sandbox.ts";
 import { MAX_VERSIONED_BYTES } from "./sandboxed-folder.ts";
 import { screenParagraphs } from "./screen-paragraphs.ts";
 import type { ServerAnswer, ServerClient } from "./server-client.ts";
+import { showDraft } from "./show-draft.ts";
 import type { FolderSync } from "./synced-folders.ts";
 import {
   agentPrivateDir,
@@ -55,6 +56,7 @@ const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
     "score_cash_view",
     "write_screen",
     "get_screen",
+    "preview_summary",
   ],
 };
 
@@ -218,11 +220,13 @@ function serverTool(
     logs,
     folders,
     afterCall,
+    log,
   }: {
     server: ServerClient;
     logs: LogsFolder;
     folders: TeamFolders;
     afterCall?: AfterCall;
+    log: (line: string) => void;
   },
 ): AgentTool {
   const spec = RUNNER_TOOL_INPUTS[name];
@@ -235,6 +239,8 @@ function serverTool(
     if (ORDER_ACTIONS.has(name)) await logs.ordersChanged();
     const checked = forAgent(name, result);
     if (!checked.ok) return answer(checked.body, true);
+    const shown = await showDraft(checked.body, server.pageAccess(), log);
+    if (shown !== undefined) return shown;
     afterCall?.(name, input, checked.body);
     return name === "get_screen"
       ? answer(
@@ -262,6 +268,7 @@ export function workTools(
     server: ServerClient;
     logs: LogsFolder;
     afterCall?: AfterCall;
+    log: (line: string) => void;
   },
 ): AgentTool[] {
   return [

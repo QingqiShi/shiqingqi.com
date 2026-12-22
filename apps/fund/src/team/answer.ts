@@ -10,7 +10,10 @@ export const MAX_ANSWER_BYTES = 40_000;
 
 /** What a tool gives back to an agent. */
 export type ToolAnswer = {
-  content: { type: "text"; text: string }[];
+  content: (
+    | { type: "text"; text: string }
+    | { type: "image"; data: string; mimeType: string }
+  )[];
   isError?: boolean;
 };
 

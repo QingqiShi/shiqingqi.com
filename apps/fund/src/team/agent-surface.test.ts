@@ -286,6 +286,7 @@ describe("what the portfolio manager sees", () => {
         "score_cash_view",
         "write_screen",
         "get_screen",
+        "preview_summary",
       ].toSorted(),
     );
   });

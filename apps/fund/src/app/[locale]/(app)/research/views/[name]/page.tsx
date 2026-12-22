@@ -9,9 +9,10 @@ import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { nextCheck } from "#src/fund/decisions/next-check.ts";
+import { draftRow } from "#src/fund/drafts/draft-row.ts";
+import { openPage, type DraftSearch } from "#src/fund/drafts/open-page.ts";
 import { viewConditions } from "#src/fund/ui/case-signals.ts";
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { FirstSentence } from "#src/fund/ui/first-sentence.tsx";
@@ -36,6 +37,7 @@ import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 interface Props {
   params: Promise<{ locale: string; name: string }>;
+  searchParams: Promise<DraftSearch>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -43,14 +45,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t({ en: "The manager's view", zh: "大判断" }) };
 }
 
-export default async function Page({ params }: Props) {
+export default async function Page({ params, searchParams }: Props) {
   const { locale: rawLocale, name: rawName } = await params;
   const locale = validateLocale(rawLocale);
   const name = decodeURIComponent(rawName);
-  await requirePageSession(locale, viewPagePath(name));
+  const draft = await openPage(locale, viewPagePath(name), searchParams);
   const db = getFundDb();
   const [view, stocks] = await Promise.all([
-    loadView(db, name),
+    loadView(db, name, draftRow(draft, "view")),
     loadStocksOnView(db, name),
   ]);
   if (view === null) notFound();
