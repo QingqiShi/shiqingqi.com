@@ -4,44 +4,29 @@ import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { useRouter } from "next/navigation";
-import { createContext, use, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  use,
+  useEffect,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { z } from "zod";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { LiveValuation } from "../views/load-live-valuation.ts";
 import { displayDate } from "./display-date.ts";
 import { formatPercent } from "./format-percent.ts";
+import {
+  keptValuation,
+  liveValuationSchema,
+  valuationFor,
+} from "./kept-valuation.ts";
 import { displayTime } from "./session-label.ts";
 
 const POLL_MS = 60_000;
 
-const answerSchema = z.object({
-  live: z
-    .object({
-      phase: z.enum(["pre", "regular", "post"]),
-      at: z.string(),
-      nav: z.number(),
-      cash: z.number(),
-      cashWeightPct: z.number(),
-      teamExpenses: z.number(),
-      returnPct: z.number().nullable(),
-      benchmark: z.number().nullable(),
-      benchmarkPct: z.number().nullable(),
-      benchmarkClose: z.string().nullable(),
-      positions: z.array(
-        z.object({
-          symbol: z.string(),
-          price: z.number().nullable(),
-          value: z.number(),
-          weightPct: z.number(),
-          pnl: z.number(),
-          pnlPct: z.number(),
-        }),
-      ),
-      finalised: z.number(),
-    })
-    .nullable(),
-});
+const answerSchema = z.object({ live: liveValuationSchema.nullable() });
 
 async function fetchLive(): Promise<LiveValuation | null | undefined> {
   const response = await fetch("/api/live", { cache: "no-store" }).catch(
@@ -56,32 +41,37 @@ async function fetchLive(): Promise<LiveValuation | null | undefined> {
 
 const LiveContext = createContext<LiveValuation | null>(null);
 
-/** The fund at the latest prices once `/api/live` has answered; null until then and while the request fails. */
+/** The fund at the latest prices that this device has (`LivePrices`); null when it has none for the page. */
 export function useLiveValuation(): LiveValuation | null {
   return use(LiveContext);
 }
 
 /**
- * Gives the page under it the fund at the latest prices. It fetches them
- * when the page opens, because the browser may have kept the page, and again
+ * Gives the page under it the fund at the latest prices. It shows at once the
+ * prices that this device kept from the last fetch. It fetches them again
+ * when the page opens, because the browser may have kept the page, and
  * each minute while the page is in view. When the read stored a final close,
  * it reloads the page, so that the closes and the line include it. `book` is
  * the page's `bookStamp`: an answer is valid only for the book it was
  * fetched for, so once the user changes the book, the page shows its figures
- * at the closes until the answer for the new book comes.
+ * at the closes until the answer for the new book comes. `newestClose` is
+ * the page's own, so that prices kept from before that close do not show.
  */
 export function LivePrices({
   book,
+  newestClose,
   children,
 }: {
   book: string;
+  newestClose: string | null;
   children: ReactNode;
 }) {
   const router = useRouter();
-  const [answered, setAnswered] = useState<{
-    book: string;
-    live: LiveValuation | null;
-  } | null>(null);
+  const kept = useSyncExternalStore(
+    keptValuation.subscribe,
+    keptValuation.get,
+    () => null,
+  );
   useEffect(() => {
     let busy = false;
     let gone = false;
@@ -91,7 +81,7 @@ export function LivePrices({
       const answer = await fetchLive();
       busy = false;
       if (gone || answer === undefined) return;
-      setAnswered({ book, live: answer });
+      keptValuation.set(answer === null ? null : { book, live: answer });
       if (answer !== null && answer.finalised > 0) router.refresh();
     };
     const onTick = () => {
@@ -107,7 +97,7 @@ export function LivePrices({
     };
   }, [book, router]);
   return (
-    <LiveContext value={answered?.book === book ? answered.live : null}>
+    <LiveContext value={valuationFor(kept, { book, newestClose })}>
       {children}
     </LiveContext>
   );

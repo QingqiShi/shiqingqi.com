@@ -7,10 +7,12 @@ import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Button } from "@tuja/ui/components/button";
 import { useState } from "react";
+import { keptValuation } from "#src/fund/ui/kept-valuation.ts";
 
 /**
  * Signs out, then loads the sign-in page with a full page load, so that no
- * page that the router cached still shows the fund.
+ * page that the router cached still shows the fund. It also clears the
+ * valuation kept on this device.
  */
 export function SignOutButton() {
   const locale = useLocale();
@@ -25,6 +27,7 @@ export function SignOutButton() {
         void postAuth("/sign-out")
           .catch(() => undefined)
           .then(() => {
+            keptValuation.set(null);
             window.location.assign(getLocalePath("/sign-in", locale));
           });
       }}

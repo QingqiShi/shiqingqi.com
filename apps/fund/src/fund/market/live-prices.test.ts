@@ -216,6 +216,7 @@ describe("the live valuation", () => {
       at: inNewYork(WEDNESDAY, "17:59").toISOString(),
       nav: 25_300,
       benchmarkClose: WEDNESDAY,
+      newestClose: WEDNESDAY,
     });
     expect(live?.returnPct).toBeCloseTo(1.2);
     expect(live?.benchmarkPct).toBeCloseTo(2);

@@ -18,6 +18,7 @@ import { valueAtPrices } from "../ledger/value-at-prices.ts";
 import { valuedSymbols } from "../ledger/valued-symbols.ts";
 import { getCloses, type MarketClosesBySymbol } from "../market/get-closes.ts";
 import { getInstruments } from "../market/get-instruments.ts";
+import { newestCloseOf } from "../market/newest-close-of.ts";
 import {
   expensesThrough,
   loadExpensesByDate,
@@ -100,6 +101,8 @@ export interface FundState {
   teamExpenses: number;
   /** The closes that were loaded, as traded on each date, oldest first. */
   bars: MarketClosesBySymbol;
+  /** The date of the newest close in `bars`; null when there is none. */
+  newestClose: string | null;
   /** The NAV and the S&P 500 at each close from the base close (`FundStart`), plus a point for now when the book or the team's expenses changed after the last close; empty before the start. */
   history: HistoryPoint[];
   /** The return of the fund's net value on the money put in, the start value first, in percent; null before the start. */
@@ -218,6 +221,7 @@ export async function loadFundState(
     portfolio,
     teamExpenses,
     bars,
+    newestClose: newestCloseOf(bars),
     history,
     returnPct:
       account === null || account.invested === 0

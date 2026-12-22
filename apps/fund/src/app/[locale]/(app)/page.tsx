@@ -207,7 +207,7 @@ export default async function Page({ params }: PageProps) {
   const seed = await loadTeamTextSeed(locale, desk);
   return (
     <TeamTextSeed translations={seed}>
-      <LivePrices book={state.bookStamp}>
+      <LivePrices book={state.bookStamp} newestClose={state.newestClose}>
         <NavigationStack
           label={t({ en: "Desk", zh: "交易台" })}
           css={pageColumn.report}
