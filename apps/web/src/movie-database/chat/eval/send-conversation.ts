@@ -1,6 +1,5 @@
 import type { SupportedLocale } from "@tuja/i18n/types";
 import type { UIMessage } from "ai";
-import { throttle } from "#src/eval/throttle.ts";
 import { chat } from "#src/movie-database/chat/chat.ts";
 import { isRecord } from "#src/movie-database/is-record.ts";
 import type { ChatResponse, ToolCallSummary } from "./types";
@@ -72,15 +71,13 @@ export async function sendConversation(
 
   for (const turn of turns) {
     messages.push(createUserMessage(turn.content));
-    await throttle.waitIfNeeded();
     const result = await chat({ messages, locale });
-    const [steps, usage] = await Promise.all([result.steps, result.usage]);
+    const steps = await result.steps;
     // `result.text` holds only the last step. The user sees the text of every step.
     const text = steps
       .map((step) => step.text)
       .filter((stepText) => stepText.length > 0)
       .join("\n\n");
-    throttle.record(usage.totalTokens ?? 0);
     const toolCalls = extractToolCalls(steps);
 
     messages.push(createAssistantMessage(text));

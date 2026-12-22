@@ -2,7 +2,6 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import type { LanguageModel } from "ai";
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { throttle } from "#src/eval/throttle.ts";
 import type { ToolCallSummary } from "./types";
 
 const JUDGE_MODEL = "claude-sonnet-5-6";
@@ -53,7 +52,6 @@ async function callJudge(
     prompt += `\n\nTool calls made:\n${formatToolCalls(toolCalls)}`;
   }
 
-  await throttle.waitIfNeeded();
   const result = await generateText({
     model: getJudgeModel(),
     instructions: SYSTEM_PROMPT,
@@ -61,7 +59,6 @@ async function callJudge(
     output: Output.object({ schema: judgeSchema }),
     providerOptions: { anthropic: { effort: "medium" } },
   });
-  throttle.record(result.usage.totalTokens ?? 0);
 
   return result.output;
 }
