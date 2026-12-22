@@ -1,6 +1,5 @@
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import type { LedgerSplit } from "../ledger/replay-ledger.ts";
 import { getSplits, type MarketSplit } from "../market/get-splits.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { splitRatio } from "../orders/order-units.ts";
@@ -21,8 +20,6 @@ export interface TrackedCase<Row extends TrackableCase = InvestmentCase> {
   latest: { close: number; date: string } | null;
   /** `latest` in the share units of the day the case was written, so that it compares with the case's prices across a split. */
   latestInUnitsWritten: number | null;
-  /** The splits of its stock since the case was written. */
-  splitsSince: readonly LedgerSplit[];
   returnSinceWrittenPct: number | null;
   sp500ReturnSinceWrittenPct: number | null;
 }
@@ -44,16 +41,6 @@ function tracked<Row extends TrackableCase>(
     row,
     latest,
     latestInUnitsWritten,
-    splitsSince: splits
-      .filter(
-        ({ symbol, date }) => symbol === row.symbol && date > row.priceDate,
-      )
-      .map(({ symbol, date, numerator, denominator }) => ({
-        symbol,
-        date,
-        numerator,
-        denominator,
-      })),
     returnSinceWrittenPct: changePct(row.priceAtWriting, latestInUnitsWritten),
     sp500ReturnSinceWrittenPct: changePct(
       benchmarkThen?.close,

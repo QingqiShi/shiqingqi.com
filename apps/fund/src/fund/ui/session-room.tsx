@@ -25,7 +25,7 @@ import { meetingHits, meetingLayout, MeetingScene } from "./meeting-scene.tsx";
 import { MessageFlight, type Point } from "./message-flight.tsx";
 import { officeHits, officeLayout, OfficeScene } from "./office-scene.tsx";
 import { overBox, type Box } from "./over-box.ts";
-import { ROOM_WIDTH, RoomBackdrop } from "./room-wall.tsx";
+import { ROOM_WIDTH, RoomBackdrop } from "./room-backdrop.tsx";
 import { useAgentLabel, useSubagentLabel } from "./use-agent-label.ts";
 import { useToolLabel } from "./use-tool-label.ts";
 
@@ -43,14 +43,6 @@ const styles = stylex.create({
   frame: { position: "relative" },
   // In a size container, the room also fits its height.
   fit: (inlineSize: string) => ({ inlineSize, marginInline: "auto" }),
-  backdrop: {
-    position: "absolute",
-    inset: 0,
-    inlineSize: "100%",
-    blockSize: "100%",
-    overflow: "visible",
-    pointerEvents: "none",
-  },
   over: {
     position: "absolute",
     insetBlockStart: space._2,
@@ -84,6 +76,14 @@ const ROLE_ORDER = ["pm", "risk"];
 function roleRank(agent: RoomAgent): number {
   const rank = ROLE_ORDER.indexOf(agent.role);
   return rank === -1 ? ROLE_ORDER.length : rank;
+}
+
+/** How many desks the office has: one for each agent of the team, and one for each sub-agent at work. */
+export function deskCount(
+  team: readonly RoomAgent[],
+  subagents: Subagents,
+): number {
+  return team.length + Object.keys(subagents).length;
 }
 
 /** A team of each size from 1 to `atMost`, made of the drawn agents. A room of seven or eight has smaller desks than one of six. */
@@ -218,15 +218,16 @@ export function SessionRoom({
     ...drawn,
     ...drawnSubagents({ subagents: helpers, subagentLabel, toolLabel }),
   ];
-  const [most, setMost] = useState(atDesks.length);
-  if (atDesks.length > most) setMost(atDesks.length);
+  const desks = deskCount(team, subagents);
+  const [most, setMost] = useState(desks);
+  if (desks > most) setMost(desks);
   const officeHeight = officeLayout(atDesks).height;
   const meetingHeight = meetingLayout(drawn).height;
   const height = Math.max(
     officeHeight,
     meetingHeight,
     ...sizesTo(atDesks, Math.max(atMost ?? 0, most)).map(
-      (desks) => officeLayout(desks).height,
+      (seated) => officeLayout(seated).height,
     ),
   );
   const office = officeLayout(atDesks, (height - officeHeight) / 2);
@@ -336,17 +337,12 @@ export function SessionRoom({
     >
       {bleed
         ? layers.map((layer) => (
-            <svg
+            <RoomBackdrop
               key={layer}
-              aria-hidden
-              viewBox={`0 0 ${String(ROOM_WIDTH)} ${String(height)}`}
-              css={[
-                styles.backdrop,
-                layer === scene && shown.leaving !== null && styles.fadeIn,
-              ]}
-            >
-              <RoomBackdrop kind={layer} height={height} />
-            </svg>
+              kind={layer}
+              height={height}
+              css={layer === scene && shown.leaving !== null && styles.fadeIn}
+            />
           ))
         : null}
       {drawing}

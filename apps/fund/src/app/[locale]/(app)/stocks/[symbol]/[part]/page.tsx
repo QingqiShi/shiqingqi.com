@@ -9,8 +9,12 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
-import type { CaseRecord } from "#src/fund/decisions/case-record.ts";
-import { caseReasonTexts } from "#src/fund/ui/case-reason-text.ts";
+import { navClose } from "#src/fund/ledger/nav-close.ts";
+import {
+  devLocalDbDir,
+  marketProviderFor,
+} from "#src/fund/market/market-provider-for.ts";
+import { caseReasonTexts } from "#src/fund/ui/case-reason-texts.ts";
 import {
   CaseAgainst,
   CaseReason,
@@ -22,19 +26,27 @@ import {
   caseSignals,
   type CaseSignalGroup,
 } from "#src/fund/ui/case-signals.ts";
+import { CaseValuation } from "#src/fund/ui/case-valuation.tsx";
 import { CaseVersion } from "#src/fund/ui/case-version.tsx";
 import { keyWords } from "#src/fund/ui/key-words.ts";
+import { LivePrices } from "#src/fund/ui/live-prices.tsx";
+import { PositionFigures } from "#src/fund/ui/position-figures.tsx";
 import { OutcomeBadge } from "#src/fund/ui/scenario-stats.tsx";
 import { ShowOlderButton } from "#src/fund/ui/show-older-button.tsx";
 import { stockPagePath } from "#src/fund/ui/stock-page-path.ts";
+import { Today } from "#src/fund/ui/today.tsx";
 import { TradeLogList } from "#src/fund/ui/trade-log-list.tsx";
 import { WrittenText } from "#src/fund/ui/written-text.tsx";
+import { loadFundNow, type FundNow } from "#src/fund/views/load-fund-state.ts";
 import {
+  loadStockReason,
   loadStockVersions,
   loadWrittenCase,
   stockSymbol,
 } from "#src/fund/views/load-stock-case.ts";
 import { loadTradeLog } from "#src/fund/views/load-trade-log.ts";
+import { marketToday } from "#src/fund/views/market-today.ts";
+import { positionViews } from "#src/fund/views/position-views.ts";
 import { nextShownCount, shownCount } from "#src/fund/views/shown-count.ts";
 import { PageStack } from "#src/shell/page-stack.tsx";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
@@ -78,47 +90,71 @@ interface LoadedPart {
   content: ReactNode;
   /** The texts of the team in it. */
   texts: unknown;
+  /** Set when the part shows figures at a price, which are at the latest prices while the fund holds the stock. */
+  fund?: FundNow;
 }
 
 function signalTexts(groups: readonly CaseSignalGroup[]) {
   return groups.map(({ items }) => items);
 }
 
-/** One part of the current version of a case; null when the case has no such part. */
-function casePart(
-  part: "reason" | "signals" | "bear",
-  entry: CaseRecord,
-): LoadedPart | null {
-  if (part === "reason") {
-    return {
-      description: (
-        <MetaLine
-          facts={[
-            <WrittenText
-              key="written"
-              writtenAt={entry.writtenAt}
-              confidence={entry.confidence ?? null}
-            />,
-            entry.outcome == null ? null : (
-              <OutcomeBadge key="outcome" outcome={entry.outcome} />
-            ),
-          ]}
-        />
-      ),
-      content: <CaseReason entry={entry} />,
-      texts: caseReasonTexts(entry),
-    };
-  }
+/** Why the fund decided as it did, with what the manager's prices mean from the price now. */
+async function reasonPart(
+  symbol: string,
+  now: Date,
+): Promise<LoadedPart | null> {
+  const current = await loadStockReason(getFundDb(), symbol, {
+    provider: marketProviderFor(devLocalDbDir()),
+    now,
+  });
+  if (current === null) return null;
+  const { entry, valued } = current;
+  return {
+    description: (
+      <MetaLine
+        facts={[
+          <WrittenText
+            key="written"
+            writtenAt={entry.writtenAt}
+            confidence={entry.confidence ?? null}
+          />,
+          entry.outcome == null ? null : (
+            <OutcomeBadge key="outcome" outcome={entry.outcome} />
+          ),
+        ]}
+      />
+    ),
+    content: (
+      <>
+        <CaseReason entry={entry} />
+        {valued === null ? null : (
+          <CaseValuation
+            written={valued.written}
+            latestClose={valued.latestClose}
+            confidence={entry.confidence ?? null}
+            today={valued.fund.today}
+          />
+        )}
+      </>
+    ),
+    texts: caseReasonTexts(entry),
+    fund: valued?.fund,
+  };
+}
+
+/** One part of the current version of a case as it was written; null when the case has no such part. */
+async function casePart(
+  part: "signals" | "bear",
+  symbol: string,
+): Promise<LoadedPart | null> {
+  const entry = await loadWrittenCase(getFundDb(), symbol);
+  if (entry === null) return null;
   if (part === "bear") {
     return entry.bearCase == null
       ? null
       : {
           content: (
-            <CaseAgainst
-              hasTitle={false}
-              against={entry.bearCase}
-              answer={entry.bearAnswer}
-            />
+            <CaseAgainst against={entry.bearCase} answer={entry.bearAnswer} />
           ),
           texts: [entry.bearCase, entry.bearAnswer],
         };
@@ -135,24 +171,38 @@ function casePart(
     : { content: <SignalGroups groups={groups} />, texts };
 }
 
+/** What the fund holds of the stock, and every line of its trade log. */
 async function tradesPart(
   symbol: string,
+  now: Date,
   limit: number,
 ): Promise<LoadedPart | null> {
-  const { entries, hasMore } = await loadTradeLog(getFundDb(), {
-    symbol,
-    limit,
-  });
-  return entries.length === 0
+  const db = getFundDb();
+  const [{ entries, hasMore }, fund] = await Promise.all([
+    loadTradeLog(db, { symbol, limit }),
+    loadFundNow(db, { today: marketToday(now) }),
+  ]);
+  const position = positionViews(fund).find((held) => held.symbol === symbol);
+  return entries.length === 0 && position === undefined
     ? null
     : {
         content: (
           <>
-            <TradeLogList entries={entries} isOneStock />
+            {position === undefined ? null : (
+              <PositionFigures
+                position={position}
+                close={navClose(fund.portfolio.positions)}
+                startClose={fund.start?.baseDate ?? null}
+              />
+            )}
+            {entries.length === 0 ? null : (
+              <TradeLogList entries={entries} isOneStock />
+            )}
             {hasMore ? <ShowOlderButton show={nextShownCount(limit)} /> : null}
           </>
         ),
         texts: entries,
+        fund,
       };
 }
 
@@ -191,12 +241,13 @@ async function versionsPart(symbol: string): Promise<LoadedPart | null> {
 async function loadPart(
   part: Part,
   symbol: string,
+  now: Date,
   lines: number,
 ): Promise<LoadedPart | null> {
-  if (part === "trades") return tradesPart(symbol, lines);
+  if (part === "trades") return tradesPart(symbol, now, lines);
   if (part === "versions") return versionsPart(symbol);
-  const entry = await loadWrittenCase(getFundDb(), symbol);
-  return entry === null ? null : casePart(part, entry);
+  if (part === "reason") return reasonPart(symbol, now);
+  return casePart(part, symbol);
 }
 
 export default async function Page({ params, searchParams }: Props) {
@@ -205,23 +256,39 @@ export default async function Page({ params, searchParams }: Props) {
   const symbol = stockSymbol(decodeURIComponent(rawSymbol));
   const part = partOf(rawPart);
   await requirePageSession(locale, stockPagePath(symbol, part));
+  const now = new Date();
   const loaded = await loadPart(
     part,
     symbol,
+    now,
     shownCount((await searchParams).show),
   );
   if (loaded === null) notFound();
   const seed = await loadTeamTextSeed(locale, loaded.texts);
   const title = partTitles()[part];
+  const { fund } = loaded;
+  const isHeld =
+    fund?.portfolio.positions.some((held) => held.symbol === symbol) ?? false;
+  const page = (
+    <PageStack label={`${symbol}, ${title}`} css={pageColumn.settings}>
+      <PageHeader
+        title={loaded.title ?? title}
+        description={loaded.description}
+      />
+      {loaded.content}
+    </PageStack>
+  );
   return (
     <TeamTextSeed translations={seed}>
-      <PageStack label={`${symbol}, ${title}`} css={pageColumn.settings}>
-        <PageHeader
-          title={loaded.title ?? title}
-          description={loaded.description}
-        />
-        {loaded.content}
-      </PageStack>
+      <Today date={marketToday(now)}>
+        {fund !== undefined && isHeld ? (
+          <LivePrices book={fund.bookStamp} newestClose={fund.newestClose}>
+            {page}
+          </LivePrices>
+        ) : (
+          page
+        )}
+      </Today>
     </TeamTextSeed>
   );
 }

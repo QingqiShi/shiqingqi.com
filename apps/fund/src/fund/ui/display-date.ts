@@ -63,8 +63,8 @@ export function displayDate(
 }
 
 /**
- * A calendar date written as `day`, with its year only when that is not the
- * year of `today`. The caller passes `today` (a New York date from the
+ * A calendar date written in `style`, or with its year instead when that is not
+ * the year of `today`. The caller passes `today` (a New York date from the
  * server) rather than this reading the clock, so that the server and the
  * browser write the same text.
  */
@@ -72,10 +72,34 @@ export function displayDateInYear(
   date: string,
   locale: SupportedLocale,
   today: string,
+  style: "day" | "weekday" = "day",
 ): string {
   return displayDate(
     date,
     locale,
-    date.slice(0, 4) === today.slice(0, 4) ? "day" : "dayYear",
+    date.slice(0, 4) === today.slice(0, 4) ? style : "dayYear",
   );
+}
+
+/** Whether `date` is a year or more after `today`, so that its month and day alone name an earlier date. */
+export function isYearAway(date: string, today: string): boolean {
+  const year = String(Number(today.slice(0, 4)) + 1);
+  return date >= `${year}${today.slice(4)}`;
+}
+
+/** The parts of a date, for a drawing of a calendar: `Feb`, `5` and `Fri` · `2月`, `5` and `周五`. */
+export function dateParts(
+  date: string,
+  locale: SupportedLocale,
+): { month: string; day: string; weekday: string } {
+  const at = new Date(`${date}T00:00:00Z`);
+  const month = at.getUTCMonth();
+  return {
+    month: locale === "zh" ? `${String(month + 1)}月` : SHORT_MONTHS[month],
+    day: String(at.getUTCDate()),
+    weekday:
+      locale === "zh"
+        ? `周${ZH_WEEKDAYS[at.getUTCDay()]}`
+        : SHORT_WEEKDAYS[at.getUTCDay()],
+  };
 }

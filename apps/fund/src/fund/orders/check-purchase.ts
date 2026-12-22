@@ -32,20 +32,21 @@ export interface PurchaseBook {
 }
 
 /**
- * What the fund has in `symbol` before the buy: its shares held, valued at
- * the buy's limit price for the buy's own symbol and at the latest close
- * for any other, plus its open buys at their limit prices.
+ * What the fund has in `symbol` before the buy `order`: its shares held,
+ * valued at the buy's limit price for the buy's own symbol and at the latest
+ * close for any other, plus its open buys at their limit prices. Without an
+ * order, every share held counts at the latest close.
  */
-function exposureOf(
+export function exposureOf(
   symbol: string,
-  order: PurchaseTerms,
+  order: PurchaseTerms | null,
   book: PurchaseBook,
 ): number {
   const holding = book.holdings.find((held) => held.symbol === symbol);
   const held =
     holding === undefined
       ? 0
-      : symbol === order.symbol
+      : symbol === order?.symbol
         ? holding.quantity * order.limitPrice
         : holding.value;
   const buying = book.openBuys

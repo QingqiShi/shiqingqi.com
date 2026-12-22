@@ -1,9 +1,17 @@
 import type { CaseRecord } from "../decisions/case-record.ts";
 import type { CaseCondition } from "../decisions/decisions-schema.ts";
+import type { ViewRecord } from "../decisions/load-current-views.ts";
 
 export interface CaseSignalGroup {
   kind: "wrongIf" | "waitingFor" | "lookAgainIf";
   items: readonly CaseCondition[];
+}
+
+/** The signs that would show a view wrong, as conditions. */
+export function viewConditions({
+  signals,
+}: Pick<ViewRecord, "signals">): CaseCondition[] {
+  return signals.map(({ signal, checkBy }) => ({ condition: signal, checkBy }));
 }
 
 /** What would change the decision of a case: first the group that its decision turns on, then any that an earlier version carries. */

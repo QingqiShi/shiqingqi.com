@@ -13,6 +13,7 @@ export function usePageName(): (path: TrailPage["path"]) => string {
     "/account": t({ en: "Accounts", zh: "账目" }),
     "/account/trades": t({ en: "Trades", zh: "买卖记录" }),
     "/account/limits": t({ en: "Limits", zh: "限额" }),
+    "/account/limits/terms": t({ en: "Trading terms", zh: "交易规则" }),
     "/research/cash": t({ en: "Cash", zh: "现金" }),
     "/research/dropped": t({ en: "Views dropped", zh: "放弃过的判断" }),
     "/research/screen": t({ en: "Screen conditions", zh: "筛选条件" }),

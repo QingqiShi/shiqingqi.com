@@ -7,7 +7,6 @@ import { List } from "@tuja/ui/components/list";
 import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { PageHeader } from "@tuja/ui/components/page-header";
 import { Section } from "@tuja/ui/components/section";
-import { Text } from "@tuja/ui/components/text";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import type { Metadata } from "next";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
@@ -19,37 +18,19 @@ import {
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { keyWords } from "#src/fund/ui/key-words.ts";
 import { LinkRow } from "#src/fund/ui/link-row.tsx";
-import { SignedPercent } from "#src/fund/ui/signed-percent.tsx";
-import { stockPagePath } from "#src/fund/ui/stock-page-path.ts";
-import { ViewRows } from "#src/fund/ui/view-rows.tsx";
+import { PassedChart } from "#src/fund/ui/passed-chart.tsx";
+import { UnboughtList } from "#src/fund/ui/unbought-list.tsx";
+import { ViewBets } from "#src/fund/ui/view-bets.tsx";
+import { loadOpenings, PAGE_LEAD } from "#src/fund/views/load-openings.ts";
 import {
   loadResearch,
   type ResearchPage,
 } from "#src/fund/views/load-research.ts";
-import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
   validateLocale((await props.params).locale);
   return { title: t({ en: "Research", zh: "研究" }) };
-}
-
-/** How many of the stocks that the fund passed on did better than the index since. */
-function PassedTally({
-  page: { passed, passedAhead },
-}: {
-  page: ResearchPage;
-}) {
-  return (
-    <Text as="p" look="bodySmall" tone="muted">
-      {t({
-        en: "{ahead} of {all} beat the S&P 500 since",
-        zh: "{all} 只里有 {ahead} 只之后跑赢了标普 500",
-      })
-        .replace("{all}", String(passed.length))
-        .replace("{ahead}", String(passedAhead))}
-    </Text>
-  );
 }
 
 /** How the cash view was judged, or the date that it is judged from. */
@@ -80,20 +61,21 @@ export default async function Page({ params }: PageProps) {
     provider: marketProviderFor(devLocalDbDir()),
     now: new Date(),
   });
-  const { views, toBuy, watched, passed } = page;
-  const seed = await loadTeamTextSeed(
-    locale,
-    views.map((view) => view.title ?? keyWords(view.name)),
-  );
+  const { today, views, unbought, passed } = page;
+  const { seed, openingOf } = await loadOpenings(locale, {
+    opened: unbought.flatMap(({ reason }) => (reason === null ? [] : [reason])),
+    shown: [
+      views.map((view) => view.title ?? keyWords(view.name)),
+      unbought.map(({ conclusion }) => conclusion),
+    ],
+    enough: PAGE_LEAD,
+  });
   const title = t({ en: "Research", zh: "研究" });
-  const nextCheck = t({ en: "Next check {date}", zh: "下次检验 {date}" });
-  const sincePassed = t({ en: "since we passed", zh: "放弃以来" });
-  const stillHeld = t({ en: "{name} · still held", zh: "{name} · 还持有" });
   return (
     <TeamTextSeed translations={seed}>
       <NavigationStack label={title} css={pageColumn.settings}>
         <PageHeader title={title} />
-        {views.length + toBuy.length + watched.length + passed.length === 0 ? (
+        {views.length + unbought.length + passed.length === 0 ? (
           <EmptyState
             icon={<BinocularsIcon weight="bold" />}
             title={t({ en: "No research yet", zh: "还没有研究" })}
@@ -103,75 +85,23 @@ export default async function Page({ params }: PageProps) {
             })}
           />
         ) : null}
-        {views.length === 0 ? null : (
+        {views.length === 0 ? null : <ViewBets views={views} />}
+        {unbought.length === 0 ? null : (
           <Section
             level={2}
-            title={t({ en: "The manager's views", zh: "经理的大判断" })}
+            look="heading"
+            title={t({ en: "Not bought yet", zh: "还没买" })}
           >
-            <ViewRows views={views} />
+            <UnboughtList
+              stocks={unbought.map(({ reason, ...stock }) => ({
+                ...stock,
+                opening: reason === null ? null : openingOf(reason),
+              }))}
+              today={today}
+            />
           </Section>
         )}
-        {toBuy.length === 0 ? null : (
-          <Section
-            level={2}
-            title={t({ en: "To buy, not bought yet", zh: "想买，还没买" })}
-          >
-            <List form="plain">
-              {toBuy.map(({ symbol, name }) => (
-                <LinkRow
-                  key={symbol}
-                  path={stockPagePath(symbol)}
-                  detail={name}
-                >
-                  {symbol}
-                </LinkRow>
-              ))}
-            </List>
-          </Section>
-        )}
-        {watched.length === 0 ? null : (
-          <Section level={2} title={t({ en: "Watching", zh: "在关注" })}>
-            <List form="plain">
-              {watched.map(({ symbol, name, nextCheckBy }) => (
-                <LinkRow
-                  key={symbol}
-                  path={stockPagePath(symbol)}
-                  detail={
-                    nextCheckBy === null
-                      ? name
-                      : `${name} · ${nextCheck.replace("{date}", displayDate(nextCheckBy, locale))}`
-                  }
-                >
-                  {symbol}
-                </LinkRow>
-              ))}
-            </List>
-          </Section>
-        )}
-        {passed.length === 0 ? null : (
-          <Section level={2} title={t({ en: "Passed", zh: "放弃了" })}>
-            <List form="plain">
-              {passed.map(({ symbol, name, returnPct, isHeld }) => (
-                <LinkRow
-                  key={symbol}
-                  path={stockPagePath(symbol)}
-                  detail={
-                    isHeld ? stillHeld.replace("{name}", () => name) : name
-                  }
-                  value={
-                    returnPct === null ? undefined : (
-                      <SignedPercent value={returnPct} />
-                    )
-                  }
-                  valueDetail={returnPct === null ? undefined : sincePassed}
-                >
-                  {symbol}
-                </LinkRow>
-              ))}
-            </List>
-            <PassedTally page={page} />
-          </Section>
-        )}
+        {passed.length === 0 ? null : <PassedChart passed={passed} />}
         <List form="plain">
           {page.cashView === null ? null : (
             <LinkRow

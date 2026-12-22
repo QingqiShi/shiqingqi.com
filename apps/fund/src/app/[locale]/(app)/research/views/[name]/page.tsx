@@ -1,12 +1,9 @@
-import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
-import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { validateLocale } from "@tuja/i18n/validate-locale";
-import { Button } from "@tuja/ui/components/button";
+import { Disclosure } from "@tuja/ui/components/disclosure";
+import { Heading } from "@tuja/ui/components/heading";
 import { List } from "@tuja/ui/components/list";
 import { MetaLine } from "@tuja/ui/components/meta-line";
-import { PageHeader } from "@tuja/ui/components/page-header";
-import { Section } from "@tuja/ui/components/section";
 import { Text } from "@tuja/ui/components/text";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
@@ -14,25 +11,28 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
+import { nextCheck } from "#src/fund/decisions/next-check.ts";
+import { viewConditions } from "#src/fund/ui/case-signals.ts";
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { FirstSentence } from "#src/fund/ui/first-sentence.tsx";
 import { formatPercent } from "#src/fund/ui/format-percent.ts";
 import { keyWords } from "#src/fund/ui/key-words.ts";
 import { LinkRow } from "#src/fund/ui/link-row.tsx";
+import { NextCheckVoice } from "#src/fund/ui/next-check-voice.tsx";
 import { OutcomeBadge } from "#src/fund/ui/scenario-stats.tsx";
 import { stockPagePath } from "#src/fund/ui/stock-page-path.ts";
-import { SureText } from "#src/fund/ui/sure-text.tsx";
 import { LabelledProse } from "#src/fund/ui/team-prose.tsx";
 import { viewPagePath } from "#src/fund/ui/view-page-path.ts";
+import { ViewReasoning } from "#src/fund/ui/view-reasoning.tsx";
+import { ViewStake } from "#src/fund/ui/view-stake.tsx";
 import { ViewTitle } from "#src/fund/ui/view-title.tsx";
-import { loadOpenings, PAGE_LEAD } from "#src/fund/views/load-openings.ts";
+import { Voice } from "#src/fund/ui/voice.tsx";
+import { loadOpenings } from "#src/fund/views/load-openings.ts";
 import { loadStocksOnView, loadView } from "#src/fund/views/load-view.ts";
+import { marketToday } from "#src/fund/views/market-today.ts";
+import { heldOn } from "#src/fund/views/stocks-on.ts";
 import { PageStack } from "#src/shell/page-stack.tsx";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
-
-const styles = stylex.create({
-  lead: { alignItems: "flex-start" },
-});
 
 interface Props {
   params: Promise<{ locale: string; name: string }>;
@@ -54,17 +54,23 @@ export default async function Page({ params }: Props) {
     loadStocksOnView(db, name),
   ]);
   if (view === null) notFound();
+  const today = marketToday();
   const isDropped = view.status === "dropped";
+  const holdings = heldOn(stocks);
+  const signals = viewConditions(view);
+  const next = isDropped ? null : nextCheck(signals, today);
+  const weakest = view.chain[view.weakestLink.step - 1];
   const ofTheFund = t({ en: "of the fund", zh: "占基金" });
   const partPath = (part: string) => `${viewPagePath(view.name)}/${part}`;
   const { seed, openingOf } = await loadOpenings(locale, {
-    opened: [view.claim],
+    opened: view.counterCase === null ? [] : [view.counterCase],
     shown: [
       view.title ?? keyWords(view.name),
+      next?.condition,
       view.dropReason,
       view.outcome?.note,
+      weakest.step,
     ],
-    enough: PAGE_LEAD,
   });
   return (
     <TeamTextSeed translations={seed}>
@@ -72,28 +78,33 @@ export default async function Page({ params }: Props) {
         label={t({ en: "The manager's view", zh: "大判断" })}
         css={pageColumn.settings}
       >
-        <PageHeader
-          size="sm"
-          title={<ViewTitle name={view.name} title={view.title} />}
-          description={
-            <MetaLine
-              facts={[
-                isDropped ? (
-                  t({ en: "Dropped", zh: "已放弃" })
-                ) : (
-                  <SureText key="sure" confidence={view.confidence} />
-                ),
-                t({ en: "Judged from {date}", zh: "{date}起判定" }).replace(
-                  "{date}",
-                  displayDate(view.checkOn, locale, "dayYear"),
-                ),
-                view.outcome === null ? null : (
-                  <OutcomeBadge key="outcome" outcome={view.outcome} />
-                ),
-              ]}
-            />
-          }
-        />
+        <header css={stack.item}>
+          <Heading level={1}>
+            <ViewTitle name={view.name} title={view.title} />
+          </Heading>
+          <div css={stack.text}>
+            {isDropped && holdings.length === 0 ? null : (
+              <ViewStake
+                holdings={holdings}
+                confidence={isDropped ? null : view.confidence}
+              />
+            )}
+            <Text as="div" look="bodySmall" tone="muted">
+              <MetaLine
+                facts={[
+                  isDropped ? t({ en: "Dropped", zh: "已放弃" }) : null,
+                  t({ en: "Judged from {date}", zh: "{date}起判定" }).replace(
+                    "{date}",
+                    displayDate(view.checkOn, locale, "dayYear"),
+                  ),
+                  view.outcome === null ? null : (
+                    <OutcomeBadge key="outcome" outcome={view.outcome} />
+                  ),
+                ]}
+              />
+            </Text>
+          </div>
+        </header>
         {view.dropReason === null ? null : (
           <LabelledProse
             title={t({ en: "Why it was dropped", zh: "为什么放弃" })}
@@ -101,18 +112,6 @@ export default async function Page({ params }: Props) {
             {view.dropReason}
           </LabelledProse>
         )}
-        <div css={[stack.item, styles.lead]}>
-          <Text as="p">
-            <FirstSentence of={openingOf(view.claim)} />
-          </Text>
-          <Button
-            href={getLocalePath(partPath("claim"), locale)}
-            look="outline"
-            size="sm"
-          >
-            {t({ en: "Read the full view", zh: "读完整判断" })}
-          </Button>
-        </div>
         {view.outcome?.note == null ? null : (
           <LabelledProse
             title={t({ en: "What showed the outcome", zh: "结果的依据" })}
@@ -120,74 +119,93 @@ export default async function Page({ params }: Props) {
             {view.outcome.note}
           </LabelledProse>
         )}
-        {stocks.length === 0 ? null : (
-          <Section
-            level={2}
-            title={t({ en: "Stocks that rest on it", zh: "押在上面的股票" })}
-          >
-            <List form="plain">
-              {stocks.map((stock) => (
-                <LinkRow
-                  key={stock.symbol}
-                  path={stockPagePath(stock.symbol)}
-                  detail={stock.name}
-                  value={
-                    stock.weightPct === null
-                      ? undefined
-                      : formatPercent(stock.weightPct, { digits: 0 })
-                  }
-                  valueDetail={stock.weightPct === null ? undefined : ofTheFund}
-                >
-                  {stock.symbol}
-                </LinkRow>
-              ))}
-            </List>
-          </Section>
-        )}
-        <List form="plain">
-          <LinkRow
-            path={partPath("chain")}
-            detail={t({ en: "{n} steps", zh: "{n} 步" }).replace(
-              "{n}",
-              String(view.chain.length),
+        {view.counterCase === null && next === null ? null : (
+          <List form="plain">
+            {view.counterCase === null ? null : (
+              <Voice
+                who="bear"
+                path={partPath("counter")}
+                source={
+                  view.counterAnswer === null
+                    ? t({ en: "The other side", zh: "反方" })
+                    : t({
+                        en: "The other side, and the manager's answer",
+                        zh: "反方，以及经理的回应",
+                      })
+                }
+              >
+                <FirstSentence of={openingOf(view.counterCase)} />
+              </Voice>
             )}
-          >
-            {t({ en: "The reasoning, step by step", zh: "一步步推下来" })}
-          </LinkRow>
-          <LinkRow
-            path={partPath("signals")}
-            detail={(view.signals.length === 1
-              ? t({ en: "1 signal", zh: "1 个" })
-              : t({ en: "{n} signals", zh: "{n} 个" })
-            ).replace("{n}", String(view.signals.length))}
-          >
-            {t({ en: "What would show it wrong", zh: "什么信号说明错了" })}
-          </LinkRow>
-          {view.counterCase === null ? null : (
-            <LinkRow
-              path={partPath("counter")}
-              detail={
-                view.counterAnswer === null
-                  ? undefined
-                  : t({
-                      en: "And the manager's answer",
-                      zh: "以及经理的回应",
-                    })
+            {next === null ? null : (
+              <NextCheckVoice
+                group={{ kind: "wrongIf", items: signals }}
+                today={today}
+                path={partPath("signals")}
+              />
+            )}
+          </List>
+        )}
+        <ViewReasoning
+          path={partPath("chain")}
+          steps={view.chain.length}
+          weakest={view.weakestLink.step}
+          weakestStep={weakest.step}
+        />
+        <div css={stack.rows}>
+          <List form="plain">
+            <LinkRow path={partPath("claim")}>
+              {t({ en: "The full view", zh: "完整判断" })}
+            </LinkRow>
+            {isDropped ? (
+              <LinkRow path={partPath("signals")}>
+                {t({ en: "What would show it wrong", zh: "什么信号说明错了" })}
+              </LinkRow>
+            ) : null}
+          </List>
+          {stocks.length === 0 ? null : (
+            <Disclosure
+              summary={
+                <Text as="span" look="body" weight="semibold">
+                  {t({ en: "Stocks that rest on it", zh: "依据它的股票" })}
+                </Text>
+              }
+              trailing={
+                <Text as="span" look="bodySmall" tone="muted" numeric>
+                  {t({ en: "{n}", zh: "{n} 只" }).replace(
+                    "{n}",
+                    String(stocks.length),
+                  )}
+                </Text>
               }
             >
-              {t({ en: "What the other side says", zh: "反方怎么说" })}
-            </LinkRow>
+              <List form="plain">
+                {stocks.map((stock) => (
+                  <LinkRow
+                    key={stock.symbol}
+                    path={stockPagePath(stock.symbol)}
+                    detail={stock.name}
+                    value={
+                      stock.weightPct === null
+                        ? undefined
+                        : formatPercent(stock.weightPct, { digits: 0 })
+                    }
+                    valueDetail={
+                      stock.weightPct === null ? undefined : ofTheFund
+                    }
+                  >
+                    {stock.symbol}
+                  </LinkRow>
+                ))}
+              </List>
+            </Disclosure>
           )}
-          <LinkRow
-            path={partPath("market")}
-            detail={t({
-              en: "What prices imply today",
-              zh: "现在的价格意味着什么",
-            })}
-          >
-            {t({ en: "What the market thinks", zh: "市场怎么看" })}
-          </LinkRow>
-        </List>
+          <List form="plain">
+            <LinkRow path={partPath("market")}>
+              {t({ en: "What the market thinks", zh: "市场怎么看" })}
+            </LinkRow>
+          </List>
+        </div>
       </PageStack>
     </TeamTextSeed>
   );

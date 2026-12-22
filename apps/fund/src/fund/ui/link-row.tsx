@@ -1,44 +1,15 @@
 "use client";
 
-import { getLocalePath } from "@tuja/i18n/get-locale-path";
-import { useLocale } from "@tuja/i18n/use-locale";
-import { RouterLink } from "@tuja/next-links/router-link";
-import { ListRow } from "@tuja/ui/components/list-row";
 import { Text } from "@tuja/ui/components/text";
-import type { ReactNode } from "react";
+import { PathRow, type PathRowProps } from "./path-row.tsx";
 
-/** A row that opens a page of the app: `path` has no locale. */
-export function LinkRow({
-  path,
-  detail,
-  extra,
-  value,
-  valueDetail,
-  trailing,
-  children,
-}: {
-  path: string;
-  detail?: ReactNode;
-  extra?: ReactNode;
-  value?: ReactNode;
-  valueDetail?: ReactNode;
-  trailing?: ReactNode;
-  children: ReactNode;
-}) {
+/** A row that opens the page that it names. */
+export function LinkRow({ children, ...row }: Omit<PathRowProps, "css">) {
   return (
-    <ListRow
-      wrap
-      linkComponent={RouterLink}
-      href={getLocalePath(path, useLocale())}
-      detail={detail}
-      extra={extra}
-      value={value}
-      valueDetail={valueDetail}
-      trailing={trailing}
-    >
+    <PathRow {...row}>
       <Text as="span" look="body" weight="semibold">
         {children}
       </Text>
-    </ListRow>
+    </PathRow>
   );
 }

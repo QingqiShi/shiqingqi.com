@@ -4,18 +4,15 @@ import { ArrowsSplitIcon } from "@phosphor-icons/react/dist/ssr/ArrowsSplit";
 import { GitForkIcon } from "@phosphor-icons/react/dist/ssr/GitFork";
 import { t } from "@tuja/i18n";
 import { Badge } from "@tuja/ui/components/badge";
-import { Disclosure } from "@tuja/ui/components/disclosure";
 import { Stat, StatGroup } from "@tuja/ui/components/stat";
 import { Text } from "@tuja/ui/components/text";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { formatShares } from "../orders/format-price.ts";
 import type { PositionView } from "../views/position-views.ts";
 import { formatMoney } from "./format-money.ts";
-import { formatPercent } from "./format-percent.ts";
 import { useBasisLabel } from "./live-prices.tsx";
 import { SellableBadges } from "./sellable-badges.tsx";
 import { useDisplayDate } from "./today.tsx";
-import { toneOf } from "./tone-of.ts";
 import { useLivePosition } from "./use-live-position.ts";
 
 /** Marks a position whose split is unconfirmed, so the shares shown are the shares before the split. */
@@ -57,7 +54,7 @@ function SpinOffBadges({ position }: { position: PositionView }) {
 }
 
 /** What the user should know about the shares without a press. */
-function PositionNotes({ position }: { position: PositionView }) {
+export function PositionNotes({ position }: { position: PositionView }) {
   if (position.unconfirmedSplit === null && position.fromSpinOff === null) {
     return null;
   }
@@ -69,7 +66,7 @@ function PositionNotes({ position }: { position: PositionView }) {
   );
 }
 
-/** What the fund holds of a stock: its profit, its weight and its value, then behind one quiet line the shares, their cost and price, and when they can be sold. `startClose` is the date of the close before the fund's start. */
+/** What the fund holds of a stock: the shares, their cost, their price and their value, and when they can be sold. `startClose` is the date of the close before the fund's start. */
 export function PositionFigures({
   position: atClose,
   close,
@@ -83,56 +80,38 @@ export function PositionFigures({
   const position = useLivePosition(atClose);
   const displayDate = useDisplayDate();
   const basis = useBasisLabel()(close);
-  const tone = toneOf(position.pnl, 2);
   return (
     <div css={stack.item}>
       <StatGroup look="plain" columns="content">
         <Stat
-          label={t({ en: "Profit", zh: "盈亏" })}
-          value={formatPercent(position.pnlPct, { signed: true })}
-          intent={tone}
-          detail={formatMoney(position.pnl, { signed: true })}
+          label={t({ en: "Shares", zh: "股数" })}
+          value={formatShares(position.quantity)}
         />
         <Stat
-          label={t({ en: "Of the fund", zh: "占基金" })}
-          value={formatPercent(position.weightPct)}
+          label={t({ en: "Average cost", zh: "均价" })}
+          value={position.averageCostText}
         />
         <Stat
           label={t({ en: "Value", zh: "市值" })}
           value={formatMoney(position.value)}
         />
+        <Stat
+          label={t({ en: "Last price", zh: "现价" })}
+          value={position.lastText}
+          detail={basis}
+        />
       </StatGroup>
-      <PositionNotes position={position} />
-      <Disclosure
-        look="inline"
-        summary={t({
-          en: "{n} shares, average cost {price}",
-          zh: "{n} 股，均价 {price}",
-        })
-          .replace("{n}", formatShares(position.quantity))
-          .replace("{price}", position.averageCostText)}
-      >
-        <div css={stack.tight}>
-          <Text as="p" look="bodySmall" tone="muted" numeric measure="none">
-            {t({ en: "Last price {price}", zh: "现价 {price}" }).replace(
-              "{price}",
-              position.lastText,
-            )}
-            {basis === null ? null : <> · {basis}</>}
-          </Text>
-          {position.heldAtStart && startClose !== null ? (
-            <Text as="p" look="bodySmall" tone="muted" measure="none">
-              {t({
-                en: "Shares held at the fund's start cost their close of {date}.",
-                zh: "基金起步时已持有的股票，成本按 {date}的收盘价计。",
-              }).replace("{date}", displayDate(startClose))}
-            </Text>
-          ) : null}
-          <div css={cluster.tight}>
-            <SellableBadges sellable={position.sellable} />
-          </div>
-        </div>
-      </Disclosure>
+      {position.heldAtStart && startClose !== null ? (
+        <Text as="p" look="bodySmall" tone="muted" measure="none">
+          {t({
+            en: "Shares held at the fund's start cost their close of {date}.",
+            zh: "基金起步时已持有的股票，成本按 {date}的收盘价计。",
+          }).replace("{date}", displayDate(startClose))}
+        </Text>
+      ) : null}
+      <div css={cluster.tight}>
+        <SellableBadges sellable={position.sellable} />
+      </div>
     </div>
   );
 }

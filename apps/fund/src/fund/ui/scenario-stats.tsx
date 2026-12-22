@@ -10,7 +10,7 @@ import type {
 } from "../decisions/case-record.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
-import { formatPercent } from "./format-percent.ts";
+import { formatPercent, formatReturn } from "./format-percent.ts";
 import { toneOf } from "./tone-of.ts";
 
 /** What kind of edge a case claims, in a few words. */
@@ -46,10 +46,6 @@ export function OutcomeBadge({
   );
 }
 
-function yearly(pct: number | null): string {
-  return pct === null ? "—" : formatPercent(pct, { signed: true });
-}
-
 function ScenarioStat({
   label,
   scenario,
@@ -63,7 +59,7 @@ function ScenarioStat({
   return (
     <Stat
       label={label}
-      value={yearly(pct)}
+      value={formatReturn(pct)}
       intent={tone}
       detail={t({ en: "{price} by {date}", zh: "{date}前 {price}" })
         .replace("{price}", formatMoney(scenario.price))
@@ -87,15 +83,15 @@ export function ScenarioStats({
       {scenarios ? (
         <>
           <ScenarioStat
-            label={t({ en: "Downside, yearly", zh: "悲观年化" })}
+            label={t({ en: "Low, yearly", zh: "差，年化" })}
             scenario={scenarios.downside}
           />
           <ScenarioStat
-            label={t({ en: "Base, yearly", zh: "基准年化" })}
+            label={t({ en: "Base, yearly", zh: "基准，年化" })}
             scenario={scenarios.base}
           />
           <ScenarioStat
-            label={t({ en: "Upside, yearly", zh: "乐观年化" })}
+            label={t({ en: "High, yearly", zh: "好，年化" })}
             scenario={scenarios.upside}
           />
         </>

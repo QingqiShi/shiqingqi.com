@@ -11,7 +11,6 @@ import { TabViewLink } from "@tuja/ui/components/tab-view";
 import { Text } from "@tuja/ui/components/text";
 import { a11y } from "@tuja/ui/primitives/a11y.stylex";
 import { corner } from "@tuja/ui/primitives/corner.stylex";
-import { pageGutter } from "@tuja/ui/primitives/page-column.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeModifier, typeRole } from "@tuja/ui/primitives/type.stylex";
 import { tabViewWidth } from "@tuja/ui/primitives/view-width.stylex";
@@ -19,12 +18,13 @@ import { rhythm, space } from "@tuja/ui/tokens.stylex";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { SETTINGS } from "#src/shell/next-trail.ts";
-import { roundTenth } from "../decisions/annualised-return-pct.ts";
 import { netOfExpenses } from "../team-expenses/net-of-expenses.ts";
 import { formatMoney } from "./format-money.ts";
-import { formatPercent } from "./format-percent.ts";
+import { formatPercent, formatPoints } from "./format-percent.ts";
+import { lineBleed } from "./line-bleed.stylex.ts";
 import { useBasisLabel } from "./live-prices.tsx";
 import { NavPlot, usePointLabel, type ChartPoint } from "./nav-plot.tsx";
+import { shownGap } from "./shown-gap.ts";
 import { toneOf } from "./tone-of.ts";
 import { useChartPoints } from "./use-chart-points.ts";
 import { useFundNow, type FundNowFigures } from "./use-fund-now.ts";
@@ -44,8 +44,6 @@ const NOTHING: FundNowFigures = {
   benchmarkPct: null,
 };
 
-const PHONE = "@container (width < 44rem)";
-
 const styles = stylex.create({
   hero: { minInlineSize: 0 },
   top: {
@@ -61,17 +59,6 @@ const styles = stylex.create({
     marginBlockStart: `calc(-1 * ${space._1})`,
     marginInlineEnd: `calc(-1 * ${space._2})`,
     display: { default: null, [tabViewWidth.fromRail]: "none" },
-  },
-  // On a phone the line runs to both edges of the screen.
-  line: {
-    marginInlineStart: {
-      default: null,
-      [PHONE]: `calc(-1 * ${pageGutter.inlineStart})`,
-    },
-    marginInlineEnd: {
-      default: null,
-      [PHONE]: `calc(-1 * ${pageGutter.inlineEnd})`,
-    },
   },
 });
 
@@ -99,11 +86,7 @@ function ReturnLine({
     }),
   };
   if (returnPct === null) return null;
-  // Taken from the rounded returns, so that it agrees with the two figures on the next page.
-  const gap =
-    benchmarkPct === null
-      ? null
-      : roundTenth(roundTenth(returnPct) - roundTenth(benchmarkPct));
+  const gap = shownGap(returnPct, benchmarkPct);
   const sentence =
     gap === null
       ? texts.alone
@@ -120,7 +103,7 @@ function ReturnLine({
       </Text>
       {sentence
         .replace("{pct}", "")
-        .replace("{gap}", Math.abs(gap ?? 0).toFixed(1))}
+        .replace("{gap}", formatPoints(Math.abs(gap ?? 0)))}
     </Text>
   );
 }
@@ -210,7 +193,7 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
         <SettingsGear />
       </div>
       {hasLine ? (
-        <div css={styles.line}>
+        <div css={[lineBleed.start, lineBleed.end]}>
           <NavPlot
             form="line"
             points={points}

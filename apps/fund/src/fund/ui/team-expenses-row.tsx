@@ -7,6 +7,7 @@ import { Sheet } from "@tuja/ui/components/sheet";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useState } from "react";
+import type { Standing } from "../scoreboard/load-scoreboard.ts";
 import {
   largestFirst,
   totalExpenses,
@@ -14,6 +15,7 @@ import {
 import type { AgentNames } from "../views/load-agent-names.ts";
 import type { ExpensesByAgent } from "../views/load-expenses-by-agent.ts";
 import { formatMoney } from "./format-money.ts";
+import { formatPercent } from "./format-percent.ts";
 import { useAgentName } from "./use-agent-name.ts";
 
 /** Each agent's expenses in every team session and in the latest one, highest overall first, with the totals. */
@@ -70,32 +72,40 @@ function TeamExpensesList({
   );
 }
 
-/** A row with the team's expenses; a press shows each agent's, in a sheet. */
+/** A row with what the team cost in the last 30 days and this month; a press shows each agent's expenses, in a sheet. */
 export function TeamExpensesRow({
-  total,
+  spending,
   expenses,
   agentNames,
 }: {
-  /** The expenses that lower the fund's value, in USD. */
-  total: number;
+  spending: Standing["spending"];
   expenses: ExpensesByAgent;
   agentNames: AgentNames;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const title = t({ en: "Team expenses", zh: "团队费用" });
+  const toCover = spending.yearlyReturnToCoverPct;
   return (
     <>
       <ListRow
-        value={formatMoney(total)}
-        detail={t({
-          en: "Already taken off the fund's value",
-          zh: "已从净值里扣掉",
-        })}
+        wrap
+        value={formatMoney(spending.last30DaysUsd)}
+        valueDetail={t({ en: "This month {usd}", zh: "本月 {usd}" }).replace(
+          "{usd}",
+          formatMoney(spending.thisMonthUsd),
+        )}
+        detail={
+          toCover === null
+            ? undefined
+            : t({
+                en: "It takes {pct} a year to cover it",
+                zh: "每年要多赚 {pct} 才能覆盖",
+              }).replace("{pct}", formatPercent(toCover))
+        }
         onClick={() => {
           setIsOpen(true);
         }}
       >
-        {title}
+        {t({ en: "The team's cost in 30 days", zh: "团队 30 天花费" })}
       </ListRow>
       <Sheet
         isOpen={isOpen}
@@ -103,7 +113,7 @@ export function TeamExpensesRow({
           setIsOpen(false);
         }}
         closeLabel={t({ en: "Close", zh: "关闭" })}
-        title={title}
+        title={t({ en: "Team expenses", zh: "团队费用" })}
       >
         <TeamExpensesList expenses={expenses} agentNames={agentNames} />
       </Sheet>

@@ -4,18 +4,17 @@ import { t } from "@tuja/i18n";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { Text } from "@tuja/ui/components/text";
+import type { ReactNode } from "react";
 import type { ReturnSpan, Standing } from "../scoreboard/load-scoreboard.ts";
+import { TRADING_TERMS } from "../trading-terms.ts";
+import type { ValuedPortfolio } from "../types.ts";
+import type { AgentNames } from "../views/load-agent-names.ts";
+import type { ExpensesByAgent } from "../views/load-expenses-by-agent.ts";
 import { formatMoney } from "./format-money.ts";
-import { formatPercent } from "./format-percent.ts";
+import { formatPercent, formatPoints, formatReturn } from "./format-percent.ts";
+import { LiveCashWeight } from "./live-prices.tsx";
 import { SignedPercent } from "./signed-percent.tsx";
-
-function signedPct(pct: number | null): string {
-  return pct === null ? "—" : formatPercent(pct, { signed: true });
-}
-
-function points(pct: number): string {
-  return formatPercent(Math.abs(pct)).replace("%", "");
-}
+import { TeamExpensesRow } from "./team-expenses-row.tsx";
 
 /** The S&P 500's return over a span, and how far the fund is ahead of it or behind it. */
 function useAgainstIndex(): (span: ReturnSpan) => string {
@@ -24,14 +23,14 @@ function useAgainstIndex(): (span: ReturnSpan) => string {
   const behind = t({ en: "{pts} points behind", zh: "少 {pts} 个百分点" });
   const level = t({ en: "level with it", zh: "与之持平" });
   return (span) => {
-    const index = sp500.replace("{pct}", signedPct(span.sp500Pct));
+    const index = sp500.replace("{pct}", formatReturn(span.sp500Pct));
     const { differencePct } = span;
     if (differencePct === null) return index;
     const gap =
       differencePct > 0
-        ? ahead.replace("{pts}", points(differencePct))
+        ? ahead.replace("{pts}", formatPoints(Math.abs(differencePct)))
         : differencePct < 0
-          ? behind.replace("{pts}", points(differencePct))
+          ? behind.replace("{pts}", formatPoints(Math.abs(differencePct)))
           : level;
     return `${index} · ${gap}`;
   };
@@ -73,13 +72,61 @@ function JudgementRow({ judgement }: { judgement: Standing["judgement"] }) {
   );
 }
 
-/** How the fund does against its goal: its last 30 days, what its cash and its team cost, and the record of its judgements. */
-export function StandingRows({ standing }: { standing: Standing }) {
+/** What the fund holds in cash and what that cost, its last 30 days, what its team costs, the tax on its dividends, and the record of its judgements. */
+export function StandingRows({
+  standing,
+  portfolio,
+  expenses,
+  agentNames,
+  children,
+}: {
+  standing: Standing;
+  /** At the closes; null until money is put in. */
+  portfolio: Pick<
+    ValuedPortfolio,
+    "cash" | "cashWeightPct" | "dividendTaxWithheld"
+  > | null;
+  expenses: ExpensesByAgent;
+  agentNames: AgentNames;
+  /** Rows that follow the one of the cash. */
+  children?: ReactNode;
+}) {
   const againstIndex = useAgainstIndex();
   const { fund, spending, judgement } = standing;
-  const toCover = spending.yearlyReturnToCoverPct;
   return (
     <List form="plain">
+      {portfolio === null ? null : (
+        <ListRow
+          value={formatMoney(portfolio.cash)}
+          detail={<LiveCashWeight atClose={portfolio.cashWeightPct} />}
+        >
+          {t({ en: "Cash", zh: "现金" })}
+        </ListRow>
+      )}
+      {children}
+      {fund === null ? null : (
+        <ListRow
+          wrap
+          value={formatMoney(Math.abs(fund.costOfCash.usd), {
+            whole: Math.abs(fund.costOfCash.usd) >= 1000,
+          })}
+          detail={
+            fund.costOfCash.pctOfNetValue === null
+              ? undefined
+              : t({
+                  en: "{pct} of the value, against the S&P 500",
+                  zh: "占净值 {pct}，和买标普 500 比",
+                }).replace(
+                  "{pct}",
+                  formatPercent(Math.abs(fund.costOfCash.pctOfNetValue)),
+                )
+          }
+        >
+          {fund.costOfCash.usd < 0
+            ? t({ en: "Keeping cash has saved", zh: "留现金少亏了" })
+            : t({ en: "Keeping cash has cost", zh: "留现金少赚了" })}
+        </ListRow>
+      )}
       {fund?.last30Days == null ? null : (
         <ListRow
           wrap
@@ -89,54 +136,26 @@ export function StandingRows({ standing }: { standing: Standing }) {
           {t({ en: "Last 30 days", zh: "近 30 天" })}
         </ListRow>
       )}
-      {fund === null ? null : (
-        <>
-          <ListRow
-            value={formatPercent(fund.investedPct)}
-            detail={t({ en: "The rest is cash", zh: "其余是现金" })}
-          >
-            {t({ en: "In stocks", zh: "投在股票里" })}
-          </ListRow>
-          <ListRow
-            wrap
-            value={formatMoney(Math.abs(fund.costOfCash.usd), {
-              whole: Math.abs(fund.costOfCash.usd) >= 1000,
-            })}
-            detail={
-              fund.costOfCash.pctOfNetValue === null
-                ? undefined
-                : t({
-                    en: "{pct} of the value, against the S&P 500",
-                    zh: "占净值 {pct}，和买标普 500 比",
-                  }).replace(
-                    "{pct}",
-                    formatPercent(Math.abs(fund.costOfCash.pctOfNetValue)),
-                  )
-            }
-          >
-            {fund.costOfCash.usd < 0
-              ? t({ en: "Keeping cash has saved", zh: "留现金少亏了" })
-              : t({ en: "Keeping cash has cost", zh: "留现金少赚了" })}
-          </ListRow>
-        </>
+      <TeamExpensesRow
+        spending={spending}
+        expenses={expenses}
+        agentNames={agentNames}
+      />
+      {portfolio === null ? null : (
+        <ListRow
+          wrap
+          value={formatMoney(portfolio.dividendTaxWithheld)}
+          detail={t({
+            en: "{rate} of each dividend, kept by the US",
+            zh: "每笔股息的 {rate}，由美国预扣",
+          }).replace(
+            "{rate}",
+            `${String(Math.round(TRADING_TERMS.dividendWithholdingTax * 100))}%`,
+          )}
+        >
+          {t({ en: "Withholding tax", zh: "预扣税" })}
+        </ListRow>
       )}
-      <ListRow
-        wrap
-        value={formatMoney(spending.last30DaysUsd)}
-        detail={
-          toCover === null
-            ? undefined
-            : t({
-                en: "It takes {pct} a year to cover it",
-                zh: "每年要多赚 {pct} 才能覆盖",
-              }).replace("{pct}", formatPercent(toCover))
-        }
-      >
-        {t({ en: "The team's cost in 30 days", zh: "团队 30 天花费" })}
-      </ListRow>
-      <ListRow value={formatMoney(spending.thisMonthUsd)}>
-        {t({ en: "The team's cost this month", zh: "团队本月花费" })}
-      </ListRow>
       <JudgementRow judgement={judgement} />
     </List>
   );

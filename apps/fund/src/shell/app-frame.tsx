@@ -18,8 +18,9 @@ import {
   type TabViewLinkProps,
 } from "@tuja/ui/components/tab-view";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { FundSkeleton } from "./fund-skeleton.tsx";
+import { ManagerSkeleton } from "./manager-skeleton.tsx";
 import {
   currentDestination,
   DESTINATIONS,
@@ -38,6 +39,17 @@ const ICONS = {
 
 function TabLink(props: TabViewLinkProps) {
   return <Link {...props} prefetchOnIntent />;
+}
+
+function skeletonOf(path: Destination, title: string): ReactElement {
+  switch (path) {
+    case "/":
+      return <FundSkeleton />;
+    case "/research":
+      return <ScreenSkeleton title={title} />;
+    case "/manager":
+      return <ManagerSkeleton />;
+  }
 }
 
 /** The link to Settings at the end of the sidebar and of the rail. Below 34rem, the gear on the first page takes its place. */
@@ -101,12 +113,7 @@ export function AppFrame({
       items={DESTINATIONS.map((path) => ({
         label: nameOf(path),
         icon: ICONS[path],
-        skeleton:
-          path === "/" ? (
-            <FundSkeleton />
-          ) : (
-            <ScreenSkeleton title={nameOf(path)} />
-          ),
+        skeleton: skeletonOf(path, nameOf(path)),
         href: getLocalePath(path, locale),
         current: path === current,
       }))}

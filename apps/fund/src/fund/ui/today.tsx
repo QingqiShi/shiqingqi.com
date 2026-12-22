@@ -18,9 +18,12 @@ export function Today({
 }
 
 /** Writes a calendar date as `displayDateInYear` does: with its year only when that is not the year of the nearest `Today`. */
-export function useDisplayDate(): (date: string) => string {
+export function useDisplayDate(): (
+  date: string,
+  style?: "day" | "weekday",
+) => string {
   const locale = useLocale();
   const today = use(TodayContext);
   if (today === null) throw new Error("useDisplayDate needs a Today above it");
-  return (date) => displayDateInYear(date, locale, today);
+  return (date, style) => displayDateInYear(date, locale, today, style);
 }

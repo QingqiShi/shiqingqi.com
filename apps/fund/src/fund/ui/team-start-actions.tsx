@@ -2,17 +2,31 @@
 
 import { CalendarBlankIcon } from "@phosphor-icons/react/dist/ssr/CalendarBlank";
 import { PlayIcon } from "@phosphor-icons/react/dist/ssr/Play";
+import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import type { SupportedLocale } from "@tuja/i18n/types";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Button } from "@tuja/ui/components/button";
 import { EmptyState } from "@tuja/ui/components/empty-state";
+import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { Text } from "@tuja/ui/components/text";
 import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import type { ReactNode } from "react";
 import type { TeamStart } from "../team-start/types.ts";
+import { officeStage } from "./office-stage.stylex.ts";
 import { displayTime, sessionLabel } from "./session-label.ts";
 import { useUserSave } from "./use-user-save.ts";
+
+const styles = stylex.create({
+  // Two buttons share the width of a phone. The second goes to its own line
+  // where the labels do not fit side by side.
+  action: {
+    display: "grid",
+    minInlineSize: "max-content",
+    flexGrow: { default: 1, [officeStage.framed]: 0 },
+    flexBasis: { default: 0, [officeStage.framed]: "auto" },
+  },
+});
 
 /** A key for the start control. The key changes each time the request changes state, so React mounts the control again, with no save in progress. */
 function teamStartKey(start: TeamStart): string {
@@ -27,7 +41,7 @@ function clockTime(at: Date, locale: SupportedLocale): string {
 }
 
 /**
- * What the home page says about the user's latest start request, and the button
+ * What the manager's page says about the user's latest start request, and the button
  * that starts the team or withdraws the request. `resume` is true when the
  * latest team session was interrupted and is not the former team's, so that a
  * start resumes it.
@@ -108,20 +122,35 @@ function useTeamStart(
   }
 }
 
+/** The page's first button with the one that goes beside it, of one width on a phone. */
+export function ActionRow({
+  first,
+  second,
+}: {
+  first: ReactNode;
+  second: ReactNode;
+}) {
+  return (
+    <FlowBlock css={cluster.tight}>
+      {first === null ? null : <div css={styles.action}>{first}</div>}
+      <div css={styles.action}>{second}</div>
+    </FlowBlock>
+  );
+}
+
 /**
- * A row of buttons. While no session runs (`start` is given), the button that
- * starts the team comes first in it, and its note is above the row.
+ * While no session runs: the button that starts the team, with `children`
+ * beside it, and over them what became of the latest start request.
  */
 export function TeamStartActions({
   start,
   resume,
   children,
 }: {
-  start: TeamStart | undefined;
+  start: TeamStart;
   resume: boolean;
   children: ReactNode;
 }) {
-  if (start === undefined) return <div css={cluster.tight}>{children}</div>;
   return (
     <StartActions key={teamStartKey(start)} start={start} resume={resume}>
       {children}
@@ -151,20 +180,33 @@ function StartActions({
           {error}
         </Text>
       )}
-      <div css={cluster.tight}>
-        {button}
-        {children}
-      </div>
+      <ActionRow first={button} second={children} />
     </div>
   );
 }
 
-/** The team area before the team's first session, with the start control. */
-export function TeamStartEmptyState({ start }: { start: TeamStart }) {
-  return <StartEmptyState key={teamStartKey(start)} start={start} />;
+/** The team area before the team's first session, with the start control and `children` beside it. */
+export function TeamStartEmptyState({
+  start,
+  children,
+}: {
+  start: TeamStart;
+  children: ReactNode;
+}) {
+  return (
+    <StartEmptyState key={teamStartKey(start)} start={start}>
+      {children}
+    </StartEmptyState>
+  );
 }
 
-function StartEmptyState({ start }: { start: TeamStart }) {
+function StartEmptyState({
+  start,
+  children,
+}: {
+  start: TeamStart;
+  children: ReactNode;
+}) {
   const { note, error, button } = useTeamStart(start, false);
   return (
     <EmptyState
@@ -186,7 +228,7 @@ function StartEmptyState({ start }: { start: TeamStart }) {
           </Text>
         )
       }
-      action={button}
+      action={<ActionRow first={button} second={children} />}
     />
   );
 }

@@ -97,6 +97,8 @@ export interface FundNow {
   teamExpenses: number;
   /** The date of the newest close; null when there is none. */
   newestClose: string | null;
+  /** The money put into the fund, the start value first and later withdrawals taken off (`shadowAccount`), in USD; null before the start. */
+  invested: number | null;
   /** The return of the fund's net value on the money put in, the start value first, in percent; null before the start. */
   returnPct: number | null;
   /** Changes when a record that the figures come from changes: a fill, a cash entry, a split, a spin-off, a close correction, the team's expenses or the fund's start. */
@@ -170,6 +172,7 @@ async function readFund(
     portfolio,
     teamExpenses,
     newestClose: newestCloseOf(bars),
+    invested: account?.invested ?? null,
     returnPct:
       account === null || account.invested === 0
         ? null

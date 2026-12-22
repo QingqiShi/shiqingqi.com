@@ -9,6 +9,7 @@ import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import type { ViewRecord } from "#src/fund/decisions/load-current-views.ts";
 import { CaseAgainst, ConditionList } from "#src/fund/ui/case-reason.tsx";
+import { viewConditions } from "#src/fund/ui/case-signals.ts";
 import { TeamProse } from "#src/fund/ui/team-prose.tsx";
 import { ViewChain } from "#src/fund/ui/view-chain.tsx";
 import { viewPagePath } from "#src/fund/ui/view-page-path.ts";
@@ -67,14 +68,7 @@ function contentOf(
     case "signals":
       return {
         texts: view.signals,
-        content: (
-          <ConditionList
-            items={view.signals.map(({ signal, checkBy }) => ({
-              condition: signal,
-              checkBy,
-            }))}
-          />
-        ),
+        content: <ConditionList items={viewConditions(view)} />,
       };
     case "counter":
       return view.counterCase === null
@@ -83,7 +77,6 @@ function contentOf(
             texts: [view.counterCase, view.counterAnswer],
             content: (
               <CaseAgainst
-                hasTitle={false}
                 against={view.counterCase}
                 answer={view.counterAnswer}
               />
