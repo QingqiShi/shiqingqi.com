@@ -27,6 +27,15 @@ import { sidebarEdge, tabViewTokens } from "../tab-view.stylex.ts";
 
 const CONTENT_GUTTER_START = `max(${space._4}, env(safe-area-inset-left))`;
 const CONTENT_GUTTER_END = `max(${space._4}, env(safe-area-inset-right))`;
+// Below 30rem a column keeps the page gutter that its shell starts from.
+const CONTENT_PAGE_GUTTER_START = {
+  default: null,
+  [splitViewQueries.besideOthers]: CONTENT_GUTTER_START,
+};
+const CONTENT_PAGE_GUTTER_END = {
+  default: null,
+  [splitViewQueries.besideOthers]: CONTENT_GUTTER_END,
+};
 const PAGE_COLUMN_MARGIN = `calc((100% - ${pageColumnTokens.inlineSize}) / 2 + ${space._4})`;
 const CONTENT_PADDING_BLOCK_START = `calc(${space._4} + ${safeArea.blockStart})`;
 const CONTENT_PADDING_BLOCK_END = `calc(${space._6} + ${splitViewTokens.columnInsetBlockEnd})`;
@@ -304,22 +313,20 @@ export const contentStyles = stylex.create({
     inlineSize: "100%",
   },
   gutters: {
-    paddingInlineStart: {
-      default: CONTENT_GUTTER_START,
-      [splitViewQueries.contentAlone]: pageGutter.inlineStart,
-    },
-    paddingInlineEnd: {
-      default: CONTENT_GUTTER_END,
-      [splitViewQueries.contentAlone]: pageGutter.inlineEnd,
-    },
+    [pageGutter.inlineStart]: CONTENT_PAGE_GUTTER_START,
+    [pageGutter.inlineEnd]: CONTENT_PAGE_GUTTER_END,
+    paddingInlineStart: pageGutter.inlineStart,
+    paddingInlineEnd: pageGutter.inlineEnd,
   },
   inPageColumn: {
+    [pageGutter.inlineStart]: CONTENT_PAGE_GUTTER_START,
+    [pageGutter.inlineEnd]: CONTENT_PAGE_GUTTER_END,
     paddingInlineStart: {
-      default: `max(${CONTENT_GUTTER_START}, ${PAGE_COLUMN_MARGIN})`,
+      default: `max(${pageGutter.inlineStart}, ${PAGE_COLUMN_MARGIN})`,
       [splitViewQueries.contentAlone]: pageGutter.inlineStart,
     },
     paddingInlineEnd: {
-      default: `max(${CONTENT_GUTTER_END}, ${PAGE_COLUMN_MARGIN})`,
+      default: `max(${pageGutter.inlineEnd}, ${PAGE_COLUMN_MARGIN})`,
       [splitViewQueries.contentAlone]: pageGutter.inlineEnd,
     },
   },
@@ -427,16 +434,22 @@ export const stackStyles = stylex.create({
   },
   // Of the list, and of its `header` and `footer` on a page. After those.
   sidebarGutters: {
-    paddingInlineStart: {
-      default: CONTENT_GUTTER_START,
-      [splitViewQueries.contentAlone]: pageGutter.inlineStart,
-      [splitViewQueries.contentBesideSidebar]: `calc(${space._2} + env(safe-area-inset-left))`,
+    [pageGutter.inlineStart]: {
+      default: null,
+      [splitViewQueries.besideOthers]: {
+        default: CONTENT_GUTTER_START,
+        [splitViewQueries.contentBesideSidebar]: `calc(${space._2} + env(safe-area-inset-left))`,
+      },
     },
-    paddingInlineEnd: {
-      default: CONTENT_GUTTER_END,
-      [splitViewQueries.contentAlone]: pageGutter.inlineEnd,
-      [splitViewQueries.contentBesideSidebar]: space._2,
+    [pageGutter.inlineEnd]: {
+      default: null,
+      [splitViewQueries.besideOthers]: {
+        default: CONTENT_GUTTER_END,
+        [splitViewQueries.contentBesideSidebar]: space._2,
+      },
     },
+    paddingInlineStart: pageGutter.inlineStart,
+    paddingInlineEnd: pageGutter.inlineEnd,
   },
   // This and `sidebarContentAboveFooter` go after `sidebarContent`.
   sidebarContentUnderHeader: {

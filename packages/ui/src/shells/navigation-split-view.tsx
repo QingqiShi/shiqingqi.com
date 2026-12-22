@@ -6,7 +6,7 @@ import { useLinkSlot } from "../actions/link-provider.tsx";
 import { NavViewContext } from "../actions/nav-list-context.tsx";
 import { useElement } from "../hooks/use-element.ts";
 import { movingMarker } from "../motion/moving-marker.stylex.ts";
-import { pageColumn } from "../primitives/page-column.stylex.ts";
+import { pageColumn, shellGutter } from "../primitives/page-column.stylex.ts";
 import { useIsInSheetBoundary } from "../surfaces/sheet.tsx";
 import { StuckContext } from "../surfaces/sticky-control-group.tsx";
 import {
@@ -430,6 +430,7 @@ export function NavigationSplitView({
               data-split-view-stacked={isStackedByRail ? "" : undefined}
               css={[
                 viewFrameStyles.view,
+                shellGutter.start,
                 isStackedByRail
                   ? viewFrameStyles.sidebarStacked
                   : viewFrameStyles.sidebarBeside,

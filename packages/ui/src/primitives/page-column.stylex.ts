@@ -7,12 +7,27 @@ const GUTTER_END = `calc(${space._3} + env(safe-area-inset-right))`;
 /**
  * The page gutter: the least space between the edge of the screen and the
  * content, `space._3` past the safe area. The page column never comes closer
- * to the edge than this. Use it for a box that steps out of the page column by
+ * to the edge than this. Each shell starts from this value, and each column of
+ * a `NavigationSplitView` or a `NavigationStack` sets it to the gutter that the
+ * column has at its width. Use it for a box that steps out of the page column by
  * one gutter, or for a control fixed at the edge of the screen.
  */
 export const pageGutter = stylex.defineVars({
   inlineStart: GUTTER_START,
   inlineEnd: GUTTER_END,
+});
+
+/**
+ * The page gutter where a shell starts, so that a shell shown inside a column
+ * of another, as in the docs, does not take the gutter of that column.
+ *
+ * @internal
+ */
+export const shellGutter = stylex.create({
+  start: {
+    [pageGutter.inlineStart]: GUTTER_START,
+    [pageGutter.inlineEnd]: GUTTER_END,
+  },
 });
 
 /** The page column's width. A surface sets it for itself, as it does `cornerTokens.height`. */
