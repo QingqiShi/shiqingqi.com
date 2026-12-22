@@ -1,48 +1,16 @@
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { addDays } from "../ledger/add-days.ts";
-import { loadConfirmedSplits } from "../ledger/load-confirmed-splits.ts";
+import { loadPriceSplits, mergedSplits } from "../ledger/load-price-splits.ts";
 import type { LedgerSplit } from "../ledger/replay-ledger.ts";
 import type { FetchedPrices } from "../market/fetch-prices.ts";
 import { getCloses } from "../market/get-closes.ts";
-import { getSplits } from "../market/get-splits.ts";
 import { livePricesOf } from "../market/live-prices-of.ts";
 import { asTraded } from "../market/source-bars.ts";
 import type { MarketProvider } from "../market/types.ts";
 import type { Close } from "../types.ts";
 import { marketToday } from "./market-today.ts";
 import { thinCloses, type PriceLine } from "./price-points.ts";
-
-/** The splits of a stock, one for each date: where both lists have one, that of `inData`. */
-function mergedSplits(
-  symbol: string,
-  known: readonly LedgerSplit[],
-  inData: readonly Omit<LedgerSplit, "symbol">[],
-): LedgerSplit[] {
-  const byDate = new Map(
-    [...known, ...inData].map(({ date, numerator, denominator }) => [
-      date,
-      { symbol, date, numerator, denominator },
-    ]),
-  );
-  return [...byDate.values()];
-}
-
-/** The splits of a stock that its prices show: those of the price data, and those that only the user recorded so far. */
-export async function loadPriceSplits(
-  db: FundDb,
-  symbol: string,
-): Promise<LedgerSplit[]> {
-  const [inData, confirmed] = await Promise.all([
-    getSplits(db, [symbol]),
-    loadConfirmedSplits(db),
-  ]);
-  return mergedSplits(
-    symbol,
-    confirmed.filter((split) => split.symbol === symbol),
-    inData,
-  );
-}
 
 /** The last final close of a stock that the database has. */
 export async function loadLatestClose(
@@ -100,7 +68,7 @@ export async function loadPriceLine(
   const range = { from, before: addDays(marketToday(now), 1) };
   const [closesOf, splits] = await Promise.all([
     getCloses(db, [symbol], range),
-    known ?? loadPriceSplits(db, symbol),
+    known ?? loadPriceSplits(db, [symbol]),
   ]);
   const stored = closesOf.get(symbol) ?? [];
   const isStored = stored.length > 0 && stored[0].date <= from;
@@ -114,6 +82,9 @@ export async function loadPriceLine(
       closes.map(({ date, close }) => ({ date, close })),
       new Set(kept),
     ),
-    splits: mergedSplits(symbol, splits, fetched?.splits ?? []),
+    splits: mergedSplits(
+      splits,
+      (fetched?.splits ?? []).map((split) => ({ ...split, symbol })),
+    ),
   };
 }

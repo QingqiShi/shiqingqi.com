@@ -12,10 +12,10 @@ import { loadCurrentViews } from "../decisions/load-current-views.ts";
 import { investorNotesSince } from "../desk/get-investor-notes.ts";
 import { fills, orders } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
+import { loadPriceSplits } from "../ledger/load-price-splits.ts";
 import { priceWindowStart } from "../ledger/price-window-start.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { getCloses } from "../market/get-closes.ts";
-import { getSplits } from "../market/get-splits.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { splitRatio } from "../orders/order-units.ts";
 import { orderNow } from "../orders/status-now.ts";
@@ -170,7 +170,7 @@ async function stockMoves(
     [...current.map((entry) => entry.symbol), BENCHMARK_SYMBOL],
     { before: addDays(today, 1), from: priceWindowStart(previousDay) },
   );
-  const splits = await getSplits(
+  const splits = await loadPriceSplits(
     db,
     current.map((entry) => entry.symbol),
   );

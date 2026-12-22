@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { investmentCases } from "../decisions/decisions-schema.ts";
-import { instruments } from "../fund-schema.ts";
+import { confirmedSplits, instruments } from "../fund-schema.ts";
 import { seed } from "../testing/seed.ts";
 import { loadPurchaseLimit } from "./load-purchase-limit.ts";
 
@@ -110,6 +110,29 @@ describe("loadPurchaseLimit", () => {
       limitPct: 34,
       hitRate: 0.565,
       judged: 3,
+      hits: 1,
+    });
+  });
+
+  it("reads a split that only the user recorded, and counts one that the price data has too only once", async () => {
+    await db.insert(instruments).values([
+      { symbol: "ACME", kind: "stock", name: "Acme" },
+      { symbol: "GLOBX", kind: "stock", name: "Globex" },
+    ]);
+    const split = { date: "2026-08-03", numerator: 2, denominator: 1 };
+    await seed.split(db, { symbol: "ACME", ...split });
+    await db.insert(confirmedSplits).values([
+      { symbol: "ACME", ...split, cashUsd: 0 },
+      { symbol: "GLOBX", ...split, cashUsd: 0 },
+    ]);
+    await seed.closes(db, "ACME", [["2026-09-30", 31]]);
+    await seed.closes(db, "GLOBX", [["2026-09-30", 31]]);
+    // Both closes are 62 before the split.
+    await writeCase("ACME", 1, { price: 80, by: "2026-09-30" });
+    await writeCase("GLOBX", 1, { price: 60, by: "2026-09-30" });
+
+    expect(await loadPurchaseLimit(db, { today: "2026-12-10" })).toMatchObject({
+      judged: 2,
       hits: 1,
     });
   });
