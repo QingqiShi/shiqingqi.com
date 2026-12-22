@@ -50,6 +50,8 @@ export interface SessionOpening {
   scoreboard: Scoreboard;
   /** The stocks the fund holds that have no case, by symbol. */
   uncasedHoldings: string[];
+  /** The stocks whose current case has no conclusion, by symbol. */
+  casesWithoutConclusion: string[];
   /** When the previous session began; null in the team's first session. */
   previousSessionBegan: string | null;
   /** The moves of the holdings and of the stocks whose current case is own or watch, from the last close before the day the previous session began to the latest close, the largest first. Null in the team's first session. */
@@ -245,6 +247,7 @@ export async function loadSessionOpening(
         symbol: investmentCases.symbol,
         version: investmentCases.version,
         decision: investmentCases.decision,
+        conclusion: investmentCases.conclusion,
         proofBy: investmentCases.proofBy,
         wrongIf: investmentCases.wrongIf,
         waitingFor: investmentCases.waitingFor,
@@ -323,6 +326,9 @@ export async function loadSessionOpening(
     uncasedHoldings: [...held]
       .filter((symbol) => !currentBySymbol.has(symbol))
       .toSorted(),
+    casesWithoutConclusion: current
+      .filter((version) => version.conclusion === null)
+      .map((version) => version.symbol),
     previousSessionBegan: since?.toISOString() ?? null,
     moves,
     heldViews: heldViews.map(({ name, confidence }) => ({ name, confidence })),

@@ -301,8 +301,8 @@ function longInstant(at: Date): string {
 /**
  * The PM's first message in a runner process: the date and time, the
  * fund's goal, the scoreboard, the views held, what changed since the
- * previous session began, the fund's screen, the holdings with no case, the
- * session's work, and the set-back files. It gives no shares, values or
+ * previous session began, the fund's screen, the holdings with no case and
+ * the cases with no conclusion, the session's work, and the set-back files. It gives no shares, values or
  * weights of the fund in any stock.
  */
 export function openingMessage(

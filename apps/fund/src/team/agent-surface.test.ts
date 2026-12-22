@@ -134,6 +134,7 @@ const facts: OpeningFacts = {
     purchaseLimit: { limitPct: 40, hitRate: 0.6, judged: 0, hits: 0 },
   },
   uncasedHoldings: ["INITECH"],
+  casesWithoutConclusion: ["ACME"],
   previousSessionBegan: "2026-11-24T13:15:00Z",
   moves: {
     fromClose: "2026-11-21",
@@ -277,6 +278,7 @@ describe("what the portfolio manager sees", () => {
         "write_own_case",
         "write_watch_case",
         "write_pass_case",
+        "write_conclusion",
         "score_case",
         "write_view",
         "score_view",

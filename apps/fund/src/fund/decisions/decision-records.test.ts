@@ -5,6 +5,8 @@ import { upsertRoster } from "../agents/upsert-roster.ts";
 import { bookSymbols } from "../market/book-symbols.ts";
 import { handleRunnerRequest } from "../runner/handle-runner-request.ts";
 import { RUNNER_HEADERS } from "../runner/runner-headers.ts";
+import { CONCLUSION_MAX_CHARACTERS } from "../runner/runner-tool-inputs.ts";
+import { loadSessionOpening } from "../team-sessions/load-session-opening.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { ROSTER, readyFund } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
@@ -65,6 +67,7 @@ async function call(
 function ownCase(symbol: string, extra: Record<string, unknown> = {}) {
   return {
     symbol,
+    conclusion: `${symbol} has more orders than most investors think.`,
     marketBelieves: `The market believes ${symbol}'s orders peaked this year.`,
     whyWrong: "Signed contracts already cover next year's output.",
     edgeKind: "fact",
@@ -85,6 +88,7 @@ function ownCase(symbol: string, extra: Record<string, unknown> = {}) {
 function watchCase(symbol: string, extra: Record<string, unknown> = {}) {
   return {
     symbol,
+    conclusion: `${symbol} could be worth owning if its new line sells.`,
     whyWatch: `The market prices ${symbol} as if its new line will fail.`,
     waitingFor: [{ condition: "The price falls below 45", checkBy: null }],
     ...extra,
@@ -94,6 +98,7 @@ function watchCase(symbol: string, extra: Record<string, unknown> = {}) {
 function passCase(symbol: string, extra: Record<string, unknown> = {}) {
   return {
     symbol,
+    conclusion: `${symbol} is a good business that costs too much.`,
     passReason: "The price already has the new contracts in it.",
     lookAgainIf: ["The price falls below 15"],
     ...extra,
@@ -195,6 +200,71 @@ describe("cases", () => {
     expect(full.body).toMatchObject({
       version: 2,
       scenarios: { base: { price: 60, annualisedReturnPct: 20 } },
+    });
+  });
+
+  it.each([
+    ["write_own_case", ownCase],
+    ["write_watch_case", watchCase],
+    ["write_pass_case", passCase],
+  ])(
+    "refuses %s with no conclusion, an empty one, or one longer than a sentence",
+    async (tool, aCase) => {
+      const { conclusion: _, ...without } = aCase("ACME");
+      const codeOf = async (input: unknown) =>
+        errorCode((await call(tool, input)).body);
+      expect(await codeOf(without)).toBe("invalid_input");
+      expect(await codeOf(aCase("ACME", { conclusion: " " }))).toBe(
+        "empty_text",
+      );
+      expect(
+        await codeOf(
+          aCase("ACME", {
+            conclusion: "a".repeat(CONCLUSION_MAX_CHARACTERS + 1),
+          }),
+        ),
+      ).toBe("conclusion_too_long");
+    },
+  );
+
+  it("adds a conclusion once, to a current case that has none, and keeps the version and its price", async () => {
+    await seed.investmentCase(db, "AAPL", { conclusion: null });
+    const before = await seed.investmentCase(db, "AAPL", {
+      decision: "pass",
+      conclusion: null,
+    });
+    const add = (conclusion: string, symbol = "AAPL") =>
+      call("write_conclusion", { symbol, conclusion });
+    const missing = async () =>
+      (
+        await loadSessionOpening(db, {
+          teamSessionId: session.id,
+          provider,
+          now: clock,
+          today: "2026-06-10",
+        })
+      ).casesWithoutConclusion;
+
+    expect(await missing()).toEqual(["AAPL"]);
+    expect(errorCode((await add("No case.", "ACME")).body)).toBe("no_case");
+    expect((await add("The price is too high.")).body).toMatchObject({
+      id: before.id,
+      version: 2,
+      writtenAt: before.writtenAt.toISOString(),
+      priceAtWriting: before.priceAtWriting,
+      priceDate: before.priceDate,
+      conclusion: "The price is too high.",
+    });
+    expect(errorCode((await add("Another reason.")).body)).toBe(
+      "already_concluded",
+    );
+    expect(await missing()).toEqual([]);
+    const read = await call("get_cases", { symbol: "AAPL" });
+    expect(read.body).toMatchObject({
+      versions: [
+        { version: 2, conclusion: "The price is too high." },
+        { version: 1, conclusion: null },
+      ],
     });
   });
 

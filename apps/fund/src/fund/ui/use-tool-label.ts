@@ -30,6 +30,7 @@ export function useToolLabel(): (tool: string | null) => string {
     write_own_case: t({ en: "Writing a case to own", zh: "写持有论点" }),
     write_watch_case: t({ en: "Writing a case to watch", zh: "写关注论点" }),
     write_pass_case: t({ en: "Writing a case to pass", zh: "写放弃论点" }),
+    write_conclusion: t({ en: "Writing a conclusion", zh: "写论点的结论" }),
     get_cases: t({ en: "Reading the cases", zh: "看投资论点" }),
     score_case: t({ en: "Scoring a case", zh: "判定论点" }),
     write_view: t({ en: "Writing a view", zh: "写结构性判断" }),

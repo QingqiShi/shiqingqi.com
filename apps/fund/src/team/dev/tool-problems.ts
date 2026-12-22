@@ -21,6 +21,7 @@ const WRITE_TOOLS = [
   "write_own_case",
   "write_watch_case",
   "write_pass_case",
+  "write_conclusion",
   "score_case",
   "write_view",
   "score_view",

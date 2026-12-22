@@ -61,6 +61,7 @@ const openingSchema = z.object({
     }),
   }),
   uncasedHoldings: z.array(z.string()),
+  casesWithoutConclusion: z.array(z.string()),
   previousSessionBegan: z.string().nullable(),
   moves: z
     .object({
@@ -274,14 +275,21 @@ export function changeLines(facts: OpeningFacts): string[] {
 
 /**
  * What is left from before the current way of working: the holdings with no
- * case. Empty when every holding has one.
+ * case, and the current cases with no conclusion. Empty when there are none.
  */
 export function leftOpenLines(facts: OpeningFacts): string[] {
-  return facts.uncasedHoldings.length === 0
-    ? []
-    : [
-        `The fund holds stocks that have no case: ${facts.uncasedHoldings.join(", ")}. Before you decide on them, research each afresh with the researcher sub-agent and write its case from what it finds. The files of the team that ran the fund before you are not available to you.`,
-      ];
+  return [
+    ...(facts.uncasedHoldings.length === 0
+      ? []
+      : [
+          `The fund holds stocks that have no case: ${facts.uncasedHoldings.join(", ")}. Before you decide on them, research each afresh with the researcher sub-agent and write its case from what it finds. The files of the team that ran the fund before you are not available to you.`,
+        ]),
+    ...(facts.casesWithoutConclusion.length === 0
+      ? []
+      : [
+          `These stocks have a current case with no conclusion, because it was written before cases had one: ${facts.casesWithoutConclusion.join(", ")}. The investor reads the conclusion first, so add it to each of these cases with write_conclusion, from what the case says (get_cases). A case that you write again in this session gets its conclusion there.`,
+        ]),
+  ];
 }
 
 export const SESSION_WORK = `Start from your views and cases: form views first if you hold none. Read what is new on each holding and on each stock on watch, and check that its case and each view you hold still hold today: that the facts they rest on are still true, and whether recent news touches a step of the reasoning. Where one no longer holds as written, or a view's signal has come due, write a new version with write_view, write_own_case, write_watch_case or write_pass_case. Go through both lists of the fund's screen in its file, and research the stocks that could earn a return far above the market's. For a stock on it that you passed on, check whether your reason still holds, and research the stock only when it does not. Then compare each holding with the best candidates by their cases, and place or cancel orders where a judgement has changed or a gap is large enough. If cash will be above ${String(CASH_VIEW_ABOVE_PCT)}% of the net asset value and no cash view has a check date from today on, write one with the date to check it (write_cash_view). Score each case to own, view and cash view whose date has arrived (score_case, score_view, score_cash_view).`;
