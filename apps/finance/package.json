@@ -57,7 +57,7 @@
     "@tuja/ui": "workspace:*",
     "@typesafe-ai/sdk": "0.7.0",
     "@upstash/redis": "^1.41.1",
-    "@vercel/functions": "^4.0.0",
+    "@vercel/functions": "^4.0.5",
     "ai": "^7.1.9",
     "d3-array": "^3.2.5",
     "d3-scale": "^4.0.3",
