@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { requirePm } from "../agents/require-pm.ts";
+import { addConclusion } from "../decisions/add-conclusion.ts";
 import {
   byDecision,
   trackedRecord,
@@ -44,6 +45,7 @@ type DecisionToolName = Extract<
   | "write_own_case"
   | "write_watch_case"
   | "write_pass_case"
+  | "write_conclusion"
   | "get_cases"
   | "score_case"
   | "write_view"
@@ -102,6 +104,14 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
   write_pass_case: caseWriter(
     RUNNER_TOOL_INPUTS.write_pass_case.input,
     (input) => ({ ...input, decision: "pass" }),
+  ),
+
+  write_conclusion: tool(
+    RUNNER_TOOL_INPUTS.write_conclusion.input,
+    async (ctx, input) =>
+      writtenCase(
+        await addConclusion(ctx.db, { writer: agentOf(ctx), ...input }),
+      ),
   ),
 
   get_cases: tool(

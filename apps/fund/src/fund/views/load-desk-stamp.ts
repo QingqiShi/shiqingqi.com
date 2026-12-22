@@ -23,16 +23,17 @@ function recordCount(
   return sql<string>`(select count(*) || ':' || count(${table.outcome}) from ${table})`;
 }
 
-/** `recordCount` of the views, the cases and the cash views, in one statement. */
+/** `recordCount` of the views, the cases and the cash views, and how many cases have a conclusion, which can be added to a case later, in one statement. */
 async function recordCounts(db: FundDb): Promise<string> {
   const [row] = await db
     .select({
       views: recordCount(investmentViews),
       cases: recordCount(investmentCases),
+      conclusions: sql<string>`(select count(${investmentCases.conclusion}) from ${investmentCases})`,
       cash: recordCount(cashViews),
     })
     .from(sql`(select 1) as one`);
-  return `${row.views}|${row.cases}|${row.cash}`;
+  return `${row.views}|${row.cases}|${row.conclusions}|${row.cash}`;
 }
 
 /**
@@ -40,7 +41,8 @@ async function recordCounts(db: FundDb): Promise<string> {
  * session begins, resumes or ends, one of the latest team session's orders
  * changes, a runner start fails, or the state of the user's latest start
  * request changes, also when the request only expires, the runner books
- * the team's expenses, or a view, a case or a cash view is written or scored. A page that reads the latest start request itself
+ * the team's expenses, a view, a case or a cash view is written or scored,
+ * or a case gets its conclusion. A page that reads the latest start request itself
  * passes that read as `startRequest`.
  */
 export async function loadDeskStamp(

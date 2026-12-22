@@ -18,6 +18,7 @@ import {
   type CaseCondition,
 } from "./decisions-schema.ts";
 import { currentViewsOf } from "./load-current-views.ts";
+import { readConclusion } from "./read-conclusion.ts";
 import { requireAfter } from "./require-after.ts";
 import { riskKey } from "./risk-key.ts";
 
@@ -38,6 +39,7 @@ interface ConditionInput {
 /** A case to own: why the fund owns the stock, or should buy it, and how sure the portfolio manager is. */
 export interface OwnCaseInput {
   symbol: string;
+  conclusion: string;
   marketBelieves: string;
   whyWrong: string;
   edgeKind: NonNullable<InvestmentCase["edgeKind"]>;
@@ -55,6 +57,7 @@ export interface OwnCaseInput {
 /** A watch case: why a stock the fund does not own could earn a place in it, and what would make the portfolio manager buy it or drop it. */
 export interface WatchCaseInput {
   symbol: string;
+  conclusion: string;
   whyWatch: string;
   waitingFor: ConditionInput[];
   views?: string[];
@@ -65,6 +68,7 @@ export interface WatchCaseInput {
 /** A pass case: why the fund does not own a stock, and what would end that reason. */
 export interface PassCaseInput {
   symbol: string;
+  conclusion: string;
   passReason: string;
   lookAgainIf: string[];
 }
@@ -248,13 +252,20 @@ function readPassCase(input: PassCaseInput) {
 /** The checks of a case that need no data. Returns the case as it is stored, without its price. */
 function readCase(input: CaseInput, today: string) {
   const symbol = requireText(input.symbol, "symbol").toUpperCase();
+  const conclusion = readConclusion(input.conclusion);
   const fields =
     input.decision === "own"
       ? readOwnCase(input, today)
       : input.decision === "watch"
         ? readWatchCase(input, today)
         : readPassCase(input);
-  return { views: [], ...fields, symbol, decision: input.decision };
+  return {
+    views: [],
+    ...fields,
+    symbol,
+    conclusion,
+    decision: input.decision,
+  };
 }
 
 interface WriteCaseInput {

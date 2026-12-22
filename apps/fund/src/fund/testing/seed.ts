@@ -143,12 +143,14 @@ export const seed = {
     symbol: string,
     {
       decision = "own",
+      conclusion = "[made-up] The fund expects this company to grow for longer than most investors think.",
       mainRisk = "test-risk",
       views = [],
       bearCase = "[made-up] The product could lose share.",
       bearAnswer = "[made-up] The contracts run for years.",
     }: {
       decision?: InvestmentCase["decision"];
+      conclusion?: string | null;
       mainRisk?: string;
       views?: string[];
       bearCase?: string | null;
@@ -205,6 +207,7 @@ export const seed = {
         symbol,
         version,
         decision,
+        conclusion,
         writtenBy: "pm",
         ...fields,
         priceAtWriting: 200,

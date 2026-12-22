@@ -28,6 +28,8 @@ interface CaseRecordBase {
   writtenAt: string;
   writtenBy: string;
   teamSessionId: string | null;
+  /** One sentence for the investor: why the fund owns, watches or passed on the stock. Null on a version written before cases had one. */
+  conclusion: string | null;
   /** The latest close that the server had when the case was written, and its date. */
   priceAtWriting: number;
   priceDate: string;
@@ -156,6 +158,7 @@ function baseOf(row: InvestmentCase): CaseRecordBase {
     writtenAt: row.writtenAt.toISOString(),
     writtenBy: row.writtenBy,
     teamSessionId: row.teamSessionId,
+    conclusion: row.conclusion,
     priceAtWriting: row.priceAtWriting,
     priceDate: row.priceDate,
   };

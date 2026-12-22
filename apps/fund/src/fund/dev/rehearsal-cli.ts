@@ -43,7 +43,9 @@ const errorSchema = z.object({
  * 3. writes files and a view, and places buys of `--symbol` (AAPL by
  *    default; any symbol that the market data source knows), whose case
  *    rests on the view. It shows each refusal the server must give: a case
- *    that rests on a view not held, a buy with no case, a new holding with no bear case,
+ *    that rests on a view not held, a case whose conclusion is too long, a
+ *    second conclusion of one case, a buy with no case, a new holding with
+ *    no bear case,
  *    a buy above the purchase limit, a buy above cash and a sell of shares
  *    not held. It cancels one order;
  * 4. ends the session with two open buys: one of `--quantity` shares (1
@@ -311,11 +313,13 @@ async function main() {
       "pm",
     ),
   );
-  const writeCase = (bear: boolean) =>
+  const conclusion = `${MARK} The fund owns ${symbol} because its new products reach buyers it never had, and most investors have not noticed yet.`;
+  const writeCase = (bear: boolean, sentence = conclusion) =>
     call(
       "write_own_case",
       {
         symbol,
+        conclusion: sentence,
         marketBelieves: `${MARK} The market believes ${symbol} has stopped growing.`,
         whyWrong: `${MARK} Its new products are not in the forecasts yet.`,
         edgeKind: "view",
@@ -351,6 +355,7 @@ async function main() {
       "write_watch_case",
       {
         symbol,
+        conclusion,
         whyWatch: `${MARK} A view that no one wrote.`,
         waitingFor: [
           { condition: `${MARK} The price falls 20%`, checkBy: null },
@@ -367,7 +372,17 @@ async function main() {
     "order_check",
     "no_own_case",
   );
+  denied(
+    `a case of ${symbol} whose conclusion is too long`,
+    await writeCase(false, conclusion.repeat(2)),
+    "conclusion_too_long",
+  );
   ok(`write_own_case of ${symbol} with no bear case`, await writeCase(false));
+  denied(
+    `a second conclusion of the ${symbol} case`,
+    await call("write_conclusion", { symbol, conclusion }, "pm"),
+    "already_concluded",
+  );
   denied(
     `a buy of ${symbol}, a new holding whose case has no bear case`,
     await call("place_order", buy(buyQuantity, limit), "pm"),

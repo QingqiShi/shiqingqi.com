@@ -109,7 +109,8 @@ function outcomeCheck(
  * or pass version written before the kinds had their own fields has every
  * field of a case to own instead, and the checks accept a version in
  * either form and in no mix of the two. Rows are only added: the newest version
- * of a symbol is its current case. The server stores the prices of every
+ * of a symbol is its current case. A current version written before cases
+ * had a conclusion gets one later, once (`addConclusion`). The server stores the prices of every
  * stock with a case from `priceDate` on (`bookSymbols`), so that a stock
  * is tracked after the fund passed on it. The outcome is set later, on a
  * version to own, once `proofBy` has come (`scoreCase`).
@@ -127,6 +128,8 @@ export const investmentCases = pgTable(
     writtenAt: writtenAt(),
     teamSessionId: uuid("team_session_id").references(() => teamSessions.id),
     writtenBy: text("written_by").notNull(),
+    /** One sentence for the investor: why the fund owns, watches or passed on the stock. Null on a version written before cases had one. */
+    conclusion: text("conclusion"),
     marketBelieves: text("market_believes"),
     /** Why the market is wrong. A case to own has it, with `edgeKind`. */
     whyWrong: text("why_wrong"),
@@ -169,6 +172,10 @@ export const investmentCases = pgTable(
     check(
       "investment_cases_text_check",
       sql`btrim(${t.marketBelieves}) <> '' and btrim(${t.whyWrong}) <> '' and btrim(${t.proof}) <> '' and ${t.mainRisk} <> '' and btrim(${t.watchReason}) <> ''`,
+    ),
+    check(
+      "investment_cases_conclusion_check",
+      sql`${t.conclusion} is null or btrim(${t.conclusion}) <> ''`,
     ),
     check(
       "investment_cases_own_check",

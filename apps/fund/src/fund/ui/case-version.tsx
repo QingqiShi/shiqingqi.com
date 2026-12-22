@@ -109,6 +109,11 @@ export function CaseVersion({
   );
   const body = (
     <div css={stack.group}>
+      {entry.conclusion === null ? null : (
+        <Text>
+          <TeamText>{entry.conclusion}</TeamText>
+        </Text>
+      )}
       <ScenarioStats
         scenarios={entry.scenarios}
         confidence={entry.confidence}

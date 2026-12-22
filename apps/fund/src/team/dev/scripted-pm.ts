@@ -147,6 +147,7 @@ export function scriptedPm({
   ) =>
     tool("write_own_case", {
       symbol,
+      conclusion: `[scripted] The fund owns ${symbol} because its new products reach buyers it never had, and most investors have not noticed yet.`,
       marketBelieves: `[scripted] The market believes ${symbol}'s growth has peaked.`,
       whyWrong:
         "[scripted] The market gets step 2 of the view wrong: its new products are not in the forecasts yet.",

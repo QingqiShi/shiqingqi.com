@@ -25,6 +25,13 @@ export const EXPENSES_PER_CALL = 1000;
 /** Above this share of the net asset value in cash, in percent, holding the cash needs a cash view with a date to check it. */
 export const CASH_VIEW_ABOVE_PCT = 10;
 
+/** The most characters that the conclusion of a case can have: room for one English sentence. */
+export const CONCLUSION_MAX_CHARACTERS = 200;
+
+/** What the conclusion of a case is, for each tool that writes one. `says` is what the sentence says. */
+const conclusionText = (says: string) =>
+  `conclusion is for the investor, who reads it before anything else: one plain sentence of at most ${String(CONCLUSION_MAX_CHARACTERS)} characters that says ${says}. Use no jargon. The sentence stands for as long as the version does, so leave out any figure that will be out of date within a week, such as a price.`;
+
 /** The figures that a condition of the fund's screen can name. Each name carries its unit. */
 export const SCREEN_MEASURES = [
   "market_value_usd",
@@ -170,7 +177,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   session_opening: {
     description:
-      "Returns what the portfolio manager's first message in this team session is made of, but for the fund's screen (get_screen): the scoreboard (as get_scoreboard gives it) and what changed since the previous session began. It lists the views held now, each with its confidence. What changed is the move of each holding and of each stock whose current case is own or watch, the versions of cases to own, the view versions and the cash views whose dates have arrived, the wrong-if conditions of current cases to own and the waiting-for conditions of current watch cases whose dates have arrived, the signals of held views whose dates have arrived, the orders filled, cancelled or expired, and the counts of the investor's notes, the trading desk's notes, the reminders due and the splits to confirm. It gives no shares, values or weights of the fund in any stock.",
+      "Returns what the portfolio manager's first message in this team session is made of, but for the fund's screen (get_screen): the scoreboard (as get_scoreboard gives it) and what changed since the previous session began. It lists the views held now, each with its confidence, and the stocks whose current case has no conclusion. What changed is the move of each holding and of each stock whose current case is own or watch, the versions of cases to own, the view versions and the cash views whose dates have arrived, the wrong-if conditions of current cases to own and the waiting-for conditions of current watch cases whose dates have arrived, the signals of held views whose dates have arrived, the orders filled, cancelled or expired, and the counts of the investor's notes, the trading desk's notes, the reminders due and the splits to confirm. It gives no shares, values or weights of the fund in any stock.",
     input: z.strictObject({}),
   },
   session_checks: {
@@ -352,10 +359,10 @@ export const RUNNER_TOOL_INPUTS = {
     input: z.strictObject({ orderId: z.uuid(), reason: z.string() }),
   },
   write_own_case: {
-    description:
-      "Writes a new version of your case to own one stock: why the fund owns it, or should buy it, and how sure you are. A buy needs the stock's current case to be a case to own. Write a new version when your judgement changes, not when the price moves. Every version is kept, and a stock's newest version, of any kind, is its current case. views names zero to three of your views that the case rests on; each must be a view you hold now (get_views). marketBelieves says what the market believes, and whyWrong says why the market is wrong. edgeKind is fact when the market has a fact wrong, price when sellers who must sell, or who look only at the short term, push the price, and view when the market misjudges how a business or an industry will change, as one of the case's views says: then views names that view, and whyWrong says which step of its chain the market gets wrong. proof names the event that will show who is right, and proofBy is the date after today by which it should be visible. wrongIf lists one to three conditions that would show the case is wrong, each with a number or an event to check, and checkBy where it has a date. scenarios gives a downside, a base and an upside price, each with the date after today that you expect it by. confidence is your probability, from 0 to 1, that the base scenario or better happens. mainRisk names the main risk in a few words; use the same words for every stock that shares that risk. bearCase and bearAnswer are the strongest case against owning the stock and your answer to it. The server records the latest close as the price at writing. The answer is the stored case, with each scenario as a yearly return from that price.",
+    description: `Writes a new version of your case to own one stock: why the fund owns it, or should buy it, and how sure you are. A buy needs the stock's current case to be a case to own. Write a new version when your judgement changes, not when the price moves. Every version is kept, and a stock's newest version, of any kind, is its current case. ${conclusionText("why the fund owns the stock, or should buy it")} views names zero to three of your views that the case rests on; each must be a view you hold now (get_views). marketBelieves says what the market believes, and whyWrong says why the market is wrong. edgeKind is fact when the market has a fact wrong, price when sellers who must sell, or who look only at the short term, push the price, and view when the market misjudges how a business or an industry will change, as one of the case's views says: then views names that view, and whyWrong says which step of its chain the market gets wrong. proof names the event that will show who is right, and proofBy is the date after today by which it should be visible. wrongIf lists one to three conditions that would show the case is wrong, each with a number or an event to check, and checkBy where it has a date. scenarios gives a downside, a base and an upside price, each with the date after today that you expect it by. confidence is your probability, from 0 to 1, that the base scenario or better happens. mainRisk names the main risk in a few words; use the same words for every stock that shares that risk. bearCase and bearAnswer are the strongest case against owning the stock and your answer to it. The server records the latest close as the price at writing. The answer is the stored case, with each scenario as a yearly return from that price.`,
     input: z.strictObject({
       symbol: z.string().min(1),
+      conclusion: z.string(),
       marketBelieves: z.string(),
       whyWrong: z.string(),
       edgeKind: z.enum(["fact", "price", "view"]),
@@ -379,10 +386,10 @@ export const RUNNER_TOOL_INPUTS = {
     }),
   },
   write_watch_case: {
-    description:
-      "Writes a new version of your watch case on one stock: a stock that you follow in every session without owning it, as you follow the holdings. The first message of each session gives its move since the previous session. Every version is kept, and a stock's newest version, of any kind, is its current case. whyWatch says why the stock could earn a place in the fund: what the market may have wrong. waitingFor lists one to three things that would make you buy the stock or drop it, each a price, an event or a fact that can be checked, with checkBy, a date after today, where it has a date; the first message of the session on or after that date lists it. views names zero to three of your views that the case rests on; each must be a view you hold now (get_views). scenarios and confidence are optional, and given together or not at all: a downside, a base and an upside price, each with the date after today that you expect it by, and your probability, from 0 to 1, that the base scenario or better happens. With them, get_cases gives each scenario as a yearly return, as it does for the holdings. The server records the latest close as the price at writing. The answer is the stored case.",
+    description: `Writes a new version of your watch case on one stock: a stock that you follow in every session without owning it, as you follow the holdings. The first message of each session gives its move since the previous session. Every version is kept, and a stock's newest version, of any kind, is its current case. ${conclusionText("why the fund watches the stock")} whyWatch says why the stock could earn a place in the fund: what the market may have wrong. waitingFor lists one to three things that would make you buy the stock or drop it, each a price, an event or a fact that can be checked, with checkBy, a date after today, where it has a date; the first message of the session on or after that date lists it. views names zero to three of your views that the case rests on; each must be a view you hold now (get_views). scenarios and confidence are optional, and given together or not at all: a downside, a base and an upside price, each with the date after today that you expect it by, and your probability, from 0 to 1, that the base scenario or better happens. With them, get_cases gives each scenario as a yearly return, as it does for the holdings. The server records the latest close as the price at writing. The answer is the stored case.`,
     input: z.strictObject({
       symbol: z.string().min(1),
+      conclusion: z.string(),
       whyWatch: z.string(),
       waitingFor: z
         .array(
@@ -399,12 +406,19 @@ export const RUNNER_TOOL_INPUTS = {
     }),
   },
   write_pass_case: {
-    description:
-      "Writes a new version of your pass case on one stock: why the fund does not own it. It keeps the reason so that, when the fund's screen lists the stock again, the reason can be checked against what is true then. You do not follow a stock that you passed on. Every version is kept, and a stock's newest version, of any kind, is its current case. passReason says why the fund does not own the stock. lookAgainIf lists one to three things that would end that reason, each a number or an event that can be checked. The server records the latest close as the price at writing and tracks the stock's price from then on, so that the scoreboard shows what passing cost or saved. The answer is the stored case.",
+    description: `Writes a new version of your pass case on one stock: why the fund does not own it. It keeps the reason so that, when the fund's screen lists the stock again, the reason can be checked against what is true then. You do not follow a stock that you passed on. Every version is kept, and a stock's newest version, of any kind, is its current case. ${conclusionText("why the fund passed on the stock")} passReason says why the fund does not own the stock. lookAgainIf lists one to three things that would end that reason, each a number or an event that can be checked. The server records the latest close as the price at writing and tracks the stock's price from then on, so that the scoreboard shows what passing cost or saved. The answer is the stored case.`,
     input: z.strictObject({
       symbol: z.string().min(1),
+      conclusion: z.string(),
       passReason: z.string(),
       lookAgainIf: z.array(z.string()).min(1).max(3),
+    }),
+  },
+  write_conclusion: {
+    description: `Adds the conclusion to your current case on one stock, when that case was written before cases had one. The case keeps its version and the price that the stock is tracked from, so it needs no new version for this. ${conclusionText("why the fund owns, watches or passed on the stock, as the case gives it")} A version's conclusion is set once, so a case that has one is refused. The answer is the stored case.`,
+    input: z.strictObject({
+      symbol: z.string().min(1),
+      conclusion: z.string(),
     }),
   },
   get_cases: {
