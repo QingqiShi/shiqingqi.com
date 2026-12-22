@@ -228,7 +228,7 @@ function install(setup: Setup): void {
     `${DAILY_START.label}: from Monday to Friday at ${clock(setup.at)} by this Mac's clock, it starts the team's work. When the Mac sleeps through a start, the job runs when the Mac wakes, but only if that is a weekday within two hours of ${clock(setup.at)}. It begins a new team session even when the latest one was interrupted. Log: ${DAILY_START.logFile}`,
   );
   console.log(
-    `${LISTENER.label}: every 30 seconds while the Mac is awake, it asks the site whether you asked the team to start on the Desk, and then starts it. That start resumes an interrupted team session. Log: ${LISTENER.logFile}`,
+    `${LISTENER.label}: every 30 seconds while the Mac is awake, it asks the site whether you asked the team to start on the Manager page, and then starts it. That start resumes an interrupted team session. Log: ${LISTENER.logFile}`,
   );
 }
 
@@ -277,7 +277,7 @@ function jobStatus({ label, plistFile, logFile }: Job): void {
 /**
  * `pnpm fund:schedule`: installs, shows or removes this Mac's two jobs. One
  * starts the team's day each weekday with no one at the keyboard. The other
- * starts the team when the user asks for it on the Desk.
+ * starts the team when the user asks for it on the Manager page.
  */
 function main(): void {
   const { values, positionals } = parseArgs({

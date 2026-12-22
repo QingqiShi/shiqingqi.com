@@ -53,7 +53,7 @@ export interface RunnerProcessOptions {
     "scheduled-for"?: string;
     /** A file with the runner secret, used instead of the secret in the environment. */
     "secret-file"?: string;
-    /** Set when the Mac's listener started this runner process for the user's request on the Desk. When another runner process holds the team folder, this one then tells the server so. */
+    /** Set when the Mac's listener started this runner process for the user's request on the Manager page. When another runner process holds the team folder, this one then tells the server so. */
     "on-request"?: boolean;
   };
   env: Partial<Record<string, string>>;
@@ -79,7 +79,7 @@ export interface RunnerProcessOptions {
  * started for the user's request. A scenario runs it with its
  * own folders, research source and web tools. When a runner process fails
  * before a team session begins or resumes, it tells the server why, so that
- * the Desk shows it. Once a team session is open, a stop signal or an
+ * the site shows it. Once a team session is open, a stop signal or an
  * uncaught error interrupts it the way a failure does (`ExitGuard`), so the
  * runner events and the transcripts are sent and sealed before the runner
  * process exits. At its start and at its end, the runner process sends the

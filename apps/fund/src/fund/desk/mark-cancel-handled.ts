@@ -4,7 +4,7 @@ import { orders } from "../fund-schema.ts";
 import { DeskError } from "./desk-error.ts";
 import { deskText, NO_SUCH_ORDER } from "./desk-text.ts";
 
-/** Stores the user's word that an order the PM cancelled after it opened needs nothing more at the broker, so that the Desk stops asking the user to cancel it there. */
+/** Stores the user's word that an order the PM cancelled after it opened needs nothing more at the broker, so that the home page stops asking the user to cancel it there. */
 export async function markCancelHandled(
   db: FundDb,
   { orderId, now = new Date() }: { orderId: string; now?: Date },

@@ -1,7 +1,5 @@
-import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { validateLocale } from "@tuja/i18n/validate-locale";
-import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { PageHeader } from "@tuja/ui/components/page-header";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import type { Metadata } from "next";
@@ -14,6 +12,7 @@ import { VersionedFile } from "#src/fund/ui/versioned-file.tsx";
 import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
 import { loadVersionedFile } from "#src/fund/views/load-versioned-file.ts";
 import { versionParam } from "#src/fund/views/version-param.ts";
+import { PageStack } from "#src/shell/page-stack.tsx";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
@@ -60,21 +59,14 @@ export default async function Page({
   const seed = await loadTeamTextSeed(locale, file);
   return (
     <TeamTextSeed translations={seed}>
-      <NavigationStack
-        label={path}
-        back={{
-          href: getLocalePath("/files", locale),
-          label: t({ en: "Files", zh: "文件" }),
-        }}
-        css={pageColumn.list}
-      >
+      <PageStack label={path} css={pageColumn.settings}>
         <PageHeader size="sm" title={path} />
         <VersionedFile
           file={file}
           href={getLocalePath(href, locale)}
           agentNames={agentNames}
         />
-      </NavigationStack>
+      </PageStack>
     </TeamTextSeed>
   );
 }

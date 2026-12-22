@@ -193,7 +193,7 @@ export function SpinOffForm(props: SpinOffFormProps) {
         <Text as="p" look="body" numeric>
           {t({
             en: "Spin-off of {parent} on {date}",
-            zh: "{parent} 于 {date} 分拆上市",
+            zh: "{parent} 于 {date}分拆上市",
           })
             .replace("{parent}", parentSymbol)
             .replace("{date}", displayDate(date, locale, "weekday"))}
@@ -291,8 +291,8 @@ export function SpinOffForm(props: SpinOffFormProps) {
       />
       <Callout intent="warning">
         {t({
-          en: "Check the ticker, the company name and the numbers against your broker first. A wrong spin-off can be changed or deleted in the journal. From then on the portfolio manager decides how and when to sell the new shares.",
-          zh: "请先对照券商核对代码、公司名称和数字。录错的分拆可以在日志里修改或删除。录入之后，新公司的股票怎么卖、什么时候卖，由基金经理决定。",
+          en: "Check the ticker, the company name and the numbers against your broker first. A wrong spin-off can be changed or deleted in the trades. From then on the portfolio manager decides how and when to sell the new shares.",
+          zh: "请先对照券商核对代码、公司名称和数字。录错的分拆可以在买卖记录里修改或删除。录入之后，新公司的股票怎么卖、什么时候卖，由基金经理决定。",
         })}
       </Callout>
       <Denied error={error} />

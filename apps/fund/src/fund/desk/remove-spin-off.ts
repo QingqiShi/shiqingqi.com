@@ -19,7 +19,7 @@ import { rewriteBookLines } from "./rewrite-book-lines.ts";
  * spin-off's shares, cash and trade log entry leave the book, and the parent
  * has all its cost again. The "no split" answer that the spin-off gave to the
  * market data's split of the parent is deleted too, so that split waits on
- * the Desk again. It throws a denial when a recorded sale needs the
+ * the home page again. It throws a denial when a recorded sale needs the
  * spin-off's shares.
  */
 export async function removeSpinOff(

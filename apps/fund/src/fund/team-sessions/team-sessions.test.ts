@@ -32,6 +32,7 @@ import { getTradeLog } from "../trading/get-trade-log.ts";
 import { placeOrder } from "../trading/place-order.ts";
 import type { Order } from "../types.ts";
 import { loadDesk } from "../views/load-desk.ts";
+import { loadSessionLog } from "../views/load-session-log.ts";
 import { loadTeamSession } from "../views/load-team-session.ts";
 import { closeTeamSession } from "./close-team-session.ts";
 import { interruptTeamSession } from "./interrupt-team-session.ts";
@@ -244,7 +245,8 @@ describe("openTeamSession", () => {
       provider: fakeMarketProvider(),
     });
     expect(ended?.closing).toEqual({ kind: "couldNotWork" });
-    expect(ended?.messageLog.at(-1)?.kind).toBe("closed");
+    const log = await loadSessionLog(db, first.teamSession.id);
+    expect(log?.messageLog.at(-1)?.kind).toBe("closed");
 
     // A start by hand resumes an interrupted session, as it always did.
     await interruptTeamSession(db, next.teamSession.id, "Stopped.");

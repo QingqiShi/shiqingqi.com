@@ -5,6 +5,13 @@ import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import { needsNoTranslation } from "./split-for-translation.ts";
 import { readStored, translationKey } from "./translate-team-texts.ts";
 
+/** Each string in `value` that a page in Chinese translates. */
+export function textsToTranslate(value: unknown): Set<string> {
+  const texts = new Set<string>();
+  collectStrings(value, texts);
+  return texts;
+}
+
 function collectStrings(value: unknown, into: Set<string>) {
   if (typeof value === "string") {
     if (!needsNoTranslation(value)) into.add(value);
@@ -28,8 +35,7 @@ export async function loadTeamTextSeed(
   loaded: unknown,
 ): Promise<Record<string, string>> {
   if (locale !== "zh") return {};
-  const texts = new Set<string>();
-  collectStrings(loaded, texts);
+  const texts = textsToTranslate(loaded);
   if (texts.size === 0) return {};
   const keyOf = new Map([...texts].map((text) => [translationKey(text), text]));
   const stored = await readStored(getFundDb(), fundBlobStore(), [

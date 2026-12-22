@@ -48,7 +48,7 @@ afterEach(async () => {
 });
 
 describe("recordDividend", () => {
-  it("records the user's dividend once, net of the tax withheld, and the Desk stops asking for it", async () => {
+  it("records the user's dividend once, net of the tax withheld, and the home page stops asking for it", async () => {
     expect(await loadWaitingDividends(db, { asOf: "2026-06-15" })).toEqual([
       expect.objectContaining({ gross: 2.5, tax: 0.38, net: 2.12 }),
     ]);
@@ -172,7 +172,7 @@ describe("editDividend", () => {
 });
 
 describe("removeDividend", () => {
-  it("removes the dividend from the book, and the Desk asks for it again", async () => {
+  it("removes the dividend from the book, and the home page asks for it again", async () => {
     await recordDividend(db, {
       symbol: "AAPL",
       exDate: "2026-06-10",

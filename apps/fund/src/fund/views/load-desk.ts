@@ -12,44 +12,31 @@ import {
 } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
-import { currentCasesOf } from "../decisions/load-current-cases.ts";
+import { symbolsWithCase } from "../decisions/symbols-with-case.ts";
 import { cancelDates } from "../desk/cancel-dates.ts";
-import { teamSessions, orders, messageLogEntries } from "../fund-schema.ts";
+import { orders } from "../fund-schema.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
 import { loadWaitingDividends } from "../ledger/load-waiting-dividends.ts";
 import type { UnconfirmedSplit } from "../ledger/unconfirmed-splits.ts";
 import type { WaitingDividend } from "../ledger/waiting-dividends.ts";
 import type { MarketProvider } from "../market/types.ts";
-import {
-  sessionClosing,
-  type SessionClosing,
-} from "../message-log/session-closing.ts";
-import {
-  unsolvedAtEnd,
-  unsolvedBesidesInterruptedNote,
-  type UnsolvedAgent,
-} from "../message-log/unsolved-at-end.ts";
 import { reachedDeskWhere } from "../orders/reached-desk.ts";
 import { pastLastDay, statusNowIn } from "../orders/status-now.ts";
-import {
-  agentTotals,
-  loadSessionExpenses,
-} from "../team-expenses/load-session-expenses.ts";
 import { latestStartFailure } from "../team-sessions/latest-start-failure.ts";
 import { loadOrderExtras, orderInUnitsNow } from "../trading/get-orders.ts";
-import type { TeamSession, Order } from "../types.ts";
+import type { Order } from "../types.ts";
 import { fillForm, type FillFormOrder } from "./fill-form.ts";
 import { loadAgentNames, type AgentNames } from "./load-agent-names.ts";
-import { loadFundState, type FundState } from "./load-fund-state.ts";
+import {
+  loadFundState,
+  type FundNow,
+  type FundState,
+} from "./load-fund-state.ts";
+import {
+  loadLatestTeamSession,
+  type LatestTeamSession,
+} from "./load-latest-team-session.ts";
 import { loadOutlooks } from "./load-outlooks.ts";
-import {
-  loadSessionWrites,
-  type SessionWrites,
-} from "./load-session-writes.ts";
-import {
-  loadTeamMeetingState,
-  type TeamMeetingState,
-} from "./load-team-meeting-state.ts";
 import {
   teamSessionOrder,
   noteViews,
@@ -97,26 +84,8 @@ export interface CancelledOrderView extends OrderView, OrderActions {
   reason: string | null;
 }
 
-/** The team session that began last, whatever its status. */
-export interface LatestTeamSession extends Pick<
-  TeamSession,
-  "id" | "status" | "openedAt" | "closedAt" | "archived"
-> {
-  /** It began, resumed or ended today, by the New York date. */
-  workedToday: boolean;
-  /** Why the team session stopped. Set only while it is interrupted. */
-  interruptNote: string | null;
-  /** The agents that could not work in the team session's last runner process (`unsolved`), except the portfolio manager when `interruptNote` already gives the reason. */
-  unsolvedBesidesNote: UnsolvedAgent[];
-  closing: SessionClosing;
-  wrote: SessionWrites;
-  team: TeamMeetingState;
-}
-
-export interface DeskView {
-  state: FundState;
-  agentNames: AgentNames;
-  latestTeamSession: LatestTeamSession | null;
+/** What waits for the user, besides what the team does. */
+export interface TodoView {
   /** Every open order, the newest to reach the trading desk first. */
   open: TicketView[];
   /** Orders that reached the trading desk, whose last day has passed and that have shares not recorded as filled, the latest last day first. The user can still record a fill that happened before the order ended. */
@@ -129,113 +98,42 @@ export interface DeskView {
   splits: (UnconfirmedSplit & { name: string })[];
   /** Dividends that the data says the fund is owed and that the user has not recorded yet, oldest first. */
   dividends: (WaitingDividend & { name: string })[];
-  /** Each agent's expenses in USD, by agent id: in the latest team session, and in every team session. */
-  teamExpenses: {
-    latestTeamSession: Record<string, number>;
-    toDate: Record<string, number>;
-  };
+  agentNames: AgentNames;
+}
+
+export interface DeskView extends TodoView {
+  state: FundState;
+  latestTeamSession: LatestTeamSession | null;
   /** The runner's latest report of a start that ran no team session. Set only while no team session has begun or resumed after it. */
   startFailure: { reportedAt: Date; reason: string } | null;
 }
 
-async function loadLatestTeamSession(
+/** What waits for the user on the date `today`: of the whole fund, or only of the stock `symbol`. `fund` is the caller's own read of the fund on that date. */
+export async function loadTodo(
   db: FundDb,
-  today: string,
-): Promise<LatestTeamSession | null> {
-  const latest = (
-    await db
-      .select({
-        id: teamSessions.id,
-        status: teamSessions.status,
-        minutes: teamSessions.minutes,
-        openedAt: teamSessions.openedAt,
-        closedAt: teamSessions.closedAt,
-        archived: teamSessions.archived,
-        updatedAt: teamSessions.updatedAt,
-      })
-      .from(teamSessions)
-      .orderBy(desc(teamSessions.openedAt), desc(teamSessions.id))
-      .limit(1)
-  ).at(0);
-  if (latest === undefined) return null;
-  const { updatedAt, minutes, ...session } = latest;
-  const [entries, team, wrote] = await Promise.all([
-    db
-      .select({
-        agent: messageLogEntries.agent,
-        kind: messageLogEntries.kind,
-        toAgents: messageLogEntries.toAgents,
-        body: messageLogEntries.body,
-      })
-      .from(messageLogEntries)
-      .where(
-        and(
-          eq(messageLogEntries.teamSessionId, session.id),
-          inArray(messageLogEntries.kind, [
-            "unsolved",
-            "resumed",
-            "interrupted",
-            "note",
-          ]),
-        ),
-      )
-      .orderBy(asc(messageLogEntries.position)),
-    loadTeamMeetingState(db, session),
-    loadSessionWrites(db, session.id),
-  ]);
-  const unsolved = unsolvedAtEnd(entries);
-  const pm = team.agents.find((agent) => agent.role === "pm")?.id;
-  const interruptNote =
-    session.status === "interrupted"
-      ? (entries.findLast((entry) => entry.kind === "interrupted")?.body ??
-        null)
-      : null;
-  return {
-    ...session,
-    workedToday: marketToday(updatedAt) >= today,
-    interruptNote,
-    unsolvedBesidesNote: unsolvedBesidesInterruptedNote(
-      unsolved,
-      pm,
-      interruptNote,
-    ),
-    closing: sessionClosing(
-      { status: session.status, minutes },
-      {
-        entries,
-        pm,
-        pmCouldNotWork: unsolved.some((agent) => agent.agentId === pm),
-      },
-    ),
-    wrote,
-    team,
-  };
-}
-
-/** What the Desk shows: the latest team session, the orders to place and to record fills on, and what waits for the user. */
-export async function loadDesk(
-  db: FundDb,
-  { provider }: { provider: MarketProvider },
-): Promise<DeskView> {
-  const now = new Date();
-  const today = marketToday(now);
+  fund: Promise<FundNow>,
+  {
+    provider,
+    now,
+    today,
+    symbol,
+  }: { provider: MarketProvider; now: Date; today: string; symbol?: string },
+): Promise<TodoView> {
+  const ofSymbol = symbol === undefined ? undefined : eq(orders.symbol, symbol);
+  const isAsked = (entry: { symbol: string }) =>
+    symbol === undefined || entry.symbol === symbol;
   const [
-    state,
-    agentNames,
     openOrders,
     expiredRows,
-    latestTeamSession,
-    dividends,
-    startFailure,
+    cancelledRows,
     waitingOrders,
-    sessionExpenses,
+    dividends,
+    agentNames,
   ] = await Promise.all([
-    loadFundState(db, { today }),
-    loadAgentNames(db),
     db
       .select()
       .from(orders)
-      .where(statusNowIn(["open"], today))
+      .where(and(statusNowIn(["open"], today), ofSymbol))
       .orderBy(
         sql`coalesce(${orders.signedAt}, ${orders.createdAt}) desc`,
         desc(orders.placedFor),
@@ -249,99 +147,90 @@ export async function loadDesk(
           inArray(orders.status, ["open", "expired"]),
           reachedDeskWhere(),
           lt(orders.validUntil, today),
+          ofSymbol,
         ),
       )
       .orderBy(desc(orders.validUntil), asc(orders.symbol)),
-    loadLatestTeamSession(db, today),
-    loadWaitingDividends(db, { asOf: today }),
-    latestStartFailure(db),
     db
       .select()
       .from(orders)
-      .where(statusNowIn(["proposed"], today))
+      .where(
+        and(
+          eq(orders.status, "cancelled"),
+          isNotNull(orders.cancelInTeamSessionId),
+          isNull(orders.cancelHandledAt),
+          gte(orders.validUntil, today),
+          ofSymbol,
+        ),
+      )
+      .orderBy(asc(orders.resolvedAt)),
+    db
+      .select()
+      .from(orders)
+      .where(and(statusNowIn(["proposed"], today), ofSymbol))
       .orderBy(asc(orders.createdAt)),
-    loadSessionExpenses(db),
+    loadWaitingDividends(db, { asOf: today }),
+    loadAgentNames(db),
   ]);
 
-  const instrumentFor = instrumentOf(state.instruments);
-  const cancelledRows = await db
-    .select()
-    .from(orders)
-    .where(
-      and(
-        eq(orders.status, "cancelled"),
-        isNotNull(orders.cancelInTeamSessionId),
-        isNull(orders.cancelHandledAt),
-        gte(orders.validUntil, today),
+  const [state, extras, cancelledOn, cased, outlookOf] = await Promise.all([
+    fund,
+    loadOrderExtras(
+      db,
+      [...openOrders, ...expiredRows, ...cancelledRows, ...waitingOrders].map(
+        (order) => order.id,
       ),
-    )
-    .orderBy(asc(orders.resolvedAt));
-  const extras = await loadOrderExtras(
-    db,
-    [...openOrders, ...expiredRows, ...cancelledRows, ...waitingOrders].map(
-      (order) => order.id,
     ),
-  );
-  const cancelledOn = await cancelDates(db, cancelledRows);
-  const cased = new Set(
-    (
-      await currentCasesOf(db, [
-        ...new Set(
-          [...openOrders, ...expiredRows, ...waitingOrders].map(
-            (order) => order.symbol,
-          ),
-        ),
-      ])
-    ).keys(),
-  );
-  const outlookOf = await loadOutlooks(
-    db,
-    state,
-    [...openOrders, ...waitingOrders],
-    { provider, now },
-  );
-  // Each order is in today's share units (`orderInUnitsNow`).
-  const inUnits = (stored: Order): Order => {
-    const { filledQuantity, openQuantity, ...order } = orderInUnitsNow(
-      stored,
-      extras,
-    );
-    return order;
-  };
-  const actionsOf = (stored: Order): OrderActions & { open: number } => {
-    const orderFills = extras.fillsOf.get(stored.id) ?? [];
+    cancelDates(db, cancelledRows),
+    symbolsWithCase(
+      db,
+      [...openOrders, ...expiredRows, ...waitingOrders].map(
+        (order) => order.symbol,
+      ),
+    ),
+    fund.then((loaded) =>
+      loadOutlooks(db, loaded, [...openOrders, ...waitingOrders], {
+        provider,
+        now,
+      }),
+    ),
+  ]);
+  const instrumentFor = instrumentOf(state.instruments);
+  /** The order in today's share units (`orderInUnitsNow`), what the user can do on it, and its open shares. */
+  const unitsOf = (stored: Order) => {
     const {
       filledQuantity: filled,
       openQuantity: open,
       ...order
     } = orderInUnitsNow(stored, extras);
-    return {
-      fills: orderFills.map(({ quantity, price, filledOn }) => ({
-        quantity,
-        price,
-        filledOn,
-      })),
+    const instrument = instrumentFor(order.symbol);
+    const actions: OrderActions = {
+      fills: (extras.fillsOf.get(order.id) ?? []).map(
+        ({ quantity, price, filledOn }) => ({ quantity, price, filledOn }),
+      ),
       filled,
       notes: noteViews(extras.notesOf.get(order.id)),
-      open,
       fill:
         open === 0
           ? null
-          : fillForm(order, instrumentFor(order.symbol), {
+          : fillForm(order, instrument, {
               today,
               open,
               cancelledOn: cancelledOn.get(order.id) ?? null,
               recorded: extras.fillIdsOf.get(order.id) ?? [],
             }),
     };
+    return {
+      order,
+      view: { ...orderView(order, instrument), ...actions },
+      open,
+    };
   };
   const ticket = (stored: Order): TicketView => {
-    const order = inUnits(stored);
-    const { open, ...actions } = actionsOf(stored);
+    const { order, view, open } = unitsOf(stored);
     const expired = pastLastDay(order, today) || order.status === "expired";
     return {
-      ...orderView(order, instrumentFor(order.symbol)),
-      ...actions,
+      ...view,
       openedAt: (order.signedAt ?? order.createdAt).toISOString(),
       unfilledPlan: order.unfilledPlan,
       rationale: order.rationale,
@@ -352,29 +241,14 @@ export async function loadDesk(
       expired,
     };
   };
-  const cancelled = cancelledRows.map((order): CancelledOrderView => {
-    const { open: _open, ...actions } = actionsOf(order);
-    return {
-      ...orderView(inUnits(order), instrumentFor(order.symbol)),
-      ...actions,
-      reason: order.cancelReason,
-    };
-  });
 
   return {
-    state,
-    agentNames,
-    latestTeamSession,
-    teamExpenses: {
-      latestTeamSession:
-        latestTeamSession === null
-          ? {}
-          : agentTotals(sessionExpenses, latestTeamSession.id),
-      toDate: agentTotals(sessionExpenses),
-    },
     open: openOrders.map(ticket),
     pastLastDay: expiredRows.map(ticket).filter((order) => order.fill !== null),
-    cancelled,
+    cancelled: cancelledRows.map((stored) => ({
+      ...unitsOf(stored).view,
+      reason: stored.cancelReason,
+    })),
     waiting: waitingOrders.map((stored) => {
       const order = teamSessionOrder(stored, extras, state.instruments, cased);
       return {
@@ -385,14 +259,31 @@ export async function loadDesk(
         ),
       };
     }),
-    splits: state.unconfirmedSplits.map((split) => ({
+    splits: state.unconfirmedSplits.filter(isAsked).map((split) => ({
       ...split,
       name: instrumentFor(split.symbol).name,
     })),
-    dividends: dividends.map((dividend) => ({
+    dividends: dividends.filter(isAsked).map((dividend) => ({
       ...dividend,
       name: instrumentFor(dividend.symbol).name,
     })),
-    startFailure,
+    agentNames,
   };
+}
+
+/** What the first page shows: the book, the latest team session, and what waits for the user. */
+export async function loadDesk(
+  db: FundDb,
+  { provider }: { provider: MarketProvider },
+): Promise<DeskView> {
+  const now = new Date();
+  const today = marketToday(now);
+  const fund = loadFundState(db, { today });
+  const [state, todo, latestTeamSession, startFailure] = await Promise.all([
+    fund,
+    loadTodo(db, fund, { provider, now, today }),
+    loadLatestTeamSession(db, today),
+    latestStartFailure(db),
+  ]);
+  return { state, ...todo, latestTeamSession, startFailure };
 }

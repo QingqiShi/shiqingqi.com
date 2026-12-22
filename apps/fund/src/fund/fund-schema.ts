@@ -462,7 +462,7 @@ export const orders = pgTable(
       () => teamSessions.id,
     ),
     cancelReason: text("cancel_reason"),
-    /** When the user said that the PM's cancel needs nothing more at the broker: they cancelled the order there, or never placed it. From then on the Desk no longer asks the user to cancel it. */
+    /** When the user said that the PM's cancel needs nothing more at the broker: they cancelled the order there, or never placed it. From then on the Fund page no longer asks the user to cancel it. */
     cancelHandledAt: timestamp("cancel_handled_at", { withTimezone: true }),
     statusNote: text("status_note"),
     createdAt: createdAt(),

@@ -1,8 +1,11 @@
 "use client";
 
+import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr/ArrowLeft";
 import { t } from "@tuja/i18n";
+import { Button } from "@tuja/ui/components/button";
 import { Sheet } from "@tuja/ui/components/sheet";
-import { Fragment, useState, type ReactNode } from "react";
+import { a11y } from "@tuja/ui/primitives/a11y.stylex";
+import { Fragment, useState, type ReactNode, type Ref } from "react";
 import { SavingContext } from "./saving-context.ts";
 
 /** The state of a sheet that holds a form, as `useFormSheet` returns it. Each time the sheet opens starts a new opening. */
@@ -54,13 +57,17 @@ export function useFormSheet(): FormSheetState {
 export function FormSheet({
   form,
   title,
-  leading,
+  titleRef,
+  onBack,
   liftFrom,
   children,
 }: {
   form: FormSheetState;
   title: ReactNode;
-  leading?: ReactNode;
+  /** Lets a new step of the sheet put the focus on the title (`useStepLeads`). */
+  titleRef?: Ref<HTMLSpanElement>;
+  /** Leads back to the first step of the sheet; undefined on that step. */
+  onBack?: () => void;
   liftFrom?: () => HTMLElement | null;
   children: ReactNode;
 }) {
@@ -70,8 +77,27 @@ export function FormSheet({
       onClose={form.close}
       canClose={() => !form.isSaving}
       closeLabel={t({ en: "Close", zh: "关闭" })}
-      title={title}
-      leading={leading}
+      title={
+        titleRef === undefined ? (
+          title
+        ) : (
+          <span ref={titleRef} tabIndex={-1} css={a11y.focusRing}>
+            {title}
+          </span>
+        )
+      }
+      leading={
+        onBack === undefined ? undefined : (
+          <Button
+            look="ghost"
+            size="sm"
+            icon={<ArrowLeftIcon weight="bold" />}
+            aria-label={t({ en: "Back", zh: "返回" })}
+            disabled={form.isSaving}
+            onClick={onBack}
+          />
+        )
+      }
       liftFrom={liftFrom}
     >
       <SavingContext value={form.reportSaving}>

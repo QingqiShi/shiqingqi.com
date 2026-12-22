@@ -48,8 +48,8 @@ export async function checkBook(tx: FundDb): Promise<void> {
       409,
       deskText(({ say, day }) =>
         say(
-          `This change would break the spin-off of ${newSymbol} from ${parentSymbol} on ${day(date)}: the fund would then hold no ${parentSymbol} at the open of that day. Delete that spin-off in the journal first.`,
-          `这个修改会让 ${parentSymbol} 在 ${day(date)} 分拆出 ${newSymbol} 的记录不再成立：那天开盘时基金并不持有 ${parentSymbol}。请先在日志里删除那条分拆。`,
+          `This change would break the spin-off of ${newSymbol} from ${parentSymbol} on ${day(date)}: the fund would then hold no ${parentSymbol} at the open of that day. Delete that spin-off in the trades first.`,
+          `这个修改会让 ${parentSymbol} 在 ${day(date)} 分拆出 ${newSymbol} 的记录不再成立：那天开盘时基金并不持有 ${parentSymbol}。请先在买卖记录里删除那条分拆。`,
         ),
       ),
     );
@@ -61,8 +61,8 @@ export async function checkBook(tx: FundDb): Promise<void> {
       409,
       deskText(({ say, day }) =>
         say(
-          `This change would break the dividend of ${symbol} with the ex-date ${day(exDate)}: the fund would then hold no ${symbol} at the open of that day. Change that dividend to not received in the journal first.`,
-          `这个修改会让 ${symbol} 除息日为 ${day(exDate)} 的股息不再成立：那天开盘时基金并不持有 ${symbol}。请先在日志里把那笔股息改为未到账。`,
+          `This change would break the dividend of ${symbol} with the ex-date ${day(exDate)}: the fund would then hold no ${symbol} at the open of that day. Change that dividend to not received in the trades first.`,
+          `这个修改会让 ${symbol} 除息日为 ${day(exDate)} 的股息不再成立：那天开盘时基金并不持有 ${symbol}。请先在买卖记录里把那笔股息改为未到账。`,
         ),
       ),
     );

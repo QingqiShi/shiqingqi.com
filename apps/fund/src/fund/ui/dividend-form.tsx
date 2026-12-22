@@ -1,6 +1,5 @@
 "use client";
 
-import { CoinsIcon } from "@phosphor-icons/react/dist/ssr/Coins";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Button } from "@tuja/ui/components/button";
@@ -18,7 +17,6 @@ import { TRADING_TERMS } from "../trading-terms.ts";
 import type { DeskView } from "../views/load-desk.ts";
 import { Denied } from "./denied.tsx";
 import { displayDate } from "./display-date.ts";
-import { FormSheet, useFormSheet } from "./form-sheet.tsx";
 import { formatMoney } from "./format-money.ts";
 import { useUserSave } from "./use-user-save.ts";
 
@@ -70,8 +68,8 @@ function DataNote({
             zh: "市场数据里没有 {symbol} 在这个除息日的股息。",
           }).replace("{symbol}", symbol)
         : t({
-            en: "The market data shows no dividend of {symbol} with this ex-date. It shows one with the ex-date {dates}, waiting to be recorded on the Desk.",
-            zh: "市场数据里没有 {symbol} 在这个除息日的股息。它显示的是除息日为 {dates} 的股息，在交易台上等待录入。",
+            en: "The market data shows no dividend of {symbol} with this ex-date. It shows one with the ex-date {dates}, waiting to be recorded in the to-do.",
+            zh: "市场数据里没有 {symbol} 在这个除息日的股息。它显示的是除息日为 {dates} 的股息，在待办里等待录入。",
           })
             .replace("{symbol}", symbol)
             .replace("{dates}", others);
@@ -93,8 +91,8 @@ function DataNote({
         </Text>
         <Text as="p" look="bodySmall" measure="none">
           {t({
-            en: "It is recorded as you enter it, and its line in the journal says so.",
-            zh: "仍按你填写的录入，日志里这一行会注明。",
+            en: "It is recorded as you enter it, and its line in the trades says so.",
+            zh: "仍按你填写的录入，买卖记录里这一行会注明。",
           })}
         </Text>
       </div>
@@ -270,7 +268,7 @@ export function DividendForm({
         label={t({ en: "Day received", zh: "到账日期" })}
         description={t({
           en: "From the ex-date, {from}, to today.",
-          zh: "从除息日 {from} 到今天。",
+          zh: "从除息日 {from}到今天。",
         }).replace(
           "{from}",
           exDate === "" ? "—" : displayDate(exDate, locale, "weekday"),
@@ -348,50 +346,6 @@ export function DividendForm({
         </Button>
       </FormFooter>
     </form>
-  );
-}
-
-/**
- * Opens the form for a dividend that the market data may not show, so no row
- * of the Desk asks for it. The user enters it as the broker shows it.
- */
-export function RecordDividendButton({
-  stocks,
-  waiting,
-  today,
-}: {
-  stocks: readonly { symbol: string; name: string }[];
-  waiting: readonly DataDividend[];
-  today: string;
-}) {
-  const form = useFormSheet();
-  return (
-    <>
-      <Button
-        look="ghost"
-        size="sm"
-        icon={<CoinsIcon weight="bold" />}
-        onClick={form.open}
-      >
-        {t({ en: "Record a dividend", zh: "录入股息" })}
-      </Button>
-      <FormSheet
-        form={form}
-        title={t({ en: "Record a dividend", zh: "录入股息" })}
-      >
-        <DividendForm
-          dividend={{
-            symbol: stocks.at(0)?.symbol ?? "",
-            exDate: "",
-            gross: 0,
-            tax: 0,
-          }}
-          today={today}
-          choose={{ stocks, waiting }}
-          onClose={form.close}
-        />
-      </FormSheet>
-    </>
   );
 }
 

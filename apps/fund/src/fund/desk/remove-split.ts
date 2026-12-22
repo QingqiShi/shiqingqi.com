@@ -21,7 +21,7 @@ import { rewriteBookLines } from "./rewrite-book-lines.ts";
 /**
  * Removes the user's answer to a split, with its cash entry and trade log
  * entry. The book's shares are then as they were before the answer, and the
- * market data's split on that date, if there is one, waits on the Desk again.
+ * market data's split on that date, if there is one, waits on the home page again.
  */
 export async function removeSplit(
   db: FundDb,

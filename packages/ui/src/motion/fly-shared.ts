@@ -25,6 +25,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
  * looks the same away from its original position.
  */
 const TEXT_STYLES = [
+  // The colours of a surface in the other theme follow this.
+  "color-scheme",
   "color",
   "font-family",
   "font-size",

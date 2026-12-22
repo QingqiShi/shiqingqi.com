@@ -26,7 +26,7 @@ import { placeOrder } from "../trading/place-order.ts";
 import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import { loadDesk } from "../views/load-desk.ts";
 import { loadFundState } from "../views/load-fund-state.ts";
-import { loadPortfolio } from "../views/load-portfolio.ts";
+import { positionViews } from "../views/position-views.ts";
 import { editSpinOff } from "./edit-spin-off.ts";
 import { entryKey } from "./entry-key.ts";
 import { recordFill } from "./record-fill.ts";
@@ -312,11 +312,12 @@ describe("a spin-off of a stock held in two lots", () => {
     expect((await positionOn("HON", "2026-06-26"))?.cost).toBe(1650);
     await getBook(db, { date: "2026-06-26", history: true });
     const state = await loadFundState(db, { today: "2026-06-26" });
-    const portfolio = await loadPortfolio(db, state);
-    expect(portfolio.positions.find((p) => p.symbol === "SOLS")).toMatchObject({
-      lastText: "—",
-      fromSpinOff: { parent: "HON" },
-    });
+    expect(positionViews(state).find((p) => p.symbol === "SOLS")).toMatchObject(
+      {
+        lastText: "—",
+        fromSpinOff: { parent: "HON" },
+      },
+    );
     await loadDesk(db, { provider: fakeMarketProvider() });
 
     await seed.closes(db, "SOLS", [["2026-06-22", 50]]);
@@ -325,7 +326,7 @@ describe("a spin-off of a stock held in two lots", () => {
     expect((await positionOn("HON", "2026-06-26"))?.cost).toBeLessThan(1650);
   });
 
-  it("lists a later dividend and a later split of the new company as waiting on the Desk", async () => {
+  it("lists a later dividend and a later split of the new company as waiting on the home page", async () => {
     await spinOff();
     await seed.dividend(
       db,

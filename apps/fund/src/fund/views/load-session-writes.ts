@@ -20,7 +20,7 @@ export interface SessionWrites {
   cashViews: {
     id: string;
     checkOn: string;
-    /** True when it is the newest cash view, which the Cases page shows. */
+    /** True when it is the newest cash view, which the page on cash shows. */
     newest: boolean;
   }[];
   /** The versions of the screen's conditions that the session wrote. */

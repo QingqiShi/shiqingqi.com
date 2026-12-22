@@ -28,6 +28,8 @@ export interface LivePosition {
   symbol: string;
   /** Null when no price is known. The position is then valued at its cost. */
   price: number | null;
+  /** The New York date of `price`, whose share units it is in; null when no price is known. */
+  priceDate: string | null;
   value: number;
   weightPct: number;
   pnl: number;
@@ -40,7 +42,6 @@ export interface LiveValuation {
   /** The ISO instant of the newest trade in the quotes. It can be from the previous evening or from the last trading day. When the quotes have no trade, it is the time of this read. */
   at: string;
   nav: number;
-  cash: number;
   cashWeightPct: number;
   /** The team's expenses from the fund's start up to today, in USD. */
   teamExpenses: number;
@@ -184,7 +185,6 @@ export async function loadLiveValuation(
     phase,
     at: newestTrade(quotes, now).toISOString(),
     nav: portfolio.nav,
-    cash: portfolio.cash,
     cashWeightPct: portfolio.cashWeightPct,
     teamExpenses,
     returnPct: percentOf(netOfExpenses(portfolio.nav, teamExpenses)),
@@ -195,6 +195,7 @@ export async function loadLiveValuation(
     positions: portfolio.positions.map((position) => ({
       symbol: position.symbol,
       price: position.price,
+      priceDate: position.priceDate,
       value: position.marketValue,
       weightPct: position.weightPct,
       pnl: position.unrealisedPnl,

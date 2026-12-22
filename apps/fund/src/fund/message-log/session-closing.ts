@@ -1,5 +1,6 @@
 import type { TeamSession } from "../types.ts";
 import { isEmptyBody } from "./empty-body.ts";
+import { unsolvedAtEnd } from "./unsolved-at-end.ts";
 
 /**
  * What the investor reads about how a closed team session ended: the
@@ -8,10 +9,7 @@ import { isEmptyBody } from "./empty-body.ts";
  * interrupted, and when the session left none of these.
  */
 export type SessionClosing =
-  | { kind: "minutes"; text: string }
-  | { kind: "summary"; text: string }
-  | { kind: "couldNotWork" }
-  | null;
+  { kind: "text"; text: string } | { kind: "couldNotWork" } | null;
 
 /**
  * The closing summary is the portfolio manager's last note in the session,
@@ -26,23 +24,21 @@ export function sessionClosing(
   {
     entries,
     pm,
-    pmCouldNotWork,
+    lastNote,
   }: {
-    /** The session's entries in message log order, or at least its notes. */
-    entries: readonly { agent: string; kind: string; body: string }[];
+    /** The session's `unsolved` and `resumed` entries, in message log order. */
+    entries: Parameters<typeof unsolvedAtEnd>[0];
     pm: string | undefined;
-    pmCouldNotWork: boolean;
+    /** The portfolio manager's last note in the session; null when it wrote none. */
+    lastNote: string | null;
   },
 ): SessionClosing {
   if (session.status !== "closed") return null;
-  if (session.minutes !== null) {
-    return { kind: "minutes", text: session.minutes };
+  if (session.minutes !== null) return { kind: "text", text: session.minutes };
+  if (unsolvedAtEnd(entries).some(({ agentId }) => agentId === pm)) {
+    return { kind: "couldNotWork" };
   }
-  if (pmCouldNotWork) return { kind: "couldNotWork" };
-  const last = entries.findLast(
-    (entry) => entry.kind === "note" && entry.agent === pm,
-  );
-  return last === undefined || isEmptyBody(last.body)
+  return lastNote === null || isEmptyBody(lastNote)
     ? null
-    : { kind: "summary", text: last.body };
+    : { kind: "text", text: lastNote };
 }

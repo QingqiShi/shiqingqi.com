@@ -128,7 +128,7 @@ function AssistantPage({
           leading={back}
           actions={actions}
           initialFocusRef={fieldRef}
-          liftFrom={() => dockRef.current}
+          liftFrom={() => dockFieldRef.current?.form ?? null}
         >
           <div css={[stack.item, styles.sheetBody]}>
             {content}

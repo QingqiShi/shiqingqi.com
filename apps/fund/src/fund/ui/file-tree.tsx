@@ -5,11 +5,11 @@ import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { useLocale } from "@tuja/i18n/use-locale";
+import { RouterLink } from "@tuja/next-links/router-link";
 import { Disclosure } from "@tuja/ui/components/disclosure";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
-import { TabViewLink } from "@tuja/ui/components/tab-view";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { controlSize } from "@tuja/ui/tokens.stylex";
@@ -59,8 +59,8 @@ function FileRow({
   return (
     <ListRow
       wrap
+      linkComponent={RouterLink}
       href={getLocalePath(filePagePath(file.path), locale)}
-      linkComponent={TabViewLink}
       detail={reason}
       extra={
         <MetaLine
@@ -176,7 +176,7 @@ export function FileTree({
         />
       ))}
       {root.files.length === 0 ? null : (
-        <List>
+        <List form="plain">
           {root.files.map((file) => (
             <FileRow key={file.path} file={file} agentNames={agentNames} />
           ))}

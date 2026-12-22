@@ -23,6 +23,7 @@ async function expiredLines(
   today: string,
   language: ReportLanguage,
   conditions: { symbol?: string; from?: string; before?: string },
+  limit: number | undefined,
 ): Promise<TradeLogEntry[]> {
   const text = tradeLogText(language);
   const where: SQL[] = [
@@ -38,10 +39,14 @@ async function expiredLines(
   if (conditions.before !== undefined) {
     where.push(lt(orders.validUntil, conditions.before));
   }
-  const lapsed = await db
+  const lapsedOrders = db
     .select()
     .from(orders)
-    .where(and(...where));
+    .where(and(...where))
+    .orderBy(desc(orders.validUntil), desc(orders.createdAt), desc(orders.id));
+  const lapsed = await (limit === undefined
+    ? lapsedOrders
+    : lapsedOrders.limit(limit));
   const extras = await loadOrderExtras(
     db,
     lapsed.map((order) => order.id),
@@ -66,7 +71,8 @@ async function expiredLines(
 
 /**
  * The trade log, newest first: the entries that were stored, and an expiry
- * line for each open order whose last day has passed by now.
+ * line for each open order whose last day has passed by now. With `limit`,
+ * only the newest lines.
  */
 export async function getTradeLog(
   db: FundDb,
@@ -78,7 +84,8 @@ export async function getTradeLog(
   {
     now = new Date(),
     language = "zh",
-  }: { now?: Date; language?: ReportLanguage } = {},
+    limit,
+  }: { now?: Date; language?: ReportLanguage; limit?: number } = {},
 ): Promise<TradeLogEntryWithFee[]> {
   const conditions: SQL[] = [];
   if (symbol !== undefined) conditions.push(eq(tradeLogEntries.symbol, symbol));
@@ -90,22 +97,30 @@ export async function getTradeLog(
       lt(tradeLogEntries.date, requireDay(before, "before date")),
     );
   }
-  const written = await db
+  const stored = db
     .select()
     .from(tradeLogEntries)
     .where(and(...conditions))
-    .orderBy(desc(tradeLogEntries.date), desc(tradeLogEntries.createdAt));
+    .orderBy(
+      desc(tradeLogEntries.date),
+      desc(tradeLogEntries.createdAt),
+      desc(tradeLogEntries.id),
+    );
+  const written = await (limit === undefined ? stored : stored.limit(limit));
   const derived = await expiredLines(
     db,
     exchangeDate(now, MARKET_TIME_ZONE),
     language,
     { symbol, from, before },
+    limit,
   );
-  const entries = [...written, ...derived].sort(
-    (a, b) =>
-      b.date.localeCompare(a.date) ||
-      b.createdAt.getTime() - a.createdAt.getTime(),
-  );
+  const entries = [...written, ...derived]
+    .sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        b.createdAt.getTime() - a.createdAt.getTime(),
+    )
+    .slice(0, limit);
   const fillIds = entries.flatMap((entry) => {
     const ref = entry.entryKey === null ? null : parseEntryKey(entry.entryKey);
     return ref?.kind === "fill" ? [ref.fillId] : [];

@@ -3,7 +3,6 @@
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Badge } from "@tuja/ui/components/badge";
-import { Card } from "@tuja/ui/components/card";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { Section } from "@tuja/ui/components/section";
@@ -16,6 +15,7 @@ import type {
 } from "../decisions/decisions-schema.ts";
 import { displayDate } from "./display-date.ts";
 import { formatPercent } from "./format-percent.ts";
+import { TeamProse } from "./team-prose.tsx";
 import { ViewTitle } from "./view-title.tsx";
 
 export interface IdealPortfolioData {
@@ -23,7 +23,6 @@ export interface IdealPortfolioData {
   rationale: string;
   viewWeights: ViewWeights | null;
   differences: Difference[] | null;
-  weightsWithheldUntilWritten: boolean;
 }
 
 function pct(weight: number): string {
@@ -75,14 +74,12 @@ function ViewWeightsSection({
   return (
     <Section
       level={2}
-      look="heading"
-      title={t({ en: "Weight on each view", zh: "各判断承载的仓位" })}
-      description={t({
-        en: "The weight of the stocks whose cases rest on each view. A stock whose case names two views counts in both.",
-        zh: "依据每条结构性判断的股票合计占多少仓位。一只股票依据两条判断时，两条都计入。",
+      title={t({
+        en: "How much rides on each view",
+        zh: "每条大判断上押了多少",
       })}
     >
-      <List>
+      <List form="plain">
         {weights.byView.map((entry) => (
           <ListRow
             key={entry.view}
@@ -120,26 +117,14 @@ export function IdealPortfolioView({
     <>
       <Section
         level={2}
-        look="heading"
         title={t({ en: "Ideal portfolio", zh: "理想组合" })}
-        description={
-          ideal.weightsWithheldUntilWritten
-            ? t({
-                en: "What the portfolio manager would build if the fund were all cash, written from the cases. Until it was written, the team's tools did not show the fund's current weights.",
-                zh: "假如基金全是现金，基金经理会怎么搭组合。它根据投资论点写成；写完之前，团队的工具不显示基金当前各股的仓位。",
-              })
-            : t({
-                en: "What the portfolio manager would build if the fund were all cash, written from the cases before comparing with the fund.",
-                zh: "假如基金全是现金，基金经理会怎么搭组合。它根据投资论点写成，写完才与基金当前持仓对比。",
-              })
-        }
+        description={t({
+          en: "What the manager would build if the fund were all cash.",
+          zh: "假如基金全是现金，经理会怎么搭配。",
+        })}
       >
-        <Card>
-          <Text look="body">
-            <TeamText>{ideal.rationale}</TeamText>
-          </Text>
-        </Card>
-        <List>
+        <TeamProse>{ideal.rationale}</TeamProse>
+        <List form="plain">
           {ideal.items.map((item) => (
             <ListRow key={item.symbol} value={pct(item.weight)}>
               {item.symbol}
@@ -159,12 +144,7 @@ export function IdealPortfolioView({
       {ideal.differences === null ? null : (
         <Section
           level={2}
-          look="heading"
           title={t({ en: "Differences from the fund", zh: "与当前持仓的差异" })}
-          description={t({
-            en: "Each stock in the ideal portfolio or in the fund, and how the portfolio manager settled it: with an order, or with a reason and a date.",
-            zh: "理想组合或当前持仓里的每只股票，以及基金经理如何处理：下单，或写明理由和日期。",
-          })}
         >
           {ideal.differences.length === 0 ? (
             <Text look="bodySmall" tone="muted">
@@ -174,7 +154,7 @@ export function IdealPortfolioView({
               })}
             </Text>
           ) : (
-            <List>
+            <List form="plain">
               {ideal.differences.map((difference) => (
                 <DifferenceRow
                   key={difference.symbol}

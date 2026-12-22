@@ -1,16 +1,17 @@
 "use client";
 
 import { t } from "@tuja/i18n";
-import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
-import { TabViewLink } from "@tuja/ui/components/tab-view";
+import { Text } from "@tuja/ui/components/text";
 import type { ReactNode } from "react";
 import type { SessionWrites } from "../views/load-session-writes.ts";
 import { displayDate } from "./display-date.ts";
-import { viewPagePath } from "./view-list.tsx";
+import { LinkRow } from "./link-row.tsx";
+import { stockPagePath } from "./stock-page-path.ts";
+import { viewPagePath } from "./view-page-path.ts";
 import { ViewTitle } from "./view-title.tsx";
 
 interface Row {
@@ -26,19 +27,19 @@ export function SessionWritesList({ writes }: { writes: SessionWrites }) {
   const locale = useLocale();
   const versionText = t({ en: "Version {n}", zh: "第 {n} 版" });
   const version = (n: number) => versionText.replace("{n}", String(n));
-  const viewText = t({ en: "View", zh: "结构性判断" });
+  const viewText = t({ en: "View", zh: "大判断" });
   const droppedText = t({ en: "Dropped", zh: "已放弃" });
-  const caseText = t({ en: "Case", zh: "投资论点" });
+  const caseText = t({ en: "Stock", zh: "股票" });
   const decisionText = {
     own: t({ en: "Own", zh: "持有" }),
     watch: t({ en: "Watch", zh: "关注" }),
     pass: t({ en: "Passed", zh: "放弃" }),
   };
   const cashViewTitle = t({
-    en: "Why the fund holds cash",
-    zh: "为什么持有现金",
+    en: "Why the fund keeps cash",
+    zh: "为什么留现金",
   });
-  const cashViewText = t({ en: "Cash view", zh: "现金判断" });
+  const cashViewText = t({ en: "Cash", zh: "现金" });
   const judgedFrom = t({ en: "Judged from {date}", zh: "{date}起判定" });
   const screenTitle = t({
     en: "Set the screen's conditions",
@@ -61,7 +62,7 @@ export function SessionWritesList({ writes }: { writes: SessionWrites }) {
       key: `case:${entry.symbol}`,
       title: `${entry.symbol} · ${entry.name}`,
       facts: [caseText, version(entry.version), decisionText[entry.decision]],
-      path: `/cases/${encodeURIComponent(entry.symbol)}`,
+      path: stockPagePath(entry.symbol),
     })),
     ...writes.cashViews.map((view) => ({
       key: `cash:${view.id}`,
@@ -73,7 +74,7 @@ export function SessionWritesList({ writes }: { writes: SessionWrites }) {
           displayDate(view.checkOn, locale, "dayYear"),
         ),
       ],
-      path: view.newest ? "/cases" : null,
+      path: view.newest ? "/research/cash" : null,
     })),
     ...(writes.screenCriteria.length === 0
       ? []
@@ -86,31 +87,27 @@ export function SessionWritesList({ writes }: { writes: SessionWrites }) {
                 ? null
                 : replacedText,
             ],
-            path: "/thesis#screen",
+            path: "/research/screen",
           },
         ]),
   ];
 
   return (
-    <List>
+    <List form="plain">
       {rows.map(({ key, title, facts, path }) => {
         const detail = facts.some((fact) => fact !== null) ? (
           <MetaLine facts={facts} />
         ) : undefined;
         return path === null ? (
           <ListRow key={key} wrap detail={detail}>
-            {title}
+            <Text as="span" look="body" weight="semibold">
+              {title}
+            </Text>
           </ListRow>
         ) : (
-          <ListRow
-            key={key}
-            wrap
-            href={getLocalePath(path, locale)}
-            linkComponent={TabViewLink}
-            detail={detail}
-          >
+          <LinkRow key={key} path={path} detail={detail}>
             {title}
-          </ListRow>
+          </LinkRow>
         );
       })}
     </List>

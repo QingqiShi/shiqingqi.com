@@ -48,6 +48,9 @@ module.exports = async (phase) => {
       "@tuja/ui",
     ],
     outputFileTracingRoot: path.resolve(__dirname, "../.."),
+    async redirects() {
+      return (await import("./src/moved-paths.mjs")).movedPaths;
+    },
     async headers() {
       const securityHeaders = [
         {

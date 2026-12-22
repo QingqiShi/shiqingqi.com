@@ -6,7 +6,6 @@ import { fills, orders } from "../fund-schema.ts";
 import { optionalInstrumentOf } from "../ledger/instrument-of.ts";
 import { loadConfirmedSplits } from "../ledger/load-confirmed-splits.ts";
 import type { LedgerSplit } from "../ledger/replay-ledger.ts";
-import { getInstruments } from "../market/get-instruments.ts";
 import { orderUnits } from "../orders/order-units.ts";
 import { reachedDesk } from "../orders/reached-desk.ts";
 import type { Fill, Instrument, Order } from "../types.ts";
@@ -75,15 +74,21 @@ function inUnitsOf(
   };
 }
 
-/** The edit form of each recorded fill, keyed by fill id. */
+/** The edit form of each of these recorded fills, keyed by fill id. */
 export async function loadFillEdits(
   db: FundDb,
-  { today, instruments }: { today: string; instruments?: Instrument[] },
+  {
+    today,
+    fillIds,
+    instruments,
+  }: { today: string; fillIds: readonly string[]; instruments: Instrument[] },
 ): Promise<Map<string, FillEdit>> {
-  const fillRows = await db.select().from(fills);
-  const instrumentFor = optionalInstrumentOf(
-    instruments ?? (await getInstruments(db)),
-  );
+  if (fillIds.length === 0) return new Map();
+  const fillRows = await db
+    .select()
+    .from(fills)
+    .where(inArray(fills.id, [...fillIds]));
+  const instrumentFor = optionalInstrumentOf(instruments);
   const orderOf = await ordersWithFills(
     db,
     fillRows.map((fill) => fill.orderId),

@@ -53,11 +53,9 @@ function yearly(pct: number | null): string {
 function ScenarioStat({
   label,
   scenario,
-  withTarget,
 }: {
   label: string;
   scenario: ScenariosRecord["base"];
-  withTarget: boolean;
 }) {
   const locale = useLocale();
   const pct = scenario.annualisedReturnPct;
@@ -67,53 +65,38 @@ function ScenarioStat({
       label={label}
       value={yearly(pct)}
       intent={tone}
-      detail={
-        withTarget
-          ? t({ en: "{price} by {date}", zh: "{date}前 {price}" })
-              .replace("{price}", formatMoney(scenario.price))
-              .replace("{date}", displayDate(scenario.by, locale, "dayYear"))
-          : undefined
-      }
+      detail={t({ en: "{price} by {date}", zh: "{date}前 {price}" })
+        .replace("{price}", formatMoney(scenario.price))
+        .replace("{date}", displayDate(scenario.by, locale, "dayYear"))}
     />
   );
 }
 
-/**
- * The three scenarios as yearly returns, and the chance of the base case or
- * better; each only where the case has it. `withTargets` adds each scenario's price and date under its return.
- * `size` is the `StatGroup`'s: `sm` for a row whose title must lead.
- */
+/** The three scenarios as yearly returns, each with its price and date, and the chance of the base case or better; each only where the case has it. */
 export function ScenarioStats({
   scenarios,
   confidence,
-  withTargets = false,
-  size,
 }: {
   scenarios: ScenariosRecord | null | undefined;
   confidence: number | null | undefined;
-  withTargets?: boolean;
-  size?: "sm" | "md";
 }) {
   const hasConfidence = confidence !== null && confidence !== undefined;
   if (!scenarios && !hasConfidence) return null;
   return (
-    <StatGroup look="plain" size={size}>
+    <StatGroup look="plain">
       {scenarios ? (
         <>
           <ScenarioStat
             label={t({ en: "Downside, yearly", zh: "悲观年化" })}
             scenario={scenarios.downside}
-            withTarget={withTargets}
           />
           <ScenarioStat
             label={t({ en: "Base, yearly", zh: "基准年化" })}
             scenario={scenarios.base}
-            withTarget={withTargets}
           />
           <ScenarioStat
             label={t({ en: "Upside, yearly", zh: "乐观年化" })}
             scenario={scenarios.upside}
-            withTarget={withTargets}
           />
         </>
       ) : null}

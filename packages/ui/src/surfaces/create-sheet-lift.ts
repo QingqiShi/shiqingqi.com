@@ -3,7 +3,6 @@ import type { MotionEngine } from "../motion/create-motion-engine.ts";
 import type { MotionValue } from "../motion/create-motion-value.ts";
 import {
   copyForMotion,
-  isOpaqueFill,
   opaqueFillOf,
   readSharedForm,
 } from "../motion/fly-shared.ts";
@@ -139,10 +138,10 @@ export function liftedPage(at: number, faded: number, lost: number) {
  * the page such as the row that opened it, and goes back into it.
  *
  * The card shows through a window that grows from the box of `origin` to the
- * card's own box at `rest`. A copy of `origin` fades out on top of the card,
- * and the card's content fades in late. When the card goes back, it stops in
- * the box of `origin` even if `progress` swings past 0, so the copy never
- * shows beside `origin`.
+ * card's own box at `rest`. A copy of `origin`, with its colour over the whole
+ * window, fades out on top of the card, and the card's content fades in late.
+ * When the card goes back, it stops in the box of `origin` even if `progress`
+ * swings past 0, so the copy never shows beside `origin`.
  *
  * The window is the area that the card and each box in `clips` have in
  * common. Each of these boxes has the card's corners and moves one of its
@@ -225,10 +224,18 @@ export function createSheetLift(
     // copy must show `origin` as it was before the card opened.
     originCopy.removeAttribute("aria-current");
     originCopy.removeAttribute("aria-selected");
-    const fill = getComputedStyle(originCopy).backgroundColor;
-    originCopy.style.backgroundColor = isOpaqueFill(fill)
-      ? fill
-      : opaqueFillOf(origin.parentElement);
+    const { backgroundColor: fill } = getComputedStyle(originCopy);
+    // The window grows larger than the copy, so the box around the copy
+    // carries its colour over the whole card. Without this, a row on a
+    // surface of another colour shows as a strip over the card. A see-through
+    // fill, such as that of a glass button, tints the colour behind it.
+    writeStyles(ghost, {
+      width: "100%",
+      height: "100%",
+      "background-color": opaqueFillOf(origin.parentElement),
+      "background-image": `linear-gradient(${fill}, ${fill})`,
+    });
+    originCopy.style.backgroundColor = "transparent";
   }
   const coverCopies = covers.map(([cover, coverBox]) => {
     const copy = copyForMotion(

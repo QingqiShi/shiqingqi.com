@@ -29,7 +29,6 @@ export function PreferencesSettings() {
   return (
     <Section
       level={2}
-      look="heading"
       title={t({ en: "Preferences", zh: "偏好设置" })}
       description={t({
         en: "These apply to this device only.",

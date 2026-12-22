@@ -38,17 +38,12 @@ import { marketToday } from "./market-today.ts";
 export interface HistoryPoint extends NavPoint {
   /** The team's expenses up to the date. */
   teamExpenses: number;
-  cashWeightPct: number;
   /** The return of the net value (`netOfExpenses`). */
   returnPct: number;
   /** Null when the benchmark cannot be compared (`shadowAccount`). */
   benchmarkPct: number | null;
   /** True for the point for now that `withToday` adds after the last close: the book at the last closes, with the entries and the team's expenses recorded after them. */
   now: boolean;
-}
-
-function percentOf(value: number, whole: number): number {
-  return whole === 0 ? 0 : (value / whole) * 100;
 }
 
 /** The return of `value` on the money put in, in percent; zero while nothing is put in. */
@@ -81,7 +76,8 @@ function withToday(
   ];
 }
 
-export interface FundState {
+/** The fund at its last closes. It takes no close before them to know. */
+export interface FundNow {
   /** Today's date in New York, the exchange's time zone. */
   today: string;
   instruments: Instrument[];
@@ -99,20 +95,23 @@ export interface FundState {
   portfolio: ValuedPortfolio;
   /** The team's expenses from the start up to today, in USD. They are not in the book's cash. */
   teamExpenses: number;
-  /** The closes that were loaded, as traded on each date, oldest first. */
-  bars: MarketClosesBySymbol;
-  /** The date of the newest close in `bars`; null when there is none. */
+  /** The date of the newest close; null when there is none. */
   newestClose: string | null;
-  /** The NAV and the S&P 500 at each close from the base close (`FundStart`), plus a point for now when the book or the team's expenses changed after the last close; empty before the start. */
-  history: HistoryPoint[];
   /** The return of the fund's net value on the money put in, the start value first, in percent; null before the start. */
   returnPct: number | null;
+  /** Changes when a record that the figures come from changes: a fill, a cash entry, a split, a spin-off, a close correction, the team's expenses or the fund's start. */
+  bookStamp: string;
+}
+
+export interface FundState extends FundNow {
+  /** The closes from just before the fund's start, as traded on each date, oldest first. */
+  bars: MarketClosesBySymbol;
+  /** The NAV and the S&P 500 at each close from the base close (`FundStart`), plus a point for now when the book or the team's expenses changed after the last close; empty before the start. */
+  history: HistoryPoint[];
   /** The return of the S&P 500 shadow account on the same money, in percent. Null when there is no close yet or the fund cannot be compared. */
   benchmarkReturnPct: number | null;
   /** False when a deposit has no benchmark shares recorded, so the fund cannot be compared with the S&P 500. */
   benchmarkComparable: boolean;
-  /** Changes when a record that the figures come from changes: a fill, a cash entry, a split, a spin-off, a close correction, the team's expenses or the fund's start. */
-  bookStamp: string;
 }
 
 function stampOf(records: Record<string, readonly object[]>): string {
@@ -122,17 +121,11 @@ function stampOf(records: Record<string, readonly object[]>): string {
   return createHash("sha256").update(lines.join("\n")).digest("base64url");
 }
 
-/**
- * Everything the pages share about the fund today: the book, the portfolio
- * valued at the last closes, and, from the fund's start (`FundStart`), its
- * return against the S&P 500, all in USD. Every page reads it, so the
- * figures on each tab agree.
- */
-export async function loadFundState(
+/** Reads the book and the closes, and values the book at the last ones. `history` reads every close from the fund's start on, and not only the last. */
+async function readFund(
   db: FundDb,
-  { today = marketToday() }: { today?: string } = {},
-): Promise<FundState> {
-  const tomorrow = addDays(today, 1);
+  { today, history }: { today: string; history: boolean },
+) {
   const [instruments, ledger, unconfirmedSplits, corrections] =
     await Promise.all([
       getInstruments(db),
@@ -140,27 +133,22 @@ export async function loadFundState(
       loadUnconfirmedSplits(db, { asOf: today }),
       db.select().from(closeCorrections),
     ]);
-  const { fills: fillRows, splits, spinOffs, cashEntries: cashRows } = ledger;
-  const deposit = cashRows.find((entry) => entry.dedupeKey === DEPOSIT_KEY);
+  const { fills, splits, spinOffs, cashEntries } = ledger;
+  const deposit = cashEntries.find((entry) => entry.dedupeKey === DEPOSIT_KEY);
   const valuationSplits = { confirmed: splits, unconfirmed: unconfirmedSplits };
   const record = await loadFundRecord(db, ledger, valuationSplits);
   const start = record?.start ?? null;
   const [bars, expenses] = await Promise.all([
     getCloses(db, valuedSymbols(ledger), {
-      before: tomorrow,
-      ...(start === null
+      before: addDays(today, 1),
+      ...(start === null || !history
         ? { tradingDays: 1 }
         : { from: priceWindowStart(start.baseDate) }),
     }),
     start === null ? [] : loadExpensesByDate(db, { from: start.date }),
   ]);
-  const derived = derivePortfolio({
-    ...ledger,
-    asOf: today,
-    start: record?.ledgerStart,
-  });
   const portfolio = valueAtPrices(
-    derived,
+    derivePortfolio({ ...ledger, asOf: today, start: record?.ledgerStart }),
     (symbol) => {
       const last = bars.get(symbol)?.at(-1);
       return last && { price: last.close, date: last.date };
@@ -170,16 +158,71 @@ export async function loadFundState(
   const account =
     record === null ? null : shadowAccount(record.deposits, today);
   const teamExpenses = expensesThrough(expenses, today);
+  const now: FundNow = {
+    today,
+    instruments,
+    fills,
+    splits,
+    spinOffs,
+    unconfirmedSplits,
+    deposit: deposit ?? null,
+    start,
+    portfolio,
+    teamExpenses,
+    newestClose: newestCloseOf(bars),
+    returnPct:
+      account === null || account.invested === 0
+        ? null
+        : returnOn(
+            netOfExpenses(portfolio.nav, teamExpenses),
+            account.invested,
+          ),
+    bookStamp: stampOf({
+      fill: fills,
+      cash: cashEntries,
+      split: splits,
+      spinOff: spinOffs,
+      correction: corrections,
+      expense: expenses,
+      start: start === null ? [] : [start],
+    }),
+  };
+  return { now, cashEntries, record, account, bars, expenses };
+}
+
+/** The fund today, valued at the last closes, for a page or a tool that shows no line and no comparison with the S&P 500. Its figures are those of `loadFundState`. */
+export async function loadFundNow(
+  db: FundDb,
+  { today = marketToday() }: { today?: string } = {},
+): Promise<FundNow> {
+  return (await readFund(db, { today, history: false })).now;
+}
+
+/**
+ * Everything the pages share about the fund today: the book, the portfolio
+ * valued at the last closes, and, from the fund's start (`FundStart`), its
+ * return against the S&P 500, all in USD. Every page reads it, or the part
+ * of it in `loadFundNow`, so the figures on each tab agree.
+ */
+export async function loadFundState(
+  db: FundDb,
+  { today = marketToday() }: { today?: string } = {},
+): Promise<FundState> {
+  const { now, cashEntries, record, account, bars, expenses } = await readFund(
+    db,
+    { today, history: true },
+  );
+  const { fills, splits, spinOffs, unconfirmedSplits, portfolio } = now;
   const history =
     record === null || account === null
       ? []
       : withToday(
           navSeries({
-            fills: fillRows,
+            fills,
             splits,
             unconfirmedSplits,
             spinOffs,
-            cashEntries: cashRows,
+            cashEntries,
             deposits: record.deposits,
             bars,
             from: record.start.baseDate,
@@ -197,7 +240,6 @@ export async function loadFundState(
           return {
             ...point,
             teamExpenses: pointExpenses,
-            cashWeightPct: percentOf(point.cash, point.nav),
             returnPct: returnOn(
               netOfExpenses(point.nav, pointExpenses),
               point.invested,
@@ -208,38 +250,11 @@ export async function loadFundState(
                 : returnOn(point.benchmark, point.invested),
           };
         });
-  const last = history.at(-1);
   return {
-    today,
-    instruments,
-    fills: fillRows,
-    splits,
-    spinOffs,
-    unconfirmedSplits,
-    deposit: deposit ?? null,
-    start,
-    portfolio,
-    teamExpenses,
+    ...now,
     bars,
-    newestClose: newestCloseOf(bars),
     history,
-    returnPct:
-      account === null || account.invested === 0
-        ? null
-        : returnOn(
-            netOfExpenses(portfolio.nav, teamExpenses),
-            account.invested,
-          ),
-    benchmarkReturnPct: last?.benchmarkPct ?? null,
+    benchmarkReturnPct: history.at(-1)?.benchmarkPct ?? null,
     benchmarkComparable: account === null || account.shares !== null,
-    bookStamp: stampOf({
-      fill: fillRows,
-      cash: cashRows,
-      split: splits,
-      spinOff: spinOffs,
-      correction: corrections,
-      expense: expenses,
-      start: start === null ? [] : [start],
-    }),
   };
 }

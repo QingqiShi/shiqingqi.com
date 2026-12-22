@@ -107,6 +107,25 @@ export function StatSections() {
         </Example>
       </RuleSection>
 
+      <RuleSection
+        title={t({
+          en: "Keep three short figures on one row.",
+          zh: "让三个短数字留在同一行。",
+        })}
+        lead={t({
+          en: 'With columns="content", each stat is only as wide as its figure, so three fit side by side on a phone. A stat that does not fit moves to the next row.',
+          zh: '设置 columns="content" 后，每个统计项只占其数字所需的宽度，因此三项可以在手机上并排显示。放不下的统计项会移到下一行。',
+        })}
+      >
+        <Specimen caption='columns="content"'>
+          <StatGroup look="plain" columns="content">
+            <Stat label={t({ en: "Distance", zh: "距离" })} value="8.4 km" />
+            <Stat label={t({ en: "Time", zh: "用时" })} value="46:10" />
+            <Stat label={t({ en: "Climb", zh: "爬升" })} value="120 m" />
+          </StatGroup>
+        </Specimen>
+      </RuleSection>
+
       <PropsTable component="stat-group" />
 
       <PropsTable component="stat" />

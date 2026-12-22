@@ -431,8 +431,8 @@ export async function storeOwnSplit(
       409,
       deskText(({ say, day }) =>
         say(
-          `The split of ${symbol} on ${day(earlier.date)} comes first. Answer it on the Desk, then enter this one.`,
-          `${symbol} 在 ${day(earlier.date)} 的拆股在前。请先在交易台回答它，再录入这一次。`,
+          `The split of ${symbol} on ${day(earlier.date)} comes first. Answer it in the to-do, then enter this one.`,
+          `${symbol} 在 ${day(earlier.date)} 的拆股在前。请先在待办里回答它，再录入这一次。`,
         ),
       ),
     );

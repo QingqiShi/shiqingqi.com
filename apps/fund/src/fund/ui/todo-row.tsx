@@ -2,27 +2,38 @@
 
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
-import { Badge } from "@tuja/ui/components/badge";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { Text } from "@tuja/ui/components/text";
-import { cluster } from "@tuja/ui/primitives/stack.stylex";
 import type { Ref } from "react";
 import { formatPrice, formatShares } from "../orders/format-price.ts";
 import type {
   CancelledOrderView,
-  DeskView,
   TicketView,
+  TodoView,
 } from "../views/load-desk.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
-import { orderName } from "./order-name.ts";
-import { SideBadge } from "./side-badge.tsx";
 import { isUnusualSplit } from "./split-form.tsx";
 import type { TodoItem } from "./todo-items.ts";
+import { useOrderWords } from "./use-order-words.ts";
 
 interface RowTarget {
   onPick: () => void;
   ref: Ref<HTMLElement>;
+}
+
+function LimitSide({ side }: { side: "buy" | "sell" }) {
+  return side === "buy"
+    ? t({ en: "at most", zh: "最高价" })
+    : t({ en: "at least", zh: "最低价" });
+}
+
+function Name({ children }: { children: string }) {
+  return (
+    <Text as="span" look="body" weight="semibold">
+      {children}
+    </Text>
+  );
 }
 
 function TicketRow({
@@ -32,9 +43,10 @@ function TicketRow({
   ref,
 }: RowTarget & { order: TicketView; today: string }) {
   const locale = useLocale();
+  const words = useOrderWords();
   const life = (
     order.expired
-      ? t({ en: "Ended {date}", zh: "{date} 到期" })
+      ? t({ en: "Ended {date}", zh: "{date}到期" })
       : order.validUntil === today
         ? t({ en: "Today only", zh: "只今天有效" })
         : t({ en: "Good through {date}", zh: "有效至 {date}" })
@@ -49,12 +61,12 @@ function TicketRow({
     <ListRow
       ref={ref}
       wrap
-      leading={<SideBadge side={order.side} />}
       detail={order.filled === 0 ? life : `${life} · ${filled}`}
-      value={order.limitText}
+      value={<Name>{order.limitText}</Name>}
+      valueDetail={<LimitSide side={order.side} />}
       onClick={onPick}
     >
-      {orderName(order)}
+      <Name>{words(order)}</Name>
     </ListRow>
   );
 }
@@ -64,24 +76,24 @@ function CancelledRow({
   onPick,
   ref,
 }: RowTarget & { order: CancelledOrderView }) {
+  const words = useOrderWords();
   return (
     <ListRow
       ref={ref}
       wrap
-      leading={
-        <Badge intent="destructive">{t({ en: "Cancel", zh: "撤单" })}</Badge>
-      }
       detail={t({
         en: "Cancel it at your broker if you placed it",
         zh: "如果已在券商下单，去撤掉",
       })}
-      value={order.limitText}
+      value={<Name>{order.limitText}</Name>}
       onClick={onPick}
     >
-      <span css={cluster.tight}>
-        {orderName(order)}
-        <SideBadge side={order.side} />
-      </span>
+      <Name>
+        {t({ en: "Cancel: {order}", zh: "撤单：{order}" }).replace(
+          "{order}",
+          words(order),
+        )}
+      </Name>
     </ListRow>
   );
 }
@@ -90,23 +102,23 @@ function WaitingRow({
   order,
   onPick,
   ref,
-}: RowTarget & { order: DeskView["waiting"][number] }) {
+}: RowTarget & { order: TodoView["waiting"][number] }) {
   const locale = useLocale();
+  const words = useOrderWords();
   return (
     <ListRow
       ref={ref}
       wrap
-      leading={<SideBadge side={order.side} />}
       detail={t({
         en: "Will not open · {from} to {to}",
-        zh: "不会生效 · {from} 至 {to}",
+        zh: "不会生效 · {from}至 {to}",
       })
         .replace("{from}", displayDate(order.placedFor, locale, "day"))
         .replace("{to}", displayDate(order.validUntil, locale, "day"))}
-      value={formatPrice(order.limitPrice)}
+      value={<Name>{formatPrice(order.limitPrice)}</Name>}
       onClick={onPick}
     >
-      {orderName(order)}
+      <Name>{words(order)}</Name>
     </ListRow>
   );
 }
@@ -115,19 +127,12 @@ function SplitRow({
   split,
   onPick,
   ref,
-}: RowTarget & { split: DeskView["splits"][number] }) {
+}: RowTarget & { split: TodoView["splits"][number] }) {
   const locale = useLocale();
   return (
     <ListRow
       ref={ref}
       wrap
-      leading={
-        <Badge intent="warning">
-          {split.numerator < split.denominator
-            ? t({ en: "Reverse split", zh: "合股" })
-            : t({ en: "Split", zh: "拆股" })}
-        </Badge>
-      }
       detail={t({
         en: "{name} · {date} · {numerator} for {denominator}",
         zh: "{name} · {date} · {denominator} 换 {numerator}",
@@ -155,7 +160,12 @@ function SplitRow({
       }
       onClick={onPick}
     >
-      {split.symbol}
+      <Name>
+        {(split.numerator < split.denominator
+          ? t({ en: "{symbol} reverse split", zh: "{symbol} 合股" })
+          : t({ en: "{symbol} split", zh: "{symbol} 拆股" })
+        ).replace("{symbol}", split.symbol)}
+      </Name>
     </ListRow>
   );
 }
@@ -164,15 +174,12 @@ function DividendRow({
   dividend,
   onPick,
   ref,
-}: RowTarget & { dividend: DeskView["dividends"][number] }) {
+}: RowTarget & { dividend: TodoView["dividends"][number] }) {
   const locale = useLocale();
   return (
     <ListRow
       ref={ref}
       wrap
-      leading={
-        <Badge intent="success">{t({ en: "Dividend", zh: "股息" })}</Badge>
-      }
       detail={t({
         en: "{name} · ex-date {date}",
         zh: "{name} · 除息日 {date}",
@@ -187,15 +194,20 @@ function DividendRow({
           })}
         </Text>
       }
-      value={formatMoney(dividend.net)}
+      value={<Name>{formatMoney(dividend.net)}</Name>}
       onClick={onPick}
     >
-      {dividend.symbol}
+      <Name>
+        {t({ en: "{symbol} dividend", zh: "{symbol} 股息" }).replace(
+          "{symbol}",
+          dividend.symbol,
+        )}
+      </Name>
     </ListRow>
   );
 }
 
-/** One row of the Desk's list, which shows what the user must not miss about the item without a tap. */
+/** One row of the to-do list, which shows what the user must not miss about the item without a tap. */
 export function TodoRow({
   item,
   today,

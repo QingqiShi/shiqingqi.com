@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowsSplitIcon } from "@phosphor-icons/react/dist/ssr/ArrowsSplit";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Button } from "@tuja/ui/components/button";
@@ -15,7 +14,6 @@ import { useState } from "react";
 import type { OwnSplitEdit } from "../views/load-book-edits.ts";
 import { Denied } from "./denied.tsx";
 import { displayDate } from "./display-date.ts";
-import { FormSheet, useFormSheet } from "./form-sheet.tsx";
 import { useUserSave } from "./use-user-save.ts";
 
 /** A split in the market data that the user has not confirmed. The form compares the user's entry with it. */
@@ -69,8 +67,8 @@ function DataNote({
             zh: "市场数据里没有 {symbol} 在这一天的拆股。",
           }).replace("{symbol}", symbol)
         : t({
-            en: "The market data shows no split of {symbol} on this date. It shows one on {dates}, which waits for confirmation on the Desk.",
-            zh: "市场数据里没有 {symbol} 在这一天的拆股。它显示的是 {dates} 的拆股，在交易台上等待确认。",
+            en: "The market data shows no split of {symbol} on this date. It shows one on {dates}, which waits for confirmation in the to-do.",
+            zh: "市场数据里没有 {symbol} 在这一天的拆股。它显示的是 {dates} 的拆股，在待办里等待确认。",
           })
             .replace("{symbol}", symbol)
             .replace("{dates}", others);
@@ -95,8 +93,8 @@ function DataNote({
         </Text>
         <Text as="p" look="bodySmall" measure="none">
           {t({
-            en: "It is recorded as you enter it, and its line in the journal says so.",
-            zh: "仍按你填写的录入，日志里这一行会注明。",
+            en: "It is recorded as you enter it, and its line in the trades says so.",
+            zh: "仍按你填写的录入，买卖记录里这一行会注明。",
           })}
         </Text>
       </div>
@@ -304,45 +302,5 @@ export function OwnSplitForm(props: OwnSplitFormProps) {
         </Button>
       </FormFooter>
     </form>
-  );
-}
-
-/**
- * Opens the form for a split that the market data may not show. No row of
- * the Desk asks for such a split, so the user enters it here as the broker
- * shows it.
- */
-export function RecordSplitButton({
-  held,
-  unconfirmed,
-  today,
-}: {
-  held: readonly { symbol: string; name: string }[];
-  unconfirmed: readonly DataSplit[];
-  today: string;
-}) {
-  const form = useFormSheet();
-  return (
-    <>
-      <Button
-        look="ghost"
-        size="sm"
-        icon={<ArrowsSplitIcon weight="bold" />}
-        onClick={form.open}
-      >
-        {t({ en: "Record a split", zh: "录入拆股" })}
-      </Button>
-      <FormSheet
-        form={form}
-        title={t({ en: "Record a split", zh: "录入拆股" })}
-      >
-        <OwnSplitForm
-          held={held}
-          unconfirmed={unconfirmed}
-          today={today}
-          onClose={form.close}
-        />
-      </FormSheet>
-    </>
   );
 }

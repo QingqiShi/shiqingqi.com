@@ -15,7 +15,7 @@ function nowOf(request: Request): Date {
   return Number.isNaN(at.getTime()) ? new Date() : at;
 }
 
-/** The fund valued at the latest prices. An open Desk or Portfolio page shows this in place of the value at the closes. */
+/** The fund valued at the latest prices. An open page shows this in place of the value at the closes. */
 export async function GET(request: Request) {
   const userId = await requireReader(request);
   if (typeof userId !== "string") return userId;

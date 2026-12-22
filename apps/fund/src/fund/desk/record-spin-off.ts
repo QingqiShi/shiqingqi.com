@@ -119,8 +119,8 @@ export async function checkSpinOff(
       409,
       deskText(({ say, day }) =>
         say(
-          `The split of ${parentSymbol} on ${day(earlier.date)} comes first. Answer it on the Desk, then record the spin-off.`,
-          `${parentSymbol} 在 ${day(earlier.date)} 的拆股在前。请先在交易台回答它，再录入分拆。`,
+          `The split of ${parentSymbol} on ${day(earlier.date)} comes first. Answer it in the to-do, then record the spin-off.`,
+          `${parentSymbol} 在 ${day(earlier.date)} 的拆股在前。请先在待办里回答它，再录入分拆。`,
         ),
       ),
     );

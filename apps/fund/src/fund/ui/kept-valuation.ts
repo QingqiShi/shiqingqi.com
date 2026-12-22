@@ -5,7 +5,6 @@ export const liveValuationSchema = z.object({
   phase: z.enum(["pre", "regular", "post"]),
   at: z.string(),
   nav: z.number(),
-  cash: z.number(),
   cashWeightPct: z.number(),
   teamExpenses: z.number(),
   returnPct: z.number().nullable(),
@@ -16,6 +15,7 @@ export const liveValuationSchema = z.object({
     z.object({
       symbol: z.string(),
       price: z.number().nullable(),
+      priceDate: z.string().nullable(),
       value: z.number(),
       weightPct: z.number(),
       pnl: z.number(),
@@ -26,7 +26,12 @@ export const liveValuationSchema = z.object({
   finalised: z.number(),
 }) satisfies z.ZodType<LiveValuation>;
 
-const keptSchema = z.object({ book: z.string(), live: liveValuationSchema });
+const keptSchema = z.object({
+  book: z.string(),
+  /** When it was fetched, in milliseconds since the epoch. */
+  fetchedAt: z.number(),
+  live: liveValuationSchema,
+});
 
 /** A valuation at the latest prices, with the `bookStamp` of the page that fetched it. */
 export type KeptValuation = z.infer<typeof keptSchema>;

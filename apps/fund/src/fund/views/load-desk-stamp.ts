@@ -36,18 +36,26 @@ async function recordCounts(db: FundDb): Promise<string> {
   return `${row.views}|${row.cases}|${row.conclusions}|${row.cash}`;
 }
 
+/** The pages that `DeskWatcher` reloads. */
+export const DESK_PAGES = ["fund", "manager", "session"] as const;
+export type DeskPage = (typeof DESK_PAGES)[number];
+
 /**
- * A string that changes when the Desk has something new to show: a team
- * session begins, resumes or ends, one of the latest team session's orders
- * changes, a runner start fails, or the state of the user's latest start
- * request changes, also when the request only expires, the runner books
- * the team's expenses, a view, a case or a cash view is written or scored,
- * or a case gets its conclusion. A page that reads the latest start request itself
- * passes that read as `startRequest`.
+ * A string that changes when `page` has something new to show. On every
+ * page, a team session begins, resumes or ends. Besides, on `fund` and
+ * `manager`, a runner start fails; on `fund` and `session`, one of the
+ * latest team session's orders changes (while a session runs, `manager` has
+ * `useLiveSession`, which watches them); on `fund`, the runner books the
+ * team's expenses; on `manager`, the state of the user's latest start
+ * request changes, also when the request only expires; and on `session`, a
+ * view, a case or a cash view is written or scored, or a case gets its
+ * conclusion. A page that reads the latest start request itself passes that
+ * read as `startRequest`.
  */
 export async function loadDeskStamp(
   db: FundDb,
-  startRequest: Promise<StartRequestRow | null> = latestStartRequest(db),
+  page: DeskPage,
+  startRequest?: Promise<StartRequestRow | null>,
 ): Promise<string> {
   const [latest, report, request, expenses, records] = await Promise.all([
     db
@@ -56,20 +64,24 @@ export async function loadDeskStamp(
       .orderBy(desc(teamSessions.openedAt), desc(teamSessions.id))
       .limit(1)
       .then((rows) => rows.at(0)),
-    db
-      .select({ id: startReports.id })
-      .from(startReports)
-      .orderBy(desc(startReports.reportedAt), desc(startReports.id))
-      .limit(1)
-      .then((rows) => rows.at(0)),
-    startRequest,
-    countExpenses(db),
-    recordCounts(db),
+    page === "session"
+      ? undefined
+      : db
+          .select({ id: startReports.id })
+          .from(startReports)
+          .orderBy(desc(startReports.reportedAt), desc(startReports.id))
+          .limit(1)
+          .then((rows) => rows.at(0)),
+    page === "manager" ? (startRequest ?? latestStartRequest(db)) : null,
+    page === "fund" ? countExpenses(db) : "",
+    page === "session" ? recordCounts(db) : "",
   ]);
   return [
     latest?.id ?? "",
     latest?.status ?? "",
-    latest === undefined ? "" : await loadOrdersStamp(db, latest.id),
+    latest === undefined || page === "manager"
+      ? ""
+      : await loadOrdersStamp(db, latest.id),
     report?.id ?? "",
     request?.id ?? "",
     // A session that begins or resumes already changes the latest session's id or status above, so the phase here is computed without the time of the last session start.

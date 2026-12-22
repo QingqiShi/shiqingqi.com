@@ -1,14 +1,11 @@
 "use client";
 
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr/ArrowLeft";
 import { t } from "@tuja/i18n";
-import { Button } from "@tuja/ui/components/button";
-import { a11y } from "@tuja/ui/primitives/a11y.stylex";
 import { useState } from "react";
 import type { AgentNames } from "../views/load-agent-names.ts";
 import { CancelledOrder } from "./cancelled-order.tsx";
 import { useDividendTitle, WaitingDividend } from "./dividend-form.tsx";
-import { FillForm, useFillTitle } from "./fill-sheet.tsx";
+import { FillForm, useFillTitle } from "./fill-form.tsx";
 import { FormSheet, type FormSheetState } from "./form-sheet.tsx";
 import { orderName } from "./order-name.ts";
 import { NoteForm, useNoteTitle } from "./order-notes.tsx";
@@ -48,32 +45,32 @@ interface DetailProps {
   item: TodoItem;
   today: string;
   agentNames: AgentNames;
-  leads: { fill: StepLead; note: StepLead; spinOff: StepLead };
+  leadTo: (step: TodoStep) => StepLead;
   onClose: () => void;
 }
 
-function Detail({ item, today, agentNames, leads, onClose }: DetailProps) {
+function Detail({ item, today, agentNames, leadTo, onClose }: DetailProps) {
   switch (item.kind) {
     case "ticket":
       return (
         <OrderTicket
           ticket={item.order}
           agentNames={agentNames}
-          fillLead={leads.fill}
-          noteLead={leads.note}
+          fillLead={leadTo("fill")}
+          noteLead={leadTo("note")}
         />
       );
     case "cancelled":
       return (
         <CancelledOrder
           order={item.order}
-          fillLead={leads.fill}
-          noteLead={leads.note}
+          fillLead={leadTo("fill")}
+          noteLead={leadTo("note")}
           onClose={onClose}
         />
       );
     case "waiting":
-      return <WaitingOrder order={item.order} noteLead={leads.note} />;
+      return <WaitingOrder order={item.order} noteLead={leadTo("note")} />;
     case "dividend":
       return (
         <WaitingDividend
@@ -86,7 +83,7 @@ function Detail({ item, today, agentNames, leads, onClose }: DetailProps) {
       return (
         <UnconfirmedSplit
           split={item.split}
-          spinOffLead={leads.spinOff}
+          spinOffLead={leadTo("spinOff")}
           onClose={onClose}
         />
       );
@@ -166,7 +163,7 @@ function useTodoTitle() {
 }
 
 /**
- * The one sheet of the Desk's list. It shows an item, and the steps of the
+ * The one sheet of the to-do list. It shows an item, and the steps of the
  * item replace each other, because a sheet cannot open inside a sheet.
  */
 export function TodoSheet({
@@ -193,9 +190,9 @@ export function TodoSheet({
 }) {
   const todoTitle = useTodoTitle();
   const step = item === null ? "detail" : shownStep(item, pickedStep);
-  const { titleRef, leads } = useStepLeads({
-    isOpen: form.isOpen,
-    opening: form.opening,
+  const { titleRef, leadTo } = useStepLeads<TodoStep>({
+    form,
+    first: "detail",
     step,
     onStep,
   });
@@ -203,24 +200,14 @@ export function TodoSheet({
   return (
     <FormSheet
       form={form}
-      title={
-        <span ref={titleRef} tabIndex={-1} css={a11y.focusRing}>
-          {item === null ? "" : todoTitle(item, step)}
-        </span>
-      }
-      leading={
-        step === "detail" ? undefined : (
-          <Button
-            look="ghost"
-            size="sm"
-            icon={<ArrowLeftIcon weight="bold" />}
-            aria-label={t({ en: "Back", zh: "返回" })}
-            disabled={form.isSaving}
-            onClick={() => {
+      title={item === null ? "" : todoTitle(item, step)}
+      titleRef={titleRef}
+      onBack={
+        step === "detail"
+          ? undefined
+          : () => {
               onStep("detail");
-            }}
-          />
-        )
+            }
       }
       liftFrom={liftFrom}
     >
@@ -230,7 +217,7 @@ export function TodoSheet({
           step={step}
           today={today}
           agentNames={agentNames}
-          leads={leads}
+          leadTo={leadTo}
           drafts={drafts}
           onDraft={onDraft}
           onClose={form.close}
