@@ -3,11 +3,12 @@
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { useLocale } from "@tuja/i18n/use-locale";
+import { RouterLink } from "@tuja/next-links/router-link";
 import { Disclosure } from "@tuja/ui/components/disclosure";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
-import { TabViewLink } from "@tuja/ui/components/tab-view";
 import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
+import { stockPagePath } from "./stock-page-path.ts";
 
 /** Why the team placed an order, one tap away: the stock's case, where there is one, with the order's own words where it has them: a sell's reason, or the rationale of an order from before the cases held the reasons. */
 export function OrderReasons({
@@ -25,19 +26,16 @@ export function OrderReasons({
   const locale = useLocale();
   const why = t({ en: "Why this order", zh: "为什么下这笔单" });
   const caseOf = t({
-    en: "The case on {symbol}",
-    zh: "{symbol} 的投资论点",
+    en: "What we think of {symbol}",
+    zh: "怎么看 {symbol}",
   }).replace("{symbol}", order.symbol);
   const caseOnly = order.rationale !== null || order.side === "sell";
   const caseLink = order.hasCase ? (
     <List form="plain">
       <ListRow
         wrap
-        href={getLocalePath(
-          `/cases/${encodeURIComponent(order.symbol)}`,
-          locale,
-        )}
-        linkComponent={TabViewLink}
+        linkComponent={RouterLink}
+        href={getLocalePath(stockPagePath(order.symbol), locale)}
         detail={caseOnly ? undefined : caseOf}
       >
         {caseOnly ? caseOf : why}

@@ -10,7 +10,7 @@ import {
 } from "../testing/put-starting-deposit.ts";
 import { seed } from "../testing/seed.ts";
 import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
-import { loadFundState } from "./load-fund-state.ts";
+import { loadFundNow, loadFundState } from "./load-fund-state.ts";
 
 let db: TestDb;
 
@@ -100,6 +100,9 @@ it("charges the team's expenses to the net value and its return, not to the book
     symbol: "AAPL",
   });
   expect(buyingPower.cash).toBe(25_000);
+
+  // The prices that a device keeps are for one stamp of the book, on whatever page.
+  expect(after).toMatchObject(await loadFundNow(db, { today }));
 
   const book = await getBook(db, { date: "2026-11-26", asOf: today });
   expect(book.cash).toBe(25_000);

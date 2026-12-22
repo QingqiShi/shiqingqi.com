@@ -2,6 +2,7 @@
 
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
+import { RouterLink } from "@tuja/next-links/router-link";
 import { Badge } from "@tuja/ui/components/badge";
 import { Button } from "@tuja/ui/components/button";
 import { Callout } from "@tuja/ui/components/callout";
@@ -10,7 +11,6 @@ import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Section } from "@tuja/ui/components/section";
-import { TabViewLink } from "@tuja/ui/components/tab-view";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
@@ -79,8 +79,8 @@ function VersionRow({
   return (
     <ListRow
       wrap
+      linkComponent={RouterLink}
       href={href}
-      linkComponent={TabViewLink}
       aria-current={current ? "page" : undefined}
       detail={
         version.restoredFrom === null

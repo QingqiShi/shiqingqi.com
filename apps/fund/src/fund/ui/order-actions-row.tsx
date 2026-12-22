@@ -36,7 +36,7 @@ export function OrderActionsRow({
   const { fill } = order;
   const fillLine = t({
     en: "{n} at {price} on {date}",
-    zh: "{date} 成交 {n} 股，价格 {price}",
+    zh: "{date}成交 {n} 股，价格 {price}",
   });
   return (
     <FlowBlock css={stack.item}>

@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
-import { entryKey } from "../desk/entry-key.ts";
+import { entryKey, type EntryRef } from "../desk/entry-key.ts";
 import { sameRatio } from "../desk/record-split.ts";
 import { cashEntries, confirmedSplits, spinOffs } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
@@ -78,16 +78,39 @@ export type EntryEdit =
   | { kind: "ownSplit"; split: OwnSplitEdit }
   | { kind: "spinOff"; spinOff: SpinOffEdit };
 
-/** The edit form of each recorded dividend, confirmed split and spin-off, keyed by the `entryKey` of its trade log entry. */
+/** The edit form of each recorded dividend, confirmed split and spin-off that `refs` names, keyed by the `entryKey` of its trade log entry. */
 export async function loadBookEdits(
   db: FundDb,
-  { today, instruments }: { today: string; instruments: Instrument[] },
+  {
+    today,
+    refs,
+    instruments,
+  }: { today: string; refs: readonly EntryRef[]; instruments: Instrument[] },
 ): Promise<Map<string, EntryEdit>> {
   const edits = new Map<string, EntryEdit>();
-  for (const row of await db
-    .select()
-    .from(cashEntries)
-    .where(eq(cashEntries.kind, "dividend"))) {
+  const paid = refs.filter((ref) => ref.kind === "dividend");
+  const split = refs.filter((ref) => ref.kind === "split");
+  const spunOff = refs.filter((ref) => ref.kind === "spin_off");
+  const dividendRows =
+    paid.length === 0
+      ? []
+      : await db
+          .select()
+          .from(cashEntries)
+          .where(
+            and(
+              eq(cashEntries.kind, "dividend"),
+              inArray(
+                cashEntries.symbol,
+                paid.map((ref) => ref.symbol),
+              ),
+              inArray(
+                cashEntries.exDate,
+                paid.map((ref) => ref.exDate),
+              ),
+            ),
+          );
+  for (const row of dividendRows) {
     if (row.symbol === null || row.exDate === null) continue;
     const tax = row.taxWithheldUsd ?? 0;
     edits.set(entryKey.dividend(row.symbol, row.exDate), {
@@ -103,7 +126,18 @@ export async function loadBookEdits(
     });
   }
 
-  const answers = await db.select().from(confirmedSplits);
+  const answers =
+    split.length === 0
+      ? []
+      : await db
+          .select()
+          .from(confirmedSplits)
+          .where(
+            inArray(
+              confirmedSplits.symbol,
+              split.map((ref) => ref.symbol),
+            ),
+          );
   if (answers.length > 0) {
     const { splitOutcomes } = replayLedger({
       ...(await loadLedger(db)),
@@ -164,7 +198,18 @@ export async function loadBookEdits(
   }
 
   const instrumentFor = optionalInstrumentOf(instruments);
-  const spinOffRows = await db.select().from(spinOffs);
+  const spinOffRows =
+    spunOff.length === 0
+      ? []
+      : await db
+          .select()
+          .from(spinOffs)
+          .where(
+            inArray(
+              spinOffs.parentSymbol,
+              spunOff.map((ref) => ref.parentSymbol),
+            ),
+          );
   const held =
     spinOffRows.length === 0
       ? []

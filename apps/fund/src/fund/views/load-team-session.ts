@@ -1,19 +1,13 @@
-import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
-import { currentCasesOf } from "../decisions/load-current-cases.ts";
-import { orders, agents, teamSessions } from "../fund-schema.ts";
+import { symbolsWithCase } from "../decisions/symbols-with-case.ts";
+import { messageLogEntries, orders, teamSessions } from "../fund-schema.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import type { MarketProvider } from "../market/types.ts";
-import { readMessageLog } from "../message-log/read-message-log.ts";
-import {
-  sessionClosing,
-  type SessionClosing,
-} from "../message-log/session-closing.ts";
-import { unsolvedAtEnd } from "../message-log/unsolved-at-end.ts";
+import type { SessionClosing } from "../message-log/session-closing.ts";
 import { orderNow } from "../orders/status-now.ts";
-import { ServerError } from "../server-error.ts";
 import {
   loadOrderExtras,
   orderInUnitsNow,
@@ -26,8 +20,9 @@ import type {
   Order,
   MessageLogEntry,
 } from "../types.ts";
-import { loadFundState } from "./load-fund-state.ts";
+import { loadFundNow } from "./load-fund-state.ts";
 import { loadOutlooks } from "./load-outlooks.ts";
+import { loadSessionEnds } from "./load-session-ends.ts";
 import { marketToday } from "./market-today.ts";
 import type { OrderOutlook } from "./order-view.ts";
 
@@ -99,14 +94,12 @@ export function messageLogLine(entry: MessageLogEntry): MessageLogLine {
 }
 
 export interface TeamSessionView {
-  teamSession: Pick<
-    TeamSession,
-    "id" | "date" | "status" | "minutes" | "openedAt" | "archived"
-  >;
+  teamSession: Pick<TeamSession, "id" | "status" | "openedAt" | "archived">;
   /** Why the team session stopped. Set only while it is interrupted. */
   interruptNote: string | null;
   closing: SessionClosing;
-  messageLog: MessageLogLine[];
+  /** False when nothing was logged, so there is nothing to replay. */
+  hasLog: boolean;
   /** The orders proposed in the team session, oldest first, each with its current status. */
   orders: TeamSessionOrder[];
   /** Orders from earlier team sessions that the portfolio manager cancelled in this team session. */
@@ -154,7 +147,7 @@ function canFill(order: Pick<TeamSessionOrder, "status">): boolean {
   return order.status === "proposed" || order.status === "open";
 }
 
-/** One team session: its minutes, its message log in order, and its orders with their outcomes. Null when there is no such team session. */
+/** One team session: how it ended, and its orders with their outcomes. Null when there is no such team session. The page of its replay reads the message log (`loadSessionLog`). */
 export async function loadTeamSession(
   db: FundDb,
   teamSessionId: string,
@@ -162,106 +155,88 @@ export async function loadTeamSession(
 ): Promise<TeamSessionView | null> {
   const now = new Date();
   const today = marketToday(now);
-  try {
-    const {
-      teamSession,
-      entries,
-      agents: named,
-    } = await readMessageLog(db, {
-      teamSessionId,
-    });
-    const [own, cancelled, instruments, [{ archived }]] = await Promise.all([
-      db
-        .select()
-        .from(orders)
-        .where(eq(orders.teamSessionId, teamSessionId))
-        .orderBy(asc(orders.createdAt)),
-      db
-        .select()
-        .from(orders)
-        .where(
-          and(
-            eq(orders.cancelInTeamSessionId, teamSessionId),
-            ne(orders.teamSessionId, teamSessionId),
-          ),
-        )
-        .orderBy(asc(orders.createdAt)),
-      getInstruments(db),
-      db
-        .select({ archived: teamSessions.archived })
-        .from(teamSessions)
-        .where(eq(teamSessions.id, teamSessionId)),
-    ]);
-    const extras = await loadOrderExtras(
+  const row = (
+    await db
+      .select({
+        id: teamSessions.id,
+        status: teamSessions.status,
+        minutes: teamSessions.minutes,
+        openedAt: teamSessions.openedAt,
+        archived: teamSessions.archived,
+      })
+      .from(teamSessions)
+      .where(eq(teamSessions.id, teamSessionId))
+  ).at(0);
+  if (row === undefined) return null;
+  const { minutes: _minutes, ...teamSession } = row;
+  const [endOf, firstLogged, own, cancelled, instruments] = await Promise.all([
+    loadSessionEnds(db, [row]),
+    db
+      .select({ id: messageLogEntries.id })
+      .from(messageLogEntries)
+      .where(eq(messageLogEntries.teamSessionId, teamSessionId))
+      .limit(1),
+    db
+      .select()
+      .from(orders)
+      .where(eq(orders.teamSessionId, teamSessionId))
+      .orderBy(asc(orders.createdAt)),
+    db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          eq(orders.cancelInTeamSessionId, teamSessionId),
+          ne(orders.teamSessionId, teamSessionId),
+        ),
+      )
+      .orderBy(asc(orders.createdAt)),
+    getInstruments(db),
+  ]);
+  const stored = [...own, ...cancelled];
+  const [extras, cased] = await Promise.all([
+    loadOrderExtras(
       db,
-      [...own, ...cancelled].map((order) => order.id),
-    );
-    const cased = new Set(
-      (
-        await currentCasesOf(db, [
-          ...new Set([...own, ...cancelled].map((order) => order.symbol)),
-        ])
-      ).keys(),
-    );
-    const ownOrders = own.map((order) => ({
-      stored: order,
-      view: teamSessionOrder(
-        orderNow(order, today),
-        extras,
-        instruments,
-        cased,
-      ),
-    }));
-    const fillable = ownOrders.filter(({ view }) => canFill(view));
-    const outlookOf =
-      fillable.length === 0
-        ? null
-        : await loadOutlooks(
-            db,
-            await loadFundState(db, { today }),
-            fillable.map(({ stored }) => stored),
-            { provider, now },
-          );
-    const unsolvedIds = unsolvedAtEnd(entries).map((agent) => agent.agentId);
-    const pmCouldNotWork =
-      unsolvedIds.length > 0 &&
-      (
-        await db
-          .select({ id: agents.id })
-          .from(agents)
-          .where(and(inArray(agents.id, unsolvedIds), eq(agents.role, "pm")))
-          .limit(1)
-      ).length > 0;
-    return {
-      teamSession: { ...teamSession, archived },
-      closing: sessionClosing(teamSession, {
-        entries,
-        pm: named.find((agent) => agent.role === "pm")?.id,
-        pmCouldNotWork,
-      }),
-      interruptNote:
-        teamSession.status === "interrupted"
-          ? (entries.findLast((entry) => entry.kind === "interrupted")?.body ??
-            null)
-          : null,
-      messageLog: entries.map(messageLogLine),
-      orders: ownOrders.map(({ stored, view }) =>
-        canFill(view)
-          ? {
-              ...view,
-              outlook: outlookOf?.(
-                { ...view, createdAt: stored.createdAt },
-                view.quantity - view.filled,
-              ),
-            }
-          : view,
-      ),
-      cancelled: cancelled.map((order) =>
-        teamSessionOrder(order, extras, instruments, cased),
-      ),
-    };
-  } catch (error) {
-    if (error instanceof ServerError) return null;
-    throw error;
-  }
+      stored.map((order) => order.id),
+    ),
+    symbolsWithCase(
+      db,
+      stored.map((order) => order.symbol),
+    ),
+  ]);
+  const ownOrders = own.map((order) => ({
+    stored: order,
+    view: teamSessionOrder(orderNow(order, today), extras, instruments, cased),
+  }));
+  const fillable = ownOrders.filter(({ view }) => canFill(view));
+  const outlookOf =
+    fillable.length === 0
+      ? null
+      : await loadOutlooks(
+          db,
+          await loadFundNow(db, { today }),
+          fillable.map(({ stored }) => stored),
+          { provider, now },
+        );
+  const { closing, interruptNote } = endOf(teamSessionId);
+  return {
+    teamSession,
+    closing,
+    interruptNote,
+    hasLog: firstLogged.length > 0,
+    orders: ownOrders.map(({ stored, view }) =>
+      canFill(view)
+        ? {
+            ...view,
+            outlook: outlookOf?.(
+              { ...view, createdAt: stored.createdAt },
+              view.quantity - view.filled,
+            ),
+          }
+        : view,
+    ),
+    cancelled: cancelled.map((order) =>
+      teamSessionOrder(order, extras, instruments, cased),
+    ),
+  };
 }

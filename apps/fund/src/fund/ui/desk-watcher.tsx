@@ -3,15 +3,16 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { z } from "zod";
+import type { DeskPage } from "../views/load-desk-stamp.ts";
 
 const POLL_MS = 12_000;
 
 const answerSchema = z.object({ stamp: z.string() });
 
-async function fetchStamp(): Promise<string | null> {
-  const response = await fetch("/api/desk/stamp", { cache: "no-store" }).catch(
-    () => null,
-  );
+async function fetchStamp(page: DeskPage): Promise<string | null> {
+  const response = await fetch(`/api/desk/stamp?page=${page}`, {
+    cache: "no-store",
+  }).catch(() => null);
   if (response === null || !response.ok) return null;
   const answer = answerSchema.safeParse(
     await response.json().catch(() => null),
@@ -19,12 +20,14 @@ async function fetchStamp(): Promise<string | null> {
   return answer.success ? answer.data.stamp : null;
 }
 
-/**
- * Reloads the page when the Desk's stamp changes: when a session begins,
- * resumes or ends, or an order of the latest session changes. `stamp` is
- * the stamp that the page was rendered with.
- */
-export function DeskWatcher({ stamp }: { stamp: string }) {
+/** Reloads `page` when its stamp (`loadDeskStamp`) changes. `stamp` is the one that it was rendered with. */
+export function DeskWatcher({
+  page,
+  stamp,
+}: {
+  page: DeskPage;
+  stamp: string;
+}) {
   const router = useRouter();
   useEffect(() => {
     let seen = stamp;
@@ -32,7 +35,7 @@ export function DeskWatcher({ stamp }: { stamp: string }) {
     const poll = async () => {
       if (busy || document.hidden) return;
       busy = true;
-      const now = await fetchStamp();
+      const now = await fetchStamp(page);
       busy = false;
       if (now === null || now === seen) return;
       seen = now;
@@ -47,6 +50,6 @@ export function DeskWatcher({ stamp }: { stamp: string }) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onTick);
     };
-  }, [stamp, router]);
+  }, [page, stamp, router]);
   return null;
 }

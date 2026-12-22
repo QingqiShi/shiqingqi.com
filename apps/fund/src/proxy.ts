@@ -68,11 +68,8 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // The paths of the team's files have dots, such as `research/AAPL.md`, but
-  // they are pages.
-  matcher: [
-    "/((?!static|.*\\..*|_next).*)",
-    "/files/:path*",
-    "/:locale/files/:path*",
-  ],
+  // Every path but the static files that the app serves. A dot in a path does
+  // not make it one: a stock (`BRK.B`), a file of the team (`notes/a.md`) and
+  // a view can have dots in their names.
+  matcher: ["/((?!_next/|fonts/|robots\\.txt$).*)"],
 };

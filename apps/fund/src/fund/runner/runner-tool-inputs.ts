@@ -187,7 +187,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   report_start_failure: {
     description:
-      "Tells the site that the runner process started but no team session began, and why, so that the Desk shows the failure until a team session begins or resumes.",
+      "Tells the site that the runner process started but no team session began, and why, so that the site shows the failure until a team session begins or resumes.",
     input: z.strictObject({ reason: z.string().min(1) }),
   },
   record_expenses: {

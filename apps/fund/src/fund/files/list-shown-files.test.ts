@@ -8,11 +8,7 @@ import type { BlobStore } from "../blobs/types.ts";
 import { fileVersions } from "../fund-schema.ts";
 import { deleteFile } from "./delete-file.ts";
 import { folderLevel } from "./folder-level.ts";
-import {
-  countListedFiles,
-  listFolder,
-  listShownFiles,
-} from "./list-shown-files.ts";
+import { listFolder, listShownFiles } from "./list-shown-files.ts";
 import { writeFile } from "./write-file.ts";
 
 let db: TestDb;
@@ -98,7 +94,6 @@ it("lists one level of a team's files, folds a folder that only holds a folder, 
     folders: [],
     files: ["research/new.md", "research/x.md"],
   });
-  expect(await countListedFiles(db)).toBe(8);
 });
 
 it("leaves out the former team's risk policy, which has a page of its own, and lists one that the current team writes", async () => {

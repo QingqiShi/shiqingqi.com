@@ -1,16 +1,16 @@
 import type {
   CancelledOrderView,
-  DeskView,
   TicketView,
+  TodoView,
 } from "../views/load-desk.ts";
 
-/** One item of the Desk's list. An order keeps its key when it changes list. */
+/** One item of the to-do list. An order keeps its key when it changes list. */
 export type TodoItem = { key: string } & (
   | { kind: "ticket"; order: TicketView }
   | { kind: "cancelled"; order: CancelledOrderView }
-  | { kind: "waiting"; order: DeskView["waiting"][number] }
-  | { kind: "dividend"; dividend: DeskView["dividends"][number] }
-  | { kind: "split"; split: DeskView["splits"][number] }
+  | { kind: "waiting"; order: TodoView["waiting"][number] }
+  | { kind: "dividend"; dividend: TodoView["dividends"][number] }
+  | { kind: "split"; split: TodoView["splits"][number] }
 );
 
 const orderKey = (order: { id: string }) => `order:${order.id}`;
@@ -21,35 +21,32 @@ const ticketItem = (order: TicketView): TodoItem => ({
   order,
 });
 
-type TodoLists = Pick<
-  DeskView,
-  "open" | "cancelled" | "waiting" | "pastLastDay" | "dividends" | "splits"
->;
+type TodoLists = Omit<TodoView, "agentNames">;
 
-/** The items of the Desk's list: what the user has to act on, what is not to be placed yet, and the orders past their last day. */
-export function todoItems(desk: Readonly<TodoLists>) {
+/** The items of the to-do list: what the user has to act on, what is not to be placed yet, and the orders past their last day. */
+export function todoItems(todo: Readonly<TodoLists>) {
   const toDo: TodoItem[] = [
-    ...desk.cancelled.map((order) => ({
+    ...todo.cancelled.map((order) => ({
       kind: "cancelled" as const,
       key: orderKey(order),
       order,
     })),
-    ...desk.open.map(ticketItem),
-    ...desk.splits.map((split) => ({
+    ...todo.open.map(ticketItem),
+    ...todo.splits.map((split) => ({
       kind: "split" as const,
       key: `split:${split.symbol}:${split.date}`,
       split,
     })),
-    ...desk.dividends.map((dividend) => ({
+    ...todo.dividends.map((dividend) => ({
       kind: "dividend" as const,
       key: `dividend:${dividend.symbol}:${dividend.exDate}`,
       dividend,
     })),
   ];
-  const notYet: TodoItem[] = desk.waiting.map((order) => ({
+  const notYet: TodoItem[] = todo.waiting.map((order) => ({
     kind: "waiting",
     key: orderKey(order),
     order,
   }));
-  return { toDo, notYet, ended: desk.pastLastDay.map(ticketItem) };
+  return { toDo, notYet, ended: todo.pastLastDay.map(ticketItem) };
 }

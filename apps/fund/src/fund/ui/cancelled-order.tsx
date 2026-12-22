@@ -9,7 +9,7 @@ import type { CancelledOrderView } from "../views/load-desk.ts";
 import { Denied } from "./denied.tsx";
 import { OrderActionsRow } from "./order-actions-row.tsx";
 import { OrderBadges } from "./order-badges.tsx";
-import { OrderFigures } from "./order-summary.tsx";
+import { OrderFigures } from "./order-figures.tsx";
 import type { StepLead } from "./use-step-leads.ts";
 import { useUserSave } from "./use-user-save.ts";
 
@@ -26,7 +26,7 @@ export function CancelReason({ reason }: { reason: string }) {
   );
 }
 
-/** An order that the PM cancelled after it opened. It tells the user to cancel it at the broker too, to record a fill if the order filled first, and then to say it is done, which takes it off the Desk's list. */
+/** An order that the PM cancelled after it opened. It tells the user to cancel it at the broker too, to record a fill if the order filled first, and then to say it is done, which takes it off the home page's list. */
 export function CancelledOrder({
   order,
   fillLead,

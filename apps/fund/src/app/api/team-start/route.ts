@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     try {
       await copy?.save(pending);
     } catch (error) {
-      // The listener would never claim this request, so the Desk must not show it as waiting for 15 minutes.
+      // The listener would never claim this request, so the home page must not show it as waiting for 15 minutes.
       await cancelStartRequest(db);
       throw error;
     }

@@ -10,7 +10,7 @@ import type { UnstoredPrices } from "../market/unstored-rows.ts";
 import { afterFill } from "../orders/after-fill.ts";
 import { proposedOn } from "../orders/order-units.ts";
 import type { Order } from "../types.ts";
-import type { FundState } from "./load-fund-state.ts";
+import type { FundNow } from "./load-fund-state.ts";
 import type { LastClose, OrderOutlook } from "./order-view.ts";
 
 type OutlookOrder = Pick<Order, "symbol" | "placedFor" | "createdAt">;
@@ -27,10 +27,7 @@ type OutlookOrder = Pick<Order, "symbol" | "placedFor" | "createdAt">;
  */
 export async function loadOutlooks(
   db: FundDb,
-  state: Pick<
-    FundState,
-    "today" | "portfolio" | "splits" | "unconfirmedSplits"
-  >,
+  state: Pick<FundNow, "today" | "portfolio" | "splits" | "unconfirmedSplits">,
   orders: readonly OutlookOrder[],
   { provider, now }: { provider: MarketProvider; now: Date },
 ): Promise<

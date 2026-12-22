@@ -1,45 +1,72 @@
 "use client";
 
-import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowsLeftRight";
-import { ChartPieSliceIcon } from "@phosphor-icons/react/dist/ssr/ChartPieSlice";
+import { BinocularsIcon } from "@phosphor-icons/react/dist/ssr/Binoculars";
+import { ChartLineUpIcon } from "@phosphor-icons/react/dist/ssr/ChartLineUp";
 import { GearSixIcon } from "@phosphor-icons/react/dist/ssr/GearSix";
-import { LightbulbIcon } from "@phosphor-icons/react/dist/ssr/Lightbulb";
-import { NotebookIcon } from "@phosphor-icons/react/dist/ssr/Notebook";
-import { ScalesIcon } from "@phosphor-icons/react/dist/ssr/Scales";
+import { UserCircleIcon } from "@phosphor-icons/react/dist/ssr/UserCircle";
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
-import { normalizePath } from "@tuja/i18n/normalize-path";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Link, LinkStatus } from "@tuja/next-links/link";
+import { Button } from "@tuja/ui/components/button";
 import {
   TabView,
   TabViewBrand,
+  TabViewIconsOnly,
+  TabViewLabelsOnly,
+  TabViewLink,
   type TabViewLinkProps,
 } from "@tuja/ui/components/tab-view";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
-import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { FundSkeleton } from "./fund-skeleton.tsx";
+import {
+  currentDestination,
+  DESTINATIONS,
+  SETTINGS,
+  type Destination,
+} from "./next-trail.ts";
 import { ScreenSkeleton } from "./screen-skeleton.tsx";
+import { usePageName } from "./use-page-name.ts";
+import { TrailProvider, useTrailOfVisit } from "./use-trail.ts";
+
+const ICONS = {
+  "/": ChartLineUpIcon,
+  "/research": BinocularsIcon,
+  "/manager": UserCircleIcon,
+} satisfies Record<Destination, unknown>;
 
 function TabLink(props: TabViewLinkProps) {
   return <Link {...props} prefetchOnIntent />;
 }
 
-function isUnder(destination: string, path: string) {
-  return path === destination || path.startsWith(`${destination}/`);
-}
-
-/** The team's files open from the Market tab, and the limits from the Desk's scoreboard, so those tabs are current on their pages. */
-function isCurrent(destination: string, path: string) {
-  if (destination === "/") return path === "/" || isUnder("/risk", path);
-  if (destination === "/thesis" && isUnder("/files", path)) return true;
-  return isUnder(destination, path);
+/** The link to Settings at the end of the sidebar and of the rail. Below 34rem, the gear on the first page takes its place. */
+function SettingsLink({ current }: { current: boolean }) {
+  const label = usePageName()(SETTINGS);
+  const shared = {
+    href: getLocalePath(SETTINGS, useLocale()),
+    linkComponent: TabViewLink,
+    look: "ghost",
+    size: "sm",
+    isActive: current,
+    icon: <GearSixIcon weight="bold" />,
+  } as const;
+  return (
+    <>
+      <TabViewLabelsOnly>
+        <Button {...shared}>{label}</Button>
+      </TabViewLabelsOnly>
+      <TabViewIconsOnly>
+        <Button {...shared} aria-label={label} />
+      </TabViewIconsOnly>
+    </>
+  );
 }
 
 /**
- * The frame of every signed-in page. It links to the five destinations of
- * the fund and to Settings: in the rail or the sidebar from 34rem wide, and in the tab bar
- * below that.
+ * The frame of every signed-in page. It links to the three places of the
+ * fund: in the rail or the sidebar from 34rem wide, with Settings at its
+ * end, and in the tab bar below that.
  */
 export function AppFrame({
   defaultCollapsed,
@@ -50,40 +77,10 @@ export function AppFrame({
   children: ReactNode;
 }) {
   const locale = useLocale();
-  const path = normalizePath(usePathname());
+  const trail = useTrailOfVisit();
+  const current = currentDestination(trail);
+  const nameOf = usePageName();
   const appName = t({ en: "Paper Fund", zh: "模拟基金" });
-  const destinations = [
-    {
-      path: "/",
-      label: t({ en: "Desk", zh: "交易台" }),
-      icon: ArrowsLeftRightIcon,
-    },
-    {
-      path: "/portfolio",
-      label: t({ en: "Portfolio", zh: "持仓" }),
-      icon: ChartPieSliceIcon,
-    },
-    {
-      path: "/cases",
-      label: t({ en: "Cases", zh: "投资论点" }),
-      icon: ScalesIcon,
-    },
-    {
-      path: "/thesis",
-      label: t({ en: "Market", zh: "市场观点" }),
-      icon: LightbulbIcon,
-    },
-    {
-      path: "/journal",
-      label: t({ en: "Journal", zh: "日志" }),
-      icon: NotebookIcon,
-    },
-    {
-      path: "/settings",
-      label: t({ en: "Settings", zh: "设置" }),
-      icon: GearSixIcon,
-    },
-  ];
 
   return (
     <TabView
@@ -100,15 +97,21 @@ export function AppFrame({
           detail={t({ en: "AI portfolio manager", zh: "AI 投资组合经理" })}
         />
       }
-      items={destinations.map((destination) => ({
-        href: getLocalePath(destination.path, locale),
-        label: destination.label,
-        icon: destination.icon,
-        current: isCurrent(destination.path, path),
-        skeleton: <ScreenSkeleton title={destination.label} />,
+      footer={<SettingsLink current={current === null} />}
+      items={DESTINATIONS.map((path) => ({
+        label: nameOf(path),
+        icon: ICONS[path],
+        skeleton:
+          path === "/" ? (
+            <FundSkeleton />
+          ) : (
+            <ScreenSkeleton title={nameOf(path)} />
+          ),
+        href: getLocalePath(path, locale),
+        current: path === current,
       }))}
     >
-      {children}
+      <TrailProvider value={trail}>{children}</TrailProvider>
     </TabView>
   );
 }

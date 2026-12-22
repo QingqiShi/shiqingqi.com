@@ -1,6 +1,5 @@
 import {
   and,
-  count,
   desc,
   eq,
   notInArray,
@@ -135,11 +134,4 @@ export async function listFolder(
     files,
     folders: folders.map((row) => listedFolder(folder, row)),
   };
-}
-
-/** The number of files that the files page lists, of both teams. */
-export async function countListedFiles(db: FundDb): Promise<number> {
-  const shown = shownFiles(db, "");
-  const [row] = await db.with(shown).select({ count: count() }).from(shown);
-  return row.count;
 }

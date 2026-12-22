@@ -210,8 +210,8 @@ export async function checkFill(
       409,
       deskText(({ say, day }) =>
         say(
-          `The split of ${order.symbol} on ${day(unconfirmedSplit.date)} waits for your confirmation. Confirm it on the Desk first: until then the book counts these shares in the units before the split.`,
-          `${order.symbol} 在 ${day(unconfirmedSplit.date)} 的拆股还等你确认。请先在交易台确认：在那之前，账本按拆股前的单位计算这些股票。`,
+          `The split of ${order.symbol} on ${day(unconfirmedSplit.date)} waits for your confirmation. Confirm it in the to-do first: until then the book counts these shares in the units before the split.`,
+          `${order.symbol} 在 ${day(unconfirmedSplit.date)} 的拆股还等你确认。请先在待办里确认：在那之前，账本按拆股前的单位计算这些股票。`,
         ),
       ),
     );

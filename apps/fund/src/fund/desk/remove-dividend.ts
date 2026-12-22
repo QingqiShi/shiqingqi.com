@@ -11,7 +11,7 @@ import { entryKey } from "./entry-key.ts";
 /**
  * Removes a recorded dividend, so that the user's answer becomes "not
  * received". It deletes the dividend's cash entry and trade log entry. The
- * dividend then waits on the Desk again, for as long as the market data says
+ * dividend then waits on the home page again, for as long as the market data says
  * the fund is owed it.
  */
 export async function removeDividend(

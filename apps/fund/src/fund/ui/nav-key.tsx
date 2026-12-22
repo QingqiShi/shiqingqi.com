@@ -21,13 +21,11 @@ const styles = stylex.create({
   },
 });
 
-/** Which line of the chart is which, each with its figure. */
+/** Which line of the chart is which, each with its figure on the day that the user reads. */
 export function NavKey({
-  fund,
-  benchmark,
+  values,
 }: {
-  fund: string;
-  benchmark: string;
+  values: { fund: string; benchmark: string } | null;
 }) {
   return (
     <div css={cluster.item}>
@@ -36,18 +34,22 @@ export function NavKey({
         <Text as="span" look="bodySmall" tone="muted">
           {t({ en: "Fund", zh: "基金" })}
         </Text>
-        <Text as="span" look="bodySmall" weight="semibold" numeric>
-          {fund}
-        </Text>
+        {values === null ? null : (
+          <Text as="span" look="bodySmall" weight="semibold" numeric>
+            {values.fund}
+          </Text>
+        )}
       </span>
       <span css={row.tight}>
         <span aria-hidden css={[styles.key, styles.benchmark]} />
         <Text as="span" look="bodySmall" tone="muted">
           {t({ en: "S&P 500", zh: "标普 500" })}
         </Text>
-        <Text as="span" look="bodySmall" weight="semibold" numeric>
-          {benchmark}
-        </Text>
+        {values === null ? null : (
+          <Text as="span" look="bodySmall" weight="semibold" numeric>
+            {values.benchmark}
+          </Text>
+        )}
       </span>
     </div>
   );

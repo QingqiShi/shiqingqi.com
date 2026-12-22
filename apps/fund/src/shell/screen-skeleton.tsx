@@ -20,7 +20,7 @@ export function ScreenSkeleton({ title }: { title?: string }) {
         ) : (
           <PageHeader size="sm" title={title} />
         )}
-        <List>
+        <List form="plain">
           {Array.from({ length: ROWS }, (_, index) => (
             <ListRow key={index}>
               <Skeleton width="60%" height="1em" delay={index * 100} />

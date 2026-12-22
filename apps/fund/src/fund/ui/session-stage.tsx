@@ -24,7 +24,7 @@ const BESIDE = "@container (width >= 46rem)";
 const UPRIGHT = "@media (max-aspect-ratio: 3/4)";
 /** The distance from the top of the screen to the floating back link of a flush screen. */
 const BACK_LINK_TOP = `calc(${space._4} + ${safeArea.blockStart})`;
-// The width of the floating back link with its label, "Journal" or "日志",
+// The width of the floating back link with its label, "Summary" or "小结",
 // and a gap. Text beside it that needs more room wraps, and the header grows.
 const BACK_LINK_RESERVE = "7rem";
 const CHAT_INLINE_SIZE = "clamp(18rem, 30%, 24rem)";

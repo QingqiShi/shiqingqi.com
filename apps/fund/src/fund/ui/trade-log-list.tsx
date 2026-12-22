@@ -2,88 +2,111 @@
 
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
-import { Disclosure } from "@tuja/ui/components/disclosure";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
-import { Text } from "@tuja/ui/components/text";
-import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
-import type { TradeLogItem } from "../views/load-journal.ts";
+import { useState, type ReactNode } from "react";
+import { formatPrice } from "../orders/format-price.ts";
+import type { TradeLogItem, TradeLogSubject } from "../views/load-trade-log.ts";
 import { displayDate } from "./display-date.ts";
-import { EditButton } from "./edit-button.tsx";
-import { MarkdownText } from "./markdown-text.tsx";
-import { NoteRow } from "./note-row.tsx";
-import { TradeLogKindBadge } from "./trade-log-kind-badge.tsx";
+import { useFormSheet } from "./form-sheet.tsx";
+import { formatMoney } from "./format-money.ts";
+import { TradeLogKindText } from "./trade-log-kind-text.tsx";
+import { TradeLogSheet } from "./trade-log-sheet.tsx";
+import { useTradeLogName } from "./use-trade-log-name.ts";
 
-/** The kinds whose details quote what the team wrote. */
-const TEAM_KINDS = new Set<TradeLogItem["kind"]>([
-  "buy",
-  "sell",
-  "cancel_order",
-  "vetoed",
-  "filled",
-  "expired",
+/** The kinds that the name of the row already says. */
+const NAMED_KINDS = new Set<TradeLogItem["kind"]>([
+  "dividend",
+  "split",
+  "correction",
 ]);
 
-/** A note the user left on an order, with the order it is on under Details. */
-function OrderNoteRow({ entry }: { entry: TradeLogItem }) {
-  const locale = useLocale();
-  return (
-    <NoteRow
-      body={entry.summary}
-      summary={t({ en: "Details", zh: "详情" })}
-      detail={displayDate(entry.date, locale, "dayYear")}
-      trailing={<TradeLogKindBadge kind={entry.kind} />}
-      more={
-        <Text as="p" look="caption" tone="muted" measure="none">
-          {entry.rationale}
-        </Text>
-      }
-    />
-  );
+/** The main figure of a line, and what it is. */
+function useFigure(): (
+  subject: TradeLogSubject | null,
+) => { value: ReactNode; valueDetail: ReactNode } | null {
+  const limit = t({ en: "limit", zh: "限价" });
+  const each = t({ en: "a share", zh: "每股" });
+  const net = t({ en: "after tax", zh: "税后" });
+  return (subject) => {
+    switch (subject?.kind) {
+      case "order":
+        return { value: formatPrice(subject.price), valueDetail: limit };
+      case "fill":
+        return { value: formatPrice(subject.price), valueDetail: each };
+      case "dividend":
+        return { value: formatMoney(subject.net), valueDetail: net };
+      default:
+        return null;
+    }
+  };
 }
 
-function TradeLogRow({ entry }: { entry: TradeLogItem }) {
-  const locale = useLocale();
-  return (
-    <ListRow
-      wrap
-      detail={displayDate(entry.date, locale, "dayYear")}
-      trailing={<TradeLogKindBadge kind={entry.kind} />}
-      actions={
-        entry.edit === null ? undefined : <EditButton edit={entry.edit} />
-      }
-      below={
-        entry.rationale.trim() === "" ? undefined : (
-          <Disclosure summary={t({ en: "Details", zh: "详情" })}>
-            {TEAM_KINDS.has(entry.kind) ? (
-              <TeamMarkdown>{entry.rationale}</TeamMarkdown>
-            ) : (
-              <MarkdownText>{entry.rationale}</MarkdownText>
-            )}
-          </Disclosure>
-        )
-      }
-    >
-      {entry.summary}
-    </ListRow>
-  );
-}
-
-/** One row for each decision about an order, and for each event that happened to an order or a holding. */
+/**
+ * One line for each decision about an order, each event that happened to an
+ * order or a holding, and each note that the user left on an order. A press
+ * opens it in full, with the way to change it. The lines of one stock on its
+ * own page (`isOneStock`) do not repeat its symbol.
+ */
 export function TradeLogList({
   entries,
+  isOneStock = false,
 }: {
   entries: readonly TradeLogItem[];
+  isOneStock?: boolean;
 }) {
+  const locale = useLocale();
+  const nameOf = useTradeLogName(isOneStock);
+  const fullNameOf = useTradeLogName(false);
+  const figureOf = useFigure();
+  const form = useFormSheet();
+  const [isEditing, setIsEditing] = useState(false);
+  // Kept while the sheet closes, so that its content does not vanish first.
+  const [reading, setReading] = useState<TradeLogItem | null>(null);
   return (
-    <List>
-      {entries.map((entry) =>
-        entry.kind === "note" ? (
-          <OrderNoteRow key={entry.id} entry={entry} />
-        ) : (
-          <TradeLogRow key={entry.id} entry={entry} />
-        ),
-      )}
-    </List>
+    <>
+      <List form="plain">
+        {entries.map((entry) => (
+          <ListRow
+            key={entry.id}
+            {...figureOf(entry.subject)}
+            detail={
+              <>
+                {NAMED_KINDS.has(entry.kind) ? null : (
+                  <>
+                    <TradeLogKindText kind={entry.kind} />
+                    {" · "}
+                  </>
+                )}
+                {displayDate(entry.date, locale, "dayYear")}
+              </>
+            }
+            onClick={() => {
+              setReading(entry);
+              setIsEditing(false);
+              form.open();
+            }}
+          >
+            {nameOf(entry)}
+          </ListRow>
+        ))}
+      </List>
+      <TradeLogSheet
+        form={form}
+        entry={reading}
+        name={
+          reading === null ? (
+            ""
+          ) : reading.kind === "note" ? (
+            <TradeLogKindText kind="note" />
+          ) : (
+            fullNameOf(reading)
+          )
+        }
+        isEditing={isEditing}
+        onEditing={setIsEditing}
+        hasStockLink={!isOneStock}
+      />
+    </>
   );
 }

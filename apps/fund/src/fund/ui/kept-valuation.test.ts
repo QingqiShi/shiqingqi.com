@@ -3,11 +3,11 @@ import { valuationFor, type KeptValuation } from "./kept-valuation.ts";
 
 const keptWith = (newestClose: string | null): KeptValuation => ({
   book: "book",
+  fetchedAt: 0,
   live: {
     phase: "regular",
     at: "2026-06-05T15:00:00.000Z",
     nav: 100,
-    cash: 100,
     cashWeightPct: 100,
     teamExpenses: 0,
     returnPct: 0,

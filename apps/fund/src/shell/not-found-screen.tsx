@@ -24,7 +24,7 @@ export function NotFoundScreen() {
         })}
         action={
           <Button href={getLocalePath("/", getLocale())} look="primary">
-            {t({ en: "Back to the Desk", zh: "返回交易台" })}
+            {t({ en: "Back to the fund", zh: "返回基金页" })}
           </Button>
         }
       />

@@ -1,10 +1,8 @@
 import { FilesIcon } from "@phosphor-icons/react/dist/ssr/Files";
 import { t } from "@tuja/i18n";
-import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import { EmptyState } from "@tuja/ui/components/empty-state";
-import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { PageHeader } from "@tuja/ui/components/page-header";
 import { Section } from "@tuja/ui/components/section";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
@@ -14,6 +12,7 @@ import { getFundDb } from "#src/db/get-fund-db.ts";
 import { FileTree } from "#src/fund/ui/file-tree.tsx";
 import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
 import { loadFilesPage } from "#src/fund/views/load-file-folder.ts";
+import { PageStack } from "#src/shell/page-stack.tsx";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
@@ -40,20 +39,15 @@ export default async function Page({ params }: PageProps) {
   const seed = await loadTeamTextSeed(locale, reasons);
   return (
     <TeamTextSeed translations={seed}>
-      <NavigationStack
+      <PageStack
         label={t({ en: "Files", zh: "文件" })}
-        back={{
-          href: getLocalePath("/thesis", locale),
-          label: t({ en: "Market view", zh: "市场观点" }),
-        }}
-        css={pageColumn.list}
+        css={pageColumn.settings}
       >
         <PageHeader
-          size="sm"
-          title={t({ en: "The team's files", zh: "团队的文件" })}
+          title={t({ en: "Files", zh: "文件" })}
           description={t({
-            en: "The files the team keeps between sessions: research, notes, and anything else it chose to save. Every version is kept, with who wrote it and when. The former team's files are kept for you, and the portfolio manager cannot read them.",
-            zh: "团队在每次工作之间的记忆：研究档案、笔记，以及它选择保存的任何东西。每一版都会保留，并注明是谁、在什么时候写的。前一个团队的文件为你保留着，基金经理读不到它们。",
+            en: "What the team remembers between sessions. The current manager cannot read the former team's.",
+            zh: "团队在两次工作之间记下的东西。前一个团队的，现在的经理读不到。",
           })}
         />
         {current.count + former.count === 0 ? (
@@ -100,7 +94,7 @@ export default async function Page({ params }: PageProps) {
             )}
           </>
         )}
-      </NavigationStack>
+      </PageStack>
     </TeamTextSeed>
   );
 }

@@ -6,9 +6,9 @@ import { startReports } from "./start-reports-schema.ts";
 import type { TeamStart } from "./types.ts";
 
 /**
- * The user's latest start request, as the Desk shows it. A claimed request
+ * The user's latest start request, as the home page shows it. A claimed request
  * is also answered by a runner's report that it did not start, which the
- * Desk shows on its own.
+ * home page shows on its own.
  */
 export async function loadTeamStart(
   db: FundDb,

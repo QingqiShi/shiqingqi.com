@@ -16,15 +16,15 @@ import { StandalonePage } from "./standalone-page.tsx";
 const copy = {
   en: {
     heading: "Something went wrong",
-    text: "An unexpected error stopped this page. Try again, or go back to the Desk.",
+    text: "An unexpected error stopped this page. Try again, or go back to the fund.",
     retry: "Try again",
-    home: "Back to the Desk",
+    home: "Back to the fund",
   },
   zh: {
     heading: "出了点问题",
-    text: "页面因意外错误中断。请重试，或返回交易台。",
+    text: "页面因意外错误中断。请重试，或返回基金页。",
     retry: "重试",
-    home: "返回交易台",
+    home: "返回基金页",
   },
 };
 

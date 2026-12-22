@@ -2,7 +2,7 @@ import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 /**
  * The runner's report that it started but did not run a team session, with
- * the reason. The Desk shows the latest report until a team session begins
+ * the reason. The site shows the latest report until a team session begins
  * or resumes after it.
  */
 export const startReports = pgTable(

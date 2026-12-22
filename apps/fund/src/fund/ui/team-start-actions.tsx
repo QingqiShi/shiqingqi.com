@@ -27,7 +27,7 @@ function clockTime(at: Date, locale: SupportedLocale): string {
 }
 
 /**
- * What the Desk says about the user's latest start request, and the button
+ * What the home page says about the user's latest start request, and the button
  * that starts the team or withdraws the request. `resume` is true when the
  * latest team session was interrupted and is not the former team's, so that a
  * start resumes it.
@@ -43,7 +43,6 @@ function useTeamStart(
   const startButton = (
     <Button
       look="primary"
-      size="sm"
       icon={<PlayIcon weight="bold" />}
       loading={saving === "start"}
       disabled={saving !== null}
@@ -69,7 +68,6 @@ function useTeamStart(
         button: (
           <Button
             look="outline"
-            size="sm"
             loading={saving === "cancel"}
             disabled={saving !== null}
             onClick={() => {
@@ -111,8 +109,8 @@ function useTeamStart(
 }
 
 /**
- * The row of the team card's own buttons. While no session runs (`start` is
- * given), the start button comes first in the row, and its note is above the row.
+ * A row of buttons. While no session runs (`start` is given), the button that
+ * starts the team comes first in it, and its note is above the row.
  */
 export function TeamStartActions({
   start,

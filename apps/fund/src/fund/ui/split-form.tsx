@@ -279,7 +279,7 @@ export function SplitForm({
       <Text as="p" look="bodySmall" tone="muted" measure="none">
         {t({
           en: "If you also got shares of a new company, it was a spin-off: record them, and the fund holds them from {date}.",
-          zh: "如果你还收到了新公司的股票，那就是分拆上市：录入之后，基金从 {date} 起持有这些股票。",
+          zh: "如果你还收到了新公司的股票，那就是分拆上市：录入之后，基金从 {date}起持有这些股票。",
         }).replace("{date}", date)}
       </Text>
       <div>
@@ -374,16 +374,16 @@ export function UnconfirmedSplit({
           {(unusual
             ? t({
                 en: "The market data shows a change of {numerator} for {denominator} on {date}. The book changes only when you answer with what your broker shows.",
-                zh: "市场数据显示 {date} 有一次每 {denominator} 股换 {numerator} 股的变动。你按券商显示回答后，账本才会改变。",
+                zh: "市场数据显示 {date}有一次每 {denominator} 股换 {numerator} 股的变动。你按券商显示回答后，账本才会改变。",
               })
             : reverse
               ? t({
                   en: "The market data shows a reverse split of {numerator} for {denominator} on {date}: the fund's holding goes from {before} to {after} shares. The share count in the book changes only when you confirm what your broker shows.",
-                  zh: "市场数据显示 {date} 合股，每 {denominator} 股换 {numerator} 股：基金的 {before} 股变为 {after} 股。你按券商显示确认后，账本里的股数才会改变。",
+                  zh: "市场数据显示 {date}合股，每 {denominator} 股换 {numerator} 股：基金的 {before} 股变为 {after} 股。你按券商显示确认后，账本里的股数才会改变。",
                 })
               : t({
                   en: "The market data shows a split of {numerator} for {denominator} on {date}: the fund's holding goes from {before} to {after} shares. The share count in the book changes only when you confirm what your broker shows.",
-                  zh: "市场数据显示 {date} 拆股，每 {denominator} 股换 {numerator} 股：基金的 {before} 股变为 {after} 股。你按券商显示确认后，账本里的股数才会改变。",
+                  zh: "市场数据显示 {date}拆股，每 {denominator} 股换 {numerator} 股：基金的 {before} 股变为 {after} 股。你按券商显示确认后，账本里的股数才会改变。",
                 })
           )
             .replace("{numerator}", formatShares(split.numerator))

@@ -1,19 +1,20 @@
 "use client";
 
 import { t } from "@tuja/i18n";
-import { Card } from "@tuja/ui/components/card";
+import { Disclosure } from "@tuja/ui/components/disclosure";
 import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { Text } from "@tuja/ui/components/text";
-import { stack } from "@tuja/ui/primitives/stack.stylex";
+import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
 import { TeamText } from "#src/translation/team-text.tsx";
 import type { AgentNames } from "../views/load-agent-names.ts";
 import type { TeamSessionOrder } from "../views/load-team-session.ts";
 import { CancelReason } from "./cancelled-order.tsx";
+import { OrderFigures } from "./order-figures.tsx";
 import { NoteButton, OrderNotes, useNoteTitle } from "./order-notes.tsx";
 import { OrderReasons } from "./order-reasons.tsx";
 import { OrderStatusBadge } from "./order-status-badge.tsx";
-import { OrderSummary } from "./order-summary.tsx";
 import { useAgentName } from "./use-agent-name.ts";
+import { useOrderWords } from "./use-order-words.ts";
 
 function OrderCard({
   order,
@@ -24,6 +25,7 @@ function OrderCard({
 }) {
   const agentName = useAgentName(agentNames);
   const noteTitle = useNoteTitle();
+  const words = useOrderWords();
   const signoff =
     order.signedBy !== null
       ? (order.signoffVerdict === "veto"
@@ -34,12 +36,18 @@ function OrderCard({
         ? t({ en: "Not signed by the risk officer", zh: "风控没有签字" })
         : null;
   return (
-    <Card>
+    <Disclosure
+      summary={
+        <span css={cluster.tight}>
+          {words(order)}
+          <OrderStatusBadge status={order.status} />
+        </span>
+      }
+    >
       <div css={stack.item}>
-        <OrderSummary
+        <OrderFigures
           order={order}
           outlook={order.outlook}
-          status={<OrderStatusBadge status={order.status} />}
           ends={order.status === "proposed" || order.status === "open"}
         />
         {signoff === null ? null : (
@@ -68,11 +76,11 @@ function OrderCard({
           </div>
         </FlowBlock>
       </div>
-    </Card>
+    </Disclosure>
   );
 }
 
-/** The orders of a team session, each with its outcome, who signed it and why it was placed. */
+/** The orders of a team session, each a line that opens to its outcome, who signed it and why it was placed. */
 export function TeamSessionOrderList({
   orders,
   agentNames,
@@ -81,7 +89,7 @@ export function TeamSessionOrderList({
   agentNames: AgentNames;
 }) {
   return (
-    <div css={stack.item}>
+    <div>
       {orders.map((order) => (
         <OrderCard key={order.id} order={order} agentNames={agentNames} />
       ))}

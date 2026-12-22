@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
+import type { LedgerSplit } from "../ledger/replay-ledger.ts";
 import { getSplits, type MarketSplit } from "../market/get-splits.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { splitRatio } from "../orders/order-units.ts";
@@ -8,21 +9,29 @@ import { changePct } from "./annualised-return-pct.ts";
 import { investmentCases, type InvestmentCase } from "./decisions-schema.ts";
 import { readRecordPrices, type RecordPrices } from "./read-record-prices.ts";
 
+/** What tracking a case version since it was written needs of it. */
+type TrackableCase = Pick<
+  InvestmentCase,
+  "symbol" | "priceAtWriting" | "priceDate"
+>;
+
 /** A case version with how its stock and the S&P 500 have moved since it was written. */
-export interface TrackedCase {
-  row: InvestmentCase;
+export interface TrackedCase<Row extends TrackableCase = InvestmentCase> {
+  row: Row;
   latest: { close: number; date: string } | null;
   /** `latest` in the share units of the day the case was written, so that it compares with the case's prices across a split. */
   latestInUnitsWritten: number | null;
+  /** The splits of its stock since the case was written. */
+  splitsSince: readonly LedgerSplit[];
   returnSinceWrittenPct: number | null;
   sp500ReturnSinceWrittenPct: number | null;
 }
 
-function tracked(
-  row: InvestmentCase,
+function tracked<Row extends TrackableCase>(
+  row: Row,
   prices: RecordPrices,
   splits: readonly MarketSplit[],
-): TrackedCase {
+): TrackedCase<Row> {
   const latest = prices.latest(row.symbol);
   const latestInUnitsWritten =
     latest === null
@@ -35,6 +44,16 @@ function tracked(
     row,
     latest,
     latestInUnitsWritten,
+    splitsSince: splits
+      .filter(
+        ({ symbol, date }) => symbol === row.symbol && date > row.priceDate,
+      )
+      .map(({ symbol, date, numerator, denominator }) => ({
+        symbol,
+        date,
+        numerator,
+        denominator,
+      })),
     returnSinceWrittenPct: changePct(row.priceAtWriting, latestInUnitsWritten),
     sp500ReturnSinceWrittenPct: changePct(
       benchmarkThen?.close,
@@ -49,11 +68,12 @@ interface ReadDeps {
   today: string;
 }
 
-async function trackAll(
+/** Each case version with how its stock and the S&P 500 have moved since it was written. */
+export async function trackCases<Row extends TrackableCase>(
   db: FundDb,
-  rows: readonly InvestmentCase[],
+  rows: readonly Row[],
   deps: ReadDeps,
-): Promise<TrackedCase[]> {
+): Promise<TrackedCase<Row>[]> {
   if (rows.length === 0) return [];
   const since = rows.reduce(
     (earliest, row) => (row.priceDate < earliest ? row.priceDate : earliest),
@@ -74,7 +94,7 @@ export async function loadCurrentCases(
     .selectDistinctOn([investmentCases.symbol])
     .from(investmentCases)
     .orderBy(asc(investmentCases.symbol), desc(investmentCases.version));
-  return trackAll(db, rows, deps);
+  return trackCases(db, rows, deps);
 }
 
 /** Every version of one stock's case, newest first. */
@@ -88,7 +108,7 @@ export async function loadCaseHistory(
     .from(investmentCases)
     .where(eq(investmentCases.symbol, symbol.trim().toUpperCase()))
     .orderBy(desc(investmentCases.version));
-  return trackAll(db, rows, deps);
+  return trackCases(db, rows, deps);
 }
 
 /** The current case of each of `symbols`, by symbol. A transaction can call it. */

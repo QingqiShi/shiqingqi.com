@@ -25,6 +25,8 @@ import {
 import { displayTime } from "./session-label.ts";
 
 const POLL_MS = 60_000;
+/** A trade this recent is the price now, so it needs no time. */
+const FRESH_MS = 10 * 60_000;
 
 const answerSchema = z.object({ live: liveValuationSchema.nullable() });
 
@@ -48,9 +50,8 @@ export function useLiveValuation(): LiveValuation | null {
 
 /**
  * Gives the page under it the fund at the latest prices. It shows at once the
- * prices that this device kept from the last fetch. It fetches them again
- * when the page opens, because the browser may have kept the page, and
- * each minute while the page is in view. When the read stored a final close,
+ * prices that this device kept from the last fetch, and it fetches them
+ * again each minute while the page is in view. When the read stored a final close,
  * it reloads the page, so that the closes and the line include it. `book` is
  * the page's `bookStamp`: an answer is valid only for the book it was
  * fetched for, so once the user changes the book, the page shows its figures
@@ -73,29 +74,43 @@ export function LivePrices({
     () => null,
   );
   useEffect(() => {
+    const stored = keptValuation.get();
+    const showsStored = valuationFor(stored, { book, newestClose }) !== null;
+    let due = stored !== null && showsStored ? stored.fetchedAt + POLL_MS : 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let busy = false;
     let gone = false;
     const poll = async () => {
+      clearTimeout(timer);
       if (busy || document.hidden) return;
+      const wait = Math.min(due - Date.now(), POLL_MS);
+      if (wait > 0) {
+        timer = setTimeout(onTick, wait);
+        return;
+      }
       busy = true;
       const answer = await fetchLive();
       busy = false;
-      if (gone || answer === undefined) return;
-      keptValuation.set(answer === null ? null : { book, live: answer });
+      if (gone) return;
+      due = Date.now() + POLL_MS;
+      timer = setTimeout(onTick, POLL_MS);
+      if (answer === undefined) return;
+      keptValuation.set(
+        answer === null ? null : { book, fetchedAt: Date.now(), live: answer },
+      );
       if (answer !== null && answer.finalised > 0) router.refresh();
     };
     const onTick = () => {
       void poll();
     };
     onTick();
-    const timer = setInterval(onTick, POLL_MS);
     document.addEventListener("visibilitychange", onTick);
     return () => {
       gone = true;
-      clearInterval(timer);
+      clearTimeout(timer);
       document.removeEventListener("visibilitychange", onTick);
     };
-  }, [book, router]);
+  }, [book, newestClose, router]);
   return (
     <LiveContext value={valuationFor(kept, { book, newestClose })}>
       {children}
@@ -106,35 +121,37 @@ export function LivePrices({
 /** Names a close as the basis of a figure: "At the close of 11 Dec". */
 export function useCloseLabel(): (close: string) => ReactNode {
   const locale = useLocale();
-  const atClose = t({ en: "At the close of {date}", zh: "按 {date} 收盘价" });
+  const atClose = t({ en: "At the close of {date}", zh: "按 {date}收盘价" });
   return (close) =>
     unbroken(atClose, "{date}", displayDate(close, locale, "day"));
 }
 
-/** The basis of the figures: the close of `close` until the latest prices come, then the phase and the New York time of the newest trade, with its date when that is not today. */
+/** How fresh the figures are: the close of `close` until the latest prices come, then the day and the New York time of the newest trade, or no time at all while the market is open. */
 export function useBasisLabel(): (close: string | null) => ReactNode {
   const locale = useLocale();
   const live = useLiveValuation();
   const closeLabel = useCloseLabel();
   const phases = {
-    pre: t({ en: "Pre-market · {time} ET", zh: "盘前 · 美东时间 {time}" }),
-    regular: t({ en: "Intraday · {time} ET", zh: "盘中 · 美东时间 {time}" }),
-    post: t({ en: "After hours · {time} ET", zh: "盘后 · 美东时间 {time}" }),
+    pre: t({ en: "Pre-market price, {at} ET", zh: "盘前价，美东 {at}" }),
+    regular: t({ en: "Live price, {at} ET", zh: "盘中价，美东 {at}" }),
+    post: t({ en: "After-hours price, {at} ET", zh: "盘后价，美东 {at}" }),
   };
-  const dayAndTime = t({ en: "{date}, {time}", zh: "{date} {time}" });
+  const liveNow = t({ en: "Live price", zh: "盘中价" });
   return (close) => {
     if (live !== null) {
       const at = new Date(live.at);
-      const date = exchangeDate(at, MARKET_TIME_ZONE);
-      const time = displayTime(at, locale);
+      if (live.phase === "regular" && Date.now() - at.getTime() < FRESH_MS) {
+        return liveNow;
+      }
+      const day = displayDate(
+        exchangeDate(at, MARKET_TIME_ZONE),
+        locale,
+        "day",
+      );
       return unbroken(
         phases[live.phase],
-        "{time}",
-        date === exchangeDate(new Date(), MARKET_TIME_ZONE)
-          ? time
-          : dayAndTime
-              .replace("{date}", displayDate(date, locale, "day"))
-              .replace("{time}", time),
+        "{at}",
+        `${day} ${displayTime(at, locale)}`,
       );
     }
     return close === null ? null : closeLabel(close);
@@ -162,7 +179,7 @@ export function useBenchmarkStill(): string | null {
   const live = useLiveValuation();
   const still = t({
     en: "The S&P 500 does not trade outside trading hours: it stays at the close of {date}.",
-    zh: "标普 500 没有盘前盘后交易，停在 {date} 的收盘价。",
+    zh: "标普 500 没有盘前盘后交易，停在 {date}的收盘价。",
   });
   if (live === null || live.benchmarkClose === null) return null;
   return still.replace(

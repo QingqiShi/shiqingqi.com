@@ -1,5 +1,5 @@
 /**
- * What the Desk says about the user's latest start request. `at` is when
+ * What the home page says about the user's latest start request. `at` is when
  * the user made the request (`pending`, `expired`) or when the Mac claimed
  * it (`claimed`, `stalled`).
  */

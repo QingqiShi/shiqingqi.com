@@ -36,6 +36,15 @@ interface StatGroupProps extends Omit<
    */
   size?: "sm" | "md";
   /**
+   * `equal` shares the row equally between the stats. `content` makes each
+   * stat as wide as its own figure and label, so that three short figures fit
+   * side by side on a phone; the stats that do not fit wrap onto the next
+   * row. Use it with the `plain` look. Defaults to `equal`.
+   *
+   * @zh `equal` 让各统计项平分一行。`content` 让每个统计项与自身的数值和标签等宽，这样三个短数值可以在手机上并排显示；放不下的统计项换到下一行。请与 `plain` 外观搭配使用。默认为 `equal`。
+   */
+  columns?: "equal" | "content";
+  /**
    * StyleX styles merged over the group's own — the config-layer escape
    * hatch.
    *
@@ -49,12 +58,14 @@ interface StatGroupProps extends Omit<
  * least 8rem wide (10rem in a wide group), and wraps the rest. The stats
  * share the row equally. In a narrow group, such as on a phone, two stats
  * share a row with a smaller figure, and a last stat alone in its row takes
- * the whole row. A group too narrow for two stats stacks them.
+ * the whole row. A group too narrow for two stats stacks them. With `content`
+ * columns, each stat is as wide as its figure.
  */
 export function StatGroup({
   children,
   look = "cards",
   size = "md",
+  columns = "equal",
   css,
   ...rest
 }: StatGroupProps) {
@@ -67,6 +78,7 @@ export function StatGroup({
           styles.grid,
           look === "plain" && styles.plain,
           size === "sm" && styles.small,
+          columns === "content" && styles.content,
         ]}
       >
         {children}
@@ -98,6 +110,10 @@ const styles = stylex.create({
   },
   plain: {
     columnGap: rhythm.group,
+  },
+  content: {
+    display: "flex",
+    flexWrap: "wrap",
   },
   small: {
     [statTokens.valueSize]: font.uiBody,

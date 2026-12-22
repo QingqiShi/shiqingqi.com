@@ -4,6 +4,7 @@ import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import type { SupportedLocale } from "@tuja/i18n/types";
 import { useLocale } from "@tuja/i18n/use-locale";
+import { RouterLink } from "@tuja/next-links/router-link";
 import { Anchor } from "@tuja/ui/components/anchor";
 import { Disclosure } from "@tuja/ui/components/disclosure";
 import { Divider } from "@tuja/ui/components/divider";
@@ -12,17 +13,17 @@ import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Section, type SectionLevel } from "@tuja/ui/components/section";
-import { TabViewLink } from "@tuja/ui/components/tab-view";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { Fragment } from "react";
-import { TeamText } from "#src/translation/team-text.tsx";
 import type { ScreenCondition } from "../market/types.ts";
 import type { ScreenMeasure } from "../runner/runner-tool-inputs.ts";
 import type { ScreenCriteriaRecord } from "../views/load-screen-criteria.ts";
 import { marketToday } from "../views/market-today.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
+import { sessionPagePath } from "./session-page-path.ts";
+import { TeamProse } from "./team-prose.tsx";
 
 type Unit = "pct" | "usd" | "times";
 
@@ -183,17 +184,17 @@ function useSetOnText(version: ScreenCriteriaRecord): string {
   );
 }
 
-function JournalLink({ teamSessionId }: { teamSessionId: string | null }) {
+function SessionLink({ teamSessionId }: { teamSessionId: string | null }) {
   const locale = useLocale();
   if (teamSessionId === null) return null;
   return (
     <Anchor
-      href={getLocalePath(`/journal/${teamSessionId}`, locale)}
+      linkComponent={RouterLink}
+      href={getLocalePath(sessionPagePath(teamSessionId), locale)}
       newTabLabel=""
       tone="muted"
-      linkComponent={TabViewLink}
     >
-      {t({ en: "The session's journal", zh: "那次工作的记录" })}
+      {t({ en: "The session", zh: "那次工作" })}
     </Anchor>
   );
 }
@@ -216,7 +217,7 @@ function VersionBody({
           zh: "股票须同时满足这些条件",
         })}
       >
-        <List>
+        <List form="plain">
           {version.conditions.map((condition, index) => (
             <ListRow key={index} wrap>
               {texts.condition(condition)}
@@ -233,13 +234,11 @@ function VersionBody({
       <Section
         level={level}
         title={t({
-          en: "The portfolio manager's reason",
-          zh: "基金经理的理由",
+          en: "The manager's reason",
+          zh: "经理的理由",
         })}
       >
-        <Text>
-          <TeamText>{version.reason}</TeamText>
-        </Text>
+        <TeamProse>{version.reason}</TeamProse>
       </Section>
     </>
   );
@@ -254,7 +253,7 @@ function CurrentVersion({ version }: { version: ScreenCriteriaRecord }) {
         <MetaLine
           facts={[
             setOn,
-            <JournalLink key="journal" teamSessionId={version.teamSessionId} />,
+            <SessionLink key="session" teamSessionId={version.teamSessionId} />,
           ]}
         />
       </Text>
@@ -272,7 +271,7 @@ function EarlierVersion({ version }: { version: ScreenCriteriaRecord }) {
       <VersionBody version={version} level={4} />
       {version.teamSessionId === null ? null : (
         <Text look="bodySmall" tone="muted">
-          <JournalLink teamSessionId={version.teamSessionId} />
+          <SessionLink teamSessionId={version.teamSessionId} />
         </Text>
       )}
     </div>
@@ -291,8 +290,8 @@ export function ScreenCriteriaView({
     return (
       <Text tone="muted">
         {t({
-          en: "The portfolio manager has not set the screen's conditions yet.",
-          zh: "基金经理还没有设定筛选条件。",
+          en: "The manager has not set the conditions yet.",
+          zh: "经理还没有设定筛选条件。",
         })}
       </Text>
     );
@@ -302,7 +301,6 @@ export function ScreenCriteriaView({
       <CurrentVersion version={current} />
       {earlier.length === 0 ? null : (
         <Disclosure
-          look="card"
           summary={t({
             en: "Earlier versions: {count}",
             zh: "以前的版本：{count} 版",

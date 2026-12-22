@@ -1,6 +1,10 @@
 import { and, count, eq, isNotNull, isNull, lt, type SQL } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { changePct, roundTenth } from "../decisions/annualised-return-pct.ts";
+import {
+  aheadPct,
+  changePct,
+  roundTenth,
+} from "../decisions/annualised-return-pct.ts";
 import { cashViews, investmentCases } from "../decisions/decisions-schema.ts";
 import { loadCurrentCases } from "../decisions/load-current-cases.ts";
 import { addDays } from "../ledger/add-days.ts";
@@ -82,10 +86,6 @@ export interface Scoreboard {
 
 type Point = FundState["history"][number];
 
-function difference(fund: number | null, sp500: number | null): number | null {
-  return fund === null || sp500 === null ? null : roundTenth(fund - sp500);
-}
-
 /** The difference is taken from the rounded returns, so that the three figures agree as they are read. */
 function span(
   from: string,
@@ -98,7 +98,7 @@ function span(
     from,
     fundPct: fund,
     sp500Pct: sp500,
-    differencePct: difference(fund, sp500),
+    differencePct: aheadPct(fund, sp500),
   };
 }
 
@@ -197,7 +197,7 @@ function passedStocks(
       latestClose: entry.latest?.close ?? null,
       returnPct: entry.returnSinceWrittenPct,
       sp500Pct: entry.sp500ReturnSinceWrittenPct,
-      beatSp500ByPct: difference(
+      beatSp500ByPct: aheadPct(
         entry.returnSinceWrittenPct,
         entry.sp500ReturnSinceWrittenPct,
       ),
@@ -209,6 +209,52 @@ function passedStocks(
   return {
     stocks,
     beatSp500: stocks.filter((stock) => (stock.beatSp500ByPct ?? 0) > 0).length,
+  };
+}
+
+/** How the fund and its judgements do: the part of the scoreboard that reads no case. */
+export type Standing = Pick<Scoreboard, "fund" | "spending" | "judgement">;
+
+export async function loadStanding(
+  db: FundDb,
+  { today, state }: { today: string; state: FundState },
+): Promise<Standing> {
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const thirtyDaysStart = addDays(today, -29);
+  const spanStart = monthStart < thirtyDaysStart ? monthStart : thirtyDaysStart;
+  const startedOn = state.start?.date ?? null;
+  const [caseTally, cashTally, expenses] = await Promise.all([
+    tallyOf(db, investmentCases, {
+      dueBefore: lt(investmentCases.proofBy, today),
+      among: eq(investmentCases.decision, "own"),
+    }),
+    tallyOf(db, cashViews, { dueBefore: lt(cashViews.checkOn, today) }),
+    startedOn === null
+      ? []
+      : loadExpensesByDate(db, {
+          from: startedOn > spanStart ? startedOn : spanStart,
+          through: today,
+        }),
+  ]);
+  const fund = fundBlock(state);
+  const spentSince = (from: string) =>
+    roundCents(
+      expenses
+        .filter((expense) => expense.date >= from)
+        .reduce((total, expense) => total + expense.amountUsd, 0),
+    );
+  const last30DaysUsd = spentSince(thirtyDaysStart);
+  return {
+    fund,
+    spending: {
+      thisMonthUsd: spentSince(monthStart),
+      last30DaysUsd,
+      yearlyReturnToCoverPct:
+        fund === null || fund.netValue <= 0
+          ? null
+          : roundTenth(((last30DaysUsd * 365) / 30 / fund.netValue) * 100),
+    },
+    judgement: { cases: caseTally, cashViews: cashTally },
   };
 }
 
@@ -233,48 +279,17 @@ export async function loadScoreboard(
     state?: FundState;
   },
 ): Promise<Scoreboard> {
-  const monthStart = `${today.slice(0, 7)}-01`;
-  const thirtyDaysStart = addDays(today, -29);
-  const [fundState, cases, caseTally, cashTally, limit] = await Promise.all([
-    state ?? loadFundState(db, { today }),
+  const [standing, cases, limit] = await Promise.all([
+    Promise.resolve(state ?? loadFundState(db, { today })).then((fundState) =>
+      loadStanding(db, { today, state: fundState }),
+    ),
     loadCurrentCases(db, { provider, now, today }),
-    tallyOf(db, investmentCases, {
-      dueBefore: lt(investmentCases.proofBy, today),
-      among: eq(investmentCases.decision, "own"),
-    }),
-    tallyOf(db, cashViews, { dueBefore: lt(cashViews.checkOn, today) }),
     loadPurchaseLimit(db, { today }),
   ]);
-  const startedOn = fundState.start?.date ?? null;
-  const spanStart = monthStart < thirtyDaysStart ? monthStart : thirtyDaysStart;
-  const expenses =
-    startedOn === null
-      ? []
-      : await loadExpensesByDate(db, {
-          from: startedOn > spanStart ? startedOn : spanStart,
-          through: today,
-        });
-  const fund = fundBlock(fundState);
-  const spentSince = (from: string) =>
-    roundCents(
-      expenses
-        .filter((expense) => expense.date >= from)
-        .reduce((total, expense) => total + expense.amountUsd, 0),
-    );
-  const last30DaysUsd = spentSince(thirtyDaysStart);
   return {
     date: today,
-    fund,
+    ...standing,
     passed: passedStocks(cases),
-    spending: {
-      thisMonthUsd: spentSince(monthStart),
-      last30DaysUsd,
-      yearlyReturnToCoverPct:
-        fund === null || fund.netValue <= 0
-          ? null
-          : roundTenth(((last30DaysUsd * 365) / 30 / fund.netValue) * 100),
-    },
-    judgement: { cases: caseTally, cashViews: cashTally },
     purchaseLimit: limit,
   };
 }

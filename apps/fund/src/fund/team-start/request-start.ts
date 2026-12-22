@@ -7,7 +7,7 @@ import { startRequests } from "./start-requests-schema.ts";
 /** How long a start request waits for the Mac to claim it. */
 export const START_REQUEST_LIFETIME_MS = 15 * 60 * 1000;
 
-/** How long after the Mac claimed a request the Desk still expects the team to start. A start that fails before the runner reports anything, such as a failed `git fetch`, never ends the wait otherwise. */
+/** How long after the Mac claimed a request the home page still expects the team to start. A start that fails before the runner reports anything, such as a failed `git fetch`, never ends the wait otherwise. */
 const STARTING_MS = 15 * 60 * 1000;
 
 export type StartRequestRow = typeof startRequests.$inferSelect;

@@ -15,10 +15,7 @@ import { RUNNER_TOOL_INPUTS } from "../runner/runner-tool-inputs.ts";
 import { seed } from "../testing/seed.ts";
 import { getOrders } from "../trading/get-orders.ts";
 import type { Order } from "../types.ts";
-import {
-  loadFormerTeamNotes,
-  loadInvestorNotes,
-} from "../views/load-investor-notes.ts";
+import { loadInvestorNotes } from "../views/load-investor-notes.ts";
 import { addInvestorNote } from "./add-investor-note.ts";
 import { addOrderNote } from "./add-order-note.ts";
 import { editFill } from "./edit-fill.ts";
@@ -409,12 +406,10 @@ describe("order notes", () => {
     await db.update(orders).set({ archived: true });
     expect(await deskNotes()).toEqual([]);
     expect(await counted()).toEqual([0, 1]);
-    const desk = await loadInvestorNotes(db);
-    expect(desk.notes.map((n) => n.body)).toEqual(["Hold more cash."]);
-    expect(desk.formerTeamNotes).toBe(1);
-    expect((await loadFormerTeamNotes(db)).map((n) => n.body)).toEqual([
-      "Ask the analysts first.",
-    ]);
+    const bodies = async (archived: boolean) =>
+      (await loadInvestorNotes(db, { archived })).map((n) => n.body);
+    expect(await bodies(false)).toEqual(["Hold more cash."]);
+    expect(await bodies(true)).toEqual(["Ask the analysts first."]);
   });
 
   it("delivers each note at the first later session of its own team", async () => {
@@ -441,14 +436,19 @@ describe("order notes", () => {
     const deliveries = (
       notes: { body: string; deliveredAt: string | null }[],
     ) => Object.fromEntries(notes.map((n) => [n.body, n.deliveredAt]));
-    expect(deliveries((await loadInvestorNotes(db)).notes)).toEqual({
+    expect(
+      deliveries(await loadInvestorNotes(db, { archived: false })),
+    ).toEqual({
       "To the current team, before the former team's session.":
         current.openedAt.toISOString(),
     });
-    expect(deliveries(await loadFormerTeamNotes(db))).toEqual({
-      "To the former team, after its last session.": null,
-      "To the former team, before its session.": former.openedAt.toISOString(),
-    });
+    expect(deliveries(await loadInvestorNotes(db, { archived: true }))).toEqual(
+      {
+        "To the former team, after its last session.": null,
+        "To the former team, before its session.":
+          former.openedAt.toISOString(),
+      },
+    );
   });
 
   it("shows, through get_orders with no filter, every note that the index counts, on a filled order and on an order past its last day", async () => {
