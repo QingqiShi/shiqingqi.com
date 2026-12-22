@@ -2,8 +2,8 @@ import { and, eq, gte } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { investmentCases } from "../decisions/decisions-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
+import { loadPriceSplits } from "../ledger/load-price-splits.ts";
 import { getCloses } from "../market/get-closes.ts";
-import { getSplits } from "../market/get-splits.ts";
 import { splitRatio } from "../orders/order-units.ts";
 import {
   CONFIDENT,
@@ -53,7 +53,7 @@ export async function loadPurchaseLimit(
     const close = latest.get(version.symbol)?.at(-1);
     return close !== undefined && version.baseBy <= close.date;
   });
-  const splits = await getSplits(db, symbols);
+  const splits = await loadPriceSplits(db, symbols);
   let judged = 0;
   let hits = 0;
   for (const baseBy of new Set(due.map((version) => version.baseBy))) {

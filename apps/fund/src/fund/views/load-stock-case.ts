@@ -14,12 +14,12 @@ import { loadViewTitles } from "../decisions/load-current-views.ts";
 import { readRecordPrices } from "../decisions/read-record-prices.ts";
 import type { WrittenScenarios } from "../decisions/scenarios-now.ts";
 import { orderNotes, orders, tradeLogEntries } from "../fund-schema.ts";
+import { loadPriceSplits } from "../ledger/load-price-splits.ts";
 import type { LedgerSplit } from "../ledger/replay-ledger.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import type { MarketProvider } from "../market/types.ts";
 import type { Close } from "../types.ts";
 import { loadFundNow, type FundNow } from "./load-fund-state.ts";
-import { loadPriceSplits } from "./load-price-line.ts";
 import { marketToday } from "./market-today.ts";
 
 /** The symbol of a stock's address, as the records write it. */
@@ -78,7 +78,7 @@ export async function loadStockCase(
     trackCases(db, rows, { provider, now, today }),
     loadStockName(db, symbol),
     loadViewTitles(db, row.views),
-    loadPriceSplits(db, symbol),
+    loadPriceSplits(db, [symbol]),
   ]);
   const entry = trackedRecord(tracked, today);
   return {
@@ -145,7 +145,7 @@ export async function loadStockReason(
       now,
       today,
     }),
-    loadPriceSplits(db, symbol),
+    loadPriceSplits(db, [symbol]),
     loadFundNow(db, { today }),
   ]);
   return {

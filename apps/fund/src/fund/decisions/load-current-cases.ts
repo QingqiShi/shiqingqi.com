@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { getSplits, type MarketSplit } from "../market/get-splits.ts";
+import { loadPriceSplits } from "../ledger/load-price-splits.ts";
+import type { LedgerSplit } from "../ledger/replay-ledger.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { splitRatio } from "../orders/order-units.ts";
 import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
@@ -27,7 +28,7 @@ export interface TrackedCase<Row extends TrackableCase = InvestmentCase> {
 function tracked<Row extends TrackableCase>(
   row: Row,
   prices: RecordPrices,
-  splits: readonly MarketSplit[],
+  splits: readonly LedgerSplit[],
 ): TrackedCase<Row> {
   const latest = prices.latest(row.symbol);
   const latestInUnitsWritten =
@@ -68,7 +69,7 @@ export async function trackCases<Row extends TrackableCase>(
   );
   const symbols = [...new Set(rows.map((row) => row.symbol))];
   const prices = await readRecordPrices(db, { symbols, since, ...deps });
-  const splits = await getSplits(db, symbols);
+  const splits = await loadPriceSplits(db, symbols);
   return rows.map((row) => tracked(row, prices, splits));
 }
 
