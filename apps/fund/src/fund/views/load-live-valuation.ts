@@ -15,6 +15,7 @@ import { exchangeDate } from "../market/exchange-date.ts";
 import { finalisePastTradingDays } from "../market/finalise-past-trading-days.ts";
 import { getCloses } from "../market/get-closes.ts";
 import { marketPhase, type MarketPhase } from "../market/market-phase.ts";
+import { newestCloseOf } from "../market/newest-close-of.ts";
 import type { LiveQuote, MarketProvider } from "../market/types.ts";
 import { writeLiveCloses } from "../market/write-live-closes.ts";
 import { loadExpensesThrough } from "../team-expenses/load-expenses-by-date.ts";
@@ -52,6 +53,8 @@ export interface LiveValuation {
   /** The date of the close that the S&P 500 is valued at outside its regular session. Null while it trades. */
   benchmarkClose: string | null;
   positions: LivePosition[];
+  /** The date of the newest final close when this was read; null when there is none. */
+  newestClose: string | null;
   /** How many closes this read made final. The closes that the page shows have then changed. */
   finalised: number;
 }
@@ -154,11 +157,11 @@ export async function loadLiveValuation(
     now,
   );
   const written = await writeLiveCloses(db, { quotes, now, stored });
-  const closes = await getCloses(db, symbols, {
-    before: addDays(today, 1),
-    tradingDays: 1,
-    provisional: true,
-  });
+  const lastCloses = { before: addDays(today, 1), tradingDays: 1 };
+  const [closes, finalCloses] = await Promise.all([
+    getCloses(db, symbols, { ...lastCloses, provisional: true }),
+    getCloses(db, symbols, lastCloses),
+  ]);
   const posts = new Map(quotes.map((quote) => [quote.symbol, quote.post]));
   const priceOf = (symbol: string) => {
     const close = closes.get(symbol)?.at(-1);
@@ -200,6 +203,7 @@ export async function loadLiveValuation(
           ? 0
           : (position.unrealisedPnl / position.cost) * 100,
     })),
+    newestClose: newestCloseOf(finalCloses),
     finalised: (finalised?.added.bars ?? 0) + written.final,
   };
 }

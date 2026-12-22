@@ -59,7 +59,7 @@ export default async function Page({ params }: PageProps) {
   const hasCash = deposit !== null;
 
   return (
-    <LivePrices book={state.bookStamp}>
+    <LivePrices book={state.bookStamp} newestClose={state.newestClose}>
       <Today date={state.today}>
         <NavigationStack
           label={t({ en: "Portfolio", zh: "持仓" })}
