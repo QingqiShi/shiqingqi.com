@@ -7,12 +7,13 @@ import type { TeamSession } from "../types.ts";
 import { loadSessionEnds } from "./load-session-ends.ts";
 
 /** How many of the latest sessions the manager's page lists, each with its summary. */
-const LATEST = 14;
+export const LATEST_SESSIONS = 14;
 
 type SessionRow = Pick<TeamSession, "id" | "status" | "openedAt">;
 
 export interface SessionSummaryItem extends SessionRow {
   closing: SessionClosing;
+  orders: number;
 }
 
 export interface SessionListItem extends SessionRow {
@@ -28,24 +29,34 @@ function countSessions(db: FundDb, archived: boolean) {
     .then((rows) => rows[0].n);
 }
 
-/** The current team's latest sessions with how each ended, newest first, and how many sessions each team has had. */
+function sessionsWithOrders(
+  db: FundDb,
+  { archived, limit }: { archived: boolean; limit: number },
+) {
+  return db
+    .select({
+      id: teamSessions.id,
+      status: teamSessions.status,
+      minutes: teamSessions.minutes,
+      openedAt: teamSessions.openedAt,
+      orders: count(orders.id),
+    })
+    .from(teamSessions)
+    .leftJoin(orders, eq(orders.teamSessionId, teamSessions.id))
+    .where(eq(teamSessions.archived, archived))
+    .groupBy(teamSessions.id)
+    .orderBy(desc(teamSessions.openedAt), desc(teamSessions.id))
+    .limit(limit);
+}
+
+/** The current team's latest sessions, newest first, each with how it ended and how many orders it placed, and how many sessions each team has had. */
 export async function loadLatestSessions(db: FundDb): Promise<{
   latest: SessionSummaryItem[];
   current: number;
   former: number;
 }> {
   const [rows, current, former] = await Promise.all([
-    db
-      .select({
-        id: teamSessions.id,
-        status: teamSessions.status,
-        minutes: teamSessions.minutes,
-        openedAt: teamSessions.openedAt,
-      })
-      .from(teamSessions)
-      .where(eq(teamSessions.archived, false))
-      .orderBy(desc(teamSessions.openedAt), desc(teamSessions.id))
-      .limit(LATEST),
+    sessionsWithOrders(db, { archived: false, limit: LATEST_SESSIONS }),
     countSessions(db, false),
     countSessions(db, true),
   ]);
@@ -65,19 +76,6 @@ export async function loadSessionList(
   db: FundDb,
   { archived, limit }: { archived: boolean; limit: number },
 ): Promise<{ sessions: SessionListItem[]; hasMore: boolean }> {
-  const rows = await db
-    .select({
-      id: teamSessions.id,
-      status: teamSessions.status,
-      minutes: teamSessions.minutes,
-      openedAt: teamSessions.openedAt,
-      orders: count(orders.id),
-    })
-    .from(teamSessions)
-    .leftJoin(orders, eq(orders.teamSessionId, teamSessions.id))
-    .where(eq(teamSessions.archived, archived))
-    .groupBy(teamSessions.id)
-    .orderBy(desc(teamSessions.openedAt), desc(teamSessions.id))
-    .limit(limit + 1);
+  const rows = await sessionsWithOrders(db, { archived, limit: limit + 1 });
   return { sessions: rows.slice(0, limit), hasMore: rows.length > limit };
 }

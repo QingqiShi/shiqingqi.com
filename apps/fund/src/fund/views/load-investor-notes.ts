@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, max, min, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, min, sql, type SQL } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import { investorNotes } from "../desk/investor-notes-schema.ts";
@@ -12,6 +12,9 @@ export interface InvestorNoteView {
   deliveredAt: string | null;
 }
 
+/** More of a note than the 4 lines of a `NoteBubble` can show, also when they hold the narrowest letters. */
+export const NOTE_BUBBLE_CHARS = 1_000;
+
 /**
  * The notes to the current team or to the former one (`archived`), newest first. A note was delivered at the first
  * session of that team that began after it: the current team never read a
@@ -20,7 +23,17 @@ export interface InvestorNoteView {
  */
 export async function loadInvestorNotes(
   db: FundDb,
-  { archived }: { archived: boolean },
+  {
+    archived,
+    sessions,
+    chars,
+  }: {
+    archived: boolean;
+    /** Leaves out the notes that were delivered before the team's latest `sessions` sessions. */
+    sessions?: number;
+    /** Reads no more than this much of each note. */
+    chars?: number;
+  },
 ): Promise<InvestorNoteView[]> {
   const delivery = db
     .select({ openedAt: min(teamSessions.openedAt) })
@@ -34,14 +47,34 @@ export async function loadInvestorNotes(
   const deliveredAt: SQL<Date | null> = sql`(${delivery})`.mapWith(
     teamSessions.openedAt,
   );
+  const oldest =
+    sessions === undefined
+      ? null
+      : db
+          .select({ openedAt: teamSessions.openedAt })
+          .from(teamSessions)
+          .where(eq(teamSessions.archived, archived))
+          .orderBy(desc(teamSessions.openedAt), desc(teamSessions.id))
+          .offset(sessions - 1)
+          .limit(1);
   const rows = await db
     .select({
       id: investorNotes.id,
-      body: investorNotes.body,
+      body:
+        chars === undefined
+          ? investorNotes.body
+          : sql<string>`left(${investorNotes.body}, ${chars})`,
       deliveredAt,
     })
     .from(investorNotes)
-    .where(eq(investorNotes.archived, archived))
+    .where(
+      and(
+        eq(investorNotes.archived, archived),
+        oldest === null
+          ? undefined
+          : sql`coalesce(${deliveredAt}, 'infinity') >= coalesce((${oldest}), '-infinity')`,
+      ),
+    )
     .orderBy(desc(investorNotes.createdAt), desc(investorNotes.id));
   return rows.map((row) => ({
     id: row.id,
@@ -50,22 +83,7 @@ export async function loadInvestorNotes(
   }));
 }
 
-/** How many notes the user has written, and how many of them wait for the current team's next session. */
-export async function countInvestorNotes(
-  db: FundDb,
-): Promise<{ all: number; waiting: number }> {
-  const lastSession = db
-    .select({ openedAt: max(teamSessions.openedAt) })
-    .from(teamSessions)
-    .where(eq(teamSessions.archived, false));
-  const [row] = await db
-    .select({
-      all: count(),
-      waiting:
-        sql<number>`count(*) filter (where not ${investorNotes.archived} and ${investorNotes.createdAt} >= coalesce((${lastSession}), '-infinity'))`.mapWith(
-          Number,
-        ),
-    })
-    .from(investorNotes);
-  return row;
+/** How many notes the user has written, to either team. */
+export function countInvestorNotes(db: FundDb): Promise<number> {
+  return db.$count(investorNotes);
 }

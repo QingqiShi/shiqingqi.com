@@ -8,17 +8,17 @@ import {
   AgentFigure,
   AgentMarks,
 } from "./agent-figure.tsx";
+import { deskOffset, deskRows, SIT_X } from "./desk-rows.ts";
 import type { DrawnAgent } from "./drawn-agents.ts";
 import type { Point } from "./message-flight.tsx";
 import { overBox, type Box } from "./over-box.ts";
 import { PixelArt } from "./pixel-art.tsx";
 import type { PixelRect } from "./pixel-rects.ts";
+import { ROOM_WIDTH } from "./room-backdrop.tsx";
 import { RoomDrawing } from "./room-drawing.tsx";
 import { roomPaint } from "./room-paint.stylex.ts";
-import { ROOM_WIDTH, RoomWall } from "./room-wall.tsx";
+import { RoomWall } from "./room-wall.tsx";
 
-/** How far left of its desk's middle an agent sits. */
-const SIT_X = -6;
 /** How far a figure reaches above its feet, to the top of a raised hand's "!". */
 const ABOVE = 69;
 /** How far the desk's legs reach below its feet. */
@@ -51,14 +51,6 @@ export interface OfficeLayout {
   height: number;
 }
 
-/** Splits `count` into `rows` rows, when it does not divide evenly, the earlier rows get one more. */
-function rowSizes(count: number, rows: number): number[] {
-  return Array.from(
-    { length: rows },
-    (_, row) => Math.floor(count / rows) + (row < count % rows ? 1 : 0),
-  );
-}
-
 /**
  * One desk for each agent. Up to six agents sit in rows of three, and seven
  * or eight in rows of four. Each row is centred, and the desks in a row of
@@ -69,20 +61,17 @@ export function officeLayout(
   agents: readonly DrawnAgent[],
   top = 0,
 ): OfficeLayout {
-  const columns = agents.length >= 7 ? 4 : 3;
-  const scale = columns === 4 ? 0.8 : 1;
-  const column = ROOM_WIDTH / columns;
+  const { sizes, column, scale } = deskRows(agents.length);
   const below = LEGS * scale + NAME_GAP + DOING_DY + 4;
   const pitch = Math.ceil(ABOVE * scale + below + GAP);
-  const firstY = (columns === 4 ? 132 : 140) + top;
-  const sizes = rowSizes(agents.length, Math.ceil(agents.length / columns));
+  const firstY = (scale === 1 ? 140 : 132) + top;
   const desks: Desk[] = [];
   sizes.forEach((size, row) => {
     const start = sizes.slice(0, row).reduce((sum, value) => sum + value, 0);
     for (let index = 0; index < size; index += 1) {
       desks.push({
         agent: agents[start + index],
-        x: ROOM_WIDTH / 2 + (index - (size - 1) / 2) * column,
+        x: ROOM_WIDTH / 2 + deskOffset(index, size, column),
         y: firstY + row * pitch,
       });
     }
@@ -239,6 +228,7 @@ export function OfficeScene({
 }: {
   layout: OfficeLayout;
   room: Box;
+  /** What the whiteboard says, in one line, or in two with a line break between them. */
   board: string;
   nowKey: string;
   flights: (anchors: ReadonlyMap<string, Point>) => ReactNode;

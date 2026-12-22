@@ -1,21 +1,43 @@
 "use client";
 
+import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
+import { color } from "@tuja/ui/color.stylex";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { Section } from "@tuja/ui/components/section";
+import { pageGutter } from "@tuja/ui/primitives/page-column.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
+import { border, rhythm } from "@tuja/ui/tokens.stylex";
 import { TeamText } from "#src/translation/team-text.tsx";
+import { caseReasonText } from "../decisions/case-reason-text.ts";
 import type { CaseRecord } from "../decisions/case-record.ts";
 import type { CaseCondition } from "../decisions/decisions-schema.ts";
-import { caseReasonText } from "./case-reason-text.ts";
 import { CaseReasonTitle } from "./case-reason-title.tsx";
 import type { CaseSignalGroup } from "./case-signals.ts";
 import { displayDate } from "./display-date.ts";
 import { keyWords } from "./key-words.ts";
 import { EdgeKindText, ProofTitle } from "./scenario-stats.tsx";
-import { LabelledProse, TeamProse } from "./team-prose.tsx";
+import { Speech } from "./speech.tsx";
+import { LabelledProse } from "./team-prose.tsx";
+
+/** From this width on, the page column leaves a margin wider than the gutter. */
+const BESIDE_MARGIN = "@container (width >= 52rem)";
+
+const styles = stylex.create({
+  // The text on the band stays in the page column, and on a phone the band runs to both edges of the screen.
+  band: {
+    marginInlineStart: `calc(-1 * ${pageGutter.inlineStart})`,
+    marginInlineEnd: `calc(-1 * ${pageGutter.inlineEnd})`,
+    paddingInlineStart: pageGutter.inlineStart,
+    paddingInlineEnd: pageGutter.inlineEnd,
+    paddingBlock: rhythm.group,
+    backgroundColor: color.muted,
+    borderRadius: { default: null, [BESIDE_MARGIN]: border.radius_3 },
+    cornerShape: { default: null, [BESIDE_MARGIN]: "squircle" },
+  },
+});
 
 /** Why the fund decided as it did, in full. */
 export function CaseReason({ entry }: { entry: CaseRecord }) {
@@ -121,34 +143,36 @@ export function ConditionList({
   );
 }
 
-/** The case against, and the manager's answer to it. */
+/** The case against, and the manager's answer to it, each in its own voice. */
 export function CaseAgainst({
   against,
   answer,
-  hasTitle = true,
+  compact = false,
 }: {
   against: string;
-  /** False where the title of the page says it already. */
-  hasTitle?: boolean;
   answer: string | null | undefined;
+  /** For a place inside something else. On a page of its own each side opens with a lead, and the answer stands on a band. */
+  compact?: boolean;
 }) {
   return (
     <div css={stack.group}>
-      {hasTitle ? (
-        <LabelledProse
-          title={t({ en: "What the other side says", zh: "反方怎么说" })}
-        >
-          {against}
-        </LabelledProse>
-      ) : (
-        <TeamProse>{against}</TeamProse>
-      )}
+      <Speech
+        by="bear"
+        title={t({ en: "The other side", zh: "反方" })}
+        compact={compact}
+      >
+        {against}
+      </Speech>
       {answer == null ? null : (
-        <LabelledProse
-          title={t({ en: "The manager's answer", zh: "经理的回应" })}
-        >
-          {answer}
-        </LabelledProse>
+        <div css={compact ? null : styles.band}>
+          <Speech
+            by="manager"
+            title={t({ en: "The manager's answer", zh: "经理的回应" })}
+            compact={compact}
+          >
+            {answer}
+          </Speech>
+        </div>
       )}
     </div>
   );

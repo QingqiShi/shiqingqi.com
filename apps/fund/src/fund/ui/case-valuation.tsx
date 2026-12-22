@@ -1,16 +1,16 @@
 "use client";
 
 import { t } from "@tuja/i18n";
-import { Disclosure } from "@tuja/ui/components/disclosure";
+import { Section } from "@tuja/ui/components/section";
 import {
   scenariosNow,
   type WrittenScenarios,
 } from "../decisions/scenarios-now.ts";
+import type { Close } from "../types.ts";
 import { ScenarioStats } from "./scenario-stats.tsx";
-import { useLivePositionOf } from "./use-live-position.ts";
-import { ValuationTrack } from "./valuation-track.tsx";
+import { usePriceNow } from "./use-live-position.ts";
 
-/** What a case thinks its stock is worth, beside the price now: the latest one that the page has, and the latest close until then. */
+/** The yearly returns that the manager's prices mean from the price now, the latest one that the page has, and by when it expects them. */
 export function CaseValuation({
   written,
   latestClose,
@@ -18,34 +18,29 @@ export function CaseValuation({
   today,
 }: {
   written: WrittenScenarios;
-  latestClose: { close: number; date: string } | null;
+  latestClose: Close | null;
   confidence: number | null;
   /** The date that the yearly returns count from. */
   today: string;
 }) {
-  const live = useLivePositionOf(written.symbol);
-  const atClose =
-    latestClose === null
-      ? null
-      : { price: latestClose.close, date: latestClose.date };
-  const price =
-    live === undefined || live.price === null || live.priceDate === null
-      ? atClose
-      : { price: live.price, date: live.priceDate };
-  const scenarios =
-    price === null ? written.scenarios : scenariosNow(written, price, today);
+  const price = usePriceNow(written.symbol, latestClose);
   return (
-    <>
-      <ValuationTrack scenarios={scenarios} price={price?.price ?? null} />
-      <Disclosure
-        look="inline"
-        summary={t({
-          en: "By when, and what return",
-          zh: "到什么时候，回报多少",
-        })}
-      >
-        <ScenarioStats scenarios={scenarios} confidence={confidence} />
-      </Disclosure>
-    </>
+    <Section
+      level={2}
+      look="heading"
+      title={t({
+        en: "What the manager thinks it is worth",
+        zh: "经理的估价",
+      })}
+    >
+      <ScenarioStats
+        scenarios={
+          price === null
+            ? written.scenarios
+            : scenariosNow(written, price, today)
+        }
+        confidence={confidence}
+      />
+    </Section>
   );
 }

@@ -105,7 +105,11 @@ export function CaseVersion({
         </List>
       )}
       {entry.bearCase == null ? null : (
-        <CaseAgainst against={entry.bearCase} answer={entry.bearAnswer} />
+        <CaseAgainst
+          compact
+          against={entry.bearCase}
+          answer={entry.bearAnswer}
+        />
       )}
     </div>
   );

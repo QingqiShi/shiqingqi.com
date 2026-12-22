@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leadSentence } from "./lead-sentence.ts";
+import { leadSentence, splitLead } from "./lead-sentence.ts";
 
 describe("leadSentence", () => {
   it("ends at the first sentence that says enough", () => {
@@ -44,4 +44,24 @@ describe("leadSentence", () => {
   it("gives a text without a sentence end whole", () => {
     expect(leadSentence("- Bought Acme\n- Sold Beta")).toBe("Bought Acme");
   });
+});
+
+it("splits a paragraph after its opening and changes no character of it", () => {
+  expect(
+    splitLead("第一。这句话已经把意思说得很完整了。后面这句是补充。"),
+  ).toEqual({
+    lead: "第一。这句话已经把意思说得很完整了。",
+    rest: "后面这句是补充。",
+  });
+  expect(
+    splitLead(
+      "This sentence says all of it on its own. A **second** one follows.",
+    ),
+  ).toEqual({
+    lead: "This sentence says all of it on its own.",
+    rest: " A **second** one follows.",
+  });
+  expect(splitLead("One sentence that says all there is to say.").rest).toBe(
+    "",
+  );
 });

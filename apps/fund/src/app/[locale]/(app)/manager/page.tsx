@@ -6,16 +6,15 @@ import { validateLocale } from "@tuja/i18n/validate-locale";
 import { Button } from "@tuja/ui/components/button";
 import { List } from "@tuja/ui/components/list";
 import { NavigationStack } from "@tuja/ui/components/navigation-stack";
-import { PageHeader } from "@tuja/ui/components/page-header";
-import { Section } from "@tuja/ui/components/section";
-import { Text } from "@tuja/ui/components/text";
+import { a11y } from "@tuja/ui/primitives/a11y.stylex";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
-import { row, stack } from "@tuja/ui/primitives/stack.stylex";
+import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type { Metadata } from "next";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { isTradingDay } from "#src/fund/market/is-trading-day.ts";
 import { latestStartFailure } from "#src/fund/team-sessions/latest-start-failure.ts";
+import { sessionDate } from "#src/fund/team-sessions/session-date.ts";
 import { loadTeamStart } from "#src/fund/team-start/load-team-start.ts";
 import { latestStartRequest } from "#src/fund/team-start/request-start.ts";
 import { DeskCallouts } from "#src/fund/ui/desk-callouts.tsx";
@@ -24,17 +23,24 @@ import { displayDate } from "#src/fund/ui/display-date.ts";
 import { WriteNoteButton } from "#src/fund/ui/investor-note-list.tsx";
 import { LinkRow } from "#src/fund/ui/link-row.tsx";
 import { LiveOffice } from "#src/fund/ui/live-office.tsx";
-import { ManagerPortrait } from "#src/fund/ui/manager-portrait.tsx";
-import { sessionDate } from "#src/fund/ui/session-label.ts";
+import { ManagerSays } from "#src/fund/ui/manager-says.tsx";
+import { OfficeStage } from "#src/fund/ui/office-stage.tsx";
+import { SessionDiary } from "#src/fund/ui/session-diary.tsx";
 import { sessionPagePath } from "#src/fund/ui/session-page-path.ts";
-import { SessionSummaryRows } from "#src/fund/ui/session-rows.tsx";
+import { StillOffice } from "#src/fund/ui/still-office.tsx";
 import {
+  ActionRow,
   TeamStartActions,
   TeamStartEmptyState,
 } from "#src/fund/ui/team-start-actions.tsx";
+import { diaryDays } from "#src/fund/views/diary-days.ts";
 import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
 import { loadDeskStamp } from "#src/fund/views/load-desk-stamp.ts";
-import { countInvestorNotes } from "#src/fund/views/load-investor-notes.ts";
+import {
+  countInvestorNotes,
+  loadInvestorNotes,
+  NOTE_BUBBLE_CHARS,
+} from "#src/fund/views/load-investor-notes.ts";
 import {
   loadLatestTeamSession,
   type LatestTeamSession,
@@ -44,7 +50,10 @@ import {
   closingTexts,
   loadOpenings,
 } from "#src/fund/views/load-openings.ts";
-import { loadLatestSessions } from "#src/fund/views/load-session-list.ts";
+import {
+  LATEST_SESSIONS,
+  loadLatestSessions,
+} from "#src/fund/views/load-session-list.ts";
 import { loadTeamMeetingState } from "#src/fund/views/load-team-meeting-state.ts";
 import { marketToday } from "#src/fund/views/market-today.ts";
 
@@ -53,28 +62,26 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   return { title: t({ en: "Manager", zh: "经理" }) };
 }
 
-/** What the manager does now, in a few words. */
-function statusText(
-  session: LatestTeamSession,
+/** Why the manager is not at work, as the whiteboard in its office says it, in one line or in two. */
+function boardText(
+  session: LatestTeamSession | null,
   today: string,
   locale: SupportedLocale,
 ): string {
-  if (session.status === "open") {
-    return t({ en: "Working now", zh: "正在工作" });
+  if (session === null) {
+    return t({ en: "Not started\nyet", zh: "还没开过工" });
   }
   if (session.status === "interrupted") {
     return t({ en: "Interrupted", zh: "工作中断了" });
   }
   if (session.workedToday) {
-    return t({ en: "Done for today", zh: "今天已收工" });
+    return t({ en: "Done\nfor today", zh: "今天已收工" });
   }
   if (isTradingDay(today)) {
-    return t({ en: "Not started today", zh: "今天还没有开工" });
+    return t({ en: "Not started\ntoday", zh: "今天还没开工" });
   }
-  return t({ en: "Last worked {date}", zh: "上次工作：{date}" }).replace(
-    "{date}",
-    displayDate(sessionDate(session), locale, "weekday"),
-  );
+  const day = displayDate(sessionDate(session), locale, "weekday");
+  return `${t({ en: "Last worked", zh: "上次工作" })}\n${day}`;
 }
 
 export default async function Page({ params }: PageProps) {
@@ -85,57 +92,106 @@ export default async function Page({ params }: PageProps) {
   const startRequest = latestStartRequest(db);
   // Read before the rest, so that a change between the reads still changes the stamp.
   const stamp = await loadDeskStamp(db, "manager", startRequest);
-  const [session, sessions, teamStart, startFailure, notes, agentNames] =
-    await Promise.all([
-      loadLatestTeamSession(db, today),
-      loadLatestSessions(db),
-      startRequest.then((request) => loadTeamStart(db, request)),
-      latestStartFailure(db),
-      countInvestorNotes(db),
-      loadAgentNames(db),
-    ]);
-  const isLive = session?.status === "open";
-  const team = isLive ? await loadTeamMeetingState(db, session.id) : null;
+  const [
+    session,
+    sessions,
+    teamStart,
+    startFailure,
+    notes,
+    noteCount,
+    agentNames,
+  ] = await Promise.all([
+    loadLatestTeamSession(db, today),
+    loadLatestSessions(db),
+    startRequest.then((request) => loadTeamStart(db, request)),
+    latestStartFailure(db),
+    loadInvestorNotes(db, {
+      archived: false,
+      sessions: LATEST_SESSIONS,
+      chars: NOTE_BUBBLE_CHARS,
+    }),
+    countInvestorNotes(db),
+    loadAgentNames(db),
+  ]);
+  const team =
+    session?.status === "open"
+      ? await loadTeamMeetingState(db, session.id)
+      : null;
   const { openingOf } = await loadOpenings(locale, {
-    opened: closingTexts(sessions.latest.map(({ closing }) => closing)),
+    opened: closingTexts([
+      session?.closing ?? null,
+      ...sessions.latest.map(({ closing }) => closing),
+    ]),
   });
   const title = t({ en: "Manager", zh: "经理" });
   const older = sessions.current - sessions.latest.length;
+  const days =
+    session === null
+      ? []
+      : diaryDays({
+          told: session,
+          sessions: sessions.latest.map((entry) => ({
+            ...entry,
+            closing: closingOpening(entry.closing, openingOf),
+          })),
+          notes,
+        });
+  const waiting = notes.filter(({ deliveredAt }) => deliveredAt === null);
+  const callouts = (
+    <DeskCallouts
+      desk={{ startFailure, latestTeamSession: session, agentNames }}
+      locale={locale}
+    />
+  );
   return (
     <NavigationStack label={title} css={pageColumn.settings}>
+      <h1 css={a11y.srOnly}>{title}</h1>
       <DeskWatcher page="manager" stamp={stamp} />
-      <DeskCallouts
-        desk={{ startFailure, latestTeamSession: session, agentNames }}
-        locale={locale}
-      />
       {session === null ? (
-        <>
-          <PageHeader title={title} actions={<WriteNoteButton />} />
-          <TeamStartEmptyState start={teamStart} />
-        </>
-      ) : (
         <div css={stack.item}>
-          <div css={row.item}>
-            {isLive ? null : <ManagerPortrait width={4.5} pose="idle" />}
-            <div>
-              <PageHeader
-                title={title}
-                description={statusText(session, today, locale)}
-              />
-            </div>
-          </div>
-          {team === null ? null : (
-            <LiveOffice
-              key={session.id}
-              teamSessionId={session.id}
-              team={team}
+          <OfficeStage>
+            <StillOffice board={boardText(session, today, locale)} />
+          </OfficeStage>
+          {callouts}
+          <TeamStartEmptyState start={teamStart}>
+            <WriteNoteButton />
+          </TeamStartEmptyState>
+        </div>
+      ) : team === null ? (
+        <OfficeStage
+          bubble={
+            <ManagerSays
+              session={{
+                id: session.id,
+                status: session.status,
+                openedAt: session.openedAt,
+                closing: closingOpening(session.closing, openingOf),
+              }}
+              orders={
+                sessions.latest.find(({ id }) => id === session.id)?.orders ??
+                null
+              }
             />
-          )}
-          <TeamStartActions
-            start={isLive ? undefined : teamStart}
-            resume={session.status === "interrupted" && !session.archived}
-          >
-            {isLive ? (
+          }
+          under={
+            <>
+              {callouts}
+              <TeamStartActions
+                start={teamStart}
+                resume={session.status === "interrupted" && !session.archived}
+              >
+                <WriteNoteButton />
+              </TeamStartActions>
+            </>
+          }
+        >
+          <StillOffice board={boardText(session, today, locale)} />
+        </OfficeStage>
+      ) : (
+        <LiveOffice key={session.id} teamSessionId={session.id} team={team}>
+          {callouts}
+          <ActionRow
+            first={
               <Button
                 href={getLocalePath(
                   sessionPagePath(session.id, "room"),
@@ -146,37 +202,13 @@ export default async function Page({ params }: PageProps) {
               >
                 {t({ en: "Watch live", zh: "看直播" })}
               </Button>
-            ) : null}
-            <WriteNoteButton />
-          </TeamStartActions>
-          {notes.waiting === 0 ? null : (
-            <Text as="p" look="bodySmall" tone="muted">
-              {(notes.waiting === 1
-                ? t({
-                    en: "1 note waits for the next session.",
-                    zh: "有 1 条留言等下次开工。",
-                  })
-                : t({
-                    en: "{n} notes wait for the next session.",
-                    zh: "有 {n} 条留言等下次开工。",
-                  })
-              ).replace("{n}", String(notes.waiting))}
-            </Text>
-          )}
-        </div>
-      )}
-      {sessions.latest.length === 0 ? null : (
-        <Section
-          level={2}
-          title={t({ en: "What it did each day", zh: "每天做了什么" })}
-        >
-          <SessionSummaryRows
-            sessions={sessions.latest.map((entry) => ({
-              ...entry,
-              closing: closingOpening(entry.closing, openingOf),
-            }))}
+            }
+            second={<WriteNoteButton />}
           />
-        </Section>
+        </LiveOffice>
+      )}
+      {days.length === 0 && waiting.length === 0 ? null : (
+        <SessionDiary days={days} waiting={waiting} />
       )}
       <List form="plain">
         {older === 0 ? null : (
@@ -187,13 +219,13 @@ export default async function Page({ params }: PageProps) {
             {t({ en: "Every session", zh: "全部工作记录" })}
           </LinkRow>
         )}
-        {notes.all === 0 ? null : (
+        {noteCount === 0 ? null : (
           <LinkRow
             path="/manager/notes"
-            detail={(notes.all === 1
+            detail={(noteCount === 1
               ? t({ en: "1 note", zh: "1 条" })
               : t({ en: "{n} notes", zh: "{n} 条" })
-            ).replace("{n}", String(notes.all))}
+            ).replace("{n}", String(noteCount))}
           >
             {t({ en: "Your notes", zh: "你的留言" })}
           </LinkRow>

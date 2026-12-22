@@ -14,18 +14,19 @@ import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { navClose } from "#src/fund/ledger/nav-close.ts";
 import { loadStanding } from "#src/fund/scoreboard/load-scoreboard.ts";
-import { TRADING_TERMS } from "#src/fund/trading-terms.ts";
 import { CloseCorrections } from "#src/fund/ui/close-corrections.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { formatMoney } from "#src/fund/ui/format-money.ts";
-import { FundFigures, FundFiguresNote } from "#src/fund/ui/fund-figures.tsx";
+import { FundFiguresNote } from "#src/fund/ui/fund-figures-note.tsx";
+import { FundMade, FundValue } from "#src/fund/ui/fund-made.tsx";
+import { IndexGap, ReturnsLine } from "#src/fund/ui/index-gap.tsx";
 import { LinkRow } from "#src/fund/ui/link-row.tsx";
-import { LiveCashWeight, LivePrices } from "#src/fund/ui/live-prices.tsx";
+import { LivePrices } from "#src/fund/ui/live-prices.tsx";
+import { MoneyFlowChart } from "#src/fund/ui/money-flow-chart.tsx";
 import { NavChart, NavChartNotes } from "#src/fund/ui/nav-chart.tsx";
 import { RecordEntryRow } from "#src/fund/ui/record-entry-row.tsx";
 import { SignedMoney } from "#src/fund/ui/signed-money.tsx";
 import { StandingRows } from "#src/fund/ui/standing-rows.tsx";
-import { TeamExpensesRow } from "#src/fund/ui/team-expenses-row.tsx";
 import { Today } from "#src/fund/ui/today.tsx";
 import { chartPoints } from "#src/fund/views/chart-points.ts";
 import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
@@ -45,21 +46,17 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 
 /** Why the fund has no line yet. */
 function NoLine({ state }: { state: FundState }) {
-  return (
-    <Text as="p" tone="muted">
-      {state.deposit === null
-        ? t({ en: "The fund has no cash yet.", zh: "基金还没有资金。" })
-        : state.start === null
-          ? t({
-              en: "The fund starts at the team's first session, and the line at the close before it.",
-              zh: "基金从团队的第一次工作起步，走势线从那次工作前一个收盘日开始。",
-            })
-          : t({
-              en: "The line starts after the fund's second close.",
-              zh: "基金有两个收盘价之后，走势线就会出现。",
-            })}
-    </Text>
-  );
+  return state.deposit === null
+    ? t({ en: "The fund has no cash yet.", zh: "基金还没有资金。" })
+    : state.start === null
+      ? t({
+          en: "The fund starts at the team's first session, and the line at the close before it.",
+          zh: "基金从团队的第一次工作起步，走势线从那次工作前一个收盘日开始。",
+        })
+      : t({
+          en: "The line starts after the fund's second close.",
+          zh: "基金有两个收盘价之后，走势线就会出现。",
+        });
 }
 
 function depositDetail(
@@ -97,8 +94,7 @@ export default async function Page({ params }: PageProps) {
     loadStanding(db, { today: state.today, state }),
     loadEntryChoices(db, state),
   ]);
-  const { portfolio, deposit, start } = state;
-  const close = navClose(portfolio.positions);
+  const { portfolio, deposit, start, invested } = state;
   const fund = {
     nav: portfolio.nav,
     teamExpenses: state.teamExpenses,
@@ -108,19 +104,69 @@ export default async function Page({ params }: PageProps) {
   const day = (date: string) => displayDate(date, locale, "dayYear");
   const title = t({ en: "Performance and accounts", zh: "表现与账目" });
   const asOfClose = standing.fund?.asOfClose ?? null;
+  const book =
+    deposit === null || start === null || invested === null
+      ? null
+      : {
+          startValue: start.value,
+          startedAt: start.baseDate,
+          invested,
+          dividends: portfolio.dividends,
+          fees: portfolio.fees,
+          realisedPnl: portfolio.realisedPnl,
+        };
+  const hasLine = state.history.length >= 2;
 
   return (
     <LivePrices book={state.bookStamp} newestClose={state.newestClose}>
       <Today date={state.today}>
         <PageStack label={title} css={pageColumn.settings}>
-          <PageHeader title={title} />
           <div css={stack.item}>
-            {deposit === null ? null : <FundFigures fund={fund} />}
-            {state.history.length < 2 ? (
-              <NoLine state={state} />
+            <PageHeader title={title} />
+            {deposit === null ? (
+              <Text as="p" tone="muted">
+                <NoLine state={state} />
+              </Text>
+            ) : book === null ? (
+              <FundValue fund={fund}>
+                <NoLine state={state} />
+              </FundValue>
             ) : (
-              <>
-                <NavChart points={chartPoints(state.history)} close={close} />
+              <FundMade fund={fund} book={book} />
+            )}
+          </div>
+          {book === null ? null : (
+            <>
+              <Section
+                level={2}
+                look="heading"
+                title={t({
+                  en: "Where it came from, where it went",
+                  zh: "钱从哪来，花在哪",
+                })}
+              >
+                <MoneyFlowChart fund={fund} book={book} />
+              </Section>
+              <Section
+                level={2}
+                look="heading"
+                title={t({
+                  en: "Against the S&P 500",
+                  zh: "和标普 500 比",
+                })}
+                description={<ReturnsLine fund={fund} />}
+                actions={<IndexGap fund={fund} />}
+              >
+                {hasLine ? (
+                  <NavChart
+                    points={chartPoints(state.history)}
+                    close={navClose(portfolio.positions)}
+                  />
+                ) : (
+                  <Text as="p" tone="muted">
+                    <NoLine state={state} />
+                  </Text>
+                )}
                 <Disclosure
                   look="inline"
                   summary={t({
@@ -130,22 +176,49 @@ export default async function Page({ params }: PageProps) {
                 >
                   <div css={stack.item}>
                     <FundFiguresNote fund={fund} />
-                    <NavChartNotes comparable={state.benchmarkComparable} />
+                    {hasLine ? (
+                      <NavChartNotes comparable={state.benchmarkComparable} />
+                    ) : null}
                   </div>
                 </Disclosure>
-              </>
-            )}
-          </div>
-          {deposit === null ? null : (
-            <Section level={2} title={t({ en: "Account", zh: "账户" })}>
-              <List form="plain">
-                <ListRow
-                  value={formatMoney(portfolio.cash)}
-                  detail={<LiveCashWeight atClose={portfolio.cashWeightPct} />}
-                >
-                  {t({ en: "Cash", zh: "现金" })}
-                </ListRow>
-                {start === null ? (
+              </Section>
+            </>
+          )}
+          <Section
+            level={2}
+            look="heading"
+            title={t({ en: "Other figures", zh: "其他数字" })}
+            description={
+              asOfClose === null
+                ? undefined
+                : (standing.fund?.last30Days == null
+                    ? t({
+                        en: "What keeping cash cost or saved is at the close of {date}.",
+                        zh: "留现金的得失按 {date}收盘计。",
+                      })
+                    : t({
+                        en: "What keeping cash cost or saved and the last 30 days are at the close of {date}.",
+                        zh: "留现金的得失和近 30 天按 {date}收盘计。",
+                      })
+                  ).replace("{date}", day(asOfClose))
+            }
+          >
+            <StandingRows
+              standing={standing}
+              portfolio={
+                deposit === null
+                  ? null
+                  : {
+                      cash: portfolio.cash,
+                      cashWeightPct: portfolio.cashWeightPct,
+                      dividendTaxWithheld: portfolio.dividendTaxWithheld,
+                    }
+              }
+              expenses={expenses}
+              agentNames={agentNames}
+            >
+              {deposit === null || start !== null ? null : (
+                <>
                   <ListRow
                     wrap
                     value={formatMoney(deposit.amountUsd)}
@@ -153,73 +226,38 @@ export default async function Page({ params }: PageProps) {
                   >
                     {t({ en: "Starting deposit", zh: "起始资金" })}
                   </ListRow>
-                ) : (
-                  <ListRow
-                    wrap
-                    value={formatMoney(start.value)}
-                    detail={t({
-                      en: "At the close of {date}",
-                      zh: "按 {date}收盘计",
-                    }).replace("{date}", day(start.baseDate))}
-                  >
-                    {t({ en: "Value at the start", zh: "起步时的价值" })}
-                  </ListRow>
-                )}
-                <ListRow
-                  value={<SignedMoney amount={portfolio.realisedPnl} />}
-                  detail={t({
-                    en: "From shares sold, after commissions",
-                    zh: "来自已卖出的股票，已扣手续费",
-                  })}
-                >
-                  {t({ en: "Realised profit", zh: "已实现盈亏" })}
-                </ListRow>
-                <ListRow
-                  value={formatMoney(portfolio.dividends)}
-                  detail={t({ en: "After tax", zh: "扣税后" })}
-                >
-                  {t({ en: "Dividends", zh: "股息" })}
-                </ListRow>
-                <ListRow
-                  value={formatMoney(portfolio.dividendTaxWithheld)}
-                  detail={t({
-                    en: "{rate} of each dividend, kept by the US",
-                    zh: "每笔股息的 {rate}，由美国预扣",
-                  }).replace(
-                    "{rate}",
-                    `${String(Math.round(TRADING_TERMS.dividendWithholdingTax * 100))}%`,
+                  {portfolio.realisedPnl === 0 ? null : (
+                    <ListRow
+                      value={<SignedMoney amount={portfolio.realisedPnl} />}
+                      detail={t({
+                        en: "From shares sold, after commissions",
+                        zh: "来自已卖出的股票，已扣手续费",
+                      })}
+                    >
+                      {t({ en: "Realised profit", zh: "已实现盈亏" })}
+                    </ListRow>
                   )}
-                >
-                  {t({ en: "Withholding tax", zh: "预扣税" })}
-                </ListRow>
-                <ListRow value={formatMoney(portfolio.fees)}>
-                  {t({ en: "Commissions", zh: "手续费" })}
-                </ListRow>
-                <TeamExpensesRow
-                  total={state.teamExpenses}
-                  expenses={expenses}
-                  agentNames={agentNames}
-                />
-              </List>
-            </Section>
-          )}
-          <Section
-            level={2}
-            title={t({ en: "How it is doing", zh: "做得怎么样" })}
-            description={
-              asOfClose === null
-                ? undefined
-                : t({
-                    en: "At the close of {date}",
-                    zh: "按 {date}收盘计",
-                  }).replace("{date}", day(asOfClose))
-            }
-          >
-            <StandingRows standing={standing} />
+                  {portfolio.dividends === 0 ? null : (
+                    <ListRow
+                      value={formatMoney(portfolio.dividends)}
+                      detail={t({ en: "After tax", zh: "扣税后" })}
+                    >
+                      {t({ en: "Dividends", zh: "股息" })}
+                    </ListRow>
+                  )}
+                  {portfolio.fees === 0 ? null : (
+                    <ListRow value={formatMoney(portfolio.fees)}>
+                      {t({ en: "Commissions", zh: "手续费" })}
+                    </ListRow>
+                  )}
+                </>
+              )}
+            </StandingRows>
           </Section>
           {corrections.items.length === 0 ? null : (
             <Section
               level={2}
+              look="heading"
               title={t({ en: "Closes you corrected", zh: "你修正过的收盘价" })}
               description={t({
                 en: "Every figure uses these until you delete them.",
@@ -229,33 +267,31 @@ export default async function Page({ params }: PageProps) {
               <CloseCorrections items={corrections.items} />
             </Section>
           )}
-          <Section level={2} title={t({ en: "More", zh: "更多" })}>
-            <List form="plain">
-              <LinkRow
-                path="/account/trades"
-                detail={t({
-                  en: "Orders, fills, dividends and splits",
-                  zh: "订单、成交、股息和拆股",
-                })}
-              >
-                {t({ en: "Trades", zh: "买卖记录" })}
-              </LinkRow>
-              <LinkRow
-                path="/account/limits"
-                detail={t({
-                  en: "How much of one stock the fund may buy",
-                  zh: "一只股票最多能买多少",
-                })}
-              >
-                {t({ en: "Limits and trading terms", zh: "限额与交易规则" })}
-              </LinkRow>
-              <RecordEntryRow
-                choices={choices}
-                symbols={corrections.symbols}
-                today={state.today}
-              />
-            </List>
-          </Section>
+          <List form="plain">
+            <LinkRow
+              path="/account/trades"
+              detail={t({
+                en: "Orders, fills, dividends and splits",
+                zh: "订单、成交、股息和拆股",
+              })}
+            >
+              {t({ en: "Trades", zh: "买卖记录" })}
+            </LinkRow>
+            <LinkRow
+              path="/account/limits"
+              detail={t({
+                en: "How much of one stock the fund may buy",
+                zh: "一只股票最多能买多少",
+              })}
+            >
+              {t({ en: "Limits and trading terms", zh: "限额与交易规则" })}
+            </LinkRow>
+            <RecordEntryRow
+              choices={choices}
+              symbols={corrections.symbols}
+              today={state.today}
+            />
+          </List>
         </PageStack>
       </Today>
     </LivePrices>

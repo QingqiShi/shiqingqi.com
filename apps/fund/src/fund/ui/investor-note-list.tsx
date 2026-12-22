@@ -1,6 +1,5 @@
 "use client";
 
-import { NotePencilIcon } from "@phosphor-icons/react/dist/ssr/NotePencil";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Button } from "@tuja/ui/components/button";
@@ -23,11 +22,7 @@ export function WriteNoteButton() {
   const [draft, setDraft] = useState("");
   return (
     <>
-      <Button
-        look="outline"
-        icon={<NotePencilIcon weight="bold" />}
-        onClick={form.open}
-      >
+      <Button look="outline" onClick={form.open}>
         {t({ en: "Leave a note", zh: "留言" })}
       </Button>
       <FormSheet

@@ -8,19 +8,15 @@ import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { TabViewLink } from "@tuja/ui/components/tab-view";
 import type { ReactNode } from "react";
-import type { TeamSession } from "../types.ts";
+import { sessionDate } from "../team-sessions/session-date.ts";
 import { displayDate } from "./display-date.ts";
-import { ManagerPortrait } from "./manager-portrait.tsx";
 import {
-  SessionClosingText,
-  type ClosingOpening,
-} from "./session-closing-text.tsx";
-import { sessionDate } from "./session-label.ts";
+  LatestSessionText,
+  type LatestSession,
+} from "./latest-session-text.tsx";
+import { WatchLiveText } from "./live-status.tsx";
+import { Portrait } from "./portrait.tsx";
 import { sessionPagePath } from "./session-page-path.ts";
-
-type Session = Pick<TeamSession, "id" | "status" | "openedAt"> & {
-  closing: ClosingOpening;
-};
 
 function Frame({
   path,
@@ -34,7 +30,7 @@ function Frame({
   /** Whether `path` is one of the places in the tab bar. */
   isDestination?: boolean;
   isWorking?: boolean;
-  note?: string;
+  note?: ReactNode;
   missed?: string;
   children: ReactNode;
 }) {
@@ -44,9 +40,7 @@ function Frame({
         wrap
         href={getLocalePath(path, useLocale())}
         linkComponent={isDestination ? TabViewLink : RouterLink}
-        leading={
-          <ManagerPortrait width={3} pose={isWorking ? "think" : "idle"} />
-        }
+        leading={<Portrait width={3} pose={isWorking ? "think" : "idle"} />}
         detail={note}
         extra={missed}
       >
@@ -66,7 +60,7 @@ export function ManagerNote({
   today,
   missedToday,
 }: {
-  session: Session | null;
+  session: LatestSession | null;
   today: string;
   missedToday: boolean;
 }) {
@@ -77,7 +71,6 @@ export function ManagerNote({
     en: "The team has not started today.",
     zh: "今天团队还没有开工。",
   });
-  const watch = t({ en: "Watch it live", zh: "点开看直播" });
   if (session === null) {
     return (
       <Frame path="/manager" isDestination>
@@ -90,8 +83,12 @@ export function ManagerNote({
   }
   if (session.status === "open") {
     return (
-      <Frame path={sessionPagePath(session.id, "room")} isWorking note={watch}>
-        {t({ en: "The team is working now.", zh: "团队正在工作。" })}
+      <Frame
+        path={sessionPagePath(session.id, "room")}
+        isWorking
+        note={<WatchLiveText />}
+      >
+        <LatestSessionText session={session} />
       </Frame>
     );
   }
@@ -106,19 +103,7 @@ export function ManagerNote({
       note={said}
       missed={missedToday ? missed : undefined}
     >
-      {session.status === "interrupted" ? (
-        t({
-          en: "The latest session was interrupted.",
-          zh: "最近一次工作中断了。",
-        })
-      ) : session.closing === null ? (
-        t({
-          en: "The latest session left no summary.",
-          zh: "最近一次工作没有留下小结。",
-        })
-      ) : (
-        <SessionClosingText closing={session.closing} />
-      )}
+      <LatestSessionText session={session} />
     </Frame>
   );
 }

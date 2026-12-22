@@ -13,6 +13,11 @@ export interface AgentLook {
   hat: Hat;
 }
 
+/** How the portfolio manager looks. */
+export const MANAGER_LOOK: AgentLook = { tint: "cream", hat: "crown" };
+/** How a page draws the one that argues against the manager. In the room, each such sub-agent has a tint of its own. */
+export const BEAR_LOOK: AgentLook = { tint: "steel", hat: "beanie" };
+
 const ANALYST_TINTS: readonly Tint[] = [
   "rose",
   "sky",
@@ -45,8 +50,7 @@ export function agentLooks(
   );
   return new Map(
     agentsOldestFirst.map((agent): [string, AgentLook] => {
-      if (agent.role === "pm")
-        return [agent.id, { tint: "cream", hat: "crown" }];
+      if (agent.role === "pm") return [agent.id, MANAGER_LOOK];
       if (agent.role === "risk") {
         return [agent.id, { tint: "steel", hat: "guard" }];
       }

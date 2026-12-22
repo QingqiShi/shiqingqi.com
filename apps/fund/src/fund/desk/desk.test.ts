@@ -428,6 +428,10 @@ describe("order notes", () => {
       body: "To the current team, before the former team's session.",
       now: new Date("2026-11-01T20:00:00Z"),
     });
+    await addInvestorNote(db, {
+      body: "To the current team, after its last session.",
+      now: new Date("2026-11-06T20:00:00Z"),
+    });
 
     const [former] = await db
       .select({ openedAt: teamSessions.openedAt })
@@ -441,7 +445,18 @@ describe("order notes", () => {
     ).toEqual({
       "To the current team, before the former team's session.":
         current.openedAt.toISOString(),
+      "To the current team, after its last session.": null,
     });
+    const deliveredInLatest = async (sessions: number) =>
+      (await loadInvestorNotes(db, { archived: false, sessions })).map(
+        (note) => note.body,
+      );
+    expect(await deliveredInLatest(1)).toHaveLength(2);
+    await seed.teamSession(db, "2026-11-07");
+    expect(await deliveredInLatest(1)).toEqual([
+      "To the current team, after its last session.",
+    ]);
+    expect(await deliveredInLatest(3)).toHaveLength(2);
     expect(deliveries(await loadInvestorNotes(db, { archived: true }))).toEqual(
       {
         "To the former team, after its last session.": null,

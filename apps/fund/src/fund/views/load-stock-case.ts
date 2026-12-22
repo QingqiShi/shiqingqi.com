@@ -2,6 +2,7 @@ import { count, desc, eq } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import {
+  scenariosFrom,
   trackedRecord,
   writtenCase,
   type CaseRecord,
@@ -10,10 +11,15 @@ import {
 import { investmentCases } from "../decisions/decisions-schema.ts";
 import { trackCases } from "../decisions/load-current-cases.ts";
 import { loadViewTitles } from "../decisions/load-current-views.ts";
+import { readRecordPrices } from "../decisions/read-record-prices.ts";
 import type { WrittenScenarios } from "../decisions/scenarios-now.ts";
 import { orderNotes, orders, tradeLogEntries } from "../fund-schema.ts";
+import type { LedgerSplit } from "../ledger/replay-ledger.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import type { MarketProvider } from "../market/types.ts";
+import type { Close } from "../types.ts";
+import { loadFundNow, type FundNow } from "./load-fund-state.ts";
+import { loadPriceSplits } from "./load-price-line.ts";
 import { marketToday } from "./market-today.ts";
 
 /** The symbol of a stock's address, as the records write it. */
@@ -37,13 +43,25 @@ function versionsOf(db: FundDb, symbol: string) {
     .orderBy(desc(investmentCases.version));
 }
 
-export interface StockCase {
+/** How a stock that the fund passed on has moved since, and the index over the same time, in percent. */
+export interface SincePass {
+  /** The day of the price that the fund passed on it at, which both returns count from. */
+  on: string;
+  returnPct: number | null;
+  sp500Pct: number | null;
+}
+
+interface StockCase {
   name: string | null;
   /** The title of each view that the case rests on, by name, where the view has one. */
   viewTitles: Record<string, string>;
   entry: TrackedCaseRecord;
-  /** The scenarios in the share units of the day they were written; null when the case has none. */
+  /** What `loadPriceSplits` gives for the stock. */
+  splits: LedgerSplit[];
+  /** The manager's prices in the share units of the day they were written; null when the case has none. */
   written: WrittenScenarios | null;
+  /** Null when the case does not pass on the stock. */
+  passed: SincePass | null;
 }
 
 /** The current version of a stock's case, and how the stock has moved since; null when the stock has no case. */
@@ -56,24 +74,34 @@ export async function loadStockCase(
   const rows = await versionsOf(db, symbol).limit(1);
   const row = rows.at(0);
   if (row === undefined) return null;
-  const [[tracked], name, viewTitles] = await Promise.all([
+  const [[tracked], name, viewTitles, splits] = await Promise.all([
     trackCases(db, rows, { provider, now, today }),
     loadStockName(db, symbol),
     loadViewTitles(db, row.views),
+    loadPriceSplits(db, symbol),
   ]);
   const entry = trackedRecord(tracked, today);
   return {
     name,
     viewTitles,
     entry,
+    splits,
     written: entry.scenarios
       ? {
           symbol,
           scenarios: entry.scenarios,
           priceDate: entry.priceDate,
-          splits: tracked.splitsSince,
+          splits,
         }
       : null,
+    passed:
+      entry.decision === "pass"
+        ? {
+            on: entry.priceDate,
+            returnPct: entry.returnSinceWrittenPct,
+            sp500Pct: entry.sp500ReturnSinceWrittenPct,
+          }
+        : null,
   };
 }
 
@@ -84,6 +112,50 @@ export async function loadWrittenCase(
 ): Promise<CaseRecord | null> {
   const row = (await versionsOf(db, symbol).limit(1)).at(0);
   return row === undefined ? null : writtenCase(row);
+}
+
+/** A case as it was written, for the page of its full reason. */
+interface StockReason {
+  entry: CaseRecord;
+  /** The manager's prices, with the close and the fund that say what they mean now; null when the case has no such prices. */
+  valued: {
+    written: WrittenScenarios;
+    latestClose: Close | null;
+    fund: FundNow;
+  } | null;
+}
+
+/** The current version of a stock's case for the page of its full reason, which shows prices only for a case that has scenarios; null when the stock has no case. */
+export async function loadStockReason(
+  db: FundDb,
+  symbol: string,
+  { provider, now }: { provider: MarketProvider; now: Date },
+): Promise<StockReason | null> {
+  const row = (await versionsOf(db, symbol).limit(1)).at(0);
+  if (row === undefined) return null;
+  const entry = writtenCase(row);
+  const today = marketToday(now);
+  const scenarios = scenariosFrom(row, null, today);
+  if (scenarios === null) return { entry, valued: null };
+  const [prices, splits, fund] = await Promise.all([
+    readRecordPrices(db, {
+      symbols: [symbol],
+      since: null,
+      provider,
+      now,
+      today,
+    }),
+    loadPriceSplits(db, symbol),
+    loadFundNow(db, { today }),
+  ]);
+  return {
+    entry,
+    valued: {
+      written: { symbol, scenarios, priceDate: row.priceDate, splits },
+      latestClose: prices.latest(symbol),
+      fund,
+    },
+  };
 }
 
 /** Every version of a stock's case as it was written, newest first, and the titles of the views that they rest on, by name. */

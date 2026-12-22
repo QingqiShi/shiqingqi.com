@@ -20,13 +20,14 @@ import {
   devLocalDbDir,
   marketProviderFor,
 } from "#src/fund/market/market-provider-for.ts";
+import { sessionDate } from "#src/fund/team-sessions/session-date.ts";
 import { CouldNotWorkText } from "#src/fund/ui/could-not-work-text.tsx";
 import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { IdealPortfolioView } from "#src/fund/ui/ideal-portfolio-view.tsx";
 import { InterruptedCallout } from "#src/fund/ui/interrupted-callout.tsx";
 import { keyWords } from "#src/fund/ui/key-words.ts";
-import { displayTime, sessionDate } from "#src/fund/ui/session-label.ts";
+import { displayTime } from "#src/fund/ui/session-label.ts";
 import { sessionPagePath } from "#src/fund/ui/session-page-path.ts";
 import { SessionWritesList } from "#src/fund/ui/session-writes-list.tsx";
 import { TeamSessionOrderList } from "#src/fund/ui/team-session-order-list.tsx";

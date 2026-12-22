@@ -1,5 +1,5 @@
 import type { SupportedLocale } from "@tuja/i18n/types";
-import { exchangeDate } from "../market/exchange-date.ts";
+import { sessionDate } from "../team-sessions/session-date.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { displayDate } from "./display-date.ts";
 
@@ -18,11 +18,6 @@ export function displayTime(at: Date, locale: SupportedLocale): string {
     times.set(locale, format);
   }
   return format.format(at);
-}
-
-/** The New York date on which a session began. */
-export function sessionDate(session: { openedAt: Date }): string {
-  return exchangeDate(session.openedAt, MARKET_TIME_ZONE);
 }
 
 /**

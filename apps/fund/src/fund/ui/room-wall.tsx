@@ -3,12 +3,9 @@ import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { font } from "@tuja/ui/tokens.stylex";
 import { useId } from "react";
 import { FitText } from "./fit-text.tsx";
+import { FLOOR_Y, ROOM_WIDTH } from "./room-backdrop.tsx";
 import { BUBBLE_INK } from "./room-bubble.tsx";
 import { roomPaint } from "./room-paint.stylex.ts";
-
-export const ROOM_WIDTH = 360;
-/** Where the wall meets the floor. */
-export const FLOOR_Y = 92;
 
 const STARS: readonly (readonly [number, number])[] = [
   [8, 8],
@@ -108,10 +105,11 @@ export function RoomWall({
 }: {
   kind: "office" | "meeting";
   height: number;
-  /** What the whiteboard says. */
+  /** What the whiteboard says, in one line, or in two with a line break between them. */
   board: string;
 }) {
   const office = kind === "office";
+  const lines = board.split("\n");
   const stripes = Array.from(
     { length: Math.ceil(ROOM_WIDTH / 24) },
     (_, index) => index * 24,
@@ -195,115 +193,20 @@ export function RoomWall({
         <Clock x={office ? 300 : 26} y={20} />
         <Plant x={office ? 324 : 70} y={40} />
       </g>
-      <FitText
-        x={ROOM_WIDTH / 2}
-        y={39}
-        maxWidth={90}
-        css={[typeRole.body, styles.boardText]}
-      >
-        {board}
-      </FitText>
-    </g>
-  );
-}
-
-/** How far the backdrop extends past the drawing, in room units: far enough to cover any screen at the room's smallest scale. */
-const REACH = 4000;
-
-/**
- * The wall and the floor of `RoomWall` without the things that stand on
- * them. They repeat in the same pattern past the room's drawing on every side,
- * so that a stage larger than the drawing shows one room. It is drawn in room
- * units, in an SVG over the same box, and overflows that box.
- */
-export function RoomBackdrop({
-  kind,
-  height,
-}: {
-  kind: "office" | "meeting";
-  height: number;
-}) {
-  const office = kind === "office";
-  const id = useId();
-  const stripeId = `${id}-stripe`;
-  const floorId = `${id}-floor`;
-  return (
-    <g aria-hidden css={styles.crisp}>
-      <defs>
-        <pattern
-          id={stripeId}
-          patternUnits="userSpaceOnUse"
-          width={24}
-          height={FLOOR_Y}
+      {lines.map((line, index) => (
+        <FitText
+          key={index}
+          x={ROOM_WIDTH / 2}
+          y={lines.length === 1 ? 39 : 32 + index * 15}
+          maxWidth={90}
+          css={[
+            lines.length === 1 ? typeRole.body : typeRole.label,
+            styles.boardText,
+          ]}
         >
-          <rect
-            width={24}
-            height={FLOOR_Y}
-            css={office ? roomPaint.wall : roomPaint.meetingWall}
-          />
-          <rect
-            width={12}
-            height={FLOOR_Y}
-            css={office ? roomPaint.wallStripe : roomPaint.meetingStripe}
-          />
-        </pattern>
-        <pattern
-          id={floorId}
-          patternUnits="userSpaceOnUse"
-          y={FLOOR_Y}
-          width={office ? 60 : 30}
-          height={28}
-        >
-          {office ? (
-            <>
-              <rect width={60} height={28} css={roomPaint.floor} />
-              <rect width={2} height={12} css={roomPaint.plank} />
-              <rect y={12} width={60} height={2} css={roomPaint.plank} />
-              <rect x={30} y={14} width={2} height={12} css={roomPaint.plank} />
-              <rect y={26} width={60} height={2} css={roomPaint.plank} />
-            </>
-          ) : (
-            <>
-              <rect width={30} height={28} css={roomPaint.carpet} />
-              <rect
-                x={6}
-                y={6}
-                width={4}
-                height={4}
-                css={roomPaint.carpetDot}
-              />
-              <rect
-                x={21}
-                y={20}
-                width={4}
-                height={4}
-                css={roomPaint.carpetDot}
-              />
-            </>
-          )}
-        </pattern>
-      </defs>
-      <rect
-        x={-REACH}
-        y={-REACH}
-        width={ROOM_WIDTH + 2 * REACH}
-        height={REACH + FLOOR_Y}
-        fill={`url(#${stripeId})`}
-      />
-      <rect
-        x={-REACH}
-        y={FLOOR_Y - 6}
-        width={ROOM_WIDTH + 2 * REACH}
-        height={6}
-        css={office ? roomPaint.trim : roomPaint.meetingTrim}
-      />
-      <rect
-        x={-REACH}
-        y={FLOOR_Y}
-        width={ROOM_WIDTH + 2 * REACH}
-        height={height - FLOOR_Y + REACH}
-        fill={`url(#${floorId})`}
-      />
+          {line}
+        </FitText>
+      ))}
     </g>
   );
 }

@@ -1,10 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
-import { agentLooks } from "./agent-looks.ts";
+import { BEAR_LOOK, MANAGER_LOOK } from "./agent-looks.ts";
 import { AgentSprite, BODY_BOX, type AgentPose } from "./agent-sprite.tsx";
 
-const PM = { id: "pm", role: "pm", name: "pm", dismissed: false } as const;
-const LOOK = agentLooks([PM]).get(PM.id);
-/** The crown stands above the body, which is the box of the sprite. */
+const LOOKS = { manager: MANAGER_LOOK, bear: BEAR_LOOK };
+/** The hat stands above the body, which is the box of the sprite. */
 const HAT_ROWS = 3;
 
 const styles = stylex.create({
@@ -20,15 +19,16 @@ const styles = stylex.create({
   }),
 });
 
-/** The portfolio manager as the room draws it, `width` rem wide. */
-export function ManagerPortrait({
+/** The portfolio manager, or the one that argues against it, drawn as the room draws its agents, `width` rem wide. */
+export function Portrait({
+  of = "manager",
   width,
   pose = "idle",
 }: {
+  of?: keyof typeof LOOKS;
   width: number;
   pose?: AgentPose;
 }) {
-  if (LOOK === undefined) return null;
   const cell = width / BODY_BOX.width;
   return (
     <div
@@ -42,7 +42,13 @@ export function ManagerPortrait({
         ),
       ]}
     >
-      <AgentSprite look={LOOK} pose={pose} phase={0} hop={null} hopKey="" />
+      <AgentSprite
+        look={LOOKS[of]}
+        pose={pose}
+        phase={0}
+        hop={null}
+        hopKey=""
+      />
     </div>
   );
 }

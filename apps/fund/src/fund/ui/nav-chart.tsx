@@ -74,8 +74,8 @@ export function NavChartNotes({ comparable }: { comparable: boolean }) {
     <div css={stack.item}>
       <Text as="p" look="bodySmall" tone="muted">
         {t({
-          en: "Fund: the account's value at each close less the team's expenses up to that day. The last point is its value now, the same as the figure above.",
-          zh: "基金：每个收盘日的账户价值减去截至当天的团队费用。最后一点是现在的价值，与上方的数字相同。",
+          en: "Fund: the account's value at each close less the team's expenses up to that day. The last point is its value now.",
+          zh: "基金：每个收盘日的账户价值减去截至当天的团队费用。最后一点是现在的价值。",
         })}
       </Text>
       <Text as="p" look="bodySmall" tone="muted">

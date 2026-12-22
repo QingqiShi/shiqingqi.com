@@ -12,3 +12,16 @@ export function formatPercent(
   if (rounded < 0) return `−${text}`;
   return signed && rounded > 0 ? `+${text}` : text;
 }
+
+/** A return with its sign; a dash when it is not known. */
+export function formatReturn(pct: number | null): string {
+  return pct === null ? "—" : formatPercent(pct, { signed: true });
+}
+
+/** A difference in percentage points, without its unit: `7.8`, or `+7.8` with `signed`. */
+export function formatPoints(
+  points: number,
+  { signed = false }: { signed?: boolean } = {},
+): string {
+  return formatPercent(points, { signed }).replace("%", "");
+}
