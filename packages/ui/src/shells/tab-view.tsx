@@ -19,6 +19,7 @@ import {
 } from "../actions/tab-bar.tsx";
 import { EffectAttachment } from "../effect-layer/effect-attachment.tsx";
 import { useEffectSticky } from "../effect-layer/use-effect-sticky.ts";
+import { shellGutter } from "../primitives/page-column.stylex.ts";
 import type { StyleProp } from "../types.ts";
 import { RailFooter } from "./rail-footer.tsx";
 import { Rail, RailRows, RailSidebar } from "./rail.tsx";
@@ -410,7 +411,10 @@ export function TabView({
       <TabViewLinksContext value={{ linkComponent, linkStatus, setOpening }}>
         <TabViewOpeningContext value={opening}>
           <TabViewSkeletonContext value={screenSkeleton}>
-            <div data-tab-view="" css={[tabViewStyles.container, css]}>
+            <div
+              data-tab-view=""
+              css={[tabViewStyles.container, shellGutter.start, css]}
+            >
               <div
                 ref={setRoot}
                 css={[

@@ -4,6 +4,7 @@ import {
   pageColumn as pageColumnStyles,
   pageColumnTokens,
   pageGutter,
+  shellGutter,
 } from "../primitives/page-column.stylex.ts";
 import { BlurPlane, BlurPlaneProvider } from "../surfaces/blur-plane.tsx";
 import { FlowBlock } from "../surfaces/flow-block.tsx";
@@ -127,7 +128,7 @@ export function HeaderFooterLayout({
 
   return (
     <BlurPlaneProvider>
-      <div css={styles.root}>
+      <div css={[styles.root, shellGutter.start]}>
         {background != null && (
           <div css={styles.background} aria-hidden="true">
             {background}
