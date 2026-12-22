@@ -2,7 +2,7 @@ import { getAnthropicProvider } from "@tuja/server-clients/get-anthropic-provide
 import type { LanguageModel } from "ai";
 import "server-only";
 
-const MODEL_ID = "claude-sonnet-5-5";
+const MODEL_ID = "claude-sonnet-5-6";
 
 let model: LanguageModel | null = null;
 

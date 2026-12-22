@@ -5,7 +5,7 @@ import { z } from "zod";
 import { throttle } from "#src/eval/throttle.ts";
 import type { ToolCallSummary } from "./types";
 
-const JUDGE_MODEL = "claude-sonnet-4-6";
+const JUDGE_MODEL = "claude-sonnet-5-6";
 
 let cachedModel: LanguageModel | null = null;
 
@@ -59,6 +59,7 @@ async function callJudge(
     instructions: SYSTEM_PROMPT,
     prompt,
     output: Output.object({ schema: judgeSchema }),
+    providerOptions: { anthropic: { effort: "medium" } },
   });
   throttle.record(result.usage.totalTokens ?? 0);
 

@@ -51,7 +51,7 @@ function anthropicMessageResponse(text: string) {
     type: "message",
     role: "assistant",
     content: [{ type: "text", text }],
-    model: "claude-sonnet-4-6",
+    model: "claude-sonnet-5-6",
     stop_reason: "end_turn",
     usage: { input_tokens: 100, output_tokens: 50 },
   };

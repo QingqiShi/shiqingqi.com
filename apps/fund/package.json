@@ -37,7 +37,7 @@
     "fund:transcripts": "tsx src/team/transcripts-cli.ts"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.353",
+    "@anthropic-ai/claude-agent-sdk": "0.3.354",
     "@anthropic-ai/sandbox-runtime": "0.0.83",
     "@phosphor-icons/react": "catalog:",
     "@stylexjs/stylex": "catalog:",
@@ -52,7 +52,7 @@
     "@tuja/ui": "workspace:*",
     "@vercel/blob": "^2.9.0",
     "@vercel/functions": "^4.0.5",
-    "ai": "^7.1.15",
+    "ai": "^7.1.17",
     "drizzle-orm": "^0.45.4",
     "esm-env": "catalog:",
     "fast-xml-parser": "^5.12.1",

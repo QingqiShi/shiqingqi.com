@@ -58,7 +58,7 @@ import { TurnEvents, type TurnEvent, type TurnStatus } from "./turn-events.ts";
 import { hasStopped, TURN_STOPPED, TurnStop } from "./turn-stop.ts";
 import { TurnTrust, type TurnContext } from "./turn-trust.ts";
 
-export const ASSISTANT_MODEL_ID = "claude-sonnet-5-5";
+export const ASSISTANT_MODEL_ID = "claude-sonnet-5-6";
 
 /** The longest message, in characters, that a turn accepts. */
 export const MAX_MESSAGE_CHARS = 20_000;
@@ -161,7 +161,7 @@ export interface TurnRequest {
   text: string;
   /** For a test or a script. Default: the time of the call. */
   now?: Date;
-  /** For a test or a script. Default: `claude-sonnet-5-5`. */
+  /** For a test or a script. Default: `claude-sonnet-5-6`. */
   model?: LanguageModel;
   /** For a test or a script. Default: 280 s, under the lock's time. */
   deadlineMs?: number;
