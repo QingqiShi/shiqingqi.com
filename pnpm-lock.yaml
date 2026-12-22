@@ -34,8 +34,8 @@ catalogs:
       specifier: ^5.30.9
       version: 5.30.9
     '@next/env':
-      specifier: 16.5.2
-      version: 16.5.2
+      specifier: 16.5.3
+      version: 16.5.3
     '@phosphor-icons/react':
       specifier: ^2.1.10
       version: 2.1.10
@@ -322,7 +322,7 @@ importers:
         version: 0.6.3
       '@next/env':
         specifier: 'catalog:'
-        version: 16.5.2
+        version: 16.5.3
       '@serwist/cli':
         specifier: 'catalog:'
         version: 9.6.0(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(browserslist@4.29.6)(esbuild@0.28.2)
@@ -500,7 +500,7 @@ importers:
         version: 0.6.3
       '@next/env':
         specifier: 'catalog:'
-        version: 16.5.2
+        version: 16.5.3
       '@stylexjs/postcss-plugin':
         specifier: ^0.19.2
         version: 0.19.2
@@ -720,7 +720,7 @@ importers:
         version: 0.6.3
       '@next/env':
         specifier: 'catalog:'
-        version: 16.5.2
+        version: 16.5.3
       '@playwright/test':
         specifier: ^1.66.1
         version: 1.66.1
@@ -1575,7 +1575,7 @@ importers:
         version: 0.6.3
       '@next/env':
         specifier: 'catalog:'
-        version: 16.5.2
+        version: 16.5.3
       '@tuja/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
@@ -4162,9 +4162,6 @@ packages:
   '@mswjs/interceptors@0.45.15':
     resolution: {integrity: sha512-/coXOxUYnMMs9qo89dvi7wi+H8KZScaCxM5I7M66Sy6ftIYrHsoO5XbHr3Y598ybwHhKgZhy5NjHg7lPvPRv3A==}
     engines: {node: '>=22'}
-
-  '@next/env@16.5.2':
-    resolution: {integrity: sha512-Di6JBuWuRgtuQhgECewctcqCKEu3YaPm1zXvLP62ngUPmBYRWYk9zju430k9GHcNmy9PMiWxDfUVvw33ciH42A==}
 
   '@next/env@16.5.3':
     resolution: {integrity: sha512-nbG6LWUHzmaOmclRdHMWDlSUXqnCcYGlnDjSWCWt5YeuKNsRec3GQaBuG6mdK1lDYPnGTm6eurl7qbI4rwadwA==}
@@ -11457,8 +11454,6 @@ snapshots:
       rettime: 0.11.13
     transitivePeerDependencies:
       - supports-color
-
-  '@next/env@16.5.2': {}
 
   '@next/env@16.5.3': {}
 
