@@ -97,6 +97,8 @@ const TOOL_NAMES = [
   "lower_hand",
   "hire_analyst",
   "dismiss_analyst",
+  "preview_summary",
+  "look_at_page",
 ].filter((name) => name.includes("_"));
 
 function namedTools(text: string, allowed: ReadonlySet<string>): string[] {
@@ -191,6 +193,7 @@ const PM_MESSAGES = [
       viewCheckOn: null,
     },
     screenHasConditions: false,
+    hasSummary: false,
   }),
 ]
   .map((part) => (typeof part === "string" ? part : part.line))
@@ -286,7 +289,8 @@ describe("what the portfolio manager sees", () => {
         "score_cash_view",
         "write_screen",
         "get_screen",
-        "preview_summary",
+        "write_summary",
+        "look_at_page",
       ].toSorted(),
     );
   });

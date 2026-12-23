@@ -91,7 +91,6 @@ function session(id: string, key: string, status: string): TeamSession {
     key,
     date: key.slice(0, 10),
     status,
-    minutes: null,
   };
   server.teamSessions.push(teamSession);
   return teamSession;
@@ -206,7 +205,6 @@ describe("the message log file of a session of the former team", () => {
           key: "2026-11-27",
           date: "2026-11-27",
           status: "closed",
-          minutes: null,
         },
         entries,
       },

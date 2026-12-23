@@ -109,7 +109,7 @@ export class ServerClient {
     return this.#now();
   }
 
-  /** What a browser needs to open a page of the server that shows a draft. */
+  /** What a browser needs to open the pages of the server. */
   pageAccess(): PageAccess {
     return {
       baseUrl: this.#baseUrl,

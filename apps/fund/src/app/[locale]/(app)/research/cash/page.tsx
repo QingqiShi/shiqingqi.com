@@ -6,9 +6,8 @@ import { Stat, StatGroup } from "@tuja/ui/components/stat";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { openPage } from "#src/auth/open-page.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
-import { draftRow } from "#src/fund/drafts/draft-row.ts";
-import { openPage, type DraftSearch } from "#src/fund/drafts/open-page.ts";
 import {
   devLocalDbDir,
   marketProviderFor,
@@ -28,16 +27,12 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   return { title: t({ en: "Why the fund keeps cash", zh: "为什么留现金" }) };
 }
 
-export default async function Page({
-  params,
-  searchParams,
-}: PageProps & { searchParams: Promise<DraftSearch> }) {
+export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
-  const draft = await openPage(locale, "/research/cash", searchParams);
+  await openPage(locale, "/research/cash");
   const view = await loadNewestCashView(getFundDb(), {
     provider: marketProviderFor(devLocalDbDir()),
     now: new Date(),
-    draft: draftRow(draft, "cashView"),
   });
   if (view === null) notFound();
   const seed = await loadTeamTextSeed(locale, view);

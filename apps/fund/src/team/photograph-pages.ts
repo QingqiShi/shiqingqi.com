@@ -27,6 +27,13 @@ export interface PagePictures {
   pictures: string[];
   /** True when the page is longer than the pictures show. */
   cut: boolean;
+  /** The links to the server's pages that show on it, the tab bar's included. */
+  links: { path: string; text: string }[];
+}
+
+/** The server has no such page. */
+export class PageMissingError extends Error {
+  override name = "PageMissingError";
 }
 
 /** Nothing listens on this port, so what goes through this proxy goes nowhere. */
@@ -79,6 +86,9 @@ async function openedPage(
     waitUntil: "load",
     timeout: LOAD_LIMIT_MS,
   });
+  if (response?.status() === 404) {
+    throw new PageMissingError(`There is no page at ${url}.`);
+  }
   if (response?.status() !== 200 || page.url() !== url) {
     throw new Error(
       `The page answered ${String(response?.status())} at ${new URL(page.url()).pathname}.`,
@@ -86,11 +96,28 @@ async function openedPage(
   }
   await page.evaluate(() => document.fonts.ready);
   if (unfold) {
-    const folded = await page.locator('main [aria-expanded="false"]').all();
+    const folded = await page
+      .locator('main [aria-expanded="false"]:not([aria-haspopup])')
+      .all();
     // From the last one, because a locator is a position among those still folded.
     for (const toggle of folded.toReversed()) await toggle.click();
   }
   return page;
+}
+
+function linksOf(page: Page): Promise<PagePictures["links"]> {
+  return page.locator("a[href]:visible").evaluateAll((links) =>
+    links.flatMap((link) =>
+      link instanceof HTMLAnchorElement && link.origin === location.origin
+        ? [
+            {
+              path: link.pathname,
+              text: link.innerText.replaceAll(/\s+/g, " ").trim().slice(0, 120),
+            },
+          ]
+        : [],
+    ),
+  );
 }
 
 /**
@@ -114,7 +141,7 @@ async function wholePage(page: Page) {
 async function sideBySide(
   browser: Browser,
   { image, height }: { image: string; height: number },
-): Promise<PagePictures> {
+): Promise<Omit<PagePictures, "links">> {
   const count = Math.ceil(height / SCREEN.height);
   const shown = Math.min(count, MOST_PICTURES * SCREENS_IN_PICTURE);
   const page = await browser.newPage();
@@ -163,7 +190,10 @@ export async function photographPages(
     // One at a time: when Chrome resizes and photographs several pages at
     // once, a picture can repeat a piece of its page in place of the rest.
     for (const page of opened) {
-      photographed.push(await sideBySide(browser, await wholePage(page)));
+      photographed.push({
+        ...(await sideBySide(browser, await wholePage(page))),
+        links: await linksOf(page),
+      });
     }
     return photographed;
   } finally {

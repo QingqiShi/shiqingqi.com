@@ -36,6 +36,7 @@ import { loadSessionChecks } from "../team-sessions/load-session-checks.ts";
 import { loadSessionOpening } from "../team-sessions/load-session-opening.ts";
 import { openTeamSession } from "../team-sessions/open-team-session.ts";
 import { reportStartFailure } from "../team-sessions/report-start-failure.ts";
+import { writeSummary } from "../team-sessions/write-summary.ts";
 import { cancelOrder } from "../trading/cancel-order.ts";
 import {
   getOrders,
@@ -174,8 +175,23 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
 
   session_checks: tool(
     RUNNER_TOOL_INPUTS.session_checks.input,
-    (ctx) => loadSessionChecks(ctx.db, { today: ctx.today }),
+    (ctx) =>
+      loadSessionChecks(ctx.db, {
+        today: ctx.today,
+        teamSession: teamSessionOf(ctx),
+      }),
     { teamSession: "required", reads: true },
+  ),
+
+  write_summary: tool(
+    RUNNER_TOOL_INPUTS.write_summary.input,
+    (ctx, { text }) =>
+      writeSummary(ctx.db, {
+        writer: agentOf(ctx),
+        teamSessionId: teamSessionOf(ctx).id,
+        text,
+      }),
+    { teamSession: "required" },
   ),
 
   report_start_failure: tool(

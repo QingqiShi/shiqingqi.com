@@ -20,7 +20,11 @@ export function LatestSessionText({
 }) {
   switch (status) {
     case "open":
-      return t({ en: "The team is working now.", zh: "团队正在工作。" });
+      return closing === null ? (
+        t({ en: "The team is working now.", zh: "团队正在工作。" })
+      ) : (
+        <SessionClosingText closing={closing} />
+      );
     case "interrupted":
       return t({
         en: "The latest session was interrupted.",

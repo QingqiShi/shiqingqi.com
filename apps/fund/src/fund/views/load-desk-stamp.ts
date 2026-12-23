@@ -16,24 +16,24 @@ import {
 import { startReports } from "../team-start/start-reports-schema.ts";
 import { loadOrdersStamp } from "./load-live-message-log.ts";
 
-/** How many rows `table` has and how many of them are scored, as `rows:scored`. Rows are only added, and a score is set once, so the pair changes with every write. */
+/** How many rows `table` has and how many of them are scored, as `rows:scored`. A score is set once, so the pair changes with every new row and every score. */
 function recordCount(
   table: typeof investmentViews | typeof investmentCases | typeof cashViews,
 ) {
   return sql<string>`(select count(*) || ':' || count(${table.outcome}) from ${table})`;
 }
 
-/** `recordCount` of the views, the cases and the cash views, and how many cases have a conclusion, which can be added to a case later, in one statement. */
+/** `recordCount` of the views, the cases and the cash views, and a hash of the titles of the views, the only words of these records on the page of a session, which the session can change. */
 async function recordCounts(db: FundDb): Promise<string> {
   const [row] = await db
     .select({
       views: recordCount(investmentViews),
       cases: recordCount(investmentCases),
-      conclusions: sql<string>`(select count(${investmentCases.conclusion}) from ${investmentCases})`,
+      titles: sql<string>`(select coalesce(md5(string_agg(${investmentViews.title}, '|' order by ${investmentViews.id})), '') from ${investmentViews})`,
       cash: recordCount(cashViews),
     })
     .from(sql`(select 1) as one`);
-  return `${row.views}|${row.cases}|${row.conclusions}|${row.cash}`;
+  return `${row.views}|${row.cases}|${row.titles}|${row.cash}`;
 }
 
 /** The pages that `DeskWatcher` reloads. */
@@ -48,8 +48,8 @@ export type DeskPage = (typeof DESK_PAGES)[number];
  * `useLiveSession`, which watches them); on `fund`, the runner books the
  * team's expenses; on `manager`, the state of the user's latest start
  * request changes, also when the request only expires; and on `session`, a
- * view, a case or a cash view is written or scored, or a case gets its
- * conclusion. A page that reads the latest start request itself passes that
+ * view, a case or a cash view is written or scored, or a view gets another
+ * title. On `fund` and `session`, the summary of the latest session changes. A page that reads the latest start request itself passes that
  * read as `startRequest`.
  */
 export async function loadDeskStamp(
@@ -59,7 +59,11 @@ export async function loadDeskStamp(
 ): Promise<string> {
   const [latest, report, request, expenses, records] = await Promise.all([
     db
-      .select({ id: teamSessions.id, status: teamSessions.status })
+      .select({
+        id: teamSessions.id,
+        status: teamSessions.status,
+        summary: sql<string>`md5(coalesce(${teamSessions.minutes}, ''))`,
+      })
       .from(teamSessions)
       .orderBy(desc(teamSessions.openedAt), desc(teamSessions.id))
       .limit(1)
@@ -79,6 +83,7 @@ export async function loadDeskStamp(
   return [
     latest?.id ?? "",
     latest?.status ?? "",
+    page === "manager" ? "" : (latest?.summary ?? ""),
     latest === undefined || page === "manager"
       ? ""
       : await loadOrdersStamp(db, latest.id),

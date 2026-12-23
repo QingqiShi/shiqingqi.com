@@ -11,6 +11,7 @@ import {
   sql,
 } from "drizzle-orm";
 import "server-only";
+import type { PageReader } from "#src/auth/open-page.ts";
 import type { FundDb } from "#src/db/types.ts";
 import { symbolsWithCase } from "../decisions/symbols-with-case.ts";
 import { cancelDates } from "../desk/cancel-dates.ts";
@@ -108,7 +109,21 @@ export interface DeskView extends TodoView {
   startFailure: { reportedAt: Date; reason: string } | null;
 }
 
-/** What waits for the user on the date `today`: of the whole fund, or only of the stock `symbol`. `fund` is the caller's own read of the fund on that date. */
+/** The order without the words of its texts, when the former team wrote it. */
+function withoutFormerTeamWords(order: Order): Order {
+  return order.archived
+    ? {
+        ...order,
+        rationale: null,
+        unfilledPlan: "",
+        cancelReason: null,
+        statusNote: null,
+        signoffNote: null,
+      }
+    : order;
+}
+
+/** What waits for the user on the date `today`: of the whole fund, or only of the stock `symbol`. `fund` is the caller's own read of the fund on that date. The runner, which reads it for the portfolio manager, gets no text of the former team. */
 export async function loadTodo(
   db: FundDb,
   fund: Promise<FundNow>,
@@ -117,9 +132,18 @@ export async function loadTodo(
     now,
     today,
     symbol,
-  }: { provider: MarketProvider; now: Date; today: string; symbol?: string },
+    reader,
+  }: {
+    provider: MarketProvider;
+    now: Date;
+    today: string;
+    symbol?: string;
+    reader: PageReader;
+  },
 ): Promise<TodoView> {
   const ofSymbol = symbol === undefined ? undefined : eq(orders.symbol, symbol);
+  const readable = (rows: Order[]) =>
+    reader === "runner" ? rows.map(withoutFormerTeamWords) : rows;
   const isAsked = (entry: { symbol: string }) =>
     symbol === undefined || entry.symbol === symbol;
   const [
@@ -138,7 +162,8 @@ export async function loadTodo(
         sql`coalesce(${orders.signedAt}, ${orders.createdAt}) desc`,
         desc(orders.placedFor),
         asc(orders.symbol),
-      ),
+      )
+      .then(readable),
     db
       .select()
       .from(orders)
@@ -150,7 +175,8 @@ export async function loadTodo(
           ofSymbol,
         ),
       )
-      .orderBy(desc(orders.validUntil), asc(orders.symbol)),
+      .orderBy(desc(orders.validUntil), asc(orders.symbol))
+      .then(readable),
     db
       .select()
       .from(orders)
@@ -163,12 +189,14 @@ export async function loadTodo(
           ofSymbol,
         ),
       )
-      .orderBy(asc(orders.resolvedAt)),
+      .orderBy(asc(orders.resolvedAt))
+      .then(readable),
     db
       .select()
       .from(orders)
       .where(and(statusNowIn(["proposed"], today), ofSymbol))
-      .orderBy(asc(orders.createdAt)),
+      .orderBy(asc(orders.createdAt))
+      .then(readable),
     loadWaitingDividends(db, { asOf: today }),
     loadAgentNames(db),
   ]);
@@ -180,6 +208,7 @@ export async function loadTodo(
       [...openOrders, ...expiredRows, ...cancelledRows, ...waitingOrders].map(
         (order) => order.id,
       ),
+      { withoutFormerTeamNotes: reader === "runner" },
     ),
     cancelDates(db, cancelledRows),
     symbolsWithCase(
@@ -274,14 +303,17 @@ export async function loadTodo(
 /** What the first page shows: the book, the latest team session, and what waits for the user. */
 export async function loadDesk(
   db: FundDb,
-  { provider }: { provider: MarketProvider },
+  {
+    provider,
+    reader = "investor",
+  }: { provider: MarketProvider; reader?: PageReader },
 ): Promise<DeskView> {
   const now = new Date();
   const today = marketToday(now);
   const fund = loadFundState(db, { today });
   const [state, todo, latestTeamSession, startFailure] = await Promise.all([
     fund,
-    loadTodo(db, fund, { provider, now, today }),
+    loadTodo(db, fund, { provider, now, today, reader }),
     loadLatestTeamSession(db, today),
     latestStartFailure(db),
   ]);

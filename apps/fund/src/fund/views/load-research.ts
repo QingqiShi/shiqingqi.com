@@ -7,7 +7,6 @@ import {
   cashViews,
   investmentCases,
   investmentViews,
-  type CashView,
 } from "../decisions/decisions-schema.ts";
 import { cashViewRecord } from "../decisions/load-cash-views.ts";
 import { trackCases } from "../decisions/load-current-cases.ts";
@@ -195,21 +194,15 @@ export async function loadResearch(
 /** The newest cash view, with how the S&P 500 has moved since; null when there is none. */
 export async function loadNewestCashView(
   db: FundDb,
-  {
-    provider,
-    now,
-    draft,
-  }: { provider: MarketProvider; now: Date; draft: CashView | null },
+  { provider, now }: { provider: MarketProvider; now: Date },
 ) {
-  const newest =
-    draft ??
-    (
-      await db
-        .select()
-        .from(cashViews)
-        .orderBy(desc(cashViews.writtenAt), desc(cashViews.id))
-        .limit(1)
-    ).at(0);
+  const newest = (
+    await db
+      .select()
+      .from(cashViews)
+      .orderBy(desc(cashViews.writtenAt), desc(cashViews.id))
+      .limit(1)
+  ).at(0);
   if (newest === undefined) return null;
   const prices = await readRecordPrices(db, {
     symbols: [],

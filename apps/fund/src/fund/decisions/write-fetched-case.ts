@@ -1,5 +1,6 @@
+import { isDeepStrictEqual } from "node:util";
 import { runTransaction } from "@tuja/server-db/run-transaction";
-import { eq, max } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { requirePm } from "../agents/require-pm.ts";
 import { instruments } from "../fund-schema.ts";
@@ -12,6 +13,7 @@ import {
   requireText,
 } from "../server-error.ts";
 import type { Agent } from "../types.ts";
+import { canReword, type Written } from "./can-reword.ts";
 import {
   investmentCases,
   type InvestmentCase,
@@ -296,21 +298,46 @@ export function fetchCasePrice(
   return latestClose(db, { symbol, provider, now });
 }
 
-/** Stores the instrument that `fetchCasePrice` read, when the fund has none for the symbol yet. */
-export async function storeInstrument(
-  db: FundDb,
-  { instrument }: LatestClose,
-): Promise<void> {
-  if (instrument === null) return;
-  await db.insert(instruments).values(instrument).onConflictDoNothing();
+/** Everything in a case but its words: what decides whether two versions make the same judgement. */
+function judgementOf(row: Partial<InvestmentCase>) {
+  const dates = (items: CaseCondition[] | null | undefined) =>
+    items?.map(({ checkBy }) => checkBy) ?? null;
+  return {
+    decision: row.decision,
+    views: row.views?.toSorted(),
+    edgeKind: row.edgeKind ?? null,
+    proofBy: row.proofBy ?? null,
+    wrongIf: dates(row.wrongIf),
+    waitingFor: dates(row.waitingFor),
+    lookAgainIf: row.lookAgainIf?.length ?? null,
+    scenarios: [
+      row.downsidePrice,
+      row.downsideBy,
+      row.basePrice,
+      row.baseBy,
+      row.upsidePrice,
+      row.upsideBy,
+      row.confidence,
+    ].map((value) => value ?? null),
+    mainRisk: row.mainRisk ?? null,
+    hasBearCase: (row.bearCase ?? null) !== null,
+    hasBearAnswer: (row.bearAnswer ?? null) !== null,
+  };
 }
 
-/** Stores a new version of a stock's case, at the price that `fetchCasePrice` read. */
+/**
+ * Stores a new version of a stock's case, at the price that
+ * `fetchCasePrice` read. When the call changes only the words of a version
+ * that can still be reworded (`canReword`), it puts them in that version
+ * instead, which keeps its price: a new version would restart the price
+ * that the stock is tracked from, and count the judgement twice
+ * (`loadPurchaseLimit`).
+ */
 export async function writeFetchedCase(
   db: FundDb,
   { writer, teamSessionId, input, today, now }: WriteCaseInput,
   price: LatestClose,
-): Promise<InvestmentCase> {
+): Promise<Written<InvestmentCase>> {
   requirePm(writer, "write a case");
   const record = readCase(input, today);
   return runTransaction(db, async (tx) => {
@@ -329,18 +356,37 @@ export async function writeFetchedCase(
           .join(" ")} get_views lists the views; write_view writes one.`,
       );
     }
-    await storeInstrument(tx, price);
+    if (price.instrument !== null) {
+      await tx
+        .insert(instruments)
+        .values(price.instrument)
+        .onConflictDoNothing();
+    }
     const last = (
       await tx
-        .select({ version: max(investmentCases.version) })
+        .select()
         .from(investmentCases)
         .where(eq(investmentCases.symbol, record.symbol))
-    ).at(0)?.version;
+        .orderBy(desc(investmentCases.version))
+        .limit(1)
+    ).at(0);
+    if (
+      last !== undefined &&
+      isDeepStrictEqual(judgementOf(record), judgementOf(last)) &&
+      (await canReword(tx, last, { teamSessionId, today }))
+    ) {
+      const [row] = await tx
+        .update(investmentCases)
+        .set(record)
+        .where(eq(investmentCases.id, last.id))
+        .returning();
+      return { row, reworded: true };
+    }
     const [row] = await tx
       .insert(investmentCases)
       .values({
         ...record,
-        version: (last ?? 0) + 1,
+        version: (last?.version ?? 0) + 1,
         writtenAt: now,
         teamSessionId,
         writtenBy: writer.id,
@@ -348,6 +394,6 @@ export async function writeFetchedCase(
         priceDate: price.date,
       })
       .returning();
-    return row;
+    return { row, reworded: false };
   });
 }

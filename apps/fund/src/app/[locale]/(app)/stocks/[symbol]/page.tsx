@@ -8,11 +8,10 @@ import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { openPage } from "#src/auth/open-page.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { caseReasonText } from "#src/fund/decisions/case-reason-text.ts";
 import { nextCheck } from "#src/fund/decisions/next-check.ts";
-import { draftRow } from "#src/fund/drafts/draft-row.ts";
-import { openPage, type DraftSearch } from "#src/fund/drafts/open-page.ts";
 import {
   devLocalDbDir,
   marketProviderFor,
@@ -67,7 +66,6 @@ function closeOf(holding: ValuedPosition | undefined): Close | null {
 
 interface Props {
   params: Promise<{ locale: string; symbol: string }>;
-  searchParams: Promise<DraftSearch>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -76,11 +74,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: stockSymbol(decodeURIComponent(symbol)) };
 }
 
-export default async function Page({ params, searchParams }: Props) {
+export default async function Page({ params }: Props) {
   const { locale: rawLocale, symbol: rawSymbol } = await params;
   const locale = validateLocale(rawLocale);
   const symbol = stockSymbol(decodeURIComponent(rawSymbol));
-  const draft = await openPage(locale, stockPagePath(symbol), searchParams);
+  const reader = await openPage(locale, stockPagePath(symbol));
   const db = getFundDb();
   const now = new Date();
   const today = marketToday(now);
@@ -88,12 +86,8 @@ export default async function Page({ params, searchParams }: Props) {
   const fund = loadFundNow(db, { today });
   const [state, todo, current, records] = await Promise.all([
     fund,
-    loadTodo(db, fund, { provider, now, today, symbol }),
-    loadStockCase(db, symbol, {
-      provider,
-      now,
-      draft: draftRow(draft, "case"),
-    }),
+    loadTodo(db, fund, { provider, now, today, symbol, reader }),
+    loadStockCase(db, symbol, { provider, now }),
     countStockRecords(db, symbol),
   ]);
   const position =

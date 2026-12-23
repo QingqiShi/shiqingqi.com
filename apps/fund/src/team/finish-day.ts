@@ -44,11 +44,12 @@ const checksSchema = z.object({
     viewCheckOn: z.string().nullable(),
   }),
   screenHasConditions: z.boolean(),
+  hasSummary: z.boolean(),
 });
 export type SessionChecks = z.infer<typeof checksSchema>;
 
 /** What a team session must have before it ends. */
-export type SessionCheck = "cashView" | "screen";
+export type SessionCheck = "cashView" | "screen" | "summary";
 
 /** The checks that fail, each with the line that tells the portfolio manager what is missing. */
 export function failedChecks(
@@ -72,6 +73,14 @@ export function failedChecks(
             line: "The fund's screen has no conditions, so it did not run for this session and cannot run for the next. Set them with write_screen, then run it with get_screen.",
           },
         ]),
+    ...(checks.hasSummary
+      ? []
+      : [
+          {
+            check: "summary" as const,
+            line: "This session has no summary for the investor. Write it with write_summary.",
+          },
+        ]),
   ];
 }
 
@@ -79,8 +88,8 @@ export function failedChecks(
  * Runs from the portfolio manager's start to the end of the team session.
  * Until no one has work left, the runner only reacts. Then it checks what
  * the session must have: a current cash view when cash at the latest close
- * is above 10% of the net asset value, and conditions for the fund's screen
- * (`failedChecks`). It
+ * is above 10% of the net asset value, conditions for the fund's screen, and
+ * a summary (`failedChecks`). It
  * tells the portfolio manager once about each check that fails, and the
  * team session ends the next time no one has work left with nothing new to
  * tell, whether or not the checks pass. When the portfolio manager is

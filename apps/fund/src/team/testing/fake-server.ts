@@ -50,6 +50,7 @@ export class FakeServer extends ServerClient {
   checks: SessionChecks = {
     cash: { pct: 5, asOfClose: null, needsView: false, viewCheckOn: null },
     screenHasConditions: true,
+    hasSummary: true,
   };
 
   constructor() {

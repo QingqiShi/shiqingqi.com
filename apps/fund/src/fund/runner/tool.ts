@@ -11,8 +11,6 @@ export interface ToolContext {
   db: FundDb;
   /** The `x-fund-agent` header. */
   agentId: string;
-  /** The `x-fund-request-id` header of a call whose answer the server keeps; null for any other call. */
-  requestId: string | null;
   /** The agent that `agentId` names. Null only for a tool with `knownAgent: false`. */
   agent: Agent | null;
   /** The team session that the `x-fund-team-session` header names. Null when the header is missing. */

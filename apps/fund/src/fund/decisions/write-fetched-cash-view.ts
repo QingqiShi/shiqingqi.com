@@ -1,3 +1,4 @@
+import { desc, eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { requirePm } from "../agents/require-pm.ts";
 import { getBook } from "../book/get-book.ts";
@@ -6,6 +7,7 @@ import type { MarketProvider } from "../market/types.ts";
 import { ServerError, requireText } from "../server-error.ts";
 import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
 import type { Agent } from "../types.ts";
+import { canReword, type Written } from "./can-reword.ts";
 import { cashViews, type CashView } from "./decisions-schema.ts";
 import { readRecordPrices, type PriceOn } from "./read-record-prices.ts";
 import { requireAfter } from "./require-after.ts";
@@ -53,13 +55,33 @@ export async function fetchBenchmarkClose(
   return close;
 }
 
-/** Stores a cash view, with the cash share at the latest close and the benchmark's close that `fetchBenchmarkClose` read. */
+/**
+ * Stores a cash view, with the cash share at the latest close and the
+ * benchmark's close that `fetchBenchmarkClose` read. When the newest one has
+ * the same check date and can still be reworded (`canReword`), it gets the
+ * new words instead.
+ */
 export async function writeFetchedCashView(
   db: FundDb,
   input: CashViewInput & { teamSessionId: string | null; now: Date },
   benchmark: PriceOn,
-): Promise<CashView> {
+): Promise<Written<CashView>> {
   const { view, checkOn } = readCashView(input);
+  const last = (
+    await db
+      .select()
+      .from(cashViews)
+      .orderBy(desc(cashViews.writtenAt), desc(cashViews.id))
+      .limit(1)
+  ).at(0);
+  if (last?.checkOn === checkOn && (await canReword(db, last, input))) {
+    const [row] = await db
+      .update(cashViews)
+      .set({ view })
+      .where(eq(cashViews.id, last.id))
+      .returning();
+    return { row, reworded: true };
+  }
   const book = await getBook(db, {
     date: addDays(input.today, 1),
     asOf: input.today,
@@ -84,5 +106,5 @@ export async function writeFetchedCashView(
       benchmarkCloseDate: benchmark.date,
     })
     .returning();
-  return row;
+  return { row, reworded: false };
 }

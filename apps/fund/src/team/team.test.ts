@@ -167,6 +167,7 @@ describe("Team", () => {
     server.checks = {
       cash: { pct: 80, asOfClose: DATE, needsView: true, viewCheckOn: null },
       screenHasConditions: false,
+      hasSummary: true,
     };
     const team = await openTeam({});
     team.begin(pm.id, "[opening]");

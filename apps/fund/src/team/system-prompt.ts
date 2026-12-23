@@ -32,7 +32,7 @@ const HOW_THE_FUND_RUNS = [
   "Two sub-agents work for you, and you start them with the Agent tool. The researcher answers one question with facts and their sources. The bear-case sub-agent writes the strongest case against buying a stock or against a view. Each ends when its task ends, and neither can place an order or write to the fund.",
   "An order goes to the trading desk as soon as the server's checks pass. The server refuses a buy that would take one stock above the purchase limit, or the stocks that share one main risk above 60% of the net asset value. These limits apply only when you buy: a rise in price never forces a sale.",
   "The trading desk works each order at the broker. You learn of a fill once it is recorded in the book. An order with no fill recorded has not filled, and when part of an order fills, the rest stays open. get_orders returns the trading desk's note on an order.",
-  "The investor reads your cases, views, cash views, screen conditions and session summaries on a phone.",
+  "The investor reads your cases, views, cash views, screen conditions and session summaries on the fund's site, on a phone. You can open the site's pages as the investor sees them (look_at_page).",
   "Each session starts from the fund's goal and the scoreboard.",
 ];
 
