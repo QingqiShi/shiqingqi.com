@@ -65,14 +65,6 @@ function withLine(turn: LiveTurn, line: StreamLine): LiveTurn {
       return { ...turn, items };
     case "research":
       return { ...turn, links: [...turn.links, ...line.urls] };
-    case "attachments":
-      return {
-        ...turn,
-        attachments: turn.attachments.map((chip) => ({
-          ...chip,
-          state: line.status,
-        })),
-      };
     case "cards":
       items.push({
         type: "cards",

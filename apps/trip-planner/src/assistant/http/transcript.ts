@@ -254,11 +254,7 @@ function build(
           type: "member",
           key: String(entry.seq),
           text: text.trim(),
-          attachments: stored.files.map(({ name, kind }) => ({
-            name,
-            kind,
-            state: stored.status,
-          })),
+          attachments: stored.files.map(({ name, kind }) => ({ name, kind })),
         });
       } else {
         addText("member", String(entry.seq), text);

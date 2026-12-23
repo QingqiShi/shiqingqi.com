@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  customType,
   doublePrecision,
   foreignKey,
   index,
@@ -16,6 +17,10 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { authSchema, users } from "./auth-schema.ts";
+
+const bytea = customType<{ data: Uint8Array }>({
+  dataType: () => "bytea",
+});
 
 function createdAt() {
   return timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -226,7 +231,7 @@ export const assistantMessages = pgTable(
     /** `model`: a message as the model SDK gave it. `event`: a later event that the app wrote. */
     kind: text("kind", { enum: ["model", "event"] }).notNull(),
     message: jsonb("message").notNull(),
-    /** The names of attached files and the items read from them; never the files. */
+    /** What a user's message keeps of its files (`StoredAttachments`). Their bytes are in `assistant_files`. */
     attachments: jsonb("attachments"),
     /** The turn that wrote the row. */
     turnId: uuid("turn_id"),
@@ -236,6 +241,40 @@ export const assistantMessages = pgTable(
     unique("assistant_messages_conversation_seq_key").on(
       t.conversationId,
       t.seq,
+    ),
+  ],
+);
+
+/**
+ * The most bytes of one stored file. A message's files are at most 4 MiB
+ * together; a part that a read cuts from one, such as some pages of a PDF, can
+ * come out a little larger than the file.
+ */
+export const MAX_ASSISTANT_FILE_BYTES = 8 * 1024 * 1024;
+
+/**
+ * The files of a conversation: each image, PDF and long pasted text of a
+ * user's message, and each part that the model read from one, such as some
+ * pages of a PDF. Messages name them by id, so that the message rows stay
+ * small. Only the conversation's user reads them, and they go when the
+ * conversation goes (`drizzle/0014_assistant_files.sql`).
+ */
+export const assistantFiles = pgTable(
+  "assistant_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => assistantConversations.id, { onDelete: "cascade" }),
+    mediaType: text("media_type").notNull(),
+    data: bytea("data").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("assistant_files_conversation_idx").on(t.conversationId),
+    check(
+      "assistant_files_size",
+      sql`octet_length(${t.data}) <= ${sql.raw(String(MAX_ASSISTANT_FILE_BYTES))}`,
     ),
   ],
 );
@@ -368,6 +407,7 @@ export const schema = {
   aiRuns,
   assistantConversations,
   assistantMessages,
+  assistantFiles,
   assistantChanges,
   assistantMemories,
   ...authSchema,

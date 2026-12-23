@@ -9,8 +9,8 @@ import {
 import { asViewer, type Transaction } from "#src/trips/as-viewer.ts";
 import { ToolCallError } from "./agent-tool.ts";
 import { clampText } from "./plain-line.ts";
+import type { TurnContext } from "./turn-context.ts";
 import { hasStopped, TURN_STOPPED } from "./turn-stop.ts";
-import type { TurnContext } from "./turn-trust.ts";
 
 /** What the model sends to Anthropic's memory tool (`memory_20250818`). */
 export type MemoryCommand =
@@ -158,17 +158,6 @@ async function run(
     }
     const file = await readFile(tx, context, located);
     return numbered(file.content, input.view_range);
-  }
-
-  if (context.trust.tainted) {
-    throw new MemoryError(
-      "Memory cannot change in this turn, because it holds content that the user did not write, such as a long paste, a web link or a web research list. Only what a member says in their own words goes to memory.",
-    );
-  }
-  if (context.trust.memoryHeld) {
-    throw new MemoryError(
-      "Memory cannot change in this turn: the user tapped an option that you wrote, and this conversation holds content that no member wrote, such as a web research list or attachment items. Only what a member says in their own words goes to memory. Ask the user to type what to remember.",
-    );
   }
 
   switch (input.command) {

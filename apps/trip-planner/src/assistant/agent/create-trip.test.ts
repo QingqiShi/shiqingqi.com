@@ -12,10 +12,11 @@ import type { TripsDb } from "#src/db/types.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import { readTrips } from "#src/trips/read-trips.ts";
 import { callAgentTool } from "./agent-tool.ts";
+import type { FileReader } from "./files/file-agent.ts";
 import { runMemoryCommand } from "./memory-tool.ts";
 import { researchTools } from "./research/research-tools.ts";
 import { tripTools } from "./trip-tools.ts";
-import { TurnTrust, type TurnContext } from "./turn-trust.ts";
+import type { TurnContext } from "./turn-context.ts";
 
 let client: PGlite;
 let db: TripsDb;
@@ -29,6 +30,9 @@ beforeAll(async () => {
 });
 
 afterAll(() => client.close());
+
+const unexpectedFileReader: FileReader = () =>
+  Promise.reject(new Error("unexpected"));
 
 let calls = 0;
 const call = () => ({ toolCallId: `toolu_${String(++calls)}` });
@@ -50,12 +54,13 @@ async function turnWithNoTrip(
     userId,
     tripId: null,
     conversationId: conversation.id,
-    trust: new TurnTrust(),
     emit: () => undefined,
     memberText,
     researcher: () =>
       Promise.resolve({ status: "ok", use: emptyUse(), items: [] }),
-    attachmentNames: new Set(),
+    files: new Map(),
+    fileData: new Map(),
+    fileReader: unexpectedFileReader,
     signal: new AbortController().signal,
     turnId: crypto.randomUUID(),
   });
@@ -116,10 +121,9 @@ it("denies the trip tools and the trip's memory in a conversation with no trip",
   expect(await tripsOf()).toEqual([]);
 });
 
-it("makes the trip for the user, even in a tainted turn, and attaches the conversation once", async () => {
+it("makes the trip for the user and attaches the conversation once", async () => {
   const { userId, conversationId, context, contextOf, tools, tripsOf } =
     await turnWithNoTrip();
-  context.trust.taint("attachment");
 
   const { tripId } = z
     .object({ tripId: z.uuid() })

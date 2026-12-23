@@ -1,14 +1,12 @@
 import "server-only";
 import { z } from "zod";
-import { logAiRun } from "#src/ai/log-ai-run.ts";
-import { describeError } from "#src/assistant/describe-error.ts";
 import { changes } from "#src/assistant/store/changes.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import { newId } from "#src/trips/ops/new-id.ts";
 import { agentTool, ToolDenied, type AgentTool } from "../agent-tool.ts";
+import { runSubAgent } from "../run-sub-agent.ts";
 import { tripView } from "../trip-view.ts";
-import { stoppedByUser, TURN_STOPPED } from "../turn-stop.ts";
-import { tripOf, type TurnContext } from "../turn-trust.ts";
+import { turnContext, type TurnContext } from "../turn-context.ts";
 import { RESEARCH_MODEL_ID } from "./research-agent.ts";
 import { memberLinks, researchBrief } from "./research-brief.ts";
 import { researchCards } from "./research-cards.ts";
@@ -26,8 +24,6 @@ export const MAX_RESEARCH_CALLS = 2;
 /** How long one research call may take, so that the turn keeps time to answer. */
 const RESEARCH_MS = 90_000;
 const MAX_CARDS = 6;
-
-export const RESEARCH_TAINT = "web_research";
 
 const CANNOT_SEARCH =
   "The web cannot be searched right now. Tell the user, and go on without it. Do not invent places.";
@@ -48,7 +44,7 @@ async function listsOf(context: TurnContext) {
 function research(context: TurnContext): AgentTool {
   let calls = 0;
   return agentTool({
-    description: `Sends a sub-agent to the web for places: to eat, to stay, to see, or other places. It is the only way to the web. Use it when the user asks for such places, or asks you to read a link that they sent. The sub-agent sees only this brief, never the trip or the conversation, and the server gives it the links from the user's own message, so the brief names no user, booking or web address. It gives a short list of places, each with its id, area, one sentence quoted from its page, and the page's address. It does not give opening hours, prices, ratings, menus, routes, travel times, or rules such as visas and driving permits, unless the quoted sentence has them. It can take up to a minute and runs at most ${String(MAX_RESEARCH_CALLS)} times in one turn. After it, the turn can only propose changes, and memory cannot change. The user sees the places only as cards, which you show by their ids.`,
+    description: `Sends a sub-agent to the web for places: to eat, to stay, to see, or other places. It is the only way to the web. Use it when the user asks for such places, or asks you to read a link that they sent. The sub-agent sees only this brief, never the trip or the conversation, and the server gives it the links from the user's own message, so the brief names no user, booking or web address. It gives a short list of places, each with its id, area, one sentence quoted from its page, and the page's address. It does not give opening hours, prices, ratings, menus, routes, travel times, or rules such as visas and driving permits, unless the quoted sentence has them. It can take up to a minute and runs at most ${String(MAX_RESEARCH_CALLS)} times in one turn. The user sees the places only as cards, which you show by their ids.`,
     inputSchema: researchBrief,
     execute: async (brief) => {
       calls += 1;
@@ -57,39 +53,17 @@ function research(context: TurnContext): AgentTool {
           `At most ${String(MAX_RESEARCH_CALLS)} research calls in one turn. Answer with what you have.`,
         );
       }
-      const started = performance.now();
-      const signal = AbortSignal.any([
-        context.signal,
-        AbortSignal.timeout(RESEARCH_MS),
-      ]);
-      const outcome = await context.researcher(
-        { brief, links: memberLinks(context.memberText) },
-        signal,
+      const outcome = await runSubAgent(
+        context,
+        { kind: "research", model: RESEARCH_MODEL_ID, ms: RESEARCH_MS },
+        (signal) =>
+          context.researcher(
+            { brief, links: memberLinks(context.memberText) },
+            signal,
+          ),
       );
-      try {
-        await logAiRun(context.db, context.userId, {
-          tripId: context.tripId,
-          kind: "research",
-          model: RESEARCH_MODEL_ID,
-          status:
-            outcome.status === "ok"
-              ? "ok"
-              : stoppedByUser(signal)
-                ? "aborted"
-                : outcome.timedOut
-                  ? "timeout"
-                  : "failed",
-          use: outcome.use,
-          web: outcome.web,
-          durationMs: performance.now() - started,
-        });
-      } catch (error) {
-        console.error("The AI run log failed:", describeError(error));
-      }
-      if (stoppedByUser(signal)) throw new ToolDenied(TURN_STOPPED);
       if (outcome.status !== "ok") throw new ToolDenied(CANNOT_SEARCH);
 
-      context.trust.taint(RESEARCH_TAINT);
       const readAt = new Date().toISOString();
       const items: ResearchItem[] = outcome.items
         .flatMap((item) => cleanItem(item) ?? [])
@@ -136,7 +110,7 @@ function showCards(context: TurnContext): AgentTool {
         ),
     }),
     execute: async ({ itemIds }, call) => {
-      const tripId = tripOf(context);
+      const tripId = turnContext.tripOf(context);
       const lists = await listsOf(context);
       const trip = await asViewer(context.db, context.userId, (tx) =>
         tripView.read(tx, tripId),

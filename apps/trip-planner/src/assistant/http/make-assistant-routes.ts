@@ -3,12 +3,10 @@ import type { LanguageModel } from "ai";
 import { and, eq, sql } from "drizzle-orm";
 import "server-only";
 import { z } from "zod";
-import type {
-  AttachmentReader,
-  AttachmentReaderFile,
-} from "#src/assistant/agent/attachment-reader/attachment-reader-agent.ts";
 import { changeService } from "#src/assistant/agent/change-service.ts";
 import { conversationMessages } from "#src/assistant/agent/conversation-messages.ts";
+import type { AttachedFile } from "#src/assistant/agent/files/attached-files.ts";
+import type { FileReader } from "#src/assistant/agent/files/file-agent.ts";
 import { MAX_MEMORY_FILE_CHARS } from "#src/assistant/agent/memory-tool.ts";
 import { cardActions } from "#src/assistant/agent/research/card-actions.ts";
 import type { Researcher } from "#src/assistant/agent/research/research-agent.ts";
@@ -62,8 +60,8 @@ export interface AssistantRouteDeps {
   turnModel: () => LanguageModel | undefined;
   /** The research sub-agent for turns; undefined for the assistant's default one. */
   researcher?: () => Researcher | undefined;
-  /** The attachment reader sub-agent for attachments; undefined for the assistant's default one. */
-  attachmentReader?: () => AttachmentReader | undefined;
+  /** The reading sub-agent for files; undefined for the assistant's default one. */
+  fileReader?: () => FileReader | undefined;
   /** The skills for turns; undefined for the app's trip skills. */
   skills?: () => Promise<readonly TripSkill[]>;
   /** Runs a task after the response is sent and keeps the server alive until it ends, like `after`. */
@@ -320,7 +318,7 @@ export function makeAssistantRoutes(deps: AssistantRouteDeps) {
     }: {
       tripId: string | null;
       text: string;
-      files: AttachmentReaderFile[];
+      files: AttachedFile[];
       locale?: SupportedLocale;
     },
   ): Promise<Response> {
@@ -352,7 +350,7 @@ export function makeAssistantRoutes(deps: AssistantRouteDeps) {
       attachments: files,
       model: deps.turnModel(),
       researcher: deps.researcher?.(),
-      attachmentReader: deps.attachmentReader?.(),
+      fileReader: deps.fileReader?.(),
       skills: deps.skills,
       locale,
       deadlineMs: SEND_BUDGET_MS - (performance.now() - started),
@@ -366,6 +364,7 @@ export function makeAssistantRoutes(deps: AssistantRouteDeps) {
         return json({ error: "too_long" }, 400);
       case "too_many_attachments":
       case "attachment_type":
+      case "attachment_unreadable":
         return json({ error: turn.status }, 400);
       case "attachment_too_large":
         return json({ error: turn.status }, 413);

@@ -1,4 +1,3 @@
-import type { ReadStatus } from "#src/assistant/check-attachments.ts";
 import type { ResearchCard } from "./research/research-list.ts";
 import type { CreatedTrip } from "./trip-view.ts";
 
@@ -28,8 +27,6 @@ export type TurnEvent =
       dayIds: string[];
       fromFile?: string;
     }
-  /** The attachment reader is done with the files of the user's message. */
-  | { type: "attachments"; status: ReadStatus; items: number }
   /** A question to the user, with options to tap. */
   | { type: "question"; question: string; options: string[] }
   /** The assistant wrote, deleted or renamed a memory file. */

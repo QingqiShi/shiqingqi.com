@@ -2,7 +2,7 @@ import type { CardAction } from "./agent/research/research-cards.ts";
 import type { ResearchCard } from "./agent/research/research-list.ts";
 import type { CreatedTrip } from "./agent/trip-view.ts";
 import type { TurnEvent, TurnStatus } from "./agent/turn-events.ts";
-import type { AttachmentKind, ReadStatus } from "./check-attachments.ts";
+import type { AttachmentKind } from "./check-attachments.ts";
 import type { ChangeStatus } from "./store/changes.ts";
 
 export type { CardAction, ChangeStatus, CreatedTrip, ResearchCard, TurnEvent };
@@ -28,11 +28,10 @@ export interface DayChoice {
   date: string;
 }
 
-/** A file of a user's message: `reading` while the attachment reader works on it. */
+/** A file of a user's message. */
 export interface AttachmentChip {
   name: string;
   kind: AttachmentKind;
-  state: "reading" | ReadStatus;
 }
 
 /**
@@ -155,6 +154,8 @@ export type SendFailure =
   | "too_long"
   | "busy"
   | "attachments"
+  /** A file cannot be opened, such as a PDF with a password. */
+  | "attachment_unreadable"
   | "request_failed";
 
 export type MemoryScopeName = "trip" | "personal";

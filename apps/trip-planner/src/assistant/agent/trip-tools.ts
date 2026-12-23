@@ -27,7 +27,7 @@ import { agentTool, ToolDenied, type AgentTool } from "./agent-tool.ts";
 import { plainLine } from "./plain-line.ts";
 import { looksLikeAddress } from "./research/research-brief.ts";
 import { tripView } from "./trip-view.ts";
-import { tripOf, type TurnContext } from "./turn-trust.ts";
+import { turnContext, type TurnContext } from "./turn-context.ts";
 
 const MAX_OPS = 60;
 const MAX_OPTIONS = 5;
@@ -82,7 +82,7 @@ const changeInput = z.strictObject({
     .max(200)
     .optional()
     .describe(
-      "The name of the attached file that the change comes from, as in the attachment items; the card shows it. Leave it out when the change comes from no file.",
+      "The name of the file that the change comes from, as the app's message gives it; the card shows it. Leave it out when the change comes from no file.",
     ),
 });
 type ChangeInput = z.output<typeof changeInput>;
@@ -99,7 +99,7 @@ async function validate(
   input: ChangeInput,
 ): Promise<ValidatedChange> {
   const trip = await asViewer(context.db, context.userId, (tx) =>
-    tripView.read(tx, tripOf(context)),
+    tripView.read(tx, turnContext.tripOf(context)),
   );
   if (!trip) throw new ToolDenied("The trip is gone.");
   if (tripView.version(trip) !== input.version) {
@@ -173,7 +173,7 @@ function readTrip(context: TurnContext): AgentTool {
     }),
     execute: async ({ dayIds }) => {
       const trip = await asViewer(context.db, context.userId, (tx) =>
-        tripView.read(tx, tripOf(context)),
+        tripView.read(tx, turnContext.tripOf(context)),
       );
       if (!trip) throw new ToolDenied("The trip is gone.");
       return dayIds && dayIds.length > 0
@@ -184,12 +184,8 @@ function readTrip(context: TurnContext): AgentTool {
 }
 
 /** Why the user decides on a change before it is saved, or null when it is saved at once. */
-function whyAskFirst(context: TurnContext, input: ChangeInput): string | null {
+function whyAskFirst(input: ChangeInput): string | null {
   if (input.askFirst) return "you asked for that";
-  if (input.fromFile !== undefined) return "the change comes from a file";
-  if (context.trust.tainted) {
-    return "this turn holds content that the user did not write as a request, such as an attachment, a long paste, a web link or a web research list";
-  }
   if (input.ops.some((op) => op.op === "removeDay")) {
     return "the change removes a whole day";
   }
@@ -198,16 +194,16 @@ function whyAskFirst(context: TurnContext, input: ChangeInput): string | null {
 
 function changeTrip(context: TurnContext): AgentTool {
   return agentTool({
-    description: `Changes the trip. It saves the change at once, as the user, who can undo it; or, with askFirst, it saves nothing and shows the change as a card, and the trip changes only if the user accepts it, which the app tells you later by the id that the result gives. Save at once what the user asked for in their own words, such as a new time, a new order or an item that goes, however many days or things it touches, and what they ask for with a tap on a button. Ask first about what you think should change but the user did not ask for, and about anything that comes from pasted text, a file or a web page. The server itself asks first in a turn that holds an attachment, a long paste, a web link or a research list, and for the removal of a whole day. The result says which of the two happened: say that a change is saved only when it says saved. One call is one change that applies whole, so put changes that the user may want to accept apart in separate calls. The call fails when the trip changed since the version that you send: then read the trip again and send the change again. A saved change gives its id, the new version, the real id of each placeholder, and each thing that changed as it is now. It also gives, under places, where the map found each place that the change added or whose query it changed: "foundAt" is the address that the map took it for, "notFound" that the map knows no such place, and "notLocated" that the map could not be asked now. Check each one; when the address is wrong, such as another town or another place of the same name, fix it at once with a more specific "query", such as one with the town or the address.
+    description: `Changes the trip. It saves the change at once, as the user, who can undo it; or, with askFirst, it saves nothing and shows the change as a card, and the trip changes only if the user accepts it, which the app tells you later by the id that the result gives. Save at once what the user asked for, such as a new time, a new order or an item that goes, however many days or things it touches, what they ask for with a tap on a button, and what they ask you to take into the trip from a file or a text that they gave you. Ask first about what you think should change but the user did not ask for, such as something that you found in a file or on a web page. The server itself asks first for the removal of a whole day. The result says which of the two happened: say that a change is saved only when it says saved. One call is one change that applies whole, so put changes that the user may want to accept apart in separate calls. The call fails when the trip changed since the version that you send: then read the trip again and send the change again. A saved change gives its id, the new version, the real id of each placeholder, and each thing that changed as it is now. It also gives, under places, where the map found each place that the change added or whose query it changed: "foundAt" is the address that the map took it for, "notFound" that the map knows no such place, and "notLocated" that the map could not be asked now. Check each one; when the address is wrong, such as another town or another place of the same name, fix it at once with a more specific "query", such as one with the town or the address.
 
 ${tripPrompts.ops}`,
     inputSchema: changeInput,
     execute: async (input, call) => {
-      const tripId = tripOf(context);
+      const tripId = turnContext.tripOf(context);
       const { fromFile } = input;
-      if (fromFile !== undefined && !context.attachmentNames.has(fromFile)) {
+      if (fromFile !== undefined && !context.files.has(fromFile)) {
         throw new ToolDenied(
-          `No file named "${fromFile.slice(0, 80)}" was attached in this conversation. Use the file name of the attachment items, or leave fromFile out.`,
+          `No file named "${fromFile.slice(0, 80)}" is in this conversation. Use a file name from the app's message, or leave fromFile out.`,
         );
       }
       const { batch, ids } = await validate(context, input);
@@ -216,7 +212,7 @@ ${tripPrompts.ops}`,
         dayIds: batch.dayIds,
         ...(fromFile !== undefined && { fromFile }),
       };
-      const why = whyAskFirst(context, input);
+      const why = whyAskFirst(input);
       if (why !== null) {
         const changeId = await asViewer(context.db, context.userId, (tx) =>
           changes.record(tx, context.conversationId, {

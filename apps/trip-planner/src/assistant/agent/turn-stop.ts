@@ -6,7 +6,7 @@ import type { NewMessage } from "#src/assistant/store/messages.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { asViewer, type Transaction } from "#src/trips/as-viewer.ts";
 import { conversationMessages } from "./conversation-messages.ts";
-import type { TurnContext } from "./turn-trust.ts";
+import type { TurnContext } from "./turn-context.ts";
 
 const POLL_MS = 1000;
 

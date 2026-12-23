@@ -14,7 +14,6 @@ import { TRIPS_MIGRATIONS_FOLDER } from "#src/db/trips-migrations-folder.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import sampleTrip from "#src/trips/sample-trip.json";
-import type { AttachmentReader } from "./attachment-reader/attachment-reader-agent.ts";
 import { conversationMessages } from "./conversation-messages.ts";
 import type { Researcher } from "./research/research-agent.ts";
 import { runTurn } from "./run-turn.ts";
@@ -125,7 +124,6 @@ async function newConversation() {
     steps: readonly Step[],
     onEvent?: (event: TurnEvent) => Promise<unknown>,
     researcher?: Researcher,
-    attachmentReader?: AttachmentReader,
   ) => {
     const calls: CallOptions[] = [];
     const started = await runTurn({
@@ -141,15 +139,6 @@ async function newConversation() {
         },
       }),
       researcher,
-      attachmentReader,
-      attachments: attachmentReader && [
-        {
-          name: "booking.pdf",
-          kind: "pdf",
-          mediaType: "application/pdf",
-          data: new Uint8Array([1]),
-        },
-      ],
       skills: () => Promise.resolve([]),
     });
     if (started.status !== "started") throw new Error(started.status);
@@ -326,35 +315,4 @@ it("stops a search that runs, and starts no step after it", async () => {
     calls: ["call_search"],
     results: ["call_search"],
   });
-});
-
-it("stops while the files of the message are read, and does not say that they could not be read", async () => {
-  const conversation = await newConversation();
-  const { status } = await conversation.turn(
-    [() => hangingAfter([])],
-    undefined,
-    undefined,
-    async (_files, signal) => {
-      const aborted = new Promise((resolve) => {
-        signal.addEventListener("abort", resolve);
-      });
-      await conversation.stop();
-      await aborted;
-      return { status: "failed", use: emptyUse(), timedOut: true };
-    },
-  );
-
-  expect(status).toBe("stopped");
-  const { shown } = await conversation.read();
-  expect(shown).toMatchObject([
-    { type: "member", attachments: [{ state: "stopped" }] },
-    { type: "stopped" },
-  ]);
-  const next = await conversation.turn([
-    () => convertArrayToReadableStream(DONE),
-  ]);
-  expect(next.status).toBe("ok");
-  const [{ prompt }] = next.calls;
-  expect(JSON.stringify(prompt.at(-1))).toContain(STOPPED_EVENT);
-  expectSystemOnlyAfterUser(prompt);
 });

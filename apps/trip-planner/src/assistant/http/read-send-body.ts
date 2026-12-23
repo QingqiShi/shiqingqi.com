@@ -1,7 +1,7 @@
 import type { SupportedLocale } from "@tuja/i18n/types";
 import "server-only";
 import { z } from "zod";
-import type { AttachmentReaderFile } from "#src/assistant/agent/attachment-reader/attachment-reader-agent.ts";
+import type { AttachedFile } from "#src/assistant/agent/files/attached-files.ts";
 import { MAX_MESSAGE_CHARS } from "#src/assistant/agent/run-turn.ts";
 import {
   MAX_ATTACHMENTS,
@@ -25,7 +25,7 @@ export type SendBody =
       ok: true;
       tripId: string | null;
       text: string;
-      files: AttachmentReaderFile[];
+      files: AttachedFile[];
       locale?: SupportedLocale;
     }
   | { ok: false; error: "invalid_body" | AttachmentDenied };
@@ -41,7 +41,7 @@ function startsWith(bytes: Uint8Array, prefix: string | number[], at = 0) {
 function sniff(
   bytes: Uint8Array,
   declared: string,
-): Pick<AttachmentReaderFile, "kind" | "mediaType"> | null {
+): Pick<AttachedFile, "kind" | "mediaType"> | null {
   if (startsWith(bytes, "%PDF-")) {
     return { kind: "pdf", mediaType: "application/pdf" };
   }
@@ -98,7 +98,7 @@ export async function readSendBody(request: Request): Promise<SendBody> {
   if (entries.length > MAX_ATTACHMENTS) {
     return { ok: false, error: "too_many_attachments" };
   }
-  const files: AttachmentReaderFile[] = [];
+  const files: AttachedFile[] = [];
   let total = 0;
   for (const entry of entries) {
     if (typeof entry === "string") return { ok: false, error: "invalid_body" };
