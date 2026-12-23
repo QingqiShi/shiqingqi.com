@@ -26,6 +26,11 @@ export const heldView = "new-markets";
 export const teamFile = "plans/next-steps.md";
 export const draftPlan = "[scripted] draft of the next steps";
 const finalPlan = "[scripted] the next steps";
+/** The summary that the portfolio manager writes on each scripted day. */
+const summaries = [
+  "[scripted] The fund bought AAPL and MSFT.",
+  "[scripted] A quiet day. The cash waits for the two buys.",
+] as const;
 
 /** True when `prompt` is the runner's reminder that cash above 10% has no current cash view. */
 export const toldCashView = (prompt: string) =>
@@ -71,11 +76,11 @@ type Tool = (name: string, input: Record<string, unknown>) => Promise<string>;
  * Day 1, runner process 2: the session resumes. The PM answers the bear
  * case, buys the second stock, and tries a buy that the server refuses for
  * the limit on one main risk. It cancels one order, reads the open orders
- * and writes the final plan, but no cash view. Told again that cash has no
+ * and writes the final plan and its summary, but no cash view. Told again that cash has no
  * cash view, it does nothing, so the day ends without one.
  *
  * Day 2: the PM reads its reminder and the file it kept, and writes a cash
- * view, so the day ends with no reminder.
+ * view and its summary, so the day ends with no reminder.
  */
 export function scriptedPm({
   folders,
@@ -252,6 +257,7 @@ export function scriptedPm({
       );
       answers.set("orders", await tool("get_orders", { status: ["open"] }));
       await writePlan(finalPlan);
+      await tool("write_summary", { text: summaries[0] });
       return "[note-pm-d1-2] MSFT is bought as well.";
     }
     if (processIndex === PROCESS.day1Resume && turn === 2) {
@@ -270,6 +276,7 @@ export function scriptedPm({
         view: "[scripted] The two buys fill within a week at their limits; until then the cash waits for them.",
         checkOn: addDays(date, 7),
       });
+      await tool("write_summary", { text: summaries[1] });
       return "[note-pm-d2-1] A quiet day.";
     }
     throw new Error(

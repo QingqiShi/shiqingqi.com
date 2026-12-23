@@ -4,17 +4,25 @@ import {
   RUNNER_TOOL_INPUTS,
   type RunnerToolName,
 } from "#src/fund/runner/runner-tool-inputs.ts";
+import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
 import { ResearchError } from "#src/research/research-error.ts";
 import type { SourceProvider } from "#src/research/types.ts";
 import { answer } from "./answer.ts";
 import { GET_DATA_DESCRIPTION, GET_DATA_INPUT, getData } from "./get-data.ts";
 import type { LogsFolder } from "./logs-folder.ts";
+import {
+  LOOK_AT_PAGE_DESCRIPTION,
+  LOOK_AT_PAGE_INPUT,
+  lookAtPage,
+  savedTextShown,
+  type SiteAccess,
+} from "./look-at-page.ts";
 import type { TeamAgent } from "./roster.ts";
 import { runInSandbox } from "./run-in-sandbox.ts";
 import { MAX_VERSIONED_BYTES } from "./sandboxed-folder.ts";
 import { screenParagraphs } from "./screen-paragraphs.ts";
 import type { ServerAnswer, ServerClient } from "./server-client.ts";
-import { showDraft } from "./show-draft.ts";
+import { shownOn } from "./shown-on.ts";
 import type { FolderSync } from "./synced-folders.ts";
 import {
   agentPrivateDir,
@@ -56,7 +64,7 @@ const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
     "score_cash_view",
     "write_screen",
     "get_screen",
-    "preview_summary",
+    "write_summary",
   ],
 };
 
@@ -220,13 +228,13 @@ function serverTool(
     logs,
     folders,
     afterCall,
-    log,
+    site,
   }: {
     server: ServerClient;
     logs: LogsFolder;
     folders: TeamFolders;
     afterCall?: AfterCall;
-    log: (line: string) => void;
+    site: SiteAccess;
   },
 ): AgentTool {
   const spec = RUNNER_TOOL_INPUTS[name];
@@ -239,9 +247,16 @@ function serverTool(
     if (ORDER_ACTIONS.has(name)) await logs.ordersChanged();
     const checked = forAgent(name, result);
     if (!checked.ok) return answer(checked.body, true);
-    const shown = await showDraft(checked.body, server.pageAccess(), log);
-    if (shown !== undefined) return shown;
     afterCall?.(name, input, checked.body);
+    const pages = shownOn(name, checked.body);
+    if (pages !== null) {
+      return {
+        content: [
+          ...answer(checked.body).content,
+          ...(await savedTextShown(pages, site)),
+        ],
+      };
+    }
     return name === "get_screen"
       ? answer(
           (
@@ -256,8 +271,8 @@ function serverTool(
 }
 
 /**
- * The tools an agent uses for its own work: bash, get_data, and the server
- * tools for its role.
+ * The tools an agent uses for its own work: bash, get_data, look_at_page,
+ * and the server tools for its role.
  */
 export function workTools(
   agent: TeamAgent,
@@ -268,12 +283,26 @@ export function workTools(
     server: ServerClient;
     logs: LogsFolder;
     afterCall?: AfterCall;
+    language: ReportLanguage;
     log: (line: string) => void;
   },
 ): AgentTool[] {
+  const site: SiteAccess = {
+    access: deps.server.pageAccess(),
+    language: deps.language,
+    log: deps.log,
+  };
   return [
     bashTool(agent, deps),
     getDataTool(agent, deps),
-    ...serverToolsFor(agent.role).map((name) => serverTool(agent, name, deps)),
+    tool(
+      "look_at_page",
+      LOOK_AT_PAGE_DESCRIPTION,
+      LOOK_AT_PAGE_INPUT.shape,
+      ({ path }) => lookAtPage(path, site),
+    ),
+    ...serverToolsFor(agent.role).map((name) =>
+      serverTool(agent, name, { ...deps, site }),
+    ),
   ];
 }

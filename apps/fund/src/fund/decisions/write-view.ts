@@ -1,5 +1,6 @@
+import { isDeepStrictEqual } from "node:util";
 import { runTransaction } from "@tuja/server-db/run-transaction";
-import { eq, max } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { requirePm } from "../agents/require-pm.ts";
 import {
@@ -9,6 +10,7 @@ import {
   requireText,
 } from "../server-error.ts";
 import type { Agent } from "../types.ts";
+import { canReword, type Written } from "./can-reword.ts";
 import {
   investmentViews,
   type InvestmentView,
@@ -136,7 +138,25 @@ function readView(input: ViewInput, today: string) {
   };
 }
 
-/** Stores a new version of a view, which becomes its current version. */
+/** Everything in a view but its words: what decides whether two versions make the same judgement. */
+function judgementOf(view: ReturnType<typeof readView> | InvestmentView) {
+  return {
+    status: view.status,
+    chain: view.chain.map(({ kind }) => kind),
+    weakestStep: view.weakestLink.step,
+    signals: view.signals.map(({ checkBy }) => checkBy),
+    checkOn: view.checkOn,
+    confidence: view.confidence,
+    hasCounterCase: view.counterCase !== null,
+    hasCounterAnswer: view.counterAnswer !== null,
+  };
+}
+
+/**
+ * Stores a new version of a view, which becomes its current version. When
+ * the call changes only the words of a version that can still be reworded
+ * (`canReword`), it puts them in that version instead.
+ */
 export async function writeView(
   db: FundDb,
   {
@@ -152,26 +172,40 @@ export async function writeView(
     today: string;
     now: Date;
   },
-): Promise<InvestmentView> {
+): Promise<Written<InvestmentView>> {
   requirePm(writer, "write a view");
   const record = readView(input, today);
   return runTransaction(db, async (tx) => {
     const last = (
       await tx
-        .select({ version: max(investmentViews.version) })
+        .select()
         .from(investmentViews)
         .where(eq(investmentViews.name, record.name))
-    ).at(0)?.version;
+        .orderBy(desc(investmentViews.version))
+        .limit(1)
+    ).at(0);
+    if (
+      last !== undefined &&
+      isDeepStrictEqual(judgementOf(record), judgementOf(last)) &&
+      (await canReword(tx, last, { teamSessionId, today }))
+    ) {
+      const [row] = await tx
+        .update(investmentViews)
+        .set(record)
+        .where(eq(investmentViews.id, last.id))
+        .returning();
+      return { row, reworded: true };
+    }
     const [row] = await tx
       .insert(investmentViews)
       .values({
         ...record,
-        version: (last ?? 0) + 1,
+        version: (last?.version ?? 0) + 1,
         writtenAt: now,
         teamSessionId,
         writtenBy: writer.id,
       })
       .returning();
-    return row;
+    return { row, reworded: false };
   });
 }

@@ -288,7 +288,7 @@ export const teamSessions = pgTable(
     status: text("status", {
       enum: ["open", "interrupted", "closed"],
     }).notNull(),
-    /** The portfolio manager's minutes file as it stood when the team session closed; null when it wrote none. */
+    /** What the investor reads about the session: the summary that the portfolio manager wrote (`writeSummary`), or the former team's minutes; null when there is none. */
     minutes: text("minutes"),
     /** The usage that the runner reports. The runner defines its shape. */
     usage: jsonb("usage"),

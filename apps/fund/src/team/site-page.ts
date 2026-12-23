@@ -1,0 +1,90 @@
+import { z } from "zod";
+import { sessionPagePath } from "#src/fund/ui/session-page-path.ts";
+import { stockPagePath } from "#src/fund/ui/stock-page-path.ts";
+import { viewPagePath } from "#src/fund/ui/view-page-path.ts";
+
+const STOCK_PARTS = ["reason", "signals", "bear", "versions"];
+const VIEW_PARTS = ["claim", "chain", "signals", "counter", "market"];
+const FIXED = [
+  "/",
+  "/research",
+  "/research/cash",
+  "/research/screen",
+  "/research/dropped",
+  "/manager",
+  "/manager/sessions",
+];
+
+/** The pages of the site that the portfolio manager can open, for the tool's description. */
+export const SITE_MAP = `/ is the first page: what waits for the investor to do, the holdings, and how your latest summary opens.
+/research: the titles of the views you hold, and the conclusion of each stock that the fund does not own and has not passed on.
+/research/cash: your newest cash view.
+/research/screen: the screen's conditions and your reason for them.
+/research/dropped: the titles of the views you dropped.
+/research/views/<name>: a view, by its key. Its parts are /claim, /chain, /signals, /counter and /market after that path.
+/stocks/<symbol>: a stock. Its parts are /reason, /signals, /bear and /versions after that path.
+/manager: how your latest summaries open.
+/manager/sessions: every session.
+/manager/sessions/<id>: a session's summary, what it wrote and its orders.`;
+
+/** A page that the portfolio manager can open. */
+export interface SitePage {
+  /** The path on the site, without a language. */
+  path: string;
+  /** Set when every part of the page that opens may be opened for the picture. On other pages, a part that opens can show an order of the former team, which no agent reads. */
+  unfold: boolean;
+}
+
+function decoded(segment: string): string | null {
+  try {
+    const text = decodeURIComponent(segment);
+    return /^\.*$|[/\\]/.test(text) ? null : text;
+  } catch {
+    return null;
+  }
+}
+
+/** The page that `given` names, with its path built here from the names in it, or null when the portfolio manager cannot open such a page. The browser holds the runner secret, so it never opens a path that an agent wrote. */
+export function sitePage(given: string): SitePage | null {
+  const path = given.trim().replace(/(?<=.)\/$/, "");
+  const fixed = FIXED.find((known) => known === path);
+  if (fixed !== undefined) {
+    return { path: fixed, unfold: fixed === "/research/screen" };
+  }
+  const [stock, symbol, stockPart] = matched(
+    /^\/stocks\/([^/?#]+)(?:\/([a-z]+))?$/,
+    path,
+  );
+  if (stock) {
+    const name = decoded(symbol);
+    if (name === null) return null;
+    if (stockPart === "") return { path: stockPagePath(name), unfold: false };
+    const part = STOCK_PARTS.find((known) => known === stockPart);
+    return part === undefined
+      ? null
+      : { path: stockPagePath(name, part), unfold: true };
+  }
+  const [view, key, viewPart] = matched(
+    /^\/research\/views\/([^/?#]+)(?:\/([a-z]+))?$/,
+    path,
+  );
+  if (view) {
+    const name = decoded(key);
+    if (name === null) return null;
+    if (viewPart === "") return { path: viewPagePath(name), unfold: true };
+    const part = VIEW_PARTS.find((known) => known === viewPart);
+    return part === undefined
+      ? null
+      : { path: `${viewPagePath(name)}/${part}`, unfold: true };
+  }
+  const [session, id] = matched(/^\/manager\/sessions\/([^/?#]+)$/, path);
+  return session && z.uuid().safeParse(id).success
+    ? { path: sessionPagePath(id), unfold: false }
+    : null;
+}
+
+/** The match and its groups, with an empty string for each that is missing. */
+function matched(pattern: RegExp, path: string): string[] {
+  const match = pattern.exec(path);
+  return [0, 1, 2].map((group) => match?.[group] ?? "");
+}

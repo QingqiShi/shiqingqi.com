@@ -10,7 +10,7 @@ import { a11y } from "@tuja/ui/primitives/a11y.stylex";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type { Metadata } from "next";
-import { requirePageSession } from "#src/auth/require-page-session.ts";
+import { openPage } from "#src/auth/open-page.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { isTradingDay } from "#src/fund/market/is-trading-day.ts";
 import { latestStartFailure } from "#src/fund/team-sessions/latest-start-failure.ts";
@@ -86,7 +86,7 @@ function boardText(
 
 export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
-  await requirePageSession(locale, "/manager");
+  await openPage(locale, "/manager");
   const db = getFundDb();
   const today = marketToday(new Date());
   const startRequest = latestStartRequest(db);

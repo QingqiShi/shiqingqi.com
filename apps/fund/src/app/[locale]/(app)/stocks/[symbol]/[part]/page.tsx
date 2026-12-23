@@ -7,10 +7,9 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { openPage } from "#src/auth/open-page.ts";
+import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
-import type { InvestmentCase } from "#src/fund/decisions/decisions-schema.ts";
-import { draftRow } from "#src/fund/drafts/draft-row.ts";
-import { openPage, type DraftSearch } from "#src/fund/drafts/open-page.ts";
 import { navClose } from "#src/fund/ledger/nav-close.ts";
 import {
   devLocalDbDir,
@@ -56,7 +55,7 @@ import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 interface Props {
   params: Promise<{ locale: string; symbol: string; part: string }>;
-  searchParams: Promise<{ show?: string | string[] } & DraftSearch>;
+  searchParams: Promise<{ show?: string | string[] }>;
 }
 
 const PARTS = ["reason", "signals", "bear", "trades", "versions"] as const;
@@ -104,12 +103,10 @@ function signalTexts(groups: readonly CaseSignalGroup[]) {
 async function reasonPart(
   symbol: string,
   now: Date,
-  draft: InvestmentCase | null,
 ): Promise<LoadedPart | null> {
   const current = await loadStockReason(getFundDb(), symbol, {
     provider: marketProviderFor(devLocalDbDir()),
     now,
-    draft,
   });
   if (current === null) return null;
   const { entry, valued } = current;
@@ -150,9 +147,8 @@ async function reasonPart(
 async function casePart(
   part: "signals" | "bear",
   symbol: string,
-  draft: InvestmentCase | null,
 ): Promise<LoadedPart | null> {
-  const entry = await loadWrittenCase(getFundDb(), symbol, draft);
+  const entry = await loadWrittenCase(getFundDb(), symbol);
   if (entry === null) return null;
   if (part === "bear") {
     return entry.bearCase == null
@@ -248,12 +244,11 @@ async function loadPart(
   symbol: string,
   now: Date,
   lines: number,
-  draft: InvestmentCase | null,
 ): Promise<LoadedPart | null> {
   if (part === "trades") return tradesPart(symbol, now, lines);
   if (part === "versions") return versionsPart(symbol);
-  if (part === "reason") return reasonPart(symbol, now, draft);
-  return casePart(part, symbol, draft);
+  if (part === "reason") return reasonPart(symbol, now);
+  return casePart(part, symbol);
 }
 
 export default async function Page({ params, searchParams }: Props) {
@@ -261,18 +256,15 @@ export default async function Page({ params, searchParams }: Props) {
   const locale = validateLocale(rawLocale);
   const symbol = stockSymbol(decodeURIComponent(rawSymbol));
   const part = partOf(rawPart);
-  const draft = await openPage(
-    locale,
-    stockPagePath(symbol, part),
-    searchParams,
-  );
+  // The trade log has texts of the former team, which no agent sees.
+  const open = part === "trades" ? requirePageSession : openPage;
+  await open(locale, stockPagePath(symbol, part));
   const now = new Date();
   const loaded = await loadPart(
     part,
     symbol,
     now,
     shownCount((await searchParams).show),
-    draftRow(draft, "case"),
   );
   if (loaded === null) notFound();
   const seed = await loadTeamTextSeed(locale, loaded.texts);

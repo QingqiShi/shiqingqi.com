@@ -52,9 +52,9 @@ function orderLine(order: Order): OrderLine {
  * Ends the team session in one transaction. Each order took effect when the
  * PM placed or cancelled it, with its line in the trade log. Each agent in
  * `unsolved` is added to the message log as an entry of kind `unsolved`,
- * addressed to that agent, with the runner's reason. `minutes` is stored as
- * it comes: the current runner sends none, and an older runner may still
- * send the PM's minutes file.
+ * addressed to that agent, with the runner's reason. The summary that
+ * the PM wrote (`writeSummary`) stays, unless an older runner sends the PM's
+ * minutes file as `minutes`.
  */
 export async function closeTeamSession(
   db: FundDb,
@@ -114,7 +114,7 @@ export async function closeTeamSession(
       .update(teamSessions)
       .set({
         status: "closed",
-        minutes: finalMinutes,
+        minutes: finalMinutes ?? teamSession.minutes,
         usage,
         closedAt: now,
         updatedAt: now,

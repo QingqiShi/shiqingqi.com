@@ -5,7 +5,7 @@ import { PageHeader } from "@tuja/ui/components/page-header";
 import { Text } from "@tuja/ui/components/text";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import type { Metadata } from "next";
-import { requirePageSession } from "#src/auth/require-page-session.ts";
+import { openPage } from "#src/auth/open-page.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { keyWords } from "#src/fund/ui/key-words.ts";
 import { ViewRows } from "#src/fund/ui/view-rows.tsx";
@@ -21,7 +21,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 
 export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
-  await requirePageSession(locale, "/research/dropped");
+  await openPage(locale, "/research/dropped");
   const { dropped: views } = await loadViewRows(getFundDb());
   const seed = await loadTeamTextSeed(
     locale,

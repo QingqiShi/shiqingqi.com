@@ -12,12 +12,10 @@ import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { openPage } from "#src/auth/open-page.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { loadViewTitles } from "#src/fund/decisions/load-current-views.ts";
 import { loadIdealPortfolio } from "#src/fund/decisions/load-ideal-portfolio.ts";
-import { draftRow } from "#src/fund/drafts/draft-row.ts";
-import { openPage, type DraftSearch } from "#src/fund/drafts/open-page.ts";
-import { withDraftSummary } from "#src/fund/drafts/with-draft-summary.ts";
 import {
   devLocalDbDir,
   marketProviderFor,
@@ -51,7 +49,6 @@ import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 interface Props {
   params: Promise<{ locale: string; teamSessionId: string }>;
-  searchParams: Promise<DraftSearch>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -62,7 +59,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** What came of the session: the manager's summary, or why there is none. */
 function Outcome({ view }: { view: TeamSessionView }) {
   const { teamSession, interruptNote, closing } = view;
-  if (teamSession.status === "open") {
+  if (teamSession.status === "open" && closing === null) {
     return (
       <Text as="p" tone="muted">
         {t({
@@ -103,21 +100,17 @@ function Outcome({ view }: { view: TeamSessionView }) {
   );
 }
 
-export default async function Page({ params, searchParams }: Props) {
+export default async function Page({ params }: Props) {
   const { locale: rawLocale, teamSessionId } = await params;
   const locale = validateLocale(rawLocale);
-  const draft = await openPage(
-    locale,
-    sessionPagePath(teamSessionId),
-    searchParams,
-  );
+  const reader = await openPage(locale, sessionPagePath(teamSessionId));
   const id = z.uuid().safeParse(teamSessionId);
   if (!id.success) notFound();
   const db = getFundDb();
   // Read before the session. When the team resumes between the two reads,
   // the stamp that the interrupted session's page watches still changes.
   const deskStamp = await loadDeskStamp(db, "session");
-  const [stored, agentNames, ideal, writes] = await Promise.all([
+  const [view, agentNames, ideal, writes] = await Promise.all([
     loadTeamSession(db, id.data, {
       provider: marketProviderFor(devLocalDbDir()),
     }),
@@ -125,12 +118,9 @@ export default async function Page({ params, searchParams }: Props) {
     loadIdealPortfolio(db, id.data),
     loadSessionWrites(db, id.data),
   ]);
-  if (stored === null) notFound();
-  const ended = withDraftSummary(
-    { ...stored.teamSession, closing: stored.closing },
-    draftRow(draft, "summary"),
-  );
-  const view = { ...stored, teamSession: ended, closing: ended.closing };
+  if (view === null || (reader === "runner" && view.teamSession.archived)) {
+    notFound();
+  }
   const { teamSession, orders, cancelled, closing } = view;
   const viewKeys = ideal?.viewWeights?.byView.map((entry) => entry.view) ?? [];
   const viewTitles = await loadViewTitles(db, viewKeys);

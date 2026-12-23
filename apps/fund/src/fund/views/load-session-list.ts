@@ -71,7 +71,7 @@ export async function loadLatestSessions(db: FundDb): Promise<{
   };
 }
 
-/** The newest `limit` sessions of the current team or of the former one, newest first, with how many orders each proposed. `hasMore` says whether older ones are left. Only the former team wrote minutes. */
+/** The newest `limit` sessions of the current team or of the former one, newest first, with how many orders each proposed. `hasMore` says whether older ones are left. */
 export async function loadSessionList(
   db: FundDb,
   { archived, limit }: { archived: boolean; limit: number },

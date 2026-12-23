@@ -27,7 +27,6 @@ const teamSessionSchema = z.object({
   key: z.string(),
   date: z.string(),
   status: z.string(),
-  minutes: z.string().nullable(),
 });
 const teamSessionsSchema = z.object({
   teamSessions: z.array(teamSessionSchema),
@@ -121,9 +120,9 @@ function entryHeading(
 
 /**
  * The message log of one session as a Markdown file that every agent can
- * read: the minutes, if any, then the server's entries and what was said at
- * its meetings, in order. Private messages, reports, working notes and
- * raised hands stay out.
+ * read: the server's entries and what was said at its meetings, in order.
+ * Private messages, reports, working notes and raised hands stay out, and so
+ * does the summary, which the portfolio manager can read on the site.
  */
 export function messageLogFile(
   { teamSession, entries }: TeamSessionMessageLog,
@@ -132,7 +131,6 @@ export function messageLogFile(
   return [
     `# ${teamSession.key} (${teamSession.status})`,
     "",
-    ...(teamSession.minutes === null ? [] : [teamSession.minutes, ""]),
     ...entries
       .filter(onMessageLogFile)
       .flatMap((entry, index) => [

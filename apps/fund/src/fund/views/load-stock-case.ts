@@ -8,10 +8,7 @@ import {
   type CaseRecord,
   type TrackedCaseRecord,
 } from "../decisions/case-record.ts";
-import {
-  investmentCases,
-  type InvestmentCase,
-} from "../decisions/decisions-schema.ts";
+import { investmentCases } from "../decisions/decisions-schema.ts";
 import { trackCases } from "../decisions/load-current-cases.ts";
 import { loadViewTitles } from "../decisions/load-current-views.ts";
 import { readRecordPrices } from "../decisions/read-record-prices.ts";
@@ -54,17 +51,6 @@ export interface SincePass {
   sp500Pct: number | null;
 }
 
-/** The newest version of a stock's case, or the draft of one. */
-async function newestOf(
-  db: FundDb,
-  symbol: string,
-  draft: InvestmentCase | null,
-): Promise<InvestmentCase | undefined> {
-  return draft?.symbol === symbol
-    ? draft
-    : (await versionsOf(db, symbol).limit(1)).at(0);
-}
-
 interface StockCase {
   name: string | null;
   /** The title of each view that the case rests on, by name, where the view has one. */
@@ -82,17 +68,14 @@ interface StockCase {
 export async function loadStockCase(
   db: FundDb,
   symbol: string,
-  {
-    provider,
-    now,
-    draft,
-  }: { provider: MarketProvider; now: Date; draft: InvestmentCase | null },
+  { provider, now }: { provider: MarketProvider; now: Date },
 ): Promise<StockCase | null> {
   const today = marketToday(now);
-  const row = await newestOf(db, symbol, draft);
+  const rows = await versionsOf(db, symbol).limit(1);
+  const row = rows.at(0);
   if (row === undefined) return null;
   const [[tracked], name, viewTitles, splits] = await Promise.all([
-    trackCases(db, [row], { provider, now, today }),
+    trackCases(db, rows, { provider, now, today }),
     loadStockName(db, symbol),
     loadViewTitles(db, row.views),
     loadPriceSplits(db, [symbol]),
@@ -126,9 +109,8 @@ export async function loadStockCase(
 export async function loadWrittenCase(
   db: FundDb,
   symbol: string,
-  draft: InvestmentCase | null,
 ): Promise<CaseRecord | null> {
-  const row = await newestOf(db, symbol, draft);
+  const row = (await versionsOf(db, symbol).limit(1)).at(0);
   return row === undefined ? null : writtenCase(row);
 }
 
@@ -147,13 +129,9 @@ interface StockReason {
 export async function loadStockReason(
   db: FundDb,
   symbol: string,
-  {
-    provider,
-    now,
-    draft,
-  }: { provider: MarketProvider; now: Date; draft: InvestmentCase | null },
+  { provider, now }: { provider: MarketProvider; now: Date },
 ): Promise<StockReason | null> {
-  const row = await newestOf(db, symbol, draft);
+  const row = (await versionsOf(db, symbol).limit(1)).at(0);
   if (row === undefined) return null;
   const entry = writtenCase(row);
   const today = marketToday(now);

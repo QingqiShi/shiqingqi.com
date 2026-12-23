@@ -9,7 +9,7 @@ import { PageHeader } from "@tuja/ui/components/page-header";
 import { Section } from "@tuja/ui/components/section";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import type { Metadata } from "next";
-import { requirePageSession } from "#src/auth/require-page-session.ts";
+import { openPage } from "#src/auth/open-page.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import {
   devLocalDbDir,
@@ -56,7 +56,7 @@ function CashViewDetail({
 
 export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
-  await requirePageSession(locale, "/research");
+  await openPage(locale, "/research");
   const page = await loadResearch(getFundDb(), {
     provider: marketProviderFor(devLocalDbDir()),
     now: new Date(),

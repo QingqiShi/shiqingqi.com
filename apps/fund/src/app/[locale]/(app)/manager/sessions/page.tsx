@@ -2,7 +2,7 @@ import { t } from "@tuja/i18n";
 import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
-import { requirePageSession } from "#src/auth/require-page-session.ts";
+import { openPage } from "#src/auth/open-page.ts";
 import { SessionListPage } from "#src/fund/ui/session-list-page.tsx";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -16,7 +16,7 @@ interface Props extends PageProps {
 
 export default async function Page({ params, searchParams }: Props) {
   const locale = validateLocale((await params).locale);
-  await requirePageSession(locale, "/manager/sessions");
+  await openPage(locale, "/manager/sessions");
   return (
     <SessionListPage
       locale={locale}
