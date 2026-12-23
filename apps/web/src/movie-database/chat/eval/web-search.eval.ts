@@ -38,7 +38,7 @@ const cases: EvalCase[] = [
     name: "Does NOT web search for recommendations",
     input: "Recommend sci-fi movies like Arrival",
     criteria: ["Recommends multiple sci-fi movies similar to Arrival"],
-    requireToolCall: "tmdb_recommendations",
+    requireToolCall: "present_media",
     forbidToolCall: "web_search",
   },
 ];
