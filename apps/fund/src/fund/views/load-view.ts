@@ -4,6 +4,7 @@ import type { FundDb } from "#src/db/types.ts";
 import {
   investmentCases,
   investmentViews,
+  type InvestmentView,
 } from "../decisions/decisions-schema.ts";
 import {
   viewRecord,
@@ -14,11 +15,13 @@ import { instrumentOf } from "../ledger/instrument-of.ts";
 import { loadFundNow } from "./load-fund-state.ts";
 import { stocksOn, type StockOn } from "./stocks-on.ts";
 
-/** The current version of a view; null when no view has the name. */
+/** The current version of a view, or the draft of one; null when no view has the name. */
 export async function loadView(
   db: FundDb,
   name: string,
+  draft: InvestmentView | null,
 ): Promise<ViewRecord | null> {
+  if (draft?.name === riskKey(name)) return viewRecord(draft);
   const row = (
     await db
       .select()

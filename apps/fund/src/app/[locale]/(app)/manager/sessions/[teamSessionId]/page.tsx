@@ -12,10 +12,12 @@ import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { loadViewTitles } from "#src/fund/decisions/load-current-views.ts";
 import { loadIdealPortfolio } from "#src/fund/decisions/load-ideal-portfolio.ts";
+import { draftRow } from "#src/fund/drafts/draft-row.ts";
+import { openPage, type DraftSearch } from "#src/fund/drafts/open-page.ts";
+import { withDraftSummary } from "#src/fund/drafts/with-draft-summary.ts";
 import {
   devLocalDbDir,
   marketProviderFor,
@@ -49,6 +51,7 @@ import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 interface Props {
   params: Promise<{ locale: string; teamSessionId: string }>;
+  searchParams: Promise<DraftSearch>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -100,17 +103,21 @@ function Outcome({ view }: { view: TeamSessionView }) {
   );
 }
 
-export default async function Page({ params }: Props) {
+export default async function Page({ params, searchParams }: Props) {
   const { locale: rawLocale, teamSessionId } = await params;
   const locale = validateLocale(rawLocale);
-  await requirePageSession(locale, sessionPagePath(teamSessionId));
+  const draft = await openPage(
+    locale,
+    sessionPagePath(teamSessionId),
+    searchParams,
+  );
   const id = z.uuid().safeParse(teamSessionId);
   if (!id.success) notFound();
   const db = getFundDb();
   // Read before the session. When the team resumes between the two reads,
   // the stamp that the interrupted session's page watches still changes.
   const deskStamp = await loadDeskStamp(db, "session");
-  const [view, agentNames, ideal, writes] = await Promise.all([
+  const [stored, agentNames, ideal, writes] = await Promise.all([
     loadTeamSession(db, id.data, {
       provider: marketProviderFor(devLocalDbDir()),
     }),
@@ -118,7 +125,12 @@ export default async function Page({ params }: Props) {
     loadIdealPortfolio(db, id.data),
     loadSessionWrites(db, id.data),
   ]);
-  if (view === null) notFound();
+  if (stored === null) notFound();
+  const ended = withDraftSummary(
+    { ...stored.teamSession, closing: stored.closing },
+    draftRow(draft, "summary"),
+  );
+  const view = { ...stored, teamSession: ended, closing: ended.closing };
   const { teamSession, orders, cancelled, closing } = view;
   const viewKeys = ideal?.viewWeights?.byView.map((entry) => entry.view) ?? [];
   const viewTitles = await loadViewTitles(db, viewKeys);

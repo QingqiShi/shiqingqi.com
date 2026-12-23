@@ -5,9 +5,10 @@ import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import type { ViewRecord } from "#src/fund/decisions/load-current-views.ts";
+import { draftRow } from "#src/fund/drafts/draft-row.ts";
+import { openPage, type DraftSearch } from "#src/fund/drafts/open-page.ts";
 import { CaseAgainst, ConditionList } from "#src/fund/ui/case-reason.tsx";
 import { viewConditions } from "#src/fund/ui/case-signals.ts";
 import { TeamProse } from "#src/fund/ui/team-prose.tsx";
@@ -20,6 +21,7 @@ import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 interface Props {
   params: Promise<{ locale: string; name: string; part: string }>;
+  searchParams: Promise<DraftSearch>;
 }
 
 const PARTS = ["claim", "chain", "signals", "counter", "market"] as const;
@@ -90,13 +92,17 @@ function contentOf(
   }
 }
 
-export default async function Page({ params }: Props) {
+export default async function Page({ params, searchParams }: Props) {
   const { locale: rawLocale, name: rawName, part: rawPart } = await params;
   const locale = validateLocale(rawLocale);
   const name = decodeURIComponent(rawName);
   const part = partOf(rawPart);
-  await requirePageSession(locale, `${viewPagePath(name)}/${part}`);
-  const view = await loadView(getFundDb(), name);
+  const draft = await openPage(
+    locale,
+    `${viewPagePath(name)}/${part}`,
+    searchParams,
+  );
+  const view = await loadView(getFundDb(), name, draftRow(draft, "view"));
   if (view === null) notFound();
   const shown = contentOf(part, view);
   if (shown === null) notFound();

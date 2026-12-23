@@ -8,6 +8,7 @@ import { LOCAL_RUNNER_SECRET_FILE } from "#src/db/dev/local-runner-secret.ts";
 import { RUNNER_HEADERS } from "#src/fund/runner/runner-headers.ts";
 import type { RunnerToolName } from "#src/fund/runner/runner-tool-inputs.ts";
 import { APP_DIR } from "#src/research/research-dir.ts";
+import type { PageAccess } from "./photograph-pages.ts";
 import { REPO_DIR } from "./team-folders.ts";
 
 const APP_PORT_OFFSET = 500;
@@ -106,6 +107,14 @@ export class ServerClient {
   /** The time that the server treats as now for this client's calls. */
   now(): Date {
     return this.#now();
+  }
+
+  /** What a browser needs to open a page of the server that shows a draft. */
+  pageAccess(): PageAccess {
+    return {
+      baseUrl: this.#baseUrl,
+      authorization: `Bearer ${this.#secret}`,
+    };
   }
 
   /** Ends the waits that are in progress. From now on, a call that cannot reach the server fails at once instead of waiting. */

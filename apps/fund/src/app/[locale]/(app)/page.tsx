@@ -8,8 +8,10 @@ import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { rhythm } from "@tuja/ui/tokens.stylex";
 import type { Metadata } from "next";
-import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
+import { draftRow } from "#src/fund/drafts/draft-row.ts";
+import { openPage, type DraftSearch } from "#src/fund/drafts/open-page.ts";
+import { withDraftSummary } from "#src/fund/drafts/with-draft-summary.ts";
 import { navClose } from "#src/fund/ledger/nav-close.ts";
 import { isTradingDay } from "#src/fund/market/is-trading-day.ts";
 import {
@@ -74,15 +76,25 @@ function heroFund(state: FundState): HeroFund | null {
   };
 }
 
-export default async function Page({ params }: PageProps) {
+export default async function Page({
+  params,
+  searchParams,
+}: PageProps & { searchParams: Promise<DraftSearch> }) {
   const locale = validateLocale((await params).locale);
-  await requirePageSession(locale, "/");
+  const draft = await openPage(locale, "/", searchParams);
   const db = getFundDb();
   const [desk, stamp] = await Promise.all([
     loadDesk(db, { provider: marketProviderFor(devLocalDbDir()) }),
     loadDeskStamp(db, "fund"),
   ]);
-  const { state, latestTeamSession, startFailure: _failure, ...todo } = desk;
+  const {
+    state,
+    latestTeamSession: latest,
+    startFailure: _failure,
+    ...todo
+  } = desk;
+  const latestTeamSession =
+    latest && withDraftSummary(latest, draftRow(draft, "summary"));
   const { seed, openingOf } = await loadOpenings(locale, {
     opened: closingTexts([latestTeamSession?.closing ?? null]),
     shown: todo,

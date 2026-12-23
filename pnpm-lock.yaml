@@ -898,6 +898,9 @@ importers:
       pg:
         specifier: ^8.23.1
         version: 8.23.1
+      playwright-core:
+        specifier: ^1.66.1
+        version: 1.66.1
       react:
         specifier: 'catalog:'
         version: 19.3.1
