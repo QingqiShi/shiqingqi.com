@@ -26,6 +26,15 @@ const SONNET_PRICE: Price = {
   search: 0.01,
 };
 
+/** Claude Haiku 5.5, for prompts of up to 100,000 tokens. */
+const HAIKU_PRICE: Price = {
+  input: 0.1,
+  cacheWrite: 0.125,
+  cacheRead: 0.01,
+  output: 0.5,
+  search: 0.01,
+};
+
 type Generated = Awaited<
   ReturnType<NonNullable<LanguageModelMiddleware["wrapGenerate"]>>
 >;
@@ -63,17 +72,17 @@ export function meterFinanceModel() {
 export function meterInstructionChangeModel(
   onGenerate?: (result: Generated) => void,
 ) {
-  return meterModel(getInstructionChangeModel(), SONNET_PRICE, onGenerate);
+  return meterModel(getInstructionChangeModel(), onGenerate);
 }
 
 function meterModel(
   base: LanguageModel | null,
-  price: Price,
   onGenerate?: (result: Generated) => void,
 ) {
   if (!base || typeof base === "string") {
     throw new Error("ANTHROPIC_API_KEY is not set");
   }
+  const price = base.modelId.includes("haiku") ? HAIKU_PRICE : SONNET_PRICE;
   const usage = {
     calls: 0,
     input: 0,
